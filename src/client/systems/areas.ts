@@ -97,6 +97,8 @@ export function areasSystem(): ClientSystem {
       if (!env) return;
       env.time = frame.time;
       env.dark = darkness(ctx.settings.timeOfDay);
+      env.cam = ctx.camera.view();
+      env.fires.begin();
       drawn.particles = 0;
       drawn.areas = 0;
       for (const a of ctx.sim.world.all(AREA)) {

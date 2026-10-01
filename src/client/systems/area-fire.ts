@@ -2,56 +2,66 @@
  * A burning pool as it is seen (the `fire` style, client/looks/area-looks.ts:
  * a Molotov's pool, a flamethrower's patches, burning debris):
  *
- *  - its fuel burning on the ground (lit kind Fuel) and its flames in slices
- *    over it at their heights (lit kind Flames: glsl/particle-fire.ts), each
- *    layer a few quads on a sunflower's spiral over the pool, drawn bottom
- *    up; their field is in world space, so a layer's quads make one sheet,
- *    and rises through the slices: a flame climbs from one to the next and,
- *    the slices drawn at their heights, drifts out of the camera's view as
- *    it climbs (as a wall's top does); the wind bends the higher slices;
- *  - its smoke rising off the flames and drifting downwind, drawn over them
- *    (area-plume.ts: never through a wall);
- *  - a soft glow over it for the bloom (strong at night); embers rising;
- *  - heat haze over it; one flickering shadowed light, its heart wobbling a
- *    little, so the shadows round it dance; a scorch left under it.
+ *  - its flames as one volume over its flood (client/fire-volume.ts, render/glsl/entity-fire.ts): turbulent
+ *    tongues climbing off the fuel — yellow-white at their roots, orange, a deep red at their tips under a dark
+ *    crown of soot — leaning downwind, breathing and flickering with its light, taller where they lick up a wall,
+ *    never past one; lower as it burns down (the sim's strength: smothered by smoke, damped by rain);
+ *  - its smoke rising off the flames and drifting downwind, drawn over them (area-plume.ts: never through a wall),
+ *    steam in it where rain falls on it, its underside lit by the flames at night;
+ *  - embers spiralling up and drifting on the wind; a soft glow for the bloom at night;
+ *  - heat haze over it; one flickering shadowed light, its heart wobbling a little, so the shadows round it dance;
+ *    a scorch left under it, and soot up the walls its flames lick.
  *
- * Only where the pool floods (sim/areas/flood.ts: never past a wall or onto a
- * crate), as big and bright as it burns (the sim's strength: smothered by
- * smoke, damped by rain; its extent's density: dying down at its end).
+ * Only where the pool floods (sim/areas/flood.ts: never past a wall or onto a crate), as big and bright as it burns
+ * (the sim's strength; its extent's density: dying down at its end).
  */
 import { hash2 } from "../../core/rng";
 import { DECAL_KIND } from "../../render/decals";
 import { areaExtent, type AreaEntity } from "../../sim/areas/area";
+import { wetness } from "../../sim/areas/apply";
 import type { SmokeExtent } from "../../sim/smoke";
 import { windAt, type WindNow } from "../../sim/weather";
+import { sootMarks } from "../face-marks";
+import { FIRE_MODE, fireVolume } from "../fire-volume";
 import type { DrawLists } from "../frame-builder";
 import type { FireLook } from "../looks/area-looks";
-import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
+import { GLOW_KIND, type FrameParticle } from "../particles";
 import { floodSoft } from "../smoke-flood";
 import { budgeted, TIER } from "./effects-core";
 import { SCORCH } from "./effects-palette";
+import { sootStamps } from "./effects-wall-marks";
 import type { AreaEnv } from "./area-env";
-import { drawPlume } from "./area-plume";
+import { drawPlume, type PlumeExtras } from "./area-plume";
+import { spawnEmber } from "./fire-embers";
 
 const TAU = Math.PI * 2;
-/** The golden angle: a layer's quads lie on a sunflower's spiral, evenly over the pool. */
-const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-/** How much a layer's quads overlap (their total area over the pool's). */
-const SHEET_COVER = 2;
-/** Where a quad's flood must be at least this (a wall's soft cut) for it to be drawn. */
-const ON_FLOOD = 0.3;
+/** How far the flames lean at most (m per m of height), however hard the wind. */
+const MAX_LEAN = 0.85;
+/** The volume's march reaches this many times the flames' height (their tallest tongues, licking up a wall; the crown). */
+const VOLUME_TOP = 2.6;
+/** How much dimmer its flames burn at night (the eye's exposure opens up by night: client/sky.ts). */
+export const NIGHT_DIM = 0.25;
+/** Steam's colour: what a fire's smoke turns toward where rain falls on it. */
+const STEAM: readonly [number, number, number] = [0.55, 0.55, 0.56];
 
 type Emitted = FrameParticle & { color: [number, number, number] };
 const ext: SmokeExtent = { radius: 0, density: 0 };
 const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
-const sheet: Emitted = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.Fuel, seed: 0 };
 const glow: Emitted = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: GLOW_KIND.Glow, seed: 0 };
+const vol = fireVolume(FIRE_MODE.Pool);
+const plume: PlumeExtras = { wet: 0, steam: STEAM, glow: [0, 0, 0], dark: 0 };
+/** Soot up a wall the flames lick: its share of a blast's (face-marks.ts sootMarks). */
+const WALL_SOOT = 0.55;
 
-/** 0..1: a fire's flicker at time t — a fast shimmer over a slow breath, its own for every fire (id). */
+/**
+ * 0..1: a fire's flicker at time t — a slow breath under a fast shimmer, and now and then a sharp gutter or flare;
+ * its own for every fire (id). Its flames' height and brightness and its light all follow it, so they flicker as one.
+ */
 export function fireFlicker(t: number, id: number): number {
   const p = hash2(id, 7, 11) * TAU;
   const v = 0.45 * Math.sin(t * 2.3 + p) + 0.3 * Math.sin(t * 7.9 + p * 1.7) + 0.25 * Math.sin(t * 17.3 + p * 2.9);
-  return 0.5 + 0.5 * Math.max(-1, Math.min(1, v));
+  const sharp = Math.pow(Math.max(0, Math.sin(t * 3.7 + p * 0.6)), 24) - Math.pow(Math.max(0, Math.sin(t * 2.9 + p * 1.9)), 20) * 0.8;
+  return 0.5 + 0.5 * Math.max(-1, Math.min(1, v + sharp));
 }
 
 /** Where a pool point lies this frame: a point on the pool (radius r round the centre) picked by (a, b), or null off its flood. */
@@ -66,7 +76,7 @@ function onPool(a: AreaEntity, r: number, ha: number, hr: number, out: { x: numb
 
 const spot = { x: 0, y: 0, w: 0 };
 
-/** Its fuel, flames, glow, light and haze this frame. How many particles it drew. */
+/** Its flames, smoke, glow, light and haze this frame. How many particles and volumes it drew. */
 export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawLists): number {
   const { ctx, time } = env;
   areaExtent(a, ext);
@@ -76,7 +86,7 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
   const r = ext.radius;
   const fl = fireFlicker(time, a.id);
   windAt(ctx.sim.rules, time, wind);
-  // The light: its heart wobbles a little, so the shadows round the fire dance.
+  // The light: as bright as the flames this moment, its heart wobbling a little, so the shadows round the fire dance.
   const k = s * (1 - L.flicker + L.flicker * fl);
   out.lights.add({
     x: a.x + 0.12 * Math.sin(time * 5.1 + a.id),
@@ -88,69 +98,51 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
     priority: 3,
   });
   if (L.haze > 0) out.shocks.push(env.haze(a.id, a.x, a.y, r + 0.4, L.haze * s));
-  const I = L.bright * (0.8 + 0.3 * fl) * (0.55 + 0.45 * s);
-  const n = Math.min(L.maxSheets, Math.max(1, Math.round(L.sheets * Math.PI * r * r)));
-  const lay: Layout = { n, size: Math.min(1.3, Math.max(0.3, r * Math.sqrt(SHEET_COVER / n))), turn: time * 0.05 + hash2(a.id, 3, 5) * TAU, lean: L.lean };
-  // The fuel, then each slice of flames over it (each drawn over the one below), its smoke over them, the glow.
-  let drawn = 0;
-  const top = L.slices[L.slices.length - 1] ?? 1;
-  for (let layer = 0; layer <= L.slices.length; layer++) {
-    const fuel = layer === 0;
-    sheet.kind = fuel ? LIT_KIND.Fuel : LIT_KIND.Flames;
-    sheet.color[0] = fuel ? I * L.fuelBright : I;
-    sheet.color[1] = fuel ? L.fuelHeat : L.heat;
-    sheet.color[2] = fuel ? 0 : L.slices[layer - 1]! / top;
-    sheet.alpha = Math.min(1, 0.35 + 0.65 * s);
-    const z = fuel ? 0.02 : L.slices[layer - 1]! * (0.6 + 0.4 * s);
-    for (let i = 0; i < n; i++) {
-      if (!putSheet(a, r, i, lay, z, lay.size * (0.7 + 0.3 * s), ground, sheet)) continue;
-      ctx.lit.emit(sheet);
-      drawn++;
-    }
-  }
-  drawn += drawPlume(env, a, L.smoke, r * 0.8, s, ground, wind);
-  if (L.glow <= 0) return drawn;
-  const g = L.glow * (0.35 + 0.65 * env.dark) * s * (0.8 + 0.4 * fl);
-  glow.color[0] = 1 * g;
-  glow.color[1] = 0.42 * g;
-  glow.color[2] = 0.12 * g;
-  for (let i = 0; i < n; i++) {
-    if (!putSheet(a, r, i, lay, 0.5, lay.size * 1.25, ground, glow)) continue;
+  // The flames: one volume over the pool's flood, as tall and bright as it burns this moment, leaning downwind.
+  const H = L.height * (0.5 + 0.5 * s) * (0.8 + 0.4 * fl);
+  vol.x = a.x;
+  vol.y = a.y;
+  vol.ground = ground;
+  vol.seed = hash2(a.id, 3, 5);
+  vol.height = H;
+  vol.a = r;
+  vol.b = r;
+  // (A little dimmer at night, where the eye has opened up: its colours hold rather than burn out white.)
+  vol.bright = L.bright * (0.82 + 0.3 * fl) * (0.6 + 0.4 * s) * (1 - NIGHT_DIM * env.dark);
+  vol.heat = L.heat * (0.85 + 0.15 * s);
+  vol.soot = L.soot;
+  const lean = Math.min(MAX_LEAN, L.lean * wind.speed) / Math.max(wind.speed, 1e-6);
+  vol.leanX = wind.x * lean;
+  vol.leanY = wind.y * lean;
+  vol.grain = L.grain;
+  vol.top = H * VOLUME_TOP;
+  vol.bottom = 0;
+  vol.reach = r + 0.1;
+  vol.flood = a.flood;
+  env.fires.draw(out.entities, env.cam, vol);
+  // Its smoke over the flames, turning to steam where rain falls on it, lit from below by them at night.
+  plume.wet = wetness(ctx.sim, a);
+  plume.dark = env.dark;
+  plume.glow = L.smokeGlow;
+  let drawn = 1 + drawPlume(env, a, L.smoke, r * 0.8, s, ground, wind, plume);
+  // A soft glow round it for the bloom at night (the flames' own light blooms too).
+  if (L.glow > 0 && env.dark > 0.05) {
+    const g = L.glow * env.dark * s * (0.8 + 0.4 * fl);
+    glow.x = a.x + wind.x * lean * H * 0.5;
+    glow.y = a.y + wind.y * lean * H * 0.5;
+    glow.z = ground + H * 0.6;
+    glow.size = r * 1.6 + 0.4;
+    glow.color[0] = 1 * g;
+    glow.color[1] = 0.4 * g;
+    glow.color[2] = 0.1 * g;
+    glow.seed = 0.5;
     ctx.glow.emit(glow);
     drawn++;
   }
   return drawn;
 }
 
-/** How a pool's layers lie: n quads of `size` m on a sunflower turned by `turn`, bent downwind by `lean` as they rise. */
-interface Layout {
-  n: number;
-  size: number;
-  turn: number;
-  lean: number;
-}
-
-/** Place quad i of a layer at height z over the pool (bent downwind as it rises); false: off the pool's flood. */
-function putSheet(a: AreaEntity, r: number, i: number, lay: Layout, z: number, size: number, ground: number, p: Emitted): boolean {
-  const rr = r * 0.88 * Math.sqrt((i + 0.5) / lay.n);
-  const ang = i * GOLDEN + lay.turn;
-  const x = a.x + Math.cos(ang) * rr;
-  const y = a.y + Math.sin(ang) * rr;
-  const w = floodSoft(a.flood, x, y);
-  if (w <= ON_FLOOD) return false;
-  // Bent downwind as it rises, unless that would take it off its flood (toward a wall).
-  const bx = x + wind.x * lay.lean * z;
-  const by = y + wind.y * lay.lean * z;
-  const bent = floodSoft(a.flood, bx, by) > ON_FLOOD;
-  p.x = bent ? bx : x;
-  p.y = bent ? by : y;
-  p.z = ground + z;
-  p.size = size * Math.min(1, w * 1.3);
-  p.seed = hash2(a.id, i, 25);
-  return true;
-}
-
-/** Its embers this frame (pool particles). */
+/** Its embers this frame (pool particles): spiralling up off the flames and drifting downwind. */
 export function stepFire(env: AreaEnv, a: AreaEntity, L: FireLook, dt: number): void {
   const { ctx, rng } = env;
   areaExtent(a, ext);
@@ -166,24 +158,7 @@ export function stepFire(env: AreaEnv, a: AreaEntity, L: FireLook, dt: number): 
   due[0] -= Math.floor(due[0]);
   for (let i = 0; i < embers; i++) {
     if (!onPool(a, r, rng.next(), rng.next(), spot)) continue;
-    const v = rng.range(1.2, 2.9);
-    ctx.glow.spawn({
-      x: spot.x,
-      y: spot.y,
-      z: ground + rng.range(0.2, 0.7),
-      vx: rng.range(-0.5, 0.5) + wind.x * 0.25,
-      vy: rng.range(-0.5, 0.5) + wind.y * 0.25,
-      vz: v,
-      life: rng.range(0.7, 1.7),
-      size: rng.range(0.016, 0.03),
-      color: [3.6 * rng.range(0.6, 1.2), 1.15 * rng.range(0.6, 1.1), 0.28],
-      kind: GLOW_KIND.Spark,
-      stretch: 0.02,
-      gravity: 1.6,
-      drag: 1.2,
-      walls: true,
-      restitution: 0.2,
-    });
+    spawnEmber(ctx.glow, env.range, spot.x, spot.y, ground + rng.range(0.2, 0.6) * L.height, wind.x, wind.y, 2.2 * Math.sqrt(L.height));
   }
 }
 
@@ -195,8 +170,15 @@ export function scorchFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawLi
   if (L.scorch <= 0 || a.age < 0.9) return;
   areaExtent(a, ext);
   if (ext.radius <= 0.05 || !env.mark(a.id)) return;
-  const ground = env.ctx.sim.map.groundAt(a.originX, a.originY);
+  const map = env.ctx.sim.map;
+  const ground = map.groundAt(a.originX, a.originY);
   const rng = env.rng;
+  // Soot up the walls its flames lick (within reach of its middle, on its side of them).
+  for (const m of sootMarks(map, a.x, a.y, ground)) {
+    m.strength *= WALL_SOOT * Math.min(1, ext.radius / 1.2);
+    m.radius *= 0.8;
+    for (const d of sootStamps([m], rng.next())) out.decals.push(d);
+  }
   if (L.mark === "fuel") {
     const p = [rng.range(1.05, 1.35), rng.range(0.2, 0.55)];
     out.decals.push({ x: a.x, y: a.y, z: ground, radius: ext.radius * 0.9, rot: rng.range(0, TAU), kind: DECAL_KIND.FuelSplash, color: SCORCH, alpha: L.scorch * 1.3, seed: rng.next(), p });

@@ -3,10 +3,11 @@
  * `body`): for every living soldier the local player sees (a friend always),
  * each status it carries shows as its look says —
  *
- * - fire: flames licking up the body (lit fire drawn over the scene, glowing
- *   licks for the bloom by night), smoke boiling off the top, embers, and a
- *   flickering, shadowed light round it (the light spills even when the body
- *   is hidden, as a flashlight's does);
+ * - fire: the body's clothes burning — one volume of flame round it (client/fire-volume.ts: a sheath of turbulent
+ *   tongues, thicker over the shoulders and the back, gathering over the head; yellow-white low, orange, deep red
+ *   tips under a crown of soot), trailing behind a body that runs and leaning on the wind; black smoke boiling off
+ *   the top and left behind it, embers spiralling up, a glow for the bloom by night, and a flickering, shadowed light
+ *   round it that flickers with the flames (the light spills even when the body is hidden, as a flashlight's does);
  * - drips: drops falling from the wound that land as blood on the floor
  *   (the effects' droplets: they stamp), and a trail of them behind a body
  *   on the move;
@@ -26,14 +27,19 @@ import { Rng } from "../../core/rng";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
-import type { LightInput } from "../frame-builder";
+import { windAt, type WindNow } from "../../sim/weather";
+import { FIRE_MODE, fireVolume, FireVolumes } from "../fire-volume";
+import type { DrawLists, LightInput } from "../frame-builder";
+import type { CameraView } from "../../render/frame";
 import type { Pose } from "../interpolate";
 import { wornKit } from "../kit-worn";
 import { statusLookOf, type BodyLook } from "../looks/status-looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { fireFlicker, NIGHT_DIM } from "./area-fire";
 import { BLOOD } from "./effects-palette";
+import { spawnEmber } from "./fire-embers";
 import { shockArcs, shockLight, shockSparks } from "./status-shock";
 
 /** A body's own clocks: what is owed of each effect (fractions carry), its fire's light, where it was last frame. */
@@ -67,13 +73,22 @@ const R = 0.24;
 const SOOT: RGB = [0.07, 0.066, 0.062];
 /** The fire light's priority (under a blast's, over a lamp's). */
 const FIRE_PRIORITY = 3.5;
+/**
+ * A body's flames (the fire volume): how tall over its head at a full dose (m), how they trail a body that runs (m
+ * per m of height per m/s) and lean on the wind, at most `maxLean`; their brightness, heat, soot and grain.
+ */
+const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.1, heat: 0.86, soot: 0.5, grain: 4.4 } as const;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const kit = [0, 0, 0, 0, 0];
+const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
+const body = fireVolume(FIRE_MODE.Body);
 
 export function statusFxSystem(): ClientSystem {
   const bodies = new Map<number, BodyFx>();
   const rng = new Rng(0x57a7);
+  const range = (a: number, b: number): number => rng.range(a, b);
+  const fires = new FireVolumes();
   const offs: (() => void)[] = [];
   let dark = 0;
 
@@ -107,10 +122,10 @@ export function statusFxSystem(): ClientSystem {
     return { x: x + d.x, y: y + d.y };
   };
 
-  function fire(ctx: ClientContext, b: BodyFx, look: Extract<BodyLook, { kind: "fire" }>, a: number, x: number, y: number, top: number, dt: number, seen: boolean): void {
-    // The light: a flicker over two rates, and it spills whether the body shows or not.
+  function fire(ctx: ClientContext, b: BodyFx, look: Extract<BodyLook, { kind: "fire" }>, a: number, x: number, y: number, top: number, dt: number, seen: boolean, id: number): void {
+    // The light flickers with the flames (fireFlicker), and it spills whether the body shows or not.
     const t = ctx.sim.state.time;
-    const flick = 0.72 + 0.18 * Math.sin(t * 17.3 + x) + 0.1 * Math.sin(t * 41.7 + y);
+    const flick = 0.62 + 0.38 * fireFlicker(t * 1.3, id + 101);
     b.lit = a * flick;
     b.light.x = x;
     b.light.y = y;
@@ -120,29 +135,60 @@ export function statusFxSystem(): ClientSystem {
     for (let i = 0; i < 3; i++) b.light.color[i] = look.light[i]! * b.lit;
     if (!seen) return;
     const lit = ctx.lit;
+    windAt(ctx.sim.rules, t, wind);
+    // Embers spiralling up off the burning clothes, and now and then a glowing lick for the bloom by night.
     b.flames += look.flames * a * dt;
     while (b.flames >= 1) {
       b.flames--;
-      // Tongues lick up from the body's edge (its clothes), rising past the shoulders, cooling from yellow to red.
       const ang = rng.range(0, Math.PI * 2);
       const r = R * rng.range(0.55, 1.05);
       const px = x + Math.cos(ang) * r;
       const py = y + Math.sin(ang) * r;
-      const z = rng.range(0.35, top - 0.1);
-      const I = rng.range(1.15, 1.75);
-      const life = rng.range(0.28, 0.5);
-      lit.spawn({ x: px, y: py, z, vx: Math.cos(ang) * 0.25, vy: Math.sin(ang) * 0.25, vz: rng.range(1.3, 2.4), life, size: rng.range(0.07, 0.12), sizeEnd: rng.range(0.18, 0.26), color: [I, I * 0.46, I * 0.14], alpha: 1, drag: 3, kind: LIT_KIND.Fire, fadeIn: 0.03, fadeOut: life });
-      const p = { x: px, y: py };
-      // By night the licks glow into the bloom too.
-      if (rng.chance(0.35)) ctx.glow.spawn({ x: p.x, y: p.y, z: z + 0.1, vz: rng.range(0.9, 1.8), life: rng.range(0.25, 0.4), size: rng.range(0.14, 0.24), sizeEnd: 0.34, color: [0.55 * (0.2 + 0.8 * dark), 0.2 * (0.2 + 0.8 * dark), 0.04 * (0.2 + 0.8 * dark)], kind: GLOW_KIND.Flame, drag: 2.5, fadeIn: 0.02 });
-      if (rng.chance(0.08)) ctx.glow.spawn({ x: p.x, y: p.y, z: z + 0.2, vx: rng.range(-0.4, 0.4), vy: rng.range(-0.4, 0.4), vz: rng.range(1.2, 2.4), life: rng.range(0.5, 1.1), size: 0.016, color: [3.2, 1.25, 0.3], kind: GLOW_KIND.Spark, stretch: 0.02, drag: 1.1 });
+      const z = rng.range(0.6, top);
+      if (dark > 0.2 && rng.chance(0.12)) ctx.glow.spawn({ x: px, y: py, z: z + 0.1, vz: rng.range(0.9, 1.8), life: rng.range(0.25, 0.4), size: rng.range(0.14, 0.24), sizeEnd: 0.34, color: [0.4 * dark, 0.15 * dark, 0.03 * dark], kind: GLOW_KIND.Flame, drag: 2.5, fadeIn: 0.02 });
+      if (rng.chance(0.07)) spawnEmber(ctx.glow, range, px, py, z + 0.2, wind.x, wind.y, 1.8);
     }
+    // Black smoke boiling off the top (left behind a body that runs).
     b.smoke += look.smoke * a * dt;
     while (b.smoke >= 1) {
       b.smoke--;
       const p = onBody(x, y, 0.6);
-      lit.spawn({ x: p.x, y: p.y, z: top + rng.range(-0.1, 0.2), vx: rng.range(-0.15, 0.15), vy: rng.range(-0.15, 0.15), vz: rng.range(0.6, 1.2), life: rng.range(1.4, 2.4), size: rng.range(0.16, 0.24), sizeEnd: rng.range(0.7, 1.0), color: SOOT, alpha: rng.range(0.4, 0.6), drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.15, fadeOut: 1.2 });
+      lit.spawn({ x: p.x, y: p.y, z: top + rng.range(0.1, 0.45), vx: rng.range(-0.15, 0.15) + wind.x * 0.3, vy: rng.range(-0.15, 0.15) + wind.y * 0.3, vz: rng.range(0.6, 1.2), life: rng.range(1.4, 2.4), size: rng.range(0.18, 0.26), sizeEnd: rng.range(0.75, 1.1), color: SOOT, alpha: rng.range(0.45, 0.65), drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.15, fadeOut: 1.2 });
     }
+  }
+
+  /** The flames round a burning body (its fire volume) this frame: trailing it as it runs, leaning on the wind. */
+  function flamesOn(ctx: ClientContext, out: DrawLists, cam: CameraView, s: Soldier, look: Extract<BodyLook, { kind: "fire" }>, a: number, x: number, y: number, top: number): void {
+    const t = ctx.sim.state.time;
+    const fl = fireFlicker(t * 1.3, s.id + 101);
+    windAt(ctx.sim.rules, t, wind);
+    let lx = -s.vx * BODY_FIRE.trail + wind.x * BODY_FIRE.wind;
+    let ly = -s.vy * BODY_FIRE.trail + wind.y * BODY_FIRE.wind;
+    const lean = Math.hypot(lx, ly);
+    if (lean > BODY_FIRE.maxLean) {
+      lx *= BODY_FIRE.maxLean / lean;
+      ly *= BODY_FIRE.maxLean / lean;
+    }
+    const H = BODY_FIRE.over * (0.55 + 0.45 * a) * (0.8 + 0.4 * fl);
+    body.x = x;
+    body.y = y;
+    body.ground = ctx.sim.map.groundAt(x, y);
+    body.seed = ((s.id * 0.6180339887) % 1 + 1) % 1;
+    body.height = H;
+    body.bright = BODY_FIRE.bright * (0.75 + 0.25 * a) * (0.85 + 0.3 * fl) * (1 - NIGHT_DIM * dark);
+    body.heat = BODY_FIRE.heat;
+    body.soot = BODY_FIRE.soot;
+    body.leanX = lx;
+    body.leanY = ly;
+    body.grain = BODY_FIRE.grain;
+    body.m0 = top;
+    body.m1 = -Math.cos(s.aim);
+    body.m2 = -Math.sin(s.aim);
+    body.top = top + H + 0.35;
+    body.bottom = 0.25;
+    body.reach = 0.55;
+    fires.draw(out.entities, cam, body);
+    void look;
   }
 
   function drips(ctx: ClientContext, b: BodyFx, look: Extract<BodyLook, { kind: "drips" }>, amount: number, x: number, y: number, moved: number, dt: number): void {
@@ -238,7 +284,7 @@ export function statusFxSystem(): ClientSystem {
           const look = statusLookOf(inst.id)?.body;
           if (!look || inst.amount <= 0) continue;
           const a = clamp01(inst.amount);
-          if (look.kind === "fire") fire(ctx, b, look, a, pose.x, pose.y, top, dt, seen);
+          if (look.kind === "fire") fire(ctx, b, look, a, pose.x, pose.y, top, dt, seen, s.id);
           // A current through it (a taser's stun): its light spills whether the body shows or not; sparks where it shows.
           else if (look.kind === "shock") {
             b.zapLit = shockLight(look, a, pose.x, pose.y, top, frame.time, s.id, b.zap);
@@ -253,9 +299,20 @@ export function statusFxSystem(): ClientSystem {
     draw(ctx, frame, out) {
       const st = ctx.sim.state;
       const me = ctx.sim.soldier(ctx.localId);
+      const cam = ctx.camera.view();
+      fires.begin();
       for (const s of st.soldiers) {
         const b = bodies.get(s.id);
         if (b && b.lit > 0.01) out.lights.add(b.light);
+        // Its flames, where the local eye sees it (a friend always).
+        if (b && b.lit > 0 && s.alive && (s.id === ctx.localId || (me && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id))) {
+          for (const inst of s.status) {
+            const look = statusLookOf(inst.id)?.body;
+            if (look?.kind !== "fire" || inst.amount <= 0) continue;
+            frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
+            flamesOn(ctx, out, cam, s, look, clamp01(inst.amount), pose.x, pose.y, TOP - CROUCH_DROP * s.crouch);
+          }
+        }
         if (b && b.zapLit > 0.01) out.lights.add(b.zap);
         // A current through it: the arcs crackling over it, where the local eye sees it (client/systems/status-shock.ts).
         if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s, me);

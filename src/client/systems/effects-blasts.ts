@@ -26,7 +26,7 @@
  * kick, no flash (`blastShake`).
  */
 import type { GameMap } from "../../sim/game-map";
-import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
+import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
 import { onRoof, roofBetween } from "../../sim/roofs";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
@@ -60,17 +60,6 @@ export function drift(ctx: ClientContext): typeof DRIFT {
 /** How far from a blast at (x, y) something at height z may start along angle a (up to r): short of a wall. */
 const within = (map: GameMap, x: number, y: number, z: number, a: number, r: number): number => blastReachAlong(map, x, y, z, Math.cos(a), Math.sin(a), r);
 
-/** A wall's top (m): a blast's fire stays short of a wall even above it. */
-const WALL_TOP = SOLID_HEIGHT[SOLID.Wall]!;
-
-/**
- * How far from a blast at (x, y), z up, its fire at height zs may reach along angle a (up to r): short of a
- * wall at any height — above the wall's top too — and of a block taller than zs. A blast on a wall's top
- * spreads over it.
- */
-const fireWithin = (map: GameMap, x: number, y: number, z: number, zs: number, a: number, r: number): number =>
-  within(map, x, y, Math.min(zs, Math.max(z, WALL_TOP - 0.01)), a, r);
-
 /** The blast's flash light (HDR, × falloff) and the fire's lingering glow. */
 const HE_LIGHT = [5.5, 1.9, 0.45] as const;
 const FIRE_GLOW = [2.4, 0.75, 0.16] as const;
@@ -79,21 +68,9 @@ const BURNING = { count: 3, reach: [1.4, 3.6], life: [2.6, 4.2], light: [1.5, 0.
 const FLASH_LIGHT = [34, 34, 38] as const;
 
 /** A blast's pieces (counts before the budget thins them). */
-const HE = { fire: 14, flames: 7, smoke: 22, ring: 48, debris: 18, embers: 44 } as const;
-/**
- * The fireball's look, HDR (it washed out white): the flash at its heart; its balls of fire — their brightness,
- * and their heat (the alpha, glsl/particle-fire.ts: above about 0.9 a ball's heart burns white, so these stop
- * short and burn orange with yellow hearts) — and the flame licks over them. The balls and licks slow by their
- * drag (1/s): launched at v, one drifts v / drag metres at most.
- */
-const FIREBALL = {
-  flash: [1.6, 0.85, 0.28],
-  fire: [1.6, 2.2],
-  heat: 0.82,
-  fireDrag: 4.5,
-  flame: [0.36, 0.12, 0.025],
-  flameDrag: 3,
-} as const;
+const HE = { smoke: 22, ring: 48, debris: 18, embers: 44 } as const;
+/** The flash at the fireball's heart (HDR, for the bloom; its ball of fire is a volume: fireballs.ts). */
+const FIREBALL = { flash: [1.6, 0.85, 0.28] } as const;
 /** An HE's own look: what a blast without a look of its own is drawn as. */
 const HE_LOOK: BlastLook = { size: 1, light: 1, burning: BURNING.count };
 
@@ -216,47 +193,20 @@ function siftDust(fx: FxEnv, x: number, y: number, k: number): void {
 }
 
 /**
- * The fireball: a hot flash at the heart, balls of flame drawn over the scene
- * that boil outward and up and cool from yellow through orange to a sooty red
- * as they die (lit kind Fire, so they hold their colour by day), and glowing
- * licks over them for the bloom (stronger at night). Its flash, balls and
- * licks are fire (glsl/wall-cut.ts cuts fire at a wall at any height) and
- * never drift past a wall, above its top neither (fireWithin); its ring on
- * the floor is cut at walls too.
+ * The fireball: a short white-hot core swelling and climbing, its surface boiling out in orange tongues, cooling and
+ * rolling up into a dark cloud as the blast's smoke takes over — one volume (fireballs.ts), cut at a wall's line at
+ * any height —, a flash at its heart and its ring on the floor for the bloom (stronger at night; the ring cut at
+ * walls too).
  */
 function fireball(fx: FxEnv, x: number, y: number, z: number, k = 1): void {
   const { ctx, rng } = fx;
   const glow = ctx.glow;
-  // The glow parts bloom at night; by day the lit fire carries the colour and the glow would wash it out.
+  // The glow parts bloom at night; by day the fire carries the colour and the glow would wash it out.
   const night = 0.3 + 0.7 * fx.dark;
   glow.spawn({ x, y, z: z + 0.6 * k, life: 0.08, size: 0.5 * k, sizeEnd: 1.1 * k, color: scale(FIREBALL.flash, night), kind: GLOW_KIND.Flame, fadeIn: 1e-4, fadeOut: 0.07 });
   glow.spawn({ x, y, z: z + 0.05, life: 0.22, size: 0.6 * k, sizeEnd: 6 * k, color: scale([0.32, 0.19, 0.08], night), kind: GLOW_KIND.Ring, fadeIn: 1e-4 });
-  const map = ctx.sim.map;
-  const { fireDrag, flameDrag } = FIREBALL;
-  const fire = fx.budget(ctx.lit, pieces(HE.fire, k), TIER.Vital);
-  for (let i = 0; i < fire; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const zs = z + rng.range(0.25, 0.9) * k;
-    const r0 = rng.range(0, 0.45) * k;
-    const v0 = rng.range(1.5, 5.5) * k;
-    const reach = fireWithin(map, x, y, z, zs, a, r0 + v0 / fireDrag);
-    const r = Math.min(r0, reach);
-    const v = Math.min(v0, (reach - r) * fireDrag);
-    const life = rng.range(0.4, 0.85) * Math.sqrt(k);
-    const I = rng.range(FIREBALL.fire[0], FIREBALL.fire[1]);
-    ctx.lit.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: zs, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.6, 2.6) * k, life, size: rng.range(0.35, 0.55) * k, sizeEnd: rng.range(0.95, 1.45) * k, color: [I, I * 0.5, I * 0.2], alpha: FIREBALL.heat, drag: fireDrag, kind: LIT_KIND.Fire, walls: true, restitution: 0.2, fadeIn: 0.012, fadeOut: life });
-  }
-  const flames = fx.budget(glow, pieces(HE.flames, k), TIER.Vital);
-  for (let i = 0; i < flames; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const zs = z + rng.range(0.3, 1) * k;
-    const r0 = rng.range(0.2, 0.8) * k;
-    const v0 = rng.range(0.6, 2.4) * k;
-    const reach = fireWithin(map, x, y, z, zs, a, r0 + v0 / flameDrag);
-    const r = Math.min(r0, reach);
-    const v = Math.min(v0, (reach - r) * flameDrag);
-    glow.spawn({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: zs, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.8, 3) * k, life: rng.range(0.3, 0.6) * Math.sqrt(k), size: rng.range(0.45, 0.75) * k, sizeEnd: rng.range(1.0, 1.6) * k, color: scale(FIREBALL.flame, rng.range(0.7, 1.1) * night), kind: GLOW_KIND.Flame, drag: flameDrag, fadeIn: 0.02, walls: true, restitution: 0.1 });
-  }
+  const ground = ctx.sim.map.groundAt(x, y);
+  fx.fireballs.add(ctx.sim.map, x, y, z - ground, ground, k, fx.time, rng.next());
 }
 
 /** Smoke boiling up out of the fire as it dies: lit by it at first (the lingering glow), then by the sun. */

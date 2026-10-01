@@ -86,6 +86,12 @@ export interface ParticleSpec {
   fadeOut?: number;
   /** Report where it lands (takeLanded) and die there: blood droplets become decals. */
   stamp?: boolean;
+  // appended (the fire-look track: embers spiralling up and drifting)
+  /** The air it rides (m/s): its drag pulls it toward this velocity (the wind), not to rest. */
+  airX?: number;
+  airY?: number;
+  /** It whirls round as it flies (rad/s): its velocity through the air turns, so it spirals (an ember on a fire's draught). */
+  swirl?: number;
 }
 
 /** A tracer segment (spawnTracer). */
@@ -162,6 +168,9 @@ const WALL_RESTITUTION = 0.4;
 /** Longest move per physics sub-step for colliding particles (m): no tunnelling through a 1 m wall. */
 const MAX_STEP = 0.2;
 
+/** Floats per particle in `aux`: floor friction, slide, swirl (rad/s), the air's velocity x, y (m/s). */
+const AUX = 5;
+
 /** The shader reads the kind as the integer part and a seed from the fraction (render/glsl/particles.ts). */
 const kindCode = (kind: number, seed: number): number => kind + Math.min(0.999, Math.max(0, seed)) * 0.9;
 
@@ -176,11 +185,12 @@ const kindCode = (kind: number, seed: number): number => kind + Math.min(0.999, 
  * 9 sizeEnd, 10–12 rgb, 13 alpha, 14 drag, 15 gravity, 16 kind, 17 stretch
  * (segments: tail length), 18 flags, 19 angle, 20 spin, 21 fade-in s,
  * 22 fade-out s, 23 restitution (segments: path length), 24 seed (the
- * shader's per-particle random); floor friction and slide live in `aux`.
+ * shader's per-particle random); floor friction, slide, swirl and the air it
+ * rides (x, y) live in `aux` (AUX floats each).
  */
 export class Particles {
   private readonly s: Float32Array;
-  /** Friction and slide per particle (floor contact). */
+  /** Friction and slide per particle (floor contact), its swirl and the air it rides (AUX floats each). */
   private readonly aux: Float32Array;
   private readonly out: Float32Array;
   private readonly frameOut: Float32Array;
@@ -200,7 +210,7 @@ export class Particles {
   constructor(readonly capacity = MAX_PARTICLES) {
     this.budget = capacity;
     this.s = new Float32Array(capacity * FIELDS);
-    this.aux = new Float32Array(capacity * 2);
+    this.aux = new Float32Array(capacity * AUX);
     this.out = new Float32Array((capacity + MAX_FRAME_PARTICLES) * 12);
     this.frameOut = this.out.subarray(capacity * 12);
   }
@@ -255,8 +265,12 @@ export class Particles {
     s[o + 22] = Math.max(1e-4, p.fadeOut ?? p.life / 3);
     s[o + 23] = p.restitution ?? 0.35;
     s[o + 24] = (this.seq++ * 0.6180339887) % 1;
-    this.aux[i * 2] = p.friction ?? 0.6;
-    this.aux[i * 2 + 1] = p.slide ?? 6;
+    const a = i * AUX;
+    this.aux[a] = p.friction ?? 0.6;
+    this.aux[a + 1] = p.slide ?? 6;
+    this.aux[a + 2] = p.swirl ?? 0;
+    this.aux[a + 3] = p.airX ?? 0;
+    this.aux[a + 4] = p.airY ?? 0;
   }
 
   /**
@@ -364,12 +378,12 @@ export class Particles {
     if (flags & F_ORIENTED) s[o + 19] = s[o + 19]! + s[o + 20]! * dt;
     const world = this.world;
     if (!(flags & F_WALLS) || !world) {
-      this.integrate(o, dt);
+      this.integrate(i, o, dt);
       if (flags & F_BOUNCE && s[o + 2]! < 0.01) {
         s[o + 2] = 0.01;
         s[o + 5] = Math.abs(s[o + 5]!) * s[o + 23]!;
-        s[o + 3] = s[o + 3]! * this.aux[i * 2]!;
-        s[o + 4] = s[o + 4]! * this.aux[i * 2]!;
+        s[o + 3] = s[o + 3]! * this.aux[i * AUX]!;
+        s[o + 4] = s[o + 4]! * this.aux[i * AUX]!;
         if (flags & F_STAMP) return this.land(o);
       }
       return true;
@@ -389,11 +403,30 @@ export class Particles {
     return true;
   }
 
-  private integrate(o: number, dt: number): void {
+  private integrate(i: number, o: number, dt: number): void {
     const s = this.s;
     const drag = Math.exp(-s[o + 14]! * dt);
-    s[o + 3] = s[o + 3]! * drag;
-    s[o + 4] = s[o + 4]! * drag;
+    const a = i * AUX;
+    const swirl = this.aux[a + 2]!;
+    const ax = this.aux[a + 3]!;
+    const ay = this.aux[a + 4]!;
+    if (swirl !== 0 || ax !== 0 || ay !== 0) {
+      // Its velocity through the air turns by its swirl and fades by its drag; the air carries it on.
+      let rx = s[o + 3]! - ax;
+      let ry = s[o + 4]! - ay;
+      if (swirl !== 0) {
+        const c = Math.cos(swirl * dt);
+        const n = Math.sin(swirl * dt);
+        const t = c * rx - n * ry;
+        ry = n * rx + c * ry;
+        rx = t;
+      }
+      s[o + 3] = ax + rx * drag;
+      s[o + 4] = ay + ry * drag;
+    } else {
+      s[o + 3] = s[o + 3]! * drag;
+      s[o + 4] = s[o + 4]! * drag;
+    }
     s[o + 5] = s[o + 5]! * drag - s[o + 15]! * dt;
     s[o] = s[o]! + s[o + 3]! * dt;
     s[o + 1] = s[o + 1]! + s[o + 4]! * dt;
@@ -406,7 +439,7 @@ export class Particles {
     const px = s[o]!;
     const py = s[o + 1]!;
     const pz = s[o + 2]!;
-    this.integrate(o, h);
+    this.integrate(i, o, h);
     const ptx = Math.floor(px);
     const pty = Math.floor(py);
     let tx = Math.floor(s[o]!);
@@ -421,7 +454,7 @@ export class Particles {
         hitX = tx !== ptx;
         hitY = ty !== pty;
       }
-      const f = this.aux[i * 2]!;
+      const f = this.aux[i * AUX]!;
       if (hitX) {
         s[o] = px;
         s[o + 3] = -s[o + 3]! * WALL_RESTITUTION;
@@ -446,7 +479,7 @@ export class Particles {
     s[o + 2] = ground;
     const vz = s[o + 5]!;
     if (vz < -HOP_SPEED) {
-      const f = this.aux[i * 2]!;
+      const f = this.aux[i * AUX]!;
       s[o + 5] = -vz * s[o + 23]!;
       s[o + 3] = s[o + 3]! * f;
       s[o + 4] = s[o + 4]! * f;
@@ -455,7 +488,7 @@ export class Particles {
     }
     // Too slow to hop: slide to a stop, then rest.
     s[o + 5] = 0;
-    const k = Math.exp(-this.aux[i * 2 + 1]! * h);
+    const k = Math.exp(-this.aux[i * AUX + 1]! * h);
     s[o + 3] = s[o + 3]! * k;
     s[o + 4] = s[o + 4]! * k;
     s[o + 20] = s[o + 20]! * k;
@@ -480,7 +513,7 @@ export class Particles {
     const last = this.count - 1;
     if (i !== last) {
       this.s.copyWithin(i * FIELDS, last * FIELDS, last * FIELDS + FIELDS);
-      this.aux.copyWithin(i * 2, last * 2, last * 2 + 2);
+      this.aux.copyWithin(i * AUX, last * AUX, last * AUX + AUX);
     }
     this.count--;
   }

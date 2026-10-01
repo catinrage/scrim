@@ -4,13 +4,15 @@
  *  - on the move: a plume of dust behind it on sand, earth and gravel (thicker the faster), the tracks its tyres press
  *    into soft ground (decals), the rubber a skid burns onto a hard one and its white smoke, and its exhaust's puffs
  *    (blacker as it revs);
- *  - hurt: grey smoke out of its engine from half its hit points, and from a quarter fire — flames licking out and a
- *    thick black smoke (a flickering light at night);
+ *  - hurt: grey smoke out of its engine from half its hit points, and from a quarter fire — flames rolling up out of
+ *    its engine (a fire volume: client/fire-volume.ts) and a thick black smoke (a flickering light that flickers with
+ *    them);
  *  - a round on the hull: sparks and a puff of paint and dust (`vehicleHit`); a crash: sparks, dust and the camera
  *    shaken for its driver (`vehicleCrash`);
- *  - blowing up (`vehicleWrecked`): a fireball rising in a column over the grenade's own blast (the `explode` it
- *    comes with), panels and burning pieces flung out, a wide scorch; then its wreck burning — flames and a column of
- *    black smoke drifting on the wind — for its `wreck.burn` s, then smouldering.
+ *  - blowing up (`vehicleWrecked`): a big ball of fire climbing over the grenade's own blast (the `explode` it
+ *    comes with; fireballs.ts), panels and burning pieces flung out, a wide scorch; then its wreck burning — big
+ *    rolling flames over the hull (a fire volume), thick black smoke climbing in a column and drifting on the wind,
+ *    embers spiralling up — for its `wreck.burn` s, dying down, then smouldering.
  *
  * An enemy's vehicle the local eye cannot see makes none of it (the fog of war).
  */
@@ -24,8 +26,9 @@ import { VEHICLE_STATE, type VehicleEntity, type WreckEntity } from "../../sim/v
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { WRECK } from "../../sim/vehicles/wreck";
 import { DECAL_KIND } from "../../render/decal-layout";
-import type { DecalStamp } from "../../render/frame";
-import type { LightInput } from "../frame-builder";
+import type { CameraView, DecalStamp } from "../../render/frame";
+import { FIRE_MODE, fireVolume, FireVolumes } from "../fire-volume";
+import type { DrawLists, LightInput } from "../frame-builder";
 import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import type { ClientContext, ClientSystem } from "../system";
@@ -33,6 +36,10 @@ import { budgeted, TIER } from "./effects-core";
 import { drift } from "./effects-blasts";
 import { windAt } from "../../sim/weather";
 import { DUST, SCORCH, scale, SPARK } from "./effects-palette";
+import { fireFlicker, NIGHT_DIM } from "./area-fire";
+import { darkness } from "../sky";
+import { spawnEmber } from "./fire-embers";
+import { Fireballs } from "./fireballs";
 
 /** A smoke column's lean: this share of the wind's speed, and never slower than `least` (m/s). */
 const COLUMN = { share: 0.6, least: 1.6 } as const;
@@ -54,8 +61,26 @@ const RUBBER_COLOR = [0.025, 0.024, 0.024] as const;
 /** A skid (sideways, m/s) that burns rubber and smokes. */
 const SKID = 1.6;
 const EXHAUST: readonly [number, number, number] = [0.32, 0.31, 0.3];
-const SOOT: readonly [number, number, number] = [0.07, 0.065, 0.06];
+const SOOT: readonly [number, number, number] = [0.055, 0.05, 0.047];
 const ENGINE_SMOKE: readonly [number, number, number] = [0.46, 0.45, 0.44];
+
+/**
+ * A hull's fire (fire volumes, mode Box): an engine burning — over the front `engine` of the hull's length, its flames
+ * `height` m tall from `base` of the hull's height — and a wreck — flames over `cover` of its hull from `base` of its
+ * height, up to `height` m at first; their brightness, heat, soot, grain, and their lean on the wind (m per m per m/s).
+ */
+const HULL_FIRE = {
+  engine: { length: 0.3, width: 0.7, base: 0.55, height: 1.0 },
+  wreck: { cover: 0.88, base: 0.38, height: 2.4, embers: 7 },
+  bright: 2.2,
+  heat: 0.88,
+  soot: 0.75,
+  grain: 1.5,
+  lean: 0.16,
+  maxLean: 0.8,
+} as const;
+/** A vehicle going up: its fireball's size (an HE's is 1). */
+const WRECK_FIREBALL = 2.3;
 
 /** What the system keeps per vehicle: each wheel's travel since its last stamp and where it was, the clocks. */
 interface Track {
@@ -79,6 +104,9 @@ export function vehicleFxSystem(): ClientSystem {
   const stamps: DecalStamp[] = [];
   const lights: Glow[] = [];
   const burning = new Map<number, LightInput>();
+  const fires = new FireVolumes();
+  const fireballs = new Fireballs();
+  const vol = fireVolume(FIRE_MODE.Box);
   const offs: (() => void)[] = [];
   let seed = 0x9e3779b9;
   const rand = (): number => {
@@ -228,10 +256,10 @@ export function vehicleFxSystem(): ClientSystem {
       lit.spawn({ x: pt.x, y: pt.y, z: top, vx: wind.x * range(0.8, 1.2) + e.vx * 0.3 + range(-0.25, 0.25), vy: wind.y * range(0.8, 1.2) + e.vy * 0.3 + range(-0.25, 0.25), vz: range(0.7, 1.4), life: range(3, 5), size: fire ? 0.35 : 0.25, sizeEnd: fire ? range(2.4, 3.6) : range(1.5, 2.3), color: fire ? scale(SOOT, range(0.8, 1.3)) : scale(ENGINE_SMOKE, range(0.8, 1.1)), alpha: fire ? 0.55 : 0.3, drag: 0.4, kind: LIT_KIND.Smoke, fadeIn: 0.5 });
     }
     if (!fire) return;
-    const flames = budgeted(lit, Math.floor(dt * 40 + rand()), TIER.Normal);
-    for (let k = 0; k < flames; k++) {
-      world(e, nose + range(-0.6, 0.5), range(-0.65, 0.65), pt);
-      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.45, 0.8), vx: wind.x * 0.4 + range(-0.3, 0.3), vy: wind.y * 0.4 + range(-0.3, 0.3), vz: range(0.8, 1.7), life: range(0.35, 0.75), size: range(0.3, 0.55), sizeEnd: 0.12, color: [range(0.85, 1.25), 0.62, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });
+    // Embers spiralling up out of the engine (its flames are a volume: drawn each frame, `hullFires`).
+    if (rand() < dt * 4 && budgeted(ctx.glow, 1, TIER.Cosmetic) > 0) {
+      world(e, nose + range(-0.4, 0.4), range(-0.5, 0.5), pt);
+      spawnEmber(ctx.glow, range, pt.x, pt.y, def.hull.height * 0.8, gust.x, gust.y, 2.2);
     }
     void look;
   }
@@ -245,7 +273,7 @@ export function vehicleFxSystem(): ClientSystem {
     const smoulder = fire <= 0 ? Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder) : 0;
     const t = tracks.get(w.id) ?? { last: [], run: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
     tracks.set(w.id, t);
-    const rate = fire > 0 ? 4 + 7 * fire : smoulder * 3;
+    const rate = fire > 0 ? 6 + 10 * fire : smoulder * 3;
     t.smoke += dt * rate;
     const n = budgeted(lit, Math.floor(t.smoke), fire > 0 ? TIER.Normal : TIER.Cosmetic);
     t.smoke -= Math.floor(t.smoke);
@@ -253,24 +281,74 @@ export function vehicleFxSystem(): ClientSystem {
       world(w, range(-def.hull.length * 0.35, def.hull.length * 0.35), range(-0.6, 0.6), pt);
       // The column climbs and leans away on the wind — thin over the fire, billowing as it goes —; black while it
       // burns, a thin grey after.
-      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * 0.7, vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1, 2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.4 : 0.3, sizeEnd: fire > 0 ? range(2.6, 4.2) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.8, 1.5)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.42 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.8 });
+      // Thick and black while it burns, climbing out of the flames over the hull and leaning away on the wind.
+      lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * (fire > 0 ? 0.7 + 1.1 * fire : 0.7), vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1.1, 2.2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7.5) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.55 : 0.3, sizeEnd: fire > 0 ? range(3, 4.8) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.75, 1.35)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.62 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: 0.6 });
     }
-    // Its fire: flames licking up out of the hull, a flickering light.
+    // Its fire: rolling flames over the hull (a volume, drawn each frame: `hullFires`), embers, a light flickering with them.
     if (fire > 0) {
-      const flames = budgeted(lit, Math.floor(dt * (30 + 40 * fire) + rand()), TIER.Normal);
-      for (let k = 0; k < flames; k++) {
-        world(w, range(-def.hull.length * 0.4, def.hull.length * 0.4), range(-0.7, 0.7), pt);
-        lit.spawn({ x: pt.x, y: pt.y, z: def.hull.height * range(0.3, 0.75), vx: wind.x + range(-0.3, 0.3), vy: wind.y + range(-0.3, 0.3), vz: range(1, 2.2), life: range(0.4, 0.85), size: range(0.3, 0.6) * (0.6 + 0.4 * fire), sizeEnd: 0.12, color: [range(0.8, 1.25), 0.65, 0.2], alpha: 1, drag: 0.5, kind: LIT_KIND.Fire, fadeIn: 0.04 });
+      t.dust += dt * HULL_FIRE.wreck.embers * fire;
+      const embers = budgeted(ctx.glow, Math.floor(t.dust), TIER.Cosmetic);
+      t.dust -= Math.floor(t.dust);
+      for (let k = 0; k < embers; k++) {
+        world(w, range(-def.hull.length * 0.35, def.hull.length * 0.35), range(-0.6, 0.6), pt);
+        spawnEmber(ctx.glow, range, pt.x, pt.y, def.hull.height * range(0.7, 1.4), gust.x, gust.y, 3);
       }
       let l = burning.get(w.id);
       if (!l) {
         l = { x: w.x, y: w.y, z: 1.6, color: [0, 0, 0], radius: 9, shadows: true, priority: 3 };
         burning.set(w.id, l);
       }
-      const flicker = 0.75 + 0.25 * Math.sin(ctx.sim.state.time * 17 + w.id) * Math.sin(ctx.sim.state.time * 7.3);
-      const k = (0.4 + 0.6 * fire) * flicker;
+      const k = (0.4 + 0.6 * fire) * (0.62 + 0.38 * fireFlicker(ctx.sim.state.time, w.id + 303));
       l.color = [2.6 * k, 0.95 * k, 0.24 * k];
     } else burning.delete(w.id);
+  }
+
+  /** The flames of hull `e` (a burning vehicle's engine, or a wreck: `wreck` 0..1 how fully it burns) this frame. */
+  function hullFire(ctx: ClientContext, out: DrawLists, cam: CameraView, e: { id: number; x: number; y: number; angle: number; def: string }, wreckFire: number): void {
+    const def = VEHICLES.get(e.def);
+    const t = ctx.sim.state.time;
+    const fl = fireFlicker(t, e.id + 303);
+    windAt(ctx.sim.rules, t, gust);
+    const lean = Math.min(HULL_FIRE.maxLean, HULL_FIRE.lean * gust.speed) / Math.max(gust.speed, 1e-6);
+    vol.leanX = gust.x * lean;
+    vol.leanY = gust.y * lean;
+    vol.ground = ctx.sim.map.groundAt(e.x, e.y);
+    vol.seed = ((e.id * 0.754877666) % 1 + 1) % 1;
+    vol.turn = e.angle;
+    const dim = 1 - NIGHT_DIM * darkness(ctx.settings.timeOfDay);
+    vol.heat = HULL_FIRE.heat;
+    vol.soot = HULL_FIRE.soot;
+    vol.grain = HULL_FIRE.grain;
+    vol.fade = 1;
+    let H: number;
+    if (wreckFire > 0) {
+      const W = HULL_FIRE.wreck;
+      vol.x = e.x;
+      vol.y = e.y;
+      vol.a = (def.hull.length / 2) * W.cover;
+      vol.b = (def.hull.width / 2) * W.cover;
+      H = W.height * (0.45 + 0.55 * wreckFire) * (0.82 + 0.36 * fl);
+      vol.m0 = def.hull.height * W.base;
+      vol.m1 = def.hull.height * W.base;
+      vol.bright = HULL_FIRE.bright * (0.7 + 0.3 * wreckFire) * (0.85 + 0.3 * fl) * dim;
+    } else {
+      const E = HULL_FIRE.engine;
+      world(e, def.hull.length * (0.5 - E.length / 2), 0, pt);
+      vol.x = pt.x;
+      vol.y = pt.y;
+      vol.a = (def.hull.length * E.length) / 2;
+      vol.b = (def.hull.width * E.width) / 2;
+      H = E.height * (0.8 + 0.4 * fl);
+      vol.m0 = def.hull.height * E.base;
+      vol.m1 = def.hull.height * E.base;
+      vol.bright = HULL_FIRE.bright * 0.9 * (0.85 + 0.3 * fl) * dim;
+    }
+    vol.height = H;
+    vol.m2 = 0;
+    vol.top = vol.m1 + H * 1.9;
+    vol.bottom = Math.max(0, vol.m1 - 0.3);
+    vol.reach = Math.hypot(vol.a, vol.b) + 0.2;
+    fires.draw(out.entities, cam, vol);
   }
 
   function onHit(ctx: ClientContext, e: SimEventMap["vehicleHit"]): void {
@@ -314,13 +392,8 @@ export function vehicleFxSystem(): ClientSystem {
     ctx.camera.shake(0.35 + 0.65 * Math.max(0, 1 - d / 28));
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1.5)) return;
     const lit = ctx.lit;
-    // A fireball climbing in a column over the grenade's blast: balls of flame boiling up, cooling to soot.
-    const fire = budgeted(lit, 34, TIER.Vital);
-    for (let i = 0; i < fire; i++) {
-      const a = range(0, TAU);
-      const r = range(0, def.hull.length * 0.45);
-      lit.spawn({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: range(0.4, 1.6), vx: Math.cos(a) * range(0.5, 3), vy: Math.sin(a) * range(0.5, 3), vz: range(2.5, 7.5), life: range(0.6, 1.4), size: range(0.7, 1.3), sizeEnd: range(1.6, 2.6), color: [range(1.2, 1.6), 0.8, 0.3], alpha: 1, drag: 1.6, kind: LIT_KIND.Fire, fadeIn: 0.02 });
-    }
+    // A big ball of fire climbing over the grenade's blast: white-hot at its heart, orange tongues, a dark rolling cloud.
+    fireballs.add(ctx.sim.map, e.x, e.y, 0.6, ctx.sim.map.groundAt(e.x, e.y), WRECK_FIREBALL, ctx.sim.state.time, rand());
     const smoke = budgeted(lit, 22, TIER.Normal);
     for (let i = 0; i < smoke; i++) {
       const a = range(0, TAU);
@@ -357,6 +430,7 @@ export function vehicleFxSystem(): ClientSystem {
           tracks.clear();
           burning.clear();
           lights.length = 0;
+          fireballs.clear();
         }),
       );
     },
@@ -379,6 +453,19 @@ export function vehicleFxSystem(): ClientSystem {
     draw(ctx, _f, out) {
       for (const s of stamps) out.decals.push(s);
       stamps.length = 0;
+      const cam = ctx.camera.view();
+      fires.begin();
+      // The flames of burning engines and wrecks the local eye sees (the fog of war hides an enemy's engine).
+      for (const e of ctx.sim.world.all(VEHICLE)) {
+        if (e.state !== VEHICLE_STATE.Burning) continue;
+        const t = tracks.get(e.id);
+        if (!t || t.seen) hullFire(ctx, out, cam, e, 0);
+      }
+      for (const w of ctx.sim.world.all(WRECK)) {
+        const fire = Math.max(0, 1 - w.age / VEHICLES.get(w.def).wreck.burn);
+        if (fire > 0) hullFire(ctx, out, cam, w, fire);
+      }
+      if (fireballs.count > 0) fireballs.draw(out.entities, cam, ctx.sim.state.time, NIGHT_DIM * darkness(ctx.settings.timeOfDay));
       for (const l of lights) out.lights.add(l);
       for (const [id, l] of burning) {
         const w = ctx.sim.world.get(id);
