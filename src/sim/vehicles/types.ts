@@ -147,6 +147,12 @@ export interface VehicleEntity extends CrewedEntity {
   lastSource: string;
   /** The hardest crash this tick (m/s into what it hit: 0 none). */
   crash: number;
+  // appended (defect A1: one blow per contact)
+  /**
+   * The soldiers its hull has run over and not yet come apart from (their ids, in the order it struck them): none of
+   * them is struck again until it has (sim/vehicles/collide.ts).
+   */
+  struck: number[];
 }
 
 /** A burnt-out hull where a vehicle blew up: cover that blocks, burning for a while, then smouldering for good. */

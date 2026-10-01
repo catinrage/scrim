@@ -204,6 +204,7 @@ function fields(def: VehicleDef, x: number, y: number, angle: number, home: numb
     lastBy: -1,
     lastSource: "",
     crash: 0,
+    struck: [] as number[],
   };
 }
 
