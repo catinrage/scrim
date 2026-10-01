@@ -23,8 +23,8 @@ body.shell-on #ui {
 }
 
 body.shell-on .notice {
-  top: calc(clamp(12px, min(1.25vw, 2.2222vh), 64px) * 11.4);
-  right: calc(clamp(12px, min(1.25vw, 2.2222vh), 64px) * 5.6);
+  top: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * 11.4);
+  right: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * 5.6);
   left: auto;
 }
 
