@@ -42,6 +42,18 @@ export interface ChannelModel {
 /** How a channel is named when its item's look does not say, by what started it (then the item's name). */
 const VERBS: Readonly<Record<string, string>> = { consume: "Using ", deploy: "Placing " };
 
+/**
+ * A held E (sim/world/interact.ts: a channel on an entity, with a tool or bare hands), by what it is — a lock picked
+ * (sim/doors/door.ts), a fuse box's power cut or restored, a switch that takes time (sim/lamps/switch.ts).
+ */
+export const HELD_LABELS: Readonly<Record<string, string>> = {
+  "pick-lock": "Picking the lock",
+  "power-off": "Cutting the power",
+  "power-on": "Restoring the power",
+  "switch-off": "Switching off",
+  "switch-on": "Switching on",
+};
+
 /** A wind-up's channel (sim/items/melee.ts: started by a melee action). */
 const WINDUP = "melee";
 /** A channel no longer than this (s) is a flick of the hands — a riot shield swung aside —, not something to wait on. */
@@ -55,6 +67,8 @@ export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Inter
  * look's, the look's `off` when it takes worn equipment off; else a verb and the name.
  */
 export function channelLabel(s: Pick<Soldier, "items">, what: string, item: string, ref: number): string {
+  const held = HELD_LABELS[what];
+  if (held) return held;
   if (what === "toggle") {
     const modes = ITEMS.find(item)?.modes;
     const now = s.items.find((it) => it.uid === ref)?.mode;

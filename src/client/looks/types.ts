@@ -52,9 +52,10 @@ export type CycleStyleId = "pump" | "bolt";
  * (an ammo box put down), `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it
  * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
  * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own); `taser` a
- * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs).
+ * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs). Heist:
+ * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -178,6 +179,12 @@ export interface GrenadeLook {
   // appended (the freeze grenade, client/systems/cryo-fx.ts)
   /** It bursts with cold (its `burst` event): a white-blue flash, ice shards and crystals, a ring of vapour rolling out low. */
   readonly burst?: BurstLook;
+  // appended (Heist's world pieces: the noise maker, client/renderers/projectile.ts)
+  /**
+   * It lies where it went off, spent, for this long (s) — a noise maker rattling on the floor, then lying still —
+   * shaking for the first `shake` s of it.
+   */
+  readonly husk?: { readonly time: number; readonly shake: number };
 }
 
 /**
@@ -332,6 +339,9 @@ export interface SoundLook {
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
   /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour. */
   readonly burst?: "frost";
+  // appended (Heist's world pieces: the noise maker, audio/synth-fixtures.ts)
+  /** The noise it makes where it lands (its `noise` event): a wind-up clacker's rattle. */
+  readonly noise?: "rattle";
   /** A stream's loops (a flamethrower): the pilot's hiss while in hand, the roar while it pours, the tail as it stops. */
   readonly stream?: StreamVoice;
   // appended (Phase 4: the laser rifle)

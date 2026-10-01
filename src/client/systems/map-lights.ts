@@ -6,12 +6,18 @@
  * as the sun gets low). Every lamp casts shadows through its occlusion row.
  * Lamps whose light cannot reach the view are culled here; the FrameBuilder
  * then budgets all lights to MAX_LIGHTS (flashes and explosions win).
+ *
+ * Whether a lamp burns is the sim's (sim/lamps/lamps.ts: its switch, its
+ * fuse box): one that is off gives no light — its pool goes — and one that
+ * comes back on stutters first (client/lamp-power.ts, stepped here once a
+ * frame; the props' bulbs read the same).
  */
 import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
 import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
 import { PROP_INFO, STREET_ARM, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
+import { lampPower } from "../lamp-power";
 import { darkness, sunElevation } from "../sky";
 import type { ClientSystem } from "../system";
 import { distToRect, lampFlicker, viewRect, type ViewRect } from "../world-props";
@@ -73,11 +79,24 @@ export function floodlightPower(hours: number): number {
 
 const scaled = (c: readonly [number, number, number], k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
+/** Below this share of its light a lamp is dark: no light request for it. */
+const DARK = 0.004;
+
 /**
  * The lamps lit at `hours` and `time` whose light reaches `view`, as light
- * requests (appended to `out`).
+ * requests (appended to `out`). `power`: how much of its light each gives now
+ * (0: switched off or cut — none at all; the stutter of one coming on;
+ * client/lamp-power.ts), every lamp whole when absent.
  */
-export function lampLights(props: readonly PropPlacement[], hours: number, time: number, view: ViewRect, out: LightInput[] = [], also: readonly ViewRect[] = NO_RECTS): LightInput[] {
+export function lampLights(
+  props: readonly PropPlacement[],
+  hours: number,
+  time: number,
+  view: ViewRect,
+  out: LightInput[] = [],
+  also: readonly ViewRect[] = NO_RECTS,
+  power?: (p: PropPlacement) => number,
+): LightInput[] {
   // Out of reach of the view — and of any other view the frame draws (`also`: portals' windows, client/sub-views.ts).
   const far = (x: number, y: number, reach: number): boolean => distToRect(view, x, y) > reach && also.every((r) => distToRect(r, x, y) > reach);
   const flood = floodlightPower(hours);
@@ -86,13 +105,16 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
   for (const p of props) {
     const light = PROP_INFO[p.kind].light;
     if (!light) continue;
+    // Switched off, or its power cut: no light at all (the sim's lamps: nobody stands lit in a dead lamp's pool).
+    const on = power ? power(p) : 1;
+    if (on <= DARK) continue;
     const isFlood = p.kind === "floodlight";
     if (p.kind === "streetlight") {
       // Street lamps come on with the floodlights, dimly while the sun is still up.
       if (flood <= 0.01) continue;
       const radius = light.radius * p.scale;
       if (far(p.x, p.y, radius + STREET_ARM)) continue;
-      const k = LAMP_POWER.street * flood * lampFlicker(time * 0.3, p.seed, false);
+      const k = LAMP_POWER.street * flood * on * lampFlicker(time * 0.3, p.seed, false);
       out.push({ x: p.x + Math.cos(p.rot) * STREET_ARM * p.scale, y: p.y + Math.sin(p.rot) * STREET_ARM * p.scale, z: light.height * p.scale, color: scaled(light.color, k), radius, shadows: true });
       continue;
     }
@@ -103,7 +125,7 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
     if (far(p.x, p.y, radius)) continue;
     if (isFlood) {
       if (flood <= 0.01) continue;
-      const k = LAMP_POWER.floodlight * flood * lampFlicker(time * 0.2, p.seed, false);
+      const k = LAMP_POWER.floodlight * flood * on * lampFlicker(time * 0.2, p.seed, false);
       out.push({
         x: p.x + Math.cos(p.rot) * 0.35,
         y: p.y + Math.sin(p.rot) * 0.35,
@@ -115,7 +137,7 @@ export function lampLights(props: readonly PropPlacement[], hours: number, time:
       });
       continue;
     }
-    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern * shape.gain) * lantern * lampFlicker(time, p.seed, tired);
+    const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern * shape.gain) * lantern * on * lampFlicker(time, p.seed, tired);
     out.push({ x: p.x, y: p.y, z: light.height, color: scaled(light.color, k), radius, shadows: true, falloff: night ? shape.falloff : LIGHT_FALLOFF });
   }
   return out;
@@ -125,14 +147,28 @@ const NO_RECTS: readonly ViewRect[] = [];
 
 export function mapLightsSystem(): ClientSystem {
   const scratch: LightInput[] = [];
+  let off: (() => void) | null = null;
   return {
     name: "map-lights",
+    attach(ctx) {
+      // A restart: every lamp as the sim has it again, steady (no stutter for what the reset lit).
+      off = ctx.sim.events.on("reset", () => lampPower(ctx.sim).reset());
+    },
+    update(ctx, frame) {
+      // The sim's lamps, eased for the eye: this frame's power of each (the props' bulbs read it too).
+      lampPower(ctx.sim).follow(ctx.sim, frame.time);
+    },
     draw(ctx, frame, out) {
       const cam = ctx.camera.view();
       const view = viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), 1);
+      const power = lampPower(ctx.sim);
       scratch.length = 0;
-      for (const l of lampLights(ctx.sim.map.data.props, ctx.settings.timeOfDay, frame.time, view, scratch, ctx.subViews?.rects)) out.lights.add(l);
+      for (const l of lampLights(ctx.sim.map.data.props, ctx.settings.timeOfDay, frame.time, view, scratch, ctx.subViews?.rects, (p) => power.ofProp(p.id))) out.lights.add(l);
       worldStats.lamps = scratch.length;
+    },
+    dispose() {
+      off?.();
+      off = null;
     },
   };
 }

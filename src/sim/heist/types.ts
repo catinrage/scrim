@@ -158,7 +158,10 @@ export interface LootEntity extends Entity {
 export interface CuffsEntity extends Entity {
   /** The item they are (ITEMS: "cuffs" — its look). */
   item: string;
-  /** Whom they hold (a soldier id), and the status that holds him (STATUSES: "cuffed"). */
+  /**
+   * Whom they hold (a soldier id), and the status that holds him (STATUSES: "cuffed"). (Not `status`: an entity's
+   * `status` is a list of the statuses it bears itself, sim/damage/status-phase.ts.)
+   */
   on: number;
-  status: StatusId;
+  holds: StatusId;
 }

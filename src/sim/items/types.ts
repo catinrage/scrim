@@ -428,6 +428,24 @@ export interface DetonateAction {
   readonly entity: EntityKindId;
 }
 
+/**
+ * Put on an enemy who is held (sim/items/restrain.ts: handcuffs on a stunned thief): E pressed within `reach` of one
+ * who wears `needs`, and held `time` s — the hold on him kept on meanwhile —, leaves him wearing `status` for good.
+ */
+export interface RestrainAction {
+  readonly kind: "restrain";
+  /** s the channel takes, its button held all along. */
+  readonly time: number;
+  /** m from the soldier's centre to the enemy's. */
+  readonly reach: number;
+  /** The status the enemy must be held by for it to start (a taser's stun). */
+  readonly needs: StatusId;
+  /** The status it leaves him with (cuffed: one that holds, dosed for good). */
+  readonly status: StatusId;
+  /** What else stops its channel short: a walk, a blow landing. */
+  readonly breaks?: ChannelBreaks;
+}
+
 export type ActionDef =
   | HitscanAction
   | ProjectileAction
@@ -439,7 +457,9 @@ export type ActionDef =
   | ConsumeAction
   | ToggleAction
   | ZoomAction
-  | DetonateAction;
+  | DetonateAction
+  // appended (Heist: handcuffs)
+  | RestrainAction;
 
 export type ActionKind = ActionDef["kind"];
 

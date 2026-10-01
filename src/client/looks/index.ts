@@ -30,6 +30,7 @@ import { VEHICLE_ICONS } from "./vehicles/looks";
 import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
 import { CRYO_ICONS, CRYO_LOOKS } from "./cryo/looks";
 import { HEIST_ICONS, HEIST_LOOKS } from "./heist/looks";
+import { NOISE_ICONS, NOISE_LOOKS } from "./noise/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -83,6 +84,9 @@ ITEM_LOOKS.add(...CRYO_LOOKS);
 // appended (Heist: the thief's and the guard's tools, client/looks/heist/)
 ICONS.add(...HEIST_ICONS);
 ITEM_LOOKS.add(...HEIST_LOOKS);
+// appended (Heist's world pieces: the noise maker, client/looks/noise/)
+ICONS.add(...NOISE_ICONS);
+ITEM_LOOKS.add(...NOISE_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
