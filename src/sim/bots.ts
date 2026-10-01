@@ -36,10 +36,12 @@
  * Normal is the bots as they were before the table.
  */
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
+import { doorPress } from "./bot-doors";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
@@ -208,7 +210,9 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
-  const dist = target ? Math.hypot(target.x - s.x, target.y - s.y) : 0;
+  // A shut door in its way that it can open: E (and, on patrol, E again behind it — sim/bot-doors.ts).
+  buttons |= doorPress(ctx, s, b, move.x, move.y);
+  const dist = target ? smath.hypot(target.x - s.x, target.y - s.y) : 0;
   // A taser against a foe it can still stun (sim/bot-stun.ts); a launcher for its blast (a group, a covered foe:
   // sim/bot-launchers.ts); else the best gun for the distance.
   const stun = stunChoice(s, arms, target, dist);
@@ -259,13 +263,13 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const st = ctx.state;
   const dx = t.x - s.x;
   const dy = t.y - s.y;
-  const dist = Math.max(1e-6, Math.hypot(dx, dy));
+  const dist = Math.max(1e-6, smath.hypot(dx, dy));
   // Tracking: a bot with a lag aims where a moving target was a moment ago (and thinks it is on it).
-  const exact = d.trackLag > 0 ? Math.atan2(dy - t.vy * d.trackLag, dx - t.vx * d.trackLag) : Math.atan2(dy, dx);
+  const exact = d.trackLag > 0 ? smath.atan2(dy - t.vy * d.trackLag, dx - t.vx * d.trackLag) : smath.atan2(dy, dx);
   b.lastKnownX = t.x;
   b.lastKnownY = t.y;
   b.lostTimer = 0;
-  b.aimError = Math.max(d.aimErrorMin, b.aimError * Math.exp(-d.aimSettle * TICK_DT));
+  b.aimError = Math.max(d.aimErrorMin, b.aimError * smath.exp(-d.aimSettle * TICK_DT));
   // A whiteout (a flash off to the side, or one wearing off) makes the aim wander much further.
   const error = b.aimError + blindAimError(blindness(s));
   // Judged before this tick's share is spent, so the first shot never comes before the reaction drawn.
@@ -292,7 +296,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints) && dist >= (hints.minRange ?? 0) && block === "clear";
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
-  const slow = Math.hypot(s.vx, s.vy) <= runSpeedOf(heldDef(s), s.scope) * d.fireSpeed;
+  const slow = smath.hypot(s.vx, s.vy) <= runSpeedOf(heldDef(s), s.scope) * d.fireSpeed;
   // On a backup gun because the better one is out of reach (weaponChoice), it walks in as it shoots (walking keeps it accurate);
   // behind a riot shield it walks in all the time, square to its foe, the plate swung aside only to fire (sim/bot-shield.ts).
   const shielded = heldShield(s) !== null;
@@ -309,7 +313,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
   const aimed = d.recoilControl > 0 ? aimedOf(def, item) : null;
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
-  const aim = exact + error * Math.sin(st.time * d.aimSway + s.id * 1.7);
+  const aim = exact + error * smath.sin(st.time * d.aimSway + s.id * 1.7);
   return {
     // With a wall close behind its tube it steps forward, off the wall, before it fires.
     move: block === "wall" ? { x: dx / dist, y: dy / dist } : hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
@@ -317,7 +321,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
     aimDist: dist,
     fire: shooting && (slow || melee) && shieldLetsFire(s),
     exact,
-    tolerance: error + Math.atan2(t.radius, dist) + 0.005,
+    tolerance: error + smath.atan2(t.radius, dist) + 0.005,
     buttons,
     pull,
     aside: ready,
@@ -368,7 +372,7 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
   const side = shielded ? 0 : far ? b.strafe * 0.3 : b.strafe;
   const mx = -uy * side + ux * approach;
   const my = ux * side + uy * approach;
-  const len = Math.hypot(mx, my);
+  const len = smath.hypot(mx, my);
   return len > 1e-9 ? { x: mx / len, y: my / len } : ZERO;
 }
 
@@ -393,7 +397,7 @@ function search(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): 
   // Pre-aiming: near enough, it walks there aimed at the spot (where the enemy shows first), not where it walks.
   const lx = b.lastKnownX - s.x;
   const ly = b.lastKnownY - s.y;
-  if (d.preAim && Math.hypot(lx, ly) <= BOT.preAimRange) return calm(s, Math.atan2(ly, lx), { x: nav.mx, y: nav.my }, Math.hypot(lx, ly));
+  if (d.preAim && smath.hypot(lx, ly) <= BOT.preAimRange) return calm(s, smath.atan2(ly, lx), { x: nav.mx, y: nav.my }, smath.hypot(lx, ly));
   return walk(s, nav);
 }
 
@@ -410,9 +414,9 @@ function suppression(ctx: SimContext, s: Soldier, b: BotBrain): Intent | null {
   if (!item || item.mag <= 0 || item.locked || isReloading(s) || s.drawTimer > 0) return null;
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
-  const dist = Math.hypot(dx, dy);
+  const dist = smath.hypot(dx, dy);
   if (dist < SUPPRESS_CLEAR || dist > hints.fireRange) return null;
-  const exact = Math.atan2(dy, dx);
+  const exact = smath.atan2(dy, dx);
   if (traceLine(ctx.map, s.x, s.y, AIM_HEIGHT, dx / dist, dy / dist, 0, SUPPRESS_CLEAR)) return null;
   return { move: ZERO, aim: exact, aimDist: dist, fire: true, exact, tolerance: 0.06, buttons: 0 };
 }
@@ -441,7 +445,7 @@ function patrol(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): 
   }
   // Checking corners: it looks at the point after the one it heads for — round the corner its path turns — as it goes.
   const next = d.checkCorners ? b.path[b.pathIndex + 1] : undefined;
-  if (next) return calm(s, Math.atan2(next.y - s.y, next.x - s.x), { x: nav.mx, y: nav.my }, Math.hypot(next.x - s.x, next.y - s.y));
+  if (next) return calm(s, smath.atan2(next.y - s.y, next.x - s.x), { x: nav.mx, y: nav.my }, smath.hypot(next.x - s.x, next.y - s.y));
   return walk(s, nav);
 }
 
@@ -454,7 +458,7 @@ function pickPatrolPoint(ctx: SimContext, s: Soldier, b: BotBrain): void {
     const i = (first + k) % n;
     const p = points[i]!;
     if (n > 1 && (i === b.waypoint && b.goalX >= 0)) continue;
-    if (n > 1 && Math.hypot(p.x - s.x, p.y - s.y) <= NAV.arrive * 2) continue;
+    if (n > 1 && smath.hypot(p.x - s.x, p.y - s.y) <= NAV.arrive * 2) continue;
     b.waypoint = i;
     setGoal(b, p.x, p.y);
     return;
@@ -462,7 +466,7 @@ function pickPatrolPoint(ctx: SimContext, s: Soldier, b: BotBrain): void {
   setGoal(b, s.x, s.y);
 }
 
-const walk = (s: Soldier, nav: Steer): Intent => calm(s, Math.atan2(nav.my, nav.mx), { x: nav.mx, y: nav.my });
+const walk = (s: Soldier, nav: Steer): Intent => calm(s, smath.atan2(nav.my, nav.mx), { x: nav.mx, y: nav.my });
 
 const calm = (s: Soldier, aim: number, move: Vec2, aimDist = 4): Intent => ({ move, aim, aimDist, fire: false, exact: s.aim, tolerance: 0, buttons: 0 });
 

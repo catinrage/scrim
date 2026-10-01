@@ -13,6 +13,7 @@
  * Portal, while the gun stays with the body; a mode's new round clears them
  * (`roundScoped`).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { NO_ITEM } from "../items/inventory";
 import { PHASE, type EntityKindDef } from "../world/entity";
@@ -62,7 +63,7 @@ export function spawnPortal(ctx: SimContext, owner: number, team: number, payloa
     vx: 0,
     vy: 0,
     vz: 0,
-    angle: Math.atan2(at.ny, at.nx),
+    angle: smath.atan2(at.ny, at.nx),
     owner,
     team,
     end: payload.end,

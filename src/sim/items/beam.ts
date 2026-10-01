@@ -17,6 +17,7 @@
  *
  * Bots hear it hum within its `heard` metres (sim/bot-senses.ts).
  */
+import * as smath from "../../core/smath";
 import { AMMO, ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
@@ -88,11 +89,11 @@ function contactOf(ctx: SimContext, item: ItemInstance): BeamContact {
 function wanderOf(ctx: SimContext, w: Wielder, def: ItemDef, action: BeamAction): number {
   const most = action.wander ?? 0;
   if (most <= 0) return 0;
-  const k = movingFactor(Math.hypot(w.vx, w.vy), runSpeedOf(def, w.hands.scope)) * w.steady;
+  const k = movingFactor(smath.hypot(w.vx, w.vy), runSpeedOf(def, w.hands.scope)) * w.steady;
   if (k <= 0) return 0;
   // Two slow sways of the arms (smooth from tick to tick), each wielder its own.
   const t = ctx.state.time;
-  return most * k * (0.7 * Math.sin(t * 7.3 + w.jitterId * 1.7) + 0.3 * Math.sin(t * 12.9 + w.jitterId * 0.9));
+  return most * k * (0.7 * smath.sin(t * 7.3 + w.jitterId * 1.7) + 0.3 * smath.sin(t * 12.9 + w.jitterId * 0.9));
 }
 
 /** One tick of the beam from `item` (the trigger gate let it through): its line, what it is on, the pulse. */
@@ -106,8 +107,8 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
   const c = contactOf(ctx, item);
   const angle = w.aim + wanderOf(ctx, w, def, action);
   const z = w.muzzleZ;
-  const cx = Math.cos(angle);
-  const cy = Math.sin(angle);
+  const cx = smath.cos(angle);
+  const cy = smath.sin(angle);
   // The muzzle, or closer when a wall is nearer.
   const wall = traceLine(ctx.map, w.x, w.y, z, cx, cy, 0, w.reach);
   const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
@@ -122,7 +123,7 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
   let flown = 0;
   for (let hop = 0; ; hop++) {
     // A raised riot shield in its line stops it on the plate (sim/melee/shield-plate.ts).
-    const plate = plateAlong(ctx, w.id, ox, oy, z0, Math.cos(heading), Math.sin(heading), r.rise, r.t, PLATE);
+    const plate = plateAlong(ctx, w.id, ox, oy, z0, smath.cos(heading), smath.sin(heading), r.rise, r.t, PLATE);
     const link = !plate && hop < MAX_HOPS ? roundInto(ctx, r) : null;
     if (link) {
       emitBeam(ctx, w, def, item, x0, y0, z0, r, hop, "portal", -1, false, false);

@@ -20,6 +20,7 @@
  * each by its own definition's carve kinds (`AreaDef.carve`; smoke's are
  * CARVE): a hole means something only where the area hides what is behind it.
  */
+import * as smath from "../core/smath";
 import { floodGaps, floodsPoint, GAP_END, GAP_START } from "./areas/flood";
 import { blastReaches } from "./projectiles/blast-reach";
 import type { CarveKind } from "./areas/types";
@@ -57,7 +58,7 @@ export function carveRadius(c: Readonly<SmokeCloud>, k: Readonly<SmokeCarve>): n
 export function carveBullet(ctx: SimContext, x0: number, y0: number, x1: number, y1: number): void {
   const clouds = ctx.world.sightBlockers();
   if (clouds.length === 0) return;
-  const len = Math.hypot(x1 - x0, y1 - y0);
+  const len = smath.hypot(x1 - x0, y1 - y0);
   if (len < 1e-9) return;
   const ux = (x1 - x0) / len;
   const uy = (y1 - y0) / len;
@@ -87,7 +88,7 @@ export function carveBlast(ctx: SimContext, x: number, y: number, radius: number
   for (const c of ctx.world.sightBlockers()) {
     const carve = AREAS.get(c.def).carve;
     const blast = carve?.blast;
-    if (!blast || !present(c) || Math.hypot(x - c.x, y - c.y) >= c.radius + radius) continue;
+    if (!blast || !present(c) || smath.hypot(x - c.x, y - c.y) >= c.radius + radius) continue;
     if (!floodsPoint(c.flood, x, y) && !blastReaches(ctx.map, x, y, z, c.x, c.y, CLOUD_HEART)) continue;
     addCarve(ctx, c, "blast", x, y, x, y, radius === blast.radius ? blast : { radius, refill: blast.refill }, carve.max);
   }
@@ -112,7 +113,7 @@ export function carveOpenAt(c: Readonly<SmokeCloud>, x: number, y: number): numb
 /** Smoke density at (x, y): the cloud's own (smokeExtent) inside its disc and its flood, less what its holes cleared. */
 export function smokeDensityAt(c: Readonly<SmokeCloud>, x: number, y: number): number {
   smokeExtent(c, ext);
-  if (ext.density <= 0 || Math.hypot(x - c.x, y - c.y) > ext.radius || !floodsPoint(c.flood, x, y)) return 0;
+  if (ext.density <= 0 || smath.hypot(x - c.x, y - c.y) > ext.radius || !floodsPoint(c.flood, x, y)) return 0;
   return ext.density * (1 - carveOpenAt(c, x, y));
 }
 
@@ -219,7 +220,7 @@ function segmentDistance(k: Readonly<SmokeCarve>, x: number, y: number): number 
   const wy = k.by - k.ay;
   const l2 = wx * wx + wy * wy;
   const t = l2 > 1e-18 ? Math.min(1, Math.max(0, ((x - k.ax) * wx + (y - k.ay) * wy) / l2)) : 0;
-  return Math.hypot(x - (k.ax + wx * t), y - (k.ay + wy * t));
+  return smath.hypot(x - (k.ax + wx * t), y - (k.ay + wy * t));
 }
 
 /**
@@ -234,7 +235,7 @@ function capsuleSpan(k: Readonly<SmokeCarve>, r: number, ox: number, oy: number,
   discSpan(k.bx, k.by, r, ox, oy, ux, uy);
   const wx = k.bx - k.ax;
   const wy = k.by - k.ay;
-  const l = Math.hypot(wx, wy);
+  const l = smath.hypot(wx, wy);
   if (l > 1e-9) {
     const ex = wx / l;
     const ey = wy / l;

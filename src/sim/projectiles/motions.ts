@@ -18,9 +18,11 @@
  * - **ballistic**, **rocket** — swept flight (sim/projectiles/motion-swept.ts,
  *   flight.ts): gravity and drag, a rocket's motor first.
  */
+import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { DUMMY } from "../dummies";
+import { bodyTop } from "../stance";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } from "./flight";
@@ -74,8 +76,13 @@ const nearIds: number[] = [];
 
 /** Living soldiers and standing dummies, where they stand after this tick's moves: grenades bounce off them. */
 function gatherBodies(ctx: SimContext): void {
-  for (const s of ctx.state.soldiers) if (s.alive) bodyPosts.set(s.id, bodyPost(s.x, s.y, s.radius, "flesh"));
-  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) bodyPosts.set(d.id, bodyPost(d.x, d.y, d.radius, "cloth"));
+  // Each as tall as it stands (its stance's top over its feet; a dummy's body's): above that a grenade meets nothing.
+  // One riding inside a hull is no body of its own (`hidden`: nobody bumps into it): the hull is what a grenade meets.
+  for (const s of ctx.state.soldiers) if (s.alive && !s.hidden) bodyPosts.set(s.id, bodyPost(s.x, s.y, s.radius, s.lift + bodyTop(s), "flesh"));
+  for (const d of ctx.world.all(DUMMY)) {
+    const shape = DUMMY.body?.(d);
+    if (shape) bodyPosts.set(d.id, bodyPost(d.x, d.y, d.radius, shape.z1, "cloth"));
+  }
 }
 
 /**
@@ -98,7 +105,7 @@ const hullPostsOf = (ctx: SimContext, id: number): readonly Post[] | null => {
  */
 function bodiesNear(ctx: SimContext, p: ProjectileEntity, body: BounceBody): readonly Post[] {
   nearBodies.length = 0;
-  const flight = (Math.hypot(p.vx, p.vy, p.vz) + body.gravity * TICK_DT) * TICK_DT;
+  const flight = (smath.hypot3(p.vx, p.vy, p.vz) + body.gravity * TICK_DT) * TICK_DT;
   const ids = ctx.world.near(p.x, p.y, flight + (body.radius + 0.3 + 0.25), LAYER.Body, nearIds);
   for (const id of ids) {
     const post = bodyPosts.get(id);
@@ -143,7 +150,7 @@ const bounce: Motion = {
     stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate);
     gate?.announce(ctx);
     // Through a portal its displacement is a jump: the tick's flight is its speed's.
-    p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : Math.hypot(p.x - x, p.y - y, p.z - z);
+    p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : smath.hypot3(p.x - x, p.y - y, p.z - z);
     const first = contacts[0];
     if (first && def.trigger === "impact" && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
       // It goes off at its first contact (a bottle breaking), a hair off the surface.
@@ -162,7 +169,7 @@ const bounce: Motion = {
     }
     // Tumbling in the air; rolling on the ground spins it by its speed.
     if (p.resting) p.spinRate = 0;
-    else if (p.vz === 0) p.spinRate = Math.hypot(p.vx, p.vy) / body.radius;
+    else if (p.vz === 0) p.spinRate = smath.hypot(p.vx, p.vy) / body.radius;
     p.angle = (p.angle + p.spinRate * TICK_DT) % TAU;
     if (p.resting) ctx.emit("rest", { grenadeId: p.id, kind: p.item, x: p.x, y: p.y, z: p.z });
   },
@@ -176,7 +183,7 @@ const bounce: Motion = {
 };
 
 /** How fast it flies now (m/s): what a tick through a portal counts toward its arming, the jump aside. */
-const speedOf = (p: ProjectileEntity): number => Math.hypot(p.vx, p.vy, p.vz);
+const speedOf = (p: ProjectileEntity): number => smath.hypot3(p.vx, p.vy, p.vz);
 
 // ------------------------------------------------------------------ the registry
 

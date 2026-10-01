@@ -465,6 +465,9 @@ const HANDLERS: Handlers = {
   },
   // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
   mode: silent,
+  // The heist moved on (sim/heist/: its phase, a sighting, the safe, the loot, the cuffs, its end): the HUD shows it;
+  // its sounds — the siren, the lock's clicks — come with the heist's sound track.
+  heist: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.
@@ -712,6 +715,12 @@ const HANDLERS: Handlers = {
     if (!DRONE_SOUNDS.has(e.what)) return;
     out.push(cue("drone", e.x, e.y, { z: e.z, variant: e.what, local: e.pilotId === w.localId || e.by === w.localId }));
   },
+  // appended (Heist's world pieces: sim/noise.ts) — a noise's sound is its maker's: nothing by itself yet.
+  noise: silent,
+  // appended (Heist's world pieces: sim/lamps/) — a switch's click: nothing yet.
+  lamp: silent,
+  // appended (Heist's world pieces: sim/doors/) — a door's swing and latch: nothing yet.
+  door: silent,
 };
 
 /**

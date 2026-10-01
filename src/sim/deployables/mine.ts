@@ -25,6 +25,7 @@
  *   shot, or any mine set off by the blast of another (a chain of them goes off
  *   one after another).
  */
+import * as smath from "../../core/smath";
 import { MINES } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
@@ -63,7 +64,7 @@ function tooClose(ctx: SimContext, _by: Soldier, def: string, at: DeploySpot): s
   const spacing = MINES.get(def).spacing;
   for (const m of ctx.world.all(MINE)) {
     if (m.dead) continue;
-    if (Math.hypot(m.x - at.x, m.y - at.y) < Math.max(spacing, mineDef(m).spacing)) return "too-close";
+    if (smath.hypot(m.x - at.x, m.y - at.y) < Math.max(spacing, mineDef(m).spacing)) return "too-close";
   }
   return null;
 }
@@ -75,8 +76,8 @@ export const mines = (ctx: SimContext): readonly MineEntity[] => ctx.world.all(M
 function placeMine(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): MineEntity {
   const d = MINES.get(def);
   const wall = d.mount === "wall";
-  const nx = wall ? Math.cos(at.angle) : 0;
-  const ny = wall ? Math.sin(at.angle) : 0;
+  const nx = wall ? smath.cos(at.angle) : 0;
+  const ny = wall ? smath.sin(at.angle) : 0;
   return ctx.world.spawn(MINE, {
     x: at.x,
     y: at.y,

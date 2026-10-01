@@ -29,7 +29,7 @@ const KEYS: readonly (keyof StatusMods)[] = ["speed", "accuracy", "turn", "heari
 withTestDefs(DAMAGE_TYPES, { id: "test-cut", armour: true, blood: true, status: { id: "bleeding", perDamage: 0.02, chance: 1 } });
 
 describe("the statuses as data", () => {
-  test("thirteen of them (P3c appended mending, a consumable's heal over time; the taser stunned and numb; the freeze grenade frozen, thawed and chilled), each resolving its damage type", () => {
+  test("fourteen of them (P3c appended mending, a consumable's heal over time; the taser stunned and numb; the freeze grenade frozen, thawed and chilled; Heist laden), each resolving its damage type", () => {
     expect(STATUSES.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([
       "blinded",
       "deafened",
@@ -44,6 +44,7 @@ describe("the statuses as data", () => {
       "frozen",
       "thawed",
       "chilled",
+      "laden",
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

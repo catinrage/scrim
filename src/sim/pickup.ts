@@ -13,6 +13,7 @@
  * one E reaches is the world's rule for everything E acts on
  * (sim/world/interact.ts), `pickUp` what it does to an item.
  */
+import * as smath from "../core/smath";
 import { CATEGORIES, ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { PICKUP, RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
@@ -100,7 +101,7 @@ export function autoPickup(ctx: SimContext, s: Soldier): void {
     if (e?.kind !== PICKUP.id) continue;
     const d = e as PickupEntity;
     if (d.rack >= 0 || d.z > PICKUP_MAX_Z || justDropped(d, s.id) || !roomFor(s, d.item.def)) continue;
-    const dist = Math.hypot(d.x - s.x, d.y - s.y);
+    const dist = smath.hypot(d.x - s.x, d.y - s.y);
     if (dist > bestD || !tilesClear(ctx.map, s.x, s.y, d.x, d.y)) continue;
     best = d;
     bestD = dist;

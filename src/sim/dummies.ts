@@ -10,6 +10,8 @@
 import type { SimContext } from "./context";
 import type { DamageInfo } from "./damage/damage";
 import type { GameMap } from "./game-map";
+// (A standing body's top is a soldier's, whose shape the dummy has: its actor's, sim/stance.ts.)
+import { BODY_TOP } from "./stance";
 import type { HitInfo } from "./state";
 import { MAX_HP, SOLDIER_RADIUS, TICK_DT } from "./types";
 import { LAYER, PHASE, type BodyShape, type Entity, type EntityKindDef } from "./world/entity";
@@ -19,8 +21,6 @@ import type { World } from "./world/world";
 export const DUMMY_DOWN_TIME = 3;
 /** Seconds without a hit after which a dummy is back to full health. */
 export const DUMMY_HEAL_DELAY = 2.5;
-/** A standing body's top (m): a soldier's, whose shape the dummy has. */
-const BODY_TOP = 1.8;
 
 /** A training dummy: the header's angle is its facing (kept as `facing` too). */
 export interface DummyEntity extends Entity {

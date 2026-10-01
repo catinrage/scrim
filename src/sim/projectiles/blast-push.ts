@@ -18,6 +18,7 @@
  * has — corpses, casings, magazines, chips, debris — by the same rule, with
  * the speeds PUSH suggests for them.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { PICKUP } from "../drops";
 import type { HeightQuery } from "../los";
@@ -62,7 +63,7 @@ const GOLDEN_ANGLE = 2.399963229728653;
  * blast it goes the way `seed` picks (deterministic).
  */
 export function blastPush(map: HeightQuery, bx: number, by: number, bz: number, x: number, y: number, z: number, seed = 0, out?: BlastPush): BlastPush | null {
-  const dist = Math.hypot(x - bx, y - by);
+  const dist = smath.hypot(x - bx, y - by);
   if (dist >= PUSH.radius) return null;
   if (!blastReaches(map, bx, by, bz + PUSH.fromZ, x, y, z + PUSH.toZ)) return null;
   const o = out ?? { strength: 0, dx: 0, dy: 0 };
@@ -71,8 +72,8 @@ export function blastPush(map: HeightQuery, bx: number, by: number, bz: number, 
     o.dx = (x - bx) / dist;
     o.dy = (y - by) / dist;
   } else {
-    o.dx = Math.cos(seed * GOLDEN_ANGLE);
-    o.dy = Math.sin(seed * GOLDEN_ANGLE);
+    o.dx = smath.cos(seed * GOLDEN_ANGLE);
+    o.dy = smath.sin(seed * GOLDEN_ANGLE);
   }
   return o;
 }
@@ -98,7 +99,7 @@ export function pushLoose(ctx: SimContext, g: PayloadSource): void {
     d.vy += vel.vy;
     d.vz += vel.vz;
     // It tumbles away, turning one way or the other by which side of it the blast was.
-    d.spin += PUSH.spin * Math.hypot(vel.vx, vel.vy) * (d.id % 2 === 0 ? 1 : -1);
+    d.spin += PUSH.spin * smath.hypot(vel.vx, vel.vy) * (d.id % 2 === 0 ? 1 : -1);
     ctx.emit("push", { grenadeId: g.id, targetKind: "drop", targetId: d.id, x: d.x, y: d.y, z: d.z, ...vel });
   }
   for (const o of ctx.world.all(PROJECTILE)) {

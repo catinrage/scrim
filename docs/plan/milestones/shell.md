@@ -48,6 +48,10 @@
   path as the sandbox panel, and through `SimAction`s once M3.1 lands; later `connect` and `rcon`. No sandbox commands
   in competitive modes (D22).
 - [ ] **SH.6 Pause, results and loading** restyled on the kit: resume, settings, restart, back to the main menu, quit.
+  The loading screen says when it is preparing shaders for the first time (about 50 s once on a cold driver cache,
+  since the renderer guard builds and probes every program before play). Once the main menu is the front door, only
+  the required programs are built before it; the optional ones build while the menu is up, and Start waits for the
+  rest.
 - [ ] **SH.7 Desktop bridge:** quit, window mode (windowed, borderless, fullscreen), through a minimal preload API.
 
 ## Order

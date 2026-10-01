@@ -21,7 +21,6 @@ import { TAU } from "../../core/math";
 import { VEHICLES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import type { Surface } from "../../sim/map-types";
-import { friendly } from "../../sim/teams/teams";
 import { forwardSpeed } from "../../sim/vehicles/drive";
 import { VEHICLE_STATE, type VehicleEntity, type WreckEntity } from "../../sim/vehicles/types";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
@@ -29,6 +28,7 @@ import { WRECK } from "../../sim/vehicles/wreck";
 import { DECAL_KIND } from "../../render/decal-layout";
 import type { CameraView, DecalStamp, ShockView } from "../../render/frame";
 import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
+import { hullSeenByEye } from "../renderers/fog";
 import type { DrawLists, LightInput } from "../frame-builder";
 import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
@@ -127,13 +127,13 @@ export function vehicleFxSystem(): ClientSystem {
     return t;
   };
 
-  /** Does the local player see it (friends' and nobody's always)? */
+  /**
+   * Does the local player see it — is its hull drawn (renderers/fog.ts: friends' and nobody's always, an enemy's while
+   * its middle or any corner of it is in sight)? One rule with its model: a vehicle that shows makes its dust, its
+   * smoke and its tracks; one that does not makes none.
+   */
   function seen(ctx: ClientContext, e: VehicleEntity): boolean {
-    const vis = ctx.visibility;
-    if (!vis.enabled || e.team < 0) return true;
-    const me = ctx.sim.soldier(ctx.localId);
-    if (!me || friendly(ctx.sim.state, me, { id: e.owner, team: e.team })) return true;
-    return vis.canSee(e.x, e.y, 1.2);
+    return hullSeenByEye(ctx, e.owner, e.team, e.x, e.y, e.angle, VEHICLES.get(e.def).hull);
   }
 
   /** A point of `e`'s frame (x forward, y right) in the world, into `p`. */

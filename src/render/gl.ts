@@ -36,8 +36,11 @@ export class Program {
   readonly handle: WebGLProgram;
   private readonly locations = new Map<string, WebGLUniformLocation | null>();
   private pending: { vs: WebGLShader; fs: WebGLShader; vsSrc: string; fsSrc: string } | null;
-  /** When it was handed to the driver and when it was done (performance.now() ms; −1: not yet): the boot report's. */
-  readonly timing = { submittedAt: 0, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0 };
+  /**
+   * When it was handed to the driver and when it was done (performance.now() ms; −1: not yet), and what its link check
+   * and its first draw (render/program-probe.ts) took: the boot report's.
+   */
+  readonly timing = { submittedAt: 0, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, probeMs: 0 };
 
   constructor(
     private readonly gl: GL,

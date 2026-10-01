@@ -6,6 +6,7 @@
  * `lostAfter` s, the link is lost. Pure functions: the drone's step and the client's HUD read them.
  */
 import { smoothstep } from "../../core/math";
+import * as smath from "../../core/smath";
 import type { GameMap } from "../game-map";
 import { COVERED_ROOF_HEIGHT } from "../map-types";
 import { roofOver } from "./sky";
@@ -31,7 +32,7 @@ export interface LinkView {
  * line passes below the top of counts once, and a roof over the pilot's end once more. At most MAX_WALLS.
  */
 export function wallsBetween(map: GameMap, px: number, py: number, pz: number, dx: number, dy: number, dz: number): number {
-  const len = Math.hypot(dx - px, dy - py);
+  const len = smath.hypot(dx - px, dy - py);
   const n = Math.max(1, Math.ceil(len * STEPS_PER_M));
   let walls = 0;
   let inside = false;
@@ -55,8 +56,8 @@ export function wallsBetween(map: GameMap, px: number, py: number, pz: number, d
 /** The link of drone `def` from its pilot's controller (px, py, pz) to itself at (x, y, z), into `out`. */
 export function linkOf(map: GameMap, def: DroneDef, px: number, py: number, pz: number, x: number, y: number, z: number, out: LinkView): LinkView {
   out.walls = wallsBetween(map, px, py, pz, x, y, z);
-  out.reach = def.range * Math.pow(1 - def.wallLoss, out.walls);
-  out.distance = Math.hypot(x - px, y - py, z - pz);
+  out.reach = def.range * smath.pow(1 - def.wallLoss, out.walls);
+  out.distance = smath.hypot3(x - px, y - py, z - pz);
   out.quality = 1 - smoothstep(out.reach * CLEAR_SHARE, out.reach, out.distance);
   return out;
 }

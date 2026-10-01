@@ -194,6 +194,14 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   `reset()` reproduces a fresh sim exactly), `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
   and `Math.random` out of `src/sim/`, and the golden master (`tests/golden/`) holds today's behaviour tick by tick.
   Ids are behaviour too: shot jitter, the bots' sway and a blast push's direction use them.
+- **Determinism across engines (D18):** the sim gives the same bits in JavaScriptCore (Bun: tests, golden master,
+  dedicated server) and V8 (Chrome, the desktop app, Node), so single player, replays and prediction agree with a
+  server. Its maths is `smath` (`src/core/smath.ts`: sin, cos, tan, atan, atan2, asin, acos, exp, log, pow, cbrt ported
+  from fdlibm, `hypot`/`hypot3` as `sqrt(x*x + y*y)`), never the transcendental `Math.*`, `Math.pow` or `**` (a square is
+  `x * x`): those differ between engines in their last bits. Exact, and used as they are: + − × ÷ %, `Math.sqrt`, abs,
+  floor, ceil, round, trunc, sign, min, max, fround, imul. `tests/smath-lint.test.ts` enforces it over every module the
+  sim's results depend on (src/sim, src/maps and what they import, read from the import graph), and
+  `tests/golden/v8.test.ts` runs the golden master under Node: every log byte for byte, the same state hashes.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
   the smoke particles must all use it. A cloud drifts downwind in the state (fix round; since the weather round
   `smokeDrift(rules, time)` in `sim/smoke-clouds.ts`: `SMOKE_WIND_SHARE` 5 % of the one wind, gusts included, ≤
@@ -400,7 +408,8 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   rule to corpses (`PUSH.corpse`) and particles (`PUSH.particle`) on `explode`. Living soldiers: no knockback.
 - **Grenade collisions** (`sim/projectiles/posts.ts`, the bounce motion): props that block movement are upright
   cylinders (`GameMap.posts`: radius `PROP_INFO.block × scale`, top `PROP_INFO.top × scale`, taller than any throw
-  without one); bodies (living soldiers, standing dummies) are gathered as the projectile phase starts, and each
+  without one); bodies (living soldiers, standing dummies: as tall as their stance, and nothing rests on one) are
+  gathered as the projectile phase starts, and each
   grenade meets those one tick's flight can reach (the world's hash). `predictArc(map, launch, body, seconds)` runs the
   same exact physics (props in, soldiers out), so the arc the client draws is the flight.
 - **Projectiles** (`sim/projectiles/`, foundation F4): everything in flight is an entity of the `projectile` kind
@@ -932,10 +941,33 @@ instance a category's key raises), `ext.<track>` (per-track helpers: `world` `st
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
 `audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()` / `radarContacts()` / `radarGlare()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
-its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`, and they and a
-lost GPU context halt the game for good (`Game.halt`: the loop stops, every system is disposed, so the sim, the bots
-and the audio stop behind the overlay). Scenarios can fail
-a run with `fail()` from `tools/scenarios/common.ts`.
+its other fields idle; scenarios drive bots exactly with it). An error thrown by a frame, a shader program the game
+cannot draw without that failed, and a lost GPU context halt the game for good (`Game.halt` / `haltOn`: the loop
+stops, every system is disposed, so the sim, the bots and the audio stop) on the error screen (`#fatal`,
+`ui/fatal-screen.ts`). Scenarios can fail a run with `fail()` from `tools/scenarios/common.ts`.
+
+**The renderer guard** (`render/program-builds.ts`, `program-probe.ts`, `gl-errors.ts`; defects E1–E4, K4). A
+program draws once into a scratch texel as it is built and `getError` is read (once per program, never per frame): a
+link that reported success does not mean the program draws (ANGLE's D3D11 backend compiles a pixel shader for good at
+its first draw). Programs built before the first frame are probed on every backend; one built in play only on FXC's
+backend, where a first draw compiles nothing (elsewhere it is where the driver compiles for good, and would block the
+frame). A program that fails to compile, to link or to draw is a state, `failed`. A **required** one stops the game
+with an error naming the program and the backend: required is everything whose absence would hide gameplay
+information from the player — the composite, the scene, the occlusion rows, both particle batches, the gas, and every
+entity look not listed as cosmetic (`ProgramRegistry.request(…, need, effect)`, `COSMETIC_ENTITY_SHADERS`; of a
+program and its weather-free copy one is enough). An **optional** one — what is cosmetic: bloom, shock and heat haze,
+marks, melted snow, the weather's own programs and variants, frost, the thermal view, a portal's window, roof details,
+shadows, the legacy looks — is skipped, and that is said three times: a line in the console, the boot report, and a
+notice on screen for about 8 s that names the effects that are off in the player's words (`Renderer.skippedEffects`,
+`ui/skipped-notice.ts`). The occlusion rows fail closed: they
+read "everything blocked" (`OCC_BLOCKED`) until their pass has drawn them, so no light passes a wall and the fog hides
+whenever it cannot. Without `KHR_parallel_shader_compile` (ANGLE's Vulkan backend: the desktop app) a build blocks,
+so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play (a
+cold driver cache makes that a load of about 50 s once, then about 7 s); with it the rest is pre-warmed in the
+background after the first frame. Later, when the main menu is the front door, the optional programs will be built
+while the menu is up instead of behind the loading bar (the shell track's). `__scrim.boot` (the boot report)
+lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
+`tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 
@@ -953,6 +985,8 @@ a run with `fail()` from `tools/scenarios/common.ts`.
 | `?mode=tdm` / `?mode=dm` | A game mode (foundation P6b; default the sandbox): Team Deathmatch (the teams score their kills; the player's team and two bots v three: `?bots` overrides) or Deathmatch (everyone on their own, five bots); the panel's Mode group reopens the page in another |
 | `?limit=N` / `?minutes=M` | The mode's score that wins and its time limit (0: none; TDM 25 kills / 10 min, DM 15 / 10 by default) |
 | `?map=<id>` | A map from the registry: `dust-valley` (default), `dust-yard` or `test-yard` |
+| `?gldebug=1` | Debug: `getError` is read after every pass of every frame, and the pass that raised an error is named in the console and the boot report's `glErrors` (off by default: every read waits for the GPU process) |
+| `?glprobe=0` | No first draw of each program as it is built: a link that reports success is trusted. The shot harness's default (on its backend, Mesa over D3D12, each first draw takes seconds; `SHOT_QUERY=glprobe=1 SHOT_LOAD_TIMEOUT=600` probes them all) |
 
 A scenario that needs other options than the harness gave calls `reopen(page, "map=test-yard")` (common.ts): the
 page reloads with them, the shaders build again and the GPU is warmed up before it returns, the harness's own path

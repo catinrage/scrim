@@ -1,39 +1,53 @@
 /**
- * Echo Strike's desktop app: the Electron main process (desktop/build.ts bundles it into the packaged app).
+ * Scrim's desktop app: the Electron main process (desktop/build.ts bundles it into the packaged app).
  *
  * Why: in Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, whose shaders compile through FXC — a cold load
  * takes about a minute to the first frame. On ANGLE's Vulkan backend it takes seconds. So this is Chromium with ANGLE
  * on Vulkan (the discrete GPU), one window (window.ts), and the game:
  *
- *  - by default the bundled build (`bun run build`, packaged in the app) on app://echo-strike/ (bundle.ts): the stable
- *    build, changed only by rebuilding the app, on an origin that never changes, so its settings persist;
+ *  - by default the bundled build (`bun run build`, packaged in the app) on app://scrim/ (bundle.ts): the stable
+ *    build, changed only by rebuilding the app, on an origin that does not change, so its settings persist;
  *  - with `--dev`, the dev server (`bun run dev` in WSL), in a profile of its own (args.ts has every option).
  *
- * The profile (%APPDATA%\Echo Strike) holds the game's settings (localStorage), the window's place
- * (window-state.json), this process's log (main.log) and Chromium's GPU caches.
+ * The profile (%APPDATA%\Scrim; the dev build's: %APPDATA%\Scrim (dev)) holds the game's settings (localStorage), the
+ * window's place (window-state.json), this process's log (main.log) and Chromium's GPU caches.
+ *
+ * The app had another name once (legacy.ts). What a player kept under it comes along the first time this one
+ * starts: the profile folder is moved to its new name before anything opens it (profile-move.ts), and the settings
+ * of the bundled build's old origin are carried to the new one before the game loads (settings-carry.ts).
  */
-import { app, dialog, Menu, protocol } from "electron";
-import { existsSync } from "node:fs";
+import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_HOST, APP_NAME, APP_SCHEME, ICON_FILE, parseArgs, profileDir, startUrl } from "./args";
+import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, profilePlan, startUrl } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler } from "./bundle";
+import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
-import { createGameWindow } from "./window";
+import { moveProfile, NODE_FS } from "./profile-move";
+import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
+import { BACKGROUND, createGameWindow } from "./window";
 
 /** Which build this is: desktop/build.ts writes in the game's commit and the time it was packaged. */
-const BUILD = process.env.ECHO_STRIKE_BUILD ?? "unpackaged";
+const BUILD = process.env.SCRIM_BUILD ?? "unpackaged";
 /** Chromium's GPU program caches, in memory and on disk (6 MB by default): room for every program the game builds. */
 const GPU_CACHE_KB = 256 * 1024;
 
 const opts = parseArgs(process.argv.slice(1));
 const dev = opts.dev !== null;
-const profile = profileDir(opts, app.getPath("appData"), join);
-if (profile) app.setPath("userData", profile);
-const userData = app.getPath("userData");
+// The profile, brought from the folder it had under the app's old name the first time — before anything creates or
+// opens it: the log just below is the first to, Electron the next.
+const plan = profilePlan(opts, app.getPath("appData"), join);
+const moved = plan.legacy ? moveProfile(plan.legacy, plan.dir, NODE_FS) : null;
+const userData = moved?.dir ?? plan.dir;
+// Whether the bundled build's settings are still to be looked for on its old origin (the dev server's origin never
+// changed): asked now, while the profile holds only what earlier runs left in it.
+const carry = dev ? "done" : carryState(userData, existsSync, join);
+app.setPath("userData", userData);
 const log = fileLog(join(userData, "main.log"));
 const url = startUrl(opts);
 log(`start ${APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${url}; profile ${userData}`);
+if (moved?.note) log(moved.note);
 
 // WebGL on ANGLE's Vulkan backend, unless the command line names a backend itself (`--use-angle=d3d11` to compare).
 if (!app.commandLine.hasSwitch("use-angle")) app.commandLine.appendSwitch("use-angle", "vulkan");
@@ -50,34 +64,63 @@ app.disableDomainBlockingFor3DAPIs();
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true } }]);
 app.on("child-process-gone", (_event, d) => log(`${d.type} process gone: ${d.reason} (exit ${d.exitCode})${d.name ? ` ${d.name}` : ""}`));
 
+const message = (err: unknown): string => (err instanceof Error ? (err.stack ?? err.message) : String(err));
+
+/** Write down in the profile that the old origin's settings were looked for: it is done once (settings-carry.ts). */
+function recordCarried(what: string): void {
+  try {
+    writeFileSync(join(userData, CARRIED_FILE), `${new Date().toISOString()} ${what}\n`);
+  } catch (err) {
+    log(`${CARRIED_FILE} not written: ${message(err)}`);
+  }
+}
+
+/** In the game's window, before the game loads: the settings of the bundled build's old origin, carried to this one. */
+async function carrySettings(win: BrowserWindow): Promise<void> {
+  const from = `${APP_SCHEME}://${LEGACY_HOST}`;
+  const page = { load: (to: string) => win.loadURL(to), run: (code: string): Promise<unknown> => win.webContents.executeJavaScript(code) };
+  const { found, written } = await carryOverSettings(page, from, APP_ORIGIN);
+  const what = `${written} of ${found} settings carried over from ${from} to ${APP_ORIGIN}`;
+  recordCarried(what);
+  log(what);
+}
+
 function start(): void {
   Menu.setApplicationMenu(null);
   // The packaged app's own folder (resources\app.asar; Bun's bundle has no runtime __dirname).
-  protocol.handle(APP_SCHEME, bundleHandler(join(app.getAppPath(), "game"), APP_HOST, log));
+  const bundle = bundleHandler(join(app.getAppPath(), "game"), APP_HOST, log);
+  protocol.handle(APP_SCHEME, carry === "due" ? withSettingsPage(BACKGROUND, bundle) : bundle);
+  if (carry === "none") recordCarried("a new profile: no settings to carry over");
   const icon = join(process.resourcesPath, ICON_FILE);
+  // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
+  let carried: Promise<void> = Promise.resolve();
   const win = createGameWindow({
-    title: dev ? `${APP_NAME} (dev)` : APP_NAME,
+    title: dev ? `${APP_NAME}${DEV_SUFFIX}` : APP_NAME,
     icon: existsSync(icon) ? icon : undefined,
     url,
     stateFile: join(userData, "window-state.json"),
     log,
     retry: dev,
     alwaysRender: opts.bootReport !== null,
+    before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
   });
   app.on("second-instance", () => {
     if (win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  if (opts.bootReport) {
+  const reportTo = opts.bootReport;
+  if (reportTo) {
     const info = { build: BUILD, mode: dev ? "dev" : "bundle", url, appReadyMs: Math.round(Date.now() - launchedAt()) };
-    runBootReport(win, opts.bootReport, info, log)
+    // The report asks the game's page: not while other pages pass through the window (an answer lost with its page
+    // would never come). The window logs what went wrong with them.
+    carried
+      .catch(() => undefined)
+      .then(() => runBootReport(win, reportTo, info, log))
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());
   }
 }
-
-const message = (err: unknown): string => (err instanceof Error ? (err.stack ?? err.message) : String(err));
 
 /** Say what went wrong (the log, and a dialog: there is no console) and quit. */
 function fail(what: string): void {

@@ -7,8 +7,10 @@
  *
  * Serves the game on a random port, drives it through a scenario via the
  * debug API (window.__scrim) and writes PNG frames. Browser console errors are
- * echoed and make the run fail (exit code 1), as do a fatal error on the page
- * and a shader build that does not finish (common.ts LOAD_TIMEOUT). The
+ * echoed and make the run fail (exit code 1), as do a fatal error on the page,
+ * a shader build that does not finish (common.ts LOAD_TIMEOUT), a shader
+ * program that failed to build or to draw, and any GL error a frame of the
+ * run raised (common.ts renderProblems; SHOT_QUERY=gldebug=1 names the pass). The
  * scenario starts once the shaders are built and a first frame is drawn
  * (common.ts waitForGame warms the GPU up), so its first screenshot does not
  * wait on the driver.
@@ -17,7 +19,11 @@
  *   SHOT_SCRIPT  "js;; snap name;; js…" for the `custom` scenario
  *   SHOT_LIVE=1  run `custom` against the live loop instead of ?manual
  *   SHOT_W / SHOT_H  viewport (default 1280×720)
- *   SHOT_QUERY   extra URL query (a `map=` in it overrides the scenario's map, tools/scenarios/index.ts pageMapFor)
+ *   SHOT_QUERY   extra URL query (a `map=` in it overrides the scenario's map, tools/scenarios/index.ts pageMapFor;
+ *                `glprobe=1`: every program draws once as it is built and its GL errors are read
+ *                (src/render/program-probe.ts) — off here by default: this backend compiles each program for seconds
+ *                at its first draw; with it, raise SHOT_LOAD_TIMEOUT)
+ *   SHOT_LOAD_TIMEOUT  seconds a page may take to build its shaders (default 180)
  *   SHOT_VIDEO=1 record a real-time video of the run, saved as <outDir>/<scenario>.webm
  *   SHOT_NO_PARALLEL=1  simulate a browser without KHR_parallel_shader_compile
  *   SHOT_GPU=0   force SwiftShader (default: the real GPU when running under WSL with d3d12)
@@ -27,7 +33,7 @@
 import { chromium, type Video } from "playwright-core";
 import index from "../src/index.html";
 import { pageMapFor, SCENARIOS } from "./scenarios";
-import { openGame, PAGE_TIMEOUT } from "./scenarios/common";
+import { openGame, pageQuery, PAGE_TIMEOUT, renderProblems } from "./scenarios/common";
 
 const name = process.argv[2] ?? "basic";
 const outDir = process.argv[3] ?? "/tmp/scrim-shots";
@@ -91,7 +97,7 @@ try {
   page.setDefaultTimeout(PAGE_TIMEOUT);
   // The scenario's own map unless SHOT_QUERY names one (Dust Yard for everything written before Dust Valley).
   const extra = process.env.SHOT_QUERY ?? "";
-  const query = /(^|&)map=/.test(extra) ? extra : [`map=${pageMapFor(name)}`, extra].filter(Boolean).join("&");
+  const query = pageQuery(extra, pageMapFor(name));
   const manual = name !== "live" && !process.env.SHOT_LIVE;
   // The shaders built and the first frame drawn, or the run fails here: never a scenario over black frames.
   const started = await openGame(page, `${server.url}?${manual ? "manual" : "live"}${query ? "&" + query : ""}`).then(
@@ -113,6 +119,11 @@ try {
     const t0 = performance.now();
     await scenario(page, snap);
     console.log(`scenario "${name}" finished in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+    // Failed programs, and the GL errors of any frame of the run (the last page's: reopen checked the ones before).
+    for (const problem of await renderProblems(page)) {
+      errors++;
+      console.log(`[shot] RENDER: ${problem}`);
+    }
   }
 } finally {
   // The video is complete once its page closes; name it after the scenario.
@@ -129,6 +140,6 @@ try {
   server.stop(true);
 }
 if (errors > 0) {
-  console.log(`${errors} error(s) (browser console, page, or the page never started)`);
+  console.log(`${errors} error(s) (browser console, page, failed programs or GL errors, or the page never started)`);
   process.exitCode = 1;
 }

@@ -24,6 +24,7 @@
  * most that many of a kind out (the drone, the ammo box): another takes the
  * oldest's place (`entityEnd` "replaced"); mines have none.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { TILES_ONLY, traceLine } from "../hitscan";
 import { tilesClear } from "../los";
@@ -117,12 +118,12 @@ export function deployBlocked(ctx: SimContext, s: Soldier, action: DeployAction)
 /** The spot its place gives, the open sky aside (null: none — no wall in reach, no clear floor). */
 function spotAhead(ctx: SimContext, s: Soldier, action: DeployAction): DeploySpot | null {
   const map = ctx.map;
-  const dx = Math.cos(s.aim);
-  const dy = Math.sin(s.aim);
+  const dx = smath.cos(s.aim);
+  const dy = smath.sin(s.aim);
   if (action.place === "wall") {
     const hit = traceLine(map, s.x, s.y, WALL_Z, dx, dy, 0, action.reach, TILES_ONLY);
     if (!hit || hit.nz !== 0) return null;
-    return { x: hit.x + hit.nx * OFF_WALL, y: hit.y + hit.ny * OFF_WALL, z: WALL_Z, angle: Math.atan2(hit.ny, hit.nx) };
+    return { x: hit.x + hit.nx * OFF_WALL, y: hit.y + hit.ny * OFF_WALL, z: WALL_Z, angle: smath.atan2(hit.ny, hit.nx) };
   }
   if (action.place === "ahead") return floorAt(ctx, s, dx, dy, action.reach);
   // At its feet, `reach` ahead along its facing; pulled back toward it while that spot is blocked.
@@ -147,7 +148,7 @@ function floorAt(ctx: SimContext, s: Soldier, dx: number, dy: number, d: number)
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   if (!map.inBounds(tx, ty) || map.isSolid(tx, ty) || !tilesClear(map, s.x, s.y, x, y)) return null;
-  for (const o of map.obstacles) if (Math.hypot(x - o.x, y - o.y) < o.r) return null;
+  for (const o of map.obstacles) if (smath.hypot(x - o.x, y - o.y) < o.r) return null;
   return { x, y, z: 0, angle: s.aim };
 }
 

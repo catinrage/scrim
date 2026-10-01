@@ -20,6 +20,7 @@
  * Pure and deterministic (no Math.random, no clock); the client replays the
  * same spring from the `hit` events' `punch` (client/shown-punch.ts).
  */
+import * as smath from "../core/smath";
 import { shotJitter } from "./random";
 
 const deg = (d: number): number => (d * Math.PI) / 180;
@@ -37,7 +38,7 @@ export const PUNCH = {
   /** The spring's angular frequency (1/s): 46 % of a punch left after 0.1 s, 13 % after 0.2 s, 3 % after 0.3 s. */
   omega: 18,
   /** A round crossing the facing by less than this (|sin| of the angle between them: 3°) came from dead ahead or behind. */
-  ahead: Math.sin(deg(3)),
+  ahead: smath.sin(deg(3)),
   /** Below both (rad, rad/s) it is at rest: exactly 0 again. */
   restAngle: 1e-5,
   restRate: 1e-4,
@@ -59,7 +60,7 @@ export interface PunchSpring {
  * the way the punch already goes, else seeded by the soldier and the tick.
  */
 export function punchSide(angle: number, facing: number, current: number, id: number, tick: number): 1 | -1 {
-  const across = Math.sin(angle - facing);
+  const across = smath.sin(angle - facing);
   if (Math.abs(across) >= PUNCH.ahead) return across > 0 ? 1 : -1;
   if (current !== 0) return current > 0 ? 1 : -1;
   return shotJitter(id, tick, PUNCH_SALT) >= 0 ? 1 : -1;
@@ -95,7 +96,7 @@ export function kickPunch(
 export function settlePunch(p: PunchSpring, dt: number): void {
   if (p.punch === 0 && p.punchVel === 0) return;
   const w = PUNCH.omega;
-  const e = Math.exp(-w * dt);
+  const e = smath.exp(-w * dt);
   const k = (p.punchVel + w * p.punch) * dt;
   p.punch = (p.punch + k) * e;
   p.punchVel = (p.punchVel - w * k) * e;
@@ -113,7 +114,7 @@ export function settlePunch(p: PunchSpring, dt: number): void {
 export function addPunch(p: PunchSpring, delta: number, age: number): void {
   const w = PUNCH.omega;
   const t = Math.max(0, age);
-  const e = Math.exp(-w * t);
+  const e = smath.exp(-w * t);
   p.punch += delta * (1 + w * t) * e;
   p.punchVel -= delta * w * w * t * e;
 }

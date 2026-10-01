@@ -1639,7 +1639,7 @@
 875 view 9feaee1a
 876 view eef847dc
 877 step soldierId=16 x=23.7539975406 y=19.5118266802 foot=0 surface=earth speed=4.7 loud=true
-877 view 3090186b
+877 view 167e33ae
 878 view d222de4d
 879 step soldierId=12 x=44.4282322889 y=14.3072688994 foot=1 surface=sand speed=4.6 loud=true
 879 view 2de66027
@@ -2704,7 +2704,7 @@
 1464 view b193e8f9
 1465 view 95f15167
 1466 view 99fc4c98
-1467 view 46335317
+1467 view 64ff711e
 1468 shot soldierId=11 weapon=carbine x=7.04937443919 y=18.4737754778 z=1.2 angle=-0.0476990348642 burst=1 mag=28 tracer=false spread=0.016
 1468 whizz soldierId=14 shooterId=11 x=12.5575371028 y=18.2234113302 distance=0.376124112068
 1468 bullet soldierId=11 weapon=carbine x0=7.04942755882 y0=18.4749129993 x1=63 y1=15.9201957694 z=1.2 tracer=false end=wall
@@ -8379,8 +8379,8 @@
 4249 step soldierId=14 x=58.6789450511 y=10.6095991255 foot=0 surface=earth speed=4.4 loud=true
 4249 view 53b9be0a
 4250 view 9ebc30d7
-4251 view d55f23ca
-4252 view 0c7f5855
+4251 view f740f40b
+4252 view 557f153c
 4253 view 4e07d5fe
 4254 step soldierId=12 x=29.4421952678 y=13.4057270494 foot=1 surface=sand speed=4.6 loud=true
 4254 view 583c6c58
@@ -8759,7 +8759,7 @@
 4417 bullet soldierId=13 weapon=scattergun x0=18.2780167003 y0=16.0035276377 x1=34 y1=9.42664673297 z=1.2 tracer=true end=wall
 4417 impact soldierId=13 weapon=scattergun x=34 y=9.42664673297 z=1.2 nx=-1 ny=0 nz=0 surface=stone ricochet=false
 4417 bullet soldierId=13 weapon=scattergun x0=18.2815439165 y0=16.0121644476 x1=22.3813344592 y1=14.378268782 z=1.2 tracer=true end=wall
-4417 impact soldierId=13 weapon=scattergun x=22.3813344592 y=14.378268782 z=1.2 nx=-0.698032592866 ny=-0.716065988089 nz=0 surface=wood ricochet=false
+4417 impact soldierId=13 weapon=scattergun x=22.3813344592 y=14.378268782 z=1.2 nx=-0.698032592865 ny=-0.716065988089 nz=0 surface=wood ricochet=false
 4417 bullet soldierId=13 weapon=scattergun x0=18.2838466698 y0=16.0180403466 x1=22.3355425404 y1=14.4569448729 z=1.2 tracer=true end=wall
 4417 impact soldierId=13 weapon=scattergun x=22.3355425404 y=14.4569448729 z=1.2 nx=-0.967396821387 ny=-0.253265453567 nz=0 surface=wood ricochet=false
 4417 bullet soldierId=13 weapon=scattergun x0=18.2855100765 y0=16.0224129235 x1=22.3300352555 y1=14.5034620289 z=1.2 tracer=true end=wall
@@ -8796,7 +8796,7 @@
 4429 view b95e7ff3
 4430 view e1c0a660
 4431 view 03980574
-4432 view fd787722
+4432 view e448fa4f
 4433 view 914710c9
 4434 view eaea64b1
 4435 step soldierId=11 x=8.1860759932 y=21.6496055819 foot=0 surface=sand speed=4.7 loud=true

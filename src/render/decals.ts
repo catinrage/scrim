@@ -96,7 +96,7 @@ export class DecalMap {
     this.vao = this.createVao();
     this.faces = new FaceDecals(gl, programs);
     this.clear();
-    this.build = programs.request("decals", DECAL_VS, DECAL_FS, () => {});
+    this.build = programs.request("decals", DECAL_VS, DECAL_FS, () => {}, "boot", "optional", "marks on the ground");
   }
 
   /** Size the map for a level (clears it). */

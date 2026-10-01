@@ -20,8 +20,10 @@
  * - it wears a status that glows (`StatusDef.glows`: burning);
  * - it stands in an area's light (`AreaDef.light` × its strength: a flare, a
  *   fire), a line from it reaching its eyes;
- * - it stands in a lamp's pool (a map prop with a light: PROP_INFO.light's
- *   radius × DARK_SIGHT.lamp; a floodlight inside its cone), a line reaching;
+ * - it stands in the pool of a lamp that burns (a map prop with a light:
+ *   PROP_INFO.light's radius × DARK_SIGHT.lamp; a floodlight inside its cone;
+ *   `state.lamps`, sim/lamps/lamps.ts: one switched off or cut lights nobody),
+ *   a line reaching;
  * - it stands in another living soldier's flashlight beam (DARK_SIGHT.beam:
  *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye.
  * Explosions are not counted (a moment's light); nor are the mounts' guns.
@@ -31,15 +33,15 @@
  * nothing but `lit` written.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import { AREA } from "./areas/area";
 import type { AreaEntity } from "./areas/types";
 import { AREAS, ITEMS, STATUSES } from "./content";
 import type { SimContext } from "./context";
-import type { GameMap } from "./game-map";
 import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
+import { FLOOD_HEAD, lampLit, mapLamps } from "./lamps/lamps";
 import { clearLine, lineOfSight } from "./los";
-import { PROP_INFO, STREET_ARM } from "./map-types";
 import { eyeHeight } from "./stance";
 import type { SimRules, Soldier } from "./state";
 import { LAYER } from "./world/entity";
@@ -54,9 +56,9 @@ export const DARK_SIGHT = {
   /** A lamp shows a soldier within this share of its light's radius (the bright pool; its edge is too dim). */
   lamp: 0.75,
   /** A floodlight's cone: the cosine of its half-angle (client/systems/map-lights.ts FLOOD_OUTER, 125° across). */
-  floodCos: Math.cos((62.5 * Math.PI) / 180),
-  /** A floodlight's head: this far (m) out from its pole along its aim (client/systems/map-lights.ts). */
-  floodHead: 0.35,
+  floodCos: smath.cos((62.5 * Math.PI) / 180),
+  /** A floodlight's head: this far (m) out from its pole along its aim (client/systems/map-lights.ts; sim/lamps/lamps.ts). */
+  floodHead: FLOOD_HEAD,
   /** A flashlight's beam: its reach (m) and half-angle (rad) — client/rig/draw.ts FLASHLIGHT's radius and outer cone. */
   beam: { range: 14, half: 0.42 },
   /** Height (m) an area's light is judged from: a flare or a fire burning on the ground. */
@@ -103,7 +105,7 @@ export function stepLight(ctx: SimContext): void {
  * `reach`: how far any area's light goes (areaLightReach).
  */
 export function litNow(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach()): boolean {
-  return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx.map, s) || inBeam(ctx, s);
+  return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s);
 }
 
 /** The farthest any area's light reaches (m; 0: no area lights anything). */
@@ -144,51 +146,18 @@ function inAreaLight(ctx: SimContext, s: Readonly<Soldier>, reach: number): bool
   return false;
 }
 
-/** A lamp on the map: where its light hangs, how far its pool shows a soldier, and a floodlight's aim (cone). */
-interface Lamp {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly reach: number;
-  readonly cone: { readonly x: number; readonly y: number } | null;
-}
-
-/** Each map's lamps, found once (the props never move). */
-const LAMPS = new WeakMap<GameMap, readonly Lamp[]>();
-
-function lampsOf(map: GameMap): readonly Lamp[] {
-  let list = LAMPS.get(map);
-  if (list) return list;
-  const out: Lamp[] = [];
-  for (const p of map.data.props) {
-    const light = PROP_INFO[p.kind].light;
-    if (!light) continue;
-    const street = p.kind === "streetlight";
-    const flood = p.kind === "floodlight";
-    // Where the light hangs: a street lamp at its arm's end, a floodlight's head out from its pole (whose stem would
-    // stop every line from the pole's centre) — as client/systems/map-lights.ts places them.
-    const arm = street ? STREET_ARM * p.scale : flood ? DARK_SIGHT.floodHead : 0;
-    out.push({
-      x: p.x + Math.cos(p.rot) * arm,
-      y: p.y + Math.sin(p.rot) * arm,
-      z: light.height * (street ? p.scale : 1),
-      reach: light.radius * Math.max(p.scale, 0.8) * DARK_SIGHT.lamp,
-      cone: flood ? { x: Math.cos(p.rot), y: Math.sin(p.rot) } : null,
-    });
-  }
-  list = out;
-  LAMPS.set(map, list);
-  return list;
-}
-
-function inLampLight(map: GameMap, s: Readonly<Soldier>): boolean {
-  for (const l of lampsOf(map)) {
+/** In the pool of a lamp that burns (sim/lamps/lamps.ts: its switch on, its power not cut), a line from it reaching its eyes. */
+function inLampLight(ctx: SimContext, s: Readonly<Soldier>): boolean {
+  const lamps = mapLamps(ctx.map);
+  for (let i = 0; i < lamps.length; i++) {
+    const l = lamps[i]!;
     const dx = s.x - l.x;
     const dy = s.y - l.y;
     const d2 = dx * dx + dy * dy;
-    if (d2 > l.reach * l.reach) continue;
+    const reach = l.radius * DARK_SIGHT.lamp;
+    if (d2 > reach * reach || !lampLit(ctx.state, i)) continue;
     if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < DARK_SIGHT.floodCos) continue;
-    if (clearLine(map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s))) return true;
+    if (clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s))) return true;
   }
   return false;
 }
@@ -202,7 +171,7 @@ function inBeam(ctx: SimContext, s: Readonly<Soldier>): boolean {
     const dy = s.y - o.y;
     const d2 = dx * dx + dy * dy;
     if (d2 > range * range) continue;
-    if (d2 > 1e-6 && Math.abs(angleDiff(o.aim, Math.atan2(dy, dx))) > half) continue;
+    if (d2 > 1e-6 && Math.abs(angleDiff(o.aim, smath.atan2(dy, dx))) > half) continue;
     if (lineOfSight(ctx.map, ctx.world.sightBlockers(), o.x, o.y, s.x, s.y, eyeHeight(o), eyeHeight(s))) return true;
   }
   return false;

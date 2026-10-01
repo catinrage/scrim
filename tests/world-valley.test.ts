@@ -114,7 +114,11 @@ describe("Dust Valley", () => {
 
   test("placements: every coming kind is there, each on open floor of its own, the tall ones under open sky", () => {
     const kinds = new Set(data.entities.map((e) => e.kind));
-    for (const k of Object.keys(PLACEMENT_KINDS)) expect({ kind: k, placed: kinds.has(k) }).toEqual({ kind: k, placed: true });
+    // Every kind of the open field: vehicles, emplacements, the drone station, items. A building's fixtures (doors,
+    // switches: category "fixture") are for the maps that have such buildings, not for the valley.
+    const field = (Object.keys(PLACEMENT_KINDS) as PlacementKind[]).filter((k) => PLACEMENT_KINDS[k].category !== "fixture");
+    expect(field.length).toBeGreaterThanOrEqual(8);
+    for (const k of field) expect({ kind: k, placed: kinds.has(k) }).toEqual({ kind: k, placed: true });
     const bad: string[] = [];
     for (const e of data.entities) {
       const def = PLACEMENT_KINDS[e.kind as PlacementKind];

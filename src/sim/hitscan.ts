@@ -19,6 +19,7 @@
  * front of what stopped it. Pure functions: the weapon code turns results
  * into events.
  */
+import * as smath from "../core/smath";
 import type { BodyKind } from "./events";
 import type { Surface } from "./map-types";
 import { AIM_HEIGHT } from "./types";
@@ -323,7 +324,7 @@ function postLine(stems: readonly LinePost[], x0: number, y0: number, z0: number
     if (t >= bestT) continue;
     const x = x0 + dx * t;
     const y = y0 + dy * t;
-    const out = Math.hypot(x - p.x, y - p.y);
+    const out = smath.hypot(x - p.x, y - p.y);
     const nx = nz ? 0 : out > 1e-12 ? (x - p.x) / out : -dx;
     const ny = nz ? 0 : out > 1e-12 ? (y - p.y) / out : -dy;
     best = { t, x, y, tx: Math.floor(x), ty: Math.floor(y), nx, ny, z: nz ? p.top : zIn, nz, post: p };
@@ -362,8 +363,8 @@ function traceTileLine(map: HeightQuery, x0: number, y0: number, z0: number, dx:
  * at `range`.
  */
 export function traceRay(map: HeightQuery, targets: readonly Target[], x0: number, y0: number, angle: number, range: number, z = AIM_HEIGHT): RayResult {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
+  const dx = smath.cos(angle);
+  const dy = smath.sin(angle);
   const wall = traceLine(map, x0, y0, z, dx, dy, 0, range);
   let best = wall ? wall.t : range;
   let target: Target | null = null;
@@ -386,15 +387,15 @@ export function traceRay(map: HeightQuery, targets: readonly Target[], x0: numbe
  * passed within `radius` of their centre, with the closest point.
  */
 export function nearMisses(targets: readonly Target[], x0: number, y0: number, angle: number, length: number, radius: number): NearMiss[] {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
+  const dx = smath.cos(angle);
+  const dy = smath.sin(angle);
   const out: NearMiss[] = [];
   for (const b of targets) {
     const along = (b.x - x0) * dx + (b.y - y0) * dy;
     if (along <= 0 || along >= length) continue;
     const px = x0 + dx * along;
     const py = y0 + dy * along;
-    const distance = Math.hypot(b.x - px, b.y - py);
+    const distance = smath.hypot(b.x - px, b.y - py);
     if (distance < radius) out.push({ id: b.id, x: px, y: py, distance });
   }
   return out;

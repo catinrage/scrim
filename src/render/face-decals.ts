@@ -87,7 +87,7 @@ export class FaceDecals {
     this.buffer = gl.createBuffer()!;
     this.vao = this.createVao();
     this.clearAtlas();
-    this.build = programs.request("faceDecals", FACE_STAMP_VS, FACE_STAMP_FS, () => {});
+    this.build = programs.request("faceDecals", FACE_STAMP_VS, FACE_STAMP_FS, () => {}, "boot", "optional", "marks on walls");
   }
 
   /** The scene's lookup texture (a texel per tile). */

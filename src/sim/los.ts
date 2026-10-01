@@ -33,6 +33,7 @@
  * sim/areas/flood.ts): only the dense stretches of the line count toward
  * that depth.
  */
+import * as smath from "../core/smath";
 import { SMOKE_AREA } from "./content/areas";
 import { TILES_ONLY, traceLine, type HeightQuery, type LinePost } from "./hitscan";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
@@ -55,7 +56,7 @@ export function tilesClear(map: HeightQuery, ax: number, ay: number, bx: number,
 
 /** Length (m) of the segment a–b inside a cloud of the given radius (its current one by default). */
 export function smokeChord(c: Readonly<SmokeCloud>, ax: number, ay: number, bx: number, by: number, radius = smokeExtent(c).radius): number {
-  const len = Math.hypot(bx - ax, by - ay);
+  const len = smath.hypot(bx - ax, by - ay);
   if (radius <= 0 || len < 1e-12) return 0;
   const ux = (bx - ax) / len;
   const uy = (by - ay) / len;
@@ -82,7 +83,7 @@ export function smokeClear(smokes: readonly SmokeCloud[], ax: number, ay: number
 
 /** Metres of the segment a–b in dense smoke of this cloud, its carved holes left out (0 for a thin cloud). */
 export function denseLength(c: Readonly<SmokeCloud>, ax: number, ay: number, bx: number, by: number): number {
-  const len = Math.hypot(bx - ax, by - ay);
+  const len = smath.hypot(bx - ax, by - ay);
   if (len < 1e-12) return 0;
   const n = denseSpans(c, ax, ay, (bx - ax) / len, (by - ay) / len, len);
   let sum = 0;
@@ -153,7 +154,7 @@ export function clearLine(
   bz: number,
   stems: readonly LinePost[] = map.stems ?? TILES_ONLY,
 ): boolean {
-  const len = Math.hypot(bx - ax, by - ay);
+  const len = smath.hypot(bx - ax, by - ay);
   if (len < 1e-9) {
     const tx = Math.floor(ax);
     const ty = Math.floor(ay);

@@ -3,6 +3,7 @@
  * — a vehicle's hull, a wreck. Soldiers walk round them (Sim.bodiesNear hands them to the move), hulls collide with
  * them (sim/vehicles/collide.ts), a soldier gets out of a hull only where there is room (`roomAt`).
  */
+import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
 import type { SimContext } from "../context";
 import { SOLDIER_RADIUS } from "../types";
@@ -59,10 +60,10 @@ export function roomAt(ctx: SimContext, x: number, y: number, r = SOLDIER_RADIUS
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.min(tx + 1, Math.max(tx, x));
       const cy = Math.min(ty + 1, Math.max(ty, y));
-      if (Math.hypot(x - cx, y - cy) < r) return false;
+      if (smath.hypot(x - cx, y - cy) < r) return false;
     }
   }
-  for (const o of map.obstacles) if (Math.hypot(x - o.x, y - o.y) < o.r + r) return false;
+  for (const o of map.obstacles) if (smath.hypot(x - o.x, y - o.y) < o.r + r) return false;
   for (const id of ctx.world.near(x, y, r, LAYER.Blocker, ids)) {
     if (id === skip) continue;
     const e = ctx.world.get(id);

@@ -34,7 +34,7 @@ describe("ENTITY_RENDERERS", () => {
     const kinds = ENTITY_RENDERERS.map((make) => make().kind);
     expect(new Set(kinds).size).toBe(kinds.length);
     for (const k of kinds) expect(Object.keys(entityKinds())).toContain(k);
-    expect(kinds).toEqual(["dummy", "pickup", "projectile", "mine", "emplacement", "supply", "portal", "drone", "drone-station", "vehicle", "wreck"]);
+    expect(kinds).toEqual(["dummy", "pickup", "projectile", "mine", "emplacement", "supply", "portal", "drone", "drone-station", "vehicle", "wreck", "loot", "safe"]);
   });
 });
 

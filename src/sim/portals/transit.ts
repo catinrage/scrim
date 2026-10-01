@@ -16,6 +16,7 @@
  * ±1, so the arithmetic here is exact and deterministic; the linked pairs are
  * derived from `state.entities`, never stored.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
 import type { World } from "../world/world";
@@ -77,7 +78,7 @@ export const pointY = (p: Readonly<PortalEntity>, u: number, w: number): number 
 
 /** The turn (rad, −π..π) a heading takes through link `l`: into `from` becomes out of `to`. */
 export function turnOf(l: Link): number {
-  let t = Math.atan2(l.to.ny, l.to.nx) - Math.atan2(l.from.ny, l.from.nx) + Math.PI;
+  let t = smath.atan2(l.to.ny, l.to.nx) - smath.atan2(l.from.ny, l.from.nx) + Math.PI;
   while (t > Math.PI) t -= 2 * Math.PI;
   while (t <= -Math.PI) t += 2 * Math.PI;
   return t;
@@ -185,7 +186,7 @@ export function soldierThrough(ctx: SimContext, s: Soldier, vx: number, vy: numb
 }
 
 /** An angle into −π..π. */
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (a: number): number => smath.atan2(smath.sin(a), smath.cos(a));
 
 /** What moves through a gate: a point and its velocity in plan (its height is kept). */
 export interface MovingBody {

@@ -19,6 +19,7 @@
  * spawning, respawn, scoring and win conditions, and its own state
  * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
+import * as smath from "../core/smath";
 import { heftAim } from "./melee/heft";
 import { Emitter } from "../core/events";
 import { hearEvent } from "./bot-senses";
@@ -37,6 +38,7 @@ import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
+import { resetLamps } from "./lamps/lamps";
 import type { MapData } from "./map-types";
 import { stepDead } from "./respawn";
 import { endGuardOn, guardAtSpawn, wearGuard } from "./spawn-guard";
@@ -46,8 +48,6 @@ import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { closePortalsOf } from "./portals/portal";
 import { clearMinesOf } from "./deployables/mine";
 import { releaseSeat, stepSeated } from "./seats/control";
-import { EMPLACEMENT } from "./seats/emplacement";
-import { DRONE_STATION } from "./drone/station";
 import { kindOf } from "./world/kinds";
 import { leaveSeat } from "./seats/seats";
 import { soldierThrough } from "./portals/transit";
@@ -398,7 +398,7 @@ export class Sim implements SimContext {
     // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
     soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
-      const speed = Math.hypot(s.vx, s.vy);
+      const speed = smath.hypot(s.vx, s.vy);
       this.emit("step", {
         soldierId: s.id,
         x: s.x,
@@ -437,8 +437,10 @@ export class Sim implements SimContext {
     carryItems(this, s, null, false);
   }
 
-  /** The map's dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
+  /** The map's lamps, dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
   private populate(): void {
+    // Every lamp of the map lit (sim/lamps/lamps.ts), before what the map places: a switch reads them.
+    resetLamps(this);
     createDummies(this.world, this.map);
     createRacks(this);
     spawnPlacements(this);
@@ -474,8 +476,9 @@ export class Sim implements SimContext {
       if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) this.circle(out, d.x, d.y, (d as DummyEntity).radius);
     }
     // What stands on the floor to walk round (its kind's `footprint`): the guns on their tripods and the mortars' tubes
-    // (sim/seats/emplacement.ts), the drone stations' tables (sim/drone/station.ts), where the map has any.
-    if (this.world.all(EMPLACEMENT).length > 0 || this.world.all(DRONE_STATION).length > 0) {
+    // (sim/seats/emplacement.ts), the drone stations' tables (sim/drone/station.ts), a safe (sim/heist/safe.ts), where
+    // the map has any.
+    if (this.world.hasFootprints()) {
       for (const id of this.world.near(s.x, s.y, MOVE_REACH, LAYER.Interact, this.nearIds)) {
         const e = this.world.get(id);
         const f = e ? kindOf(e).footprint?.(e) : null;

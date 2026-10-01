@@ -24,10 +24,13 @@
  *   send a bot that is not fighting to search there; a deafened bot's ranges
  *   shrink by its hearing mod (sim/damage/status.ts), and its difficulty's
  *   `hearing` scales them (sim/bot-difficulty.ts). A blow from an
- *   enemy it did not see sends it toward where the blow came from. Hearing
- *   only ever sends a bot to look: it fires at what it sees.
+ *   enemy it did not see sends it toward where the blow came from. A noise
+ *   something made (`noise`, sim/noise.ts: a noise maker, a door, a switch)
+ *   is heard within its own reach. Hearing only ever sends a bot to look: it
+ *   fires at what it sees.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import { BLIND, sightScale } from "./bot-blind";
 import { difficultyOf } from "./bot-difficulty";
 import { ITEMS } from "./content";
@@ -89,8 +92,8 @@ export interface BotView {
  */
 export function botView(s: Readonly<Soldier>, rules: Readonly<SimRules>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
   const lean = Math.min(SENSES.lookAhead * Math.max(0, s.aimDist), SENSES.lookAheadMax);
-  out.x = s.x + Math.cos(s.aim) * lean;
-  out.y = s.y + Math.sin(s.aim) * lean;
+  out.x = s.x + smath.cos(s.aim) * lean;
+  out.y = s.y + smath.sin(s.aim) * lean;
   out.halfWidth = rules.botViewHalfWidth;
   out.halfHeight = rules.botViewHalfHeight;
   return out;
@@ -118,11 +121,11 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (!o.alive || guarded(o) || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
-    const d = Math.hypot(dx, dy);
+    const d = smath.hypot(dx, dy);
     if (d > SENSES.sightRange || !withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
-    if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
     // Smoke hides nothing from eyes that see heat (thermal goggles: sim/thermal-sight.ts).
     if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
@@ -159,9 +162,9 @@ function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: num
     const dx = spotX(l.from) - s.x;
     const dy = spotY(l.from) - s.y;
     if (!withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
-    if (o.id !== current && Math.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    if (o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     apparent(l, o.x, o.y, seen);
-    const d = Math.hypot(seen.x - s.x, seen.y - s.y);
+    const d = smath.hypot(seen.x - s.x, seen.y - s.y);
     if (d >= bestD) continue;
     best = o;
     bestD = d;
@@ -206,6 +209,11 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     case "beam":
       if (e.hop === 0 && ctx.state.tick % HEARD_EVERY === 0) noise(ctx, e.soldierId, e.x0, e.y0, beamHeard(e.item));
       return;
+    // appended (Heist's world pieces: sim/noise.ts) A noise something made — a noise maker landing, a door, a switch:
+    // heard within its own reach. A place to go and look at, like every sound: never a sighting.
+    case "noise":
+      noise(ctx, e.by, e.x, e.y, e.reach, true);
+      return;
   }
 }
 
@@ -226,15 +234,18 @@ function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
   b.flashY = e.fromY;
 }
 
-/** Bots hostile to the source (sim/teams/teams.ts) within `range` who are not fighting go to look. */
-function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number): void {
+/**
+ * Bots hostile to the source (sim/teams/teams.ts) within `range` who are not fighting go to look. `anyone`: a sound
+ * put down to nobody (`sourceId` -1: a `noise` the world made) is everyone's to hear.
+ */
+function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number, anyone = false): void {
   const st = ctx.state;
   const src = st.soldiers.find((o) => o.id === sourceId);
-  if (!src) return;
+  if (!src && !(anyone && sourceId < 0)) return;
   for (const b of st.soldiers) {
-    if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
+    if (!b.bot || !b.alive || (src !== undefined && !hostile(st, b, src)) || b.bot.mode === "engage") continue;
     // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
-    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
+    if (smath.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
   }
 }
 
@@ -254,5 +265,5 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   const attacker = st.soldiers.find((o) => o.id === e.attackerId);
   if (!attacker || !hostile(st, b, attacker)) return;
   const back = e.distance ?? SENSES.hitGuess;
-  investigate(b.bot, e.x - Math.cos(e.angle) * back, e.y - Math.sin(e.angle) * back);
+  investigate(b.bot, e.x - smath.cos(e.angle) * back, e.y - smath.sin(e.angle) * back);
 }

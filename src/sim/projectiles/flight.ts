@@ -13,6 +13,7 @@
  * `incoming` announcement's when and where, and the arc a launcher's aim
  * would draw. Pure but for the world's bodies; deterministic.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import type { Surface } from "../map-types";
 import { TICK_DT } from "../types";
@@ -88,7 +89,7 @@ export function integrateBallistic(def: ProjectileDef, b: FlightBody, _t0: numbe
 /** Gravity `g` and linear drag `k` over `dt` s, solved exactly (the rocket motion flies with a share of gravity held off). */
 export function fall(b: FlightBody, dt: number, k: number, g: number): void {
   if (k > 0) {
-    const e = Math.exp(-k * dt);
+    const e = smath.exp(-k * dt);
     const f = (1 - e) / k;
     // Terminal speed of the fall.
     const vt = g / k;
@@ -151,7 +152,7 @@ export function sweptTick(
     const struckBody = ctx !== null && def.hitsBodies && bodiesAlong(ctx, start.x, start.y, start.z, b.x, b.y, b.z, def.radius, body) && body.f < f;
     if (struckBody) f = body.f;
     if (f > 1) {
-      b.travelled += Math.hypot(b.x - start.x, b.y - start.y, b.z - start.z);
+      b.travelled += smath.hypot3(b.x - start.x, b.y - start.y, b.z - start.z);
       return false;
     }
     // Back to where it struck, with its velocity then.
@@ -161,7 +162,7 @@ export function sweptTick(
     b.vx = start.vx + (b.vx - start.vx) * f;
     b.vy = start.vy + (b.vy - start.vy) * f;
     b.vz = start.vz + (b.vz - start.vz) * f;
-    b.travelled += Math.hypot(b.x - start.x, b.y - start.y, b.z - start.z);
+    b.travelled += smath.hypot3(b.x - start.x, b.y - start.y, b.z - start.z);
     const nx = struckBody ? body.nx : hit.nx;
     const ny = struckBody ? body.ny : hit.ny;
     const nz = struckBody ? body.nz : hit.nz;
@@ -170,9 +171,9 @@ export function sweptTick(
     // A wall's face inside a linked portal's opening: it flies on out of the other end (sim/portals/transit.ts).
     if (gate !== null && !struckBody && hit.what === "wall" && nz === 0 && gate.pass(b, b.x, b.y, b.z, nx, ny, def.radius)) continue;
     const vn = b.vx * nx + b.vy * ny + b.vz * nz;
-    const speed = Math.hypot(b.vx, b.vy, b.vz);
+    const speed = smath.hypot3(b.vx, b.vy, b.vz);
     const skip = def.skip;
-    if (!struckBody && skip && b.bounces < skip.count && vn < 0 && -vn < speed * Math.sin(skip.angle)) {
+    if (!struckBody && skip && b.bounces < skip.count && vn < 0 && -vn < speed * smath.sin(skip.angle)) {
       // A shallow strike: it skips off, keeping `keep` of its speed, and flies on.
       skips?.push({ x: b.x, y: b.y, z: b.z, nx, ny, nz, surface: hit.surface, speed: -vn });
       b.vx = (b.vx - 2 * vn * nx) * skip.keep;

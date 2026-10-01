@@ -13,8 +13,11 @@ import { Game } from "./client/game";
 import { registerPerfDebug } from "./client/perf-debug";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
+import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
+import { fatalView, showFatalScreen } from "./ui/fatal-screen";
+import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 import { prepareShell } from "./ui/shell/open";
@@ -27,12 +30,14 @@ declare global {
   }
 }
 
-function showFatal(message: string): void {
-  const el = document.getElementById("fatal");
-  if (el) {
-    el.textContent = message;
-    el.hidden = false;
-  }
+/** What the page stopped on (the first: the error screen keeps it), null while it runs. */
+let fatalMessage: string | null = null;
+
+/** The error screen (ui/fatal-screen.ts), over everything: `message`, and `cause`, the error the page stopped on. */
+function showFatal(message: string, cause?: unknown): void {
+  if (fatalMessage !== null) return;
+  fatalMessage = message;
+  showFatalScreen(document.getElementById("fatal"), fatalView(message, cause));
   document.getElementById("loading")?.setAttribute("hidden", "");
   console.error(message);
 }
@@ -51,13 +56,33 @@ async function boot(): Promise<void> {
   const bootMode = params.get("boot");
   const bootReport = bootMode === "1" || bootMode === "serial";
   let renderer: Renderer | null = null;
+  // An optional program that failed is skipped, and the player told once which effects are off (ui/skipped-notice.ts):
+  // as the game starts, and again if one built later in the background fails.
+  let announceSkipped: () => void = () => {};
+  // (Reading the report reads the GL errors raised since the last read: Renderer.glErrors.)
   const report = (): BootReport =>
     BOOT.report(
       renderer
-        ? { gl: renderer.glInfo(), programs: renderer.programTimings(), compiling: renderer.compiling(), gpu: renderer.gpuMemory.snapshot(), heapBytes: heapBytes() }
-        : { heapBytes: heapBytes() },
+        ? {
+            gl: renderer.glInfo(),
+            programs: renderer.programTimings(),
+            compiling: renderer.compiling(),
+            gpu: renderer.gpuMemory.snapshot(),
+            heapBytes: heapBytes(),
+            failures: renderer.programFailures(),
+            glErrors: renderer.glErrors(),
+            probed: renderer.probed,
+            fatal: fatalMessage,
+          }
+        : { heapBytes: heapBytes(), fatal: fatalMessage },
     );
   const overlay = bootReport ? showBootOverlay(report) : null;
+  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built — or
+  // as the page stops on its error screen, whenever that is; `&bootreload=first-frame|all`: then the page reloads
+  // itself once and reports again (the shader cache warm).
+  const bootPost = params.get("bootpost");
+  const bootReload = params.get("bootreload");
+  if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   const loading = new LoadingScreen(document.getElementById("loading"));
   loading.show("Starting the graphics…", 0.02);
   await nextFrame();
@@ -65,9 +90,16 @@ async function boot(): Promise<void> {
     // `?fxc=1` / `?fxc=0` (debug): FXC's program set or every other backend's, whatever the GPU (render/backend.ts).
     const fxc = params.get("fxc");
     const programSet = fxc === "1" ? { fxc: true } : fxc === "0" ? { fxc: false } : {};
-    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), ...programSet }));
+    // `?gldebug=1` (debug): the GL errors read after every pass, the pass that raised one named in the console and the
+    // boot report (render/gl-errors.ts). `?glprobe=0`: no first draw of each program as it is built
+    // (render/program-probe.ts): a link that reports success is trusted, as before (the shot harness's default).
+    const guard = { glDebug: params.get("gldebug") === "1", probe: params.get("glprobe") !== "0" };
+    renderer = BOOT.run(
+      "renderer",
+      () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
+    );
   } catch (err) {
-    showFatal(err instanceof Error ? err.message : String(err));
+    showFatal(err instanceof Error ? err.message : String(err), err);
     return;
   }
   const r = renderer;
@@ -93,6 +125,12 @@ async function boot(): Promise<void> {
   const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual }));
   const shell = menu?.open(game) ?? null;
   let loaded = false;
+  // (In the HUD's layer, which the game's UI has just built.)
+  const ui = document.getElementById("ui");
+  const notice = ui ? new SkippedNotice(ui) : null;
+  announceSkipped = () => {
+    if (loaded) notice?.show(r.skippedEffects());
+  };
   game.onFatal = showFatal;
   game.onReady = () => {
     loaded = true;
@@ -102,6 +140,7 @@ async function boot(): Promise<void> {
     overlay?.refresh();
     loading.hide();
     shell?.enter();
+    announceSkipped();
   };
   // The shaders' progress on the loading screen, until the first frame is drawn.
   const track = (): void => {
@@ -112,19 +151,16 @@ async function boot(): Promise<void> {
   };
   track();
   window.__scrim = createDebugApi(game, report);
-  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built;
-  // `&bootreload=first-frame|all`: then the page reloads itself once and reports again (the shader cache warm).
-  const bootPost = params.get("bootpost");
-  const bootReload = params.get("bootreload");
-  if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   // `&bootshot=<frames>` (dev): the picture that many frames after the page plays, to the dev server too.
   const bootShot = Number(params.get("bootshot") ?? 0);
   if (bootPost && bootShot > 0) postBootShot(r, bootPost, bootShot);
   registerPerfDebug(game, r);
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
-    // No restore path (the renderer's programs and targets would all need rebuilding): stop the game for good.
-    game.halt("The graphics context was lost (the GPU may have been reset). Please reload the page.");
+    // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
+    // the error screen's "The graphics context was lost". (No preventDefault: the browser is not asked to restore the
+    // context. The frame under way may have seen the loss first — Renderer.pump — and stopped the game already.)
+    game.haltOn(new ContextLostError());
   });
   canvas.focus({ preventScroll: true });
   if (manual) {
@@ -142,7 +178,7 @@ async function boot(): Promise<void> {
           }
         }
       } catch (err) {
-        game.halt(err instanceof Error ? err.message : String(err));
+        game.haltOn(err);
         return;
       }
       requestAnimationFrame(poll);
@@ -154,5 +190,5 @@ async function boot(): Promise<void> {
 }
 
 boot().catch((err: unknown) => {
-  showFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+  showFatal(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err), err);
 });

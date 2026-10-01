@@ -36,6 +36,8 @@ export interface StatusChip {
 
 /** A status whose doses add up to a few (bleeding's three) shows its stacks; a rate (a heal over time's) does not. */
 const STACK_LIMIT = 5;
+/** A status with this long left (s) lasts until something ends it (a bag carried, cuffs): its chip counts nothing down. */
+export const LASTING = 3600;
 
 /** Seconds a status instance has left: its hold, then its amount fading at its decay (a decay of 0 ends it with the hold). */
 export function statusLeft(id: string, amount: number, hold: number): number {
@@ -148,7 +150,7 @@ export class StatusRow {
       }
       c.total = Math.max(c.total, s.left);
       this.w.prop(c.node, "--left", clamp01(s.left / Math.max(c.total, 1e-3)).toFixed(3));
-      this.w.text(c.time, s.left >= 10 ? s.left.toFixed(0) : s.left.toFixed(1));
+      this.w.text(c.time, s.left >= LASTING ? "" : s.left >= 10 ? s.left.toFixed(0) : s.left.toFixed(1));
       this.w.text(c.count, s.stacks > 1 ? `×${s.stacks}` : "");
     }
   }

@@ -2,8 +2,11 @@
  * The golden scripts' building blocks: the rules every golden sim plays with
  * (today's defaults, written out: a later change of default leaves the logs
  * alone; a rule appended later takes its default), and `Plan`, a timeline of
- * commands per soldier. Commands are the scripts' only input.
+ * commands per soldier. Commands are the scripts' only input: like the sim,
+ * the scripts compute them with smath, so they are the same in every engine
+ * (tests/golden/v8.test.ts runs them under Node).
  */
+import * as smath from "../../src/core/smath";
 import { BUTTON, type Command } from "../../src/sim/command";
 import type { CommandSet } from "../../src/sim/sim";
 import type { SimRules } from "../../src/sim/state";
@@ -27,8 +30,8 @@ export const GOLDEN_RULES: Partial<SimRules> = {
   botFlashlights: false,
   botViewHalfWidth: 7.5 * (16 / 9),
   botViewHalfHeight: 7.5,
-  windX: Math.cos(Math.atan2(0.37, 0.93)) * 2,
-  windY: Math.sin(Math.atan2(0.37, 0.93)) * 2,
+  windX: smath.cos(smath.atan2(0.37, 0.93)) * 2,
+  windY: smath.sin(smath.atan2(0.37, 0.93)) * 2,
   visibility: 1000,
   stepHearing: 1,
   // Bots never crouched when the logs were recorded (the crouch round appended the rule, on by default).
@@ -39,7 +42,7 @@ export const GOLDEN_RULES: Partial<SimRules> = {
 export const rules = (changes: Partial<SimRules> = {}): Partial<SimRules> => ({ ...GOLDEN_RULES, ...changes });
 
 /** Direction (rad) from (ax, ay) to (bx, by). */
-export const toward = (ax: number, ay: number, bx: number, by: number): number => Math.atan2(by - ay, bx - ax);
+export const toward = (ax: number, ay: number, bx: number, by: number): number => smath.atan2(by - ay, bx - ax);
 
 export type Part = Partial<Command>;
 /** A command part, or one made for each tick of a segment (k: 0 on its first tick). */

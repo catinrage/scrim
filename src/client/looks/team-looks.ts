@@ -19,7 +19,7 @@
  */
 import { Registry } from "../../sim/registry";
 import type { TeamsView } from "../../sim/teams/teams";
-import { FREE_COLOR, FREE_FOR_ALL, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, type Rgb, type SkinLook } from "../rig/skins";
+import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
 
 /** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
 export type KitPick = "skinRaiders" | "skinTaskForce";
@@ -55,7 +55,16 @@ const TEST_LOOKS: readonly TeamLook[] = [{ id: "test-militia", css: "#6fdc84", c
  */
 const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color: FREE_COLOR, ring: [0.42, 0.04, 0.78], sleeve: 1, skins: FREE_FOR_ALL }];
 
-export const TEAM_LOOKS = new Registry<TeamLook>("team look").add(...LOOKS).add(...TEST_LOOKS).add(...FREE_LOOKS);
+/**
+ * The heist's sides (sim/content/teams.ts `thieves`, `guards`; appended after the deathmatch's, so no palette row
+ * moves): the thieves in teal, a cool colour that keeps to the dark, and the guards in a night watch's amber.
+ */
+const HEIST_LOOKS: readonly TeamLook[] = [
+  { id: "thieves", css: "#5fe0d0", color: THIEVES_COLOR, ring: [0.04, 0.6, 0.55], sleeve: 0.92, skins: THIEVES },
+  { id: "guards", css: "#ffb648", color: GUARDS_COLOR, ring: [0.95, 0.5, 0.04], sleeve: 1.06, skins: GUARDS },
+];
+
+export const TEAM_LOOKS = new Registry<TeamLook>("team look").add(...LOOKS).add(...TEST_LOOKS).add(...FREE_LOOKS).add(...HEIST_LOOKS);
 
 /** The look of team `team` in play (its definition's): null for no team, one not in play, or a definition nobody dressed. */
 export function teamLook(t: TeamsView, team: number): TeamLook | null {

@@ -5,6 +5,7 @@
  * Throws a descriptive error on malformed input: maps fail fast at load time.
  */
 import { hash2 } from "../core/rng";
+import * as smath from "../core/smath";
 import { isPlacementKind, NO_ROADS, roadProblems } from "./map-placements";
 import {
   FLOOR,
@@ -119,6 +120,7 @@ export function parseMap(def: MapDef): MapData {
             seed: hash2(x, y, seed + 31),
             ...(marker.weapon ? { weapon: marker.weapon } : {}),
             ...(marker.label ? { label: marker.label } : {}),
+            ...(marker.circuit ? { circuit: marker.circuit } : {}),
           });
           break;
         case "dummy":
@@ -134,7 +136,7 @@ export function parseMap(def: MapDef): MapData {
   if (pendingSpawns.length === 0) throw new Error(`Map "${def.id}" has no spawn points ('A' / 'B')`);
   // Spawns face the middle of the map unless told otherwise.
   for (const s of pendingSpawns) {
-    const angle = s.marker.angle ?? Math.atan2(h / 2 - s.y, w / 2 - s.x);
+    const angle = s.marker.angle ?? smath.atan2(h / 2 - s.y, w / 2 - s.x);
     spawns.push({ x: s.x, y: s.y, team: s.marker.team, angle });
   }
 
@@ -155,6 +157,7 @@ export function parseMap(def: MapDef): MapData {
       seed: hash2(qx, qy, seed + 31),
       ...(p.weapon ? { weapon: p.weapon } : {}),
       ...(p.label ? { label: p.label } : {}),
+      ...(p.circuit ? { circuit: p.circuit } : {}),
     });
   }
   for (const e of def.entities ?? []) {
