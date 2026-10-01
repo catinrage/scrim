@@ -81,6 +81,12 @@ export interface Wielder extends Hands {
   // appended (the crouch round)
   /** The share of its standing spread (base and bloom) a round leaves with: 1 standing or on a mount, less crouched (sim/stance.ts). */
   readonly steady: number;
+  // appended (the freeze grenade: chilled hands)
+  /**
+   * Its rate of fire as a share of the item's (a status's `fireRate`: chilled 0.7 — each cycle of the trigger takes 1 /
+   * this as long: sim/items/trigger.ts). Absent: 1.
+   */
+  readonly pace?: number;
 }
 
 /** A soldier's own hands, for soldier-level code (a switch, a pickup, death): allocates, so never every tick. */
@@ -126,6 +132,7 @@ const scratch: Scratch = {
   reach: 0,
   soldier: null,
   steady: 1,
+  pace: 1,
 };
 
 /** A soldier's own hands as a wielder: the one scratch object, filled from the soldier as it stands now. */
@@ -150,5 +157,7 @@ export function wielderOf(s: Soldier): Wielder {
   w.soldier = s;
   // A status may spoil the aim (dazed, gassed: sim/damage/status.ts), exactly 1 with none.
   w.steady = steadiness(s) * statusMod(s, "accuracy");
+  // ... and slow its hands (chilled), exactly 1 with none.
+  w.pace = statusMod(s, "fireRate");
   return w;
 }

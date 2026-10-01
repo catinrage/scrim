@@ -9,7 +9,7 @@
  * barrels and vehicles). Content fills these shapes; code never names a
  * projectile.
  */
-import type { AreaId, DamageTypeId, ProjectileId } from "../items/types";
+import type { AreaId, DamageTypeId, ProjectileId, StatusId } from "../items/types";
 import type { PortalPayload } from "../portals/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
@@ -231,5 +231,23 @@ export interface StunPayload {
   readonly damageType: DamageTypeId;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload;
+/**
+ * A burst of a status (the freeze grenade's cold: sim/projectiles/burst.ts): every soldier within `radius` m of where
+ * it went off (to the body's edge) that the burst reaches — the blast's one line rule from `lift` m over it to the
+ * body's middle at `bodyZ` (`blastReaches`: walls and tall blocks stop it, a little wrap round an edge) — takes
+ * `status` held `hold` s, unless it resists it; the thrower always, its friends only with friendly fire on, a soldier
+ * inside a hull never. Then an area of `area` starts there (absent: none), as the `area` payload starts one. A `burst`
+ * event says where, and how many it took.
+ */
+export interface BurstPayload {
+  readonly kind: "burst";
+  readonly status: StatusId;
+  readonly hold: number;
+  readonly radius: number;
+  readonly lift: number;
+  readonly bodyZ: number;
+  readonly area?: AreaId;
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload;
 export type PayloadKind = PayloadDef["kind"];

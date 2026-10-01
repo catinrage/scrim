@@ -36,6 +36,11 @@ export interface ModelPlace {
   baseY: number;
   floor: number;
   shadow: number;
+  /**
+   * Aloft (EntityDraw.aloft: a drone in the air): drawn last, over every wall, roof and canopy under it, its fringe
+   * and outline (a rotor's blur) writing their depth at `floor`, its height, not the floor's. No contact shadow.
+   */
+  aloft?: boolean;
 }
 
 /** No second animation: every model draw sets uExtra[0], so a stale value from another draw never moves its parts. */
@@ -43,7 +48,7 @@ export const NO_ANIM2 = new Float32Array(4);
 /** Its magazine out (MAG_STATE.Out, client/rig/body.ts): a launcher lying empty, its round gone from its mouth. */
 export const MAG_OUT_ANIM2 = new Float32Array([2, 0, 0, 0]);
 
-export const placeOf = (): ModelPlace => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, scale: -1, anim: [0, 0, 0, 0], anim2: NO_ANIM2, baseX: 0, baseY: 0, floor: 0, shadow: 0 });
+export const placeOf = (): ModelPlace => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, scale: -1, anim: [0, 0, 0, 0], anim2: NO_ANIM2, baseX: 0, baseY: 0, floor: 0, shadow: 0, aloft: false });
 
 const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
@@ -127,8 +132,11 @@ export function drawModel(out: DrawLists, cam: CameraView, row: number, p: Model
   P3[0] = p.baseX;
   P3[1] = p.baseY;
   P3[2] = p.floor;
-  P3[3] = p.shadow;
-  out.entities.add(modelShader(row), quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3, p.anim2).depth = true;
+  // Aloft: < 0 (glsl/entity-model.ts uP[3].w): no contact shadow, its fringe's depth at `floor`.
+  P3[3] = p.aloft ? -1 : p.shadow;
+  const d = out.entities.add(modelShader(row), quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3, p.anim2);
+  d.depth = true;
+  d.aloft = p.aloft === true;
 }
 
 const rest = placeOf();

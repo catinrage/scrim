@@ -313,6 +313,12 @@ export interface EntityDraw {
    * drawWorld), so a tracer, a muzzle flash or blood mist under it is covered by it as a soldier is.
    */
   overhead?: boolean;
+  /**
+   * Aloft: above everything under it (a drone in the air, over every block, roof and canopy). Drawn last — after the
+   * overhead layer and every particle, before the weather (render/renderer.ts drawWorld), blended as it is (additive
+   * or not) — and depth-tested at its own height (a model's fringe too: ModelPlace.aloft), so nothing under it covers it.
+   */
+  aloft?: boolean;
   /** The sim entity it draws, where a view may leave it out (FrameView.hide: a portal's window, the portal it looks out of). */
   entityId?: number;
 }
@@ -457,6 +463,37 @@ export interface FrameView {
   // appended (thermal goggles — client/systems/thermal.ts, render/heat.ts)
   /** What is hot this frame, as the thermal view sees it (drawn only while `post.thermal` is up); absent: nothing. */
   heat?: readonly HeatStamp[];
+  // appended (the freeze grenade — client/systems/area-frost.ts, render/frost.ts)
+  /** Frost on the ground and the foot of the walls; absent or empty: none. */
+  frosts?: readonly FrostView[];
+}
+
+/**
+ * Frost on the ground as the renderer draws it (render/frost.ts, glsl/frost.ts): feathery ice spreading out from where
+ * a freeze grenade burst, over the floor it floods and up the foot of the walls at its edge, sparkling; melting back
+ * to wet ground.
+ */
+export interface FrostView {
+  /** Its heart (where it burst), how far it spreads (m) and its age (s). */
+  x: number;
+  y: number;
+  reach: number;
+  age: number;
+  /** The ground it lies on (m) and its own random. */
+  ground: number;
+  seed: number;
+  /** The rime's colour (albedo), and how much of it is left (1 whole .. 0 melted). */
+  color: RGB;
+  left: number;
+  /** How long it takes to spread (s), how high it climbs a wall (m), how much it sparkles (0..1), how wet the ground is where it was (0..1). */
+  creep: number;
+  climb: number;
+  sparkle: number;
+  wet: number;
+  /** The floor tiles it covers (never past a wall). */
+  flood: FloodView;
+  /** The wall faces at its edge it climbs: six corners a face, four floats a corner (x, y, z, side: 0 −x, 1 +x, 2 −y, 3 +y). */
+  faces: Float32Array;
 }
 
 /**
@@ -478,6 +515,11 @@ export interface GasView {
   opacity: number;
   /** The tiles it fills (never past a wall); absent: its whole disc. */
   flood?: FloodView;
+  // appended (the freeze grenade: its vapour is drawn as gas is)
+  /** How high it reaches (m; absent: the gas's GAS_TOP), how fast it rolls outward from its heart (m/s at its rim; absent: 0) and how fast it turns round it (rad/s; absent: the gas's). */
+  top?: number;
+  roll?: number;
+  swirl?: number;
 }
 
 /**

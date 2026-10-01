@@ -115,6 +115,7 @@ const scratch: Scratch = {
   reach: 0,
   soldier: null,
   steady: 1,
+  pace: 1,
 };
 const at = { x: 0, y: 0 };
 
@@ -144,5 +145,7 @@ export function mountWielder(_ctx: SimContext, e: CrewedEntity, def: MountDef, i
   w.soldier = null;
   // A tripod is steady; a dazed or gassed gunner still spoils its aim.
   w.steady = statusMod(s, "accuracy");
+  // A chilled gunner's hands work it slower (exactly 1 with none).
+  w.pace = statusMod(s, "fireRate");
   return w;
 }

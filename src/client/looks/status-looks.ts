@@ -16,6 +16,7 @@
  */
 import { Registry } from "../../sim/registry";
 import type { StatusId } from "../../sim/items/types";
+import { snowflake } from "./cryo/looks";
 import type { IconDef, IconId } from "./types";
 
 /** A linear HDR colour. */
@@ -87,7 +88,32 @@ export interface ShockBody {
   readonly convulse: number;
 }
 
-export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody;
+/**
+ * Ice (the freeze grenade: client/systems/status-ice.ts): a body encased in it — a translucent, faceted shell over it
+ * glinting where the light catches it, spikes of ice jutting off it, a crust of ice round its feet, a pale blue cast
+ * and frost on it; a puff of breath now and then; the rig frozen in its pose (`still`). Over its last `crack` s the
+ * shell cracks, and as it thaws it falls away in shards. A chill is the same, thin: a frost sheen and breath.
+ */
+export interface IceBody {
+  readonly kind: "ice";
+  /** How thick its shell is (0..1: a frozen body's whole shell, a chill's light sheen), and how far its spikes jut (0..1). */
+  readonly shell: number;
+  readonly spikes: number;
+  /** The ice's tint (albedo). */
+  readonly tint: RGB;
+  /** Puffs of breath a second, and their colour (lit). */
+  readonly breath: number;
+  readonly mist: RGB;
+  /** The rig holds its pose while it lasts (frozen solid). */
+  readonly still: boolean;
+  /** Seconds before it ends that its shell starts cracking, and the shards it falls away in (0: it just fades). */
+  readonly crack: number;
+  readonly shards: number;
+  /** What the thermal view sees: its body this much warmer (< 0: colder). */
+  readonly thermal: number;
+}
+
+export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody | IceBody;
 
 /** What it does to the local player's view (client/systems/status-post.ts → the composite's layers). */
 export interface ScreenLook {
@@ -99,8 +125,8 @@ export interface ScreenLook {
   readonly bleed?: number;
 }
 
-/** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's). */
-export type StatusSoundId = "crackle" | "cough" | "heartbeat" | "zap";
+/** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's), a taser's zap, ice creaking. */
+export type StatusSoundId = "crackle" | "cough" | "heartbeat" | "zap" | "creak";
 
 export interface StatusLook {
   readonly id: StatusId;
@@ -163,6 +189,26 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
     sound: "zap",
   },
   { id: "numb", icon: "status-numb", label: "Numb", color: "#b9c8d8", hud: true },
+  // appended (the freeze grenade) Frozen: encased in ice, still, breathing white, cracking and falling away as it thaws;
+  // thawed after it; chilled: a frost sheen and breath.
+  {
+    id: "frozen",
+    icon: "status-frozen",
+    label: "Frozen",
+    color: "#9fdcff",
+    hud: true,
+    body: { kind: "ice", shell: 1, spikes: 1, tint: [0.62, 0.8, 0.95], breath: 0.8, mist: [0.85, 0.9, 0.95], still: true, crack: 0.45, shards: 30, thermal: -1.05 },
+    sound: "creak",
+  },
+  { id: "thawed", icon: "status-thawed", label: "Thawed", color: "#b6cde0", hud: true },
+  {
+    id: "chilled",
+    icon: "status-chilled",
+    label: "Chilled",
+    color: "#7cc4f2",
+    hud: true,
+    body: { kind: "ice", shell: 0.22, spikes: 0, tint: [0.7, 0.85, 0.97], breath: 1.1, mist: [0.85, 0.9, 0.95], still: false, crack: 0, shards: 0, thermal: -0.4 },
+  },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */
@@ -223,4 +269,16 @@ export const STATUS_ICONS: readonly IconDef[] = [
   // appended (Phase 4: the taser) A lightning bolt; numb: the bolt in a ring, struck through.
   { id: "status-stunned", path: "M34.6 1.2L25.4 11.2H31.2L28.2 18.8L38.6 8H32.6Z" },
   { id: "status-numb", path: [circle(32, 10, 8.6), circle(32, 10, 7), "M33.6 3.8L27.6 10.6H31.4L29.6 16.2L36.4 9H32.4Z", "M26.2 4.8L27.4 3.6L37.8 15.2L36.6 16.4Z"].join("") },
+  // appended (the freeze grenade) A snowflake; thawed: a small one in a ring, struck through; chilled: a thermometer
+  // run low, its scale beside it, a small flake off it.
+  { id: "status-frozen", path: snowflake(32, 10, 9) },
+  { id: "status-thawed", path: [circle(32, 10, 8.6), circle(32, 10, 7), snowflake(32, 10, 5.2), "M26.2 4.8L27.4 3.6L37.8 15.2L36.6 16.4Z"].join("") },
+  {
+    id: "status-chilled",
+    path: [
+      "M31.8 3.2A1.5 1.5 0 0 1 34.8 3.2V12.1A3.4 3.4 0 1 1 31.8 12.1Z",
+      "M36 3.6H38.4V4.6H36ZM36 6.2H37.8V7.2H36ZM36 8.8H38.4V9.8H36Z",
+      snowflake(26.4, 6.2, 3.6),
+    ].join(""),
+  },
 ];

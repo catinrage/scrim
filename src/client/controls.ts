@@ -4,7 +4,7 @@
  * tick: a click or a key tap is never lost between ticks.
  */
 import type { Action, InputSource } from "../core/input";
-import { BUTTON, IMPULSE_BUTTONS, type Command } from "../sim/command";
+import { BUTTON, IMPULSE_BUTTONS, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
 
@@ -66,6 +66,8 @@ export class CommandSampler {
   private latchedItem = -1;
   private latchedEquip = -1;
   private latchedSeat = -1;
+  /** A ping for the next tick (team pings: client/pinging.ts), or null. */
+  private latchedPing: PingCommand | null = null;
   /**
    * A menu took the controls while a pin was out: Fire stays held for it (a
    * menu never throws a grenade) until the player presses Fire again in play,
@@ -105,6 +107,11 @@ export class CommandSampler {
   /** Move to seat `index` on the next tick (`Command.seat`: vehicles and emplacements, phases 7–8). */
   takeSeat(index: number): void {
     if (this.enabled) this.latchedSeat = index;
+  }
+
+  /** Ping on the next tick (`Command.ping`: the ping wheel, client/systems/pings.ts); a later one this frame replaces it. */
+  ping(p: PingCommand): void {
+    if (this.enabled) this.latchedPing = p;
   }
 
   /** Stand up in toggle mode (the soldier died, or the mode changed): the next crouch press goes down again. */
@@ -151,6 +158,7 @@ export class CommandSampler {
       item: this.latchedItem,
       equip: this.latchedEquip,
       seat: this.latchedSeat,
+      ...(this.latchedPing ? { ping: this.latchedPing } : {}),
     };
     this.clearLatches();
     return cmd;
@@ -162,6 +170,7 @@ export class CommandSampler {
     this.latchedItem = -1;
     this.latchedEquip = -1;
     this.latchedSeat = -1;
+    this.latchedPing = null;
   }
 }
 

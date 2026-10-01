@@ -92,6 +92,9 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   vehicleWrecked: { entityId: 60, def: "humvee", x: 15, y: 5, angle: 0, by: ME, source: "rpg7" },
   stream: { soldierId: BOT, item: "flamethrower", x: 15.5, y: 5, z: 1.2, angle: 0, land: 8, reach: 8, end: "ground", ex: 23.5, ey: 5, ez: 0, nx: 0, ny: 0, nz: 1, fuel: 120, patch: false },
   tase: { soldierId: ME, targetId: 2, item: "taser", x: 4, y: 5, z: 1.1, hold: 3, probes: true },
+  ping: { pingId: 1, soldierId: BOT, team: 0, kind: "go", x: 12, y: 4, target: -1 },
+  pingRefused: { soldierId: ME, kind: "spot", x: 6, y: 5 },
+  burst: { grenadeId: 40, ownerId: ME, x: 12, y: 5, z: 0.06, radius: 2, status: "frozen", hold: 2, took: 1, item: "freeze-grenade", def: "freeze-grenade" },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -181,6 +184,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A flamethrower's pulse: its roar is a loop (audio/stream-loops.ts), its shot silent.
   stream: [],
   tase: ["taser"],
+  // A ping's chime at its spot (its side's: the director asks `seesPing`); too many pings, a soft blip for the pinger.
+  ping: ["ping"],
+  pingRefused: ["ping"],
+  burst: ["frost"],
 };
 
 describe("sim events → sound cues", () => {

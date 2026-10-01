@@ -32,6 +32,7 @@ import { magAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { drawHanging, drawLying, lyingWire, LYING_POINTS, type P3 } from "../taser-wires";
 import { drawArc } from "./status-shock";
+import { convulsionOf } from "./status-fx";
 import { contactFx, shotFx, spentCartridge } from "./taser-fx";
 
 /** Probes in flight on their wires: the projectile, whose, what, where the gun was, its wires' bows. */
@@ -320,9 +321,9 @@ export function taserSystem(): ClientSystem {
       }
       for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i]!.until <= now) snaps.splice(i, 1);
       while (lying.length > 0 && now - lying[0]!.born > lying[0]!.look.linger) lying.shift();
-      // Tased yourself: the view shakes with the current.
+      // Tased yourself: the view shakes with the current (a body that convulses: not one frozen still).
       const me = ctx.sim.soldier(ctx.localId);
-      if (me?.alive && isHeld(me) && frame.dt > 0) ctx.camera.kick(rng.range(-0.018, 0.018), rng.range(-0.018, 0.018));
+      if (me?.alive && isHeld(me) && convulsionOf(me) > 0 && frame.dt > 0) ctx.camera.kick(rng.range(-0.018, 0.018), rng.range(-0.018, 0.018));
     },
     draw(ctx, frame) {
       stats.flying = flying.length;

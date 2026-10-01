@@ -45,7 +45,10 @@ export const FIRE_AREA = {
   fade: 1.2,
   pool: true,
   apply: { status: "burning", dose: 7.5, hold: 0.5, every: 0.25, z0: 0, z1: 1.2, who: "all" },
-  smotheredBy: { area: "smoke", rate: 4 },
+  smotheredBy: [
+    { area: "smoke", rate: 4 },
+    { area: "frost", rate: 6 },
+  ],
   spread: { creep: 0.15, reach: 1.3, surfaces: { wood: 1, cloth: 1, earth: 0.35 } },
   damp: { life: 1.5, strength: 0.6 },
   max: 8,
@@ -66,7 +69,10 @@ export const FIRE_PATCH_AREA = {
   fade: 0.8,
   pool: true,
   apply: { status: "burning", dose: 1.5, hold: 0.5, every: 0.25, z0: 0, z1: 1, who: "all" },
-  smotheredBy: { area: "smoke", rate: 6 },
+  smotheredBy: [
+    { area: "smoke", rate: 6 },
+    { area: "frost", rate: 8 },
+  ],
   damp: { life: 2, strength: 0.7 },
   max: 32,
   light: 2.5,
@@ -130,5 +136,30 @@ export const ZONE_AREA = {
   max: 32,
 } as const satisfies AreaDef;
 
+/**
+ * appended (the freeze grenade, content/cryo.ts) Its freezing vapour: it rolls out low from the burst to 4.5 m (over
+ * 1 s), lasts 6 s and thins over its last 2 s; it creeps a little on the wind (8 %, ≤ 0.25 m/s) and fills the space
+ * it is in to 1.2 m — over low cover, never through a wall; whoever stands in it is `chilled` (dosed four times a
+ * second, held 3 s past the last dose) and its fire put out. It puts out a Molotov's pool and a flamethrower's
+ * patches it reaches, fast (their `smotheredBy`); heat melts it faster: fire at its heart, slowly (its own
+ * `smotheredBy`), a blast in it (`thaw`: half its strength at most). It hides nothing and is not carved.
+ */
+export const FROST_AREA = {
+  id: "frost",
+  radius: 4.5,
+  duration: 6,
+  swell: 1,
+  fade: 2,
+  pool: false,
+  drift: { share: 0.08, max: 0.25 },
+  apply: { status: "chilled", dose: 1, hold: 3, every: 0.25, z0: 0, z1: 1.2, who: "all" },
+  smotheredBy: [
+    { area: "fire", rate: 1 },
+    { area: "fire-patch", rate: 1 },
+  ],
+  thaw: { blast: 0.5 },
+  max: 8,
+} as const satisfies AreaDef;
+
 /** Every area, in the registry's order. */
-export const AREA_DEFS: readonly AreaDef[] = [SMOKE_AREA, FIRE_AREA, FIRE_PATCH_AREA, GAS_AREA, FLARE_AREA, ZONE_AREA];
+export const AREA_DEFS: readonly AreaDef[] = [SMOKE_AREA, FIRE_AREA, FIRE_PATCH_AREA, GAS_AREA, FLARE_AREA, ZONE_AREA, FROST_AREA];

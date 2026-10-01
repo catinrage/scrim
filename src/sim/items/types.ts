@@ -614,9 +614,10 @@ export interface BotHints {
   /**
    * What a bot takes it for: "fight" — the weapons it chooses among by range (sim/bots.ts); "mine" — it lays it at a
    * choke point it holds (sim/bot-mines.ts); "light" — it throws it toward an enemy it lost, at night
-   * (sim/bot-grenades.ts); the rest later.
+   * (sim/bot-grenades.ts); "lob" — it throws it at foes it knows of, by its `lob` (sim/bot-lobs.ts: a freeze
+   * grenade); the rest later.
    */
-  readonly role: "fight" | "anti-tank" | "heal" | "none" | "mine" | "light";
+  readonly role: "fight" | "anti-tank" | "heal" | "none" | "mine" | "light" | "lob";
   // appended (P3c)
   /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
   readonly reach?: number;
@@ -662,4 +663,11 @@ export interface BotHints {
    * guns or its blade (sim/bot-stun.ts). Such an item is never one of its guns otherwise.
    */
   readonly stuns?: StatusId;
+  // appended (the freeze grenade)
+  /**
+   * A grenade thrown at foes it knows of (role "lob": sim/bot-lobs.ts) — a foe it fights, or one its team sees —
+   * between its hints' `minRange` and `fireRange` m off: where at least `group` foes stand within `radius` m of one (a
+   * group), or a foe holds its spot — within `spot` m of where it was for `camp` s, or at a gun (a holder, a camper).
+   */
+  readonly lob?: { readonly group: number; readonly radius: number; readonly spot: number; readonly camp: number };
 }

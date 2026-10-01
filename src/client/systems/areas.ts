@@ -2,7 +2,8 @@
  * The `areas` client system (foundation P5, F5): what the world's areas show,
  * by their looks (client/looks/area-looks.ts): a burning pool's flames,
  * embers, smoke, haze, light and scorch (area-fire.ts), a toxic cloud's volume
- * (area-gas.ts: FrameView.gases), a flare's core, sparks, smoke and light (area-flare.ts); a
+ * (area-gas.ts: FrameView.gases), a flare's core, sparks, smoke and light (area-flare.ts), a freeze
+ * grenade's vapour and the frost it lays on the ground, melting back after it (area-frost.ts); a
  * smoke grenade's cloud is the effects' (effects-clouds.ts), a zone nothing.
  * Every frame it steps what they emit over time (pool particles) and draws
  * what they are now (per-frame particles, lights, haze); an area is never
@@ -27,6 +28,7 @@ import { AreaEnv } from "./area-env";
 import { drawFire, scorchFire, stepFire } from "./area-fire";
 import { drawFlare, stepFlare } from "./area-flare";
 import { drawGas } from "./area-gas";
+import { FrostField } from "./area-frost";
 
 /** What `__echo.ext.areas.add` takes: where, which definition (default: a smoke cloud), whose, and any of the record's fields. */
 export interface AreaSpec extends AreaFields {
@@ -42,6 +44,9 @@ export function areasSystem(): ClientSystem {
   let env: AreaEnv | null = null;
   const offs: (() => void)[] = [];
   const drawn = { particles: 0, areas: 0 };
+  // The frosts' ground outlives their areas (melting, drying): area-frost.ts.
+  const frosts = new FrostField();
+  let time = 0;
   return {
     name: "areas",
     attach(ctx: ClientContext) {
@@ -49,8 +54,14 @@ export function areasSystem(): ClientSystem {
       env = e;
       const sim = ctx.sim;
       offs.push(
-        sim.events.on("areaEnd", (ev) => e.forget(ev.areaId)),
-        sim.events.on("reset", () => e.clear()),
+        sim.events.on("areaEnd", (ev) => {
+          e.forget(ev.areaId);
+          frosts.end(ev.areaId, time);
+        }),
+        sim.events.on("reset", () => {
+          e.clear();
+          frosts.clear();
+        }),
       );
       registerDebug("areas", {
         add: (o: AreaSpec): number => {
@@ -79,7 +90,7 @@ export function areasSystem(): ClientSystem {
           blast(sim, { id: -1, owner: -1, team: -1, item: def.id, x, y, z }, def.payload);
           return true;
         },
-        stats: () => ({ ...drawn, held: e.held }),
+        stats: () => ({ ...drawn, held: e.held + frosts.held }),
       });
     },
     update(ctx, frame) {
@@ -87,10 +98,12 @@ export function areasSystem(): ClientSystem {
       // The interpolated sim time, as the shaders' (the frame's): what is placed from the clock moves smoothly.
       env.time = frame.time;
       env.dark = darkness(ctx.settings.timeOfDay);
+      time = frame.time;
       for (const a of ctx.sim.world.all(AREA)) {
         const look = areaLookOf(a.def);
         if (look.fire) stepFire(env, a, look.fire, frame.dt);
         else if (look.flare) stepFlare(env, a, look.flare, frame.dt);
+        else if (look.frost) frosts.stepArea(env, a, look.frost, frame.dt);
       }
     },
     draw(ctx, frame, out) {
@@ -109,14 +122,18 @@ export function areasSystem(): ClientSystem {
           scorchFire(env, a, look.fire, out);
         } else if (look.gas) n = drawGas(env, a, look.gas, out);
         else if (look.flare) n = drawFlare(env, a, look.flare, out);
+        else if (look.frost) n = frosts.drawArea(env, a, look.frost, out);
         if (n > 0) drawn.areas++;
         drawn.particles += n;
       }
+      time = frame.time;
+      frosts.drawGround(frame.time, out);
     },
     dispose() {
       for (const off of offs) off();
       offs.length = 0;
       env = null;
+      frosts.clear();
     },
   };
 }

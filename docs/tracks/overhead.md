@@ -23,7 +23,7 @@ The user's reports (ROADMAP Phase 0b, the playtest round):
 `EntityDraw.overhead` marks a canopy: a palm's crown, an awning, a lantern hung under a roof, the roof layer. The
 renderer (`drawWorld`) draws, depth-tested: the scene → the alpha entities (soldiers, grenades, trunks, props) → the
 particles **under** the layer (lit, then additive entities and glows) → **the overhead layer** → the particles above
-it → the weather. So whatever flies under a canopy is covered by it with the canopy's own coverage — solid under a
+it → what flies above all of it (`EntityDraw.aloft`: a drone in the air, at its own height — drone.md) → the weather. So whatever flies under a canopy is covered by it with the canopy's own coverage — solid under a
 frond, through its gaps between them, faintly under a roof — exactly as a soldier is.
 
 - **The palm** is drawn in two parts (`PALM_FS` `uP[1].w`: 0 whole, 1 trunk and roots, 2 crown): the trunk with the

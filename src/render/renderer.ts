@@ -5,11 +5,11 @@
  * Dropped: sound fields and memory. Added: lights in the frame block, the
  * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
  *
- * Per frame: occlusion rows → decal stamps → scene → entities (alpha) →
+ * Per frame: occlusion rows → decal stamps → scene → frost on the ground (render/frost.ts) → entities (alpha) →
  * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → the overhead layer
  * (canopies and roofs, over the particles under them) and the particles above
- * it → weather (rain, splashes, snow) → afterimage capture → shock → bloom →
- * (the thermal view's heat) → composite.
+ * it → entities aloft (a drone in the air, over all of it) → weather (rain, splashes, snow) → afterimage capture →
+ * shock → bloom → (the thermal view's heat) → composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
@@ -31,6 +31,7 @@ import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
 import { GasPass } from "./gas";
+import { FrostPass } from "./frost";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
@@ -47,8 +48,8 @@ const NO_HEAT: readonly import("./frame").HeatStamp[] = [];
 /** No portal windows this frame. */
 const NO_WINDOWS: readonly import("./frame").WindowView[] = [];
 /** Each entity group's GPU pass, and its tag in a detailed timing (render/gpu-timer.ts). */
-const GROUP_PASS = ["entities", "glow", "overhead"] as const;
-const GROUP_TAG = ["ent", "add", "top"] as const;
+const GROUP_PASS = ["entities", "glow", "overhead", "overhead"] as const;
+const GROUP_TAG = ["ent", "add", "top", "air"] as const;
 /** Internal resolution cap: the scene shader is heavy, so never shade more than ~1080p. */
 const MAX_RENDER_PIXELS = 1920 * 1080;
 const PARTICLE_FLOATS = 12;
@@ -100,6 +101,8 @@ export class Renderer {
   private readonly melt: MeltMap;
   /** Toxic clouds as thin lit volumes (the gas round: render/gas.ts). */
   private readonly gas: GasPass;
+  /** Frost on the ground and the foot of the walls (the freeze grenade: render/frost.ts). */
+  private readonly frost: FrostPass;
   /** What is hot this frame, for the thermal view (thermal goggles: render/heat.ts). */
   private readonly heat: HeatMap;
   /** A body drawn in passes hands its surface on through it (the soldier: render/body-scratch.ts). */
@@ -192,6 +195,7 @@ export class Renderer {
     this.portals = new PortalViews(gl, registry);
     this.melt = new MeltMap(gl, registry);
     this.gas = new GasPass(gl, registry);
+    this.frost = new FrostPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     this.bodyScratch = new BodyScratch(gl);
@@ -449,8 +453,8 @@ export class Renderer {
    * Scene (writes depth), then `afterScene` (the portals' windows on its floor), entities, the particles under the
    * overhead layer (lit, then additive entities and glows), the overhead layer — palm crowns, awnings, the roof
    * layer, lanterns under roofs: over whatever flies under them, as over the soldiers (overhead round) — and the
-   * particles above it, then the weather (`weather`: the frame's own, not a window's) — into `target`. The particle
-   * batches are uploaded once a frame, before (`render`).
+   * particles above it, the entities aloft (a drone in the air: over all of it), then the weather (`weather`: the
+   * frame's own, not a window's) — into `target`. The particle batches are uploaded once a frame, before (`render`).
    */
   private drawWorld(view: FrameView, target: RenderTarget, afterScene: (() => void) | null, weather: boolean): void {
     const { gl, timer } = this;
@@ -496,6 +500,8 @@ export class Renderer {
     }
     const aspect = target.width / Math.max(1, target.height);
     pass("entities");
+    // Frost on the ground under the bodies standing on it (the freeze grenade).
+    this.frost.draw(view.frosts);
     if (main) this.culledEntities = 0;
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha, aspect, target, main, view.hide);
     pass("lit");
@@ -514,6 +520,10 @@ export class Renderer {
     this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);
     add();
     this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);
+    alpha();
+    // What flies over all of it (a drone in the air: EntityDraw.aloft), at its own height: no wall, roof, canopy or
+    // particle under it covers it.
+    this.drawEntities(view.entities, view.camera, ENTITY_GROUP.aloft, aspect, target, main, view.hide);
     alpha();
     // The precipitation waits, whole, with the rest of the weather (render: weatherShows) while its programs build.
     if (weather && (this.weatherShows || !weatherOnScene(view.weather))) {
@@ -665,7 +675,7 @@ export class Renderer {
     gl.bindVertexArray(this.quadVao);
     const detail = main && this.timer.detailed && this.timer.enabled;
     const skip = this.skipEntities;
-    const additive = group === ENTITY_GROUP.additive;
+    const aloft = group === ENTITY_GROUP.aloft;
     for (let i = 0; i < list.length; i++) {
       const e = list[i]!;
       const pair = this.programs.entityPrograms.get(e.shader);
@@ -682,7 +692,9 @@ export class Renderer {
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) prog.f4v("uExtra[0]", e.extra);
       if (passes) prog.f2("uScratchOrigin", this.bodyBox.x, this.bodyBox.y);
-      gl.depthMask(!additive && e.depth === true);
+      // (Only the aloft group mixes the two blendings: a light's halo is added there too.)
+      if (aloft) gl.blendFunc(gl.ONE, e.additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(!e.additive && e.depth === true);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.depthMask(false);

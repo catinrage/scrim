@@ -46,6 +46,7 @@ import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
+import { lobStep } from "./bot-lobs";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
 import { heldShield, shieldBash, shieldLetsFire, shieldSwing } from "./bot-shield";
 import { goggled, kitEquip, kitStep } from "./bot-kit";
@@ -54,6 +55,7 @@ import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneIntent, droneThreat } from "./bot-drone";
 import { ride, rideIntent } from "./bot-vehicles";
+import { orderIntent } from "./bot-orders";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -168,15 +170,18 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   }
   // Out of a fight: a bandage, a medkit, an ammo box for its friends (sim/bot-kit.ts: nothing without them).
   const kit = kitStep(ctx, s, b, target);
-  // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
-  const thrown = kit ?? throwStep(ctx, s, b, d, target);
+  // A freeze grenade lobbed at a group or a foe holding its spot (sim/bot-lobs.ts: nothing without one); else a grenade
+  // where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
+  const thrown = kit ?? lobStep(ctx, s, b, d, target) ?? throwStep(ctx, s, b, d, target);
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
   const planted = thrown ?? plantStep(ctx, s, b, target);
+  // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).
+  const ordered = planted || target ? null : orderIntent(ctx, s, b);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
   // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
-  const man = planted || target ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
+  const man = planted || target || ordered ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
-  const planned = planted ?? (target ? combat(ctx, s, b, target, arms, d) : (manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
+  const planned = planted ?? (target ? combat(ctx, s, b, target, arms, d) : (ordered ?? manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);

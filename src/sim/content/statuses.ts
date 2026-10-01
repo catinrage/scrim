@@ -29,7 +29,8 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     damage: { type: "fire", perSecond: 8, pulse: 0.25 },
     mods: { speed: 1.1 },
     keepOnDeath: false,
-    cleansedBy: ["medkit"],
+    // A medkit puts it out; so does frost (a freeze grenade's vapour, its burst: `chilled` and `frozen` cleanse "frost").
+    cleansedBy: ["medkit", "frost"],
     blockedBy: [],
     glows: true,
     heat: 0.9,
@@ -93,4 +94,42 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   },
   // Numb after a stun: the nerves do not answer another for a moment (a stun's dose does nothing).
   { id: "numb", stack: "refresh", maxAmount: 1, hold: 2.5, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [], blocks: ["stunned"] },
+  // appended (the freeze grenade, content/cryo.ts) Frozen: encased in ice where it stood — the burst's cold within 2 m
+  // that reaches it — it can't move, turn, fire, throw or use anything while it lasts (2 s: the burst's dose names it),
+  // standing or crouched as it was (`rigid`: no stun's collapse), and the cold bites 5 through it (2.5 a second). Its
+  // ice puts out a fire on it. No second freeze takes meanwhile, and as it thaws it is `thawed` for 3 s, when none takes
+  // either: nobody is chain-frozen.
+  {
+    id: "frozen",
+    stack: "max",
+    maxAmount: 1,
+    hold: 2,
+    decay: 0,
+    damage: { type: "cold", perSecond: 2.5, pulse: 0.5 },
+    keepOnDeath: false,
+    cleansedBy: [],
+    blockedBy: [],
+    holds: true,
+    blocks: ["frozen"],
+    then: { status: "thawed", hold: 3 },
+    rigid: true,
+    cleanses: "frost",
+  },
+  // Thawed after a freeze: the body's warmth coming back, no second freeze takes for a moment.
+  { id: "thawed", stack: "refresh", maxAmount: 1, hold: 3, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [], blocks: ["frozen"] },
+  // Chilled by freezing vapour (the frost area's dose: renewed while it stands in it, held 3 s after it leaves): stiff
+  // with cold, it runs at 40 % of its speed, turns at half its rate (a bot's turn, anyone's swing) and fires 30 %
+  // slower. The frost puts out a fire on it.
+  {
+    id: "chilled",
+    stack: "max",
+    maxAmount: 1,
+    hold: 3,
+    decay: 0,
+    mods: { speed: 0.4, turn: 0.5, swing: 0.5, fireRate: 0.7 },
+    keepOnDeath: false,
+    cleansedBy: [],
+    blockedBy: [],
+    cleanses: "frost",
+  },
 ];

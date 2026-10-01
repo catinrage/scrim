@@ -32,7 +32,7 @@ import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
-import { isHeld } from "./damage/status";
+import { heldRigid, isHeld } from "./damage/status";
 import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
@@ -57,6 +57,7 @@ import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
 import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
+import { stepPings, type PingAsk } from "./pings";
 import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type SoldierInit, type TeamSetup } from "./state";
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
@@ -141,6 +142,8 @@ export class Sim implements SimContext {
   /** The solid boxes round one soldier's move (hulls, wrecks: sim/world/blockers.ts), and their pool (reused). */
   private readonly moveBoxes: BoxObstacle[] = [];
   private readonly boxPool: Obb[] = [];
+  /** The pings this tick's commands ask for (sim/pings.ts), in roster order (reused). */
+  private readonly pingAsks: PingAsk[] = [];
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
@@ -321,7 +324,8 @@ export class Sim implements SimContext {
    * the state as the last tick left it); then every soldier moves and uses
    * their weapons in roster order; then the world's phases in order
    * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, statuses,
-   * grenades, smoke; last, what each team sees (sim/team-sight.ts).
+   * grenades, smoke; then what each team sees (sim/team-sight.ts); last, the
+   * teams' pings (sim/pings.ts).
    */
   step(commands: CommandSet): void {
     this.log.length = 0;
@@ -336,6 +340,8 @@ export class Sim implements SimContext {
       const bots = frozen ? NO_COMMANDS : botCommands(this, commands);
       // Who was alive as the tick began: one killed this tick by someone earlier in the roster starts counting next tick, like everyone else.
       const wasAlive = st.soldiers.map((s) => s.alive);
+      const asks = this.pingAsks;
+      asks.length = 0;
       st.soldiers.forEach((s, i) => {
         const cmd = sanitizeCommand(commands.get(s.id) ?? bots.get(s.id) ?? idleCommand(s.aim));
         if (frozen) standStill(s);
@@ -343,6 +349,8 @@ export class Sim implements SimContext {
         else if (!wasAlive[i]) stepDead(this, s, cmd);
         s.buttons = cmd.buttons;
         world.touch(s);
+        // A ping (the dead ping too, as in Dota): placed once everyone has moved and the teams have looked.
+        if (cmd.ping) asks.push({ soldier: s, ping: cmd.ping });
       });
       // Solid soldiers (sim/separate.ts): any overlap left — a spawn on top of someone, a squeeze — eased apart a little.
       separateSoldiers(this, (s) => this.bodiesNear(s, false));
@@ -350,6 +358,8 @@ export class Sim implements SimContext {
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
       // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
       stepTeamSight(this);
+      // The teams' pings (sim/pings.ts): those up follow what they ride, this tick's are placed.
+      stepPings(this, asks, this.log);
     } finally {
       world.endStep();
     }
@@ -407,7 +417,7 @@ export class Sim implements SimContext {
    * A soldier held by a status (a taser's stun): down on its knees, it brakes to a stop; it neither steers nor turns,
    * and its hands wait — their timers too (a reload, a draw, a pin held out) — whatever `cmd` says. What it carries
    * runs on (heat cools, a spin runs down). Seated, its seat gets no command (a gun stops firing, a vehicle rolls to a
-   * halt).
+   * halt). Held rigid (frozen in ice: sim/damage/status.ts `heldRigid`), it stops dead and its stance stays as it was.
    */
   private stepHeld(s: Soldier, cmd: Command): void {
     const still: Command = { ...idleCommand(s.aim), aimDist: s.aimDist };
@@ -415,7 +425,11 @@ export class Sim implements SimContext {
       stepSeated(this, s, still);
       return;
     }
-    stepStance(this, s, cmd, true);
+    // Frozen where it stood (rigid): stopped dead, its stance as it was. A stun drops it to its knees, braking.
+    if (heldRigid(s)) {
+      s.vx = 0;
+      s.vy = 0;
+    } else stepStance(this, s, cmd, true);
     moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT);
     carryItems(this, s, null, false);
   }

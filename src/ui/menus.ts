@@ -36,6 +36,7 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ["[X] [N]", "Gas mask · night vision or thermal goggles on or off"],
   ["[Tab]", "Scoreboard"],
   ["[M]", "Radar zoom: near · far · whole map"],
+  ["[MMB] [Alt]+[LMB] [Z]", "Ping for your team · hold for the wheel: enemy, go, defend, help, danger"],
   ["[F1] [`]", "Sandbox panel"],
   ["[Space]", "Respawn"],
 ];

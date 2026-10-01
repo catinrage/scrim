@@ -56,17 +56,20 @@ describe("the renderer's order", () => {
       at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead,"),
       at("this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);"),
       at("this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);"),
+      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.aloft,"),
       at("this.weather.draw("),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(GPU_PASSES.indexOf("overhead")).toBe(GPU_PASSES.indexOf("glow") + 1);
   });
 
-  test("an entity's group: additive wins, then overhead, else alpha", () => {
+  test("an entity's group: aloft wins, then additive, then overhead, else alpha", () => {
     const e = { additive: false, overhead: true } as EntityDraw;
     expect(entityGroup(e)).toBe(ENTITY_GROUP.overhead);
     expect(entityGroup({ ...e, additive: true })).toBe(ENTITY_GROUP.additive);
     expect(entityGroup({ ...e, overhead: false })).toBe(ENTITY_GROUP.alpha);
+    expect(entityGroup({ ...e, aloft: true })).toBe(ENTITY_GROUP.aloft);
+    expect(entityGroup({ ...e, additive: true, aloft: true })).toBe(ENTITY_GROUP.aloft);
   });
 
   test("the palm draws its trunk or its crown alone; a grenade in flight writes no depth where it is empty", () => {

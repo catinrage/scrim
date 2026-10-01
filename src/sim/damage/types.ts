@@ -141,6 +141,14 @@ export interface StatusMods {
   readonly turn?: number;
   /** How far a bot hears (its hearing ranges). */
   readonly hearing?: number;
+  // appended (the freeze grenade: chilled, sim/melee/heft.ts and sim/items/trigger.ts)
+  /**
+   * How fast any soldier's aim swings round (a player's too): with a status that has it, its aim turns toward where it
+   * is pointed at most SWING.free × this rad/s (sim/melee/heft.ts). With none, at once — every reader unchanged.
+   */
+  readonly swing?: number;
+  /** Its rate of fire: a trigger's cycle takes 1 / this as long (chilled hands: 0.7, a cycle 1.43× as long). */
+  readonly fireRate?: number;
 }
 
 /** A lasting effect (content: STATUSES), ticked in the status phase. */
@@ -188,6 +196,17 @@ export interface StatusDef {
   // appended (the fix round: heat melts the snow, client/snow-melt.ts)
   /** m: its bearer is hot while it lasts (burning): it melts the lying snow round itself out to this. */
   readonly heat?: number;
+  // appended (the freeze grenade: frozen, chilled)
+  /**
+   * It holds its bearer as it stands (`holds` frozen in ice, not a stun's collapse): its stance stays as it was —
+   * standing or crouched, it neither drops to its knees nor gets up (sim/sim.ts `stepHeld`).
+   */
+  readonly rigid?: boolean;
+  /**
+   * Each dose of it ends the bearer's statuses this tag cleanses (their `cleansedBy`), as a consumable's cleanse does:
+   * frost puts out a burning soldier (`burning` is cleansed by "frost", which `chilled` and `frozen` carry).
+   */
+  readonly cleanses?: string;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */

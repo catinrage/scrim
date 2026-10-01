@@ -23,6 +23,8 @@ import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./sy
 import { clang, crash, ignite, wreck } from "./synth-vehicles";
 import { shatter, torch, vent as gasVent } from "./synth-fire";
 import { taser } from "./synth-taser";
+import { ping } from "./synth-ping";
+import { frost } from "./synth-frost";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -110,6 +112,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   vent: gasVent,
   // appended (Phase 4: the taser)
   taser,
+  // appended (team pings)
+  ping,
+  // appended (Phase 5: the freeze grenade)
+  frost,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

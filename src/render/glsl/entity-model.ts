@@ -14,7 +14,8 @@
  * uP[1]: atlas row, pitch, roll, scale (< 0 the soldiers' draw scale, as items in hand; 0 or 1 life size; else ×)
  * uP[2]: action, light, spin, heat (the model's animation)
  * uP[3]: base x, y and height (where the fog of war judges it: the floor it lies on, or where it flies), contact
- *        shadow strength (0 none; the shadow lies on that floor)
+ *        shadow strength (0 none; the shadow lies on that floor; < 0 aloft, client/looks/model-draw.ts ModelPlace:
+ *        no shadow, and its fringe and outline write their depth at that height, not the floor's)
  * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
  * uExtra[1], [2] (a vehicle's hull only, Phase 8): steering (rad), embers (0..1), 0, 0; livery rgb, scorch (0..1)
  */
@@ -55,6 +56,8 @@ BodyLight modelLight(bool legacy) {
   l.rim = 0.15 * darkness();
   l.rimCol = vec3(0.5, 0.6, 0.8);
   l.alpha = 1.0;
+  // Aloft (a drone in the air): its rotors' blur and outline at its height, so no wall or roof under it cuts them.
+  if (uP[3].w < 0.0) gFringeZ = uP[3].z;
   return l;
 }
 `;

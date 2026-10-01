@@ -28,6 +28,7 @@ import { DRONE_ICONS, DRONE_ITEM_LOOKS } from "./drone/looks";
 import { TASER_ICONS, TASER_LOOKS, TASER_PROJECTILE_LOOKS } from "./taser/looks";
 import { VEHICLE_ICONS } from "./vehicles/looks";
 import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
+import { CRYO_ICONS, CRYO_LOOKS } from "./cryo/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -75,6 +76,9 @@ ITEM_LOOKS.add(...FIRE_GAS_LOOKS);
 ICONS.add(...TASER_ICONS);
 ITEM_LOOKS.add(...TASER_LOOKS);
 PROJECTILE_LOOKS.add(...TASER_PROJECTILE_LOOKS);
+// appended (Phase 5: the freeze grenade, client/looks/cryo/)
+ICONS.add(...CRYO_ICONS);
+ITEM_LOOKS.add(...CRYO_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

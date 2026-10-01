@@ -21,6 +21,7 @@ import type { EmplacementDef } from "../seats/types";
 import type { SupplyDef } from "../supply/types";
 import type { DroneDef } from "../drone/types";
 import type { VehicleDef } from "../vehicles/types";
+import type { PingDef } from "../ping-types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
@@ -46,6 +47,8 @@ import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
+import { PING_DEFS } from "./pings";
+import { CRYO_ITEMS, CRYO_PROJECTILES } from "./cryo";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -135,9 +138,16 @@ PROJECTILES.add(...FIRE_GAS_PROJECTILES);
 AMMO.add(...TASER_AMMO);
 ITEMS.add(...TASER_ITEMS);
 PROJECTILES.add(...TASER_PROJECTILES);
+// appended (Phase 5: the freeze grenade, content/cryo.ts): the grenade, its canister in flight (its frost is AREAS')
+ITEMS.add(...CRYO_ITEMS);
+PROJECTILES.add(...CRYO_PROJECTILES);
+
+// appended (team pings, content/pings.ts)
+/** The kinds of ping: the plain ping, the wheel's five, "Enemy spotted" and "Item here" (sim/pings.ts; `Command.ping` names one by its index). */
+export const PINGS = new Registry<PingDef>("ping").add(...PING_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

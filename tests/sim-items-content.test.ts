@@ -16,6 +16,7 @@ import { LASER_ITEMS } from "../src/sim/content/laser";
 import { DRONE_ITEMS } from "../src/sim/content/drones";
 import { FIRE_GAS_ITEMS } from "../src/sim/content/fire-gas";
 import { TASER_ITEMS } from "../src/sim/content/taser";
+import { CRYO_ITEMS } from "../src/sim/content/cryo";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
@@ -31,7 +32,7 @@ describe("the content registries", () => {
     expect(CONTENT_REGISTRIES.map((r) => r.what).slice(0, 3)).toEqual(["category", "ammo", "item"]);
     // Today's eight first, in the weapon table's order; then the Phase 3 arsenal, family by family; then the portal gun;
     // then the emplacements' mounted weapons; then Phase 6's equipment; then Phase 4's melee; then the deployables (Phase 5);
-    // then the laser rifle; then Phase 7's drone kit; then fire and gas; then the taser.
+    // then the laser rifle; then Phase 7's drone kit; then fire and gas; then the taser; then the freeze grenade.
     expect(ITEMS.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([
       ...TODAY,
       ...ARSENAL_ITEMS.map((d) => d.id),
@@ -44,6 +45,7 @@ describe("the content registries", () => {
       ...DRONE_ITEMS.map((d) => d.id),
       ...FIRE_GAS_ITEMS.map((d) => d.id),
       ...TASER_ITEMS.map((d) => d.id),
+      ...CRYO_ITEMS.map((d) => d.id),
     ]);
   });
 

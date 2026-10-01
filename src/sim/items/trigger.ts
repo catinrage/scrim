@@ -68,6 +68,9 @@ export type BotPress = "hold" | "tap" | "charge";
 export const charged = (h: Readonly<Pick<HandState, "charge">>, trigger: TriggerDef): boolean =>
   trigger.press === "charge" && h.charge >= chargeOf(trigger).time;
 
+/** One cycle at `rpm` in these hands (s): slower in hands a status slows (chilled: their `pace`), exactly 60 / rpm else. */
+const cycle = (w: Wielder, rpm: number): number => 60 / rpm / (w.pace ?? 1);
+
 /** A burst trigger's burst (content names one: tests/sim-items-content.test.ts). */
 function burstOf(trigger: TriggerDef): { readonly count: number; readonly rpm: number } {
   if (!trigger.burst) throw new Error(`A "burst" trigger names its burst (count, rpm)`);
@@ -138,10 +141,10 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
   if (trigger.press === "burst") {
     // The first round of a burst: the rest follow at the burst's rate.
     h.burstLeft = burstOf(trigger).count - 1;
-    h.fireCooldown = (h.burstLeft > 0 ? 60 / burstOf(trigger).rpm : 60 / trigger.rpm) + carry;
+    h.fireCooldown = (h.burstLeft > 0 ? cycle(w, burstOf(trigger).rpm) : cycle(w, trigger.rpm)) + carry;
     return true;
   }
-  h.fireCooldown = 60 / trigger.rpm + carry;
+  h.fireCooldown = cycle(w, trigger.rpm) + carry;
   return true;
 }
 
@@ -161,7 +164,7 @@ function burstOn<A extends { readonly trigger: TriggerDef }>(ctx: SimContext, w:
   const carry = button.cycling ? h.fireCooldown : 0;
   fireRound(ctx, w, item, def, action, round);
   h.burstLeft--;
-  h.fireCooldown = (h.burstLeft > 0 ? 60 / burstOf(trigger).rpm : 60 / trigger.rpm) + carry;
+  h.fireCooldown = (h.burstLeft > 0 ? cycle(w, burstOf(trigger).rpm) : cycle(w, trigger.rpm)) + carry;
   return true;
 }
 
@@ -179,7 +182,7 @@ function pullCharge<A extends { readonly trigger: TriggerDef }>(ctx: SimContext,
     if (charge.fire === "release" && h.charge >= charge.time && h.fireCooldown <= 0 && h.reloadStage === "idle" && item.mag > 0) {
       h.charge = 0;
       fireRound(ctx, w, item, def, action, round);
-      h.fireCooldown = 60 / trigger.rpm;
+      h.fireCooldown = cycle(w, trigger.rpm);
       return true;
     }
     dropCharge(ctx, w, def);
@@ -201,7 +204,7 @@ function pullCharge<A extends { readonly trigger: TriggerDef }>(ctx: SimContext,
   }
   h.charge = 0;
   fireRound(ctx, w, item, def, action, round);
-  h.fireCooldown = 60 / trigger.rpm;
+  h.fireCooldown = cycle(w, trigger.rpm);
   return true;
 }
 

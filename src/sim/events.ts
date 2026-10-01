@@ -574,6 +574,22 @@ export interface SimEventMap {
    * looks' deflect spark): who dealt it, with what, of which damage type, where it struck and the way it travelled.
    */
   deflect: { soldierId: number; attackerId: number; source: string; damageType: string; x: number; y: number; z: number; angle: number };
+  // appended (team pings, sim/pings.ts)
+  /**
+   * Soldier `soldierId` pinged for its side (`team`, its team then: it and its allies see it — sim/pings.ts
+   * `pingSeenBy`): ping `pingId` of kind `kind` (PINGS) at (x, y), riding `target` (an enemy its side sees, a thing E
+   * acts on; -1: the spot on the ground). It is up in `state.pings` until it goes.
+   */
+  ping: { pingId: number; soldierId: number; team: number; kind: string; x: number; y: number; target: number };
+  /** Soldier `soldierId` pinged too often (sim/pings.ts PING: `burst` in `window` s): nothing was placed — the pinger's soft cue. */
+  pingRefused: { soldierId: number; kind: string; x: number; y: number };
+  // appended (the freeze grenade, sim/projectiles/burst.ts)
+  /**
+   * A burst of status `status` went off at (x, y, z) — what `grenadeId` was (its projectile definition `def`), whose
+   * (`ownerId`), made by `item` —: every soldier within `radius` m that it reached took `status` for `hold` s; `took`
+   * of them did (resisting it, or kept off it, the rest did not). An area it starts says so after it (`area`).
+   */
+  burst: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; status: string; hold: number; took: number; item: string; def?: string };
 }
 
 export type SimEventType = keyof SimEventMap;
