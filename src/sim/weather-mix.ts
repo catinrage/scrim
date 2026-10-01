@@ -285,7 +285,9 @@ export function cleanMix(raw: unknown): WeatherMix | null {
   }
   if (!finite(r.windX) || !finite(r.windY)) return null;
   const speed = smath.hypot(r.windX, r.windY);
-  const k = speed > WIND_LIMIT ? WIND_LIMIT / speed : 1;
+  // (Past the limit by more than rounding: a wind held to it once is not scaled again — an action cleaned twice, as a
+  // replayed one is, is the action cleaned once.)
+  const k = speed > WIND_LIMIT * (1 + 1e-12) ? WIND_LIMIT / speed : 1;
   out.windX = r.windX * k;
   out.windY = r.windY * k;
   return out;

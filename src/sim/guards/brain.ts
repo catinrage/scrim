@@ -152,6 +152,8 @@ function answer(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: Gua
     return;
   }
   setAlert(ctx, s, ALERT.Alarmed, on.x, on.y, seen ? ALERT_WHY.Sight : ALERT_WHY.Alarm, on.thief);
+  // (After it at once: what it was waiting out while it searched is nothing to the arrest.)
+  if (seen && g.task !== TASK.Arrest) g.linger = 0;
   g.task = seen ? TASK.Arrest : TASK.Hunt;
   // Seen somewhere else since it last knew: there, and the search starts afresh.
   if (on.at > g.since && smath.hypot(on.x - g.x, on.y - g.y) > BRAIN.moved) lead(g, on.x, on.y, on.at);

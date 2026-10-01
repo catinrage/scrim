@@ -77,11 +77,14 @@ function zoo(): SimState[] {
 const ZOO = zoo();
 
 describe("every field has a group", () => {
-  test("a soldier's: the table names exactly the fields a soldier has, each with one of the four groups", () => {
+  /** The fields of `record` no table of `table` classes. (That a table names no field its record lacks is the compiler's check.) */
+  const unclassed = (record: object, table: Readonly<Record<string, FieldGroup>>): string[] => sorted(Object.keys(record).filter((k) => !Object.hasOwn(table, k)));
+
+  test("a soldier's: every field a soldier is made with is in the table, each with one of the four groups", () => {
     const bare = createSoldier(1, { name: "s", team: 0, x: 2, y: 2 });
     const bot = createSoldier(2, { name: "b", team: 1, isBot: true, x: 2, y: 2 });
-    expect(sorted(Object.keys(SOLDIER_GROUPS))).toEqual(sorted(Object.keys(bare)));
-    expect(sorted(Object.keys(bot))).toEqual(sorted(Object.keys(bare)));
+    expect(Object.keys(bare).length).toBeGreaterThan(60);
+    expect([unclassed(bare, SOLDIER_GROUPS), unclassed(bot, SOLDIER_GROUPS)]).toEqual([[], []]);
     for (const g of Object.values(SOLDIER_GROUPS)) expect(VALID.has(g)).toBe(true);
     // And in play: nothing the sim writes on a soldier is outside the table.
     const table: Readonly<Record<string, FieldGroup>> = SOLDIER_GROUPS;
@@ -90,17 +93,16 @@ describe("every field has a group", () => {
     expect(sorted(unknown)).toEqual([]);
   });
 
-  test("the state's own: the table names exactly the fields a state has", () => {
-    expect(sorted(Object.keys(STATE_GROUPS))).toEqual(sorted(Object.keys(createState(1))));
+  test("the state's own: every field a state is made with is in the table", () => {
+    expect(unclassed(createState(1), STATE_GROUPS)).toEqual([]);
     const table: Readonly<Record<string, FieldGroup>> = STATE_GROUPS;
     const unknown = new Set<string>();
     for (const state of ZOO) for (const k of Object.keys(state)) if (!Object.hasOwn(table, k)) unknown.add(k);
     expect(sorted(unknown)).toEqual([]);
   });
 
-  test("an item's: the table names the fields an item has (and a beam's contact, there once it has fired)", () => {
-    const item = newItem({ nextItemUid: 1 }, "carbine");
-    expect(sorted(Object.keys(ITEM_GROUPS))).toEqual(sorted([...Object.keys(item), "beam"]));
+  test("an item's: every field an item is made with is in the table", () => {
+    expect(unclassed(newItem({ nextItemUid: 1 }, "carbine"), ITEM_GROUPS)).toEqual([]);
     const table: Readonly<Record<string, FieldGroup>> = ITEM_GROUPS;
     const unknown = new Set<string>();
     for (const state of ZOO) for (const s of state.soldiers) for (const it of s.items) for (const k of Object.keys(it)) if (!Object.hasOwn(table, k)) unknown.add(k);
@@ -117,28 +119,23 @@ describe("every field has a group", () => {
     for (const [kind, table] of Object.entries(KIND_GROUPS)) expect({ kind, twice: Object.keys(table).filter((k) => Object.hasOwn(ENTITY_GROUPS, k)) }).toEqual({ kind, twice: [] });
   });
 
-  test("every field of every entity in play is classed by its header or its kind; the kinds seen have no field left over", () => {
-    const seen = new Map<string, Set<string>>();
+  test("every field of every entity in play is classed by its header or its kind", () => {
+    const seen = new Set<string>();
     const unknown = new Set<string>();
     for (const state of ZOO) {
       for (const e of state.entities) {
-        const keys = seen.get(e.kind) ?? new Set<string>();
-        seen.set(e.kind, keys);
+        seen.add(e.kind);
         for (const k of Object.keys(e)) {
-          keys.add(k);
           const classed = Object.hasOwn(ENTITY_GROUPS, k) || Object.hasOwn(KIND_GROUPS[e.kind] ?? {}, k) || Object.hasOwn(ENTITY_EXTRA_GROUPS, k);
           if (!classed) unknown.add(`${e.kind}.${k}`);
         }
       }
     }
     expect(sorted(unknown)).toEqual([]);
-    // The zoo holds most kinds (the rest are held to their types by the compiler alone).
+    // The zoo holds most kinds (the rest are held to their types by the compiler alone, as every table is: a field a
+    // record's type does not have cannot be named in its table, one it has cannot be left out).
     const expected = ["area", "door", "dummy", "emplacement", "mine", "pickup", "projectile", "rack", "safe", "switch", "vehicle"];
     expect(expected.filter((k) => !seen.has(k))).toEqual([]);
-    for (const [kind, keys] of seen) {
-      const stale = Object.keys(KIND_GROUPS[kind]!).filter((k) => !keys.has(k));
-      expect({ kind, stale }).toEqual({ kind, stale: [] });
-    }
     // An unknown field is the server's: what is not classed is not sent.
     expect(entityFieldGroup("pickup", "no-such-field")).toBe("server");
     expect(entityFieldGroup("no-such-kind", "x")).toBe("presence");

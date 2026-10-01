@@ -89,6 +89,31 @@ describe("a noise pulls a guard to where it was", () => {
   });
 });
 
+describe("a guard's keys are for its rounds", () => {
+  test("on its route it unlocks a locked door; looking into a noise behind one, the door is a wall to it and stays locked", () => {
+    // On its rounds: the hall's door locked (a test's hand), the route leads through it.
+    const rounds = depot();
+    rounds.door.locked = true;
+    const walker = rounds.guard(DEPOT_SPOTS.doorPost);
+    const log = play(rounds.sim, 8);
+    expect(of(log, "door").slice(0, 2).map((e) => [e.what, e.soldierId])).toEqual([["unlock", walker.id], ["open", walker.id]]);
+    // Off its rounds: a noise in the hall, heard through the locked door by a guard with the same keys.
+    const { sim, thief, guard, door } = depot();
+    door.locked = true;
+    const g = guard({ x: 11.5, y: 11.5 });
+    g.aim = -Math.PI / 2;
+    play(sim, 1);
+    put(thief, { x: 30.5, y: 20.5 });
+    makeNoise(sim, { x: 11.5, y: 5.5, reach: 14, by: thief.id, source: "test-clatter" });
+    const after = play(sim, 30, () => g.alert === ALERT.Calm && sim.state.time > 3);
+    expect(of(after, "alert").map((e) => [e.level, e.why])).toEqual([[1, "noise"], [0, "clear"]]);
+    // It could not get in, and did not let anyone in: no key turned.
+    expect(of(after, "door")).toEqual([]);
+    expect([door.locked, isShut(door)]).toEqual([true, true]);
+    expect(g.y).toBeGreaterThan(DEPOT_SPOTS.door.y);
+  });
+});
+
 describe("a lamp gone dark", () => {
   test("is switched back on: the guard sees it dark, walks to its switch and puts it back", () => {
     const { sim, thief, st, guard, yardSwitch } = depot();

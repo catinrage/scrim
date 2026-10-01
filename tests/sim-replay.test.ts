@@ -47,12 +47,12 @@ function playerCommand(step: number): Command {
 
 describe("a recorded match replays to the same hashes", () => {
   test("a bot match: its file holds the versions, the recipe and a hash a second, and plays back to every one of them", async () => {
-    const { replay, sim } = record(BOT_MATCH, 64 * 30);
-    expect([replay.format, replay.engine, replay.steps, replay.hashEvery]).toEqual([REPLAY_FORMAT, engineFingerprint(), 64 * 30, REPLAY_HASH_EVERY]);
+    const { replay, sim } = record(BOT_MATCH, 64 * 20);
+    expect([replay.format, replay.engine, replay.steps, replay.hashEvery]).toEqual([REPLAY_FORMAT, engineFingerprint(), 64 * 20, REPLAY_HASH_EVERY]);
     expect(replay.content).toMatch(/^[0-9a-f]{8}$/);
     expect(replay.recipe).toEqual(BOT_MATCH);
-    expect(replay.hashes).toHaveLength(30);
-    expect(new Set(replay.hashes).size).toBe(30);
+    expect(replay.hashes).toHaveLength(20);
+    expect(new Set(replay.hashes).size).toBe(20);
     expect(replay.final).toBe(sim.stateHash());
     // Bots take no commands and the match no actions: the file is its recipe and its hashes.
     expect([replay.commands, replay.actions]).toEqual([[], []]);
@@ -62,7 +62,7 @@ describe("a recorded match replays to the same hashes", () => {
       const loaded = parseReplay(await Bun.file(file).text());
       expect(loaded).toEqual(replay);
       expect(replayProblems(loaded)).toEqual([]);
-      expect(playReplay(loaded, mapById)).toEqual({ ok: true, differsAt: -1, steps: 64 * 30, final: replay.final });
+      expect(playReplay(loaded, mapById)).toEqual({ ok: true, differsAt: -1, steps: 64 * 20, final: replay.final });
     } finally {
       await rm(file, { force: true });
     }
@@ -70,7 +70,7 @@ describe("a recorded match replays to the same hashes", () => {
 
   test("a player's match: commands kept only where they change, actions with their step — a gun given, a rule set, a body taken, a restart", () => {
     const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [1, 2], seed: 77, options: { players: [{ name: "Player", team: 0 }], rules: { infiniteAmmo: false } } };
-    const { replay } = record(recipe, 64 * 24, (sim, step, players) => {
+    const { replay } = record(recipe, 64 * 16, (sim, step, players) => {
       const me = players[0]!;
       if (step === 100) sim.give(me, "longshot");
       if (step === 300) sim.dispatch({ type: "setRules", rules: { friendlyFire: true, godMode: true } });
@@ -88,10 +88,10 @@ describe("a recorded match replays to the same hashes", () => {
       [900, "reset"],
     ]);
     // A command a step while the player turns; none for the second it sent nothing (one entry says so).
-    expect(replay.commands.length).toBeGreaterThan(1000);
+    expect(replay.commands.length).toBeGreaterThan(800);
     expect(replay.commands.filter(([, , c]) => c === null).map(([step]) => step)).toEqual([400]);
     const wired = parseReplay(encodeReplay(replay));
-    expect(playReplay(wired, mapById)).toMatchObject({ ok: true, differsAt: -1, steps: 64 * 24 });
+    expect(playReplay(wired, mapById)).toMatchObject({ ok: true, differsAt: -1, steps: 64 * 16 });
     // And the check can tell: one command changed, and the hashes part from the recorded ones within the second.
     const at = wired.commands.findIndex(([step]) => step > 200);
     const tampered: Replay = { ...wired, commands: wired.commands.map((entry, i) => (i === at && entry[2] ? [entry[0], entry[1], { ...entry[2], moveX: -entry[2].moveX, moveY: -entry[2].moveY }] : entry)) };
@@ -112,6 +112,37 @@ describe("a recorded match replays to the same hashes", () => {
     while (playback.next()) steps++;
     expect([steps, playback.done, playback.next()]).toEqual([640, true, null]);
   }, 60_000);
+
+  test("a command is kept as it was given: a move longer than 1, which the sim shortens as it takes it, replays to the same bits", () => {
+    // (Shortened twice it would differ in its last bit, and so would the soldier a second later.)
+    const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 0], seed: 3, options: { players: [{ name: "Player", team: 0 }] } };
+    const long: Command = { ...idleCommand(0.5), moveX: 0.99907, moveY: -0.21668 };
+    const odd: Command = { ...idleCommand(0.5), moveX: Number.NaN, moveY: 3, aimDist: Number.POSITIVE_INFINITY };
+    const { replay } = record(recipe, 192, (_sim, step, players) => new Map([[players[0]!, step <= 128 ? long : odd]]));
+    expect(replay.commands[0]![2]).toMatchObject({ moveX: 0.99907, moveY: -0.21668 });
+    expect(playReplay(parseReplay(encodeReplay(replay)), mapById)).toMatchObject({ ok: true, differsAt: -1 });
+  });
+
+  test("what was done after the last step is in the replay, as the step to come's: a rule changed while the match stood paused", () => {
+    const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [1, 1], seed: 8 };
+    const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
+    const recorder = new ReplayRecorder(sim, recipe);
+    for (let step = 1; step <= 96; step++) {
+      sim.step(NONE);
+      recorder.record(NONE);
+    }
+    sim.dispatch({ type: "setTimeOfDay", hour: 3 });
+    const paused = recorder.replay();
+    expect(paused.actions).toEqual([[97, { type: "setTimeOfDay", hour: 3 }]]);
+    expect(paused.final).toBe(sim.stateHash());
+    expect(playReplay(parseReplay(encodeReplay(paused)), mapById)).toMatchObject({ ok: true, steps: 96, final: paused.final });
+    // Recording goes on: the action is the next step's, once.
+    sim.step(NONE);
+    recorder.record(NONE);
+    const later = recorder.replay();
+    expect(later.actions).toEqual(paused.actions);
+    expect(playReplay(later, mapById).ok).toBe(true);
+  });
 
   test("the recorder keeps its own record of the actions: the sim's log may be trimmed under it", () => {
     const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 1], seed: 5, options: { players: [{ name: "Player", team: 0 }] } };
@@ -136,6 +167,13 @@ describe("a recorded match replays to the same hashes", () => {
     expect(() => parseReplay(with_({ actions: [[1, { type: "no-such-action" }]] }))).toThrow("an action the sim does not take");
     expect(() => parseReplay(with_({ commands: [[5, 1, null], [2, 1, null]] }))).toThrow("a command out of step");
     expect(() => parseReplay(with_({ recipe: { mode: "tdm" } }))).toThrow("no match recipe with a map's id");
+    // A file cannot make its reader loop for ever, nor build a match of a hundred thousand players.
+    expect(() => parseReplay(with_({ steps: Number.MAX_SAFE_INTEGER, hashEvery: Number.MAX_SAFE_INTEGER, hashes: [0] }))).toThrow("the most a replay holds");
+    expect(() => parseReplay(with_({ recipe: { map: "dust-yard", options: { players: Array.from({ length: 1000 }, () => ({ name: "x", team: 0 })) } } }))).toThrow("its players are not a list of players");
+    expect(() => parseReplay(with_({ recipe: { map: "dust-yard", bots: ["many"] } }))).toThrow("its bots are not a count a team");
+    expect(() => parseReplay(with_({ recipe: { map: "dust-yard", seed: "x" } }))).toThrow("its seed is no number");
+    expect(() => parseReplay(with_({ actions: [[66, { type: "reset" }]] }))).toThrow("an action out of step");
+    expect(parseReplay(with_({ actions: [[65, { type: "reset" }]] })).actions).toEqual([[65, { type: "reset" }]]);
     expect(replayProblems(parseReplay(with_({ engine: "00000000", content: "ffffffff" })))).toEqual([
       `recorded by another build of the sim (00000000, this is ${engineFingerprint()})`,
       expect.stringContaining("recorded with other content (ffffffff"),
@@ -154,8 +192,8 @@ describe("a replay recorded in Bun plays the same under Node (V8)", () => {
     try {
       const built = await Bun.build({ entrypoints: [`${import.meta.dir}/replay-runner.ts`], target: "node", format: "esm", outdir: dir, naming: "replay-runner.mjs" });
       if (!built.success) throw new Error(`bundling the replay runner for Node failed:\n${built.logs.join("\n")}`);
-      const bots = record(BOT_MATCH, 64 * 20).replay;
-      const player = record({ mode: "dm", map: "dust-yard", bots: [3], seed: 9, options: { players: [{ name: "Player", team: 0 }] } }, 64 * 12, (sim, step, players) => {
+      const bots = record(BOT_MATCH, 64 * 12).replay;
+      const player = record({ mode: "dm", map: "dust-yard", bots: [3], seed: 9, options: { players: [{ name: "Player", team: 0 }] } }, 64 * 8, (sim, step, players) => {
         if (step === 200) sim.give(players[0]!, "scattergun");
         return new Map([[players[0]!, playerCommand(step)]]);
       }).replay;

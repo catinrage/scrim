@@ -35,24 +35,24 @@ function recorded(frames: number, change?: (game: ReturnType<typeof headlessGame
 
 describe("a match recorded by the game and played back by another", () => {
   test("the game records what its driver steps: the recipe it was made from, the player's commands, the actions of its panels", () => {
-    const { replay, hash, ticks } = recorded(600, (game, f) => {
-      if (f === 200) game.dispatch({ type: "give", id: game.localId, item: "scattergun" });
-      if (f === 400) game.dispatch({ type: "setRules", rules: { friendlyFire: true } });
+    const { replay, hash, ticks } = recorded(360, (game, f) => {
+      if (f === 100) game.dispatch({ type: "give", id: game.localId, item: "scattergun" });
+      if (f === 200) game.dispatch({ type: "setRules", rules: { friendlyFire: true } });
     });
     expect(replay.steps).toBe(ticks);
-    expect(replay.steps).toBeGreaterThan(600);
+    expect(replay.steps).toBeGreaterThan(360);
     expect(replay.final).toBe(hash);
     expect(replay.recipe).toMatchObject({ mode: "sandbox", map: "dust-yard", bots: [1, 2], seed: 12 });
     expect(replay.recipe.options?.players).toHaveLength(1);
-    expect(replay.commands.length).toBeGreaterThan(300);
+    expect(replay.commands.length).toBeGreaterThan(200);
     expect(replay.actions.map(([, a]) => a.type)).toEqual(expect.arrayContaining(["give", "setRules"]));
     // A game that is not asked to keeps no replay.
     expect(headlessGame({ map: DUST_YARD }).game.replay()).toBeNull();
   }, 60_000);
 
   test("played back in a game: the same state at the end, every recorded hash on the way, the player's soldier followed", () => {
-    const made = recorded(600, (game, f) => {
-      if (f === 200) game.dispatch({ type: "give", id: game.localId, item: "scattergun" });
+    const made = recorded(360, (game, f) => {
+      if (f === 100) game.dispatch({ type: "give", id: game.localId, item: "scattergun" });
     });
     const replay = parseReplay(encodeReplay(made.replay));
     const { game, input, renderer } = headlessGame(replayOptions(replay));

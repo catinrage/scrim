@@ -22,6 +22,7 @@ bun run check          # typecheck + test + build: what "green" means
 bun run gate           # the merge gate, one round: every track/* branch whose merge is green lands on main
 bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
+bun tools/replay.ts record <file> [mode] [map] [bots] [seconds]   # a bot match as a replay file; `check <file>` plays it back
 bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
 SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what was built, without installing it
 ```
@@ -39,6 +40,10 @@ SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what
 - The sim's maths is `smath` (`src/core/smath.ts`), never the transcendental `Math.*`, `Math.pow` or `**`: the same bits
   in Bun and in V8 (`tests/smath-lint.test.ts` names what to write instead).
 - A new thing is a definition in a registry plus its look, never a special case by id.
+- A new field of the state (a soldier's, an entity kind's, an item's, the state's own) gets its group in
+  `src/sim/field-groups.ts` — public, presence, owner or server — or it does not compile. A new draw of the dice goes to
+  its stream (`src/sim/random.ts`: gameplay, bots, cosmetic). A listener of the sim's events runs once the tick is
+  whole, never inside it; the event's tick and number are its second argument.
 - A test's own definitions, entity kinds and modes (`test-` ids) go through `withTestDefs`, `withTestKind` and
   `withTestMode` (`tests/test-defs.ts`, `tests/test-kinds.ts`), which take them out again: the suite must pass in one
   process too (plain `bun test`).
