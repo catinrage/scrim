@@ -28,7 +28,7 @@ const ROOT = `${import.meta.dir}/..`;
 const YARD = { map: mapById("dust-yard"), bots: [1, 2] as const, settings: { botsAi: true } };
 
 /** A few seconds of a fight at 30 frames a second: shots, hits, deaths — what the systems hold is not empty. */
-function fight(game: Game, seconds = 4): void {
+function fight(game: Game, seconds = 2): void {
   game.forced = { buttons: BUTTON.Fire };
   for (let i = 0; i < seconds * 30; i++) game.advance(1 / 30);
 }

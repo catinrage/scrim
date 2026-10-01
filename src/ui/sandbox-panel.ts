@@ -4,7 +4,7 @@
  * the night as it always was), the weather (a preset, its intensity,
  * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
  * infinite ammo and grenades, no reloads, armour, friendly fire, solid soldiers, the
- * game mode (ui/mode-picker.ts: another reopens the page in it), bots per
+ * game mode and the map (ui/mode-picker.ts: another starts a match in this one's place), bots per
  * team (a row for each team in play, in its name and colour), their
  * difficulty (Easy … Expert) and AI and fire switches, taking control of any
  * soldier (ui/take-control.ts: the picker; "Back to <your name>"), slow motion, the
@@ -28,7 +28,8 @@ import { choice, group, percent, slider, stepper, toggle, type Control } from ".
 import { givePicker } from "./give-picker";
 import { controlButtons } from "./take-control";
 import { vehiclesPicker } from "./vehicles-picker";
-import { modeGroup } from "./mode-picker";
+import { mapGroup, modeGroup } from "./mode-picker";
+import type { MatchChange } from "../client/system";
 import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot, type RosterHost } from "./roster";
 import { intensityText, WEATHER_NAME, windFromText, windText } from "./weather-format";
@@ -49,6 +50,9 @@ export interface PanelHandlers {
   pickControl?(): void;
   /** Back to the player's own soldier. */
   backHome?(): void;
+  // appended (the session: another match inside the page, client/session)
+  /** Another mode or map in the match's place; absent: the page reopens at the address that names it. */
+  change?(to: MatchChange): void;
 }
 
 type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "noReloads" | "armour" | "friendlyFire" | "solidSoldiers" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
@@ -126,8 +130,9 @@ export class SandboxPanel {
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
         this.flag("Solid soldiers", "solidSoldiers", "Off: soldiers pass through each other"),
       ]),
-      // The game mode (ui/mode-picker.ts): another reopens the page in it.
-      modeGroup(() => this.sim().state.mode.id),
+      // The game mode and the map (ui/mode-picker.ts): another starts a match in this one's place.
+      modeGroup(() => this.sim().state.mode.id, h.change),
+      mapGroup(() => this.sim().map.data.def.id, h.change),
       group("Bots", [
         ...this.sim().state.teams.map((_, t) => this.team(t)),
         this.difficulty(),

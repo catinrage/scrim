@@ -57,6 +57,9 @@ export const FULL_MOON = 1;
 /** Wrap hours into [0, 24). */
 export const wrapHours = (h: number): number => ((h % 24) + 24) % 24;
 
+/** The hours from `from` to `to` the short way round the clock (−12..12). */
+export const hoursBetween = (from: number, to: number): number => ((((to - from) % 24) + 36) % 24) - 12;
+
 /** Where an hour falls among the keys: the index of the key before it, how far toward the next (eased), the hour wrapped. */
 export interface DaySpan {
   /** The key before the hour (the one after it is `i + 1`). */

@@ -9,10 +9,11 @@
  * - `BackdropDirector` — set on the built game, it posts the stage's guards
  *   (sentries.ts), settles the weather with the ground it has left, and each
  *   frame moves the camera along the shown backdrop's loop (path.ts), leaning
- *   a little toward the pointer; it eases the hour the short way round the
- *   clock when the menu asks for another scene (`preview`: the setup's hour
- *   and weather), and cuts to another backdrop through the game's own dip to
- *   black (`show`).
+ *   a little toward the pointer; when the menu asks for another scene
+ *   (`preview`: the setup's hour and weather) it asks the sim for it, once —
+ *   the hour by one action, which the sim eases the short way round the
+ *   clock (sim/environment.ts), the weather by the settings, as ever —, and
+ *   it cuts to another backdrop through the game's own dip to black (`show`).
  *
  * The camera is pinned through the camera's override (the scenarios' hook) —
  * nothing else in the game moves it then — and the camera follows the same
@@ -22,6 +23,7 @@
  */
 import { clamp, damp } from "../../core/math";
 import { mapById } from "../../maps";
+import { hoursBetween } from "../../sim/daylight";
 import { DEFAULT_MODE } from "../../sim/teams/modes";
 import type { CameraOverride, Point } from "../camera";
 import type { FadeCut } from "../fade";
@@ -29,7 +31,6 @@ import type { Game, GameOptions } from "../game";
 import type { SimView } from "../../sim/view";
 import { backdropById, type BackdropDef, type StageDef } from "../looks/backdrops";
 import type { SandboxSettings } from "../settings";
-import { wrapHours } from "../sky";
 import { PRESET_WIND, type WeatherKind } from "../weather";
 import { CameraLoop } from "./path";
 import { Sentries } from "./sentries";
@@ -78,10 +79,8 @@ export const DIRECTOR = {
   leanX: 0.7,
   leanY: 0.4,
   leanRate: 2.2,
-  /** How fast the hour eases to another (1/s): about a second and a half for the sun to wheel round. */
+  /** How fast the hour eases to another (1/s: the share of what is left that the sim covers a second): about a second and a half for the sun to wheel round. */
   hourRate: 2.0,
-  /** Closer than this (hours) it is there. */
-  hourSnap: 0.004,
   /** The dip to black a cut to another backdrop goes through. */
   cut: { from: 0.94, seconds: 0.6 } as FadeCut,
 } as const;
@@ -104,10 +103,8 @@ export interface BackdropReadout {
   guards: number;
 }
 
-/** The hours from `from` to `to` the short way round the clock (−12..12). */
-export function hoursBetween(from: number, to: number): number {
-  return ((((to - from) % 24) + 36) % 24) - 12;
-}
+// The short way round the clock is the sim's (it eases the hour: sim/daylight.ts).
+export { hoursBetween };
 
 export class BackdropDirector {
   /** The backdrop shown (a BACKDROPS id). */
@@ -124,8 +121,8 @@ export class BackdropDirector {
   private leanY = 0;
   private pointerX = 0;
   private pointerY = 0;
-  /** The scene asked for instead of the stage's own (the setup's rows); null: the stage's. */
-  private asked: Scene | null = null;
+  /** The hour the sim was last asked to head for (the stage's own at first: the match opened at it). */
+  private heading: number;
   private readonly out: BackdropReadout;
 
   /**
@@ -144,6 +141,7 @@ export class BackdropDirector {
     this.shown = def.id;
     this.loop = new CameraLoop(def.path);
     this.sentries = new Sentries(host, stage.guards);
+    this.heading = stage.hour;
     // The weather as it has been for a while: the ground already wet (the first frame starts in the weather asked for).
     host.weather.settle(host.settings, { ...stage.ground });
     this.out = { map: host.sim.map.data.def.name, x: 0, y: 0, hour: stage.hour, weather: stage.weather, weatherIntensity: stage.weatherIntensity, guards: stage.guards.length };
@@ -168,14 +166,20 @@ export class BackdropDirector {
     return true;
   }
 
-  /** The hour and the weather to show instead of the stage's own (the match being set up); null: the stage's again. */
+  /**
+   * The hour and the weather to show instead of the stage's own (the match being set up); null: the stage's again.
+   * The weather goes through the settings (the game asks the sim, which eases its mix); the hour is one action when
+   * it changes — the sim turns the sky to it tick by tick, and the settings read it back as it goes.
+   */
   preview(scene: Scene | null): void {
-    this.asked = scene;
     const s = this.host.settings;
     const to = scene ?? this.stage;
     s.weather = to.weather;
     s.weatherIntensity = to.weatherIntensity;
     s.windStrength = PRESET_WIND[to.weather];
+    if (to.hour === this.heading) return;
+    this.heading = to.hour;
+    this.host.dispatch({ type: "setTimeOfDay", hour: to.hour, ease: DIRECTOR.hourRate });
   }
 
   /** The pointer, −1..1 from the middle of the screen each way: the camera leans a little toward it. */
@@ -186,11 +190,6 @@ export class BackdropDirector {
 
   /** Once a rendered frame, before the camera is read: `realDt` real seconds, `dt` game seconds since the last. */
   update(realDt: number, dt: number): void {
-    const s = this.host.settings;
-    // The hour, the short way round the clock.
-    const want = (this.asked ?? this.stage).hour;
-    const gap = hoursBetween(s.timeOfDay, want);
-    if (gap !== 0) s.timeOfDay = Math.abs(gap) < DIRECTOR.hourSnap ? want : wrapHours(s.timeOfDay + gap * (1 - Math.exp(-DIRECTOR.hourRate * realDt)));
     this.sentries.update(dt, this.host.sim.rules.botFlashlights);
     if (this.motion) {
       this.travelled += this.def.speed * realDt;

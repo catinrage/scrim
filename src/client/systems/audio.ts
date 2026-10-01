@@ -6,10 +6,13 @@
  * holds the audio still too (the context suspended: no loop plays on behind
  * the pause menu or in a background tab), and lets it go on when the game
  * does. Debug helpers: `__scrim.ext.audio` (unlock, play, list, stats, room).
+ *
+ * The engine it plays through is the page's when the match is given one
+ * (`ClientContext.audio`: it outlives the match, and the shell's UI sounds
+ * play through it too); a game on its own makes one, and closes it at its end.
  */
 import { SOUNDS } from "../../audio/catalog";
 import { AudioDirector } from "../../audio/director";
-import type { AudioCore } from "../../audio/engine";
 import { registerDebug } from "../debug-ext";
 import type { ClientSystem } from "../system";
 
@@ -27,21 +30,15 @@ export interface PageVisibility {
   removeEventListener(type: "visibilitychange", listener: () => void): void;
 }
 
-let live: AudioCore | null = null;
-
-/**
- * The audio engine of the game that runs (null before one is attached, and once it is disposed): what the shell's UI
- * sounds play through (ui/kit/sounds.ts), on the same context, volume and limiter as the world's.
- */
-export const audioCore = (): AudioCore | null => live;
-
 /** `page`: the document whose visibility it follows (none outside a browser: tests pass their own). */
 export function audioSystem(page: PageVisibility | null = typeof document === "undefined" ? null : document): ClientSystem {
-  const director = new AudioDirector();
+  /** The match's director: made as it attaches (its engine is the match's to name), gone at its end. */
+  let director: AudioDirector | null = null;
   let armed = false;
   /** Paused, or the tab hidden: the audio stands still with the game (set in attach, for the page's listener). */
   let still: () => void = () => {};
   const unlock = (): void => {
+    if (!director) return;
     director.unlock();
     if (director.core.ready) disarm();
   };
@@ -59,29 +56,30 @@ export function audioSystem(page: PageVisibility | null = typeof document === "u
   return {
     name: "audio",
     attach(ctx) {
-      director.attach(ctx);
-      live = director.core;
+      const d = (director = new AudioDirector(ctx.audio));
+      d.attach(ctx);
       arm();
       // A hidden tab draws no frames: its audio is held as the page says so, not on the next update.
       page?.removeEventListener("visibilitychange", still);
-      still = () => director.hold(ctx.paused || page?.hidden === true);
+      still = () => d.hold(ctx.paused || page?.hidden === true);
       page?.addEventListener("visibilitychange", still);
       registerDebug("audio", {
         /** Create / resume the context without a gesture (the shot harness allows autoplay). */
         unlock: () => {
-          director.unlock();
-          return director.core.state;
+          d.unlock();
+          return d.core.state;
         },
         /** Names `play` knows. */
         list: () => SOUNDS.map((s) => s.name),
         /** Play a named sound near the listener, or at world (x, y). */
-        play: (name: string, x?: number, y?: number) => director.playNamed(name, x, y),
-        stats: () => director.stats(),
+        play: (name: string, x?: number, y?: number) => d.playNamed(name, x, y),
+        stats: () => d.stats(),
         /** Echo taps and enclosure heard at (x, y). */
-        room: (x: number, y: number) => director.room(x, y),
+        room: (x: number, y: number) => d.room(x, y),
       });
     },
     update() {
+      if (!director) return;
       still();
       director.update();
       // The browser may suspend a running context later (a new output device, an iOS interruption): listen
@@ -94,8 +92,9 @@ export function audioSystem(page: PageVisibility | null = typeof document === "u
     dispose() {
       disarm();
       page?.removeEventListener("visibilitychange", still);
-      if (live === director.core) live = null;
-      director.dispose();
+      still = () => {};
+      director?.dispose();
+      director = null;
     },
   };
 }

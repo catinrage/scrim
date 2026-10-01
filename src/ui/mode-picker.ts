@@ -1,12 +1,19 @@
 /**
- * The sandbox panel's Mode group (P6b): the game modes a page can play
- * (client/looks/mode-huds.ts `modeChoices`: Sandbox, Team Deathmatch,
- * Deathmatch). A mode is how a game is made — its teams, its roster, its
- * rules — so picking another reopens the page in it (`?mode=`), on the same
- * map and with the same options but the roster's (`bots`, `teams`, `ffa`: the
- * new mode brings its own), as `?map=` does.
+ * The sandbox panel's Mode and Map groups (P6b; the session, SH.3): the game
+ * modes a page can play (client/looks/mode-huds.ts `modeChoices`: Sandbox,
+ * Team Deathmatch, Deathmatch …) and the maps it can play on. A mode is how a
+ * game is made — its teams, its roster, its rules — and a map is where: so
+ * picking another starts another match in this one's place. The page's
+ * session does it inside the page (client/session `MatchHost.change`: no
+ * reload, nothing rebuilt); a page without one reopens at the address that
+ * names it (`modeUrl`, `mapUrl`), as before — on the same map and with the
+ * same options but the roster's (`bots`, `teams`, `ffa`: the new mode brings
+ * its own).
  */
 import { modeChoices } from "../client/looks/mode-huds";
+import type { MatchChange } from "../client/system";
+import { MAPS } from "../maps";
+import { TEST_PREFIX } from "../sim/registry";
 import { DEFAULT_MODE } from "../sim/teams/modes";
 import { choice, group } from "./form";
 
@@ -22,19 +29,48 @@ export function modeUrl(href: string, mode: string): string {
   return url.toString();
 }
 
-/** The Mode group: the mode in play lit; another reopens the page in it (`go`: the navigation, the page's by default). */
-export function modeGroup(current: () => string, go: (href: string) => void = (href) => location.assign(href)): HTMLElement {
+/** The page's address on map `map`, everything else as it is. */
+export function mapUrl(href: string, map: string): string {
+  const url = new URL(href);
+  url.searchParams.set("map", map);
+  return url.toString();
+}
+
+/** The maps the Map group offers: the game's own (a test's are left out), in the registry's order. */
+export const mapChoices = (): { id: string; name: string }[] => MAPS.filter((m) => !m.id.startsWith(TEST_PREFIX)).map((m) => ({ id: m.id, name: m.name }));
+
+/** How a pick is carried out: the session's `change`, or — a page without one — the address reopened. */
+export type PickMatch = (to: MatchChange) => void;
+
+const reopen: PickMatch = (to) => {
+  let href = location.href;
+  if (to.mode !== undefined) href = modeUrl(href, to.mode);
+  if (to.map !== undefined) href = mapUrl(href, to.map);
+  location.assign(href);
+};
+
+/** A group of one segmented choice whose pick acts at once: Space, Enter or a click picks; the arrows and the d-pad only move through it. */
+function pickerGroup(title: string, label: string, note: string, options: readonly { id: string; name: string }[], current: () => string, pick: (id: string) => void): HTMLElement {
   const picker = choice<string>({
-    label: "Play",
-    options: modeChoices().map((m) => ({ value: m.id, label: m.name, key: m.id })),
-    note: "Another reopens the yard in it",
+    label,
+    options: options.map((o) => ({ value: o.id, label: o.name, key: o.id })),
+    note,
     get: current,
     set: (id) => {
-      if (id !== current()) go(modeUrl(location.href, id));
+      if (id !== current()) pick(id);
     },
   });
   picker.node.querySelector(".segmented")?.classList.add("segmented--wrap");
-  // Arrow keys and the d-pad move through it without switching (a switch reopens the page): Space, Enter or a click picks.
   picker.node.dataset.noNudge = "";
-  return group("Mode", [picker]);
+  return group(title, [picker]);
+}
+
+/** The Mode group: the mode in play lit; another takes the match's place (`pick`: the session's `change`; the address reopened by default). */
+export function modeGroup(current: () => string, pick: PickMatch = reopen): HTMLElement {
+  return pickerGroup("Mode", "Play", "Another reopens the yard in it", modeChoices().map((m) => ({ id: m.id, name: m.name })), current, (mode) => pick({ mode }));
+}
+
+/** The Map group: the map in play lit; another takes the match's place on it. */
+export function mapGroup(current: () => string, pick: PickMatch = reopen): HTMLElement {
+  return pickerGroup("Map", "Ground", "Another reopens the match on it", mapChoices(), current, (map) => pick({ map }));
 }
