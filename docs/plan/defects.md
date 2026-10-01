@@ -22,7 +22,7 @@ file. Re-verify a defect before fixing it.
 | D1 | `ce83ad3` | `tests/soldier-corpse-respawn.test.ts` | |
 | D2 | `d39f684` | `tests/vehicle-springs.test.ts` | |
 | F1 | `45ccb77` | `tests/effects-quality-budget.test.ts` | |
-| F2 | `4c0a32f` | `tests/effects-light-slots.test.ts` | Follow-up under way: slots kept free for flashes, so no ember's light pops off. |
+| F2 | `4c0a32f`, `4125ee0` | `tests/effects-light-slots.test.ts` | Lingering lights (longer than 0.75 s) hold at most 8 of the 10 slots, decided at spawn, so none pops off; a flash only ever replaces another flash. A mortar lights 6 of its 9 burning bits, keeping one slot for a second blast's glow (`GLOW_SLOTS` in `effects-core.ts`). |
 | G1 | `2f3e95f` | `tests/audio-suspend.test.ts` | The pause menu is now silent; volume previews come with the shell's settings (SH.4). |
 | K2, K3, K19 | `track/toolchain` | `tests/test-defs.test.ts`, `tests/toolchain.test.ts` | Test isolation, the pinned toolchain, `.gitignore`. |
 
