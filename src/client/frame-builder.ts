@@ -19,6 +19,7 @@ import type {
   WindowView,
   MeltView,
   GasView,
+  FrostView,
   HeatStamp,
 } from "../render/frame";
 import type { WindowRequest } from "./sub-views";
@@ -148,6 +149,9 @@ export interface DrawLists {
   // appended (thermal goggles)
   /** What is hot this frame, for the thermal view (client/systems/thermal.ts fills it while the view shows; render/heat.ts). */
   heat: HeatStamp[];
+  // appended (the freeze grenade)
+  /** Frost on the ground this frame (client/systems/area-frost.ts fills it; render/frost.ts draws it). */
+  frosts: FrostView[];
 }
 
 /**
@@ -227,6 +231,7 @@ export class FrameBuilder {
       melt: { clock: 0, any: false, clear: false, stamps: [] },
       gases: [],
       heat: [],
+      frosts: [],
     };
   }
 
@@ -241,6 +246,7 @@ export class FrameBuilder {
     L.melt.clear = false;
     L.gases.length = 0;
     L.heat.length = 0;
+    L.frosts.length = 0;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -272,6 +278,7 @@ export class FrameBuilder {
       melt: L.melt,
       gases: L.gases,
       heat: L.heat,
+      frosts: L.frosts,
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;

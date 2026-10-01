@@ -182,7 +182,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A flamethrower's pulse: its roar is a loop (audio/stream-loops.ts), its shot silent.
   stream: [],
   tase: ["taser"],
-  burst: [],
+  burst: ["frost"],
 };
 
 describe("sim events → sound cues", () => {

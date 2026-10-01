@@ -51,7 +51,7 @@ export const CRYO_LOOKS: readonly ItemLook[] = [
     reload: "none",
     fire: "throw",
     grenade: FREEZE_GRENADE_LOOK,
-    sound: { draw: "grenade", bounce: "solid" },
+    sound: { draw: "grenade", bounce: "solid", burst: "frost" },
     icon: "freeze-grenade",
     short: "Freeze",
   },

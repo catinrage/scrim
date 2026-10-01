@@ -125,8 +125,8 @@ export interface ScreenLook {
   readonly bleed?: number;
 }
 
-/** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's). */
-export type StatusSoundId = "crackle" | "cough" | "heartbeat" | "zap";
+/** What it sounds like on the body (audio/status-sound.ts): fire's crackle (a loop), a cough, a heartbeat (the local player's), a taser's zap, ice creaking. */
+export type StatusSoundId = "crackle" | "cough" | "heartbeat" | "zap" | "creak";
 
 export interface StatusLook {
   readonly id: StatusId;
@@ -198,6 +198,7 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
     color: "#9fdcff",
     hud: true,
     body: { kind: "ice", shell: 1, spikes: 1, tint: [0.62, 0.8, 0.95], breath: 0.8, mist: [0.85, 0.9, 0.95], still: true, crack: 0.45, shards: 30, thermal: -1.05 },
+    sound: "creak",
   },
   { id: "thawed", icon: "status-thawed", label: "Thawed", color: "#b6cde0", hud: true },
   {

@@ -15,7 +15,10 @@
  * - a pulse: a soft green ring spreading from the feet and motes rising up the
  *   body (a heal over time);
  * - a shock (a taser's stun): blue-white arcs crackling over the torso, sparks
- *   spitting off it, a flickering light round it (client/systems/status-shock.ts).
+ *   spitting off it, a flickering light round it (client/systems/status-shock.ts);
+ * - ice (a freeze grenade's: frozen, chilled): a shell of ice over the body, a
+ *   crust of it round its feet, a frost sheen, its breath in white puffs
+ *   (client/systems/status-ice.ts).
  *
  * And night vision switched on glows green at the lenses, a spark that reads
  * at play zoom by night. The rates scale with the status's amount; a body's
@@ -26,15 +29,17 @@ import { Rng } from "../../core/rng";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
-import type { LightInput } from "../frame-builder";
+import type { DrawLists, LightInput } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import { wornKit } from "../kit-worn";
-import { statusLookOf, type BodyLook } from "../looks/status-looks";
+import { statusLookOf, type BodyLook, type IceBody } from "../looks/status-looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { BLOOD } from "./effects-palette";
 import { shockArcs, shockLight, shockSparks } from "./status-shock";
+import { breathe, drawIce, iceOn, type IceOn } from "./status-ice";
+import { muzzleAnchor, type Anchor } from "../rig/anchors";
 
 /** A body's own clocks: what is owed of each effect (fractions carry), its fire's light, where it was last frame. */
 interface BodyFx {
@@ -56,6 +61,9 @@ interface BodyFx {
   sparks: number;
   zap: LightInput & { color: [number, number, number] };
   zapLit: number;
+  // appended (the freeze grenade, client/systems/status-ice.ts)
+  /** Puffs of breath owed (fractions carry). */
+  breath: number;
 }
 
 /** A standing body's top (m) and how much lower crouched. */
@@ -70,6 +78,8 @@ const FIRE_PRIORITY = 3.5;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const kit = [0, 0, 0, 0, 0];
+const ice: IceOn = { look: undefined as unknown as IceBody, amount: 0, crack: 0 };
+const muzzle: Anchor = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
 
 export function statusFxSystem(): ClientSystem {
   const bodies = new Map<number, BodyFx>();
@@ -95,6 +105,7 @@ export function statusFxSystem(): ClientSystem {
         sparks: 0,
         zap: { x: 0, y: 0, z: 1, color: [0, 0, 0], radius: 3, shadows: true, priority: 3 },
         zapLit: 0,
+        breath: rng.range(0, 1),
       };
       bodies.set(s.id, b);
     }
@@ -210,6 +221,16 @@ export function statusFxSystem(): ClientSystem {
     }
   }
 
+  /** The ice on soldier `s` (its shell, its crust), where the local eye sees it (`me`: the local soldier). */
+  function iceOver(ctx: ClientContext, frame: FrameInfo, s: Soldier, me: Soldier | undefined, out: DrawLists): void {
+    if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
+    frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
+    const top = TOP - CROUCH_DROP * s.crouch;
+    const m = muzzleAnchor(s, undefined, pose.angle, undefined, muzzle);
+    const gun = Math.hypot(m.x - pose.x, m.y - pose.y);
+    drawIce(out, ice, pose.x, pose.y, pose.angle, top, ctx.sim.map.groundAt(pose.x, pose.y), gun, (s.id * 0.6180339) % 1);
+  }
+
   return {
     name: "status-fx",
     attach(ctx) {
@@ -248,6 +269,8 @@ export function statusFxSystem(): ClientSystem {
           else if (look.kind === "haze") haze(ctx, b, look, a, s, pose.x, pose.y, top, dt);
           else if (look.kind === "pulse") pulse(ctx, b, look, pose.x, pose.y, top, dt);
         }
+        // Ice on it (frozen, chilled): its breath in white puffs.
+        if (seen && iceOn(s, ice)) b.breath = breathe(ctx.lit, rng, ice.look, b.breath, pose.x, pose.y, pose.angle, top - 0.14, dt);
       }
     },
     draw(ctx, frame, out) {
@@ -259,6 +282,8 @@ export function statusFxSystem(): ClientSystem {
         if (b && b.zapLit > 0.01) out.lights.add(b.zap);
         // A current through it: the arcs crackling over it, where the local eye sees it (client/systems/status-shock.ts).
         if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s, me);
+        // Ice on it: its shell and the crust round its feet, where the local eye sees it (client/systems/status-ice.ts).
+        if (s.alive && iceOn(s, ice)) iceOver(ctx, frame, s, me, out);
         // Night vision's lenses by night: a green spark at the brow that reads at play zoom (thermal's: a dull amber).
         if (!s.alive || dark < 0.2 || wornKit(s, kit)[2]! < 0.05) continue;
         if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) continue;

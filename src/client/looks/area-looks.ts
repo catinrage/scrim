@@ -199,15 +199,15 @@ const FLARE: FlareLook = {
 
 /** A freeze grenade's vapour: a thin white-blue haze rolling out low over feathery frost. */
 const FROST: FrostLook = {
-  color: [0.72, 0.84, 0.98],
-  opacity: 0.85,
+  color: [0.7, 0.83, 1.0],
+  opacity: 0.42,
   top: 1.1,
   roll: 0.35,
   swirl: 0.05,
-  rime: [0.8, 0.88, 0.96],
+  rime: [0.84, 0.92, 1.0],
   reach: 1.05,
   creep: 1.6,
-  climb: 0.45,
+  climb: 0.6,
   sparkle: 1,
   wet: 6,
   glints: 26,

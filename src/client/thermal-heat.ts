@@ -11,7 +11,8 @@
  *    and a machine gun's shown heat (client/barrels.ts);
  *  - a beam (the laser's) and a flamethrower's stream: their line and where they strike, a moment;
  *  - a hot area (AreaDef.heat: a fire, a Molotov's pool, a patch, a flare) round itself as it is now; gas (an area drawn
- *    as gas) a faint cool haze, smoke (drawn as a cloud) a thin warm one;
+ *    as gas) a faint cool haze, smoke (drawn as a cloud) a thin warm one; frost (drawn as frost) very cold, and a body
+ *    iced over (an ice status look's `thermal`) cold;
  *  - a blast: a flash, then a hot spot fading; a flashbang's pop a small white flash;
  *  - a footprint: warm, gone in a couple of seconds;
  *  - a vehicle's engine warm while it runs (cooling after), its exhaust; a burning hull, a burning wreck, a
@@ -36,6 +37,9 @@ export const THERMAL = {
   gas: { heat: -0.08, z: 0.8 },
   /** Smoke (an area drawn as a cloud): a thin, faintly warm haze over its extent (× its density): all that shows of it. */
   smoke: { heat: 0.06, z: 1.2 },
+  // appended (the freeze grenade)
+  /** Frost (an area drawn as frost): very cold over its extent (× its strength and density), low on the ground — deep blue to black. */
+  frost: { heat: -0.95, z: 0.15 },
   /** A blast: its flash (for `flashTime` s, over this share of its radius, at most `max` m), then a hot spot fading. */
   blast: { flash: 2.4, flashTime: 0.18, share: 0.7, max: 6, spot: 0.8, spotShare: 0.35, spotMin: 0.6, spotMax: 3.5, cool: 2.8, life: 9 },
   /** A flashbang's pop: a small white-hot flash. */

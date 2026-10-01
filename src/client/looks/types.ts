@@ -329,6 +329,9 @@ export interface SoundLook {
   readonly shatter?: "bottle";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
+  // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
+  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour. */
+  readonly burst?: "frost";
   /** A stream's loops (a flamethrower): the pilot's hiss while in hand, the roar while it pours, the tail as it stops. */
   readonly stream?: StreamVoice;
   // appended (Phase 4: the laser rifle)

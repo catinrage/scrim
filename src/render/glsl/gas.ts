@@ -18,7 +18,8 @@
  *    it breaks up into wisps). Each sheet adds 1 − exp(−opacity · density · its thickness): thin even at its heart.
  *
  * Per cloud (uniforms): uGasA centre x, y, radius (m), density 0..1 · uGasB the grid's corner x, y, the ground under
- * it (m), its seed · uGasC its colour (albedo), opacity (per m of full-density gas) · uGasD its age (s), 0, 0, 0 ·
+ * it (m), its seed · uGasC its colour (albedo), opacity (per m of full-density gas) · uGasD its age (s), how high it
+ * reaches (m), how fast it rolls outward (m/s at its rim: a freeze grenade's vapour; the gas 0) and turns (rad/s) ·
  * uGasFloodA / uGasFloodB its
  * flood as the smoke's (glsl/smoke-flood.ts): window x0, y0, w, h (w 0: its whole disc) and 16 rows of tile bits.
  */
@@ -26,9 +27,10 @@ import { FLOOD_EDGE } from "../../client/smoke-flood";
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 
-/** Sheets up the cloud, how high it reaches (m), the grid's cells a side and their size (m). */
+/** Sheets up the cloud, how high it reaches (m), how fast it turns round its heart (rad/s), the grid's cells a side and their size (m). */
 export const GAS_SLICES = 5;
 export const GAS_TOP = 2.3;
+export const GAS_SWIRL = 0.06;
 export const GAS_GRID = 30;
 export const GAS_CELL = 0.4;
 
@@ -41,13 +43,14 @@ ${LIGHTING}
 layout(location = 0) in vec2 aGrid;
 uniform vec4 uGasA;
 uniform vec4 uGasB;
+uniform vec4 uGasD;
 out vec3 vWorld;
 out vec3 vLight;
 flat out float vH;
 void main() {
   float k = float(gl_InstanceID);
   float h = (k + 0.5) / ${GAS_SLICES}.0;
-  vec3 w = vec3(uGasB.xy + aGrid * ${f(GAS_GRID * GAS_CELL)}, uGasB.z + h * ${f(GAS_TOP)});
+  vec3 w = vec3(uGasB.xy + aGrid * ${f(GAS_GRID * GAS_CELL)}, uGasB.z + h * uGasD.y);
   vWorld = w;
   vH = h;
   // Lit where it is; a corner inside a solid is lit nearer the cloud's heart (inside it would be black, and the
@@ -109,8 +112,9 @@ void main() {
   // The lumps drift downwind with the cloud's air and turn slowly round its heart (faster near it), each height its own
   // slice of the field, warped into curls.
   // (By its age, not the clock: turning faster near its heart, a cloud's swirl would wind up into a tight spiral.)
-  float turn = uGasD.x * 0.06 * (1.0 - smoothstep(0.0, 1.1, r)) + uGasB.w * 6.2832;
-  vec2 q = c + rot2(turn) * (p - c) - uEnv.xy * uGasD.x * 0.3;
+  float turn = uGasD.x * uGasD.w * (1.0 - smoothstep(0.0, 1.1, r)) + uGasB.w * 6.2832;
+  // Rolling outward from its heart (frost's vapour; the gas does not): the lumps drift out as it ages.
+  vec2 q = c + rot2(turn) * (p - c) / (1.0 + uGasD.z * uGasD.x / R) - uEnv.xy * uGasD.x * 0.3;
   // Each sheet reads the field a little further along (the lumps lean and billow up the cloud) but close enough that
   // they stack into the same folds: sheets read far apart would average into a flat haze.
   vec2 s = q * 0.62 + vec2(vH * 0.55, -vH * 0.4) + uGasB.w * 17.0;
@@ -128,7 +132,7 @@ void main() {
   float rho = dens * across * up * mix(0.18, 1.4, lumps);
   if (rho <= 0.002) discard;
   rho *= gasFlood(p);
-  float a = 1.0 - exp(-uGasC.w * rho * ${f(GAS_TOP / GAS_SLICES)});
+  float a = 1.0 - exp(-uGasC.w * rho * uGasD.y * ${f(1 / GAS_SLICES)});
   if (a <= 0.002) discard;
   outColor = vec4(uGasC.rgb * vLight * (0.8 + 0.4 * n) * a, a);
 }

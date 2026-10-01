@@ -5,7 +5,7 @@
  * Dropped: sound fields and memory. Added: lights in the frame block, the
  * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
  *
- * Per frame: occlusion rows → decal stamps → scene → entities (alpha) →
+ * Per frame: occlusion rows → decal stamps → scene → frost on the ground (render/frost.ts) → entities (alpha) →
  * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → the overhead layer
  * (canopies and roofs, over the particles under them) and the particles above
  * it → weather (rain, splashes, snow) → afterimage capture → shock → bloom →
@@ -31,6 +31,7 @@ import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
 import { GasPass } from "./gas";
+import { FrostPass } from "./frost";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
@@ -100,6 +101,8 @@ export class Renderer {
   private readonly melt: MeltMap;
   /** Toxic clouds as thin lit volumes (the gas round: render/gas.ts). */
   private readonly gas: GasPass;
+  /** Frost on the ground and the foot of the walls (the freeze grenade: render/frost.ts). */
+  private readonly frost: FrostPass;
   /** What is hot this frame, for the thermal view (thermal goggles: render/heat.ts). */
   private readonly heat: HeatMap;
   /** A body drawn in passes hands its surface on through it (the soldier: render/body-scratch.ts). */
@@ -192,6 +195,7 @@ export class Renderer {
     this.portals = new PortalViews(gl, registry);
     this.melt = new MeltMap(gl, registry);
     this.gas = new GasPass(gl, registry);
+    this.frost = new FrostPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
     this.bodyScratch = new BodyScratch(gl);
@@ -496,6 +500,8 @@ export class Renderer {
     }
     const aspect = target.width / Math.max(1, target.height);
     pass("entities");
+    // Frost on the ground under the bodies standing on it (the freeze grenade).
+    this.frost.draw(view.frosts);
     if (main) this.culledEntities = 0;
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha, aspect, target, main, view.hide);
     pass("lit");

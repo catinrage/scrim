@@ -31,7 +31,7 @@
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
-import { blindness, isHeld } from "../../sim/damage/status";
+import { blindness, isHeld, statusMod } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
 import { held, wielded } from "../../sim/items/inventory";
@@ -63,6 +63,7 @@ import { Barrels, publishBarrels } from "../barrels";
 import { modelRow } from "../looks/models";
 import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
+import { stillOf } from "./status-ice";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
@@ -110,6 +111,9 @@ interface Body {
   lifted: LivePose | null;
   /** Killed by a blast this frame: where it stood and the way the blow went — flung once the frame's blasts are in. */
   blown: { x: number; y: number; angle: number } | null;
+  // appended (the freeze grenade)
+  /** Frozen solid (an ice look's `still`): the frame time its rig's clock stopped at (null: running). */
+  stillAt: number | null;
 }
 
 export interface SoldierStats {
@@ -185,7 +189,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null };
+      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null };
       bodies.set(s.id, b);
     }
     return b;
@@ -383,11 +387,15 @@ export function soldierSystem(): ClientSystem {
       // The local soldier faces the live cursor: no tick of latency on the aim. A hit's punch turns it (and its aim point).
       // Held by a status (a taser's stun: it can't turn), it faces where the sim holds it.
       const punch = s.alive ? punches.of(s.id) : 0;
-      const live = local && !seated && !(s.alive && isHeld(s));
+      // Stiff with cold (a status's `swing`: chilled), its aim lags the cursor: it faces where the sim turns it.
+      const live = local && !seated && !(s.alive && (isHeld(s) || statusMod(s, "swing") < 1));
       const aim = (live ? Math.atan2(frame.aim.y - interp.y, frame.aim.x - interp.x) : interp.angle) + punch;
       if (live) punchedPoint(interp.x, interp.y, frame.aim.x, frame.aim.y, punch, aimAt);
       const aimX = live ? aimAt.x : interp.x + Math.cos(aim) * s.aimDist;
       const aimY = live ? aimAt.y : interp.y + Math.sin(aim) * s.aimDist;
+      // Frozen solid (client/systems/status-ice.ts): its rig's clock stops — its pose held as it froze.
+      if (stillOf(s)) b.stillAt ??= frame.time;
+      else b.stillAt = null;
       // The rig works in body space (rig/space.ts: the draw scale about the world's origin).
       const pose = b.rig.update({
         x: toBody(interp.x),
@@ -398,8 +406,8 @@ export function soldierSystem(): ClientSystem {
         inHand: seated ? null : s.alive ? inHands(s) : up ? b.hand : null,
         mode: b.mode,
         grenadeHold: s.grenadeHold,
-        time: frame.time,
-        dt: frame.dt,
+        time: b.stillAt ?? frame.time,
+        dt: b.stillAt === null ? frame.dt : 0,
         blind: up ? blindness(s) : 0,
         toFlash: towardFlash(s),
         crouch: s.alive ? interp.z : 0,

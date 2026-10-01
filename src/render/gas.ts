@@ -9,7 +9,7 @@ import type { Program, GL } from "./gl";
 import type { GasView } from "./frame";
 import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer-programs";
-import { GAS_CELL, GAS_FS, GAS_GRID, GAS_SLICES, GAS_VS } from "./glsl/gas";
+import { GAS_CELL, GAS_FS, GAS_GRID, GAS_SLICES, GAS_SWIRL, GAS_TOP, GAS_VS } from "./glsl/gas";
 
 /** The grid's side (m): the widest cloud's square, whatever its drift inside it. */
 const SIDE = GAS_GRID * GAS_CELL;
@@ -73,7 +73,7 @@ export class GasPass {
       p.f4("uGasA", g.x, g.y, g.radius, g.density)
         .f4("uGasB", x0, y0, g.ground, g.seed)
         .f4("uGasC", g.color[0], g.color[1], g.color[2], g.opacity)
-        .f4("uGasD", g.age, 0, 0, 0)
+        .f4("uGasD", g.age, g.top ?? GAS_TOP, g.roll ?? 0, g.swirl ?? GAS_SWIRL)
         .f4("uGasFloodA", f?.x0 ?? 0, f?.y0 ?? 0, f?.w ?? 0, f?.h ?? 0)
         .f4v("uGasFloodB[0]", this.rows);
       gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0, GAS_SLICES);
