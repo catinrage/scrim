@@ -16,6 +16,8 @@
 @import "./ui/css/pings.css";
 @import "./ui/css/boot.css";
 @import "./ui/css/notice.css";
+@import "./ui/kit/kit.css";
+@import "./ui/css/shell.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,
@@ -61,6 +63,20 @@
   font-display: swap;
   font-weight: 600;
   src: url("./ui/fonts/cinzel-latin-600-normal.woff2") format("woff2");
+}
+
+/*
+ * Tektur, the shell's display face (ui/kit/tokens.css; the HUD keeps Cinzel): letters built of straight strokes with
+ * cut corners, as the S logo is. One variable file, the latin subset with its weight and width axes — the kit sets it
+ * condensed (font-stretch: 75%) — copied from @fontsource-variable/tektur; SIL OFL, see ui/fonts/TEKTUR-OFL.txt.
+ */
+@font-face {
+  font-family: "Tektur";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  font-stretch: 75% 100%;
+  src: url("./ui/fonts/tektur-latin-wdth-normal.woff2") format("woff2");
 }
 
 /*

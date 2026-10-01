@@ -56,6 +56,7 @@ import type { DoorDef } from "../doors/types";
 import { DOOR_DEFS } from "./doors";
 import { HEIST_ITEMS, LOOT_DEFS, SAFE_DEFS } from "./heist";
 import type { LootDef, SafeDef } from "../heist/types";
+import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -166,6 +167,9 @@ ITEMS.add(...HEIST_ITEMS);
 export const LOOTS = new Registry<LootDef>("loot").add(...LOOT_DEFS);
 /** What holds the loot: the safe (sim/heist/safe.ts). */
 export const SAFES = new Registry<SafeDef>("safe").add(...SAFE_DEFS);
+// appended (Heist's world pieces: the noise maker, content/noise.ts): the clacker, and what it flies as
+ITEMS.add(...NOISE_ITEMS);
+PROJECTILES.add(...NOISE_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES] as const;

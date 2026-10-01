@@ -14,14 +14,16 @@
  *   is picked.
  *
  * A backdrop on another map than the stage's is skipped until a match can be
- * rebuilt inside the page (shell.md SH.3). Hours and weather are chosen for
- * the look: dusk, the lamps lit, a light rain.
+ * rebuilt inside the page (shell.md SH.3). The hour and the weather are
+ * chosen for the look: dusk, the lamps lit, a thin mist.
  */
 import type { GroundState, WeatherKind } from "../weather";
 
 /** A view of a map behind the menu: where the camera drifts. */
 export interface BackdropDef {
   readonly id: string;
+  /** What the menu's feed calls it: "Court", "Arcade". */
+  readonly name: string;
   /** The map it is a view of (MAPS id). */
   readonly map: string;
   /** The camera's loop: it drifts through these points (m) in turn and back to the first, on a smooth curve. One point: it stands. */
@@ -75,20 +77,22 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // The main menu: the whole court — the lantern row, the floodlight's reach, the well's square.
   "yard-court": {
     id: "yard-court",
+    name: "Court",
     map: YARD,
     path: [
-      [28.5, 12.4],
-      [32.2, 11.8],
-      [33.4, 14.2],
-      [29.6, 15.0],
+      [29.6, 12.7],
+      [32.0, 12.3],
+      [32.6, 13.7],
+      [30.2, 14.1],
     ],
-    speed: 0.32,
-    viewHeight: 18,
-    height: 21,
+    speed: 0.28,
+    viewHeight: 16.5,
+    height: 19.5,
   },
   // The paved square: the palm and the well in the floodlight, their shadows thrown long.
   "yard-square": {
     id: "yard-square",
+    name: "Well square",
     map: YARD,
     path: [
       [26.6, 17.2],
@@ -102,6 +106,7 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // The east of the court: the floodlight's pole, the L wall and the sandbags in its glare.
   "yard-east": {
     id: "yard-east",
+    name: "East court",
     map: YARD,
     path: [
       [35.6, 13.6],
@@ -115,6 +120,7 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // Inside the arcade: the pools under the lanterns, the pillars' shadows, the awnings' edge.
   "yard-arcade": {
     id: "yard-arcade",
+    name: "Arcade",
     map: YARD,
     path: [
       [27.2, 8.2],
@@ -128,22 +134,24 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
 };
 
 /**
- * The match behind the menu: Dust Yard at dusk in a light rain, five raiders on watch — one walks the court's north
- * edge through the floodlight, one the arcade under its lanterns, one the east side; one stands on the well's square
- * and one under the awnings, looking out over the court.
+ * The match behind the menu: Dust Yard as the sun goes — its last light low and red across the court, the shade
+ * violet, the lamps and the guards' lights on — in a thin ground mist that drifts in banks, wears halos round the
+ * lanterns and shows the lights' beams. Five raiders on watch: one walks the court's north edge through the
+ * floodlight, one the arcade under its lanterns, one the east side; one stands on the well's square and one under
+ * the awnings, looking out over the court.
  */
 export const MENU_STAGE: StageDef = {
   map: YARD,
   backdrop: "yard-court",
-  hour: 19.4,
-  weather: "rain",
-  weatherIntensity: 0.34,
-  ground: { wet: 0.9, puddles: 0.45, snowCover: 0 },
+  hour: 18.8,
+  weather: "mist",
+  weatherIntensity: 0.2,
+  ground: { wet: 0.3, puddles: 0.1, snowCover: 0 },
   guards: [
     { beat: [[29.5, 13.5], [36.5, 13.5]] },
     { beat: [[25.5, 7.5], [41.5, 7.5]], wait: 5 },
-    { beat: [[42.5, 15.5], [42.5, 21.5]] },
-    { beat: [[34.5, 20.5]], facing: 0.5, sweep: 0.9 },
+    { beat: [[42.5, 14.5], [42.5, 18.5]] },
+    { beat: [[33.5, 17.5]], facing: 0.5, sweep: 0.9 },
     { beat: [[31.5, 10.6]], facing: 1.45, sweep: 0.6 },
   ],
 };

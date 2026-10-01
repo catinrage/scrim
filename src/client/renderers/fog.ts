@@ -6,6 +6,7 @@
  * to no team (a dummy, a weapon on the floor) always is — the GPU's fog still
  * dims it where the eye does not reach.
  */
+import type { CameraView } from "../../render/frame";
 import { friendly } from "../../sim/teams/teams";
 import type { ClientContext } from "../system";
 
@@ -45,4 +46,16 @@ export function hullSeenByEye(ctx: ClientContext, owner: number, team: number, x
   const hw = hull.width / 2;
   for (const [u, v] of CORNERS) if (ctx.visibility.canSee(x + c * u * hl - n * v * hw, y + n * u * hl + c * v * hw, z)) return true;
   return false;
+}
+
+/**
+ * Is (x, y) within `margin` m of what the frame shows: the camera's view of the floor, or another view the frame
+ * draws (a portal's window: client/sub-views.ts)? What stands on the map for good (a door, a switch) asks before
+ * it draws.
+ */
+export function nearView(ctx: ClientContext, cam: CameraView, x: number, y: number, margin: number): boolean {
+  const hh = cam.viewHeight / 2 + margin;
+  const hw = (cam.viewHeight * ctx.aspect()) / 2 + margin;
+  if (Math.abs(x - cam.x) <= hw && Math.abs(y - cam.y) <= hh) return true;
+  return ctx.subViews?.near(x, y, margin) ?? false;
 }

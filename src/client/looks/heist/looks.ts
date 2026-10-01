@@ -1,9 +1,10 @@
 /**
  * Heist's item looks (P7a's recipe: a definition, a look, a model — the
- * models are models.ts): the thief's lockpick and the guard's keys, tools
- * that are carried and never raised (`none`: nothing fires), what the dial
- * calls the work done with them, and their icons — side views in the kill
- * feed's 64 × 20 frame, as every item's.
+ * models are models.ts): the thief's lockpick, the guard's keys and his
+ * handcuffs, tools that are carried and never raised (nothing fires), what
+ * the dial calls the work done with them, and their icons — side views in
+ * the kill feed's 64 × 20 frame, as every item's. And how the safe, the loot
+ * and cuffs locked on someone are drawn (their renderers').
  */
 import type { IconDef, ItemLook, ModelId } from "../types";
 
@@ -32,7 +33,21 @@ export const HEIST_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", clatter: 0.3 },
     icon: "keys",
   },
+  {
+    id: "cuffs",
+    model: "cuffs",
+    hold: "grenade",
+    reload: "none",
+    fire: "restrain",
+    sound: { draw: "grenade", clatter: 0.4 },
+    icon: "cuffs",
+    short: "Cuffs",
+    channel: { label: "Cuffing" },
+  },
 ];
+
+/** How cuffs locked on a soldier are drawn (client/renderers/cuffs.ts): larger than life, so they read at his back from the camera's height. */
+export const CUFFS_WORN = { scale: 1.7 } as const;
 
 /** How a kind of loot is drawn (client/renderers/loot.ts), by its definition's id (LOOTS). */
 export interface LootLook {
@@ -83,6 +98,20 @@ export const HEIST_ICONS: readonly IconDef[] = [
       circle(19, 9, 5, false),
       "M26 7.4H50.6V9.4H47.8V12H45.6V9.4H43V13H40.8V9.4H26Z",
       "M24.6 12.2L43.4 16.6L42.9 18.6L40.2 18L39.7 19.9L37.6 19.4L38.1 17.5L24.1 14.2Z",
+    ].join(""),
+  },
+  {
+    // A pair of handcuffs: two bracelets, each with its lock's housing, the links of the chain between them.
+    id: "cuffs",
+    path: [
+      circle(19, 10, 7.6),
+      circle(19, 10, 5.2, false),
+      circle(45, 10, 7.6),
+      circle(45, 10, 5.2, false),
+      "M25.4 7.2H29.6V12.8H25.4Z",
+      "M34.4 7.2H38.6V12.8H34.4Z",
+      "M29.6 9.1H32.6V10.9H29.6Z",
+      "M31.4 9.1H34.4V10.9H31.4Z",
     ].join(""),
   },
 ];

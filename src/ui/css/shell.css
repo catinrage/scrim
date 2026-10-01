@@ -1,0 +1,452 @@
+/*
+ * The shell: the main menu over the live backdrop (ui/shell/view.ts; docs/plan/milestones/shell.md). "A night-ops
+ * field manual": the game itself is the picture; over it a dark side for the menu, the S and the wordmark, the
+ * entries in the display face at a size that needs no boxes, and the small print of a manual's page — section
+ * numbers, hairline rules, crop marks, the camera's grid reference.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u): the page is 45 units tall and at least 80 wide at every
+ * resolution, so nothing overflows or reflows from 1280 × 720 to 3840 × 2160.
+ */
+
+/* While the shell is up the game's own overlay is not shown (a backdrop has no HUD), and the pointer is the system's. */
+body.shell-on #ui {
+  display: none;
+}
+
+body.shell-on #view {
+  cursor: default;
+}
+
+.shell {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.shell > * {
+  position: absolute;
+}
+
+.shell button,
+.shell .k-option,
+.shell-legacy .screen {
+  pointer-events: auto;
+}
+
+/* Until the loading screen has gone there is nothing of it to see. */
+.shell[data-state="pre"] {
+  visibility: hidden;
+}
+
+/* ----------------------------------------------------------------- frame */
+
+/* The menu's side: ink at the left edge, clear by two thirds of the way across; a little darker at the head, the foot and the corners. */
+.shell-scrim {
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.93) 0%, rgba(var(--k-ink-rgb), 0.89) 18%, rgba(var(--k-ink-rgb), 0.78) 32%, rgba(var(--k-ink-rgb), 0.5) 45%, rgba(var(--k-ink-rgb), 0.16) 57%, rgba(var(--k-ink-rgb), 0) 68%),
+    linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.34) 0%, rgba(var(--k-ink-rgb), 0) 15%, rgba(var(--k-ink-rgb), 0) 82%, rgba(var(--k-ink-rgb), 0.5) 100%),
+    radial-gradient(130% 100% at 66% 50%, rgba(var(--k-ink-rgb), 0) 54%, rgba(var(--k-ink-rgb), 0.4) 100%);
+}
+
+/* A little grain over all of it: the paper of the page. It shifts in steps, on the compositor. */
+.shell-grain {
+  inset: -6%;
+  opacity: 0.11;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.92  0 0 0 0 0.89  0 0 0 0 0.83  0.9 0.9 0.9 0 -0.86'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  animation: shell-grain 0.9s steps(1) infinite;
+  will-change: transform;
+}
+
+@keyframes shell-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  17% {
+    transform: translate(-3.1%, 2.2%);
+  }
+  34% {
+    transform: translate(2.4%, -3.6%);
+  }
+  51% {
+    transform: translate(-1.7%, -1.2%);
+  }
+  68% {
+    transform: translate(3.3%, 3.1%);
+  }
+  85% {
+    transform: translate(-2.6%, 1.4%);
+  }
+}
+
+/* Crop marks at the page's corners, and a scale down its left margin. */
+.shell-marks {
+  inset: 2.3em;
+}
+
+.shell-mark {
+  position: absolute;
+  width: 1.15em;
+  height: 1.15em;
+  border: 0 solid var(--k-bone-dim);
+}
+
+.shell-mark--tl {
+  left: 0;
+  top: 0;
+  border-width: var(--k-hair) 0 0 var(--k-hair);
+}
+
+.shell-mark--tr {
+  right: 0;
+  top: 0;
+  border-width: var(--k-hair) var(--k-hair) 0 0;
+}
+
+.shell-mark--bl {
+  left: 0;
+  bottom: 0;
+  border-width: 0 0 var(--k-hair) var(--k-hair);
+}
+
+.shell-mark--br {
+  right: 0;
+  bottom: 0;
+  border-width: 0 var(--k-hair) var(--k-hair) 0;
+}
+
+.shell-scale {
+  position: absolute;
+  left: 0;
+  top: 9.3em;
+  bottom: 6.2em;
+  width: 0.55em;
+  opacity: 0.5;
+  background:
+    repeating-linear-gradient(180deg, var(--k-bone-dim) 0, var(--k-bone-dim) var(--k-hair), transparent var(--k-hair), transparent 5em) left top / 100% 100% no-repeat,
+    repeating-linear-gradient(180deg, var(--k-bone-faint) 0, var(--k-bone-faint) var(--k-hair), transparent var(--k-hair), transparent 1em) left top / 45% 100% no-repeat;
+}
+
+/* ----------------------------------------------------------------- brand */
+
+.shell-brand {
+  left: 5.6em;
+  top: 4.2em;
+  display: flex;
+  align-items: center;
+  gap: 1.05em;
+}
+
+.shell-logo {
+  display: block;
+  width: 4.5em;
+  height: 4.5em;
+  /* The artwork has a margin of its own: pull the S to the column's edge. */
+  margin: 0 -0.3em 0 -0.42em;
+  filter: drop-shadow(0 0 1.1em rgba(252, 193, 55, 0.2));
+}
+
+.shell-wordmark {
+  margin: 0;
+  /* The tracking's last gap is not part of the word. */
+  margin-right: -0.13em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 4.7em;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+/* ---------------------------------------------------------------- column */
+
+.shell-col {
+  left: 5.6em;
+  top: 11.4em;
+  width: 31em;
+  bottom: 6.4em;
+}
+
+/* Where the player is, on a rule: the way back, the section's number, its name. */
+.shell-section {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  height: 2.1em;
+}
+
+.shell-back {
+  margin-right: 0.5em;
+}
+
+.shell-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--k-hair);
+  background: linear-gradient(90deg, var(--k-gold) 0, var(--k-gold) 2.6em, var(--k-rule) 2.6em, var(--k-rule) 100%);
+  transform-origin: left center;
+}
+
+.shell-stage {
+  position: relative;
+  margin-top: 1.7em;
+}
+
+.shell-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+
+.shell-list--main {
+  font-size: 4.5em;
+}
+
+/* The games: as large as the list's length allows (three at this size; ten still fit the page). */
+.shell-list--games {
+  font-size: min(3.25em, calc(21em / var(--k-n, 3)));
+}
+
+.shell-blurb {
+  max-width: 21em;
+  min-height: 2.9em;
+  margin: 1.5em 0 0 0.3em;
+  font-size: 1em;
+  font-weight: 300;
+  line-height: 1.45;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+/* A game's facts, as a line of print: each after a small gold tick. */
+.shell-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1.7em;
+  margin: 0.9em 0 0 0.3em;
+}
+
+.shell-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.shell-facts > span::before {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  background: var(--k-gold);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+.shell-rows {
+  margin-top: -0.5em;
+}
+
+/* (Its em is the slab's own type.) */
+.shell-start {
+  margin-top: 0.56em;
+}
+
+.shell-panel[data-level="setup"] .shell-facts {
+  margin-top: 1.3em;
+}
+
+/* ------------------------------------------------------------------ feed */
+
+/* The backdrop is the game, live: which camera, what it looks at, where it is, the hour and the sky. */
+.shell-feed {
+  right: 5.6em;
+  top: 4.5em;
+  text-align: right;
+}
+
+.shell-feed p {
+  margin: 0;
+}
+
+/* Print that lies over the scene itself keeps a dark edge under it. */
+.shell-feed,
+.shell-foot,
+.shell-section,
+.shell-blurb,
+.shell-facts,
+.shell-rows {
+  text-shadow: var(--k-legible);
+}
+
+.shell-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9em;
+}
+
+.shell-live > span:last-child {
+  color: var(--k-bone-dim);
+}
+
+.shell-live-dot {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: var(--k-gold);
+  box-shadow: 0 0 0.9em var(--k-gold-glow);
+  animation: shell-live 2.4s ease-in-out infinite;
+}
+
+@keyframes shell-live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.shell-place {
+  margin-top: 0.42em !important;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.5em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.shell-feed-data {
+  margin-top: 0.7em !important;
+}
+
+/* ------------------------------------------------------------------ foot */
+
+.shell-foot {
+  left: 5.6em;
+  right: 5.6em;
+  bottom: 3.5em;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.shell-foot p {
+  margin: 0;
+}
+
+.shell-hints {
+  display: flex;
+  align-items: center;
+}
+
+/* ---------------------------------------------------------------- layers */
+
+/* The settings page (the game's existing one, for now) over the menu: the menu steps back. */
+.shell-legacy {
+  inset: 0;
+}
+
+.shell-brand,
+.shell-col,
+.shell-feed,
+.shell-foot {
+  transition: opacity var(--k-mid) ease;
+}
+
+.shell[data-layer="settings"] .shell-brand,
+.shell[data-layer="settings"] .shell-col,
+.shell[data-layer="settings"] .shell-feed,
+.shell[data-layer="settings"] .shell-foot {
+  opacity: 0;
+}
+
+.shell[data-layer="settings"] .shell-col {
+  visibility: hidden;
+}
+
+/* Start: ink over everything, then the page goes. */
+.shell-curtain {
+  inset: 0;
+  background: var(--k-ink);
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.shell[data-state="out"] .shell-curtain {
+  opacity: 1;
+}
+
+/* -------------------------------------------------------------- entrance */
+
+/* After the loading bar: the dark side settles, the rule is drawn, and the page's parts come in from the margin, in turn. */
+.shell[data-state="in"] .shell-scrim,
+.shell[data-state="in"] .shell-marks {
+  animation: shell-fade 1100ms ease both;
+}
+
+.shell[data-state="in"] .shell-rise {
+  animation: shell-rise var(--k-slow) var(--k-ease) both;
+}
+
+.shell[data-state="in"] .shell-brand {
+  animation-delay: 140ms;
+}
+
+.shell[data-state="in"] .shell-section {
+  animation-delay: 260ms;
+}
+
+.shell[data-state="in"] .shell-stage {
+  animation-delay: 360ms;
+}
+
+.shell[data-state="in"] .shell-feed {
+  animation-delay: 520ms;
+}
+
+.shell[data-state="in"] .shell-foot {
+  animation-delay: 620ms;
+}
+
+.shell[data-state="in"] .shell-draw {
+  animation: shell-draw 900ms 320ms var(--k-ease) both;
+}
+
+@keyframes shell-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shell-rise {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5em);
+  }
+}
+
+@keyframes shell-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* The shot harness's page: the picture as it settles, nothing in motion. */
+.shell.is-still,
+.shell.is-still *,
+.shell.is-still *::before,
+.shell.is-still *::after {
+  animation: none !important;
+  transition: none !important;
+}
