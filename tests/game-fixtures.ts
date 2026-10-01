@@ -33,7 +33,10 @@ export interface FakeRenderer {
   render(view: FrameView): void;
   pump(): void;
   markBooted(): void;
-  buildProgress(): { ready: number; wanted: number; total: number; building: string };
+  /** How often a match was about to play (the real one then wants every program left). */
+  required: number;
+  requireAll(): void;
+  buildProgress(): { ready: number; wanted: number; total: number; building: string; pending: number };
 }
 
 export class ScriptedInput implements GameInput {
@@ -81,7 +84,11 @@ export function fakeGameRenderer(): FakeRenderer {
     },
     pump() {},
     markBooted() {},
-    buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "" }),
+    required: 0,
+    requireAll() {
+      this.required++;
+    },
+    buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "", pending: 0 }),
   };
 }
 

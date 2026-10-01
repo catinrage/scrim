@@ -192,9 +192,10 @@ export class Session implements MatchHost {
   progress(): LoadProgress {
     const p = this.o.renderer.buildProgress();
     const level = this.current ? this.current.levelBuilt : 0;
-    const waiting = Math.max(0, p.wanted - p.ready);
+    // (Only what the next screen waits for: programs pre-warming in the background hold nothing up.)
+    const waiting = Math.max(0, p.pending);
     if (level < 1) return { step: "Building the level", fraction: level * (waiting > 0 ? 0.5 : 0.9), detail: "" };
-    if (waiting > 0) return { step: `Preparing shaders ${p.ready}/${p.wanted}`, fraction: 0.5 + 0.5 * (p.ready / Math.max(1, p.wanted)), detail: p.building };
+    if (waiting > 0) return { step: `Preparing shaders ${p.ready}/${p.ready + waiting}`, fraction: 0.5 + 0.5 * (p.ready / Math.max(1, p.ready + waiting)), detail: p.building };
     return { step: "Drawing the first frame", fraction: 1, detail: "" };
   }
 
@@ -226,6 +227,8 @@ export class Session implements MatchHost {
     const old = this.current;
     this.current = null;
     if (old) for (const line of old.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
+    // A match that is played waits for every program where a build would block a frame (nothing builds during play).
+    if (spec) o.renderer.requireAll();
     let game: Game;
     try {
       const options = spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true };

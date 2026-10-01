@@ -24,6 +24,7 @@ import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 import { Curtain } from "./ui/shell/curtain";
+import { menuRequested } from "./ui/shell/gate";
 import { prepareShell } from "./ui/shell/open";
 
 BOOT.end("modules");
@@ -100,7 +101,8 @@ async function boot(): Promise<void> {
     const guard = { glDebug: params.get("gldebug") === "1", probe: params.get("glprobe") !== "0" };
     renderer = BOOT.run(
       "renderer",
-      () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
+      // (`staged`: the page opens on its main menu — where builds block, the optional programs are left for the menu's time.)
+      () => new Renderer(canvas, { eager: manual, staged: menuRequested(params), serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
     );
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err), err);
