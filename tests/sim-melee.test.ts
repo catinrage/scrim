@@ -7,10 +7,13 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { statusAmount } from "../src/sim/damage/status";
+import { blurOf, type HeardFact } from "../src/sim/bot-memory";
 import { held } from "../src/sim/items/inventory";
 import type { MeleeAction } from "../src/sim/items/types";
+import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
-import { addAt, arm, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { leadAt } from "./bot-fixtures";
+import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
 
 const MACHETE = ITEMS.get("machete");
 const SLASH = MACHETE.fire as MeleeAction;
@@ -173,7 +176,13 @@ describe("the chainsaw", () => {
     // Facing away, 43 m off: it cannot see the sawyer, nor hear a gun from there.
     hold(sim, s.id, cmd({ buttons: BUTTON.Fire }), 0.6);
     expect(bot.bot!.mode).toBe("search");
-    expect(bot.bot!.lastKnownX).toBeCloseTo(3.5, 0);
+    // A sound in its memory: the saw's scream, 43 m off — heard about where it is (5 m either way at that range).
+    const lead = leadAt(bot) as HeardFact;
+    expect(lead.kind).toBe("melee");
+    expect(Math.abs(lead.x - 3.5)).toBeLessThanOrEqual(lead.r);
+    // (It has walked a little toward it since the first pulse: each scream is heard afresh.)
+    expect(lead.r).toBeGreaterThan(blurOf(38));
+    expect(lead.r).toBeLessThanOrEqual(blurOf(43));
     const quiet = rangeSim({ rules: { botsFire: false } });
     const g = addAt(quiet, 3.5, 4.5);
     arm(quiet, g, "carbine");
@@ -209,6 +218,49 @@ describe("bots with a chainsaw", () => {
     const { sim, bot, foe } = sawyer(18);
     runTicks(sim, 64, () => new Map([[foe.id, cmd({ aimAngle: Math.PI })]]));
     expect(held(bot)?.def).toBe("carbine");
+  });
+
+  /** The saw the bot carries, its tank nearly dry (half a second of cutting left). */
+  const nearlyDry = (bot: Soldier) => {
+    const saw = bot.items.find((it) => it.def === "chainsaw")!;
+    saw.mag = 8;
+    return saw;
+  };
+  const still = (foe: Soldier) => () => new Map([[foe.id, cmd({ aimAngle: Math.PI })]]);
+  const hitsBy = (log: readonly Logged[], id: number) => of(log, "hit").filter((h) => h.attackerId === id);
+
+  test("B4: its tank run dry in the fight, it does not charge on with a dead saw — it takes its rifle up and fights on; the fight over, it refuels", () => {
+    const { sim, bot, foe } = sawyer(5);
+    const saw = nearlyDry(bot);
+    const log = runTicks(sim, 64 * 3, still(foe));
+    expect(hitsBy(log, bot.id).some((h) => h.source === "chainsaw")).toBe(true);
+    expect(saw.mag).toBe(0);
+    // The next four seconds: the foe still stands in front of it. It hurts him — with its rifle.
+    const dry = runTicks(sim, 64 * 4, still(foe));
+    expect(hitsBy(dry, bot.id).filter((h) => h.source === "carbine").length).toBeGreaterThan(3);
+    expect(held(bot)?.def).toBe("carbine");
+    // The foe gone (far down the range, off its screen): it tops the tank up, then has its rifle back in hand.
+    foe.x = 47.5;
+    const after = runTicks(sim, 64 * 14, still(foe));
+    expect(of(after, "reload").some((e) => e.soldierId === bot.id && e.weapon === "chainsaw" && e.stage === "start")).toBe(true);
+    expect(saw.mag).toBe(CHAINSAW.ammo!.magazine);
+    expect(held(bot)?.def).toBe("carbine");
+  });
+
+  test("B4: with nothing but the saw, it backs off its foe to refuel, and cuts again", () => {
+    const { sim, bot, foe } = sawyer(5);
+    bot.items = bot.items.filter((it) => it.def === "chainsaw");
+    const saw = nearlyDry(bot);
+    const log = runTicks(sim, 64 * 3, still(foe));
+    expect(saw.mag === 0 || of(log, "reload").some((e) => e.soldierId === bot.id)).toBe(true);
+    const then = runTicks(sim, 64 * 8, still(foe));
+    const all = [...log, ...then];
+    const refuel = of(all, "reload").find((e) => e.soldierId === bot.id && e.weapon === "chainsaw" && e.stage === "start");
+    expect(refuel).toBeDefined();
+    // Cuts again, after the tank was refilled.
+    const done = of(all, "reload").find((e) => e.soldierId === bot.id && e.at > refuel!.at && e.stage !== "start" && saw.mag > 0);
+    expect(done).toBeDefined();
+    expect(hitsBy(then, bot.id).filter((h) => h.source === "chainsaw" && h.at > refuel!.at + 64 * 3).length).toBeGreaterThan(5);
   });
 });
 

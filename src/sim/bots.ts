@@ -50,7 +50,7 @@ import { steerClear } from "./bot-hazards";
 import { doorPress } from "./bot-doors";
 import { foeSeen, isSight, leadOf, see, seenOf, ageOf } from "./bot-memory";
 import { visibleEnemy } from "./bot-senses";
-import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { armoury, backup, charging, hintsOf, refuelChoice, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
@@ -239,7 +239,9 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   // A taser against a foe it can still stun (sim/bot-stun.ts); a launcher for its blast (a group, a covered foe:
   // sim/bot-launchers.ts); else the best gun for the distance.
   const stun = stunChoice(s, arms, target, dist);
-  const prefer = stun >= 0 ? stun : splashChoice(ctx, s, arms, target, dist);
+  const splash = stun >= 0 ? stun : splashChoice(ctx, s, arms, target, dist);
+  // Out of a fight, a blade that runs on fuel is taken up to be refuelled when its tank is low (`tidy` reloads it).
+  const prefer = splash < 0 && !target ? refuelChoice(s, arms, rules, BOT.reloadBelow) : splash;
   const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, dist, BOT.swapBack, prefer);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item, ...(intent.aimZ !== undefined ? { aimZ: intent.aimZ } : {}) };
 }
@@ -310,8 +312,10 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   }
   letCool(b, item, def, hints);
   const melee = def.fire?.kind === "melee";
-  // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile.)
-  const loaded = melee || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
+  // (An overheated gun — the M134 — is as good as empty until it cools: the bot strafes meanwhile. A blade is always
+  // ready, unless it runs on fuel and its tank is dry or being refilled: B4.)
+  const fuelled = def.ammo !== undefined;
+  const loaded = (melee && !fuelled) || (item !== null && item.mag > 0 && !item.locked && !isReloading(s));
   const inRange = dist <= hints.fireRange;
   // A launcher: never point-blank, never with a wall or a friend behind its tube (sim/bot-launchers.ts).
   const block = launchClear(ctx, s, def);
@@ -330,7 +334,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   if (charge && st.rules.botsFire) buttons |= BUTTON.Fire;
   // Up close behind a shield: the bash.
   if (shielded && reacted && st.rules.botsFire) buttons |= shieldBash(s, dist);
-  if (!melee && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
+  if ((!melee || fuelled) && item && item.mag === 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Reload);
   if (def.alt?.kind === "zoom" && s.scope === 0 && s.drawTimer <= 0 && !isReloading(s)) buttons |= edge(s, BUTTON.Alt);
   // Spray control: aim against the kick the next round will take (its place in the recoil pattern).
   const aimed = d.recoilControl > 0 ? aimedOf(def, item) : null;
@@ -390,7 +394,10 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
   const far = dist > hints.fireRange || (better !== null && dist > want);
   // Behind a shield: straight at its foe (no sidestep: the plate faces it) until it is close.
   const shielded = heldShield(s) !== null;
-  const approach = shielded ? (dist > BOT.shieldClose ? 1 : 0) : far ? 1 : def.fire?.kind === "melee" || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
+  // A blade is taken in to its foe — but not one whose tank is dry: it backs off while it refuels (B4).
+  const blade = def.fire?.kind === "melee";
+  const spent = blade && def.ammo !== undefined && (heldItem(s)?.mag ?? 0) <= 0;
+  const approach = spent ? -0.8 : shielded ? (dist > BOT.shieldClose ? 1 : 0) : far ? 1 : blade || dist > want ? 0.8 : dist < BOT.tooClose ? -0.8 : 0;
   const side = shielded ? 0 : far ? b.strafe * 0.3 : b.strafe;
   const mx = -uy * side + ux * approach;
   const my = ux * side + uy * approach;

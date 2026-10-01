@@ -31,12 +31,13 @@ export function strikeReach(def: ItemDef, hints: BotHints): number {
 /**
  * A bot's weapons: what it carries whose hints say "fight" — its guns it can
  * use (rounds to fire, or infinite ammo), best first (the primary, a heavy
- * weapon, the sidearm: the inventory's BEST order), and its first blade.
+ * weapon, the sidearm: the inventory's BEST order), and its first blade (one
+ * that runs on fuel — a chainsaw — only with fuel in its tank or to refill it).
  */
 export interface Armoury {
   readonly guns: readonly ItemInstance[];
   readonly blade: ItemInstance | null;
-  /** A blade it charges with (its hints' `charge`: a chainsaw), if its first blade is one. */
+  /** A blade it charges with (its hints' `charge`: a chainsaw), if its first blade is one — and its tank is not dry (B4). */
   readonly charger: ItemInstance | null;
   /** When a gun of its own is in hand (usable or not), how many of `guns` rank above it; else -1. */
   readonly inHand: number;
@@ -56,7 +57,8 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
       // A riot shield fights with the pistol it is held with (sim/bot-shield.ts): alone, it is no weapon.
       if (def.bot?.role !== "fight" || (def.shield && !pairOf(s, def))) continue;
       if (def.fire?.kind === "melee") {
-        if (carried(it, rules)) blade ??= it;
+        // (A blade that runs on fuel, dry with none to refill it, is no weapon.)
+        if (usable(it, def, rules)) blade ??= it;
         continue;
       }
       // A stunning item (a taser) is taken up for its stun alone (sim/bot-stun.ts), never as a gun.
@@ -68,12 +70,28 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
       if (usable(it, def, rules)) guns.push(it);
     }
   }
-  const charger = blade && hintsOf(ITEMS.get(blade.def)).charge !== undefined ? blade : null;
+  // A dry tank charges nobody: until it is refuelled the bot fights with its guns (B4).
+  const charger = blade && hintsOf(ITEMS.get(blade.def)).charge !== undefined && !dry(blade) ? blade : null;
   return { guns, blade, inHand, charger, stunner };
 }
 
-/** A gun it can use: carried, and with rounds in it or to load (or infinite ammo). */
+/** A gun, or a blade that runs on fuel, it can use: carried, and with rounds in it or to load (or infinite ammo). */
 const usable = (it: ItemInstance, def: ItemDef, rules: SimRules): boolean => carried(it, rules) && (!def.ammo || it.mag > 0 || it.reserve > 0 || rules.infiniteAmmo);
+
+/** A blade that runs on fuel (its magazine: a chainsaw's tank) with none left in it. */
+export const dry = (it: ItemInstance): boolean => ITEMS.get(it.def).ammo !== undefined && it.mag <= 0;
+
+/**
+ * The blade a bot out of a fight takes up to refuel (its uid; -1: none): one that runs on fuel, not in hand, its tank
+ * below `below` of full, with fuel to refill it. In hand, the bot's own tidying reloads it (sim/bots.ts `tidy`); full
+ * again, the weapon choice goes back to its guns.
+ */
+export function refuelChoice(s: Soldier, arms: Armoury, rules: SimRules, below: number): number {
+  const it = arms.blade;
+  const ammo = it ? ITEMS.get(it.def).ammo : undefined;
+  if (!it || !ammo || s.grenadeHold !== 0 || it.mag >= ammo.magazine * below) return -1;
+  return rules.infiniteAmmo || it.reserve > 0 ? it.uid : -1;
+}
 
 /** Share of its charge distance a bot already charging keeps its blade within (it does not flap at the edge). */
 export const CHARGE_KEEP = 1.4;
