@@ -16,10 +16,15 @@
  * The page is opened as the desktop app's (the primary client: its main list
  * has Quit) by naming Electron in the browser's user agent; SHELL_AS=web
  * leaves the browser as it is.
+ *
+ * `shell-live` is the same menu on the real-time loop (no stills): the
+ * entrance, the scene coming up out of black, a level's panels swapped, the
+ * feed's cut once the focus has rested, the setup's hour eased in and out
+ * again — each waited for, however slow the frames are.
  */
 import type { Page } from "playwright-core";
 import { MENU_STAGE } from "../../src/client/looks/backdrops";
-import { fail, reopen, run, viewport, warmUp, type Scenarios } from "./common";
+import { fail, reopen, reopenLive, run, viewport, warmUp, type Scenarios } from "./common";
 
 interface ShellState {
   level: string;
@@ -175,5 +180,45 @@ export const SHELL_SCENARIOS: Scenarios = {
     await page.mouse.move(play[0], play[1]);
     s = await state(page);
     check(s.focus === 0 && (await run(page, "document.getElementById('shell').dataset.nav")) === "pointer", "the pointer over Play takes the focus");
+  },
+
+  async "shell-live"(page) {
+    await reopenLive(page, "menu=1");
+    /** Wait until `condition` (page JS) holds; false after `ms`. */
+    const until = (condition: string, ms = 60_000): Promise<boolean> =>
+      page.waitForFunction(condition, null, { timeout: ms, polling: 100 }).then(
+        () => true,
+        () => false,
+      );
+    const act = (action: string): Promise<unknown> => run(page, `__scrim.ext.shell.act(${JSON.stringify(action)})`);
+    const panels = `[...document.querySelectorAll('.shell-panel')].filter((p) => !p.hidden).map((p) => p.dataset.level).join()`;
+    check((await run(page, "document.getElementById('shell').dataset.state")) === "in", "the menu came in on the live loop");
+    check(await until("!__scrim.game.fade.active && getComputedStyle(document.querySelector('.shell-foot')).opacity === '1'"), "the scene came up out of black and the entrance finished");
+    check(await until("__scrim.game.sim.state.time > 1"), "the match behind runs");
+    // The kit's sounds, through the game's own audio engine (the harness's browser needs no gesture to start it).
+    await run(page, "__scrim.ext.audio.unlock()");
+    if (await until("__scrim.ext.audio.stats().state === 'running'", 10_000)) {
+      const before = (await run(page, "__scrim.ext.audio.stats().sources")) as number;
+      await act("down");
+      await page.waitForTimeout(120);
+      await act("up");
+      const after = (await run(page, "__scrim.ext.audio.stats().sources")) as number;
+      check(after >= before + 4, `moving the focus plays its tick through the engine (${after - before} sources)`);
+    } else console.log("[shell] the audio did not start in this browser: the sounds are not checked");
+    await act("accept");
+    check(await until(`${panels} === 'games'`), "Play: the games' panel alone is shown once the swap is done");
+    check(await until("__scrim.ext.shell.state().backdrop === 'yard-square' && !__scrim.game.fade.active"), "the feed cut to the first game's camera");
+    await act("down");
+    check(await until("__scrim.ext.shell.state().backdrop === 'yard-east'"), "the focus rested on the next game: the feed cut to its camera");
+    await act("accept");
+    check(await until(`${panels} === 'setup' && Math.abs(__scrim.game.settings.timeOfDay - 18) < 0.01`), "its setup: the scene eased to the setup's hour");
+    await act("up");
+    await act("right");
+    check(await until("__scrim.game.settings.weather === 'windy'"), "a row stepped: the scene takes the weather");
+    await act("back");
+    await act("back");
+    check(await until(`${panels} === 'main' && __scrim.ext.shell.state().backdrop === '${MENU_STAGE.backdrop}' && Math.abs(__scrim.game.settings.timeOfDay - ${MENU_STAGE.hour}) < 0.01 && __scrim.game.settings.weather === '${MENU_STAGE.weather}'`), "back on the main list: the stage's own camera, hour and weather");
+    check((await run(page, "__scrim.game.halted")) === false, "the game behind never stopped");
+    console.log(`[shell] live: ${await run(page, "JSON.stringify({ frameMs: +(__scrim.game.stats.frameTime * 1000).toFixed(1), simTime: +__scrim.game.sim.state.time.toFixed(1), audio: __scrim.ext.audio.stats().state })")}`);
   },
 };
