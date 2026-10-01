@@ -167,6 +167,8 @@ export function heardBy(ctx: SimContext, s: Soldier, x: number, y: number, d: nu
   const r = blurOf(d);
   const t = now * MEMORY.wander;
   hear(b.memory, x + r * simNoise(t, s.id * 2 + 1), y + r * simNoise(t, s.id * 2 + 2), now, kind, r);
+  // The memory is every brain's; what follows is the soldier brain's reaction to it (a second brain's goes here: it
+  // reads the same fact, `lastHeard`, and decides for itself).
   if (b.mode !== "engage") investigate(b);
 }
 
