@@ -6,12 +6,13 @@
  * A definition sets a bot's reaction, its aim (error, how fast it settles,
  * turning, tracking a moving target), its spray control (bursts, pauses,
  * pulling against the kick, firing only once slow, taps at range), its
- * awareness (hearing reach, pre-aiming where it goes to look, looking round
- * corners), its utility (grenades) and how it moves in a fight (strafing,
+ * awareness (hearing reach, pre-aiming where it lost sight of someone, looking
+ * round corners), its utility (grenades) and how it moves in a fight (strafing,
  * crouching). Normal is exactly the bots from before the table (the golden
  * master holds them to it). Every difficulty stays under the fair-vision
  * rules (sim/bot-senses.ts): a bot sees only what is on its screen, through
- * smoke, flash and fog as they are.
+ * smoke, flash and fog as they are — and fires only at what it saw, never at
+ * a sound (sim/bot-memory.ts).
  *
  * Where it is set: `rules.botDifficulty`, every bot's (the sandbox's F1 ›
  * Bots, `?difficulty=`), under a team's own (`rules.teamBotDifficulty`, by
@@ -62,7 +63,7 @@ export interface BotDifficultyDef {
   // ----------------------------------------------------------- awareness
   /** Share of the hearing ranges (SENSES: gunfire, footsteps, blasts). */
   readonly hearing: number;
-  /** Going to look where it saw or heard someone, it aims at the spot as it goes (pre-aims), not where it walks. */
+  /** Going to look where it last SAW someone, it aims at the spot as it goes (pre-aims), not where it walks (after a mere sound it looks where it walks: sim/bots.ts `search`). */
   readonly preAim: boolean;
   /** Patrolling, it looks round the next corner of its path before it gets there. */
   readonly checkCorners: boolean;

@@ -54,7 +54,7 @@ import { armoury, backup, charging, hintsOf, refuelChoice, strikeReach, weaponCh
 import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
-import { throwStep } from "./bot-grenades";
+import { THROW_STAGE, throwStep } from "./bot-grenades";
 import { lobStep } from "./bot-lobs";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
 import { heldShield, shieldBash, shieldLetsFire, shieldSwing } from "./bot-shield";
@@ -168,7 +168,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   // A search's clock runs whatever else the bot does meanwhile (an order, a gun to man, a seat): searches time out.
-  if (b.mode === "search") b.lostTimer += TICK_DT;
+  // (Not while it throws at the spot and waits for the blast: that is the search, and it goes on looking after.)
+  if (b.mode === "search" && b.throwStage === THROW_STAGE.None) b.lostTimer += TICK_DT;
   // At a gun or a mortar: it works it (sim/bot-operator.ts); in a vehicle, its gun or its wheel (sim/bot-vehicles.ts).
   if (s.seat >= 0) return ride(ctx, s, b) ?? operate(ctx, s, b);
   const arms = armoury(s, ctx.state.rules);

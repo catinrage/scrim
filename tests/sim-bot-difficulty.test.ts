@@ -10,6 +10,7 @@ import { angleDiff } from "../src/core/math";
 import { DEFAULT_DIFFICULTY, difficultyById, difficultyOf } from "../src/sim/bot-difficulty";
 import { THROW_STAGE } from "../src/sim/bot-grenades";
 import { BOT_STANCE } from "../src/sim/bot-stance";
+import { BOT } from "../src/sim/bots";
 import { BOT_DIFFICULTIES, CONTENT_REGISTRIES, ITEMS } from "../src/sim/content";
 import { EASY, EXPERT, HARD, NORMAL } from "../src/sim/content/difficulties";
 import { parseMap } from "../src/sim/map-parser";
@@ -18,7 +19,7 @@ import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { heardAt, lostAt } from "./bot-fixtures";
 import { addAt, cmd, runTicks, type Logged } from "./sim-fixtures";
-import { ARENA } from "./sim-yards";
+import { ARENA, FIELD } from "./sim-yards";
 import { shipped, withTestDefs } from "./test-defs";
 
 // Seconds of simulation per test: a machine under heavy load (other agents building) needs far longer than 5 s.
@@ -377,6 +378,33 @@ describe("grenades", () => {
       expect(b.bot!.throwStage).toBe(THROW_STAGE.None);
       expect(b.bot!.grenadeTimer).toBeGreaterThan(difficultyById(level).grenadeCooldown - 7);
     }
+  });
+
+  test("the throw is part of the search, not time off it: after the blast it still walks to the far spot and looks", () => {
+    // The enemy lost 17 m off (a grenade's reach is 18): the throw and the wait take about three seconds of a search
+    // that gives up after BOT.searchTime.
+    const s = sim("hard", { godMode: true }, 5, FIELD);
+    const b = bot(s, 10.5, 20.5);
+    const e = enemy(s, 19.5, 20.5);
+    runTicks(s, 64, still(e));
+    // Last seen 17 m east; where he is now is far off its screen, even from there.
+    lostAt(s, b, e.id, 27.5, 20.5);
+    e.x = 55.5;
+    e.y = 36.5;
+    let nearest = Infinity;
+    let threw = false;
+    let there = 0;
+    for (let i = 0; i < ticks(BOT.searchTime + 5) && b.bot!.mode === "search"; i++) {
+      const log = runTicks(s, 1, still(e));
+      threw ||= log.some((ev) => ev.type === "throw" && ev.soldierId === b.id);
+      const d = Math.hypot(b.x - 27.5, b.y - 20.5);
+      nearest = Math.min(nearest, d);
+      if (d < 1 && b.bot!.mode === "search") there++;
+    }
+    expect(threw).toBe(true);
+    expect(nearest).toBeLessThan(1);
+    // And looks round it as long as after any search (the wait for the blast did not eat into that).
+    expect(there).toBeGreaterThanOrEqual(ticks(BOT.lookAround) - 4);
   });
 
   test("Easy and Normal never throw one", () => {
