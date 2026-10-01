@@ -391,7 +391,8 @@ const MAP = parseMap(mapById("test-heist"));
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
 function heistGame(options: { alarmTime?: number } = {}): { sim: Sim; thief: Soldier; guard: Soldier; game: ClientContext } {
-  const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: options.alarmTime ?? 20 } });
+  // (The guard stands at his post — `guardsAi` 0: the mode's loops are asked, by reports made by hand, not his brain.)
+  const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: options.alarmTime ?? 20, guardsAi: 0 } });
   const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
   const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
   runTicks(sim, 1);

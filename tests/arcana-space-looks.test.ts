@@ -11,18 +11,29 @@ import { RECIPES } from "../src/audio/recipes";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { ICONS, lookOf, strikeOf } from "../src/client/looks";
 import { itemModelRow } from "../src/client/looks/model-items";
-import { GLOW_KIND } from "../src/client/particles";
+import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { createPost } from "../src/client/post";
+import { boltSystem } from "../src/client/systems/arcana/bolt-fx";
 import { warpSystem } from "../src/client/systems/arcana/warp-fx";
-import { RIFT_DAGGER, RIFT_DAGGER_PROJECTILE, RIFT_WINDOW } from "../src/sim/content/arcana/space";
+import type { ParticleBatch } from "../src/render/frame";
+import { CHANGELING_BOLT, CHANGELING_BOLT_PROJECTILE, CHANGELING_SPEED, RIFT_DAGGER, RIFT_DAGGER_PROJECTILE, RIFT_WINDOW } from "../src/sim/content/arcana/space";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import type { MapDef } from "../src/sim/map-types";
+import { launchProjectile } from "../src/sim/projectiles/launch";
 import { spawnProjectile } from "../src/sim/projectiles/projectile";
 import { TICK_DT } from "../src/sim/types";
 import { refusedCalloutOf } from "../src/ui/mode-callout";
 import { harness, kinds } from "./effects-fixtures";
 
 const DAGGER = RIFT_DAGGER.id;
+const BOLT_GUN = CHANGELING_BOLT.id;
+
+/** How many particles of `kind` a frame's batch holds (the pool's and the frame's own). */
+function drawn(b: ParticleBatch, kind: number): number {
+  let n = 0;
+  for (let i = 0; i < b.count; i++) if (Math.floor(b.data[i * 12 + 11]! + 0.001) === kind) n++;
+  return n;
+}
 
 /** Two rooms either side of a 2.2 m wall (x 12): the local player (A) in the west one, its enemy (B) in the east. */
 const ROOMS: MapDef = {
@@ -41,7 +52,7 @@ const ROOMS: MapDef = {
 
 function setup(fog = false) {
   const h = harness({ map: ROOMS, fog, glow: 4000, lit: 4000 });
-  const systems = [warpSystem()];
+  const systems = [warpSystem(), boltSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(0), systems);
@@ -181,5 +192,88 @@ describe("the Rift Dagger's look", () => {
     // An item without a jump's sound jumps in silence.
     expect(cues({ type: "warp", ...warp(1, 2.5, 2.5, 8.5, 3.5, { item: "knife" }) })).toEqual([]);
     soundsRight("rift", ["out", "in", "fail"]);
+  });
+});
+
+describe("the Changeling Bolt's look", () => {
+  test("a model in the atlas, an icon, a pistol's hold, a bolt of light with two strands, a swap's jump and its sounds", () => {
+    const look = lookOf(BOLT_GUN)!;
+    expect(look).toMatchObject({ model: "changeling-bolt", hold: "pistol", reload: "none", fire: "energy", icon: "changeling-bolt", sound: { launch: "bolt", warp: "swap" } });
+    expect(itemModelRow(BOLT_GUN)).toBeGreaterThan(0);
+    expect(ICONS.get("changeling-bolt").path.length).toBeGreaterThan(40);
+    expect(look.bolt!.strands).toHaveLength(2);
+    expect(look.warp).toMatchObject({ style: "swap" });
+    expect(look.warp!.other).toBeDefined();
+  });
+
+  test("as it leaves: sparks of both strands out of the muzzle, a flash of its light, a kick for whoever fired", () => {
+    const { h, build, me } = setup();
+    const L = lookOf(BOLT_GUN)!.bolt!;
+    launchProjectile(h.ctx.sim, { def: CHANGELING_BOLT_PROJECTILE.id, item: BOLT_GUN, owner: me.id, team: me.team, x: 3, y: 2.5, z: 1.2, vx: CHANGELING_SPEED, vy: 0, vz: 0, angle: 0, soldierId: me.id });
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBe(L.sparks);
+    expect(h.ctx.camera.kicks).toHaveLength(1);
+    expect(h.ctx.camera.kicks[0]!.dx).toBeLessThan(0);
+    expect(build().lights.some((l) => Math.hypot(l.x - 3, l.y - 2.5) < 1e-9)).toBe(true);
+  });
+
+  test("in flight: a white heart and two strands wound round it, their motes laid behind it, its light carried along", () => {
+    const { h, build, run, me } = setup();
+    const L = lookOf(BOLT_GUN)!.bolt!;
+    const p = spawnProjectile(h.ctx.sim, { def: CHANGELING_BOLT_PROJECTILE.id, item: BOLT_GUN, owner: me.id, team: me.team, x: 2, y: 3.5, z: 1.2, vx: CHANGELING_SPEED, vy: 0, vz: 0 });
+    run(0.25);
+    const view = build();
+    // The heart and the two strands, each an emissive core in a glow.
+    expect(drawn(view.lit, LIT_KIND.Core)).toBe(3);
+    expect(view.lights.some((l) => Math.abs(l.x - p.x) < 0.5 && Math.abs(l.y - p.y) < 0.5)).toBe(true);
+    // A mote of each strand every `every` m, those older than `trail` gone.
+    const flown = p.travelled;
+    const alive = Math.min(flown, CHANGELING_SPEED * L.trail);
+    const motes = kinds(h.ctx.glow).get(GLOW_KIND.Glow) ?? 0;
+    expect(motes).toBeGreaterThan((alive / L.every) * 2 * 0.7);
+    expect(motes).toBeLessThanOrEqual(Math.ceil(alive / L.every + 2) * 2);
+    // The strands stand off its line by their twist, either side or over and under.
+    const g = view.glow;
+    const off: number[] = [];
+    for (let i = 0; i < g.count; i++) off.push(Math.hypot(g.data[i * 12 + 1]! - p.y, g.data[i * 12 + 2]! - p.z));
+    expect(Math.max(...off)).toBeLessThanOrEqual(L.twist + 1e-6);
+    expect(Math.max(...off)).toBeGreaterThan(L.twist * 0.9);
+  });
+
+  test("an enemy's bolt out of sight is not drawn; its light spills", () => {
+    const { h, build, run, them } = setup(true);
+    spawnProjectile(h.ctx.sim, { def: CHANGELING_BOLT_PROJECTILE.id, item: BOLT_GUN, owner: them.id, team: them.team, x: 14, y: 3.5, z: 1.2, vx: CHANGELING_SPEED, vy: 0, vz: 0 });
+    run(0.2);
+    const view = build();
+    expect(drawn(view.lit, LIT_KIND.Core)).toBe(0);
+    expect(h.ctx.glow.count).toBe(0);
+    expect(view.lights.length).toBe(1);
+  });
+
+  test("a swap: each of the two comes out of a seam in its own colour, a thread between the two places; nothing where they left", () => {
+    const { h, build, run, me, them } = setup();
+    const L = lookOf(BOLT_GUN)!.warp!;
+    h.emit("warp", warp(me.id, 2.5, 2.5, 8.5, 3.5, { how: "swap", item: BOLT_GUN, otherId: them.id }));
+    h.emit("warp", warp(them.id, 8.5, 3.5, 2.5, 2.5, { how: "swap", item: BOLT_GUN, otherId: me.id }));
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBe(L.sparks * 2);
+    // A tick on: the seams are tearing open.
+    run(TICK_DT);
+    const view = build();
+    const mine = view.lights.find((l) => Math.hypot(l.x - 8.5, l.y - 3.5) < 1e-9)!;
+    const theirs = view.lights.find((l) => Math.hypot(l.x - 2.5, l.y - 2.5) < 1e-9)!;
+    // The lower id comes out in the look's colour (blue), the other in its `other` (orange).
+    expect(mine.color[2]).toBeGreaterThan(mine.color[0]);
+    expect(theirs.color[0]).toBeGreaterThan(theirs.color[2]);
+    // Two seams (a beam's core each) and their glows, and the thread's two halves.
+    expect(drawn(view.lit, LIT_KIND.Beam)).toBe(2);
+    expect(drawn(view.glow, GLOW_KIND.Beam)).toBe(2 + 2);
+    // No picture drawn in: nobody only left.
+    expect(view.shocks.every((s) => s.strength >= 0)).toBe(true);
+  });
+
+  test("it is heard: the bolt leaving the hand, each of the two coming out, a miss where it was spent", () => {
+    expect(cues({ type: "launch", soldierId: 1, projectileId: 9, def: CHANGELING_BOLT_PROJECTILE.id, item: BOLT_GUN, x: 3, y: 2.5, z: 1.2, vx: 18, vy: 0, vz: 0 }).map((c) => [c.name, c.variant, c.local])).toEqual([["warp", "swap-fire", true]]);
+    expect(cues({ type: "warp", ...warp(1, 2.5, 2.5, 8.5, 3.5, { how: "swap", item: BOLT_GUN, otherId: 2 }) }).map((c) => [c.variant, c.x, c.y])).toEqual([["swap-in", 8.5, 3.5]]);
+    expect(cues({ type: "warpFail", soldierId: 1, how: "swap", item: BOLT_GUN, reason: "miss", x: 9, y: 3, z: 1.2, nx: -1, ny: 0, nz: 0 }).map((c) => [c.variant, c.z])).toEqual([["swap-fail", 1.2]]);
+    soundsRight("swap", ["fire", "in", "fail"]);
   });
 });

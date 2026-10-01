@@ -6,7 +6,9 @@
  * only its body's own pixels into it: `begin` shifts the viewport so the body's box starts at the scratch's origin).
  */
 import type { CameraView, EntityDraw } from "./frame";
-import type { GL } from "./gl";
+import type { GL, Program, RenderTarget } from "./gl";
+import { TEX_UNIT } from "./glsl/common";
+import type { ProgramBuild } from "./program-builds";
 
 /** A pixel box in a target: x0, y0 (bottom left, GL's window origin) and its size. */
 export interface PixelBox {
@@ -124,4 +126,38 @@ export class BodyScratch {
     this.width = nw;
     this.height = nh;
   }
+}
+
+/** Bind a scratch's texture array where the body programs read it. */
+function bindScratch(gl: GL, tex: WebGLTexture): void {
+  gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.bodyScratch);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+}
+
+/**
+ * The passes before entity `e`'s own (the renderer's, as it draws an entity in passes): each lays its stretch of the
+ * body into the scratch over what the one before left there; then the target, its viewport and blending are back,
+ * and the last scratch is bound for the look's own program (the last pass) to read — `box` then holds the body's
+ * pixels in the target. False when a pass is still building, or the body is off the target: then it is not drawn (it
+ * waits, whole).
+ */
+export function drawPrePasses(gl: GL, scratch: BodyScratch, e: EntityDraw, passes: readonly ProgramBuild<Program>[], cam: CameraView, aspect: number, target: RenderTarget, box: PixelBox): boolean {
+  for (const pass of passes) if (!pass.get()) return false;
+  if (!quadPixels(e, cam, aspect, target.width, target.height, box)) return false;
+  gl.disable(gl.BLEND);
+  for (let k = 0; k < passes.length; k++) {
+    scratch.begin(k & 1, box, target.width, target.height);
+    if (k > 0) bindScratch(gl, scratch.texture((k - 1) & 1));
+    const p = passes[k]!.program!;
+    p.use();
+    p.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
+    if (e.extra) p.f4v("uExtra[0]", e.extra);
+    if (k > 0) p.f2("uScratchOrigin", 0, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    scratch.end();
+  }
+  target.bind();
+  gl.enable(gl.BLEND);
+  bindScratch(gl, scratch.texture((passes.length - 1) & 1));
+  return true;
 }

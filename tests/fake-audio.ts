@@ -118,8 +118,13 @@ function node(ctx: FakeAudioContext, kind: string): FakeNode {
 export interface AudioCensus {
   /** Nodes made since the context was made. */
   readonly made: number;
-  /** Nodes that feed the destination (the destination itself not counted): what the audio thread works on. */
+  /**
+   * Nodes that feed the destination (the destination itself not counted). The fake collects nothing: a one-shot that
+   * has rung out still counts for as long as it is connected (a browser lets it go by itself).
+   */
   readonly live: number;
+  /** Of those, the ones a source that is playing — or yet to start — feeds: what the audio thread works on. */
+  readonly sounding: number;
   /** Sources started and never asked to stop, wherever they are connected: they would play for ever. */
   readonly endless: number;
 }
@@ -199,8 +204,11 @@ export class FakeAudioContext {
     return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (c: number) => data[c]! };
   }
 
-  /** The graph as it stands (see `AudioCensus`). */
-  census(): AudioCensus {
+  /**
+   * The graph as it stands (see `AudioCensus`). `aside`: a node whose feeders are left out of `live` (the engine's
+   * bus for the UI's one-shots, which nothing disconnects: they are short, and the browser's to collect).
+   */
+  census(aside?: unknown): AudioCensus {
     // Who feeds whom, turned round: from the destination back through every connection.
     const feeders = new Map<FakeNode, FakeNode[]>();
     for (const n of this.nodes) {
@@ -213,15 +221,38 @@ export class FakeAudioContext {
     const seen = new Set<FakeNode>();
     const queue: FakeNode[] = [this.destination];
     for (let at = queue.shift(); at; at = queue.shift()) {
+      if (at === aside) continue;
       for (const from of feeders.get(at) ?? []) {
         if (seen.has(from)) continue;
         seen.add(from);
         queue.push(from);
       }
     }
+    // What a source still playing (or yet to) reaches on its way out: forward from each such source.
+    const sounding = new Set<FakeNode>();
+    const walk = (n: FakeNode): void => {
+      if (sounding.has(n) || n === this.destination) return;
+      sounding.add(n);
+      for (const to of n.outputs) walk(to);
+    };
     let endless = 0;
-    for (const n of this.nodes) if (n.startedAt !== undefined && n.stopAt === undefined) endless++;
-    return { made: this.nodes.length, live: seen.size, endless };
+    for (const n of this.nodes) {
+      if (n.startedAt === undefined) continue;
+      if (n.stopAt === undefined) endless++;
+      if (n.stopAt === undefined || n.stopAt > this.currentTime) walk(n);
+    }
+    let heard = 0;
+    for (const n of sounding) if (this.feeds(n)) heard++;
+    return { made: this.nodes.length, live: seen.size, sounding: heard, endless };
+  }
+
+  /** Does `node` have a way to the destination? */
+  private feeds(node: FakeNode, seen = new Set<FakeNode>()): boolean {
+    if (node === this.destination) return true;
+    if (seen.has(node)) return false;
+    seen.add(node);
+    for (const to of node.outputs) if (this.feeds(to, seen)) return true;
+    return false;
   }
 }
 

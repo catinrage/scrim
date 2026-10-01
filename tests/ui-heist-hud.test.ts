@@ -47,8 +47,9 @@ import { cmd, runTicks } from "./sim-fixtures";
 const MAP = parseMap(mapById("test-heist"));
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
+/** A heist with one guard who stands at his post (the HUD's model is asked, not his brain). */
 function heist(): { sim: Sim; thief: Soldier; guard: Soldier } {
-  const sim = new Sim(MAP, { seed: 4, mode: "heist" });
+  const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { guardsAi: 0 } });
   const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
   const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
   return { sim, thief, guard };
@@ -80,7 +81,7 @@ describe("the heist's HUD model", () => {
   });
 
   test("the alarm: its clock counts down between the tiles, urgent; then the guards are wary", () => {
-    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20 } });
+    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20, guardsAi: 0 } });
     const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
     const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
     runTicks(sim, 1);
@@ -239,8 +240,16 @@ describe("the page ?mode=heist opens", () => {
     expect(sim.rules.gloom).toBeCloseTo(0.85, 9);
     expect(game.settings).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false });
     for (let i = 0; i < 90; i++) game.advance(1 / 60, false);
-    // The guards have no brain yet: they keep their posts, their lights on.
-    expect(guards.map((g) => [g.x, g.y, g.flashlight])).toEqual(POSTS.map((p) => [p.at.x, p.at.y, true]));
+    // The guards think: their lights on, calm — the thief unseen in the dark where he starts.
+    expect(guards.map((g) => [g.flashlight, g.alert])).toEqual(POSTS.map(() => [true, 0]));
+    expect(heistOf(sim.state)!.phase).toBe(HEIST_PHASE.Stealth);
+    // The gate's guard keeps his post (he has no route); the others leave theirs for their rounds.
+    const left = guards.map(() => false);
+    for (let i = 0; i < 60 * 14; i++) {
+      game.advance(1 / 60, false);
+      guards.forEach((g, k) => (left[k] ||= Math.hypot(g.x - POSTS[k]!.at.x, g.y - POSTS[k]!.at.y) > 1.5));
+    }
+    expect(left).toEqual(POSTS.map((p) => "route" in p && p.route !== undefined));
     expect(heistHud(sim.state, me!.id)!.goal).toBe("Crack the safe");
   });
 });
@@ -259,7 +268,8 @@ describe("the heist's things are drawn", () => {
   });
 
   test("a frame of the game: the safe in its room, the way out's mark and its light, the bag in the open safe, then on the back", () => {
-    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist")));
+    // (The guards stand at their posts — `ai=0`: what is drawn is asked, not what they would do about a thief at the safe.)
+    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist&ai=0")));
     const sim = game.sim;
     const me = sim.soldier(game.localId)!;
     const frame = (): EntityDraw[] => {
