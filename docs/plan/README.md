@@ -98,7 +98,10 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Build hygiene: shader comments stripped, a third-party notices file (fdlibm, the fonts), a licence line, a build number, the last `__echo` scenario | | [M0](milestones/m00-guardrails.md) | ☐ |
 | | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step, replays | `track/sim-state` | [M3](milestones/m03-sim-inputs.md) | ◐ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3) | `track/shell-session` | [Shell](milestones/shell.md) | ◐ |
+| | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ◐ |
 | **Next** | The shell, the rest, after the owner's yes on the menu's look: settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
+| | Arcana, batches 3–5 as agents free up: nature and death; light and shadow; sound | | [Arcana](milestones/arcana.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
@@ -138,7 +141,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 
 | File | What |
 | --- | --- |
-| [milestones/](milestones/) | One file per milestone (M0–M14), [the shell](milestones/shell.md) (menus, settings, console), [parked](milestones/parked.md) (M15–M17, the tank), [tracks](milestones/tracks.md) (performance, security). Each starts with the lead's notes: what of it is being done, and when. |
+| [milestones/](milestones/) | One file per milestone (M0–M14), [the shell](milestones/shell.md) (menus, settings, console), [Arcana](milestones/arcana.md) (twenty unusual items), [parked](milestones/parked.md) (M15–M17, the tank), [tracks](milestones/tracks.md) (performance, security). Each starts with the lead's notes: what of it is being done, and when. |
 | [defects.md](defects.md) | The defect register: about 150 audited defects with location, fix and owning milestone. |
 | [architecture.md](architecture.md) | The target architecture: layers, package manifest, content sets, actors, input, stats, abilities, economy, rounds, objectives, perception, networking, scripting, maps. |
 | [repo-map.md](repo-map.md) | Where the code is today: the repository map, key contracts, strengths, lessons from the history. |
