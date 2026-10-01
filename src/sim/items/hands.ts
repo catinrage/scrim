@@ -16,7 +16,8 @@
  * gun's trigger, a blade's swing, a grenade's pin and throw; on its press, one
  * that acts on a press) → Alt's behaviour, only while Fire is up and did
  * nothing (the knife's stab). Fire is what the item's mode makes it
- * (sim/items/modes.ts).
+ * (sim/items/modes.ts). An item bound to what it threw (sim/items/throw.ts: a
+ * rift dagger out there) is not in the hand: only its throw's button works.
  */
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { ITEMS } from "../content";
@@ -33,6 +34,7 @@ import { carryItems } from "./carry";
 import { RUNNING, stepChannel } from "./channel";
 import { finishHold, keepHold } from "../world/interact";
 import { fireOf } from "./modes";
+import { boundOut, boundThrow } from "./throw";
 import { toggleWorn } from "./toggle";
 import { pressGadget } from "./gadget";
 import { spinFed, spinHeld, spinStep } from "./spin";
@@ -130,6 +132,15 @@ export function useHeld(
   const h = w.hands;
   const fire = button(fireButton, cmd, prev, BUTTON.Fire, cycling);
   const alt = button(altButton, cmd, prev, BUTTON.Alt, cycling);
+  // Bound to what it threw, and that is still out there: the item is not in the hand — only its throw's button works.
+  const bound = boundThrow(def);
+  if (bound && boundOut(ctx, w.id, bound)) {
+    const on = bound === def.fire ? fire : alt;
+    behaviourOf(bound).use(ctx, w, item, def, bound, on);
+    // Back in the hand, it is ready `redraw` s later (caught, turned in the hand).
+    h.drawTimer = Math.max(h.drawTimer, bound.redraw);
+    return false;
+  }
   const onAlt = def.alt ? behaviourOf(def.alt) : null;
   // An Alt that acts on its press (a zoom, a toggle), with the item up and not reloading.
   if (def.alt && onAlt?.onPress && alt.pressed && ready(h)) {

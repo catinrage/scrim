@@ -91,7 +91,9 @@ export type CueName =
   // breaker's clack; the noise maker's rattle
   | "door"
   | "switch"
-  | "rattle";
+  | "rattle"
+  // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
+  | "warp";
 
 export interface Cue {
   name: CueName;
@@ -230,6 +232,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   door: { kind: "foley", reach: r(4, 34), dur: 0.9, reverb: 0.22 },
   switch: { kind: "foley", reach: r(2.5, 18), dur: 0.8, reverb: 0.1 },
   rattle: { kind: "grenade", reach: r(9, 70), dur: 1.9, reverb: 0.25 },
+  // (jumps) A seam torn open and shut, two places changing hands, time run back: heard as far as a portal's.
+  warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
 };
 
 export interface Point {
