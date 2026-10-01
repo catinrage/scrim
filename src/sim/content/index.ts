@@ -50,7 +50,8 @@ import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
 import { PING_DEFS } from "./pings";
 import { CRYO_ITEMS, CRYO_PROJECTILES } from "./cryo";
-import { HEIST_ITEMS } from "./heist";
+import { HEIST_ITEMS, LOOT_DEFS } from "./heist";
+import type { LootDef } from "../heist/types";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -150,9 +151,11 @@ export const PINGS = new Registry<PingDef>("ping").add(...PING_DEFS);
 
 // appended (Heist, content/heist.ts): the thief's lockpick, the guard's keys
 ITEMS.add(...HEIST_ITEMS);
+/** What a thief carries out: the loot bag (sim/heist/loot.ts). */
+export const LOOTS = new Registry<LootDef>("loot").add(...LOOT_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, LOOTS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

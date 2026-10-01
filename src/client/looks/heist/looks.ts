@@ -5,7 +5,7 @@
  * calls the work done with them, and their icons — side views in the kill
  * feed's 64 × 20 frame, as every item's.
  */
-import type { IconDef, ItemLook } from "../types";
+import type { IconDef, ItemLook, ModelId } from "../types";
 
 /** A circle as a path (clockwise, or the other way to cut a hole: the glyphs fill even-odd). */
 const circle = (cx: number, cy: number, r: number, cw = true): string =>
@@ -33,6 +33,20 @@ export const HEIST_LOOKS: readonly ItemLook[] = [
     icon: "keys",
   },
 ];
+
+/** How a kind of loot is drawn (client/renderers/loot.ts), by its definition's id (LOOTS). */
+export interface LootLook {
+  /** Its model: lying, and across its carrier's back (its origin on the floor under its middle, its length along x). */
+  readonly model: ModelId;
+  /** How much larger than life it lies (it reads from the camera's height), turned by how much (rad), over how strong a contact shadow. */
+  readonly scale: number;
+  readonly lie: number;
+  readonly shadow: number;
+}
+
+export const LOOT_LOOKS: Readonly<Record<string, LootLook>> = {
+  "loot-bag": { model: "loot-bag", scale: 1.2, lie: 0.5, shadow: 0.7 },
+};
 
 export const HEIST_ICONS: readonly IconDef[] = [
   {

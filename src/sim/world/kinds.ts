@@ -23,6 +23,7 @@ import { DRONE } from "../drone/drone";
 import { DRONE_STATION } from "../drone/station";
 import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
+import { LOOT } from "../heist/loot";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -56,6 +57,8 @@ function fill(): void {
   // appended (Phase 8: vehicles, stepping in the control phase, and the wrecks they leave)
   add(VEHICLE);
   add(WRECK);
+  // appended (Heist: the loot, riding with its carrier once the soldiers have moved)
+  add(LOOT);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

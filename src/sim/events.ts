@@ -590,6 +590,24 @@ export interface SimEventMap {
    * of them did (resisting it, or kept off it, the rest did not). An area it starts says so after it (`area`).
    */
   burst: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; status: string; hold: number; took: number; item: string; def?: string };
+  // appended (Heist: the mode and its objects, sim/heist/)
+  /**
+   * The heist moved on (sim/heist/; its state, `state.mode.state`, holds the phase, the alarm's clock and the score).
+   * `what`, with who did it (`by`, a soldier id; -1: nobody), to whom (`target`; -1), with or to which thing
+   * (`entityId`; -1), where (x, y), a number (`value`) and a word (`note`) of its own, and the phase it is in (`phase`:
+   * "stealth", "alarm", "caution"; "" in another mode):
+   * - "phase": the phase changed to `phase` from `note` — `by` the guard whose clear sight of `target` raised the
+   *   alarm (-1, -1: its clock ran out), at the place the thief was last seen; `value` the alarms raised so far;
+   * - "sighted": guard `by` clearly saw thief `target` there, a new sight; `value` the times seen so far;
+   * - "suspicious": guard `by` noticed something there; `note` says what ("noise", "glimpse", "dark" …);
+   * - "safe": `by` opened safe `entityId` (`note` its definition);
+   * - "loot": `by` took loot `entityId` up (`note` its definition, `value` what it is worth); "lootDropped": it was
+   *   put down, where it lies now — `note` why: "dropped" (its carrier's Drop), "caught", "died", "gone";
+   * - "cuffing": guard `by` began to cuff `target`; "caught": he locked them — cuffs `entityId` hold `target` for good;
+   * - "won": thief `by` got out through way out `entityId` with the loot (`value` the stars: 1..3); "lost": every
+   *   thief is caught (`by` the guard who caught the last one, `target`).
+   */
+  heist: { what: string; phase: string; by: number; target: number; entityId: number; x: number; y: number; value: number; note: string };
 }
 
 export type SimEventType = keyof SimEventMap;
