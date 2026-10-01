@@ -47,6 +47,8 @@ export const ARREST = {
   muzzle: 1.5,
   /** The contacts are driven in from within this share of their reach, the aim within this share of their arc. */
   driveShare: 0.85,
+  /** Seconds before it looks again for a way to a thief it sees and found no way to. */
+  retry: 0.75,
 } as const;
 
 /** What a guard carries for an arrest. */
@@ -98,7 +100,7 @@ const edge = (s: Readonly<Soldier>, bit: number): number => (hasButton(s.buttons
  * After the thief at a run, looking along `aim`: along its path — or, close by with nothing between them, straight
  * at it, no nearer than `keep` m (a path ends half a metre short of where the thief was a moment ago).
  */
-function chase(ctx: SimContext, s: Soldier, b: BotBrain, t: Readonly<Soldier>, aim: number, d: number, buttons: number, keep: number): Step {
+function chase(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<Soldier>, aim: number, d: number, buttons: number, keep: number): Step {
   const step: Step = { mx: 0, my: 0, aim, aimDist: Math.max(1, d), buttons, run: true };
   if (d <= ARREST.direct && walkClear(ctx.map, s.x, s.y, t.x, t.y)) {
     if (d > keep) {
@@ -107,8 +109,14 @@ function chase(ctx: SimContext, s: Soldier, b: BotBrain, t: Readonly<Soldier>, a
     }
     return step;
   }
+  // No way to it just now (it sees it across something it cannot cross): it holds its ground, and looks for a way again in a moment.
+  if (g.linger > 0) {
+    g.linger -= TICK_DT;
+    return step;
+  }
   const nav = navigate(ctx, s, b, t.x, t.y);
-  if (!nav.arrived && !nav.failed) {
+  if (nav.failed) g.linger = ARREST.retry;
+  else if (!nav.arrived) {
     step.mx = nav.mx;
     step.my = nav.my;
   }
@@ -116,10 +124,10 @@ function chase(ctx: SimContext, s: Soldier, b: BotBrain, t: Readonly<Soldier>, a
 }
 
 /** The thief is down: up to it, to a stop (a run breaks the cuffs' work), and the cuffs — E pressed, then held while they go on. */
-function cuff(ctx: SimContext, s: Soldier, b: BotBrain, t: Readonly<Soldier>, cuffs: RestrainAction, aim: number, d: number): Step {
+function cuff(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<Soldier>, cuffs: RestrainAction, aim: number, d: number): Step {
   const mine = s.busy !== null;
   const near = cuffs.reach - ARREST.inside;
-  if (!mine && (d > near || restrainTarget(ctx, s, cuffs) !== t)) return chase(ctx, s, b, t, aim, d, 0, near - 0.1);
+  if (!mine && (d > near || restrainTarget(ctx, s, cuffs) !== t)) return chase(ctx, s, b, g, t, aim, d, 0, near - 0.1);
   const still = smath.hypot(s.vx, s.vy) <= (cuffs.breaks?.speed ?? Number.POSITIVE_INFINITY);
   return { mx: 0, my: 0, aim, aimDist: Math.max(1, d), buttons: mine ? BUTTON.Use : still ? edge(s, BUTTON.Use) : 0, run: false };
 }
@@ -134,20 +142,20 @@ export function arrest(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, d
   const straight = smath.atan2(dy, dx);
   if (k.cuffs && statusAmount(t, k.cuffs.needs) > 0) {
     g.aimed = 0;
-    return cuff(ctx, s, b, t, k.cuffs, straight, d);
+    return cuff(ctx, s, b, g, t, k.cuffs, straight, d);
   }
   const taser = k.taser;
   // A spent cartridge is changed whenever it can be.
   const reload = taser && taser.mag <= 0 && !isReloading(s) && canReload(taser, ITEMS.get(taser.def).ammo, ctx.state.rules) ? edge(s, BUTTON.Reload) : 0;
   if (!taser || k.stuns === null || !canTake(t, k.stuns) || t.hp <= ARREST.spare || d - t.radius > k.reach * ARREST.share) {
     g.aimed = 0;
-    return chase(ctx, s, b, t, straight, d, reload, ARREST.close);
+    return chase(ctx, s, b, g, t, straight, d, reload, ARREST.close);
   }
   const up = s.drawTimer <= 0 && s.hand === taser.uid && !isReloading(s);
   // At arm's length the probes would pass it: the contacts, driven in — the moment it is on it.
   if (k.drive && d < ARREST.muzzle) {
     const on = d <= (k.drive.reach + t.radius) * ARREST.driveShare && Math.abs(angleDiff(s.aim, straight)) <= k.drive.arc * ARREST.driveShare;
-    return chase(ctx, s, b, t, straight, d, up && on ? edge(s, BUTTON.Alt) : 0, ARREST.close);
+    return chase(ctx, s, b, g, t, straight, d, up && on ? edge(s, BUTTON.Alt) : 0, ARREST.close);
   }
   // In reach: it aims where the thief will be when the probes get there, and fires once it has had its moment.
   g.aimed += TICK_DT;
@@ -156,7 +164,7 @@ export function arrest(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, d
   const on = Math.abs(angleDiff(s.aim, aim)) <= smath.atan2(t.radius * ARREST.onBody, d);
   const fire = up && taser.mag > 0 && on && g.aimed >= def.taseDelay ? edge(s, BUTTON.Fire) : 0;
   // It closes to the distance its taser likes, then holds its ground (a steady aim).
-  if (d > k.near) return chase(ctx, s, b, t, aim, d, fire | reload, ARREST.close);
+  if (d > k.near) return chase(ctx, s, b, g, t, aim, d, fire | reload, ARREST.close);
   return { mx: 0, my: 0, aim, aimDist: Math.max(1, d), buttons: fire | reload, run: false };
 }
 

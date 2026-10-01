@@ -658,7 +658,7 @@ export interface SimEventMap {
    * where what carried it ended. `reason`: "no-room" (no room for a body there, nor near enough), "miss" (a swap's bolt
    * struck no soldier: (nx, ny, nz) the normal of what it struck; all 0: in the air, its range run out), "seated" (one
    * of the two sits in something), "gone" (the soldier it was for is dead or has left), "empty" (a rewind with no
-   * past to go back to yet). Nothing moved.
+   * past to go back to yet), "charging" (what would do it has not its charge back yet). Nothing moved.
    */
   warpFail: { soldierId: number; how: string; item: string; reason: string; x: number; y: number; z: number; nx: number; ny: number; nz: number };
 }

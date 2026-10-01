@@ -16,6 +16,7 @@ import { ICONS, WORLD_ICON } from "../client/looks";
 import { ITEMS, STATUSES } from "../sim/content";
 import { canSwitchOn } from "../sim/items/regen";
 import { wornIn } from "../sim/items/toggle";
+import { useReady } from "../sim/items/worn-use";
 import { WORN_SLOTS } from "../sim/items/types";
 import type { Soldier } from "../sim/state";
 import { el, Writer } from "./dom";
@@ -74,8 +75,11 @@ export interface WornChip {
   readonly flat: boolean;
 }
 
-/** The keys that toggle the worn slots (controls: KEY_BINDINGS' "mask" and "nightVision" — the eyes' goggles, night vision or thermal), by slot; "" for none yet. */
-export const WORN_KEYS: readonly string[] = ["X", "N", ""];
+/**
+ * The keys that work the worn slots (controls: KEY_BINDINGS' "mask", "nightVision" — the eyes' goggles, night vision or
+ * thermal — and "armGear"), by slot.
+ */
+export const WORN_KEYS: readonly string[] = ["X", "N", "T"];
 
 /** The chips of what `s` wears, by slot. */
 export function wornChips(s: Pick<Soldier, "items">): WornChip[] {
@@ -86,15 +90,17 @@ export function wornChips(s: Pick<Soldier, "items">): WornChip[] {
     const def = ITEMS.get(it.def);
     const look = lookOf(it.def);
     const capacity = def.worn?.passive.battery;
+    // Equipment that is used, not switched (an hourglass): lit while it is charged, flat while its charge comes back.
+    const ready = def.worn?.use ? useReady(it, def) : null;
     out.push({
       slot,
       key: WORN_KEYS[slot] ?? "",
       item: it.def,
       icon: look?.icon ?? null,
       label: look?.short ?? def.name,
-      on: it.on,
+      on: ready ?? it.on,
       battery: capacity === undefined ? -1 : clamp01(it.mag / capacity),
-      flat: !it.on && !canSwitchOn(it, def),
+      flat: ready === null ? !it.on && !canSwitchOn(it, def) : !ready,
     });
   }
   return out;
