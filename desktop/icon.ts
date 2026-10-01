@@ -1,13 +1,13 @@
 /**
- * The app's icon: the user's square icon (ICON_SOURCE — the ES monogram and its amber echo arcs, on transparency)
+ * The app's icon: the user's square icon (ICON_SOURCE — the approved flat gold Scrim S, on transparency)
  * downscaled to every size a Windows .ico carries and packed into one (desktop/build.ts: the exe, its window and
  * taskbar button, the shortcuts). The downscale is Lanczos-3 on premultiplied alpha; the smallest sizes get a touch
- * of sharpening (SHARPEN) so the "ES" still reads.
+ * of sharpening (SHARPEN) so the "S" still reads.
  */
 import { deflateSync } from "node:zlib";
 import type { Image } from "../tools/png";
 
-export const ICON_SOURCE = "assets/branding/echo-strike-icon-02.png";
+export const ICON_SOURCE = "assets/branding/scrim-icon.png";
 export const ICON_SIZES: readonly number[] = [16, 24, 32, 48, 64, 128, 256];
 /** Unsharp-mask strength by icon size (none above): small sizes lose the monogram's edges to the filter. */
 export const SHARPEN: Readonly<Record<number, number>> = { 16: 0.6, 24: 0.45, 32: 0.35 };

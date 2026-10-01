@@ -220,6 +220,13 @@ kbd {
   animation-delay: 1.6s;
 }
 
+.loading-logo {
+  display: block;
+  width: clamp(7rem, 15vw, 10rem);
+  height: auto;
+  margin: 0 auto 1.25rem;
+}
+
 .loading .eyebrow {
   margin: 0 0 1.2rem;
   font-family: var(--font-display);
