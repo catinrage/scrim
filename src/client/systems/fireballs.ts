@@ -19,7 +19,7 @@ import type { EntityList } from "../frame-builder";
  * A ball of size 1 (an HE's): how long it lives (s, × √size), its radius as it starts and at its fullest (m, × size),
  * how far its heart climbs (m, × size), its brightness (HDR) and soot, its turbulence's grain (per unit of its radius).
  */
-export const FIREBALL = { life: 0.85, r0: 0.4, r1: 1.25, rise: 1.3, lift: 0.45, bright: 2.8, soot: 0.85, grain: 2.3 } as const;
+export const FIREBALL = { life: 0.85, r0: 0.4, r1: 1.25, rise: 1.3, lift: 0.45, bright: 2.2, soot: 0.85, grain: 2.3 } as const;
 /** Fireballs alive at once at most (the oldest gives way). */
 const MAX_BALLS = 24;
 /** A wall's top (m): a ball against a wall is cut at it above its top too. */
@@ -74,8 +74,8 @@ export class Fireballs {
     this.balls.push({ x, y, z: Math.max(0, z), ground, k, born: now, seed, cut, walls });
   }
 
-  /** Draw the live ones at time `now` as camera `cam` sees them (`dim`: how much dimmer, at night); the spent ones go. */
-  draw(entities: EntityList, cam: Readonly<CameraView>, now: number, dim = 0): void {
+  /** Draw the live ones at time `now` as camera `cam` sees them (`seen`: how bright fire looks by this light); the spent ones go. */
+  draw(entities: EntityList, cam: Readonly<CameraView>, now: number, seen = 1): void {
     this.vols.begin();
     let kept = 0;
     for (const b of this.balls) {
@@ -93,7 +93,7 @@ export class Fireballs {
       vol.height = R;
       vol.a = R;
       vol.b = R;
-      vol.bright = FIREBALL.bright * (1 - 0.45 * u) * (1 - dim);
+      vol.bright = FIREBALL.bright * (1 - 0.45 * u) * seen;
       vol.heat = 1;
       vol.soot = FIREBALL.soot;
       vol.fade = 1 - smoothstep(0.7, 1, u);

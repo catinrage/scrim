@@ -39,8 +39,12 @@ const TAU = Math.PI * 2;
 const MAX_LEAN = 0.85;
 /** The volume's march reaches this many times the flames' height (their tallest tongues, licking up a wall; the crown). */
 const VOLUME_TOP = 2.6;
-/** How much dimmer its flames burn at night (the eye's exposure opens up by night: client/sky.ts). */
-export const NIGHT_DIM = 0.25;
+/**
+ * How bright fire burns as the eye sees it, by how dark it is (0 day .. 1 night): brighter by day, against sunlit
+ * ground (so it still reads a saturated orange, not a dull red), dimmer by night, where the eye has opened up
+ * (client/sky.ts exposure) and its colours would burn out white.
+ */
+export const fireSeen = (dark: number): number => 1.45 - 0.7 * dark;
 /** Steam's colour: what a fire's smoke turns toward where rain falls on it. */
 const STEAM: readonly [number, number, number] = [0.55, 0.55, 0.56];
 
@@ -107,8 +111,7 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
   vol.height = H;
   vol.a = r;
   vol.b = r;
-  // (A little dimmer at night, where the eye has opened up: its colours hold rather than burn out white.)
-  vol.bright = L.bright * (0.82 + 0.3 * fl) * (0.6 + 0.4 * s) * (1 - NIGHT_DIM * env.dark);
+  vol.bright = L.bright * (0.82 + 0.3 * fl) * (0.6 + 0.4 * s) * fireSeen(env.dark);
   vol.heat = L.heat * (0.85 + 0.15 * s);
   vol.soot = L.soot;
   const lean = Math.min(MAX_LEAN, L.lean * wind.speed) / Math.max(wind.speed, 1e-6);
@@ -117,7 +120,7 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
   vol.grain = L.grain;
   vol.top = H * VOLUME_TOP;
   vol.bottom = 0;
-  vol.reach = r * 1.25 + 0.05;
+  vol.reach = r * 1.25 + 0.05 + 0.15 * vol.top;
   vol.steps = L.steps;
   vol.flood = a.flood;
   vol.walls = solidsNear(ctx.sim.map, a.x, a.y, vol.reach + Math.hypot(vol.leanX, vol.leanY) * vol.top, ground);
