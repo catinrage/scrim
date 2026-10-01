@@ -141,7 +141,7 @@ export interface AreaLook {
 const POOL: FireLook = {
   height: 0.95,
   grain: 3.0,
-  steps: 18,
+  steps: 20,
   lean: 0.24,
   bright: 2.1,
   heat: 0.86,

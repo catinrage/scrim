@@ -4,7 +4,8 @@
  * fires — a burning pool, a body on fire, a burning hull, a blast's fireball — are volumes (entity-fire.ts).
  *
  *  - FIRE_RAMP `fireRamp(T)`: a blackbody's colours, shared with the volumes — a dull deep red, orange, yellow,
- *    then white-hot (T 0..1), its brightness rising steeply with T; `fireColor(I, heat)` the same at brightness I.
+ *    then white-hot through the tone curve (T 0..1), its brightness rising steeply with T; `fireColor(I, heat)` the
+ *    same at brightness I.
  *  - fireBall: kind 11, a small flame (a burning drop, a lick off a rag, a launch's flash, a bit of burning debris):
  *    a hot heart and ragged tongues flickering round it, leaning back along its flight, cooling as it fades (c.a)
  *    to a sooty red with a smoky rim.
@@ -21,13 +22,15 @@
 export const FIRE_RAMP = /* glsl */ `
 #ifndef FIRE_RAMP_DONE
 #define FIRE_RAMP_DONE
-/** A blackbody's colour at T (0 a dull red .. 1 white-hot), its brightness rising steeply with it. */
+/**
+ * A blackbody's colour at T (0 cold .. 1 white-hot): its hue a deep red, orange, then yellow (linear: little green,
+ * less blue, as a flame's soot glows at 1000–1800 K), its brightness rising steeply (as T⁴) — so the tone curve
+ * (post.ts ACES) turns its bright heart yellow-white and keeps its cooler body orange and its tips a dull red.
+ */
 vec3 fireRamp(float T) {
-  vec3 c = mix(vec3(0.55, 0.045, 0.012), vec3(1.0, 0.2, 0.03), smoothstep(0.05, 0.35, T));
-  c = mix(c, vec3(1.0, 0.46, 0.085), smoothstep(0.3, 0.6, T));
-  c = mix(c, vec3(1.0, 0.74, 0.3), smoothstep(0.55, 0.85, T));
-  c = mix(c, vec3(1.0, 0.92, 0.72), smoothstep(0.85, 1.0, T));
-  return c * (0.1 + 1.5 * T * T);
+  T = clamp(T, 0.0, 1.0);
+  float T2 = T * T;
+  return vec3(1.0, 0.035 + 0.5 * T2, 0.002 + 0.2 * T2 * T) * (0.015 + 6.0 * T2 * T2);
 }
 #endif
 `;
@@ -35,7 +38,7 @@ vec3 fireRamp(float T) {
 export const PARTICLE_FIRE = /* glsl */ `
 ${FIRE_RAMP}
 /** Flame at brightness I and heat (0..1): the ramp, as bright at a middling heat as the old palette was. */
-vec3 fireColor(float I, float heat) { return fireRamp(heat) * (I * 1.3); }
+vec3 fireColor(float I, float heat) { return fireRamp(heat) * (I * 1.7); }
 
 /** local: the quad's corner space (x along its flight); r its distance from the centre; c: brightness, 0, 0, heat. */
 vec4 fireBall(vec2 local, float r, float seed, vec4 c) {

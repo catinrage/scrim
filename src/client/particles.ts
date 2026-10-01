@@ -24,11 +24,9 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * Smoke look), cut where bullets and blasts carved holes through the cloud
  * (the frame's uCarve holes, feedback round); Gas: a toxic cloud's wisp
  * (foundation P5: a low, flat, wispy haze whose fine lumps flow on the wind
- * and turn, lit per vertex as smoke is); Flames: a slice of a burning pool's
- * flames at one height (blue: its height's share of the flames'); Fuel: a
- * burning pool's fuel, a sheet of flame on the ground. Both are emissive and
- * in world space (a layer's quads make one sheet): red is the brightness,
- * green the heat at the root (1: white-hot), alpha how fully it burns. Core:
+ * and turn, lit per vertex as smoke is); Flames and Fuel: a burning pool's
+ * flames in slices and its fuel, once — nothing emits them now (the pools are
+ * fire volumes, client/fire-volume.ts); the shader draws them as Fire. Core:
  * a burning core of its own colour (a flare's; HDR), sputtering at its rim,
  * emissive; alpha is how white-hot its heart is. Beam (Phase 4: the laser
  * rifle): a stretch of a beam's core, placed as the glow Beam, emissive over
