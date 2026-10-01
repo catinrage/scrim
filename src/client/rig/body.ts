@@ -5,7 +5,9 @@
  * joints.
  */
 import type { ItemId } from "../../sim/items/types";
+import type { Bearing } from "./bearing";
 import { v3, type MutV3, type V3 } from "./vec";
+import type { RigCue, RigWork } from "./work";
 
 export const BODY = {
   /** Pelvis centre standing still, and how low it sinks at a full run. */
@@ -84,6 +86,21 @@ export interface RigInput {
   // appended (Phase 4: the taser)
   /** How hard it convulses (0..1: a current through it, client/systems/status-fx.ts convulsionOf; rig/shock.ts). */
   shock?: number;
+  // appended (Heist: the thief and the guard as characters)
+  /** How it carries itself (rig/bearing.ts: its team look's `bearing`); absent: a soldier's, as ever. */
+  bearing?: Bearing;
+  /** A guard's alert (the sim's `Soldier.alert`: 0 calm, 1 suspicious, 2 alarmed). */
+  alert?: number;
+  /** Its light is on (the sim's `Soldier.flashlight`): a bearing with a torch carries it in the off hand. */
+  lit?: boolean;
+  /** A channel it works at a spot in the world (rig/work.ts: a lock picked, wrists cuffed), or null. */
+  work?: RigWork | null;
+  /** A short reach it was cued (rig/work.ts: a bag taken up, or put down), or null. */
+  cue?: RigCue | null;
+  /** A load on its back (0..1: a `burden` status look's weight). */
+  burden?: number;
+  /** How far it is bound (0..1: a `bound` status look, or cuffs going on; rig/bound.ts). */
+  bound?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

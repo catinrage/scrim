@@ -1,0 +1,347 @@
+/**
+ * The rig's manner (rig/rig.ts; Heist: the thief and the guard): what a
+ * bearing (bearing.ts), a channel worked at a spot in the world and a cued
+ * reach (work.ts) ask of the body this frame, gathered in one place so the
+ * rig itself stays a soldier's. Four steps a frame, in the rig's order:
+ *
+ *  1. `stepManner`, before the action layer: which way the body faces (the
+ *     aim, or the spot its hands work at), whether a sidearm is out of its
+ *     holster (what the hands show), how far it kneels, leans and turns;
+ *  2. `mannerHands`, on the action layer: a holstered sidearm out of the
+ *     hand, the gun coming up from the holster, the tool shown while it
+ *     works; the shoulders' turn eased between what is held and empty hands;
+ *  3. `mannerArms`, after the gait: the arms' swing, where free hands hang;
+ *  4. `mannerInto`, before the arms are posed: those spots in the world,
+ *     the hand on the holster, a torch under the gun, the hands at the work.
+ *
+ * Without a bearing, a work or a cue (`MannerNow.on` false) every number
+ * here is the identity — the aim, what is in hand, 0, 1 — and steps 2–4 are
+ * skipped: the pose is what it always was. Nothing allocates.
+ */
+import { angleDiff, clamp, clamp01, smoothstep } from "../../core/math";
+import type { ItemId } from "../../sim/items/types";
+import { lookOf } from "../looks";
+import type { ActionPose, ActionState } from "./actions";
+import { bearingState, BURDEN, freeHands, holsterOffset, inFist, raised, resetBearing, stepBearing, stepDraw, stepSwing, toGrip, type Bearing, type BearingState } from "./bearing";
+import { MAG_STATE, type RigInput } from "./body";
+import { holdOf } from "./holds";
+import { NO_OFFSET, type GunOffset } from "./reloads";
+import type { ArmsInput, ArmsState } from "./rig-arms";
+import { inFrameTo, mixTo, type MutV3, type V3 } from "./vec";
+import { cueAt, CUE_LEAN, CUE_TWIST, stepWork, workFacing, workHands, workReach, WORKS, workState, type CueNow, type Reaching, type WorkState } from "./work";
+
+/** What a rig keeps of its manner between frames. */
+export interface MannerState {
+  bearing: BearingState;
+  work: WorkState;
+  cue: CueNow;
+  /** The sidearm was in the fist last frame (the frame it is taken, the gun starts at its holster). */
+  hadFist: boolean;
+  /** Free hands this frame (the aim frame), and how much of a run the body is at. */
+  freeL: MutV3;
+  freeR: MutV3;
+  run: number;
+  crouch: number;
+}
+
+export const mannerState = (): MannerState => ({
+  bearing: bearingState(),
+  work: workState(),
+  cue: { reach: 0, kneel: 0, twist: 0 },
+  hadFist: false,
+  freeL: { x: 0, y: 0, z: 0 },
+  freeR: { x: 0, y: 0, z: 0 },
+  run: 0,
+  crouch: 0,
+});
+
+/** At ease at once (a spawn, a teleport). */
+export function resetManner(st: MannerState): void {
+  resetBearing(st.bearing);
+  st.work.w = st.work.ramp = 0;
+  st.cue.reach = st.cue.kneel = st.cue.twist = 0;
+  st.hadFist = false;
+  st.run = st.crouch = 0;
+}
+
+/** What the manner asks of the body this frame. */
+export interface MannerNow {
+  /** Any of it applies (a bearing, a work, a cue); false: a soldier, every number below the identity. */
+  on: boolean;
+  bearing: Bearing | undefined;
+  /** Which way the body faces: the aim, turned to the spot its hands work at. */
+  aim: number;
+  /** What its hands show (null with a sidearm still in its holster). */
+  inHand: ItemId | null;
+  /** The sidearm's draw (0 holstered .. 1 in its hold), whether what is in hand is one (it holsters), and whether the hand has it. */
+  holsters: boolean;
+  drawn: number;
+  fist: boolean;
+  /** What is shown is a gun both hands could hold (not something in the fist itself). */
+  gun: boolean;
+  /** How much of a work shows (0..1), and whether the hands are at something (no idle breathing). */
+  working: number;
+  busy: boolean;
+  /** Down on a knee at least this far (0..1). */
+  kneel: number;
+  /** The stride's bob by this (1: a soldier's). */
+  bob: number;
+  /** The shoulders' and hips' turn off the aim (rad), eased; the shoulders' extra twist (rad). */
+  turn: number;
+  stance: number;
+  twist: number;
+  /** The chest leans in: this much at a full run (m), and this much whatever the pace (m); the head hangs (m). */
+  hunch: number;
+  lean: number;
+  headDown: number;
+  /** The hips go forward of where the body stands (m, along its facing): a reach for a far spot. */
+  shift: number;
+  /** The head's turn off the body's facing (rad): a glance where the player aims, a look from side to side. */
+  look: number;
+  /** How suspicious it shows (0..1; nothing once alarmed). */
+  wary: number;
+}
+
+export const manner = (): MannerNow => ({
+  on: false,
+  bearing: undefined,
+  aim: 0,
+  inHand: null,
+  holsters: false,
+  drawn: 1,
+  fist: true,
+  gun: false,
+  working: 0,
+  busy: false,
+  kneel: 0,
+  bob: 1,
+  turn: 0,
+  stance: 0,
+  twist: 0,
+  hunch: 0,
+  lean: 0,
+  headDown: 0,
+  shift: 0,
+  look: 0,
+  wary: 0,
+});
+
+const REACH: Reaching = { shift: 0, lean: 0 };
+
+/** How long after a round, and a blow, a sidearm still counts as in use (s). */
+const USED = { shot: 0.3, melee: 0.6 } as const;
+/** Working at a spot, the head turns this much of the way back to where the player aims, at most this far (rad). */
+const GLANCE = { share: 0.65, max: 1.1 } as const;
+/** The tool shows in the hand once this much of the work does. */
+const TOOL_AT = 0.3;
+
+/** Is what is in hand being used now (a reload, a charge, a toggle, a round just fired, a blow)? */
+function using(a: Readonly<ActionState>, time: number): boolean {
+  if (a.reload || a.charge) return true;
+  if (a.toggle && time < a.toggle.at + a.toggle.dur) return true;
+  if (a.shot && time - a.shot.at < USED.shot) return true;
+  return a.melee !== null && time - a.melee.at < USED.melee;
+}
+
+/** Step 1: what the manner asks this frame, into `out` (returned). `seed`: the rig's (its head's rhythm). */
+export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<ActionState>, dt: number, seed: number, out: MannerNow): MannerNow {
+  const bearing = inp.bearing;
+  let work = inp.work ?? null;
+  // A sidearm stays at the belt until it is wanted — its bearer alarmed, or using it — and goes back there first when
+  // its hand is wanted for a work: the work waits for the hand.
+  const h = bearing?.holster;
+  const hold = h && inp.inHand !== null ? lookOf(inp.inHand)?.hold : undefined;
+  out.holsters = h !== undefined && hold !== undefined && h.holds.includes(hold);
+  out.drawn = 1;
+  out.fist = true;
+  out.inHand = inp.inHand;
+  if (h && out.holsters) {
+    out.drawn = stepDraw(st.bearing, h, (inp.alert ?? 0) >= h.draw || using(actions, inp.time), work !== null, inp.time, dt);
+    out.fist = inFist(h, out.drawn);
+    if (!out.fist) out.inHand = null;
+    else if (work) work = null;
+  }
+  const working = stepWork(st.work, work, dt);
+  const cue = cueAt(inp.cue, inp.time, st.cue);
+  out.bearing = bearing;
+  out.working = working;
+  out.aim = inp.aim;
+  out.gun = false;
+  out.busy = false;
+  out.kneel = 0;
+  out.bob = 1;
+  out.turn = out.stance = out.twist = out.hunch = out.lean = out.headDown = out.shift = out.look = out.wary = 0;
+  out.on = bearing !== undefined || working > 0 || cue.reach > 0 || cue.kneel > 0 || cue.twist > 0;
+  if (!out.on) return out;
+  out.busy = working > 0 || cue.reach > 0;
+  if (working > 0) {
+    out.aim = workFacing(st.work, inp.x, inp.y, inp.aim);
+    workReach(st.work, inp.x, inp.y, REACH);
+    out.lean = REACH.lean * working;
+    out.shift = REACH.shift * working;
+    // The body faces the work; the head still glances where the player aims.
+    out.look = clamp(angleDiff(out.aim, inp.aim), -GLANCE.max, GLANCE.max) * GLANCE.share;
+  }
+  out.kneel = Math.max(working * WORKS[st.work.style].kneel, cue.kneel);
+  // A cued reach is down to the floor: the back bends to it as the hands go.
+  out.lean += cue.reach * CUE_LEAN;
+  if (cue.twist > 0 && inp.cue) out.twist = clamp(angleDiff(out.aim, Math.atan2(inp.cue.y - inp.y, inp.cue.x - inp.x)), -CUE_TWIST, CUE_TWIST) * cue.twist;
+  if (!bearing) return out;
+  const bs = st.bearing;
+  // (The alert and the load run steadily: eased here, they start and stop gently.)
+  const wary = smoothstep(0, 1, clamp01(bs.alert)) * (1 - smoothstep(0, 1, clamp01(bs.alert - 1)));
+  const load = smoothstep(0, 1, bs.burden);
+  out.wary = wary;
+  out.twist -= bs.arm * bearing.counter;
+  out.hunch = bearing.lean;
+  out.lean += BURDEN.hunch * load + bearing.peer * wary;
+  out.headDown = BURDEN.head * load;
+  out.bob = 1 + BURDEN.bob * load;
+  if (wary > 0) out.look += wary * bearing.scan * Math.sin(inp.time * bearing.scanRate * Math.PI * 2 + seed * 6.2832);
+  return out;
+}
+
+const OFFSET: GunOffset = { ...NO_OFFSET };
+
+/** Nothing in the hands, nothing keyed: the layer of an idle, empty hand. */
+function emptyLayer(layer: ActionPose): void {
+  layer.shown = null;
+  layer.left = layer.right = null;
+  layer.twist = 0;
+  layer.action = 0;
+  layer.mag = MAG_STATE.In;
+  layer.crane = 0;
+  layer.mode = undefined;
+  Object.assign(layer.gun, NO_OFFSET);
+}
+
+/**
+ * Step 2, on the action layer the rig just made: a sidearm still in its holster is not in the hand, whatever the
+ * layer shows; one being drawn comes up from the holster (the eased gun starts there the frame the hand takes it);
+ * at work, the tool is what the firing hand shows. Then the bearing's eased values follow what is held now.
+ */
+export function mannerHands(st: MannerState, m: MannerNow, layer: ActionPose, hands: ArmsState, inp: RigInput, dt: number): void {
+  const bearing = m.bearing;
+  const h = bearing?.holster;
+  if (m.holsters && h) {
+    if (!m.fist) emptyLayer(layer);
+    else {
+      holsterOffset(h, raised(h, m.drawn), OFFSET);
+      const g = layer.gun;
+      g.forward += OFFSET.forward;
+      g.right += OFFSET.right;
+      g.up += OFFSET.up;
+      g.yaw += OFFSET.yaw;
+      g.pitch += OFFSET.pitch;
+      if (!st.hadFist) Object.assign(hands.gun, g);
+    }
+    st.hadFist = m.fist;
+  } else st.hadFist = false;
+  if (m.working > TOOL_AT && st.work.tool !== null) {
+    emptyLayer(layer);
+    layer.shown = st.work.tool;
+  }
+  const hold = layer.shown === null && bearing ? bearing.empty : holdOf(lookOf(layer.shown));
+  m.gun = layer.shown !== null && !hold.inHand;
+  if (!bearing) return;
+  stepBearing(st.bearing, inp.alert ?? 0, inp.burden ?? 0, hold, dt);
+  m.turn = st.bearing.turn;
+  m.stance = st.bearing.stance;
+}
+
+/**
+ * Step 3, after the gait: the arms' swing against the legs (`leftFoot`: how far the left boot is through its swing,
+ * −1 planted), and where the bearing's free hands hang (the aim frame).
+ */
+export function mannerArms(st: MannerState, bearing: Bearing, leftFoot: number, speed: number, stride: number, moving: number, run: number, crouch: number, hips: number, lit: boolean, dt: number): void {
+  stepSwing(st.bearing, leftFoot, speed, moving, stride, dt);
+  st.run = run;
+  st.crouch = crouch;
+  FREE.moving = moving;
+  FREE.run = run;
+  FREE.crouch = crouch;
+  FREE.hips = hips;
+  FREE.lit = lit;
+  freeHands(bearing, st.bearing, FREE, st.freeL, st.freeR);
+}
+
+const FREE = { moving: 0, run: 0, crouch: 0, hips: 0, lit: false };
+const SPOT: MutV3 = { x: 0, y: 0, z: 0 };
+/** A cue's hands at its spot: this far either side of the line to it (m). */
+const CUE_APART = 0.1;
+/** The hand resting on a holstered grip sits this far above the holster's spot (m). */
+const ON_GRIP = 0.03;
+
+/**
+ * Step 4, before the arms are posed: the free hands' spots in the world — the gun hand on its holster while it
+ * reaches for the grip, or rests on it, suspicious —, the torch hand under a gun in the other, and the hands at the
+ * spot they work on or reach for.
+ */
+export function mannerInto(st: MannerState, m: MannerNow, a: ArmsInput, pelvis: V3, hipYaw: number, inp: RigInput, seed: number): void {
+  const bearing = m.bearing;
+  a.free = bearing !== undefined;
+  a.under = 0;
+  a.underGun = null;
+  a.reach = 0;
+  a.elbowBack = 0;
+  if (bearing) {
+    inFrameTo(a.freeL, a.frame, a.aim, st.freeL.x, st.freeL.y, st.freeL.z);
+    inFrameTo(a.freeR, a.frame, a.aim, st.freeR.x, st.freeR.y, st.freeR.z);
+    a.elbowBack = (bearing.elbowHang + bearing.elbowBack * st.run) * (1 - st.crouch);
+    const h = bearing.holster;
+    if (h && m.holsters && !m.fist) {
+      const g = Math.max(toGrip(h, m.drawn), m.wary);
+      if (g > 0) mixTo(a.freeR, a.freeR, inFrameTo(SPOT, pelvis, hipYaw, h.at.x, h.at.y, h.at.z + ON_GRIP), g);
+    }
+    const torch = bearing.torch;
+    if (torch && (inp.lit ?? false) && m.gun) {
+      a.underGun = torch.under;
+      a.under = m.holsters && h ? raised(h, m.drawn) : 1;
+    }
+  }
+  if (m.working > 0) {
+    workHands(st.work, inp.x, inp.y, inp.time, seed, a.reachR, a.reachL);
+    a.reach = m.working;
+  } else if (st.cue.reach > 0 && inp.cue) {
+    const c = inp.cue;
+    const dx = c.x - inp.x;
+    const dy = c.y - inp.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const rx = (-dy / d) * CUE_APART;
+    const ry = (dx / d) * CUE_APART;
+    a.reachR.x = c.x + rx;
+    a.reachR.y = c.y + ry;
+    a.reachR.z = c.z;
+    a.reachL.x = c.x - rx;
+    a.reachL.y = c.y - ry;
+    a.reachL.z = c.z;
+    a.reach = st.cue.reach;
+  }
+}
+
+/** The farthest a back bends forward from upright (rad). */
+const SPINE_MAX = 1.25;
+
+/**
+ * The spine bent `bent` m further forward at the chest than it stands (`upright` m forward of the pelvis, `rise` m
+ * above it): turned about the pelvis at its own length, so the chest comes down as it goes forward — m for m at
+ * first, then less and less, never past the farthest a back bends. Into `out` (returned).
+ */
+export function bendSpine(upright: number, rise: number, bent: number, out: { forward: number; rise: number }): { forward: number; rise: number } {
+  const length = Math.hypot(upright, rise);
+  const stands = Math.atan2(upright, rise);
+  const room = Math.max(1e-3, SPINE_MAX - stands);
+  const turn = stands + room * Math.tanh(bent / (length * room));
+  out.forward = length * Math.sin(turn);
+  out.rise = length * Math.cos(turn);
+  return out;
+}
+
+/** A soldier's arms: none of the manner's (the rig, when `MannerNow.on` is false). */
+export function noManner(a: ArmsInput): void {
+  a.free = false;
+  a.under = 0;
+  a.underGun = null;
+  a.reach = 0;
+  a.elbowBack = 0;
+}

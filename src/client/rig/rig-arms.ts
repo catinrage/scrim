@@ -70,6 +70,20 @@ export interface ArmsInput {
   thrust: number;
   /** The shield's turn off the aim (rad, + right): 0 in front, aside round at the left flank. */
   turn: number;
+  // appended (Heist: a bearing's hands, rig/bearing.ts; hands at work, rig/work.ts)
+  /** A bearing's free hands: where a hand that holds and does nothing goes (world), instead of the hold's spot. */
+  free: boolean;
+  freeL: MutV3;
+  freeR: MutV3;
+  /** The off hand rides the gun in the other at this weapon-frame point, by `under` (0..1): a torch under a sidearm. */
+  underGun: WPoint | null;
+  under: number;
+  /** Both hands reach for spots in the world (the tool's hand, the off hand), by `reach` (0..1). */
+  reach: number;
+  reachL: MutV3;
+  reachR: MutV3;
+  /** The elbows bend backward too (the pole's part against the aim): arms pumping at a run. */
+  elbowBack: number;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -94,6 +108,15 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   shield: -1,
   thrust: 0,
   turn: 0,
+  free: false,
+  freeL: { x: 0, y: 0, z: 0 },
+  freeR: { x: 0, y: 0, z: 0 },
+  underGun: null,
+  under: 0,
+  reach: 0,
+  reachL: { x: 0, y: 0, z: 0 },
+  reachR: { x: 0, y: 0, z: 0 },
+  elbowBack: 0,
 });
 
 // Scratch (never re-entered).
@@ -145,6 +168,9 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   gunAt.frame = frame;
   const geo = look ? itemAnchors(shown) : undefined;
   if (layer.right) blendTo(rightT, layer.right);
+  // (A bearing's hand that reaches for a spot in the world goes there from where it hung, whatever it has taken up
+  // meanwhile: a tool shown on the way does not send it to that tool's hold first.)
+  else if (a.reach > 0 && a.free && hold.inHand) copy3(rightT, a.freeR);
   else copy3(rightT, grip);
   if (layer.left) blendTo(leftT, layer.left);
   else if (geo?.support) {
@@ -154,8 +180,14 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
     support.y = geo.support.y;
     support.z = geo.support.z;
     weaponPoint(grip, gunYaw, gunPitch, support as WPoint, leftT);
-  } else inFrameTo(leftT, frame, aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
-  if (!shown) inFrameTo(rightT, frame, aim, 0.12, 0.26, 1.02);
+  } else if (a.free) copy3(leftT, a.freeL);
+  else inFrameTo(leftT, frame, aim, hold.freeHand.x, hold.freeHand.y, hold.freeHand.z);
+  // A torch in the off hand goes under the gun in the other (a bearing's: the wrists crossed), not round its grip.
+  if (a.under > 0 && a.underGun && shown && !layer.left) mixTo(leftT, a.freeL, weaponPoint(grip, gunYaw, gunPitch, a.underGun, ra) as MutV3, a.under);
+  // Nothing in it: the hand hangs — a bearing's free hand, unless an action still moves it (a throw's follow-through).
+  if (!shown && a.free) {
+    if (!layer.right) copy3(rightT, a.freeR);
+  } else if (!shown) inFrameTo(rightT, frame, aim, 0.12, 0.26, 1.02);
   // The off hand on the grip of a shield in hand (the plate is drawn there: client/systems/shields.ts).
   if (up > 0) {
     shieldGripSpot(a.thrust, a.turn, spot);
@@ -165,6 +197,11 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   if (a.mount) {
     copy3(leftT, a.mount.left);
     copy3(rightT, a.mount.right);
+  }
+  // At work on a spot in the world (rig/work.ts): both hands to it, by as much as the work shows.
+  if (a.reach > 0) {
+    mixTo(leftT, leftT, a.reachL, a.reach);
+    mixTo(rightT, rightT, a.reachR, a.reach);
   }
   // Ease the hands in the aim frame (turning never drags them), then add the recoil.
   const k = 1 - Math.exp(-HAND_RATE * dt);
@@ -181,8 +218,8 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   const w = pose.weapon;
   if (shown !== null && hold.inHand) copy3(w.origin, handRw);
   else addTo(w.origin, grip, kickBack);
-  solveTwoBoneTo(pose.shoulderL, handLw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowL, -0.85), pose.elbowL, pose.handL);
-  solveTwoBoneTo(pose.shoulderR, handRw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowR, -0.9), pose.elbowR, pose.handR);
+  solveTwoBoneTo(pose.shoulderL, handLw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowL, -0.85, a.elbowBack), pose.elbowL, pose.handL);
+  solveTwoBoneTo(pose.shoulderR, handRw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowR, -0.9, a.elbowBack), pose.elbowR, pose.handR);
   w.id = shown;
   w.yaw = gunYaw;
   w.pitch = gunPitch;
@@ -193,5 +230,6 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   w.mode = shown !== null && shown === a.inHand ? (layer.mode ?? a.mode) : undefined;
 }
 
-/** Elbow bend direction: `right` across the aim (+ right), `up` (− down); into the scratch pole. */
-const elbowPole = (aim: number, right: number, up: number): V3 => normTo(pole, -Math.sin(aim) * right, Math.cos(aim) * right, up);
+/** Elbow bend direction: `right` across the aim (+ right), `up` (− down), `back` against it (0: none); into the scratch pole. */
+const elbowPole = (aim: number, right: number, up: number, back = 0): V3 =>
+  back === 0 ? normTo(pole, -Math.sin(aim) * right, Math.cos(aim) * right, up) : normTo(pole, -Math.sin(aim) * right - Math.cos(aim) * back, Math.cos(aim) * right - Math.sin(aim) * back, up);
