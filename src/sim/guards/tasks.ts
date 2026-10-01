@@ -3,7 +3,7 @@
  * looks, what it presses. The brain (sim/guards/brain.ts) chooses the task and makes the step a command.
  *
  * - **Patrol**: with a route, stop by stop (sim/guards/route.ts) at a walk, its light swinging a little either side
- *   of its way; at a stop it stands the stop's `wait`, looking along its `look` (or round, when it says nothing).
+ *   of its way; at a stop it stands the stop's `wait`, looking along its `look` (as it came, when it says nothing).
  *   Without one it stands at its post facing as posted, with a look to a side now and then.
  * - **Look** (suspicious): it stands a moment turned to what it noticed, walks there with its light sweeping wide,
  *   sees to what there is to see to (a switch to throw, a door to shut: sim/guards/house.ts), looks all round, and
@@ -34,9 +34,8 @@ export const GUARD = {
   sweepRate: 1.2,
   wide: 0.55,
   wideRate: 2.3,
-  /** Looking round where it stands: how fast it turns (rad/s) at a place it looks into, and at a stop that says nothing. */
+  /** Looking round where it stands, at a place it looks into: how fast it turns (rad/s). */
   turn: 2.4,
-  idle: 0.5,
   /** At its post: every `every` s it looks `side` rad to one side, then the other, for `hold` s. */
   every: 7,
   hold: 2.2,
@@ -97,7 +96,7 @@ export function patrol(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): 
       g.stop = (((g.stop + g.way) % n) + n) % n;
       setGoal(b, -1, -1);
     }
-    return stand(stop.look === null ? round(s, GUARD.idle * g.way) : stop.look + sweepOf(ctx, s, GUARD.sweep, GUARD.sweepRate));
+    return stand(stop.look === null ? s.aim : stop.look + sweepOf(ctx, s, GUARD.sweep, GUARD.sweepRate));
   }
   const nav = navigate(ctx, s, b, stop.x, stop.y);
   if (nav.arrived || nav.failed) {

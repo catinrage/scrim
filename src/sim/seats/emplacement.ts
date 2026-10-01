@@ -11,7 +11,7 @@
  *   (sim/items/heat.ts: an overheated gun frees itself as it cools).
  * - It faces where the map turned it (`angle`: the centre of its mounts' arcs); what it belongs to is its placement's
  *   team (the bots man their own side's first), but anyone may man it.
- * - Soldiers walk round its footprint (the tripod, the tube: Sim.bodiesNear); bullets pass it by (its gun is no body).
+ * - Soldiers walk round its footprint (the tripod, the tube: sim/soldier-step.ts `bodiesNear`); bullets pass it by (its gun is no body).
  */
 import * as smath from "../../core/smath";
 import { EMPLACEMENTS, ITEMS } from "../content";

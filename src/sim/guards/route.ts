@@ -6,8 +6,8 @@
  * - **A route** is every stop that names it: the legend's `waypoint` markers with that `route`, and the `waypoint`
  *   placements with that `params.route`. Its stops are walked in ascending `params.order`; stops with the same order,
  *   or with none (a marker has none: they come last), nearest next — from the post for the first. At a stop the guard
- *   stands `params.wait` seconds (ROUTE.wait when it says nothing) looking along `params.look` (rad; `true`: the
- *   placement's own angle; absent: it looks round). Then the next, and after the last the first again: a loop.
+ *   stands `params.wait` seconds (when it says nothing, he walks on) looking along `params.look` (rad; `true`: the
+ *   placement's own angle; absent: as he came). Then the next, and after the last the first again: a loop.
  *
  * Read from the map alone and kept per map (derived, never state): the state holds only which stop a guard heads for.
  */
@@ -15,8 +15,8 @@ import type { GameMap } from "../game-map";
 import type { EntityPlacement } from "../map-placements";
 
 export const ROUTE = {
-  /** Seconds a guard stands at a stop that says nothing. */
-  wait: 1.2,
+  /** Seconds a guard stands at a stop that says nothing: he walks on. */
+  wait: 0,
   /** A guard this near a post (m) as it begins to think has that post: its route is the post's. */
   post: 0.8,
 } as const;
@@ -31,7 +31,7 @@ export interface Stop {
   readonly y: number;
   /** Seconds a guard stands here. */
   readonly wait: number;
-  /** The way it looks meanwhile (rad), or null: it looks round. */
+  /** The way it looks meanwhile (rad), or null: as it came. */
   readonly look: number | null;
 }
 

@@ -135,10 +135,10 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     menu: { title: "Deathmatch", blurb: "Everyone for themselves. No friends, no shared sight, and a spawn far from the guns.", backdrop: "yard-arcade" },
     model: dmHud,
   },
-  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against two guards at their posts, on its test
-  // map (the mode's own roster and map; its night is its environment's, its one smoke its rules'). Not in the main
-  // menu until its level and its guards' brain are in.
-  heist: { id: "heist", bots: [0, 2], map: "test-heist", model: heistHud },
+  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards at their posts, on its
+  // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'). Not in
+  // the main menu until its guards' brain is in.
+  heist: { id: "heist", bots: [0, 5], map: "depot", model: heistHud },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

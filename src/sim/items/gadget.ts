@@ -5,7 +5,9 @@
  * of its kind the soldier owns (sim/items/detonate.ts), once per kind — so a
  * soldier can throw its satchels, raise its rifle and blow them when the
  * enemy walks in. With nothing of its out there it does nothing: V is also
- * the bash of a riot shield in hand (sim/melee/shield-hands.ts).
+ * the bash of a riot shield in hand (sim/melee/shield-hands.ts). An item
+ * bound to what it threw (sim/items/throw.ts: a rift dagger) is its own
+ * detonator: V sets that off too, whatever is in hand.
  */
 import { BUTTON } from "../command";
 import { ITEMS } from "../content";
@@ -13,6 +15,7 @@ import type { SimContext } from "../context";
 import type { Soldier } from "../state";
 import type { ButtonState } from "./behaviours";
 import { detonateBehaviour } from "./detonate";
+import { boundThrow, setOffBound } from "./throw";
 import type { DetonateAction, ItemDef } from "./types";
 import { wielderOf } from "./wielder";
 import { entityKinds } from "../world/kinds";
@@ -29,6 +32,9 @@ export function pressGadget(ctx: SimContext, s: Soldier): void {
   const done: string[] = [];
   for (const it of s.items) {
     const def = ITEMS.get(it.def);
+    // Bound to what it threw: that goes off (nothing out there: nothing happens).
+    const bound = boundThrow(def);
+    if (bound) setOffBound(ctx, s.id, def, bound);
     const action = detonatorOf(def);
     if (!action || done.includes(action.entity)) continue;
     done.push(action.entity);

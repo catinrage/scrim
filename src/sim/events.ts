@@ -643,9 +643,39 @@ export interface SimEventMap {
    * alarm ran out). `target`: the thief it noticed or saw (a soldier id; -1: none — a noise never says who made it).
    */
   alert: { soldierId: number; level: number; was: number; x: number; y: number; why: string; target: number };
+  // appended (jumps: a teleport, a swap of places, a rewind — sim/warp.ts)
+  /**
+   * Soldier `soldierId` jumped from (x, y) to (x2, y2) in this tick — a jump: nothing glides between the two; it keeps
+   * its velocity and its facing. `how` it came about, and `item` what did it: "teleport" (to where what it threw lay:
+   * `sourceId` that projectile), "swap" (it changed places with soldier `otherId`, whose own `warp` comes with it;
+   * `sourceId` the bolt that struck), "rewind" (back to where it stood `back` s ago with the health it had then:
+   * `hp` and `armour`, what it has now; `path`: where it has been since, oldest first, x and y by turns — the way it
+   * came back along). An id that does not apply is -1.
+   */
+  warp: { soldierId: number; how: string; item: string; x: number; y: number; x2: number; y2: number; sourceId: number; otherId: number; back?: number; hp?: number; armour?: number; path?: number[] };
+  /**
+   * A jump that did not happen: soldier `soldierId`'s `how` by `item`, at (x, y, z) — where it would have landed, or
+   * where what carried it ended. `reason`: "no-room" (no room for a body there, nor near enough), "miss" (a swap's bolt
+   * struck no soldier: (nx, ny, nz) the normal of what it struck; all 0: in the air, its range run out), "seated" (one
+   * of the two sits in something), "gone" (the soldier it was for is dead or has left), "empty" (a rewind with no
+   * past to go back to yet). Nothing moved.
+   */
+  warpFail: { soldierId: number; how: string; item: string; reason: string; x: number; y: number; z: number; nx: number; ny: number; nz: number };
 }
 
 export type SimEventType = keyof SimEventMap;
 
 /** Discriminated union of all events, for logs, replays and tests. */
 export type SimEvent = { [K in SimEventType]: { type: K } & SimEventMap[K] }[SimEventType];
+
+// appended (the sim's state, M3.7: events after the step — sim/sim.ts `emit`, core/events.ts)
+/**
+ * When an event happened: the tick — an action's events carry the tick the action takes effect on (sim/actions.ts):
+ * the one to come, when it was dispatched between two ticks — and its number among the events of that tick, from 0, in
+ * the order they were emitted. The sim stamps every event it emits; a listener gets the stamp as its second argument
+ * (it may ignore it), beside the event's fields, which stay exactly what was emitted.
+ */
+export type { EventStamp } from "../core/events";
+
+/** An event with its stamp in one record: what a recorder keeps and a server sends (no event's own field is named `type`, `tick` or `seq`). */
+export type StampedEvent = SimEvent & { readonly tick: number; readonly seq: number };

@@ -8,6 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mapForMode } from "../src/maps";
+import { DEPOT, DEPOT_SPOTS, POSTS } from "../src/maps/depot";
 import { HEIST_SPOTS, HEIST_TEST } from "../src/maps/heist-test";
 import { AREA } from "../src/sim/areas/area";
 import { BUTTON, type Command } from "../src/sim/command";
@@ -156,14 +157,13 @@ describe("the heist mode", () => {
     expect(sim.world.all(SAFE)[0]).toMatchObject({ x: HEIST_SPOTS.safe.x, y: HEIST_SPOTS.safe.y, open: false });
   });
 
-  test("a match of it opens on its own map with two guards at their posts, in its own night — unless its host says otherwise", () => {
-    expect([HEIST.map, HEIST.bots]).toEqual(["test-heist", [0, 2]]);
-    expect(mapForMode("heist")).toBe(HEIST_TEST);
+  test("a match of it opens on its own map — its level, the Depot — with a guard at each post, in its own night — unless its host says otherwise", () => {
+    expect([HEIST.map, HEIST.bots]).toEqual(["depot", [0, 5]]);
+    expect(mapForMode("heist")).toBe(DEPOT);
     const { sim, players } = createMatch({ mode: "heist", map: mapForMode("heist"), options: { players: [{ name: "Player", team: HEIST_SIDE.Thieves }] } });
     expect(sim.state.soldiers.map((s) => [s.team, s.isBot, s.x, s.y])).toEqual([
-      [HEIST_SIDE.Thieves, false, HEIST_SPOTS.start.x, HEIST_SPOTS.start.y],
-      [HEIST_SIDE.Guards, true, HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y],
-      [HEIST_SIDE.Guards, true, HEIST_SPOTS.hallPost.x, HEIST_SPOTS.hallPost.y],
+      [HEIST_SIDE.Thieves, false, DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y],
+      ...POSTS.map((p) => [HEIST_SIDE.Guards, true, p.at.x, p.at.y]),
     ]);
     expect(players).toEqual([sim.state.soldiers[0]!.id]);
     expect(sim.state.env).toMatchObject({ hour: 1, moonlight: 0.15 });

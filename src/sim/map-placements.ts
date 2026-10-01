@@ -95,13 +95,14 @@ export const PLACEMENT_KINDS = {
    * name; absent: he keeps his post).
    */
   "guard-post": disc("fixture", 0.3),
-  // appended (Heist: the guards' brain, sim/guards/route.ts)
+  // appended (Heist's level: the routes the guards walk; read by the guards' brain, sim/guards/route.ts)
   /**
-   * A stop on a guard's patrol route: `params.route` the route's name (a guard post's `params.route`; the legend's
-   * `waypoint` markers with that `route` are stops of it too), `params.order` its place on the way round (ascending;
-   * stops with the same order, or none, are walked nearest next), `params.wait` the seconds a guard stands there
-   * (absent: a moment), `params.look` the way it looks meanwhile (rad; `true`: the placement's own angle; absent: it
-   * looks round). It places nothing in the world: it is the map's, for the brain to read.
+   * A point of a patrol route (the heist's): `params.route` the route it belongs to (a guard post's `params.route`
+   * names the route its guard walks; the legend's `waypoint` markers with that `route` are points of it too),
+   * `params.order` its place along the walk (ascending; points with the same order, or none, nearest next; after the
+   * last, the first again: a loop), `params.wait` the seconds he stands there (absent: he walks on) and `params.look`
+   * the way he faces meanwhile (rad; `true`: the placement's own angle; absent: as he came). Nothing stands there: no
+   * footprint, nothing on the radar.
    */
   waypoint: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
