@@ -1,11 +1,14 @@
 /**
- * Bots and drones (docs/tracks/drone.md): a bot with no enemy soldier in sight that sees a hostile drone in the air —
+ * Bots and drones (docs/tracks/drone.md): a bot with no enemy soldier in sight that SEES a hostile drone in the air —
  * the perception service's rule for a point in the sky (sim/perception/sight.ts `canSeePoint`: on its screen, within
  * the weather's visibility, the line up to it clear — no roof over the bot, no crown or wall in the way) and within
- * its reach — or hears its buzz close by with that line clear, shoots at it: it reacts (its
+ * its reach — shoots at it: it reacts (its
  * difficulty's reaction), stands still, aims up at it (`Command.aimZ` at the drone's height; its aim error, shrinking
  * while it keeps it in sight, as against a soldier) and fires its gun in bursts. An enemy soldier in sight comes
  * first; a drone gone, shot down or out of sight lets it go back to what it was doing.
+ *
+ * A drone it only HEARS is no target (B5): its buzz (`droneBuzz`) is a sound like any other — a place in the bot's
+ * memory, which a bot that is not fighting goes to look at; under it, with the sky clear, it sees it and shoots.
  *
  * The bots' brains keep the drone in `targetId` while they engage it (a soldier's lookup finds none there, so losing
  * it sends the bot back to patrol). Nothing changes where no drone flies.
@@ -13,12 +16,14 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { hintsOf, weaponChoice, type Armoury } from "./bot-arms";
-import type { BotDifficultyDef } from "./bot-difficulty";
+import { see } from "./bot-memory";
+import { heardBy } from "./bot-senses";
+import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { BUTTON } from "./command";
 import { DRONES } from "./content";
 import type { SimContext } from "./context";
+import { statusMod } from "./damage/status";
 import { DRONE, flying } from "./drone/drone";
-import { skyClear } from "./drone/sky";
 import type { DroneEntity } from "./drone/types";
 import { heldDef } from "./items/inventory";
 import { isReloading } from "./items/reload";
@@ -28,11 +33,13 @@ import { nextRandom, randomRange } from "./random";
 import { chestAt, eyeHeight } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
-import { smokeFor } from "./thermal-sight";
 import { TICK_DT } from "./types";
 
-/** A bot looks for drones this far out (m, along the floor), and hears one this near (m, its height too). */
-export const DRONE_SENSE = { sight: 34, hearing: 20 } as const;
+/**
+ * A bot looks for drones this far out (m, along the floor), and hears one this near (m, its height too) — its buzz
+ * told to the bots every `every` ticks (each bot at its own: they do not all turn their heads on one tick).
+ */
+export const DRONE_SENSE = { sight: 34, hearing: 20, every: 96 } as const;
 /** A drone is harder to hit than a soldier: its aim errors a bot starts and settles at, scaled. */
 const HARDER = 1.25;
 /** Below this height a drone is not "overhead" (taking off, landing): bots leave it be. */
@@ -52,30 +59,50 @@ export interface DroneIntent {
   aimZ: number;
 }
 
-/** The hostile drone in the air bot `s` sees or hears with the line up to it clear, the nearest (null: none). */
+/** The hostile drone in the air bot `s` SEES, the nearest (null: none). One it only hears is no target: `droneBuzz`. */
 export function droneThreat(ctx: SimContext, s: Soldier): DroneEntity | null {
   const drones = ctx.world.all(DRONE);
   if (drones.length === 0) return null;
   const st = ctx.state;
-  const rules = st.rules;
-  const eye = eyeHeight(s);
   let best: DroneEntity | null = null;
   let bestD = Infinity;
   for (const e of drones) {
     if (!flying(e.mode) || e.z < AIRBORNE || !hostile(st, s, e)) continue;
-    const dx = e.x - s.x;
-    const dy = e.y - s.y;
-    const flat = smath.hypot(dx, dy);
+    const flat = smath.hypot(e.x - s.x, e.y - s.y);
     if (flat > DRONE_SENSE.sight || flat >= bestD) continue;
     // Seeing up to it is the drone's own seeing down (the same line): no roof over the bot, no crown in the way.
-    if (!canSeePoint(ctx, s, e.x, e.y, e.z)) {
-      const heard = smath.hypot(flat, e.z - eye) <= DRONE_SENSE.hearing * rules.stepHearing;
-      if (!heard || !skyClear(ctx.map, smokeFor(ctx, s), e.x, e.y, e.z, s.x, s.y, eye)) continue;
-    }
+    if (!canSeePoint(ctx, s, e.x, e.y, e.z)) continue;
     best = e;
     bestD = flat;
   }
   return best;
+}
+
+/**
+ * The buzz of the drones in the air, told to the bots: every DRONE_SENSE.every ticks (each bot at its own tick), a
+ * bot hears the nearest hostile drone within DRONE_SENSE.hearing m through the air — less far in rain and wind
+ * (`rules.stepHearing`), deafened, or at a difficulty that hears less — as it hears any sound (sim/bot-senses.ts
+ * `heardBy`): a place under the drone, a little off, that a bot which is not fighting goes to look at. Nothing to do
+ * where no drone flies.
+ */
+export function droneBuzz(ctx: SimContext): void {
+  const drones = ctx.world.all(DRONE);
+  if (drones.length === 0) return;
+  const st = ctx.state;
+  for (const s of st.soldiers) {
+    if (!s.bot || !s.alive || (st.tick + s.id * 7) % DRONE_SENSE.every !== 0) continue;
+    const eye = eyeHeight(s);
+    let best: DroneEntity | null = null;
+    let bestD = DRONE_SENSE.hearing * st.rules.stepHearing * statusMod(s, "hearing") * difficultyOf(st.rules, s).hearing;
+    for (const e of drones) {
+      if (!flying(e.mode) || e.z < AIRBORNE || !hostile(st, s, e)) continue;
+      const d = smath.hypot3(e.x - s.x, e.y - s.y, e.z - eye);
+      if (d > bestD) continue;
+      best = e;
+      bestD = d;
+    }
+    if (best) heardBy(ctx, s, best.x, best.y, bestD, "drone");
+  }
 }
 
 /**
@@ -100,8 +127,8 @@ export function droneIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: DroneEn
   const dist = smath.hypot(flat, up);
   // Tracking a drone that moves: where it was a moment ago (its difficulty's lag).
   const exact = d.trackLag > 0 ? smath.atan2(dy - e.vy * d.trackLag, dx - e.vx * d.trackLag) : smath.atan2(dy, dx);
-  b.lastKnownX = e.x;
-  b.lastKnownY = e.y;
+  // A sight, as of a soldier (sim/bot-memory.ts): what it fires at.
+  see(b.memory, e.id, e.x, e.y, st.time);
   b.lostTimer = 0;
   b.aimError = Math.max(d.aimErrorMin * HARDER, b.aimError * smath.exp(-d.aimSettle * TICK_DT));
   const reacted = b.reactTimer <= 0;

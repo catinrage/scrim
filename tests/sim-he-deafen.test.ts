@@ -116,16 +116,18 @@ describe("in the sim", () => {
     expect(deafness(bot)).toBe(1);
     expect(statusMod(bot, "hearing")).toBe(0);
     const brain = bot.bot!;
-    const before = { mode: brain.mode, x: brain.lastKnownX };
+    const before = { mode: brain.mode, heard: brain.memory.heard };
     expect(of(fire(), "shot")).toHaveLength(1);
-    // 13 m off, well inside the 30 m a shot carries: unheard.
-    expect({ mode: brain.mode, x: brain.lastKnownX }).toEqual(before);
+    // 13 m off, well inside the 30 m a shot carries: unheard (nothing in its memory).
+    expect({ mode: brain.mode, heard: brain.memory.heard }).toEqual(before);
+    expect(before.heard).toBeNull();
     // Its ears back, the next shot is heard: it goes to look where it came from.
     runTicks(sim, ticks(DEAF.hold + 1 / DEAF.decay) + 4);
     expect(deafness(bot)).toBe(0);
     expect(of(fire(), "shot")).toHaveLength(1);
     expect(brain.mode).toBe("search");
-    expect(brain.lastKnownX).toBeLessThan(12);
+    expect(brain.memory.heard).toMatchObject({ kind: "shot" });
+    expect(brain.memory.heard!.x).toBeLessThan(12);
   });
 
   test("deterministic: the same blast twice, the same doses and state", () => {

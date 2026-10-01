@@ -30,8 +30,9 @@ this look for it.
   moving there — there is no separate hover state. The root's `data-nav` (`keys`, `pad`, `pointer`) is the device in
   hand: the focus ring shows for the first two.
 - **Every control has four states:** at rest, in focus, pressed (`:active`), unavailable (`:disabled`).
-- **Motion is transform and opacity**, short, and says something (where the focus went, which way a level lies).
-  Check `prefersReducedMotion()` before animating from script; the page's stylesheet already cuts CSS motion short.
+- **What moves, moves by transform and opacity**, briefly, and says something (where the focus went, which way a
+  level lies); a state's colour fades in over `--k-fast`. Check `prefersReducedMotion()` before animating from
+  script; the page's stylesheet already cuts CSS motion short.
 - **Gold is for one thing at a time:** the control in focus, or the screen's one slab.
 - **Text goes in through `textContent`**; no markup from data.
 

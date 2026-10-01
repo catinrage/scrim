@@ -9,7 +9,6 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { DEFAULT_DIFFICULTY, difficultyById, difficultyOf } from "../src/sim/bot-difficulty";
 import { THROW_STAGE } from "../src/sim/bot-grenades";
-import { investigate } from "../src/sim/bot-senses";
 import { BOT_STANCE } from "../src/sim/bot-stance";
 import { BOT_DIFFICULTIES, CONTENT_REGISTRIES, ITEMS } from "../src/sim/content";
 import { EASY, EXPERT, HARD, NORMAL } from "../src/sim/content/difficulties";
@@ -17,6 +16,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
+import { heardAt, lostAt } from "./bot-fixtures";
 import { addAt, cmd, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
 import { shipped, withTestDefs } from "./test-defs";
@@ -285,12 +285,14 @@ describe("awareness", () => {
     expect(hears("normal", 32)).toBe(false);
   });
 
-  test("pre-aim: going to look behind a wall, Hard aims at the spot as it goes round; Normal looks where it walks", () => {
-    const offAim = (level: Level) => {
+  test("pre-aim: going to look where it lost an enemy behind a wall, Hard aims at the spot as it goes round; Normal looks where it walks — and after a mere sound, so does Hard", () => {
+    const offAim = (level: Level, lost = true) => {
       const s = sim(level, { godMode: true });
       const b = bot(s, 9.5, 6.5, 0);
-      enemy(s, 2.5, 11.5);
-      investigate(b.bot!, 21.5, 6.5);
+      const e = enemy(s, 2.5, 11.5);
+      // It saw him there a moment ago — or only heard something there.
+      if (lost) lostAt(s, b, e.id, 21.5, 6.5);
+      else heardAt(s, b, 21.5, 6.5);
       const offs: number[] = [];
       for (let i = 0; i < ticks(2); i++) {
         runTicks(s, 1);
@@ -302,6 +304,8 @@ describe("awareness", () => {
     };
     expect(offAim("hard")).toBeLessThan(0.15);
     expect(offAim("normal")).toBeGreaterThan(0.4);
+    // A sound is a place to walk to, not a spot to hold its aim on (docs/plan M2.3).
+    expect(offAim("hard", false)).toBeGreaterThan(0.4);
   });
 
   test("corner checks: patrolling, Expert looks round the next bend of its path; Normal looks where it walks", () => {

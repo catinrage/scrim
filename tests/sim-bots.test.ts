@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { patrolPoints } from "../src/sim/bot-nav";
+import { SENSES } from "../src/sim/bot-senses";
 import { NORMAL } from "../src/sim/content/difficulties";
 import { ITEMS } from "../src/sim/content";
 import { BUTTON } from "../src/sim/command";
@@ -9,6 +10,8 @@ import { Sim } from "../src/sim/sim";
 import type { BotBrain, SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { WEAPONS } from "./weapons-view";
+import { isSight } from "../src/sim/bot-memory";
+import { leadAt } from "./bot-fixtures";
 import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 import { setBlind } from "./damage-fixtures";
@@ -241,7 +244,12 @@ describe("hearing and searching", () => {
       (i) => new Map([[h.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Fire : 0 })]]),
     );
     expect(modes).toContain("search");
-    expect(brain(b).lastKnownX).toBeLessThan(10);
+    // What it goes to look at is a sound: a place near where the shot came from (4 m off: within half a metre), nobody's.
+    const lead = leadAt(b)!;
+    expect(isSight(lead)).toBe(false);
+    expect(lead).toMatchObject({ kind: "shot" });
+    expect(Math.hypot(lead.x - 8.5, lead.y - 2.5)).toBeLessThan(1);
+    expect(brain(b)).toMatchObject({ targetId: -1 });
   });
 
   test("running footsteps are heard; walking ones are not", () => {
@@ -278,7 +286,7 @@ describe("hearing and searching", () => {
     expect(Math.hypot(b.x - h.x, b.y - h.y)).toBeLessThan(d0);
   });
 
-  test("a hit from beyond earshot turns it toward the shooter", () => {
+  test("a hit from beyond earshot turns it toward the shooter: it knows which way, not where", () => {
     const sim = botSim(RANGE);
     const b = bot(sim, 45.5, 4.5, { aim: 0 });
     b.armour = 100;
@@ -287,7 +295,12 @@ describe("hearing and searching", () => {
     const log = run(sim, 0.1, undefined, (i) => new Map([[h.id, cmd({ aimAngle: 0, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
     expect(of(log, "hit").filter((e) => e.targetId === b.id)).toHaveLength(1);
     expect(brain(b).mode).toBe("search");
-    expect(brain(b).lastKnownX).toBeLessThan(10);
+    // A guess back along the blow (SENSES.hitGuess m), on the shooter's side of it — 35 m short of the shooter.
+    const lead = leadAt(b)!;
+    expect(lead).toMatchObject({ kind: "hit", r: SENSES.hitGuess });
+    expect(lead.x).toBeLessThan(b.x - SENSES.hitGuess + 1);
+    expect(lead.x).toBeGreaterThan(b.x - SENSES.hitGuess - 1);
+    expect(Math.abs(lead.y - b.y)).toBeLessThan(0.5);
   });
 });
 
