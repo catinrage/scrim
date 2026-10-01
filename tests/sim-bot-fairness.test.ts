@@ -220,6 +220,30 @@ describe("B2: a hit tells a bot which way, not where", () => {
     expect(lead.x).toBeLessThan(b.x - 5);
   });
 
+  test("a beam on it: within earshot of its hum the bot goes by the hum all along; out of it, by the blows' direction — never both in turn", () => {
+    /** The kinds of what leads a bot held under a laser from `dist` m for a second (a pulse of damage every 4 ticks, a hum every 8). */
+    const under = (dist: number): string[] => {
+      const sim = new Sim(RANGE, { seed: 7, rules: { godMode: true } });
+      const b = bot(sim, 46.5, 4.5);
+      b.hp = 100_000;
+      const shooter = addAt(sim, 46.5 - dist, 4.5, { team: 0 });
+      arm(sim, shooter, "laser-rifle");
+      const kinds: string[] = [];
+      for (let i = 0; i < ticks(1); i++) {
+        const log = runTicks(sim, 1, () => new Map([[shooter.id, cmd({ aimAngle: 0, aimDist: dist, buttons: BUTTON.Fire })], [b.id, cmd()]]));
+        if (kinds.length > 0 || of(log, "hit").some((e) => e.targetId === b.id)) kinds.push((leadAt(b) as HeardFact).kind);
+      }
+      expect(kinds.length).toBeGreaterThan(ticks(0.5));
+      return kinds;
+    };
+    expect(ITEMS.get("laser-rifle").fire).toMatchObject({ kind: "beam", heard: 20 });
+    // 12 m off: after the first hum (at most 8 ticks in), the hum leads on every tick — the blows between two hums do not take over.
+    const near = under(12);
+    expect(new Set(near.slice(8))).toEqual(new Set(["beam"]));
+    // 30 m off, out of earshot of the hum: only which way the blows come from.
+    expect(new Set(under(30))).toEqual(new Set(["hit"]));
+  });
+
   test("hit again and again from far off, it works its way toward the shooter a guess at a time, and fires at nothing it does not see", () => {
     const sim = new Sim(RANGE, { seed: 7, rules: { godMode: true } });
     const b = bot(sim, 46.5, 4.5);

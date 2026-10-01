@@ -68,6 +68,8 @@ export const SENSES = {
   hearSilenced: 10,
   /** How far back along a blow a bot looks (m): a blow tells it which way, not how far (B2). */
   hitGuess: 8,
+  /** A blow adds nothing to a sound heard this lately (s): the blow's own, most likely (a beam hums every 8 ticks). */
+  heardFresh: 0.25,
   /** The camera's look-ahead, as every soldier's screen leans (sim/perception/view.ts VIEW; a test holds them equal to the camera's). */
   lookAhead: VIEW.lookAhead,
   lookAheadMax: VIEW.lookAheadMax,
@@ -246,8 +248,9 @@ function screams(ctx: SimContext, sourceId: number, range: number): void {
 /**
  * A bot hit by an enemy (not itself, not a friend's stray round): the blow tells it which way it came from, not from
  * where (B2) — a guess SENSES.hitGuess m back along it goes into its memory, as unsure as that is far, and a bot that
- * is not fighting looks that way. Unless it heard the blow's own sound this tick (the shot, the blast, the saw:
- * `hearEvent` got it first, or gets it next and replaces the guess): then it knows where already.
+ * is not fighting looks that way. Unless it has just heard the blow's own sound (the shot, the blast, the saw; a
+ * beam's hum comes every few ticks: within SENSES.heardFresh s) — `hearEvent` got it first, or gets it next and
+ * replaces the guess: then it knows where already.
  */
 function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   if (e.targetKind !== "soldier") return;
@@ -257,7 +260,7 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   const attacker = st.soldiers.find((o) => o.id === e.attackerId);
   if (!attacker || !hostile(st, b, attacker)) return;
   const heard = b.bot.memory.heard;
-  if (heard !== null && heard.at === st.time && heard.kind !== "hit") return;
+  if (heard !== null && heard.kind !== "hit" && st.time - heard.at <= SENSES.heardFresh) return;
   hear(b.bot.memory, e.x - smath.cos(e.angle) * SENSES.hitGuess, e.y - smath.sin(e.angle) * SENSES.hitGuess, st.time, "hit", SENSES.hitGuess);
   if (b.bot.mode !== "engage") investigate(b.bot);
 }
