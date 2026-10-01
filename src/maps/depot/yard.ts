@@ -3,7 +3,7 @@
  * buildings.ts): the street and the lanes round the block, the perimeter —
  * concrete slabs, a corrugated fence along the alley with a sheet missing,
  * the gate —, the yard's surfaces (gravel, the dock's concrete apron, the
- * asphalt drive and the parking with its painted bays) and its cover:
+ * asphalt drive, the office's paved forecourt with its painted bays) and its cover:
  * shipping containers, crate stacks, drums and palms. A container is a
  * wall-height block of corrugated steel — it hides a body from a guard and
  * from a lamp behind it —, two stacked are tall: they throw the long shadows.
@@ -58,14 +58,13 @@ export function surfaces(b: MapBuilder): void {
   b.ground(BLOCKS.apron, "concrete");
   b.ground(BLOCKS.passage, "concrete");
   b.flag(rect(9, 27, 8, 3), TILE_FLAG.Cracks);
-  // The drive from the street through the gate, its centre line; the link to the parking; the parking and its bays.
+  // The drive from the street through the gate, its centre line.
   b.ground(BLOCKS.drive, "asphalt");
   b.flag(rect(31, 28, 2, 12), TILE_FLAG.Lane);
-  b.ground(rect(34, 25, 7, 4), "asphalt");
-  b.ground(BLOCKS.parking, "asphalt");
+  // The office's forecourt: pale slabs from its front wall out to the lamp post, three parking bays painted on them.
+  b.ground(BLOCKS.forecourt, "paving");
+  b.flag(rect(52, 27, 5, 3), TILE_FLAG.Cracks);
   for (const x of [43, 47, 51]) parkingBay(b, rect(x, 22, 3, 5));
-  // The walk along the office's front.
-  b.ground(rect(35, 18, 24, 2), "paving");
   // Beds of earth where the palms stand.
   for (const [x, y] of [[35, 21], [39, 31], [5, 37], [26, 37], [57, 33], [57, 20]] as const) b.paint(rect(x, y, 2, 2), "earth");
 }
@@ -89,10 +88,12 @@ export function cover(b: MapBuilder): void {
   // At the passage's mouth, against the warehouse.
   crates(28, 21, 1, 2);
   pallet(28, 20);
-  // East of the hut, along the south wall: two containers, the lane behind the second out of the parking lamp's light.
+  // One parked in the forecourt's last bay, a bay from the lamp post: its shadow lies across the slabs to the east wall.
+  container(51, 22, 3, 5);
+  // East of the hut, along the south wall: two containers, the lane behind the second out of the lamp post's light.
   container(44, 38, 5, 2);
   container(51, 36, 5, 2);
-  // Between the hut and the parking.
+  // Between the hut and the forecourt.
   crates(43, 32);
   pallet(44, 32);
   pallet(43, 33);
