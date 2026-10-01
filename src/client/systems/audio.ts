@@ -2,8 +2,10 @@
  * Audio (audio track): the AudioDirector as a client system. It subscribes to
  * the sim's events, unlocks the audio context on the first user gesture
  * (browsers refuse sound before one), and every frame moves the listener and
- * the ambience. Debug helpers: `__scrim.ext.audio` (unlock, play, list, stats,
- * room).
+ * the ambience. While the game stands still — paused, or its tab hidden — it
+ * holds the audio still too (the context suspended: no loop plays on behind
+ * the pause menu or in a background tab), and lets it go on when the game
+ * does. Debug helpers: `__scrim.ext.audio` (unlock, play, list, stats, room).
  */
 import { SOUNDS } from "../../audio/catalog";
 import { AudioDirector } from "../../audio/director";
@@ -17,9 +19,19 @@ import type { ClientSystem } from "../system";
  */
 const GESTURES = ["pointerdown", "pointerup", "mousedown", "keydown", "touchend", "click"] as const;
 
-export function audioSystem(): ClientSystem {
+/** What the system asks of the page: whether its tab is hidden, and to be told when that changes (a Document's). */
+export interface PageVisibility {
+  readonly hidden: boolean;
+  addEventListener(type: "visibilitychange", listener: () => void): void;
+  removeEventListener(type: "visibilitychange", listener: () => void): void;
+}
+
+/** `page`: the document whose visibility it follows (none outside a browser: tests pass their own). */
+export function audioSystem(page: PageVisibility | null = typeof document === "undefined" ? null : document): ClientSystem {
   const director = new AudioDirector();
   let armed = false;
+  /** Paused, or the tab hidden: the audio stands still with the game (set in attach, for the page's listener). */
+  let still: () => void = () => {};
   const unlock = (): void => {
     director.unlock();
     if (director.core.ready) disarm();
@@ -40,6 +52,10 @@ export function audioSystem(): ClientSystem {
     attach(ctx) {
       director.attach(ctx);
       arm();
+      // A hidden tab draws no frames: its audio is held as the page says so, not on the next update.
+      page?.removeEventListener("visibilitychange", still);
+      still = () => director.hold(ctx.paused || page?.hidden === true);
+      page?.addEventListener("visibilitychange", still);
       registerDebug("audio", {
         /** Create / resume the context without a gesture (the shot harness allows autoplay). */
         unlock: () => {
@@ -56,15 +72,18 @@ export function audioSystem(): ClientSystem {
       });
     },
     update() {
+      still();
       director.update();
       // The browser may suspend a running context later (a new output device, an iOS interruption): listen
-      // for the next gesture again until it runs; stop listening once it does (resume() settles later).
+      // for the next gesture again until it runs; stop listening once it does (resume() settles later). Held still
+      // by the game, it stays so through any gesture (AudioCore.unlock), and runs again as the game does.
       const core = director.core;
       if (core.ready) disarm();
       else if (core.ctx) arm();
     },
     dispose() {
       disarm();
+      page?.removeEventListener("visibilitychange", still);
       director.dispose();
     },
   };

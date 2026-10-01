@@ -29,7 +29,9 @@ Client: `client/systems/audio.ts` (`audioSystem`, one line in `registry-audio.ts
 unlocks the context on the first event that grants user activation (`pointerdown` / `pointerup` / `mousedown` /
 `keydown` / `touchend` / `click`: a touch *start* does not), listens again whenever the browser suspends a running
 context, calls `update()` each frame, and registers `__scrim.ext.audio`. A failing `new AudioContext()` leaves the game
-silent instead of throwing.
+silent instead of throwing. While the game stands still — paused, or its tab hidden (`visibilitychange`) — it holds
+the audio still too (`AudioCore.hold`: the context suspended, so every loop and tail waits where it is; a click in
+the pause menu does not start it), and lets it run on when the game does.
 
 ## Signal chain
 

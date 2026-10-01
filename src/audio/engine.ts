@@ -14,7 +14,9 @@
  * A voice is disconnected once its budget time is up (or 80 ms after it is
  * stolen), so finished sounds leave the graph. It runs on a live AudioContext
  * (unlocked by the first user gesture) or on an OfflineAudioContext
- * (tools/render-sounds.ts).
+ * (tools/render-sounds.ts). The live context is held still while the game is
+ * (`hold`: paused, its tab hidden): suspended, so its clock stops and every
+ * loop and tail waits where it is.
  *
  *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐
  *   ambience ─┼─► mix ─► muffle low-pass ─► master (volume) ◄─────────┘ ─► high-pass ─► compressor ─► limiter ─► clipper ─► out
@@ -91,11 +93,13 @@ export class AudioCore {
   /** Snow's hush (weather round): a high shelf on the sound effects, 0 open .. 1 a deep snowfall. */
   private hushShelf!: BiquadFilterNode;
   private hush = 0;
+  /** Held still by the game (`hold`): the live context stays suspended, whatever unlocks it meanwhile. */
+  private held = false;
 
-  /** True when sounds can be scheduled (a running live context, or an offline one). */
+  /** True when sounds can be scheduled (a running live context the game does not hold still, or an offline one). */
   get ready(): boolean {
     const ctx = this.ctx;
-    return ctx !== null && (this.offline || ctx.state === "running");
+    return ctx !== null && (this.offline || (ctx.state === "running" && !this.held));
   }
 
   get now(): number {
@@ -110,8 +114,12 @@ export class AudioCore {
     this.budget.onRelease = (v) => v.out.disconnect();
   }
 
-  /** Create (first call) and resume the live context. Call from a user gesture; safe to repeat. */
+  /**
+   * Create (first call) and resume the live context. Call from a user gesture; safe to repeat. While the game holds
+   * it still (`hold`), it is made but not run: a click in the pause menu starts no sound.
+   */
   unlock(): void {
+    const made = !this.ctx;
     if (!this.ctx) {
       const w = globalThis as unknown as { AudioContext?: Ctor; webkitAudioContext?: Ctor };
       const C = w.AudioContext ?? w.webkitAudioContext;
@@ -125,7 +133,33 @@ export class AudioCore {
       this.build(ctx);
     }
     const ctx = this.ctx as AudioContext | null;
-    if (ctx && !this.offline && ctx.state === "suspended") void ctx.resume().catch(() => {});
+    if (!ctx || this.offline) return;
+    // Held still: one just made is told so (it would start by itself); one made before already was.
+    if (this.held) {
+      if (made) this.follow();
+    } else if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+  }
+
+  /**
+   * Hold the live context still, or let it run again (the game paused or its tab hidden, and back): suspended, its
+   * clock stops — every loop, every tail and every sound scheduled ahead stays where it is, and goes on from there
+   * when it resumes. Safe to call every frame: the context is told only when `held` changes.
+   */
+  hold(held: boolean): void {
+    if (held === this.held) return;
+    this.held = held;
+    this.follow();
+  }
+
+  /**
+   * Suspend or resume the live context as `held` says — whatever its state reads now: a suspend or a resume asked for
+   * a moment ago may not have settled yet, and the browser runs them in the order they were asked.
+   */
+  private follow(): void {
+    const ctx = this.ctx as AudioContext | null;
+    if (!ctx || this.offline || ctx.state === "closed") return;
+    if (this.held) void ctx.suspend().catch(() => {});
+    else void ctx.resume().catch(() => {});
   }
 
   /** Render into a given context (an OfflineAudioContext for the WAV tool). */

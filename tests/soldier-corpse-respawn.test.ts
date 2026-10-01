@@ -69,7 +69,7 @@ describe("a body left behind by an early respawn", () => {
     ["a tenth of a second into its fall", 0.1],
   ] as const) {
     test(`back ${label}: the body falls on to the ground, and the soldier stands at its spawn`, () => {
-      const { h, run, drawn, them } = killedAndBack(after);
+      const { run, drawn, them } = killedAndBack(after);
       run(2 * TICK_DT);
       expect((DEBUG_EXT.soldier!.corpses as () => number)()).toBe(1);
       // The body it left: where it stood, still on its way down.
@@ -93,7 +93,6 @@ describe("a body left behind by an early respawn", () => {
       // And the body stays down.
       run(1);
       expect(drawn().filter((p) => near(p, STOOD, 2))[0]!.fallen).toBeGreaterThan(0.99);
-      void h;
     });
   }
 });
