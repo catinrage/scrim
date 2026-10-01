@@ -46,7 +46,7 @@ export function doorGrid(ctx: SimContext, s: Soldier, base: WalkGrid): WalkGrid 
 }
 
 /** The shut door in the way of `s` moving along (mx, my) that it can open and E would act on now, or null. */
-function doorAhead(ctx: SimContext, s: Soldier, mx: number, my: number): DoorEntity | null {
+export function doorAhead(ctx: SimContext, s: Soldier, mx: number, my: number): DoorEntity | null {
   const len = smath.hypot(mx, my);
   if (len < 1e-6) return null;
   const d = doorAt(ctx, Math.floor(s.x + (mx / len) * DOORS_NAV.ahead), Math.floor(s.y + (my / len) * DOORS_NAV.ahead));

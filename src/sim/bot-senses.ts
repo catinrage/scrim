@@ -31,6 +31,7 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { difficultyOf } from "./bot-difficulty";
+import { brainOf } from "./brains";
 import { ITEMS } from "./content";
 import { blurOf, hear, MEMORY, type HeardKind } from "./bot-memory";
 import type { SimContext } from "./context";
@@ -168,9 +169,9 @@ export function heardBy(ctx: SimContext, s: Soldier, x: number, y: number, d: nu
   const r = blurOf(d);
   const t = now * MEMORY.wander;
   hear(b.memory, x + r * simNoise(t, s.id * 2 + 1), y + r * simNoise(t, s.id * 2 + 2), now, kind, r);
-  // The memory is every brain's; what follows is the soldier brain's reaction to it (a second brain's goes here: it
-  // reads the same fact, `lastHeard`, and decides for itself).
-  if (b.mode !== "engage") investigate(b);
+  // The memory is every brain's; what it does about the sound is its brain's (sim/brains.ts: a soldier not fighting
+  // goes to look; a guard answers it as it next thinks).
+  brainOf(ctx, s).heard(ctx, s, b);
 }
 
 /** Let the bots hear an event (called by Sim.emit for every event). */
@@ -268,5 +269,5 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   const heard = b.bot.memory.heard;
   if (heard !== null && heard.kind !== "hit" && st.time - heard.at <= SENSES.heardFresh) return;
   hear(b.bot.memory, e.x - smath.cos(e.angle) * SENSES.hitGuess, e.y - smath.sin(e.angle) * SENSES.hitGuess, st.time, "hit", SENSES.hitGuess);
-  if (b.bot.mode !== "engage") investigate(b.bot);
+  brainOf(ctx, b).heard(ctx, b, b.bot);
 }
