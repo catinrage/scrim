@@ -24,6 +24,7 @@ import type { VoiceKind } from "./voices";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
+import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -102,7 +103,12 @@ export type CueName =
   // appended (team pings — audio/synth-ping.ts): a ping's chime at its spot, "too many pings" in the head
   | "ping"
   // appended (Phase 5: the freeze grenade — audio/synth-frost.ts): its burst, ice creaking on a body, the thaw's shatter
-  | "frost";
+  | "frost"
+  // appended (Heist's world pieces — audio/synth-fixtures.ts): a door's latch, creak and slam; a switch's click or a
+  // breaker's clack; the noise maker's rattle
+  | "door"
+  | "switch"
+  | "rattle";
 
 export interface Cue {
   name: CueName;
@@ -236,6 +242,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   ping: { kind: "ui", reach: r(30, 360), dur: 0.6, reverb: 0.05, gap: 0.05, open: true },
   // (Phase 5) The freeze grenade: its crack and hiss carry as a small blast's; ice creaking and breaking, heard nearer.
   frost: { kind: "blast", reach: r(7, 60), dur: 1.8, reverb: 0.3 },
+  // (Heist's world pieces) A door: heard about as far as it is by the bots at a walk, much further slammed (its cue's
+  // gain); a switch's click, close by; the noise maker's rattle, made to carry.
+  door: { kind: "foley", reach: r(4, 34), dur: 0.9, reverb: 0.22 },
+  switch: { kind: "foley", reach: r(2.5, 18), dur: 0.8, reverb: 0.1 },
+  rattle: { kind: "grenade", reach: r(9, 70), dur: 1.9, reverb: 0.25 },
 };
 
 export interface Point {
@@ -712,12 +723,22 @@ const HANDLERS: Handlers = {
     if (!DRONE_SOUNDS.has(e.what)) return;
     out.push(cue("drone", e.x, e.y, { z: e.z, variant: e.what, local: e.pilotId === w.localId || e.by === w.localId }));
   },
-  // appended (Heist's world pieces: sim/noise.ts) — a noise's sound is its maker's: nothing by itself yet.
-  noise: silent,
-  // appended (Heist's world pieces: sim/lamps/) — a switch's click: nothing yet.
-  lamp: silent,
-  // appended (Heist's world pieces: sim/doors/) — a door's swing and latch: nothing yet.
-  door: silent,
+  // appended (Heist's world pieces: sim/noise.ts) — a noise is heard as what made it sounds: a noise maker's rattle
+  // where it lies (its look's). A door's and a switch's own events sound theirs.
+  noise(e, w, out) {
+    if (lookOf(e.source)?.sound.noise === "rattle") out.push(cue("rattle", e.x, e.y, { z: e.z, weapon: e.source, echo: true, local: e.by === w.localId }));
+  },
+  // appended (Heist's world pieces: sim/lamps/) — a switch thrown, as its look says: a click, a breaker's clack.
+  lamp(e, w, out) {
+    const look = SWITCH_LOOKS.find(e.def);
+    if (look) out.push(cue("switch", e.x, e.y, { z: e.z, variant: look.sound, amount: e.on ? 1 : 0, local: e.soldierId === w.localId }));
+  },
+  // appended (Heist's world pieces: sim/doors/) — what a door does, in what it is made of; louder thrown open or slammed.
+  door(e, w, out) {
+    const look = DOOR_LOOKS.find(e.def);
+    if (!look) return;
+    out.push(cue("door", e.x, e.y, { z: 1, variant: e.what, surface: look.sound === "steel" ? "metal" : "wood", amount: e.loud ? 1 : 0, gain: e.loud ? 1.6 : 1, local: e.soldierId === w.localId }));
+  },
 };
 
 /**

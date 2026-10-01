@@ -26,6 +26,9 @@ import { VEHICLE_MODELS } from "./vehicles/models";
 import { FIRE_GAS_MODELS } from "./fire-gas/models";
 import { TASER_MODELS } from "./taser/model";
 import { CRYO_MODELS } from "./cryo/models";
+import { DOOR_MODELS } from "./fixtures/door-models";
+import { SWITCH_MODELS } from "./fixtures/switch-models";
+import { NOISE_MODELS } from "./noise/models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -54,6 +57,10 @@ MODELS.add(...FIRE_GAS_MODELS);
 MODELS.add(...TASER_MODELS);
 // appended (Phase 5: the freeze grenade, client/looks/cryo/models.ts)
 MODELS.add(...CRYO_MODELS);
+// appended (Heist's world pieces: doors and switches, client/looks/fixtures/)
+MODELS.add(...DOOR_MODELS).add(...SWITCH_MODELS);
+// appended (Heist's world pieces: the noise maker, client/looks/noise/models.ts)
+MODELS.add(...NOISE_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

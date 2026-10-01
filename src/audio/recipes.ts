@@ -25,6 +25,7 @@ import { shatter, torch, vent as gasVent } from "./synth-fire";
 import { taser } from "./synth-taser";
 import { ping } from "./synth-ping";
 import { frost } from "./synth-frost";
+import { door, rattle, switchSound } from "./synth-fixtures";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -116,6 +117,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   ping,
   // appended (Phase 5: the freeze grenade)
   frost,
+  // appended (Heist's world pieces: doors, switches, the noise maker)
+  door,
+  switch: switchSound,
+  rattle,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

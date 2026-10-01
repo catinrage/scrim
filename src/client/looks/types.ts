@@ -178,6 +178,12 @@ export interface GrenadeLook {
   // appended (the freeze grenade, client/systems/cryo-fx.ts)
   /** It bursts with cold (its `burst` event): a white-blue flash, ice shards and crystals, a ring of vapour rolling out low. */
   readonly burst?: BurstLook;
+  // appended (Heist's world pieces: the noise maker, client/renderers/projectile.ts)
+  /**
+   * It lies where it went off, spent, for this long (s) — a noise maker rattling on the floor, then lying still —
+   * shaking for the first `shake` s of it.
+   */
+  readonly husk?: { readonly time: number; readonly shake: number };
 }
 
 /**
@@ -332,6 +338,9 @@ export interface SoundLook {
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
   /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour. */
   readonly burst?: "frost";
+  // appended (Heist's world pieces: the noise maker, audio/synth-fixtures.ts)
+  /** The noise it makes where it lands (its `noise` event): a wind-up clacker's rattle. */
+  readonly noise?: "rattle";
   /** A stream's loops (a flamethrower): the pilot's hiss while in hand, the roar while it pours, the tail as it stops. */
   readonly stream?: StreamVoice;
   // appended (Phase 4: the laser rifle)

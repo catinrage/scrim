@@ -4,8 +4,9 @@
  * covered floors a shade, solids a quiet fill with bright edges on open
  * ground (low solids fainter), the typed placements of what is to come —
  * vehicles as their hulls, emplacements as a ring and a tick toward their
- * arc, a drone station as a diamond, item spawns as a dot — in their team's
- * colour when they have one, and the team spawns.
+ * arc, a drone station as a diamond, item spawns as a dot, a door as a bar
+ * across its doorway — in their team's colour when they have one, and the
+ * team spawns.
  */
 import type { GameMap } from "../sim/game-map";
 import { footprintCorners, PLACEMENT_KINDS, placementTeam, type PlacementKind } from "../sim/map-placements";
@@ -49,13 +50,18 @@ function drawRoads(g: CanvasRenderingContext2D, map: GameMap): void {
   }
 }
 
-/** Solids a quiet fill, their edges on open ground a bright line (low solids fainter); covered floors a shade. */
+/**
+ * Solids a quiet fill, their edges on open ground a bright line (low solids fainter); covered floors a shade. The
+ * building as the map has it (its parsed tiles): a door's doorway is a gap in its wall, shut or not (its bar is the
+ * placements').
+ */
 function drawTiles(g: CanvasRenderingContext2D, map: GameMap, px: number): void {
-  const open = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && map.heightAt(tx, ty) <= 0;
+  const built = (tx: number, ty: number): number => map.data.height[ty * map.w + tx]!;
+  const open = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && built(tx, ty) <= 0;
   const e1 = 1 / px;
   for (let ty = 0; ty < map.h; ty++) {
     for (let tx = 0; tx < map.w; tx++) {
-      const h = map.heightAt(tx, ty);
+      const h = built(tx, ty);
       if (h <= 0) {
         if (map.isCovered(tx, ty)) {
           g.fillStyle = "rgba(255, 214, 160, 0.06)";
@@ -109,6 +115,20 @@ function drawPlacements(g: CanvasRenderingContext2D, map: GameMap, px: number, g
       g.moveTo(p.x, p.y);
       g.lineTo(p.x + Math.cos(p.angle) * 1.6, p.y + Math.sin(p.angle) * 1.6);
       g.stroke();
+    } else if (def.category === "fixture") {
+      // A door: a bar across its doorway, square to its facing. A switch is too small for the plan.
+      if (def.radius <= 0) continue;
+      const half = 0.5;
+      const ax = -Math.sin(p.angle);
+      const ay = Math.cos(p.angle);
+      const cx = Math.floor(p.x) + 0.5;
+      const cy = Math.floor(p.y) + 0.5;
+      g.lineWidth = Math.max(line, 0.22);
+      g.beginPath();
+      g.moveTo(cx - ax * half, cy - ay * half);
+      g.lineTo(cx + ax * half, cy + ay * half);
+      g.stroke();
+      g.lineWidth = line;
     } else if (def.category === "station") {
       g.beginPath();
       g.moveTo(p.x, p.y - 0.8);
