@@ -198,6 +198,12 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   were emitted and, as a second argument it may ignore, the event's stamp (`EventStamp`): `tick` (an action's events:
   the tick the action takes effect on) and `seq`, its number within that tick; `events.onAny` hears every event (a
   recorder, a server). A listener reads the state and never writes it; an action it dispatches waits for the next tick.
+- **Snapshots** (`sim/snapshot.ts`): `sim.snapshot()` is the whole sim as plain, JSON-safe data — the state (a copy),
+  the seed and the mode's knobs (a reset asks for them again), the actions that wait for the next tick, the next
+  event's number — and `sim.loadState(snapshot)` makes any sim on the same map go on exactly from it: the state object
+  is refilled in place and what is derived is built again (the map's tiles, the world's indices). A client's replica
+  is a never-stepped sim that loads the server's. `tests/sim-snapshot.test.ts` saves and loads every golden script at
+  several ticks. A snapshot is only as old as its build (the state's fields grow); what lasts is a replay (inputs).
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
   `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
   emits nothing), `give` (an item into a living soldier's inventory, raised as a pickup is: the give-weapon picker;
@@ -209,7 +215,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   (the ui panel, the Game dressing the player). Their events reach handlers as the action returns; the log drops them
   at the next `step()`.
 - **Determinism:** fixed `TICK_DT = 1/64`; randomness only from `state.rng` (`nextRandom`) or stateless
-  `shotJitter(soldier, shotIndex)`. `stateHash()` hashes the whole state; `tests/sim.test.ts` guards it (also that
+  `shotJitter(soldier, shotIndex)`. `stateHash()` hashes the whole state, canonically (`sim/hash.ts`: a value's JSON
+  image — −0 as 0, NaN and ±Infinity as null — so it is the same on both sides of a wire; about a tick's cost at
+  5 v 5); `tests/sim.test.ts` guards it (also that
   `reset()` reproduces a fresh sim exactly), `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
   and `Math.random` out of `src/sim/`, and the golden master (`tests/golden/`) holds today's behaviour tick by tick.
   Ids are behaviour too: shot jitter, the bots' sway and a blast push's direction use them.
