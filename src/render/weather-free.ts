@@ -20,6 +20,10 @@
  * (render/program-builds.ts), so the weather's own come in before it is
  * first picked. Until then the weather waits, whole (the renderer's
  * weatherReady): never some programs with it and some without.
+ *
+ * A program of a pair that failed to build or to draw (render/program-builds.ts) is never waited for: the other one
+ * draws instead — the full program for a failed copy (the same picture, at the full program's cost), the copy for a
+ * failed full program (that program's weather and smoke light are skipped; the rest of the frame keeps them).
  */
 /** The same GLSL with NO_WEATHER and NO_SMOKE_LIGHT defined (right after its #version line). */
 export function withoutWeather(src: string): string {
@@ -40,7 +44,9 @@ export const clearLabel = (label: string): string => `${label}:clear`;
 /** A program being built on demand (render/program-builds.ts ProgramBuild). */
 export interface VariantBuild<P> {
   readonly ready: boolean;
-  /** The program when built; else null, and it is wanted now. */
+  /** It failed to build or to draw and was given up (render/program-builds.ts): never waited for. */
+  readonly failed: boolean;
+  /** The program when built; else null, and it is wanted now (a failed one: null for good, not wanted). */
   get(): P | null;
 }
 
@@ -65,12 +71,14 @@ export class WeatherFreePrograms {
    * The program to draw: the full one while the weather shows (or the copies are off); in clear weather the lean copy
    * — or, while the copy is still building, the full program if it is built (the same picture: its weather code is
    * switched off by the uniforms when nothing shows, the copies only save its cost). null when the one needed is not
-   * built (it is wanted now).
+   * built (it is wanted now). The one of the two that failed is never picked: the other draws instead.
    */
   pick<P>(pair: WeatherPair<P>, weatherShows: boolean): P | null {
-    if (weatherShows || !this.enabled) return pair.full.get();
-    if (pair.clear.ready || !pair.full.ready) return pair.clear.get();
-    return pair.full.get();
+    const { full, clear } = pair;
+    if (weatherShows || !this.enabled) return full.failed ? clear.get() : full.get();
+    if (clear.failed) return full.get();
+    if (clear.ready || !full.ready) return clear.get();
+    return full.get();
   }
 
   /** How many programs have a copy (debug). */

@@ -4,6 +4,15 @@
  * weather-free copy (render/weather-free.ts), and the hooks' own — and what a frame asks of them: are its core
  * programs built, is everything the weather needs built (it waits, whole, until it is), which programs does a frame
  * still being loaded show (so they build meanwhile).
+ *
+ * Which programs the game cannot draw a frame without (defect E2: `ProgramNeed`). **Required** — their failure stops
+ * the game on the error screen: the composite, the scene (on FXC's backend its trace, its depth and every part), the
+ * occlusion rows (the fog of war and every light's shadow) and the soldier (REQUIRED_ENTITY_SHADERS, with its
+ * passes). Of a required program and its weather-free copy one is enough (each is the other's alternative).
+ * **Optional** — everything else: the game goes on without the feature, with one line in the console and the boot
+ * report: the bloom, the shock rings and heat haze, the decals and wall marks, the melted snow, the weather's own
+ * programs and every program's weather variant, the portals' windows, the gas, the frost, the thermal view, the
+ * particles and every other entity look.
  */
 import { Program, type GL } from "./gl";
 import type { FrameView } from "./frame";
@@ -16,13 +25,14 @@ import {
   ENTITY_SHADERS,
   ENTITY_VS,
   ON_DEMAND_ENTITY_SHADERS,
+  REQUIRED_ENTITY_SHADERS,
   SHARED_ENTITY_PROGRAMS,
   UNIFIED_ENTITY_SHADERS,
   type EntityShaderId,
 } from "./glsl/entities";
 import { entityOnScreen } from "./entity-list";
 import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
-import { ProgramBuilds, type ProgramBuild } from "./program-builds";
+import { ProgramBuilds, type BuildFailure, type ProgramBuild } from "./program-builds";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 /**
@@ -31,17 +41,26 @@ import type { ProgramTiming } from "../client/boot/timeline";
  */
 export interface ProgramRegistry {
   /**
-   * Register a program; `assign` receives it once it is built (and its samplers bound). `when`: "boot" (the default)
-   * builds it for the first frame whatever that shows (a pass that runs every frame, or keeps state a lost frame
-   * would miss: the occlusion rows, the decal and melt maps); "use" only when first asked for (`get()` on the returned
-   * build: the feature waits, whole, until it is built) or pre-warmed in the background after the first frame;
-   * "demand" only when first asked for, never pre-warmed (a program for what shipped content never draws).
+   * Register a program. `assign` receives it once it is linked and the world's samplers are bound, before its first
+   * draw: bind its own samplers there, nothing else — draw with the returned build's `program` (null until it is
+   * ready, and for good when it failed: the pass is skipped) or `get()` (which asks for it). `when`: "boot" (the
+   * default) builds it for the first frame whatever that shows (a pass that runs every frame, or keeps state a lost
+   * frame would miss: the occlusion rows, the decal and melt maps); "use" only when first asked for (`get()` on the
+   * returned build: the feature waits, whole, until it is built) or pre-warmed in the background after the first
+   * frame; "demand" only when first asked for, never pre-warmed (a program for what shipped content never draws).
+   * `need`: "optional" (the default: if it fails, the game goes on without it) or "required".
    */
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when?: ProgramWhen): ProgramBuild<Program>;
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when?: ProgramWhen, need?: ProgramNeed): ProgramBuild<Program>;
 }
 
 /** When a program is built (ProgramRegistry.request). */
 export type ProgramWhen = "boot" | "use" | "demand";
+
+/**
+ * What a program's failure means (defect E2): "required" — the game cannot draw a frame without it, and stops on the
+ * error screen; "optional" — its feature is skipped, with one line in the console and the boot report.
+ */
+export type ProgramNeed = "required" | "optional";
 
 /** How the renderer builds its programs. */
 export interface RendererOptions {
@@ -66,6 +85,18 @@ export interface RendererOptions {
   readonly fxc?: boolean;
 }
 
+/** What the programs are built with and on (the renderer's own). */
+export interface ProgramEnv {
+  readonly gl: GL;
+  readonly parallel: KHR_parallel_shader_compile | null;
+  /** The GPU and driver (the renderer string): a failed program's error names it. */
+  readonly backend: string;
+  /** Build the program set for FXC's backend (render/backend.ts compilesWithFxc, or RendererOptions.fxc). */
+  readonly fxc: boolean;
+  /** Binds the world's samplers on a program just linked (every program may read the world). */
+  readonly bindWorldSamplers: (p: Program) => void;
+}
+
 /**
  * Programs handed to the driver at once while the first frame (or a feature) waits: a quarter of the CPU's threads,
  * 2..3 (each is a core for FXC on Windows: three keep the load fast without taking the machine).
@@ -75,7 +106,10 @@ function maxInFlight(): number {
   return Math.max(2, Math.min(3, Math.round(threads / 4)));
 }
 
-type Check = { readonly ready: boolean; get(): Program | null } | undefined;
+type Check = { readonly ready: boolean; readonly failed: boolean; get(): Program | null } | undefined;
+
+/** Of a failed program's error, what its line in the console shows (the boot report has it all). */
+const FAILURE_LINE_CHARS = 240;
 
 export class RendererPrograms implements ProgramRegistry {
   private readonly builds: ProgramBuilds<Program>;
@@ -118,17 +152,14 @@ export class RendererPrograms implements ProgramRegistry {
   private readonly eager: boolean;
   /** The first whole frame is drawn (markBooted). */
   private booted = false;
+  private readonly backend: string;
+  private readonly bindWorldSamplers: (p: Program) => void;
 
-  constructor(
-    gl: GL,
-    parallel: KHR_parallel_shader_compile | null,
-    options: RendererOptions,
-    /** Binds the world's samplers on a program just built (every program may read the world). */
-    private readonly bindWorldSamplers: (p: Program) => void,
-    /** Build the program set for FXC's backend (render/backend.ts compilesWithFxc, or RendererOptions.fxc). */
-    fxc: boolean,
-  ) {
+  constructor(env: ProgramEnv, options: RendererOptions) {
+    const { gl, parallel, fxc } = env;
     this.fxc = fxc;
+    this.backend = env.backend;
+    this.bindWorldSamplers = env.bindWorldSamplers;
     this.eager = options.eager === true;
     const inFlight = options.serial ? 1 : this.eager ? Number.POSITIVE_INFINITY : maxInFlight();
     this.builds = new ProgramBuilds<Program>(
@@ -136,6 +167,7 @@ export class RendererPrograms implements ProgramRegistry {
         start: (spec) => new Program(gl, spec.vs, spec.fs, spec.label),
         isComplete: (p) => p.isComplete(parallel),
         finalize: (p) => p.finalize(),
+        discard: (p) => p.dispose(),
       },
       {
         parallel: parallel !== null,
@@ -144,36 +176,48 @@ export class RendererPrograms implements ProgramRegistry {
         finalizePerPump: 4,
         announcePumps: options.serial ? 3 : 0,
         onPick: options.onPick,
+        backend: env.backend,
+        onFail: (f) => this.failed(f),
       },
     );
     // Nothing is handed to the driver here: the first builds start with the first pump, once the renderer's render
     // targets and the level's exist (making one asks the GPU process a question, which would wait for every compile
     // queued ahead of it on a driver that compiles on the GPU process's own thread).
+    // (The bloom and the shock pass are optional: without them the composite reads their targets as they were made, empty.)
     this.bloomDown = this.request("bloomDown", FULLSCREEN_VS, BLOOM_DOWN_FS, (p) => p.use().i("uSrc", TEX_UNIT.source));
     this.bloomUp = this.request("bloomUp", FULLSCREEN_VS, BLOOM_UP_FS, (p) => p.use().i("uSrc", TEX_UNIT.source));
-    this.composite = this.request("composite", FULLSCREEN_VS, COMPOSITE_FS, (p) =>
-      p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage).i("uHeat", TEX_UNIT.heat),
+    this.composite = this.request(
+      "composite",
+      FULLSCREEN_VS,
+      COMPOSITE_FS,
+      (p) => p.use().i("uScene", TEX_UNIT.scene).i("uBloom", TEX_UNIT.bloom).i("uShock", TEX_UNIT.shock).i("uAfterimage", TEX_UNIT.afterimage).i("uHeat", TEX_UNIT.heat),
+      "boot",
+      "required",
     );
     this.shock = this.request("shock", FULLSCREEN_VS, SHOCK_FS, () => {});
-    this.sceneTrace = fxc ? this.request("scene-trace", FULLSCREEN_VS, SCENE_TRACE_FS, () => {}) : null;
-    this.sceneDepth = fxc ? this.request("scene-depth", FULLSCREEN_VS, SCENE_DEPTH_FS, (p) => p.use().i("uSceneDepth", TEX_UNIT.sceneTrace)) : null;
+    this.sceneTrace = fxc ? this.request("scene-trace", FULLSCREEN_VS, SCENE_TRACE_FS, () => {}, "boot", "required") : null;
+    this.sceneDepth = fxc ? this.request("scene-depth", FULLSCREEN_VS, SCENE_DEPTH_FS, (p) => p.use().i("uSceneDepth", TEX_UNIT.sceneTrace), "boot", "required") : null;
     this.scenes = fxc
-      ? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!))
-      : [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS)];
+      ? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!, "use", "required"))
+      : [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS, "use", "required")];
     this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));
     this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));
     // A program several looks share (glsl/entities.ts SHARED_ENTITY_PROGRAMS: the bodies' lighting) is built once.
     // Off FXC's backend the looks drawn in passes there are drawn by one program each (UNIFIED_ENTITY_SHADERS).
     const shared = new Map<string, WeatherPair<Program>>();
+    const sourceOf = (id: string, look: string): string => (!fxc && UNIFIED_ENTITY_SHADERS[id as EntityShaderId]) || look;
+    // A look the game cannot draw without, and so its passes — and a program it shares, whichever look registers it.
+    const requiredSources = new Set(Object.entries(ENTITY_SHADERS).filter(([id]) => REQUIRED_ENTITY_SHADERS.has(id)).map(([id, look]) => sourceOf(id, look)));
     for (const [id, look] of Object.entries(ENTITY_SHADERS)) {
-      const fs = (!fxc && UNIFIED_ENTITY_SHADERS[id as EntityShaderId]) || look;
+      const fs = sourceOf(id, look);
       const when = ON_DEMAND_ENTITY_SHADERS.has(id) ? "demand" : "use";
       const sharedAs = SHARED_ENTITY_PROGRAMS.get(fs);
-      const pair = shared.get(fs) ?? this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when);
+      const pair = shared.get(fs) ?? this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when, requiredSources.has(fs) ? "required" : "optional");
       if (sharedAs) shared.set(fs, pair);
       this.entityPrograms.set(id as EntityShaderId, pair);
       const pre = fxc ? ENTITY_PRE_PASSES[id as EntityShaderId] : undefined;
-      if (pre) this.entityPrePasses.set(id as EntityShaderId, pre.map((pfs, k) => this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, when)));
+      const need = REQUIRED_ENTITY_SHADERS.has(id) ? "required" : "optional";
+      if (pre) this.entityPrePasses.set(id as EntityShaderId, pre.map((pfs, k) => this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, when, need)));
     }
   }
 
@@ -194,7 +238,7 @@ export class RendererPrograms implements ProgramRegistry {
     for (const pass of this.entityPrePasses.get("soldier") ?? []) pass.get();
   }
 
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: ProgramWhen = "boot"): ProgramBuild<Program> {
+  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: ProgramWhen = "boot", need: ProgramNeed = "optional"): ProgramBuild<Program> {
     const build = this.builds.add(
       { label, vs, fs },
       (p) => {
@@ -202,15 +246,36 @@ export class RendererPrograms implements ProgramRegistry {
         assign(p);
       },
       when !== "demand",
+      need === "required",
     );
     if (when === "boot") this.core.push(build);
     if (this.booted && !this.eager) this.builds.prewarmAll();
     return build;
   }
 
-  /** A program and its weather-free copy (render/weather-free.ts), each built on demand ("use", or "demand": never pre-warmed). */
-  private pair(label: string, vs: string, fs: string, clearVs: string, clearFs: string, when: "use" | "demand" = "use"): WeatherPair<Program> {
-    return this.weatherFree.add({ full: this.request(label, vs, fs, () => {}, when), clear: this.request(clearLabel(label), clearVs, clearFs, () => {}, when) });
+  /**
+   * A program and its weather-free copy (render/weather-free.ts), each built on demand ("use", or "demand": never
+   * pre-warmed). Each is the other's alternative (weather-free.ts `pick`): a required pair stops the game only when
+   * both failed.
+   */
+  private pair(label: string, vs: string, fs: string, clearVs: string, clearFs: string, when: "use" | "demand" = "use", need: ProgramNeed = "optional"): WeatherPair<Program> {
+    const full = this.request(label, vs, fs, () => {}, when, need);
+    const clear = this.request(clearLabel(label), clearVs, clearFs, () => {}, when, need);
+    full.alternative = clear;
+    clear.alternative = full;
+    return this.weatherFree.add({ full, clear });
+  }
+
+  /** A build failed: one line in the console (the error screen has the fatal ones; the boot report lists them all, in full). */
+  private failed(f: BuildFailure): void {
+    const what = f.fatal ? "the game cannot draw without it" : f.required ? "its alternative draws instead" : "optional: its feature is skipped";
+    const why = f.error.replace(/\s*\n\s*/g, " ").slice(0, FAILURE_LINE_CHARS);
+    console.error(`[render] shader program "${f.label}" failed on ${this.backend || "this graphics backend"} (${what}): ${why}`);
+  }
+
+  /** The programs that failed to build or to draw, in registration order (the boot report's). */
+  failures(): BuildFailure[] {
+    return this.builds.failures();
   }
 
   /** True once the first whole frame is drawn — and, eager, every program is built. */
@@ -247,17 +312,20 @@ export class RendererPrograms implements ProgramRegistry {
     return this.builds.inFlight();
   }
 
-  /** Every registered program's sources, in registration order (the shader bench: client/boot/shader-bench.ts). */
-  specs(): { label: string; vs: string; fs: string }[] {
-    return this.builds.all().map((b) => ({ label: b.spec.label, vs: b.spec.vs, fs: b.spec.fs }));
+  /**
+   * Every registered program's sources, in registration order (the shader bench: client/boot/shader-bench.ts), and
+   * whether the game can draw a frame without it (`required`: ProgramNeed).
+   */
+  specs(): { label: string; vs: string; fs: string; required: boolean }[] {
+    return this.builds.all().map((b) => ({ label: b.spec.label, vs: b.spec.vs, fs: b.spec.fs, required: b.required }));
   }
 
   timings(): ProgramTiming[] {
     // (Not the on-demand programs never asked for: they are built only if something draws with them.)
     return this.builds.all().filter((b) => b.prewarm || b.state !== "idle").map((b) =>
       b.handle
-        ? { label: b.label, ...b.handle.timing, firstFrame: b.firstFrame }
-        : { label: b.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, finalizeMs: 0, firstFrame: b.firstFrame },
+        ? { label: b.label, ...b.handle.timing, readyAt: b.ready ? b.handle.timing.readyAt : -1, failedAt: b.failedAt, firstFrame: b.firstFrame }
+        : { label: b.label, submittedAt: -1, submitMs: 0, completedAt: -1, readyAt: -1, failedAt: b.failedAt, finalizeMs: 0, firstFrame: b.firstFrame },
     );
   }
 
@@ -296,8 +364,9 @@ export class RendererPrograms implements ProgramRegistry {
     if (view.glow.count > 0) this.weatherFree.pick(this.glowParticles, weatherShows);
   }
 
+  /** Is `b` done with — built, or failed and given up (nothing waits for a failed program: its feature is skipped)? Asks for it if not. */
   private check(b: Check): boolean {
-    if (!b || b.ready) return true;
+    if (!b || b.ready || b.failed) return true;
     b.get();
     return false;
   }

@@ -129,7 +129,7 @@ describe("weather-free copies", () => {
   });
 
   test("are drawn only while the weather does not show, and only while enabled", () => {
-    const built = (p: string, ready = true) => ({ ready, get: () => (ready ? p : null) });
+    const built = (p: string, ready = true, failed = false) => ({ ready, failed, get: () => (ready ? p : null) });
     const free = new WeatherFreePrograms();
     const pair = free.add({ full: built("full"), clear: built("copy") });
     expect(free.pick(pair, false)).toBe("copy");
@@ -138,6 +138,12 @@ describe("weather-free copies", () => {
     // picture; with neither built, nothing (the copy is wanted).
     expect(free.pick({ full: built("full"), clear: built("copy", false) }, false)).toBe("full");
     expect(free.pick({ full: built("full", false), clear: built("copy", false) }, false)).toBeNull();
+    // One of the two failed to build or to draw (render/program-builds.ts): never waited for, the other draws instead.
+    const failed = (p: string) => built(p, false, true);
+    expect(free.pick({ full: built("full"), clear: failed("copy") }, false)).toBe("full");
+    expect(free.pick({ full: failed("full"), clear: built("copy") }, true)).toBe("copy");
+    expect(free.pick({ full: failed("full"), clear: built("copy") }, false)).toBe("copy");
+    expect(free.pick({ full: built("full", false), clear: failed("copy") }, false)).toBeNull();
     free.enabled = false;
     expect(free.pick(pair, false)).toBe("full");
     expect(free.count).toBe(1);
@@ -147,12 +153,13 @@ describe("weather-free copies", () => {
   test("the renderer has a copy of the scene, every entity look and both particle batches", async () => {
     const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
     // The scene's parts (glsl/scene-parts.ts; FXC's backend) or the whole scene (every other backend), each with its copy.
-    expect(programs).toContain("? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!))");
-    expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS)];');
+    expect(programs).toContain('? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!, "use", "required"))');
+    expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS, "use", "required")];');
     expect(programs).toContain('this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
     expect(programs).toContain('this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
     // Every entity look (a program several share, once: the bodies' lighting).
-    expect(programs).toContain("this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when)");
+    // (… and whether the game can draw without it: render/renderer-programs.ts ProgramNeed.)
+    expect(programs).toContain("this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when, ");
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
     // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round) —
     // or while the weather's own programs are still building (it waits, whole).

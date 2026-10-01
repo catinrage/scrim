@@ -12,10 +12,19 @@
  * took the whole machine. With KHR_parallel_shader_compile the driver builds in the background and the page only asks
  * whether it is done (COMPLETION_STATUS, non-blocking); a program is set up (`finalize`: its link status, the Frame
  * block, its samplers: calls that would wait for the build) only once the driver says it is complete, a few a frame.
- * Without the extension a build blocks, so one is built a frame at most.
+ * Without the extension a build blocks, so one is built a pump at most — behind the loading bar: where a build blocks,
+ * the renderer asks for every program before the first frame (render/renderer-programs.ts, defect E3).
+ *
+ * A build can fail (defects E1, E2): its shaders do not compile, it does not link, or its first draw — made here once,
+ * as it is built (`probe`: render/program-probe.ts) — raises a GL error although the link said it was fine. A failed
+ * build is a state, `failed`: the program is given up, never asked for again, and whoever draws with it draws
+ * without (`get()` is null and no miss: the feature is skipped). Only a `required` build with no alternative left —
+ * a program the game cannot draw a frame without — stops the game: `pump` throws a `ProgramFailedError`, which names
+ * the program and the backend.
  *
  * Generic over the program type and the compiler (tests drive it with a fake).
  */
+import { ContextLostError } from "./gl-errors";
 
 export interface BuildSpec {
   readonly label: string;
@@ -31,17 +40,54 @@ export interface ProgramCompiler<P> {
   isComplete(program: P): boolean;
   /** Check it and set it up (throws when it failed to build); blocks while it is still building. */
   finalize(program: P): void;
+  /**
+   * Draw once with the program, set up (its samplers bound), and read the GL errors: throws when the draw raised
+   * one. Once per program, here, never per frame. (Optional: a compiler without one trusts the link.)
+   */
+  probe?(program: P, spec: BuildSpec): void;
+  /** Free a program that failed (it will never draw). */
+  discard?(program: P): void;
 }
 
-export type BuildState = "idle" | "queued" | "announced" | "building" | "ready";
+export type BuildState = "idle" | "queued" | "announced" | "building" | "ready" | "failed";
 
 /** How soon a queued build is wanted. */
 const NOW = 0;
 const PREWARM = 1;
 
+/** A build that failed, as `BuildOptions.onFail` hears it and the boot report lists it. */
+export interface BuildFailure {
+  readonly label: string;
+  /** Why: the compile or link log, or the GL error of its first draw. */
+  readonly error: string;
+  /** The game cannot draw a frame without it (or its alternative). */
+  readonly required: boolean;
+  /** This failure stops the game (required, and no alternative left). */
+  readonly fatal: boolean;
+}
+
+/**
+ * A program the game cannot draw a frame without failed to build, or to draw. Names the program and the backend
+ * (the GPU and driver it was built on).
+ */
+export class ProgramFailedError extends Error {
+  constructor(
+    readonly label: string,
+    readonly backend: string,
+    /** The compile or link log, or the GL error of its first draw. */
+    readonly detail: string,
+  ) {
+    super(`The shader program "${label}" failed on ${backend || "this graphics backend"}:\n${detail}`);
+    this.name = "ProgramFailedError";
+  }
+}
+
 export class ProgramBuild<P> {
   state: BuildState = "idle";
-  /** The program once handed to the driver (drawable only once `ready`). */
+  /**
+   * The program once handed to the driver. It draws only once `ready`: draw with `program` or `get()`, never with
+   * this (a failed build keeps it for its timings, freed).
+   */
   handle: P | null = null;
   /** Wanted by the first frame (the boot report's). */
   firstFrame = false;
@@ -51,8 +97,17 @@ export class ProgramBuild<P> {
   seq = 0;
   /** When it was picked to build next (announced or handed to the driver), performance.now() ms; −1 before. */
   startedAt = -1;
+  /** When it failed (performance.now() ms); −1 unless `failed`. */
+  failedAt = -1;
+  /** Why it failed ("" unless `failed`). */
+  error = "";
   /** Pumps left before an announced build is handed to the driver. */
   wait = 0;
+  /**
+   * A program that draws the same thing when this one cannot (a weather-free copy and its full program:
+   * render/weather-free.ts): a required build is fatal only once its alternative has failed too.
+   */
+  alternative: ProgramBuild<P> | null = null;
 
   constructor(
     private readonly owner: ProgramBuilds<P>,
@@ -60,6 +115,8 @@ export class ProgramBuild<P> {
     private readonly onReady: (program: P) => void,
     /** Pre-warmed in the background after the first frame (false: built only when first asked for). */
     readonly prewarm = true,
+    /** The game cannot draw a frame without it (or its alternative): its failure stops the game. */
+    readonly required = false,
   ) {}
 
   get label(): string {
@@ -70,18 +127,30 @@ export class ProgramBuild<P> {
     return this.state === "ready";
   }
 
-  /** The program if it is ready; else null, and it is wanted now (built before anything pre-warming): a miss. */
+  /** It failed to build or to draw and was given up: nothing waits for it, its feature is skipped. */
+  get failed(): boolean {
+    return this.state === "failed";
+  }
+
+  /** The program if it is ready, else null — without asking for it (`get` asks). */
+  get program(): P | null {
+    return this.state === "ready" ? this.handle : null;
+  }
+
+  /**
+   * The program if it is ready; else null, and it is wanted now (built before anything pre-warming): a miss. A failed
+   * build is null for good and no miss: a frame drawn without it is whole.
+   */
   get(): P | null {
     if (this.state === "ready") return this.handle;
+    if (this.state === "failed") return null;
     this.owner.misses++;
     this.owner.want(this);
     return null;
   }
 
-  /** @internal The build is done: hand the program over. */
-  settle(program: P): void {
-    this.handle = program;
-    this.state = "ready";
+  /** @internal The program is linked: set it up (its samplers), before its first draw. */
+  setup(program: P): void {
     this.onReady(program);
   }
 }
@@ -103,6 +172,10 @@ export interface BuildOptions {
   readonly announcePumps?: number;
   /** Called as a build is picked (the boot overlay refreshes). */
   readonly onPick?: (label: string) => void;
+  /** The GPU and driver the programs are built on: a `ProgramFailedError` names it. */
+  readonly backend?: string;
+  /** Called once as a build fails (the console's line). */
+  readonly onFail?: (failure: BuildFailure) => void;
 }
 
 export class ProgramBuilds<P> {
@@ -112,6 +185,8 @@ export class ProgramBuilds<P> {
   private seq = 0;
   /** The first frame has been drawn: what is wanted from now on is not the first frame's. */
   private booted = false;
+  /** The required build whose failure stops the game (the first), or null. */
+  private fatal: ProgramBuild<P> | null = null;
   /** Asks for a program not built yet (ProgramBuild.get), ever: a frame that adds none was drawn whole. */
   misses = 0;
 
@@ -121,15 +196,15 @@ export class ProgramBuilds<P> {
   ) {}
 
   /** Register a program (nothing is built until it is wanted or pre-warmed). */
-  add(spec: BuildSpec, onReady: (program: P) => void = () => {}, prewarm = true): ProgramBuild<P> {
-    const build = new ProgramBuild(this, spec, onReady, prewarm);
+  add(spec: BuildSpec, onReady: (program: P) => void = () => {}, prewarm = true, required = false): ProgramBuild<P> {
+    const build = new ProgramBuild(this, spec, onReady, prewarm, required);
     this.builds.push(build);
     return build;
   }
 
   /** Build `build` as soon as possible (before anything pre-warming). */
   want(build: ProgramBuild<P>): void {
-    if (build.state === "ready" || build.urgency === NOW && build.state !== "idle") return;
+    if (build.state === "ready" || build.state === "failed" || (build.urgency === NOW && build.state !== "idle")) return;
     if (!this.booted) build.firstFrame = true;
     if (build.state === "idle") this.enqueue(build, NOW);
     else {
@@ -144,7 +219,7 @@ export class ProgramBuilds<P> {
     for (const b of this.builds) if (b.state === "idle" && b.prewarm) this.enqueue(b, PREWARM);
   }
 
-  /** Every program, now (the shot harness: deterministic frames never wait for a build). */
+  /** Every program, now (the shot harness: deterministic frames never wait for a build; a backend whose builds block). */
   wantAll(): void {
     for (const b of this.builds) this.want(b);
   }
@@ -154,11 +229,20 @@ export class ProgramBuilds<P> {
     this.booted = true;
   }
 
-  /** Poll, set up and start builds (once a frame). Throws when a program failed to build. */
+  /**
+   * Poll, set up and start builds (once a frame). Throws a `ProgramFailedError` when a program the game cannot draw
+   * without has failed (now or before), and a `ContextLostError` when the context is gone.
+   */
   pump(): void {
+    this.advance();
+    const fatal = this.fatal;
+    if (fatal) throw new ProgramFailedError(fatal.label, this.options.backend ?? "", fatal.error);
+  }
+
+  private advance(): void {
     const { compiler, options } = this;
     if (!options.parallel) {
-      // Each build blocks: one a frame.
+      // Each build blocks: one a pump.
       const next = this.next();
       if (!next) return;
       this.startBuild(next);
@@ -197,16 +281,19 @@ export class ProgramBuilds<P> {
   /** Programs wanted now and not ready yet (queued or building). */
   get waiting(): number {
     let n = 0;
-    for (const b of this.builds) if (b.state !== "ready" && b.state !== "idle" && b.urgency === NOW) n++;
+    for (const b of this.builds) if (b.state !== "ready" && b.state !== "failed" && b.state !== "idle" && b.urgency === NOW) n++;
     return n;
   }
 
-  /** How far the builds have come: ready / every program asked for so far (and the one being built). */
+  /**
+   * How far the builds have come: done with (ready, or failed and given up) / every program asked for so far (and
+   * the one being built).
+   */
   progress(): { ready: number; wanted: number; total: number; building: string } {
     let ready = 0;
     let wanted = 0;
     for (const b of this.builds) {
-      if (b.state === "ready") ready++;
+      if (b.state === "ready" || b.state === "failed") ready++;
       if (b.state !== "idle") wanted++;
     }
     return { ready, wanted, total: this.builds.length, building: this.building[0]?.label ?? this.queue[0]?.label ?? "" };
@@ -215,6 +302,11 @@ export class ProgramBuilds<P> {
   /** Every registered build (the boot report reads their programs' timings). */
   all(): readonly ProgramBuild<P>[] {
     return this.builds;
+  }
+
+  /** The builds that failed, in registration order (the boot report's). */
+  failures(): BuildFailure[] {
+    return this.builds.filter((b) => b.state === "failed").map((b) => this.failureOf(b));
   }
 
   get idle(): boolean {
@@ -256,8 +348,34 @@ export class ProgramBuilds<P> {
     b.state = "building";
   }
 
+  /** The driver is done with it: check it, set it up, draw with it once — then it is ready, or it failed. */
   private finish(b: ProgramBuild<P>): void {
-    this.compiler.finalize(b.handle!);
-    b.settle(b.handle!);
+    const program = b.handle!;
+    try {
+      this.compiler.finalize(program);
+      b.setup(program);
+      this.compiler.probe?.(program, b.spec);
+    } catch (err) {
+      // A lost context fails every call: not this program's failure (the game stops on the loss itself).
+      if (err instanceof ContextLostError) throw err;
+      this.fail(b, err instanceof Error ? err.message : String(err));
+      return;
+    }
+    b.state = "ready";
+  }
+
+  private fail(b: ProgramBuild<P>, error: string): void {
+    b.state = "failed";
+    b.error = error;
+    b.failedAt = performance.now();
+    if (b.handle !== null) this.compiler.discard?.(b.handle);
+    const failure = this.failureOf(b);
+    if (failure.fatal) this.fatal ??= b;
+    this.options.onFail?.(failure);
+  }
+
+  private failureOf(b: ProgramBuild<P>): BuildFailure {
+    const fatal = b.required && (b.alternative === null || b.alternative.state === "failed");
+    return { label: b.label, error: b.error, required: b.required, fatal };
   }
 }
