@@ -10,11 +10,11 @@
  * the health, armour and life the views print (`vitals`: the HUD's, a name
  * tag's bar, the radar's blips).
  */
-import { CUE_INFO } from "../audio/cues";
-import { hearingRange } from "../audio/spatial";
-import { SENSES, silencedShot } from "../sim/bot-senses";
+import { silencedShot } from "../sim/bot-senses";
+import { statusMod } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
+import { hearsAt, SOUNDS } from "../sim/perception/hearing";
 import type { SimView } from "../sim/view";
 import { eyeHeight } from "../sim/stance";
 import { EYE_HEIGHT, type TeamId } from "../sim/types";
@@ -84,24 +84,25 @@ export const RAY_LIFE = 2.2;
 export const RAY_MAX = 96;
 export const PING_LIFE: Readonly<Record<PingKind, number>> = { shot: 1.3, blast: 1.8, step: 0.9, noise: 1.5 };
 /**
- * Loudness (linear gain, after the wall's muffle) below which a sound no
- * longer pings: about −24 dB, where the audio's shot is a distant thud.
+ * Loudness (linear gain) below which the audio's sound is no longer made out: about −24 dB, where its shot is a
+ * distant thud. The pings' reaches are where the audio falls to it in the open (a test holds them to it).
  */
 export const PING_HEARD = 0.06;
 /**
- * How far each kind of sound carries to the local ear (m): the audio's own
- * reach for that cue (CUE_INFO), heard through a wall down to PING_HEARD —
- * about 54 m for a shot, 84 m for a blast, 18 m for a running step.
+ * How far each kind of sound is made out by the local ear with nothing in the way (m): the hearing service's table
+ * (sim/perception/hearing.ts SOUNDS `audible`: about 90 m for a shot, 132 m for a blast, 20 m for a running step —
+ * where the audio still plays them). The service cuts it by the walls and shut doors between, the weather (a step)
+ * and the ear's deafness, as it does for every listener.
  */
 export const PING_REACH: Readonly<Record<PingKind, number>> = {
-  shot: hearingRange(CUE_INFO.shot.reach, PING_HEARD, true),
-  blast: hearingRange(CUE_INFO.explode.reach, PING_HEARD, true),
-  step: hearingRange(CUE_INFO.step.reach, PING_HEARD, true),
+  shot: SOUNDS.shot.audible,
+  blast: SOUNDS.blast.audible,
+  step: SOUNDS.step.audible,
   // A noise carries as far as it says (its event's reach): this is only how far beyond that the local ear still hears it.
   noise: 8,
 };
-/** A shot through a suppressor pings only as close as the bots hear it (sim/bot-senses.ts SENSES.hearSilenced). */
-export const PING_REACH_SILENCED = SENSES.hearSilenced;
+/** A shot through a suppressor pings only as close as the bots hear it (SOUNDS.silenced). */
+export const PING_REACH_SILENCED = SOUNDS.silenced.audible;
 /** One ping per source and kind at most this often (s): a carbine burst is one ring, not ten. */
 export const PING_GAP = 0.3;
 export const PING_MAX = 48;
@@ -320,14 +321,15 @@ export class UiEvents {
   /**
    * A sound the local player hears but cannot see becomes a ping: a shot or
    * a step when its soldier is out of sight (eye to eye), a blast when the
-   * eye cannot see its point (`z` above the floor) — within its kind's reach,
-   * or `reach` (a shot through a suppressor carries less far).
+   * eye cannot see its point (`z` above the floor) — when the local ear hears
+   * it (`heard`: its kind's reach, or `reach`: a shot through a suppressor
+   * carries less far).
    */
   private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind]): void {
     const l = this.listener;
     if (!l.soundPings || sourceId === l.localId) return;
     const ear = l.ear();
-    if (!ear || Math.hypot(x - ear.x, y - ear.y) > reach) return;
+    if (!ear || !this.heard(ear, x, y, reach, kind === "step")) return;
     if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined)) return;
     const key = `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
@@ -340,17 +342,27 @@ export class UiEvents {
   }
 
   /**
+   * Does the local ear hear a sound at (x, y) that carries `reach` m in the open? The hearing service's rule, as for
+   * every listener (sim/perception/hearing.ts): cut by the walls and shut doors between, by the local soldier's
+   * deafness, and — `masked`: a footstep — by rain and wind.
+   */
+  private heard(ear: { x: number; y: number }, x: number, y: number, reach: number, masked = false): boolean {
+    const me = this.sim.soldier(this.listener.localId);
+    return hearsAt(this.sim, ear.x, ear.y, { x, y, reach, masked }, me ? statusMod(me, "hearing") : 1) > 0;
+  }
+
+  /**
    * A noise (sim/noise.ts) becomes a ring that runs out to its reach — how far it carries, for whoever must not be
-   * heard: always the local player's own (seen or not: it is its noise to judge), anyone else's while the local ear is
-   * within its reach and a little more (PING_REACH.noise). One ring per source and place at a time (a door's unlock
-   * and its opening are one ring: the widest).
+   * heard: always the local player's own (seen or not: it is its noise to judge), anyone else's while the local ear
+   * hears it within its reach and a little more (PING_REACH.noise; `heard`). One ring per source and place at a time
+   * (a door's unlock and its opening are one ring: the widest).
    */
   private hearNoise(e: SimEventMap["noise"]): void {
     const l = this.listener;
     if (!l.soundPings) return;
     const ear = l.ear();
     if (!ear) return;
-    if (e.by !== l.localId && Math.hypot(e.x - ear.x, e.y - ear.y) > e.reach + PING_REACH.noise) return;
+    if (e.by !== l.localId && !this.heard(ear, e.x, e.y, e.reach + PING_REACH.noise)) return;
     const key = `${e.sourceId}:${e.source}:noise`;
     const last = this.lastNoise.get(key);
     if (last && this.clock - last.at < PING_GAP) {

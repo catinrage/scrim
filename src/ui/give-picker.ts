@@ -1,8 +1,9 @@
 /**
  * The sandbox panel's Give group (the roadmap's "give weapon" picker): every
  * item there is, by family — pistols, SMGs, rifles, shotguns, snipers, machine
- * guns, heavy weapons, melee, grenades, deployables, consumables, equipment —
- * each with its icon and name. A click puts a fresh one in the player's hands
+ * guns, heavy weapons, melee, grenades, deployables, consumables, equipment, and
+ * the Arcana (the unusual items, whatever their category) — each with its icon
+ * and name. A click puts a fresh one in the player's hands
  * (the `give` action: into its category, what was there tossed aside, as a
  * pickup would), and "Refill ammo" restocks everything carried (`refill`). The
  * list is built from ITEMS by tag and category, so every gun a family adds
@@ -24,9 +25,14 @@ export interface GiveFamilyDef {
   readonly label: string;
   readonly tags?: readonly string[];
   readonly category?: string;
+  /** A set that cuts across the others (Arcana): its tags claim an item before any other family's do. */
+  readonly over?: boolean;
 }
 
-/** The families, in the list's order: an item joins the first whose tag it carries, else the one of its category. */
+/**
+ * The families, in the list's order: an item joins the first whose tag it carries (an `over` family's before the
+ * rest), else the one of its category.
+ */
 export const GIVE_FAMILIES: readonly GiveFamilyDef[] = [
   { label: "Pistols", tags: ["pistol"] },
   { label: "SMGs", tags: ["smg"] },
@@ -40,6 +46,8 @@ export const GIVE_FAMILIES: readonly GiveFamilyDef[] = [
   { label: "Deployables", category: "deployable" },
   { label: "Consumables", category: "consumable" },
   { label: "Equipment", category: "equipment" },
+  // The unusual items (docs/plan/milestones/arcana.md), by the tag every one of them carries: sandbox only.
+  { label: "Arcana", tags: ["arcana"], over: true },
 ];
 
 /** What the rest fall under (an item no family claims). */
@@ -58,7 +66,8 @@ export interface GiveFamily {
 
 /** The family an item joins (GIVE_FAMILIES' label, or OTHER_FAMILY). */
 export function familyOf(def: ItemDef, families: readonly GiveFamilyDef[] = GIVE_FAMILIES): string {
-  const byTag = families.find((f) => f.tags?.some((t) => def.tags.includes(t)));
+  const carries = (f: GiveFamilyDef): boolean => f.tags?.some((t) => def.tags.includes(t)) ?? false;
+  const byTag = families.find((f) => f.over === true && carries(f)) ?? families.find(carries);
   if (byTag) return byTag.label;
   return families.find((f) => f.category === def.category)?.label ?? OTHER_FAMILY;
 }

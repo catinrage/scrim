@@ -40,6 +40,7 @@ import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
+import { gripAt } from "./areas/ground";
 import { heldRigid, isHeld } from "./damage/status";
 import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
@@ -560,7 +561,8 @@ export class Sim implements SimContext {
     s.aimZ = cmd.aimZ ?? null;
     // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
     stepStance(this, s, cmd);
-    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT, this.boxesNear(s));
+    // As far as the ground under it grips (sim/areas/ground.ts: an ice pool's fraction; 1 on a dry floor).
+    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT, this.boxesNear(s), gripAt(this, s.x, s.y));
     // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
     soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
@@ -599,7 +601,8 @@ export class Sim implements SimContext {
       s.vx = 0;
       s.vy = 0;
     } else stepStance(this, s, cmd, true);
-    moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT);
+    // Braking as far as the ground grips: stunned on ice, it slides on.
+    moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT, NO_BOXES, gripAt(this, s.x, s.y));
     carryItems(this, s, null, false);
   }
 
