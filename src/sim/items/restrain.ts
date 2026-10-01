@@ -17,7 +17,7 @@
 import * as smath from "../../core/smath";
 import { BUTTON } from "../command";
 import { ITEMS } from "../content";
-import type { SimContext, SimRead } from "../context";
+import { mayWrite, type SimContext, type SimRead } from "../context";
 import { applyStatus, holdStatus, statusAmount } from "../damage/status";
 import { lockCuffs } from "../heist/cuffs";
 import { announce } from "../heist/state";
@@ -63,7 +63,8 @@ function begin(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, ac
   if (s.busy || item.count <= 0) return false;
   const on = restrainTarget(ctx, s, action);
   if (!on) return false;
-  holdStatus(on, action.needs, action.time + GRIP);
+  // (A prediction's hands start their work; the hold on the other is the server's to give: sim/predict.ts.)
+  if (mayWrite(ctx, on.id)) holdStatus(on, action.needs, action.time + GRIP);
   startChannel(ctx, s, "restrain", item, action.time, button, action.breaks);
   announce(ctx, "cuffing", { by: s.id, target: on.id, x: on.x, y: on.y, note: def.id });
   return true;

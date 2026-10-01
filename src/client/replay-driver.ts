@@ -75,6 +75,8 @@ export class ReplayDriver implements SimDriver {
       const inputs = this.playback.next();
       if (!inputs) break;
       this.sim.step(inputs.commands, inputs.actions);
+      // What was done after the last step (a rule changed while it stood paused) comes with it: the end is the recorded one.
+      if (this.playback.done) for (const action of this.playback.trailing()) this.sim.dispatch(action);
       this.check();
     }
     return made;

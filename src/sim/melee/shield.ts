@@ -18,7 +18,7 @@
  *   `maxSpeed`): 80 % behind it in front, 95 % with it aside.
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import { mayWrite, type SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { unstow, type ItemInstance } from "../items/inventory";
 import type { ItemDef } from "../items/types";
@@ -42,6 +42,8 @@ interface Blow {
  * `block` event says so, and at 0 it shatters and is gone from its bearer.
  */
 function plateTakes(ctx: SimContext, bearer: Soldier, it: ItemInstance, damage: number, blow: Blow, x: number, y: number, z: number, nx: number, ny: number): void {
+  // A prediction's round wears nobody's plate down (sim/predict.ts): the server says what it took.
+  if (!mayWrite(ctx, bearer.id)) return;
   const took = Math.max(0, Math.round(damage));
   const hp = plateOf(it).hp;
   if (hp !== undefined) it.mag = Math.max(0, it.mag - took);

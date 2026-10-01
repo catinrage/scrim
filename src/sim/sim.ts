@@ -42,6 +42,7 @@ import { hashValue } from "./hash";
 import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepStatuses } from "./damage/status-phase";
 import { createHooks, type SimHooks } from "./hooks";
+import { kindOf } from "./world/kinds";
 import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
@@ -228,13 +229,16 @@ export class Sim implements SimContext {
    * Go on from `snapshot` (one of this map, of this build): the state is replaced in place — the object stays — and
    * everything derived from it is built again (the map's tiles, the world's indices). The sim keeps its own copy,
    * unless it is told the snapshot is its to keep (`adopt`: a replica loading a state nobody else holds). Nothing is
-   * emitted and the per-step log is emptied: what happened before is the snapshot's maker's to tell.
+   * emitted and the per-step log is emptied: what happened before is the snapshot's maker's to tell. The action log
+   * stays this sim's own history (a sim that is being recorded is not loaded into: sim/replay.ts).
    */
   loadState(snapshot: SimSnapshot, adopt = false): void {
     if (this.hold > 0 || this.delivering) throw new Error("Sim.loadState while a tick or an action is under way, or from a listener");
     if (snapshot.version !== SNAPSHOT_VERSION) throw new Error(`Sim.loadState: a snapshot of format ${snapshot.version}, not ${SNAPSHOT_VERSION}`);
     const map = this.map.data.def.id;
     if (snapshot.map !== map) throw new Error(`Sim.loadState: a snapshot of map "${snapshot.map}" does not load onto "${map}"`);
+    // (An entity of a kind this build does not have: refused before anything is replaced.)
+    for (const e of snapshot.state.entities) kindOf(e);
     const state = adopt ? snapshot.state : clonePlain(snapshot.state);
     const live = this.state as unknown as Record<string, unknown>;
     const retile = !samePlain(this.state.tiles, state.tiles);
