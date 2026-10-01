@@ -21,3 +21,28 @@ export function seenByEye(ctx: ClientContext, owner: number, team: number, x: nu
   if (!me || friendly(ctx.sim.state, me, side)) return true;
   return vis.canSee(x, y, z);
 }
+
+/** A hull is judged this share of its height up, at its middle and at each corner of its box. */
+const HULL_SEEN = 0.6;
+const CORNERS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/**
+ * Is a hull of soldier `owner` and `team` — a box `hull` at (x, y) heading `angle` — drawn for the local player? While
+ * the eye sees its middle or any corner of it (a friend's and nobody's always). What a vehicle shows of itself asks
+ * this one rule: its model (renderers/vehicle.ts) and its heat in the thermal view (systems/thermal.ts).
+ */
+export function hullSeenByEye(ctx: ClientContext, owner: number, team: number, x: number, y: number, angle: number, hull: { readonly length: number; readonly width: number; readonly height: number }): boolean {
+  const z = hull.height * HULL_SEEN;
+  if (seenByEye(ctx, owner, team, x, y, z)) return true;
+  const c = Math.cos(angle);
+  const n = Math.sin(angle);
+  const hl = hull.length / 2;
+  const hw = hull.width / 2;
+  for (const [u, v] of CORNERS) if (ctx.visibility.canSee(x + c * u * hl - n * v * hw, y + n * u * hl + c * v * hw, z)) return true;
+  return false;
+}
