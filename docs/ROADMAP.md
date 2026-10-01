@@ -1,5 +1,8 @@
 # Scrim — roadmap after the sandbox
 
+> **Superseded on 2026-10-01** by [the plan](plan/README.md), from Phase 9 onward. Kept as the record of what was built
+> and of the decisions taken on the way.
+
 The sandbox (PLAN.md M0–M6) is done. This file is the plan for what comes next: the decisions taken with the user, the
 architecture every new feature builds on, and the task queue. Keep it current: tick tasks off, add new ones at the end
 of their phase.

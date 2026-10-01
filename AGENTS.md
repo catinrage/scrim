@@ -1,0 +1,49 @@
+# Scrim — start here (every agent)
+
+Scrim (formerly Echo Strike) is a top-down 2.5D tactical game and the base for more games: Bun + TypeScript,
+hand-written WebGL2 and WebAudio, no engine or framework. The Windows desktop app (Electron on Vulkan) is the primary
+client; the browser build is best effort.
+
+1. **Read [docs/plan/README.md](docs/plan/README.md)**: what we are building, the decisions, the order of work, and the
+   rules for every agent (§5). Then the milestone file you were given. Nothing else is required reading.
+2. `docs/plan/repo-map.md` maps the code. Contracts are in `docs/ARCHITECTURE.md` (large: search it, don't read it
+   whole). `PLAN.md` and `docs/ROADMAP.md` are history.
+
+## Commands
+
+```bash
+bun install
+bun run dev            # the game; port 4433 on the owner's machine (PORT in .env), 3000 without it
+bun run test           # the whole suite, 8 workers (about 5 s)
+bun test <file>        # one file
+bunx tsc --noEmit      # types (TypeScript 7)
+bun run build          # production bundle in dist/
+bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
+bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
+```
+
+## The rules, in short (full text: docs/plan/README.md §5)
+
+- Work in your own worktree on a `track/<name>` branch; never touch the main checkout or other agents' branches.
+- A merge loop lands `track/*` branches on `main` when the type check and the full suite pass. Merge `main` into your
+  branch before you finish.
+- Checks are cheap: your own tests and `tsc`; at most 2–3 screenshots; no perf runs unless that is the task.
+- Golden master: re-record only in its own commit, with the reason.
+- The sim is pure and deterministic: no `Math.random`, `Date`, `performance.now`; `state.ts`, `events.ts`, `command.ts`
+  are append-only.
+- A new thing is a definition in a registry plus its look, never a special case by id.
+- Never lower the visual quality. Small modules (200–400 lines). No `console.log` in game code.
+- Report in 10 lines or fewer.
+
+## Bun, not Node
+
+`bun <file>`, `bun test`, `bun build`, `bun install`, `bun run <script>`, `bunx <package>`. `Bun.serve()` serves HTTP
+and WebSockets (no express, no `ws`); `Bun.file` instead of `node:fs` reads and writes; Bun loads `.env` itself. API
+docs: `node_modules/bun-types/docs/**.mdx`.
+
+## The look
+
+Scrim is drawn like its sister project Sonic Sense (`../sonic-sense` on the owner's machine, optional reading): an
+overhead perspective camera, walls ray-cast through a tile height field, procedural materials, SDF-drawn characters,
+particles, bloom/ACES/grain/shock post-processing. New visuals follow what is already in `src/render/` and
+`src/client/looks/`, and are checked with a screenshot.

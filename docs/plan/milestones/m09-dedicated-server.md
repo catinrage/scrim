@@ -1,0 +1,23 @@
+# M9 — Dedicated server and hosting *(size L; after M8)*
+
+> Part of the [Scrim plan](../README.md). Below the line: the text of the platform plan of 2026-10-01, an audit of commit
+> `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
+> have moved: search for the symbol.
+
+**Lead's notes (2026-10-01).** Pending the network spike: see the notes in [M7](m07-client-server.md).
+
+---
+
+- [ ] **M9.1** `server/main.ts`: headless (no DOM or WebGL); loads packages; config file (name, port, password, max players, packages, map rotation, mode options, cvars).
+- [ ] **M9.2** RCON and admin console: kick, ban, change map, cvars, pause; logs and metrics (tick time, players, bandwidth).
+- [ ] **M9.3** Chat and team chat; vote kick and vote map; reserved slots (optional).
+- [ ] **M9.4** Server browser: direct connect URL; LAN discovery (optional); a simple master list service (optional).
+- [ ] **M9.5** A Docker image, `bunx`-able entry, and a "Host your own server" guide.
+- [ ] **M9.6** Hardening (track S):
+  - rate limits and message size limits
+  - validation everywhere (`sanitizeCommand` exists; extend it to actions)
+  - origin checks for browser clients
+  - no debug API
+  - protocol fuzz tests
+
+**Acceptance:** an operator runs the server from the guide, and players connect from a browser by address, with password, rotation and admin commands working.
