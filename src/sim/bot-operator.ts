@@ -18,6 +18,7 @@
 import { angleDiff, type Vec2 } from "../core/math";
 import * as smath from "../core/smath";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
+import { leadOf } from "./bot-memory";
 import { visibleEnemy } from "./bot-senses";
 import { BUTTON, type Command } from "./command";
 import { AMMO, ITEMS, PROJECTILES } from "./content";
@@ -47,8 +48,9 @@ export const OPERATOR = {
   /** Rounds in a burst, and the pause between bursts (s). */
   burst: [5, 11] as readonly [number, number],
   pause: [0.3, 0.7] as readonly [number, number],
-  /** Flanked: an enemy it knows of this close (m), outside its arc. */
+  /** Flanked: an enemy it knows of this close (m), outside its arc — seen, or heard of within `heard` s. */
   flank: 16,
+  heard: 3,
   /** It gives up a gun with nothing to shoot at after this long (s), and leaves emplacements alone this long after (s). */
   idle: 25,
   cooldown: 30,
@@ -158,12 +160,16 @@ function gunnerTarget(ctx: SimContext, s: Soldier, e: CrewedEntity, def: Emplace
   return best;
 }
 
-/** Flanked: an enemy it knows of (sees, or heard of lately) close by, outside its gun's arc. */
+/**
+ * Flanked: an enemy it knows of close by, outside its gun's arc — one it sees, or what its memory leads to lately (a
+ * sound, or where it lost someone: sim/bot-memory.ts). It gets off the gun; it does not fire at a sound.
+ */
 function flanked(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: EmplacementDef, index: number): boolean {
   const seen = visibleEnemy(ctx, s);
   if (seen && smath.hypot(seen.x - s.x, seen.y - s.y) < OPERATOR.flank && !bears(e, def, index, seen.x, seen.y)) return true;
-  const heard = b.mode === "search" && b.lostTimer < 3;
-  return heard && smath.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y) < OPERATOR.flank && !bears(e, def, index, b.lastKnownX, b.lastKnownY);
+  const lead = b.mode === "search" ? leadOf(b.memory) : null;
+  if (!lead || ctx.state.time - lead.at >= OPERATOR.heard) return false;
+  return smath.hypot(lead.x - s.x, lead.y - s.y) < OPERATOR.flank && !bears(e, def, index, lead.x, lead.y);
 }
 
 /** A machine gun's gunner. */
@@ -189,8 +195,6 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
     b.burstLeft = 0;
     b.burstTimer = 0;
   }
-  b.lastKnownX = target.x;
-  b.lastKnownY = target.y;
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
   b.aimError = Math.max(d.aimErrorMin, b.aimError * smath.exp(-d.aimSettle * TICK_DT));

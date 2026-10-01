@@ -2,14 +2,16 @@
  * The world's queries under load (foundation P1.6): sim milliseconds and
  * bytes allocated per tick with 64 moving bodies.
  *
- *   bun tools/bench-world.ts [seconds=20]
+ *   bun tools/bench-world.ts [seconds=20] [bots=64]
  *
  * Two loads, each after a warm-up, the same commands every run:
  *  - `crowd`: 64 soldiers on Dust Valley's plaza walking where their scripts
  *    say (bumping into each other), firing now and then, and a grenade every
  *    second — the movement bodies, shot targets, blasts, grenade bodies and E;
  *  - `fight`: 32 v 32 bots with their AI on Dust Valley (their senses and
- *    paths cost the same with or without the hash).
+ *    paths cost the same with or without the hash) — or `bots` of them, half
+ *    a side (32: the plan's bot budget, 1 ms a tick on average), with the
+ *    worst tick beside the average.
  *
  * Allocations come from JavaScriptCore's own GC log (`BUN_JSC_logGC`): the
  * bench runs each load in a child process and adds up the bytes each
@@ -74,9 +76,9 @@ function crowd(): Load {
   };
 }
 
-function fight(): Load {
+function fight(bots: number): Load {
   const sim = new Sim(VALLEY, { seed: 12, rules: { botsAi: true, botsFire: true } });
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < bots / 2; i++) {
     sim.addSoldier({ name: `r${i}`, team: 0, isBot: true, primary: GUNS[i % 3]! });
     sim.addSoldier({ name: `t${i}`, team: 1, isBot: true, primary: GUNS[(i + 1) % 3]! });
   }
@@ -84,26 +86,31 @@ function fight(): Load {
 }
 
 /** Child: run one load, print the ms per tick, and mark the measured window for the parent's GC log. */
-function child(name: string, seconds: number): void {
-  const load = name === "crowd" ? crowd() : fight();
+function child(name: string, seconds: number, bots: number): void {
+  const load = name === "crowd" ? crowd() : fight(bots);
   const warm = 3 * TICK_RATE;
   const ticks = seconds * TICK_RATE;
   for (let t = 1; t <= warm; t++) load.sim.step(load.commands(t));
   fullGC();
   process.stderr.write(`${MARK_START}\n`);
+  let worst = 0;
   const t0 = performance.now();
-  for (let t = warm + 1; t <= warm + ticks; t++) load.sim.step(load.commands(t));
+  for (let t = warm + 1; t <= warm + ticks; t++) {
+    const before = performance.now();
+    load.sim.step(load.commands(t));
+    worst = Math.max(worst, performance.now() - before);
+  }
   const ms = performance.now() - t0;
   process.stderr.write(`${MARK_END}\n`);
   const entities = load.sim.state.entities.length;
   const alive = load.sim.state.soldiers.filter((s) => s.alive).length;
-  process.stdout.write(JSON.stringify({ ms: ms / ticks, ticks, entities, alive }) + "\n");
+  process.stdout.write(JSON.stringify({ ms: ms / ticks, worst, ticks, entities, alive }) + "\n");
 }
 
 /** Parent: each load in a child with the GC log on; bytes allocated in the window from the log. */
-function parent(seconds: number): void {
+function parent(seconds: number, bots: number): void {
   for (const name of ["crowd", "fight"]) {
-    const r = spawnSync("bun", [import.meta.path, "--child", name, String(seconds)], { env: { ...process.env, BUN_JSC_logGC: "1" }, encoding: "utf8", maxBuffer: 1 << 28 });
+    const r = spawnSync("bun", [import.meta.path, "--child", name, String(seconds), String(bots)], { env: { ...process.env, BUN_JSC_logGC: "1" }, encoding: "utf8", maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(`${name} failed: ${r.stderr.slice(-2000)}`);
     const log = r.stderr.split("\n");
     const from = log.indexOf(MARK_START);
@@ -116,11 +123,12 @@ function parent(seconds: number): void {
       bytes += Number(m[1]);
       gcs++;
     }
-    const out = JSON.parse(r.stdout.trim().split("\n").at(-1)!) as { ms: number; ticks: number; entities: number; alive: number };
-    console.log(`${name.padEnd(6)} ${out.ms.toFixed(3)} ms/tick  ${(bytes / out.ticks / 1024).toFixed(1)} KB/tick allocated (${gcs} collections)  ${out.ticks} ticks, ${out.entities} entities, ${out.alive} alive at the end`);
+    const out = JSON.parse(r.stdout.trim().split("\n").at(-1)!) as { ms: number; worst: number; ticks: number; entities: number; alive: number };
+    const what = name === "fight" ? `fight (${bots} bots)` : name;
+    console.log(`${what.padEnd(6)} ${out.ms.toFixed(3)} ms/tick, worst ${out.worst.toFixed(2)} ms  ${(bytes / out.ticks / 1024).toFixed(1)} KB/tick allocated (${gcs} collections)  ${out.ticks} ticks, ${out.entities} entities, ${out.alive} alive at the end`);
   }
 }
 
 const args = process.argv.slice(2);
-if (args[0] === "--child") child(args[1]!, Number(args[2] ?? 20));
-else parent(Number(args[0] ?? 20));
+if (args[0] === "--child") child(args[1]!, Number(args[2] ?? 20), Number(args[3] ?? 64));
+else parent(Number(args[0] ?? 20), Number(args[1] ?? 64));
