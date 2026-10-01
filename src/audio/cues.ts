@@ -321,6 +321,30 @@ function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: P
 
 const silent = (): void => {};
 
+/** How far outside a door's tile its sounds are placed (m). */
+const DOOR_FACE = 0.08;
+const doorAt = { x: 0, y: 0 };
+
+/**
+ * Where a door at tile centre (x, y) sounds for whoever worked it (`by`: where they stand; null: gone): just outside
+ * its tile on their side — at them, if they stand nearer than that (in the open doorway) —, at its centre with nobody.
+ */
+function doorSide(x: number, y: number, by: Point | null): Point {
+  doorAt.x = x;
+  doorAt.y = y;
+  if (!by) return doorAt;
+  const dx = by.x - x;
+  const dy = by.y - y;
+  const d = Math.hypot(dx, dy);
+  const reach = Math.max(Math.abs(dx), Math.abs(dy));
+  if (d < 1e-6) return doorAt;
+  // Along the way to them, as far as the tile's edge and a little more (the tile is a square: its edge is nearest straight on).
+  const out = Math.min(1, (0.5 + DOOR_FACE) / reach);
+  doorAt.x = x + dx * out;
+  doorAt.y = y + dy * out;
+  return doorAt;
+}
+
 /** What a drone does that is heard (audio/synth-drone.ts). */
 const DRONE_SOUNDS: ReadonlySet<string> = new Set(["launch", "drop", "empty", "down", "crash", "land", "dock"]);
 
@@ -737,10 +761,12 @@ const HANDLERS: Handlers = {
     if (look) out.push(cue("switch", e.x, e.y, { z: e.z, variant: look.sound, amount: e.on ? 1 : 0, local: e.soldierId === w.localId }));
   },
   // appended (Heist's world pieces: sim/doors/) — what a door does, in what it is made of; louder thrown open or slammed.
+  // It sounds on the side of whoever worked it: a shut door's own tile is wall, and would muffle its own latch.
   door(e, w, out) {
     const look = DOOR_LOOKS.find(e.def);
     if (!look) return;
-    out.push(cue("door", e.x, e.y, { z: 1, variant: e.what, surface: look.sound === "steel" ? "metal" : "wood", amount: e.loud ? 1 : 0, gain: e.loud ? 1.6 : 1, local: e.soldierId === w.localId }));
+    const at = doorSide(e.x, e.y, w.soldierAt(e.soldierId));
+    out.push(cue("door", at.x, at.y, { z: 1, variant: e.what, surface: look.sound === "steel" ? "metal" : "wood", amount: e.loud ? 1 : 0, gain: e.loud ? 1.6 : 1, local: e.soldierId === w.localId }));
   },
 };
 

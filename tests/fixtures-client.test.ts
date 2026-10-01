@@ -571,12 +571,34 @@ describe("their sounds", () => {
   test("a door sounds as what it does, in what it is made of; louder thrown open; the player's own is its own voice", () => {
     const open = cues({ type: "door", entityId: 9, def: "wooden-door", soldierId: 1, what: "open", loud: false, x: 4.5, y: 6.5 });
     expect(open).toHaveLength(1);
-    expect(open[0]).toMatchObject({ name: "door", variant: "open", surface: "wood", amount: 0, gain: 1, local: true, x: 4.5, y: 6.5 });
+    expect(open[0]).toMatchObject({ name: "door", variant: "open", surface: "wood", amount: 0, gain: 1, local: true });
     const slam = cues({ type: "door", entityId: 9, def: "steel-door", soldierId: 2, what: "shut", loud: true, x: 4.5, y: 6.5 })[0]!;
     expect(slam).toMatchObject({ variant: "shut", surface: "metal", amount: 1, local: false });
     expect(slam.gain).toBeGreaterThan(1);
     for (const what of ["close", "unlock", "locked", "blocked"]) expect(cues({ type: "door", entityId: 9, def: "wooden-door", soldierId: 2, what, loud: false, x: 1, y: 1 })[0]).toMatchObject({ name: "door", variant: what });
     expect(STEEL_DOOR.wall).toBe("metal");
+  });
+
+  test("a door sounds on the side of whoever worked it, just outside its tile: its own (solid) tile never muffles it", () => {
+    const at = (bx: number, by: number): { x: number; y: number } => {
+      const w: CueWorld = { ...world, soldierAt: () => ({ x: bx, y: by }) };
+      const out: Cue[] = [];
+      cuesFor({ type: "door", entityId: 9, def: "steel-door", soldierId: 2, what: "shut", loud: false, x: 4.5, y: 6.5 }, w, out);
+      return { x: out[0]!.x, y: out[0]!.y };
+    };
+    // Straight in front, a metre off: at the face, a little outside the tile.
+    const front = at(4.5, 8.0);
+    expect(front.x).toBeCloseTo(4.5, 9);
+    expect(front.y).toBeGreaterThan(7.0);
+    expect(front.y).toBeLessThan(7.2);
+    // From a corner: still outside the tile's square.
+    const corner = at(5.6, 7.6);
+    expect(Math.max(Math.abs(corner.x - 4.5), Math.abs(corner.y - 6.5))).toBeGreaterThan(0.5);
+    // Standing in the open doorway: where they stand. Nobody: its centre.
+    expect(at(4.6, 6.7)).toEqual({ x: 4.6, y: 6.7 });
+    const nobody: Cue[] = [];
+    cuesFor({ type: "door", entityId: 9, def: "steel-door", soldierId: -1, what: "shut", loud: false, x: 4.5, y: 6.5 }, { ...world, soldierAt: () => null }, nobody);
+    expect([nobody[0]!.x, nobody[0]!.y]).toEqual([4.5, 6.5]);
   });
 
   test("a switch clicks, a fuse box clacks; a noise maker rattles where it lies, another noise is its maker's own event", () => {
