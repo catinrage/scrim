@@ -1,0 +1,38 @@
+/**
+ * The buildings' looks (docs/plan/milestones/buildings.md), batch by batch as the definitions are
+ * (sim/content/buildings/): a batch is one file here that says what it adds to the presentation registries (a
+ * `BuildingLooksBatch`) — the looks and icons of the items it brings, its models, and how each of its buildings is
+ * drawn (a `BuildingLook`, by the building's id) — and one line in BUILDING_LOOK_BATCHES; the registries' own files
+ * append the lot (looks/index.ts, models.ts). A batch too long for one file keeps its models in files beside it; only
+ * its own file is listed here.
+ *
+ * The model atlas holds its 64 materials: a building is built from the ones there are (canvas and cloth, wood and
+ * birch, the paints, steel and gunmetal, the glowing ones).
+ *
+ * APPEND ONLY: a new batch at the end of BUILDING_LOOK_BATCHES, a new look at the end of its batch's lists.
+ */
+import type { ModelDef } from "../model-types";
+import type { IconDef, ItemLook } from "../types";
+import { BASE_LOOKS } from "./base";
+
+/** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
+export interface BuildingLooksBatch {
+  /** The batch's name, as its definitions' (sim/content/buildings/). */
+  readonly id: string;
+  /** Icons in the kill feed's 64 × 20 frame: its items', and its buildings' (by the building's id: the build menu's). */
+  readonly icons?: readonly IconDef[];
+  /** Its items' looks (the kit's). */
+  readonly looks?: readonly ItemLook[];
+  readonly models?: readonly ModelDef[];
+}
+
+/** The batches, in the order they are registered: one line each. */
+export const BUILDING_LOOK_BATCHES: readonly BuildingLooksBatch[] = [
+  BASE_LOOKS, // batch 1: the builder's kit; the Floodlight Tower, the Supply Depot, the Med Tent
+];
+
+const all = <T>(pick: (b: BuildingLooksBatch) => readonly T[] | undefined): readonly T[] => BUILDING_LOOK_BATCHES.flatMap((b) => pick(b) ?? []);
+
+export const BUILDING_ICONS: readonly IconDef[] = all((b) => b.icons);
+export const BUILDING_ITEM_LOOKS: readonly ItemLook[] = all((b) => b.looks);
+export const BUILDING_MODELS: readonly ModelDef[] = all((b) => b.models);

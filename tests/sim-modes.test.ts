@@ -62,7 +62,7 @@ const toy = (sim: Sim): ToyState => sim.state.mode.state as ToyState;
 const kill = (sim: Sim, id: number, by = -1) => applyDamage(sim, id, blow({ damage: 500, attackerId: by }));
 
 describe("the Sandbox: today's rules behind the interface", () => {
-  test("is the default mode: its id, an empty state, the sandbox's teams and relations, the default rules", () => {
+  test("is the default mode: its id, an empty state, the sandbox's teams and relations, the default rules — and building allowed", () => {
     const sim = rangeSim();
     expect(DEFAULT_MODE).toBe("sandbox");
     expect(sim.state.mode).toEqual({ id: "sandbox", state: {} });
@@ -70,7 +70,7 @@ describe("the Sandbox: today's rules behind the interface", () => {
     expect(sim.state.relations).toEqual(versus(2));
     expect(createState(1).mode).toEqual({ id: "sandbox", state: {} });
     expect(modeOf(sim)).toBe(SANDBOX);
-    expect(new Sim(RANGE).rules).toEqual(DEFAULT_RULES);
+    expect(new Sim(RANGE).rules).toEqual({ ...DEFAULT_RULES, building: true });
   });
 
   test("naming it changes nothing: the same state, tick for tick, through a fight and a reset", () => {

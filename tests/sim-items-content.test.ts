@@ -20,6 +20,7 @@ import { CRYO_ITEMS } from "../src/sim/content/cryo";
 import { HEIST_ITEMS } from "../src/sim/content/heist";
 import { NOISE_ITEMS } from "../src/sim/content/noise";
 import { ARCANA_ITEMS } from "../src/sim/content/arcana";
+import { BUILDING_ITEMS } from "../src/sim/content/buildings";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
@@ -60,6 +61,8 @@ describe("the content registries", () => {
       ...NOISE_ITEMS.map((d) => d.id),
       // Arcana's, batch by batch (content/arcana/: whatever is registered).
       ...ARCANA_ITEMS.map((d) => d.id),
+      // The buildings' (content/buildings/: the builder's kit).
+      ...BUILDING_ITEMS.map((d) => d.id),
     ]);
   });
 

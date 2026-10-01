@@ -517,6 +517,11 @@ const HANDLERS: Handlers = {
   // appended (jumps, sim/warp.ts) — as the item that made the jump sounds (audio/cues-jumps.ts).
   warp: warpCues,
   warpFail: warpFailCues,
+  // appended (Buildings: sim/build/) — a site laid, a building standing, switched, struck, wrecked; a plan refused.
+  building: silent,
+  buildingHit: silent,
+  buildingWrecked: silent,
+  buildRefused: silent,
 };
 
 /**

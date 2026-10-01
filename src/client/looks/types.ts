@@ -56,7 +56,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
  * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "build";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -751,7 +751,7 @@ export interface WireLook {
  * (`wrap`: it leaves the wrap on the arm, client/kit-worn.ts), a case opened low in front (`case`), a crate set down on
  * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`).
  */
-export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow";
+export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work";
 
 /** How a channel on an item is named on the channel bar, and how the hands work it. */
 export interface ChannelLook {

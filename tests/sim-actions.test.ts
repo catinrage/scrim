@@ -168,7 +168,8 @@ describe("setRules is checked and clamped", () => {
     sim.dispatch({ type: "setRules", rules: { respawnDelay: 1e12, friendlyFire: true, nope: 1 } as Partial<SimRules> });
     expect(sim.rules.respawnDelay).toBe(1e9);
     expect(sim.rules.friendlyFire).toBe(true);
-    expect(sim.rules).toEqual({ ...DEFAULT_RULES, ...OPTS.rules, respawnDelay: 1e9, friendlyFire: true });
+    // (The sandbox's own rule on top of the defaults: building is allowed there.)
+    expect(sim.rules).toEqual({ ...DEFAULT_RULES, building: true, ...OPTS.rules, respawnDelay: 1e9, friendlyFire: true });
   });
 });
 

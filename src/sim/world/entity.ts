@@ -122,8 +122,8 @@ export interface InteractDef<E extends Entity = Entity> {
    * fuse pulled — after which `done` happens. Null (or absent): E acts at once (`use`).
    */
   channel?(ctx: SimContext, s: Soldier, e: E): HoldDef | null;
-  /** A held E ran its time on it: what that does. */
-  done?(ctx: SimContext, s: Soldier, e: E): void;
+  /** A held E ran its time on it: what that does (`what`: which hold it was, its `HoldDef.what` — a kind with several). */
+  done?(ctx: SimContext, s: Soldier, e: E, what?: string): void;
 }
 
 /** A held E (sim/world/interact.ts `startHold`): what the soldier's hands are kept busy with, and for how long. */
@@ -205,6 +205,9 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * table: sim/soldier-step.ts `bodiesNear`). Absent (or null): nothing to walk round.
    */
   footprint?(e: E): { readonly x: number; readonly y: number; readonly r: number } | null;
+  // appended (Buildings: a bot shoots a building that shoots it, sim/bot-buildings.ts)
+  /** A bot one of these hurts holds it against it and shoots back (a building that fires). Absent: never. */
+  readonly foe?: boolean;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */
@@ -234,6 +237,12 @@ export interface BodyShape {
   // appended (the gadgets playtest)
   /** Rounds and beams pass it by (a land mine in the dirt): only blasts, blades and what flies meet it. */
   readonly roundsPass?: boolean;
+  // appended (Buildings: a tent's canvas on its poles, sim/build/)
+  /**
+   * A box bodies walk in under (sim/world/blockers.ts: no solid box — soldiers and hulls pass, a thrown grenade flies
+   * in); a blast and what flies fast (a rocket, a shell) still meet it. Absent: a box is solid.
+   */
+  readonly open?: boolean;
 }
 
 /** The header's fields: what `World.spawn` takes besides a kind's own. */

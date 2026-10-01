@@ -75,4 +75,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   restrain: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Arcana) A blade that is thrown and stabs with: in the hand it swings and strikes as a blade does.
   "thrown-blade": { muzzleSparks: 0, pellets: false, strike: "blade" },
+  // (Buildings) A builder's kit: a site laid and built with a wrench — nothing out of a muzzle, nobody struck.
+  build: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

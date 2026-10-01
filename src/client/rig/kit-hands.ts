@@ -12,9 +12,13 @@
  * - `face` (a gas mask): the gun dipped, the off hand bringing the mask up
  *   over the face and its straps back over the head (off: the other way);
  * - `brow` (night vision): the off hand up to the goggles at the brow, tipping
- *   them down over the eyes (off: up).
+ *   them down over the eyes (off: up);
+ * - `work` (a builder at a building: sim/build/labour.ts): down on one knee,
+ *   the left hand steadying the work, the right bringing the wrench down on
+ *   it, a blow every WORK_BLOW.every s for as long as the channel runs.
  *
- * Keyed on the channel's own fraction (0..1), so they fit any channel time.
+ * Keyed on the channel's own fraction (0..1), so they fit any channel time —
+ * but for `work`, whose blows keep their own beat however long it takes.
  */
 import type { ChannelHandsId } from "../looks";
 import { MAG_STATE } from "./body";
@@ -115,6 +119,32 @@ const MASK_ON = [onBody(0.2, -0.05, 1.42), onBody(0.13, -0.02, 1.53), onBody(0.0
 /** Night vision: the hand up to the goggles at the brow, then tipping them down (off: up). */
 const BROW_DOWN = [onBody(0.15, -0.04, 1.71), onBody(0.17, -0.03, 1.62)];
 
+/**
+ * A builder's blows (the `work` hands): one every `every` s, landing `lands` of the way through each (the effects'
+ * dust and sparks and the hammering are timed by the same numbers: client/systems/buildings-work.ts), after `settle`
+ * s of going down on the knee.
+ */
+export const WORK_BLOW = { every: 0.52, lands: 0.5, settle: 0.28 } as const;
+const WORK_UP = onBody(0.36, 0.17, 1.02);
+const WORK_DOWN = onBody(0.56, 0.07, 0.5);
+const WORK_L_AT = onBody(0.46, -0.13, 0.56);
+/** One blow: the wrench raised, a little higher still, down hard, held on the work a moment, up again. */
+const WORK_R: HandKeys = [
+  [0, WORK_UP],
+  [0.3, onBody(0.3, 0.2, 1.1)],
+  [WORK_BLOW.lands, WORK_DOWN],
+  [0.62, onBody(0.55, 0.07, 0.53)],
+  [1, WORK_UP],
+];
+const WORK_IN_R: HandKeys = [
+  [0, REST_R],
+  [1, WORK_UP],
+];
+const WORK_IN_L: HandKeys = [
+  [0, REST_L],
+  [1, WORK_L_AT],
+];
+
 const scratch: KitLayer = { gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, kneel: 0 };
 
 function dip(out: GunOffset, u: number): void {
@@ -163,6 +193,16 @@ export function kitLayer(a: KitAction, u: number, support: WPoint | null): KitLa
       out.left = keyHand(u, [[0, home], [0.32, path[0]!], [0.62, path[1]!], [1, home]]);
       out.right = null;
       dip(out.gun, u);
+      break;
+    }
+    case "work": {
+      // Down on the knee first, then blow after blow at their own beat.
+      const t = u * a.dur;
+      const k = Math.min(1, t / WORK_BLOW.settle);
+      out.kneel = k;
+      const beat = ((t - WORK_BLOW.settle) / WORK_BLOW.every) % 1;
+      out.left = keyHand(k, WORK_IN_L);
+      out.right = k < 1 ? keyHand(k, WORK_IN_R) : keyHand(beat, WORK_R);
       break;
     }
   }
