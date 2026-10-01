@@ -60,7 +60,7 @@ ${FIRE_RAMP}
 // Opacity of flame and of soot per metre at full density: a tongue is solid, soot a veil.
 #define FLAME_SIGMA 12.0
 // How far into a tongue (in its field) its edge softens to solid.
-#define FLAME_EDGE 0.08
+#define FLAME_EDGE 0.11
 #define SOOT_SIGMA 1.5
 
 /** 3-D value noise: 2-D value noise in layers along z, blended (each layer shifted its own way). */
