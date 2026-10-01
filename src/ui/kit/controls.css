@@ -1,0 +1,425 @@
+/*
+ * The UI kit's controls (ui/kit/README.md): the list of large entries, the option row, the slab (a screen's one
+ * filled control), the text button. Each has four designed states — at rest, in focus (the pointer over it is the
+ * same thing: the focus follows the pointer), pressed, and unavailable — and a ring for the keyboard and the gamepad
+ * (`.kit[data-nav]`, ui/kit/nav.ts).
+ *
+ * Motion is transform and opacity only.
+ */
+
+/* ------------------------------------------------------------------ list */
+
+/* A list of entries in the display face. Its font size is the entries'; --k-at is the row in focus. */
+.k-list {
+  --k-row: 1.03em;
+  position: relative;
+  z-index: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The marker: one gold stroke, its ends cut like the logo's, that travels to the row in focus. */
+.k-list::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.16em;
+  width: 0.13em;
+  height: 0.7em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.13em, 100% 0, 100% calc(100% - 0.13em), 0 100%);
+  transform: translateY(calc(var(--k-at, 0) * var(--k-row)));
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+/* A wash of light behind the row in focus, travelling with the marker. */
+.k-list::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -0.1em;
+  width: 6.4em;
+  height: 1.24em;
+  background: radial-gradient(64% 60% at 24% 50%, var(--k-gold-wash), rgba(252, 193, 55, 0) 72%);
+  transform: translateY(calc(var(--k-at, 0) * var(--k-row)));
+  transition: transform var(--k-mid) var(--k-ease);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.k-list > li {
+  height: var(--k-row);
+}
+
+.k-entry {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  height: var(--k-row);
+  margin: 0;
+  padding: 0 0.3em 0 0.34em;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: var(--k-row);
+  letter-spacing: 0.012em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone);
+  opacity: 0.44;
+  outline: none;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+/* Its number, as a manual numbers its sections: small, at the cap line. */
+.k-entry-index {
+  flex: none;
+  width: 2.5em;
+  margin-top: 0.92em;
+  font-size: 0.19em;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: var(--k-bone-soft);
+  transition: color var(--k-fast) ease;
+}
+
+.k-entry-label {
+  position: relative;
+  padding: 0 0.08em;
+}
+
+.k-entry.is-focus {
+  opacity: 1;
+  color: var(--k-gold);
+  transform: translateX(0.1em);
+}
+
+.k-entry.is-focus .k-entry-index {
+  color: var(--k-gold);
+}
+
+.k-entry:active {
+  color: var(--k-gold-hot);
+  transform: translateX(0.1em) scale(0.985);
+  transition-duration: 60ms;
+}
+
+.k-entry:disabled {
+  opacity: 0.16;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------ option row */
+
+/* A value to step through: its label in small print, the value in the display face, an arrow either side. */
+.k-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 9.4em minmax(0, 1fr) 1.6em 1.6em;
+  align-items: center;
+  height: 2.34em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  cursor: pointer;
+  outline: none;
+}
+
+.k-option::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k-hair) * -1);
+  width: 100%;
+  height: var(--k-hair);
+  background: var(--k-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.k-option-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28em;
+}
+
+.k-option-note {
+  font-size: 0.82em;
+  letter-spacing: 0.22em;
+  color: var(--k-bone-dim);
+}
+
+.k-option-value {
+  overflow: hidden;
+  padding: 0 0.3em 0 0;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.62em;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+  opacity: 0.84;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease;
+}
+
+.k-option-value > span {
+  display: inline-block;
+}
+
+/* The arrows: an angular chevron, cut from a square. */
+.k-chev {
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  opacity: 0.3;
+  outline: none;
+  transition:
+    opacity var(--k-fast) ease,
+    transform var(--k-fast) var(--k-ease);
+}
+
+.k-chev::before {
+  content: "";
+  display: block;
+  width: 0.52em;
+  height: 0.9em;
+  margin: 0 auto;
+  background: var(--k-bone);
+  clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%);
+  transition: background-color var(--k-fast) ease;
+}
+
+.k-chev[data-dir="-1"]::before {
+  transform: scaleX(-1);
+}
+
+.k-option.is-focus::before {
+  transform: scaleX(1);
+}
+
+.k-option.is-focus .k-option-value {
+  opacity: 1;
+  color: var(--k-gold);
+}
+
+.k-option.is-focus .k-option-label {
+  color: var(--k-bone);
+}
+
+.k-option.is-focus .k-chev {
+  opacity: 0.9;
+}
+
+.k-option.is-focus .k-chev:hover::before {
+  background: var(--k-gold);
+}
+
+.k-chev:active {
+  transform: scale(0.84);
+}
+
+.k-chev[data-dir="1"]:active {
+  transform: translateX(0.12em) scale(0.84);
+}
+
+.k-chev[data-dir="-1"]:active {
+  transform: translateX(-0.12em) scale(0.84);
+}
+
+.k-option .k-chev:disabled,
+.k-option.is-focus .k-chev:disabled {
+  opacity: 0.08;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------------ slab */
+
+/* A screen's one filled control (Start): a slab with two corners cut, as the logo's strokes are. */
+.k-slab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  height: 1.52em;
+  margin: 0;
+  padding: 0 0.95em 0 0.62em;
+  border: 0;
+  background: var(--k-gold-wash);
+  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
+  cursor: pointer;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 2.3em;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+  outline: none;
+  transition:
+    background-color var(--k-fast) ease,
+    color var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+/* The chevron in front of its word. */
+.k-slab::before {
+  content: "";
+  width: 0.34em;
+  height: 0.56em;
+  background: currentColor;
+  clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%);
+}
+
+.k-slab.is-focus {
+  background: var(--k-gold);
+  color: var(--k-ink);
+  transform: translateX(0.12em);
+}
+
+.k-slab:active {
+  background: var(--k-gold-hot);
+  color: var(--k-ink);
+  transform: translateX(0.12em) translateY(0.03em) scale(0.985);
+  transition-duration: 60ms;
+}
+
+.k-slab:disabled {
+  background: rgba(235, 228, 211, 0.07);
+  color: var(--k-bone-dim);
+  cursor: default;
+}
+
+/* ----------------------------------------------------------- text button */
+
+/* A small control in print: "‹ Main". */
+.k-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  margin: 0;
+  padding: 0.5em 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--k-text);
+  font-size: 0.66em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+  outline: none;
+  transition: color var(--k-fast) ease;
+}
+
+.k-text::before {
+  content: "";
+  width: 0.52em;
+  height: 0.9em;
+  background: currentColor;
+  clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%);
+  transform: scaleX(-1);
+  transition: transform var(--k-fast) var(--k-ease);
+}
+
+.k-text:hover,
+.k-text:focus-visible {
+  color: var(--k-gold);
+}
+
+.k-text:hover::before,
+.k-text:focus-visible::before {
+  transform: scaleX(-1) translateX(0.3em);
+}
+
+.k-text:active {
+  color: var(--k-gold-hot);
+}
+
+.k-text:disabled {
+  color: var(--k-bone-faint);
+  cursor: default;
+}
+
+/* ------------------------------------------------------------ focus ring */
+
+/*
+ * The ring, for the keyboard and the gamepad: two gold corners round the control in focus, like a frame's crop
+ * marks. With the pointer, the control under it is lit and needs no ring.
+ */
+.k-entry-label::before,
+.k-entry-label::after,
+.k-option::after,
+.k-slab::after {
+  content: "";
+  position: absolute;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 0 solid var(--k-gold);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--k-fast) ease;
+}
+
+.k-entry-label::before,
+.k-entry-label::after {
+  width: 0.13em;
+  height: 0.13em;
+}
+
+.k-entry-label::before {
+  left: -0.04em;
+  top: 0.1em;
+  border-width: var(--k-hair) 0 0 var(--k-hair);
+}
+
+.k-entry-label::after {
+  right: -0.04em;
+  bottom: 0.08em;
+  border-width: 0 var(--k-hair) var(--k-hair) 0;
+}
+
+.k-option::after {
+  left: -0.75em;
+  top: 0.5em;
+  width: 0.45em;
+  height: 0.45em;
+  border-width: var(--k-hair) 0 0 var(--k-hair);
+}
+
+.kit:not([data-nav="pointer"]) .k-entry.is-focus .k-entry-label::before,
+.kit:not([data-nav="pointer"]) .k-entry.is-focus .k-entry-label::after,
+.kit:not([data-nav="pointer"]) .k-option.is-focus::after {
+  opacity: 1;
+}
+
+/* The slab is clipped to its shape, so its ring is drawn inside it: a hairline frame in ink. */
+.k-slab::after {
+  inset: 0.14em;
+  width: auto;
+  height: auto;
+  border: var(--k-hair) solid var(--k-ink);
+  clip-path: polygon(calc(var(--k-cut) * 0.72) 0, 100% 0, 100% calc(100% - var(--k-cut) * 0.72), calc(100% - var(--k-cut) * 0.72) 100%, 0 100%, 0 calc(var(--k-cut) * 0.72));
+}
+
+.kit:not([data-nav="pointer"]) .k-slab.is-focus::after {
+  opacity: 0.55;
+}
