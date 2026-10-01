@@ -57,6 +57,8 @@ import { DOOR_DEFS } from "./doors";
 import { HEIST_ITEMS, LOOT_DEFS, SAFE_DEFS } from "./heist";
 import type { LootDef, SafeDef } from "../heist/types";
 import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
+import type { GuardDef } from "../guards/types";
+import { GUARD_DEFS } from "./guards";
 import { ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 import type { BuildingDef } from "../build/types";
 import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES } from "./buildings";
@@ -182,6 +184,10 @@ STATUSES.add(...ARCANA_STATUSES);
 PROJECTILES.add(...ARCANA_PROJECTILES);
 AREAS.add(...ARCANA_AREAS);
 
+// appended (Heist: the guards' brain, content/guards.ts)
+/** How well a guard watches, searches and arrests, by bot difficulty (sim/guards/). */
+export const GUARDS = new Registry<GuardDef>("guard").add(...GUARD_DEFS);
+
 // appended (Buildings, content/buildings/): the builder's kit and what else a batch carries, the structures' armour,
 // and the buildings themselves
 AMMO.add(...BUILDING_AMMO);
@@ -192,7 +198,7 @@ PROFILES.add(...BUILDING_PROFILES);
 export const BUILDINGS = new Registry<BuildingDef>("building").add(...BUILDING_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, BUILDINGS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

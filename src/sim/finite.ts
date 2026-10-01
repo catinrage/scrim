@@ -10,7 +10,7 @@
  * it is given (sim/collision.ts `tileRange`). `assertFinite(state)` is the
  * net under all of that: a test's soak, and a server after each step (debug)
  * or each second, find the first number that got through and say where it is
- * — a fifth of a tick's cost for a 5 v 5 state.
+ * — a third of a tick's cost for a 5 v 5 state.
  */
 import type { SimState } from "./state";
 

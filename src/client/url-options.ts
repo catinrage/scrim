@@ -33,7 +33,9 @@
  *  - `?time=H` — the hour the match opens at (0..24, e.g. `19.5`; default 18,
  *    golden hour), and `?weather=clear|windy|mist|rain|storm|snow|blizzard` —
  *    its weather, with that weather's own wind, over the remembered one (the
- *    main menu's setup starts a match with them: ui/shell/setup.ts).
+ *    main menu's setup starts a match with them: ui/shell/setup.ts);
+ *  - `?record=1` — the match is recorded as it is played (sim/replay.ts): `__scrim.game.replay()` gives the replay so
+ *    far, to save as a file that `?replay=<file>` plays back (src/main.ts, client/replay-driver.ts).
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
@@ -85,5 +87,6 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const weather = (params.get("weather") ?? "").toLowerCase() as WeatherKind;
   // A preset brings its own wind, as picking it in the sandbox panel does.
   if (WEATHER_KINDS.includes(weather)) opts.settings = { ...opts.settings, weather, windStrength: PRESET_WIND[weather] };
+  if (params.get("record") === "1") opts.record = true;
   return opts;
 }

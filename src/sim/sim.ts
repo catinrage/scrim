@@ -270,14 +270,13 @@ export class Sim implements SimContext {
       return undefined;
     }
     this.hold++;
-    let result: ActionResult;
     try {
-      result = this.take(clean);
+      return this.take(clean) as ActionResult<A>;
     } finally {
       this.hold--;
+      // What it emitted goes out as it ends — also when it threw half way (a debug operation): those things happened.
+      this.deliver();
     }
-    this.deliver();
-    return result as ActionResult<A>;
   }
 
   /** Log a checked action for the tick to come, and apply it. */
