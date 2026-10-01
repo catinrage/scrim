@@ -26,8 +26,10 @@ import { launchProjectile } from "../src/sim/projectiles/launch";
 import { Sim } from "../src/sim/sim";
 import { headlessGame } from "./game-fixtures";
 import { PORTAL_YARD, PORTAL_YARD_DEF, ticks, yardPair } from "./portal-fixtures";
-import { ROCKET, RPG } from "./projectile-fixtures";
+import { ROCKET, RPG, useProjectileFixtures } from "./projectile-fixtures";
 import { arm, of, runTicks } from "./sim-fixtures";
+
+useProjectileFixtures();
 
 const N = -Math.PI / 2;
 

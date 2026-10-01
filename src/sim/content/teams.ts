@@ -45,10 +45,12 @@ export const TEAM_DEFS: readonly TeamDef[] = [
 export const SANDBOX_TEAMS: readonly string[] = ["raiders", "taskforce"];
 
 /**
- * A third team for the N-team proofs — the unit tests and the `teams-three`
- * shot scenario (`?teams=raiders,taskforce,test-militia`) — never in the
- * sandbox. Its `test-` id keeps it out of the content hash; the client
- * dresses it (client/looks/team-looks.ts), so it draws in its own colour.
+ * A third team for the N-team proofs, never in the sandbox and not in TEAMS:
+ * a unit test registers it for itself (tests/test-defs.ts), and a page opened
+ * with `?testdefs` does (client/url-options.ts: the `teams-three` shot
+ * scenario, `?testdefs=1&teams=raiders,taskforce,test-militia`). Its `test-`
+ * id keeps it out of the content hash; the client dresses it
+ * (client/looks/team-looks.ts), so it draws in its own colour.
  */
 export const TEST_TEAM_DEFS: readonly TeamDef[] = [
   {

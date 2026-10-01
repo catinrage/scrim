@@ -13,7 +13,9 @@
  * relations who is a friend (sim/teams/teams.ts).
  *
  * APPEND ONLY (the palette's rows follow this order). Looks under `test-` ids
- * dress the test-only teams: the N-team proofs' third team.
+ * dress the test-only teams: the N-team proofs' third team, whose definition
+ * is in TEAMS only for a test or a `?testdefs` page — its look stays here, as
+ * its kits are four of the soldier shader's palette rows.
  */
 import { Registry } from "../../sim/registry";
 import type { TeamsView } from "../../sim/teams/teams";

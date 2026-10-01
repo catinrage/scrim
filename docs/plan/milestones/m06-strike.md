@@ -4,11 +4,11 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** A first version exists on the branch `codex/dust2-defusal`, built by another agent on
-today's code: rounds, economy, buy menu, C4, objective bots, two maps (see `docs/dust2-defusal.md` on that branch). Its
-handoff says not to merge before the owner has played it. After the owner's go: merge `main` into it (the rename),
-review it against the sim contracts, land it, then extract the shared parts (rounds, economy, objectives) as the first
-kits.
+**Lead's notes (2026-10-01).** Later, after Heist. A first test of it by another agent (`codex/dust2-defusal`) was
+discarded by the owner the same day ("it was just a test"); nothing of it is in the tree. Strike will be built on
+today's code when its turn comes, as the competitive game for networked play; rounds, economy and objectives are then
+extracted from it as kits (D17). Decided by the owner: competitive Strike has no sandbox tools; they exist only in
+practice mode (D22, M6.8).
 
 ---
 

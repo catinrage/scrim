@@ -21,7 +21,7 @@ import { angleDiff, wrapAngle } from "../../core/math";
 import { DRONES } from "../content";
 import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
-import { COVERED_ROOF_HEIGHT } from "../map-types";
+import { groundUnder } from "../roofs";
 import { TICK_DT } from "../types";
 import { backInKit, bringDown, droneEvent, flying, LEG, pilotOf } from "./drone";
 import { dropStep } from "./drop";
@@ -176,11 +176,13 @@ function fall(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   e.vy *= 1 - 0.5 * TICK_DT;
   e.x = clampTo(e.x + e.vx * TICK_DT, EDGE, ctx.map.w - EDGE);
   e.y = clampTo(e.y + e.vy * TICK_DT, EDGE, ctx.map.h - EDGE);
+  // What it comes down on (sim/roofs.ts): a block's top, the floor — or a roof it was over as the tick began. Its
+  // height before this tick's fall: a tick's fall can carry it through the roof's plane, and it must not fall through.
+  const floor = groundUnder(ctx.map, Math.floor(e.x), Math.floor(e.y), e.z) + LEG * 0.5;
   e.z += e.vz * TICK_DT;
   e.angle = wrapAngle(e.angle + e.spin * TICK_DT);
   e.ax = 0;
   e.ay = 0;
-  const floor = groundUnder(ctx.map, e.x, e.y, e.z) + LEG * 0.5;
   if (e.z > floor) return;
   e.z = floor;
   e.vx = 0;
@@ -248,13 +250,3 @@ function turn(e: DroneEntity, def: DroneDef, want: number): void {
 }
 
 const clampTo = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
-
-/** What a falling drone comes down on at (x, y), falling from `z`: a block's top, a roof it is over, or the floor. */
-export function groundUnder(map: GameMap, x: number, y: number, z: number): number {
-  const tx = Math.floor(x);
-  const ty = Math.floor(y);
-  if (!map.inBounds(tx, ty)) return 0;
-  const top = map.heightAt(tx, ty);
-  if (map.isCovered(tx, ty) && z >= COVERED_ROOF_HEIGHT && top < COVERED_ROOF_HEIGHT) return COVERED_ROOF_HEIGHT;
-  return top;
-}

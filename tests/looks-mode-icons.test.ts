@@ -9,6 +9,7 @@ import { ITEMS } from "../src/sim/content";
 import { held } from "../src/sim/items/inventory";
 import { heldIcon, hudModel } from "../src/ui/format";
 import { addAt, arm, rangeSim } from "./sim-fixtures";
+import { shipped } from "./test-defs";
 
 /** How far right an icon's path reaches (its muzzle, in the 64 × 20 frame): its absolute coordinates' x. */
 function reach(path: string): number {
@@ -33,7 +34,7 @@ describe("an icon per mode", () => {
   });
 
   test("every mode's icon is in ICONS, and a mode without one shows the item's", () => {
-    for (const look of ITEM_LOOKS.all) {
+    for (const look of shipped(ITEM_LOOKS.all)) {
       for (const m of look.modes ?? []) if (m.icon) expect({ id: look.id, mode: m.mode, icon: ICONS.find(m.icon) !== undefined }).toEqual({ id: look.id, mode: m.mode, icon: true });
       const modes = ITEMS.find(look.id)?.modes ?? [];
       modes.forEach((mode, i) => {

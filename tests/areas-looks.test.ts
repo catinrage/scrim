@@ -23,6 +23,7 @@ import { endArea, startArea, type AreaEntity } from "../src/sim/areas/area";
 import { AREAS } from "../src/sim/content";
 import type { MapDef } from "../src/sim/map-types";
 import { harness, kinds } from "./effects-fixtures";
+import { shipped } from "./test-defs";
 
 /** Two corridors either side of a 2.2 m wall (y 4) with a doorway at x 10. */
 const CORRIDORS: MapDef = {
@@ -80,7 +81,7 @@ function drawnOf(view: FrameView["lit"], kind: number): { x: number; y: number; 
 
 describe("area looks", () => {
   test("every area has a look; the fire, gas and flare styles carry their numbers", () => {
-    for (const d of AREAS.all) expect({ id: d.id, look: AREA_LOOKS[d.id] !== undefined }).toEqual({ id: d.id, look: true });
+    for (const d of shipped(AREAS.all)) expect({ id: d.id, look: AREA_LOOKS[d.id] !== undefined }).toEqual({ id: d.id, look: true });
     expect(areaLookOf("fire").fire).toBeDefined();
     expect(areaLookOf("gas").gas).toBeDefined();
     expect(areaLookOf("flare").flare).toBeDefined();

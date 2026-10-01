@@ -19,6 +19,7 @@ import { Sim } from "../src/sim/sim";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, setBelt, slotItem, SLOT } from "./sim-fixtures";
 import { LANE, LANES, LANES_MAP } from "./sim-yards";
+import { withTestDefs } from "./test-defs";
 
 /** A dead-straight rifle: every round goes exactly where it is aimed. */
 const RIFLE: ItemDef = {
@@ -40,7 +41,7 @@ const RIFLE: ItemDef = {
     tracerEvery: 1,
   },
 };
-if (!ITEMS.has(RIFLE.id)) ITEMS.add(RIFLE);
+withTestDefs(ITEMS, RIFLE);
 
 describe("sanitising the appended fields", () => {
   test("absent, they come out as none: no vertical aim, and item, equip and seat -1", () => {

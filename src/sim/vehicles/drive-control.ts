@@ -11,6 +11,14 @@ import type { VehicleEntity } from "./types";
 
 const clamp1 = (v: number): number => (v < -1 ? -1 : v > 1 ? 1 : v);
 
+/** Nobody at the wheel of `v` (its seat empty, or play frozen: sim/seats/control.ts `releaseSeat`): it asks for nothing, its handbrake on. */
+export function releaseDrive(v: VehicleEntity): void {
+  v.throttle = 0;
+  v.steerIn = 0;
+  v.handbrake = true;
+  v.horn = false;
+}
+
 /** Driver `s` at seat `_seat` of `e` asks for what its command says. */
 export function driveControl(e: CrewedEntity, s: Soldier, _seat: SeatDef, cmd: Command): void {
   const v = e as VehicleEntity;

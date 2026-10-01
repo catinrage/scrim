@@ -16,6 +16,9 @@
  *  - `?teams=a,b,c` — the teams in play, by index (TEAMS ids: default
  *    `raiders,taskforce`; the player is on the first); `?ffa` — everyone
  *    hostile, each team to itself too (a free-for-all);
+ *  - `?testdefs` — the shot harness: the test-only definitions join the
+ *    registries before the game is built (`registerTestDefs`: the N-team
+ *    proofs' third team, for `?teams=raiders,taskforce,test-militia`);
  *  - `?difficulty=easy|normal|hard|expert` — how well bots fight
  *    (BOT_DIFFICULTIES; default Normal; an unknown one is ignored);
  *  - `?solid=0|1` — soldiers pass through each other (0), or can't (1: the
@@ -27,7 +30,8 @@
  *    none) and `?minutes=M` (the time limit; 0: none) over its own.
  */
 import { mapById } from "../maps";
-import { BOT_DIFFICULTIES } from "../sim/content";
+import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
+import { TEST_TEAM_DEFS } from "../sim/content/teams";
 import { modes } from "../sim/teams/modes";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
 
@@ -36,6 +40,15 @@ function count(params: URLSearchParams, key: string): number | null {
   const raw = params.get(key);
   const n = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/**
+ * `?testdefs`: the test-only definitions join the registries — today the N-team proofs' third team (sim/content/teams.ts
+ * TEST_TEAM_DEFS). Only for the page that asks (the shot harness's `teams-three`): the game holds none otherwise. Call
+ * it once, before the game is built.
+ */
+export function registerTestDefs(params: URLSearchParams): void {
+  if (params.has("testdefs")) TEAMS.add(...TEST_TEAM_DEFS);
 }
 
 export function optionsFromQuery(params: URLSearchParams): GameOptions {

@@ -16,6 +16,7 @@ import type { ItemDef } from "../src/sim/items/types";
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
 import { addAt, cmd, hold, of, rangeSim, runTicks, slotItem, SLOT } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 const consumable = (id: string, name: string, stack: number, fire: ItemDef["fire"]): ItemDef => ({
   id,
@@ -33,7 +34,7 @@ const consumable = (id: string, name: string, stack: number, fire: ItemDef["fire
 const BANDAGE = consumable("test-consume-bandage", "Test bandage", 3, { kind: "consume", time: 2, heal: 10, healOver: 3, cleanse: ["bandage"], refill: false });
 const MEDKIT = consumable("test-consume-medkit", "Test medkit", 1, { kind: "consume", time: 3.5, heal: 50, healOver: 0, cleanse: ["medkit"], refill: false });
 const PACK = consumable("test-consume-pack", "Test ammo pack", 1, { kind: "consume", time: 1, heal: 0, healOver: 0, cleanse: [], refill: true });
-for (const d of [BANDAGE, MEDKIT, PACK]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, BANDAGE, MEDKIT, PACK);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const from = { source: "world", by: -1 };

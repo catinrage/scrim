@@ -21,7 +21,10 @@ import { scoreRows } from "../src/ui/scoreboard";
 import { headlessGame } from "./game-fixtures";
 import { addAt, RANGE, RANGE_DEF } from "./sim-fixtures";
 import { PHYS_DEF } from "./sim-yards";
+import { shipped, withTestDefs } from "./test-defs";
 
+// The third team is test-only: in TEAMS for this file alone (its look ships: four of the soldier palette's rows).
+withTestDefs(TEAMS, ...TEST_TEAM_DEFS);
 const THREE = ["raiders", "taskforce", "test-militia"] as const;
 const threeState = () => createState(1, undefined, { teams: teamStates(THREE), relations: versus(3) });
 
@@ -31,7 +34,7 @@ describe("the team looks (client/looks/team-looks.ts)", () => {
       const look = TEAM_LOOKS.get(def.id);
       expect({ id: def.id, kits: look.skins.length }).toEqual({ id: def.id, kits: def.skins });
     }
-    for (const look of TEAM_LOOKS.all) expect(TEAMS.find(look.id)).toBeDefined();
+    for (const look of shipped(TEAM_LOOKS.all)) expect({ look: look.id, team: TEAMS.has(look.id) }).toEqual({ look: look.id, team: true });
     // Their colours tell them apart: HUD, bodies and rings.
     const looks = TEAM_LOOKS.all;
     for (const key of ["css", "color", "ring"] as const) expect(new Set(looks.map((l) => JSON.stringify(l[key]))).size).toBe(looks.length);

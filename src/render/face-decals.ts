@@ -14,6 +14,7 @@
  */
 import { createTexture, Program, RenderTarget, type GL } from "./gl";
 import type { DecalStamp } from "./frame";
+import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
 import { FACE_ATLAS_H, FACE_ATLAS_W, FACE_SLOT_H, FACE_SLOT_W, slotOrigin } from "./face-layout";
 import { FaceSlots } from "./face-slots";
@@ -69,7 +70,8 @@ export class FaceDecals {
   readonly atlas: RenderTarget;
   private lookupTex: WebGLTexture;
   readonly slots = new FaceSlots();
-  private program: Program | null = null;
+  /** Optional: if it failed to build, the wall faces keep no marks. */
+  private readonly build: ProgramBuild<Program>;
   private readonly vao: WebGLVertexArrayObject;
   private readonly buffer: WebGLBuffer;
   private readonly packed = new Float32Array(MAX_FACE_STAMPS * FACE_STAMP_FLOATS);
@@ -85,7 +87,7 @@ export class FaceDecals {
     this.buffer = gl.createBuffer()!;
     this.vao = this.createVao();
     this.clearAtlas();
-    programs.request("faceDecals", FACE_STAMP_VS, FACE_STAMP_FS, (p) => (this.program = p));
+    this.build = programs.request("faceDecals", FACE_STAMP_VS, FACE_STAMP_FS, () => {});
   }
 
   /** The scene's lookup texture (a texel per tile). */
@@ -116,7 +118,8 @@ export class FaceDecals {
    */
   stamp(stamps: readonly DecalStamp[]): void {
     const { gl } = this;
-    if (!this.program || !stamps.some((s) => s.face)) return;
+    const program = this.build.program;
+    if (!program || !stamps.some((s) => s.face)) return;
     const slots = this.slots;
     // New marks take their slots first; a slot taken from another face is wiped before anything is drawn.
     const wipe: number[] = [];
@@ -127,7 +130,7 @@ export class FaceDecals {
     }
     this.atlas.bind();
     for (const slot of wipe) this.clearSlot(slot);
-    this.program.use();
+    program.use();
     gl.bindVertexArray(this.vao);
     gl.enable(gl.BLEND);
     const find = (s: DecalStamp) => slots.find(s.face!.tx, s.face!.ty, s.face!.side);
@@ -135,13 +138,13 @@ export class FaceDecals {
     if (dry > 0) {
       // rgb × the stamp's colour where the shape lies; alpha kept.
       gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE);
-      this.program.f("uDry", 1);
+      program.f("uDry", 1);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dry);
     }
     const marks = this.send(packFaceStamps(stamps, find, this.packed, false));
     if (marks > 0) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      this.program.f("uDry", 0);
+      program.f("uDry", 0);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, marks);
     }
     this.stamped += dry + marks;

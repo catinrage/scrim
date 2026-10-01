@@ -152,11 +152,12 @@ describe("covered roofs", () => {
     expect(top).toBeLessThanOrEqual(COVERED_ROOF_HEIGHT + 1e-9);
   });
 
-  test("flying into a covered strip above its roof hits the roof's edge", () => {
+  // (Was "hits the roof's edge": a roof is a surface, not a solid block from its height up — defect A2, tests/sim-roofs.test.ts.)
+  test("flying in over a covered strip above its roof, it flies on over the roof and lands on it", () => {
     const b = body({ x: 12.5, y: 10.5, z: 2.6, vx: -10 });
-    const hit = stepUntil(PHYS_MAP, b, "wall")!;
-    expect(hit.contact).toMatchObject({ nx: 1, ny: 0 });
-    expect(hit.contact.x).toBeCloseTo(10, 9);
+    const hit = stepUntil(PHYS_MAP, b, "floor")!;
+    expect(hit.contact).toMatchObject({ nz: 1, z: COVERED_ROOF_HEIGHT });
+    expect(hit.contact.x).toBeLessThan(10);
   });
 });
 

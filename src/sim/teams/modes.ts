@@ -24,7 +24,8 @@
  *
  * A mode's behaviour is code (this registry); its numbers are data where
  * they can be (content/kits.ts, content/modes.ts). Tests add toy modes under
- * `test-` ids (`addTestMode`).
+ * `test-` ids (`addTestMode`) and take them out again (`removeTestMode`,
+ * through tests/test-kinds.ts).
  */
 import type { Assist } from "../assists";
 import type { SimContext } from "../context";
@@ -105,6 +106,12 @@ export function addTestMode<S extends ModeState>(def: GameModeDef<S>): GameModeD
   const all = modes() as Record<string, GameModeDef>;
   all[def.id] ??= def as unknown as GameModeDef;
   return all[def.id] as unknown as GameModeDef<S>;
+}
+
+/** Take a test's own mode out again (a mode of the game is never removed: the id must start with "test-"). */
+export function removeTestMode(id: string): void {
+  if (!id.startsWith("test-")) throw new Error(`Only test modes (ids starting with "test-") are removed, not "${id}"`);
+  delete (modes() as Record<string, GameModeDef>)[id];
 }
 
 /** Mode `id` (throws for an unknown one, naming the known). */
