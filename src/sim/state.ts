@@ -123,6 +123,14 @@ export interface BotBrain {
   /** At the wheel: seconds it has pressed on without getting anywhere, and seconds left of backing off. */
   driveStuck: number;
   driveBack: number;
+  // appended (the freeze grenade: bots lob it at a group or a foe holding its spot, sim/bot-lobs.ts)
+  /** The foe it watches hold a spot (-1: none), the spot (m), and how long it has held it in its sight (s). */
+  campId: number;
+  campX: number;
+  campY: number;
+  campTime: number;
+  /** The throw under way (throwStage) is a lob at foes it knows of (sim/bot-lobs.ts), not a grenade at a lost one's spot. */
+  lobbing: boolean;
 }
 
 export function createBotBrain(): BotBrain {
@@ -170,6 +178,11 @@ export function createBotBrain(): BotBrain {
     rideCooldown: 0,
     driveStuck: 0,
     driveBack: 0,
+    campId: -1,
+    campX: 0,
+    campY: 0,
+    campTime: 0,
+    lobbing: false,
   };
 }
 
