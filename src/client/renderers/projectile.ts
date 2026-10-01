@@ -23,6 +23,9 @@
  * take it. Until an `area` renderer draws the clouds (area entities since
  * P5.1: client/renderers/index.ts), their puffs are the effects'
  * (effects-blasts.ts drawSmokes) and their canisters are drawn here.
+ *
+ * A noise maker (its look's `husk`) lies where it went off — its `noise`
+ * event — for a few seconds: shaking as its clacker runs down, then still.
  */
 import { PROJECTILES } from "../../sim/content";
 import { kindOf } from "../../sim/world/kinds";
@@ -51,6 +54,8 @@ const still = quat();
 const shown: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** A body high in its flight, out of focus: a soft haze round it, this many times its length across at full blur. */
 const HAZE = { across: 2.6, alpha: 0.5, color: [0.1, 0.1, 0.08] as const } as const;
+/** A spent noise maker rattling where it lies: how fast it turns, rocks and hops (rad/s), and how far (rad, rad, m). */
+const HUSK = { turn: 47, rock: 61, hop: 39, yaw: 0.22, roll: 0.5, lift: 0.025 } as const;
 const haze: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: [...HAZE.color], alpha: 0, kind: LIT_KIND.Puff };
 
 /** A soft haze round a body `length` m long drawn out of focus by `blur` (0..1) at `at`: it grows and thickens with it. */
@@ -71,6 +76,8 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
   const canisters = new Map<number, { item: string; yaw: number; roll: number }>();
   /** Each venting canister under a cloud that hides nothing (gas), by area id: the same. */
   const vented = new Map<number, { item: string; yaw: number; roll: number }>();
+  /** What lies spent where it went off (a noise maker), by the projectile's id: where, how it lay, and since when (sim time). */
+  const husks = new Map<number, { item: string; x: number; y: number; yaw: number; roll: number; since: number }>();
   const offs: (() => void)[] = [];
 
   const poseOf = (id: number): ThrownPose => {
@@ -101,6 +108,13 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
           vented.set(e.areaId, { item: e.item, yaw: p ? turn.yaw : 0, roll: p ? turn.roll : 0 });
         }),
         ev.on("areaEnd", (e) => vented.delete(e.areaId)),
+        // What made a noise and lies there spent (a noise maker: its look's `husk`), turned as it came to rest.
+        ev.on("noise", (e) => {
+          if (e.sourceId < 0 || !lookOf(e.source)?.grenade?.husk) return;
+          const p = ended.get(e.sourceId) ?? poses.get(e.sourceId);
+          if (p) toTurn(p.q, turn);
+          husks.set(e.sourceId, { item: e.source, x: e.x, y: e.y, yaw: p ? turn.yaw : 0, roll: p ? turn.roll : 0, since: ctx.sim.state.time });
+        }),
       );
     },
     update() {
@@ -161,6 +175,21 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
         fromTurn(can.yaw, 0, can.roll, still);
         drawThrown(out, cam, row, still, scaleOf(can.item), a.originX, a.originY, ground, ground);
       }
+      // The spent: a noise maker where it went off, shaking as it runs down, then lying still until it is gone.
+      const now = ctx.sim.state.time;
+      for (const [id, h] of husks) {
+        const husk = lookOf(h.item)?.grenade?.husk;
+        const age = now - h.since;
+        const row = itemModelRow(h.item);
+        if (!husk || row === 0 || age < 0 || age >= husk.time) {
+          husks.delete(id);
+          continue;
+        }
+        const k = Math.max(0, 1 - age / husk.shake);
+        const ground = map.groundAt(h.x, h.y);
+        fromTurn(h.yaw + Math.sin(age * HUSK.turn) * HUSK.yaw * k, 0, h.roll + Math.sin(age * HUSK.rock) * HUSK.roll * k, still);
+        drawThrown(out, cam, row, still, scaleOf(h.item), h.x, h.y, ground + Math.abs(Math.sin(age * HUSK.hop)) * HUSK.lift * k, ground);
+      }
     },
     forget(id, gone) {
       const p = poses.get(id);
@@ -172,8 +201,9 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       ended.clear();
       canisters.clear();
       vented.clear();
+      husks.clear();
     },
-    held: () => poses.size + canisters.size + vented.size,
+    held: () => poses.size + canisters.size + vented.size + husks.size,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

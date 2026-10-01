@@ -1,0 +1,39 @@
+/**
+ * The HUD's hint line for a building's fixtures (Heist's world pieces): by a door, what E does — open it, close it,
+ * unlock it with keys, pick it with a lockpick (a held E), or that it is locked; by a switch or a fuse box, which way
+ * E throws it, and whether it must be held. `near` is what E would act on (the sim's own rule: sim/world/interact.ts).
+ */
+import { SWITCHES } from "../sim/content";
+import { carried, DOOR, DOOR_TAGS } from "../sim/doors/door";
+import type { DoorEntity } from "../sim/doors/types";
+import { SWITCH, switchOn } from "../sim/lamps/switch";
+import type { SwitchEntity } from "../sim/lamps/types";
+import type { Sim } from "../sim/sim";
+import type { Soldier } from "../sim/state";
+import type { Entity } from "../sim/world/entity";
+
+/** What a door in reach says. */
+function doorHint(s: Readonly<Soldier>, d: Readonly<DoorEntity>): string {
+  if (d.locked) {
+    if (carried(s, DOOR_TAGS.keys)) return "[E] Unlock the door";
+    return carried(s, DOOR_TAGS.pick) ? "Hold [E] Pick the lock" : "Locked";
+  }
+  return d.open ? "[E] Close the door" : "[E] Open the door";
+}
+
+/** What a switch in reach says: lights off or on; a fuse box, the power cut or restored (held, when its definition asks). */
+function switchHint(sim: Sim, e: Readonly<SwitchEntity>): string {
+  const def = SWITCHES.get(e.def);
+  const on = switchOn(sim, e);
+  const held = (on ? def.offTime : def.onTime) > 0 ? "Hold " : "";
+  const does = def.drives === "power" ? (on ? "Cut the power" : "Restore the power") : on ? "Lights off" : "Lights on";
+  return `${held}[E] ${does}`;
+}
+
+/** The hint for `s` by what E would act on (`near`), or "" when that is no fixture — or its hands are busy (the dial says). */
+export function fixtureHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): string {
+  if (!near || s.busy) return "";
+  if (near.kind === DOOR.id) return doorHint(s, near as DoorEntity);
+  if (near.kind === SWITCH.id) return switchHint(sim, near as SwitchEntity);
+  return "";
+}
