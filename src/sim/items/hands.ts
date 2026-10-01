@@ -73,7 +73,8 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
     if (channel.done.entity !== undefined) finishHold(ctx, s, channel.done);
     else if (channel.item) behaviourOfKind(channel.done.what)?.finish?.(ctx, s, channel.item, ITEMS.get(channel.item.def));
   }
-  if (channel === null && cmd.equip !== undefined && cmd.equip >= 0) toggleWorn(ctx, s, cmd.equip);
+  // (Equipment that is used, not switched — an hourglass — works whatever the hands are doing.)
+  if (cmd.equip !== undefined && cmd.equip >= 0) toggleWorn(ctx, s, cmd.equip, channel !== null);
   const busy = channel !== null || s.busy !== null;
 
   // The instance in hand (a gun with its magazine, a blade, a grenade's stack) and what it is — with a shield in

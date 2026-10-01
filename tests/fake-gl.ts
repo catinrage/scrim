@@ -77,6 +77,8 @@ export interface FakeGl {
   fragmentOf(program: unknown): string;
   /** A GL constant's value in this fake. */
   enumOf(name: string): number;
+  /** GL objects made and not freed, by kind ("Texture", "Framebuffer", "Buffer", "Program", "Shader" …), and in all. */
+  objects(): { readonly total: number; readonly byKind: Readonly<Record<string, number>> };
 }
 
 export function fakeGl(options: FakeGlOptions = {}): FakeGl {
@@ -149,6 +151,12 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
     drawElements: draw,
     drawElementsInstanced: draw,
   };
+  /** Objects alive by kind: every `createX` counts one, every `deleteX` of an object takes one. */
+  const alive = new Map<string, number>();
+  const count = (name: string, args: readonly unknown[]): void => {
+    if (name.startsWith("create")) alive.set(name.slice(6), (alive.get(name.slice(6)) ?? 0) + 1);
+    else if (name.startsWith("delete") && args[0]) alive.set(name.slice(6), (alive.get(name.slice(6)) ?? 0) - 1);
+  };
   const recorded = new Map<string, (...args: unknown[]) => unknown>();
   const target: Record<string, unknown> = {};
   const gl = new Proxy(target, {
@@ -162,6 +170,7 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
         const impl = own[key] as ((...args: unknown[]) => unknown) | undefined;
         fn = (...args: unknown[]) => {
           calls.push({ name: key, args });
+          count(key, args);
           return impl ? impl(...args) : {};
         };
         recorded.set(key, fn);
@@ -180,6 +189,10 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
     named: (name) => calls.filter((c) => c.name === name),
     fragmentOf,
     enumOf,
+    objects: () => {
+      const byKind = Object.fromEntries(alive);
+      return { total: Object.values(byKind).reduce((a, b) => a + b, 0), byKind };
+    },
   };
 }
 

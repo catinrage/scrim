@@ -25,9 +25,12 @@
  * - **Its state** (sim/heist/types.ts HeistState): the phase and the alarm's
  *   clock (sim/heist/alarm.ts — what the guards' brain reports), the score
  *   and how it ended (sim/heist/score.ts). Play is held once it is over.
+ * - **The guards** think with a brain of their own (`brain`: "guard",
+ *   sim/guards/brain.ts): they walk their posts' routes, notice, look into
+ *   what they notice, raise the alarm, stun and cuff.
  * - **Options**: `alarmTime` (s an alarm lasts from the last clear sight),
- *   `guardsAi` (0: the guards stand at their posts, driven only by the
- *   commands they are given — until their brain comes; 1: they think).
+ *   `guardsAi` (1: the guards think; 0: they stand at their posts, driven
+ *   only by the commands they are given — a test's, a scenario's).
  */
 import { spawnArea } from "../areas/area";
 import { AREAS } from "../content";
@@ -35,6 +38,7 @@ import { EXTRACTION_AREA } from "../content/areas";
 import { HEIST_KITS } from "../content/heist";
 import { HEIST_TEAMS } from "../content/teams";
 import type { SimContext } from "../context";
+import { GUARD_BRAIN_ID } from "../guards/types";
 import { stepAlarm } from "../heist/alarm";
 import { countHeist, stepResult } from "../heist/score";
 import { heistOn } from "../heist/state";
@@ -48,8 +52,8 @@ import { spawnGroupOf } from "./teams";
 /** The heist's night: one in the morning, a sliver of moon (the rules that follow: `dark` 1, `gloom` 0.85). */
 export const HEIST_NIGHT = { hour: 1, moonlight: 0.15 } as const;
 
-/** The heist's knobs: an alarm lasts a minute from the last clear sight; the guards have no brain yet. */
-export const HEIST_OPTIONS = { alarmTime: 60, guardsAi: 0 } as const;
+/** The heist's knobs: an alarm lasts a minute from the last clear sight; the guards think. */
+export const HEIST_OPTIONS = { alarmTime: 60, guardsAi: 1 } as const;
 
 /** The map's placements of `kind`, in the map's order. */
 const placed = (ctx: SimContext, kind: string): EntityPlacement[] => ctx.map.data.entities.filter((p) => p.kind === kind);
@@ -127,4 +131,5 @@ export const HEIST: GameModeDef<HeistState> = {
     stepResult(ctx, st);
   },
   thinks: (_ctx, s, st) => s.team !== HEIST_SIDE.Guards || st.guardsAi > 0,
+  brain: (_ctx, s) => (s.team === HEIST_SIDE.Guards ? GUARD_BRAIN_ID : undefined),
 };

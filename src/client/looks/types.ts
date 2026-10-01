@@ -17,6 +17,10 @@ import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
 import type { WorkStyleId } from "./manner-types";
+import type { BoltLook, WarpLook } from "./types-jumps";
+
+// A jump's look and a bolt's (types-jumps.ts), under their names here.
+export type { BoltLook, GhostLook, WarpLook } from "./types-jumps";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -86,9 +90,10 @@ export type SwingSoundId = "knife" | "machete" | "bash" | "arc";
 export type ChargeSoundId = "hammer";
 /**
  * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
- * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
+ * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts); a bolt of the jump
+ * its item makes (`bolt`: its `warp` sound's own launch, audio/synth-warp.ts).
  */
-export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser";
+export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser" | "bolt";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
 /**
@@ -628,36 +633,8 @@ export interface ItemLook {
   // appended (jumps: the sim's `warp` by this item — client/systems/arcana/warp-fx.ts)
   /** What a jump it makes looks like, where the soldier left and where it came out. */
   readonly warp?: WarpLook;
-}
-
-/**
- * A jump as it is seen (the sim's `warp`, client/systems/arcana/warp-fx.ts): where the soldier left, the air closes on
- * a seam of light and motes are drawn into it; where it comes out the seam tears open — a flash and its light, a ring
- * racing out over the ground (and a ripple in the air), sparks thrown out, dust lifted. `style` says what else:
- * a `rift`'s seams stand upright and what was thrown shows where it will open (a ring that closes as its time runs
- * out); a `swap` draws a thread between the two places as they change hands; a `rewind` lays the way back in fading
- * ghosts and freezes the picture a moment for whoever jumped (the afterimage).
- */
-export interface WarpLook {
-  readonly style: "rift" | "swap" | "rewind";
-  /** Its glow (HDR) and its white-hot heart (HDR). */
-  readonly color: RGB;
-  readonly core: RGB;
-  /** The flash where it comes out: its light (HDR) and reach (m), how long it lasts (s). */
-  readonly light: RGB;
-  readonly reach: number;
-  readonly time: number;
-  /** The seam: how tall it stands (m) and how long it takes to close (s). */
-  readonly seam: number;
-  readonly close: number;
-  /** Motes drawn in where it left, sparks thrown out where it arrives. */
-  readonly motes: number;
-  readonly sparks: number;
-  /** The ring over the ground where it comes out: how far it races (m), how hard it bends the picture (0..1). */
-  readonly ring: number;
-  readonly warp: number;
-  /** A jump that could not happen (`warpFail`): the colour of its fizzle (HDR). */
-  readonly fail: RGB;
+  /** What it fires is a bolt of light (an `energy` fire style: client/systems/arcana/bolt-fx.ts draws it in flight and as it leaves). */
+  readonly bolt?: BoltLook;
 }
 
 /**

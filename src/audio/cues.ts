@@ -23,7 +23,7 @@ import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
-import { warpCues, warpFailCues } from "./cues-jumps";
+import { boltCues, warpCues, warpFailCues } from "./cues-jumps";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -190,6 +190,11 @@ const HANDLERS: Handlers = {
     // A mortar's clank and thoomp (its look's launch sound: audio/synth-mortar.ts).
     if (sound === "mortar") {
       out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local, echo: true, source: e.soldierId }));
+      return;
+    }
+    // A bolt that carries a jump (a changeling bolt): its jump's own launch (audio/cues-jumps.ts).
+    if (sound === "bolt") {
+      boltCues(e, w, out);
       return;
     }
     // A taser's cartridge fired (Phase 4): the nitrogen's pop, then the first clacks of the current.

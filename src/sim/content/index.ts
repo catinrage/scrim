@@ -57,6 +57,8 @@ import { DOOR_DEFS } from "./doors";
 import { HEIST_ITEMS, LOOT_DEFS, SAFE_DEFS } from "./heist";
 import type { LootDef, SafeDef } from "../heist/types";
 import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
+import type { GuardDef } from "../guards/types";
+import { GUARD_DEFS } from "./guards";
 import { ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 
 /** Inventory categories: `Command.slot` is a category's index. */
@@ -180,8 +182,12 @@ STATUSES.add(...ARCANA_STATUSES);
 PROJECTILES.add(...ARCANA_PROJECTILES);
 AREAS.add(...ARCANA_AREAS);
 
+// appended (Heist: the guards' brain, content/guards.ts)
+/** How well a guard watches, searches and arrests, by bot difficulty (sim/guards/). */
+export const GUARDS = new Registry<GuardDef>("guard").add(...GUARD_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

@@ -1,0 +1,50 @@
+/**
+ * The brains (docs/plan §5.11 "Brains registry"; BRAINS): how a bot thinks, by name. A code registry, like the modes'
+ * and the entity kinds': behaviour looked up by the id data names, never by who the bot is.
+ *
+ * - **Which brain** a bot has (`brainOf`): the one its mode names for it (`GameModeDef.brain`: a heist's guards are
+ *   "guard"), else its actor's (`ActorDef.brain`: "soldier" for every body today).
+ * - **What a brain is** (`BrainDef`): `think` — its command for this tick, from the state as the last tick left it,
+ *   inside the bots' one look (sim/bots.ts `botCommands`) —, and `heard` — what it does the moment a sound has gone
+ *   into its memory (sim/bot-senses.ts `heardBy`; the memory itself, sim/bot-memory.ts, is every brain's).
+ *
+ * "soldier" is the bots as they always were (sim/bots.ts: patrol, engage, search, blind). "guard" is Heist's
+ * (sim/guards/brain.ts: patrol a route, notice, look into things, raise the alarm, arrest).
+ */
+import type { BotBrain } from "./bot-brain";
+import { SOLDIER_BRAIN } from "./bots";
+import type { Command } from "./command";
+import type { SimContext } from "./context";
+import { GUARD_BRAIN_ID, guardHeard, guardThink } from "./guards/brain";
+import type { Soldier } from "./state";
+import { actorOf } from "./teams/actors";
+import { brainFor } from "./teams/modes";
+
+/** A brain (see the header). */
+export interface BrainDef {
+  /** What data names it by: "soldier", "guard". */
+  readonly id: string;
+  /** Bot `s`'s command for this tick (its mind: `b`). */
+  think(ctx: SimContext, s: Soldier, b: BotBrain): Command;
+  /** A sound has just gone into its memory (`lastHeard`): what it does about it at once. */
+  heard(ctx: SimContext, s: Soldier, b: BotBrain): void;
+}
+
+/** The guard brain (sim/guards/brain.ts). */
+export const GUARD_BRAIN: BrainDef = { id: GUARD_BRAIN_ID, think: guardThink, heard: guardHeard };
+
+/** Every brain by id (filled on first use: the brains' modules lead back here through the bots'). */
+let registry: Record<string, BrainDef> | null = null;
+
+export function brains(): Readonly<Record<string, BrainDef>> {
+  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN };
+  return registry;
+}
+
+/** The brain bot `s` thinks with: its mode's for it, else its actor's (throws for a name no brain has). */
+export function brainOf(ctx: SimContext, s: Soldier): BrainDef {
+  const id = brainFor(ctx, s) ?? actorOf(s).brain;
+  const brain = brains()[id];
+  if (!brain) throw new Error(`Unknown brain "${id}" (known: ${Object.keys(brains()).join(", ")})`);
+  return brain;
+}

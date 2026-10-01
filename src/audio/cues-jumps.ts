@@ -5,10 +5,13 @@
  *
  * A jump is heard where the soldier left (`<sound>-out`: the air closing) and where it comes out (`<sound>-in`); a
  * swap, which is two jumps crossing, only where each of the two comes out. One that could not be is heard where it
- * would have landed (`<sound>-fail`).
+ * would have landed (`<sound>-fail`) — one that never began (sim/warp.ts `neverBegan`: still charging, no past yet)
+ * only by whoever asked for it. A bolt that carries a jump is heard as it leaves the hand (`<sound>-fire`: its
+ * look's launch sound `bolt`).
  */
 import { lookOf } from "../client/looks";
 import type { SimEventMap } from "../sim/events";
+import { neverBegan } from "../sim/warp";
 import { makeCue, type Cue, type CueWorld } from "./cue-table";
 
 /** The height a jump sounds at (m): a body's middle. */
@@ -22,7 +25,15 @@ export function warpCues(e: SimEventMap["warp"], w: CueWorld, out: Cue[]): void 
   out.push(makeCue("warp", e.x2, e.y2, { z: BODY_Z, weapon: e.item, variant: `${sound}-in`, local, echo: true, source: e.soldierId }));
 }
 
+/** A bolt of a jump leaving the hand (a `launch` of an item whose launch sound is `bolt`): its jump's `-fire`. */
+export function boltCues(e: SimEventMap["launch"], w: CueWorld, out: Cue[]): void {
+  const sound = lookOf(e.item)?.sound.warp;
+  if (sound) out.push(makeCue("warp", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-fire`, local: e.soldierId === w.localId, source: e.soldierId }));
+}
+
 export function warpFailCues(e: SimEventMap["warpFail"], w: CueWorld, out: Cue[]): void {
   const sound = lookOf(e.item)?.sound.warp;
-  if (sound) out.push(makeCue("warp", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-fail`, local: e.soldierId === w.localId, gain: 0.8 }));
+  const local = e.soldierId === w.localId;
+  if (!sound || (neverBegan(e.reason) && !local)) return;
+  out.push(makeCue("warp", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-fail`, local, gain: 0.8 }));
 }

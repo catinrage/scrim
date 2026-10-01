@@ -20,8 +20,11 @@ import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
 import { soldierShader } from "../looks/model-custom";
 
-/** Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, then soldiers (the local one last). */
-export const ORDER = { drop: 3, shadow: 4, corpse: 4.5, dummy: 5, soldier: 6, local: 6.5 } as const;
+/**
+ * Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, a soldier's ghosts
+ * (rig/ghosts.ts), then soldiers (the local one last).
+ */
+export const ORDER = { drop: 3, shadow: 4, corpse: 4.5, dummy: 5, ghost: 5.5, soldier: 6, local: 6.5 } as const;
 
 /** The ground ring under a body (entity-soldier-shadow.ts): none, the team's, the local player's. */
 export const RING = { None: 0, Team: 1, Local: 2 } as const;
