@@ -65,8 +65,10 @@ export type ProgramNeed = "required" | "optional";
 /** How the renderer builds its programs. */
 export interface RendererOptions {
   /**
-   * Build every program before the first frame (the shot harness's `?manual` pages: deterministic stills never wait
-   * for a build). Default: only what the first frame draws, the rest pre-warmed in the background after it.
+   * Build every program before the first frame, all handed to the driver at once (the shot harness's `?manual` pages:
+   * deterministic stills never wait for a build). Default: by the backend (RendererPrograms `upFront`): on FXC's with
+   * parallel compilation only what the first frame draws, the rest pre-warmed in the background after it; everywhere
+   * else every program before the first frame, a few at a time.
    */
   readonly eager?: boolean;
   /**
@@ -163,8 +165,18 @@ export class RendererPrograms implements ProgramRegistry {
    * lighting, so no weather: one program each for both of the look's.
    */
   readonly entityPrePasses = new Map<EntityShaderId, ProgramBuild<Program>[]>();
-  /** Every program built before the first frame (RendererOptions.eager). */
-  private readonly eager: boolean;
+  /**
+   * Every program is built before the first frame, behind the loading bar, and none during play (defect E3) —
+   * wherever a build, or a program's first draw, blocks the frame it happens in:
+   *  - asked for (RendererOptions.eager: the shot harness);
+   *  - no KHR_parallel_shader_compile: compile and link block (ANGLE's Vulkan backend, the desktop app's: the
+   *    pre-warm used to build a whole program inside a frame of play, one frame after another);
+   *  - any backend but FXC's: its driver compiles fast, but for good only at a program's first draw (Vulkan's
+   *    pipelines, Mesa) — the probe's draw as it is built (render/program-probe.ts), or else its first frame in play.
+   * Only FXC's backend with parallel compilation pre-warms in the background: its builds take seconds to minutes (the
+   * page cannot wait for them all), run off the main thread, and a built program's first draw compiles nothing more.
+   */
+  private readonly upFront: boolean;
   /** The first whole frame is drawn (markBooted). */
   private booted = false;
   private readonly backend: string;
@@ -175,8 +187,9 @@ export class RendererPrograms implements ProgramRegistry {
     this.fxc = fxc;
     this.backend = env.backend;
     this.bindWorldSamplers = env.bindWorldSamplers;
-    this.eager = options.eager === true;
-    const inFlight = options.serial ? 1 : this.eager ? Number.POSITIVE_INFINITY : maxInFlight();
+    const eager = options.eager === true;
+    this.upFront = eager || !fxc || parallel === null;
+    const inFlight = options.serial ? 1 : eager ? Number.POSITIVE_INFINITY : maxInFlight();
     this.builds = new ProgramBuilds<Program>(
       {
         start: (spec) => new Program(gl, spec.vs, spec.fs, spec.label),
@@ -238,12 +251,13 @@ export class RendererPrograms implements ProgramRegistry {
   }
 
   /**
-   * The hooks have registered theirs: ask for what the first frame will draw — eager, everything; else the core, the
-   * clear-weather scene and particles and the soldiers (the player is one). The frame itself asks for the rest it
-   * shows (its props, the weather's programs if it starts in weather).
+   * The hooks have registered theirs: ask for what is built before the first frame — up front, everything (the
+   * on-demand programs too: nothing may build in play); else the core, the clear-weather scene and particles and the
+   * soldiers (the player is one), and the frame itself asks for the rest it shows (its props, the weather's programs
+   * if it starts in weather).
    */
   start(): void {
-    if (this.eager) {
+    if (this.upFront) {
       this.builds.wantAll();
       return;
     }
@@ -265,7 +279,7 @@ export class RendererPrograms implements ProgramRegistry {
       need === "required",
     );
     if (when === "boot") this.core.push(build);
-    if (this.booted && !this.eager) this.builds.prewarmAll();
+    if (this.booted && !this.upFront) this.builds.prewarmAll();
     return build;
   }
 
@@ -308,9 +322,14 @@ export class RendererPrograms implements ProgramRegistry {
     return this.builds.failures();
   }
 
-  /** True once the first whole frame is drawn — and, eager, every program is built. */
+  /** True once the first whole frame is drawn — and, up front, every program is built. */
   get ready(): boolean {
-    return this.booted && (!this.eager || this.builds.idle);
+    return this.booted && this.loaded;
+  }
+
+  /** Is every program that must be built before the page plays built (up front: all of them; else nothing waits)? */
+  get loaded(): boolean {
+    return !this.upFront || this.builds.idle;
   }
 
   get idle(): boolean {
@@ -326,12 +345,12 @@ export class RendererPrograms implements ProgramRegistry {
     this.builds.pump();
   }
 
-  /** The first whole frame is drawn: every program not built yet is pre-warmed in the background from now on. */
+  /** The first whole frame is drawn: every program not built yet is pre-warmed in the background from now on (up front: none is left). */
   markBooted(): void {
     if (this.booted) return;
     this.booted = true;
     this.builds.markBooted();
-    if (!this.eager) this.builds.prewarmAll();
+    if (!this.upFront) this.builds.prewarmAll();
   }
 
   progress(): { ready: number; wanted: number; total: number; building: string } {

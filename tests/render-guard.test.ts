@@ -184,3 +184,73 @@ describe("GL errors raised by a frame (E1)", () => {
     expect(clean.renderer.glErrors()).toEqual([]);
   });
 });
+
+describe("no build during play where a build blocks (E3)", () => {
+  const MESA = "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 3070 Laptop GPU), OpenGL 4.6)";
+
+  /** Load as the game does (client/game.ts loadFrame): pump and draw until a frame is whole; then the page plays. */
+  function load(renderer: string, parallel: boolean) {
+    const made = fakeRenderer({}, { renderer, parallel });
+    made.renderer.setLevel(new LevelTextures(made.fake.gl, MAP, { deferDistances: true }));
+    let frames = 0;
+    do {
+      made.renderer.pump();
+      frame(made.renderer, made.fake);
+      if (++frames > 2000) throw new Error("no whole frame");
+    } while (!made.renderer.frameWhole);
+    const atFirstFrame = made.renderer.buildProgress();
+    made.renderer.markBooted();
+    return { ...made, atFirstFrame, frames };
+  }
+
+  /** Play on: frames that show the weather too (programs the first frame never drew with). Programs handed to the driver meanwhile. */
+  function play(renderer: Renderer, fake: FakeGl, frames = 40): number {
+    const before = fake.named("linkProgram").length;
+    const rain = { ...view(), weather: { extinction: 0.02, wet: 0.6, puddles: 0.3, snowCover: 0, dust: 0, blowingSnow: 0, drops: 900, splashes: 300, flakes: 0 } } as unknown as FrameView;
+    for (let i = 0; i < frames; i++) {
+      renderer.pump();
+      frame(renderer, fake, i % 2 ? rain : view());
+    }
+    return fake.named("linkProgram").length - before;
+  }
+
+  test("without KHR_parallel_shader_compile (ANGLE's Vulkan backend: the desktop app) everything is built behind the loading bar", () => {
+    const { renderer, fake, atFirstFrame, frames } = load(VULKAN, false);
+    // One blocking build a pump, and no frame counts as whole until the last is built.
+    expect(atFirstFrame.ready).toBe(atFirstFrame.total);
+    expect(frames).toBeGreaterThanOrEqual(atFirstFrame.total);
+    expect(renderer.buildsIdle).toBe(true);
+    expect(renderer.ready).toBe(true);
+    expect(renderer.programTimings().every((t) => t.firstFrame)).toBe(true);
+    // In play: nothing is handed to the driver, whatever the frames show.
+    expect(play(renderer, fake)).toBe(0);
+    expect(renderer.frameWhole).toBe(true);
+    expect(renderer.programFailures()).toEqual([]);
+  });
+
+  test("so is it on every backend but FXC's, parallel compilation or not: a program's first draw is where the driver compiles it for good", () => {
+    for (const parallel of [true, false]) {
+      const { renderer, fake, atFirstFrame } = load(MESA, parallel);
+      expect(atFirstFrame.ready).toBe(atFirstFrame.total);
+      expect(play(renderer, fake)).toBe(0);
+    }
+  });
+
+  test("FXC with parallel compilation pre-warms in the background: its builds take too long to wait for, and run off the main thread", () => {
+    const { renderer, fake, atFirstFrame } = load(D3D11_RENDERER, true);
+    expect(atFirstFrame.ready).toBeLessThan(atFirstFrame.total);
+    expect(renderer.ready).toBe(true);
+    // (One at a time while only pre-warming: the game is running.)
+    expect(play(renderer, fake, 200)).toBeGreaterThan(0);
+    expect(renderer.buildsIdle).toBe(true);
+    // (Every program but the on-demand ones, which nothing shipped draws.)
+    const onDemand = renderer.programSpecs().filter((s) => s.label.includes("-custom")).length;
+    expect(renderer.buildProgress().ready).toBe(atFirstFrame.total - onDemand);
+  });
+
+  test("FXC without parallel compilation: everything before the first frame too (a blocking FXC build would freeze play for seconds)", () => {
+    const { renderer, fake, atFirstFrame } = load(D3D11_RENDERER, false);
+    expect(atFirstFrame.ready).toBe(atFirstFrame.total);
+    expect(play(renderer, fake)).toBe(0);
+  });
+});

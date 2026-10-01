@@ -82,7 +82,10 @@ export class Renderer {
   private readonly passErrors: PassErrors;
   /** Each program's first draw, as it is built (render/program-probe.ts); null when switched off (`?glprobe=0`). */
   private readonly probe: ProgramProbe | null;
-  /** Did the last frame draw with every program it needed (none still building)? */
+  /**
+   * Did the last frame draw with every program it needed (none still building) — and is every program built that
+   * must be before the page plays (all of them where a build would block a frame of play: render/renderer-programs.ts)?
+   */
   frameWhole = false;
 
   private readonly hdr: RenderTarget;
@@ -258,7 +261,7 @@ export class Renderer {
     this.melt.resize(level.w, level.h);
   }
 
-  /** True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every program is built. */
+  /** True once the page plays: the first whole frame is drawn (markBooted) — and, where everything is built up front, every program is built. */
   get ready(): boolean {
     return this.programs.ready;
   }
@@ -455,8 +458,9 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
     this.passErrors.end();
-    // Whole: nothing it needed was still building (an entity or a feature waiting for its program leaves it out).
-    this.frameWhole = programs.misses === misses;
+    // Whole: nothing it needed was still building (an entity or a feature waiting for its program leaves it out) —
+    // and, where everything is built before the page plays (E3), nothing at all is.
+    this.frameWhole = programs.misses === misses && programs.loaded;
   }
 
   /** Upload the frame block for `view`, drawn at width × height pixels. */
