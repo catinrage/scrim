@@ -4,7 +4,7 @@
  *
  * - **The tools** are equipment that is carried, never raised and never worn:
  *   what they are for is their tags, which the things they work on ask for
- *   (a carried item's `tags`, sim/heist/tools.ts `toolOf`) — a `lockpick`
+ *   (a carried item's `tags`, sim/doors/door.ts `carried`) — a `lockpick`
  *   picks a lock over a held E (a safe's, a locked door's), `keys` open a
  *   locked door at once. Code names a tag, never an item.
  * - **The loot** (LOOTS; the `loot` entity kind, sim/heist/loot.ts): a bag, heavy with what was in the safe. Whoever

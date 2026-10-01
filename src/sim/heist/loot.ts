@@ -8,7 +8,9 @@
  *   it last; a friend of theirs) and carries no other takes it up.
  * - **Carried**, it is where its carrier is, and its carrier is burdened:
  *   it wears the definition's `burden` status while it carries it (`laden`:
- *   slower).
+ *   slower), and its running footsteps are heard further — each one a
+ *   `noise` of the bag's (sim/noise.ts), a step's reach × the definition's
+ *   `noise`.
  * - **Put down**: its carrier presses Drop (G), dies, leaves, or is caught —
  *   it wears one of the definition's `dropsOn` statuses (`cuffed`). It lies
  *   at his feet.
@@ -17,11 +19,13 @@
  * A mode asks who carries one (`carriedBy`) and counts those lifted (`taken`).
  */
 import * as smath from "../../core/smath";
+import { SENSES } from "../bot-senses";
 import { BUTTON, hasButton } from "../command";
 import { LOOTS } from "../content";
 import type { SimContext } from "../context";
 import { applyStatus, endStatus, isHeld, statusOf } from "../damage/status";
 import { tilesClear } from "../los";
+import { makeNoise, movesLoudly } from "../noise";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { NO_TEAM } from "../types";
@@ -180,5 +184,8 @@ function stepLoot(ctx: SimContext, e: LootEntity): void {
   ride(e, s);
   // A respawn or a cleanse took its burden off: it is back on while the bag is.
   burden(ctx, s, def);
+  // A footstep landed (the foot changed): running, it is heard further under the load than a step is.
+  if (s.foot === e.foot) return;
   e.foot = s.foot;
+  if (def.noise > 1 && movesLoudly(s)) makeNoise(ctx, { x: s.x, y: s.y, reach: SENSES.hearStep * ctx.state.rules.stepHearing * def.noise, by: s.id, source: def.id, sourceId: e.id });
 }

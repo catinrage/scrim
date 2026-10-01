@@ -5,6 +5,7 @@
  * change said with a `heist` event.
  */
 import { describe, expect, test } from "bun:test";
+import { SENSES } from "../src/sim/bot-senses";
 import { BUTTON } from "../src/sim/command";
 import { LOOTS, STATUSES } from "../src/sim/content";
 import { LOOT_BAG } from "../src/sim/content/heist";
@@ -119,6 +120,22 @@ describe("the loot", () => {
     expect(bag.carrier).toBe(-1);
     expect(of(log, "heist").map((e) => [e.what, e.by, e.note])).toEqual([["lootDropped", thief.id, "caught"]]);
     expect(statusOf(thief, "laden")).toBeUndefined();
+  });
+
+  test("its carrier's running steps are heard further: a noise of the bag's at each, 1.6 steps' reach; walking, none", () => {
+    const { sim, thief, bag } = setup();
+    press(sim, thief, BUTTON.Use);
+    const run = hold(sim, thief.id, cmd({ moveX: 1 }), 2);
+    const steps = of(run, "step").filter((e) => e.loud);
+    const heard = of(run, "noise");
+    expect(steps.length).toBeGreaterThan(3);
+    expect(heard.length).toBe(steps.length);
+    expect(heard.every((e) => e.source === "loot-bag" && e.sourceId === bag.id && e.by === thief.id)).toBe(true);
+    expect(heard[0]!.reach).toBeCloseTo(SENSES.hearStep * 1.6, 9);
+    expect(heard.map((e) => e.at)).toEqual(steps.map((e) => e.at));
+    const walk = hold(sim, thief.id, cmd({ moveX: -1, buttons: BUTTON.Walk }), 2);
+    expect(of(walk, "step").length).toBeGreaterThan(1);
+    expect(of(walk, "noise")).toEqual([]);
   });
 
   test("its carrier leaves the game: it stays, nobody's burden", () => {
