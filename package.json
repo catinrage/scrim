@@ -14,6 +14,7 @@
     "test": "bun test --parallel=8 --timeout 20000",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",
     "check": "bun run typecheck && bun run test && bun run build",
+    "gate": "bash tools/merge-gate.sh",
     "shot": "bun tools/shot.ts",
     "desktop:build": "tsc --noEmit -p desktop && bun run build && bun desktop/build.ts",
     "desktop:install": "bun desktop/install.ts",
