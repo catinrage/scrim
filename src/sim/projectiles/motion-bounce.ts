@@ -29,7 +29,8 @@
  *   at the roof's height or over it the body flies on over the roof, lands
  *   on it (its ground there), rolls on it and off its edge; lower, it is
  *   under the roof and bounces off its ceiling — set a hair under it, so it
- *   stays on its side. Never a solid block from the roof up.
+ *   stays on its side. Never a solid block from the roof up. What is over
+ *   a roof does not meet what stands under it (a soldier in an arcade).
  * - Floor (or top) bounce: vertical speed times `floorRestitution`; sliding
  *   speed loses Coulomb friction, floorFriction × (1 + e) × impact speed.
  *   Below `rollSpeed` it stops hopping and rolls, slowing by the surface's
@@ -376,7 +377,7 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
       bounceFloor(b, bounce, floor, out);
       break;
     case POST:
-      atPost(b, bounce, post!.post, out);
+      atPost(sc, b, bounce, post!.post, out);
       break;
     case CEILING:
       out?.push({ kind: "ceiling", x: b.x, y: b.y, z: roof, nx: 0, ny: 0, nz: -1, speed: b.vz, surface: ROOF_SURFACE });
@@ -462,21 +463,27 @@ function cross(sc: Scene, b: GrenadeBody, cx: number, cy: number, onX: boolean, 
 function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
   const found: { post: Post | null; t: number } = { post: null, t: limit };
   const reach = Math.hypot(b.vx, b.vy) * limit + 1e-6;
-  firstRim(sc.props, b, sc.body.radius, reach, found);
-  firstRim(sc.bodies, b, sc.body.radius, reach, found);
+  firstRim(sc, sc.props, b, reach, found);
+  firstRim(sc, sc.bodies, b, reach, found);
   return found.post ? { post: found.post, t: found.t } : null;
 }
 
 const RIM = { inside: false, onRim: false, t: Infinity };
 
-function firstRim(posts: readonly Post[], b: GrenadeBody, radius: number, reach: number, found: { post: Post | null; t: number }): void {
+/**
+ * Post `p`'s side is in the way of a body `z` up: the body is below its top — and not over a roof the post stands
+ * under (sim/roofs.ts: what is over a roof does not meet what stands under it, however tall the post counts as).
+ */
+const sideInWay = (map: PhysicsMap, p: Post, z: number): boolean => belowTop(p, z) && !overRoof(roofAt(map, Math.floor(p.x), Math.floor(p.y)), z);
+
+function firstRim(sc: Scene, posts: readonly Post[], b: GrenadeBody, reach: number, found: { post: Post | null; t: number }): void {
   for (const p of posts) {
-    const rim = p.r + radius;
+    const rim = p.r + sc.body.radius;
     // Too far to reach its rim this segment (the common case): skip the quadratic.
     if (Math.hypot(b.x - p.x, b.y - p.y) - rim > reach) continue;
     rimState(p.x, p.y, rim, b.x, b.y, b.vx, b.vy, RIM);
     let at = RIM.t;
-    if (RIM.inside && belowTop(p, b.z)) {
+    if (RIM.inside && sideInWay(sc.map, p, b.z)) {
       // At its side moving in: now. Inside it (a body walked into the grenade): ignored until it is out.
       if (!RIM.onRim) continue;
       at = 0;
@@ -488,9 +495,9 @@ function firstRim(posts: readonly Post[], b: GrenadeBody, radius: number, reach:
   }
 }
 
-/** On a post's rim: below its top, bounce off its side; above it, fly on (over it, or off its rim). */
-function atPost(b: GrenadeBody, bounce: BounceDef, p: Post, out?: Contact[]): void {
-  if (!belowTop(p, b.z)) return;
+/** On a post's rim: below its top, bounce off its side; above it (or over the roof it stands under), fly on (over it, or off its rim). */
+function atPost(sc: Scene, b: GrenadeBody, bounce: BounceDef, p: Post, out?: Contact[]): void {
+  if (!sideInWay(sc.map, p, b.z)) return;
   const [nx, ny] = sideNormal(p, b.x, b.y);
   if (!bounceWall(b, bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out)) return;
   b.x += nx * PULL_BACK;
@@ -581,7 +588,7 @@ function touchPosts(sc: Scene, posts: readonly Post[], topped: boolean, b: Grena
   for (const p of posts) {
     if (topped && p.top === Infinity) continue;
     const rim = p.r + sc.body.radius;
-    if (!belowTop(p, b.z) || Math.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9) continue;
+    if (Math.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9 || !sideInWay(sc.map, p, b.z)) continue;
     const [nx, ny] = sideNormal(p, b.x, b.y);
     b.x = p.x + nx * (rim + PULL_BACK);
     b.y = p.y + ny * (rim + PULL_BACK);
