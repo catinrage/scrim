@@ -24,8 +24,12 @@ export interface GameWindowOptions {
   readonly log: Log;
   /** Load the page again every RETRY_MS while it fails (the dev server). */
   readonly retry: boolean;
-  /** Keep rendering when hidden or covered (a test run must reach its first frame whatever lies over it). */
-  readonly alwaysRender: boolean;
+  /**
+   * A test run's window (desktop/boot-report.ts): it keeps rendering whatever covers it, stays above the other windows
+   * (a covered window is not presented, so its frame rate would say nothing) and never takes the keyboard (the game
+   * someone is playing beside it would pause).
+   */
+  readonly testRun: boolean;
   /**
    * Something to do in the window before the game loads (main.ts: the settings carried over, once per profile).
    * Whatever becomes of it, the game loads next; a failure is logged.
@@ -130,12 +134,17 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     icon: o.icon,
     backgroundColor: BACKGROUND,
     show: false,
+    focusable: !o.testRun,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: !o.alwaysRender },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: !o.testRun },
   });
+  if (o.testRun) {
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.showInactive();
+  }
   // Maximizing shows the window already maximized; fullscreen comes once it is shown.
   if (state.maximized) win.maximize();
-  else win.show();
+  else if (!o.testRun) win.show();
   if (state.fullScreen) win.setFullScreen(true);
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());

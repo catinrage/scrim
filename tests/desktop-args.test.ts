@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { posix, win32 } from "node:path";
-import { APP_ORIGIN, DEV_URL, parseArgs, profilePlan, startUrl } from "../desktop/args";
+import { APP_ORIGIN, DEV_URL, parseArgs, profilePlan, startUrl, TRACE_CATEGORIES } from "../desktop/args";
 
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
     const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
-    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, errors: [] });
+    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTrace: null, gpu: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
     expect(APP_ORIGIN).toBe("app://scrim");
   });
@@ -39,6 +39,14 @@ describe("desktop app options (desktop/args.ts)", () => {
     expect(o.dev).toBeNull();
     expect(o.errors).toEqual([]);
     expect(parseArgs(["--profile="]).errors.length).toBe(1);
+  });
+
+  test("--boot-trace asks a test run for a Chromium trace: of the default categories, or of those named", () => {
+    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootTrace).toBeNull();
+    expect(parseArgs(["--boot-trace"]).bootTrace).toEqual(TRACE_CATEGORIES);
+    expect(parseArgs(["--boot-trace="]).bootTrace).toEqual(TRACE_CATEGORIES);
+    expect(parseArgs(["--boot-trace=gpu,viz, ,toplevel"]).bootTrace).toEqual(["gpu", "viz", "toplevel"]);
+    expect(TRACE_CATEGORIES).toContain("gpu");
   });
 
   test("the profile: the app's own folder under %APPDATA%, the dev build's beside it — each with the folder it had under the app's old name", () => {

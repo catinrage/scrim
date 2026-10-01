@@ -1,10 +1,12 @@
 /**
  * A test run of the app (`--boot-report=URL`, driven from WSL by desktop/boot-check.ts): watch the game's boot report
  * (window.__scrim.boot, src/client/boot/timeline.ts) and POST it to URL as JSON — `{ stage: "first-frame" }` at the
- * first frame, with the GPU and the app's versions; `"all"` once every program is built; `"shot"`, a screenshot of the
- * window (PNG, base64) a moment later; then `"done"` — or `"timeout"`. main.ts quits when it returns.
+ * first frame, with the app's versions; `"all"` once every program is built; `"frames"`, how fast the window is
+ * presented in the match and under its menus (desktop/frame-report.ts); `"shot"`, a screenshot of the window (PNG,
+ * base64); `"gpu"`, what Chromium says of its GPU setup; then `"done"` — or `"timeout"`. main.ts quits when it returns.
  */
 import { app, type BrowserWindow } from "electron";
+import { frameReport, gpuSetup, type FrameReportOptions } from "./frame-report";
 import type { Log } from "./log";
 
 const POLL_MS = 250;
@@ -31,7 +33,7 @@ export function launchedAt(): number {
   return app.getAppMetrics().find((m) => m.type === "Browser")?.creationTime ?? performance.timeOrigin;
 }
 
-export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, log: Log): Promise<void> {
+export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, frames: FrameReportOptions, log: Log): Promise<void> {
   const post = async (body: Record<string, unknown>): Promise<void> => {
     try {
       const res = await fetch(target, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -66,15 +68,12 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     if (!first && seen.report.firstFrameMs !== null) {
       first = true;
       const storageRuns = await read(COUNT_RUN);
-      const gpu = await app.getGPUInfo("basic").catch((err: unknown) => String(err));
       await post({
         stage: "first-frame",
         ...info,
         electron: process.versions.electron,
         chrome: process.versions.chrome,
         angle: app.commandLine.getSwitchValue("use-angle"),
-        gpuFeatures: app.getGPUFeatureStatus(),
-        gpu,
         storageRuns,
         sinceLaunchMs: sinceLaunch(seen, seen.report.firstFrameMs),
         report: seen.report,
@@ -84,8 +83,11 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
       await post({ stage: "all", sinceLaunchMs: sinceLaunch(seen, seen.report.programs.allDoneMs), report: seen.report });
       await sleep(SETTLE_MS);
       if (win.isDestroyed()) return;
+      await post({ stage: "frames", ...(await frameReport(win, read, frames, log)) });
+      if (win.isDestroyed()) return;
       const image = await win.webContents.capturePage();
       await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
+      await post({ stage: "gpu", ...(await gpuSetup(log)) });
       await post({ stage: "done" });
       return;
     }

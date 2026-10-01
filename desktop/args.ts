@@ -7,7 +7,12 @@
  *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page;
  *  - `--profile=DIR` — where the app keeps its data (settings, window, logs, GPU caches) instead of the default
  *    %APPDATA%\Scrim (the dev build's: %APPDATA%\Scrim (dev));
- *  - `--boot-report=URL` — a test run: POST the boot report and a screenshot to URL, then quit (desktop/boot-check.ts).
+ *  - `--gpu=bare` — none of the app's own GPU switches (desktop/gpu-config.ts): the command line's are all there are
+ *    (desktop/gpu-matrix.ts compares configurations with it);
+ *  - `--boot-report=URL` — a test run: POST the boot report, the frame report and a screenshot to URL, then quit
+ *    (desktop/boot-check.ts);
+ *  - `--boot-trace[=CATEGORIES]` — in a test run: a Chromium trace of the frames counted in the match, written to
+ *    boot-trace.json in the profile (categories separated by commas; default TRACE_CATEGORIES).
  */
 import { LEGACY_APP_NAME } from "./legacy";
 
@@ -27,6 +32,11 @@ export const ICON_FILE = "scrim.ico";
 /** The dev server as the user runs it in WSL (`PORT=4433 bun run dev`); Windows reaches WSL's localhost. */
 export const DEV_URL = "http://localhost:4433/";
 
+/** The trace `--boot-trace` records, in the profile. */
+export const TRACE_FILE = "boot-trace.json";
+/** What `--boot-trace` records by default: the GPU process, the display compositor, the page's compositor and each frame's stages. */
+export const TRACE_CATEGORIES: readonly string[] = ["gpu", "viz", "cc", "benchmark"];
+
 export interface DesktopOptions {
   /** The dev server's URL, or null for the bundled build. */
   readonly dev: string | null;
@@ -34,6 +44,10 @@ export interface DesktopOptions {
   readonly query: string;
   readonly profile: string | null;
   readonly bootReport: string | null;
+  /** The categories of the Chromium trace a test run records, or null for none. */
+  readonly bootTrace: readonly string[] | null;
+  /** `--gpu=NAME`: which GPU switches the app starts with (desktop/gpu-config.ts), or null for its own choice. */
+  readonly gpu: string | null;
   /** What was wrong with the options (the app says so and quits). */
   readonly errors: readonly string[];
 }
@@ -54,6 +68,8 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
   let query = "";
   let profile: string | null = null;
   let bootReport: string | null = null;
+  let bootTrace: readonly string[] | null = null;
+  let gpu: string | null = null;
   const errors: string[] = [];
   for (const arg of argv) {
     const eq = arg.indexOf("=");
@@ -70,9 +86,14 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
     } else if (name === "--boot-report") {
       bootReport = value === null ? null : httpUrl(value);
       if (bootReport === null) errors.push(`--boot-report: "${value ?? ""}" is not an http(s) URL`);
+    } else if (name === "--gpu") {
+      gpu = value || null;
+    } else if (name === "--boot-trace") {
+      const categories = (value ?? "").split(",").filter((c) => c.trim() !== "");
+      bootTrace = categories.length > 0 ? categories : TRACE_CATEGORIES;
     }
   }
-  return { dev, query, profile, bootReport, errors };
+  return { dev, query, profile, bootReport, bootTrace, gpu, errors };
 }
 
 /** The page the window opens: the dev server or the bundled build, with the game's URL options. */

@@ -19,9 +19,10 @@
 import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, profilePlan, startUrl } from "./args";
+import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler } from "./bundle";
+import { gpuSwitches } from "./gpu-config";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
 import { moveProfile, NODE_FS } from "./profile-move";
@@ -49,10 +50,9 @@ const url = startUrl(opts);
 log(`start ${APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${url}; profile ${userData}`);
 if (moved?.note) log(moved.note);
 
-// WebGL on ANGLE's Vulkan backend, unless the command line names a backend itself (`--use-angle=d3d11` to compare).
-if (!app.commandLine.hasSwitch("use-angle")) app.commandLine.appendSwitch("use-angle", "vulkan");
-app.commandLine.appendSwitch("ignore-gpu-blocklist");
-app.commandLine.appendSwitch("force_high_performance_gpu");
+const gpu = gpuSwitches(opts.gpu, { has: (name) => app.commandLine.hasSwitch(name) });
+for (const [name, value] of gpu) app.commandLine.appendSwitch(name, value);
+log(`GPU switches: ${gpu.map(([name, value]) => (value === undefined ? name : `${name}=${value}`)).join(" ") || "none"}`);
 app.commandLine.appendSwitch("gpu-program-cache-size-kb", String(GPU_CACHE_KB));
 app.commandLine.appendSwitch("gpu-disk-cache-size-kb", String(GPU_CACHE_KB));
 if (opts.bootReport) {
@@ -101,7 +101,7 @@ function start(): void {
     stateFile: join(userData, "window-state.json"),
     log,
     retry: dev,
-    alwaysRender: opts.bootReport !== null,
+    testRun: opts.bootReport !== null,
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
   });
   app.on("second-instance", () => {
@@ -111,12 +111,13 @@ function start(): void {
   });
   const reportTo = opts.bootReport;
   if (reportTo) {
-    const info = { build: BUILD, mode: dev ? "dev" : "bundle", url, appReadyMs: Math.round(Date.now() - launchedAt()) };
+    const switches = [...gpu.map(([name, value]) => (value === undefined ? `--${name}` : `--${name}=${value}`)), ...process.argv.slice(1).filter((a) => a.startsWith("--"))];
+    const info = { build: BUILD, mode: dev ? "dev" : "bundle", url, appReadyMs: Math.round(Date.now() - launchedAt()), switches: switches.join(" ") };
     // The report asks the game's page: not while other pages pass through the window (an answer lost with its page
     // would never come). The window logs what went wrong with them.
     carried
       .catch(() => undefined)
-      .then(() => runBootReport(win, reportTo, info, log))
+      .then(() => runBootReport(win, reportTo, info, { trace: opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null }, log))
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());
   }
