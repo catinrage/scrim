@@ -328,3 +328,81 @@
   color: var(--amber-hot);
   text-shadow: 0 0 12px var(--amber-glow);
 }
+
+/* ------------------------------------------- a result with a rating (a heist's) */
+
+.mode-rating {
+  display: flex;
+  gap: 0.7rem;
+  margin: 1rem 0 0;
+}
+
+.mode-star {
+  width: 2.1rem;
+  height: 2.1rem;
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+/* An earned star is struck in amber, one after the other. */
+.mode-star.is-earned {
+  fill: var(--amber-hot);
+  stroke: var(--amber-hot);
+  filter: drop-shadow(0 0 10px var(--amber-glow));
+  animation: mode-star 0.5s var(--ease-out) both;
+}
+
+.mode-star.is-earned:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.mode-star.is-earned:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes mode-star {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.mode-facts {
+  display: flex;
+  gap: 2.2rem;
+  margin: 1.4rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.mode-fact {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 4.6rem;
+}
+
+.mode-fact dt {
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mode-fact dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.mode-hint {
+  letter-spacing: 0.26em;
+}

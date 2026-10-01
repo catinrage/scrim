@@ -25,9 +25,11 @@
  *    default);
  *  - `?noreload=1` — magazines never run dry (the sandbox's "No reloads";
  *    `?noreload=0` off), over the remembered setting;
- *  - `?mode=tdm|dm` — a game mode (sim/teams/modes.ts; default the sandbox):
- *    Team Deathmatch or Deathmatch, with `?limit=N` (the score that wins; 0:
- *    none) and `?minutes=M` (the time limit; 0: none) over its own;
+ *  - `?mode=tdm|dm|heist` — a game mode (sim/teams/modes.ts; default the
+ *    sandbox): Team Deathmatch or Deathmatch, with `?limit=N` (the score that
+ *    wins; 0: none) and `?minutes=M` (the time limit; 0: none) over its own;
+ *    Heist, on its test map at night (the mode's own hour and moon, under
+ *    the page's: `?time=` still sets the hour);
  *  - `?time=H` — the hour the match opens at (0..24, e.g. `19.5`; default 18,
  *    golden hour), and `?weather=clear|windy|mist|rain|storm|snow|blizzard` —
  *    its weather, with that weather's own wind, over the remembered one (the

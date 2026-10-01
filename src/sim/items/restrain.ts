@@ -17,7 +17,7 @@
 import * as smath from "../../core/smath";
 import { BUTTON } from "../command";
 import { ITEMS } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { applyStatus, holdStatus, statusAmount } from "../damage/status";
 import { lockCuffs } from "../heist/cuffs";
 import { announce } from "../heist/state";
@@ -41,7 +41,7 @@ export const restrainOf = (def: ItemDef): RestrainAction | null => (def.fire?.ki
  * Whom `s` could restrain now under `action`: the nearest living enemy within its reach (centre to centre), held by
  * the status it needs and not yet restrained, with nothing solid between them. Null: nobody.
  */
-export function restrainTarget(ctx: SimContext, s: Soldier, action: RestrainAction): Soldier | null {
+export function restrainTarget(ctx: Pick<SimRead, "state" | "map">, s: Readonly<Soldier>, action: RestrainAction): Soldier | null {
   let best: Soldier | null = null;
   let bestD = action.reach;
   for (const o of ctx.state.soldiers) {

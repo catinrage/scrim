@@ -8,10 +8,9 @@
  *   with its definition's `tool`: a lockpick), for its definition's `time` s —
  *   E held, standing still, unhurt, the safe in reach; let go, walked off or
  *   hit, the work is lost. Anyone else's E does nothing.
- * - **Open** — for good — what it holds (its definition's `loot`) lies on the
- *   floor in front of its door, the opener's side's to take (sim/heist/loot.ts);
- *   its bolts are heard (sim/noise.ts), and a `heist` "safe" event says who
- *   opened it.
+ * - **Open** — for good — its loot (its definition's `loot`) lies in its
+ *   mouth, the opener's side's to take with E (sim/heist/loot.ts); its bolts
+ *   are heard (sim/noise.ts), and a `heist` "safe" event says who opened it.
  * - Soldiers walk round it (its footprint). It never steps.
  */
 import * as smath from "../../core/smath";
@@ -30,8 +29,12 @@ import type { SafeDef, SafeEntity } from "./types";
 export const SAFE_REACH = 1.3;
 /** What a safe's lock being worked is called (`Soldier.busy.what`, the `busy` event: the dial's label is by it). */
 export const CRACK_SAFE = "crack-safe";
-/** What it holds lies this far in front of its footprint as it opens (m). */
-const LOOT_AHEAD = 0.3;
+/**
+ * Its mouth: what it holds lies on the safe's floor (this high off the room's, m) with its middle this far inside the
+ * safe's footprint — most of it out of the door's opening, where a camera overhead sees it, and still where nobody
+ * stands on it.
+ */
+export const MOUTH = { inside: 0.05, z: 0.1 } as const;
 
 export const SAFE: EntityKindDef<SafeEntity> = {
   id: "safe",
@@ -63,7 +66,7 @@ function crackFor(_ctx: SimContext, s: Soldier, e: SafeEntity): HoldDef | null {
 }
 
 /**
- * Its lock gave to `s`: its door stands open from now, what it held lies in front of it — `s`'s side's to take —,
+ * Its lock gave to `s`: its door stands open from now, what it holds shows in its mouth — `s`'s side's to take —,
  * its bolts are heard. Emits `heist` "safe".
  */
 export function openSafe(ctx: SimContext, s: Soldier, e: SafeEntity): void {
@@ -76,8 +79,8 @@ export function openSafe(ctx: SimContext, s: Soldier, e: SafeEntity): void {
   makeNoise(ctx, { x: e.x, y: e.y, z: 0.6, reach: def.noise, by: s.id, source: def.id, sourceId: e.id });
   const loot = LOOTS.find(def.loot);
   if (!loot) return;
-  const out = def.radius + LOOT_AHEAD;
-  spawnLoot(ctx, loot, { x: e.x + smath.cos(e.angle) * out, y: e.y + smath.sin(e.angle) * out, angle: e.angle, owner: s.id, team: s.team, safe: e.id });
+  const out = def.radius - MOUTH.inside;
+  spawnLoot(ctx, loot, { x: e.x + smath.cos(e.angle) * out, y: e.y + smath.sin(e.angle) * out, z: MOUTH.z, angle: e.angle, owner: s.id, team: s.team, safe: e.id });
 }
 
 /** A safe where placement `p` stands, its door facing the placement's angle: its `params.def` (SAFES; the first when absent), shut. */

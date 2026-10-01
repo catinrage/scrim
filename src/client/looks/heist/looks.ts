@@ -76,7 +76,7 @@ export interface SafeLook {
 }
 
 export const SAFE_LOOKS: Readonly<Record<string, SafeLook>> = {
-  safe: { model: "safe", scale: 1.12, shadow: 0.6, swing: 1.95, time: 0.9 },
+  safe: { model: "safe", scale: 1.25, shadow: 0.6, swing: 1.95, time: 0.9 },
 };
 
 export const HEIST_ICONS: readonly IconDef[] = [

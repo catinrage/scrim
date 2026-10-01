@@ -7,7 +7,7 @@
  * the status holds him (sim/damage/status.ts `isHeld`), and the cuffs are
  * what is seen on him, and whom to ask who caught whom (`owner`, `on`).
  */
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { statusAmount } from "../damage/status";
 import type { StatusId } from "../items/types";
 import type { Soldier } from "../state";
@@ -31,7 +31,7 @@ export function lockCuffs(ctx: SimContext, by: Soldier, on: Soldier, item: strin
 }
 
 /** The cuffs soldier `id` wears, if any. */
-export function cuffsOn(ctx: Pick<SimContext, "world">, id: number): CuffsEntity | null {
+export function cuffsOn(ctx: Pick<SimRead, "world">, id: number): CuffsEntity | null {
   for (const e of ctx.world.all(CUFFS)) if (e.on === id) return e;
   return null;
 }

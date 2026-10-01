@@ -77,10 +77,15 @@ describe("the gate", () => {
   });
 });
 
+/** The game's own modes that say how the menu lists them (`ModeHud.menu`), in the registry's order. */
+const listed = (): string[] => modeChoices().map((m) => m.id).filter((id) => MODE_HUDS[id]!.menu !== undefined);
+
 describe("the games", () => {
-  test("the list is the mode registry's: every mode a page can play, in its order, with its own title, blurb and backdrop", () => {
+  test("the list is the mode registry's: every mode a page can play that says how the menu lists it, in its order, with its own title, blurb and backdrop", () => {
     const games = menuGames();
-    expect(games.map((g) => g.id)).toEqual(modeChoices().map((m) => m.id));
+    expect(games.map((g) => g.id)).toEqual(listed());
+    // Heist says nothing yet (its level and its guards' brain are to come): a page plays it, the menu does not offer it.
+    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id))).toEqual(["heist"]);
     for (const g of games) {
       const menu = MODE_HUDS[g.id]!.menu!;
       expect([g.title, g.blurb, g.backdrop]).toEqual([menu.title, menu.blurb, menu.backdrop]);
@@ -105,7 +110,7 @@ describe("the games", () => {
     test("is listed as soon as its presentation data says how, after the game's own; one that does not say is not", () => {
       const src: GameSources = { ...gameSources(), huds: { ...MODE_HUDS, [mode.id]: hud, "test-shell-silent": { id: "test-shell-silent", bots: [], model: () => null }, "test-shell-unknown": { ...hud, id: "test-shell-unknown" } } };
       const games = menuGames(src);
-      expect(games.map((g) => g.id)).toEqual([...modeChoices().map((m) => m.id), mode.id]);
+      expect(games.map((g) => g.id)).toEqual([...listed(), mode.id]);
       expect(games.at(-1)).toMatchObject({ title: "Raid", facts: ["3 teams", "5 min", "Dust Valley"], bots: [1, 2, 0], teams: [{ name: "Raiders" }, { name: "Task Force" }, { name: "Thirds" }] });
       // The game's own list does not have it: it is in the registry only for this block.
       expect(menuGames().some((g) => g.id === mode.id)).toBe(false);

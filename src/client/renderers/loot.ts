@@ -1,15 +1,18 @@
 /**
  * The `loot` kind's renderer (docs/plan M14; P7c's recipe): the bag of loot.
  *
- *  - Lying, it is its look's model where it was put, a little larger than
- *    life so it reads from the camera's height, a soft contact shadow under
- *    it.
+ *  - Lying on the floor, it is its look's model where it was put, a little
+ *    larger than life so it reads from the camera's height, a soft contact
+ *    shadow under it.
+ *  - In its safe's mouth (the sim's `inSafe`), it lies along the safe's
+ *    depth, its open end outward, drawn before the safe: the safe's body
+ *    covers the end inside it, and the rest shows in the door's opening.
  *  - Carried, it rides across its carrier's back: slung behind the chest of
  *    the rig's live pose, turned with the shoulders, drawn just after the
  *    body (it covers the shoulders from above) — and lower as he crouches,
  *    since the chest is. Its carrier hidden by the fog of war hides it too.
  */
-import { LOOT } from "../../sim/heist/loot";
+import { inSafe, LOOT } from "../../sim/heist/loot";
 import type { LootEntity } from "../../sim/heist/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
@@ -23,12 +26,15 @@ import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
 import type { ClientContext } from "../system";
 import { seenByEye } from "./fog";
+import { SAFE_ORDER } from "./safe";
 import type { EntityRenderer } from "./types";
 
 /** Where a carried bag rides (body space, the chest's frame): behind the chest and a little under the shoulders, its length across the back. */
 export const SLUNG = { back: -0.2, down: -0.16 } as const;
 /** Drawn just after its carrier. */
 const AFTER = 0.03;
+/** In its safe's mouth it is drawn this much before the safe (the safe's body lays over the end inside it). */
+const BEFORE_SAFE = 0.05;
 
 const place = placeOf();
 
@@ -71,16 +77,17 @@ export function lootRenderer(): EntityRenderer<LootEntity> {
         return;
       }
       if (s) return;
+      const held = inSafe(e);
       place.x = pose.x;
       place.y = pose.y;
       place.z = pose.z;
-      place.yaw = pose.angle + look.lie;
+      place.yaw = pose.angle + (held ? 0 : look.lie);
       place.scale = look.scale;
       place.baseX = pose.x;
       place.baseY = pose.y;
       place.floor = pose.z;
       place.shadow = look.shadow;
-      drawModel(out, cam, row, place, ORDER.drop);
+      drawModel(out, cam, row, place, held ? SAFE_ORDER - BEFORE_SAFE : ORDER.drop);
     },
   };
 }

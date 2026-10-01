@@ -9,8 +9,8 @@ import { BUTTON } from "../src/sim/command";
 import { ITEMS, LOOTS, SAFES } from "../src/sim/content";
 import { SAFE as SAFE_DEF } from "../src/sim/content/heist";
 import { applyDamage } from "../src/sim/damage/damage";
-import { LOOT } from "../src/sim/heist/loot";
-import { CRACK_SAFE, SAFE, SAFE_REACH } from "../src/sim/heist/safe";
+import { inSafe, LOOT } from "../src/sim/heist/loot";
+import { CRACK_SAFE, MOUTH, SAFE, SAFE_REACH } from "../src/sim/heist/safe";
 import type { SafeEntity } from "../src/sim/heist/types";
 import { putIn } from "../src/sim/loadout";
 import { parseMap } from "../src/sim/map-parser";
@@ -83,16 +83,20 @@ describe("the safe", () => {
     expect(of(end, "heist").map((e) => [e.what, e.by, e.entityId, e.note])).toEqual([["safe", thief.id, safe.id, "safe"]]);
     // Its bolts are heard, put down to whoever opened it.
     expect(of(end, "noise").map((e) => [e.source, e.reach, e.by, e.sourceId])).toEqual([["safe", SAFE_DEF.noise, thief.id, safe.id]]);
-    // What it held: one bag on the floor in front of its door, the opener's side's.
+    // What it holds: one bag in its mouth (its door faces west) — inside its footprint, where nobody stands —, the
+    // opener's side's.
     const [bag] = sim.world.all(LOOT);
-    expect(bag).toMatchObject({ def: "loot-bag", carrier: -1, safe: safe.id, owner: thief.id, team: thief.team, taken: false });
-    expect(bag!.x).toBeLessThan(safe.x - SAFE_DEF.radius);
+    expect(bag).toMatchObject({ def: "loot-bag", carrier: -1, safe: safe.id, owner: thief.id, team: thief.team, taken: false, z: MOUTH.z });
+    expect(inSafe(bag!)).toBe(true);
+    expect(bag!.x).toBeCloseTo(safe.x - (SAFE_DEF.radius - MOUTH.inside), 9);
+    expect(Math.hypot(bag!.x - safe.x, bag!.y - safe.y)).toBeLessThan(SAFE_DEF.radius);
     expect(bag!.y).toBeCloseTo(safe.y, 9);
     // The lock is done with: the next E is the bag's.
     sim.step(new Map([[thief.id, cmd({ aimAngle: thief.aim })]]));
     expect(interactable(sim, thief)).toBe(bag!);
     sim.step(new Map([[thief.id, E(thief)]]));
     expect(bag!.carrier).toBe(thief.id);
+    expect([inSafe(bag!), bag!.z]).toEqual([false, 0]);
     expect(thief.busy).toBeNull();
   });
 
@@ -150,7 +154,7 @@ describe("the safe", () => {
     const { sim, thief, guard, safe } = setup();
     holdUse(sim, thief, 8.1);
     const [bag] = sim.world.all(LOOT);
-    guard.x = bag!.x - 0.6;
+    guard.x = bag!.x - 0.7;
     guard.y = bag!.y;
     thief.x = 3.5;
     expect(interactable(sim, guard)).toBeNull();

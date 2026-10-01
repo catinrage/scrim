@@ -152,6 +152,17 @@ const EXIT_MARK: ModelDef = {
 export const SAFE_BOX = { depth: 0.3, width: 0.33, height: 0.46, door: 0.065 } as const;
 const HINGE = P(SAFE_BOX.depth + 0.012, -SAFE_BOX.width + 0.02, 0);
 
+/** A seam on a top face: four dark lines round a rectangle of half extents `hx` × `hy`, laid at height `z`. */
+function seam(hx: number, hy: number, z: number): PartDef[] {
+  const line = 0.006;
+  return [
+    box(-hx, hx, { mat: "black", w: line, y: hy, z }),
+    box(-hx, hx, { mat: "black", w: line, y: -hy, z }),
+    box(hx - line, hx + line, { mat: "black", w: hy, z }),
+    box(-hx - line, -hx + line, { mat: "black", w: hy, z }),
+  ];
+}
+
 /** A part of the safe's door: it swings with it about the hinge (the `turret` channel, the model's pivot). */
 const onDoor = (part: PartDef): PartDef => ({ ...part, anim: "turret" });
 
@@ -168,10 +179,11 @@ const SAFE: ModelDef = {
   parts: [
     box(-SAFE_BOX.depth - 0.012, SAFE_BOX.depth + 0.012, { mat: "black", w: SAFE_BOX.width + 0.012, h: 0.03, z: 0.03, bevel: 0.006 }),
     box(-SAFE_BOX.depth, SAFE_BOX.depth, { mat: "paint-grey", w: SAFE_BOX.width, h: SAFE_BOX.height - 0.03, z: SAFE_BOX.height + 0.03, round: 0.018, bevel: 0.014 }),
-    // The top: a recessed panel, the maker's plate, a bolt head at each corner.
-    box(-SAFE_BOX.depth + 0.05, SAFE_BOX.depth - 0.05, { mat: "gunmetal", w: SAFE_BOX.width - 0.05, z: 2 * SAFE_BOX.height + 0.0005, round: 0.02 }),
-    box(-0.07, 0.07, { mat: "brass", w: 0.028, z: 2 * SAFE_BOX.height + 0.001, round: 0.006 }),
-    ...[-1, 1].flatMap((i) => [-1, 1].map((j) => disc(P(i * (SAFE_BOX.depth - 0.025), j * (SAFE_BOX.width - 0.025), 2 * SAFE_BOX.height + 0.003), { mat: "steel", r: 0.011, h: 0.003 }))),
+    // The top, as the camera sees it: the lid's seam a dark line set in from its edges, the maker's brass plate, a
+    // bolt head at each corner.
+    ...seam(SAFE_BOX.depth - 0.06, SAFE_BOX.width - 0.06, 2 * SAFE_BOX.height + 0.0006),
+    box(-0.085, 0.085, { mat: "brass", w: 0.034, z: 2 * SAFE_BOX.height + 0.001, round: 0.006 }),
+    ...[-1, 1].flatMap((i) => [-1, 1].map((j) => disc(P(i * (SAFE_BOX.depth - 0.028), j * (SAFE_BOX.width - 0.028), 2 * SAFE_BOX.height + 0.004), { mat: "steel", r: 0.014, h: 0.004 }))),
     // The inside, dark behind the door, and the two hinge barrels on the frame.
     box(SAFE_BOX.depth - 0.004, SAFE_BOX.depth + 0.004, { mat: "paint-black", w: SAFE_BOX.width - 0.06, h: SAFE_BOX.height - 0.09, z: SAFE_BOX.height + 0.03 }),
     disc(P(HINGE.x, HINGE.y - 0.012, 0.3), { mat: "steel", r: 0.016, h: 0.05 }),

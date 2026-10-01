@@ -78,6 +78,7 @@ import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
 import { nextRandom, randomRange } from "./random";
+import { botThinks } from "./teams/modes";
 import { canReload, isReloading } from "./items/reload";
 import { runSpeedOf } from "./items/scoped-speed";
 import { charged } from "./items/trigger";
@@ -143,8 +144,9 @@ const ZERO: Vec2 = { x: 0, y: 0 };
 
 /**
  * Commands for every living bot that was not given one this tick. With the AI
- * off a bot stands still (no command), except to switch its flashlight to
- * what `rules.botFlashlights` asks (night).
+ * off — the rules', or its mode's for it (sim/teams/modes.ts `thinks`: a
+ * heist's guards until their brain comes) — a bot stands still (no command),
+ * except to switch its flashlight to what `rules.botFlashlights` asks (night).
  */
 export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>): Map<number, Command> {
   const out = new Map<number, Command>();
@@ -157,7 +159,7 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   try {
     for (const s of ctx.state.soldiers) {
       if (!s.bot || !s.alive || given.has(s.id)) continue;
-      if (rules.botsAi) out.set(s.id, think(ctx, s, s.bot));
+      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, think(ctx, s, s.bot));
       else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
     }
   } finally {

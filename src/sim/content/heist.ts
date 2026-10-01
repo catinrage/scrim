@@ -10,13 +10,14 @@
  * - **The cuffs** are a tool with an action of their own (`restrain`, sim/items/restrain.ts): E held on a stunned
  *   enemy leaves him `cuffed` — held for good.
  * - **The safe** (SAFES; the `safe` entity kind, sim/heist/safe.ts): its lock gives to a held E with the tool it asks
- *   for, and what it holds slumps out in front of it.
+ *   for, and what it holds lies in its open mouth.
  * - **The loot** (LOOTS; the `loot` entity kind, sim/heist/loot.ts): a bag, heavy with what was in the safe. Whoever
- *   carries it is `laden` (content/statuses.ts: slower) and its running footsteps are heard further.
+ *   carries it is `laden` (content/statuses.ts: slower) and, running, is heard further than a step is.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { LootDef, SafeDef } from "../heist/types";
+import type { LoadoutEntry } from "../items/inventory";
 import type { ItemDef } from "../items/types";
 
 /** A thief's picks: a hook and a tension wrench in a roll. E held on a lock works it (its tag is what the lock asks for). */
@@ -69,19 +70,29 @@ export const CUFFS: ItemDef = {
 export const HEIST_ITEMS: readonly ItemDef[] = [LOCKPICK, KEYS, CUFFS];
 
 /**
- * The loot bag: its carrier runs at 72 % of its speed (the `laden` status), its running steps are heard 14.4 m off (a
- * step alone 9 m: 1.6 times as far), and cuffs make it let go. One bag, one point.
+ * The loot bag: its carrier runs at 72 % of its speed (the `laden` status) and, running, is heard 14.4 m off (a step
+ * alone 9 m: 1.6 times as far) every 1.2 s — a ring of noise at a time on the HUD, not one at every step —, and cuffs
+ * make it let go. One bag, one point.
  */
-export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, dropsOn: ["cuffed"], value: 1 };
+export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, noiseGap: 1.2, dropsOn: ["cuffed"], value: 1 };
 
 /** Every kind of loot, in the registry's order. */
 export const LOOT_DEFS: readonly LootDef[] = [LOOT_BAG];
 
 /**
- * The safe: a floor safe a soldier walks round (0.42 m), its lock eight seconds' work for a lockpick; open, it gives up
+ * The safe: a floor safe a soldier walks round (0.48 m), its lock eight seconds' work for a lockpick; open, it gives up
  * one bag of loot, and the clunk of its bolts is heard 7 m off.
  */
-export const SAFE: SafeDef = { id: "safe", name: "Safe", time: 8, tool: "lockpick", radius: 0.42, loot: "loot-bag", noise: 7 };
+export const SAFE: SafeDef = { id: "safe", name: "Safe", time: 8, tool: "lockpick", radius: 0.48, loot: "loot-bag", noise: 7 };
 
 /** Every safe, in the registry's order. */
 export const SAFE_DEFS: readonly SafeDef[] = [SAFE];
+
+/**
+ * What each side of a heist carries (its mode's loadouts, sim/teams/mode-heist.ts), and everyone has a flashlight
+ * (F): a thief no weapon — his lockpick and one smoke grenade —, a guard his taser, his keys and his cuffs.
+ */
+export const HEIST_KITS: { readonly thieves: readonly LoadoutEntry[]; readonly guards: readonly LoadoutEntry[] } = {
+  thieves: [{ item: "lockpick" }, { item: "smoke", count: 1 }],
+  guards: [{ item: "taser" }, { item: "keys" }, { item: "cuffs" }],
+};

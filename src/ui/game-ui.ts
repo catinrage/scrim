@@ -46,6 +46,7 @@ import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { fixtureHint } from "./fixture-hints";
+import { heistHint } from "./heist-hints";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
@@ -507,6 +508,9 @@ export class GameUi {
     // A door or a switch in reach (ui/fixture-hints.ts).
     const fixture = fixtureHint(ctx.sim, me, e);
     if (fixture) return fixture;
+    // The heist's safe and loot (ui/heist-hints.ts).
+    const heist = heistHint(ctx.sim, me, e);
+    if (heist) return heist;
     return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 

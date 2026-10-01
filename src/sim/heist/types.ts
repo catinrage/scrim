@@ -26,6 +26,13 @@ export const HEIST_SIDE = { Thieves: 0, Guards: 1 } as const;
 export const HEIST_PHASE = { Stealth: "stealth", Alarm: "alarm", Caution: "caution" } as const;
 export type HeistPhase = (typeof HEIST_PHASE)[keyof typeof HEIST_PHASE];
 
+/**
+ * What the thieves have to do next: work the safe's lock; take the loot that lies out of it (or where it was dropped);
+ * carry it to a way out.
+ */
+export const HEIST_OBJECTIVE = { Safe: "safe", Loot: "loot", Out: "out" } as const;
+export type HeistObjective = (typeof HEIST_OBJECTIVE)[keyof typeof HEIST_OBJECTIVE];
+
 /** How a heist stands: still on, won (a thief got out with the loot), lost (every thief is caught). */
 export const HEIST_RESULT = { Playing: "", Won: "won", Lost: "lost" } as const;
 export type HeistResult = (typeof HEIST_RESULT)[keyof typeof HEIST_RESULT];
@@ -58,6 +65,8 @@ export type HeistState = {
   alarmUntil: number;
   /** How long an alarm lasts from the last clear sight (s): the mode's `alarmTime` option. */
   alarmTime: number;
+  /** HEIST_OBJECTIVE: what the thieves have to do next, as the world stands (the HUD's objective line). */
+  objective: string;
   /** HEIST_RESULT: "" while it is on. */
   result: string;
   /** Sim time (s) it began, and ended (-1 while it is on). */
@@ -83,7 +92,7 @@ export type HeistState = {
   seenBy: number;
   /** Each thief's last clear sight, in the order they were first seen. */
   sights: Sight[];
-  /** What the guards found suspicious lately, oldest first (at most HEIST.suspicions). */
+  /** What the guards found suspicious lately, oldest first (at most ALARM.suspicions: alarm.ts). */
   suspicions: Suspicion[];
   /** The ways out: the extraction zones' entity ids (areas of the map's `extraction` placements), in the map's order. */
   zones: number[];
@@ -104,7 +113,7 @@ export interface SafeDef {
   readonly tool: string;
   /** m: the circle it takes up on the floor (soldiers walk round it). */
   readonly radius: number;
-  /** What it holds (LOOTS): it slumps out onto the floor in front of it as its door swings open. */
+  /** What it holds (LOOTS): in its mouth, to be taken, once its door stands open. */
   readonly loot: string;
   /** m its door is heard from as its lock gives and its bolts draw back (a clunk; 0: silent). */
   readonly noise: number;
@@ -117,8 +126,10 @@ export interface LootDef {
   readonly name: string;
   /** The status its carrier wears while it carries it (STATUSES: "laden" — slower). */
   readonly burden: StatusId;
-  /** m its carrier's running footsteps are heard from under it (a step alone: 9 — sim/bot-senses.ts SENSES.hearStep; 0: no farther). */
+  /** m its carrier is heard from, running under it (a step alone: 9 — sim/bot-senses.ts SENSES.hearStep; 0: no farther). */
   readonly noise: number;
+  /** s between two of those noises at the least: it is heard now and then as he runs, not at every step. */
+  readonly noiseGap: number;
   /** The statuses that make its carrier let go of it (caught: "cuffed"). */
   readonly dropsOn: readonly StatusId[];
   /** What it is worth on the score (bags: 1). */
@@ -143,15 +154,17 @@ export interface SafeEntity extends Entity {
 export interface LootEntity extends Entity {
   /** Its definition (LOOTS). */
   def: string;
-  /** Who carries it (a soldier id; -1: it lies on the floor). */
+  /** Who carries it (a soldier id; -1: it lies in its safe's mouth, or on the floor). */
   carrier: number;
-  /** The safe it came out of (an entity id; -1: none). */
+  /** The safe that held it (an entity id; -1: none): until it is first lifted it lies in that safe's mouth. */
   safe: number;
   /** It has been lifted once (the score counts a bag the first time). */
   taken: boolean;
   /** Its carrier held Drop on the last tick (the press is the edge), and the foot it stood on (a step is the change). */
   dropHeld: boolean;
   foot: number;
+  /** Running under it is not heard again before this time (s): its definition's `noiseGap` after the last time it was. */
+  quietUntil: number;
 }
 
 /** Cuffs locked on a soldier (the `cuffs` kind, cuffs.ts): they are where he is. */
