@@ -13,7 +13,7 @@ async function sources(pattern: string): Promise<{ path: string; text: string }[
 const importsOf = (text: string): string[] => [...text.matchAll(/(?:import|export)[^;]*?from\s+"([^"]+)"/g)].map((m) => m[1]!);
 
 /** The core modules the sim may use: pure, no DOM, no clock, no Math.random (checked below). */
-const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math"]);
+const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math", "src/core/smath"]);
 
 /**
  * Where an import of `spec` from the file at `from` (a path from the project root) leads, without its `.ts`
@@ -46,6 +46,7 @@ describe("project conventions", () => {
       ["src/sim/items/trigger.ts", "./behaviours.ts", true],
       ["src/sim/content/items/rifles.ts", "../../registry", true],
       ["src/sim/sim.ts", "../core/math", true],
+      ["src/sim/items/trigger.ts", "../../core/smath", true],
       ["src/sim/items/trigger.ts", "../../core/rng", true],
       ["src/sim/sim.ts", "../core/noise", false],
       ["src/sim/sim.ts", "../core/input", false],
@@ -60,7 +61,7 @@ describe("project conventions", () => {
   });
 
   test("the sim and the core modules it uses never read the clock or Math.random", async () => {
-    const files = [...(await sources("src/sim/**/*.ts")), ...(await sources("src/core/{events,rng,math}.ts"))];
+    const files = [...(await sources("src/sim/**/*.ts")), ...(await sources("src/core/{events,rng,math,smath}.ts")), ...(await sources("src/core/smath/*.ts"))];
     for (const { path, text } of files) {
       const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect({ path, bad: /Math\.random|performance\.now|Date\.now|new Date\(|document\.|window\./.test(code) }).toEqual({ path, bad: false });
@@ -79,7 +80,11 @@ describe("project conventions", () => {
 
   test("nothing imports across projects (Sonic Sense code is copied in, never imported)", async () => {
     for (const { path, text } of await sources("{src,tools,tests}/**/*.ts")) {
-      for (const spec of importsOf(text)) expect({ path, spec, outside: spec.includes("sonic-sense") || spec.startsWith("../../../") }).toEqual({ path, spec, outside: false });
+      // Outside: a path that climbs out of the project's root (resolved: a deep module may climb three folders inside it).
+      for (const spec of importsOf(text)) {
+        const outside = spec.includes("sonic-sense") || (resolveImport(path, spec) ?? "").startsWith("..");
+        expect({ path, spec, outside }).toEqual({ path, spec, outside: false });
+      }
     }
   });
 });

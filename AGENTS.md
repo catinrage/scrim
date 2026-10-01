@@ -34,9 +34,12 @@ bun run desktop:build && bun run desktop:install    # the desktop app; bun run d
 - Golden master: re-record only in its own commit, with the reason.
 - The sim is pure and deterministic: no `Math.random`, `Date`, `performance.now`; `state.ts`, `events.ts`, `command.ts`
   are append-only.
+- The sim's maths is `smath` (`src/core/smath.ts`), never the transcendental `Math.*`, `Math.pow` or `**`: the same bits
+  in Bun and in V8 (`tests/smath-lint.test.ts` names what to write instead).
 - A new thing is a definition in a registry plus its look, never a special case by id.
-- A test's own definitions (`test-` ids) go through `withTestDefs` (`tests/test-defs.ts`), which takes them out again:
-  the suite must pass in one process too (plain `bun test`).
+- A test's own definitions, entity kinds and modes (`test-` ids) go through `withTestDefs`, `withTestKind` and
+  `withTestMode` (`tests/test-defs.ts`, `tests/test-kinds.ts`), which take them out again: the suite must pass in one
+  process too (plain `bun test`).
 - Never lower the visual quality. Small modules (200–400 lines). No `console.log` in game code.
 - Report in 10 lines or fewer.
 

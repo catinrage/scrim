@@ -9,6 +9,7 @@
  * of, nothing is thrown from a seat. Leaving lets go of the seat's mounts (a burst, a charge, a box change half done)
  * and brings the item back up (drawn afresh). Each is a `seat` event.
  */
+import * as smath from "../../core/smath";
 import { BUTTON, hasButton } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
@@ -133,7 +134,7 @@ export function exitSpot(ctx: SimContext, e: CrewedEntity, crew: CrewDef, index:
   if (own && exitClear(ctx, e, own, at)) return true;
   // The other doors, nearest to this one first.
   const others = crew.seats.filter((q, i) => i !== index && q.exit).map((q) => q.exit!);
-  if (own) others.sort((a, b) => Math.hypot(a.x - own.x, a.y - own.y) - Math.hypot(b.x - own.x, b.y - own.y));
+  if (own) others.sort((a, b) => smath.hypot(a.x - own.x, a.y - own.y) - smath.hypot(b.x - own.x, b.y - own.y));
   for (const x of others) if (exitClear(ctx, e, x, at)) return true;
   return false;
 }

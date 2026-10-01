@@ -12,6 +12,7 @@
  *   burns (sim/bot-nav.ts). With nothing hurting about, the grid itself: bots exactly as they were.
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import { AREA, areaExtent, type AreaEntity } from "./areas/area";
 import { floodHas } from "./areas/flood";
 import { AREAS, STATUSES } from "./content";
@@ -71,7 +72,7 @@ export function hazardAt(ctx: SimContext, s: Soldier, x: number, y: number, marg
     if (a.strength < HAZARD.least || !hurts(ctx, a, s)) continue;
     areaExtent(a, ext);
     if (ext.radius <= 0 || ext.density < HAZARD.least) continue;
-    if (Math.hypot(x - a.x, y - a.y) > ext.radius + margin) continue;
+    if (smath.hypot(x - a.x, y - a.y) > ext.radius + margin) continue;
     if (floodHas(a.flood, Math.floor(x), Math.floor(y))) return a;
   }
   return null;
@@ -100,7 +101,7 @@ export function steerClear(ctx: SimContext, s: Soldier, b: BotBrain, move: Vec2)
   // Along its rim, the side nearer the move; or stop short.
   const cx = ahead.x - s.x;
   const cy = ahead.y - s.y;
-  const d = Math.hypot(cx, cy) || 1;
+  const d = smath.hypot(cx, cy) || 1;
   const turn = move.x * -cy + move.y * cx >= 0 ? 1 : -1;
   const tx = (-cy / d) * turn;
   const ty = (cx / d) * turn;
@@ -114,8 +115,8 @@ function wayOut(ctx: SimContext, s: Soldier, a: AreaEntity, move: Vec2): Vec2 {
   let bestScore = Infinity;
   for (let k = 0; k < HAZARD.ways; k++) {
     const ang = (k / HAZARD.ways) * Math.PI * 2;
-    const ux = Math.cos(ang);
-    const uy = Math.sin(ang);
+    const ux = smath.cos(ang);
+    const uy = smath.sin(ang);
     for (let t = HAZARD.step; t <= HAZARD.out + 1e-9; t += HAZARD.step) {
       const x = s.x + ux * t;
       const y = s.y + uy * t;
@@ -133,7 +134,7 @@ function wayOut(ctx: SimContext, s: Soldier, a: AreaEntity, move: Vec2): Vec2 {
   // Nowhere clear within reach: away from its heart.
   const dx = s.x - a.x;
   const dy = s.y - a.y;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   return d > 1e-6 ? { x: dx / d, y: dy / d } : { x: 1, y: 0 };
 }
 
@@ -150,7 +151,7 @@ export function hazardGrid(ctx: SimContext, s: Soldier, base: WalkGrid): WalkGri
       for (let tx = Math.floor(a.x - r); tx <= Math.floor(a.x + r); tx++) {
         const px = Math.min(tx + 1, Math.max(tx, a.x));
         const py = Math.min(ty + 1, Math.max(ty, a.y));
-        if (Math.hypot(px - a.x, py - a.y) <= r && floodHas(a.flood, tx, ty)) tiles.add(ty * base.w + tx);
+        if (smath.hypot(px - a.x, py - a.y) <= r && floodHas(a.flood, tx, ty)) tiles.add(ty * base.w + tx);
       }
     }
   }

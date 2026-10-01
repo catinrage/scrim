@@ -25,6 +25,7 @@
  * Deterministic and random-free: its choices come from the state (no draws
  * from the gameplay RNG), so a sim with the rule off runs as before.
  */
+import * as smath from "../core/smath";
 import { BUTTON, hasButton } from "./command";
 import type { SimContext } from "./context";
 import type { Intent } from "./bots";
@@ -88,7 +89,7 @@ interface Want {
 /** What a bot fighting `t` wants: to crouch or stand, how urgently, and whether to hold still. */
 function fightStance(ctx: SimContext, s: Soldier, intent: Intent, t: Soldier, range: number): Want {
   const map = ctx.map;
-  const dist = Math.hypot(t.x - s.x, t.y - s.y);
+  const dist = smath.hypot(t.x - s.x, t.y - s.y);
   const item = heldItem(s);
   const reloading = isReloading(s) || (item !== null && item.mag === 0);
   // Crouched, is it covered from the enemy standing up? And where can it hit him from, as he is now?

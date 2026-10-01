@@ -14,11 +14,14 @@ import { dropArc } from "../src/sim/drone/drop";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
+import { stepGrenadeBody, type Contact } from "../src/sim/projectiles/motion-bounce";
+import { bodyPost } from "../src/sim/projectiles/posts";
 import { sweepHit, sweepWorld } from "../src/sim/projectiles/sweep";
 import { groundUnder, NO_ROOF, overRoof, roofAt, ROOF_SURFACE } from "../src/sim/roofs";
 import { ARCADE, droneSim, fly, flyFor, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
 import { addAt, of, runTicks } from "./sim-fixtures";
-import { body, fly as flyBody, PHYS_MAP } from "./sim-yards";
+import { TICK_DT } from "../src/sim/types";
+import { body, fly as flyBody, HE_BODY, PHYS_MAP } from "./sim-yards";
 
 const ROOF = COVERED_ROOF_HEIGHT;
 const QUAD = DRONES.get("quad");
@@ -129,6 +132,26 @@ describe("the bounce motion and roofs", () => {
     expect(b.z).toBe(0);
   });
 
+  test("what is over a roof does not meet what stands under it: a grenade rolling on the roof passes over a soldier in the arcade", () => {
+    // A body under the strip's roof that stands taller than the roof (a gunner up in a hull's ring), in the grenade's way.
+    const under = [bodyPost(6.5, 10.5, 0.29, 3, "flesh")];
+    const roll = (z: number, vx: number) => {
+      const b = body({ x: 3.5, y: 10.5, z, vx });
+      const contacts: Contact[] = [];
+      for (let i = 0; i < 64 * 4 && !b.resting; i++) stepGrenadeBody(PHYS_MAP, b, HE_BODY, TICK_DT, contacts, under);
+      return { b, walls: contacts.filter((c) => c.kind === "wall") };
+    };
+    const over = roll(ROOF, 6.5);
+    expect(over.walls).toEqual([]);
+    expect(over.b.x).toBeGreaterThan(7);
+    expect(over.b.z).toBe(ROOF);
+    // Under the roof the same roll bounces back off the body.
+    const below = roll(0, 6.5);
+    expect(below.walls[0]).toMatchObject({ surface: "flesh" });
+    expect(below.walls[0]!.nx).toBeCloseTo(-1, 9);
+    expect(below.b.x).toBeLessThan(6.5);
+  });
+
   test("a roof is never passed through, either way: launched from above it or from under it, at any angle and speed", () => {
     const rng = new Rng(20261001);
     for (let i = 0; i < 300; i++) {
@@ -203,6 +226,23 @@ describe("a drone's bomb over a roof (A2)", () => {
     expect(boom!.z).toBeLessThan(ROOF + 0.05);
     expect(e.mode).toBe("fly");
     expect(e.hp).toBe(QUAD.hp);
+  });
+});
+
+describe("a drone's bomb over a roof with someone under it (A2)", () => {
+  test("drifting over a soldier sheltering under the roof, it still comes down on the roof: it does not go off on him in mid-air", () => {
+    const { sim, pilot, e } = hoverAt(ARCADE.x0 + 1.5, MID.y);
+    // Right under its path, a metre and a half on.
+    const sheltered = addAt(sim, ARCADE.x0 + 3, MID.y, { team: 1 });
+    e.vx = 3;
+    const log = runTicks(sim, 64 * 3, (i) => new Map([[pilot.id, fly(pilot, 0, 0, i === 0 ? BUTTON.Fire : 0)]]));
+    const [boom] = of(log, "explode");
+    expect(boom).toBeDefined();
+    expect(boom!.x).toBeGreaterThan(sheltered.x + 1);
+    expect(boom!.z).toBeGreaterThanOrEqual(ROOF);
+    expect(boom!.z).toBeLessThan(ROOF + 0.05);
+    expect([e.mode, e.hp]).toEqual(["fly", QUAD.hp]);
+    expect([sheltered.alive, sheltered.hp]).toEqual([true, 100]);
   });
 });
 

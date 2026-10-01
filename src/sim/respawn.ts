@@ -10,6 +10,8 @@
  * mind. A mode whose delay is null keeps it down until it brings it back
  * itself (NO_RESPAWN: the next round).
  */
+import * as smath from "../core/smath";
+import { tileRange } from "./collision";
 import { BUTTON, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
 import { resetLoadout } from "./loadout";
@@ -72,8 +74,8 @@ export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId =
       const p = spawns[at(k)]!;
       for (let d = 0; d < SPARE_DIRECTIONS; d++) {
         const a = p.angle + (d * 2 * Math.PI) / SPARE_DIRECTIONS;
-        const x = p.x + Math.cos(a) * ring;
-        const y = p.y + Math.sin(a) * ring;
+        const x = p.x + smath.cos(a) * ring;
+        const y = p.y + smath.sin(a) * ring;
         if (roomFor(ctx, x, y, selfId, self)) return { index: at(k), spawn: { ...p, x, y } };
       }
     }
@@ -102,17 +104,23 @@ const selfOf = (ctx: SimContext, selfId: number): HasActor => ctx.state.soldiers
 export function roomFor(ctx: SimContext, x: number, y: number, selfId: number, self: HasActor = selfOf(ctx, selfId)): boolean {
   const r = actorOf(self).radius;
   const map = ctx.map;
-  for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
-    for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+  const tx0 = Math.floor(x - r);
+  const tx1 = Math.floor(x + r);
+  const ty0 = Math.floor(y - r);
+  const ty1 = Math.floor(y + r);
+  // Nobody fits at a place that is none (a position or a radius that is no number: sim/collision.ts `tileRange`).
+  if (!tileRange(tx0, tx1, ty0, ty1)) return false;
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.max(tx, Math.min(x, tx + 1));
       const cy = Math.max(ty, Math.min(y, ty + 1));
-      if (Math.hypot(x - cx, y - cy) < r) return false;
+      if (smath.hypot(x - cx, y - cy) < r) return false;
     }
   }
-  for (const o of map.obstacles) if (Math.hypot(x - o.x, y - o.y) < r + o.r) return false;
+  for (const o of map.obstacles) if (smath.hypot(x - o.x, y - o.y) < r + o.r) return false;
   for (const o of ctx.state.soldiers) {
-    if (o.alive && o.id !== selfId && Math.hypot(x - o.x, y - o.y) < spacing(self, o) + SPAWN_GAP) return false;
+    if (o.alive && o.id !== selfId && smath.hypot(x - o.x, y - o.y) < spacing(self, o) + SPAWN_GAP) return false;
   }
   return true;
 }

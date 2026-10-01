@@ -16,6 +16,7 @@
  * reach is offered to it, found through the world's hash) — and its id in a
  * crate's `stocks`.
  */
+import * as smath from "../../core/smath";
 import { ITEMS, SUPPLIES } from "../content";
 import type { SimContext } from "../context";
 import { tilesClear } from "../los";
@@ -87,7 +88,7 @@ function stepSupply(ctx: SimContext, box: SupplyEntity): void {
   const side = { id: box.owner, team: box.team };
   for (const s of ctx.state.soldiers) {
     if (box.left <= 0) return;
-    if (!s.alive || !friendly(ctx.state, side, s) || Math.hypot(s.x - box.x, s.y - box.y) > def.reach) continue;
+    if (!s.alive || !friendly(ctx.state, side, s) || smath.hypot(s.x - box.x, s.y - box.y) > def.reach) continue;
     if (!tilesClear(ctx.map, box.x, box.y, s.x, s.y)) continue;
     for (const id of def.stocks) if (RESTOCKS[id]?.soldier?.(ctx, s, box, def)) spend(ctx, box, s.id, id);
   }

@@ -12,6 +12,7 @@
  * through the world's hash (`along`) and tested exactly. A body the segment
  * starts inside of is not struck (its thrower's, as a launch leaves it).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { bodyTop } from "../stance";
 import { LAYER, type BodyShape } from "./entity";
@@ -90,8 +91,8 @@ export function segmentEnters(shape: BodyShape, bx: number, by: number, angle: n
     }
   } else {
     // Into the box's frame: u along its heading, v across it.
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
+    const c = smath.cos(angle);
+    const s = smath.sin(angle);
     const pu = (x0 - bx) * c + (y0 - by) * s;
     const pv = -(x0 - bx) * s + (y0 - by) * c;
     const du = dx * c + dy * s;
@@ -114,12 +115,12 @@ export function segmentEnters(shape: BodyShape, bx: number, by: number, angle: n
   else if (slab.axis === 0) {
     const ex = out.x - bx;
     const ey = out.y - by;
-    const d = Math.hypot(ex, ey);
-    out.nx = d > EPS ? ex / d : -dx / Math.max(Math.hypot(dx, dy), EPS);
-    out.ny = d > EPS ? ey / d : -dy / Math.max(Math.hypot(dx, dy), EPS);
+    const d = smath.hypot(ex, ey);
+    out.nx = d > EPS ? ex / d : -dx / Math.max(smath.hypot(dx, dy), EPS);
+    out.ny = d > EPS ? ey / d : -dy / Math.max(smath.hypot(dx, dy), EPS);
   } else {
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
+    const c = smath.cos(angle);
+    const s = smath.sin(angle);
     const sign = slab.sign;
     out.nx = slab.axis === 1 ? c * sign : -s * sign;
     out.ny = slab.axis === 1 ? s * sign : c * sign;

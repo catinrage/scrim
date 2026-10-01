@@ -14,6 +14,7 @@
  *
  * `PLACEMENT_KINDS` is APPEND-ONLY (ids end up in saved maps).
  */
+import * as smath from "../core/smath";
 
 /** One placed thing: a definition id, where it stands, which way it faces, and kind-specific values. */
 export interface EntityPlacement {
@@ -85,8 +86,8 @@ export function footprintCorners(p: EntityPlacement): { x: number; y: number }[]
   const def = PLACEMENT_KINDS[p.kind as PlacementKind];
   const hl = def ? (def.length > 0 ? def.length / 2 : def.radius) : 0;
   const hw = def ? (def.length > 0 ? def.width / 2 : def.radius) : 0;
-  const c = Math.cos(p.angle);
-  const s = Math.sin(p.angle);
+  const c = smath.cos(p.angle);
+  const s = smath.sin(p.angle);
   return [
     [hl, hw],
     [-hl, hw],
@@ -100,8 +101,8 @@ export function footprintPoints(p: EntityPlacement, step = 0.25): { x: number; y
   const def = PLACEMENT_KINDS[p.kind as PlacementKind];
   if (!def) return [{ x: p.x, y: p.y }];
   const out: { x: number; y: number }[] = [];
-  const c = Math.cos(p.angle);
-  const s = Math.sin(p.angle);
+  const c = smath.cos(p.angle);
+  const s = smath.sin(p.angle);
   const hl = def.length > 0 ? def.length / 2 : def.radius;
   const hw = def.length > 0 ? def.width / 2 : def.radius;
   const nu = Math.max(1, Math.ceil((2 * hl) / step));
@@ -189,7 +190,7 @@ export function roadProblems(g: RoadGraph): string[] {
       out.push(`road edge ${e.a}–${e.b} joins a missing node`);
       continue;
     }
-    if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-6) out.push(`road edge ${e.a}–${e.b} has no length`);
+    if (smath.hypot(b.x - a.x, b.y - a.y) < 1e-6) out.push(`road edge ${e.a}–${e.b} has no length`);
     if (!(e.width > 0)) out.push(`road edge ${e.a}–${e.b} has no width`);
   }
   return out;

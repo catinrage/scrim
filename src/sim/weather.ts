@@ -19,6 +19,7 @@
  * Pure: integer hashing only (no Math.random, no clocks), the same numbers in
  * every engine.
  */
+import * as smath from "../core/smath";
 import type { SimRules } from "./state";
 
 /** "No limit": farther than anyone ever sees on a map. */
@@ -26,8 +27,8 @@ export const CLEAR_VISIBILITY = 1000;
 
 /** The sandbox's default wind: a light breeze (m/s) blowing east-south-east (from the west-north-west). */
 export const DEFAULT_WIND_SPEED = 2;
-const DEFAULT_DIR = Math.atan2(0.37, 0.93);
-export const DEFAULT_WIND = { x: Math.cos(DEFAULT_DIR) * DEFAULT_WIND_SPEED, y: Math.sin(DEFAULT_DIR) * DEFAULT_WIND_SPEED } as const;
+const DEFAULT_DIR = smath.atan2(0.37, 0.93);
+export const DEFAULT_WIND = { x: smath.cos(DEFAULT_DIR) * DEFAULT_WIND_SPEED, y: smath.sin(DEFAULT_DIR) * DEFAULT_WIND_SPEED } as const;
 
 export const WIND = {
   /** Gusts swing the speed by up to this share of the base wind. */
@@ -81,7 +82,7 @@ export function gustAt(time: number): number {
  * the gusts, its direction wandering a little. Writes into `out` when given.
  */
 export function windAt(rules: Readonly<Pick<SimRules, "windX" | "windY">>, time: number, out: WindNow = { x: 0, y: 0, speed: 0, gust: 0 }): WindNow {
-  const base = Math.hypot(rules.windX, rules.windY);
+  const base = smath.hypot(rules.windX, rules.windY);
   const gust = gustAt(time);
   out.gust = gust;
   if (base < 1e-6) {
@@ -89,9 +90,9 @@ export function windAt(rules: Readonly<Pick<SimRules, "windX" | "windY">>, time:
     return out;
   }
   const speed = Math.max(0, base * (1 + WIND.gustiness * gust));
-  const angle = Math.atan2(rules.windY, rules.windX) + WIND.veer * simNoise(time * WIND.wander, 37);
-  out.x = Math.cos(angle) * speed;
-  out.y = Math.sin(angle) * speed;
+  const angle = smath.atan2(rules.windY, rules.windX) + WIND.veer * simNoise(time * WIND.wander, 37);
+  out.x = smath.cos(angle) * speed;
+  out.y = smath.sin(angle) * speed;
   out.speed = speed;
   return out;
 }

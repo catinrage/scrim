@@ -9,6 +9,7 @@
  * round it, its players see it marked. Looked at every SPOT_EVERY ticks, a
  * mine's turn staggered by its id.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { lineOfSight } from "../los";
 import { eyeHeight } from "../stance";
@@ -36,7 +37,7 @@ export function spotMine(ctx: SimContext, m: MineEntity, def: MineDef): void {
   for (const s of st.soldiers) {
     const bit = teamBit(s.team);
     if (!s.alive || bit === 0 || (m.seen & bit) !== 0 || !hostile(st, side, s)) continue;
-    if (Math.hypot(s.x - m.x, s.y - m.y) > reach) continue;
+    if (smath.hypot(s.x - m.x, s.y - m.y) > reach) continue;
     if (!lineOfSight(ctx.map, smokes, s.x, s.y, m.x, m.y, eyeHeight(s), m.z + def.body.z1)) continue;
     m.seen |= bit;
     m.seenAt = st.time;

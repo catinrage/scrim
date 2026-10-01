@@ -22,6 +22,7 @@
  * (`navigate` fails: patrol picks another point, search ends).
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import { botGrid, NAV, replan, roomFor } from "./bot-nav";
 import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
@@ -50,7 +51,7 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
     b.dodgeTimer = Math.max(0, b.dodgeTimer - TICK_DT);
     // Giving way, a step back that has run into a wall (a corridor's bend) ends early: the next give-way turns the way
     // there is room. (A sidestep round a wall runs its time: it slides along it.)
-    if (Math.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stallDist) {
+    if (smath.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stallDist) {
       b.anchorX = s.x;
       b.anchorY = s.y;
       b.stuckTimer = 0;
@@ -65,7 +66,7 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
   }
   // Finding its way (not fighting, not blind), it steers round a soldier it is about to walk into.
   const want = b.mode === "patrol" || b.mode === "search" ? avoid(ctx, s, mx, my) : { x: mx, y: my };
-  if ((mx === 0 && my === 0) || Math.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stuckDist) {
+  if ((mx === 0 && my === 0) || smath.hypot(s.x - b.anchorX, s.y - b.anchorY) > NAV.stuckDist) {
     b.anchorX = s.x;
     b.anchorY = s.y;
     b.stuckTimer = 0;
@@ -101,7 +102,7 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
     dy = -0.5 * my + mx * side;
     b.dodgeTimer = NAV.dodgeTime;
   }
-  const len = Math.hypot(dx, dy) || 1;
+  const len = smath.hypot(dx, dy) || 1;
   b.dodgeX = dx / len;
   b.dodgeY = dy / len;
   b.strafe = b.strafe === 1 ? -1 : 1;
@@ -115,7 +116,7 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
  * both keep right) — harder the nearer and the more head-on, if there is room that way; as it was otherwise.
  */
 export function avoid(ctx: SimContext, s: Soldier, mx: number, my: number): Vec2 {
-  const len = Math.hypot(mx, my);
+  const len = smath.hypot(mx, my);
   if (len < 1e-9 || !ctx.state.rules.solidSoldiers) return { x: mx, y: my };
   const ux = mx / len;
   const uy = my / len;
@@ -143,7 +144,7 @@ export function avoid(ctx: SimContext, s: Soldier, mx: number, my: number): Vec2
   if (push === 0) return { x: mx, y: my };
   const vx = ux + rx * push;
   const vy = uy + ry * push;
-  const v = Math.hypot(vx, vy);
+  const v = smath.hypot(vx, vy);
   const sx = Math.sign(push) * rx;
   const sy = Math.sign(push) * ry;
   if (!roomFor(ctx.map, s.x + sx * NAV.avoidRoom, s.y + sy * NAV.avoidRoom)) return { x: mx, y: my };
@@ -164,14 +165,14 @@ const YIELD_TURNS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 4);
 function giveWay(map: GameMap, s: Soldier, o: Soldier, mx: number, my: number): [number, number] {
   const ox = o.x - s.x;
   const oy = o.y - s.y;
-  const od = Math.hypot(ox, oy) || 1;
+  const od = smath.hypot(ox, oy) || 1;
   // Turn first to the side away from the body: the sign of (−m) × (o − s).
   const away = mx * oy - my * ox > 0 ? 1 : -1;
   for (const turn of YIELD_TURNS) {
     for (const side of turn === 0 ? [1] : [away, -away]) {
-      const a = Math.atan2(-my, -mx) + side * turn;
-      const dx = Math.cos(a);
-      const dy = Math.sin(a);
+      const a = smath.atan2(-my, -mx) + side * turn;
+      const dx = smath.cos(a);
+      const dy = smath.sin(a);
       if ((dx * ox + dy * oy) / od > 0.5) continue;
       if (roomFor(map, s.x + dx * NAV.yieldRoom * 0.5, s.y + dy * NAV.yieldRoom * 0.5) && roomFor(map, s.x + dx * NAV.yieldRoom, s.y + dy * NAV.yieldRoom)) {
         return [dx, dy];
@@ -190,7 +191,7 @@ function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Sold
     if (o === s || !o.alive) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
-    const d = Math.hypot(dx, dy);
+    const d = smath.hypot(dx, dy);
     if (d > spacing(s, o) + NAV.touch || d >= bestD || dx * mx + dy * my <= 0) continue;
     best = o;
     bestD = d;
@@ -201,7 +202,7 @@ function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Sold
 /** A living soldier near enough to be the one `s` is giving way to (within their spacing, NAV.touch and NAV.clearing). */
 function soldierNear(ctx: SimContext, s: Soldier): boolean {
   for (const o of ctx.state.soldiers) {
-    if (o !== s && o.alive && Math.hypot(o.x - s.x, o.y - s.y) <= spacing(s, o) + NAV.touch + NAV.clearing) return true;
+    if (o !== s && o.alive && smath.hypot(o.x - s.x, o.y - s.y) <= spacing(s, o) + NAV.touch + NAV.clearing) return true;
   }
   return false;
 }
@@ -210,13 +211,13 @@ function soldierNear(ctx: SimContext, s: Soldier): boolean {
 function backsToward(o: Soldier, ob: BotBrain, s: Soldier): boolean {
   const dx = s.x - o.x;
   const dy = s.y - o.y;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   return d > 1e-9 && (ob.dodgeX * dx + ob.dodgeY * dy) / d > 0.5;
 }
 
 /** A living soldier just ahead of the way (mx, my) — within their spacing and NAV.clearing — moving on along it. */
 function clearing(ctx: SimContext, s: Soldier, mx: number, my: number): boolean {
-  const len = Math.hypot(mx, my);
+  const len = smath.hypot(mx, my);
   if (len < 1e-9) return false;
   const ux = mx / len;
   const uy = my / len;
@@ -224,7 +225,7 @@ function clearing(ctx: SimContext, s: Soldier, mx: number, my: number): boolean 
     if (o === s || !o.alive) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
-    if (dx * ux + dy * uy <= 0 || Math.hypot(dx, dy) > spacing(s, o) + NAV.touch + NAV.clearing) continue;
+    if (dx * ux + dy * uy <= 0 || smath.hypot(dx, dy) > spacing(s, o) + NAV.touch + NAV.clearing) continue;
     if (o.vx * ux + o.vy * uy > NAV.avoidClosing) return true;
   }
   return false;
@@ -277,7 +278,7 @@ function passingPlace(map: GameMap, s: Soldier, o: Soldier): Passing {
         const key = ny * map.w + nx;
         if (seen.has(key) || !map.inBounds(nx, ny) || !grid.isWalkable(nx, ny)) continue;
         seen.add(key);
-        if (Math.hypot(nx + 0.5 - o.x, ny + 0.5 - o.y) < keep) continue;
+        if (smath.hypot(nx + 0.5 - o.x, ny + 0.5 - o.y) < keep) continue;
         next.push(depth === 0 ? [nx, ny, nx, ny] : [nx, ny, fx, fy]);
       }
     }

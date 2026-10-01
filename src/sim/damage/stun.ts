@@ -9,6 +9,7 @@
  * facing it takes the probes or the contacts instead: nothing reaches the body. Either way a `tase` event says where
  * the current went in and how long it holds (0: it did not take) — for the looks: the wires, the arcs, the crackle.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { shieldCovers } from "../melee/shield-plate";
 import type { PayloadSource } from "../projectiles/payloads";
@@ -67,6 +68,6 @@ export function probesStruck(ctx: SimContext, at: PayloadSource, payload: StunPa
   if (body === undefined || body < 0) return;
   // The way the probes flew: from their shooter to the body (its surface's normal when the shooter is gone).
   const from = ctx.world.soldier(at.owner);
-  const angle = from ? Math.atan2(at.y - from.y, at.x - from.x) : Math.atan2(-(at.ny ?? 0), -(at.nx ?? 1));
+  const angle = from ? smath.atan2(at.y - from.y, at.x - from.x) : smath.atan2(-(at.ny ?? 0), -(at.nx ?? 1));
   tase(ctx, { targetId: body, by: at.owner, item: at.item, x: at.x, y: at.y, z: at.z, angle, damage: payload.damage, damageType: payload.damageType, hold: payload.hold, byId: at.id, probes: true });
 }

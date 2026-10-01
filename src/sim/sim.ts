@@ -19,6 +19,7 @@
  * spawning, respawn, scoring and win conditions, and its own state
  * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
+import * as smath from "../core/smath";
 import { heftAim } from "./melee/heft";
 import { Emitter } from "../core/events";
 import { hearEvent } from "./bot-senses";
@@ -259,12 +260,14 @@ export class Sim implements SimContext {
 
   /**
    * Put a vehicle of definition `def` (VEHICLES: "pickup", "humvee") down at (x, y) facing `angle` (sandbox: the
-   * Vehicles group), nobody's until someone gets in. Emits `entity`. Null for an unknown definition, or — `roomy` —
-   * when there is no room for its hull there (sim/vehicles/vehicle.ts `roomForHull`).
+   * Vehicles group), nobody's until someone gets in. Emits `entity`. Null for an unknown definition, for a spot or a
+   * heading that is not a number (NaN, ±Infinity: nothing is put down nowhere), or — `roomy` — when there is no room
+   * for its hull there (sim/vehicles/vehicle.ts `roomForHull`).
    */
   spawnVehicle(def: string, x: number, y: number, angle: number, roomy = false): VehicleEntity | null {
     const d = VEHICLES.find(def);
-    if (!d || (roomy && !roomForHull(this, d, x, y, angle))) return null;
+    if (!d || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return null;
+    if (roomy && !roomForHull(this, d, x, y, angle)) return null;
     return spawnVehicle(this, d, x, y, angle);
   }
 
@@ -396,7 +399,7 @@ export class Sim implements SimContext {
     // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
     soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
-      const speed = Math.hypot(s.vx, s.vy);
+      const speed = smath.hypot(s.vx, s.vy);
       this.emit("step", {
         soldierId: s.id,
         x: s.x,

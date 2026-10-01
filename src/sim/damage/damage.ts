@@ -22,8 +22,14 @@
  *    not kill (sim/punch.ts): by the damage, halved through armour; the `hit`
  *    event says by how much.
  *
+ * A blow that is not a number (NaN, ±Infinity: a slip in a caller, a hook or
+ * a definition) is no blow — refused as it comes in, as a hook leaves it and
+ * as resistance and armour scale it, before anything is touched: NaN hit
+ * points would never reach 0 (defect A10).
+ *
  * Also here: a round's falloff with distance (`falloffDamage`).
  */
+import * as smath from "../../core/smath";
 import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
@@ -57,7 +63,7 @@ export interface Falloff {
  */
 export function falloffDamage(def: Falloff, distance: number): number {
   const past = Math.max(0, distance - (def.falloffStart ?? 0));
-  return Math.max(1, Math.round(def.damage * Math.pow(def.falloff, past / 10)));
+  return Math.max(1, Math.round(def.damage * smath.pow(def.falloff, past / 10)));
 }
 
 /** Split a hit between health and armour: armour takes `absorb` of it (rounded down; a soldier's kevlar: half) while it lasts. */
@@ -73,9 +79,10 @@ export function absorbArmour(damage: number, armour: number, absorb = KEVLAR_ABS
  */
 export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo): number {
   let blow: DamageInfo | null = info;
+  if (!Number.isFinite(blow.damage)) return 0;
   for (const hook of ctx.hooks.damage.list) {
     blow = hook(ctx, targetId, blow);
-    if (!blow) return 0;
+    if (!blow || !Number.isFinite(blow.damage)) return 0;
   }
   const s = ctx.state.soldiers.find((o) => o.id === targetId);
   if (s) return damageSoldier(ctx, s, blow);
@@ -85,6 +92,7 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
   const body = kind.body?.(e) ?? null;
   if (!kind.damage || !body) return 0;
   const landed = resist(profileOf(body.profile), blow, e.angle);
+  if (!Number.isFinite(landed.damage)) return 0;
   const dealt = kind.damage(ctx, e, landed);
   const bearer = e as unknown as Partial<StatusBearer>;
   if (bearer.status && !e.dead && kind.body?.(e)) carryStatus(ctx, bearer as StatusBearer, landed, dealt);
@@ -107,6 +115,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).
   const armoured = victim.armour > 0 && share > 0;
   const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(share, blow));
+  if (!Number.isFinite(split.hp) || !Number.isFinite(split.armour)) return 0;
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
   // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts).

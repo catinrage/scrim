@@ -4,9 +4,12 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** Trimmed. Doing now (`track/toolchain`): M0.1 (pin Bun 1.4.2, TypeScript and
-`@types/bun`), M0.3 (test isolation), a `check` script, the merge gate committed in the repo, M0.15, and a nightly/manual
-GitHub workflow (the repo is private, so no Actions run per merge). M0.2 is done. M0.5 is replaced by the renderer guard
+**Lead's notes (2026-10-01).** Trimmed, and the trimmed part is **done** (`track/toolchain`, landed 2026-10-01): M0.1
+(Bun 1.4.2, TypeScript 7.0.2 and `@types/bun` pinned; a test names a wrong Bun), M0.3 (test definitions, kinds and modes
+leave the registries with their file: `tests/test-defs.ts`, `tests/test-kinds.ts`, with a lint; plain `bun test` passes
+in one process), `bun run check`, the merge gate in the repo (`tools/merge-gate.sh`, `bun run gate`), M0.15, and a
+nightly/manual GitHub workflow (the repo is private, so no Actions run per merge). M0.2 is done, except the desktop app's
+own name (`track/desktop-scrim`, in progress). M0.5 is replaced by the renderer guard
 in M1 (probe draws, GL errors read, `desktop:check` failing on them): the primary client is the desktop app on Vulkan
 (D16), and no GLSL validator is installed here. The rest (M0.6–M0.14) waits until a milestone needs it; M0.14 (hiding the
 debug API) goes with the client/server split.

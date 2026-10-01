@@ -16,6 +16,7 @@
  * done or is cancelled (and why, when it was broken: `reason` "released",
  * "moved", "hurt") — the HUD's channel bar reads `busy.left` / `busy.total`.
  */
+import * as smath from "../../core/smath";
 import { hasButton, type Command } from "../command";
 import type { SimContext } from "../context";
 import { setScope } from "../loadout";
@@ -66,7 +67,7 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
     return null;
   }
   // Its button let go, or (its action says) the soldier running: it stops short.
-  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : b.speed > 0 && Math.hypot(s.vx, s.vy) > b.speed ? "moved" : null;
+  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : b.speed > 0 && smath.hypot(s.vx, s.vy) > b.speed ? "moved" : null;
   if (why) {
     cancelChannel(ctx, s, why);
     return null;
