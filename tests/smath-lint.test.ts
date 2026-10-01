@@ -56,7 +56,7 @@ const RULES: readonly Rule[] = [
 ];
 
 /** The source with its comments, strings and template text blanked (line breaks kept): what is left is code. */
-export function codeOf(src: string): string {
+function codeOf(src: string): string {
   let out = "";
   const templates: number[] = []; // per open template: how deep in braces its current ${ } is (0: in its text)
   const n = src.length;
@@ -125,7 +125,7 @@ export function codeOf(src: string): string {
 }
 
 /** What breaks the rules in a module's source: `path:line: what was written → what to write instead`. */
-export function findings(path: string, src: string): string[] {
+function findings(path: string, src: string): string[] {
   const code = codeOf(src);
   const lines = src.split("\n");
   const out: string[] = [];
