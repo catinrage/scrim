@@ -23,8 +23,11 @@ export const CARRIED_FILE = "settings-carried.txt";
 const STORAGE_FOLDER = "Local Storage";
 /** The path of the empty page, on either origin (the bundle has no such file). */
 const SETTINGS_PATH = "/__settings";
-/** How long one step (a page loaded, a script run) may take (ms). */
-const STEP_MS = 3000;
+/**
+ * How long one step (a page loaded, a script run) may take (ms): long enough for an app's very first launch, when
+ * Windows is slow to start a new exe's processes.
+ */
+const STEP_MS = 10_000;
 
 /** The empty page of an origin ("app://host"): where its localStorage is read or written without the game starting. */
 export const settingsPage = (origin: string): string => `${origin}${SETTINGS_PATH}`;

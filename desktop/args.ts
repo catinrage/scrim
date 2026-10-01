@@ -6,16 +6,24 @@
  *    profile of its own;
  *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page;
  *  - `--profile=DIR` — where the app keeps its data (settings, window, logs, GPU caches) instead of the default
- *    %APPDATA%\Echo Strike (the dev build's: %APPDATA%\Echo Strike (dev));
+ *    %APPDATA%\Scrim (the dev build's: %APPDATA%\Scrim (dev));
  *  - `--boot-report=URL` — a test run: POST the boot report and a screenshot to URL, then quit (desktop/boot-check.ts).
  */
-export const APP_NAME = "Echo Strike";
-/** The bundled build's origin: stable, so the game's settings (localStorage) persist between runs and rebuilds. */
+import { LEGACY_APP_NAME } from "./legacy";
+
+/** The app's name: its window, its exe and install folder (windows.ts), its shortcut, its profile folder. */
+export const APP_NAME = "Scrim";
+/** What follows the name for the dev build: its window, its shortcut, its profile folder. */
+export const DEV_SUFFIX = " (dev)";
+/**
+ * The bundled build's origin: stable, so the game's settings (localStorage) persist between runs and rebuilds. It
+ * changed once, with the app's name; settings-carry.ts brings the settings of the old one along.
+ */
 export const APP_SCHEME = "app";
-export const APP_HOST = "echo-strike";
+export const APP_HOST = "scrim";
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 /** The app's icon in its resources folder (desktop/build.ts puts it there: the window and the shortcuts use it). */
-export const ICON_FILE = "echo-strike.ico";
+export const ICON_FILE = "scrim.ico";
 /** The dev server as the user runs it in WSL (`PORT=4433 bun run dev`); Windows reaches WSL's localhost. */
 export const DEV_URL = "http://localhost:4433/";
 
@@ -74,12 +82,22 @@ export function startUrl(opts: Pick<DesktopOptions, "dev" | "query">): string {
   return `${base}${base.includes("?") ? "&" : "?"}${opts.query}`;
 }
 
-/**
- * The profile folder to use instead of Electron's default (%APPDATA%\Echo Strike), or null for the default: the dev
- * build keeps its own beside it, so the two can run at once without sharing (and locking) one profile.
- */
-export function profileDir(opts: Pick<DesktopOptions, "dev" | "profile">, appData: string, join: (...parts: string[]) => string): string | null {
-  if (opts.profile) return opts.profile;
-  if (opts.dev) return join(appData, `${APP_NAME} (dev)`);
-  return null;
+/** Where the app keeps its data, and where the same data was kept before the app was renamed. */
+export interface ProfilePlan {
+  /**
+   * The profile folder: `--profile`'s, else the app's own under %APPDATA% (`appData`) — the dev build keeps its own
+   * beside the bundled build's, so the two can run at once without sharing (and locking) one profile.
+   */
+  readonly dir: string;
+  /**
+   * The folder the same profile had under the app's old name: it becomes `dir` on the first start under the new one
+   * (profile-move.ts). Null for `--profile`: a folder of the user's own choosing has no other name.
+   */
+  readonly legacy: string | null;
+}
+
+export function profilePlan(opts: Pick<DesktopOptions, "dev" | "profile">, appData: string, join: (...parts: string[]) => string): ProfilePlan {
+  if (opts.profile) return { dir: opts.profile, legacy: null };
+  const suffix = opts.dev ? DEV_SUFFIX : "";
+  return { dir: join(appData, `${APP_NAME}${suffix}`), legacy: join(appData, `${LEGACY_APP_NAME}${suffix}`) };
 }
