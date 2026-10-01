@@ -85,8 +85,11 @@ function record(sim: Sim, ticks: number, commands: (t: number) => CommandSet, sa
   return { sim, steps, snapshots, negativeZeroAfter };
 }
 
-/** The most steps a loaded sim is followed for: ten seconds of play show whatever a load lost (the timers of a respawn, a refill, a reload). */
-const FOLLOW = 640;
+/**
+ * The most steps a loaded sim is followed for. The hash after its first step already covers every field of the state;
+ * four seconds more show what a load lost beside the state (the map's tiles, the world's indices, a waiting action).
+ */
+const FOLLOW = 256;
 
 /**
  * Load `snapshot` (taken after `from` steps of `run`) into a fresh sim and take the run's next steps, FOLLOW of them
