@@ -142,10 +142,13 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     return;
   }
   if (HEADGEAR == HEAD_PEAK) {
-    // A peaked cap: its visor's gloss out over the brow; the flat round crown in the collar's dark cloth, wider than the
-    // head, piped at its edge in the firm's colour, the cap badge at its front.
-    Hit peak = ellipsoid(head + fh * 0.112 + uh * 0.02, fh, rh, uh, vec3(0.07, 0.094, 0.012) * k, px);
-    layHit(s, peak, vec3(0.012), vec3(0.0), 1.2, 80.0);
+    // A peaked cap: its visor's gloss out over the brow, a hand's width past the crown, its edge bound in the firm's
+    // braid (from above the peak is a crescent in front of the crown: the braid is what shows of it against a dark
+    // coat, and in the dark — which way the head is turned); the flat round crown in the collar's dark cloth, wider
+    // than the head, piped at its edge in the firm's colour, the cap badge at its front.
+    Hit peak = ellipsoid(head + fh * 0.122 + uh * 0.02, fh, rh, uh, vec3(0.076, 0.1, 0.012) * k, px);
+    float braid = smoothstep(0.72, 0.88, length(peak.q.xy));
+    layHit(s, peak, mix(vec3(0.012), TEAM, braid), TEAM_EMI * braid, 1.2, 80.0);
     Hit cr = ellipsoid(head + uh * 0.052 - fh * 0.004, fh, rh, uh, vec3(0.13, 0.126, 0.05) * k, px);
     float ring = length(cr.q.xy);
     float piping = smoothstep(0.78, 0.84, ring) * (1.0 - smoothstep(0.92, 0.98, ring));
