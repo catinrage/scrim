@@ -12,7 +12,7 @@
  * shock → bloom → (the thermal view's heat) → composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
-import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
+import type { CameraView, EntityDraw, FrameView } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS } from "./glsl/scene";
@@ -37,6 +37,7 @@ import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
 import { partDepth, SceneTrace } from "./scene-trace";
+import { createParticleStream, drawParticles, uploadParticles, type ParticleStream } from "./particle-streams";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
@@ -52,14 +53,6 @@ const GROUP_PASS = ["entities", "glow", "overhead", "overhead"] as const;
 const GROUP_TAG = ["ent", "add", "top", "air"] as const;
 /** Internal resolution cap: the scene shader is heavy, so never shade more than ~1080p. */
 const MAX_RENDER_PIXELS = 1920 * 1080;
-const PARTICLE_FLOATS = 12;
-
-/** A dynamic instance buffer + VAO for one particle batch. */
-interface ParticleStream {
-  vao: WebGLVertexArrayObject;
-  buffer: WebGLBuffer;
-  capacity: number;
-}
 
 export class Renderer {
   readonly gl: GL;
@@ -182,8 +175,8 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.quadVao = this.createQuadVao();
-    this.glowStream = this.createParticleStream();
-    this.litStream = this.createParticleStream();
+    this.glowStream = createParticleStream(gl, () => this.bindQuadCorners());
+    this.litStream = createParticleStream(gl, () => this.bindQuadCorners());
 
     // The program set by the compiler that builds it (render/backend.ts): small programs for FXC, whole ones elsewhere.
     this.programs = new RendererPrograms(gl, this.parallel, options, (p) => this.bindWorldSamplers(p), options.fxc ?? compilesWithFxc(this.info.renderer));
@@ -365,8 +358,8 @@ export class Renderer {
     // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
     // light crosses smoke (render/weather-free.ts; this.weatherShows, above).
     // The particle batches, once a frame: the windows' views and the frame's world all draw from them.
-    this.uploadParticles(view.lit, this.litStream);
-    this.uploadParticles(view.glow, this.glowStream);
+    uploadParticles(gl, view.lit, this.litStream);
+    uploadParticles(gl, view.glow, this.glowStream);
     // Portals' windows (the portal gun): each one's view first, into its own target — then the frame's own block
     // and rows again — and each laid on the floor once the frame's scene is drawn (render/portal-views.ts). They wait,
     // whole, until their program is built.
@@ -507,19 +500,19 @@ export class Renderer {
     pass("lit");
     // Toxic clouds over the bodies in them (hazed where the gas is over them), under the particles.
     this.gas.draw(view.gases);
-    this.drawParticles(this.litStream, lit, 0, litLow);
+    drawParticles(gl, this.litStream, lit, 0, litLow);
     add();
     pass("glow");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, target, main, view.hide);
-    this.drawParticles(this.glowStream, glow, 0, glowLow);
+    drawParticles(gl, this.glowStream, glow, 0, glowLow);
     alpha();
     pass("overhead");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, target, main, view.hide);
     // (A detailed timing gave each entity its own query: what flies above is the pass's own again.)
     if (timer.detailed) pass("overhead");
-    this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);
+    drawParticles(gl, this.litStream, lit, litLow, view.lit.count - litLow);
     add();
-    this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);
+    drawParticles(gl, this.glowStream, glow, glowLow, view.glow.count - glowLow);
     alpha();
     // What flies over all of it (a drone in the air: EntityDraw.aloft), at its own height: no wall, roof, canopy or
     // particle under it covers it.
@@ -736,30 +729,6 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
   }
 
-  /** Copy a particle batch into its stream's buffer (once a frame: both of its draws read it). */
-  private uploadParticles(batch: ParticleBatch, stream: ParticleStream): void {
-    if (batch.count === 0) return;
-    const { gl } = this;
-    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
-    const floats = batch.count * PARTICLE_FLOATS;
-    if (floats > stream.capacity) {
-      stream.capacity = Math.max(floats, stream.capacity * 2);
-      gl.bufferData(gl.ARRAY_BUFFER, stream.capacity * 4, gl.DYNAMIC_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.data, 0, floats);
-  }
-
-  /** Draw `count` particles of the uploaded batch from `first` on (its instances read from there). */
-  private drawParticles(stream: ParticleStream, program: Program | null, first: number, count: number): void {
-    if (count <= 0 || !program) return;
-    const { gl } = this;
-    gl.bindVertexArray(stream.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
-    for (let i = 0; i < 3; i++) gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PARTICLE_FLOATS * 4, (first * PARTICLE_FLOATS + i * 4) * 4);
-    program.use();
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-  }
-
   private bindQuadCorners(): void {
     const { gl } = this;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
@@ -774,21 +743,5 @@ export class Renderer {
     this.bindQuadCorners();
     gl.bindVertexArray(null);
     return vao;
-  }
-
-  private createParticleStream(): ParticleStream {
-    const { gl } = this;
-    const buffer = gl.createBuffer()!;
-    const vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    this.bindQuadCorners();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i = 0; i < 3; i++) {
-      gl.enableVertexAttribArray(1 + i);
-      gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PARTICLE_FLOATS * 4, i * 16);
-      gl.vertexAttribDivisor(1 + i, 1);
-    }
-    gl.bindVertexArray(null);
-    return { vao, buffer, capacity: 0 };
   }
 }
