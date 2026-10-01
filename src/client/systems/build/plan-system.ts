@@ -151,12 +151,15 @@ export function buildPlanSystem(): ClientSystem {
       view?.render(control.open ? rows : null, control.focus, device);
       const me = ctx.sim.soldier(ctx.localId);
       const reach = kitHold(ctx, me);
-      const def = control.def >= 0 ? BUILDINGS.all[control.def] : undefined;
+      // The plan held up — or, while the menu is open, the building in focus: what picking it would hold up.
+      const browsed = control.open ? rows[control.focus]?.def : undefined;
+      const index = browsed ?? control.def;
+      const def = index >= 0 ? BUILDINGS.all[index] : undefined;
       if (!me || reach < 0 || !def || me.busy) return;
       const look = BUILDING_LOOKS.find(def.id);
       if (!look) return;
       // Where it would stand, and whether it may: the sim's own rules, read as the next Fire would find them.
-      const spot = planSpot(me, def, control.turn, reach);
+      const spot = planSpot(me, def, index === control.def ? control.turn : 0, reach);
       const ok = planRefusal(ctx.sim, me, def, spot) === null;
       drawGhost(out, ctx.camera.view(), ctx.glow, def, look, spot, ok);
       const color = ok ? PLAN_COLOR.ok : PLAN_COLOR.no;

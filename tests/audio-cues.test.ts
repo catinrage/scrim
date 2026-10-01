@@ -210,10 +210,11 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A jump, as its item sounds: where it left and where it came out; one that could not be, where it would have landed.
   warp: ["warp", "warp"],
   warpFail: ["warp"],
-  building: [],
-  buildingHit: [],
-  buildingWrecked: [],
-  buildRefused: [],
+  // A building finished (the ratchet and a knock), a round off it, its break-up; a plan refused, in its builder's head.
+  building: ["build"],
+  buildingHit: ["build"],
+  buildingWrecked: ["build"],
+  buildRefused: ["build"],
 };
 
 describe("sim events → sound cues", () => {

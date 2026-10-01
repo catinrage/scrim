@@ -105,7 +105,9 @@ export type CueName =
   | "suspicion"
   | "sting"
   // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
-  | "warp";
+  | "warp"
+  // appended (Buildings — audio/synth-build.ts): a builder's blows, a site laid, a building finished, struck, wrecked
+  | "build";
 
 export interface Cue {
   name: CueName;
@@ -259,6 +261,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   sting: { kind: "ui", reach: r(1, 1), dur: 1.7, reverb: 0.14 },
   // (jumps) A seam torn open and shut, two places changing hands, time run back: heard as far as a portal's.
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
+  // (Buildings) Hammering carries across a yard — a builder is heard at work —, as a round off a building and its
+  // break-up do; a ratchet's clicks and a refusal's knock ride the same voice, quieter by their own levels.
+  build: { kind: "impact", reach: r(5, 46), dur: 1.4, reverb: 0.22, gap: 0.02 },
 };
 
 export interface Point {

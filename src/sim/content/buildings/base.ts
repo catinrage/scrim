@@ -66,7 +66,7 @@ export const FLOODLIGHT: BuildingDef = {
   turns: 16,
   spacing: 0.8,
   ground: { sky: true },
-  works: [{ kind: "light", radius: 26, inner: 15 * DEG, outer: 24 * DEG, z: 3.3, warm: 2.4, cool: 0.45, head: { z0: 2.9, hp: 12 }, color: [1, 0.92, 0.78], power: 24 }],
+  works: [{ kind: "light", radius: 26, inner: 15 * DEG, outer: 24 * DEG, z: 3.3, warm: 2.4, cool: 0.45, head: { z0: 2.9, hp: 12 }, color: [1, 0.92, 0.78], power: 3.4 }],
   damaged: 0.5,
   wreck: { life: 75, burn: 5 },
 };

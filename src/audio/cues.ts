@@ -24,6 +24,7 @@ import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, warpCues, warpFailCues } from "./cues-jumps";
+import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -518,10 +519,12 @@ const HANDLERS: Handlers = {
   warp: warpCues,
   warpFail: warpFailCues,
   // appended (Buildings: sim/build/) — a site laid, a building standing, switched, struck, wrecked; a plan refused.
-  building: silent,
-  buildingHit: silent,
-  buildingWrecked: silent,
-  buildRefused: silent,
+  // What each sounds like is its look's (what it is made of): audio/cues-build.ts. A builder's blows are the
+  // director's to follow (audio/build-sounds.ts).
+  building: buildingCues,
+  buildingHit: buildingHitCues,
+  buildingWrecked: buildingWreckedCues,
+  buildRefused: buildRefusedCues,
 };
 
 /**

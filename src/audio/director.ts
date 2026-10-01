@@ -72,7 +72,10 @@ import { lampLit, lampOfProp, lampsOn, mapLamps } from "../sim/lamps/lamps";
 import { eyeHeight } from "../sim/stance";
 import type { LampSpot } from "./cue-table";
 import { ModeLoops } from "./mode-loops";
+import { BUILDING } from "../sim/build/building";
+import type { BuildingEntity } from "../sim/build/types";
 import { WorkSounds } from "./work-sounds";
+import { BuildSounds } from "./build-sounds";
 
 /** A spinning gun's loops are judged for walls from its height at the hip (m). */
 const SPIN_Z = 1.0;
@@ -141,6 +144,8 @@ export class AudioDirector implements CueWorld {
   readonly beams: BeamLoops;
   /** The hands heard at work on a lock (Heist: audio/work-sounds.ts). */
   readonly work = new WorkSounds();
+  /** Builders' blows on what they build (Buildings: audio/build-sounds.ts). */
+  readonly builds = new BuildSounds();
   /** What the mode in play keeps sounding: its night's bed, its alarm's siren (Heist: audio/mode-loops.ts). */
   readonly modeLoops: ModeLoops;
   /** The engine is this director's own (made here, closed with it), not the page's. */
@@ -254,6 +259,7 @@ export class AudioDirector implements CueWorld {
     this.deployables.dispose();
     this.statusSounds.clear();
     this.work.clear();
+    this.builds.clear();
     this.flybys.reset();
     this.ambience.stop();
     this.ringing.stop();
@@ -460,6 +466,7 @@ export class AudioDirector implements CueWorld {
   private reset(): void {
     this.statusSounds.clear();
     this.work.clear();
+    this.builds.clear();
     this.modeLoops.quiet();
     this.flybys.reset();
     this.core.stopAll();
@@ -525,6 +532,8 @@ export class AudioDirector implements CueWorld {
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
     // Hands at work on a lock (Heist); the mode's own loops: its night's bed, its alarm's siren.
     if (!game.paused) this.work.follow(game.sim.state.soldiers, game.localId, this.lx, this.ly, dt, this.playCue);
+    // Builders at work: a blow of the wrench on its beat (Buildings).
+    if (!game.paused) this.builds.follow(game.sim.state.soldiers, this.buildingDef, game.localId, this.lx, this.ly, dt, this.playCue);
     this.modeLoops.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, sheltered);
     // What burns: the fires' roar and crackle, the flamethrowers' pilots and roar (Phases 4–5).
     if (!game.paused) this.fires.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, this.playCue);
@@ -566,6 +575,12 @@ export class AudioDirector implements CueWorld {
     if (game.paused) for (const s of sounds) s.running = s.horn = false;
     this.vehicles.follow(sounds, (id) => VEHICLE_LOOKS.find(this.vehicleDefs.get(id) ?? ""), this.lx, this.ly, this.viewWidth, this.wallBetween, dt);
   }
+
+  /** The definition of the building entity `id` (null: gone, or no building). */
+  private readonly buildingDef = (id: number): string | null => {
+    const e = this.game?.sim.world.get(id);
+    return e && e.kind === BUILDING.id ? (e as BuildingEntity).def : null;
+  };
 
   /** A wall between (x, y) (a gunner, its gun at the hip) and the listener's ears. */
   private readonly wallBetween = (x: number, y: number): boolean => {

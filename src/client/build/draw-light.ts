@@ -23,7 +23,7 @@ import { planLine } from "./ghost";
 import type { WorkDrawer } from "./view";
 
 /** Its share of its power while the sun is up, its place in the light budget, and how slowly it fades down the beam. */
-const BEAM = { day: 0.14, priority: 3, falloff: 0.012 } as const;
+const BEAM = { day: 0.14, priority: 3, falloff: 0.001 } as const;
 /** The stutter as it strikes: below this warmth it flickers, this many times a second. */
 const STRIKE = { until: 0.4, rate: 26 } as const;
 /** The shaft: glows from the head down the beam — how many, their size at the head and per metre, their strength. */
