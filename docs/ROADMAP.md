@@ -723,3 +723,17 @@ run in parallel.
   "Enemy spotted" rides an enemy the side sees, "Item here" a weapon or a vehicle; the side's only, 3 per 4 s, ~5 s;
   markers over the fog of war with edge arrows, the radar, a chime at the spot; bots go, check, hold, come to help
   (sim/bot-orders.ts) and ping enemies they spot for a side with a player
+- [x] Realistic fire everywhere (the user, 2026-10-01: "realistic fire") — fire is drawn as volumes
+  (`client/fire-volume.ts`, the small `fire` entity program `render/glsl/entity-fire.ts`): one quad per fire whose
+  fragments march the view ray through turbulent, rising flame tongues — a blackbody ramp made for the tone curve
+  (small white-yellow hearts, orange bodies, deep red tips) under a ragged soot crown drifting downwind, leaning on
+  the wind, breathing and flickering with their shadowed light (`fireFlicker`), taller and clinging where they lick
+  a wall, cut at a pool's flood and at walls. Molotov pools and patches; burning bodies (a sheath of flame over the
+  shoulders and back, trailing a body that runs); burning engines and wrecks (big rolling flames, thick black smoke
+  columns climbing off their downwind edge, haze); blasts' and vehicles' fireballs (`client/systems/fireballs.ts`: a
+  short white-hot core, orange tongues, a dark rolling cloud, then the smoke). Embers spiral up and drift
+  (`Particles` `swirl`/`airX`/`airY`); plumes turn to steam in the rain and glow from below at night; pools leave
+  soot up the walls they lick. The small 2D flames (stream, wick, drips, flashes) share the ramp. Bounded: each
+  system draws a capped number of volumes, none off the view; a Molotov pool and a burning wreck at 1080p ≈ 0.6 ms of
+  GPU for the volumes; litParticles' FXC estimate drops 3.5 s → 2.9 s ([fire-volume](../tests/fire-volume.test.ts),
+  [fire-look](../tests/fire-look.test.ts), scenario `fire-look`)
