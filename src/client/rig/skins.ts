@@ -307,3 +307,123 @@ export const FREE_FOR_ALL: readonly SkinLook[] = [...RAIDERS, ...TASK_FORCE].map
   id: `ffa-${k.id}`,
   neck: k.neck === RAIDERS_NECK ? neckOf(FREE_COLOR) : k.neck,
 }));
+
+// ------------------------------------------------------------------ appended (Heist: thieves and guards)
+
+/**
+ * The heist's sides (sim/content/teams.ts `thieves`, `guards`), until their own characters come: the kits above in
+ * other cloth — the thieves' teal, a cool colour that keeps to the dark, and the guards' amber, the warm hi-vis of a
+ * night watch, read at a glance against it.
+ */
+export const THIEVES_COLOR: Rgb = [0.03, 0.42, 0.4];
+export const GUARDS_COLOR: Rgb = [0.78, 0.4, 0.03];
+
+const SOOT: Rgb = [0.016, 0.016, 0.018];
+
+/** The thieves' kits: soft, dark, nothing that rattles, no pack — what they carry out rides on the back. */
+export const THIEVES: readonly SkinLook[] = [
+  {
+    id: "thief-prowler",
+    name: "Prowler",
+    note: "Black hoodie and balaclava, soft shoes",
+    head: HEAD.Hood,
+    torso: TORSO.Hoodie,
+    pack: PACK.None,
+    camo: CAMO.None,
+    legCamo: CAMO.None,
+    rolled: false,
+    knees: false,
+    torsoSize: [0.165, 0.25, 0.28],
+    cloth: [0.024, 0.026, 0.031],
+    pants: [0.021, 0.023, 0.029],
+    vest: [0.024, 0.026, 0.031],
+    strap: [0.075, 0.08, 0.085],
+    boot: [0.05, 0.05, 0.054],
+    glove: SOOT,
+    packColor: [0.024, 0.026, 0.031],
+    face: SOOT,
+    camoA: [0, 0, 0],
+    camoB: [0, 0, 0],
+    gear: SOOT,
+    neck: [0.024, 0.026, 0.031],
+  },
+  {
+    id: "thief-climber",
+    name: "Second Storey",
+    note: "Charcoal knit, headwrap, a climber's light rig",
+    head: HEAD.Headwrap,
+    torso: TORSO.LightRig,
+    pack: PACK.None,
+    camo: CAMO.None,
+    legCamo: CAMO.Denim,
+    rolled: true,
+    knees: false,
+    torsoSize: [0.16, 0.245, 0.28],
+    cloth: [0.034, 0.036, 0.04],
+    pants: [0.026, 0.029, 0.038],
+    vest: [0.02, 0.021, 0.024],
+    strap: [0.055, 0.058, 0.064],
+    boot: [0.045, 0.045, 0.048],
+    glove: SOOT,
+    packColor: [0.02, 0.021, 0.024],
+    face: SOOT,
+    camoA: [0.05, 0.056, 0.07],
+    camoB: [0.012, 0.014, 0.02],
+    gear: SOOT,
+    neck: neckOf(THIEVES_COLOR),
+  },
+];
+
+/** The guards' kits: a night watch's uniform — a cap, a stab vest, the firm's amber on the back. */
+export const GUARDS: readonly SkinLook[] = [
+  {
+    id: "guard-watch",
+    name: "Night Watch",
+    note: "Navy uniform, cap, a stab vest with the firm's badge",
+    head: HEAD.Cap,
+    torso: TORSO.TanCarrier,
+    pack: PACK.None,
+    camo: CAMO.None,
+    legCamo: CAMO.None,
+    rolled: false,
+    knees: false,
+    torsoSize: [0.178, 0.268, 0.28],
+    cloth: [0.03, 0.042, 0.082],
+    pants: [0.024, 0.031, 0.058],
+    vest: [0.02, 0.022, 0.03],
+    strap: [0.06, 0.064, 0.074],
+    boot: [0.022, 0.022, 0.025],
+    glove: SKIN_TONE,
+    packColor: [0.02, 0.022, 0.03],
+    face: SKIN_TONE,
+    camoA: [0, 0, 0],
+    camoB: [0, 0, 0],
+    gear: [0.01, 0.01, 0.012],
+    neck: [0.03, 0.042, 0.082],
+  },
+  {
+    id: "guard-patrol",
+    name: "Patrol",
+    note: "Grey shirt, cap, a heavy vest with a hi-vis back",
+    head: HEAD.Cap,
+    torso: TORSO.Heavy,
+    pack: PACK.None,
+    camo: CAMO.None,
+    legCamo: CAMO.None,
+    rolled: false,
+    knees: false,
+    torsoSize: [0.186, 0.276, 0.286],
+    cloth: [0.13, 0.14, 0.16],
+    pants: [0.026, 0.03, 0.044],
+    vest: [0.024, 0.026, 0.032],
+    strap: [0.07, 0.074, 0.082],
+    boot: [0.022, 0.022, 0.025],
+    glove: [0.03, 0.03, 0.034],
+    packColor: [0.024, 0.026, 0.032],
+    face: SKIN_TONE,
+    camoA: [0, 0, 0],
+    camoB: [0, 0, 0],
+    gear: [0.01, 0.01, 0.012],
+    neck: [0.13, 0.14, 0.16],
+  },
+];

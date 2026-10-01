@@ -249,5 +249,14 @@ export interface BurstPayload {
   readonly area?: AreaId;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload;
+/**
+ * A noise where it went off (sim/noise.ts `makeNoise`: a noise maker landing): heard `reach` m away — bots that near go
+ * and look, players see its ring —, put down to whoever threw it. It hurts nobody and leaves nothing.
+ */
+export interface NoisePayload {
+  readonly kind: "noise";
+  readonly reach: number;
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload;
 export type PayloadKind = PayloadDef["kind"];

@@ -74,23 +74,71 @@ function frame(renderer: Renderer, fake: FakeGl, v = view()): string[] {
   return drawn;
 }
 
-describe("which programs the game cannot draw a frame without (E2)", () => {
+describe("which programs the game cannot go on without (E2)", () => {
   const required = (renderer: string): string[] => rendererPrograms(renderer).filter((s) => s.required).map((s) => s.label);
+  const optional = (renderer: string): string[] => rendererPrograms(renderer).filter((s) => !s.required).map((s) => s.label);
+  const both = (label: string): string[] => [label, `${label}:clear`];
 
-  test("the composite, the scene, the occlusion rows and the soldier; everything else is optional", () => {
-    expect(required(VULKAN)).toEqual(["composite", "scene", "scene:clear", "entity:soldier", "entity:soldier:clear", "occlusion"]);
-    const optional = rendererPrograms(VULKAN).filter((s) => !s.required).map((s) => s.label);
-    for (const label of ["bloomDown", "bloomUp", "shock", "decals", "faceDecals", "melt", "melt-shift", "weather-rain", "weather-splash", "weather-snow", "portal-window", "gas", "frost", "heat"]) {
-      expect(optional).toContain(label);
-    }
-    for (const label of ["glowParticles", "litParticles:clear", "entity:grenade", "entity:model", "entity:soldier-shadow", "entity:roof-layer:clear", "entity:soldier-custom"]) expect(optional).toContain(label);
+  /** Everything whose absence would hide gameplay information from the player. */
+  const INFORMATION = [
+    ...both("glowParticles"), // tracers, muzzle flashes, blasts
+    ...both("litParticles"), // smoke, dust, debris
+    ...both("entity:palm"), // a trunk blocks the way, bullets and sight
+    ...both("entity:lamp"), // the floodlight's pole does too
+    ...both("entity:prop"), // drums, the well, weapon racks
+    ...both("entity:streetlight"),
+    ...both("entity:soldier"),
+    ...both("entity:dummy"),
+    ...both("entity:grenade"), // grenades and shells in flight
+    ...both("entity:ice"), // a frozen body
+    ...both("entity:fire"), // fire as a volume
+    ...both("entity:model"), // weapons, vehicles, mines, deployables, drones
+    ...both("entity:portal"),
+    ...both("entity:drone"),
+    "occlusion",
+    "gas",
+  ];
+  /** What is cosmetic: the game goes on without it, and says so once (the notice). */
+  const COSMETIC = [
+    "bloomDown",
+    "bloomUp",
+    "shock",
+    ...both("entity:roof-prop"),
+    ...both("entity:awning"),
+    ...both("entity:roof-layer"),
+    ...both("entity:soldier-custom"), // the legacy looks
+    ...both("entity:soldier-shadow"),
+    ...both("entity:pool"),
+    ...both("entity:model-custom"),
+    "faceDecals",
+    "decals",
+    "weather-rain",
+    "weather-splash",
+    "weather-snow",
+    "portal-window",
+    "melt",
+    "melt-shift",
+    "frost",
+    "heat",
+  ];
+
+  test("required: the composite, the scene, the occlusion rows, and every look that shows gameplay information", () => {
+    expect(required(VULKAN)).toEqual(["composite", ...both("scene"), ...INFORMATION]);
   });
 
-  test("on FXC's backend: the scene's trace, depth and every part, the soldier's passes and the bodies' lighting", () => {
-    const parts = SCENE_PART_NAMES.flatMap((name) => [`scene-${name}`, `scene-${name}:clear`]);
-    expect(required(D3D11_RENDERER)).toEqual(["composite", "scene-trace", "scene-depth", ...parts, "entity:body-light", "entity:body-light:clear", "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "occlusion"]);
-    // (The model's own pass is optional though it shares the bodies' lighting with the soldier.)
-    expect(rendererPrograms(D3D11_RENDERER).find((s) => s.label === "entity:model#0")?.required).toBe(false);
+  test("optional: what is cosmetic — bloom, shock, marks, melt, the weather's own, frost, the thermal view, a portal's window, roof details, shadows, the legacy looks", () => {
+    expect(optional(VULKAN)).toEqual(COSMETIC);
+    // Every program is one or the other.
+    expect(required(VULKAN).length + optional(VULKAN).length).toBe(rendererPrograms(VULKAN).length);
+  });
+
+  test("on FXC's backend: the scene's trace, depth and every part, the soldier's and the model's passes, the bodies' lighting", () => {
+    const parts = SCENE_PART_NAMES.flatMap((name) => both(`scene-${name}`));
+    const labels = required(D3D11_RENDERER);
+    for (const label of ["composite", "scene-trace", "scene-depth", ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
+      expect({ label, required: labels.includes(label) }).toEqual({ label, required: true });
+    }
+    expect(optional(D3D11_RENDERER)).toEqual(COSMETIC);
   });
 });
 
@@ -157,5 +205,141 @@ describe("a failed program (E2)", () => {
     expect(fake.named("createProgram")).toHaveLength(made);
     const freed = fake.named("deleteProgram").map((c) => fake.fragmentOf(c.args[0]));
     expect(freed).toEqual([SHOCK_FS]);
+  });
+});
+
+describe("GL errors raised by a frame (E1)", () => {
+  test("in play nothing reads them per frame; whoever reads the report finds them", () => {
+    const { renderer, fake } = built();
+    // The shock program breaks after it was built (its first draw was fine).
+    fake.failDraw.add(SHOCK_FS);
+    const reads = fake.named("getError").length;
+    for (let i = 0; i < 3; i++) frame(renderer, fake);
+    expect(fake.named("getError")).toHaveLength(reads);
+    expect(renderer.glErrors()).toEqual([{ where: "a frame (?gldebug=1 names the pass)", error: "INVALID_OPERATION", count: 1 }]);
+    expect(consoleErrors).toEqual([`[render] GL error INVALID_OPERATION at a frame (?gldebug=1 names the pass) on ${VULKAN}`]);
+  });
+
+  test("?gldebug=1: they are read after every pass, and the pass that raised one is named, once in the console", () => {
+    const { renderer, fake } = built({}, { eager: true, glDebug: true });
+    fake.failDraw.add(SHOCK_FS);
+    for (let i = 0; i < 3; i++) frame(renderer, fake);
+    expect(renderer.glErrors()).toEqual([{ where: 'pass "shock"', error: "INVALID_OPERATION", count: 3 }]);
+    expect(consoleErrors).toEqual([`[render] GL error INVALID_OPERATION at pass "shock" on ${VULKAN}`]);
+    // A clean renderer under ?gldebug=1 logs nothing.
+    const clean = built({}, { eager: true, glDebug: true });
+    frame(clean.renderer, clean.fake);
+    expect(clean.renderer.glErrors()).toEqual([]);
+  });
+});
+
+describe("no build during play where a build blocks (E3)", () => {
+  const MESA = "ANGLE (Microsoft Corporation, D3D12 (NVIDIA GeForce RTX 3070 Laptop GPU), OpenGL 4.6)";
+
+  /** Load as the game does (client/game.ts loadFrame): pump and draw until a frame is whole; then the page plays. */
+  function load(renderer: string, parallel: boolean) {
+    const made = fakeRenderer({}, { renderer, parallel });
+    made.renderer.setLevel(new LevelTextures(made.fake.gl, MAP, { deferDistances: true }));
+    let frames = 0;
+    do {
+      made.renderer.pump();
+      frame(made.renderer, made.fake);
+      if (++frames > 2000) throw new Error("no whole frame");
+    } while (!made.renderer.frameWhole);
+    const atFirstFrame = made.renderer.buildProgress();
+    made.renderer.markBooted();
+    // (The on-demand programs — the legacy looks' — are built only when something draws one, which nothing shipped does.)
+    const prewarmed = atFirstFrame.total - made.renderer.programSpecs().filter((s) => s.label.includes("-custom")).length;
+    return { ...made, atFirstFrame, prewarmed, frames };
+  }
+
+  /** Play on: frames that show the weather too (programs the first frame never drew with). Programs handed to the driver meanwhile. */
+  function play(renderer: Renderer, fake: FakeGl, frames = 40): number {
+    const before = fake.named("linkProgram").length;
+    const rain = { ...view(), weather: { extinction: 0.02, wet: 0.6, puddles: 0.3, snowCover: 0, dust: 0, blowingSnow: 0, drops: 900, splashes: 300, flakes: 0 } } as unknown as FrameView;
+    for (let i = 0; i < frames; i++) {
+      renderer.pump();
+      frame(renderer, fake, i % 2 ? rain : view());
+    }
+    return fake.named("linkProgram").length - before;
+  }
+
+  test("without KHR_parallel_shader_compile (ANGLE's Vulkan backend: the desktop app) everything is built behind the loading bar", () => {
+    const { renderer, fake, atFirstFrame, prewarmed, frames } = load(VULKAN, false);
+    // One blocking build a pump, and no frame counts as whole until the last is built.
+    expect(atFirstFrame.ready).toBe(prewarmed);
+    expect(prewarmed).toBe(atFirstFrame.total - 4);
+    expect(frames).toBeGreaterThanOrEqual(prewarmed);
+    // Each drew once as it was built: its pipeline too is made behind the loading bar.
+    expect(renderer.probed).toBe(prewarmed);
+    expect(renderer.buildsIdle).toBe(true);
+    expect(renderer.ready).toBe(true);
+    expect(renderer.programTimings().every((t) => t.firstFrame)).toBe(true);
+    // In play: nothing is handed to the driver, whatever the frames show.
+    expect(play(renderer, fake)).toBe(0);
+    expect(renderer.frameWhole).toBe(true);
+    expect(renderer.programFailures()).toEqual([]);
+  });
+
+  test("an on-demand program (a legacy look, which nothing shipped draws) is not built up front: only when something draws it", () => {
+    const { renderer, fake, prewarmed } = load(VULKAN, false);
+    const legacy: FrameView = { ...view(), entities: [{ shader: "model-custom", x: 20, y: 12, z: 0.1, rot: 0, hw: 0.6, hh: 0.3, params: new Float32Array(16), order: 0 }] };
+    const linked = fake.named("linkProgram").length;
+    const probed = renderer.probed;
+    for (let i = 0; i < 6; i++) {
+      renderer.pump();
+      frame(renderer, fake, legacy);
+    }
+    // Its two programs (the look and its weather-free copy: the copy is wanted, then drawn) — built now, once.
+    expect(fake.named("linkProgram").length - linked).toBeGreaterThanOrEqual(1);
+    expect(renderer.buildProgress().ready).toBeGreaterThan(prewarmed);
+    expect(renderer.frameWhole).toBe(true);
+    // (Built in play off FXC's backend: no probe; its first frame is its first draw.)
+    expect(renderer.probed).toBe(probed);
+  });
+
+  test("with parallel compilation the rest is pre-warmed in the background, on any backend (Mesa: the shot harness's)", () => {
+    const { renderer, fake, atFirstFrame } = load(MESA, true);
+    expect(atFirstFrame.ready).toBeLessThan(atFirstFrame.total);
+    expect(play(renderer, fake, 200)).toBeGreaterThan(0);
+    expect(renderer.buildsIdle).toBe(true);
+    // … and without it, everything before the first frame there too.
+    const blocking = load(MESA, false);
+    expect(blocking.atFirstFrame.ready).toBe(blocking.prewarmed);
+    expect(play(blocking.renderer, blocking.fake)).toBe(0);
+  });
+
+  test("a program built in play draws its first draw there only on FXC's backend, where that compiles nothing; elsewhere it would block the frame", () => {
+    // Mesa, Vulkan with the extension, Metal: the first frame's programs drew once behind the loading bar; the ones
+    // pre-warmed in play are not drawn until something shows them (their first draw is where the driver compiles them).
+    const mesa = load(MESA, true);
+    const probedAtFirstFrame = mesa.renderer.probed;
+    expect(probedAtFirstFrame).toBe(mesa.atFirstFrame.ready);
+    const reads = mesa.fake.named("getError").length;
+    play(mesa.renderer, mesa.fake, 200);
+    expect(mesa.renderer.buildProgress().ready).toBeGreaterThan(mesa.atFirstFrame.ready);
+    expect(mesa.renderer.probed).toBe(probedAtFirstFrame);
+    expect(mesa.fake.named("getError")).toHaveLength(reads);
+    // FXC's backend: every program draws once as it is built, in play too (this is where a link lies).
+    const fxc = load(D3D11_RENDERER, true);
+    play(fxc.renderer, fxc.fake, 200);
+    expect(fxc.renderer.probed).toBe(fxc.renderer.buildProgress().ready);
+    expect(fxc.renderer.probed).toBeGreaterThan(fxc.atFirstFrame.ready);
+  });
+
+  test("FXC with parallel compilation pre-warms in the background: its builds take too long to wait for, and run off the main thread", () => {
+    const { renderer, fake, atFirstFrame, prewarmed } = load(D3D11_RENDERER, true);
+    expect(atFirstFrame.ready).toBeLessThan(prewarmed);
+    expect(renderer.ready).toBe(true);
+    // (One at a time while only pre-warming: the game is running.)
+    expect(play(renderer, fake, 200)).toBeGreaterThan(0);
+    expect(renderer.buildsIdle).toBe(true);
+    expect(renderer.buildProgress().ready).toBe(prewarmed);
+  });
+
+  test("FXC without parallel compilation: everything before the first frame too (a blocking FXC build would freeze play for seconds)", () => {
+    const { renderer, fake, atFirstFrame, prewarmed } = load(D3D11_RENDERER, false);
+    expect(atFirstFrame.ready).toBe(prewarmed);
+    expect(play(renderer, fake)).toBe(0);
   });
 });

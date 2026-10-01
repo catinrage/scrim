@@ -21,16 +21,23 @@ file. Re-verify a defect before fixing it.
 | C3 | `c9310e7` | `tests/soldier-seen.test.ts` | |
 | D1 | `ce83ad3` | `tests/soldier-corpse-respawn.test.ts` | |
 | D2 | `d39f684` | `tests/vehicle-springs.test.ts` | |
+| E1 | `f5d5f78`, `54be31f`, `dd4440c` | (the guard's tests, with a recording fake GL) | Every program is probed with one draw when built and its GL error read; `?gldebug=1` reads errors after every pass; occlusion rows fail closed (`OCC_BLOCKED`). Probed clean on WSL/Mesa (60/60), Windows Chrome on Vulkan (60/60) and on D3D11 (66/66). |
+| E2 | `43ef74a` | | A failed build is a state: required programs give an error screen, optional ones are skipped. Follow-up under way: everything that carries gameplay information is required, and a skipped effect shows a notice. |
+| E3 | `64043de`, `f30b64c` | | Without `KHR_parallel_shader_compile` (the Vulkan backend) everything is built and probed behind the loading bar; nothing builds in play. Cost: a cold driver cache takes about 50 s once (measured on a loaded machine), a warm one about 7 s. |
+| E4 | `aafc2c5` | | Minimal: a clear screen ("The graphics context was lost — press F5 to reload"). A full restore (with E11) is not done. |
 | F1 | `45ccb77` | `tests/effects-quality-budget.test.ts` | |
-| F2 | `4c0a32f` | `tests/effects-light-slots.test.ts` | Follow-up under way: slots kept free for flashes, so no ember's light pops off. |
+| F2 | `4c0a32f`, `4125ee0` | `tests/effects-light-slots.test.ts` | Lingering lights (longer than 0.75 s) hold at most 8 of the 10 slots, decided at spawn, so none pops off; a flash only ever replaces another flash. A mortar lights 6 of its 9 burning bits, keeping one slot for a second blast's glow (`GLOW_SLOTS` in `effects-core.ts`). |
 | G1 | `2f3e95f` | `tests/audio-suspend.test.ts` | The pause menu is now silent; volume previews come with the shell's settings (SH.4). |
 | K2, K3, K19 | `track/toolchain` | `tests/test-defs.test.ts`, `tests/toolchain.test.ts` | Test isolation, the pinned toolchain, `.gitignore`. |
+| K4 | `330210b` | | In part: failed programs and GL errors are in the boot report, and `desktop:check` and `tools/shot.ts` exit non-zero on them. Shaders are still not compiled in CI. |
 
 ## Found since the audit
 
 - **A25 🟠 C — Bodies are grenade posts "taller than any throw".** A drone's bomb let go over a soldier in the open goes
-  off in mid-air on his "side" (measured 7.95 m up) and brings the drone down. Fix: bodies get a finite top from the
-  actor's stance heights; above it nothing collides. **→ M1** (`track/sim-reds`, under way).
+  off in mid-air on his "side" (measured 7.95 m up) and brings the drone down. **Fixed** in `fcb8632`
+  (`tests/sim-body-tops.test.ts`): a body is as tall as its stance (the actor's `bodyTop`: 1.8 m standing, 1.2 m
+  crouched); above it nothing is met, and what comes down on a body strikes its top and rolls off. Side effect: a
+  throw arcs over a head a few metres away instead of bouncing off the body.
 
 ---
 

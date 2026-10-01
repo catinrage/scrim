@@ -167,11 +167,13 @@ debris, embers counts), the ring and haze, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_RE
   quality's budget (`Particles.limit`), not its capacity — **cosmetic** bits (wisps, dust puffs, muzzle sparks) thin
   from 45 % and stop at 75 %, **normal** ones (impacts, blood, casings) from 65 % to 92 %, **vital** ones
   (explosions, bright tracers) from 88 %. Dropped counts are in `stats().dropped`.
-- Lights: at most 10 effect lights (`MAX_FX_LIGHTS`). With every slot taken a new light takes the weakest one's (the
-  lowest priority, then the dimmest now); a flash — a muzzle flash's priority or more — always gets its slot, a
-  lesser light only that of one weaker than itself. The FrameBuilder then keeps the quality's light budget (16 on
-  High) by priority: a blast's burning bits 1, muzzle 2, flash 4, explosion 6, above the lamps' 0 — the bits burn for
-  seconds, many at once, and are the first to give way.
+- Lights: at most 10 effect lights (`MAX_FX_LIGHTS`). The lights that linger (longer than 0.75 s: a fire's glow, a
+  blast's burning bits) hold 8 of the slots at most (`MAX_LINGERING`; the bits one fewer, kept for the next blast's
+  glow), decided as each is spawned: a mortar shell lights 6 of its 9 bits, the others burn without a light. So no
+  light is put out before its time, and a flash always finds a slot: a free one, or with every slot taken the
+  weakest flash's (the lowest priority, then the dimmest now), never a lingering light's. The FrameBuilder then keeps
+  the quality's light budget (16 on High) by priority: a blast's burning bits 1, muzzle 2, flash 4, explosion 6, above
+  the lamps' 0 — the bits are the first to go there.
 - Shocks: at most 6 of the 8 slots (the world's noon haze takes up to 2). Wall marks: 160 live. Decals: bounded queues.
 - A test runs a 3 v 3 bot firefight with two HEs in small pools (1500 glow, 900 lit): within every budget, no NaN,
   and the blasts still draw their fire (lit `Fire` and glow flames). The `fx-soak` scenario does it in the browser

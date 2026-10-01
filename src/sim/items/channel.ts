@@ -15,6 +15,10 @@
  * the hands: sim/items/hands.ts). The `busy` event says when one starts, is
  * done or is cancelled (and why, when it was broken: `reason` "released",
  * "moved", "hurt") — the HUD's channel bar reads `busy.left` / `busy.total`.
+ *
+ * A held E is a channel too (sim/world/interact.ts: a lock picked, a fuse
+ * pulled): on the entity it acts on (`Busy.entity`), with the tool it needs
+ * as its item — or none (bare hands).
  */
 import * as smath from "../../core/smath";
 import { hasButton, type Command } from "../command";
@@ -22,14 +26,17 @@ import type { SimContext } from "../context";
 import { setScope } from "../loadout";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { itemOf, wieldedDef, type Busy, type ItemInstance } from "./inventory";
+import { itemOf, NO_ITEM, wieldedDef, type Busy, type ItemInstance } from "./inventory";
 import type { ChannelBreaks } from "./types";
 import { cancelReload } from "./reload";
 import { releaseTrigger } from "./trigger";
 import { ownHands } from "./wielder";
 
-/** What `stepChannel` found: no channel (or it was cancelled), one still running, or the one that has just run its time. */
-export type ChannelStep = null | typeof RUNNING | { readonly done: Busy; readonly item: ItemInstance };
+/**
+ * What `stepChannel` found: no channel (or it was cancelled), one still running, or the one that has just run its time
+ * (`item`: what it was on; null for a held E that needs no tool).
+ */
+export type ChannelStep = null | typeof RUNNING | { readonly done: Busy; readonly item: ItemInstance | null };
 
 /** A channel still running this tick. */
 export const RUNNING = "running";
@@ -38,18 +45,19 @@ export const RUNNING = "running";
 export type ChannelBreak = "released" | "moved" | "hurt";
 
 /**
- * Begin a channel of `time` seconds on item `it`, started by an action of
- * kind `what`; `hold` is the button it needs held all along (0: none), and
- * `breaks` what else stops it short (a run, a blow). The reload and the scope
- * stop, and the trigger is let go.
+ * Begin a channel of `time` seconds on item `it` (null: on no item — a held E with bare hands,
+ * sim/world/interact.ts), started by an action of kind `what`; `hold` is the button it needs held all along (0:
+ * none), and `breaks` what else stops it short (a run, a blow). The reload and the scope stop, and the trigger is
+ * let go.
  */
-export function startChannel(ctx: SimContext, s: Soldier, what: string, it: ItemInstance, time: number, hold: number, breaks?: ChannelBreaks): void {
+export function startChannel(ctx: SimContext, s: Soldier, what: string, it: ItemInstance | null, time: number, hold: number, breaks?: ChannelBreaks): void {
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   // A burst under way ends, a charge is lost (a worn toggle while a gun is in hand).
   if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), wieldedDef(s));
-  s.busy = { what, ref: it.uid, left: time, total: time, item: it.def, hold, speed: breaks?.speed ?? 0, hurt: breaks?.hurt ?? false };
-  ctx.emit("busy", { soldierId: s.id, what, item: it.def, state: "start", time });
+  const item = it?.def ?? "";
+  s.busy = { what, ref: it?.uid ?? NO_ITEM, left: time, total: time, item, hold, speed: breaks?.speed ?? 0, hurt: breaks?.hurt ?? false };
+  ctx.emit("busy", { soldierId: s.id, what, item, state: "start", time });
 }
 
 /**
@@ -61,8 +69,9 @@ export function startChannel(ctx: SimContext, s: Soldier, what: string, it: Item
 export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelStep {
   const b = s.busy;
   if (!b) return null;
-  const it = itemOf(s, b.ref);
-  if (!it) {
+  // The item it is on is gone (dropped, used up): it stops. A held E with bare hands is on none.
+  const it = b.ref === NO_ITEM ? null : (itemOf(s, b.ref) ?? null);
+  if (b.ref !== NO_ITEM && !it) {
     cancelChannel(ctx, s);
     return null;
   }

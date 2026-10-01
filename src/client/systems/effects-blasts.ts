@@ -236,7 +236,8 @@ function burningDebris(fx: FxEnv, x: number, y: number, z: number, k = 1, count:
     const life = rng.range(BURNING.life[0], BURNING.life[1]);
     fx.after(0.3 + d * 0.08, () => {
       const gz = Math.max(map.groundAt(bx, by), z - 0.5);
-      // Its light ranks under a muzzle flash (effects-core.ts PRIORITY.embers): one of many, the first to give way.
+      // Its light, if the lingering lights' share has room for it (effects-core.ts TimedLights: a big blast's last
+      // bits burn without one); it ranks under a muzzle flash in the frame's light budget (PRIORITY.embers).
       fx.lights.add({ x: bx, y: by, z: gz + 0.3, color: BURNING.light, radius: BURNING.radius, shadows: true, priority: PRIORITY.embers, life, hold: 0.45 });
       ctx.lit.spawn({ x: bx, y: by, z: gz + 0.06, life, size: rng.range(0.1, 0.15), color: [1.5, 0.45, 0.1], kind: LIT_KIND.Fire, fadeIn: 0.05, fadeOut: life * 0.5 });
       const sparks = fx.budget(ctx.glow, 5, TIER.Cosmetic);

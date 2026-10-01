@@ -37,7 +37,8 @@ export function hudSystem(): ClientSystem {
     attach(ctx) {
       events = new UiEvents(ctx.sim, listenerFor(ctx));
       const root = typeof document === "undefined" ? null : document.getElementById("ui");
-      if (root) ui = new GameUi(root, ctx, events);
+      // Behind the shell's menus (a backdrop) there is no HUD: no crosshair, no pause, no panel, nothing remembered.
+      if (root && !ctx.backdrop) ui = new GameUi(root, ctx, events);
       const ev = events;
       registerDebug("ui", {
         /** Counters and list sizes of the HUD's event memory. */

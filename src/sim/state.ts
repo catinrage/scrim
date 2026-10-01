@@ -619,6 +619,13 @@ export interface SimState {
   pings: TeamPing[];
   /** The next ping's id (pings count on their own: they never shift soldiers' and entities' ids). */
   nextPingId: number;
+  // appended (Heist's world pieces: lamps as state, sim/lamps/lamps.ts)
+  /**
+   * Whether each of the map's lamps burns, in the map's order (`mapLamps`): 0 lit, else LAMP bits — its switch is off,
+   * its power is cut. Filled when the map is populated (every lamp lit); a map without lamps has none. The dark rule
+   * reads it (sim/dark-sight.ts: a lamp that is off lights nobody), and so do the client's lights.
+   */
+  lamps: number[];
 }
 
 /** A team in play (sim/teams/teams.ts). Every field is always present. */
@@ -682,6 +689,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     mode: { id: mode, state: {} },
     pings: [],
     nextPingId: 1,
+    lamps: [],
   };
 }
 

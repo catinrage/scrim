@@ -23,6 +23,7 @@ bun run gate           # the merge gate, one round: every track/* branch whose m
 bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
+SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what was built, without installing it
 ```
 
 ## The rules, in short (full text: docs/plan/README.md §5)
