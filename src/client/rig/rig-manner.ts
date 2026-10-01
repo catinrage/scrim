@@ -5,8 +5,9 @@
  * rig itself stays a soldier's. Four steps a frame, in the rig's order:
  *
  *  1. `stepManner`, before the action layer: which way the body faces (the
- *     aim, or the spot its hands work at), whether a sidearm is out of its
- *     holster (what the hands show), how far it kneels, leans and turns;
+ *     aim, the spot its hands work at, or — bound by someone — away from
+ *     them), whether a sidearm is out of its holster (what the hands show),
+ *     how far it kneels, leans and turns;
  *  2. `mannerHands`, on the action layer: a holstered sidearm out of the
  *     hand, the gun coming up from the holster, the tool shown while it
  *     works; the shoulders' turn eased between what is held and empty hands;
@@ -16,10 +17,11 @@
  *     (a torch held aside and turned onto it: `offYawOf`, once they are).
  *
  * Without a bearing, a work or a cue (`MannerNow.on` false) every number
- * here is the identity — the aim, what is in hand, 0, 1 — and steps 2–4 are
- * skipped: the pose is what it always was. Nothing allocates.
+ * here is the identity — the aim (nobody binding it), what is in hand, 0, 1 —
+ * and steps 2–4 are skipped: the pose is what it always was. Nothing
+ * allocates.
  */
-import { angleDiff, clamp, clamp01, smoothstep } from "../../core/math";
+import { angleDiff, clamp, clamp01, dampAngle, smoothstep } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import { lookOf } from "../looks";
 import type { ActionPose, ActionState } from "./actions";
@@ -43,6 +45,9 @@ export interface MannerState {
   freeR: MutV3;
   run: number;
   crouch: number;
+  /** Bound by someone: the facing it was turned to (its back to them), while it has one. */
+  facing: number;
+  faced: boolean;
 }
 
 export const mannerState = (): MannerState => ({
@@ -54,6 +59,8 @@ export const mannerState = (): MannerState => ({
   freeR: { x: 0, y: 0, z: 0 },
   run: 0,
   crouch: 0,
+  facing: 0,
+  faced: false,
 });
 
 /** At ease at once (a spawn, a teleport). */
@@ -63,6 +70,7 @@ export function resetManner(st: MannerState): void {
   st.cue.reach = st.cue.kneel = st.cue.twist = 0;
   st.hadFist = false;
   st.run = st.crouch = 0;
+  st.faced = false;
 }
 
 /** What the manner asks of the body this frame. */
@@ -135,6 +143,29 @@ const USED = { shot: 0.3, melee: 0.6 } as const;
 const GLANCE = { share: 0.65, max: 1.1 } as const;
 /** The tool shows in the hand once this much of the work does. */
 const TOOL_AT = 0.3;
+/**
+ * Bound by someone, a body is turned until its back is to them: all the way by the time it is this far bound (the
+ * first half of the cuffs going on); a new binder's side is followed at this rate (1/s); below `free` it is its own.
+ */
+const TURN = { by: 0.5, follow: 10, free: 1e-3 } as const;
+
+/**
+ * The facing of a body someone binds (`bound`: how far, eased — the rig's): its own aim, turned as the bonds go on
+ * until its back is to whoever binds it — its wrists come round to their hands, wherever they came at it from — and
+ * kept there while it is bound; free again it turns back the way it went. Its own aim, untouched, with nobody at it.
+ */
+function boundFacing(st: MannerState, inp: RigInput, bound: number, dt: number): number {
+  if (inp.boundFacing !== undefined) {
+    st.facing = st.faced ? dampAngle(st.facing, inp.boundFacing, TURN.follow, dt) : inp.boundFacing;
+    st.faced = true;
+  }
+  if (!st.faced) return inp.aim;
+  if (bound <= TURN.free) {
+    st.faced = false;
+    return inp.aim;
+  }
+  return inp.aim + angleDiff(inp.aim, st.facing) * smoothstep(0, TURN.by, bound);
+}
 
 /** Is what is in hand being used now (a reload, a charge, a toggle, a round just fired, a blow)? */
 function using(a: Readonly<ActionState>, time: number): boolean {
@@ -144,8 +175,8 @@ function using(a: Readonly<ActionState>, time: number): boolean {
   return a.melee !== null && time - a.melee.at < USED.melee;
 }
 
-/** Step 1: what the manner asks this frame, into `out` (returned). `seed`: the rig's (its head's rhythm). */
-export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<ActionState>, dt: number, seed: number, out: MannerNow): MannerNow {
+/** Step 1: what the manner asks this frame, into `out` (returned). `seed`: the rig's (its head's rhythm); `bound`: how far it is bound, eased. */
+export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<ActionState>, dt: number, seed: number, bound: number, out: MannerNow): MannerNow {
   const bearing = inp.bearing;
   let work = inp.work ?? null;
   // A sidearm stays at the belt until it is wanted — its bearer alarmed, or using it — and goes back there first when
@@ -165,9 +196,10 @@ export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<Act
   }
   const working = stepWork(st.work, work, dt);
   const cue = cueAt(inp.cue, inp.time, st.cue);
+  const facing = boundFacing(st, inp, bound, dt);
   out.bearing = bearing;
   out.working = working;
-  out.aim = inp.aim;
+  out.aim = facing;
   out.gun = false;
   out.busy = false;
   out.kneel = 0;
@@ -177,7 +209,7 @@ export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<Act
   if (!out.on) return out;
   out.busy = working > 0 || cue.reach > 0;
   if (working > 0) {
-    out.aim = workFacing(st.work, inp.x, inp.y, inp.aim);
+    out.aim = workFacing(st.work, inp.x, inp.y, facing);
     workReach(st.work, inp.x, inp.y, REACH);
     out.lean = REACH.lean * working;
     out.shift = REACH.shift * working;

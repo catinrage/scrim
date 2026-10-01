@@ -15,7 +15,8 @@
  *   a bag taken up, put down);
  * - the **load** on its back and how far it is **bound** — its statuses'
  *   looks (`burden`, `bound`: client/looks/status-looks.ts) —, bound already
- *   by as much as cuffs going on it have got on.
+ *   by as much as cuffs going on it have got on, and turned meanwhile so its
+ *   back is to whoever puts them on.
  */
 import { clamp01 } from "../../core/math";
 import { ITEMS } from "../../sim/content";
@@ -53,11 +54,13 @@ export interface BodyState {
   cue: RigCue | null;
   burden: number;
   bound: number;
+  /** Someone is binding it now: the facing that puts its back to them (rad); undefined: nobody is. */
+  boundFacing: number | undefined;
   /** The kept work record `work` points at while there is one. */
   readonly at: Work;
 }
 
-export const bodyState = (): BodyState => ({ bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, at: { style: "pick", x: 0, y: 0, z: 0, u: 0, tool: null } });
+export const bodyState = (): BodyState => ({ bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, boundFacing: undefined, at: { style: "pick", x: 0, y: 0, z: 0, u: 0, tool: null } });
 
 /** How heavy a load a body carries (the `burden` looks: laden), 0..1 at the rig. */
 export function burdenOf(s: Pick<Soldier, "status" | "alive">): number {
@@ -86,19 +89,39 @@ const progress = (s: Readonly<Soldier>): number => (s.busy && s.busy.total > 0 ?
 
 const spot = { x: 0, y: 0, z: 0 };
 
+/** Someone being bound this frame: how far the bonds have got on (0..1), and the facing that puts its back to whoever binds it (rad). */
+export interface Restraint {
+  progress: number;
+  facing: number;
+}
+
+/** The records `restraints` hands out, kept and rewritten (no allocation a frame). */
+const kept: Restraint[] = [];
+
 /**
- * Whom the soldiers are restraining this frame, and how far each has got: into `out` (cleared first), by the id of
- * the one being bound. The sim's own query says who (sim/items/restrain.ts).
+ * Whom the soldiers are restraining this frame, how far each has got and from which side: into `out` (cleared
+ * first), by the id of the one being bound. The sim's own query says who (sim/items/restrain.ts). The records are
+ * this module's, good until the next call.
  */
-export function restraints(sim: SimView, out: Map<number, number>): Map<number, number> {
+export function restraints(sim: SimView, out: Map<number, Restraint>): Map<number, Restraint> {
   out.clear();
+  let n = 0;
   for (const s of sim.state.soldiers) {
     const b = s.busy;
     if (!s.alive || !b || b.item === "") continue;
     const def = ITEMS.find(b.item);
     const action = def ? restrainOf(def) : null;
     const on = action ? restrainTarget(sim, s, action) : null;
-    if (on) out.set(on.id, Math.max(out.get(on.id) ?? 0, progress(s)));
+    if (!on) continue;
+    const p = progress(s);
+    const had = out.get(on.id);
+    // (Two at one: the one further on with it has him.)
+    if (had && had.progress >= p) continue;
+    const r = had ?? (kept[n] ??= { progress: 0, facing: 0 });
+    if (!had) n++;
+    r.progress = p;
+    r.facing = Math.atan2(on.y - s.y, on.x - s.x);
+    out.set(on.id, r);
   }
   return out;
 }
@@ -138,10 +161,10 @@ function workOf(sim: SimView, s: Readonly<Soldier>, st: BodyState): boolean {
 }
 
 /**
- * This frame's values for soldier `s`'s rig, into `st` (returned); `bound`: how far someone's cuffs have got on it
- * (`restraints`).
+ * This frame's values for soldier `s`'s rig, into `st` (returned); `by`: someone binding it now (`restraints`), or
+ * nobody.
  */
-export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState, bound: number): BodyState {
+export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState, by: Readonly<Restraint> | undefined): BodyState {
   st.bearing = bearingOf(teamLook(sim.state, s.team)?.bearing);
   // (A guard's alert is the guards' brain's: sim/guards/alert.ts — 0 calm, 1 suspicious, 2 alarmed.)
   st.alert = s.alive ? s.alert : 0;
@@ -149,6 +172,7 @@ export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState,
   st.work = workOf(sim, s, st) ? st.at : null;
   st.cue = s.alive ? cueOf(s.id) : null;
   st.burden = burdenOf(s);
-  st.bound = Math.max(boundOf(s), s.alive ? bound : 0);
+  st.bound = Math.max(boundOf(s), s.alive && by ? by.progress : 0);
+  st.boundFacing = s.alive && by ? by.facing : undefined;
   return st;
 }

@@ -314,6 +314,8 @@ describe("a guard's bearing (watchman)", () => {
       const hand = toFrame(here, p.aim, p.handL);
       expect({ d, a, out: hand.y < -0.3 && toFrame(here, p.aim, p.elbowL).y < toFrame(here, p.aim, p.shoulderL).y - 0.1 }).toEqual({ d, a, out: true });
       expect(dist3(p.handL, at)).toBeGreaterThan(BODY.forearm);
+      // Held there, not stretched for: both arms short of straight.
+      expect({ d, a, arms: dist3(p.shoulderL, p.handL) < ARM - 0.03 && dist3(p.shoulderR, p.handR) < ARM - 0.004 }).toEqual({ d, a, arms: true });
       // Turned onto the work: from the hand it points at the spot — the middle of its beam —, in off the facing.
       const to = Math.atan2(at.y - p.handL.y, at.x - p.handL.x);
       expect(Math.abs(turn(p.offYaw! - to))).toBeLessThan(0.02);

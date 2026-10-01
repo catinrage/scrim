@@ -73,7 +73,7 @@ import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
 import { stillOf } from "./status-ice";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
-import { bodyState, restraints, stepBodyState, type BodyState } from "./body-state";
+import { bodyState, restraints, stepBodyState, type BodyState, type Restraint } from "./body-state";
 import { wornLight } from "../worn";
 import { clearCues, cueBody } from "../rig/cues";
 
@@ -203,8 +203,8 @@ export function soldierSystem(): ClientSystem {
   const aimAt = { x: 0, y: 0 };
   /** A seated soldier's hands on its mount's grips (reused). */
   const mountHands = seatedHands();
-  /** Whom cuffs are going on this frame, and how far they have got (systems/body-state.ts `restraints`). */
-  const bound = new Map<number, number>();
+  /** Whom cuffs are going on this frame, how far they have got and from which side (systems/body-state.ts `restraints`). */
+  const bound = new Map<number, Restraint>();
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -414,7 +414,7 @@ export function soldierSystem(): ClientSystem {
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
       // How it carries itself, what its hands work at, its load and its bonds (systems/body-state.ts).
-      const st = stepBodyState(ctx.sim, s, b.state, bound.get(s.id) ?? 0);
+      const st = stepBodyState(ctx.sim, s, b.state, bound.get(s.id));
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
       if (s.alive) {
@@ -474,6 +474,7 @@ export function soldierSystem(): ClientSystem {
         cue: st.cue,
         burden: st.burden,
         bound: st.bound,
+        boundFacing: st.boundFacing,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);

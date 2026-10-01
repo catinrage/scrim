@@ -101,6 +101,11 @@ export interface RigInput {
   burden?: number;
   /** How far it is bound (0..1: a `bound` status look, or cuffs going on; rig/bound.ts). */
   bound?: number;
+  /**
+   * Someone is binding it now: the facing that puts its back to them (rad) — it is turned to it as the bonds go on
+   * (rig/rig-manner.ts), and keeps it while it is bound. Absent: nobody is at it.
+   */
+  boundFacing?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

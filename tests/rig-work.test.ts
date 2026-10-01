@@ -382,6 +382,44 @@ describe("bound (client/rig/bound.ts)", () => {
     expect(body.whip).toBeLessThan(WHIP);
   });
 
+  test("bound by someone, it is turned until its back is to them — its wrists come round to their hands, wherever they came from — and stays so", () => {
+    // Whoever binds it stands `a` round it (0: right in front of it) a metre off; the facing that puts its back to them.
+    for (const a of [0, 0.4, 1.6, -2.3, Math.PI]) {
+      const from = v3(5 + Math.cos(a), 5 + Math.sin(a), 0);
+      const facing = Math.atan2(5 - from.y, 5 - from.x);
+      const body = new Body(BEARINGS.prowler);
+      body.run(0.4);
+      body.run(1, () => ({}), 1);
+      body.jolt = body.whip = 0;
+      const t0 = body.t;
+      // Half way on, it has been turned all the way; the bonds on, it is bound facing so.
+      const half = body.run(1.15, (t) => ({ bound: (t - t0) / 2, boundFacing: facing }), 1);
+      expect({ a, turned: Math.abs(Math.atan2(Math.sin(half.aim - facing), Math.cos(half.aim - facing))) < 0.05 }).toEqual({ a, turned: true });
+      const p = body.run(0.85, (t) => ({ bound: (t - t0) / 2, boundFacing: facing }), 1);
+      whole(p);
+      // Nobody at it any more (the cuffs are on: the status holds it), its own aim where it was: it stays turned.
+      const kept = body.run(1.5, () => ({ bound: 1 }), 1);
+      expect({ a, kept: Math.abs(Math.atan2(Math.sin(kept.aim - facing), Math.cos(kept.aim - facing))) < 1e-6 }).toEqual({ a, kept: true });
+      // The wrists are on their side of it: nearer them than its hips are, by most of the way they are held back.
+      const w = wristsOf(kept, { x: 0, y: 0, z: 0 });
+      expect({ a, near: Math.hypot(w.x - from.x, w.y - from.y) < Math.hypot(kept.pelvis.x - from.x, kept.pelvis.y - from.y) - 0.12 }).toEqual({ a, near: true });
+      // Turned, not thrown: no joint changed its pace sharply on the way round.
+      expect({ a, smooth: body.jolt < JOLT && body.whip < WHIP }).toEqual({ a, smooth: true });
+      // Free again (a restart): back to where it aims, the way it went.
+      const free = body.run(2, () => ({}), 0);
+      expect(free.aim).toBeCloseTo(0, 9);
+      expect({ a, smooth: body.jolt < JOLT && body.whip < WHIP }).toEqual({ a, smooth: true });
+    }
+    // Bound with nobody at it (the status alone): it faces where it aims, as ever.
+    const alone = new Body(BEARINGS.prowler, 0.7);
+    alone.run(0.4);
+    expect(alone.run(2, () => ({ bound: 1 }), 1).aim).toBe(0.7);
+    // And a soldier with no bearing is turned alike.
+    const soldier = new Body(undefined);
+    soldier.run(0.4, () => ({ inHand: "carbine" }));
+    expect(soldier.run(2.5, (t) => ({ inHand: "carbine", bound: Math.min(1, (t - 0.4) / 2), boundFacing: 2 }), 1).aim).toBeCloseTo(2, 3);
+  });
+
   test("the layer is the pose itself at nothing, and eases either way", () => {
     const body = new Body(BEARINGS.prowler);
     const p = body.run(0.5);

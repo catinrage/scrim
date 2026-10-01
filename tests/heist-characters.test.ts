@@ -242,7 +242,7 @@ describe("the heist's characters through the real Game", () => {
     const dial = { x: 0, y: 0, z: 0 };
     workPoint(safe, h.me.x, h.me.y, dial);
     // What the soldiers system tells his rig, and what the rig makes of it.
-    const st = stepBodyState(h.sim, h.me, bodyState(), 0);
+    const st = stepBodyState(h.sim, h.me, bodyState(), undefined);
     expect(st.bearing).toBe(BEARINGS.prowler);
     expect(st.work).toMatchObject({ style: "pick", tool: "lockpick" });
     expect(dist(world(st.work!), dial)).toBeLessThan(1e-6);
@@ -291,23 +291,31 @@ describe("the heist's characters through the real Game", () => {
     expect(livePose(h.me.id)!.handL.z).toBeLessThan(1);
   }, 20_000);
 
-  test("tased and cuffed: the guard down at the wrists he cuffs, the arms drawn back as the cuffs go on, then bound — the cuffs between the hands", () => {
+  test("tased and cuffed: the thief turned his back to the guard, who is down at the wrists he cuffs; the arms drawn back as the cuffs go on, then bound — the cuffs between the hands", () => {
     const h = heist();
     h.put(h.me, 12.5, 14.5, 0);
     h.run(0.3);
     applyStatus(h.sim, h.me, "stunned", 1, { source: "taser", by: h.guard.id, hold: 3 });
-    // Behind him, a little to his right.
-    h.put(h.guard, 11.95, 15, -0.7);
+    // The guard comes at him from the front, a little to his left: the worst side to cuff a man from.
+    h.put(h.guard, 13.5, 14.2, Math.PI - 0.3);
     h.run(0.4);
     expect(boundOf(h.me)).toBe(0);
+    const facedAsHeAims = livePose(h.me.id)!.aim;
     h.game.puppets.set(h.guard.id, { buttons: BUTTON.Use });
     h.run(1.2);
     expect(h.guard.busy?.what).toBe("restrain");
-    // Who is being bound, and how far: the sim's own query of whom the cuffs are going on.
+    // Who is being bound, how far, and from which side: the sim's own query of whom the cuffs are going on.
     const bound = restraints(h.sim, new Map());
     expect([...bound.keys()]).toEqual([h.me.id]);
-    expect(bound.get(h.me.id)).toBeGreaterThan(0.4);
-    const g = stepBodyState(h.sim, h.guard, bodyState(), 0);
+    expect(bound.get(h.me.id)!.progress).toBeGreaterThan(0.4);
+    const away = Math.atan2(h.me.y - h.guard.y, h.me.x - h.guard.x);
+    expect(bound.get(h.me.id)!.facing).toBeCloseTo(away, 9);
+    // He has been turned round: his back is to the guard now, though he aims where he did.
+    const off = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    expect(off(livePose(h.me.id)!.aim, away)).toBeLessThan(0.05);
+    expect(off(facedAsHeAims, away)).toBeGreaterThan(2.5);
+    expect(off(h.me.aim, facedAsHeAims)).toBeLessThan(1e-9);
+    const g = stepBodyState(h.sim, h.guard, bodyState(), undefined);
     expect(g.work).toMatchObject({ style: "cuff", tool: "cuffs" });
     const guard = livePose(h.guard.id)!;
     const thief = livePose(h.me.id)!;

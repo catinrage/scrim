@@ -303,7 +303,9 @@ export class SoldierRig {
     this.trackVelocity(inp.x, inp.y, dt);
     // Its bearing, the work its hands are at, a cued reach (rig-manner.ts): which way the body faces, whether a
     // sidearm is out of its holster, how far down it kneels. Without any of them: the aim, what is in hand, nothing.
-    const m = stepManner(this.manner, inp, this.actions, dt, this.seed, this.now);
+    // (How far it is bound, eased: bound.ts — the layer below, and its turn away from whoever binds it.)
+    this.bound = easeBound(this.bound, inp.bound ?? 0, dt);
+    const m = stepManner(this.manner, inp, this.actions, dt, this.seed, this.bound, this.now);
     const aim = m.aim;
     const layer = actionLayer(this.actions, inp.time, m.inHand, inp.grenadeHold, this.layer);
     if (m.on) mannerHands(this.manner, m, layer, this.hands, inp, dt);
@@ -486,7 +488,6 @@ export class SoldierRig {
     this.shock = easeShock(this.shock, inp.shock ?? 0, dt);
     if (this.shock > 1e-3) this.pose = shockLayer(this.pose, { amount: this.shock, time: inp.time, seed: this.seed });
     // Bound (cuffed, or the cuffs going on): on its knees, the wrists drawn behind its back (bound.ts).
-    this.bound = easeBound(this.bound, inp.bound ?? 0, dt);
     if (this.bound > 1e-3) this.pose = boundLayer(this.pose, this.bound);
     return this.pose;
   }

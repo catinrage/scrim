@@ -10,6 +10,11 @@
  * go on): every joint goes from where the pose had it to its bound place by
  * `amount`, and the limbs are solved again, so the lengths hold all the way.
  * Pure: a new pose from the old.
+ *
+ * Whoever puts the bonds on has the body turned first, its back to them
+ * (rig-manner.ts `boundFacing`: the pose this layer gets already faces so):
+ * the wrists come round to the hands that bind them, whichever side those
+ * came from.
  */
 import { clamp, smoothstep } from "../../core/math";
 import { BODY, type RigPose } from "./body";
