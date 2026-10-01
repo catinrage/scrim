@@ -25,8 +25,10 @@
  *    east door under the lit walkway (its switch is inside, by that door) to
  *    the office's west door, behind the lobby guard's back;
  *  - **the back**: north along the fence to the fuse box on the warehouse's
- *    back wall — every lamp of the depot is its —, then east along the back
- *    strip to the office's back door (locked), into a dark corridor.
+ *    back wall — every lamp of the depot is its: pulled, the depot is dark
+ *    until a guard resets it, and the guards who see a lamp go out come to
+ *    look —, then east along the back strip, or round the block, to the
+ *    office's back door (locked) and a corridor nobody is watching.
  * A short cut for whoever picks its lock: the back gate, a steel door from the
  * lot where the way out is, onto the east end of the back strip.
  */
