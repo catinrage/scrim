@@ -12,8 +12,10 @@
  * APPEND ONLY: a new batch at the end of BUILDING_LOOK_BATCHES, a new look at the end of its batch's lists.
  */
 import type { ModelDef } from "../model-types";
+import { Registry } from "../../../sim/registry";
 import type { IconDef, ItemLook } from "../types";
 import { BASE_LOOKS } from "./base";
+import type { BuildingLook } from "./types";
 
 /** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface BuildingLooksBatch {
@@ -24,6 +26,8 @@ export interface BuildingLooksBatch {
   /** Its items' looks (the kit's). */
   readonly looks?: readonly ItemLook[];
   readonly models?: readonly ModelDef[];
+  /** How each of its buildings is drawn, by the building's id. */
+  readonly buildings?: readonly BuildingLook[];
 }
 
 /** The batches, in the order they are registered: one line each. */
@@ -36,3 +40,8 @@ const all = <T>(pick: (b: BuildingLooksBatch) => readonly T[] | undefined): read
 export const BUILDING_ICONS: readonly IconDef[] = all((b) => b.icons);
 export const BUILDING_ITEM_LOOKS: readonly ItemLook[] = all((b) => b.looks);
 export const BUILDING_MODELS: readonly ModelDef[] = all((b) => b.models);
+
+/** How each building is drawn, by its definition's id (BUILDINGS): every building has one (tests/build-looks.test.ts). */
+export const BUILDING_LOOKS = new Registry<BuildingLook>("building look").add(...all((b) => b.buildings));
+
+export type { BuildingLook } from "./types";
