@@ -12,13 +12,13 @@ import { dmHud, goalText, ordinal, ranks, tdmHud } from "../src/client/looks/mod
 import { MODE_HUDS, modeChoices, modeHudOf } from "../src/client/looks/mode-huds";
 import { teamCss } from "../src/client/looks/team-looks";
 import { optionsFromQuery } from "../src/client/url-options";
-import { mapById } from "../src/maps";
+import { mapById, MAPS } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
-import { barHtml, bannerHtml, clockText } from "../src/ui/mode-hud";
-import { modeUrl } from "../src/ui/mode-picker";
+import { actionsHtml, barHtml, bannerHtml, clockText } from "../src/ui/mode-hud";
+import { mapChoices, mapUrl, modeUrl } from "../src/ui/mode-picker";
 import { SANDBOX_FOOT } from "../src/ui/scoreboard";
 import { blow } from "./damage-fixtures";
 import { headlessGame } from "./game-fixtures";
@@ -174,6 +174,22 @@ describe("the page and the Game in a mode", () => {
     expect(modeUrl("http://x/?map=dust-yard&bots=2v3&ffa&teams=raiders", "dm")).toBe("http://x/?map=dust-yard&mode=dm");
     expect(modeUrl("http://x/?mode=dm&limit=5&manual", "sandbox")).toBe("http://x/?manual=");
     expect(modeUrl("http://x/?mode=dm", "tdm")).toBe("http://x/?mode=tdm");
+  });
+
+  test("the panel's maps: the game's own in the registry's order, none of a test's; a page without a session reopens at the map's address", () => {
+    expect(mapChoices().map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
+    expect(mapChoices().find((m) => m.id === "dust-yard")?.name).toBe("Dust Yard");
+    expect(mapUrl("http://x/?mode=dm&bots=4", "dust-valley")).toBe("http://x/?mode=dm&bots=4&map=dust-valley");
+    expect(mapUrl("http://x/?map=dust-yard&manual", "dust-valley")).toBe("http://x/?map=dust-valley&manual=");
+  });
+
+  test("the way on from a match's end: a row of the overlay's buttons, each named for what it does, escaped", () => {
+    expect(actionsHtml([])).toBe("");
+    const html = actionsHtml([
+      { id: "again", label: "Play again" },
+      { id: "leave", label: "Main <menu>" },
+    ]);
+    expect(html).toBe('<button class="text-button mode-action" type="button" data-action="again">Play again</button><button class="text-button mode-action" type="button" data-action="leave">Main &lt;menu&gt;</button>');
   });
 
   test("a Game in each mode: its teams and roster (TDM 2 v 3 with the player, DM five bots on everyone), its knobs", () => {

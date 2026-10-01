@@ -1,0 +1,326 @@
+/**
+ * The page's session (docs/plan/milestones/shell.md SH.3): it owns what
+ * outlives a match — the renderer and its programs, the input devices, the
+ * audio engine — and runs one world at a time on them: a match that is
+ * played, or the main menu's backdrop (a match nobody plays). Its state
+ * machine (machine.ts) says which screen shows, which world runs and who has
+ * the input; this carries out what the machine decides:
+ *
+ * - **a world is opened** behind the curtain: the input is taken, the world's
+ *   sound turned down, the curtain comes down; then the game that ran is
+ *   ended (`Game.dispose`: nothing of it is drawn or heard again) and the new
+ *   one built on the same renderer — no page load, no program rebuilt — and
+ *   drawn under the curtain until a frame of it is whole;
+ * - **it is shown**: the curtain lifts and the scene comes up out of black
+ *   (the menu comes in over its backdrop) — its clock held until then, so
+ *   nothing of a match happens unseen;
+ * - **while a match runs** it watches it once a frame: paused or not, over or
+ *   not — which is all the machine needs to know of a match.
+ *
+ * The page's first world opens under the page's own loading screen instead
+ * of the curtain (`boot`). On the shot harness's page (`manual`) nothing
+ * waits and nothing moves: a world is opened, drawn and shown in one call.
+ *
+ * A match asks for what only the session can do through `MatchHost`
+ * (client/system.ts): itself again, another mode or map, the way back to the
+ * menu. The menu asks for a match through `play`.
+ */
+import type { AudioCore } from "../../audio/engine";
+import type { Renderer } from "../../render/renderer";
+import type { FadeCut } from "../fade";
+import { Game } from "../game";
+import type { GameInput, GameOptions, StepTimer } from "../game-options";
+import type { MatchChange, MatchHost } from "../system";
+import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
+import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
+
+/** The input devices, as the session needs them: the game's, and a switch (nobody has the input while a world is made). */
+export interface SessionInput extends GameInput {
+  enabled: boolean;
+}
+
+/** The menu over a backdrop, for as long as that backdrop runs (it is one of its game's systems and ends with it). */
+export interface MenuHandle {
+  /** The menu comes in (its backdrop has drawn). */
+  enter(): void;
+  /** The menu goes (a match is starting): its parts leave, its devices are let go. */
+  leave(): void;
+}
+
+/** The main menu, as the session opens it (ui/shell/open.ts). */
+export interface MenuPort {
+  /** The options of the match behind the menu. */
+  backdrop(): GameOptions;
+  /** Open the menu on its backdrop's game; `play` is how it starts a match. */
+  open(game: Game, play: (plan: MatchPlan) => void): MenuHandle;
+}
+
+/** The curtain between two worlds (ui/shell/curtain.ts). */
+export interface CurtainPort {
+  /** Come down over whatever shows, saying what is being made; `done` once nothing shows through (at once on a still page). */
+  close(label: WorldLabel, done: () => void): void;
+  /** Lift, once it has been down its least time: the world behind is ready. `then`: as it starts to lift. */
+  open(then: () => void): void;
+}
+
+/** How far the world being made has come: what the curtain prints while it waits. */
+export interface LoadProgress {
+  /** What is being done: "Building the level", "Preparing shaders 12/31", "Drawing the first frame". */
+  readonly step: string;
+  /** 0..1. */
+  readonly fraction: number;
+  /** The program being built now ("": none). */
+  readonly detail: string;
+}
+
+export interface SessionOptions {
+  readonly renderer: Renderer;
+  readonly input: SessionInput;
+  /** The page's audio engine: every match plays through it. */
+  readonly audio: AudioCore;
+  /** The main menu (the gate is open); null: the page opens the match of its address, and has no menu to go back to. */
+  readonly menu: MenuPort | null;
+  /** The match the page opens without a menu: its address's options. */
+  readonly first: MatchPlan;
+  readonly curtain: CurtainPort;
+  /** The shot harness's page: the clock never runs and nothing animates. */
+  readonly manual: boolean;
+  /** Times the first game's construction for the boot report. */
+  readonly timeline?: StepTimer;
+  /** The page stopped for good: the message, and the error it stopped on. */
+  onFatal(message: string, cause?: unknown): void;
+  /** A world has drawn its first whole frame; `first`: the page's own first (its loading screen goes). */
+  onReady?(first: boolean): void;
+  /** A game was built and is the world that runs from now on (the page's own parts follow it). */
+  onMatch?(game: Game): void;
+  /** How the next frame is asked for (the page's requestAnimationFrame; tests pass their own). */
+  readonly raf?: (cb: () => void) => void;
+}
+
+/** A match comes up out of black as the curtain lifts. */
+export const MATCH_FADE_IN: FadeCut = { from: 1, seconds: 0.9 };
+/** The world's sound goes down this long (s) as the curtain comes down. */
+const SOUND_OUT = 0.3;
+/** What the curtain says while the menu's backdrop is made. */
+const MENU_LABEL: WorldLabel = { title: "Main menu", note: "Scrim" };
+
+const messageOf = (err: unknown): string => (err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+
+export class Session implements MatchHost {
+  private state: SessionState;
+  private current: Game | null = null;
+  /** The plan of the match that runs, which a restart or a change starts from (null: none yet). */
+  private plan: MatchPlan | null = null;
+  private handle: MenuHandle | null = null;
+  /** No world has been shown yet (the page's loading screen is still up). */
+  private first = true;
+  /** Raised at each opening: a curtain that closes for an opening since overtaken does nothing. */
+  private opening = 0;
+
+  constructor(private readonly o: SessionOptions) {
+    this.state = initialSession(o.menu !== null);
+    o.input.enabled = false;
+  }
+
+  /** What is on screen (client/session/machine.ts). */
+  get screen(): Screen {
+    return this.state.screen;
+  }
+
+  /** The page has a main menu to go back to. */
+  get menu(): boolean {
+    return this.state.menu;
+  }
+
+  /** A world has been made (false before `boot`, and when the first could not be built: the error screen is up). */
+  get started(): boolean {
+    return this.current !== null;
+  }
+
+  /** The world that runs: the match, or the menu's backdrop. Throws before `boot`. */
+  get game(): Game {
+    if (!this.current) throw new Error("The session has no game yet");
+    return this.current;
+  }
+
+  /** Open the page's first world, under the page's own loading screen: the menu's backdrop, or the match of its address. */
+  boot(): void {
+    if (this.current) return;
+    this.build(this.o.menu ? null : specOf(this.o.first));
+  }
+
+  /** A match in the place of whatever runs (the menu's Start). */
+  play(plan: MatchPlan): void {
+    this.send({ type: "play", spec: specOf(plan) });
+  }
+
+  /** The match again (the pause menu's Restart, the results' Play again): its roster and settings as they stand. */
+  restart(): void {
+    const game = this.current;
+    if (!game || !this.plan || game.backdrop) return;
+    const teams = game.sim.state.teams.length;
+    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && s.team === t && s.id !== game.homeId).length);
+    this.send({ type: "play", spec: restartSpec(this.plan, { settings: game.settings, bots }) });
+  }
+
+  /** Another mode or map in the match's place (the sandbox panel's pickers). */
+  change(to: MatchChange): void {
+    if (!this.plan || this.current?.backdrop) return;
+    let spec: MatchSpec;
+    try {
+      spec = changedSpec(this.plan, to);
+    } catch (err) {
+      // A mode or a map the registries do not have: nothing changes (the pickers offer only what they have).
+      console.error(`[session] ${err instanceof Error ? err.message : String(err)}`);
+      return;
+    }
+    this.send({ type: "play", spec });
+  }
+
+  /** Back to the main menu (nothing on a page without one). */
+  leave(): void {
+    this.send({ type: "leave" });
+  }
+
+  /** The page's renderer lost its context, or stopped some other way outside a frame: the world that runs halts on it. */
+  haltOn(err: unknown): void {
+    if (this.current && !this.current.disposed) this.current.haltOn(err);
+    else this.fatal(messageOf(err), err);
+  }
+
+  /** How far the world being made has come (the curtain prints it while it waits). */
+  progress(): LoadProgress {
+    const p = this.o.renderer.buildProgress();
+    const level = this.current ? this.current.levelBuilt : 0;
+    const waiting = Math.max(0, p.wanted - p.ready);
+    if (level < 1) return { step: "Building the level", fraction: level * (waiting > 0 ? 0.5 : 0.9), detail: "" };
+    if (waiting > 0) return { step: `Preparing shaders ${p.ready}/${p.wanted}`, fraction: 0.5 + 0.5 * (p.ready / Math.max(1, p.wanted)), detail: p.building };
+    return { step: "Drawing the first frame", fraction: 1, detail: "" };
+  }
+
+  // ----------------------------------------------------------------- machine
+  private send(event: SessionEvent<MatchSpec>): void {
+    const step = reduce(this.state, event);
+    if (step.state === this.state) return;
+    this.state = step.state;
+    this.o.input.enabled = inputOf(this.state) !== "none";
+    for (const effect of step.effects) this.carryOut(effect);
+  }
+
+  private carryOut(effect: SessionEffect<MatchSpec>): void {
+    if (effect.type === "show") return this.show(effect.screen);
+    const spec = effect.world === "match" ? effect.spec : null;
+    const opening = ++this.opening;
+    // The world that shows goes under the curtain: its sound with it, the menu's parts on their own way out.
+    this.handle?.leave();
+    this.handle = null;
+    this.o.audio.fade(SOUND_OUT);
+    this.o.curtain.close(spec ? matchLabel(spec.options) : MENU_LABEL, () => {
+      if (opening === this.opening && this.state.screen === "loading") this.build(spec);
+    });
+  }
+
+  /** End the world that runs and build the next on the same renderer: a match (`spec`), or the menu's backdrop (null). */
+  private build(spec: MatchSpec | null): void {
+    const o = this.o;
+    const old = this.current;
+    this.current = null;
+    if (old) for (const line of old.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
+    let game: Game;
+    try {
+      const options = spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true };
+      game = new Game(o.renderer, o.input, { ...options, host: this, audio: o.audio, deferLevel: !o.manual, ...(this.first && o.timeline ? { timeline: o.timeline } : {}) });
+    } catch (err) {
+      this.fatal(messageOf(err), err);
+      return;
+    }
+    this.current = game;
+    this.plan = spec ? spec.plan : this.plan;
+    game.onFatal = (message, cause) => this.fatal(message, cause);
+    game.onReady = () => this.ready(game);
+    // Nobody plays a world that is still being made (the machine hands the input over when it shows).
+    game.setControlsEnabled(false);
+    game.addSystem({ name: "session", update: () => this.watch(game) });
+    if (!spec) this.handle = o.menu!.open(game, (plan) => this.play(plan));
+    o.onMatch?.(game);
+    if (o.manual) this.drawStill(game);
+    else game.start();
+  }
+
+  /**
+   * The shot harness's page: every program built (the renderer builds them all there), one whole frame drawn, the
+   * clock never started — at once when the programs are built already (every world but the page's first).
+   */
+  private drawStill(game: Game): void {
+    const r = this.o.renderer;
+    const next = this.o.raf ?? ((cb: () => void) => void requestAnimationFrame(cb));
+    const poll = (): void => {
+      if (game !== this.current || game.disposed) return;
+      try {
+        r.pump();
+        if (r.buildsIdle) {
+          game.render();
+          if (r.frameWhole) {
+            r.markBooted();
+            this.ready(game);
+            return;
+          }
+        }
+      } catch (err) {
+        game.haltOn(err);
+        return;
+      }
+      next(poll);
+    };
+    poll();
+  }
+
+  /** `game` has drawn its first whole frame: the curtain may lift (the page's loading screen, the first time, goes at once). */
+  private ready(game: Game): void {
+    if (game !== this.current) return;
+    if (this.first) return this.send({ type: "ready", paused: game.paused });
+    // Its clock waits for the curtain, which stays down a moment: nothing of the match happens unseen.
+    game.driver.timeScale = 0;
+    this.o.curtain.open(() => {
+      if (game !== this.current || game.disposed) return;
+      // The curtain lifts: the clock runs again (as the match's pause and slow motion say), and the machine is told.
+      game.applySettings();
+      this.send({ type: "ready", paused: game.paused });
+    });
+  }
+
+  /** The world just made is shown: it is the player's (or the menu's) from here. */
+  private show(screen: "menu" | "playing" | "paused"): void {
+    const game = this.current;
+    if (!game) return;
+    const first = this.first;
+    this.first = false;
+    if (screen !== "menu") {
+      // Whatever was pressed while it loaded is not a command.
+      this.o.input.endFrame();
+      game.setControlsEnabled(screen === "playing");
+      // (The page's first match shows as the loading screen goes, as it always did: no fade of its own.)
+      if (!first && !this.o.manual) game.fade.cut(MATCH_FADE_IN);
+    }
+    this.o.onReady?.(first);
+    this.handle?.enter();
+  }
+
+  /** Once a frame while a match runs: what the machine needs to know of it — paused or not, over or not. */
+  private watch(game: Game): void {
+    if (game !== this.current || game.backdrop) return;
+    const screen = this.state.screen;
+    if (screen !== "playing" && screen !== "paused" && screen !== "results") return;
+    if (game.paused !== (screen === "paused")) this.send({ type: game.paused ? "pause" : "resume" });
+    if (this.state.screen === "playing" && game.matchOver) this.send({ type: "over" });
+    else if (this.state.screen === "results" && !game.matchOver) this.send({ type: "again" });
+  }
+
+  /** The page stops for good, once: the machine halts, the input is off, the error screen gets what it stopped on. */
+  private fatal(message: string, cause?: unknown): void {
+    if (this.state.screen === "halted") return;
+    this.send({ type: "halt" });
+    this.o.input.enabled = false;
+    this.o.onFatal(message, cause);
+  }
+}

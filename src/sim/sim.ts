@@ -294,7 +294,7 @@ export class Sim implements SimContext {
         Object.assign(this.state.rules, this.state.env ? withoutEnvRules(a.rules) : a.rules);
         return true;
       case "setTimeOfDay":
-        setTimeOfDay(this.state, a.hour, a.moonlight);
+        setTimeOfDay(this.state, a.hour, a.moonlight, a.ease);
         return true;
       case "setWeatherTarget":
         setWeatherTarget(this.state, a.target);
