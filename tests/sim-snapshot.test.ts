@@ -85,8 +85,11 @@ function record(sim: Sim, ticks: number, commands: (t: number) => CommandSet, sa
   return { sim, steps, snapshots, negativeZeroAfter };
 }
 
-/** The most steps a loaded sim is followed for: ten seconds of play show whatever a load lost (the timers of a respawn, a refill, a reload). */
-const FOLLOW = 640;
+/**
+ * The most steps a loaded sim is followed for. The hash after its first step already covers every field of the state;
+ * four seconds more show what a load lost beside the state (the map's tiles, the world's indices, a waiting action).
+ */
+const FOLLOW = 256;
 
 /**
  * Load `snapshot` (taken after `from` steps of `run`) into a fresh sim and take the run's next steps, FOLLOW of them
@@ -196,6 +199,11 @@ describe("a snapshot is the whole sim as plain data", () => {
     const snap = yard.snapshot();
     expect(() => heist.loadState(snap)).toThrow('a snapshot of map "dust-yard" does not load onto');
     expect(() => yard.loadState({ ...snap, version: 99 })).toThrow("a snapshot of format 99");
+    // An entity of a kind this build does not have: refused before anything is replaced.
+    const before = yard.stateHash();
+    const alien = { ...snap, state: { ...snap.state, tick: 999, entities: [...snap.state.entities, { ...snap.state.entities[0]!, id: 5_000_000, kind: "no-such-kind" }] } };
+    expect(() => yard.loadState(alien)).toThrow('Unknown entity kind "no-such-kind"');
+    expect(yard.stateHash()).toBe(before);
     let error: unknown = null;
     yard.events.on("spawn", () => {
       try {

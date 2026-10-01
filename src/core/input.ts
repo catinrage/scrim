@@ -56,7 +56,9 @@ export type Action =
   // appended (team pings, client/pinging.ts): a ping where the pointer is (the middle button, Alt + left click, the
   // d-pad's left; held, the ping wheel), and the ping wheel at once (Z, held)
   | "ping"
-  | "pingWheel";
+  | "pingWheel"
+  // appended (Arcana: equipment worn on the arm that is used, not switched — an hourglass): the arm slot's key
+  | "armGear";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -100,6 +102,8 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   KeyH: ["horn"],
   // The ping wheel (team pings): held, it opens at the pointer; let go over a ping to send it.
   KeyZ: ["pingWheel"],
+  // What is worn on the arm (the third worn slot): used, or switched.
+  KeyT: ["armGear"],
 };
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */

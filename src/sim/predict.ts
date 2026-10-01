@@ -21,12 +21,17 @@
  *
  * The four above keep to the context what goes through it. The few places
  * that write another body or an entity directly ask the context instead
- * (`predicting`: the one soldier it may write) and do nothing in a
- * prediction: what E acts on and a weapon walked over (sim/world/interact.ts,
- * sim/pickup.ts), a status dosed on someone else (sim/damage/status.ts), a
- * hole carved through smoke (sim/smoke-carve.ts), a detonator's charges
- * (sim/items/detonate.ts). tests/sim-predict.test.ts takes a busy player's
- * every step on a replica and finds nothing written but the soldier.
+ * (`predicting`: the one soldier it may write; sim/context.ts `mayWrite`,
+ * `isPrediction`) and do nothing in a prediction: what E acts on and a
+ * weapon walked over (sim/world/interact.ts, sim/pickup.ts), a status dosed
+ * on someone else (sim/damage/status.ts), a shove (a backblast's, a
+ * shield's), a plate a round stops on (sim/melee/shield.ts), the hold a pair
+ * of cuffs puts on its man, a hole carved through smoke
+ * (sim/smoke-carve.ts), a detonator's charges (sim/items/detonate.ts). A new
+ * item whose hands write the world some other way is caught by
+ * tests/sim-predict.test.ts: it takes a busy player's every step on a
+ * replica, and puts every item of the content into a predicted soldier's
+ * hands in three scenes — nothing but the soldier may change.
  *
  * What is predicted, in the order the sim does it: the soldier's step
  * (`hands` false: aim, stance, movement, footstep, flashlight; true: its

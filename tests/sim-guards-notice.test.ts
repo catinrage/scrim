@@ -32,10 +32,13 @@ describe("a guard notices a thief", () => {
     expect([g.bot!.guard!.task, st.phase, st.alarms]).toEqual([TASK.Look, HEIST_PHASE.Stealth, 0]);
     // Not at once: half a second and more of standing in the light.
     expect(first.at(-1)!.at).toBeGreaterThan(ticks(1.3));
-    // It stands, turned to what it saw — and, the thief still there, sees it clearly: the alarm.
+    // It stands a moment, turned to what it saw …
     const at = { x: g.x, y: g.y };
+    play(sim, def.pause - 0.2);
+    expect(dist(g, at)).toBeLessThan(0.05);
+    expect(Math.abs(g.aim - Math.atan2(thief.y - g.y, thief.x - g.x))).toBeLessThan(0.1);
+    // … then walks toward it — and, the thief still there, sees it clearly: the alarm.
     const second = play(sim, 4, () => g.alert >= ALERT.Alarmed);
-    expect(dist(g, at)).toBeLessThan(0.3);
     expect(g.notice).toBe(1);
     expect(of(second, "alert")).toMatchObject([{ soldierId: g.id, level: 2, was: 1, why: "sight", target: thief.id }]);
     expect(of(second, "heist").map((e) => e.what)).toEqual(["sighted", "phase"]);

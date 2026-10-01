@@ -658,9 +658,18 @@ export interface SimEventMap {
    * where what carried it ended. `reason`: "no-room" (no room for a body there, nor near enough), "miss" (a swap's bolt
    * struck no soldier: (nx, ny, nz) the normal of what it struck; all 0: in the air, its range run out), "seated" (one
    * of the two sits in something), "gone" (the soldier it was for is dead or has left), "empty" (a rewind with no
-   * past to go back to yet). Nothing moved.
+   * past to go back to yet), "charging" (what would do it has not its charge back yet). Nothing moved.
    */
   warpFail: { soldierId: number; how: string; item: string; reason: string; x: number; y: number; z: number; nx: number; ny: number; nz: number };
+  // --- appended (forces: sim/forces/forces.ts)
+  /**
+   * A force holds from now: entity `sourceId` (a projectile of `def`, thrown from `item` by `ownerId`) holds its field
+   * round itself — of `kind` ("pull"), reaching `radius` m — where it is now, and wherever it goes, for `time` s if
+   * nothing ends it sooner (-1: until it is gone).
+   */
+  field: { sourceId: number; ownerId: number; item: string; def: string; kind: string; x: number; y: number; z: number; radius: number; time: number };
+  /** The field entity `sourceId` held is over, where it was then (what it does as it goes — a blast — says so itself). */
+  fieldEnd: { sourceId: number; ownerId: number; item: string; x: number; y: number; z: number };
   // appended (the elements: chain targeting — sim/damage/chain.ts)
   /**
    * A current arced on from one body to the next (a chain's jump `jump`: 1 the first): soldier `soldierId`'s, by

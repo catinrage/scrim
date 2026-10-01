@@ -23,7 +23,7 @@ import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
-import { boltCues, warpCues, warpFailCues } from "./cues-jumps";
+import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 
@@ -528,6 +528,9 @@ const HANDLERS: Handlers = {
   // appended (jumps, sim/warp.ts) — as the item that made the jump sounds (audio/cues-jumps.ts).
   warp: warpCues,
   warpFail: warpFailCues,
+  // appended (forces, sim/forces/forces.ts) — a field that holds, and its end, as its item sounds (audio/cues-jumps.ts).
+  field: fieldCues,
+  fieldEnd: fieldEndCues,
   // appended (the elements, sim/damage/chain.ts) A current arcing on to another body (audio/cues-elements.ts).
   arc: arcCues,
   // appended (the elements, sim/items/gust.ts) A fan's beat and the air it drives off.

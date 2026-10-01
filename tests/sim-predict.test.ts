@@ -11,17 +11,23 @@
  */
 import { describe, expect, test } from "bun:test";
 import { DUST_YARD } from "../src/maps/dust-yard";
+import { ANNEX, TEST_ANNEX } from "../src/maps/test-annex";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
+import { ITEMS } from "../src/sim/content";
+import { applyStatus } from "../src/sim/damage/status";
 import { debugAction } from "../src/sim/debug-ops";
 import { PICKUP, RACK } from "../src/sim/drops";
 import { hashValue } from "../src/sim/hash";
+import { parseMap } from "../src/sim/map-parser";
 import { InertContext, predictSoldier } from "../src/sim/predict";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { createMatch } from "../src/sim/recipe";
 import { Sim } from "../src/sim/sim";
 import type { SimState, Soldier } from "../src/sim/state";
 import { World } from "../src/sim/world/world";
+import { clonePlain } from "../src/sim/snapshot";
 import { addAt, cmd, rangeSim, SLOT } from "./sim-fixtures";
+import { shipped } from "./test-defs";
 
 /** The replica's state less soldier `id`: what a prediction of that soldier must leave as it was. */
 const restOf = (state: SimState, id: number): number => hashValue({ ...state, soldiers: state.soldiers.filter((s) => s.id !== id) });
@@ -226,4 +232,121 @@ describe("what the inert context keeps to itself", () => {
     expect(inert.get(made.id)).toBeUndefined();
     expect(replica.state.entities.length).toBe(count);
   });
+});
+
+/** The paths at which two plain values differ (an array's items under one name). */
+function differences(a: unknown, b: unknown, path: string, out: Set<string>): Set<string> {
+  if (a === b) return out;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return out.add(path);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differences((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], Array.isArray(a) ? `${path}[]` : `${path}.${k}`, out);
+  return out;
+}
+
+/** A place to try an item in: a sim with the player in it, armed with it, and where it aims. */
+interface Scene {
+  readonly name: string;
+  make(item: string): { server: Sim; me: number; aim: number; aimDist: number } | null;
+}
+
+const LEAK_YARD = parseMap({
+  id: "test-leak-yard",
+  name: "Leak yard",
+  map: ["HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH", "H............................H", "H.A........................B.H", "H............................H", "H......................D.....H", "H............................H", "H............................H", "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"],
+});
+const ANNEX_MAP = parseMap(TEST_ANNEX);
+
+const SCENES: readonly Scene[] = [
+  {
+    name: "an enemy behind a raised shield in front, another behind, an ally beside, smoke",
+    make(item) {
+      const server = new Sim(LEAK_YARD, { seed: 3, rules: { infiniteAmmo: true, friendlyFire: true } });
+      const me = server.addSoldier({ name: "me", team: 0, x: 10.5, y: 4.5, aim: 0 });
+      const front = server.addSoldier({ name: "front", team: 1, x: 12, y: 4.5, aim: Math.PI });
+      server.addSoldier({ name: "behind", team: 1, x: 8.2, y: 4.5, aim: 0 });
+      server.addSoldier({ name: "ally", team: 0, x: 11.2, y: 5.6, aim: 0 });
+      server.dispatch(debugAction("kit.arm", front.id, "riot-shield"));
+      server.dispatch(debugAction("areas.add", { x: 14.5, y: 4.5, age: 5 }));
+      return server.dispatch(debugAction("kit.arm", me.id, item)) === -1 ? null : { server, me: me.id, aim: 0, aimDist: 1.6 };
+    },
+  },
+  {
+    name: "a stunned enemy at arm's length, a gun on the floor, a vehicle, a mine, a fire",
+    make(item) {
+      const server = new Sim(LEAK_YARD, { seed: 4, rules: { infiniteAmmo: true } });
+      const me = server.addSoldier({ name: "me", team: 0, x: 10.5, y: 3.5, aim: 0 });
+      const front = server.addSoldier({ name: "front", team: 1, x: 11.4, y: 3.5, aim: Math.PI });
+      applyStatus(server, front, "stunned", 1, { source: "taser", by: me.id, hold: 30 });
+      server.spawnVehicle("pickup", 15.5, 3.5, Math.PI / 2);
+      server.dispatch(debugAction("mines.plant", "ap-mine", front.id, 12.4, 3.5, 0));
+      server.dispatch(debugAction("areas.start", "fire", 13.2, 3.5, front.id));
+      const dropper = server.addSoldier({ name: "dropper", team: 1, x: 10.9, y: 3.2, aim: 0, primary: "carbine" });
+      server.step(new Map([[dropper.id, cmd({ buttons: BUTTON.Drop })]]));
+      return server.dispatch(debugAction("kit.arm", me.id, item)) === -1 ? null : { server, me: me.id, aim: 0, aimDist: 1 };
+    },
+  },
+  {
+    name: "at the annex's porch: a switch and a door in reach",
+    make(item) {
+      const server = new Sim(ANNEX_MAP, { seed: 5, rules: { infiniteAmmo: true } });
+      const me = server.addSoldier({ name: "me", team: 0, x: ANNEX.porchSwitch.x - 0.9, y: ANNEX.porchSwitch.y, aim: -Math.PI / 2 });
+      server.addSoldier({ name: "foe", team: 1, x: ANNEX.porchSwitch.x + 1.2, y: ANNEX.porchSwitch.y, aim: Math.PI });
+      return server.dispatch(debugAction("kit.arm", me.id, item)) === -1 ? null : { server, me: me.id, aim: -Math.PI / 2, aimDist: 1.2 };
+    },
+  },
+];
+
+/** What its hands do, by the step: Fire held, Alt held, E tapped then held, V and G tapped, bursts — looking behind it now and then, then walking on. */
+function tryEverything(k: number, aim: number, aimDist: number): Command {
+  let buttons = 0;
+  if (k < 60) buttons = BUTTON.Fire;
+  else if (k < 70) buttons = 0;
+  else if (k < 110) buttons = BUTTON.Alt;
+  else if (k < 120) buttons = k % 2 === 0 ? BUTTON.Use : 0;
+  else if (k < 130) buttons = k % 2 === 0 ? BUTTON.Gadget : 0;
+  else if (k < 180) buttons = BUTTON.Use;
+  else if (k < 190) buttons = k % 2 === 0 ? BUTTON.Drop : 0;
+  else buttons = k % 12 < 6 ? BUTTON.Fire : BUTTON.Fire | BUTTON.Alt;
+  const walking = k >= 200;
+  return cmd({ aimAngle: k % 80 > 60 ? aim + Math.PI : aim, aimDist, buttons, moveX: walking ? Math.cos(aim) : 0, moveY: walking ? Math.sin(aim) : 0 });
+}
+
+const TRY_STEPS = 240;
+
+describe("every item of the content in a predicted soldier's hands", () => {
+  for (const scene of SCENES) {
+    test(
+      `${scene.name}: fired, alt-fired, used and dropped, it writes nothing in the replica but the soldier`,
+      () => {
+        const leaks: string[] = [];
+        let tried = 0;
+        let acted = 0;
+        for (const def of shipped(ITEMS.all)) {
+          const made = scene.make(def.id);
+          if (!made) continue;
+          tried++;
+          const { server, me } = made;
+          for (let t = 0; t < 4; t++) server.step(new Map());
+          const replica = new Sim(server.map.data, { seed: 1 });
+          replica.loadState(server.snapshot());
+          const ctx = new InertContext(replica);
+          const rest = (sim: Sim): object => ({ ...sim.state, soldiers: sim.state.soldiers.filter((s) => s.id !== me) });
+          const before = clonePlain(rest(replica));
+          const from = server.state.tick + 1;
+          for (let k = 0; k < TRY_STEPS; k++) predictSoldier(ctx, me, tryEverything(k, made.aim, made.aimDist), from + k, true);
+          const leaked = differences(before, rest(replica), "state", new Set());
+          if (leaked.size > 0) leaks.push(`${def.id}: ${[...leaked].join(", ")}`);
+          // The same hands on the server do change the world, for most items: the scene is not an empty room.
+          const others = (): number => hashValue(server.state.soldiers.filter((s) => s.id !== me).map((s) => [s.hp, s.vx, s.vy, s.status.length, s.items.map((it) => it.mag)]));
+          const world = (): unknown[] => [others(), server.state.entities.length, hashValue(server.state.lamps), hashValue(server.state.tiles)];
+          const was = world();
+          for (let k = 0; k < TRY_STEPS; k++) server.step(new Map([[me, tryEverything(k, made.aim, made.aimDist)]]));
+          if (hashValue(world()) !== hashValue(was)) acted++;
+        }
+        expect(leaks).toEqual([]);
+        expect(tried).toBeGreaterThan(60);
+        expect(acted).toBeGreaterThan(tried / 2);
+      },
+      60_000,
+    );
+  }
 });

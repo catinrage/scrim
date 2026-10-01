@@ -17,10 +17,11 @@
  *   s of its life given back, never younger than new).
  * - Anything else (ice, water, a flare, a zone) holds its ground.
  *
- * Deterministic: areas in id order, no randomness.
+ * Deterministic: areas in id order, no randomness. In a prediction (sim/predict.ts) a push is counted and nothing
+ * is written: the areas are the server's to move.
  */
 import * as smath from "../../core/smath";
-import type { SimContext, SimRead } from "../context";
+import { isPrediction, type SimContext, type SimRead } from "../context";
 import { coneShare } from "../items/backblast";
 import { blastReaches } from "../projectiles/blast-reach";
 import type { SmokeExtent } from "../smoke";
@@ -80,10 +81,11 @@ export function pushAreas(ctx: SimContext, p: AreaPush): number {
     if (blown <= 0 && fanned <= 0) continue;
     const share = pushShare(ctx, a, p);
     if (share <= 0) continue;
+    moved++;
+    if (isPrediction(ctx)) continue;
     const v = p.speed * share * (blown > 0 ? blown : fanned * PUSH.lean);
     a.vx += ux * v;
     a.vy += uy * v;
-    moved++;
     if (fanned <= 0) continue;
     const k = share * fanned;
     a.strength = Math.min(1, a.strength + PUSH.flare * k);

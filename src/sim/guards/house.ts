@@ -8,10 +8,12 @@
  *   the one it opened itself, nor one a fellow guard did —, or a lamp that is dark. Only what it sees: the doorway,
  *   or the floor under the lamp, in its field of view and on its screen with a clear line (the perception service's
  *   `canSeePoint`). A dark lamp sends it to the switch or the fuse box that puts it back (`switchFor`: one on the
- *   lamp's circuit that is off by its own bit); one it can do nothing about it lets be from then on.
+ *   lamp's circuit that is off by its own bit); one it can do nothing about it lets be from then on. What a fellow
+ *   guard is already seeing to (`seenTo`) it leaves to him: one guard walks to the fuse box, not all of them.
  * - **What it does there** (`tend`): throws that switch (a fuse box: E held), shuts that door.
- * - **Behind it** (`doorBehind`): through a door it opened and clear of it, it turns and shuts it — unless it is in a
- *   hurry (an alarm), or something keeps the doorway (it gives up after HOUSE.patience s).
+ * - **Behind it** (`doorBehind`): through a door it opened — or, calm, any door it finds open on its way — and clear
+ *   of it, it turns and shuts it — unless it is in a hurry (an alarm), or something keeps the doorway (it gives up
+ *   after HOUSE.patience s).
  *
  * Nothing here reads what a guard could not perceive: the state is asked only whether a thing it sees is as it knew it.
  */
@@ -22,7 +24,7 @@ import { doorAhead, DOORS_NAV } from "../bot-doors";
 import { BUTTON, hasButton } from "../command";
 import { SWITCHES } from "../content";
 import type { SimContext } from "../context";
-import { DOOR, DOOR_REACH, isShut, occupied } from "../doors/door";
+import { DOOR, DOOR_REACH, doorAt, isShut, occupied } from "../doors/door";
 import type { DoorEntity } from "../doors/types";
 import { LAMP, lampLit, lampsOn, mapLamps } from "../lamps/lamps";
 import { SWITCH, switchOn } from "../lamps/switch";
@@ -32,7 +34,7 @@ import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import type { Entity } from "../world/entity";
-import { interactable } from "../world/interact";
+import { HOLD, interactable } from "../world/interact";
 import { ALERT_WHY, type AlertWhy } from "./alert";
 import { facing } from "./eyes";
 import { know, unknow } from "./mind";
@@ -83,6 +85,12 @@ function seesDoor(ctx: SimContext, s: Soldier, d: Readonly<DoorEntity>, def: Gua
   return canSeePoint(ctx, s, face.x, face.y, HOUSE.doorZ);
 }
 
+/** A fellow guard of `s` (alive, thinking) is already seeing to thing `id` (a switch, a door). */
+function seenTo(ctx: SimContext, s: Readonly<Soldier>, id: number): boolean {
+  for (const o of ctx.state.soldiers) if (o.id !== s.id && o.alive && o.bot?.guard?.thing === id && friendly(ctx.state, s, o)) return true;
+  return false;
+}
+
 /** A door it believes shut that it sees open (and nobody on its side opened): forgotten as shut, and found. A shut one it sees, it learns. */
 function doorFound(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef): Finding | null {
   for (const d of ctx.world.all(DOOR)) {
@@ -92,7 +100,7 @@ function doorFound(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: 
       if (!known && seesDoor(ctx, s, d, def)) know(g.shut, d.id);
       continue;
     }
-    if (!known || !d.open || !seesDoor(ctx, s, d, def)) continue;
+    if (!known || !d.open || seenTo(ctx, s, d.id) || !seesDoor(ctx, s, d, def)) continue;
     unknow(g.shut, d.id);
     const by = ctx.world.soldier(d.by);
     if (by && friendly(ctx.state, s, by)) continue;
@@ -133,6 +141,8 @@ function lampFound(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef): Fi
     const l = lamps[i]!;
     if (!facing(s, def, l.x, l.y) || !canSeePoint(ctx, s, l.x, l.y, 0)) continue;
     const fix = switchFor(ctx, s, i);
+    // A fellow guard is on his way to that switch already: his to put back.
+    if (fix && seenTo(ctx, s, fix.id)) continue;
     if (!fix) know(g.dark, i);
     return { x: l.x, y: l.y, why: ALERT_WHY.Dark, thing: fix ? fix.id : -1 };
   }
@@ -166,8 +176,14 @@ export function standAt(ctx: SimContext, s: Readonly<Soldier>, e: Readonly<Entit
   out.y = e.y + uy * near * HOUSE.atDoor;
 }
 
-/** What E would do for guard `s` now: a press when it was up last tick, held on while a channel of its own runs. */
-const useButton = (s: Readonly<Soldier>): number => (s.busy !== null || !hasButton(s.buttons, BUTTON.Use) ? BUTTON.Use : 0);
+/**
+ * What E would do for guard `s` now: held on while a channel of its own runs; else a press when it was up last tick —
+ * once it stands (a held E stops short at a walk: sim/world/interact.ts HOLD).
+ */
+function useButton(s: Readonly<Soldier>): number {
+  if (s.busy !== null) return BUTTON.Use;
+  return !hasButton(s.buttons, BUTTON.Use) && smath.hypot(s.vx, s.vy) <= HOLD.speed ? BUTTON.Use : 0;
+}
 
 /**
  * Guard `s`, standing by `e`, sees to it: the buttons for this tick, or -1 when there is nothing (more) to do — the
@@ -222,7 +238,15 @@ export function doorBehind(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMin
     step.buttons = BUTTON.Use;
     return step;
   }
-  if (b.door < 0) return NO_STEP;
+  if (b.door < 0) {
+    // Calm, in the doorway of a door that stands open (whoever opened it): its to shut behind it, like its own.
+    const under = hurry ? null : doorAt(ctx, Math.floor(s.x), Math.floor(s.y));
+    if (under?.open) {
+      b.door = under.id;
+      g.doorTime = 0;
+    }
+    return NO_STEP;
+  }
   const d = ctx.world.get(b.door) as DoorEntity | undefined;
   if (!d || d.kind !== DOOR.id || !d.open || hurry) {
     // Gone, shut again (by it, or by someone else: it believes it shut), or left open in a hurry.
@@ -252,6 +276,7 @@ export function doorBehind(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMin
   step.mx = back ? dx / dist : 0;
   step.my = back ? dy / dist : 0;
   const turned = Math.abs(angleDiff(s.aim, step.aim)) <= HOUSE.turned;
-  step.buttons = turned && fresh && d.swing >= 1 && interactable(ctx, s) === d ? BUTTON.Use : 0;
+  // (Never while a body stands in it: the door would only swing back.)
+  step.buttons = turned && fresh && d.swing >= 1 && !occupied(ctx, d) && interactable(ctx, s) === d ? BUTTON.Use : 0;
   return step;
 }

@@ -1,7 +1,7 @@
 /**
  * What the elements show and sound for an item (surfaces and the elements — ice, water, a storm's current, wind): an
  * item look's `elements`, read by the systems that draw them (client/systems/cryo-fx.ts, client/systems/arcana/).
- * Its own file: looks/types.ts is at the size a module may be.
+ * Its own file beside looks/types.ts, as a jump's looks are (types-jumps.ts): that one is long enough.
  *
  * APPEND ONLY.
  */

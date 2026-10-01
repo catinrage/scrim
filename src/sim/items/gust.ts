@@ -16,11 +16,12 @@
  *   a burning pool fanned.
  *
  * A `gust` event says where the cone was and what it moved. Deterministic: bodies and things in id order, no
- * randomness.
+ * randomness. In a prediction (sim/predict.ts: a client's own step on its replica) the beat is taken and announced —
+ * what it would move is counted — and nothing but the wielder is written: the shoves are the server's.
  */
 import * as smath from "../../core/smath";
 import { pushAreas } from "../areas/push";
-import type { SimContext } from "../context";
+import { isPrediction, type SimContext } from "../context";
 import { PICKUP } from "../drops";
 import { blastReaches } from "../projectiles/blast-reach";
 import { pushable } from "../projectiles/motions";
@@ -78,22 +79,29 @@ export function blow(ctx: SimContext, w: Wielder, def: ItemDef, action: GustActi
     const k = coneShare(x, y, ux, uy, action.arc, action.length, tx, ty, r);
     return k > 0 && blastReaches(ctx.map, x, y, z, tx, ty, tz) ? k : 0;
   };
+  // A prediction's context writes its own soldier alone: it counts what the beat would move, and moves nothing.
+  const dry = isPrediction(ctx);
   let soldiers = 0;
   for (const id of ctx.world.near(x, y, action.length + 1, LAYER.Body, near)) {
     const s = ctx.world.soldier(id);
     if (!s || !s.alive || s.hidden || s.id === w.id) continue;
     const k = share(s.x, s.y, s.radius, BODY_Z + s.lift);
     if (k <= 0) continue;
+    soldiers++;
+    if (dry) continue;
     away(x, y, s.x, s.y, ux, uy);
     s.vx += dir.x * action.push * k;
     s.vy += dir.y * action.push * k;
-    soldiers++;
   }
   let loose = 0;
   for (const d of ctx.world.all(PICKUP)) {
     if (d.rack >= 0) continue;
     const k = share(d.x, d.y, LOOSE_R, d.z + LOOSE_Z);
     if (k <= 0) continue;
+    if (dry) {
+      loose++;
+      continue;
+    }
     away(x, y, d.x, d.y, ux, uy);
     const v = action.loose * k;
     d.vx += dir.x * v;
@@ -107,6 +115,10 @@ export function blow(ctx: SimContext, w: Wielder, def: ItemDef, action: GustActi
     if (!pushable(o)) continue;
     const k = share(o.x, o.y, LOOSE_R, o.z + LOOSE_Z);
     if (k <= 0) continue;
+    if (dry) {
+      loose++;
+      continue;
+    }
     away(x, y, o.x, o.y, ux, uy);
     const v = action.loose * k;
     o.vx += dir.x * v;

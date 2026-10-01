@@ -26,10 +26,14 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["horn", BUTTON.Horn],
 ];
 
-/** Actions → `Command.equip`, a worn slot's index (WORN_SLOTS: 0 the face — the gas mask —, 1 the eyes — night vision or thermal goggles). */
+/**
+ * Actions → `Command.equip`, a worn slot's index (WORN_SLOTS: 0 the face — the gas mask —, 1 the eyes — night vision or
+ * thermal goggles —, 2 the arm — what is used there: an hourglass).
+ */
 export const WORN_ACTIONS: readonly (readonly [Action, number])[] = [
   ["mask", 0],
   ["nightVision", 1],
+  ["armGear", 2],
 ];
 
 /**

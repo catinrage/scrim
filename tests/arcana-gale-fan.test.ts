@@ -21,6 +21,7 @@ import { statusOf } from "../src/sim/damage/status";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { GustAction } from "../src/sim/items/types";
 import { parseMap } from "../src/sim/map-parser";
+import { InertContext, predictSoldier } from "../src/sim/predict";
 import type { MapDef } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
@@ -166,6 +167,23 @@ describe("a beat of the fan", () => {
     expect(lying.x).toBeGreaterThan(10.5);
     expect(gun.x).toBeGreaterThan(9);
     expect(out.x).toBe(7.5);
+  });
+});
+
+describe("a beat predicted", () => {
+  test("a client taking its own beat on its replica announces the gust — what it would move — and moves nothing: the shoves are the server's", () => {
+    const sim = make();
+    const s = fanner(sim, 5.5, 8.5);
+    const foe = addAt(sim, 7, 8.5, { team: 1 });
+    const smoke = addCloud(sim, { def: "smoke", x: 9, y: 8.5, age: 4 });
+    const lying = addGrenade(sim, "he", 7.5, 8.2, { fuse: 3, resting: true });
+    const ctx = new InertContext(sim);
+    expect(predictSoldier(ctx, s.id, cmd({ aimAngle: E, aimDist: 5, buttons: BUTTON.Fire }), sim.state.tick + 1, true)).toBe(true);
+    expect(ctx.events.find((e) => e.type === "gust")).toMatchObject({ soldierId: s.id, soldiers: 1, loose: 1, areas: 1 });
+    expect(ctx.events.some((e) => e.type === "push")).toBe(false);
+    expect([foe.vx, smoke.vx, lying.vx, lying.resting]).toEqual([0, 0, 0, true]);
+    // The wielder's own hands did beat: its cooldown runs.
+    expect(s.fireCooldown).toBeGreaterThan(0.7);
   });
 });
 
