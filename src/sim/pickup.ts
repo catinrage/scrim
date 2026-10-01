@@ -21,6 +21,7 @@ import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, typ
 import { tilesClear } from "./los";
 import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
+import { restrainOnUse } from "./items/restrain";
 import { equip } from "./items/switching";
 import type { ItemId } from "./items/types";
 import { setScope } from "./loadout";
@@ -57,8 +58,13 @@ export function dropHeld(ctx: SimContext, s: Soldier): void {
   else s.hand = NO_ITEM;
 }
 
-/** E: act on the nearest thing in reach (sim/world/interact.ts) — today, pick up an item (`pickUp`). */
+/**
+ * E: an enemy in reach that a restraint carried can be put on comes first (cuffs on a stunned thief:
+ * sim/items/restrain.ts); else act on the nearest thing in reach (sim/world/interact.ts) — pick up an item
+ * (`pickUp`), work a door, a switch, a safe.
+ */
 export function tryPickup(ctx: SimContext, s: Soldier): void {
+  if (restrainOnUse(ctx, s)) return;
   interact(ctx, s);
 }
 

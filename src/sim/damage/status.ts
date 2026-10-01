@@ -165,6 +165,18 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   return inst;
 }
 
+/**
+ * The bearer's running status `id` holds at least `seconds` more from now (a stun kept on while hands are on him:
+ * sim/items/restrain.ts). No dose, no event: it has the status already, and what blocks a new dose of it does not
+ * stand in the way. False if it has none.
+ */
+export function holdStatus(bearer: StatusBearer, id: StatusId, seconds: number): boolean {
+  const inst = statusOf(bearer, id);
+  if (!inst || inst.amount <= 0) return false;
+  inst.hold = Math.max(inst.hold, seconds);
+  return true;
+}
+
 /** End the bearer's status `id` now (`reason`: "cleansed" …); false if it had none. Emits `statusEnd`. */
 export function endStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId, reason: string): boolean {
   const i = bearer.status.findIndex((inst) => inst.id === id);
