@@ -93,6 +93,13 @@ export interface Busy {
   speed: number;
   /** A blow landing cancels it (not a status's own pulses). */
   hurt: boolean;
+  // appended (Heist's world pieces: a held E, sim/world/interact.ts)
+  /**
+   * The entity a held E is on (a door whose lock is being picked, a fuse box): absent for an item's own channel. Its
+   * `ref` is then the tool it needs (NO_ITEM: bare hands), and what it does when it has run its time is that entity's
+   * kind's (`InteractDef.done`).
+   */
+  entity?: number;
 }
 
 /** Where item uids come from: the state's counter (a standalone soldier in a test brings its own). */

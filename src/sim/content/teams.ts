@@ -39,7 +39,31 @@ export const TEAM_DEFS: readonly TeamDef[] = [
     roster: { names: ["Viper", "Hawk", "Cobra", "Falcon", "Jackal", "Kestrel", "Mamba", "Merlin"], primaries: ["carbine", "scattergun", "longshot"] },
     actor: "soldier",
   },
+  // appended (Heist: thieves against guards, sim/heist/, sim/teams/mode-heist.ts)
+  {
+    // The thieves: no weapon — a lockpick, a flashlight, one smoke (their mode's kit) —, in at the map's spawn group 0.
+    // They carry no primary: the roster deals none.
+    id: "thieves",
+    name: "Thieves",
+    skins: 2,
+    spawns: 0,
+    roster: { names: ["Magpie", "Ferret", "Shade", "Wren", "Moth", "Jackdaw", "Vixen", "Stoat"], primaries: [] },
+    actor: "soldier",
+  },
+  {
+    // The guards: a flashlight, a taser, keys and cuffs; they stand at the map's guard posts (their mode's), else at
+    // spawn group 1.
+    id: "guards",
+    name: "Guards",
+    skins: 2,
+    spawns: 1,
+    roster: { names: ["Mason", "Ortiz", "Kowalski", "Reyes", "Bishop", "Dunn", "Hale", "Novak"], primaries: [] },
+    actor: "soldier",
+  },
 ];
+
+/** The heist's two sides, in index order: team 0 the thieves (the player's), team 1 the guards (sim/teams/mode-heist.ts). */
+export const HEIST_TEAMS: readonly string[] = ["thieves", "guards"];
 
 /** The teams the sandbox plays with, in index order: team 0 the raiders (the player's), team 1 the task force (sim/teams/mode-sandbox.ts). */
 export const SANDBOX_TEAMS: readonly string[] = ["raiders", "taskforce"];

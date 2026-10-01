@@ -24,6 +24,9 @@ import type { EntityPlacement, PlacementKind } from "./map-placements";
 import { emplacementFor, placeEmplacement } from "./seats/emplacement";
 import { placeStation } from "./drone/station";
 import { placeVehicle, vehicleFor } from "./vehicles/vehicle";
+import { placeSwitch } from "./lamps/switch";
+import { placeDoor } from "./doors/door";
+import { placeSafe } from "./heist/safe";
 
 /** What makes a placement's entities. */
 export type Spawner = (ctx: SimContext, p: EntityPlacement) => void;
@@ -67,6 +70,12 @@ export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   pickup: spawnVehicle,
   humvee: spawnVehicle,
   tank: spawnVehicle,
+  // appended (Heist's world pieces: sim/lamps/switch.ts)
+  switch: (ctx, p) => void placeSwitch(ctx, p),
+  // appended (Heist's world pieces: sim/doors/door.ts)
+  door: (ctx, p) => void placeDoor(ctx, p),
+  // appended (Heist: sim/heist/safe.ts)
+  safe: (ctx, p) => void placeSafe(ctx, p),
 };
 
 /** Every placement of the map that has a spawner, in the map's order. */

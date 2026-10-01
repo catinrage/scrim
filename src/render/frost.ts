@@ -29,7 +29,7 @@ export class FrostPass {
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    this.build = programs.request("frost", FROST_VS, FROST_FS, () => {}, "use");
+    this.build = programs.request("frost", FROST_VS, FROST_FS, () => {}, "use", "optional", "frost on the ground");
     const n = FROST_GRID + 1;
     const corners = new Float32Array(n * n * 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) corners.set([i / FROST_GRID, j / FROST_GRID], (j * n + i) * 2);

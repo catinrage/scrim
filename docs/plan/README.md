@@ -78,18 +78,20 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | When | What | Branch | File | |
 | --- | --- | --- | --- | --- |
 | **Done** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo, a nightly check | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ☑ |
-| **Now** | The desktop app renamed to Scrim (it still installs as Echo Strike) | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ◐ |
+| | The desktop app renamed to Scrim: `Scrim.exe`, `%USERPROFILE%\Scrim\`, the profile and settings carried over, `SCRIM_BOOT_APP_DIR` to boot-check a build that is not installed. The owner installs it. | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ☑ |
+| | **Urgent:** the desktop app presents at 30 fps and its DOM overlays lag, while Chrome runs the game at 165 fps (the owner, 2026-10-01). The GPU is the RTX 3070 at 19 %: the suspect is Chromium's present path with ANGLE on Vulkan on a hybrid laptop | `track/desktop-fps` | [tracks](milestones/tracks.md) | ◐ |
+| | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
-| | Deterministic sim maths (`smath`): landed (library, every sim call converted, a lint, the golden master re-recorded and replayed under V8); the agent's closing numbers are pending | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
+| | Deterministic sim maths (`smath`): done. Every golden script reproduces byte for byte under V8; the cost in Bun is 0–5 % | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Heist, first piece: doors, switchable lamps, the noise payload | `track/heist-world` | [M14](milestones/m14-heist.md) | ◐ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
-| | Renderer guard (E1–E3, a context-loss screen) | `track/render-guard` | [M1](milestones/m01-defects.md) | ◐ |
+| | Renderer guard (E1–E3, a context-loss screen): done and probed clean on three backends; a small follow-up (what counts as required; a notice for skipped effects) | `track/render-guard` | [M1](milestones/m01-defects.md) | ☑ |
+| | M3, the boundary: actions, weather and time in the sim, a read-only sim for the client, the match recipe out of the client, a driver seam | `track/sim-boundary` | [M3](milestones/m03-sim-inputs.md) | ◐ |
 | | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
 | | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm) | `track/heist-mode` | [M14](milestones/m14-heist.md) | ◐ |
 | **Next** | Heist, the rest: the guards' brain, the level, looks, HUD and sound | | [M14](milestones/m14-heist.md) | ☐ |
-| | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
-| | M3 in two tracks, as the spike lists them: the boundary (actions, weather and time in the sim, the match recipe out of the client, a driver seam) and the state (snapshot and load, events with tick and sequence, field groups, an exported soldier step) | | [M3](milestones/m03-sim-inputs.md) | ☐ |
+| | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step | | [M3](milestones/m03-sim-inputs.md) | ☐ |
 | | The shell, the rest: session lifecycle, settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |

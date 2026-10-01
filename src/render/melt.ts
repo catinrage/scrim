@@ -48,8 +48,8 @@ export class MeltMap {
     this.vao = this.createVao();
     this.empty = gl.createVertexArray()!;
     this.clear();
-    this.stampBuild = programs.request("melt", MELT_VS, MELT_FS, () => {});
-    this.shiftBuild = programs.request("melt-shift", FULLSCREEN_VS, MELT_SHIFT_FS, () => {});
+    this.stampBuild = programs.request("melt", MELT_VS, MELT_FS, () => {}, "boot", "optional", "melting snow");
+    this.shiftBuild = programs.request("melt-shift", FULLSCREEN_VS, MELT_SHIFT_FS, () => {}, "boot", "optional", "melting snow");
   }
 
   get texture(): WebGLTexture {

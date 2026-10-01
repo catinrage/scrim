@@ -9,6 +9,7 @@
  */
 import { SOUNDS } from "../../audio/catalog";
 import { AudioDirector } from "../../audio/director";
+import type { AudioCore } from "../../audio/engine";
 import { registerDebug } from "../debug-ext";
 import type { ClientSystem } from "../system";
 
@@ -25,6 +26,14 @@ export interface PageVisibility {
   addEventListener(type: "visibilitychange", listener: () => void): void;
   removeEventListener(type: "visibilitychange", listener: () => void): void;
 }
+
+let live: AudioCore | null = null;
+
+/**
+ * The audio engine of the game that runs (null before one is attached, and once it is disposed): what the shell's UI
+ * sounds play through (ui/kit/sounds.ts), on the same context, volume and limiter as the world's.
+ */
+export const audioCore = (): AudioCore | null => live;
 
 /** `page`: the document whose visibility it follows (none outside a browser: tests pass their own). */
 export function audioSystem(page: PageVisibility | null = typeof document === "undefined" ? null : document): ClientSystem {
@@ -51,6 +60,7 @@ export function audioSystem(page: PageVisibility | null = typeof document === "u
     name: "audio",
     attach(ctx) {
       director.attach(ctx);
+      live = director.core;
       arm();
       // A hidden tab draws no frames: its audio is held as the page says so, not on the next update.
       page?.removeEventListener("visibilitychange", still);
@@ -84,6 +94,7 @@ export function audioSystem(page: PageVisibility | null = typeof document === "u
     dispose() {
       disarm();
       page?.removeEventListener("visibilitychange", still);
+      if (live === director.core) live = null;
       director.dispose();
     },
   };

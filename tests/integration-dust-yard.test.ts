@@ -296,7 +296,7 @@ describe("page URL options", () => {
   });
 
   test("?testdefs: the N-team proofs' third team joins TEAMS only for the page that asks (the shot harness's teams-three)", () => {
-    expect(TEAMS.all.map((t) => t.id)).toEqual(["raiders", "taskforce", "everyone"]);
+    expect(TEAMS.all.map((t) => t.id)).toEqual(["raiders", "taskforce", "everyone", "thieves", "guards"]);
     registerTestDefs(new URLSearchParams("teams=raiders,taskforce,test-militia&bots=1v2v2"));
     expect(TEAMS.has("test-militia")).toBe(false);
     registerTestDefs(new URLSearchParams("testdefs=1&teams=raiders,taskforce,test-militia&bots=1v2v2"));

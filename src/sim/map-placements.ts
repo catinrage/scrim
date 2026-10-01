@@ -30,7 +30,7 @@ export interface EntityPlacement {
 }
 
 /** What a placement kind is, for grouping (radar glyphs, debug colours, the future entity kinds). */
-export type PlacementCategory = "vehicle" | "emplacement" | "station" | "item";
+export type PlacementCategory = "vehicle" | "emplacement" | "station" | "item" | "fixture";
 
 /** A placement kind: its category and the ground it needs. */
 export interface PlacementKindDef {
@@ -64,6 +64,26 @@ export const PLACEMENT_KINDS = {
   "drone-station": disc("station", 0.9),
   /** An item spawn: `params.item` names what lies there (a gun id now; ammo, a medkit … later). */
   item: disc("item", 0.45),
+  // appended (Heist's world pieces: a fixture is part of the building — it stands where the map says, on a wall or in one)
+  /**
+   * A switch on a wall (sim/lamps/switch.ts), facing out of it: `params.def` its definition (SWITCHES: "light-switch",
+   * "fuse-box"; the first when absent), `params.circuit` the circuits whose lamps it works ("yard", "yard,office";
+   * absent: every lamp). Put it on the open floor in front of its wall: it hangs on the face behind it.
+   */
+  switch: disc("fixture", 0),
+  /**
+   * A door filling the tile it stands on, a one-tile doorway in a wall (sim/doors/door.ts): its angle is the way it
+   * faces — square to the wall, out of the side its leaf is on —, `params.def` its definition (DOORS: "wooden-door",
+   * "steel-door"; the first when absent), `params.locked` whether it starts locked (absent: its definition's),
+   * `params.open` that it starts open. The map's tile there is floor: the door makes it wall while it is shut.
+   */
+  door: disc("fixture", 0.45),
+  // appended (Heist: the mode's objects, sim/heist/)
+  /**
+   * A safe (sim/heist/safe.ts): its angle is the way its door faces — what it holds comes out there, so leave that
+   * floor open —, `params.def` its definition (SAFES: "safe"; the first when absent).
+   */
+  safe: disc("fixture", 0.45),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

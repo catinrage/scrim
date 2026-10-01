@@ -4,6 +4,7 @@
  * for each frame it wants saved.
  */
 import type { Page } from "playwright-core";
+import { bootProblems, type BootReport } from "../../src/client/boot/timeline";
 
 export type Scenario = (page: Page, snap: (name: string) => Promise<void>) => Promise<void>;
 export type Scenarios = Readonly<Record<string, Scenario>>;
@@ -44,8 +45,23 @@ export async function holdUntil(page: Page, key: string, condition: string, time
  */
 /** Default for every page wait (a screenshot, a click, a waitForFunction without its own timeout): tools/shot.ts. */
 export const PAGE_TIMEOUT = 120_000;
-/** A navigation's commit, then the page's shader build until `__scrim.ready`: each may take this long. */
-export const LOAD_TIMEOUT = 180_000;
+/**
+ * A navigation's commit, then the page's shader build until `__scrim.ready`: each may take this long (ms). SHOT_LOAD_TIMEOUT
+ * (seconds) overrides it: a run that probes every program (`SHOT_QUERY=glprobe=1`) waits for the driver to compile
+ * each one at its first draw, minutes in all on a busy machine.
+ */
+export const LOAD_TIMEOUT = Number(process.env.SHOT_LOAD_TIMEOUT ?? 180) * 1000;
+
+/**
+ * The page's URL options for a run: the scenario's own map unless SHOT_QUERY (`extra`) names one, and no first draw of
+ * every program as it is built (`glprobe=0`) unless SHOT_QUERY asks for it — on the harness's backend (Mesa over
+ * D3D12) each first draw is where the driver compiles the program, seconds apiece: a minute or two more for every
+ * page. The run still fails on a program that failed to build and on any GL error its frames raised (renderProblems).
+ */
+export function pageQuery(extra: string, map: string): string {
+  const has = (key: string): boolean => new RegExp(`(^|&)${key}=`).test(extra);
+  return [has("map") ? "" : `map=${map}`, has("glprobe") ? "" : "glprobe=0", extra].filter(Boolean).join("&");
+}
 
 const READY = "(window.__scrim && window.__scrim.ready) || document.getElementById('fatal')?.hidden === false";
 const FATAL = "document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''";
@@ -69,10 +85,29 @@ export async function waitForGame(page: Page): Promise<void> {
 }
 
 /**
+ * What went wrong with the page's rendering, a line each ([] when nothing did; defect K4): the shader programs that
+ * failed to build or to draw, and the GL errors any call raised since the page opened — its boot report's
+ * (client/boot/timeline.ts `bootProblems`; reading it reads the context's pending errors, so one read at the end of a
+ * run finds an error raised by any frame of it; `SHOT_QUERY=gldebug=1` names the pass). tools/shot.ts fails the run on
+ * any. A page without a game (none opened yet, or one that never started) has nothing to say here.
+ */
+export async function renderProblems(page: Page): Promise<string[]> {
+  const json = await page.evaluate("window.__scrim ? JSON.stringify(window.__scrim.boot) : 'null'").catch(() => "null");
+  try {
+    return bootProblems(JSON.parse(String(json)) as BootReport | null);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Open `url` and wait for the game (waitForGame). The navigation waits for the
- * commit only, not for `load` (that comes after the whole shader build).
+ * commit only, not for `load` (that comes after the whole shader build). The
+ * page being left is checked first (renderProblems: its GL errors would go
+ * with it).
  */
 export async function openGame(page: Page, url: string): Promise<void> {
+  for (const problem of await renderProblems(page)) fail(problem);
   await page.goto(url, { waitUntil: "commit", timeout: LOAD_TIMEOUT });
   await waitForGame(page);
 }

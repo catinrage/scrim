@@ -4,7 +4,8 @@
  * embers, smoke, haze, light and scorch (area-fire.ts), a toxic cloud's volume
  * (area-gas.ts: FrameView.gases), a flare's core, sparks, smoke and light (area-flare.ts), a freeze
  * grenade's vapour and the frost it lays on the ground, melting back after it (area-frost.ts); a
- * smoke grenade's cloud is the effects' (effects-clouds.ts), a zone nothing.
+ * smoke grenade's cloud is the effects' (effects-clouds.ts), a zone nothing; a mode's marked area
+ * (Heist's way out) its mark on the ground and its glow (area-mark.ts).
  * Every frame it steps what they emit over time (pool particles) and draws
  * what they are now (per-frame particles, lights, haze); an area is never
  * hidden by the fog of war (as smoke never is; its light never is).
@@ -29,6 +30,7 @@ import { drawFire, scorchFire, stepFire } from "./area-fire";
 import { drawFlare, stepFlare } from "./area-flare";
 import { drawGas } from "./area-gas";
 import { FrostField } from "./area-frost";
+import { drawMark } from "./area-mark";
 
 /** What `__scrim.ext.areas.add` takes: where, which definition (default: a smoke cloud), whose, and any of the record's fields. */
 export interface AreaSpec extends AreaFields {
@@ -123,6 +125,7 @@ export function areasSystem(): ClientSystem {
         } else if (look.gas) n = drawGas(env, a, look.gas, out);
         else if (look.flare) n = drawFlare(env, a, look.flare, out);
         else if (look.frost) n = frosts.drawArea(env, a, look.frost, out);
+        else if (look.mark) n = drawMark(env, a, look.mark, out);
         if (n > 0) drawn.areas++;
         drawn.particles += n;
       }

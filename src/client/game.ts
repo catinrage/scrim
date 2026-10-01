@@ -7,7 +7,9 @@
  */
 import type { InputSource } from "../core/input";
 import { DEFAULT_MAP_ID, mapById } from "../maps";
+import { ContextLostError } from "../render/gl-errors";
 import { LevelTextures } from "../render/level-textures";
+import { ProgramFailedError } from "../render/program-builds";
 import type { Renderer } from "../render/renderer";
 import { idleCommand, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
@@ -79,6 +81,9 @@ export interface GameOptions {
   // appended (the playtest round: spawn protection, sim/spawn-guard.ts)
   /** Seconds each spawn is protected (0: none); absent, its mode's, else SPAWN_PROTECTION (`gameSpawnProtection`). */
   spawnProtection?: number;
+  // appended (the shell: the main menu's live backdrop, ui/shell/backdrop.ts)
+  /** A match to look at, not to play: nobody joins as the player (`localId` −1: no fog of war, no HUD), only the roster's bots. */
+  backdrop?: boolean;
 }
 
 /** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
@@ -186,6 +191,8 @@ export class Game implements ClientContext {
   localId = -1;
   /** The player's own soldier: the one it joined as ("Back to <name>"); its kit is the player's pick. */
   homeId = -1;
+  /** A match with no local player, behind the shell's menus (GameOptions.backdrop). */
+  readonly backdrop: boolean;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
@@ -196,7 +203,8 @@ export class Game implements ClientContext {
    * missing fields idle, aiming where it aims now.
    */
   readonly puppets = new Map<number, Partial<Command>>();
-  onFatal: (message: string) => void = () => {};
+  /** Called once, as the game stops for good (`halt`): the message, and the error it stopped on when there is one (the error screen reads both). */
+  onFatal: (message: string, cause?: unknown) => void = () => {};
   /** Called once, when every shader is built and the first frame is drawn (right after it). */
   onReady: () => void = () => {};
 
@@ -242,9 +250,12 @@ export class Game implements ClientContext {
     // Every spawn protected a while (sim/spawn-guard.ts): the mode's time, else the game's; a bare sim has none.
     const rules = { spawnProtection: opts.spawnProtection ?? gameSpawnProtection(modeById(mode)), ...rulesFrom(this.settings) };
     this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules, ...teams, ...ffa, mode, ...knobs }));
-    const me = this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
-    this.localId = me.id;
-    this.homeId = me.id;
+    // A backdrop has no player: the camera is the shell's (ui/shell/backdrop.ts), and it starts where the map's middle is.
+    this.backdrop = opts.backdrop === true;
+    const me = this.backdrop ? null : this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
+    const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
+    this.localId = me?.id ?? -1;
+    this.homeId = this.localId;
     // The mode's own roster unless the page asks for one (the sandbox's: Viper).
     addBots(this.sim, opts.bots ?? modeHudOf(mode).bots);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
@@ -285,11 +296,11 @@ export class Game implements ClientContext {
     });
     this.builder = new FrameBuilder(this.post);
     this.perf = new AdaptiveResolution(renderer);
-    this.camera.snap(me.x, me.y);
-    this.aimOffset.x = Math.cos(me.aim) * 4;
-    this.aimOffset.y = Math.sin(me.aim) * 4;
-    this.aimPoint.x = me.x + this.aimOffset.x;
-    this.aimPoint.y = me.y + this.aimOffset.y;
+    this.camera.snap(start.x, start.y);
+    this.aimOffset.x = Math.cos(start.aim) * 4;
+    this.aimOffset.y = Math.sin(start.aim) * 4;
+    this.aimPoint.x = start.x + this.aimOffset.x;
+    this.aimPoint.y = start.y + this.aimOffset.y;
     this.systems = timed.run("systems", () => SYSTEM_FACTORIES.map((f) => f()));
     timed.run("systems-attach", () => {
       for (const s of this.systems) s.attach?.(this);
@@ -422,9 +433,9 @@ export class Game implements ClientContext {
    * Stop for good after a fatal error or a lost GPU context: no more frames or
    * ticks (the sim and the bots stop), the controls go, and every system is
    * disposed (the audio closes its context, so no gunfire or ambience plays on
-   * behind the overlay). Then `onFatal` shows the message.
+   * behind the overlay). Then `onFatal` shows the message (`cause`: the error it stopped on).
    */
-  halt(message: string): void {
+  halt(message: string, cause?: unknown): void {
     if (this.haltedFlag) return;
     this.haltedFlag = true;
     this.running = false;
@@ -438,7 +449,17 @@ export class Game implements ClientContext {
         errors.push(`(${s.name} dispose: ${err instanceof Error ? err.message : String(err)})`);
       }
     }
-    this.onFatal([message, ...errors].join("\n"));
+    this.onFatal([message, ...errors].join("\n"), cause);
+  }
+
+  /**
+   * Stop for good on an error a frame threw. What the game stops on by its own rules — a lost context
+   * (render/gl-errors.ts), a shader program it cannot draw without (render/program-builds.ts) — says all there is to
+   * say; anything else also says where it was thrown.
+   */
+  haltOn(err: unknown): void {
+    const known = err instanceof ContextLostError || err instanceof ProgramFailedError;
+    this.halt(err instanceof Error ? (known ? err.message : `${err.message}\n${err.stack ?? ""}`) : String(err), err);
   }
 
   get halted(): boolean {
@@ -467,7 +488,7 @@ export class Game implements ClientContext {
       this.perf.update(raw);
       this.advance(Math.min(raw, MAX_FRAME));
     } catch (err) {
-      this.halt(err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+      this.haltOn(err);
       return;
     }
     requestAnimationFrame(this.frame);
@@ -667,6 +688,15 @@ export class Game implements ClientContext {
     this.sim.dispatch({ type: "teleport", id, x, y });
     this.interp.reset();
     if (id === this.localId) this.camera.snap(x, y);
+  }
+
+  /**
+   * A system of the page's own, added once the game is built (the shell's: ui/shell/shell.ts): attached at once,
+   * updated and drawn after the game's, and disposed with them.
+   */
+  addSystem(system: ClientSystem): void {
+    this.systems.push(system);
+    system.attach?.(this);
   }
 
   dispose(): void {

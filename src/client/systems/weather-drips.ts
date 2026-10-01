@@ -28,7 +28,9 @@ interface Pending {
 }
 
 export class RoofDrips {
-  private readonly sources: DripSource[];
+  private sources: DripSource[];
+  /** The map's tile version the roof edges were found at (a door opened under one: sim/game-map.ts `version`). */
+  private built: number;
   private readonly pending: Pending[] = [];
   private due = 0;
   private time = 0;
@@ -36,6 +38,7 @@ export class RoofDrips {
 
   constructor(private readonly map: GameMap) {
     this.sources = dripSources(map);
+    this.built = map.version;
   }
 
   get count(): number {
@@ -55,6 +58,10 @@ export class RoofDrips {
       this.splash(lit, rng, p);
     }
     if (flow <= 0.01 || dt <= 0) return;
+    if (this.map.version !== this.built) {
+      this.sources = dripSources(this.map);
+      this.built = this.map.version;
+    }
     this.inView.length = 0;
     for (const s of this.sources) if (distToRect(view, s.x, s.y) === 0) this.inView.push(s);
     if (this.inView.length === 0) return;

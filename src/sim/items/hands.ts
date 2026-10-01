@@ -31,6 +31,7 @@ import { TICK_DT } from "../types";
 import { behaviourOf, behaviourOfKind, type ButtonState } from "./behaviours";
 import { carryItems } from "./carry";
 import { RUNNING, stepChannel } from "./channel";
+import { finishHold, keepHold } from "../world/interact";
 import { fireOf } from "./modes";
 import { toggleWorn } from "./toggle";
 import { pressGadget } from "./gadget";
@@ -62,8 +63,14 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   if (pressedNow(cmd.buttons, prev, BUTTON.Gadget)) pressGadget(ctx, s);
   // A channel under way runs its time — done, what it does happens (its behaviour's `finish`) —; free hands may toggle
   // worn equipment (sim/items/channel.ts, toggle.ts).
+  // (A held E — a lock picked, a fuse pulled: sim/world/interact.ts — stops short when what it is on is out of reach;
+  // done, its entity's kind does what it does.)
+  keepHold(ctx, s);
   const channel = stepChannel(ctx, s, cmd);
-  if (channel !== null && channel !== RUNNING) behaviourOfKind(channel.done.what)?.finish?.(ctx, s, channel.item, ITEMS.get(channel.item.def));
+  if (channel !== null && channel !== RUNNING) {
+    if (channel.done.entity !== undefined) finishHold(ctx, s, channel.done);
+    else if (channel.item) behaviourOfKind(channel.done.what)?.finish?.(ctx, s, channel.item, ITEMS.get(channel.item.def));
+  }
   if (channel === null && cmd.equip !== undefined && cmd.equip >= 0) toggleWorn(ctx, s, cmd.equip);
   const busy = channel !== null || s.busy !== null;
 
