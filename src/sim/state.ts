@@ -495,6 +495,15 @@ export interface SimRules {
    * release); after that many in a row it idles. COMMAND_HOLD_TICKS by default; 0: it idles at once.
    */
   commandHold: number;
+  // appended (the sim boundary, M3.12: rules apart from preferences)
+  /**
+   * The fog of war is on: a player's screen shows of the enemy only what its eye and its team see (the client's
+   * visibility hides the rest; a server will not send it). Off: everything is shown. A rule of the match — a client's
+   * saved preference is only what its local match is created with.
+   */
+  fogOfWar: boolean;
+  /** Unseen shots and steps show as rings where they rang out (the HUD's sound pings). As the fog of war: the match's rule. */
+  soundPings: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -528,6 +537,8 @@ export const DEFAULT_RULES: SimRules = {
   noReloads: false,
   spawnProtection: 0,
   commandHold: COMMAND_HOLD_TICKS,
+  fogOfWar: true,
+  soundPings: true,
 };
 
 export interface SimState {

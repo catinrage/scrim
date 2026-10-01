@@ -106,7 +106,7 @@ function frames(ctx: ClientContext & { sim: Sim; visibility: Visibility }): Fram
   const info: FrameInfo = { dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 1, ticks: 1, interp: new Interpolator(), aim: { x: 16.5, y: 4.5 } };
   let view: FrameView | null = null;
   for (let i = 0; i < 60; i++) {
-    ctx.visibility.update(ctx.sim, ctx.localId, ctx.settings);
+    ctx.visibility.update(ctx.sim, ctx.localId);
     for (const s of systems) s.update?.(ctx, info);
     view = builder.build(ctx, info, systems);
   }

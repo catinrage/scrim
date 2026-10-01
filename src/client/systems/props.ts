@@ -149,7 +149,7 @@ export function propsSystem(): ClientSystem {
         props: () => props.map((p) => ({ kind: p.kind, x: p.x, y: p.y })),
         /** The occlusion rows on the CPU for the last frame's eye and these lights (see sight.ts). */
         cpuRows: (lights: readonly RowLight[]) =>
-          occlusionRows(ctx.sim.map, ctx.settings.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY, sight: eyeSight(ctx.sim.rules), z: worldStats.eyeZ } : null, [], lights, culled),
+          occlusionRows(ctx.sim.map, ctx.sim.rules.fogOfWar ? { x: worldStats.eyeX, y: worldStats.eyeY, sight: eyeSight(ctx.sim.rules), z: worldStats.eyeZ } : null, [], lights, culled),
         /** The fog's verdict on the point (x, y), z above the floor, read from occlusion rows (the GPU's readRows()) as the shader reads row 0. */
         eyeSees: (rows: Float32Array, x: number, y: number, z = 0) => {
           const d = Math.hypot(x - worldStats.eyeX, y - worldStats.eyeY);

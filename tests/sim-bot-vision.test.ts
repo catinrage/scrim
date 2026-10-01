@@ -16,6 +16,7 @@ import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES, type Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { addAt, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { headlessGame } from "./game-fixtures";
 import { FIELD } from "./sim-yards";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -27,14 +28,20 @@ function fieldSim(seed = 3): Sim {
 const bot = (sim: Sim, x: number, y: number, aim = 0, team: Team = 1): Soldier => addAt(sim, x, y, { team, aim, isBot: true, name: "bot" });
 
 describe("a bot's screen", () => {
-  test("is a player's 16:9 view: 15 m tall by default, the camera's look-ahead, following the view height setting", () => {
+  test("is a player's 16:9 view: 15 m tall by default, the camera's look-ahead — the match's rule, never the local camera's zoom", () => {
     expect(DEFAULT_RULES.botViewHalfHeight).toBeCloseTo(BASE_VIEW_HEIGHT / 2, 9);
     expect(DEFAULT_RULES.botViewHalfWidth).toBeCloseTo(((BASE_VIEW_HEIGHT / 2) * 16) / 9, 9);
     expect(SENSES.lookAhead).toBe(LOOK_AHEAD);
     expect(SENSES.lookAheadMax).toBe(LOOK_AHEAD_MAX);
-    const zoomed = rulesFrom({ ...DEFAULT_SETTINGS, viewHeight: 20 });
-    expect(zoomed.botViewHalfHeight).toBeCloseTo(10, 9);
-    expect(zoomed.botViewHalfWidth).toBeCloseTo((10 * 16) / 9, 9);
+    // Zooming out no longer makes every bot see farther (M3.3): the settings name no bot view, and the game's sim keeps the rule.
+    expect(Object.keys(rulesFrom({ ...DEFAULT_SETTINGS, viewHeight: 20 }))).not.toContain("botViewHalfHeight");
+    const { game } = headlessGame({ map: FIELD.def, bots: [0, 1], settings: { viewHeight: 20 } });
+    expect(game.camera.baseViewHeight).toBe(20);
+    expect(game.sim.rules.botViewHalfHeight).toBe(DEFAULT_RULES.botViewHalfHeight);
+    expect(game.sim.rules.botViewHalfWidth).toBe(DEFAULT_RULES.botViewHalfWidth);
+    game.settings.viewHeight = 26;
+    game.applySettings();
+    expect(game.sim.rules.botViewHalfHeight).toBe(DEFAULT_RULES.botViewHalfHeight);
   });
 
   test("centred on the bot, pushed along its aim like the camera", () => {

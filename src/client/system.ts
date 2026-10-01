@@ -53,8 +53,9 @@ export interface ClientContext {
   readonly stats: Readonly<FrameStats>;
   /**
    * The weather (client/weather.ts, appended): the sky's mix easing toward
-   * the panel's pick, what it left on the ground, and the rules it hands the
-   * sim. The Game steps it once a frame; systems read it.
+   * the panel's pick and what it left on the ground — the sim's own
+   * (sim/environment.ts), presented — with the roofs' drain and the
+   * lightning, which are the picture's. Systems read it.
    */
   readonly weather: WeatherState;
   /**
@@ -98,7 +99,7 @@ export interface ClientContext {
   setPaused(paused: boolean): void;
   /** Stop turning input into commands (a panel has focus) without pausing. */
   setControlsEnabled(enabled: boolean): void;
-  /** Push changed `settings` into the sim rules, the loop and the camera. */
+  /** `settings` changed: what they ask of the match goes to the sim as actions; the loop and the camera follow them. */
   applySettings(): void;
   /**
    * Sandbox restart: the sim goes back to its first tick (it emits `reset`,

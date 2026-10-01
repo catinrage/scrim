@@ -83,7 +83,8 @@ export interface HarnessOptions {
 export function harness(opts: HarnessOptions = {}): Harness {
   // The rig's live poses are module state: other suites' soldiers must not hold our guns.
   clearPoses();
-  const sim = new Sim(parseMap(opts.map ?? TEST_YARD), { seed: 7, rules: { botsAi: false } });
+  // The fog of war is the match's rule: off unless the harness is asked for it.
+  const sim = new Sim(parseMap(opts.map ?? TEST_YARD), { seed: 7, rules: { botsAi: false, fogOfWar: opts.fog ?? false } });
   let localId = -1;
   if (opts.players !== false) {
     localId = sim.addSoldier({ name: "me", team: 0 }).id;
@@ -125,7 +126,7 @@ export function harness(opts: HarnessOptions = {}): Harness {
     return { dt, realDt: dt, time: sim.state.time, alpha: 1, ticks: 1, interp, aim: { x: (s?.x ?? 0) + Math.cos(s?.aim ?? 0) * 5, y: (s?.y ?? 0) + Math.sin(s?.aim ?? 0) * 5 } };
   };
   const tick = (dt = 1 / 60) => {
-    visibility.update(sim, localId, settings);
+    visibility.update(sim, localId);
     for (const s of systems) s.update?.(ctx, frame(dt));
     ctx.glow.update(dt);
     ctx.lit.update(dt);

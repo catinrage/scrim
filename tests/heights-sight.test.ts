@@ -52,7 +52,7 @@ function sighted(at: { x: number; y: number }, smokes: SmokeCloud[] = []): { sim
   me.y = at.y;
   for (const c of smokes) addCloud(sim, c);
   const v = new Visibility();
-  v.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+  v.update(sim, me.id);
   return { sim, v, me: me.id, bot: bot.id };
 }
 
@@ -118,9 +118,11 @@ describe("soldiers are seen eye to eye, as they see the player", () => {
 
   test("with fog of war off, or no local soldier, every soldier is seen", () => {
     const { sim, v, me } = sighted({ x: 15.5, y: 20.5 });
-    v.update(sim, me, { ...DEFAULT_SETTINGS, fogOfWar: false });
+    sim.dispatch({ type: "setRules", rules: { fogOfWar: false } });
+    v.update(sim, me);
     expect(v.canSeeSoldier(15.5, 25.5)).toBe(true);
-    v.update(sim, 9999, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    sim.dispatch({ type: "setRules", rules: { fogOfWar: true } });
+    v.update(sim, 9999);
     expect(v.canSeeSoldier(15.5, 25.5)).toBe(true);
   });
 });

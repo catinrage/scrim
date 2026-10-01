@@ -250,7 +250,7 @@ describe("Visibility (ctx.visibility)", () => {
     me.x = SPOTS.courtyard.x;
     me.y = SPOTS.courtyard.y;
     const v = new Visibility();
-    v.update(s, id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    v.update(s, id);
     expect(v.enabled).toBe(true);
     expect([v.eyeX, v.eyeY]).toEqual([me.x, me.y]);
     // The open courtyard is in sight; the range (behind the tunnel and its buildings) is not.
@@ -261,10 +261,13 @@ describe("Visibility (ctx.visibility)", () => {
   test("sees everything with fog of war off, or with no local soldier", () => {
     const { sim: s, id } = sim();
     const v = new Visibility();
-    v.update(s, id, { ...DEFAULT_SETTINGS, fogOfWar: false });
+    // The fog of war is the match's rule (M3.12), not a client's setting.
+    s.dispatch({ type: "setRules", rules: { fogOfWar: false } });
+    v.update(s, id);
     expect(v.enabled).toBe(false);
     expect(v.canSee(SPOTS.range.x + 10, SPOTS.range.y)).toBe(true);
-    v.update(s, 9999, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    s.dispatch({ type: "setRules", rules: { fogOfWar: true } });
+    v.update(s, 9999);
     expect(v.enabled).toBe(false);
     expect(v.canSee(SPOTS.range.x + 10, SPOTS.range.y)).toBe(true);
   });
@@ -280,7 +283,7 @@ describe("Visibility (ctx.visibility)", () => {
     me.y = SPOTS.courtyard.y;
     addCloud(s, { x: me.x + 4, y: me.y, age: 6, duration: 15, radius: 2 });
     const v = new Visibility();
-    v.update(s, id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    v.update(s, id);
     expect(v.smokes).toHaveLength(1);
     expect(v.canSee(me.x + 1.5, me.y)).toBe(true);
     expect(v.canSee(me.x + 9, me.y)).toBe(false);

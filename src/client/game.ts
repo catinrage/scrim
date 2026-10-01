@@ -16,13 +16,12 @@ import { idleCommand, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
-import { Sim } from "../sim/sim";
-import type { SimRules } from "../sim/state";
+import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
+import type { Sim } from "../sim/sim";
 import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
-import { gameSpawnProtection } from "../sim/spawn-guard";
-import { freeForAll, teamDef } from "../sim/teams/teams";
-import { TICK_DT, type TeamId } from "../sim/types";
+import { teamStates } from "../sim/teams/teams";
+import { TICK_DT } from "../sim/types";
 import { cursorAimHeight } from "./aim";
 import { aimedItem } from "./mounts";
 import { airAimOf, clearAirAim, pickAirTarget } from "./air-aim";
@@ -42,8 +41,9 @@ import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
 import { ScopeAim } from "./scope-aim";
 import { aimAtMine } from "./aim-deployed";
-import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
-import { darkness, gloomAt } from "./sky";
+import { matchOptions, MatchRequests, rulesFrom, startingSettings } from "./match-settings";
+import type { SandboxSettings } from "./settings";
+import { savedPrefs } from "../ui/prefs";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
@@ -56,8 +56,8 @@ export interface GameInput extends InputSource {
   endFrame(): void;
 }
 
-/** Bots besides the local player, per team in play (index = the team; team 0 is the player's): [friends, enemies …]. */
-export type BotRoster = readonly number[];
+// The roster's shape and its limits are the match recipe's (sim/recipe.ts), passed on under their names here.
+export { addBots, MAX_BOTS_PER_TEAM, rulesFrom, type BotRoster };
 
 export interface GameOptions {
   map?: MapDef;
@@ -85,6 +85,12 @@ export interface GameOptions {
   // appended (the shell: the main menu's live backdrop, ui/shell/backdrop.ts)
   /** A match to look at, not to play: nobody joins as the player (`localId` −1: no fog of war, no HUD), only the roster's bots. */
   backdrop?: boolean;
+  // appended (the sim boundary, M3.12: rules apart from preferences)
+  /**
+   * What the page remembers of the player's settings (ui/prefs.ts), under `settings`: the match is created with them.
+   * Absent: read from the page's storage (none for a backdrop, the shot harness or a test).
+   */
+  prefs?: Partial<SandboxSettings>;
 }
 
 /** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
@@ -96,28 +102,6 @@ const UNTIMED: StepTimer = { run: (_name, fn) => fn() };
 
 /** The sandbox roster without a panel (PLAN §4): one bot to fight (the sandbox mode HUD's: client/looks/mode-huds.ts). */
 export const DEFAULT_BOTS: BotRoster = modeHudOf(DEFAULT_MODE).bots;
-/** Most bots a side the URL may ask for. */
-export const MAX_BOTS_PER_TEAM = 8;
-
-/** Bot `i` of team `team`'s roster (its definition's: names in the order they join, primaries dealt in turn). */
-function rosterBot(sim: Sim, team: TeamId, i: number): void {
-  const { names, primaries } = teamDef(sim.state, team).roster;
-  const name = names[i] ?? `${names[i % names.length] ?? "Bot"} ${Math.floor(i / Math.max(1, names.length)) + 1}`;
-  const primary = primaries[i % Math.max(1, primaries.length)];
-  sim.addSoldier({ name, team, isBot: true, ...(primary ? { primary } : {}) });
-}
-
-/**
- * Add the roster's bots to the sim, a round at a time — each other team's next bot, then the player's own team's —
- * so Viper (the first enemy) comes right after the player and stays the first bot in the roster.
- */
-export function addBots(sim: Sim, bots: BotRoster): void {
-  const teams = sim.state.teams.map((_, t) => t);
-  const order = [...teams.filter((t) => t !== 0), ...teams.filter((t) => t === 0)];
-  const count = (t: TeamId): number => Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots[t] ?? 0)));
-  const rounds = Math.max(0, ...order.map(count));
-  for (let i = 0; i < rounds; i++) for (const t of order) if (i < count(t)) rosterBot(sim, t, i);
-}
 
 /** Longest real frame the game catches up on (a longer hitch is dropped). */
 const MAX_FRAME = 0.25;
@@ -128,48 +112,6 @@ const STICK_AIM_RANGE = 6;
 
 // When bots carry their flashlights on (dusk to dawn) is the sim's rule (sim/daylight.ts).
 export { FLASHLIGHT_DARKNESS, flashlightsAt };
-
-/**
- * The weather's rules have moved enough to push again: the wind by 2 cm/s, the hearing by half a percent, the
- * visibility by 0.3 %, the rain or the ground's wetness by 1 %; once the weather has `settled`, any difference at all
- * (so the sim ends on the exact values).
- */
-export function weatherRulesDiffer(now: Readonly<SimRules>, next: Readonly<Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing"> & Partial<Pick<SimRules, "rain" | "wet">>>, settled = false): boolean {
-  const rain = next.rain ?? now.rain;
-  const wet = next.wet ?? now.wet;
-  if (now.windX === next.windX && now.windY === next.windY && now.visibility === next.visibility && now.stepHearing === next.stepHearing && now.rain === rain && now.wet === wet) return false;
-  return (
-    settled ||
-    Math.abs(now.windX - next.windX) > 0.02 ||
-    Math.abs(now.windY - next.windY) > 0.02 ||
-    Math.abs(now.stepHearing - next.stepHearing) > 0.005 ||
-    Math.abs(now.visibility - next.visibility) > Math.min(now.visibility, next.visibility) * 0.003 ||
-    Math.abs(now.rain - rain) > 0.01 ||
-    Math.abs(now.wet - wet) > 0.01
-  );
-}
-
-export function rulesFrom(s: SandboxSettings): Partial<SimRules> {
-  return {
-    godMode: s.godMode,
-    infiniteAmmo: s.infiniteAmmo,
-    armour: s.armour,
-    friendlyFire: s.friendlyFire,
-    noReloads: s.noReloads,
-    botDifficulty: s.botDifficulty,
-    solidSoldiers: s.solidSoldiers,
-    botsAi: s.botsAi,
-    botsFire: s.botsFire,
-    botFlashlights: flashlightsAt(s.timeOfDay),
-    // How dark it is (foundation P5: what a flare shows, sim/areas/apply.ts).
-    dark: darkness(s.timeOfDay),
-    // How dark the night is past the lights (the moonlight): who is seen in the dark (sim/dark-sight.ts).
-    gloom: gloomAt(s.timeOfDay, s.moonlight),
-    // Bots see what a player sees (sim/bot-senses.ts botView): the view height setting, at 16:9.
-    botViewHalfHeight: s.viewHeight / 2,
-    botViewHalfWidth: ((s.viewHeight / 2) * 16) / 9,
-  };
-}
 
 export class Game implements ClientContext {
   readonly sim: Sim;
@@ -185,7 +127,7 @@ export class Game implements ClientContext {
   /** The post chain's fade to black: restarts and the local player's respawns cut through it. */
   readonly fade = new ScreenFade();
   readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
-  /** The weather: eased toward the settings' pick on game time; its rules are pushed into the sim (followWeather). */
+  /** The weather as it is shown: the sim's own (its environment: sim/environment.ts), with the picture's drain and lightning. */
   readonly weather = new WeatherState();
   /** Views rendered besides the camera's this frame: portals' windows (the portal gun, client/sub-views.ts). */
   readonly subViews = new SubViews();
@@ -198,6 +140,11 @@ export class Game implements ClientContext {
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
   aimOverride: Point | null = null;
+  /**
+   * Debug: called before each tick with the tick it is about to make (scripted sessions: what a script sets or
+   * dispatches here lands on that tick whatever the frame rate — tests/boundary-frame-rate.test.ts).
+   */
+  onTick: ((tick: number) => void) | null = null;
   /**
    * Debug: commands for other soldiers by id (shot scenarios, the console). A
    * bot with one is a puppet (the sim's rule: a given command drives it); its
@@ -226,9 +173,8 @@ export class Game implements ClientContext {
   /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
   private haltedFlag = false;
   private pausedFlag = false;
-  /** The hour and the moonlight the bots' flashlight and the dark rules were last set for (the sliders may move without applySettings). */
-  private lightsHour = Number.NaN;
-  private lightsMoon = Number.NaN;
+  /** What the settings ask of the match, as actions (client/match-settings.ts). */
+  private readonly requests: MatchRequests;
   private readyFired = false;
   /** Programs built when the last loading frame was drawn (loadFrame draws again only once another is built). */
   private loadBuilt = -1;
@@ -243,22 +189,40 @@ export class Game implements ClientContext {
     const mode = opts.mode ?? DEFAULT_MODE;
     const timed = opts.timeline ?? UNTIMED;
     const def = timed.run("map", () => opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID));
-    this.settings = { ...DEFAULT_SETTINGS, ...opts.settings };
-    const teams = opts.teams ? { teams: opts.teams } : {};
-    const ffa = opts.freeForAll ? { relations: freeForAll(opts.teams?.length ?? modeById(mode).teams.length) } : {};
-    const knobs = opts.modeOptions ? { modeOptions: opts.modeOptions } : {};
-    const data = timed.run("map-parse", () => parseMap(def));
-    // Every spawn protected a while (sim/spawn-guard.ts): the mode's time, else the game's; a bare sim has none.
-    const rules = { spawnProtection: opts.spawnProtection ?? gameSpawnProtection(modeById(mode)), ...rulesFrom(this.settings) };
-    this.sim = timed.run("sim", () => new Sim(data, { seed: opts.seed, rules, ...teams, ...ffa, mode, ...knobs }));
     // A backdrop has no player: the camera is the shell's (ui/shell/backdrop.ts), and it starts where the map's middle is.
     this.backdrop = opts.backdrop === true;
-    const me = this.backdrop ? null : this.sim.addSoldier({ name: "Player", team: 0, skin: pickedSkin(this.settings, teamLook(this.sim.state, 0)) });
+    // The player's settings before the match is made: what the page remembers (not for a backdrop), the mode's own hour
+    // and weather, the page's own. The rules among them are what the match is created with (M3.12).
+    this.settings = startingSettings(mode, opts.prefs ?? (this.backdrop ? {} : savedPrefs()), opts.settings);
+    const data = timed.run("map-parse", () => parseMap(def));
+    // The match (sim/recipe.ts): the mode's teams unless the page names others, the settings' rules, hour and weather,
+    // the player in its picked kit, then the mode's own roster unless the page asks for one (the sandbox's: Viper).
+    const teams = opts.teams ?? modeById(mode).teams;
+    const skin = pickedSkin(this.settings, teamLook({ teams: teamStates(teams), relations: [] }, 0));
+    const match = timed.run("sim", () =>
+      createMatch({
+        mode,
+        map: data,
+        bots: opts.bots ?? modeHudOf(mode).bots,
+        seed: opts.seed,
+        options: {
+          ...matchOptions(this.settings),
+          ...(opts.teams ? { teams: opts.teams } : {}),
+          ...(opts.freeForAll ? { freeForAll: true } : {}),
+          ...(opts.modeOptions ? { modeOptions: opts.modeOptions } : {}),
+          ...(opts.spawnProtection !== undefined ? { spawnProtection: opts.spawnProtection } : {}),
+          players: this.backdrop ? [] : [{ name: "Player", team: 0, skin }],
+        },
+      }),
+    );
+    this.sim = match.sim;
+    const me = this.sim.soldier(match.players[0] ?? -1) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
     this.localId = me?.id ?? -1;
     this.homeId = this.localId;
-    // The mode's own roster unless the page asks for one (the sandbox's: Viper).
-    addBots(this.sim, opts.bots ?? modeHudOf(mode).bots);
+    // The settings ask the match for what they hold from now on, as actions; the weather shown is the sim's.
+    this.requests = new MatchRequests(this.settings, { rules: () => this.sim.rules, env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) });
+    this.weather.bind({ env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) }, this.settings);
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
     this.interp.follow(this.sim.events);
     this.sim.events.on("spawn", (e) => {
@@ -306,8 +270,6 @@ export class Game implements ClientContext {
     timed.run("systems-attach", () => {
       for (const s of this.systems) s.attach?.(this);
     });
-    // The page's own settings (the URL's: `?noreload=1` …) win over the preferences the ui remembered as it attached.
-    Object.assign(this.settings, opts.settings);
     this.applySettings();
   }
 
@@ -319,10 +281,11 @@ export class Game implements ClientContext {
     return this.renderer.width / Math.max(1, this.renderer.height);
   }
 
-  /** Push settings into the sim rules, the loop and the camera. */
+  /** The settings changed: what they ask of the match goes to the sim as actions; the loop, the camera and the quality follow them. */
   applySettings(): void {
     const s = this.settings;
-    this.sim.dispatch({ type: "setRules", rules: rulesFrom(s) });
+    this.requests.apply();
+    this.weather.request(s);
     this.loop.timeScale = this.pausedFlag ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
@@ -337,7 +300,7 @@ export class Game implements ClientContext {
     // soldier, not on one it took control of.
     const me = this.sim.soldier(this.homeId);
     const kit = me ? pickedSkin(s, teamLook(this.sim.state, me.team)) : 0;
-    if (me && me.skin !== kit) this.sim.setSkin(me.id, kit);
+    if (me && me.skin !== kit) this.dispatch({ type: "setSkin", id: me.id, skin: kit });
   }
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
@@ -507,15 +470,16 @@ export class Game implements ClientContext {
     input.pollGamepad();
     this.updateAim(realSeconds);
     this.controls.latch(input);
-    this.followTimeOfDay();
-    this.followWeather(realSeconds * this.loop.timeScale);
+    // What the settings ask of the match (a change is an action, once); the weather shown is the sim's, eased by its ticks.
+    this.requests.follow();
+    this.weather.update(this.settings, realSeconds * this.loop.timeScale);
     const ticks = this.loop.advance(realSeconds);
     for (let i = 0; i < ticks; i++) this.tick();
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;
-    if (eye) this.visibility.update(this.sim, this.localId, this.settings, eye, true);
-    else this.visibility.update(this.sim, this.localId, this.settings, this.localPose());
+    if (eye) this.visibility.update(this.sim, this.localId, eye, true);
+    else this.visibility.update(this.sim, this.localId, this.localPose());
     // A mortar's targeting view shows far more than its crew sees in play: the eye still sees only its own view.
     this.visibility.bound(boundEye(this), this.sim.rules);
     // The systems ask for the frame's extra views afresh (the portals' windows).
@@ -527,32 +491,6 @@ export class Game implements ClientContext {
     this.updateCamera(realSeconds);
     if (render) this.render(frame);
     input.endFrame();
-  }
-
-  /** Night falls or lifts: the bots' flashlights and the dark's rules follow the hour and the moon (sandbox rules, pushed like applySettings). */
-  private followTimeOfDay(): void {
-    const hours = this.settings.timeOfDay;
-    const moon = this.settings.moonlight;
-    if (hours === this.lightsHour && moon === this.lightsMoon) return;
-    this.lightsHour = hours;
-    this.lightsMoon = moon;
-    const on = flashlightsAt(hours);
-    const dark = darkness(hours);
-    const gloom = gloomAt(hours, moon);
-    const r = this.sim.rules;
-    // Written straight into the state until the hour is the sim's own (sim/environment.ts: the next step of M3.2).
-    if (r.botFlashlights !== on || Math.abs(r.dark - dark) > 0.01 || Math.abs(r.gloom - gloom) > 0.01) Object.assign(this.sim.state.rules, { botFlashlights: on, dark, gloom });
-  }
-
-  /**
-   * The weather eases toward the panel's pick on game time (slow motion slows it, a pause holds it), and the rules
-   * it hands the sim — wind, visibility, step hearing — are pushed as they change (like the bots' flashlights).
-   */
-  private followWeather(dt: number): void {
-    const w = this.weather;
-    w.update(this.settings, dt, 1 - darkness(this.settings.timeOfDay));
-    // As the hour: straight into the state until the weather is the sim's own.
-    if (weatherRulesDiffer(this.sim.rules, w.rules, w.settled)) Object.assign(this.sim.state.rules, w.rules);
   }
 
   /**
@@ -591,6 +529,7 @@ export class Game implements ClientContext {
   }
 
   private tick(): void {
+    this.onTick?.(this.sim.state.tick + 1);
     this.interp.capture(this.sim.state);
     this.commands.clear();
     const me = this.sim.soldier(this.localId);
@@ -618,6 +557,9 @@ export class Game implements ClientContext {
       const s = this.sim.soldier(id);
       if (s?.alive && id !== this.localId) this.commands.set(id, { ...idleCommand(s.aim), ...c });
     }
+    // A human soldier nobody is at the controls of idles, and is told so: the sim would hold its last command for a
+    // while (sim/sim.ts `CommandSet`), which is for commands lost on the way, not for bodies nobody drives.
+    for (const s of this.sim.state.soldiers) if (!s.isBot && !this.commands.has(s.id)) this.commands.set(s.id, idleCommand(s.aim));
     this.sim.step(this.commands);
   }
 
