@@ -21,6 +21,8 @@
  *  - arsenal-smgs: the Phase 3 SMGs in both teams' hands, on the floor, reloading and firing (arsenal-smgs.ts).
  *  - arsenal-heavy: the M249, the Negev and the M134 in hand, on the floor, firing, the minigun spinning, hot and
  *            overheated, their belt reloads, the Give panel (arsenal-heavy.ts).
+ *  - atlas-spread: every shipped model in a still world, to compare an atlas change before and after, pixel for
+ *            pixel (looks-atlas.ts).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
 import { SHOW_STEP } from "../../src/client/looks/model-showcase";
@@ -28,6 +30,7 @@ import { fail, run, type Scenarios } from "./common";
 import { arsenalHeavy } from "./arsenal-heavy";
 import { arsenalSmgs } from "./arsenal-smgs";
 import { arsenal } from "./looks-arsenal";
+import { atlasSpread } from "./looks-atlas";
 import { arsenalLong } from "./looks-arsenal-long";
 import { familyArsenal } from "./looks-family";
 import { familyPerf } from "./looks-family-perf";
@@ -62,6 +65,7 @@ export const LOOKS_SCENARIOS: Scenarios = {
   "arsenal-shotguns": familyArsenal("shotguns", "shotgun"),
   "arsenal-smgs": arsenalSmgs,
   "arsenal-heavy": arsenalHeavy,
+  "atlas-spread": atlasSpread,
   async models(page, snap) {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).
