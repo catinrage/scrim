@@ -79,6 +79,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | --- | --- | --- | --- | --- |
 | **Done** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo, a nightly check | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ☑ |
 | | The desktop app renamed to Scrim: `Scrim.exe`, `%USERPROFILE%\Scrim\`, the profile and settings carried over, `SCRIM_BOOT_APP_DIR` to boot-check a build that is not installed. The owner installs it. | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ☑ |
+| | **Urgent:** the desktop app presents at 30 fps and its DOM overlays lag, while Chrome runs the game at 165 fps (the owner, 2026-10-01). The GPU is the RTX 3070 at 19 %: the suspect is Chromium's present path with ANGLE on Vulkan on a hybrid laptop | `track/desktop-fps` | [tracks](milestones/tracks.md) | ◐ |
+| | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
 | | Deterministic sim maths (`smath`): landed (library, every sim call converted, a lint, the golden master re-recorded and replayed under V8); the agent's closing numbers are pending | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
 | | Heist, first piece: doors, switchable lamps, the noise payload | `track/heist-world` | [M14](milestones/m14-heist.md) | ◐ |
@@ -89,7 +91,6 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
 | | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm) | `track/heist-mode` | [M14](milestones/m14-heist.md) | ◐ |
 | **Next** | Heist, the rest: the guards' brain, the level, looks, HUD and sound | | [M14](milestones/m14-heist.md) | ☐ |
-| | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
 | | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step | | [M3](milestones/m03-sim-inputs.md) | ☐ |
 | | The shell, the rest: session lifecycle, settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
