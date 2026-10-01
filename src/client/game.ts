@@ -18,6 +18,7 @@ import type { MapDef } from "../sim/map-types";
 import { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
+import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
 import { gameSpawnProtection } from "../sim/spawn-guard";
 import { freeForAll, teamDef } from "../sim/teams/teams";
 import { TICK_DT, type TeamId } from "../sim/types";
@@ -124,11 +125,8 @@ const LOAD_SLICE_MS = 10;
 /** Stick aim reaches this far from the soldier (m). */
 const STICK_AIM_RANGE = 6;
 
-/** Darkness (client/sky.ts, 0 day .. 1 night) from which bots carry their flashlights on: dusk to dawn. */
-export const FLASHLIGHT_DARKNESS = 0.7;
-
-/** Bots switch their flashlights on at this hour (the sim's `rules.botFlashlights`). */
-export const flashlightsAt = (hours: number): boolean => darkness(hours) >= FLASHLIGHT_DARKNESS;
+// When bots carry their flashlights on (dusk to dawn) is the sim's rule (sim/daylight.ts).
+export { FLASHLIGHT_DARKNESS, flashlightsAt };
 
 /**
  * The weather's rules have moved enough to push again: the wind by 2 cm/s, the hearing by half a percent, the
