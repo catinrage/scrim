@@ -18,7 +18,7 @@ import { carriedBy, LOOT } from "../src/sim/heist/loot";
 import { SAFE } from "../src/sim/heist/safe";
 import { starsOf } from "../src/sim/heist/score";
 import { alarmLeft, heistOf, heistTime } from "../src/sim/heist/state";
-import { HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../src/sim/heist/types";
+import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../src/sim/heist/types";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim, type SimOptions } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -123,7 +123,7 @@ describe("the heist mode", () => {
     expect(sim.state.relations).toEqual([REL.Ally, REL.Enemy, REL.Enemy, REL.Ally]);
     // Night with a sliver of moon: past six metres only what is lit is seen; one smoke is one smoke; no protection.
     expect(sim.rules).toMatchObject({ dark: 1, gloom: 0.85, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 });
-    expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarmUntil: -1, alarmTime: 60, result: "", loot: 0, alarms: 0, seen: 0, stars: 0, caught: [], winner: -1, guardsAi: 0 });
+    expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarmUntil: -1, alarmTime: 60, objective: HEIST_OBJECTIVE.Safe, result: "", loot: 0, alarms: 0, seen: 0, stars: 0, caught: [], winner: -1, guardsAi: 0 });
     // What each carries: no weapon for the thief — his hands are empty.
     expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["lockpick", 1]]);
     expect(thief.hand).toBe(-1);
@@ -183,20 +183,22 @@ describe("the heist mode", () => {
     // He starts in the way out, empty-handed: nothing.
     idle(sim, 1);
     expect(st.result).toBe("");
-    // The lock worked, the bag taken — and put down inside the way out: still nothing; taken up again there, won.
+    expect(st.objective).toBe(HEIST_OBJECTIVE.Safe);
+    // The lock worked, the bag taken — and put down outside the office: still nothing, though he stands in the way out.
     put(thief, HEIST_SPOTS.atSafe, 0);
     holdUse(sim, thief, 8.1, 0);
+    expect(st.objective).toBe(HEIST_OBJECTIVE.Loot);
     runTicks(sim, 3, (i) => new Map([[thief.id, cmd({ buttons: i === 1 ? BUTTON.Use : 0 })]]));
     expect(carriedBy(sim, thief.id)).not.toBeNull();
-    expect(st.loot).toBe(1);
+    expect([st.loot, st.objective]).toEqual([1, HEIST_OBJECTIVE.Out]);
     put(thief, HEIST_SPOTS.frontDoor, Math.PI);
     runTicks(sim, 2, (i) => new Map([[thief.id, cmd({ aimAngle: Math.PI, buttons: i === 0 ? BUTTON.Drop : 0 })]]));
     expect(carriedBy(sim, thief.id)).toBeNull();
     put(thief, HEIST_SPOTS.wayOut);
     idle(sim, 1);
     expect(st.result).toBe("");
-    // The score still counts the bag as lifted.
-    expect(st.loot).toBe(1);
+    // The score still counts the bag as lifted; it is to be taken up again.
+    expect([st.loot, st.objective]).toEqual([1, HEIST_OBJECTIVE.Loot]);
   });
 
   test("a thief tased and cuffed by a guard is caught: out of play, his loot on the floor — the last one, and it is lost", () => {

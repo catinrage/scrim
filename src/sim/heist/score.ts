@@ -22,7 +22,7 @@ import type { Soldier } from "../state";
 import { CUFFS } from "./cuffs";
 import { carriedBy, LOOT, lootDef } from "./loot";
 import { announce, heistOn, thiefInPlay } from "./state";
-import { HEIST_RESULT, HEIST_SIDE, type HeistState } from "./types";
+import { HEIST_OBJECTIVE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "./types";
 
 /** The stars of a heist that ended as `st` says: 0 lost; won, 3 with no alarm, 2 with one, 1 with more. */
 export function starsOf(st: Readonly<Pick<HeistState, "result" | "alarms">>): number {
@@ -46,15 +46,26 @@ export function wayOutOf(ctx: SimContext, st: Readonly<HeistState>, s: Readonly<
   return null;
 }
 
-/** What the heist has counted of the world this tick: the thieves the cuffs hold, the loot lifted. */
+/**
+ * What the heist has counted of the world this tick: the thieves the cuffs hold, the loot lifted, and what is to do
+ * next — the loot on a thief's back is to be carried out, loot lying about is to be taken, and with none out of a
+ * safe yet a lock is to be worked.
+ */
 export function countHeist(ctx: SimContext, st: HeistState): void {
   for (const c of ctx.world.all(CUFFS)) {
     const s = ctx.world.soldier(c.on);
     if (s && s.team === HEIST_SIDE.Thieves && !st.caught.includes(s.id)) st.caught.push(s.id);
   }
   let loot = 0;
-  for (const e of ctx.world.all(LOOT)) if (e.taken) loot += lootDef(e).value;
+  let objective: string = HEIST_OBJECTIVE.Safe;
+  for (const e of ctx.world.all(LOOT)) {
+    if (e.taken) loot += lootDef(e).value;
+    const carrier = e.carrier >= 0 ? ctx.world.soldier(e.carrier) : undefined;
+    if (carrier && thiefInPlay(st, carrier)) objective = HEIST_OBJECTIVE.Out;
+    else if (objective === HEIST_OBJECTIVE.Safe) objective = HEIST_OBJECTIVE.Loot;
+  }
   st.loot = loot;
+  st.objective = objective;
 }
 
 /** It is over: `result`, at this time, with its stars. */

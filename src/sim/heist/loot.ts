@@ -2,8 +2,8 @@
  * The `loot` entity kind (docs/plan M14): a bag of what was in the safe,
  * configured by its definition (LOOTS, content/heist.ts).
  *
- * - **Lying** — in front of its safe as the door swings open, or where it
- *   was put down — it waits for E: whoever is on the side that
+ * - **Lying** — on its safe's shelf once the door is open (`inSafe`), or on
+ *   the floor where it was put down — it waits for E: whoever is on the side that
  *   stole it (its `owner` and `team`: who opened the safe, then who carried
  *   it last; a friend of theirs) and carries no other takes it up.
  * - **Carried**, it is where its carrier is, and its carrier is burdened:
@@ -64,10 +64,12 @@ export const lootDef = (e: Readonly<Pick<LootEntity, "def">>): LootDef => LOOTS.
 export interface LootStart {
   readonly x: number;
   readonly y: number;
+  /** Its height over the floor (a safe's shelf; 0 when absent: on the floor). */
+  readonly z?: number;
   readonly angle?: number;
   readonly owner?: number;
   readonly team?: number;
-  /** The safe it came out of (an entity id). */
+  /** The safe that holds it (an entity id). */
   readonly safe?: number;
 }
 
@@ -76,7 +78,7 @@ export function spawnLoot(ctx: SimContext, def: LootDef, at: LootStart): LootEnt
   const fields: EntityFields<LootEntity> = {
     x: at.x,
     y: at.y,
-    z: 0,
+    z: at.z ?? 0,
     vx: 0,
     vy: 0,
     vz: 0,
@@ -93,6 +95,9 @@ export function spawnLoot(ctx: SimContext, def: LootDef, at: LootStart): LootEnt
   return ctx.world.spawn(LOOT, fields);
 }
 
+/** Bag `e` still lies in the safe that held it: nobody has lifted it yet. */
+export const inSafe = (e: Readonly<Pick<LootEntity, "safe" | "taken" | "carrier">>): boolean => e.safe >= 0 && !e.taken && e.carrier < 0;
+
 /** The bag soldier `id` carries, if any. */
 export function carriedBy(ctx: Pick<SimContext, "world">, id: number): LootEntity | null {
   for (const e of ctx.world.all(LOOT)) if (e.carrier === id) return e;
@@ -106,13 +111,14 @@ function canTake(ctx: SimContext, s: Soldier, e: LootEntity): boolean {
   return (theirs || friendly(ctx.state, { id: e.owner, team: e.team }, s)) && carriedBy(ctx, s.id) === null;
 }
 
-/** E on a bag: `s` takes it up and is burdened with it. Emits `heist` "loot". */
+/** E on a bag: `s` takes it up — off its safe's shelf, or the floor — and is burdened with it. Emits `heist` "loot". */
 export function takeLoot(ctx: SimContext, s: Soldier, e: LootEntity): void {
   const def = lootDef(e);
   e.carrier = s.id;
   e.owner = s.id;
   e.team = s.team;
   e.taken = true;
+  e.z = 0;
   // A Drop held as it is taken up is no press: the bag is put down by the next one.
   e.dropHeld = true;
   e.foot = s.foot;

@@ -34,7 +34,7 @@ import type { SimContext } from "../context";
 import { stepAlarm } from "../heist/alarm";
 import { countHeist, stepResult } from "../heist/score";
 import { heistOn } from "../heist/state";
-import { HEIST_MODE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../heist/types";
+import { HEIST_MODE, HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../heist/types";
 import type { EntityPlacement } from "../map-placements";
 import { spawnInTurn, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
@@ -63,6 +63,7 @@ function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
     phase: HEIST_PHASE.Stealth,
     alarmUntil: -1,
     alarmTime: Math.max(1, o.alarmTime ?? HEIST_OPTIONS.alarmTime),
+    objective: HEIST_OBJECTIVE.Safe,
     result: HEIST_RESULT.Playing,
     startedAt: ctx.state.time,
     endedAt: -1,

@@ -79,10 +79,10 @@ export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden"
 export const LOOT_DEFS: readonly LootDef[] = [LOOT_BAG];
 
 /**
- * The safe: a floor safe a soldier walks round (0.42 m), its lock eight seconds' work for a lockpick; open, it gives up
+ * The safe: a floor safe a soldier walks round (0.48 m), its lock eight seconds' work for a lockpick; open, it gives up
  * one bag of loot, and the clunk of its bolts is heard 7 m off.
  */
-export const SAFE: SafeDef = { id: "safe", name: "Safe", time: 8, tool: "lockpick", radius: 0.42, loot: "loot-bag", noise: 7 };
+export const SAFE: SafeDef = { id: "safe", name: "Safe", time: 8, tool: "lockpick", radius: 0.48, loot: "loot-bag", noise: 7 };
 
 /** Every safe, in the registry's order. */
 export const SAFE_DEFS: readonly SafeDef[] = [SAFE];
