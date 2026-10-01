@@ -74,7 +74,7 @@ export class Shell implements ClientSystem {
   private leaving = false;
   private disposed = false;
   /** What the feed last printed, in short. */
-  private fed = "";
+  private readonly fed = { id: "", x: Number.NaN, y: Number.NaN, hour: Number.NaN, weather: "", amount: Number.NaN };
 
   constructor(
     private readonly game: Game,
@@ -255,13 +255,25 @@ export class Shell implements ClientSystem {
     this.game.applySettings();
   }
 
-  /** The feed's print, when what it says has changed: the camera, its spot to a decimetre, the hour to five minutes, the sky. */
+  /**
+   * The feed's print, when what it says has changed: the camera, its spot to a decimetre, the hour to five minutes,
+   * the sky. (Numbers compared, nothing built: most frames change none of them.)
+   */
   private printFeed(): void {
     const id = this.director.shown;
     const r = this.director.readout();
-    const key = `${id}|${Math.round(r.x * 10)}|${Math.round(r.y * 10)}|${Math.round(r.hour * 12)}|${r.weather}|${Math.round(r.weatherIntensity * 20)}`;
-    if (key === this.fed) return;
-    this.fed = key;
+    const f = this.fed;
+    const x = Math.round(r.x * 10);
+    const y = Math.round(r.y * 10);
+    const hour = Math.round(r.hour * 12);
+    const amount = Math.round(r.weatherIntensity * 20);
+    if (f.id === id && f.x === x && f.y === y && f.hour === hour && f.weather === r.weather && f.amount === amount) return;
+    f.id = id;
+    f.x = x;
+    f.y = y;
+    f.hour = hour;
+    f.weather = r.weather;
+    f.amount = amount;
     this.view.printFeed({ number: this.cameras.indexOf(id) + 1, name: BACKDROPS[id]?.name ?? id }, r);
   }
 }
