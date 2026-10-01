@@ -18,6 +18,11 @@
  * to go off on impact) tumbles as a bounce body, goes off only by its fuse,
  * and is gone DUD_LINGER s after it went dud once it rests ("expired"). One
  * with a `life` is gone that long after its launch, spent ("lapsed").
+ *
+ * Forces (sim/forces/forces.ts): every projectile but one at rest out of
+ * their grip is drawn by the forces that hold as the phase starts, before it
+ * flies; one whose definition has a `field` holds it from when it is armed
+ * (`field`) until it is gone (`fieldEnd`).
  */
 import { PROJECTILES } from "../content";
 import type { SimContext, SimRead } from "../context";
@@ -26,6 +31,7 @@ import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
 import { kindOf } from "../world/kinds";
+import { openFields, pullLoose, type Field } from "../forces/forces";
 import { armedBy } from "./flight";
 import { MOTIONS, motionOf, type Strike } from "./motions";
 import { ready, setOff } from "./payloads";
@@ -78,6 +84,9 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   roundScoped: true,
   begin: (ctx) => {
     const all = ctx.world.all(PROJECTILE);
+    // The forces that hold as the phase starts (sim/forces/forces.ts): every projectile is drawn by these, whatever
+    // order they step in. Derived, never in the state; none in most ticks.
+    openFields(ctx, forces);
     for (const kind in MOTIONS) MOTIONS[kind as keyof typeof MOTIONS].begin?.(ctx, all);
   },
   step: stepProjectile,
@@ -89,6 +98,9 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
     if (ready(ctx, p, def.payload)) goOff(ctx, p, def);
   },
 };
+
+/** The forces that hold this tick, gathered as the projectile phase starts (`PROJECTILE.begin`). */
+const forces: Field[] = [];
 
 /** What leaves a hand or a launcher: what flies (`def`) and what launched it (`item`), whose, where, how fast, its fuse and tumble. */
 export interface ProjectileLaunch {
@@ -137,7 +149,20 @@ export function spawnProjectile(ctx: SimContext, l: ProjectileLaunch): Projectil
   });
   // One that announces itself: when it will strike (bodies aside).
   if (def.incoming !== undefined) p.strike = predictStrike(ctx, p, def)?.t ?? -1;
+  // Armed from its launch, it holds its field from now.
+  if (p.armed) openField(ctx, p, def);
   return p;
+}
+
+/** `p` holds its definition's field from now (if it has one): `field`. */
+function openField(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): void {
+  const f = def.field;
+  if (f) ctx.emit("field", { sourceId: p.id, ownerId: p.owner, item: p.item, def: def.id, kind: f.kind, x: p.x, y: p.y, z: p.z, radius: f.radius, time: p.fuse });
+}
+
+/** `p` is about to be gone: the field it held (if it held one) is over — `fieldEnd`. */
+function closeField(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): void {
+  if (def.field && p.armed) ctx.emit("fieldEnd", { sourceId: p.id, ownerId: p.owner, item: p.item, x: p.x, y: p.y, z: p.z });
 }
 
 const strike: Strike = { struck: false, nx: 0, ny: 0, nz: 0, body: -1 };
@@ -148,17 +173,26 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   p.age += TICK_DT;
   // Past its life it is gone, spent (what waited for a detonator waits no longer).
   if (def.life !== undefined && p.age > def.life) {
+    closeField(ctx, p, def);
     ctx.world.remove(p, "lapsed");
     return;
   }
   if (p.fuse > 0) p.fuse = Math.max(0, p.fuse - TICK_DT);
+  // The forces that hold now draw it (sim/forces/forces.ts): one at rest is taken up, one in flight bends.
+  if (forces.length > 0 && pullLoose(ctx, p, p.resting || p.vz === 0, p.resting, forces)) p.resting = false;
   strike.struck = false;
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
-  // It arms once it has flown far and long enough (a dud's fuze never does).
-  if (!p.armed && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) p.armed = true;
+  // It arms once it has flown far and long enough (a dud's fuze never does) — and holds its field from then.
+  if (!p.armed && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
+    p.armed = true;
+    openField(ctx, p, def);
+  }
   if (p.strike >= 0 && def.incoming !== undefined && p.age >= p.strike - def.incoming) announce(ctx, p, def);
   if (goesOff(ctx, p, def)) goOff(ctx, p, def, strike.struck ? strike : null);
-  else if (p.dudAt >= 0 && p.resting && p.age - p.dudAt >= DUD_LINGER) ctx.world.remove(p, "expired");
+  else if (p.dudAt >= 0 && p.resting && p.age - p.dudAt >= DUD_LINGER) {
+    closeField(ctx, p, def);
+    ctx.world.remove(p, "expired");
+  }
 }
 
 /**
@@ -176,6 +210,7 @@ function goesOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): bool
 
 /** `p` goes off: out of the world, then its payload where it is (`struck`: the surface it went off on, if it struck one). */
 export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def), struck: Readonly<Strike> | null = null): void {
+  closeField(ctx, p, def);
   ctx.world.remove(p, "went-off");
   // Struck: the surface's normal, and the body when it was one (a taser's probes: whose body the current goes through).
   const body = struck && struck.body >= 0 ? { body: struck.body } : NO_BODY;

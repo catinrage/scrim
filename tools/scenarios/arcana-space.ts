@@ -11,6 +11,9 @@
  *   backstep-worn:   the Backstep Hourglass across its wearer's back, close: the two bulbs, the sand alight, the brass
  *   backstep-rewind: the rewind, a moment after — the ghosts along the way it ran, the motes running back, the rings
  *               closing where it stands again, and what was seen before still fading over it (the camera held still)
+ *   void-hand:  the Void Pearl in the hand, close: black glass in its two brass hoops, the bead of light in its crown
+ *   void-pull:  the pearl open, half way through its hold — the picture bent in toward it, its black heart and rim,
+ *               two soldiers, a body, a gun and the brass of the fight before being drawn to it
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  */
@@ -98,6 +101,32 @@ async function backstepHourglass(page: Page, snap: Snap, me: number): Promise<vo
   await frameAt(page, snap, "backstep-rewind", [34.3, 23.5, 8]);
 }
 
+async function voidPearl(page: Page, snap: Snap, me: number): Promise<void> {
+  await put(page, me, 30.8, 23.4, 0.1, "void-pearl");
+  await hold(page, 0.4, { aimAngle: 0.1 });
+  await frameAt(page, snap, "void-hand", [31.25, 23.45, 2.2]);
+  // On the paved court (its joints show the bend): a foe shot down there — its body, the gun it let go of, the brass.
+  const foe = await recruit(page, 1, "Viper");
+  await put(page, foe, 33.6, 20.2, Math.PI);
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  await put(page, me, 30.4, 21.6, 0);
+  const aim = Math.atan2(20.2 - 21.6, 33.6 - 30.4);
+  await hold(page, 1.0, { buttons: 1, aimAngle: aim, aimDist: 3.5 });
+  await hold(page, 0.5, { aimAngle: aim });
+  // Two more it will draw in, standing where they are: a friend and a foe.
+  const friend = await recruit(page, 0, "Kestrel");
+  await put(page, friend, 34.9, 22.7, Math.PI * 0.85);
+  const other = await recruit(page, 1, "Adder");
+  await put(page, other, 30.6, 19.9, 0.2);
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  // The pearl laid between them: it opens 1.2 s on; then a second of its hold.
+  await lay(page, me, "void-pearl", "void-pearl", 32.6, 21.2, 0);
+  await run(page, `__scrim.camera(${JSON.stringify({ x: 32.7, y: 21.3, viewHeight: 6.5 })})`);
+  await hold(page, 1.2 + 1.0, { aimAngle: aim });
+  await logState(page, "pull");
+  await frameAt(page, snap, "void-pull", [32.7, 21.3, 6.5]);
+}
+
 export const ARCANA_SPACE_SCENARIOS: Scenarios = {
   "arcana-space": async (page, shoot) => {
     const snap: Snap = process.env.ARCANA_DRY ? async () => {} : shoot;
@@ -109,5 +138,6 @@ export const ARCANA_SPACE_SCENARIOS: Scenarios = {
     if (!only || only === "rift") await riftDagger(page, snap, me!);
     if (!only || only === "changeling") await changelingBolt(page, snap, me!);
     if (!only || only === "backstep") await backstepHourglass(page, snap, me!);
+    if (!only || only === "void") await voidPearl(page, snap, me!);
   },
 };

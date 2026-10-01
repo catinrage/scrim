@@ -28,6 +28,7 @@ import { frost } from "./synth-frost";
 import { door, rattle, switchSound } from "./synth-fixtures";
 import { cuffs, lamp, lock, loot, power, radio, safe } from "./synth-heist";
 import { sting, suspicion } from "./synth-stings";
+import { field } from "./synth-field";
 import { warp } from "./synth-warp";
 import type { Recipe } from "./synth-kit";
 import {
@@ -136,6 +137,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   sting,
   // appended (jumps)
   warp,
+  field,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */
