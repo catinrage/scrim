@@ -17,12 +17,16 @@
  * too). --reload: then the page reloads itself once in the same browser and reports again (Chrome's shader cache as
  * the first load left it: a reload's load); or run it twice with --keep-cache for a browser started again. --shot:
  * also the picture 90 frames after the page plays, written to out/bench/boot-shot-<run>.png (what Windows Chrome
- * draws: ANGLE on Direct3D 11).
+ * draws: ANGLE on Direct3D 11). A load fails (exit code 1) when a shader program failed to build or to draw, a GL
+ * error was raised, or the page stopped on its error screen (the boot report's problems: defect K4), and when it
+ * times out; each stage also says how many programs drew once as they were built (`--query=glprobe=0` switches that
+ * off) and how many were built after the first frame (none where everything is built behind the loading bar).
  *
  * Environment: PORT, BENCH_TIMEOUT (s, default 1800), CHROME_EXE (the Windows chrome.exe, as a WSL path), CHROME_FLAGS
  * (more switches for that Chrome, e.g. --gpu-program-cache-size-kb=65536).
  */
 import index from "../src/index.html";
+import { bootProblems, type BootReport } from "../src/client/boot/timeline";
 import { BENCH_FILE, benchRoute } from "./bench-route";
 
 const args = process.argv.slice(2);
@@ -111,7 +115,9 @@ interface Line {
   stage?: string;
   width?: number;
   height?: number;
-  report?: { firstFrameMs: number | null; programs: { ready: number; total: number; firstFrame: number; allDoneMs: number | null; slowest: ProgramRow[] } };
+  report?: Pick<BootReport, "firstFrameMs" | "failures" | "glErrors" | "fatal" | "gl"> & {
+    programs: { ready: number; total: number; firstFrame: number; allDoneMs: number | null; slowest: ProgramRow[]; failed?: number; probed?: number; probeMs?: number; afterFirstFrame?: number };
+  };
   run?: string;
   label?: string;
   ms?: number;
@@ -170,6 +176,10 @@ const chrome = Bun.spawn([CHROME, ...chromeArgs], { stdout: "ignore", stderr: "i
 const t0 = performance.now();
 let printed = 0;
 let finished = false;
+/** Failed programs, GL errors, a page that stopped (the boot report's problems), a timeout: the run fails. */
+let problems = 0;
+/** The bench's programs that did not build. */
+let benchFailed = 0;
 try {
   while (!finished && performance.now() - t0 < timeoutS * 1000) {
     await Bun.sleep(500);
@@ -179,8 +189,15 @@ try {
         const p = l.report.programs;
         const s = (ms: number | null) => (ms === null ? "…" : `${(ms / 1000).toFixed(1)} s`);
         console.log(`${l.stage}: first frame at ${s(l.report.firstFrameMs)} (${p.firstFrame} programs); ${p.ready}/${p.total} built; all at ${s(p.allDoneMs)}`);
+        console.log(`  renderer: ${l.report.gl?.renderer ?? "?"}, parallel compile ${l.report.gl?.parallelCompile ? "on" : "off"}`);
+        console.log(`  first draws: ${p.probed ?? 0} programs drew once as they were built (${s(p.probeMs ?? null)} in all), ${p.failed ?? 0} failed; built after the first frame: ${p.afterFirstFrame ?? "?"}`);
         for (const q of p.slowest.slice(0, 12)) console.log(`  ${q.label.padEnd(30)} ${(q.ms / 1000).toFixed(2).padStart(8)} s${q.firstFrame ? "  first frame" : ""}`);
-        if (l.stage === lastStage) finished = shotDone;
+        const wrong = bootProblems(l.report);
+        for (const line of wrong) console.log(`  PROBLEM: ${line}`);
+        // (Each stage's report repeats the ones before it: the last one's count stands.)
+        problems = wrong.length;
+        // A page that stopped on its error screen never reaches the stage waited for.
+        if (l.stage === lastStage || l.stage.endsWith("fatal")) finished = shotDone || l.stage.endsWith("fatal");
       } else if (l.stage === "shot") {
         console.log(`shot: ${await writeShot(l as { width?: number; height?: number })}`);
         shotDone = true;
@@ -189,13 +206,23 @@ try {
       else if (l.done) {
         console.log(`done: ${l.totalMs} ms over the programs`);
         finished = true;
-      } else if (l.label) console.log(`${l.label.padEnd(28)} ${((l.ms ?? 0) / 1000).toFixed(2).padStart(8)} s${l.ok ? "" : `  FAILED ${l.error ?? ""}`}`);
+      } else if (l.label) {
+        console.log(`${l.label.padEnd(28)} ${((l.ms ?? 0) / 1000).toFixed(2).padStart(8)} s${l.ok ? "" : `  FAILED ${l.error ?? ""}`}`);
+        if (!l.ok) benchFailed++;
+      }
     }
     printed = lines.length;
   }
-  if (!finished) console.log(`timed out after ${timeoutS} s`);
+  if (!finished) {
+    console.log(`timed out after ${timeoutS} s`);
+    problems++;
+  }
 } finally {
   await stopChrome();
   chrome.kill();
   server.stop(true);
+}
+if (problems + benchFailed > 0) {
+  console.log(`${problems + benchFailed} problem(s): failed programs, GL errors, a page that stopped, or a timeout`);
+  process.exitCode = 1;
 }

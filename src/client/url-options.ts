@@ -27,13 +27,18 @@
  *    `?noreload=0` off), over the remembered setting;
  *  - `?mode=tdm|dm` — a game mode (sim/teams/modes.ts; default the sandbox):
  *    Team Deathmatch or Deathmatch, with `?limit=N` (the score that wins; 0:
- *    none) and `?minutes=M` (the time limit; 0: none) over its own.
+ *    none) and `?minutes=M` (the time limit; 0: none) over its own;
+ *  - `?time=H` — the hour the match opens at (0..24, e.g. `19.5`; default 18,
+ *    golden hour), and `?weather=clear|windy|mist|rain|storm|snow|blizzard` —
+ *    its weather, with that weather's own wind, over the remembered one (the
+ *    main menu's setup starts a match with them: ui/shell/setup.ts).
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
 import { TEST_TEAM_DEFS } from "../sim/content/teams";
 import { modes } from "../sim/teams/modes";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
+import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
 
 /** A number from the query, if it is one (≥ 0). */
 function count(params: URLSearchParams, key: string): number | null {
@@ -73,5 +78,10 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const limit = count(params, "limit");
   const minutes = count(params, "minutes");
   if (limit !== null || minutes !== null) opts.modeOptions = { ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };
+  const hour = count(params, "time");
+  if (hour !== null && hour <= 24) opts.settings = { ...opts.settings, timeOfDay: hour };
+  const weather = (params.get("weather") ?? "").toLowerCase() as WeatherKind;
+  // A preset brings its own wind, as picking it in the sandbox panel does.
+  if (WEATHER_KINDS.includes(weather)) opts.settings = { ...opts.settings, weather, windStrength: PRESET_WIND[weather] };
   return opts;
 }

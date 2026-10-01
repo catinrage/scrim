@@ -1,0 +1,42 @@
+/**
+ * Noise (docs/plan M14: "noise travels"): a sound something makes that others may hear, as one event — `noise`: where,
+ * how far it carries (`reach`, m), who it is put down to (`by`) and what made it (`source`: an item — a noise maker —,
+ * a door's or a switch's definition; `sourceId` its entity).
+ *
+ * - Bots hear it (sim/bot-senses.ts `hearEvent`): those within its reach who are not fighting — and are hostile to
+ *   whoever made it — go and look where it came from. A heard place, never a sighting: nothing is written to their
+ *   target or their team's sight.
+ * - The client draws it as a ring out to its reach (ui/ui-events.ts), and plays its sound by its source's look.
+ *
+ * Anything may make one: a payload (sim/projectiles/payloads.ts `noise`), a door opened or shut (sim/doors/), a
+ * switch thrown (sim/lamps/). Gunfire, footsteps and blasts keep their own events and ranges (SENSES).
+ */
+import * as smath from "../core/smath";
+import type { SimContext } from "./context";
+import { MOVE } from "./soldiers";
+import type { Soldier } from "./state";
+
+/** A noise to make. */
+export interface Noise {
+  readonly x: number;
+  readonly y: number;
+  /** Its height over the floor (m; 0 when absent). */
+  readonly z?: number;
+  /** How far it carries (m): bots this near hear it. Nothing or less: silence, no event. */
+  readonly reach: number;
+  /** The soldier it is put down to (-1: nobody — every bot hears it). */
+  readonly by: number;
+  /** What made it: an item's id, a door's or a switch's definition's. */
+  readonly source: string;
+  /** The entity that made it (-1 when absent: none). */
+  readonly sourceId?: number;
+}
+
+/** Make `n` heard (`noise`); a reach of nothing makes no sound. */
+export function makeNoise(ctx: SimContext, n: Noise): void {
+  if (!(n.reach > 0)) return;
+  ctx.emit("noise", { x: n.x, y: n.y, z: n.z ?? 0, reach: n.reach, by: n.by, source: n.source, sourceId: n.sourceId ?? -1 });
+}
+
+/** Is `s` moving loudly — running, not walking nor creeping: the rule a footstep is loud by (sim/sim.ts `step`)? */
+export const movesLoudly = (s: Readonly<Pick<Soldier, "walking" | "vx" | "vy">>): boolean => !s.walking && smath.hypot(s.vx, s.vy) > MOVE.quietSpeed;

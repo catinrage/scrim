@@ -1,11 +1,21 @@
 /**
  * Windows, seen from WSL, for the desktop app's scripts (install.ts, boot-check.ts): where the app is installed
- * (%USERPROFILE%\EchoStrike), paths both ways, PowerShell.
+ * (%USERPROFILE%\Scrim), paths both ways, PowerShell.
  */
-export const EXE_NAME = "EchoStrike.exe";
+import { resolve } from "node:path";
+import { APP_NAME } from "./args";
+
+export const EXE_NAME = `${APP_NAME}.exe`;
 /** What desktop/build.ts packages (@electron/packager's `<name>-win32-x64`). */
-export const PACKAGED_DIR = "release/EchoStrike-win32-x64";
-const INSTALL_FOLDER = "EchoStrike";
+export const PACKAGED_DIR = `release/${APP_NAME}-win32-x64`;
+/** The app's folder under %USERPROFILE%. */
+export const INSTALL_FOLDER = APP_NAME;
+
+/** A folder as Windows names it and as WSL does. */
+export interface WinPath {
+  readonly win: string;
+  readonly wsl: string;
+}
 
 /** The Windows user's profile folder (C:\Users\<name>). */
 export async function windowsUserProfile(): Promise<string> {
@@ -15,12 +25,32 @@ export async function windowsUserProfile(): Promise<string> {
   return path;
 }
 
-/** Where the app lives on Windows, as a Windows path and as a WSL one. */
-export async function installDir(): Promise<{ readonly win: string; readonly wsl: string }> {
-  const win = `${await windowsUserProfile()}\\${INSTALL_FOLDER}`;
+/** Where the app lives on Windows: `folder` under %USERPROFILE% (INSTALL_FOLDER; the installer also asks for the old one). */
+export async function installDir(folder: string = INSTALL_FOLDER): Promise<WinPath> {
+  const win = `${await windowsUserProfile()}\\${folder}`;
   const wsl = (await Bun.$`wslpath -u ${win}`.quiet().text()).trim();
-  if (!wsl.startsWith("/mnt/") || !wsl.endsWith(`/${INSTALL_FOLDER}`)) throw new Error(`unexpected install folder ${wsl}`);
+  if (!wsl.startsWith("/mnt/") || !wsl.endsWith(`/${folder}`)) throw new Error(`unexpected install folder ${wsl}`);
   return { win, wsl };
+}
+
+/** Whether a path is written the way Windows writes it (C:\…, C:/…, \\server\…) rather than WSL's way. */
+export const isWindowsPath = (path: string): boolean => /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+
+/**
+ * Whether a Windows path is on one of Windows' own drives (C:\…). WSL's own file system is not: Windows reaches it
+ * as a network share (\\wsl.localhost\…).
+ */
+export const onWindowsDrive = (win: string): boolean => /^[A-Za-z]:\\/.test(win);
+
+/** A path given either way (a WSL one may be relative), as both. */
+export async function bothPaths(path: string): Promise<WinPath> {
+  const given = path.replace(/[\\/]+$/, "");
+  if (isWindowsPath(given)) {
+    const win = given.replaceAll("/", "\\");
+    return { win, wsl: (await Bun.$`wslpath -u ${win}`.quiet().text()).trim() };
+  }
+  const wsl = resolve(given);
+  return { win: (await Bun.$`wslpath -w ${wsl}`.quiet().text()).trim(), wsl };
 }
 
 /** A PowerShell literal string ('…', quotes doubled). */
@@ -34,8 +64,9 @@ export async function powershell(script: string): Promise<string> {
   return out.stdout.toString();
 }
 
-/** The app's processes started from `exeWin` whose command line contains `marker` (every one, with ""). */
+/** PowerShell for the processes started from the exe `exeWin` whose command line contains `marker` (every one, with ""). */
 export function appProcesses(exeWin: string, marker = ""): string {
+  const name = exeWin.slice(exeWin.lastIndexOf("\\") + 1);
   const filter = marker ? ` -and $_.CommandLine -like ${psString(`*${marker}*`)}` : "";
-  return `Get-CimInstance Win32_Process -Filter "Name='${EXE_NAME}'" | Where-Object { $_.ExecutablePath -eq ${psString(exeWin)}${filter} }`;
+  return `Get-CimInstance Win32_Process -Filter "Name='${name}'" | Where-Object { $_.ExecutablePath -eq ${psString(exeWin)}${filter} }`;
 }

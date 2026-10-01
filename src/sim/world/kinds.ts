@@ -23,6 +23,8 @@ import { DRONE } from "../drone/drone";
 import { DRONE_STATION } from "../drone/station";
 import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
+import { SWITCH } from "../lamps/switch";
+import { DOOR } from "../doors/door";
 import { LOOT } from "../heist/loot";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
@@ -57,6 +59,10 @@ function fill(): void {
   // appended (Phase 8: vehicles, stepping in the control phase, and the wrecks they leave)
   add(VEHICLE);
   add(WRECK);
+  // appended (Heist's world pieces: what turns the lamps off and on; it never steps)
+  add(SWITCH);
+  // appended (Heist's world pieces: doors, their leaves swinging in the static phase)
+  add(DOOR);
   // appended (Heist: the loot, riding with its carrier once the soldiers have moved)
   add(LOOT);
 }

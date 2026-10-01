@@ -55,7 +55,7 @@ describe("the window's size, position and state between runs (desktop/window-sta
   });
 
   describe("on disk", () => {
-    const dir = mkdtempSync(join(tmpdir(), "echo-window-state-"));
+    const dir = mkdtempSync(join(tmpdir(), "scrim-window-state-"));
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
     test("saved as JSON (its folder made) and loaded back; a missing file is no state", () => {

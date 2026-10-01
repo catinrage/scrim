@@ -4,11 +4,12 @@
  * started yet) or stops says so in the window; the dev build keeps trying until the server answers.
  */
 import { BrowserWindow, screen, shell } from "electron";
+import { APP_NAME } from "./args";
 import type { Log } from "./log";
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState } from "./window-state";
 
 /** The page's own background (src/index.html's theme colour): no white flash before its first paint. */
-const BACKGROUND = "#120d08";
+export const BACKGROUND = "#120d08";
 /** How often the dev build asks a dev server that did not answer again (ms). */
 const RETRY_MS = 2000;
 /** Chromium's net::ERR_ABORTED: a load replaced by another (not a failure). */
@@ -25,6 +26,11 @@ export interface GameWindowOptions {
   readonly retry: boolean;
   /** Keep rendering when hidden or covered (a test run must reach its first frame whatever lies over it). */
   readonly alwaysRender: boolean;
+  /**
+   * Something to do in the window before the game loads (main.ts: the settings carried over, once per profile).
+   * Whatever becomes of it, the game loads next; a failure is logged.
+   */
+  readonly before?: (win: BrowserWindow) => Promise<void>;
 }
 
 const sameSite = (a: string, b: string): boolean => {
@@ -47,9 +53,9 @@ function load(win: BrowserWindow, url: string): void {
 /** A message in the window instead of the game (a page of its own; F5 goes back to the game). */
 function showMessage(win: BrowserWindow, title: string, lines: readonly string[]): void {
   const html =
-    `<!doctype html><meta charset="utf-8"><title>Echo Strike</title>` +
+    `<!doctype html><meta charset="utf-8"><title>${APP_NAME}</title>` +
     `<body style="margin:0;height:100vh;display:grid;place-items:center;background:${BACKGROUND};color:#e9dcc6;font:16px/1.5 system-ui,sans-serif">` +
-    `<main style="max-width:40em;padding:2em"><p style="color:#ffb35c;letter-spacing:.2em;text-transform:uppercase;font-size:12px">Echo Strike</p>` +
+    `<main style="max-width:40em;padding:2em"><p style="color:#ffb35c;letter-spacing:.2em;text-transform:uppercase;font-size:12px">${APP_NAME}</p>` +
     `<h1 style="font-size:22px;font-weight:600">${escapeHtml(title)}</h1>${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join("")}</main></body>`;
   load(win, `data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 }
@@ -131,7 +137,7 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
   if (state.maximized) win.maximize();
   else win.show();
   if (state.fullScreen) win.setFullScreen(true);
-  // The title stays the app's ("Echo Strike (dev)" for the dev build), whatever the page calls itself.
+  // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());
   win.on("close", () => {
     try {
@@ -143,6 +149,11 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
   handleKeys(win, o.url);
   keepOnSite(win, o.url);
   reportFailures(win, o);
-  load(win, o.url);
+  if (o.before) {
+    void o
+      .before(win)
+      .catch((err: unknown) => o.log(`before the game loads: ${err instanceof Error ? err.message : String(err)}`))
+      .then(() => load(win, o.url));
+  } else load(win, o.url);
   return win;
 }

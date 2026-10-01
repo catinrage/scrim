@@ -30,17 +30,7 @@ import { vehiclesPicker } from "./vehicles-picker";
 import { modeGroup } from "./mode-picker";
 import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "./roster";
-import { intensityText, windFromText, windText } from "./weather-format";
-
-const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = {
-  clear: "Clear",
-  windy: "Windy",
-  mist: "Mist",
-  rain: "Rain",
-  storm: "Storm",
-  snow: "Snow",
-  blizzard: "Blizzard",
-};
+import { intensityText, WEATHER_NAME, windFromText, windText } from "./weather-format";
 
 export interface PanelHandlers {
   /** A setting changed: push it into the game (applySettings). */

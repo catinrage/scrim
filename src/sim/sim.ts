@@ -38,6 +38,7 @@ import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
+import { resetLamps } from "./lamps/lamps";
 import type { MapData } from "./map-types";
 import { stepDead } from "./respawn";
 import { endGuardOn, guardAtSpawn, wearGuard } from "./spawn-guard";
@@ -438,8 +439,10 @@ export class Sim implements SimContext {
     carryItems(this, s, null, false);
   }
 
-  /** The map's dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
+  /** The map's lamps, dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
   private populate(): void {
+    // Every lamp of the map lit (sim/lamps/lamps.ts), before what the map places: a switch reads them.
+    resetLamps(this);
     createDummies(this.world, this.map);
     createRacks(this);
     spawnPlacements(this);

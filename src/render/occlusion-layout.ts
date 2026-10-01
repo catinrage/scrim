@@ -51,6 +51,12 @@ export const OCC_TEX_ROWS = OCC_ROWS + SMOKE_ROW_TEXELS * MAX_LIGHTS;
 /** "Nothing in the way" for rows with no light (and the eye row while fog of war is off). */
 export const OCC_FAR = 1000;
 /**
+ * "Everything in the way": a reach of nothing (R, G, B) and no low run (A). What every row holds until the pass has
+ * drawn it, and whenever it cannot — its program unusable, its draw failed (render/occlusion.ts). The rows fail
+ * closed: no light passes a wall and the fog of war hides, never the reverse (smoke rows of zeros: no smoke crossed).
+ */
+export const OCC_BLOCKED = 0;
+/**
  * How far the eye sees before giving up (m): past the corners of the widest
  * view. Mist, rain and snow shorten it (the sim's rules.visibility: the eye
  * row marches min(EYE_SIGHT_MAX, visibility), uWeather2.w).

@@ -79,6 +79,11 @@ export interface ClientContext {
   sendPing?(ping: PingCommand): void;
   /** The player's controls are live: no menu or panel holds them (appended, team pings). Absent: live. */
   readonly controlsLive?: boolean;
+  /**
+   * A match with no local player, shown behind the shell's menus (appended, the shell: GameOptions.backdrop): the HUD
+   * is not built, and nothing is hidden by a fog of war. Absent: a match being played.
+   */
+  readonly backdrop?: boolean;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
