@@ -54,12 +54,12 @@
   }
 }
 
-/* Small print: labels, coordinates, the version line. */
+/* Small print: labels, coordinates, the version line (11.5px at 1280 × 720: no smaller). */
 .k-label {
   font-family: var(--k-text);
-  font-size: 0.66em;
+  font-size: 0.72em;
   font-weight: 500;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   color: var(--k-bone-soft);

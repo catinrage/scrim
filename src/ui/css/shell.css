@@ -8,13 +8,24 @@
  * resolution, so nothing overflows or reflows from 1280 × 720 to 3840 × 2160.
  */
 
-/* While the shell is up the game's own overlay is not shown (a backdrop has no HUD), and the pointer is the system's. */
-body.shell-on #ui {
-  display: none;
-}
-
+/*
+ * While the shell is up the pointer is the system's, and the game's own layer holds no HUD (a backdrop builds none):
+ * only the notice of effects that are off (ui/skipped-notice.ts), which must still be seen — so that layer lies over
+ * the shell, and the notice moves from under the radar's place to the right, under the feed. (The kit's unit, written
+ * out: the notice is outside `.kit`.)
+ */
 body.shell-on #view {
   cursor: default;
+}
+
+body.shell-on #ui {
+  z-index: 31;
+}
+
+body.shell-on .notice {
+  top: calc(clamp(12px, min(1.25vw, 2.2222vh), 64px) * 11.4);
+  right: calc(clamp(12px, min(1.25vw, 2.2222vh), 64px) * 5.6);
+  left: auto;
 }
 
 .shell {
@@ -232,7 +243,7 @@ body.shell-on #view {
 .shell-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5em 1.7em;
+  gap: 0.5em 1.3em;
   margin: 0.9em 0 0 0.3em;
 }
 
@@ -269,7 +280,17 @@ body.shell-on #view {
 .shell-feed {
   right: 5.6em;
   top: 4.5em;
+  z-index: 0;
   text-align: right;
+}
+
+/* It lies over the scene's lights (a lantern's pool, a guard's beam): a pool of shade under its print. */
+.shell-feed::before {
+  content: "";
+  position: absolute;
+  inset: -1.7em -2.6em -1.9em -4.5em;
+  z-index: -1;
+  background: radial-gradient(62% 64% at 60% 50%, rgba(var(--k-ink-rgb), 0.66), rgba(var(--k-ink-rgb), 0.34) 56%, rgba(var(--k-ink-rgb), 0) 100%);
 }
 
 .shell-feed p {
@@ -290,10 +311,11 @@ body.shell-on #view {
   display: inline-flex;
   align-items: center;
   gap: 0.9em;
+  color: var(--k-bone);
 }
 
 .shell-live > span:last-child {
-  color: var(--k-bone-dim);
+  color: var(--k-bone-soft);
 }
 
 .shell-live-dot {
@@ -352,9 +374,16 @@ body.shell-on #view {
 
 /* ---------------------------------------------------------------- layers */
 
-/* The settings page (the game's existing one, for now) over the menu: the menu steps back. */
+/*
+ * The settings page (the game's existing one, for now) over the menu: the menu steps back. It keeps its own look:
+ * the page's type, not the kit's.
+ */
 .shell-legacy {
   inset: 0;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  line-height: normal;
+  color: var(--text);
 }
 
 .shell-brand,
