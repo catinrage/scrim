@@ -9,9 +9,10 @@
  *   rule for what E acts on (sim/world/interact.ts): if something else is nearer its hand, it does not.
  * - **Behind it**: on patrol it shuts the door it opened once it is through and clear of it (one try: a friend in the
  *   doorway keeps it open).
- * - **A guard's keys are for its rounds** (`opensNow`): a guard-brained bot (sim/guards/) unlocks a door only where
- *   its route leads through it. Looking into something, or hunting, a locked door is as good as a wall to it — nobody
- *   went through it —, so an alarm never unlocks the house for the thief it is after.
+ * - **A guard's keys are for its rounds** (`keysOf`, `opensNow`): a guard-brained bot (sim/guards/) unlocks a door
+ *   only on its rounds, and only where they lead nowhere else — its way is planned without a key first, with them
+ *   only when there is no such way (sim/bot-nav.ts). Looking into something, or hunting, a locked door is as good as
+ *   a wall to it — nobody went through it —, so an alarm never unlocks the house for the thief it is after.
  */
 import * as smath from "../core/smath";
 import { BUTTON, hasButton } from "./command";
@@ -33,23 +34,34 @@ export const DOORS_NAV = {
   forget: 3,
 } as const;
 
+/** How bot `s` uses the keys it may carry: freely; only where there is no other way (a guard on its rounds); not at all (a guard off them). */
+export const KEYS = { Free: 0, LastResort: 1, None: 2 } as const;
+export type KeyUse = (typeof KEYS)[keyof typeof KEYS];
+
+export function keysOf(s: Readonly<Soldier>): KeyUse {
+  const guard = s.bot?.guard;
+  if (guard === undefined || guard === null) return KEYS.Free;
+  return guard.task === TASK.Patrol ? KEYS.LastResort : KEYS.None;
+}
+
 /**
  * Could bot `s` open door `d` now, and would it: not locked — or it carries keys, and is not a guard off its rounds
  * (see the header).
  */
 export function opensNow(s: Readonly<Soldier>, d: Readonly<DoorEntity>): boolean {
-  if (!d.locked) return true;
-  const guard = s.bot?.guard;
-  return (guard === undefined || guard === null || guard.task === TASK.Patrol) && opensFor(s, d);
+  return !d.locked || (keysOf(s) !== KEYS.None && opensFor(s, d));
 }
 
-/** The grid `base` with the shut doors `s` can open walkable, at a cost; `base` itself on a map without doors. */
-export function doorGrid(ctx: SimContext, s: Soldier, base: WalkGrid): WalkGrid {
+/**
+ * The grid `base` with the shut doors `s` can open walkable, at a cost; `base` itself on a map without doors.
+ * `locks` false: the locked ones left out, keys or none (the way without unlocking anything).
+ */
+export function doorGrid(ctx: SimContext, s: Soldier, base: WalkGrid, locks = true): WalkGrid {
   const doors = ctx.world.all(DOOR);
   if (doors.length === 0) return base;
   // The doors it can go through now, by tile.
   const open = new Set<number>();
-  for (const d of doors) if (isShut(d) && opensNow(s, d)) open.add(d.ty * base.w + d.tx);
+  for (const d of doors) if (isShut(d) && (locks ? opensNow(s, d) : !d.locked)) open.add(d.ty * base.w + d.tx);
   if (open.size === 0) return base;
   return {
     w: base.w,
