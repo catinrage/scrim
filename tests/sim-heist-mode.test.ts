@@ -7,6 +7,7 @@
  * seed hashing the same, tick for tick.
  */
 import { describe, expect, test } from "bun:test";
+import { mapForMode } from "../src/maps";
 import { HEIST_SPOTS, HEIST_TEST } from "../src/maps/heist-test";
 import { AREA } from "../src/sim/areas/area";
 import { BUTTON, type Command } from "../src/sim/command";
@@ -20,9 +21,10 @@ import { starsOf } from "../src/sim/heist/score";
 import { alarmLeft, heistOf, heistTime } from "../src/sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../src/sim/heist/types";
 import { parseMap } from "../src/sim/map-parser";
+import { createMatch } from "../src/sim/recipe";
 import { Sim, type SimOptions } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
-import { HEIST, HEIST_OPTIONS } from "../src/sim/teams/mode-heist";
+import { HEIST, HEIST_NIGHT, HEIST_OPTIONS } from "../src/sim/teams/mode-heist";
 import { modes } from "../src/sim/teams/modes";
 import { REL } from "../src/sim/teams/teams";
 import { TICK_DT } from "../src/sim/types";
@@ -121,8 +123,12 @@ describe("the heist mode", () => {
     const { sim, thief, yard, hall, st } = heist();
     expect(sim.state.teams.map((t) => t.def)).toEqual(["thieves", "guards"]);
     expect(sim.state.relations).toEqual([REL.Ally, REL.Enemy, REL.Enemy, REL.Ally]);
-    // Night with a sliver of moon: past six metres only what is lit is seen; one smoke is one smoke; no protection.
-    expect(sim.rules).toMatchObject({ dark: 1, gloom: 0.85, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 });
+    // Night with a sliver of moon — the mode's own environment, and the rules that follow from it: past six metres
+    // only what is lit is seen. One smoke is one smoke; no protection.
+    expect(HEIST.env).toEqual(HEIST_NIGHT);
+    expect(sim.state.env).toMatchObject({ hour: 1, moonlight: 0.15 });
+    expect(sim.rules).toMatchObject({ dark: 1, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 });
+    expect(sim.rules.gloom).toBeCloseTo(0.85, 12);
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarmUntil: -1, alarmTime: 60, objective: HEIST_OBJECTIVE.Safe, result: "", loot: 0, alarms: 0, seen: 0, stars: 0, caught: [], winner: -1, guardsAi: 0 });
     // What each carries: no weapon for the thief — his hands are empty.
     expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["lockpick", 1]]);
@@ -140,6 +146,24 @@ describe("the heist mode", () => {
     expect(zone).toMatchObject({ def: "extraction", x: HEIST_SPOTS.wayOut.x, y: HEIST_SPOTS.wayOut.y, radius: HEIST_SPOTS.wayOut.radius });
     expect(st.zones).toEqual([zone!.id]);
     expect(sim.world.all(SAFE)[0]).toMatchObject({ x: HEIST_SPOTS.safe.x, y: HEIST_SPOTS.safe.y, open: false });
+  });
+
+  test("a match of it opens on its own map with two guards at their posts, in its own night — unless its host says otherwise", () => {
+    expect([HEIST.map, HEIST.bots]).toEqual(["test-heist", [0, 2]]);
+    expect(mapForMode("heist")).toBe(HEIST_TEST);
+    const { sim, players } = createMatch({ mode: "heist", map: mapForMode("heist"), options: { players: [{ name: "Player", team: HEIST_SIDE.Thieves }] } });
+    expect(sim.state.soldiers.map((s) => [s.team, s.isBot, s.x, s.y])).toEqual([
+      [HEIST_SIDE.Thieves, false, HEIST_SPOTS.start.x, HEIST_SPOTS.start.y],
+      [HEIST_SIDE.Guards, true, HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y],
+      [HEIST_SIDE.Guards, true, HEIST_SPOTS.hallPost.x, HEIST_SPOTS.hallPost.y],
+    ]);
+    expect(players).toEqual([sim.state.soldiers[0]!.id]);
+    expect(sim.state.env).toMatchObject({ hour: 1, moonlight: 0.15 });
+    expect(sim.rules).toMatchObject({ dark: 1, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 });
+    // A host's own hour and moon go over the mode's: a heist as the night falls, under a half moon.
+    const dusk = createMatch({ mode: "heist", map: mapForMode("heist"), options: { hour: 20, moonlight: 0.5 } }).sim;
+    expect(dusk.state.env).toMatchObject({ hour: 20, moonlight: 0.5 });
+    expect(dusk.rules.gloom).toBeLessThan(0.5);
   });
 
   test("guards stand at their posts, their flashlights on, until the option gives them their AI", () => {

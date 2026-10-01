@@ -28,8 +28,8 @@
  *  - `?mode=tdm|dm|heist` — a game mode (sim/teams/modes.ts; default the
  *    sandbox): Team Deathmatch or Deathmatch, with `?limit=N` (the score that
  *    wins; 0: none) and `?minutes=M` (the time limit; 0: none) over its own;
- *    Heist, on its test map at night (the mode's own settings, under the
- *    page's: `?time=` still sets the hour);
+ *    Heist, on its test map at night (the mode's own hour and moon, under
+ *    the page's: `?time=` still sets the hour);
  *  - `?time=H` — the hour the match opens at (0..24, e.g. `19.5`; default 18,
  *    golden hour), and `?weather=clear|windy|mist|rain|storm|snow|blizzard` —
  *    its weather, with that weather's own wind, over the remembered one (the
@@ -39,7 +39,6 @@ import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
 import { TEST_TEAM_DEFS } from "../sim/content/teams";
 import { modes } from "../sim/teams/modes";
-import { modeHudOf } from "./looks/mode-huds";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
 import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
 
@@ -77,11 +76,7 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const noReload = params.get("noreload");
   if (noReload !== null) opts.settings = { ...opts.settings, noReloads: noReload !== "0" && noReload !== "off" && noReload !== "false" };
   const mode = params.get("mode");
-  if (mode && modes()[mode]) {
-    opts.mode = mode;
-    // The mode's own settings (a heist's night: client/looks/mode-huds.ts), under what the page itself asks for.
-    opts.settings = { ...modeHudOf(mode).settings, ...opts.settings };
-  }
+  if (mode && modes()[mode]) opts.mode = mode;
   const limit = count(params, "limit");
   const minutes = count(params, "minutes");
   if (limit !== null || minutes !== null) opts.modeOptions = { ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };

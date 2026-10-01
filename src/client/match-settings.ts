@@ -11,9 +11,9 @@
  *   is not: the sim derives it (sim/environment.ts). Nor is the bots' view:
  *   it is a rule of the match, never the local camera's zoom.
  * - `startingSettings`, `matchOptions`: the settings a local match starts
- *   from (the defaults, what the page remembers, its mode's own hour and
- *   weather, the page's address) and the options the recipe builds it with
- *   (sim/recipe.ts).
+ *   from (the defaults, what the page remembers, its mode's own rules, hour
+ *   and weather, the page's address) and the options the recipe builds it
+ *   with (sim/recipe.ts).
  * - `MatchRequests`: a change of the settings becomes an action, once
  *   (`apply`: the panel said so; `follow`: someone wrote a setting without
  *   saying — a scenario, the console, the menu's backdrop), and the sim's
@@ -50,11 +50,23 @@ export function rulesFrom(s: Readonly<SandboxSettings>): Pick<SimRules, RuleSett
   };
 }
 
-/** The hour, the moon and the weather a mode brings (sim/teams/modes.ts `GameModeDef.env`), as the settings name them. */
+/** Those of a mode's own rules the panel's switches name (`GameModeDef.rules`: a heist's smoke that is one smoke), as settings. */
+function modeRules(rules: Partial<SimRules> = {}): Partial<SandboxSettings> {
+  const out: Partial<Record<RuleSetting, boolean | string>> = {};
+  for (const key of RULE_SETTINGS) if (rules[key] !== undefined) out[key] = rules[key];
+  return out as Partial<SandboxSettings>;
+}
+
+/**
+ * What a mode brings (sim/teams/modes.ts), as the settings name it: its own rules among the panel's (`rules`), and the
+ * hour, the moon and the weather of its environment (`env`).
+ */
 function modeSettings(mode: string): Partial<SandboxSettings> {
-  const env = modeById(mode).env;
-  if (!env) return {};
+  const def = modeById(mode);
+  const env = def.env;
+  if (!env) return modeRules(def.rules);
   return {
+    ...modeRules(def.rules),
     ...(env.hour !== undefined ? { timeOfDay: env.hour } : {}),
     ...(env.moonlight !== undefined ? { moonlight: env.moonlight } : {}),
     // A weather named in part comes whole: its preset's own wind, the default's knobs (sim/weather-mix.ts).
@@ -64,8 +76,8 @@ function modeSettings(mode: string): Partial<SandboxSettings> {
 
 /**
  * The settings a local match starts from: the defaults, under what the page remembers (`prefs`: ui/prefs.ts), under
- * its mode's own hour, moon and weather (a mode's night is not a preference), under the page's own (`own`: its
- * address's options, which win over everything).
+ * its mode's own rules, hour, moon and weather (a mode's night is not a preference, nor its finite ammunition), under
+ * the page's own (`own`: its address's options, which win over everything).
  */
 export function startingSettings(mode: string, prefs: Partial<SandboxSettings>, own: Partial<SandboxSettings> = {}): SandboxSettings {
   return { ...DEFAULT_SETTINGS, ...prefs, ...modeSettings(mode), ...own };

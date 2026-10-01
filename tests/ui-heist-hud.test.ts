@@ -12,9 +12,11 @@ import { areaLookOf } from "../src/client/looks/area-looks";
 import { LOOT_LOOKS, SAFE_LOOKS } from "../src/client/looks/heist/looks";
 import { heistFacts, heistHud, HEIST_STARS, objectiveLine, stopwatch } from "../src/client/looks/mode-hud-heist";
 import { MODE_HUDS, modeChoices } from "../src/client/looks/mode-huds";
+import { startingSettings } from "../src/client/match-settings";
 import { modelRow, MODELS } from "../src/client/looks/models";
 import { teamCss } from "../src/client/looks/team-looks";
 import { swingEase } from "../src/client/renderers/safe";
+import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { optionsFromQuery } from "../src/client/url-options";
 import { HEIST_SPOTS } from "../src/maps/heist-test";
 import { mapById } from "../src/maps";
@@ -201,12 +203,15 @@ describe("the page ?mode=heist opens", () => {
     expect(hud).toMatchObject({ id: "heist", bots: [0, 2], map: "test-heist" });
     expect(hud.menu).toBeUndefined();
     const opts = optionsFromQuery(new URLSearchParams("mode=heist"));
-    expect(opts.mode).toBe("heist");
-    expect(opts.settings).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false, godMode: false, botsAi: true });
+    expect(opts).toEqual({ mode: "heist", settings: { botsAi: true } });
+    // Its night and its one smoke are the mode's own (its `env`, its `rules`): what the settings start from, over
+    // what the page remembers — a remembered full moon, a remembered rain.
+    const starts = startingSettings("heist", { moonlight: 1, weather: "rain" }, opts.settings);
+    expect(starts).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false, weather: "rain", botsAi: true });
     // The page's own hour still wins.
-    expect(optionsFromQuery(new URLSearchParams("mode=heist&time=3")).settings).toMatchObject({ timeOfDay: 3, moonlight: 0.15 });
-    // Other modes are untouched.
-    expect(optionsFromQuery(new URLSearchParams("mode=tdm")).settings).toEqual({ botsAi: true });
+    expect(startingSettings("heist", {}, optionsFromQuery(new URLSearchParams("mode=heist&time=3")).settings)).toMatchObject({ timeOfDay: 3, moonlight: 0.15 });
+    // Other modes are untouched: the sandbox's magazines stay full.
+    expect(startingSettings("tdm", {}, {})).toMatchObject({ timeOfDay: DEFAULT_SETTINGS.timeOfDay, infiniteAmmo: DEFAULT_SETTINGS.infiniteAmmo });
   });
 
   test("a Game made from it: the thief and the guards at their posts, the night's rules, the HUD's first line", () => {
@@ -221,8 +226,10 @@ describe("the page ?mode=heist opens", () => {
     const [me, yard, hall] = sim.state.soldiers;
     expect([yard!.x, yard!.y]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y]);
     expect([hall!.x, hall!.y]).toEqual([HEIST_SPOTS.hallPost.x, HEIST_SPOTS.hallPost.y]);
+    expect(sim.state.env).toMatchObject({ hour: 1, moonlight: 0.15 });
     expect(sim.rules).toMatchObject({ dark: 1, infiniteAmmo: false, godMode: false, botFlashlights: true, spawnProtection: 0 });
     expect(sim.rules.gloom).toBeCloseTo(0.85, 9);
+    expect(game.settings).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false });
     for (let i = 0; i < 90; i++) game.advance(1 / 60, false);
     // The guards have no brain yet: they keep their posts, their lights on.
     expect([yard!.x, yard!.y, yard!.flashlight]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, true]);

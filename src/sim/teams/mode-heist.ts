@@ -7,10 +7,13 @@
  *
  * - **Sides** (the mode's, by team index): team 0 the thieves, team 1 the
  *   guards (HEIST_SIDE), hostile to each other.
- * - **Night**: its rules say how dark it is (`dark`, `gloom`: a sliver of
- *   moon — past 6 m only what is lit is seen, sim/dark-sight.ts) and that
- *   bots carry their flashlights on. One smoke is one smoke (no infinite
- *   ammo); nobody is protected at a spawn, nobody comes back.
+ * - **Night**: its environment (`env`, sim/environment.ts) is one in the
+ *   morning under a sliver of moon, and the dark rules follow the hour: past
+ *   6 m only what is lit is seen (`gloom`, sim/dark-sight.ts), and bots carry
+ *   their flashlights on. One smoke is one smoke (no infinite ammo); nobody
+ *   is protected at a spawn, nobody comes back.
+ * - **What a match of it opens with** (sim/recipe.ts): two guards against
+ *   the players' thieves, on its test map until its level comes.
  * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick and a
  *   smoke; a guard his taser, keys and cuffs.
  * - **Where they start**: the thieves at their team's spawn points; the
@@ -40,6 +43,9 @@ import { spawnInTurn, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
 import type { GameModeDef, ModeOptions } from "./modes";
 import { spawnGroupOf } from "./teams";
+
+/** The heist's night: one in the morning, a sliver of moon (the rules that follow: `dark` 1, `gloom` 0.85). */
+export const HEIST_NIGHT = { hour: 1, moonlight: 0.15 } as const;
 
 /** The heist's knobs: an alarm lasts a minute from the last clear sight; the guards have no brain yet. */
 export const HEIST_OPTIONS = { alarmTime: 60, guardsAi: 0 } as const;
@@ -101,8 +107,11 @@ export const HEIST: GameModeDef<HeistState> = {
   id: HEIST_MODE,
   name: "Heist",
   teams: HEIST_TEAMS,
-  rules: { dark: 1, gloom: 0.85, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 },
+  rules: { infiniteAmmo: false, spawnProtection: 0 },
   options: HEIST_OPTIONS,
+  env: HEIST_NIGHT,
+  bots: [0, 2],
+  map: "test-heist",
   setup: startHeist,
   loadout: (_ctx, s) => (s.team === HEIST_SIDE.Thieves ? HEIST_KITS.thieves : HEIST_KITS.guards),
   spawnAt: (ctx, s, _st, joining) => (s.team === HEIST_SIDE.Guards ? guardPost(ctx, s, joining) : spawnInTurn(ctx, s, joining)),
