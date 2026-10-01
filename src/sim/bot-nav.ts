@@ -17,7 +17,7 @@ import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
-import type { CircleObstacle } from "./collision";
+import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
 import { doorGrid } from "./bot-doors";
 import type { BotBrain, Soldier } from "./state";
@@ -208,8 +208,14 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
 /** A body could stand at (x, y): no solid tile, blocking prop or dummy overlapping it (touching is fine). */
 export function roomFor(map: GameMap, x: number, y: number): boolean {
   const r = SOLDIER_RADIUS - 0.02;
-  for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
-    for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+  const tx0 = Math.floor(x - r);
+  const tx1 = Math.floor(x + r);
+  const ty0 = Math.floor(y - r);
+  const ty1 = Math.floor(y + r);
+  // No body stands at a place that is none (a position that is no number: sim/collision.ts `tileRange`).
+  if (!tileRange(tx0, tx1, ty0, ty1)) return false;
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.min(tx + 1, Math.max(tx, x));
       const cy = Math.min(ty + 1, Math.max(ty, y));

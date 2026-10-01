@@ -18,7 +18,7 @@
  * theirs; each is a `vehicleCrash` event (the client's bang, sparks and dust).
  */
 import * as smath from "../../core/smath";
-import { resolveTiles } from "../collision";
+import { resolveTiles, tileRange } from "../collision";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { EMPLACEMENT, footprintOf } from "../seats/emplacement";
@@ -141,6 +141,8 @@ function solids(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     const tx1 = Math.floor(box.x + reach);
     const ty0 = Math.floor(box.y - reach);
     const ty1 = Math.floor(box.y + reach);
+    // A hull that is nowhere (its place no number) meets no solid: the loop over its tiles would never end.
+    if (!tileRange(tx0, tx1, ty0, ty1)) return;
     let best = SLOP;
     let bx = 0;
     let by = 0;
