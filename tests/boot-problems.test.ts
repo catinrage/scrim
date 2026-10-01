@@ -139,6 +139,8 @@ describe("the shot harness reads them off the page", () => {
       expect(process.exitCode).toBe(1);
     } finally {
       console.log = realLog;
+      // As it was: the harness's `fail` sets the process's exit code, which is this test run's here. (0 for "not
+      // set": Bun keeps a set exit code when it is assigned undefined.)
       process.exitCode = code ?? 0;
     }
   });

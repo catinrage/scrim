@@ -19,7 +19,9 @@ const realConsoleError = console.error;
 const quiet = (): void => void (console.error = () => {});
 
 afterEach(() => {
-  g.requestAnimationFrame = realRaf;
+  // As it was: gone again when it was not there (never left as `undefined` for the next file in the same process).
+  if (realRaf === undefined) delete g.requestAnimationFrame;
+  else g.requestAnimationFrame = realRaf;
   AudioDirector.prototype.dispose = realDispose;
   console.error = realConsoleError;
 });
@@ -109,8 +111,10 @@ describe("a lost context in the game", () => {
     raf.pump();
     renderer.failWith = new Error("shader exploded");
     raf.pump();
-    expect(fatal[0]).toContain("shader exploded");
-    expect(fatal[0]).toContain("render");
+    // The message, then its stack: this file is where the error was made. (Not a word a checkout's path may hold.)
+    const [first, ...stack] = fatal[0]!.split("\n");
+    expect(first).toBe("shader exploded");
+    expect(stack.join("\n")).toContain("context-lost.test.ts");
   });
 });
 

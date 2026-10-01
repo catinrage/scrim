@@ -183,10 +183,14 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
   };
 }
 
-/** Run `fn` with a `window` to read (the renderer reads its devicePixelRatio as it is made and as it draws a frame). */
+/**
+ * Run `fn` with a `window` to read (the renderer reads its devicePixelRatio as it is made and as it draws a frame),
+ * and put things back as they were: gone again when there was none (never left as `undefined` for the next file in
+ * the same process).
+ */
 export function withWindow<T>(fn: () => T): T {
   const g = globalThis as Record<string, unknown>;
-  const stub = !("window" in g);
+  const stub = g.window === undefined;
   if (stub) g.window = { devicePixelRatio: 1, addEventListener() {} };
   try {
     return fn();
