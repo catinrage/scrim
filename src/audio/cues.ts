@@ -23,6 +23,7 @@ import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
+import { warpCues, warpFailCues } from "./cues-jumps";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -508,6 +509,9 @@ const HANDLERS: Handlers = {
   // appended (Heist: the guards' brain, sim/guards/alert.ts) — a guard's alert changed: the HUD marks it ("?", "!");
   // his handset where he stands, and a low sting when it is the local player's to know (audio/cues-heist.ts).
   alert: alertCues,
+  // appended (jumps, sim/warp.ts) — as the item that made the jump sounds (audio/cues-jumps.ts).
+  warp: warpCues,
+  warpFail: warpFailCues,
 };
 
 /**
