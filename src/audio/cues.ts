@@ -99,6 +99,8 @@ export type CueName =
   | "vent"
   // appended (Phase 4: the taser — audio/synth-taser.ts): its cartridge's pop, the current's clacks
   | "taser"
+  // appended (team pings — audio/synth-ping.ts): a ping's chime at its spot, "too many pings" in the head
+  | "ping"
   // appended (Phase 5: the freeze grenade — audio/synth-frost.ts): its burst, ice creaking on a body, the thaw's shatter
   | "frost";
 
@@ -145,6 +147,8 @@ export interface CueInfo {
    * (twelve pellets on one body make one slap and one hit-marker tick).
    */
   readonly gap?: number;
+  /** Heard over walls, never muffled by them (appended, team pings: a signal placed in the world, not a sound in it). */
+  readonly open?: boolean;
 }
 
 const r = (half: number, max: number): Reach => ({ half, max });
@@ -228,6 +232,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   vent: { kind: "blast", reach: r(5, 40), dur: 6, reverb: 0.2 },
   // (Phase 4) The taser: its cartridge's pop, the current going in, a stunned body's clacks; heard close by.
   taser: { kind: "impact", reach: r(3.5, 32), dur: 0.8, reverb: 0.12 },
+  // (team pings) A ping's chime, at its spot: quieter far off, heard across the map, never muffled by walls.
+  ping: { kind: "ui", reach: r(30, 360), dur: 0.6, reverb: 0.05, gap: 0.05, open: true },
   // (Phase 5) The freeze grenade: its crack and hiss carry as a small blast's; ice creaking and breaking, heard nearer.
   frost: { kind: "blast", reach: r(7, 60), dur: 1.8, reverb: 0.3 },
 };
@@ -253,6 +259,8 @@ export interface CueWorld {
   muzzleOf?(soldierId: number): Point | null;
   /** The leg out of a portal `soldierId`'s last round is on (the portal gun, client/tracer.ts); none: from the muzzle. */
   legOf?(soldierId: number): RoundLeg | undefined;
+  /** The local player sees this ping (its side's: sim/pings.ts `pingSeenBy`); absent: every ping is heard. */
+  seesPing?(e: SimEventMap["ping"]): boolean;
 }
 
 /** Chance that a glancing hit whines off. */
@@ -520,6 +528,15 @@ const HANDLERS: Handlers = {
     if (e.damageType !== "bullet" && e.damageType !== "pellet") return;
     const local = e.soldierId === w.localId || e.attackerId === w.localId;
     out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.source, local, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
+  },
+  // (team pings, sim/pings.ts) A ping's chime at its spot, for its side only (the kind's: audio/synth-ping.ts); "too
+  // many pings" in the pinger's head.
+  ping(e, w, out) {
+    if (w.seesPing && !w.seesPing(e)) return;
+    out.push(cue("ping", e.x, e.y, { z: 1, variant: e.kind, local: e.soldierId === w.localId, source: e.soldierId }));
+  },
+  pingRefused(e, w, out) {
+    if (e.soldierId === w.localId) out.push(cue("ping", e.x, e.y, { positional: false, local: true, variant: "refused" }));
   },
   // (Phase 5) A burst of cold (the freeze grenade), as its look says: a crystalline crack and the vapour's hiss.
   burst(e, w, out) {

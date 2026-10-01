@@ -12,6 +12,11 @@
  * - its shadow, cast by the sun on the ground under it (it reads where it is from above), softer the higher it flies;
  * - its pilot's controller, in the pilot's hands.
  *
+ * In the air above every block and canopy it is drawn aloft (EntityDraw.aloft): last, over the walls, the roofs, the
+ * palms' crowns, the awnings and the particles under it, its rotors' blur and its lights too (the playtest: over a wall
+ * or a roof only its frame showed — the blur wrote the floor's depth, and the canopies were drawn after it); its
+ * shadow stays on the ground, under them.
+ *
  * Its own pilot sees it on the feed too (the playtest: the quad must show in flight — the feed's camera flies well above
  * it, a chase view). The fog of war: an enemy's airframe, lights and shadow only where the local eye sees it (an
  * enemy's drone overhead is seen from nearly anywhere in play), a friend's always; an enemy pilot's controller only
@@ -19,7 +24,8 @@
  */
 import { DRONES } from "../../sim/content";
 import { DRONE, flying, LEG } from "../../sim/drone/drone";
-import type { DroneEntity } from "../../sim/drone/types";
+import { CLEAR_HEIGHT } from "../../sim/drone/flight";
+import type { DroneEntity, DroneMode } from "../../sim/drone/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
@@ -119,10 +125,11 @@ export function droneRenderer(): EntityRenderer<DroneEntity> {
       // Its own pilot sees it on the feed as anyone does: the feed's camera is well above it.
       const own = e.seats[0] === ctx.localId && feedShows(e);
       if (own || seenOrFriendly(ctx, e, pose)) {
+        const aloft = droneAloft(e.mode, pose.z, out.overheadTop);
         drawShadow(ctx, out, cam, e, pose, look);
-        drawAirframe(out, cam, e, pose, d, look);
-        drawGrenades(out, cam, e, pose, d, look);
-        if (d.power > 0.05 || flying(e.mode)) drawLights(ctx, out, e, pose, d, look);
+        drawAirframe(out, cam, e, pose, d, look, aloft);
+        drawGrenades(out, cam, e, pose, d, look, aloft);
+        if (d.power > 0.05 || flying(e.mode)) drawLights(ctx, out, e, pose, d, look, aloft);
       }
       drawController(ctx, f, out, cam, e, look);
     },
@@ -137,6 +144,15 @@ export function droneRenderer(): EntityRenderer<DroneEntity> {
 }
 
 const clamp = (v: number, max: number): number => Math.max(-max, Math.min(max, v));
+
+/**
+ * Is a drone at height `z` aloft — in the air above everything under it: every block and pole top (CLEAR_HEIGHT) and
+ * every canopy drawn this frame (`overheadTop`, DrawLists: the world's systems draw them first)? Then the whole quad is
+ * drawn over them (EntityDraw.aloft); climbing past a palm's crown, or on the ground, it is drawn with the soldiers.
+ */
+export function droneAloft(mode: DroneMode, z: number, overheadTop: number): boolean {
+  return (flying(mode) || mode === "fall") && z > Math.max(CLEAR_HEIGHT, overheadTop);
+}
 
 /** Its pilot is drawn for the local player (itself, a friend; an enemy only where the eye sees it, eye to eye). */
 function pilotShown(ctx: ClientContext, s: Soldier): boolean {
@@ -157,7 +173,7 @@ function seenOrFriendly(ctx: ClientContext, e: DroneEntity, pose: Pose): boolean
 }
 
 /** The airframe where it is: its lean, its rotors (spinning or stopped), its strobe's blink. */
-function drawAirframe(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook): void {
+function drawAirframe(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   const spinning = d.power > 0.04;
   place.x = pose.x;
   place.y = pose.y;
@@ -176,11 +192,12 @@ function drawAirframe(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pos
   place.floor = pose.z;
   // Down on the ground its skids leave a contact shadow; in the air the sun's shadow is its own draw.
   place.shadow = pose.z < LEG + 0.3 ? 0.35 : 0;
+  place.aloft = aloft;
   drawModel(out, cam, modelRow(spinning ? look.model : look.still), place, DRONE_ORDER.body);
 }
 
 /** Its grenades in the clamp's two jaws, as many as it still carries up to two (left first), turned and tipped with it. */
-function drawGrenades(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook): void {
+function drawGrenades(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   if (e.bombs <= 0 || e.mode === "wreck") return;
   const row = modelRow(look.grenade);
   const c = Math.cos(pose.angle);
@@ -205,12 +222,13 @@ function drawGrenades(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pos
     place.baseY = pose.y;
     place.floor = pose.z;
     place.shadow = 0;
+    place.aloft = aloft;
     drawModel(out, cam, row, place, DRONE_ORDER.grenade);
   }
 }
 
 /** Its nav lights (red left, green right) and the strobe's blink: halos, strongest at night. */
-function drawLights(ctx: ClientContext, out: DrawLists, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook): void {
+function drawLights(ctx: ClientContext, out: DrawLists, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   const night = darkness(ctx.settings.timeOfDay);
   // By day a small LED barely shows against the sun; at night it is what shows of it.
   const strength = (0.06 + 0.94 * night * night) * Math.min(1, d.power * 1.5 + (flying(e.mode) ? 0.3 : 0));
@@ -221,16 +239,16 @@ function drawLights(ctx: ClientContext, out: DrawLists, e: DroneEntity, pose: Po
   for (const [mx, my] of MOTORS) {
     const lx = mx * NAV.front * sc;
     const ly = my * NAV.front * sc;
-    glow(out, pose.x + c * lx - s * ly, pose.y + s * lx + c * ly, pose.z + NAV.z * sc + 0.06, my < 0 ? RED : GREEN, r, strength * 0.75, 2.2);
+    glow(out, pose.x + c * lx - s * ly, pose.y + s * lx + c * ly, pose.z + NAV.z * sc + 0.06, my < 0 ? RED : GREEN, r, strength * 0.75, 2.2, aloft);
   }
   if (flying(e.mode) && d.t % look.lights.every < look.lights.lit) {
     const lx = NAV.strobe.x * sc;
-    glow(out, pose.x + c * lx, pose.y + s * lx, pose.z + NAV.strobe.z * sc + 0.06, WHITE, r * 2.2, strength * 1.3, 2.5);
+    glow(out, pose.x + c * lx, pose.y + s * lx, pose.z + NAV.strobe.z * sc + 0.06, WHITE, r * 2.2, strength * 1.3, 2.5, aloft);
   }
 }
 
-/** A light's halo (the drone shader's glow mode), additive. */
-function glow(out: DrawLists, x: number, y: number, z: number, col: readonly [number, number, number], r: number, strength: number, core: number): void {
+/** A light's halo (the drone shader's glow mode), additive (aloft: drawn last, with the airframe). */
+function glow(out: DrawLists, x: number, y: number, z: number, col: readonly [number, number, number], r: number, strength: number, core: number, aloft: boolean): void {
   P0[0] = x;
   P0[1] = y;
   P0[2] = z;
@@ -243,7 +261,7 @@ function glow(out: DrawLists, x: number, y: number, z: number, col: readonly [nu
   P2[1] = col[1];
   P2[2] = col[2];
   P2[3] = core;
-  out.entities.add("drone", x, y, z, 0, r, r, DRONE_ORDER.glow, P0, P1, P2, undefined, undefined, true);
+  out.entities.add("drone", x, y, z, 0, r, r, DRONE_ORDER.glow, P0, P1, P2, undefined, undefined, true).aloft = aloft;
 }
 
 /** Its shadow cast by the sun on the ground under it (none at night, none when it lies there: its skids'). */
@@ -295,5 +313,6 @@ function drawController(ctx: ClientContext, _f: FrameInfo, out: DrawLists, cam: 
   place.baseY = s.y;
   place.floor = 0;
   place.shadow = 0;
+  place.aloft = false;
   drawModel(out, cam, modelRow(look.controller), place, DRONE_ORDER.controller);
 }

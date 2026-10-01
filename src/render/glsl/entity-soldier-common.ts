@@ -54,6 +54,8 @@ vec2 gScale = vec2(1.0);
 float gVeilFloor = 0.0;
 /** How far down the body is (0 standing .. 1 crouched: uP[2].w, the crouch round); set before any part is drawn. */
 float gCrouch = 0.0;
+/** The height (m) its fringe and outline write their depth at (bodyOutAt): the floor; a model aloft's own (modelLight). */
+float gFringeZ = 0.0;
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
@@ -264,8 +266,8 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
   float ea = e > 0.0 ? e * alpha * mistTransmit(vec3(base, fogZ * 0.5)) : 0.0;
   outColor = vec4(col * a + EDGE_COL * ea, a + ea);
   // Depth (written by soldiers, dummies and dropped weapons: EntityDraw.depth): the body where it is
-  // mostly opaque, the floor on its fringe and edge, so what lies below shows through them.
-  gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : 0.0);
+  // mostly opaque, the floor on its fringe and edge (gFringeZ), so what lies below shows through them.
+  gl_FragDepth = depthOf(s.a >= 0.5 ? max(s.h, 0.0) * gScale.y : gFringeZ);
   if (SMOKE_COUNT > 0) veilBody(rayAt(max(s.h, 0.0)) * vec3(gScale.x, gScale.x, gScale.y), s.a);
 }
 

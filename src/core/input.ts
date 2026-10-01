@@ -52,7 +52,11 @@ export type Action =
   | "mask"
   | "nightVision"
   // appended (Phase 8: the vehicles): the driver's horn
-  | "horn";
+  | "horn"
+  // appended (team pings, client/pinging.ts): a ping where the pointer is (the middle button, Alt + left click, the
+  // d-pad's left; held, the ping wheel), and the ping wheel at once (Z, held)
+  | "ping"
+  | "pingWheel";
 
 /** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
 export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
@@ -94,10 +98,14 @@ export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
   KeyN: ["nightVision"],
   // The driver's horn (Phase 8). Space, the respawn key, is its handbrake.
   KeyH: ["horn"],
+  // The ping wheel (team pings): held, it opens at the pointer; let go over a ping to send it.
+  KeyZ: ["pingWheel"],
 };
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */
-const PREVENT_DEFAULT = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F1", "Backquote"]);
+const PREVENT_DEFAULT = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F1", "Backquote", "AltLeft", "AltRight"]);
+/** Alt (Alt + left click pings): its key-up must not move the focus to the browser's menu either. */
+const ALT_KEYS = new Set(["AltLeft", "AltRight"]);
 
 /** Gamepad buttons (standard mapping) → actions. */
 export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
@@ -123,6 +131,7 @@ export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
   [15, "menuRight"],
   [11, "crouch"], // R3: click the aiming stick
   [15, "gadget"], // d-pad right (it moves a slider in a menu, as up and down do both)
+  [14, "ping"], // d-pad left: a ping where the aim is (it moves a slider in a menu)
 ];
 
 const STICK_DEADZONE = 0.2;
@@ -151,8 +160,11 @@ export class Input implements InputSource {
   private readonly pressedSet = new Set<Action>();
   private readonly releasedSet = new Set<Action>();
   private readonly keysDown = new Set<string>();
-  /** Actions held by mouse buttons (fire, alt). */
+  /** Actions held by mouse buttons (fire, alt, ping). */
   private readonly mouseHeld = new Set<Action>();
+  /** The left button is down, and went down with Alt held: a ping, not a shot, until it comes up (team pings). */
+  private leftDown = false;
+  private leftPings = false;
   private padPrev = new Set<Action>();
 
   mouseX = 0;
@@ -176,6 +188,10 @@ export class Input implements InputSource {
     window.addEventListener("pointerup", this.onPointerUp);
     target.addEventListener("pointerleave", () => (this.mouseInside = false));
     target.addEventListener("contextmenu", (e) => e.preventDefault());
+    // The middle button pings: never the browser's autoscroll.
+    target.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
     target.addEventListener("wheel", this.onWheel, { passive: false });
   }
 
@@ -273,6 +289,7 @@ export class Input implements InputSource {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
+    if (ALT_KEYS.has(e.code)) e.preventDefault();
     this.keysDown.delete(e.code);
     for (const action of KEY_BINDINGS[e.code] ?? []) if (!this.keysHeldFor(action)) this.release(action);
   };
@@ -281,6 +298,7 @@ export class Input implements InputSource {
     for (const action of [...this.down]) this.release(action);
     this.keysDown.clear();
     this.mouseHeld.clear();
+    this.leftDown = false;
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -290,7 +308,7 @@ export class Input implements InputSource {
     this.mouseInside = true;
     this.mouseMoved = true;
     // A second button pressed or released while another is held arrives only as a pointermove.
-    this.syncMouseButtons(e.buttons);
+    this.syncMouseButtons(e.buttons, e.altKey);
   };
 
   private onPointerDown = (e: PointerEvent): void => {
@@ -298,18 +316,23 @@ export class Input implements InputSource {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
-    this.syncMouseButtons(e.buttons);
+    this.syncMouseButtons(e.buttons, e.altKey);
   };
 
   /**
-   * Mouse buttons from the `buttons` bitmask (1 left, 2 right). Pointer events
+   * Mouse buttons from the `buttons` bitmask (1 left, 2 right, 4 middle). Pointer events
    * fire pointerdown / pointerup only for the first button down and the last
    * one up; chorded presses (hold right to scope, click left to fire) arrive
-   * as pointermoves, so the mask is the only reliable source.
+   * as pointermoves, so the mask is the only reliable source. The middle button
+   * pings, and so does the left one when it goes down with Alt held (Dota 2's).
    */
-  private syncMouseButtons(buttons: number): void {
-    this.setMouseAction("fire", (buttons & 1) !== 0);
+  private syncMouseButtons(buttons: number, alt = false): void {
+    const left = (buttons & 1) !== 0;
+    if (left && !this.leftDown) this.leftPings = alt;
+    this.leftDown = left;
+    this.setMouseAction("fire", left && !this.leftPings);
     this.setMouseAction("alt", (buttons & 2) !== 0);
+    this.setMouseAction("ping", (buttons & 4) !== 0 || (left && this.leftPings));
   }
 
   private setMouseAction(action: Action, down: boolean): void {

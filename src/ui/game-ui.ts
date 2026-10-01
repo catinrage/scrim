@@ -46,6 +46,7 @@ import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
+import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -414,6 +415,8 @@ export class GameUi {
       sight: eyeSight(ctx.sim.rules),
       eyeZ: ctx.visibility.eyeZ,
       glare,
+      // The team's pings (client/systems/pings.ts): the world markers' list.
+      marks: shownPings(),
     });
   }
 

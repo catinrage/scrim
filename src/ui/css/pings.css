@@ -1,0 +1,380 @@
+/* ------------------------------------------------------------------ pings */
+/* Team pings (ui/ping-marks.ts, ui/ping-wheel.ts): a ring pulsing on the ground at the spot, the ping's icon, label and
+   distance over it in its colour (--ping); off the screen, held at its edge with an arrow; the wheel; "Too many pings".
+   The ring pulses every 1.1 s, as the radar's does (ui/radar-pings.ts). */
+
+.pingmarks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pingmark {
+  --ping: #fff1dc;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The ground ring: a 100 px box round the spot, scaled to the floor (a metre's px: ui/ping-marks.ts). */
+.pingmark-ground {
+  position: absolute;
+  left: -50px;
+  top: -50px;
+  width: 100px;
+  height: 100px;
+}
+
+.pingmark-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--ping);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--ping) 65%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--ping) 40%, transparent);
+  opacity: 0;
+  animation: pingmark-ring 1.1s var(--ease-out) infinite;
+}
+
+.pingmark-ring--late {
+  animation-delay: 0.32s;
+  border-width: 1.5px;
+}
+
+@keyframes pingmark-ring {
+  0% {
+    transform: scale(0.18);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.pingmark-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--ping);
+  box-shadow:
+    0 0 0 2px rgba(12, 7, 2, 0.7),
+    0 0 12px var(--ping);
+}
+
+/* Over the spot: the icon in a dark round badge ringed in the ping's colour, the label and the distance beside it. */
+.pingmark-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  translate: -1.05rem calc(-100% - 1.35rem);
+  white-space: nowrap;
+  animation: pingmark-in 0.45s var(--ease-out) both;
+}
+
+/* Riding a soldier or a thing: higher, clear of the body and its name tag. */
+.pingmark.is-rides .pingmark-tag {
+  translate: -1.05rem calc(-100% - 3.3rem);
+}
+
+@keyframes pingmark-in {
+  from {
+    transform: translateY(-0.7rem) scale(1.35);
+    opacity: 0;
+  }
+}
+
+.pingmark-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: rgba(14, 9, 4, 0.82);
+  border: 1.5px solid var(--ping);
+  color: var(--ping);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--ping) 45%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.pingmark-svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ping) 60%, transparent));
+}
+
+/* "Item here": the item's own icon (a side view, 64 × 20) in a wider badge. */
+.pingmark.is-item .pingmark-icon {
+  width: 3.4rem;
+  border-radius: 1.05rem;
+}
+
+.pingmark-glyph {
+  width: 2.7rem;
+  height: auto;
+}
+
+.pingmark-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0.18rem 0.55rem 0.2rem 0.5rem;
+  border-radius: 3px;
+  background: rgba(14, 9, 4, 0.62);
+  border-left: 2px solid var(--ping);
+}
+
+.pingmark-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ping);
+  text-shadow: var(--legible);
+}
+
+.pingmark-dist {
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-soft);
+  text-shadow: var(--legible);
+}
+
+/* The local player's own ping: a little quieter than an ally's (the call came from you). */
+.pingmark.is-mine .pingmark-text {
+  background: rgba(14, 9, 4, 0.48);
+}
+
+/* Off the screen: held at its edge, no ring, the badge centred, an arrow pointing the way to the spot. */
+.pingmark-arrow {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.pingmark-arrow::before {
+  content: "";
+  position: absolute;
+  left: 1.45rem;
+  top: -0.42rem;
+  border-left: 0.62rem solid var(--ping);
+  border-top: 0.42rem solid transparent;
+  border-bottom: 0.42rem solid transparent;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ping) 70%, transparent)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+.pingmark.is-off .pingmark-ground {
+  display: none;
+}
+
+.pingmark.is-off .pingmark-arrow {
+  display: block;
+}
+
+.pingmark.is-off .pingmark-tag {
+  translate: -1.05rem -50%;
+}
+
+.pingmark.is-off .pingmark-label {
+  display: none;
+}
+
+/* ------------------------------------------------------------- the wheel */
+
+.pingwheel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 7;
+}
+
+.pingwheel-disc {
+  position: absolute;
+  left: -7.6rem;
+  top: -7.6rem;
+  width: 15.2rem;
+  height: 15.2rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14, 9, 4, 0.2) 0%, rgba(14, 9, 4, 0.55) 52%, rgba(14, 9, 4, 0.72) 70%, rgba(14, 9, 4, 0) 71%);
+  border: 1px solid var(--line);
+  box-shadow: 0 0 0 1px rgba(14, 9, 4, 0.25), 0 10px 40px rgba(0, 0, 0, 0.35);
+  animation: pingwheel-in 0.16s var(--ease-out) both;
+}
+
+@keyframes pingwheel-in {
+  from {
+    transform: scale(0.82);
+    opacity: 0;
+  }
+}
+
+/* From the middle toward the option under the pointer. */
+.pingwheel-pointer {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 3.3rem;
+  height: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, var(--ping, var(--amber)));
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+
+.pingwheel-pointer.is-on {
+  opacity: 0.9;
+}
+
+.pingwheel-opt,
+.pingwheel-hub {
+  --ox: 0rem;
+  --oy: 0rem;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  translate: calc(-50% + var(--ox)) calc(-50% + var(--oy));
+  color: var(--ping);
+  transition:
+    scale var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) linear;
+}
+
+.pingwheel-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: rgba(14, 9, 4, 0.86);
+  border: 1.5px solid color-mix(in srgb, var(--ping) 55%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.pingwheel-svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.pingwheel-label {
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  background: rgba(14, 9, 4, 0.7);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-soft);
+  text-shadow: var(--legible);
+}
+
+.pingwheel-hub .pingwheel-icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+.pingwheel-hub .pingwheel-svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.pingwheel-hub .pingwheel-label {
+  opacity: 0;
+}
+
+.pingwheel-opt.is-on,
+.pingwheel-hub.is-on {
+  scale: 1.16;
+}
+
+.pingwheel-opt.is-on .pingwheel-icon,
+.pingwheel-hub.is-on .pingwheel-icon {
+  border-color: var(--ping);
+  background: color-mix(in srgb, var(--ping) 22%, rgba(14, 9, 4, 0.9));
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--ping) 55%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.pingwheel-opt.is-on .pingwheel-label,
+.pingwheel-hub.is-on .pingwheel-label {
+  opacity: 1;
+  color: var(--ping);
+}
+
+/* ------------------------------------------------------ too many pings */
+
+.ping-toast {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  translate: -50% 0;
+  padding: 0.3rem 0.9rem 0.28rem;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: rgba(14, 9, 4, 0.7);
+  font-size: 0.7rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  text-shadow: var(--legible);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ping-toast.is-on {
+  animation: ping-toast 1.4s var(--ease-out) both;
+}
+
+@keyframes ping-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+  12%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pingmark-ring {
+    animation: none;
+    opacity: 0.75;
+    transform: scale(0.72);
+  }
+
+  .pingmark-ring--late {
+    display: none;
+  }
+
+  .pingmark-tag,
+  .pingwheel-disc {
+    animation: none;
+  }
+}

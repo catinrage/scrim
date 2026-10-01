@@ -313,6 +313,12 @@ export interface EntityDraw {
    * drawWorld), so a tracer, a muzzle flash or blood mist under it is covered by it as a soldier is.
    */
   overhead?: boolean;
+  /**
+   * Aloft: above everything under it (a drone in the air, over every block, roof and canopy). Drawn last — after the
+   * overhead layer and every particle, before the weather (render/renderer.ts drawWorld), blended as it is (additive
+   * or not) — and depth-tested at its own height (a model's fringe too: ModelPlace.aloft), so nothing under it covers it.
+   */
+  aloft?: boolean;
   /** The sim entity it draws, where a view may leave it out (FrameView.hide: a portal's window, the portal it looks out of). */
   entityId?: number;
 }

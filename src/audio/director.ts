@@ -43,6 +43,7 @@ import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
 import { RoundLegs, type RoundLeg } from "../client/tracer";
+import { pingSeenBy } from "../sim/pings";
 import { links } from "../sim/portals/transit";
 import { DroneLoops, droneSounds } from "./drone-loops";
 import { VehicleLoops, type VehicleSound } from "./vehicle-loops";
@@ -221,6 +222,13 @@ export class AudioDirector implements CueWorld {
     return this.legs.of(id);
   }
 
+  /** The local player sees this ping: it is theirs, or their side's (sim/pings.ts `pingSeenBy`). */
+  seesPing(e: SimEventMap["ping"]): boolean {
+    const st = this.game?.sim.state;
+    const me = st ? this.game!.sim.soldier(this.localId) : undefined;
+    return !!st && !!me && pingSeenBy(st, me, { by: e.soldierId, team: e.team });
+  }
+
   // -------------------------------------------------------------------- events
   private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
     this.events++;
@@ -272,7 +280,8 @@ export class AudioDirector implements CueWorld {
     if (!cue.positional) placeDirect(p, delay, cue.pan);
     else {
       // Heard through a portal (the portal gun): from behind the near end's face, when that way is open and shorter.
-      const blocked = this.blocked(cue);
+      // A signal placed in the world (a ping) is never muffled by walls.
+      const blocked = !CUE_INFO[cue.name].open && this.blocked(cue);
       const through = this.throughPortal(cue, blocked);
       const x = through ? through.x : cue.x;
       const y = through ? through.y : cue.y;

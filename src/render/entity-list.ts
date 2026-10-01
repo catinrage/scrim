@@ -26,13 +26,14 @@ export function entityOnScreen(e: EntityDraw, cam: CameraView, halfW: number, ha
 /**
  * The renderer's entity groups, each drawn in its own place (render/renderer.ts drawWorld): alpha-blended ones
  * before the particles, additive ones with the glow particles, overhead ones (canopies, the roof layer: the
- * overhead round) after the particles under them.
+ * overhead round) after the particles under them, aloft ones (a drone in the air) last, over all of them.
  */
-export const ENTITY_GROUP = { alpha: 0, additive: 1, overhead: 2 } as const;
+export const ENTITY_GROUP = { alpha: 0, additive: 1, overhead: 2, aloft: 3 } as const;
 export type EntityGroup = (typeof ENTITY_GROUP)[keyof typeof ENTITY_GROUP];
 
-/** Which group an entity is drawn in (additive wins: an overhead flag only moves an alpha-blended one). */
-export const entityGroup = (e: EntityDraw): EntityGroup => (e.additive ? ENTITY_GROUP.additive : e.overhead ? ENTITY_GROUP.overhead : ENTITY_GROUP.alpha);
+/** Which group an entity is drawn in: aloft wins (additive or not), then additive (an overhead flag only moves an alpha-blended one). */
+export const entityGroup = (e: EntityDraw): EntityGroup =>
+  e.aloft ? ENTITY_GROUP.aloft : e.additive ? ENTITY_GROUP.additive : e.overhead ? ENTITY_GROUP.overhead : ENTITY_GROUP.alpha;
 
 /**
  * Fill `out` with the entities of one group that are on screen, stably

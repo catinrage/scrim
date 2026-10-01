@@ -77,6 +77,7 @@ export class EntityList {
     d.additive = additive;
     d.depth = false;
     d.overhead = false;
+    d.aloft = false;
     d.entityId = undefined;
     d.params.fill(0);
     d.params.set(p0, 0);

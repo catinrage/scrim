@@ -8,6 +8,8 @@
  */
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
+import type { BotOrder } from "./bot-orders";
+import type { TeamPing } from "./ping-types";
 import type { Flood } from "./areas/flood";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
@@ -123,6 +125,9 @@ export interface BotBrain {
   /** At the wheel: seconds it has pressed on without getting anywhere, and seconds left of backing off. */
   driveStuck: number;
   driveBack: number;
+  // appended (team pings: bots answer a player's, sim/bot-orders.ts)
+  /** The ping it is answering — going there, checking it, holding it — or null. */
+  order: BotOrder | null;
   // appended (the freeze grenade: bots lob it at a group or a foe holding its spot, sim/bot-lobs.ts)
   /** The foe it watches hold a spot (-1: none), the spot (m), and how long it has held it in its sight (s). */
   campId: number;
@@ -178,6 +183,7 @@ export function createBotBrain(): BotBrain {
     rideCooldown: 0,
     driveStuck: 0,
     driveBack: 0,
+    order: null,
     campId: -1,
     campX: 0,
     campY: 0,
@@ -391,6 +397,10 @@ export interface Soldier {
    * ends at once when it fires, throws or uses an item. While it lasts no blow hurts it and bots hold their fire.
    */
   spawnGuard: number;
+
+  // ---------------------------------------------------------------- appended (team pings, sim/pings.ts)
+  /** When it pinged lately (sim time, s; the last PING.memory s): too many within PING.window and the next is refused. */
+  pinged: number[];
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -604,6 +614,11 @@ export interface SimState {
    * its `setup` when the sim is made and again on a reset.
    */
   mode: ModeInPlay;
+  // appended (team pings, sim/pings.ts)
+  /** The pings up, in the order they were placed: each side's marks on the map (sim/pings.ts `pingSeenBy`: who sees one). */
+  pings: TeamPing[];
+  /** The next ping's id (pings count on their own: they never shift soldiers' and entities' ids). */
+  nextPingId: number;
 }
 
 /** A team in play (sim/teams/teams.ts). Every field is always present. */
@@ -665,6 +680,8 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     teams: teams.teams.map((t) => ({ def: t.def, spawns: t.spawns, score: t.score })),
     relations: checkRelations(teams.teams.length, teams.relations),
     mode: { id: mode, state: {} },
+    pings: [],
+    nextPingId: 1,
   };
 }
 
@@ -760,6 +777,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     lift: 0,
     hidden: false,
     spawnGuard: 0,
+    pinged: [],
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

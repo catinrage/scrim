@@ -78,10 +78,11 @@ The web version still works as before (`bun run dev`, any browser), with Chrome'
 | `Space` | Respawn now (after death) |
 | `Tab` | Scoreboard (kills · assists · deaths) |
 | `M` | Radar zoom: near, far, the whole map |
+| Middle click or `Alt` + left click; held, or `Z` held | **Ping** for your team (Dota 2's): a click pings where the pointer is — on an enemy you can see it is "Enemy spotted" and follows them (then holds 2 s where they were last seen), on a weapon or a vehicle "Item here" with its icon. Held (or `Z` held) the **ping wheel** opens: let go over Enemy here (red), Go here (blue), Defend here (green), Need help (yellow) or Danger (orange), in the middle for the plain ping. You and your allies see it ~5 s in the world (over the fog of war; off the screen, at its edge with an arrow) and on the radar, and hear it at its spot. Bot teammates answer: they go there, check it, hold it, come to help — and ping enemies they spot for you. At most 3 pings in 4 s ("too many pings") |
 | `F1` or `` ` `` | Sandbox panel: time of day and **moonlight** (0 %: a truly dark night — only lamps, lights, fires and flashes show the world, and past a few metres only a lit soldier is seen, by bots too), weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, **no reloads**, armour, the game mode (Sandbox, Team Deathmatch, Deathmatch: another reopens the yard in it), bots (add/remove, AI, hold fire, **take control**: click any soldier, enemy or ally, or pick one from the list — the body you leave is a bot until "Back to Player"), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
 | `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
 
-A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches.
+A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches, the d-pad's left pings where you aim.
 
 ## How it plays
 

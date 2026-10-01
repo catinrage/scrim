@@ -8,8 +8,9 @@
  * but not the floor in a low wall's shadow — the fog of war's own rule,
  * client/sight.ts), teammates, enemies while the team sees them and a fading
  * mark where each was last seen (ui/radar-contacts.ts: sim/team-sight.ts and
- * the local eye), sound pings, and a slow Sonic Sense sweep. A flashbang's
- * whiteout washes it out with the world (ui/radar-glare.ts).
+ * the local eye), sound pings, the team's pings (ui/radar-pings.ts), and a
+ * slow Sonic Sense sweep. A flashbang's whiteout washes it out with the world
+ * (ui/radar-glare.ts).
  *
  * Zoom (M cycles it, for the big maps): near — the map's own range
  * (`MapDef.radarRange`, else RADAR_RANGE) —, far (RADAR_FAR × that), and the
@@ -27,6 +28,8 @@ import type { RadarBlip, RadarGhost } from "./radar-contacts";
 import { RadarGlare } from "./radar-glare";
 import { drawPlan, PLAN_PX } from "./radar-map";
 import type { Ping } from "./ui-events";
+import type { PingMark } from "./ping-model";
+import { drawRadarPings } from "./radar-pings";
 
 export type { RadarBlip, RadarGhost } from "./radar-contacts";
 
@@ -91,6 +94,8 @@ export interface RadarFrame {
   eyeZ?: number;
   /** The local player's flash whiteout, 0..1 (`blindness`): the radar washes out with it (ui/radar-glare.ts). */
   glare?: number;
+  /** The team's pings (appended, team pings: ui/ping-model.ts), drawn over everything (ui/radar-pings.ts). */
+  marks?: readonly PingMark[];
 }
 
 export class Radar {
@@ -179,6 +184,7 @@ export class Radar {
     for (const gh of f.ghosts ?? []) this.drawGhost(g, gh, scale);
     for (const b of f.friends) this.drawBlip(g, b, scale, false);
     for (const b of f.enemies) this.drawBlip(g, b, scale, true);
+    drawRadarPings(g, f.marks ?? [], view, half, scale, n / 168);
     g.restore();
     this.drawBezel(g, half);
     this.drawSelf(g, half + (f.x - view.x) * scale, half + (f.y - view.y) * scale, f.aim);
