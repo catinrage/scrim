@@ -30,6 +30,7 @@ import type { Motion, Strike } from "./motions";
 import type { ProjectileEntity } from "./projectile";
 import type { ProjectileDef } from "./types";
 import { gateFor } from "../portals/transit";
+import { groundGrip } from "../areas/ground";
 
 /** How far back along its flight a dud is set before the bounce motion takes it (m), just short of the surface. */
 const DUD_BACK = 1e-6;
@@ -127,7 +128,7 @@ function becomeDud(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): vo
   if (stop.left <= 0) return;
   const body = bounceOf(def);
   contacts.length = 0;
-  stepGrenadeBody(ctx.map, p, body, stop.left, contacts);
+  stepGrenadeBody(ctx.map, p, body, stop.left, contacts, undefined, null, groundGrip(ctx));
   for (const c of contacts) {
     if (!isAudible(c, body.bounce)) continue;
     p.bounces++;

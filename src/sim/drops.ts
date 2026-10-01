@@ -31,6 +31,7 @@ import type { Soldier } from "./state";
 import type { GameMap } from "./game-map";
 import { justDropped, pickUp, PICKUP_MAX_Z } from "./pickup";
 import { TICK_DT } from "./types";
+import { gripAt } from "./areas/ground";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 
 /** Reach of E from the soldier's centre to the weapon (m): sim/pickup.ts, and the ui's pickup hint. */
@@ -184,7 +185,7 @@ function stepPickup(ctx: SimContext, d: PickupEntity): void {
   if (d.rack >= 0) return;
   d.age += TICK_DT;
   if (d.age >= DROP_LIFETIME) ctx.world.remove(d, "expired");
-  else moveDrop(ctx.map, d, TICK_DT);
+  else moveDrop(ctx.map, d, TICK_DT, d.z > 0 ? 1 : gripAt(ctx, d.x, d.y));
 }
 
 /** An empty rack refills after RACK_RESPAWN. */
@@ -194,7 +195,8 @@ function stepRack(ctx: SimContext, rack: RackEntity): void {
   if (rack.timer <= 0) fillRack(ctx, rack);
 }
 
-function moveDrop(map: GameMap, d: PickupEntity, dt: number): void {
+/** One tick of a loose weapon; `grip`: the share of the floor's friction the ground under it gives (sim/areas/ground.ts: it slides on over ice). */
+function moveDrop(map: GameMap, d: PickupEntity, dt: number, grip: number): void {
   if (d.z > 0 || d.vz !== 0) {
     d.vz -= GRAVITY * dt;
     d.z += d.vz * dt;
@@ -211,7 +213,7 @@ function moveDrop(map: GameMap, d: PickupEntity, dt: number): void {
     }
   } else {
     const speed = smath.hypot(d.vx, d.vy);
-    const next = Math.max(0, speed - SLIDE_FRICTION * dt);
+    const next = Math.max(0, speed - SLIDE_FRICTION * grip * dt);
     if (next === 0) {
       d.vx = 0;
       d.vy = 0;
