@@ -9,13 +9,14 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { BUTTON } from "../src/sim/command";
 import { DRONES } from "../src/sim/content";
+import { bringDown, LEG } from "../src/sim/drone/drone";
 import { dropArc } from "../src/sim/drone/drop";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
 import { sweepHit, sweepWorld } from "../src/sim/projectiles/sweep";
 import { groundUnder, NO_ROOF, overRoof, roofAt, ROOF_SURFACE } from "../src/sim/roofs";
-import { ARCADE, droneSim, fly, flyFor, launchKit, pilotAt } from "./drone-fixtures";
+import { ARCADE, droneSim, fly, flyFor, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
 import { addAt, of, runTicks } from "./sim-fixtures";
 import { body, fly as flyBody, PHYS_MAP } from "./sim-yards";
 
@@ -202,5 +203,30 @@ describe("a drone's bomb over a roof (A2)", () => {
     expect(boom!.z).toBeLessThan(ROOF + 0.05);
     expect(e.mode).toBe("fly");
     expect(e.hp).toBe(QUAD.hp);
+  });
+});
+
+describe("a downed drone over a roof (A12)", () => {
+  test("from whatever height it falls, it breaks on the arcade's roof and lies there: never through it", () => {
+    for (let h = QUAD.minAlt; h <= QUAD.maxAlt; h += 0.37) {
+      const { sim, e } = hoverAt(MID.x, MID.y);
+      e.z = h;
+      bringDown(sim, e, "down");
+      expect(e.mode).toBe("fall");
+      const log = runTicks(sim, 64 * 4);
+      expect([h, e.mode, e.z]).toEqual([h, "wreck", ROOF + LEG * 0.5]);
+      expect(of(log, "drone").filter((d) => d.what === "crash")).toHaveLength(1);
+    }
+  });
+
+  test("beside the roof it falls to the floor; over a wall, onto the wall's top", () => {
+    const open = hoverAt(ARCADE.x0 - 2.5, MID.y);
+    bringDown(open.sim, open.e, "down");
+    runTicks(open.sim, 64 * 4);
+    expect([open.e.mode, open.e.z]).toEqual(["wreck", LEG * 0.5]);
+    const wall = hoverAt(WALL_X + 1.5, MID.y);
+    bringDown(wall.sim, wall.e, "down");
+    runTicks(wall.sim, 64 * 4);
+    expect([wall.e.mode, wall.e.z]).toEqual(["wreck", wall.sim.map.heightAt(WALL_X + 1, Math.floor(MID.y)) + LEG * 0.5]);
   });
 });
