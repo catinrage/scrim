@@ -13,7 +13,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
-import { addAt, cmd, runTicks } from "./sim-fixtures";
+import { addAt, cmd, runTicks, setRules } from "./sim-fixtures";
 
 /** An open yard (x 1–24, y 1–9), two waypoints on its middle row either side. */
 const YARD = parseMap({
@@ -100,7 +100,7 @@ describe("bots keep out of gas", () => {
     expect(hazardAt(sim, bare, bare.x, bare.y)?.id).toBe(cloud.id);
     expect(hazardAt(sim, masked, masked.x, masked.y)).toBeNull();
     // The bots think again: the bare one leaves, the masked one stays unhurt (its mask stays on while it is in gas).
-    sim.dispatch({ type: "setRules", rules: { botsAi: true } });
+    setRules(sim, { botsAi: true });
     runTicks(sim, ticks(2.5));
     const a = sim.world.all(AREA).find((x) => x.id === cloud.id)!;
     expect(Math.hypot(bare.x - a.x, bare.y - a.y)).toBeGreaterThan(a.radius - 0.5);

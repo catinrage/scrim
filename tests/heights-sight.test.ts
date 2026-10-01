@@ -33,6 +33,7 @@ import { AIM_HEIGHT, EYE_HEIGHT } from "../src/sim/types";
 import { UiEvents } from "../src/ui/ui-events";
 import { harness, kinds } from "./effects-fixtures";
 import { addCloud, clouds } from "./world-fixtures";
+import { setRules } from "./sim-fixtures";
 
 const DUST = parseMap(DUST_YARD);
 
@@ -99,7 +100,7 @@ describe("soldiers are seen eye to eye, as they see the player", () => {
     // The floor at his feet is in the wall's shadow from the eye; his eyes are not.
     expect(v.canSee(viper.x, viper.y)).toBe(false);
     expect(v.canSee(viper.x, viper.y, EYE_HEIGHT)).toBe(true);
-    sim.dispatch({ type: "setRules", rules: { botsAi: true } });
+    setRules(sim, { botsAi: true });
     let engaged = false;
     for (let i = 0; i < 64 && !engaged; i++) {
       sim.step(new Map());
@@ -118,10 +119,10 @@ describe("soldiers are seen eye to eye, as they see the player", () => {
 
   test("with fog of war off, or no local soldier, every soldier is seen", () => {
     const { sim, v, me } = sighted({ x: 15.5, y: 20.5 });
-    sim.dispatch({ type: "setRules", rules: { fogOfWar: false } });
+    setRules(sim, { fogOfWar: false });
     v.update(sim, me);
     expect(v.canSeeSoldier(15.5, 25.5)).toBe(true);
-    sim.dispatch({ type: "setRules", rules: { fogOfWar: true } });
+    setRules(sim, { fogOfWar: true });
     v.update(sim, 9999);
     expect(v.canSeeSoldier(15.5, 25.5)).toBe(true);
   });

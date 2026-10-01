@@ -16,7 +16,7 @@ import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { hostile, REL, relation, teamDef, versus } from "../src/sim/teams/teams";
 import { TICK_DT } from "../src/sim/types";
-import { addAt, cmd, of, runTicks } from "./sim-fixtures";
+import { addAt, cmd, of, runTicks, setRules } from "./sim-fixtures";
 import { withTestDefs } from "./test-defs";
 
 // The third team is test-only: in TEAMS for this file alone.
@@ -95,7 +95,7 @@ describe("three teams", () => {
 
   test("rounds pass a teammate and strike both other teams (friendly fire off)", () => {
     const sim = three(2);
-    sim.dispatch({ type: "setRules", rules: { infiniteAmmo: true, botsAi: false } });
+    setRules(sim, { infiniteAmmo: true, botsAi: false });
     const a = addAt(sim, 3.5, 12.5);
     const mate = addAt(sim, 7.5, 12.5, { name: "mate" });
     const foe = addAt(sim, 11.5, 12.5, { team: 1, name: "foe" });

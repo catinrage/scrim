@@ -16,6 +16,7 @@ import { MAX_LIGHTS, MAX_SHOCKS } from "../src/render/frame-uniforms";
 import { smokeExtent } from "../src/sim/smoke";
 import type { SmokeCloud } from "../src/sim/state";
 import { harness, kinds } from "./effects-fixtures";
+import { setRules } from "./sim-fixtures";
 
 describe("budgets", () => {
   test("as a pool fills, cosmetic bits thin first, then ordinary ones; vital ones last", () => {
@@ -48,7 +49,7 @@ describe("budgets", () => {
   test("a 3 v 3 firefight with two HEs stays within every budget and still draws the blasts", () => {
     const h = harness({ players: false, glow: 1500, lit: 900 });
     const sim = h.ctx.sim;
-    sim.dispatch({ type: "setRules", rules: { botsAi: true } });
+    setRules(sim, { botsAi: true });
     for (let i = 0; i < 3; i++) {
       sim.addSoldier({ name: `a${i}`, team: 0, isBot: true, primary: i === 1 ? "scattergun" : "carbine" });
       sim.addSoldier({ name: `b${i}`, team: 1, isBot: true, primary: i === 1 ? "scattergun" : "carbine" });

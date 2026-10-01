@@ -11,7 +11,7 @@ import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT, type Team } from "../src/sim/types";
 import { CLEAR_VISIBILITY, DEFAULT_WIND, DEFAULT_WIND_SPEED, gustAt, simNoise, WIND, windAt, withinVisibility } from "../src/sim/weather";
-import { addAt, cmd, runTicks } from "./sim-fixtures";
+import { addAt, cmd, runTicks, setRules } from "./sim-fixtures";
 import { addCloud, clouds } from "./world-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 
@@ -105,7 +105,7 @@ describe("visibility", () => {
   });
 
   const face = (sim: Sim, dist: number, rules: Partial<SimRules>): { bot: Soldier; target: Soldier } => {
-    sim.dispatch({ type: "setRules", rules });
+    setRules(sim, rules);
     const b = addAt(sim, 10.5, 10.5, { team: 1 as Team, isBot: true, aim: 0, name: "bot" });
     const t = addAt(sim, 10.5 + dist, 10.5, { team: 0 as Team, aim: Math.PI });
     return { bot: b, target: t };

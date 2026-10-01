@@ -11,7 +11,7 @@ import { armWith } from "../src/sim/loadout";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { Sim, type SimOptions } from "../src/sim/sim";
-import type { Soldier } from "../src/sim/state";
+import type { SimRules, Soldier } from "../src/sim/state";
 import type { Team } from "../src/sim/types";
 import { TICK_DT } from "../src/sim/types";
 
@@ -47,6 +47,17 @@ export const DUMMY_RANGE = parseMap({
 /** A range sim. Infinite ammo is OFF unless the test asks for it (reserves are checked). */
 export function rangeSim(opts: SimOptions & { map?: typeof RANGE } = {}): Sim {
   return new Sim(opts.map ?? RANGE, { seed: 7, ...opts, rules: { infiniteAmmo: false, ...opts.rules } });
+}
+
+/**
+ * Change some of a sim's rules in a test: the `setRules` action (sim/actions.ts). The rules are no longer assigned
+ * (`sim.rules = { ...sim.rules, … }` is gone: the sim's only inputs are commands and actions) — name the rules that
+ * change. Checked like any action: a rule the sim does not have is dropped, a number is held to its range; and where
+ * the sim has an environment (`state.env`: a match's), the rules that follow from it are not set this way
+ * (sim/environment.ts ENV_RULES: set the hour or the weather instead).
+ */
+export function setRules(sim: Sim, rules: Partial<SimRules>): void {
+  sim.dispatch({ type: "setRules", rules });
 }
 
 export interface PlaceOpts {

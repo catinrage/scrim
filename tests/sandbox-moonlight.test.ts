@@ -18,7 +18,7 @@ import type { SimRules, Soldier } from "../src/sim/state";
 import { teamSees } from "../src/sim/team-sight";
 import { pickPrefs, sanitizePrefs } from "../src/ui/prefs";
 import { sandboxStatus } from "../src/ui/format";
-import { addAt, runTicks } from "./sim-fixtures";
+import { addAt, runTicks, setRules } from "./sim-fixtures";
 import { headlessGame } from "./game-fixtures";
 import { PHYS, PHYS_DEF } from "./sim-yards";
 import { addCloud } from "./world-fixtures";
@@ -194,7 +194,7 @@ describe("the dark's rule", () => {
     runTicks(sim, 1);
     const vis = new Visibility();
     const look = (fogOfWar = true) => {
-      sim.dispatch({ type: "setRules", rules: { fogOfWar } });
+      setRules(sim, { fogOfWar });
       vis.update(sim, me.id);
       return vis.canSeeSoldier(enemy.x, enemy.y, undefined, enemy.id);
     };

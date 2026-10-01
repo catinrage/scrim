@@ -28,7 +28,7 @@ import {
   versus,
 } from "../src/sim/teams/teams";
 import { NO_TEAM, TICK_DT } from "../src/sim/types";
-import { addAt, cmd, of, RANGE, runTicks } from "./sim-fixtures";
+import { addAt, cmd, of, RANGE, runTicks, setRules } from "./sim-fixtures";
 import { BUTTON } from "../src/sim/command";
 import { addGrenade } from "./world-fixtures";
 import { ARENA, PHYS } from "./sim-yards";
@@ -142,7 +142,7 @@ describe("every friend-or-foe rule asks the relations", () => {
     expect(ally.bot!.mode).not.toBe("engage");
     expect(of(log, "shot").filter((e) => e.soldierId === ally.id)).toHaveLength(0);
     // With friendly fire on, rounds hurt the ally (back in the line of fire, standing still); its death scores for nobody.
-    sim.dispatch({ type: "setRules", rules: { friendlyFire: true, botsAi: false } });
+    setRules(sim, { friendlyFire: true, botsAi: false });
     Object.assign(ally, { x: 10.5, y: 4.5, vx: 0, vy: 0, hp: 1 });
     const kill = taps(sim, a.id, 1);
     expect(of(kill, "death")).toEqual([expect.objectContaining({ victimId: ally.id, killerId: a.id })]);

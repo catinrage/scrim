@@ -16,7 +16,7 @@ import type { Soldier } from "../src/sim/state";
 import { inView, sightingOf, SPOTTED, stepTeamSight, teamSees } from "../src/sim/team-sight";
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
-import { addAt, of, RANGE, runTicks } from "./sim-fixtures";
+import { addAt, of, RANGE, runTicks, setRules } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
 import { ARENA, PHYS } from "./sim-yards";
 
@@ -99,10 +99,10 @@ describe("who a team sees", () => {
     const sim = yard();
     const mate = addAt(sim, 12.5, 2.5, { team: 0 });
     const enemy = addAt(sim, 19.5, 2.5, { team: 1, aim: Math.PI });
-    sim.dispatch({ type: "setRules", rules: { visibility: 6 } });
+    setRules(sim, { visibility: 6 });
     step(sim);
     expect(teamSees(sim.state, 0, enemy.id)).toBe(false);
-    sim.dispatch({ type: "setRules", rules: { visibility: 1000 } });
+    setRules(sim, { visibility: 1000 });
     applyStatus(sim, mate, BLINDED, 0.6, { source: "flash", by: -1, hold: 1 });
     step(sim);
     expect(teamSees(sim.state, 0, enemy.id)).toBe(false);

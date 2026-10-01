@@ -16,7 +16,7 @@ import { teamSees } from "../src/sim/team-sight";
 import { TICK_DT } from "../src/sim/types";
 import { palmCrown as clientCrown, palmTop as clientTop } from "../src/client/world-props";
 import { ARCADE, droneSim, fly, flyFor, launchKit, PALM, pilotAt } from "./drone-fixtures";
-import { addAt, of, runTicks } from "./sim-fixtures";
+import { addAt, of, runTicks, setRules } from "./sim-fixtures";
 
 const QUAD = DRONES.get("quad");
 
@@ -163,7 +163,7 @@ describe("its clamp", () => {
 
   test("under the sandbox's No reloads the clamp never runs out: seven drops in 5 s, four still in it", () => {
     const { sim, s, e } = hoverAt(40.5, 20.5);
-    sim.dispatch({ type: "setRules", rules: { noReloads: true } });
+    setRules(sim, { noReloads: true });
     const log = runTicks(sim, 64 * 5, (i) => new Map([[s.id, fly(s, 0, 0, i % 4 === 0 ? BUTTON.Fire : 0)]]));
     expect(of(log, "drone").filter((d) => d.what === "drop")).toHaveLength(7);
     expect(of(log, "drone").some((d) => d.what === "empty")).toBe(false);
@@ -172,7 +172,7 @@ describe("its clamp", () => {
 
   test("its blast is the HE's, and the blow (and a kill) the pilot's", () => {
     const { sim, s, e } = hoverAt(40.5, 20.5);
-    sim.dispatch({ type: "setRules", rules: { godMode: false } });
+    setRules(sim, { godMode: false });
     const enemy = addAt(sim, e.x + 1, e.y, { team: 1 });
     enemy.armour = 0;
     enemy.hp = 60;
