@@ -134,5 +134,42 @@ const EXIT_MARK: ModelDef = {
   ],
 };
 
+/** The safe's size (m, half extents: deep along x, wide, tall), its door's thickness, and its hinge (the door's left edge, seen from the front). */
+export const SAFE_BOX = { depth: 0.3, width: 0.33, height: 0.46, door: 0.065 } as const;
+const HINGE = P(SAFE_BOX.depth + 0.012, -SAFE_BOX.width + 0.02, 0);
+
+/** A part of the safe's door: it swings with it about the hinge (the `turret` channel, the model's pivot). */
+const onDoor = (part: PartDef): PartDef => ({ ...part, anim: "turret" });
+
+/**
+ * A floor safe, 60 cm deep, 66 wide and 92 tall, its door toward +x: grey enamelled steel chipped bright at its edges
+ * on a black plinth, a recessed top with the maker's brass plate and four bolt heads; the door a thick slab on two
+ * hinges, its brass combination dial and a steel handle standing off it. The door swings out on its hinge (the
+ * draw's turret yaw: 0 shut), showing the dark of the inside behind it. Its origin is on the floor under its middle.
+ */
+const SAFE: ModelDef = {
+  id: "safe",
+  rest: { roll: 0 },
+  pivots: { turret: HINGE, barrel: HINGE },
+  parts: [
+    box(-SAFE_BOX.depth - 0.012, SAFE_BOX.depth + 0.012, { mat: "black", w: SAFE_BOX.width + 0.012, h: 0.03, z: 0.03, bevel: 0.006 }),
+    box(-SAFE_BOX.depth, SAFE_BOX.depth, { mat: "paint-grey", w: SAFE_BOX.width, h: SAFE_BOX.height - 0.03, z: SAFE_BOX.height + 0.03, round: 0.018, bevel: 0.014 }),
+    // The top: a recessed panel, the maker's plate, a bolt head at each corner.
+    box(-SAFE_BOX.depth + 0.05, SAFE_BOX.depth - 0.05, { mat: "gunmetal", w: SAFE_BOX.width - 0.05, z: 2 * SAFE_BOX.height + 0.0005, round: 0.02 }),
+    box(-0.07, 0.07, { mat: "brass", w: 0.028, z: 2 * SAFE_BOX.height + 0.001, round: 0.006 }),
+    ...[-1, 1].flatMap((i) => [-1, 1].map((j) => disc(P(i * (SAFE_BOX.depth - 0.025), j * (SAFE_BOX.width - 0.025), 2 * SAFE_BOX.height + 0.003), { mat: "steel", r: 0.011, h: 0.003 }))),
+    // The inside, dark behind the door, and the two hinge barrels on the frame.
+    box(SAFE_BOX.depth - 0.004, SAFE_BOX.depth + 0.004, { mat: "paint-black", w: SAFE_BOX.width - 0.06, h: SAFE_BOX.height - 0.09, z: SAFE_BOX.height + 0.03 }),
+    disc(P(HINGE.x, HINGE.y - 0.012, 0.3), { mat: "steel", r: 0.016, h: 0.05 }),
+    disc(P(HINGE.x, HINGE.y - 0.012, 0.72), { mat: "steel", r: 0.016, h: 0.05 }),
+    // The door: a slab, the dial's knurled brass and its black face, the handle's hub and bar.
+    onDoor(box(SAFE_BOX.depth + 0.004, SAFE_BOX.depth + SAFE_BOX.door, { mat: "paint-grey", w: SAFE_BOX.width - 0.035, h: SAFE_BOX.height - 0.06, z: SAFE_BOX.height + 0.03, round: 0.012, bevel: 0.012 })),
+    onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door, SAFE_BOX.depth + SAFE_BOX.door + 0.045, { mat: "brass", r: 0.068, y: -0.07, z: 0.6, solid: true, detail: "knurl", n: 28 })),
+    onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door + 0.045, SAFE_BOX.depth + SAFE_BOX.door + 0.058, { mat: "black", r: 0.04, y: -0.07, z: 0.6, solid: true })),
+    onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door, SAFE_BOX.depth + SAFE_BOX.door + 0.06, { mat: "steel", r: 0.02, y: 0.13, z: 0.54, solid: true })),
+    onDoor({ ...tube(-0.085, 0.085, { mat: "steel", r: 0.012, solid: true, caps: "round", turn: { yaw: Math.PI / 2 } }), at: P(SAFE_BOX.depth + SAFE_BOX.door + 0.06, 0.13, 0.54) }),
+  ],
+};
+
 /** Heist's models, in the registry's order. */
-export const HEIST_MODELS: readonly ModelDef[] = [LOCKPICK, KEYS, LOOT_BAG, EXIT_MARK];
+export const HEIST_MODELS: readonly ModelDef[] = [LOCKPICK, KEYS, LOOT_BAG, EXIT_MARK, SAFE];

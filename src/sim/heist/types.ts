@@ -104,9 +104,9 @@ export interface SafeDef {
   readonly tool: string;
   /** m: the circle it takes up on the floor (soldiers walk round it). */
   readonly radius: number;
-  /** What it holds (LOOTS): put out on its shelf as its door swings open. */
+  /** What it holds (LOOTS): it slumps out onto the floor in front of it as its door swings open. */
   readonly loot: string;
-  /** m its door is heard from as its lock gives (a clunk; 0: silent). */
+  /** m its door is heard from as its lock gives and its bolts draw back (a clunk; 0: silent). */
   readonly noise: number;
 }
 
@@ -117,7 +117,7 @@ export interface LootDef {
   readonly name: string;
   /** The status its carrier wears while it carries it (STATUSES: "laden" — slower). */
   readonly burden: StatusId;
-  /** Its carrier's loud footsteps are heard this many times as far (1: no farther). */
+  /** m its carrier's running footsteps are heard from under it (a step alone: 9 — sim/bot-senses.ts SENSES.hearStep; 0: no farther). */
   readonly noise: number;
   /** The statuses that make its carrier let go of it (caught: "cuffed"). */
   readonly dropsOn: readonly StatusId[];
@@ -143,11 +143,10 @@ export interface SafeEntity extends Entity {
 export interface LootEntity extends Entity {
   /** Its definition (LOOTS). */
   def: string;
-  /** Who carries it (a soldier id; -1: it lies on the floor, or on its safe's shelf). */
+  /** Who carries it (a soldier id; -1: it lies on the floor). */
   carrier: number;
-  /** The safe it came out of (an entity id; -1: none), and whether it still lies on its shelf. */
+  /** The safe it came out of (an entity id; -1: none). */
   safe: number;
-  shelved: boolean;
   /** It has been lifted once (the score counts a bag the first time). */
   taken: boolean;
   /** Its carrier held Drop on the last tick (the press is the edge), and the foot it stood on (a step is the change). */

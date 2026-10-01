@@ -48,6 +48,22 @@ export const LOOT_LOOKS: Readonly<Record<string, LootLook>> = {
   "loot-bag": { model: "loot-bag", scale: 1.2, lie: 0.5, shadow: 0.7 },
 };
 
+/** How a safe is drawn (client/renderers/safe.ts), by its definition's id (SAFES). */
+export interface SafeLook {
+  /** Its model: its door toward +x, swinging on the model's pivot (the `turret` channel). */
+  readonly model: ModelId;
+  /** How much larger than life it stands, and its contact shadow's strength. */
+  readonly scale: number;
+  readonly shadow: number;
+  /** How far its door swings open (rad) and how long it takes (s). */
+  readonly swing: number;
+  readonly time: number;
+}
+
+export const SAFE_LOOKS: Readonly<Record<string, SafeLook>> = {
+  safe: { model: "safe", scale: 1.12, shadow: 0.6, swing: 1.95, time: 0.9 },
+};
+
 export const HEIST_ICONS: readonly IconDef[] = [
   {
     // A pick side on, its hook to the right: the sleeved handle, the tapering shank and its hooked tip; under it the

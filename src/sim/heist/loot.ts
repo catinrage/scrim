@@ -2,15 +2,15 @@
  * The `loot` entity kind (docs/plan M14): a bag of what was in the safe,
  * configured by its definition (LOOTS, content/heist.ts).
  *
- * - **Lying** — on its safe's shelf as the door swings open, or on the floor
- *   where it was put down — it waits for E: whoever is on the side that
+ * - **Lying** — in front of its safe as the door swings open, or where it
+ *   was put down — it waits for E: whoever is on the side that
  *   stole it (its `owner` and `team`: who opened the safe, then who carried
  *   it last; a friend of theirs) and carries no other takes it up.
  * - **Carried**, it is where its carrier is, and its carrier is burdened:
  *   it wears the definition's `burden` status while it carries it (`laden`:
  *   slower), and its running footsteps are heard further — each one a
- *   `noise` of the bag's (sim/noise.ts), a step's reach × the definition's
- *   `noise`.
+ *   `noise` of the bag's (sim/noise.ts) that carries the definition's
+ *   `noise` m (less in rain and wind, as a step does).
  * - **Put down**: its carrier presses Drop (G), dies, leaves, or is caught —
  *   it wears one of the definition's `dropsOn` statuses (`cuffed`). It lies
  *   at his feet.
@@ -19,7 +19,6 @@
  * A mode asks who carries one (`carriedBy`) and counts those lifted (`taken`).
  */
 import * as smath from "../../core/smath";
-import { SENSES } from "../bot-senses";
 import { BUTTON, hasButton } from "../command";
 import { LOOTS } from "../content";
 import type { SimContext } from "../context";
@@ -65,12 +64,10 @@ export const lootDef = (e: Readonly<Pick<LootEntity, "def">>): LootDef => LOOTS.
 export interface LootStart {
   readonly x: number;
   readonly y: number;
-  /** Its height over the floor (a safe's shelf; 0: on the floor). */
-  readonly z?: number;
   readonly angle?: number;
   readonly owner?: number;
   readonly team?: number;
-  /** The safe it lies in (an entity id). */
+  /** The safe it came out of (an entity id). */
   readonly safe?: number;
 }
 
@@ -79,7 +76,7 @@ export function spawnLoot(ctx: SimContext, def: LootDef, at: LootStart): LootEnt
   const fields: EntityFields<LootEntity> = {
     x: at.x,
     y: at.y,
-    z: at.z ?? 0,
+    z: 0,
     vx: 0,
     vy: 0,
     vz: 0,
@@ -89,7 +86,6 @@ export function spawnLoot(ctx: SimContext, def: LootDef, at: LootStart): LootEnt
     def: def.id,
     carrier: -1,
     safe: at.safe ?? -1,
-    shelved: at.safe !== undefined && at.safe >= 0,
     taken: false,
     dropHeld: false,
     foot: 0,
@@ -110,15 +106,13 @@ function canTake(ctx: SimContext, s: Soldier, e: LootEntity): boolean {
   return (theirs || friendly(ctx.state, { id: e.owner, team: e.team }, s)) && carriedBy(ctx, s.id) === null;
 }
 
-/** E on a bag: `s` takes it up (off its shelf, or the floor) and is burdened with it. Emits `heist` "loot". */
+/** E on a bag: `s` takes it up and is burdened with it. Emits `heist` "loot". */
 export function takeLoot(ctx: SimContext, s: Soldier, e: LootEntity): void {
   const def = lootDef(e);
   e.carrier = s.id;
   e.owner = s.id;
   e.team = s.team;
-  e.shelved = false;
   e.taken = true;
-  e.z = 0;
   // A Drop held as it is taken up is no press: the bag is put down by the next one.
   e.dropHeld = true;
   e.foot = s.foot;
@@ -187,5 +181,5 @@ function stepLoot(ctx: SimContext, e: LootEntity): void {
   // A footstep landed (the foot changed): running, it is heard further under the load than a step is.
   if (s.foot === e.foot) return;
   e.foot = s.foot;
-  if (def.noise > 1 && movesLoudly(s)) makeNoise(ctx, { x: s.x, y: s.y, reach: SENSES.hearStep * ctx.state.rules.stepHearing * def.noise, by: s.id, source: def.id, sourceId: e.id });
+  if (movesLoudly(s)) makeNoise(ctx, { x: s.x, y: s.y, reach: def.noise * ctx.state.rules.stepHearing, by: s.id, source: def.id, sourceId: e.id });
 }

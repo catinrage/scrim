@@ -1,9 +1,9 @@
 /**
  * The `loot` kind's renderer (docs/plan M14; P7c's recipe): the bag of loot.
  *
- *  - Lying — on its safe's shelf (the sim's `z`) or on the floor — it is its
- *    look's model where it was put, a little larger than life so it reads
- *    from the camera's height, a soft contact shadow under it.
+ *  - Lying, it is its look's model where it was put, a little larger than
+ *    life so it reads from the camera's height, a soft contact shadow under
+ *    it.
  *  - Carried, it rides across its carrier's back: slung behind the chest of
  *    the rig's live pose, turned with the shoulders, drawn just after the
  *    body (it covers the shoulders from above) — and lower as he crouches,

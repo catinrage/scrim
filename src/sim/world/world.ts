@@ -64,6 +64,9 @@ export class World {
   /** `sightBlockers()`'s list, valid while `version` is `blocked`. */
   private blockers: readonly AreaEntity[] = [];
   private blocked = -1;
+  /** `hasFootprints()`'s answer, valid while `version` is `footed`. */
+  private footprints = false;
+  private footed = -1;
   /** Something was removed and waits for the compaction. */
   private pending = false;
   /** Inside `Sim.step` (a removal outside it compacts at once: `dead` is never true between ticks). */
@@ -165,6 +168,18 @@ export class World {
       this.blockers = out ?? (NONE as readonly AreaEntity[]);
     }
     return this.blockers;
+  }
+
+  /**
+   * Does anything stand on the floor for soldiers to walk round — an entity whose kind has a `footprint` (an
+   * emplacement's gun, a drone station's table, a safe)? A world without one skips that query as they move.
+   */
+  hasFootprints(): boolean {
+    if (this.footed !== this.version) {
+      this.footed = this.version;
+      this.footprints = this.host.state.entities.some((e) => !e.dead && kindOf(e).footprint !== undefined);
+    }
+    return this.footprints;
   }
 
   /** Forget everything derived and index `state.entities` and the soldiers afresh (construction, reset, a snapshot load). */

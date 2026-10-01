@@ -122,7 +122,7 @@ describe("the loot", () => {
     expect(statusOf(thief, "laden")).toBeUndefined();
   });
 
-  test("its carrier's running steps are heard further: a noise of the bag's at each, 1.6 steps' reach; walking, none", () => {
+  test("its carrier's running steps are heard further: a noise of the bag's at each, 1.6 times a step's reach; walking, none", () => {
     const { sim, thief, bag } = setup();
     press(sim, thief, BUTTON.Use);
     const run = hold(sim, thief.id, cmd({ moveX: 1 }), 2);
@@ -131,7 +131,8 @@ describe("the loot", () => {
     expect(steps.length).toBeGreaterThan(3);
     expect(heard.length).toBe(steps.length);
     expect(heard.every((e) => e.source === "loot-bag" && e.sourceId === bag.id && e.by === thief.id)).toBe(true);
-    expect(heard[0]!.reach).toBeCloseTo(SENSES.hearStep * 1.6, 9);
+    expect(heard[0]!.reach).toBe(LOOT_BAG.noise);
+    expect(LOOT_BAG.noise).toBeCloseTo(SENSES.hearStep * 1.6, 9);
     expect(heard.map((e) => e.at)).toEqual(steps.map((e) => e.at));
     const walk = hold(sim, thief.id, cmd({ moveX: -1, buttons: BUTTON.Walk }), 2);
     expect(of(walk, "step").length).toBeGreaterThan(1);
