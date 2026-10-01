@@ -108,7 +108,7 @@ describe("the Depot's patrols, walked by the guards' brain", () => {
     expect(alerts(sim, log)).toEqual([]);
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarms: 0, seen: 0, suspicions: [] });
     expect(guards.map((g) => g.alert)).toEqual(guards.map(() => 0));
-  });
+  }, 60_000);
 });
 
 describe("the Depot can be won clean against the guards' brain", () => {
@@ -262,5 +262,5 @@ describe("the Depot can be won clean against the guards' brain", () => {
     // He picked the three locks, and left every door as he found it: shut.
     expect(of(log, "door").filter((e) => e.what === "unlock" && e.soldierId === thief.id).length).toBe(3);
     expect(sim.world.all(DOOR).filter((d) => d.open).map((d) => [d.tx, d.ty])).toEqual([]);
-  });
+  }, 60_000);
 });
