@@ -11,7 +11,8 @@
  *
  * - **Recorded** (`recordHistories`, once a tick after everything has moved: sim/sim.ts): on ticks that are a multiple
  *   of its beat, the living soldier's sample is appended and the oldest beyond its span dropped. A dead soldier's past
- *   is emptied (a new life starts with none); a soldier that no longer needs one loses it.
+ *   is emptied (a new life starts with none: sim/respawn.ts empties it too, for one a new match brings back alive);
+ *   a soldier that no longer needs one loses it.
  * - **Read** (`samples`, `sampleAt`, `sampleBack`): by index, oldest first, or the newest one at least so many
  *   seconds old.
  * - **Restarted** (`restartHistory`): emptied where it is — after a rewind, its past begins again at where it came

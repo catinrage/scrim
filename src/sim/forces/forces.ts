@@ -59,6 +59,14 @@ const LOOSE_Z = 0.15;
 
 type ForceMap = HeightQuery & RoofQuery;
 
+/**
+ * How a force's point must reach what it draws: by the blast's rule (open lines and a little round an edge: the
+ * sim's own), along the one open line only, or not asked at all — the last two for what only the client has loose,
+ * by the hundred, where the dearer test buys nothing (a wisp of dust or smoke keeps out of walls by itself).
+ */
+export const REACH = { Wrap: 0, Line: 1, None: 2 } as const;
+export type Reach = (typeof REACH)[keyof typeof REACH];
+
 /** The field `p` holds now (null: none): its definition's, once it is armed. */
 export const fieldOf = (p: Readonly<ProjectileEntity>): ForceDef | null => (p.armed && !p.dead ? (PROJECTILES.get(p.def).field ?? null) : null);
 
@@ -81,16 +89,16 @@ export function openFields(ctx: Pick<SimRead, "world">, out: Field[]): Field[] {
   return out;
 }
 
-type At<D extends ForceDef> = (map: ForceMap, f: Readonly<Field>, def: D, x: number, y: number, z: number, reachZ: number, out: Draw, straight: boolean) => boolean;
+type At<D extends ForceDef> = (map: ForceMap, f: Readonly<Field>, def: D, x: number, y: number, z: number, reachZ: number, out: Draw, reach: Reach) => boolean;
 
-const pull: At<PullForce> = (map, f, def, x, y, z, reachZ, out, straight) => {
+const pull: At<PullForce> = (map, f, def, x, y, z, reachZ, out, reach) => {
   const dx = f.x - x;
   const dy = f.y - y;
   const dz = f.z - z;
   const dist = smath.hypot3(dx, dy, dz);
   // Out of its radius — or at the very point: nothing to draw along.
   if (dist >= def.radius || dist < 1e-6) return false;
-  if (straight ? !clearLine(map, f.x, f.y, f.z, x, y, reachZ) : !blastReaches(map, f.x, f.y, f.z, x, y, reachZ)) return false;
+  if (reach === REACH.Wrap ? !blastReaches(map, f.x, f.y, f.z, x, y, reachZ) : reach === REACH.Line && !clearLine(map, f.x, f.y, f.z, x, y, reachZ)) return false;
   out.dx = dx / dist;
   out.dy = dy / dist;
   out.dz = dz / dist;
@@ -104,11 +112,10 @@ const FORCES: { readonly [K in ForceDef["kind"]]: At<Extract<ForceDef, { kind: K
 
 /**
  * What force `f` does to a point at (x, y, z) that it must reach at height `reachZ` (into `out`); false: nothing —
- * out of its radius, or not reached. `straight`: reached along the one open line only, not round an edge (the
- * client's dust and brass, by the hundred: a cheaper test for what does not matter to the play).
+ * out of its radius, or not reached (`reach`: how that is asked; the blast's rule by default).
  */
-export function forceAt(map: ForceMap, f: Readonly<Field>, x: number, y: number, z: number, reachZ: number, out: Draw, straight = false): boolean {
-  return FORCES[f.def.kind](map, f, f.def, x, y, z, reachZ, out, straight);
+export function forceAt(map: ForceMap, f: Readonly<Field>, x: number, y: number, z: number, reachZ: number, out: Draw, reach: Reach = REACH.Wrap): boolean {
+  return FORCES[f.def.kind](map, f, f.def, x, y, z, reachZ, out, reach);
 }
 
 const fields: Field[] = [];

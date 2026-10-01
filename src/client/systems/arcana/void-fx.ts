@@ -7,8 +7,9 @@
  *   bright rim; motes spiral in to it from all round and dust lifts off the floor toward it; it gives a little light
  *   of its own colour.
  * - **What only the client has loose** — brass, chips, magazines, dust and the smoke's puffs — is drawn in by the
- *   sim's own rule (`forceAt`, along one open line: there are hundreds), each kind at the share a blast shoves it by
- *   (effects-push.ts). The fallen are the soldier system's (rig/corpse-pull.ts).
+ *   sim's own rule (`forceAt`), each kind at the share a blast shoves it by (effects-push.ts): the solid bits where
+ *   one open line from the point reaches them, the wisps of dust and smoke wherever they are (they keep out of walls
+ *   by themselves; a cloud is hundreds of them). The fallen are the soldier system's (rig/corpse-pull.ts).
  * - **As it ends** (`fieldEnd`): the heart is gone in a hard flash of its light, a ring racing out, sparks thrown.
  *   (What it does as it goes — a blast — is drawn as blasts are, by its look's `grenade.blast`.)
  *
@@ -18,7 +19,7 @@
 import type { RGB } from "../../../core/math";
 import { Rng } from "../../../core/rng";
 import type { ShockView } from "../../../render/frame";
-import { forceAt, openFields, type Draw, type Field } from "../../../sim/forces/forces";
+import { forceAt, openFields, REACH, type Draw, type Field } from "../../../sim/forces/forces";
 import type { ProjectileEntity } from "../../../sim/projectiles/projectile";
 import type { DrawLists, LightInput } from "../../frame-builder";
 import type { Pose } from "../../interpolate";
@@ -40,6 +41,8 @@ const OPENS = 0.3;
 const HEART: RGB = [0.004, 0.002, 0.012];
 /** A particle drawn slower than this (m/s²) is left alone: nothing is woken for a pull it would not feel. */
 const FAINT = 1.5;
+/** The wisps: soft particles by the hundred, drawn without asking whether the point reaches each. */
+const WISPS: ReadonlySet<number> = new Set([LIT_KIND.Puff, LIT_KIND.Dust, LIT_KIND.Smoke, LIT_KIND.CarvedSmoke]);
 /** How hard a ring closing on the point bends the picture, of the lens's own bend. */
 const RIPPLE = 0.3;
 
@@ -109,8 +112,9 @@ export function fieldSystem(): ClientSystem {
   function pullParticles(ctx: ClientContext, f: Field, dt: number): void {
     const map = ctx.sim.map;
     ctx.lit.push(f.x, f.y, f.def.radius, (px, py, pz, kind) => {
-      const share = PUSHED_KINDS[Math.floor(kind + 0.001)];
-      if (share === undefined || !forceAt(map, f, px, py, pz, pz + 0.05, draw, true)) return null;
+      const k = Math.floor(kind + 0.001);
+      const share = PUSHED_KINDS[k];
+      if (share === undefined || !forceAt(map, f, px, py, pz, pz + 0.05, draw, WISPS.has(k) ? REACH.None : REACH.Line)) return null;
       const a = f.def.accel * draw.share * share;
       if (a < FAINT) return null;
       vel.vx = draw.dx * a * dt;

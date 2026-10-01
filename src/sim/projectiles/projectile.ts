@@ -179,7 +179,8 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   }
   if (p.fuse > 0) p.fuse = Math.max(0, p.fuse - TICK_DT);
   // The forces that hold now draw it (sim/forces/forces.ts): one at rest is taken up, one in flight bends.
-  if (forces.length > 0 && pullLoose(ctx, p, p.resting || p.vz === 0, p.resting, forces)) p.resting = false;
+  // (On the floor — lying, or rolling as a bounce body does — it is drawn along the floor; anything else flies.)
+  if (forces.length > 0 && pullLoose(ctx, p, p.resting || (p.vz === 0 && motionOf(p, def).id === "bounce"), p.resting, forces)) p.resting = false;
   strike.struck = false;
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
   // It arms once it has flown far and long enough (a dud's fuze never does) — and holds its field from then.

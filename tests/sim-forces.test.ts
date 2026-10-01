@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { RIFT_DAGGER_PROJECTILE, VOID_HOLDS, VOID_OPENS, VOID_PEARL, VOID_PEARL_PROJECTILE, VOID_POP, VOID_PULL } from "../src/sim/content/arcana/space";
+import { CHANGELING_BOLT_PROJECTILE, RIFT_DAGGER_PROJECTILE, VOID_HOLDS, VOID_OPENS, VOID_PEARL, VOID_PEARL_PROJECTILE, VOID_POP, VOID_PULL } from "../src/sim/content/arcana/space";
 import { RPG_ROCKET } from "../src/sim/content/arsenal/launchers";
 import { fieldOf, forceAt, openFields, type Draw, type Field } from "../src/sim/forces/forces";
 import { parseMap } from "../src/sim/map-parser";
@@ -191,6 +191,23 @@ describe("the Void Pearl", () => {
     expect(bend(true, STONE, 9, 1.2)).toBeGreaterThan(0.4);
     expect(bend(false, RPG_ROCKET.id, 35, 1.3)).toBeLessThan(0.01);
     expect(bend(true, RPG_ROCKET.id, 35, 1.3)).toBeGreaterThan(0.08);
+  });
+
+  test("what flies level is drawn down to it too: a bolt of light that would fly on at chest height dives", () => {
+    const lowest = (withPearl: boolean): number => {
+      const sim = yard();
+      const s = addAt(sim, 3.5, 8.5);
+      if (withPearl) openPearl(sim, s, 9.5, 3.4);
+      const p = spawnProjectile(sim, { def: CHANGELING_BOLT_PROJECTILE.id, item: CHANGELING_BOLT_PROJECTILE.id, owner: s.id, team: s.team, x: 4.5, y: 2.5, z: 1.2, vx: 18, vy: 0, vz: 0, angle: 0 });
+      let low = p.z;
+      for (let i = 0; i < ticks(0.5) && !p.dead; i++) {
+        runTicks(sim, 1);
+        low = Math.min(low, p.z);
+      }
+      return low;
+    };
+    expect(lowest(false)).toBe(1.2);
+    expect(lowest(true)).toBeLessThan(1.0);
   });
 
   test("a weapon on the floor slides to it; two pearls draw each other", () => {
