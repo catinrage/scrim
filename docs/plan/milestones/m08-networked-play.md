@@ -4,8 +4,16 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** Pending the network spike: see the notes in [M7](m07-client-server.md). Spectators
-(M8.8) are in scope for the first servers (D23, the owner).
+**Lead's notes (2026-10-01, after the network spike: [../spikes/net.md](../spikes/net.md)).** Size XL, in two halves:
+- **M8a, playable on a good link (L):** the transport, a binary delta codec (timers as deadline ticks first: half the
+  delta is counters that tick), tick-stamped inputs with a jitter buffer, redundancy and clock sync, a "ready" step on
+  join, an interpolation buffer, prediction of movement, aim and stance with smoothed corrections.
+- **M8b, fair on a bad one (L):** the hands and the player's own effects, lag compensation, datagrams, reconnect, late
+  join, spectators (in scope for the first servers: D23).
+- **Datagrams move to the start (D6 adjusted):** `Transport` offers "unreliable, unordered" from day one; the desktop
+  app can open a UDP socket, the browser keeps the WebSocket. Measured: at 2 % loss a reliable stream freezes the
+  picture about 190 ms; the datagram model stays near 60 ms.
+- **The netcode never needs bit-exact maths:** it reconciles by state. `smath` is for replays and the golden master.
 
 ---
 
