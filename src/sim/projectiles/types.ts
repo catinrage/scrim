@@ -275,5 +275,15 @@ export interface TeleportPayload {
   readonly nudge: number;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload;
+/**
+ * Whoever it struck changes places with whoever launched it (sim/projectiles/swap.ts, under the jumps' rules:
+ * sim/warp.ts): two living soldiers, each with room for its body where the other stands — or pushed out to room no
+ * further than `nudge` m off. Striking no soldier, or with no room at either end, nothing happens (`warpFail`).
+ */
+export interface SwapPayload {
+  readonly kind: "swap";
+  readonly nudge: number;
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload;
 export type PayloadKind = PayloadDef["kind"];
