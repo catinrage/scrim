@@ -7,6 +7,7 @@
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
+import { AudioCore } from "./audio/engine";
 import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { Game } from "./client/game";
@@ -119,10 +120,12 @@ async function boot(): Promise<void> {
   await nextFrame();
   BOOT.begin("shaders");
   const input = new Input(canvas);
+  // The page's audio engine: every match plays through it, and the menu's own sounds (it outlives them all).
+  const audio = new AudioCore();
   registerTestDefs(params);
   // `?menu=1`: the main menu over a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
   const menu = prepareShell(params);
-  const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual }));
+  const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual, audio }));
   const shell = menu?.open(game) ?? null;
   let loaded = false;
   // (In the HUD's layer, which the game's UI has just built.)
