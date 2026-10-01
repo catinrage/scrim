@@ -72,6 +72,16 @@ export interface ModeHudModel {
   readonly banner: ModeBanner | null;
 }
 
+/** How the main menu lists a game (ui/shell/games.ts): the shell reads it, never a list of its own. */
+export interface ModeMenu {
+  /** Its title in the list of games: "Team Deathmatch". */
+  readonly title: string;
+  /** One line under it. */
+  readonly blurb: string;
+  /** The view behind the menu while it is picked (a BACKDROPS id: client/looks/backdrops.ts). */
+  readonly backdrop: string;
+}
+
 /** A mode's HUD: its model now, for local soldier `localId` (null: nothing to show), and the bots a page opens with. */
 export interface ModeHud {
   /** The mode it shows (the sim's MODES id). */
@@ -80,21 +90,41 @@ export interface ModeHud {
   readonly bots: BotRoster;
   /** The map a page opens with in this mode (?map= overrides; absent: the default map): an arena for the deathmatches. */
   readonly map?: string;
+  // appended (the shell: the main menu's list of games, ui/shell/games.ts)
+  /** Its entry in the main menu; absent: the menu does not offer it. */
+  readonly menu?: ModeMenu;
   model(view: ModeView, localId: number): ModeHudModel | null;
 }
 
 /** The sandbox: nothing of its own on the HUD, the sandbox's one enemy (Viper). */
-const SANDBOX_HUD: ModeHud = { id: DEFAULT_MODE, bots: [0, 1], model: () => null };
+const SANDBOX_HUD: ModeHud = {
+  id: DEFAULT_MODE,
+  bots: [0, 1],
+  menu: { title: "Sandbox", blurb: "Every weapon, vehicle and tool, and a panel to bend the rules. No clock, no score.", backdrop: "yard-square" },
+  model: () => null,
+};
 
 /** Every mode's HUD, by mode id. */
 export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   [SANDBOX_HUD.id]: SANDBOX_HUD,
-  tdm: { id: "tdm", bots: [2, 3], map: "dust-yard", model: tdmHud },
-  dm: { id: "dm", bots: [5], map: "dust-yard", model: dmHud },
+  tdm: {
+    id: "tdm",
+    bots: [2, 3],
+    map: "dust-yard",
+    menu: { title: "Team Deathmatch", blurb: "Two sides and one yard. Every kill scores for your team; the first to the limit takes it.", backdrop: "yard-east" },
+    model: tdmHud,
+  },
+  dm: {
+    id: "dm",
+    bots: [5],
+    map: "dust-yard",
+    menu: { title: "Deathmatch", blurb: "Everyone for themselves. No friends, no shared sight, and a spawn far from the guns.", backdrop: "yard-arcade" },
+    model: dmHud,
+  },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */
-export const modeHudOf = (id: string): ModeHud => MODE_HUDS[id] ?? { ...SANDBOX_HUD, id };
+export const modeHudOf = (id: string): ModeHud => MODE_HUDS[id] ?? { id, bots: SANDBOX_HUD.bots, model: SANDBOX_HUD.model };
 
 /** The modes a page can play, in the order a picker lists them: id and name (the sim's). */
 export const modeChoices = (): readonly { readonly id: string; readonly name: string }[] =>
