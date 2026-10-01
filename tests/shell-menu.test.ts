@@ -155,7 +155,8 @@ describe("a match's setup", () => {
   test("a row steps: lists go round, counts and the difficulty stop at their ends, the hour goes round the clock by half hours", () => {
     const s = defaultSetup(tdm());
     expect(adjustSetup(s, "map", 1).map).toBe("dust-valley");
-    expect(adjustSetup(adjustSetup(s, "map", 1), "map", 1).map).toBe("dust-yard");
+    expect(adjustSetup(adjustSetup(s, "map", 1), "map", 1).map).toBe("depot");
+    expect(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1).map).toBe("dust-yard");
     expect(adjustSetup(s, "weather", -1).weather).toBe("blizzard");
     expect(adjustSetup(s, "difficulty", -1).difficulty).toBe("easy");
     const easy = adjustSetup(s, "difficulty", -1);
