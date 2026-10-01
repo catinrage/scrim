@@ -34,7 +34,9 @@
  * - Floor (or top) bounce: vertical speed times `floorRestitution`; sliding
  *   speed loses Coulomb friction, floorFriction × (1 + e) × impact speed.
  *   Below `rollSpeed` it stops hopping and rolls, slowing by the surface's
- *   ROLL_FRICTION until it rests (`resting`, never moved again).
+ *   ROLL_FRICTION until it rests (`resting`, never moved again). Both
+ *   frictions are scaled by what lies on that ground (`GroundGrip`: an ice
+ *   pool leaves a fraction, so it skids and rolls on; nothing there: 1).
  * - Round props (the map's `posts`) and bodies (passed in by the sim) are
  *   upright cylinders (sim/projectiles/posts.ts), solved the same way: reaching
  *   one's rim below its top is a wall bounce off its side; above its top
@@ -49,6 +51,7 @@
  * top on a crate.
  */
 import * as smath from "../../core/smath";
+import { tileRange } from "../collision";
 import type { Surface } from "../map-types";
 import { groundUnder, NO_ROOF, overRoof, roofAt, ROOF_SURFACE } from "../roofs";
 import { TICK_DT } from "../types";
@@ -159,6 +162,15 @@ export interface Gate {
   pass(b: { x: number; y: number; vx: number; vy: number }, x: number, y: number, z: number, nx: number, ny: number, radius: number): boolean;
 }
 
+/**
+ * What lies on the ground a body lands and rolls on (appended, surfaces: sim/areas/ground.ts — the sim's areas, an
+ * ice pool): the share of a surface's friction left at (x, y), on ground `h` m up — a grenade skids on where it is
+ * low. Absent (null): the floor's own everywhere, exactly as before.
+ */
+export interface GroundGrip {
+  gripAt(x: number, y: number, h: number): number;
+}
+
 /** Everything a grenade can meet — the map, its props, and the bodies standing about this tick — and what it is. */
 interface Scene {
   readonly map: PhysicsMap;
@@ -167,7 +179,12 @@ interface Scene {
   readonly body: BounceBody;
   /** Linked portals it may pass through (null: none). */
   readonly gate: Gate | null;
+  /** What lies on the ground (null: nothing: every surface grips as it does). */
+  readonly grip: GroundGrip | null;
 }
+
+/** The share of its friction the ground `h` m up under `b` keeps (1: all of it). */
+const gripUnder = (sc: Scene, b: Readonly<GrenadeBody>, h: number): number => (sc.grip ? sc.grip.gripAt(b.x, b.y, h) : 1);
 
 const NO_POSTS: readonly Post[] = [];
 
@@ -191,10 +208,11 @@ const MAX_EVENTS = 8;
  * Advance body `b` of projectile `body` by `dt` (one tick by default),
  * appending every contact to `contacts`. `bodies`: soldiers and dummies in the
  * way this tick (a body the grenade is inside of, such as its thrower's as it
- * leaves the hand, is ignored until the grenade is out of it).
+ * leaves the hand, is ignored until the grenade is out of it). `grip`: what
+ * lies on the ground it lands and rolls on (an ice pool: it skids on).
  */
-export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, body: BounceBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS, gate: Gate | null = null): void {
-  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate };
+export function stepGrenadeBody(map: PhysicsMap, b: GrenadeBody, body: BounceBody, dt = TICK_DT, contacts?: Contact[], bodies: readonly Post[] = NO_POSTS, gate: Gate | null = null, grip: GroundGrip | null = null): void {
+  const scene: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate, grip };
   const substeps = body.bounce.substeps;
   const h = dt / substeps;
   for (let i = 0; i < substeps && !b.resting; i++) subStep(scene, b, h, contacts);
@@ -226,9 +244,10 @@ export interface ArcPrediction {
  * not). Pure: the client calls it every frame while a grenade is held
  * (sim/projectiles/throw.ts `throwArc`). With a `gate` (the portal gun's
  * linked pairs, a prediction's: sim/portals/transit.ts) it goes through
- * portals as the throw will.
+ * portals as the throw will; with a `grip` (the sim's ground) it skids over
+ * ice as the throw will.
  */
-export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3, untilContact = false, gate: Gate | null = null): ArcPrediction {
+export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body: BounceBody, seconds = 3, untilContact = false, gate: Gate | null = null, grip: GroundGrip | null = null): ArcPrediction {
   const b: GrenadeBody = { x: launch.x, y: launch.y, z: launch.z, vx: launch.vx, vy: launch.vy, vz: launch.vz, resting: launch.resting };
   const points: ArcPoint[] = [{ x: b.x, y: b.y, z: b.z }];
   const bounces: Contact[] = [];
@@ -236,7 +255,7 @@ export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body:
   const ticks = Math.round(seconds / TICK_DT);
   for (let i = 0; i < ticks && !b.resting; i++) {
     contacts.length = 0;
-    stepGrenadeBody(map, b, body, TICK_DT, contacts, NO_POSTS, gate);
+    stepGrenadeBody(map, b, body, TICK_DT, contacts, NO_POSTS, gate, grip);
     const first = contacts[0];
     if (untilContact && first) {
       const at = { x: 0, y: 0, z: 0 };
@@ -299,7 +318,7 @@ function groundOf(sc: Scene, b: Readonly<GrenadeBody>, cx: number, cy: number): 
  * body's (`bodies`: a hull's roof)? False once that is gone from under it (the hull drove off): it hangs in the air.
  */
 export function supported(map: PhysicsMap, b: Readonly<GrenadeBody>, body: BounceBody, bodies: readonly Post[] = NO_POSTS): boolean {
-  const sc: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate: null };
+  const sc: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate: null, grip: null };
   return b.z <= groundOf(sc, b, Math.floor(b.x), Math.floor(b.y)).h + Z_EPS;
 }
 
@@ -308,9 +327,9 @@ const wallSurfaceOf = (map: PhysicsMap, tx: number, ty: number): Surface => (map
 function subStep(sc: Scene, b: GrenadeBody, dt: number, out?: Contact[]): void {
   const ground = groundOf(sc, b, cellOf(b.x, b.vx), cellOf(b.y, b.vy));
   if (b.vz === 0 && b.z <= ground.h + Z_EPS) {
-    // Rolling: slow down by the surface's friction; rest when it runs out.
+    // Rolling: slow down by the surface's friction (as far as what lies on it lets it grip); rest when it runs out.
     const speed = smath.hypot(b.vx, b.vy);
-    const next = speed - ROLL_FRICTION[ground.surface] * dt;
+    const next = speed - ROLL_FRICTION[ground.surface] * gripUnder(sc, b, ground.h) * dt;
     if (next <= 0) {
       b.vx = 0;
       b.vy = 0;
@@ -380,7 +399,7 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
   const bounce = sc.body.bounce;
   switch (event) {
     case FLOOR:
-      bounceFloor(b, bounce, floor, out);
+      bounceFloor(b, bounce, floor, gripUnder(sc, b, floor.h), out);
       break;
     case POST:
       atPost(sc, b, bounce, post!.post, out);
@@ -415,13 +434,13 @@ function timeToRise(h: number, vz: number, g: number): number {
   return (2 * h) / (vz + Math.sqrt(disc));
 }
 
-function bounceFloor(b: GrenadeBody, bounce: BounceDef, ground: Ground, out?: Contact[]): void {
+function bounceFloor(b: GrenadeBody, bounce: BounceDef, ground: Ground, grip: number, out?: Contact[]): void {
   const vin = Math.max(0, -b.vz);
   b.z = ground.h;
   out?.push({ kind: "floor", x: b.x, y: b.y, z: ground.h, nx: 0, ny: 0, nz: 1, speed: vin, surface: ground.surface });
   const slide = smath.hypot(b.vx, b.vy);
   if (slide > 0) {
-    const k = Math.max(0, slide - bounce.floorFriction * (1 + bounce.floorRestitution) * vin) / slide;
+    const k = Math.max(0, slide - bounce.floorFriction * grip * (1 + bounce.floorRestitution) * vin) / slide;
     b.vx *= k;
     b.vy *= k;
   }
@@ -549,6 +568,8 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
     const tx1 = Math.floor(b.x + r);
     const ty0 = Math.floor(b.y - r);
     const ty1 = Math.floor(b.y + r);
+    // A body that is nowhere (its place no number) touches no wall: the loop over its tiles would never end.
+    if (!tileRange(tx0, tx1, ty0, ty1)) return;
     tiles: for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         if (!blocks(map, tx, ty, b.z)) continue;

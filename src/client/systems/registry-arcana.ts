@@ -1,0 +1,13 @@
+/**
+ * Arcana's client systems (docs/plan/milestones/arcana.md), batch by batch: a batch's effects are systems of its own
+ * under systems/arcana/, listed in a file there (`<batch>.ts`), and one line here. They draw what the frameworks'
+ * events and the looks say (client/looks/arcana/); none names an item.
+ *
+ * APPEND ONLY: a new batch at the end.
+ */
+import type { SystemFactory } from "../system";
+import { SPACE_SYSTEMS } from "./arcana/space";
+
+export const ARCANA_SYSTEMS: readonly SystemFactory[] = [
+  ...SPACE_SYSTEMS, // batch 1: space and time
+];

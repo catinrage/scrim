@@ -1,0 +1,55 @@
+/**
+ * The Depot (docs/plan M14): Heist's first level — a walled depot at night,
+ * 64 × 48 m, the size of Dust Yard. A warehouse and an office block inside a
+ * concrete perimeter, a guard hut by the gate, a yard of gravel and asphalt
+ * between them lit in three pools; the safe in the office's far room behind
+ * a locked steel door; the way out in a lot behind the north-east corner.
+ * The plan and the three ways to the safe are layout.ts; the ground and the
+ * cover yard.ts, the buildings buildings.ts, the doors, lamps, switches, the
+ * safe and the way out fixtures.ts, the guards' posts and routes routes.ts.
+ *
+ * It is the map `?mode=heist` opens (sim/teams/mode-heist.ts names it).
+ * Authored as data with the map builder (src/maps/builder): built the same
+ * every time.
+ */
+import type { MapDef } from "../../sim/map-types";
+import { encodeMap, MapBuilder } from "../builder";
+import { doorways, hut, office, warehouse } from "./buildings";
+import { doors, lamps, objectives, switches } from "./fixtures";
+import { DEPOT_SIZE } from "./layout";
+import { guards } from "./routes";
+import { cover, perimeter, plants, surfaces, surroundings } from "./yard";
+
+export { BLOCKS, CIRCUITS, DEPOT_SIZE, DEPOT_SPOTS, DOORS, doorSpot, FENCE, GATE, ROOMS } from "./layout";
+export { POSTS, ROUTES } from "./routes";
+
+/** How far the radar reaches on the Depot (m): the yard from the gate to the office's front. */
+export const DEPOT_RADAR_RANGE = 24;
+
+/** Where the thieves start (tiles), the first the lone thief's: the street's far side, west of the gate. */
+const THIEVES = [[18, 44], [20, 44], [17, 45], [19, 45]] as const;
+/** Where guards beyond the five posts would start (tiles): the lobby. */
+const SPARE_GUARDS = [[36, 12], [38, 12]] as const;
+
+export function buildDepot(): MapDef {
+  const b = new MapBuilder(DEPOT_SIZE.w, DEPOT_SIZE.h, DEPOT_SIZE.seed, "earth");
+  surroundings(b);
+  perimeter(b);
+  surfaces(b);
+  warehouse(b);
+  office(b);
+  hut(b);
+  doorways(b);
+  cover(b);
+  plants(b);
+  doors(b);
+  lamps(b);
+  switches(b);
+  objectives(b);
+  guards(b);
+  for (const [x, y] of THIEVES) b.spawn(0, x, y, 0);
+  for (const [x, y] of SPARE_GUARDS) b.spawn(1, x, y, Math.PI / 2);
+  return encodeMap(b, { id: "depot", name: "Depot", radarRange: DEPOT_RADAR_RANGE });
+}
+
+export const DEPOT: MapDef = buildDepot();

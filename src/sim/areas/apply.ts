@@ -34,6 +34,7 @@ import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { AREA, areaDef, areaExtent, endArea } from "./area";
 import { floodHas, floodsPoint } from "./flood";
+import { wetAt } from "./ground";
 import { blastReaches } from "../projectiles/blast-reach";
 import type { AreaApply, AreaDef, AreaEntity, AreaSmother } from "./types";
 import type { SmokeExtent } from "../smoke";
@@ -43,13 +44,11 @@ const extent: SmokeExtent = { radius: 0, density: 0 };
 const other: SmokeExtent = { radius: 0, density: 0 };
 
 /**
- * How wet an area is (0..1): the ground's wetness and the rain falling on it,
- * none under a roof (covered floors stay dry).
+ * How wet an area is (0..1): the ground's wetness where it started (sim/areas/ground.ts `wetAt`) — the rain falling on
+ * it and what soaked in, none under a roof (covered floors stay dry), or the water an area lying there left.
  */
 export function wetness(ctx: SimRead, a: Readonly<AreaEntity>): number {
-  if (ctx.map.isCovered(Math.floor(a.originX), Math.floor(a.originY))) return 0;
-  const r = ctx.state.rules;
-  return Math.min(1, Math.max(0, r.wet, r.rain));
+  return wetAt(ctx, a.originX, a.originY);
 }
 
 /**
@@ -103,25 +102,57 @@ export function doseArea(ctx: SimContext, a: AreaEntity, def: AreaDef, ap: AreaA
 }
 
 /**
- * Put area `a` out as far as what smothers it covers it: for each of `by`, the
+ * Put area `a` out as far as what smothers it covers it: for each of `by` (its own `smotheredBy`), the
  * areas of its kind that reach its heart (their density and strength × the
  * share of its disc they cover, the most of them), its strength falling at
- * that one's `rate` a second at full cover — together, the sum. True if it
+ * that one's `rate` a second at full cover — together, the sum; and the same for each kind of area in the world whose
+ * definition says it puts this one out (`AreaDef.smothers`: `smotherers`, gathered as the phase starts). True if it
  * went out.
  */
-export function smotherArea(ctx: SimContext, a: AreaEntity, by: readonly AreaSmother[]): boolean {
+export function smotherArea(ctx: SimContext, a: AreaEntity, by: readonly AreaSmother[] | undefined, others: readonly AreaEntity[] = NO_AREAS): boolean {
+  if (!by && others.length === 0) return false;
   areaExtent(a, extent);
   if (extent.radius <= 0) return false;
   let loss = 0;
-  for (const s of by) {
-    const cover = coverOf(ctx, a, s.area, extent.radius);
-    if (cover > 0) loss += s.rate * cover;
+  if (by) {
+    for (const s of by) {
+      const cover = coverOf(ctx, a, s.area, extent.radius);
+      if (cover > 0) loss += s.rate * cover;
+    }
   }
+  if (others.length > 0) loss += lossTo(ctx, a, others, extent.radius);
   if (loss <= 0) return false;
   a.strength = Math.max(0, a.strength - loss * TICK_DT);
   if (a.strength > 0) return false;
   endArea(ctx, a, "smothered");
   return true;
+}
+
+const NO_AREAS: readonly AreaEntity[] = [];
+/** The kinds that put an area out this tick, and each one's rule (scratch: a few at most). */
+const kinds: string[] = [];
+const rules: AreaSmother[] = [];
+
+/**
+ * What area `a` (radius `r` now) loses a second to `others` — the areas whose definitions put its kind out
+ * (`AreaDef.smothers`) —: each kind's rate × the most any of that kind covers of it, summed over the kinds.
+ */
+function lossTo(ctx: SimContext, a: AreaEntity, others: readonly AreaEntity[], r: number): number {
+  kinds.length = 0;
+  rules.length = 0;
+  for (const o of others) {
+    if (o === a || o.dead || kinds.includes(o.def)) continue;
+    const rule = areaDef(o).smothers?.find((s) => s.area === a.def);
+    if (!rule) continue;
+    kinds.push(o.def);
+    rules.push(rule);
+  }
+  let loss = 0;
+  for (let i = 0; i < kinds.length; i++) {
+    const cover = coverOf(ctx, a, kinds[i]!, r);
+    if (cover > 0) loss += rules[i]!.rate * cover;
+  }
+  return loss;
 }
 
 /** How much of area `a`'s disc (radius `r` now) the areas of `kind` that reach its heart cover: the most of them, × their density and strength. */

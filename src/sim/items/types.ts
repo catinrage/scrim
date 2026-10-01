@@ -345,6 +345,13 @@ export interface ThrowAction {
   // appended (Phase 5: the satchel charge)
   /** The most of what it throws a soldier has out at once: another takes the oldest's place (absent: no cap — satchels). */
   readonly maxOwned?: number;
+  // appended (jumps: a rift dagger)
+  /**
+   * The item is bound to what it throws: the thing itself flies, so the throw uses nothing up — it is out of the hand
+   * until what it threw is gone from the world, its other action idle meanwhile —, and while that waits for a detonator
+   * (its projectile's trigger "command") a press of this button, or the Gadget's, sets it off instead of throwing.
+   */
+  readonly bound?: boolean;
 }
 
 /** Placed over a channel (sim/items/deploy.ts): a mine, a charge, an ammo box. */

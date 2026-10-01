@@ -5,7 +5,7 @@
  * `crowdRadius`, 0.8 m between two soldiers; the drawn soldier and its gun
  * are wider than the 0.3 m body walls, props, cover and rounds meet).
  *
- * - **Moving** (sim/soldiers.ts `moveSoldier`, its bodies from Sim.bodiesNear):
+ * - **Moving** (sim/soldiers.ts `moveSoldier`, its bodies from sim/soldier-step.ts `bodiesNear`):
  *   every other living soldier is a circle the mover slides round, like a
  *   pillar, as big as their spacing needs (`bodyRadius`). Only the mover
  *   moves: nobody pushes anybody. A soldier already closer to another than

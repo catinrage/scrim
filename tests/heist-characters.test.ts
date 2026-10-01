@@ -33,6 +33,7 @@ import { MAX_MATERIALS } from "../src/render/model-atlas";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS, TEAMS } from "../src/sim/content";
 import { applyStatus } from "../src/sim/damage/status";
+import { ALERT } from "../src/sim/guards/alert";
 import { LOOT } from "../src/sim/heist/loot";
 import { SAFE } from "../src/sim/heist/safe";
 import { HEIST_SIDE } from "../src/sim/heist/types";
@@ -205,7 +206,7 @@ describe("the heist's characters through the real Game", () => {
     const beam = lights.reduce((best, l) => (dist(l, lens) < dist(best, lens) ? l : best));
     expect(dist(beam, lens)).toBeLessThan(0.02);
     // Alarmed: the taser comes out of the holster into his hand; nothing is left at the belt but the keys and the cuffs.
-    (h.guard as unknown as { alert: number }).alert = 2;
+    h.guard.alert = ALERT.Alarmed;
     h.run(1);
     expect(livePose(h.guard.id)!.weapon.id).toBe("taser");
     const out = h.frame().draws;

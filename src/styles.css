@@ -18,6 +18,7 @@
 @import "./ui/css/notice.css";
 @import "./ui/kit/kit.css";
 @import "./ui/css/shell.css";
+@import "./ui/css/curtain.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

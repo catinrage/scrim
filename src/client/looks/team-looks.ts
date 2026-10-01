@@ -20,7 +20,7 @@
 import { Registry } from "../../sim/registry";
 import type { TeamsView } from "../../sim/teams/teams";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
-import type { BearingId, WornLook } from "./types";
+import type { BearingId, WornLook } from "./manner-types";
 
 /** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
 export type KitPick = "skinRaiders" | "skinTaskForce";

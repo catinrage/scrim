@@ -18,6 +18,7 @@ import { Registry } from "../../sim/registry";
 import type { StatusId } from "../../sim/items/types";
 import { snowflake } from "./cryo/looks";
 import type { IconDef, IconId } from "./types";
+import { ARCANA_STATUS_LOOKS } from "./arcana";
 
 /** A linear HDR colour. */
 type RGB = readonly [number, number, number];
@@ -239,6 +240,8 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */
 export const STATUS_LOOKS = new Registry<StatusLook>("status look").add(...STATUS_LOOK_DEFS);
+// appended (Arcana: client/looks/arcana/, batch by batch; their icons are their batch's)
+STATUS_LOOKS.add(...ARCANA_STATUS_LOOKS);
 
 /** The look of status `id` (undefined: none). */
 export const statusLookOf = (id: string): StatusLook | undefined => STATUS_LOOKS.find(id);

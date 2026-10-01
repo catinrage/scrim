@@ -186,7 +186,7 @@ export interface StatusDef {
   // appended (Phase 4: the taser's stun, sim/damage/status.ts `isHeld`)
   /**
    * It holds its bearer while it lasts (a taser's stun): a soldier drops to its knees and brakes to a stop; it neither
-   * steers, turns nor uses its hands — their timers wait — whatever its commands say (sim/sim.ts `stepHeld`).
+   * steers, turns nor uses its hands — their timers wait — whatever its commands say (sim/soldier-step.ts `stepHeld`).
    */
   readonly holds?: boolean;
   /** While it lasts, doses of these statuses do nothing (a stun cannot be dosed again while it runs, nor while its bearer is numb after it). */
@@ -199,7 +199,7 @@ export interface StatusDef {
   // appended (the freeze grenade: frozen, chilled)
   /**
    * It holds its bearer as it stands (`holds` frozen in ice, not a stun's collapse): its stance stays as it was —
-   * standing or crouched, it neither drops to its knees nor gets up (sim/sim.ts `stepHeld`).
+   * standing or crouched, it neither drops to its knees nor gets up (sim/soldier-step.ts `stepHeld`).
    */
   readonly rigid?: boolean;
   /**
@@ -249,6 +249,12 @@ export interface TileMaterial {
   readonly profile?: string;
   /** What a broken tile becomes: open floor or a lower solid (map-types SolidName), with these flags added (rubble). */
   readonly breaksInto: { readonly solid: "floor" | "low" | "wall"; readonly flags: number };
+  // appended (the hearing service, sim/perception/hearing.ts)
+  /**
+   * The share of a sound's reach a metre of it leaves, wall-high, between the sound and an ear (0..1; absent:
+   * HEARING.wall). A shut door is a tile of its definition's material: wood muffles less than masonry.
+   */
+  readonly sound?: number;
 }
 
 /**

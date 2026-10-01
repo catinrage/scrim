@@ -3,8 +3,11 @@
  * WebGL, no wall-clock time, no Math.random — the same seed and the same
  * commands always produce the same state (see stateHash and tests/sim.test.ts).
  *
- * Event handlers run synchronously inside step(); they may read the state but
- * must never mutate it (the client only observes).
+ * Listeners never run inside a tick (M3.7; core/events.ts): the events
+ * of a tick are stamped with it and their number within it, heard by the
+ * sim's own consumers as they are emitted, and handed to the listeners once
+ * the tick is whole — each listener isolated, in emission order. They read the
+ * state, never write it (the client only observes).
  *
  * Besides the commands, the sim's only inputs are actions (sim/actions.ts):
  * `dispatch(action)` checks one, logs it with the tick it takes effect on
@@ -23,42 +26,36 @@
  * spawning, respawn, scoring and win conditions, and its own state
  * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
-import * as smath from "../core/smath";
-import { heftAim } from "./melee/heft";
-import { Emitter } from "../core/events";
 import { cleanAction, refused, type ActionResult, type JoinInit, type LoggedAction, type SimAction } from "./actions";
 import { runDebugOp } from "./debug-ops";
 import { applyEnvRules, createEnv, setTimeOfDay, setWeatherTarget, settleWeather, stepEnv, withoutEnvRules, type EnvSetup } from "./environment";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
-import type { CircleObstacle } from "./collision";
-import { holdCommand, idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
+import { sanitizeCommand, type Command } from "./command";
 import type { SimContext } from "./context";
-import { createDummies, DUMMY, type DummyEntity } from "./dummies";
+import { createDummies } from "./dummies";
 import { createRacks } from "./drops";
-import type { SimEvent, SimEventMap } from "./events";
+import { Emitter, type EventStamp } from "../core/events";
+import type { SimEvent, SimEventMap, SimEventType } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
+import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepStatuses } from "./damage/status-phase";
-import { heldRigid, isHeld } from "./damage/status";
-import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
+import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import { resetLamps } from "./lamps/lamps";
 import type { MapData } from "./map-types";
 import { stepDead } from "./respawn";
-import { endGuardOn, guardAtSpawn, wearGuard } from "./spawn-guard";
+import { endGuardOn, guardAtSpawn } from "./spawn-guard";
 import { botSkin, validSkin } from "./skins";
-import { bodyRadius, separateSoldiers } from "./separate";
-import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
+import { separateSoldiers } from "./separate";
+import { placeAtSpawn } from "./soldiers";
+import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { closePortalsOf } from "./portals/portal";
 import { clearMinesOf } from "./deployables/mine";
-import { releaseSeat, stepSeated } from "./seats/control";
-import { kindOf } from "./world/kinds";
 import { leaveSeat } from "./seats/seats";
-import { soldierThrough } from "./portals/transit";
-import { stepStance } from "./stance";
 import { ITEMS, VEHICLES } from "./content";
 import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
@@ -69,24 +66,13 @@ import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRule
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
-import { stepHands } from "./items/hands";
 import { restock } from "./items/inventory";
 import { resetLoadout } from "./loadout";
-import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
+import { PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
-import { NO_BOXES, type BoxObstacle } from "./collision";
-import { solidBoxesNear } from "./world/blockers";
-import type { Obb } from "./world/obb";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
-
-/**
- * How far round a moving soldier the bodies it may bump are looked for (m):
- * far more than a tick's move carries it, pushes out of bodies, props and
- * walls included (a soldier runs 0.08 m a tick; a push is at most two radii).
- */
-const MOVE_REACH = 2;
 
 export interface SimOptions {
   seed?: number;
@@ -153,23 +139,17 @@ export class Sim implements SimContext {
   readonly map: GameMap;
   /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
   readonly state: SimState;
-  readonly events = new Emitter<SimEventMap>();
-  /** Every event of the last step, in emission order (tests, replays, network). */
+  /** Where listeners hear what happened: once the tick is whole, each one isolated, each event with its stamp (core/events.ts). */
+  readonly events = new Emitter<SimEventMap>(() => this.nextStamp());
+  /** Every event of the last step, in emission order (tests; a recorder or a server listens: `events.onAny`, with each event's stamp). */
   readonly log: SimEvent[] = [];
-  readonly seed: number;
-  /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
-  readonly modeOptions: ModeOptions;
+  /** The seed it was made with, and the mode's knobs (the mode's `setup` gets them again on a reset): a loaded snapshot brings its own. */
+  private seedValue: number;
+  private knobs: ModeOptions;
   /** The entity store over `state.entities` (sim/world/world.ts). */
   readonly world: World;
   /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
   readonly hooks: SimHooks = createHooks();
-  /** The movement bodies of one soldier's move, their circles and the query's ids (reused). */
-  private readonly moveBodies: CircleObstacle[] = [];
-  private readonly circles: CircleObstacle[] = [];
-  private readonly nearIds: number[] = [];
-  /** The solid boxes round one soldier's move (hulls, wrecks: sim/world/blockers.ts), and their pool (reused). */
-  private readonly moveBoxes: BoxObstacle[] = [];
-  private readonly boxPool: Obb[] = [];
   /** The pings this tick's commands ask for (sim/pings.ts), in roster order (reused). */
   private readonly pingAsks: PingAsk[] = [];
   /**
@@ -181,13 +161,25 @@ export class Sim implements SimContext {
   private readonly queued: SimAction[] = [];
   /** A tick is running (an action dispatched now waits for the next). */
   private stepping = false;
+  /** The running tick has its number (`state.tick`): an event emitted now is that tick's; else it is the next one's. */
+  private ticked = false;
+  /** The next event's number within its tick (`EventStamp.seq`): from 0 again once a tick is whole. */
+  private seq = 0;
+  /** Events emitted and not yet handed to listeners — they wait for the tick, or the action, to be whole —: each one's type, its fields as they were emitted, and its stamp. */
+  private readonly outTypes: SimEventType[] = [];
+  private readonly outPayloads: SimEventMap[SimEventType][] = [];
+  private readonly outStamps: EventStamp[] = [];
+  /** How many steps and actions are under way (0: an event emitted now goes to listeners at once). */
+  private hold = 0;
+  /** Listeners are being called (an action one dispatches waits for the next tick; an event emitted now joins the queue). */
+  private delivering = false;
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
-    this.seed = (opts.seed ?? DEFAULT_SEED) >>> 0;
+    this.seedValue = (opts.seed ?? DEFAULT_SEED) >>> 0;
     const mode = modeById(opts.mode ?? DEFAULT_MODE);
-    this.modeOptions = { ...mode.options, ...opts.modeOptions };
-    this.state = createState(this.seed, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
+    this.knobs = { ...mode.options, ...opts.modeOptions };
+    this.state = createState(this.seedValue, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
     // Its environment, when its mode or its options give one: the rules that follow are written before anyone joins.
     if (mode.env || opts.env) {
       this.state.env = createEnv({ ...mode.env, ...opts.env }, this.state.rules);
@@ -203,22 +195,89 @@ export class Sim implements SimContext {
     return this.state.rules;
   }
 
+  /** The seed it was made with (a reset starts from it again). */
+  get seed(): number {
+    return this.seedValue;
+  }
+
+  /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
+  get modeOptions(): ModeOptions {
+    return this.knobs;
+  }
+
+  // ------------------------------------------------------------------ snapshots (sim/snapshot.ts)
+
+  /**
+   * The whole of the sim as plain data, sharing nothing with it: what `loadState` makes any sim on this map go on
+   * from, exactly. Taken between two ticks (a listener may take one: the tick is whole by then).
+   */
+  snapshot(): SimSnapshot {
+    if (this.hold > 0) throw new Error("Sim.snapshot while a tick or an action is under way: the state is not whole");
+    return {
+      version: SNAPSHOT_VERSION,
+      map: this.map.data.def.id,
+      seed: this.seedValue,
+      modeOptions: { ...this.knobs },
+      state: clonePlain(this.state),
+      queued: clonePlain(this.queued),
+      seq: this.seq,
+    };
+  }
+
+  /**
+   * Go on from `snapshot` (one of this map, of this build): the state is replaced in place — the object stays — and
+   * everything derived from it is built again (the map's tiles, the world's indices). The sim keeps its own copy,
+   * unless it is told the snapshot is its to keep (`adopt`: a replica loading a state nobody else holds). Nothing is
+   * emitted and the per-step log is emptied: what happened before is the snapshot's maker's to tell.
+   */
+  loadState(snapshot: SimSnapshot, adopt = false): void {
+    if (this.hold > 0 || this.delivering) throw new Error("Sim.loadState while a tick or an action is under way, or from a listener");
+    if (snapshot.version !== SNAPSHOT_VERSION) throw new Error(`Sim.loadState: a snapshot of format ${snapshot.version}, not ${SNAPSHOT_VERSION}`);
+    const map = this.map.data.def.id;
+    if (snapshot.map !== map) throw new Error(`Sim.loadState: a snapshot of map "${snapshot.map}" does not load onto "${map}"`);
+    const state = adopt ? snapshot.state : clonePlain(snapshot.state);
+    const live = this.state as unknown as Record<string, unknown>;
+    const retile = !samePlain(this.state.tiles, state.tiles);
+    for (const k in live) if (!Object.hasOwn(state, k)) delete live[k];
+    Object.assign(live, state);
+    if (retile) this.map.applyTiles(this.state.tiles);
+    this.world.rebuild();
+    this.seedValue = snapshot.seed >>> 0;
+    this.knobs = { ...snapshot.modeOptions };
+    this.queued.length = 0;
+    for (const a of snapshot.queued) {
+      const clean = cleanAction(a);
+      if (clean) this.queued.push(clean);
+    }
+    this.seq = snapshot.seq;
+    this.log.length = 0;
+    this.dropOutbox();
+  }
+
   // ------------------------------------------------------------------ actions (sim/actions.ts)
 
   /**
    * Take an action: checked (a malformed one is refused), logged with the tick it takes effect on, and applied as
    * that tick starts. Between two ticks that is now, and this answers what it did (`ActionResults`: an id, a count,
-   * whether it was done); while a tick runs (an event handler) it waits for the next tick, and this answers
-   * `undefined`.
+   * whether it was done) — its events have reached the listeners by then; while a tick runs or its events are being
+   * handed out (an event handler) it waits for the next tick, and this answers `undefined`.
    */
   dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined {
     const clean = cleanAction(action);
     if (!clean) return refused(action);
-    if (this.stepping) {
+    if (this.stepping || this.delivering) {
       this.queued.push(clean);
       return undefined;
     }
-    return this.take(clean) as ActionResult<A>;
+    this.hold++;
+    let result: ActionResult;
+    try {
+      result = this.take(clean);
+    } finally {
+      this.hold--;
+    }
+    this.deliver();
+    return result as ActionResult<A>;
   }
 
   /** Log a checked action for the tick to come, and apply it. */
@@ -235,7 +294,7 @@ export class Sim implements SimContext {
         Object.assign(this.state.rules, this.state.env ? withoutEnvRules(a.rules) : a.rules);
         return true;
       case "setTimeOfDay":
-        setTimeOfDay(this.state, a.hour, a.moonlight);
+        setTimeOfDay(this.state, a.hour, a.moonlight, a.ease);
         return true;
       case "setWeatherTarget":
         setWeatherTarget(this.state, a.target);
@@ -291,14 +350,44 @@ export class Sim implements SimContext {
     }
   }
 
+  /**
+   * Something happened: stamped, logged, and heard by the sim's own consumers at once, in this order — never by a
+   * listener, which gets it once the tick (or the action) is whole (`deliver`).
+   */
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
     const e = { type, ...payload } as SimEvent;
     this.log.push(e);
-    this.events.emit(type, payload);
     // Bots hear gunfire, footsteps, blasts and blows as they happen (into their brains, in the state).
     hearEvent(this, e);
     // A soldier who fires, throws or uses an item ends its spawn protection (sim/spawn-guard.ts).
     endGuardOn(this, e);
+    this.outTypes.push(type);
+    this.outPayloads.push(payload);
+    this.outStamps.push(this.nextStamp());
+    if (this.hold === 0) this.deliver();
+  }
+
+  /** The stamp of an event emitted now: the running tick's — else the next one's, an action's — and its number in it. */
+  private nextStamp(): EventStamp {
+    return { tick: this.ticked ? this.state.tick : this.state.tick + 1, seq: this.seq++ };
+  }
+
+  /**
+   * Hand the listeners every event that waits, in the order they were emitted (core/events.ts: each listener
+   * isolated; what one threw is thrown again here, once all have run, unless the emitter's `onError` took it). An
+   * event emitted meanwhile is handed out in its turn; an action dispatched meanwhile waits for the next tick.
+   */
+  private deliver(): void {
+    const out = this.outTypes;
+    if (this.delivering || this.hold > 0 || out.length === 0) return;
+    this.delivering = true;
+    try {
+      for (let i = 0; i < out.length; i++) this.events.publish(out[i]!, this.outPayloads[i]!, this.outStamps[i]!);
+    } finally {
+      this.dropOutbox();
+      this.delivering = false;
+    }
+    this.events.rethrow();
   }
 
   /**
@@ -383,6 +472,9 @@ export class Sim implements SimContext {
     if (!from || !to || fromId === toId || !to.isBot || from.isBot) return false;
     to.isBot = false;
     to.bot = null;
+    // A guard taken over thinks no more: its alert and its notice were its brain's (sim/guards/alert.ts).
+    setAlert(this, to, ALERT.Calm, to.x, to.y, ALERT_WHY.Clear);
+    to.notice = 0;
     from.isBot = true;
     from.bot = createBotBrain();
     // The body left is the AI's: nothing of the player's last command is held on it.
@@ -477,10 +569,37 @@ export class Sim implements SimContext {
    * (sim/world/entity.ts PHASE): loose weapons, racks, dummies, statuses,
    * grenades, smoke; then what each team sees (sim/team-sight.ts); last, the
    * teams' pings (sim/pings.ts). Before any of it, as the tick starts, its actions are applied (sim/actions.ts):
-   * those dispatched while the last tick ran, then `actions`, in order.
+   * those dispatched while the last tick ran, then `actions`, in order. Once the tick is whole, its events go to the
+   * listeners (`deliver`).
    */
   step(commands: CommandSet, actions: readonly SimAction[] = NO_ACTIONS): void {
+    if (this.stepping || this.delivering) throw new Error("Sim.step while a tick runs or its events are being handed out: a listener reads, it never steps");
     this.log.length = 0;
+    this.stepping = true;
+    this.hold++;
+    let whole = false;
+    try {
+      this.tick(commands, actions);
+      whole = true;
+    } finally {
+      this.stepping = false;
+      this.ticked = false;
+      this.seq = 0;
+      this.hold--;
+      // A tick that threw is not handed out: no listener sees half of one.
+      if (!whole) this.dropOutbox();
+    }
+    this.deliver();
+  }
+
+  private dropOutbox(): void {
+    this.outTypes.length = 0;
+    this.outPayloads.length = 0;
+    this.outStamps.length = 0;
+  }
+
+  /** The tick itself (`step`). */
+  private tick(commands: CommandSet, actions: readonly SimAction[]): void {
     if (this.queued.length > 0) for (const a of this.queued.splice(0)) this.take(a);
     for (const a of actions) {
       const clean = cleanAction(a);
@@ -488,12 +607,12 @@ export class Sim implements SimContext {
     }
     const st = this.state;
     st.tick++;
+    this.ticked = true;
     st.time = st.tick * TICK_DT;
     // The environment's tick (sim/environment.ts): the weather eases toward its target, the rules follow.
     stepEnv(st, TICK_DT);
     const world = this.world;
     world.beginStep();
-    this.stepping = true;
     try {
       // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down,
       // and nobody is at the controls of a vehicle or a drone.
@@ -513,7 +632,7 @@ export class Sim implements SimContext {
           s.missed = 0;
         }
         if (frozen) standStill(this, s);
-        else if (s.alive) this.stepSoldier(s, cmd);
+        else if (s.alive) stepSoldier(this, s, cmd);
         else if (!wasAlive[i]) stepDead(this, s, cmd);
         s.buttons = cmd.buttons;
         world.touch(s);
@@ -521,7 +640,7 @@ export class Sim implements SimContext {
         if (cmd.ping) asks.push({ soldier: s, ping: cmd.ping });
       });
       // Solid soldiers (sim/separate.ts): any overlap left — a spawn on top of someone, a squeeze — eased apart a little.
-      separateSoldiers(this, (s) => this.bodiesNear(s, false));
+      separateSoldiers(this, (s) => bodiesNear(this, s, false));
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
       // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
@@ -529,78 +648,13 @@ export class Sim implements SimContext {
       // The teams' pings (sim/pings.ts): those up follow what they ride, this tick's are placed.
       stepPings(this, asks, this.log);
     } finally {
-      this.stepping = false;
       world.endStep();
     }
   }
 
-  /** FNV hash of the whole state: equal hashes ⇔ (almost surely) equal states. */
+  /** The canonical hash of the whole state (sim/hash.ts): equal hashes ⇔ (almost surely) equal states, on either side of a wire. */
   stateHash(): number {
     return hashValue(this.state);
-  }
-
-  private stepSoldier(s: Soldier, cmd: Command): void {
-    // Its spawn protection runs out (sim/spawn-guard.ts).
-    wearGuard(s);
-    // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
-    if (isHeld(s)) {
-      this.stepHeld(s, cmd);
-      return;
-    }
-    // Seated (an MG nest, a mortar pit): its command drives the seat, not its legs and hands (sim/seats/control.ts);
-    // the tick it gets out it stands where it was, on its feet from the next.
-    if (s.seat >= 0) {
-      stepSeated(this, s, cmd);
-      return;
-    }
-    // As the command points it — slower with something heavy in hand (a chainsaw: sim/melee/heft.ts).
-    s.aim = heftAim(s, cmd.aimAngle);
-    s.aimDist = cmd.aimDist;
-    // A vertical aim when the command gives one (a drone overhead, a mine on the floor): else chest to chest.
-    s.aimZ = cmd.aimZ ?? null;
-    // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
-    stepStance(this, s, cmd);
-    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT, this.boxesNear(s));
-    // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
-    soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
-    if (moved.step) {
-      const speed = smath.hypot(s.vx, s.vy);
-      this.emit("step", {
-        soldierId: s.id,
-        x: s.x,
-        y: s.y,
-        foot: s.foot,
-        surface: this.map.floorSurface(Math.floor(s.x), Math.floor(s.y)),
-        speed,
-        loud: !s.walking && speed > MOVE.quietSpeed,
-      });
-    }
-    if (pressedNow(cmd.buttons, s.buttons, BUTTON.Flashlight)) {
-      s.flashlight = !s.flashlight;
-      this.emit("flashlight", { soldierId: s.id, on: s.flashlight });
-    }
-    stepHands(this, s, cmd);
-  }
-
-  /**
-   * A soldier held by a status (a taser's stun): down on its knees, it brakes to a stop; it neither steers nor turns,
-   * and its hands wait — their timers too (a reload, a draw, a pin held out) — whatever `cmd` says. What it carries
-   * runs on (heat cools, a spin runs down). Seated, its seat gets no command (a gun stops firing, a vehicle rolls to a
-   * halt). Held rigid (frozen in ice: sim/damage/status.ts `heldRigid`), it stops dead and its stance stays as it was.
-   */
-  private stepHeld(s: Soldier, cmd: Command): void {
-    const still: Command = { ...idleCommand(s.aim), aimDist: s.aimDist };
-    if (s.seat >= 0) {
-      stepSeated(this, s, still);
-      return;
-    }
-    // Frozen where it stood (rigid): stopped dead, its stance as it was. A stun drops it to its knees, braking.
-    if (heldRigid(s)) {
-      s.vx = 0;
-      s.vy = 0;
-    } else stepStance(this, s, cmd, true);
-    moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT);
-    carryItems(this, s, null, false);
   }
 
   /** The map's lamps, dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
@@ -615,83 +669,6 @@ export class Sim implements SimContext {
   /** The mode's state at the start: its `setup`, once the map is populated (sim/teams/modes.ts). */
   private setupMode(): void {
     const mode = modeById(this.state.mode.id);
-    this.state.mode.state = mode.setup(this, this.modeOptions);
+    this.state.mode.state = mode.setup(this, this.knobs);
   }
-
-  /**
-   * The living bodies round soldier `s` it may bump into as it moves, as
-   * collision circles, in the order they are resolved: soldiers in roster
-   * order (the roster is in id order) — when `rules.solidSoldiers` holds and
-   * `soldiers` asks for them; one it already overlaps only as big as the gap
-   * left (sim/separate.ts `bodyRadius`) — then standing dummies in id order:
-   * a scan of everything in that order, less what is too far to touch
-   * (sim/world's hash). The list and its circles are reused.
-   */
-  private bodiesNear(s: Soldier, soldiers = true): CircleObstacle[] {
-    const out = this.moveBodies;
-    out.length = 0;
-    const ids = this.world.near(s.x, s.y, MOVE_REACH, LAYER.Body, this.nearIds);
-    if (soldiers && this.state.rules.solidSoldiers) {
-      for (const id of ids) {
-        const o = this.world.soldier(id);
-        if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, bodyRadius(s, o));
-      }
-    }
-    for (const id of ids) {
-      const d = this.world.get(id);
-      if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) this.circle(out, d.x, d.y, (d as DummyEntity).radius);
-    }
-    // What stands on the floor to walk round (its kind's `footprint`): the guns on their tripods and the mortars' tubes
-    // (sim/seats/emplacement.ts), the drone stations' tables (sim/drone/station.ts), a safe (sim/heist/safe.ts), where
-    // the map has any.
-    if (this.world.hasFootprints()) {
-      for (const id of this.world.near(s.x, s.y, MOVE_REACH, LAYER.Interact, this.nearIds)) {
-        const e = this.world.get(id);
-        const f = e ? kindOf(e).footprint?.(e) : null;
-        if (f) this.circle(out, f.x, f.y, f.r);
-      }
-    }
-    return out;
-  }
-
-  /** The solid boxes round soldier `s` it may walk into (hulls, wrecks: sim/world/blockers.ts); none on a map without. */
-  private boxesNear(s: Soldier): readonly BoxObstacle[] {
-    if (this.world.all(VEHICLE).length === 0 && this.world.all(WRECK).length === 0) return NO_BOXES;
-    return solidBoxesNear(this, s.x, s.y, MOVE_REACH, this.boxPool, this.moveBoxes);
-  }
-
-  private circle(out: CircleObstacle[], x: number, y: number, r: number): void {
-    const c = this.circles[out.length] ?? (this.circles[out.length] = { x: 0, y: 0, r: 0 });
-    c.x = x;
-    c.y = y;
-    c.r = r;
-    out.push(c);
-  }
-}
-
-/**
- * The command of a soldier given none this tick (`CommandSet`): a human's last one held, for up to `hold` ticks in a
- * row (counted on the soldier); then, and for anyone else, idle, aiming where it aims — and once the hold has run out
- * nothing is kept of the command it held.
- */
-function missingCommand(s: Soldier, hold: number): Command {
-  const last = s.lastCommand;
-  if (s.isBot || !last) return idleCommand(s.aim);
-  if (s.missed < hold) {
-    s.missed++;
-    return holdCommand(last);
-  }
-  s.lastCommand = null;
-  s.missed = 0;
-  return idleCommand(s.aim);
-}
-
-/**
- * A soldier while play is frozen: where it stands, at rest (a statue, not a runner in place) — and, seated, not at the
- * controls: what it drives or flies gets no input, not its last command's (sim/seats/control.ts `releaseSeat`).
- */
-function standStill(ctx: SimContext, s: Soldier): void {
-  s.vx = 0;
-  s.vy = 0;
-  if (s.alive && s.seat >= 0) releaseSeat(ctx, s);
 }

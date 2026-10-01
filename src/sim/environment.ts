@@ -3,7 +3,9 @@
  * weather as sim state — `state.env` — set by actions (sim/actions.ts:
  * `setTimeOfDay`, `setWeatherTarget`, the debug `settleWeather`) and moved by
  * the sim itself, once a tick: the weather's mix eases toward its target
- * (sim/weather-mix.ts `stepMix`), the ground wets, floods, whitens and dries
+ * (sim/weather-mix.ts `stepMix`), the hour turns toward the one it was asked
+ * to head for (`setTimeOfDay` with `ease`: one action for a sky that turns,
+ * not one a frame), the ground wets, floods, whitens and dries
  * (`stepGround`), and the rules that follow are written — the same at 60 and
  * at 144 frames a second, on a server and in a replay.
  *
@@ -25,7 +27,7 @@
  * The client presents it: the sky draws `env.hour` and `env.moonlight`, the
  * weather pass `env.mix` and `env.ground` (client/weather.ts).
  */
-import { DEFAULT_HOUR, FULL_MOON, darknessAt, flashlightsAt, gloomAt, wrapHours } from "./daylight";
+import { DEFAULT_HOUR, FULL_MOON, darknessAt, flashlightsAt, gloomAt, hoursBetween, wrapHours } from "./daylight";
 import type { SimRules, SimState } from "./state";
 import { emptyMix, mixSettled, rulesOf, stepGround, stepMix, weatherSettings, weatherTarget, type GroundState, type WeatherMix, type WeatherSettings } from "./weather-mix";
 
@@ -39,7 +41,15 @@ export interface EnvState {
   target: WeatherMix;
   mix: WeatherMix;
   ground: GroundState;
+  // appended (the hour eased: `setTimeOfDay` with `ease`)
+  /** The hour it is heading for (`hour` itself at rest), the short way round the clock. */
+  hourTarget: number;
+  /** The share of what is left to it that the hour covers a second while it turns (0: at rest). */
+  hourEase: number;
 }
+
+/** Closer to its target than this (hours: a quarter of a minute), the hour is there. */
+export const HOUR_SNAP = 0.004;
 
 /** What an environment starts as (a match's options, a mode's own): each part optional. */
 export interface EnvSetup {
@@ -73,12 +83,15 @@ function setupMix(weather: Partial<WeatherSettings> | undefined, rules: Readonly
 export function createEnv(setup: EnvSetup, rules: Readonly<SimRules>): EnvState {
   const mix = setupMix(setup.weather, rules);
   const g = setup.ground ?? {};
+  const hour = wrapHours(Number.isFinite(setup.hour) ? setup.hour! : DEFAULT_HOUR);
   return {
-    hour: wrapHours(Number.isFinite(setup.hour) ? setup.hour! : DEFAULT_HOUR),
+    hour,
     moonlight: clamp01(Number.isFinite(setup.moonlight) ? setup.moonlight! : FULL_MOON),
     target: { ...mix },
     mix,
     ground: { wet: clamp01(g.wet ?? 0), puddles: clamp01(g.puddles ?? 0), snowCover: clamp01(g.snowCover ?? 0) },
+    hourTarget: hour,
+    hourEase: 0,
   };
 }
 
@@ -105,15 +118,39 @@ export function stepEnv(st: SimState, dt: number): void {
   if (!env) return;
   // (A sky that has reached its target stays there: nothing to ease.)
   if (!mixSettled(env.mix, env.target)) stepMix(env.mix, env.target, dt);
+  if (env.hourEase > 0) stepHour(env, dt);
   // The sun dries the ground: as much of it as the hour leaves.
   stepGround(env.ground, env.mix, dt, 1 - darknessAt(env.hour));
   applyEnvRules(st);
 }
 
-/** The `setTimeOfDay` action: the hour (wrapped into the day) and, when given, the moon's light. */
-export function setTimeOfDay(st: SimState, hour: number, moonlight?: number): void {
+/**
+ * A tick of an hour that is turning: a share of what is left to its target, the short way round the clock (plain
+ * arithmetic: the same on every engine), and there once it is within HOUR_SNAP.
+ */
+function stepHour(env: EnvState, dt: number): void {
+  const gap = hoursBetween(env.hour, env.hourTarget);
+  if (Math.abs(gap) < HOUR_SNAP) {
+    env.hour = env.hourTarget;
+    env.hourEase = 0;
+    return;
+  }
+  env.hour = wrapHours(env.hour + gap * Math.min(1, env.hourEase * dt));
+}
+
+/**
+ * The `setTimeOfDay` action: the hour (wrapped into the day) and, when given, the moon's light. With `ease` (a share
+ * of what is left, per second) the hour is where the sky heads from the next tick on (`stepEnv`); without, it is the
+ * hour now — and whatever turn was under way ends.
+ */
+export function setTimeOfDay(st: SimState, hour: number, moonlight?: number, ease?: number): void {
   const env = envOf(st);
-  env.hour = wrapHours(hour);
+  env.hourTarget = wrapHours(hour);
+  if (ease !== undefined && ease > 0) env.hourEase = ease;
+  else {
+    env.hour = env.hourTarget;
+    env.hourEase = 0;
+  }
   if (moonlight !== undefined) env.moonlight = clamp01(moonlight);
   applyEnvRules(st);
 }

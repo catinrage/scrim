@@ -254,9 +254,10 @@ describe("hearing and searching", () => {
 
   test("running footsteps are heard; walking ones are not", () => {
     for (const walk of [false, true]) {
+      // Either side of the rooms' wall, close by: a metre of wall leaves half a step's 9 m.
       const sim = botSim(ROOMS);
-      const b = bot(sim, 12.5, 2.5, { aim: 0 });
-      const h = addAt(sim, 8.5, 2.5, { team: 0 });
+      const b = bot(sim, 11.5, 2.5, { aim: 0 });
+      const h = addAt(sim, 9.5, 2.5, { team: 0 });
       const modes = new Set<string>();
       const log = run(
         sim,

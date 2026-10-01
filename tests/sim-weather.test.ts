@@ -140,14 +140,14 @@ describe("visibility", () => {
 });
 
 describe("step hearing", () => {
-  test("rain masks running footsteps: a bot 4–5 m away hears them dry, not in a downpour", () => {
+  test("rain masks running footsteps: a bot 3–4 m away behind a wall hears them dry, not in a downpour", () => {
     for (const [hearing, heard] of [
       [1, true],
       [0.35, false],
     ] as const) {
       const sim = new Sim(ROOMS, { seed: 3, rules: { godMode: true, stepHearing: hearing } });
-      const b = addAt(sim, 12.5, 2.5, { team: 1, isBot: true, aim: 0, name: "bot" });
-      const h = addAt(sim, 8.5, 2.5, { team: 0 });
+      const b = addAt(sim, 11.5, 2.5, { team: 1, isBot: true, aim: 0, name: "bot" });
+      const h = addAt(sim, 9.5, 2.5, { team: 0 });
       const modes = new Set<string>();
       for (let i = 0; i < ticks(1.2); i++) {
         runTicks(sim, 1, () => new Map([[h.id, cmd({ moveX: -1 })]]));
@@ -157,19 +157,21 @@ describe("step hearing", () => {
     }
   });
 
-  test("close by, even a downpour does not hide a runner (through a wall); walking stays silent whatever the weather", () => {
+  test("close by, even a downpour does not hide a runner behind its back; walking stays silent whatever the weather", () => {
     const listen = (hearing: number, buttons: number): boolean => {
-      const sim = new Sim(ROOMS, { seed: 3, rules: { godMode: true, stepHearing: hearing } });
-      const b = addAt(sim, 11.5, 2.5, { team: 1, isBot: true, aim: 0, name: "bot" });
-      const h = addAt(sim, 9.2, 1.5, { team: 0 });
+      // In one room, nothing between them: the bot looks west, the runner sets off 3.2 m behind it — out of its view,
+      // past the 3 m it would sense him at, and inside the 3.15 m a downpour leaves a running step.
+      const sim = new Sim(ROOMS, { seed: 3, rules: { godMode: true, stepHearing: hearing, botsFire: false } });
+      const b = addAt(sim, 3.5, 2.5, { team: 1, isBot: true, aim: Math.PI, name: "bot" });
+      const h = addAt(sim, 6.6, 1.5, { team: 0 });
       let heard = false;
       for (let i = 0; i < ticks(0.7); i++) {
         runTicks(sim, 1, () => new Map([[h.id, cmd({ moveY: 1, buttons })]]));
-        heard ||= b.bot!.mode === "search";
+        heard ||= b.bot!.memory.heard?.kind === "step";
       }
       return heard;
     };
-    expect(SENSES.hearStep * 0.35).toBeGreaterThan(2.6);
+    expect(SENSES.hearStep * 0.35).toBeGreaterThan(3.1);
     expect(listen(0.35, 0)).toBe(true);
     expect(listen(1, BUTTON.Walk)).toBe(false);
   });

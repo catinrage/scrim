@@ -8,17 +8,20 @@
  * if that one did not come back.
  */
 import { describe, expect, test } from "bun:test";
+import { roomFor as botRoomFor } from "../src/sim/bot-nav";
 import { moveCircle, resolveTiles } from "../src/sim/collision";
-import { HUMVEE } from "../src/sim/content/vehicles";
+import { HUMVEE, PICKUP } from "../src/sim/content/vehicles";
 import { applyDamage } from "../src/sim/damage/damage";
 import { heal } from "../src/sim/damage/heal";
 import { DUMMY } from "../src/sim/dummies";
 import { GameMap } from "../src/sim/game-map";
+import { assertFinite } from "../src/sim/finite";
+import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { roomFor } from "../src/sim/respawn";
-import { VEHICLE } from "../src/sim/vehicles/vehicle";
+import { roomForHull, VEHICLE } from "../src/sim/vehicles/vehicle";
 import { roomAt } from "../src/sim/world/blockers";
 import { blow } from "./damage-fixtures";
-import { NOT_NUMBERS, NOWHERE } from "./non-finite-calls";
+import { grenadeInFlight, NOT_NUMBERS, NOWHERE } from "./non-finite-calls";
 import { addAt, cmd, DUMMY_RANGE, of, RANGE, rangeSim, runTicks } from "./sim-fixtures";
 import { vehicle, vehicleSim } from "./vehicle-fixtures";
 
@@ -150,6 +153,48 @@ describe.skipIf(!ENDED)("the tile loops end, whatever they are given", () => {
       runTicks(sim, 2, () => new Map([[s.id, cmd({ moveX: 1 })]]));
       expect([s.x, s.y].every(Number.isFinite)).toBe(true);
       expect([s.vx, s.vy].every(Number.isFinite)).toBe(true);
+    }
+  });
+});
+
+describe.skipIf(!ENDED)("the loops M3.9 found still unguarded end too", () => {
+  test("a bot's step aside finds no room at a place that is none (sim/bot-nav.ts `roomFor`)", () => {
+    const map = new GameMap(RANGE);
+    for (const bad of NOWHERE) {
+      expect(botRoomFor(map, bad, 3.5)).toBe(false);
+      expect(botRoomFor(map, 3.5, bad)).toBe(false);
+    }
+    expect(botRoomFor(map, 3.5, 3.5)).toBe(true);
+    expect(botRoomFor(map, 0.5, 3.5)).toBe(false);
+  });
+
+  test("a hull has no room at a place or a heading that is none, asked directly (the vehicles picker asks so)", () => {
+    const yard = vehicleSim({ parked: false });
+    for (const bad of NOT_NUMBERS) {
+      expect(roomForHull(yard, PICKUP, bad, 20, 0)).toBe(false);
+      expect(roomForHull(yard, PICKUP, 20, bad, 0)).toBe(false);
+      expect(roomForHull(yard, PICKUP, 20, 20, bad)).toBe(false);
+    }
+    expect(roomForHull(yard, PICKUP, 20, 20, 0)).toBe(true);
+  });
+
+  test("a hull and a grenade that are nowhere do not hang the tick; assertFinite says which number is none", () => {
+    for (const bad of NOT_NUMBERS) {
+      const yard = vehicleSim();
+      const truck = vehicle(yard, "pickup");
+      truck.x = bad;
+      runTicks(yard, 3);
+      expect(yard.state.tick).toBe(3);
+      expect(() => assertFinite(yard.state)).toThrow(`(id ${truck.id}).x is ${bad}`);
+
+      const sim = rangeSim();
+      const s = addAt(sim, 5.5, 3.5);
+      grenadeInFlight(sim, s.id).x = bad;
+      runTicks(sim, 64 * 4);
+      expect(sim.state.tick).toBe(64 * 4);
+      // It went off (its fuse ran) or flew on; nobody else was touched by a number that is none.
+      expect(sim.world.all(PROJECTILE).length).toBeLessThanOrEqual(1);
+      expect(Number.isFinite(s.hp) && Number.isFinite(s.x) && Number.isFinite(s.y)).toBe(true);
     }
   });
 });

@@ -5,6 +5,8 @@
  * floor — kept here by soldier until the soldiers system hands it to the rig
  * (it plays for its style's time from `at`, and is nothing after). Like the
  * live poses (rig/anchors.ts): a table one side fills and the other reads.
+ * It is one game's: the soldiers system empties it as it attaches and on a
+ * restart (a cue's time is the sim's, which starts over with each match).
  */
 import type { RigCue } from "./work";
 

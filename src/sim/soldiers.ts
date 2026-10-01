@@ -1,7 +1,9 @@
 /**
  * Soldier helpers: movement (M0) and spawning. What is in hand is
  * sim/items/inventory.ts (`held`, `heldDef`).
- * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
+ * Movement is CS-like: quick acceleration, a short stop, counter-strafing works —
+ * as far as the ground under the feet grips (`grip`: sim/areas/ground.ts): on ice
+ * the legs find a fraction of it, so a soldier slides on, turns wide and stops late.
  */
 import * as smath from "../core/smath";
 import { clearLedger } from "./assists";
@@ -57,14 +59,16 @@ export interface StepInfo {
  * the velocity that do not go where the input points — sideways drift,
  * backwards motion (counter-strafing), speed above the target (run → walk) —
  * brake with `MOVE.friction` as if the keys were released, so tapping the
- * opposite key stops you faster than letting go (CS-style).
+ * opposite key stops you faster than letting go (CS-style). Both as far as
+ * the ground grips (`grip`, 1 on a dry floor: exactly these numbers).
  */
-function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number): void {
+function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number, grip: number): void {
   const len = smath.hypot(moveX, moveY);
   const ux = moveX / len;
   const uy = moveY / len;
   const want = top * Math.min(1, len);
-  const brake = MOVE.friction * dt;
+  const brake = MOVE.friction * grip * dt;
+  const push = MOVE.accel * grip * dt;
   let along = s.vx * ux + s.vy * uy;
   let px = s.vx - ux * along;
   let py = s.vy - uy * along;
@@ -79,13 +83,13 @@ function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number
   const dx = ux * want - vx;
   const dy = uy * want - vy;
   const d = smath.hypot(dx, dy);
-  if (d <= MOVE.accel * dt) {
+  if (d <= push) {
     // Reached: exactly the wished velocity (no rounding drift at top speed).
     s.vx = ux * want;
     s.vy = uy * want;
     return;
   }
-  const k = (MOVE.accel * dt) / d;
+  const k = push / d;
   s.vx = vx + dx * k;
   s.vy = vy + dy * k;
 }
@@ -93,7 +97,9 @@ function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number
 /**
  * Accelerate toward the commanded velocity, slide along walls and bodies
  * (and `boxes`: the hulls and wrecks round it, appended with the vehicles),
- * and advance the stride. Pure except for mutating `s`.
+ * and advance the stride. `grip` (appended: surfaces): the share of its
+ * acceleration and braking the ground under it gives (sim/areas/ground.ts
+ * `gripAt`; 1: a dry floor, and nothing changes). Pure except for mutating `s`.
  */
 export function moveSoldier(
   s: Soldier,
@@ -102,15 +108,16 @@ export function moveSoldier(
   bodies: readonly CircleObstacle[],
   dt: number,
   boxes: readonly BoxObstacle[] = NO_BOXES,
+  grip = 1,
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
   // Crouched: slower still, walking or not (sim/stance.ts); a status may speed it up or slow it (sim/damage/status.ts: 1 with none).
   const top = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false)) * statusMod(s, "speed");
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
-    steer(s, cmd.moveX, cmd.moveY, top, dt);
+    steer(s, cmd.moveX, cmd.moveY, top, dt, grip);
   } else {
     const sp = smath.hypot(s.vx, s.vy);
-    const next = Math.max(0, sp - MOVE.friction * dt);
+    const next = Math.max(0, sp - MOVE.friction * grip * dt);
     const k = sp > 1e-9 ? next / sp : 0;
     s.vx *= k;
     s.vy *= k;
@@ -176,4 +183,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   resetStance(s);
   // A new life: nobody has a part in it yet (sim/assists.ts).
   clearLedger(s);
+  // A guard comes back calm, noticing nobody (sim/guards/alert.ts).
+  s.alert = 0;
+  s.notice = 0;
 }

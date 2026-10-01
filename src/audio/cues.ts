@@ -12,266 +12,23 @@
  * (a round's crack and slap, a blade's clink). No item is named here.
  */
 import { BLAST_EXTRAS, casingLandDelay, cycleSoundDelay, fireStyleOf, firesPellets, lookOf, projectileLookOf, strikeOf, strikesOnAndOn } from "../client/looks";
-import { legTime, TRACER_SOURCES, type RoundLeg } from "../client/tracer";
+import { legTime, TRACER_SOURCES } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
-import type { Surface } from "../sim/map-types";
-import type { ItemId } from "../sim/items/types";
-import type { Reach } from "./spatial";
+import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
+import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { bounceGain } from "./surfaces";
-import type { VoiceKind } from "./voices";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
+import { warpCues, warpFailCues } from "./cues-jumps";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
   const payload = PROJECTILES.find(def)?.payload;
   return payload?.kind === "portal" ? payload.end : 0;
-}
-
-export type CueName =
-  | "shot"
-  | "cycle"
-  | "casing"
-  | "melee"
-  | "impact"
-  | "ricochet"
-  | "bodyHit"
-  | "dummyHit"
-  | "hitMarker"
-  | "hurt"
-  | "whizz"
-  | "reload"
-  | "draw"
-  | "dryfire"
-  | "pickup"
-  | "drop"
-  | "scope"
-  | "flashlight"
-  | "pin"
-  | "throw"
-  | "bounce"
-  | "explode"
-  | "debris"
-  | "flashbang"
-  | "tinnitus"
-  | "cloud"
-  | "death"
-  | "dummyFall"
-  | "dummyUp"
-  | "step"
-  | "rustle"
-  | "charge"
-  | "toggle"
-  // appended (Phase 4: a blow on a riot shield, audio/synth-melee.ts)
-  | "block"
-  | "overheat"
-  | "portal"
-  // appended (the emplacements: the mortar's thoomp, a shell's falling whistle)
-  | "mortar"
-  | "whistle"
-  // appended (Phase 6 and P7d: equipment in use, and the statuses on bodies — audio/synth-equipment.ts)
-  | "equip"
-  | "breath"
-  | "crackle"
-  | "cough"
-  | "heartbeat"
-  // appended (Phase 5: the deployables — audio/synth-deployables.ts)
-  | "mine"
-  | "minePop"
-  | "flare"
-  | "boom"
-  // appended (Phase 5: the launchers)
-  | "launch"
-  | "flyby"
-  // appended (the drone: its launch, its clamp, its crash, its link dropping — audio/synth-drone.ts)
-  | "drone"
-  // appended (Phase 8: the vehicles — audio/synth-vehicles.ts): a round off a hull, a crash, fire catching, one going up
-  | "clang"
-  | "crash"
-  | "ignite"
-  | "wreck"
-  // appended (Phases 4–5: fire and gas, audio/synth-fire.ts)
-  | "torch"
-  | "shatter"
-  | "vent"
-  // appended (Phase 4: the taser — audio/synth-taser.ts): its cartridge's pop, the current's clacks
-  | "taser"
-  // appended (team pings — audio/synth-ping.ts): a ping's chime at its spot, "too many pings" in the head
-  | "ping"
-  // appended (Phase 5: the freeze grenade — audio/synth-frost.ts): its burst, ice creaking on a body, the thaw's shatter
-  | "frost"
-  // appended (Heist's world pieces — audio/synth-fixtures.ts): a door's latch, creak and slam; a switch's click or a
-  // breaker's clack; the noise maker's rattle
-  | "door"
-  | "switch"
-  | "rattle";
-
-export interface Cue {
-  name: CueName;
-  x: number;
-  y: number;
-  z: number;
-  /** False: heard in the head (hit marker, whizz, ringing), centred or panned by `pan`. */
-  positional: boolean;
-  /** Seconds after the event before it sounds (a casing falling, a body landing); distance delay comes on top. */
-  delay: number;
-  /** Level (1 = the recipe's nominal loudness). */
-  gain: number;
-  /** Made by the local player: a priority voice nobody else's sound may steal. */
-  local: boolean;
-  /** The item it is about (its look says how it sounds), null: none. */
-  weapon: ItemId | null;
-  surface: Surface | null;
-  /** Recipe variant: reload stage, "slash" / "stab", "wall" / "floor", "kill", "rack"… */
-  variant: string;
-  /** Recipe parameter: impact speed, blind amount, smoke duration, damage. */
-  amount: number;
-  /** Pan of a non-positional cue (-1..1). */
-  pan: number;
-  /** Echo off the walls around it (shots and blasts). */
-  echo: boolean;
-  /** Soldier who made it (-1: none): a new shot ducks the same soldier's previous shot tail. */
-  source: number;
-  // appended (Phase 3: guns with modes)
-  /** The mode its item was in (`ItemDef.modes`' index, as its shot says): its look's voice in that mode. */
-  mode?: number;
-}
-
-export interface CueInfo {
-  readonly kind: VoiceKind;
-  readonly reach: Reach;
-  /** Seconds it rings (voice budget). */
-  readonly dur: number;
-  /** Reverb send. */
-  readonly reverb: number;
-  /**
-   * Seconds within which a second cue of this name is merged into the first
-   * (twelve pellets on one body make one slap and one hit-marker tick).
-   */
-  readonly gap?: number;
-  /** Heard over walls, never muffled by them (appended, team pings: a signal placed in the world, not a sound in it). */
-  readonly open?: boolean;
-}
-
-const r = (half: number, max: number): Reach => ({ half, max });
-
-export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
-  shot: { kind: "shot", reach: r(9, 110), dur: 1.5, reverb: 0.3 },
-  cycle: { kind: "foley", reach: r(2.5, 18), dur: 0.45, reverb: 0.15 },
-  casing: { kind: "casing", reach: r(2, 14), dur: 0.5, reverb: 0.1 },
-  melee: { kind: "foley", reach: r(3, 20), dur: 0.35, reverb: 0.1 },
-  impact: { kind: "impact", reach: r(4, 40), dur: 0.45, reverb: 0.25 },
-  ricochet: { kind: "impact", reach: r(6, 50), dur: 0.6, reverb: 0.3 },
-  bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1, gap: 0.015 },
-  dummyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.15, gap: 0.015 },
-  hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.32, reverb: 0, gap: 0.04 },
-  hurt: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0.05, gap: 0.06 },
-  whizz: { kind: "whizz", reach: r(1, 1), dur: 0.3, reverb: 0.05, gap: 0.03 },
-  reload: { kind: "foley", reach: r(2.5, 16), dur: 0.35, reverb: 0.1 },
-  draw: { kind: "foley", reach: r(2.5, 16), dur: 0.5, reverb: 0.1 },
-  dryfire: { kind: "foley", reach: r(2, 12), dur: 0.12, reverb: 0.05 },
-  pickup: { kind: "foley", reach: r(2.5, 16), dur: 0.4, reverb: 0.1 },
-  drop: { kind: "foley", reach: r(3, 20), dur: 0.55, reverb: 0.15 },
-  scope: { kind: "ui", reach: r(1, 1), dur: 0.2, reverb: 0 },
-  flashlight: { kind: "foley", reach: r(2, 10), dur: 0.12, reverb: 0.05 },
-  pin: { kind: "grenade", reach: r(2.5, 16), dur: 0.4, reverb: 0.1 },
-  throw: { kind: "grenade", reach: r(3, 18), dur: 0.35, reverb: 0.1 },
-  bounce: { kind: "grenade", reach: r(4, 35), dur: 0.4, reverb: 0.2 },
-  explode: { kind: "blast", reach: r(14, 160), dur: 3.2, reverb: 0.55 },
-  debris: { kind: "grenade", reach: r(5, 45), dur: 2.4, reverb: 0.2 },
-  flashbang: { kind: "blast", reach: r(12, 140), dur: 1.8, reverb: 0.5 },
-  tinnitus: { kind: "ui", reach: r(1, 1), dur: 0, reverb: 0 },
-  // A smoke cloud starting (the canister's pop and hiss): a big, long event of its own (blast voices), never crowded
-  // out by the canister's bounces.
-  cloud: { kind: "blast", reach: r(5, 40), dur: 4.6, reverb: 0.2 },
-  death: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
-  dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
-  dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },
-  step: { kind: "step", reach: r(3, 24), dur: 0.25, reverb: 0.08 },
-  // The crouch round: cloth and kit shifting as a soldier goes down or stands up — soft, heard close by only.
-  rustle: { kind: "foley", reach: r(1.5, 9), dur: 0.4, reverb: 0.05 },
-  // The item mechanics (Phase 3): a revolver's hammer drawn back; a selector's click, a suppressor's thread and seat.
-  charge: { kind: "foley", reach: r(2.5, 16), dur: 0.45, reverb: 0.08 },
-  toggle: { kind: "foley", reach: r(2, 12), dur: 1.4, reverb: 0.05 },
-  // (Phase 4) A round, a blade or a fist on a riot shield: a thunk and a ping (a shell's pellets make one); it breaking.
-  block: { kind: "impact", reach: r(4, 40), dur: 0.9, reverb: 0.2, gap: 0.012 },
-  // (the Phase 3 heavies) An overheat: the steam's hiss as the minigun locks, the relay's click as it frees.
-  overheat: { kind: "foley", reach: r(4, 30), dur: 2.6, reverb: 0.1 },
-  // The portal gun (audio/synth-portal.ts): a bolt fired, a portal opening, closing, fizzling, something passing through.
-  portal: { kind: "grenade", reach: r(5, 42), dur: 1.1, reverb: 0.3 },
-  // The mortar (audio/synth-mortar.ts): its thoomp carries across the valley; a shell's whistle is heard near where it lands.
-  mortar: { kind: "blast", reach: r(12, 150), dur: 2.2, reverb: 0.5 },
-  whistle: { kind: "grenade", reach: r(9, 48), dur: 2.4, reverb: 0.2 },
-  // (Phase 6) An item in use (a bandage's rip, a medkit's zip, a crate's latch and rattle, a mask's rubber, night
-  // vision's whine), close by only; a breath through the local player's mask and its heart, in the head; fire's
-  // crackle on a body and a gassed soldier's cough (P7d's status sounds, audio/status-sounds.ts).
-  equip: { kind: "foley", reach: r(2.5, 16), dur: 4.2, reverb: 0.06 },
-  breath: { kind: "ui", reach: r(1, 1), dur: 1.4, reverb: 0 },
-  crackle: { kind: "impact", reach: r(3, 24), dur: 0.35, reverb: 0.1 },
-  cough: { kind: "body", reach: r(3, 22), dur: 0.7, reverb: 0.1 },
-  heartbeat: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0 },
-  // (Phase 5) A mine planted, armed, set off, struck; a detonator; a satchel's switch: small sounds, heard close by.
-  // A bounding charge's pop carries; a flare's hiss and sputter; the weight under a big charge's blast carries far.
-  mine: { kind: "foley", reach: r(3, 22), dur: 1.8, reverb: 0.1 },
-  minePop: { kind: "grenade", reach: r(7, 55), dur: 0.7, reverb: 0.25 },
-  flare: { kind: "foley", reach: r(4, 30), dur: 1.3, reverb: 0.12 },
-  boom: { kind: "blast", reach: r(22, 220), dur: 3.6, reverb: 0.6 },
-  // The launchers (Phase 5, audio/synth-launchers.ts): a rocket's whoosh-bang or a 40 mm's thunk, heard far as a shot is;
-  // a rocket tearing past the listener (audio/flyby.ts).
-  launch: { kind: "shot", reach: r(12, 140), dur: 2.4, reverb: 0.45 },
-  flyby: { kind: "whizz", reach: r(6, 45), dur: 1.0, reverb: 0.15 },
-  // The drone (audio/synth-drone.ts): its motors arming and spinning up, its clamp, its crash; small sounds, heard near.
-  drone: { kind: "foley", reach: r(4, 36), dur: 1.3, reverb: 0.15 },
-  // (Phase 8) A round ringing off a hull; a crash, heard far; fire catching in an engine; a vehicle going up.
-  clang: { kind: "impact", reach: r(5, 45), dur: 0.45, reverb: 0.2, gap: 0.02 },
-  crash: { kind: "impact", reach: r(8, 70), dur: 0.9, reverb: 0.3, gap: 0.12 },
-  ignite: { kind: "blast", reach: r(6, 50), dur: 1.5, reverb: 0.2 },
-  wreck: { kind: "blast", reach: r(16, 180), dur: 4, reverb: 0.6 },
-  // (Phases 4–5: fire and gas) A Molotov's rag lit, a flamethrower's burst catching and let go; a bottle bursting into
-  // flame (heard as a small blast); a gas canister's long hiss.
-  torch: { kind: "foley", reach: r(4, 34), dur: 0.8, reverb: 0.12 },
-  shatter: { kind: "blast", reach: r(8, 70), dur: 1.4, reverb: 0.35 },
-  vent: { kind: "blast", reach: r(5, 40), dur: 6, reverb: 0.2 },
-  // (Phase 4) The taser: its cartridge's pop, the current going in, a stunned body's clacks; heard close by.
-  taser: { kind: "impact", reach: r(3.5, 32), dur: 0.8, reverb: 0.12 },
-  // (team pings) A ping's chime, at its spot: quieter far off, heard across the map, never muffled by walls.
-  ping: { kind: "ui", reach: r(30, 360), dur: 0.6, reverb: 0.05, gap: 0.05, open: true },
-  // (Phase 5) The freeze grenade: its crack and hiss carry as a small blast's; ice creaking and breaking, heard nearer.
-  frost: { kind: "blast", reach: r(7, 60), dur: 1.8, reverb: 0.3 },
-  // (Heist's world pieces) A door: heard about as far as it is by the bots at a walk, much further slammed (its cue's
-  // gain); a switch's click, close by; the noise maker's rattle, made to carry.
-  door: { kind: "foley", reach: r(4, 34), dur: 0.9, reverb: 0.22 },
-  switch: { kind: "foley", reach: r(2.5, 18), dur: 0.8, reverb: 0.1 },
-  rattle: { kind: "grenade", reach: r(9, 70), dur: 1.9, reverb: 0.25 },
-};
-
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-/** What the mapping needs to know beyond the event itself. */
-export interface CueWorld {
-  readonly localId: number;
-  floorSurface(x: number, y: number): Surface;
-  soldierAt(id: number): Point | null;
-  dummyAt(id: number): Point | null;
-  /** 0..1 (ricochets are occasional); tests pass a fixed sequence. */
-  random(): number;
-  /**
-   * Where `soldierId`'s last shot left the gun (null: unknown). What a bullet
-   * strikes sounds when its tracer arrives there (client/tracer.ts), as the
-   * effects show it — not at the instant sim bullet.
-   */
-  muzzleOf?(soldierId: number): Point | null;
-  /** The leg out of a portal `soldierId`'s last round is on (the portal gun, client/tracer.ts); none: from the muzzle. */
-  legOf?(soldierId: number): RoundLeg | undefined;
-  /** The local player sees this ping (its side's: sim/pings.ts `pingSeenBy`); absent: every ping is heard. */
-  seesPing?(e: SimEventMap["ping"]): boolean;
 }
 
 /** Chance that a glancing hit whines off. */
@@ -288,27 +45,6 @@ const DROP_TIME = 0.3;
 /** A revolver's dumped empties: the first lands this long after its cylinder swings open, the rest this far apart (s). */
 const DUMP_FALL = 0.22;
 const DUMP_SPREAD = 0.035;
-
-function cue(name: CueName, x: number, y: number, fields: Partial<Cue> = {}): Cue {
-  return {
-    name,
-    x,
-    y,
-    z: 0,
-    positional: true,
-    delay: 0,
-    gain: 1,
-    local: false,
-    weapon: null,
-    surface: null,
-    variant: "",
-    amount: 0,
-    pan: 0,
-    echo: false,
-    source: -1,
-    ...fields,
-  };
-}
 
 type Handler<K extends SimEventType> = (e: SimEventMap[K], w: CueWorld, out: Cue[]) => void;
 type Handlers = { readonly [K in SimEventType]: Handler<K> };
@@ -500,9 +236,8 @@ const HANDLERS: Handlers = {
   },
   // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
   mode: silent,
-  // The heist moved on (sim/heist/: its phase, a sighting, the safe, the loot, the cuffs, its end): the HUD shows it;
-  // its sounds — the siren, the lock's clicks — come with the heist's sound track.
-  heist: silent,
+  // The heist moved on (sim/heist/: its phase, the safe, the loot, the cuffs, its end): audio/cues-heist.ts.
+  heist: heistCues,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.
@@ -754,11 +489,14 @@ const HANDLERS: Handlers = {
   // where it lies (its look's). A door's and a switch's own events sound theirs.
   noise(e, w, out) {
     if (lookOf(e.source)?.sound.noise === "rattle") out.push(cue("rattle", e.x, e.y, { z: e.z, weapon: e.source, echo: true, local: e.by === w.localId }));
+    else noiseCues(e, w, out);
   },
   // appended (Heist's world pieces: sim/lamps/) — a switch thrown, as its look says: a click, a breaker's clack.
   lamp(e, w, out) {
     const look = SWITCH_LOOKS.find(e.def);
     if (look) out.push(cue("switch", e.x, e.y, { z: e.z, variant: look.sound, amount: e.on ? 1 : 0, local: e.soldierId === w.localId }));
+    // Its lamps ticking as they go dark or catch; a breaker's power dying (audio/cues-heist.ts).
+    lampCues(e, w, out);
   },
   // appended (Heist's world pieces: sim/doors/) — what a door does, in what it is made of; louder thrown open or slammed.
   // It sounds on the side of whoever worked it: a shut door's own tile is wall, and would muffle its own latch.
@@ -768,6 +506,12 @@ const HANDLERS: Handlers = {
     const at = doorSide(e.x, e.y, w.soldierAt(e.soldierId));
     out.push(cue("door", at.x, at.y, { z: 1, variant: e.what, surface: look.sound === "steel" ? "metal" : "wood", amount: e.loud ? 1 : 0, gain: e.loud ? 1.6 : 1, local: e.soldierId === w.localId }));
   },
+  // appended (Heist: the guards' brain, sim/guards/alert.ts) — a guard's alert changed: the HUD marks it ("?", "!");
+  // his handset where he stands, and a low sting when it is the local player's to know (audio/cues-heist.ts).
+  alert: alertCues,
+  // appended (jumps, sim/warp.ts) — as the item that made the jump sounds (audio/cues-jumps.ts).
+  warp: warpCues,
+  warpFail: warpFailCues,
 };
 
 /**
@@ -787,5 +531,6 @@ export function cuesOf<K extends SimEventType>(type: K, payload: SimEventMap[K],
   (HANDLERS[type] as Handler<K>)(payload, w, out);
 }
 
-/** A cue with defaults (debug `play`, offline rendering, tests). */
-export const makeCue = cue;
+// The cue table (audio/cue-table.ts): names, what a cue carries, how each is heard, and `makeCue` (a cue with defaults:
+// debug `play`, offline rendering, tests).
+export { CUE_INFO, makeCue, type Cue, type CueInfo, type CueName, type CueWorld, type LampSpot, type Point } from "./cue-table";

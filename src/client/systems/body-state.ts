@@ -4,7 +4,8 @@
  * or status is named here; each is found through its look:
  *
  * - its **bearing** — its team look's (client/looks/team-looks.ts) —, its
- *   alert (a guard's, the sim's `Soldier.alert`) and whether its light is on;
+ *   alert (a guard's, the sim's `Soldier.alert`: sim/guards/alert.ts) and
+ *   whether its light is on;
  * - the **work** its hands are at: a channel (`Soldier.busy`) on an item
  *   whose look says how the body works it (`ItemLook.channel.work`), at the
  *   spot of the entity it is on (client/renderers/work-points.ts: a lock, a
@@ -57,9 +58,6 @@ export interface BodyState {
 }
 
 export const bodyState = (): BodyState => ({ bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, at: { style: "pick", x: 0, y: 0, z: 0, u: 0, tool: null } });
-
-/** A guard's alert: 0 calm, 1 suspicious, 2 alarmed (the guards' brain sets it: sim/guards/; 0 for a sim without it). */
-const alertOf = (s: Readonly<Soldier>): number => (s as Readonly<{ alert?: number }>).alert ?? 0;
 
 /** How heavy a load a body carries (the `burden` looks: laden), 0..1 at the rig. */
 export function burdenOf(s: Pick<Soldier, "status" | "alive">): number {
@@ -145,7 +143,8 @@ function workOf(sim: SimView, s: Readonly<Soldier>, st: BodyState): boolean {
  */
 export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState, bound: number): BodyState {
   st.bearing = bearingOf(teamLook(sim.state, s.team)?.bearing);
-  st.alert = s.alive ? alertOf(s) : 0;
+  // (A guard's alert is the guards' brain's: sim/guards/alert.ts — 0 calm, 1 suspicious, 2 alarmed.)
+  st.alert = s.alive ? s.alert : 0;
   st.lit = s.alive && s.flashlight;
   st.work = workOf(sim, s, st) ? st.at : null;
   st.cue = s.alive ? cueOf(s.id) : null;

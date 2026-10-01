@@ -16,7 +16,7 @@ import type { CameraView, EntityDraw, FrameView } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS } from "./glsl/scene";
-import type { LevelTextures } from "./level-textures";
+import { levelFor, type LevelOptions, type LevelTextures, type TileSource } from "./level-textures";
 import { OcclusionMap } from "./occlusion";
 import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
@@ -254,11 +254,21 @@ export class Renderer {
     this.bloom.resize(w, h);
   }
 
-  /** Bind the map's textures and size its decal map. */
+  /** Bind the map's textures and size its decal map (which wipes it, and the melt map). */
   setLevel(level: LevelTextures): void {
     this.level = level;
     this.decals.resize(level.w, level.h);
     this.melt.resize(level.w, level.h);
+  }
+
+  /**
+   * The level a match is drawn on, the renderer's to keep from one match to the next: the last one's textures when
+   * they serve, else new ones (render/level-textures.ts `levelFor`). What was left on the ground goes either way.
+   */
+  useLevel(tiles: TileSource, options?: LevelOptions): LevelTextures {
+    const level = levelFor(this.gl, this.level, tiles, options);
+    this.setLevel(level);
+    return level;
   }
 
   /** True once the page plays: the first whole frame is drawn (markBooted) — and, where everything is built up front, every program is built. */

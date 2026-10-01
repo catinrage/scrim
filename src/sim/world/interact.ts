@@ -16,7 +16,7 @@
  */
 import * as smath from "../../core/smath";
 import { BUTTON } from "../command";
-import type { SimContext, SimRead } from "../context";
+import { isPrediction, type SimContext, type SimRead } from "../context";
 import { cancelChannel, startChannel } from "../items/channel";
 import { itemOf, NO_ITEM, type Busy } from "../items/inventory";
 import { tilesClear } from "../los";
@@ -64,6 +64,8 @@ export function interactable(ctx: SimRead, s: Soldier): Entity | null {
 
 /** E: act on what is in reach, if anything — at once, or (its kind asks for a held E now) over a channel. */
 export function interact(ctx: SimContext, s: Soldier): void {
+  // A prediction acts on nothing in the world (sim/predict.ts): what E did comes with the server's next state.
+  if (isPrediction(ctx)) return;
   const e = interactable(ctx, s);
   if (!e) return;
   const it = kindOf(e).interact!;
@@ -98,6 +100,7 @@ export function keepHold(ctx: SimContext, s: Soldier): void {
 
 /** A held E ran its time (`done`: the channel that ended): what its entity's kind does then, if it still stands. */
 export function finishHold(ctx: SimContext, s: Soldier, done: Busy): void {
+  if (isPrediction(ctx)) return;
   const e = done.entity === undefined ? undefined : ctx.world.get(done.entity);
   if (e) kindOf(e).interact?.done?.(ctx, s, e);
 }

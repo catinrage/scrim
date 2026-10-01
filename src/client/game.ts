@@ -9,102 +9,62 @@
  *
  * The game changes the sim by action only (`dispatch`), and its systems read
  * it through a read-only view (client/system.ts).
+ *
+ * A game is one match, and it ends (`dispose`): the page then starts another
+ * or goes back to its menu (client/session). What ends with it is everything
+ * it made — its sim's listeners, its systems and what each holds, its DOM,
+ * its sounds, its timers — and nothing it was given: the renderer and its
+ * programs, the input devices and the audio engine go on to the next match.
  */
-import type { InputSource } from "../core/input";
 import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { ContextLostError } from "../render/gl-errors";
-import { LevelTextures } from "../render/level-textures";
+import type { LevelTextures } from "../render/level-textures";
 import { ProgramFailedError } from "../render/program-builds";
 import type { Renderer } from "../render/renderer";
 import type { ActionResult, SimAction } from "../sim/actions";
 import { idleCommand, type Command, type PingCommand } from "../sim/command";
-import { heldDef } from "../sim/items/inventory";
 import { parseMap } from "../sim/map-parser";
-import type { MapDef } from "../sim/map-types";
 import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
 import type { CommandSet, Sim } from "../sim/sim";
-import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
+import { DEFAULT_MODE, isFrozen, modeById } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
 import { teamStates } from "../sim/teams/teams";
 import { TICK_DT } from "../sim/types";
-import { cursorAimHeight } from "./aim";
-import { aimedItem } from "./mounts";
-import { airAimOf, clearAirAim, pickAirTarget } from "./air-aim";
+import { Scope } from "../core/scope";
+import type { AudioCore } from "../audio/engine";
+import type { AirAim } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, pinOut } from "./controls";
+import { collectDebug } from "./debug-ext";
 import { FADE, ScreenFade } from "./fade";
 import { SubViews } from "./sub-views";
 import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
+import type { GameInput, GameOptions, StepTimer } from "./game-options";
 import { Interpolator, type Pose } from "./interpolate";
 import { LocalDriver, type SimDriver } from "./driver";
+import { LocalAim } from "./local-aim";
+import { clearMatchLayer } from "./match-layer";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
 import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
-import { ScopeAim } from "./scope-aim";
 import { aimAtMine } from "./aim-deployed";
 import { matchOptions, MatchRequests, rulesFrom, startingSettings } from "./match-settings";
 import type { SandboxSettings } from "./settings";
 import { savedPrefs } from "../ui/prefs";
-import type { ClientContext, ClientSystem, FrameInfo, FrameStats } from "./system";
+import type { ClientContext, ClientSystem, FrameInfo, FrameStats, MatchHost } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
 import { boundEye } from "./systems/seats";
 import { WeatherState } from "./weather";
 
-/** What the game needs from the input devices. */
-export interface GameInput extends InputSource {
-  pollGamepad(): void;
-  endFrame(): void;
-}
+export type { GameInput, GameOptions, StepTimer } from "./game-options";
 
 // The roster's shape and its limits are the match recipe's (sim/recipe.ts), passed on under their names here.
 export { addBots, MAX_BOTS_PER_TEAM, rulesFrom, type BotRoster };
-
-export interface GameOptions {
-  map?: MapDef;
-  seed?: number;
-  settings?: Partial<SandboxSettings>;
-  /** Default: one enemy, "Viper" (?bots=FvE in the page URL; ?bots=AvBvC with three teams). */
-  bots?: BotRoster;
-  /** The teams in play, by index (TEAMS ids; ?teams=a,b,c): default the sandbox's raiders and task force. The player is on team 0. */
-  teams?: readonly string[];
-  /** Everyone hostile, each team to itself too (?ffa): a free-for-all (sim/teams/teams.ts). */
-  freeForAll?: boolean;
-  // appended (foundation P6b: game modes)
-  /** The game mode (?mode=: "sandbox" by default, "tdm", "dm"; sim/teams/modes.ts): its teams, rules and HUD. */
-  mode?: string;
-  /** Its knobs over its defaults (?limit= the score to win, ?minutes= the time limit). */
-  modeOptions?: ModeOptions;
-  // appended (load performance: the boot timeline, client/boot/timeline.ts)
-  /** Times the construction's steps (the map, the sim, the level textures, the systems) for the boot report. */
-  timeline?: StepTimer;
-  /** Build the level's distance field while loading, a few ms a frame (loadFrame), not at once (the page's loading). */
-  deferLevel?: boolean;
-  // appended (the playtest round: spawn protection, sim/spawn-guard.ts)
-  /** Seconds each spawn is protected (0: none); absent, its mode's, else SPAWN_PROTECTION (`gameSpawnProtection`). */
-  spawnProtection?: number;
-  // appended (the shell: the main menu's live backdrop, ui/shell/backdrop.ts)
-  /** A match to look at, not to play: nobody joins as the player (`localId` −1: no fog of war, no HUD), only the roster's bots. */
-  backdrop?: boolean;
-  // appended (the sim boundary, M3.12: rules apart from preferences)
-  /**
-   * What the page remembers of the player's settings (ui/prefs.ts), under `settings`: the match is created with them.
-   * Absent: read from the page's storage (none for a backdrop, the shot harness or a test).
-   */
-  prefs?: Partial<SandboxSettings>;
-  // appended (the sim boundary: the driver seam, client/driver.ts)
-  /** What advances the game's sim; default: a LocalDriver (the sim stepped in the page). Where a loopback or a remote driver plugs in. */
-  driver?: (sim: Sim) => SimDriver;
-}
-
-/** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
-export interface StepTimer {
-  run<T>(name: string, fn: () => T): T;
-}
 
 const UNTIMED: StepTimer = { run: (_name, fn) => fn() };
 
@@ -115,8 +75,6 @@ export const DEFAULT_BOTS: BotRoster = modeHudOf(DEFAULT_MODE).bots;
 const MAX_FRAME = 0.25;
 /** CPU time a loading frame spends building the level (ms): the loading screen keeps its frame rate. */
 const LOAD_SLICE_MS = 10;
-/** Stick aim reaches this far from the soldier (m). */
-const STICK_AIM_RANGE = 6;
 
 // When bots carry their flashlights on (dusk to dawn) is the sim's rule (sim/daylight.ts).
 export { FLASHLIGHT_DARKNESS, flashlightsAt };
@@ -164,16 +122,24 @@ export class Game implements ClientContext {
   onFatal: (message: string, cause?: unknown) => void = () => {};
   /** Called once, when every shader is built and the first frame is drawn (right after it). */
   onReady: () => void = () => {};
+  /**
+   * What the match lets go of when it ends (`dispose`; core/scope.ts): each system's releases and its `dispose`, the
+   * debug helpers registered for it, and whatever a system took through it (`ClientContext.scope`).
+   */
+  readonly scope = new Scope();
+  /** The page's session, which hosts the match (`ClientContext.host`); undefined: a game on its own. */
+  readonly host: MatchHost | undefined;
+  /** The page's audio engine, which outlives the match (`ClientContext.audio`); undefined: the match's own. */
+  readonly audio: AudioCore | undefined;
 
   private readonly systems: ClientSystem[];
   private readonly builder: FrameBuilder;
+  /** The level's GPU copies: the renderer's to keep or replace from one match to the next (Renderer.useLevel). */
   private readonly textures: LevelTextures;
   private readonly perf: AdaptiveResolution;
   private readonly commands = new Map<number, Command>();
-  private readonly aimPoint: Point = { x: 0, y: 0 };
-  private readonly aimOffset: Point = { x: 4, y: 0 };
-  /** Scoped: the camera's push axis, and the aim kept away from the player (client/scope-aim.ts). */
-  private readonly scopeAim = new ScopeAim();
+  /** Where the local player aims (client/local-aim.ts): the aim point, the scope's axis, a drone taken overhead. */
+  private readonly aiming = new LocalAim();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   /** The move keys through a portal (the portal gun), and the last command's move before them. */
   private readonly steer = new PortalSteer();
@@ -181,6 +147,8 @@ export class Game implements ClientContext {
   private running = false;
   /** Stopped for good (a fatal error, the GPU context lost): see halt(). */
   private haltedFlag = false;
+  /** Ended (see dispose()): it draws, ticks and listens no more. */
+  private disposedFlag = false;
   private pausedFlag = false;
   /** What the settings ask of the match, as actions (client/match-settings.ts). */
   private readonly requests: MatchRequests;
@@ -197,6 +165,8 @@ export class Game implements ClientContext {
     // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs, HUD and map.
     const mode = opts.mode ?? DEFAULT_MODE;
     const timed = opts.timeline ?? UNTIMED;
+    this.host = opts.host;
+    this.audio = opts.audio;
     const def = timed.run("map", () => opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID));
     // A backdrop has no player: the camera is the shell's (ui/shell/backdrop.ts), and it starts where the map's middle is.
     this.backdrop = opts.backdrop === true;
@@ -233,6 +203,7 @@ export class Game implements ClientContext {
     // The settings ask the match for what they hold from now on, as actions; the weather shown is the sim's.
     this.requests = new MatchRequests(this.settings, { rules: () => this.sim.rules, env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) });
     this.weather.bind({ env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) }, this.settings);
+    // (The listeners below, and every system's, are on the match's own sim: they go with it — `dispose` closes the driver.)
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
     this.interp.follow(this.sim.events);
     this.sim.events.on("spawn", (e) => {
@@ -253,13 +224,22 @@ export class Game implements ClientContext {
       const dy = e.y2 - e.y;
       this.camera.x += dx;
       this.camera.y += dy;
-      this.aimPoint.x += dx;
-      this.aimPoint.y += dy;
+      this.aiming.shift(dx, dy);
       this.steer.through(e.turn, this.rawMove.x, this.rawMove.y);
     });
-    // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them back.
-    this.textures = timed.run("level-textures", () => new LevelTextures(renderer.gl, this.sim.map.tiles, { deferDistances: opts.deferLevel }));
-    renderer.setLevel(this.textures);
+    // A jump of the local soldier's (a teleport, a swap, a rewind: sim/warp.ts): the camera and the aim point go with
+    // it at once, keeping the framing — a cut, never a pan across the map.
+    this.sim.events.on("warp", (e) => {
+      if (e.soldierId !== this.localId) return;
+      const dx = e.x2 - e.x;
+      const dy = e.y2 - e.y;
+      this.camera.x += dx;
+      this.camera.y += dy;
+      this.aiming.shift(dx, dy);
+    });
+    // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them
+    // back. The textures are the renderer's: the last match's when its map was this one, untouched (Renderer.useLevel).
+    this.textures = timed.run("level-textures", () => renderer.useLevel(this.sim.map.tiles, { deferDistances: opts.deferLevel }));
     let tiles = this.sim.map.version;
     this.sim.events.on("tile", (e) => {
       this.textures.markTile(e.tx, e.ty);
@@ -272,15 +252,27 @@ export class Game implements ClientContext {
     this.builder = new FrameBuilder(this.post);
     this.perf = new AdaptiveResolution(renderer);
     this.camera.snap(start.x, start.y);
-    this.aimOffset.x = Math.cos(start.aim) * 4;
-    this.aimOffset.y = Math.sin(start.aim) * 4;
-    this.aimPoint.x = start.x + this.aimOffset.x;
-    this.aimPoint.y = start.y + this.aimOffset.y;
-    this.systems = timed.run("systems", () => SYSTEM_FACTORIES.map((f) => f()));
-    timed.run("systems-attach", () => {
-      for (const s of this.systems) s.attach?.(this);
-    });
+    this.aiming.face(start.x, start.y, start.aim);
+    // What the systems hold is the match's: each one's releases as it attaches, and the debug helpers they register.
+    this.systems = [];
+    this.scope.add(
+      collectDebug(() => {
+        const made = timed.run("systems", () => SYSTEM_FACTORIES.map((f) => f()));
+        timed.run("systems-attach", () => {
+          for (const s of made) this.attach(s);
+        });
+      }),
+      "debug helpers",
+    );
     this.applySettings();
+  }
+
+  /** A system joins the match: attached now, updated and drawn from now on, and released with the match — what its `attach` returned, then its `dispose`. */
+  private attach(system: ClientSystem): void {
+    this.systems.push(system);
+    // (Taken in this order, released in the other: what `attach` returned goes first.)
+    if (system.dispose) this.scope.add(() => system.dispose!(), `${system.name} dispose`);
+    this.scope.add(system.attach?.(this), `${system.name} release`);
   }
 
   get ready(): boolean {
@@ -376,10 +368,7 @@ export class Game implements ClientContext {
     if (!s) return;
     this.camera.snap(s.x, s.y);
     this.fade.cut(FADE.control);
-    this.aimOffset.x = Math.cos(s.aim) * 4;
-    this.aimOffset.y = Math.sin(s.aim) * 4;
-    this.aimPoint.x = s.x + this.aimOffset.x;
-    this.aimPoint.y = s.y + this.aimOffset.y;
+    this.aiming.face(s.x, s.y, s.aim);
   }
 
   get paused(): boolean {
@@ -415,25 +404,50 @@ export class Game implements ClientContext {
 
   /**
    * Stop for good after a fatal error or a lost GPU context: no more frames or
-   * ticks (the sim and the bots stop), the controls go, and every system is
-   * disposed (the audio closes its context, so no gunfire or ambience plays on
+   * ticks (the sim and the bots stop), the controls go, and the match ends as
+   * `dispose` ends it (its sound cut, so no gunfire or ambience plays on
    * behind the overlay). Then `onFatal` shows the message (`cause`: the error it stopped on).
    */
   halt(message: string, cause?: unknown): void {
     if (this.haltedFlag) return;
     this.haltedFlag = true;
+    this.driver.timeScale = 0;
+    const errors = this.dispose().map((e) => `(${e})`);
+    this.onFatal([message, ...errors].join("\n"), cause);
+  }
+
+  /**
+   * End the match: it draws, ticks and listens no more, and everything it made is let go — its frame loop stops; the
+   * controls go; every system is released, the last attached first (what its `attach` returned, its `dispose`); the
+   * debug helpers registered for it are taken out; its sim's listeners are let go, whoever subscribed (the driver's
+   * `close`); what stood in its layer of the page is taken out. What it was given goes on to the next match: the
+   * renderer, its programs and its level textures (kept or replaced as the next map asks), the input devices, the
+   * audio engine. Returns what failed on the way, a line each ("hud dispose: …"); [] when all went, and when it had
+   * ended before.
+   */
+  dispose(): string[] {
+    if (this.disposedFlag) return [];
+    this.disposedFlag = true;
     this.running = false;
     this.controls.enabled = false;
-    this.driver.timeScale = 0;
-    const errors: string[] = [];
-    for (const s of this.systems) {
-      try {
-        s.dispose?.();
-      } catch (err) {
-        errors.push(`(${s.name} dispose: ${err instanceof Error ? err.message : String(err)})`);
-      }
+    const errors = this.scope.dispose();
+    this.systems.length = 0;
+    try {
+      this.driver.close();
+      clearMatchLayer();
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
     }
-    this.onFatal([message, ...errors].join("\n"), cause);
+    this.puppets.clear();
+    this.glow.clear();
+    this.lit.clear();
+    this.onReady = () => {};
+    return errors;
+  }
+
+  /** Has the match ended (`dispose`)? */
+  get disposed(): boolean {
+    return this.disposedFlag;
   }
 
   /**
@@ -480,10 +494,10 @@ export class Game implements ClientContext {
 
   /** Advance the game by `realSeconds` (ticking the sim as the accumulator dictates) and optionally render. */
   advance(realSeconds: number, render = true): void {
-    if (this.haltedFlag) return;
+    if (this.disposedFlag) return;
     const input = this.input;
     input.pollGamepad();
-    this.updateAim(realSeconds);
+    this.aiming.update(this, realSeconds, this.localPose(), this.driver.alpha);
     this.controls.latch(input);
     // What the settings ask of the match (a change is an action, once); the weather shown is the sim's, eased by its ticks.
     this.requests.follow();
@@ -525,7 +539,7 @@ export class Game implements ClientContext {
 
   /** Render the current state without advancing time. */
   render(frame = this.frameInfo(0, 0)): void {
-    if (this.haltedFlag) return;
+    if (this.disposedFlag) return;
     const view = this.builder.build(this, frame, this.systems);
     this.renderer.render(view);
     const st = this.stats;
@@ -539,7 +553,12 @@ export class Game implements ClientContext {
 
   /** The local player's aim point this frame (world: chest height, or the floor with a grenade in hand). */
   get aim(): Point {
-    return this.aimPoint;
+    return this.aiming.point;
+  }
+
+  /** The drone overhead the local player's aim has taken this frame (ClientContext.airAim); null: none. */
+  get airAim(): AirAim | null {
+    return this.aiming.air;
   }
 
   /** The commands of the tick the driver is about to make (asked once per tick: client/driver.ts). */
@@ -551,15 +570,15 @@ export class Game implements ClientContext {
     // A toggled crouch ends with the life it was pressed in.
     if (me && !me.alive) this.controls.standUp();
     if (me) {
-      const dx = this.aimPoint.x - me.x;
-      const dy = this.aimPoint.y - me.y;
+      const dx = this.aiming.point.x - me.x;
+      const dy = this.aiming.point.y - me.y;
       // A gun with the cursor on a mine the player can see: aimed down at it (client/aim-deployed.ts).
       const input = this.input;
       const mine = input.mouseInside && !this.aimOverride ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
       const aim = mine ? { angle: mine.angle, dist: mine.dist, z: mine.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
       // Aimed at a drone overhead: up at its height (client/air-aim.ts).
-      const air = airAimOf();
+      const air = this.aiming.air;
       if (air) cmd = { ...cmd, aimZ: air.z };
       if (this.forced) cmd = { ...cmd, ...this.forced };
       // Through a portal, the move keys held carry on the way they did (client/portal-steer.ts).
@@ -587,7 +606,7 @@ export class Game implements ClientContext {
       alpha,
       ticks,
       interp: this.interp,
-      aim: this.aimPoint,
+      aim: this.aiming.point,
     };
   }
 
@@ -599,50 +618,8 @@ export class Game implements ClientContext {
     return this.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, this.driver.alpha, this.pose);
   }
 
-  /**
-   * Aim from the cursor (unprojected at chest height), the right stick, or held relative to the soldier; scoped,
-   * the aim stays SCOPE_MIN_DIST along the scope's axis (a debug override is honoured as given).
-   */
-  private updateAim(dt: number): void {
-    const me = this.localPose();
-    const input = this.input;
-    const soldier = this.sim.soldier(this.localId);
-    let fromCursor = false;
-    if (this.aimOverride) {
-      clearAirAim();
-      this.aimPoint.x = this.aimOverride.x;
-      this.aimPoint.y = this.aimOverride.y;
-    } else if (input.mouseInside) {
-      // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
-      // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
-      const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
-      const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
-      // On a drone overhead the aim takes the drone itself: its spot, up at its height (client/air-aim.ts).
-      const air = pickAirTarget(this.sim, this.camera, this.visibility, this.localId, input.mouseX, input.mouseY, input.viewWidth, input.viewHeight, this.interp, this.driver.alpha);
-      this.aimPoint.x = air ? air.x : p.x;
-      this.aimPoint.y = air ? air.y : p.y;
-      fromCursor = true;
-    } else {
-      clearAirAim();
-      const stick = input.aimStick();
-      if (stick) {
-        this.aimOffset.x = stick.x * STICK_AIM_RANGE;
-        this.aimOffset.y = stick.y * STICK_AIM_RANGE;
-      }
-      this.aimPoint.x = me.x + this.aimOffset.x;
-      this.aimPoint.y = me.y + this.aimOffset.y;
-    }
-    const level = soldier?.alive ? soldier.scope : 0;
-    this.scopeAim.update(dt, level, me, me.angle, this.aimPoint, !this.aimOverride);
-    this.camera.scopeAngle = this.scopeAim.angle;
-    if (fromCursor || this.aimOverride) {
-      this.aimOffset.x = this.aimPoint.x - me.x;
-      this.aimOffset.y = this.aimPoint.y - me.y;
-    }
-  }
-
   private updateCamera(realSeconds: number): void {
-    this.camera.update(realSeconds, this.localPose(), this.aimPoint);
+    this.camera.update(realSeconds, this.localPose(), this.aiming.point);
   }
 
   /** Move a soldier instantly (debug): no interpolation smear, camera follows at once. */
@@ -655,15 +632,20 @@ export class Game implements ClientContext {
 
   /**
    * A system of the page's own, added once the game is built (the shell's: ui/shell/shell.ts): attached at once,
-   * updated and drawn after the game's, and disposed with them.
+   * updated and drawn after the game's, and released with them as the match ends.
    */
   addSystem(system: ClientSystem): void {
-    this.systems.push(system);
-    system.attach?.(this);
+    if (this.disposedFlag) return;
+    this.scope.add(collectDebug(() => this.attach(system)), `${system.name} debug helpers`);
   }
 
-  dispose(): void {
-    for (const s of this.systems) s.dispose?.();
-    this.textures.dispose(this.renderer.gl);
+  /** Has the match's mode held play at its end (sim/teams/modes.ts `frozen`: the results are up)? */
+  get matchOver(): boolean {
+    return isFrozen(this.sim);
+  }
+
+  /** How far the level is built while the match loads, 0..1 (a big map's distance field takes a moment: `loadFrame`). */
+  get levelBuilt(): number {
+    return this.textures.built;
   }
 }

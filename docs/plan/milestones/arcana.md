@@ -1,0 +1,111 @@
+# Arcana — twenty unusual items
+
+> Part of the [Scrim plan](../README.md). Asked for by the owner on 2026-10-02: "these are just additional items, not
+> related to current fundamental changes". The specifications below are the owner's, word for word in substance; the
+> lead split them into five batches and added the common rules. Effort: S is mostly content, M needs one new mechanic,
+> L touches core systems.
+
+## Rules for every batch
+
+- **Each item is complete:** a definition (every number as data), its behaviour, a model in the hand and in the world,
+  its effect, its sounds, an icon, a kill-feed entry where it can kill, and tests for the new mechanic. Looks are a
+  requirement, not a later pass.
+- **Where it lives:** `src/sim/content/arcana/` (one file per batch, registered in `arcana/index.ts`, one line each)
+  and `src/client/looks/arcana/`; behaviours beside the frameworks they extend. The batch "space and time" creates the
+  shared scaffolding in its first commit: the index, and the item category **Arcana** in the sandbox's Give picker.
+  This content will become a package of its own later, so nothing else may depend on it.
+- **Where it shows:** the sandbox (the Give picker) only. No mode's loadout changes. Bots need not use the items, but
+  must not break on their effects.
+- **Built on what exists:** each item names the framework it extends. A new mechanic goes into that framework as a
+  definition kind or a parameter that other content can use, never as a special case by item id.
+- **Limits:** the model atlas is at its 64-material limit — reuse materials (the glowing ones of the laser, the flare
+  and the portal exist), and report instead of raising the limit. Shader changes must pass
+  `tests/shader-budget.test.ts`. The sim's maths is `smath`; `state.ts`, `events.ts`, `command.ts` are append-only.
+- **Screenshots:** up to two per item, each looked at once, at night and by day where the effect differs.
+
+## Batch 1 — space and time (`track/arcana-space`)
+
+- [ ] **Rift Dagger** (melee + throw, M). Throw the dagger and it bounces like a grenade. Press again within 4 s to
+  teleport to where it lies. *Built on:* grenade bounce physics, the satchel's "set off on command" trigger, the portal
+  gun's room checks. *New:* a payload that teleports the thrower.
+- [ ] **Changeling Bolt** (sidearm, M). Fires a slow bolt, and whoever it hits swaps places with you: pull a sniper out
+  of his nest into the open, or swap yourself behind their lines. *Built on:* projectiles and the portal transit code.
+  *New:* a swap payload with room checks at both ends.
+- [ ] **Backstep Hourglass** (equipment, M). Rewinds you to where you were 3 s ago, with the health you had then,
+  leaving a fading ghost trail. *Built on:* the flashbang afterimage pass for the trail. *New:* a 3-second history
+  buffer of position and health (lag compensation will need the same buffer later).
+- [ ] **Void Pearl** (grenade, M). For 3 s it pulls soldiers, grenades, rockets, dropped guns, casings and bodies
+  toward it while the image bends around it, then pops with a small blast. *Built on:* the blast push that already
+  shoves loose things and bodies (used in reverse), the shock distortion pass. *New:* a pull force inside the
+  projectile motions.
+
+## Batch 2 — elements; they combine with each other (`track/arcana-elements`)
+
+- [ ] **Rime Flask** (grenade, M). Freezes a pool of ground that spreads like the Molotov's fire. Soldiers slide and
+  can't stop or counter-strafe, grenades skid further, and fires go out. The frost is stamped into the snow layer.
+  *Built on:* the Molotov pool's flood fill, movement acceleration and braking, the snow and melt layers. *New:* an ice
+  surface (low grip) and a frost stamp.
+- [ ] **Stormcaller Staff** (heavy, M). The bolt hits the first target, then arcs to up to 3 more within 4 m. It obeys
+  line of sight, so walls stop the arcs. Arcs jump further across wet ground and stun briefly. *Built on:* the taser's
+  shock damage and stun, the storm's lightning flash and thunder. *New:* chain targeting.
+- [ ] **Tide Orb** (grenade, S/M). Bursts into a pool of water that puts out fires and soaks everyone in it. Soaked
+  targets take double shock damage, so it combines with the Stormcaller and the taser. *Built on:* area types, the
+  rain's wet ground and puddles, fire smothering. *New:* a "soaked" status.
+- [ ] **Gale Fan** (sidearm, S/M). A cone of wind that pushes soldiers and grenades. It blows smoke, gas and Dusk
+  Lantern clouds away, or back onto the enemy, and fans fires so they spread. *Built on:* areas already drift on the
+  wind; pushes and fire spread exist. *New:* a push force applied to areas.
+
+## Batch 3 — nature and death (`track/arcana-nature`)
+
+*Lead's note:* Thornseed's timed tile changes are the same mechanism as the Sandbag Line of the
+[buildings](buildings.md) (batch 3 there builds it): do the other four items first and Thornseed last, on whatever
+exists by then.
+
+- [ ] **Thornseed** (grenade, L). Grows a ring of thorn hedge for 15 s. It's real low cover (0.95 m) that you can shoot
+  over and crouch behind but can't walk through. Fire burns it away fast. *Built on:* tile heights and the tile-change
+  layer (a tile change now uploads only its rectangle). The walls rise out of the floor in the renderer for free.
+  *New:* timed tile changes.
+- [ ] **Bonecaller** (sidearm, M). Raises an enemy corpse as a skeleton ally with a knife for 15 s. It hunts the
+  nearest enemy, then collapses. *Built on:* corpses, bots, adding soldiers mid-match, the soldier rig. *New:* a
+  soldier with a lifetime, and the death fall played in reverse to stand up.
+- [ ] **Mirror Ward** (shield, M). A magic shield that reflects bullets and rockets back at the mirrored angle. *Built
+  on:* the riot shield's plate collision, and the portal code that continues a bullet past a portal. *New:* a reflected
+  bullet path.
+- [ ] **Starfall Scroll** (consumable, S). Calls a meteor on a point you can see. A shadow grows under it and a whistle
+  builds for 2.5 s, then a huge blast leaves burning patches and a crater. *Built on:* almost all content: mortar
+  shells already have the incoming whistle, landing circle and flight time; blasts, fire patches and scorch marks
+  exist.
+- [ ] **Bloodthirst Blade** (melee, S). Every hit heals you for half the damage dealt, with red motes flowing from the
+  victim to you. *Built on:* melee, the damage hook and healing.
+
+## Batch 4 — light and shadow (`track/arcana-light`; after the guards' `exposure` field has landed)
+
+- [ ] **Dusk Lantern** (grenade, S). Shatters into a 5 m sphere of living darkness for 12 s. It blocks sight like smoke,
+  but it's black and swallows light: lamps, flashlights and muzzle flashes don't shine through, and anyone inside
+  counts as unlit. On a dark night it's an ambush pocket. *Counter:* thermal goggles, the Sunlance. *Built on:* the
+  smoke area (sight blocking, flood fill, wind drift, light dimming through smoke). *New:* a black look, and a flag
+  that marks everyone inside as unlit.
+- [ ] **Sunlance** (heavy, M). Calls a column of sunlight down from the sky, and you drag it across the ground at
+  walking pace. It burns, melts snow, floods the area with light and spots anyone inside for your team. At night it's a
+  searchlight that kills. *Built on:* the laser's beam (line light, burning), the snow-melt map, the `spotted` status.
+  *New:* drawing the beam from above, and a burn area that follows the cursor.
+- [ ] **Nightveil** (equipment, M). While you're crouched in darkness (under a roof, or outdoors at night away from
+  lights), enemies only see you within 2 m. Running, firing, or being lit by a flashlight or flare breaks it. It's
+  perfect for Heist. *Built on:* the dark-sight rule (gloom and `lit`) and crouch. *New:* a stealth modifier in the
+  sight rules (through the perception service), and a shimmer shader.
+- [ ] **Will-o'-Wisp** (throwable, M). Releases a slow glowing orb that drifts to the nearest enemy it can see and
+  hangs over his head for 10 s. He's lit (visible at night) and shown on your team's radar. *Built on:* the rocket
+  motion's wobble, point lights, `lit` and `spotted`. *New:* homing steering.
+
+## Batch 5 — sound (`track/arcana-sound`; after the hearing service has landed)
+
+- [ ] **Echo Bell** (gadget, M). Ring it and a visible sound wave sweeps 15 m out through walls. Every enemy it touches
+  shows on your team's radar and as a ring for 2 s. The catch: everyone within 30 m hears the bell and learns where
+  you are. A nod to the old name and to Sonic Sense. *Built on:* the sound-ring visuals and the `spotted` status.
+  *New:* the pulse event.
+- [ ] **Whisper Stone** (throwable, M). Lands and fakes sounds: running footsteps, a reload, your own gun firing. Bots
+  go to investigate, and enemy players see fake sound rings. *Built on:* bot hearing, sound rings, the synthesized
+  sound recipes, the noise payload. *New:* a decoy entity that emits fake sound events.
+- [ ] **Banshee Horn** (heavy, S/M). A scream in a 60° cone that deafens, dazes and shoves everyone in it, bats
+  grenades back, and ripples the screen. *Built on:* the RPG backblast cone (hurt, shove and deafen, with walls
+  blocking it), the deafness system, the shock distortion pass. *New:* the cone faces forward.

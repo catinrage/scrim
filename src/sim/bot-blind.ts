@@ -37,7 +37,7 @@ import { BUTTON } from "./command";
 import type { SimContext } from "./context";
 import { blindHold, blindness } from "./damage/status";
 import { heldItem } from "./loadout";
-import { nextRandom, randomRange } from "./random";
+import { botRandom, botRange } from "./random";
 import { isReloading } from "./items/reload";
 import { wieldedDef } from "./items/inventory";
 import { BLIND_LIMIT } from "./perception/view";
@@ -124,7 +124,7 @@ export function recover(ctx: SimContext, b: BotBrain): void {
   b.targetId = -1;
   b.lostTimer = 0;
   b.sprayTimer = 0;
-  b.dazeTimer = randomRange(ctx.state, BLIND.daze[0], BLIND.daze[1]);
+  b.dazeTimer = botRange(ctx.state, BLIND.daze[0], BLIND.daze[1]);
 }
 
 /** Flashed past the limit: forget the target (a fresh reaction later), and maybe spray if it was fighting. */
@@ -144,7 +144,7 @@ function enterPanic(ctx: SimContext, s: Soldier, b: BotBrain): void {
     return;
   }
   // Whiter, likelier to spray.
-  b.sprayTimer = loaded(s) && nextRandom(ctx.state) < BLIND.sprayChance * panicOf(blindness(s)) ? randomRange(ctx.state, BLIND.spray[0], BLIND.spray[1]) : 0;
+  b.sprayTimer = loaded(s) && botRandom(ctx.state) < BLIND.sprayChance * panicOf(blindness(s)) ? botRange(ctx.state, BLIND.spray[0], BLIND.spray[1]) : 0;
 }
 
 /** A gun in hand with rounds in it (the knife never sprays). */

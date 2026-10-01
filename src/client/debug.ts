@@ -2,6 +2,10 @@
  * window.__scrim — the debug API the shot harness and the console drive.
  * `?manual` pages never start the real-time loop: time only moves through
  * debugStep(), so screenshots are deterministic. `?live` runs the loop.
+ *
+ * It is the page's, not a match's: when the page starts another match or
+ * goes back to its menu (client/session), `game` and everything here follow
+ * the match that runs now.
  */
 import { BUTTON, type Command } from "../sim/command";
 import { debugAction, type ItemFields } from "../sim/debug-ops";
@@ -11,15 +15,19 @@ import type { CameraOverride } from "./camera";
 import type { Game } from "./game";
 import { TIME_PRESETS, type TimePreset } from "./sky";
 import type { BootReport } from "./boot/timeline";
+import type { Screen } from "./session/machine";
 
 export interface ScrimDebug {
+  /** The match that runs now (the menu's backdrop while the menu is up). */
   readonly game: Game;
   /** Button bits for `hold` / `debugStep` commands, e.g. { buttons: __scrim.BUTTON.Fire }. */
   readonly BUTTON: typeof BUTTON;
   /** Per-track helpers registered with registerDebug() (client/debug-ext.ts). */
   readonly ext: Readonly<Record<string, DebugHelpers>>;
-  /** True once every shader is built. */
+  /** True once every shader is built and the match that runs has drawn (false again while another is being made). */
   readonly ready: boolean;
+  /** What is on screen (client/session/machine.ts): boot, menu, loading, playing, paused, results — or halted. */
+  readonly screen: Screen;
   /** The boot report (client/boot/timeline.ts): steps, program builds, long tasks, memory; null without one. */
   readonly boot: BootReport | null;
   /** Advance `seconds` of real time at `fps` frames per second, forcing command fields, then render. */
@@ -60,78 +68,95 @@ export type { ItemFields };
 /** Soldier `id`'s carried item `uid` (what a kit shortcut answers: the instance itself, for the scenario to read), or null. */
 const carriedItem = (game: Game, id: number, uid: unknown): ItemInstance | null => game.sim.soldier(id)?.items.find((it) => it.uid === uid) ?? null;
 
-export function createDebugApi(game: Game, boot?: () => BootReport): ScrimDebug {
-  return {
-    game,
+/** What the API reads of the page's session: the screen it is on (a game on its own is always being played). */
+export interface DebugSession {
+  readonly screen: Screen;
+}
+
+/** `current`: the game, or how to find the one that runs now (the session's). */
+export function createDebugApi(current: Game | (() => Game), boot?: () => BootReport, session?: DebugSession): ScrimDebug {
+  const now = typeof current === "function" ? current : () => current;
+  const screen = (): Screen => session?.screen ?? "playing";
+  const api: ScrimDebug = {
+    get game() {
+      return now();
+    },
     BUTTON,
     ext: DEBUG_EXT,
     get ready() {
-      return game.ready;
+      const s = screen();
+      return now().ready && s !== "boot" && s !== "loading";
+    },
+    get screen() {
+      return screen();
     },
     get boot() {
       return boot ? boot() : null;
     },
     debugStep(seconds, fps = 60, command) {
+      const game = now();
       const frames = Math.max(1, Math.round(seconds * fps));
       const before = game.forced;
       if (command) game.forced = { ...before, ...command };
       try {
-        for (let i = 0; i < frames; i++) game.advance(1 / fps, false);
+        // (A step may end the match — the menu's Start, a restart: the rest of it is the next match's.)
+        for (let i = 0; i < frames; i++) now().advance(1 / fps, false);
       } finally {
         game.forced = before;
       }
-      game.render();
+      now().render();
     },
     hold(command) {
-      game.forced = command;
+      now().forced = command;
     },
     teleport(x, y, id) {
-      game.teleport(x, y, id);
+      now().teleport(x, y, id);
     },
     setAim(x, y) {
-      game.aimOverride = x === null ? null : { x, y: y ?? 0 };
+      now().aimOverride = x === null ? null : { x, y: y ?? 0 };
     },
     camera(overrides) {
-      game.cameraOverride = overrides;
+      now().cameraOverride = overrides;
     },
     restart() {
       // No fade to black: scenario stills right after a restart stay deterministic.
-      game.restart(false);
+      now().restart(false);
     },
     timeOfDay(t) {
-      game.settings.timeOfDay = typeof t === "number" ? t : TIME_PRESETS[t];
+      now().settings.timeOfDay = typeof t === "number" ? t : TIME_PRESETS[t];
     },
     slowMotion(scale) {
-      game.settings.slowMotion = scale === 0.5 || scale === 0.25 ? scale : 1;
-      game.applySettings();
+      now().settings.slowMotion = scale === 0.5 || scale === 0.25 ? scale : 1;
+      now().applySettings();
     },
     dump() {
-      const c = game.camera.view();
-      return JSON.stringify({ state: game.sim.state, camera: c, aim: game.aim });
+      const c = now().camera.view();
+      return JSON.stringify({ state: now().sim.state, camera: c, aim: now().aim });
     },
-    soldier(id = game.localId) {
-      const s = game.sim.soldier(id);
+    soldier(id = now().localId) {
+      const s = now().sim.soldier(id);
       if (!s) return null;
       return { id: s.id, x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim: s.aim, alive: s.alive };
     },
     // The kit shortcuts are debug operations of the sim (sim/debug-ops.ts), dispatched like any action.
-    arm(item, fields, id = game.localId) {
-      return carriedItem(game, id, game.dispatch(debugAction("kit.arm", id, item, fields ?? null)));
+    arm(item, fields, id = now().localId) {
+      return carriedItem(now(), id, now().dispatch(debugAction("kit.arm", id, item, fields ?? null)));
     },
-    stow(item, fields, id = game.localId) {
-      return carriedItem(game, id, game.dispatch(debugAction("kit.stow", id, item, fields ?? null)));
+    stow(item, fields, id = now().localId) {
+      return carriedItem(now(), id, now().dispatch(debugAction("kit.stow", id, item, fields ?? null)));
     },
-    pick(item, id = game.localId) {
-      return carriedItem(game, id, game.dispatch(debugAction("kit.pick", id, item)));
+    pick(item, id = now().localId) {
+      return carriedItem(now(), id, now().dispatch(debugAction("kit.pick", id, item)));
     },
-    held(id = game.localId) {
-      const s = game.sim.soldier(id);
+    held(id = now().localId) {
+      const s = now().sim.soldier(id);
       const it = s ? held(s) : null;
       return it ? { item: it.def, category: categoryIndex(it.def), instance: it } : null;
     },
-    carried(category, id = game.localId) {
-      const s = game.sim.soldier(id);
+    carried(category, id = now().localId) {
+      const s = now().sim.soldier(id);
       return s ? pickOf(s, category, { infiniteAmmo: true }) : null;
     },
   };
+  return api;
 }

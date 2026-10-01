@@ -18,6 +18,7 @@ import { teamCss } from "../src/client/looks/team-looks";
 import { swingEase } from "../src/client/renderers/safe";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { optionsFromQuery } from "../src/client/url-options";
+import { DEPOT, DEPOT_SPOTS, POSTS } from "../src/maps/depot";
 import { HEIST_SPOTS } from "../src/maps/heist-test";
 import { mapById } from "../src/maps";
 import type { EntityDraw } from "../src/render/frame";
@@ -201,10 +202,10 @@ describe("the heist's HUD model", () => {
 });
 
 describe("the page ?mode=heist opens", () => {
-  test("the mode is offered where modes are picked, on its test map, with two guards, at night", () => {
+  test("the mode is offered where modes are picked, on its level, with a guard for each of its posts, at night", () => {
     expect(modeChoices().map((m) => m.id)).toContain("heist");
     const hud = MODE_HUDS.heist!;
-    expect(hud).toMatchObject({ id: "heist", bots: [0, 2], map: "test-heist" });
+    expect(hud).toMatchObject({ id: "heist", bots: [0, POSTS.length], map: DEPOT.id });
     expect(hud.menu).toBeUndefined();
     const opts = optionsFromQuery(new URLSearchParams("mode=heist"));
     expect(opts).toEqual({ mode: "heist", settings: { botsAi: true } });
@@ -221,22 +222,25 @@ describe("the page ?mode=heist opens", () => {
   test("a Game made from it: the thief and the guards at their posts, the night's rules, the HUD's first line", () => {
     const { game } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist")));
     const sim = game.sim;
-    expect(sim.map.data.def.id).toBe("test-heist");
+    expect(sim.map.data.def.id).toBe("depot");
     expect(sim.state.soldiers.map((s) => [s.name, s.team, s.isBot])).toEqual([
       ["Player", HEIST_SIDE.Thieves, false],
       ["Mason", HEIST_SIDE.Guards, true],
       ["Ortiz", HEIST_SIDE.Guards, true],
+      ["Kowalski", HEIST_SIDE.Guards, true],
+      ["Reyes", HEIST_SIDE.Guards, true],
+      ["Bishop", HEIST_SIDE.Guards, true],
     ]);
-    const [me, yard, hall] = sim.state.soldiers;
-    expect([yard!.x, yard!.y]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y]);
-    expect([hall!.x, hall!.y]).toEqual([HEIST_SPOTS.hallPost.x, HEIST_SPOTS.hallPost.y]);
+    const [me, ...guards] = sim.state.soldiers;
+    expect([me!.x, me!.y]).toEqual([DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y]);
+    expect(guards.map((g) => [g.x, g.y])).toEqual(POSTS.map((p) => [p.at.x, p.at.y]));
     expect(sim.state.env).toMatchObject({ hour: 1, moonlight: 0.15 });
     expect(sim.rules).toMatchObject({ dark: 1, infiniteAmmo: false, godMode: false, botFlashlights: true, spawnProtection: 0 });
     expect(sim.rules.gloom).toBeCloseTo(0.85, 9);
     expect(game.settings).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false });
     for (let i = 0; i < 90; i++) game.advance(1 / 60, false);
     // The guards have no brain yet: they keep their posts, their lights on.
-    expect([yard!.x, yard!.y, yard!.flashlight]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, true]);
+    expect(guards.map((g) => [g.x, g.y, g.flashlight])).toEqual(POSTS.map((p) => [p.at.x, p.at.y, true]));
     expect(heistHud(sim.state, me!.id)!.goal).toBe("Crack the safe");
   });
 });
@@ -255,7 +259,7 @@ describe("the heist's things are drawn", () => {
   });
 
   test("a frame of the game: the safe in its room, the way out's mark and its light, the bag in the open safe, then on the back", () => {
-    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist")));
+    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist")));
     const sim = game.sim;
     const me = sim.soldier(game.localId)!;
     const frame = (): EntityDraw[] => {

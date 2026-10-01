@@ -30,10 +30,14 @@ export function daylight(hours: number): number {
   return smoothstep(5.5, 7.5, h) * (1 - smoothstep(18.5, 20.5, h));
 }
 
-/** Nearest lamp's hum (0..1) at (x, y). */
-export function lampHum(x: number, y: number, lamps: readonly { readonly x: number; readonly y: number }[]): number {
+/** Nearest lamp's hum (0..1) at (x, y); `burns(i)` false: lamp `i` is dark (switched off, its power cut) and hums no more. */
+export function lampHum(x: number, y: number, lamps: readonly { readonly x: number; readonly y: number }[], burns?: (i: number) => boolean): number {
   let best = Infinity;
-  for (const l of lamps) best = Math.min(best, Math.hypot(l.x - x, l.y - y));
+  for (let i = 0; i < lamps.length; i++) {
+    if (burns && !burns(i)) continue;
+    const l = lamps[i]!;
+    best = Math.min(best, Math.hypot(l.x - x, l.y - y));
+  }
   return 1 - smoothstep(LAMP_NEAR, LAMP_FAR, best);
 }
 

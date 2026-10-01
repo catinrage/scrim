@@ -50,7 +50,9 @@ describe("the MP5-SD is quiet", () => {
     expect(pinged("mp5sd", PING_REACH_SILENCED - 2)).toBe(true);
     expect(pinged("mp5sd", PING_REACH_SILENCED + 4)).toBe(false);
     expect(pinged("mp9", PING_REACH_SILENCED + 4)).toBe(true);
-    expect(pinged("mp9", PING_REACH.shot - 2)).toBe(true);
+    // (As far as the range is long: a shot is made out much further — PING_REACH.shot.)
+    expect(PING_REACH.shot).toBeGreaterThan(44);
+    expect(pinged("mp9", 44)).toBe(true);
   });
 
   test("bots hear its shots only close by; any other gun's from three times as far", () => {

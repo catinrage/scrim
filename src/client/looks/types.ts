@@ -16,6 +16,7 @@
 import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
+import type { WorkStyleId } from "./manner-types";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -53,15 +54,16 @@ export type CycleStyleId = "pump" | "bolt";
  * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
  * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own); `taser` a
  * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs). Heist:
- * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires).
+ * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
+ * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
 export type CasingSoundId = "brass" | "shell" | "none";
-/** A thrown one striking things: a solid body's clack, a hollow canister's ring over it. */
-export type BounceSoundId = "solid" | "hollow";
+/** A thrown one striking things: a solid body's clack, a hollow canister's ring over it, a blade's steel singing. */
+export type BounceSoundId = "solid" | "hollow" | "blade";
 /**
  * The reload's last stage (a bolt, a slide, a charging handle), as heard: the charging handle, the slide released,
  * the pump or bolt cycled, a revolver's cylinder shut, a machine gun's feed cover slammed down (`cover`).
@@ -347,7 +349,16 @@ export interface SoundLook {
   // appended (Phase 4: the laser rifle)
   /** A beam's loops while it is on (audio/beam-loops.ts): its charge hum, its crackle, the sizzle where it burns. */
   readonly beam?: BeamVoice;
+  // appended (jumps: the sim's `warp` and `warpFail` by this item — audio/synth-warp.ts)
+  /**
+   * What a jump it makes sounds like: a rift torn open and shut (`rift`: a dagger's), two places changing hands
+   * (`swap`), time run back (`rewind`).
+   */
+  readonly warp?: WarpSoundId;
 }
+
+/** How a jump sounds (audio/synth-warp.ts). */
+export type WarpSoundId = "rift" | "swap" | "rewind";
 
 /**
  * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
@@ -614,6 +625,39 @@ export interface ItemLook {
   readonly wires?: WireLook;
   /** Its Alt's blow is the gun thrust forward in both hands (a taser's drive stun: rig/thrust.ts), not a swing. */
   readonly thrust?: boolean;
+  // appended (jumps: the sim's `warp` by this item — client/systems/arcana/warp-fx.ts)
+  /** What a jump it makes looks like, where the soldier left and where it came out. */
+  readonly warp?: WarpLook;
+}
+
+/**
+ * A jump as it is seen (the sim's `warp`, client/systems/arcana/warp-fx.ts): where the soldier left, the air closes on
+ * a seam of light and motes are drawn into it; where it comes out the seam tears open — a flash and its light, a ring
+ * racing out over the ground (and a ripple in the air), sparks thrown out, dust lifted. `style` says what else:
+ * a `rift`'s seams stand upright and what was thrown shows where it will open (a ring that closes as its time runs
+ * out); a `swap` draws a thread between the two places as they change hands; a `rewind` lays the way back in fading
+ * ghosts and freezes the picture a moment for whoever jumped (the afterimage).
+ */
+export interface WarpLook {
+  readonly style: "rift" | "swap" | "rewind";
+  /** Its glow (HDR) and its white-hot heart (HDR). */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** The flash where it comes out: its light (HDR) and reach (m), how long it lasts (s). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly time: number;
+  /** The seam: how tall it stands (m) and how long it takes to close (s). */
+  readonly seam: number;
+  readonly close: number;
+  /** Motes drawn in where it left, sparks thrown out where it arrives. */
+  readonly motes: number;
+  readonly sparks: number;
+  /** The ring over the ground where it comes out: how far it races (m), how hard it bends the picture (0..1). */
+  readonly ring: number;
+  readonly warp: number;
+  /** A jump that could not happen (`warpFail`): the colour of its fizzle (HDR). */
+  readonly fail: RGB;
 }
 
 /**
@@ -692,56 +736,6 @@ export interface ChannelLook {
   readonly work?: WorkStyleId;
 }
 
-/**
- * How the body works a channel at a spot in the world (client/rig/work.ts WORKS; Heist): it turns to the spot, goes
- * down on a knee and brings both hands to it — a lock raked with a pick while the off hand holds the tension wrench
- * (`pick`), cuffs locked on the wrists behind someone's back (`cuff`).
- */
-export type WorkStyleId = "pick" | "cuff";
-
-/**
- * How a team's members carry themselves (client/rig/bearing.ts BEARINGS; a team look's `bearing`): `prowler` a thief —
- * loose empty hands that swing with the stride, a low sneak with the hands out for balance, the arms pumping at a run
- * —; `watchman` a guard — upright, a torch in the off hand, the sidearm at the belt until he is alarmed. Absent: a
- * soldier's, as ever.
- */
-export type BearingId = "prowler" | "watchman";
-
-/**
- * Something a team's members wear or carry that the sim's hands do not hold (a team look's `wears`;
- * client/systems/worn-kit.ts draws each as a model on a joint of the rig, after the body): a sidearm in its holster,
- * keys and cuffs on the belt, the tins of a thief's noise makers — each while its wearer carries an item tagged so
- * that its hands do not show — and a torch in the off hand while the light is on. One of them may be where the
- * wearer's flashlight shines from (`light`).
- */
-export interface WornLook {
-  /**
-   * The joint it rides: the belt (the pelvis, turned with the hips), the head (turned with it), the off hand
-   * (turned with the aim).
-   */
-  readonly on: "belt" | "head" | "handL";
-  /** Where on the joint (m: forward, right, up in its frame), and how it is turned there (rad; absent: 0). */
-  readonly at: { readonly x: number; readonly y: number; readonly z: number };
-  readonly yaw?: number;
-  readonly pitch?: number;
-  readonly roll?: number;
-  /** How much larger than life it is drawn (absent: 1 — at the body's own draw scale either way). */
-  readonly scale?: number;
-  /**
-   * The item it is: one its wearer carries tagged so and does not hold in its hands (its look's model is drawn).
-   * `nth` (absent: 1): shown while at least that many of it are carried (a stack on the belt).
-   */
-  readonly tag?: string;
-  readonly nth?: number;
-  /** Its own model, for what is no item (a torch): drawn while the wearer's light is on (`lit` true), or off (false). */
-  readonly model?: ModelId;
-  readonly lit?: boolean;
-  /**
-   * The wearer's flashlight shines from it: from its model's muzzle, or — with no model: a head torch the body's
-   * shader draws — from `at` itself.
-   */
-  readonly light?: boolean;
-}
 
 /**
  * How an item looks in one of its modes (`ItemDef.modes`: a USP-S or an M4A1-S with the can on or off): what
