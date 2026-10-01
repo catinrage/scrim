@@ -8,6 +8,7 @@
  */
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
+import { createMemory, type BotMemory } from "./bot-memory";
 import type { BotOrder } from "./bot-orders";
 import type { Command } from "./command";
 import type { TeamPing } from "./ping-types";
@@ -47,7 +48,10 @@ export interface BotBrain {
   reactTimer: number;
   /** Current aim error (radians); shrinks while the target stays in sight. */
   aimError: number;
-  /** Where a throw under way is aimed (M2.3: no longer where the target was seen or heard — that is its `memory`'s), and seconds its search has run. */
+  /**
+   * `lastKnownX`, `lastKnownY`: no longer kept (M2.3) — where a bot saw its enemy and where it only heard something
+   * are its `memory`'s (sim/bot-memory.ts `leadOf`: where it goes to look). `lostTimer`: seconds its search has run.
+   */
   lastKnownX: number;
   lastKnownY: number;
   lostTimer: number;
@@ -132,7 +136,15 @@ export interface BotBrain {
   // appended (Heist's world pieces: doors, sim/bot-doors.ts)
   /** The door it opened on its way and means to shut behind it (an entity id; -1: none). */
   door: number;
-  memory: import("./bot-memory").BotMemory; // appended (M2.3): what it saw and what it heard, kept apart — written by its senses, read through sim/bot-memory.ts
+  // appended (M2.3: what a bot saw and what it heard are different things, sim/bot-memory.ts)
+  /**
+   * What it has seen (whom, where, when) and the last thing it heard (where, when, what kind, how unsure — never
+   * who): written by its senses, read by its brain through sim/bot-memory.ts. It fires only at what it saw.
+   */
+  memory: BotMemory;
+  /** Where a throw under way is aimed (m): the spot it was begun for (sim/bot-grenades.ts, sim/bot-lobs.ts). */
+  throwX: number;
+  throwY: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -187,7 +199,9 @@ export function createBotBrain(): BotBrain {
     campTime: 0,
     lobbing: false,
     door: -1,
-    memory: { seen: [], heard: null },
+    memory: createMemory(),
+    throwX: 0,
+    throwY: 0,
   };
 }
 

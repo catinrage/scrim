@@ -74,9 +74,9 @@ export function throwStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDiffic
     if (!spot) return null;
     b.throwStage = THROW_STAGE.Raise;
     b.throwTimer = BOT_GRENADE.timeout;
-    // The spot the throw is for (the brain's `lastKnownX`, `lastKnownY`: all they hold now), kept whatever it hears meanwhile.
-    b.lastKnownX = spot.x;
-    b.lastKnownY = spot.y;
+    // The spot the throw is for: kept, whatever it sees or hears while the throw lasts.
+    b.throwX = spot.x;
+    b.throwY = spot.y;
   }
   if (b.throwStage === THROW_STAGE.Wait) {
     b.throwTimer -= TICK_DT;
@@ -98,7 +98,7 @@ export function throwStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDiffic
   }
   // Up in hand, the hands free and facing the spot: the pin (Fire, pressed afresh).
   const up = held(s)?.uid === nade.uid && s.drawTimer <= 0 && s.actionTimer <= 0;
-  const facing = Math.abs(angleDiff(s.aim, smath.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x))) <= BOT_GRENADE.facing;
+  const facing = Math.abs(angleDiff(s.aim, smath.atan2(b.throwY - s.y, b.throwX - s.x))) <= BOT_GRENADE.facing;
   const press = up && facing && (s.buttons & BUTTON.Fire) === 0 ? BUTTON.Fire : 0;
   return aimAt(s, b, nade.uid, press);
 }
@@ -128,8 +128,8 @@ function fuseOf(nade: ItemInstance | null): number {
 
 /** Stand still aimed at the throw's spot at its distance, holding `uid` (a grenade; -1: its weapon choice). */
 function aimAt(s: Soldier, b: BotBrain, uid: number, buttons: number): Intent {
-  const dx = b.lastKnownX - s.x;
-  const dy = b.lastKnownY - s.y;
+  const dx = b.throwX - s.x;
+  const dy = b.throwY - s.y;
   const aim = smath.atan2(dy, dx);
   return { move: STILL, aim, aimDist: smath.hypot(dx, dy), fire: false, exact: aim, tolerance: 0, buttons, item: uid };
 }

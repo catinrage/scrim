@@ -109,6 +109,7 @@ describe("in the state", () => {
     const b = createBotBrain();
     expect(b.memory).toEqual(createMemory());
     expect(b.memory).toEqual({ seen: [], heard: null });
+    expect([b.throwX, b.throwY]).toEqual([0, 0]);
     see(b.memory, 2, 1.5, 2.5, 0.25);
     hear(b.memory, 3, 4, 0.5, "blast", 2);
     const copy = JSON.parse(JSON.stringify(b)) as typeof b;

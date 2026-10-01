@@ -70,7 +70,7 @@ export const MEMORY = {
   drift: 4,
 } as const;
 
-/** An empty memory: a new life's (sim/state.ts `createBotBrain` writes the same out: that file is at its size limit). */
+/** An empty memory: a new life's. */
 export const createMemory = (): BotMemory => ({ seen: [], heard: null });
 
 // ------------------------------------------------------------------ writing (the senses)
