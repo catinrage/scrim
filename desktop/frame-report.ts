@@ -6,17 +6,17 @@
  * page scripts and the rule the check fails by; desktop/boot-check.ts prints and judges.
  */
 import { app, BrowserWindow, contentTracing, screen } from "electron";
-import { framesScript, frameStats, GPU_TIMER_READ, GPU_TIMER_START, keyScript, LAYER_SCRIPT, OVERLAY_KEYS, type FrameStats, type Overlay } from "./frames";
+import { fpsSeries, framesScript, frameStats, GPU_TIMER_READ, GPU_TIMER_START, keyScript, LAYER_SCRIPT, OVERLAY_KEYS, type FrameStats, type Overlay } from "./frames";
 import type { Log } from "./log";
 
 /** How long frames are counted for (ms): in the match, and under each menu. */
-const MATCH_MS = 4000;
-const OVERLAY_MS = 2500;
+const MATCH_MS = 3000;
+const OVERLAY_MS = 1500;
 /** How long the GPU's timer queries run for (ms): after the frames are counted, since the queries cost a little. */
-const GPU_MS = 1500;
+const GPU_MS = 1000;
 /** After a key: the game reads it on its next frame (ms). After a menu opens: its slide-in is over (ms). */
-const KEY_MS = 200;
-const OVERLAY_SETTLE_MS = 700;
+const KEY_MS = 150;
+const OVERLAY_SETTLE_MS = 600;
 /** How long chrome://gpu may take to fill its page (ms). */
 const GPU_PAGE_MS = 8000;
 
@@ -41,6 +41,8 @@ export interface FrameReport {
   readonly display: { readonly refreshHz: number; readonly width: number; readonly height: number; readonly scale: number };
   readonly window: { readonly width: number; readonly height: number; readonly maximized: boolean; readonly fullScreen: boolean; readonly focused: boolean };
   readonly match: FrameStats | null;
+  /** The match's frame rate in each half second, in order. */
+  readonly matchSeries: readonly number[];
   /** Null without the game's timer queries (no EXT_disjoint_timer_query_webgl2 on this backend). */
   readonly gpu: GpuFrame | null;
   readonly panel: FrameStats | null;
@@ -66,9 +68,10 @@ async function toLayer(read: PageRead, want: "none" | Overlay): Promise<boolean>
   return String(await read(LAYER_SCRIPT)) === want;
 }
 
-async function countFrames(read: PageRead, ms: number): Promise<FrameStats | null> {
+/** The times of the page's frames over `ms` milliseconds ([] when the page did not answer). */
+async function frameTimes(read: PageRead, ms: number): Promise<number[]> {
   const stamps = await read(framesScript(ms));
-  return Array.isArray(stamps) ? frameStats(stamps as number[]) : null;
+  return Array.isArray(stamps) ? (stamps as number[]) : [];
 }
 
 export interface FrameReportOptions {
@@ -90,7 +93,8 @@ export async function frameReport(win: BrowserWindow, read: PageRead, o: FrameRe
       notes.push(`no trace: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  const match = await countFrames(read, MATCH_MS);
+  const stamps = await frameTimes(read, MATCH_MS);
+  const match = frameStats(stamps);
   if (trace) {
     try {
       trace = await contentTracing.stopRecording(trace);
@@ -114,7 +118,7 @@ export async function frameReport(win: BrowserWindow, read: PageRead, o: FrameRe
       return null;
     }
     await sleep(OVERLAY_SETTLE_MS);
-    const stats = await countFrames(read, OVERLAY_MS);
+    const stats = frameStats(await frameTimes(read, OVERLAY_MS));
     if (!(await toLayer(read, "none"))) log(`frame report: the ${overlay} menu did not close`);
     return stats;
   };
@@ -124,6 +128,7 @@ export async function frameReport(win: BrowserWindow, read: PageRead, o: FrameRe
     display: { refreshHz: display.displayFrequency, width: display.size.width, height: display.size.height, scale: display.scaleFactor },
     window: { width: size[0] ?? 0, height: size[1] ?? 0, maximized: win.isMaximized(), fullScreen: win.isFullScreen(), focused: win.isFocused() },
     match,
+    matchSeries: fpsSeries(stamps),
     gpu,
     panel,
     pause,

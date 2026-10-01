@@ -43,6 +43,22 @@ export function frameStats(stamps: readonly number[]): FrameStats | null {
   };
 }
 
+/**
+ * Frames per second in each `bucketMs` of a run of frame times, in order (a last bucket cut short is left out): a
+ * rate that climbs says the GPU was still waking up, one that dips says where the frames stalled.
+ */
+export function fpsSeries(stamps: readonly number[], bucketMs = 500): number[] {
+  if (stamps.length < 2) return [];
+  const start = stamps[0]!;
+  const buckets = Math.floor((stamps[stamps.length - 1]! - start) / bucketMs);
+  const counts = new Array<number>(buckets).fill(0);
+  for (let i = 1; i < stamps.length; i++) {
+    const b = Math.floor((stamps[i]! - start - 1e-6) / bucketMs);
+    if (b >= 0 && b < buckets) counts[b] = counts[b]! + 1;
+  }
+  return counts.map((n) => round((n * 1000) / bucketMs, 0));
+}
+
 /** In the page: the time of every frame for `ms` milliseconds (a promise of the list). */
 export const framesScript = (ms: number): string =>
   `new Promise((resolve) => { const stamps = []; const end = performance.now() + ${Math.round(ms)}; ` +

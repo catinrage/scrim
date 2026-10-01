@@ -1,6 +1,7 @@
 /**
- * The desktop app under each GPU configuration, side by side, from WSL: one test run cold (a fresh profile) and one
- * warm per configuration (desktop/boot-run.ts), and a table of what each gave — the GPU and API, how Chromium
+ * The desktop app under each GPU configuration, side by side, from WSL: one test run cold (a fresh profile; its window
+ * is off the screen: it times the boot) and one warm (its window comes onto the screen for the few seconds its frames
+ * are counted) per configuration (desktop/boot-run.ts), and a table of what each gave — the GPU and API, how Chromium
  * composites the window, the frame rate in the match and under the menus, the GPU's time per frame, the times to the
  * first frame and to every program built. The table goes to out/desktop/gpu-matrix.md, every run's report to
  * out/desktop/gpu-matrix.json.
@@ -17,7 +18,7 @@
 import { mkdir } from "node:fs/promises";
 import { locateApp, runApp, scratchOf, stageApp, testWindow, unstageApp, type AppTarget, type Post } from "./boot-run";
 import { clearGpuPreference, setGpuPreference } from "./gpu-preference";
-import { matrixTable, problems, summarise, type MatrixRow, type RunSummary } from "./run-summary";
+import { matrixTable, NO_FRAMES, problems, summarise, type MatrixRow, type RunSummary } from "./run-summary";
 import { EXE_NAME } from "./windows";
 
 interface Config {
@@ -31,7 +32,14 @@ interface Config {
 }
 
 const VULKAN_FEATURES = "Vulkan,VulkanFromANGLE,DefaultANGLEVulkan";
+/** How long a run on D3D11 may take (s): FXC builds the game's shaders for minutes (over five, cold, on the owner's laptop). */
+const FXC_TIMEOUT_S = 900;
 
+/**
+ * The configurations: the app's own choice (desktop/gpu-config.ts), then each with exactly the switches named
+ * (`--gpu=bare`) — Vulkan as the app ran it before (in the GPU sandbox), with each switch that might have helped,
+ * then outside the sandbox (what the app chooses now) and in the main process; OpenGL; D3D11, Chromium's own.
+ */
 export const CONFIGS: readonly Config[] = [
   { name: "app", args: [] },
   { name: "vulkan", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu"] },
@@ -47,9 +55,9 @@ export const CONFIGS: readonly Config[] = [
   { name: "vulkan-in-process-gpu", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--in-process-gpu"] },
   { name: "gl", args: ["--gpu=bare", "--use-angle=gl", "--ignore-gpu-blocklist", "--force_high_performance_gpu"] },
   { name: "gl-high-performance", args: ["--gpu=bare", "--use-angle=gl", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], highPerformance: true },
-  { name: "d3d11", args: ["--gpu=bare", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], timeoutS: 420 },
-  { name: "d3d11on12", args: ["--gpu=bare", "--use-angle=d3d11on12", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], timeoutS: 420 },
-  { name: "chromium-default", args: ["--gpu=bare"], timeoutS: 420 },
+  { name: "d3d11", args: ["--gpu=bare", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], timeoutS: FXC_TIMEOUT_S },
+  { name: "d3d11on12", args: ["--gpu=bare", "--use-angle=d3d11on12", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], timeoutS: FXC_TIMEOUT_S },
+  { name: "chromium-default", args: ["--gpu=bare"], timeoutS: FXC_TIMEOUT_S },
 ];
 
 const args = process.argv.slice(2);
@@ -60,6 +68,8 @@ const query = option("query");
 const port = Number(process.env.SCRIM_BOOT_PORT ?? 4467);
 const timeoutS = Number(process.env.SCRIM_BOOT_TIMEOUT ?? 150);
 const scratch = scratchOf(process.env.SCRIM_BOOT_SCRATCH ?? "scrim-gpu-matrix");
+/** A GPU busier than this before a run (%) is said so: the run shares it. */
+const BUSY_PERCENT = 15;
 const TABLE = "out/desktop/gpu-matrix.md";
 const REPORTS = "out/desktop/gpu-matrix.json";
 
@@ -85,23 +95,36 @@ const exeWin = `${target.dir.win}\\${EXE_NAME}`;
 const rows: MatrixRow[] = [];
 const reports: { name: string; run: string; posts: readonly Post[]; log: readonly string[]; ended: string | null }[] = [];
 
+/** How busy the NVIDIA GPU is right now (%), or null where nvidia-smi does not say: a run beside other GPU work says little. */
+async function gpuBusy(): Promise<number | null> {
+  const out = await Bun.$`nvidia-smi.exe --query-gpu=utilization.gpu --format=csv,noheader,nounits`.cwd("/mnt/c").quiet().nothrow();
+  const n = Number(out.stdout.toString().trim().split("\n")[0]);
+  return out.exitCode === 0 && Number.isFinite(n) ? n : null;
+}
+
 async function runOnce(c: Config, cold: boolean): Promise<RunSummary | null> {
+  const busy = await gpuBusy();
+  if (busy !== null && busy > BUSY_PERCENT) console.log(`    the GPU is ${busy} % busy before this run: other work on it may slow the frames`);
   const run = await runApp({
     app: target.dir,
     scratch,
     cold,
     port,
     timeoutS: c.timeoutS ?? timeoutS,
-    args: [...c.args, ...(query ? [`--query=${query}`] : [])],
+    // A cold run times the boot, in a window off the screen; the warm run's window comes onto it for its frames to be
+    // counted, and for no longer (a configuration may take minutes to boot).
+    args: [...c.args, cold ? "--boot-offscreen" : "--boot-offscreen=boot", ...(query ? [`--query=${query}`] : [])],
     window: window === undefined ? null : testWindow(window),
   });
   reports.push({ name: c.name, run: cold ? "cold" : "warm", posts: run.posts, log: run.log, ended: run.ended });
   const s = summarise(run.posts);
-  const wrong = [...(run.ended ? [run.ended] : []), ...problems(run.posts)];
+  const wrong = [...(run.ended ? [run.ended] : []), ...problems(run.posts).filter((w) => !cold || w !== NO_FRAMES)];
   console.log(
     `  ${cold ? "cold" : "warm"}: ${s.gpu || "no GPU named"}; composited ${s.compositing || "?"}; first frame ${s.firstFrameS ?? "—"} s, all built ${s.allBuiltS ?? "—"} s; ` +
       `${s.match?.fps ?? "—"} fps (p99 ${s.match?.p99Ms ?? "—"} ms), panel ${s.panel?.fps ?? "—"}, pause ${s.pause?.fps ?? "—"}; GPU ${s.gpuMs ?? "—"} ms at ${s.drawn || "?"}`,
   );
+  const series = run.posts.find((p) => p.stage === "frames")?.matchSeries;
+  if (series && series.length > 0) console.log(`    fps by half second: ${series.join(" ")}`);
   for (const e of s.gpuErrors.slice(0, 3)) console.log(`    GPU process: ${e}`);
   for (const w of wrong) console.log(`    ${w}`);
   return run.posts.some((p) => p.stage === "first-frame") ? s : null;

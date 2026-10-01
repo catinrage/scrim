@@ -15,6 +15,8 @@ import type { FrameReport } from "./frame-report";
 import type { WindowState } from "./window-state";
 import { appProcesses, bothPaths, EXE_NAME, installDir, onWindowsDrive, PACKAGED_DIR, powershell, type WinPath } from "./windows";
 
+/** How much sooner than the run's own timeout the app gives up waiting for its programs (s). */
+const APP_GIVES_UP_S = 20;
 /** How long the app may take to quit by itself once it has reported (ms). */
 const QUIT_GRACE_MS = 10_000;
 
@@ -198,7 +200,9 @@ export async function runApp(o: RunOptions): Promise<RunResult> {
     }
     // What the app's log holds before this run: what comes after it is this run's.
     const logged = (await appLog()).length;
-    const app = Bun.spawn([`${o.app.wsl}/${EXE_NAME}`, `--profile=${o.scratch.profile.win}`, `--boot-report=http://localhost:${o.port}/report`, ...o.args], {
+    // The app gives up a little before this side does, so its last report (what it had got to) still arrives.
+    const own = [`--profile=${o.scratch.profile.win}`, `--boot-report=http://localhost:${o.port}/report`, `--boot-timeout=${Math.max(1, o.timeoutS - APP_GIVES_UP_S)}`];
+    const app = Bun.spawn([`${o.app.wsl}/${EXE_NAME}`, ...own, ...o.args], {
       cwd: o.app.wsl,
       stdout: "ignore",
       stderr: "ignore",

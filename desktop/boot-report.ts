@@ -5,7 +5,8 @@
  * presented in the match and under its menus (desktop/frame-report.ts); `"shot"`, a screenshot of the window (PNG,
  * base64); `"gpu"`, what Chromium says of its GPU setup; then `"done"` — or `"timeout"`. main.ts quits when it returns.
  *
- * With `--boot-offscreen` the window is off the screen (window.ts): no frames, no screenshot — the boot alone.
+ * With `--boot-offscreen` the window is off the screen (window.ts): no frames, no screenshot — the boot alone. With
+ * `--boot-offscreen=boot` it is on the screen only while its frames are counted.
  */
 import { app, type BrowserWindow } from "electron";
 import { frameReport, gpuSetup, type FrameReportOptions } from "./frame-report";
@@ -34,8 +35,11 @@ export function launchedAt(): number {
 }
 
 export interface BootReportOptions extends FrameReportOptions {
-  /** Count the window's frames and take its picture (not in a run whose window is off the screen: `--boot-offscreen`). */
-  readonly frames: boolean;
+  /**
+   * Count the window's frames and take its picture: true, or what brings the window onto the screen first (a run that
+   * boots off it: `--boot-offscreen=boot`); false in a run whose window stays off the screen (`--boot-offscreen`).
+   */
+  readonly frames: boolean | (() => void);
   /** Give up after this long without every program built (ms). */
   readonly timeoutMs: number;
 }
@@ -89,6 +93,7 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     if (first && seen.report.programs.allDoneMs !== null) {
       await post({ stage: "all", sinceLaunchMs: sinceLaunch(seen, seen.report.programs.allDoneMs), report: seen.report });
       if (o.frames) {
+        if (typeof o.frames === "function") o.frames();
         await sleep(SETTLE_MS);
         if (win.isDestroyed()) return;
         await post({ stage: "frames", ...(await frameReport(win, read, o, log)) });

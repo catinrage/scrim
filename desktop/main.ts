@@ -29,7 +29,7 @@ import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
 import { moveProfile, NODE_FS } from "./profile-move";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
-import { BACKGROUND, createGameWindow } from "./window";
+import { BACKGROUND, bringOnScreen, createGameWindow } from "./window";
 
 /** Which build this is: desktop/build.ts writes in the game's commit and the time it was packaged. */
 const BUILD = process.env.SCRIM_BUILD ?? "unpackaged";
@@ -140,7 +140,8 @@ function start(): void {
       .catch(() => undefined)
       .then(() => {
         const trace = opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null;
-        return runBootReport(win, reportTo, info, { trace, frames: !opts.bootOffscreen, timeoutMs: opts.bootTimeoutS * 1000 }, log);
+        const frames = opts.bootOffscreen === "always" ? false : opts.bootOffscreen === "boot" ? () => bringOnScreen(win) : true;
+        return runBootReport(win, reportTo, info, { trace, frames, timeoutMs: opts.bootTimeoutS * 1000 }, log);
       })
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { KEY_BINDINGS } from "../src/core/input";
 import { nextLayer } from "../src/ui/layers";
-import { framesScript, frameStats, GPU_SHARE, GPU_TIMER_READ, GPU_TIMER_START, keyScript, LAYER_SCRIPT, OVERLAY_KEYS, PRESENT_SHARE, presentProblem } from "../desktop/frames";
+import { fpsSeries, framesScript, frameStats, GPU_SHARE, GPU_TIMER_READ, GPU_TIMER_START, keyScript, LAYER_SCRIPT, OVERLAY_KEYS, PRESENT_SHARE, presentProblem } from "../desktop/frames";
 
 const read = (file: string): Promise<string> => Bun.file(new URL(`../${file}`, import.meta.url)).text();
 
@@ -30,6 +30,20 @@ describe("how fast the app presents (desktop/frames.ts)", () => {
     expect(s.p99Ms).toBeCloseTo(33.33, 2);
     expect(frameStats([])).toBeNull();
     expect(frameStats([12])).toBeNull();
+  });
+
+  test("the frame rate by half second shows where a run was slow", () => {
+    // 165 Hz for a second, then half of that for a second.
+    const stamps: number[] = [0];
+    while (stamps[stamps.length - 1]! < 1000) stamps.push(stamps[stamps.length - 1]! + 1000 / 165);
+    while (stamps[stamps.length - 1]! < 2000) stamps.push(stamps[stamps.length - 1]! + 2000 / 165);
+    const series = fpsSeries(stamps);
+    expect(series.length).toBe(4);
+    for (const fps of series.slice(0, 2)) expect(Math.abs(fps - 165)).toBeLessThanOrEqual(2);
+    for (const fps of series.slice(2)) expect(Math.abs(fps - 82)).toBeLessThanOrEqual(2);
+    // A last half second cut short is left out; fewer than two frames are no series.
+    expect(fpsSeries([0, 100, 200, 300, 400, 500, 600])).toEqual([10]);
+    expect(fpsSeries([5])).toEqual([]);
   });
 
   test("the frames script hands back the time of every frame until its time is up", async () => {

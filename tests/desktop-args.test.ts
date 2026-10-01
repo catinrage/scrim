@@ -5,7 +5,7 @@ import { APP_ORIGIN, BOOT_TIMEOUT_S, DEV_URL, parseArgs, profilePlan, startUrl, 
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
     const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
-    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: false, bootTrace: null, gpu: null, errors: [] });
+    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, gpu: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
     expect(APP_ORIGIN).toBe("app://scrim");
   });
@@ -69,9 +69,11 @@ describe("desktop app options (desktop/args.ts)", () => {
     }
   });
 
-  test("--boot-offscreen asks for a test run whose window opens off the screen", () => {
-    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootOffscreen).toBe(false);
-    expect(parseArgs(["--boot-report=http://localhost:4466/report", "--boot-offscreen"]).bootOffscreen).toBe(true);
+  test("--boot-offscreen asks for a test run whose window opens off the screen: for good, or until its frames are counted", () => {
+    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootOffscreen).toBeNull();
+    expect(parseArgs(["--boot-report=http://localhost:4466/report", "--boot-offscreen"]).bootOffscreen).toBe("always");
+    expect(parseArgs(["--boot-offscreen=boot"])).toMatchObject({ bootOffscreen: "boot", errors: [] });
+    expect(parseArgs(["--boot-offscreen=later"]).errors.length).toBe(1);
   });
 
   test("the profile: the app's own folder under %APPDATA%, the dev build's beside it — each with the folder it had under the app's old name", () => {

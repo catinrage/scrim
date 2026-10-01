@@ -11,11 +11,12 @@
  * draws: under PRESENT_SHARE of the display's refresh with the GPU idle most of each frame is a failure
  * (desktop/frames.ts) — the app is presenting through something slow (Chromium compositing in software, say).
  *
- *   bun desktop/boot-check.ts [--cold] [--dev[=URL|PORT]] [--query=map=dust-yard] [--window=maximized|fullscreen|WxH]
- *                             [--boot-trace[=CATEGORIES]] [-- <Chromium switches and app options>]
+ *   bun desktop/boot-check.ts [--cold] [--window=maximized|fullscreen|WxH] [--dev[=URL|PORT]] [--query=map=dust-yard]
+ *                             [--gpu=vulkan|default] [--boot-trace[=CATEGORIES]] [<Chromium switches>]
  *
- * Everything after `--` goes to the app as it is (`-- --use-angle=d3d11` runs it on another backend). `--boot-trace`
- * records a Chromium trace of the frames counted in the match (boot-trace.json in the profile).
+ * Everything but `--cold` and `--window` goes to the app as it is: its own options (desktop/args.ts) and Chromium's
+ * switches (`--use-angle=d3d11` runs it on another backend). `--boot-trace` records a Chromium trace of the frames
+ * counted in the match (boot-trace.json in the profile).
  *
  * Which app: the installed one (%USERPROFILE%\Scrim\Scrim.exe), or with SCRIM_BOOT_APP_DIR=<folder> a packaged app
  * that is not installed — `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right after `bun run desktop:build`. The
@@ -35,14 +36,13 @@ import { frameLines, problems, setupLines, summarise } from "./run-summary";
 import { EXE_NAME } from "./windows";
 
 const args = process.argv.slice(2);
-/** Everything after `--` goes to the app as it is: Chromium's switches (`--use-angle=d3d11`), the app's own options. */
-const rest = args.indexOf("--");
-const own = rest < 0 ? args : args.slice(0, rest);
-const passed = rest < 0 ? [] : args.slice(rest + 1);
-const cold = own.includes("--cold");
-/** Options passed on to the app (desktop/args.ts): the dev server instead of the bundled build, game URL options, a trace. */
-const APP_OPTIONS = ["--dev", "--query", "--boot-trace"];
-const appArgs = [...own.filter((a) => APP_OPTIONS.includes(a.split("=")[0]!)), ...passed];
+const cold = args.includes("--cold");
+const window = args.find((a) => a.startsWith("--window="))?.slice("--window=".length);
+/**
+ * Everything else goes to the app as it is: its own options (desktop/args.ts: `--dev`, `--query=…`, `--gpu=…`,
+ * `--boot-trace`) and Chromium's switches (`--use-angle=d3d11`).
+ */
+const appArgs = args.filter((a) => a !== "--cold" && a !== "--" && !a.startsWith("--window="));
 const port = Number(process.env.SCRIM_BOOT_PORT ?? 4466);
 const timeoutS = Number(process.env.SCRIM_BOOT_TIMEOUT ?? 360);
 /** The folder under C:\Temp everything a check leaves on Windows is in (its name marks the check's processes). */
@@ -83,7 +83,6 @@ function print(p: Post): void {
   }
 }
 
-const window = own.find((a) => a.startsWith("--window="))?.slice("--window=".length);
 if (window !== undefined && !testWindow(window)) giveUp(`--window: "${window}" is not maximized, fullscreen or WIDTHxHEIGHT`);
 const target = await locateApp(process.env.SCRIM_BOOT_APP_DIR, scratch);
 if (typeof target === "string") giveUp(target);

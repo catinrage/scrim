@@ -14,8 +14,9 @@
  *    (desktop/boot-check.ts);
  *  - `--boot-timeout=SECONDS` — in a test run: how long the app waits for every program to be built before it gives
  *    up (default BOOT_TIMEOUT_S; FXC takes longer);
- *  - `--boot-offscreen` — in a test run: the window opens off the screen, where nobody sees it, and no frames are
- *    counted (what the run times is the boot: the first frame, every program built);
+ *  - `--boot-offscreen[=boot]` — in a test run: the window opens off the screen, where nobody sees it, and no frames
+ *    are counted (what the run times is the boot: the first frame, every program built); with `=boot` it comes onto
+ *    the screen once every program is built, for as long as its frames are counted;
  *  - `--boot-trace[=CATEGORIES]` — in a test run: a Chromium trace of the frames counted in the match, written to
  *    boot-trace.json in the profile (categories separated by commas; default TRACE_CATEGORIES).
  */
@@ -54,8 +55,11 @@ export interface DesktopOptions {
   readonly bootReport: string | null;
   /** How long a test run waits for every program to be built (s). */
   readonly bootTimeoutS: number;
-  /** A test run whose window opens off the screen: it times the boot and counts no frames. */
-  readonly bootOffscreen: boolean;
+  /**
+   * A test run whose window opens off the screen: "always" — it times the boot and counts no frames —, or "boot": it
+   * comes onto the screen for its frames to be counted. Null: on the screen from the start.
+   */
+  readonly bootOffscreen: "always" | "boot" | null;
   /** The categories of the Chromium trace a test run records, or null for none. */
   readonly bootTrace: readonly string[] | null;
   /** `--gpu=NAME`: the GPU backend asked for (desktop/gpu-config.ts GPU_OVERRIDES), or null for the app's own choice. */
@@ -81,7 +85,7 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
   let profile: string | null = null;
   let bootReport: string | null = null;
   let bootTimeoutS = BOOT_TIMEOUT_S;
-  let bootOffscreen = false;
+  let bootOffscreen: "always" | "boot" | null = null;
   let bootTrace: readonly string[] | null = null;
   let gpu: string | null = null;
   const errors: string[] = [];
@@ -108,7 +112,9 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
       if (value && Number.isFinite(seconds) && seconds > 0) bootTimeoutS = seconds;
       else errors.push(`--boot-timeout: "${value ?? ""}" is not a number of seconds`);
     } else if (name === "--boot-offscreen") {
-      bootOffscreen = true;
+      if (value === null || value === "") bootOffscreen = "always";
+      else if (value === "boot") bootOffscreen = "boot";
+      else errors.push(`--boot-offscreen: "${value}" is not boot (or nothing)`);
     } else if (name === "--boot-trace") {
       const categories = (value ?? "").split(",").filter((c) => c.trim() !== "");
       bootTrace = categories.length > 0 ? categories : TRACE_CATEGORIES;
