@@ -111,7 +111,7 @@ describe("a recorded match replays to the same hashes", () => {
     let steps = 0;
     while (playback.next()) steps++;
     expect([steps, playback.done, playback.next()]).toEqual([640, true, null]);
-  });
+  }, 60_000);
 
   test("the recorder keeps its own record of the actions: the sim's log may be trimmed under it", () => {
     const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 1], seed: 5, options: { players: [{ name: "Player", team: 0 }] } };

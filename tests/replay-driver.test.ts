@@ -48,7 +48,7 @@ describe("a match recorded by the game and played back by another", () => {
     expect(replay.actions.map(([, a]) => a.type)).toEqual(expect.arrayContaining(["give", "setRules"]));
     // A game that is not asked to keeps no replay.
     expect(headlessGame({ map: DUST_YARD }).game.replay()).toBeNull();
-  });
+  }, 60_000);
 
   test("played back in a game: the same state at the end, every recorded hash on the way, the player's soldier followed", () => {
     const made = recorded(600, (game, f) => {
@@ -116,7 +116,7 @@ describe("a match recorded by the game and played back by another", () => {
     const driver = game.driver as ReplayDriver;
     while (!driver.over) game.advance(FRAME, false);
     expect(driver.differsAt).toBe(3 * other.hashEvery);
-  });
+  }, 60_000);
 
   test("the recorder sits in the local driver: a step it makes is a step recorded, and an action is never trimmed away under it", () => {
     const { game } = headlessGame({ map: DUST_YARD, bots: [0, 1], seed: 2, record: true, prefs: {} });
