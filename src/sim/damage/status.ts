@@ -16,7 +16,7 @@
  */
 import { noteDose } from "../assists";
 import { STATUSES } from "../content";
-import type { SimContext } from "../context";
+import { mayWrite, type SimContext } from "../context";
 import { doseScale, statusBlocked } from "../items/passives";
 import type { Soldier } from "../state";
 import { guardRefuses } from "../spawn-guard";
@@ -114,7 +114,7 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   const def = STATUSES.get(id);
   if (!(amount > 0)) return null;
   // A prediction doses its own soldier alone (sim/predict.ts): what it would do to anyone else is the server's to say.
-  if (ctx.predicting !== undefined && bearer.id !== ctx.predicting) return null;
+  if (!mayWrite(ctx, bearer.id)) return null;
   // What it wears on may keep the status off (a gas mask) or scale the dose (night vision): sim/items/passives.ts.
   if (statusBlocked(bearer, def)) return null;
   // A status it carries may keep it off (a stun while stunned, or numb after one: `blocks`).

@@ -22,7 +22,7 @@
  */
 import * as smath from "../../core/smath";
 import { DUMMY, type DummyEntity } from "../dummies";
-import type { SimContext } from "../context";
+import { mayWrite, type SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { applyStatus, DEAFENED } from "../damage/status";
 import { TILES_ONLY, traceLine, type Target } from "../hitscan";
@@ -135,9 +135,11 @@ export function fireBackblast(ctx: SimContext, w: Wielder, def: ItemDef, bb: Bac
     if (share <= 0 || !blastReaches(ctx.map, end.x, end.y, z, t.x, t.y, BODY_Z)) continue;
     const s = t.kind === "soldier" ? ctx.world.soldier(t.id) : undefined;
     if (s) {
-      // Shoved away along the cone whoever it is; deafened by its bang.
-      s.vx += ux * (bb.push ?? 0) * share;
-      s.vy += uy * (bb.push ?? 0) * share;
+      // Shoved away along the cone whoever it is; deafened by its bang. (A prediction shoves nobody: sim/predict.ts.)
+      if (mayWrite(ctx, s.id)) {
+        s.vx += ux * (bb.push ?? 0) * share;
+        s.vy += uy * (bb.push ?? 0) * share;
+      }
       if (bb.deafen) applyStatus(ctx, s, DEAFENED, bb.deafen * share, dose);
       if (!ff && friendly(st, shooter, s)) continue;
     }
