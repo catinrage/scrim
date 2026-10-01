@@ -33,7 +33,8 @@ sim's events; the shader draws the parts between the joints it returns):
   a lob, the swing and follow-through, the next grenade fetched from the belt).
 - **Hits** flinch the torso and head on springs and twist the shoulders away from the blow. **Death**: the knees
   go, the body tips over along the killing shot and lands with a small bounce, arms flopping loose; the weapon is
-  the sim's `DroppedWeapon` (drawn tumbling and lying); bodies stay 30 s after their soldier respawns (10 at most).
+  the sim's `DroppedWeapon` (drawn tumbling and lying); bodies stay 30 s after their soldier respawns (10 at most),
+  each on the rig it fell on — its fall plays on to the ground however soon the soldier is back, on a new rig.
   The fall keeps to the body's own floor, short of walls, crates and props (below, "The fallen").
 - **Training dummies** wobble when hit, topple along the blow and swing back up on `dummyReset`.
 
@@ -227,7 +228,8 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
   write the floor's depth on their faint fringe and edge. Props and grenades do not set it.
 - **Fog of war**: an enemy the local eye cannot see (`ctx.visibility.canSeeSoldier`) fades out (14/s) with its
   shadow; its body too, judged where it lies (`lyingPoint`); never the local player or a friend (a teammate or an
-  ally: the sim's relations, `sim/teams/teams.ts`). A flashlight's
+  ally: the sim's relations, `sim/teams/teams.ts`). A body is judged at once the first time it is shown and as it
+  respawns (no fade): one added or respawned out of sight starts hidden. A flashlight's
   light is kept (it spills, like explosion light).
 - **Skins**: `Soldier.skin` (sim), `SoldierLook.row` (`paletteRow`) → `uP[0].z`, `SoldierLook.ring` → the shadow's
   `uP[2]`; the kits are `client/rig/skins.ts`, a team's list its look's `skins` (append a kit to a team's list,
