@@ -400,7 +400,8 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   rule to corpses (`PUSH.corpse`) and particles (`PUSH.particle`) on `explode`. Living soldiers: no knockback.
 - **Grenade collisions** (`sim/projectiles/posts.ts`, the bounce motion): props that block movement are upright
   cylinders (`GameMap.posts`: radius `PROP_INFO.block × scale`, top `PROP_INFO.top × scale`, taller than any throw
-  without one); bodies (living soldiers, standing dummies) are gathered as the projectile phase starts, and each
+  without one); bodies (living soldiers, standing dummies: as tall as their stance, and nothing rests on one) are
+  gathered as the projectile phase starts, and each
   grenade meets those one tick's flight can reach (the world's hash). `predictArc(map, launch, body, seconds)` runs the
   same exact physics (props in, soldiers out), so the arc the client draws is the flight.
 - **Projectiles** (`sim/projectiles/`, foundation F4): everything in flight is an entity of the `projectile` kind

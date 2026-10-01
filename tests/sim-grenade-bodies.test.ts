@@ -3,7 +3,8 @@
  * props that block movement (barrels, palms, the well, racks, floodlights)
  * and bodies (soldiers, training dummies). A prop is an upright cylinder: a
  * grenade bounces off its side, flies over a short one and can land on its
- * top; a body is taller than any throw.
+ * top; a body is as tall as its stance (defect A25, tests/sim-body-tops.test.ts):
+ * a throw below its top bounces off it, one arcing over its head passes.
  */
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
@@ -15,6 +16,7 @@ import { PROP_TOP } from "../src/sim/projectiles/posts";
 import { parseMap } from "../src/sim/map-parser";
 import { PROP_INFO } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
+import { bodyTop } from "../src/sim/stance";
 import type { Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS } from "../src/sim/types";
 import { addAt, cmd, hold, holdSlot, of, runTicks } from "./sim-fixtures";
@@ -157,14 +159,15 @@ describe("bodies", () => {
 
   test("a standing training dummy stops a grenade too", () => {
     const s = sim();
-    const thrower = addAt(s, 11.5, 6.5);
+    // Two metres from it: the throw is still under the dummy's top there (from 4 m it arcs over its head).
+    const thrower = addAt(s, 13.5, 6.5);
     throwAt(s, thrower, 0);
     const log = runTicks(s, 30);
     expect(of(log, "bounce")[0]).toMatchObject({ surface: "cloth" });
     expect(grenades(s)[0]!.x).toBeLessThan(15.5);
   });
 
-  test("a grenade in flight never goes through the soldiers it passes", () => {
+  test("a grenade in flight never goes through the soldiers it passes: over one in plan only above its top", () => {
     const rng = new Rng(11);
     for (let n = 0; n < 40; n++) {
       const s = sim();
@@ -174,7 +177,7 @@ describe("bodies", () => {
       const g = grenades(s)[0]!;
       for (let t = 0; t < 60; t++) {
         runTicks(s, 1);
-        for (const o of others) expect(Math.hypot(g.x - o.x, g.y - o.y)).toBeGreaterThan(SOLDIER_RADIUS + REACH - 1e-6);
+        for (const o of others) if (Math.hypot(g.x - o.x, g.y - o.y) <= SOLDIER_RADIUS + REACH - 1e-6) expect(g.z).toBeGreaterThanOrEqual(bodyTop(o) - 1e-6);
       }
     }
   });
