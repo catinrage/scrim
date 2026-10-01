@@ -190,11 +190,16 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 ## Develop
 
 ```bash
-bun test                 # unit + integration tests (sim determinism, physics, sight, render contracts, UI logic, …)
-bun run typecheck        # tsc --noEmit
+bun run test             # the whole suite (sim determinism, physics, sight, render contracts, UI logic, …): 8 workers
+bun test <file>          # one test file
+bun run typecheck        # tsc --noEmit, for the game and for the desktop app
 bun run build            # production bundle in dist/
+bun run check            # typecheck + test + build: what "green" means (the nightly check on GitHub runs it)
 bun tools/shot.ts <scenario> <outDir>   # headless screenshots of a scenario
 ```
+
+The toolchain is pinned: Bun 1.4.2 (`.bun-version`; another version fails `tests/toolchain.test.ts` with the reason),
+TypeScript 7.0.2 and `@types/bun` 1.4.2 (`package.json`, `bun.lock`).
 
 The shot harness renders on the real GPU under WSL (Mesa d3d12); `SHOT_GPU=0` forces SwiftShader. Scenarios live in
 `tools/scenarios/` (signature moments are `sig-burst`, `sig-bank`, `sig-shade`, `sig-night`, `sig-body`). Useful
