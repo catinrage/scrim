@@ -130,8 +130,8 @@ describe("the heist mode", () => {
     expect(sim.rules).toMatchObject({ dark: 1, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 });
     expect(sim.rules.gloom).toBeCloseTo(0.85, 12);
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarmUntil: -1, alarmTime: 60, objective: HEIST_OBJECTIVE.Safe, result: "", loot: 0, alarms: 0, seen: 0, stars: 0, caught: [], winner: -1, guardsAi: 0 });
-    // What each carries: no weapon for the thief — his hands are empty.
-    expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["lockpick", 1]]);
+    // What each carries: no weapon for the thief — a smoke, three noise makers and his lockpick; his hands are empty.
+    expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["noise-maker", 3], ["lockpick", 1]]);
     expect(thief.hand).toBe(-1);
     expect(yard.items.map((it) => it.def)).toEqual(["taser", "keys", "cuffs"]);
     // Where they start: the thief on the driveway inside the gate, the guards at the map's posts, facing as posted.

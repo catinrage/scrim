@@ -14,8 +14,8 @@
  *   is protected at a spawn, nobody comes back.
  * - **What a match of it opens with** (sim/recipe.ts): two guards against
  *   the players' thieves, on its test map until its level comes.
- * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick and a
- *   smoke; a guard his taser, keys and cuffs.
+ * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick, a
+ *   smoke and three noise makers; a guard his taser, keys and cuffs.
  * - **Where they start**: the thieves at their team's spawn points; the
  *   guards at the map's guard posts (`guard-post` placements, in the map's
  *   order, facing as the post does), then at their team's spawn points.
