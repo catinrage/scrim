@@ -36,8 +36,12 @@
  *   ROLL_FRICTION until it rests (`resting`, never moved again).
  * - Round props (the map's `posts`) and bodies (passed in by the sim) are
  *   upright cylinders (sim/projectiles/posts.ts), solved the same way: reaching
- *   one's rim below its top is a wall bounce off its side; above a prop's
- *   top it flies over, lands on the top and rolls off the rim.
+ *   one's rim below its top is a wall bounce off its side; above its top
+ *   it flies over, lands on the top and rolls off the rim. A prop has a
+ *   top, and so has a hull (a body with a finite top: its roof is ground
+ *   and its sides an obstacle, like a prop's); a soldier or a dummy is
+ *   taller than any throw, and one that walked into the body is let be
+ *   until the body is out of it.
  *
  * `z` is the height of the body's lowest point: 0 on the floor, the tile's
  * top on a crate.
@@ -260,18 +264,36 @@ interface Ground {
   surface: Surface;
 }
 
-/** The ground under the body: its tile's (floor or top), the roof it is over (sim/roofs.ts), or the top of a prop it is over. */
-function groundOf(sc: Scene, b: GrenadeBody, cx: number, cy: number): Ground {
-  const top = sc.map.heightAt(cx, cy);
-  let h = groundUnder(sc.map, cx, cy, b.z);
-  const roofed = h !== top;
+/** The tallest of `posts` whose top the body is over (inside its rim, at its top or above), taller than `h`; null: none. */
+function topUnder(posts: readonly Post[], b: Readonly<GrenadeBody>, radius: number, h: number): Post | null {
   let over: Post | null = null;
-  for (const p of sc.props) {
-    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + sc.body.radius, b.x, b.y, b.vx, b.vy)) continue;
+  for (const p of posts) {
+    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + radius, b.x, b.y, b.vx, b.vy)) continue;
     h = p.top;
     over = p;
   }
-  return { h, surface: over ? over.surface : roofed ? ROOF_SURFACE : groundSurface(sc.map, cx, cy) };
+  return over;
+}
+
+/**
+ * The ground under the body: its tile's (floor or top), the roof it is over (sim/roofs.ts), or the top of a prop or
+ * of a body it is over (a hull's roof: one taller than any throw has no top to land on).
+ */
+function groundOf(sc: Scene, b: Readonly<GrenadeBody>, cx: number, cy: number): Ground {
+  const top = sc.map.heightAt(cx, cy);
+  const h = groundUnder(sc.map, cx, cy, b.z);
+  const prop = topUnder(sc.props, b, sc.body.radius, h);
+  const over = topUnder(sc.bodies, b, sc.body.radius, prop ? prop.top : h) ?? prop;
+  return over ? { h: over.top, surface: over.surface } : { h, surface: h !== top ? ROOF_SURFACE : groundSurface(sc.map, cx, cy) };
+}
+
+/**
+ * Does body `b`, lying still, still have under it what it lies on — its tile's ground, a roof, a prop's top or a
+ * body's (`bodies`: a hull's roof)? False once that is gone from under it (the hull drove off): it hangs in the air.
+ */
+export function supported(map: PhysicsMap, b: Readonly<GrenadeBody>, body: BounceBody, bodies: readonly Post[] = NO_POSTS): boolean {
+  const sc: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate: null };
+  return b.z <= groundOf(sc, b, Math.floor(b.x), Math.floor(b.y)).h + Z_EPS;
 }
 
 const wallSurfaceOf = (map: PhysicsMap, tx: number, ty: number): Surface => (map.inBounds(tx, ty) ? map.wallSurface(tx, ty) : "stone");
@@ -544,10 +566,20 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
   }
 }
 
-/** A wall push can put the ball into a prop standing close to it: push it back out off the prop's side. */
+/**
+ * A wall push can put the ball into a prop standing close to it: push it back out off the prop's side. And out of a
+ * body with a top (a hull: an obstacle as a prop is, whichever of the two moved into the other); one taller than any
+ * throw (a soldier that walked into it) is let be.
+ */
 function touchProps(sc: Scene, b: GrenadeBody, out?: Contact[]): boolean {
+  const props = touchPosts(sc, sc.props, false, b, out);
+  return touchPosts(sc, sc.bodies, true, b, out) || props;
+}
+
+function touchPosts(sc: Scene, posts: readonly Post[], topped: boolean, b: GrenadeBody, out?: Contact[]): boolean {
   let moved = false;
-  for (const p of sc.props) {
+  for (const p of posts) {
+    if (topped && p.top === Infinity) continue;
     const rim = p.r + sc.body.radius;
     if (!belowTop(p, b.z) || Math.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9) continue;
     const [nx, ny] = sideNormal(p, b.x, b.y);
