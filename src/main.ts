@@ -63,7 +63,11 @@ async function boot(): Promise<void> {
     // `?fxc=1` / `?fxc=0` (debug): FXC's program set or every other backend's, whatever the GPU (render/backend.ts).
     const fxc = params.get("fxc");
     const programSet = fxc === "1" ? { fxc: true } : fxc === "0" ? { fxc: false } : {};
-    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), ...programSet }));
+    // `?gldebug=1` (debug): the GL errors read after every pass, the pass that raised one named in the console and the
+    // boot report (render/gl-errors.ts). `?glprobe=1`: each program draws once as it is built and the GL errors are
+    // read (render/program-probe.ts) — asked for, until it has been seen to pass on every real backend.
+    const guard = { glDebug: params.get("gldebug") === "1", probe: params.get("glprobe") === "1" };
+    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), ...programSet, ...guard }));
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err));
     return;

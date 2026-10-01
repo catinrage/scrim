@@ -83,6 +83,16 @@ export interface RendererOptions {
    * `?fxc=1` or `?fxc=0`, the shot harness proves both sets draw the same picture).
    */
   readonly fxc?: boolean;
+  /**
+   * Draw once with every program as it is built and read the GL errors (render/program-probe.ts, defect E1). On
+   * unless false (`?glprobe=0`, debug: the link is trusted, as before).
+   */
+  readonly probe?: boolean;
+  /**
+   * Read the GL errors after every pass of every frame and log the pass that raised one (`?gldebug=1`,
+   * render/gl-errors.ts). Off by default: each read waits for the GPU process.
+   */
+  readonly glDebug?: boolean;
 }
 
 /** What the programs are built with and on (the renderer's own). */
@@ -95,6 +105,11 @@ export interface ProgramEnv {
   readonly fxc: boolean;
   /** Binds the world's samplers on a program just linked (every program may read the world). */
   readonly bindWorldSamplers: (p: Program) => void;
+  /**
+   * Draws once with a program just set up and reads the GL errors (render/program-probe.ts): throws when the draw
+   * raised one. null: no probe (RendererOptions.probe false).
+   */
+  readonly probe: ((p: Program) => void) | null;
 }
 
 /**
@@ -167,6 +182,7 @@ export class RendererPrograms implements ProgramRegistry {
         start: (spec) => new Program(gl, spec.vs, spec.fs, spec.label),
         isComplete: (p) => p.isComplete(parallel),
         finalize: (p) => p.finalize(),
+        ...(env.probe ? { probe: this.probing(env.probe) } : {}),
         discard: (p) => p.dispose(),
       },
       {
@@ -264,6 +280,20 @@ export class RendererPrograms implements ProgramRegistry {
     full.alternative = clear;
     clear.alternative = full;
     return this.weatherFree.add({ full, clear });
+  }
+
+  /** The probe, timed: a program is ready once it has drawn (its first draw may be where the driver compiles it for good). */
+  private probing(probe: (p: Program) => void): (p: Program) => void {
+    return (p) => {
+      const t0 = performance.now();
+      try {
+        probe(p);
+      } finally {
+        const t1 = performance.now();
+        p.timing.probeMs = t1 - t0;
+        p.timing.readyAt = t1;
+      }
+    };
   }
 
   /** A build failed: one line in the console (the error screen has the fatal ones; the boot report lists them all, in full). */

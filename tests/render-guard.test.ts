@@ -159,3 +159,28 @@ describe("a failed program (E2)", () => {
     expect(freed).toEqual([SHOCK_FS]);
   });
 });
+
+describe("GL errors raised by a frame (E1)", () => {
+  test("in play nothing reads them per frame; whoever reads the report finds them", () => {
+    const { renderer, fake } = built();
+    // The shock program breaks after it was built (its first draw was fine).
+    fake.failDraw.add(SHOCK_FS);
+    const reads = fake.named("getError").length;
+    for (let i = 0; i < 3; i++) frame(renderer, fake);
+    expect(fake.named("getError")).toHaveLength(reads);
+    expect(renderer.glErrors()).toEqual([{ where: "a frame (?gldebug=1 names the pass)", error: "INVALID_OPERATION", count: 1 }]);
+    expect(consoleErrors).toEqual([`[render] GL error INVALID_OPERATION at a frame (?gldebug=1 names the pass) on ${VULKAN}`]);
+  });
+
+  test("?gldebug=1: they are read after every pass, and the pass that raised one is named, once in the console", () => {
+    const { renderer, fake } = built({}, { eager: true, glDebug: true });
+    fake.failDraw.add(SHOCK_FS);
+    for (let i = 0; i < 3; i++) frame(renderer, fake);
+    expect(renderer.glErrors()).toEqual([{ where: 'pass "shock"', error: "INVALID_OPERATION", count: 3 }]);
+    expect(consoleErrors).toEqual([`[render] GL error INVALID_OPERATION at pass "shock" on ${VULKAN}`]);
+    // A clean renderer under ?gldebug=1 logs nothing.
+    const clean = built({}, { eager: true, glDebug: true });
+    frame(clean.renderer, clean.fake);
+    expect(clean.renderer.glErrors()).toEqual([]);
+  });
+});
