@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { posix } from "node:path";
-import { APP_ORIGIN, DEV_URL, parseArgs, profileDir, startUrl } from "../desktop/args";
+import { posix, win32 } from "node:path";
+import { APP_ORIGIN, DEV_URL, parseArgs, profilePlan, startUrl } from "../desktop/args";
 
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
-    const o = parseArgs(["C:\\Users\\me\\EchoStrike\\EchoStrike.exe"]);
+    const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
     expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
+    expect(APP_ORIGIN).toBe("app://scrim");
   });
 
   test("--dev loads the dev server on port 4433; --dev=URL or --dev=PORT another one", () => {
@@ -40,10 +41,15 @@ describe("desktop app options (desktop/args.ts)", () => {
     expect(parseArgs(["--profile="]).errors.length).toBe(1);
   });
 
-  test("the profile: --profile's folder, else the dev build's own beside the default, else the default (null)", () => {
-    const appData = "/appdata";
-    expect(profileDir(parseArgs(["--profile=/tmp/p", "--dev"]), appData, posix.join)).toBe("/tmp/p");
-    expect(profileDir(parseArgs(["--dev"]), appData, posix.join)).toBe("/appdata/Echo Strike (dev)");
-    expect(profileDir(parseArgs([]), appData, posix.join)).toBeNull();
+  test("the profile: the app's own folder under %APPDATA%, the dev build's beside it — each with the folder it had under the app's old name", () => {
+    const appData = "C:\\Users\\me\\AppData\\Roaming";
+    expect(profilePlan(parseArgs([]), appData, win32.join)).toEqual({ dir: `${appData}\\Scrim`, legacy: `${appData}\\Echo Strike` });
+    expect(profilePlan(parseArgs(["--dev"]), appData, win32.join)).toEqual({ dir: `${appData}\\Scrim (dev)`, legacy: `${appData}\\Echo Strike (dev)` });
+    expect(profilePlan(parseArgs(["--dev=4455"]), "/appdata", posix.join)).toEqual({ dir: "/appdata/Scrim (dev)", legacy: "/appdata/Echo Strike (dev)" });
+  });
+
+  test("--profile's folder is the profile as it is: it has no other name to be moved from (a boot check's throwaway one)", () => {
+    expect(profilePlan(parseArgs(["--profile=C:\\Temp\\check\\profile"]), "/appdata", posix.join)).toEqual({ dir: "C:\\Temp\\check\\profile", legacy: null });
+    expect(profilePlan(parseArgs(["--profile=/tmp/p", "--dev"]), "/appdata", posix.join)).toEqual({ dir: "/tmp/p", legacy: null });
   });
 });

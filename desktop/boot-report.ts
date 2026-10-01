@@ -17,7 +17,7 @@ const SETTLE_MS = 1000;
 const READ_REPORT = "(() => { const r = window.__scrim && window.__scrim.boot; return r ? { timeOrigin: performance.timeOrigin, report: r } : null; })()";
 /** This run counted in the page's localStorage: 1 on a fresh profile, 2 on the next launch if the settings persist. */
 const COUNT_RUN =
-  "(() => { try { const k = 'echo-desktop:boot-checks'; const n = Number(localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, String(n)); return n; } catch (e) { return -1; } })()";
+  "(() => { try { const k = 'scrim:desktop:boot-checks'; const n = Number(localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, String(n)); return n; } catch (e) { return -1; } })()";
 
 interface Seen {
   readonly timeOrigin: number;

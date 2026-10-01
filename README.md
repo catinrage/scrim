@@ -31,22 +31,28 @@ discrete GPU: the first frame in 2–3 s, every shader built by about 4 s (only 
 while Windows and the driver met a new exe; reinstalling did not bring that back). Build and install it from WSL:
 
 ```bash
-bun run desktop:build     # bundles the game and packages release/EchoStrike-win32-x64/ (Electron for Windows x64)
-bun run desktop:install   # copies it to %USERPROFILE%\EchoStrike\ and puts two shortcuts on the Windows desktop
+bun run desktop:build     # bundles the game and packages release/Scrim-win32-x64/ (Electron for Windows x64)
+bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two shortcuts on the Windows desktop
 ```
 
-- **Echo Strike** plays the build packaged in the app: the stable one, which changes only when you build and install
+- **Scrim** plays the build packaged in the app: the stable one, which changes only when you build and install
   again.
-- **Echo Strike (dev)** (`--dev`) plays what `PORT=4433 bun run dev` serves in WSL (`--dev=URL` or `--dev=PORT` for
+- **Scrim (dev)** (`--dev`) plays what `PORT=4433 bun run dev` serves in WSL (`--dev=URL` or `--dev=PORT` for
   another server), so the latest code runs on Vulkan too; until the server answers, the window waits for it.
 - Keys: F11 fullscreen, F5 reload (in the dev build: the latest code), F12 DevTools. `--query=map=dust-yard&bots=2v3`
   adds URL options; `--use-angle=d3d11` compares with Chrome's backend.
-- Files: the app lives in `%USERPROFILE%\EchoStrike\`; its data in `%APPDATA%\Echo Strike\` (the dev build's in
-  `%APPDATA%\Echo Strike (dev)\`): the game's settings, the window's size, place and fullscreen state
+- Files: the app lives in `%USERPROFILE%\Scrim\`; its data in `%APPDATA%\Scrim\` (the dev build's in
+  `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and fullscreen state
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
 - `bun run desktop:check [--cold] [--dev]` times the installed app's boot in a throwaway profile (`--cold` empties it
   first) and prints the renderer string, the time to the first frame and every program built; its screenshot goes to
   `out/desktop/`.
+- The app was called Echo Strike until the project was renamed, and what was kept under that name comes along.
+  `desktop:install` removes `%USERPROFILE%\EchoStrike\` (only if `EchoStrike.exe` is in it) and the shortcuts
+  "Echo Strike" and "Echo Strike (dev)", refuses to install while the app runs under either name, and prints what
+  it removed and installed. On its first start, Scrim moves its profile folder from `%APPDATA%\Echo Strike\`
+  (`…\Echo Strike (dev)\`) to the new name, so the settings and the shader caches are kept; the bundled build's
+  settings are also carried from its old origin (`app://echo-strike`) to `app://scrim`.
 
 The web version still works as before (`bun run dev`, any browser), with Chrome's slow first load on Windows.
 

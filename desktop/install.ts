@@ -1,32 +1,55 @@
 /**
  * Install the packaged desktop app on Windows, from WSL (`bun run desktop:install`, after `bun run desktop:build`):
- * release/EchoStrike-win32-x64/ becomes %USERPROFILE%\EchoStrike\ (that folder, and only it, is replaced), and two
- * shortcuts go on the Windows desktop — "Echo Strike" (the bundled build) and "Echo Strike (dev)" (`--dev`: the dev
- * server, `PORT=4433 bun run dev` in WSL).
+ * release/Scrim-win32-x64/ becomes %USERPROFILE%\Scrim\ (that folder, and only it, is replaced — and only when it is
+ * an install of the app, or empty), and two shortcuts go on the Windows desktop — "Scrim" (the bundled build) and
+ * "Scrim (dev)" (`--dev`: the dev server, `PORT=4433 bun run dev` in WSL).
+ *
+ * Then the app under its old name (legacy.ts) is cleared away: its install folder, if it is one (the old exe is in
+ * it), and its two shortcuts, if they start that exe. Its profile is not the installer's business: the app moves it
+ * to its new name on its first start (main.ts).
+ *
+ * Nothing is installed or removed while the app runs, under either name: a running app holds its files open, and
+ * the old one its profile. What was installed and what was removed is printed (install-steps.ts has the decisions).
  */
+import { existsSync } from "node:fs";
 import { cp, rm } from "node:fs/promises";
-import { ICON_FILE } from "./args";
-import { appProcesses, EXE_NAME, installDir, PACKAGED_DIR, powershell, psString } from "./windows";
+import { APP_NAME, DEV_SUFFIX, ICON_FILE } from "./args";
+import { installable, refusal, removeInstall, removeShortcuts } from "./install-steps";
+import { LEGACY_APP_NAME, LEGACY_EXE_NAME, LEGACY_INSTALL_FOLDER } from "./legacy";
+import { appProcesses, bothPaths, EXE_NAME, installDir, PACKAGED_DIR, powershell, psString } from "./windows";
 
-if (!(await Bun.file(`${PACKAGED_DIR}/${EXE_NAME}`).exists())) {
-  console.error(`no ${PACKAGED_DIR}/${EXE_NAME}: run \`bun run desktop:build\` first`);
+/** Say why nothing was changed, and stop. */
+function refuse(why: string): never {
+  console.error(`\n${why}`);
   process.exit(1);
 }
+
+/** How many processes run from an exe (a Windows path). */
+async function running(exeWin: string): Promise<number> {
+  const out = (await powershell(`@(${appProcesses(exeWin)}).Count`)).trim();
+  if (!/^\d+$/.test(out)) throw new Error(`could not count the processes of ${exeWin} (PowerShell said "${out}")`);
+  return Number(out);
+}
+
+if (!(await Bun.file(`${PACKAGED_DIR}/${EXE_NAME}`).exists())) refuse(`no ${PACKAGED_DIR}/${EXE_NAME}: run \`bun run desktop:build\` first`);
 const dir = await installDir();
+const old = await installDir(LEGACY_INSTALL_FOLDER);
 const exe = `${dir.win}\\${EXE_NAME}`;
 
-// A running app holds its files open: stop rather than leave a half-replaced install.
-const running = Number((await powershell(`@(${appProcesses(exe)}).Count`)).trim());
-if (running > 0) {
-  console.error(`Echo Strike is running from ${dir.win} (${running} processes): close it, then install again`);
-  process.exit(1);
-}
+const stopped = refusal([
+  { name: APP_NAME, dir: dir.win, processes: await running(exe) },
+  { name: `${LEGACY_APP_NAME} (the app's old name)`, dir: old.win, processes: await running(`${old.win}\\${LEGACY_EXE_NAME}`) },
+]);
+if (stopped) refuse(stopped);
+if (!installable(dir.wsl, EXE_NAME)) refuse(`${dir.win} is not empty and is not an install of ${APP_NAME} (no ${EXE_NAME} in it): move it away, then install again: nothing was changed`);
+
+const replaced = existsSync(`${dir.wsl}/${EXE_NAME}`);
 await rm(dir.wsl, { recursive: true, force: true });
 await cp(PACKAGED_DIR, dir.wsl, { recursive: true });
 
 const shortcuts = [
-  { name: "Echo Strike", args: "", description: "Echo Strike (the build packaged in the app)" },
-  { name: "Echo Strike (dev)", args: "--dev", description: "Echo Strike on the dev server (PORT=4433 bun run dev in WSL)" },
+  { name: APP_NAME, args: "", description: `${APP_NAME} (the build packaged in the app)` },
+  { name: `${APP_NAME}${DEV_SUFFIX}`, args: "--dev", description: `${APP_NAME} on the dev server (PORT=4433 bun run dev in WSL)` },
 ];
 const desktop = (
   await powershell(
@@ -48,4 +71,20 @@ const desktop = (
     ].join("\n"),
   )
 ).trim();
-console.log(`\n  installed ${dir.win}\\\n  shortcuts on ${desktop}: ${shortcuts.map((s) => `"${s.name}"`).join(", ")}`);
+const quoted = (names: readonly string[]): string => names.map((n) => `"${n}"`).join(", ");
+console.log(`\n  installed ${dir.win}\\${replaced ? ` (in place of the ${APP_NAME} that was there)` : ""}\n  shortcuts on ${desktop}: ${quoted(shortcuts.map((s) => s.name))}`);
+
+// The app under its old name, now that the new one is in place.
+const removedOld = removeInstall(old.wsl, LEGACY_EXE_NAME);
+if (removedOld) {
+  console.log(`  removed ${old.win}\\ (the app under its old name, ${LEGACY_APP_NAME})`);
+  console.log(`    its settings are kept: on its first start ${APP_NAME} moves the profile from %APPDATA%\\${LEGACY_APP_NAME}… to %APPDATA%\\${APP_NAME}…`);
+} else if (existsSync(old.wsl)) console.log(`  left ${old.win}\\ alone: no ${LEGACY_EXE_NAME} in it, so not an install of the app`);
+const desktopWsl = (await bothPaths(desktop)).wsl;
+const oldNames = [LEGACY_APP_NAME, `${LEGACY_APP_NAME}${DEV_SUFFIX}`];
+const oldShortcuts = existsSync(desktopWsl) ? removeShortcuts(desktopWsl, oldNames, LEGACY_EXE_NAME) : null;
+if (!oldShortcuts) console.log(`  did not look for the old shortcuts (${quoted(oldNames)}): ${desktop} is not where WSL can see it (${desktopWsl})`);
+else {
+  if (oldShortcuts.removed.length > 0) console.log(`  removed the old shortcuts from ${desktop}: ${quoted(oldShortcuts.removed)}`);
+  if (oldShortcuts.kept.length > 0) console.log(`  left ${quoted(oldShortcuts.kept)} on ${desktop}: they do not start ${LEGACY_EXE_NAME}`);
+}

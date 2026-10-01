@@ -2,9 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
+import { APP_HOST } from "../desktop/args";
 import { bundleHandler, contentType, resolveBundleFile } from "../desktop/bundle";
 
-describe("the bundled game on app://echo-strike/ (desktop/bundle.ts)", () => {
+describe("the bundled game on app://scrim/ (desktop/bundle.ts)", () => {
   test("a URL path names a file under the bundle; / is index.html", () => {
     expect(resolveBundleFile("/app/game", "/", posix)).toBe("/app/game/index.html");
     expect(resolveBundleFile("/app/game", "/chunk-3zeye0ax.js", posix)).toBe("/app/game/chunk-3zeye0ax.js");
@@ -16,7 +17,7 @@ describe("the bundled game on app://echo-strike/ (desktop/bundle.ts)", () => {
     for (const p of ["/../secret", "/%2e%2e/secret", "/..%2Fsecret", "/a/../../secret", "/%00", "/%E0%A4%A"]) {
       expect(resolveBundleFile("/app/game", p, posix)).toBeNull();
     }
-    const root = "C:\\Users\\me\\EchoStrike\\resources\\app.asar\\game";
+    const root = "C:\\Users\\me\\Scrim\\resources\\app.asar\\game";
     for (const p of ["/..%5C..%5Cwin.ini", "/C:/Windows/win.ini", "/D:/x.txt", "/..\\secret"]) {
       expect(resolveBundleFile(root, p, win32)).toBeNull();
     }
@@ -31,30 +32,30 @@ describe("the bundled game on app://echo-strike/ (desktop/bundle.ts)", () => {
   });
 
   describe("the protocol handler", () => {
-    const root = mkdtempSync(join(tmpdir(), "echo-bundle-"));
+    const root = mkdtempSync(join(tmpdir(), "scrim-bundle-"));
     mkdirSync(join(root, "game"));
-    writeFileSync(join(root, "game", "index.html"), "<!doctype html><title>Echo Strike</title>");
+    writeFileSync(join(root, "game", "index.html"), "<!doctype html><title>Scrim</title>");
     writeFileSync(join(root, "game", "chunk-a.js"), "export {};");
     writeFileSync(join(root, "secret.txt"), "no");
     afterAll(() => rmSync(root, { recursive: true, force: true }));
     const misses: string[] = [];
-    const handle = bundleHandler(join(root, "game"), "echo-strike", (m) => misses.push(m));
+    const handle = bundleHandler(join(root, "game"), APP_HOST, (m) => misses.push(m));
 
     test("serves the page and its files with their types", async () => {
-      const page = await handle(new Request("app://echo-strike/?map=dust-yard"));
+      const page = await handle(new Request("app://scrim/?map=dust-yard"));
       expect(page.status).toBe(200);
       expect(page.headers.get("content-type")).toStartWith("text/html");
-      expect(await page.text()).toContain("<title>Echo Strike</title>");
-      const js = await handle(new Request("app://echo-strike/chunk-a.js"));
+      expect(await page.text()).toContain("<title>Scrim</title>");
+      const js = await handle(new Request("app://scrim/chunk-a.js"));
       expect(js.headers.get("content-type")).toStartWith("text/javascript");
       expect(await js.text()).toBe("export {};");
     });
 
     test("404 for a missing file, another host or a way out of the bundle; 405 for anything but GET", async () => {
-      expect((await handle(new Request("app://echo-strike/nope.js"))).status).toBe(404);
+      expect((await handle(new Request("app://scrim/nope.js"))).status).toBe(404);
       expect((await handle(new Request("app://elsewhere/index.html"))).status).toBe(404);
-      expect((await handle(new Request("app://echo-strike/..%2Fsecret.txt"))).status).toBe(404);
-      expect((await handle(new Request("app://echo-strike/__bench", { method: "POST", body: "{}" }))).status).toBe(405);
+      expect((await handle(new Request("app://scrim/..%2Fsecret.txt"))).status).toBe(404);
+      expect((await handle(new Request("app://scrim/__bench", { method: "POST", body: "{}" }))).status).toBe(405);
       expect(misses.some((m) => m.includes("nope.js"))).toBe(true);
     });
   });
