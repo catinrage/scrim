@@ -6,6 +6,7 @@
  * minimum spacing where a test allows.
  */
 import { hash2, type Rng } from "../../core/rng";
+import * as smath from "../../core/smath";
 import { TILE_FLAG, WALL, type FloorName, type WallName } from "../../sim/map-types";
 import type { MapBuilder, Rect } from "./map-builder";
 
@@ -97,7 +98,7 @@ export function outcrop(b: MapBuilder, cx: number, cy: number, o: OutcropOpts, s
   for (let k = 1; k < (o.lobes ?? 1); k++) {
     const a = rng.range(0, Math.PI * 2);
     const d = rng.range(0.35, 0.75) * R;
-    lobes.push({ x: cx + Math.cos(a) * d * aspect, y: cy + (Math.sin(a) * d) / Math.max(aspect, 1e-3), r: R * rng.range(0.45, 0.75) });
+    lobes.push({ x: cx + smath.cos(a) * d * aspect, y: cy + (smath.sin(a) * d) / Math.max(aspect, 1e-3), r: R * rng.range(0.45, 0.75) });
   }
   const reach = R * 1.8 + 2;
   const x0 = Math.floor(cx - reach * Math.max(1, aspect));
@@ -112,7 +113,7 @@ export function outcrop(b: MapBuilder, cx: number, cy: number, o: OutcropOpts, s
       for (const l of lobes) {
         const dx = (x + 0.5 - l.x) / aspect;
         const dy = (y + 0.5 - l.y) * Math.min(1, aspect);
-        d = Math.min(d, Math.hypot(dx, dy) / l.r);
+        d = Math.min(d, smath.hypot(dx, dy) / l.r);
       }
       d += (fbm2(x, y, 3.2, b.seed + salt) - 0.5) * 2 * ragged * 0.55;
       const t = { x0: x, y0: y, x1: x + 1, y1: y + 1 };
@@ -132,7 +133,7 @@ export function patch(b: MapBuilder, cx: number, cy: number, r: number, floor: F
   for (let y = Math.floor(cy - r / Math.min(1, aspect) - 2); y <= cy + r / Math.min(1, aspect) + 2; y++) {
     for (let x = Math.floor(cx - r * Math.max(1, aspect) - 2); x <= cx + r * Math.max(1, aspect) + 2; x++) {
       if (!b.inside(x, y) || !b.isOpen(x, y) || (where && !where(x, y))) continue;
-      const d = Math.hypot((x + 0.5 - cx) / aspect, (y + 0.5 - cy) * Math.min(1, aspect)) / r + (fbm2(x, y, 2.6, b.seed + salt) - 0.5) * 0.7;
+      const d = smath.hypot((x + 0.5 - cx) / aspect, (y + 0.5 - cy) * Math.min(1, aspect)) / r + (fbm2(x, y, 2.6, b.seed + salt) - 0.5) * 0.7;
       if (d < 1) b.paint({ x0: x, y0: y, x1: x + 1, y1: y + 1 }, floor);
     }
   }
@@ -147,7 +148,7 @@ export function scatter(area: Rect, count: number, spacing: number, rng: Rng, ok
   for (let k = 0; k < count * tries && out.length < count; k++) {
     const x = rng.range(area.x0, area.x1);
     const y = rng.range(area.y0, area.y1);
-    if (out.some((p) => Math.hypot(p.x - x, p.y - y) < spacing)) continue;
+    if (out.some((p) => smath.hypot(p.x - x, p.y - y) < spacing)) continue;
     if (ok(x, y)) out.push({ x, y });
   }
   return out;
@@ -160,7 +161,7 @@ export function clearAround(b: MapBuilder, x: number, y: number, r: number): boo
       if (!b.isOpen(tx, ty)) {
         const qx = Math.max(tx, Math.min(x, tx + 1));
         const qy = Math.max(ty, Math.min(y, ty + 1));
-        if (Math.hypot(x - qx, y - qy) < r) return false;
+        if (smath.hypot(x - qx, y - qy) < r) return false;
       }
     }
   }
@@ -174,7 +175,7 @@ export function nearRoad(b: MapBuilder, x: number, y: number, r: number): boolea
       if (!b.isRoad(tx, ty)) continue;
       const qx = Math.max(tx, Math.min(x, tx + 1));
       const qy = Math.max(ty, Math.min(y, ty + 1));
-      if (Math.hypot(x - qx, y - qy) < r) return true;
+      if (smath.hypot(x - qx, y - qy) < r) return true;
     }
   }
   return false;

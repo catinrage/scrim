@@ -9,6 +9,7 @@
  * (a soldier from the floor to its top, a standing dummy: sim/world/bodies.ts), reached within the stream's width
  * there. Read-only: the client casts it too (its own blobs of flame, between the sim's pulses).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { sweepHit, sweepWorld, type SweepHit } from "../projectiles/sweep";
 import { bodyTop } from "../stance";
@@ -104,8 +105,8 @@ function firstBody(ctx: SimContext, side: Readonly<Side>, px: number, py: number
  * along `angle`, coming down `land` m out: where it ends, into `out`.
  */
 export function castStream(ctx: SimContext, side: Readonly<Side> | null, x0: number, y0: number, z0: number, angle: number, land: number, action: StreamAction, out: StreamRay): StreamRay {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = smath.cos(angle);
+  const s = smath.sin(angle);
   const arc = arcAt(action, land);
   let d0 = 0;
   let px = x0;

@@ -6,6 +6,7 @@
  * where two blocks touch, however close). Ties go to the one made last
  * (today's rule for weapons). Then the kind's `use`.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
@@ -31,7 +32,7 @@ export function interactable(ctx: SimContext, s: Soldier): Entity | null {
     if (!e) continue;
     const it = kindOf(e).interact;
     if (!it || !it.can(ctx, s, e)) continue;
-    const dist = Math.hypot(e.x - s.x, e.y - s.y);
+    const dist = smath.hypot(e.x - s.x, e.y - s.y);
     if (dist > it.reach || dist > bestD || !tilesClear(ctx.map, s.x, s.y, e.x, e.y)) continue;
     best = e;
     bestD = dist;

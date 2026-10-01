@@ -13,6 +13,7 @@
  *  - **As a body**: a box from the floor to its height (bullets, blasts, rockets, mines), its hull's armour by the
  *    face a blow strikes (PROFILES); a box soldiers walk round and hulls collide with (LAYER.Blocker).
  */
+import * as smath from "../../core/smath";
 import { ITEMS, VEHICLES } from "../content";
 import type { SimContext } from "../context";
 import { coolDown } from "../items/heat";
@@ -62,7 +63,7 @@ export const VEHICLE: EntityKindDef<VehicleEntity> = {
   id: "vehicle",
   phase: PHASE.Control,
   layers: LAYER.Body | LAYER.Interact | LAYER.Blocker,
-  extent: (e) => Math.hypot(VEHICLES.get(e.def).hull.length, VEHICLES.get(e.def).hull.width) / 2,
+  extent: (e) => smath.hypot(VEHICLES.get(e.def).hull.length, VEHICLES.get(e.def).hull.width) / 2,
   interpolate: true,
   roundScoped: false,
   step: stepVehicle,
@@ -91,11 +92,11 @@ export function boardingSeat(e: Readonly<VehicleEntity>, s: Readonly<Pick<Soldie
     const seat = def.seats[i]!;
     if (seat.control === "drive") return i;
     const p = seat.exit ?? seat.at;
-    const c = Math.cos(e.angle);
-    const n = Math.sin(e.angle);
+    const c = smath.cos(e.angle);
+    const n = smath.sin(e.angle);
     door.x = e.x + c * p.x - n * p.y;
     door.y = e.y + n * p.x + c * p.y;
-    const d = Math.hypot(door.x - s.x, door.y - s.y);
+    const d = smath.hypot(door.x - s.x, door.y - s.y);
     if (d < bestD) {
       bestD = d;
       best = i;
@@ -131,7 +132,7 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
     return;
   }
   // Its drive, in two steps when fast; then the world it meets.
-  const n = Math.hypot(e.vx, e.vy) > SUBSTEP_SPEED ? 2 : 1;
+  const n = smath.hypot(e.vx, e.vy) > SUBSTEP_SPEED ? 2 : 1;
   const dt = TICK_DT / n;
   let hardest = 0;
   for (let k = 0; k < n; k++) {
@@ -234,13 +235,13 @@ export function roomForHull(ctx: SimContext, def: VehicleDef, x: number, y: numb
   room.angle = angle;
   room.hl = def.hull.length / 2;
   room.hw = def.hull.width / 2;
-  const reach = Math.hypot(room.hl, room.hw);
+  const reach = smath.hypot(room.hl, room.hw);
   for (let ty = Math.floor(y - reach); ty <= Math.floor(y + reach); ty++) {
     for (let tx = Math.floor(x - reach); tx <= Math.floor(x + reach); tx++) {
       if (ctx.map.heightAt(tx, ty) > def.hull.clearance && tileOut(room, tx, ty, 15, push)) return false;
     }
   }
-  for (const o of ctx.map.obstacles) if (Math.hypot(o.x - x, o.y - y) < reach + o.r && circleOut(room, o.x, o.y, o.r, push)) return false;
+  for (const o of ctx.map.obstacles) if (smath.hypot(o.x - x, o.y - y) < reach + o.r && circleOut(room, o.x, o.y, o.r, push)) return false;
   for (const id of ctx.world.near(x, y, reach, LAYER.Blocker | LAYER.Body, ids)) {
     const s = ctx.world.soldier(id);
     if (s) {

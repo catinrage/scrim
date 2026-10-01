@@ -5,6 +5,7 @@
  * IMPULSE_BUTTONS, which the sim obeys whenever they are set. One-shot inputs
  * (wheel, number keys) are latched by the client until a tick consumes them.
  */
+import * as smath from "../core/smath";
 import { CATEGORIES, PINGS } from "./content";
 import { WORN_SLOTS } from "./items/types";
 
@@ -130,7 +131,7 @@ const indexIn = (v: number | undefined, n: number): number => (v !== undefined &
 export function sanitizeCommand(c: Command): Command {
   let mx = Number.isFinite(c.moveX) ? c.moveX : 0;
   let my = Number.isFinite(c.moveY) ? c.moveY : 0;
-  const len = Math.hypot(mx, my);
+  const len = smath.hypot(mx, my);
   if (len > 1) {
     mx /= len;
     my /= len;

@@ -19,6 +19,7 @@
  * projectile is a point to the world (as a bullet is); bodies are swept
  * apart (sim/world/bodies.ts `bodiesAlong`).
  */
+import * as smath from "../../core/smath";
 import type { LinePost } from "../hitscan";
 import type { Surface } from "../map-types";
 import { NO_ROOF, ROOF_SURFACE, roofAt } from "../roofs";
@@ -224,7 +225,7 @@ function sweepPosts(posts: readonly (LinePost | { readonly x: number; readonly y
       // Its side, below its top.
       const x = x0 + dx * fIn - p.x;
       const y = y0 + dy * fIn - p.y;
-      const d = Math.hypot(x, y);
+      const d = smath.hypot(x, y);
       found = hitAt(out, fIn, d > 0 ? x / d : 1, d > 0 ? y / d : 0, 0, "post", p.surface);
       continue;
     }

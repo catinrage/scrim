@@ -64,14 +64,16 @@ function pushView(lines: string[], sim: Sim, full: boolean): void {
   if (full) for (const l of view) lines.push(`${tick} ${l}`);
 }
 
-/** Run a script from scratch; its log. */
-export function record(script: Script): string {
+/** Run a script from scratch; its log. `afterStep` sees the sim after the setup (t = 0) and after every step. */
+export function record(script: Script, afterStep?: (sim: Sim, t: number) => void): string {
   const lines: string[] = [`# ${script.name}: ${script.about}`, `# ${script.ticks} ticks; events: tick type fields; view: tick view digest (whole every ${FULL_VIEW_EVERY} ticks)`];
   const scene = setUp(script, lines);
   pushView(lines, scene.sim, true);
+  afterStep?.(scene.sim, 0);
   for (let t = 1; t <= script.ticks; t++) {
     scene.sim.step(scene.commands(t));
     pushView(lines, scene.sim, t % FULL_VIEW_EVERY === 0);
+    afterStep?.(scene.sim, t);
   }
   return `${lines.join("\n")}\n`;
 }

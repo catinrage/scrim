@@ -17,6 +17,7 @@
  * the soldier using its own hands (`Wielder.soldier`; a mount throws
  * nothing).
  */
+import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { PROJECTILE, spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
@@ -71,7 +72,7 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: Item
   const flies = PROJECTILES.get(action.projectile);
   // From the hand: lower crouched (sim/stance.ts), THROW.height standing.
   const b = throwLaunch(ctx.map, { x: w.x, y: w.y, aim: w.aim, aimDist: w.aimDist, z: throwHeight(s, THROW.height) }, flies);
-  const spinRate = flies.tumble * (0.35 + (0.65 * Math.hypot(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
+  const spinRate = flies.tumble * (0.35 + (0.65 * smath.hypot3(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
   const g = spawnProjectile(ctx, { def: flies.id, item: kind, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, spinRate });
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
   // At most `maxOwned` of what it throws out at once (satchels waiting for a detonator): the oldest gives way.

@@ -23,6 +23,7 @@
  * thinks exactly as before.
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import type { Intent } from "./bots";
 import { BUTTON } from "./command";
 import { ITEMS, MINES } from "./content";
@@ -76,7 +77,7 @@ function mineAction(it: ItemInstance): DeployAction | null {
 }
 
 /** Where `s` is heading (rad): along its motion, or its aim standing still. */
-const headingOf = (s: Soldier): number => (Math.hypot(s.vx, s.vy) > 0.5 ? Math.atan2(s.vy, s.vx) : s.aim);
+const headingOf = (s: Soldier): number => (smath.hypot(s.vx, s.vy) > 0.5 ? smath.atan2(s.vy, s.vx) : s.aim);
 
 /** How far (m) from (x, y) a level line at knee height along (ux, uy) runs before a wall, at most `max`. */
 function open(ctx: SimContext, x: number, y: number, ux: number, uy: number, max: number): number {
@@ -86,15 +87,15 @@ function open(ctx: SimContext, x: number, y: number, ux: number, uy: number, max
 
 /** Is (x, y), walking along `h`, in a choke point: walls close either side, the way on open ahead? */
 export function chokeAt(ctx: SimContext, x: number, y: number, h: number): boolean {
-  const ux = Math.cos(h);
-  const uy = Math.sin(h);
+  const ux = smath.cos(h);
+  const uy = smath.sin(h);
   const across = open(ctx, x, y, -uy, ux, BOT_MINES.choke) + open(ctx, x, y, uy, -ux, BOT_MINES.choke);
   return across <= BOT_MINES.choke && open(ctx, x, y, ux, uy, BOT_MINES.ahead) >= BOT_MINES.ahead;
 }
 
 /** A mine of `s`'s side within `r` of (x, y)? */
 function sideMineNear(ctx: SimContext, s: Soldier, x: number, y: number, r: number): boolean {
-  for (const m of ctx.world.all(MINE)) if (friendly(ctx.state, s, { id: m.owner, team: m.team }) && Math.hypot(m.x - x, m.y - y) < r) return true;
+  for (const m of ctx.world.all(MINE)) if (friendly(ctx.state, s, { id: m.owner, team: m.team }) && smath.hypot(m.x - x, m.y - y) < r) return true;
   return false;
 }
 
@@ -112,8 +113,8 @@ export function plantStep(ctx: SimContext, s: Soldier, b: BotBrain, target: Sold
   if (action.maxOwned !== undefined && out >= action.maxOwned) return null;
   const h = headingOf(s);
   if (!chokeAt(ctx, s.x, s.y, h)) return null;
-  const px = s.x + Math.cos(h) * BOT_MINES.placeAt;
-  const py = s.y + Math.sin(h) * BOT_MINES.placeAt;
+  const px = s.x + smath.cos(h) * BOT_MINES.placeAt;
+  const py = s.y + smath.sin(h) * BOT_MINES.placeAt;
   if (sideMineNear(ctx, s, px, py, BOT_MINES.spacing)) return null;
   const at = deploySpot(ctx, { ...s, aim: h }, action);
   // Where it may go: not too close to another mine (anyone's: the mine's spacing).
@@ -155,7 +156,7 @@ function hands(s: Soldier, uid: number, aim: number, holding: boolean): Intent {
 
 /** A known enemy mine near `s`'s way ahead (moving along `mx, my`), the nearest; null when none. */
 function inWay(ctx: SimContext, s: Soldier, mx: number, my: number): MineEntity | null {
-  const len = Math.hypot(mx, my);
+  const len = smath.hypot(mx, my);
   if (len < 1e-6) return null;
   const ux = mx / len;
   const uy = my / len;
@@ -163,7 +164,7 @@ function inWay(ctx: SimContext, s: Soldier, mx: number, my: number): MineEntity 
   let bestD = Infinity;
   for (const m of ctx.world.all(MINE)) {
     if (!noticed(ctx, s, m)) continue;
-    const d = Math.hypot(m.x - s.x, m.y - s.y);
+    const d = smath.hypot(m.x - s.x, m.y - s.y);
     if (d > BOT_MINES.look || d >= bestD || m.fuse >= 0) continue;
     const t = MINES.get(m.def).trigger;
     const ahead = { x: s.x + ux * BOT_MINES.look, y: s.y + uy * BOT_MINES.look };
@@ -205,9 +206,9 @@ export function mineInWay(ctx: SimContext, s: Soldier, intent: Intent | null, ta
   if (b.roundsPass) return null;
   const z = m.z + (b.z0 + b.z1) / 2;
   if (!clearLine(ctx.map, s.x, s.y, eyeHeight(s), m.x, m.y, z)) return null;
-  const aim = Math.atan2(m.y - s.y, m.x - s.x);
-  const dist = Math.hypot(m.x - s.x, m.y - s.y);
-  return { move: STILL, aim, aimDist: dist, aimZ: z, fire: true, exact: aim, tolerance: Math.atan2(b.r, dist) * 0.8, buttons: 0 };
+  const aim = smath.atan2(m.y - s.y, m.x - s.x);
+  const dist = smath.hypot(m.x - s.x, m.y - s.y);
+  return { move: STILL, aim, aimDist: dist, aimZ: z, fire: true, exact: aim, tolerance: smath.atan2(b.r, dist) * 0.8, buttons: 0 };
 }
 
 /** The move `(mx, my)` pushed away from every enemy mine `s`'s team knows within BOT_MINES.push (unit length kept). */
@@ -219,7 +220,7 @@ export function avoidMines(ctx: SimContext, s: Soldier, mx: number, my: number):
     if (!noticed(ctx, s, m)) continue;
     const dx = s.x - m.x;
     const dy = s.y - m.y;
-    const d = Math.hypot(dx, dy);
+    const d = smath.hypot(dx, dy);
     if (d >= BOT_MINES.push || d < 1e-6) continue;
     const k = (BOT_MINES.pushHard * (BOT_MINES.push - d)) / BOT_MINES.push;
     px += (dx / d) * k;
@@ -228,6 +229,6 @@ export function avoidMines(ctx: SimContext, s: Soldier, mx: number, my: number):
   if (px === 0 && py === 0) return { x: mx, y: my };
   const x = mx + px;
   const y = my + py;
-  const len = Math.hypot(x, y);
+  const len = smath.hypot(x, y);
   return len > 1e-9 ? { x: x / len, y: y / len } : { x: mx, y: my };
 }

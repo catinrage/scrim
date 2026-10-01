@@ -7,26 +7,9 @@
 import { describe, expect, test } from "bun:test";
 import * as smath from "../src/core/smath";
 import { clearLo, fromWords, hi, lo, scalbn, withHi } from "../src/core/smath/words";
-import { FN1, inputs1, inputs2, smathDigests } from "./smath-samples";
+import { FN1, inputs1, inputs2, smathDigests, SMATH_DIGESTS } from "./smath-samples";
 
 const SAMPLES = 20000;
-
-/** smathDigests(), recorded under Bun (JavaScriptCore). */
-const RECORDED: Record<string, string> = {
-  sin: "4c653690",
-  cos: "f0e21048",
-  tan: "00dd7ec0",
-  atan: "25a2c8fb",
-  asin: "b765dffc",
-  acos: "3f7b04f4",
-  exp: "29f8918d",
-  log: "aa77a35d",
-  cbrt: "dd5a69f6",
-  atan2: "42384b21",
-  pow: "d340385d",
-  hypot: "c3844d57",
-  hypot3: "986311d3",
-};
 
 const f64 = new Float64Array(1);
 const i64 = new BigInt64Array(f64.buffer);
@@ -238,7 +221,7 @@ describe("smath is the same in every engine", () => {
   test("the digest of each function's results over 4000 inputs and 4000 bit patterns is the recorded one", () => {
     // Recorded under Bun; tests/golden/v8.test.ts computes the same digests under Node (V8) and compares. A change
     // here means smath's results changed: the golden logs change with it (re-record them, in a commit that says why).
-    expect(smathDigests()).toEqual(RECORDED);
+    expect(smathDigests()).toEqual(SMATH_DIGESTS);
   });
 
   test("the words of a double: read, written, scaled", () => {

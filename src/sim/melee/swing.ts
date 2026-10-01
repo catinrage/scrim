@@ -20,6 +20,7 @@
  * along it by one that pushes (a bash: a shield is shoved all the same).
  */
 import { angleDiff } from "../../core/math";
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { applyStatus } from "../damage/status";
@@ -53,7 +54,7 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
     for (let i = 0; i < struck.length; i++) strike(ctx, w, def, action, struck[i]!, dists[i]!);
     return;
   }
-  const wall = traceLine(ctx.map, w.x, w.y, blade, Math.cos(aim), Math.sin(aim), 0, action.reach);
+  const wall = traceLine(ctx.map, w.x, w.y, blade, smath.cos(aim), smath.sin(aim), 0, action.reach);
   if (!wall) return;
   ctx.emit("impact", {
     soldierId: w.id,
@@ -84,10 +85,10 @@ function inReach(ctx: SimContext, w: Wielder, action: MeleeAction, blade: number
   for (const t of targetsFor(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {
     const dx = t.x - w.x;
     const dy = t.y - w.y;
-    const d = Math.hypot(dx, dy);
+    const d = smath.hypot(dx, dy);
     if (d > action.reach + t.r || (!action.cleave && d >= bestD)) continue;
     if (d > 1e-6) {
-      if (Math.abs(angleDiff(w.aim, Math.atan2(dy, dx))) > action.arc) continue;
+      if (Math.abs(angleDiff(w.aim, smath.atan2(dy, dx))) > action.arc) continue;
       // To the height it would strike this body at (level between two standing soldiers).
       const reach = Math.max(0, d - t.r);
       const rise = reach > 1e-9 ? (strikeZ(action.height, t) - blade) / reach : 0;
@@ -105,11 +106,11 @@ function inReach(ctx: SimContext, w: Wielder, action: MeleeAction, blade: number
 
 /** The blow on body `t`, `d` m off (centre to centre), and what it does besides its damage (a daze, a shove). */
 function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, t: Target, d: number): void {
-  const angle = d > 1e-6 ? Math.atan2(t.y - w.y, t.x - w.x) : w.aim;
+  const angle = d > 1e-6 ? smath.atan2(t.y - w.y, t.x - w.x) : w.aim;
   const z = strikeZ(action.height, t);
   // A taser's contacts driven in (a drive stun): the current through the body, and its stun (sim/damage/stun.ts).
   if (action.stun !== undefined) {
-    const at = { x: t.x - Math.cos(angle) * t.r, y: t.y - Math.sin(angle) * t.r, z, angle };
+    const at = { x: t.x - smath.cos(angle) * t.r, y: t.y - smath.sin(angle) * t.r, z, angle };
     tase(ctx, { targetId: t.id, by: w.id, item: def.id, ...at, damage: action.damage, damageType: action.damageType, hold: action.stun, byId: w.mountId, probes: false });
     return;
   }
@@ -118,8 +119,8 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
     source: def.id,
     damage: action.damage,
     angle,
-    x: t.x - Math.cos(angle) * t.r,
-    y: t.y - Math.sin(angle) * t.r,
+    x: t.x - smath.cos(angle) * t.r,
+    y: t.y - smath.sin(angle) * t.r,
     z,
     distance: Math.max(0, d - t.r),
     type: action.damageType,
@@ -132,8 +133,8 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
   if (!s || !s.alive) return;
   // A shove moves a shield and its bearer all the same; a daze does not get through the plate.
   if (action.push !== undefined) {
-    s.vx += Math.cos(angle) * action.push;
-    s.vy += Math.sin(angle) * action.push;
+    s.vx += smath.cos(angle) * action.push;
+    s.vy += smath.sin(angle) * action.push;
   }
   if (action.daze !== undefined && !shieldCovers(s, angle, z)) applyStatus(ctx, s, "dazed", action.daze, { source: def.id, by: w.id });
 }

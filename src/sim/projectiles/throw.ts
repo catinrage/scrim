@@ -23,6 +23,7 @@
  * (PLAN §8 "Bank shot"). Pure functions; deterministic (a fixed number of
  * bisection steps).
  */
+import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
 import type { ProjectileId } from "../items/types";
 import { TICK_DT } from "../types";
@@ -69,8 +70,8 @@ export const throwDistance = (aimDist: number): number => Math.min(THROW.maxRang
 
 /** The body leaving the hand at (x, y), `z` up (THROW.height), along `aim` at `speed` m/s (THROW's pitch). */
 export function launchAt(x: number, y: number, aim: number, speed: number, z: number = THROW.height): GrenadeBody {
-  const h = speed * Math.cos(THROW.pitch);
-  return { x, y, z, vx: Math.cos(aim) * h, vy: Math.sin(aim) * h, vz: speed * Math.sin(THROW.pitch), resting: false };
+  const h = speed * smath.cos(THROW.pitch);
+  return { x, y, z, vx: smath.cos(aim) * h, vy: smath.sin(aim) * h, vz: speed * smath.sin(THROW.pitch), resting: false };
 }
 
 /**
@@ -138,10 +139,10 @@ function reachOn(flat: PhysicsMap, body: BounceBody, x: number, y: number, aim: 
     const first = contacts[0];
     if (first) {
       strikePoint(first, struck);
-      return (struck.x - x) * Math.cos(aim) + (struck.y - y) * Math.sin(aim);
+      return (struck.x - x) * smath.cos(aim) + (struck.y - y) * smath.sin(aim);
     }
   }
-  return (b.x - x) * Math.cos(aim) + (b.y - y) * Math.sin(aim);
+  return (b.x - x) * smath.cos(aim) + (b.y - y) * smath.sin(aim);
 }
 
 /** The map as open flat ground: its floor materials (rolling friction), no walls, crates, roofs or props. */

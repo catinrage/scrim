@@ -26,6 +26,7 @@
  * off, soldiers pass through each other and nothing here runs. Deterministic:
  * roster order, no randomness.
  */
+import * as smath from "../core/smath";
 import { roomFor } from "./bot-nav";
 import type { CircleObstacle } from "./collision";
 import { moveCircle } from "./collision";
@@ -50,7 +51,7 @@ type Body = Pick<Soldier, "x" | "y" | "radius" | "actor">;
  * `s`'s radius; zero or less on top of each other: nothing holds `s` back).
  */
 export function bodyRadius(s: Body, o: Body): number {
-  const d = Math.hypot(o.x - s.x, o.y - s.y);
+  const d = smath.hypot(o.x - s.x, o.y - s.y);
   const min = spacing(s, o);
   return (d < min - SEPARATE.slack ? d : min) - s.radius;
 }
@@ -73,7 +74,7 @@ export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;
-      const d = Math.hypot(dx, dy);
+      const d = smath.hypot(dx, dy);
       if (d >= min - SEPARATE.slack) continue;
       const [ux, uy] = d > SEPARATE.slack ? [dx / d, dy / d] : apart(ctx, a, b, min);
       const need = min - d;
@@ -108,9 +109,9 @@ function apart(ctx: SimContext, a: Soldier, b: Soldier, min: number): [number, n
   const start = ((a.id * PHI + b.id * PHI * PHI) % 1) * 2 * Math.PI;
   for (let k = 0; k < SEPARATE.tries; k++) {
     const t = start + (k * 2 * Math.PI) / SEPARATE.tries;
-    const ux = Math.cos(t);
-    const uy = Math.sin(t);
+    const ux = smath.cos(t);
+    const uy = smath.sin(t);
     if (roomFor(ctx.map, a.x + ux * min, a.y + uy * min)) return [ux, uy];
   }
-  return [Math.cos(start), Math.sin(start)];
+  return [smath.cos(start), smath.sin(start)];
 }

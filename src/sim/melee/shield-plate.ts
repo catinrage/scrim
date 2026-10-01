@@ -15,6 +15,7 @@
  * aimed over a crouched bearer's shield over it).
  */
 import { angleDiff } from "../../core/math";
+import * as smath from "../../core/smath";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { ItemInstance } from "../items/inventory";
@@ -126,7 +127,7 @@ export function plateAlong(ctx: SimContext, skip: number, x0: number, y0: number
       if (t <= 1e-6 || t >= bestT) continue;
       const px = x0 + dx * t;
       const py = y0 + dy * t;
-      if (Math.abs(angleDiff(middle, Math.atan2(py - s.y, px - s.x))) > stance.arc) continue;
+      if (Math.abs(angleDiff(middle, smath.atan2(py - s.y, px - s.x))) > stance.arc) continue;
       const z = z0 + rise * t;
       if (z < plateLow(s, stance) - EDGE_EPS || z > plateTop(s) + EDGE_EPS) continue;
       const side = k === 0 ? 1 : -1;

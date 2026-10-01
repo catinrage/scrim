@@ -19,6 +19,7 @@
  * Deterministic and random-free.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import type { BotDifficultyDef } from "./bot-difficulty";
 import { walkClear } from "./bot-nav";
 import type { Intent } from "./bots";
@@ -90,7 +91,7 @@ export function throwStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDiffic
   }
   // Up in hand, the hands free and facing the spot: the pin (Fire, pressed afresh).
   const up = held(s)?.uid === nade.uid && s.drawTimer <= 0 && s.actionTimer <= 0;
-  const facing = Math.abs(angleDiff(s.aim, Math.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x))) <= BOT_GRENADE.facing;
+  const facing = Math.abs(angleDiff(s.aim, smath.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x))) <= BOT_GRENADE.facing;
   const press = up && facing && (s.buttons & BUTTON.Fire) === 0 ? BUTTON.Fire : 0;
   return aimAt(s, b, nade.uid, press);
 }
@@ -122,8 +123,8 @@ function fuseOf(nade: ItemInstance | null): number {
 function aimAt(s: Soldier, b: BotBrain, uid: number, buttons: number): Intent {
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
-  const aim = Math.atan2(dy, dx);
-  return { move: STILL, aim, aimDist: Math.hypot(dx, dy), fire: false, exact: aim, tolerance: 0, buttons, item: uid };
+  const aim = smath.atan2(dy, dx);
+  return { move: STILL, aim, aimDist: smath.hypot(dx, dy), fire: false, exact: aim, tolerance: 0, buttons, item: uid };
 }
 
 /**
@@ -147,12 +148,12 @@ function wantsThrow(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDe
   if (d.grenades.length === 0 && ctx.state.rules.dark < BOT_GRENADE.night) return false;
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
-  const dist = Math.hypot(dx, dy);
+  const dist = smath.hypot(dx, dy);
   if (dist < BOT_GRENADE.near || dist > BOT_GRENADE.far || !grenadeOf(ctx, s, d)) return false;
   const room = BOT_GRENADE.room / dist;
   if (!walkClear(ctx.map, s.x, s.y, s.x + dx * room, s.y + dy * room)) return false;
   if (!clearLine(ctx.map, s.x, s.y, BOT_GRENADE.lob, b.lastKnownX, b.lastKnownY, BOT_GRENADE.lob)) return false;
   const st = ctx.state;
   if (!st.rules.friendlyFire) return true;
-  return !st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && Math.hypot(o.x - b.lastKnownX, o.y - b.lastKnownY) < BOT_GRENADE.friendClear);
+  return !st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && smath.hypot(o.x - b.lastKnownX, o.y - b.lastKnownY) < BOT_GRENADE.friendClear);
 }

@@ -18,6 +18,7 @@
  * crown: its height is at least `minAlt` once it has climbed.
  */
 import { angleDiff, wrapAngle } from "../../core/math";
+import * as smath from "../../core/smath";
 import { DRONES } from "../content";
 import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
@@ -128,13 +129,13 @@ export function goHome(ctx: SimContext, e: DroneEntity): void {
 function home(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   const dx = e.homeX - e.x;
   const dy = e.homeY - e.y;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   // Toward home, slowing to a stop over it (and no faster than it can brake: v² = 2·a·d, at half its push).
   const want = Math.min(def.speed * 0.85, Math.sqrt(def.accel * d), d * 1.6);
   push(ctx.map, e, def, d > 1e-6 ? (dx / d) * want : 0, d > 1e-6 ? (dy / d) * want : 0);
   climbTo(e, def, Math.max(def.minAlt, Math.min(e.alt, def.cruise)));
-  if (d > 1.5) turn(e, def, Math.atan2(dy, dx));
-  if (d <= def.landNear && Math.hypot(e.vx, e.vy) < 0.6) {
+  if (d > 1.5) turn(e, def, smath.atan2(dy, dx));
+  if (d <= def.landNear && smath.hypot(e.vx, e.vy) < 0.6) {
     e.mode = "land";
     droneEvent(ctx, e, "descend");
   }
@@ -218,7 +219,7 @@ function keepLink(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
 function push(map: GameMap, e: DroneEntity, def: DroneDef, wx: number, wy: number): void {
   let ax = (wx - e.vx) * def.response;
   let ay = (wy - e.vy) * def.response;
-  const a = Math.hypot(ax, ay);
+  const a = smath.hypot(ax, ay);
   if (a > def.accel) {
     ax *= def.accel / a;
     ay *= def.accel / a;

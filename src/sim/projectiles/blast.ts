@@ -24,6 +24,7 @@
  * - The wall tiles it reaches take `tiles` of that (sim/damage/tiles.ts):
  *   none for today's HE, and nothing breaks until a material has hp.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { damageTile } from "../damage/tiles";
@@ -68,24 +69,24 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
       blastHull(ctx, at, def, oz, t);
       continue;
     }
-    const distance = Math.hypot(t.x - at.x, t.y - at.y);
+    const distance = smath.hypot(t.x - at.x, t.y - at.y);
     // A body in a band of heights is as far as its band is, up or down (a drone overhead: Phase 7).
     const dz = t.band ? Math.max(0, t.band.z0 - oz, oz - t.band.z1) : 0;
-    const reach = dz > 0 ? Math.hypot(Math.max(0, distance - t.r), dz) : distance - t.r;
+    const reach = dz > 0 ? smath.hypot(Math.max(0, distance - t.r), dz) : distance - t.r;
     const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, t.x, t.y));
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him (one standing
     // up in a hull's ring: its torso up there). A body in a band of heights (a mine) is reached at the middle of its band.
     const tz = t.band ? (t.band.z0 + t.band.z1) / 2 : def.bodyZ + (t.lift ?? 0);
     if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, tz)) continue;
-    const angle = distance > 1e-6 ? Math.atan2(t.y - at.y, t.x - at.x) : 0;
+    const angle = distance > 1e-6 ? smath.atan2(t.y - at.y, t.x - at.x) : 0;
     applyDamage(ctx, t.id, {
       attackerId: at.owner,
       // What made it: the kill feed's icon.
       source: at.item,
       damage,
       angle,
-      x: t.x - Math.cos(angle) * t.r,
-      y: t.y - Math.sin(angle) * t.r,
+      x: t.x - smath.cos(angle) * t.r,
+      y: t.y - smath.sin(angle) * t.r,
       z: tz,
       distance,
       type: "explosive",
@@ -113,14 +114,14 @@ function blastHull(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: nu
   hull.hl = t.r;
   hull.hw = t.box!.hw;
   obbNearest(hull, at.x, at.y, nearest);
-  const reach = Math.hypot(nearest.x - at.x, nearest.y - at.y);
+  const reach = smath.hypot(nearest.x - at.x, nearest.y - at.y);
   const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, nearest.x, nearest.y));
   const top = t.top ?? 1.8;
   const z = Math.min(top * 0.5, oz);
   if (damage <= 0 || (reach > 1e-6 && !blastReaches(ctx.map, at.x, at.y, oz, nearest.x, nearest.y, z))) return;
   const dx = t.x - at.x;
   const dy = t.y - at.y;
-  const angle = Math.hypot(dx, dy) > 1e-6 ? Math.atan2(dy, dx) : 0;
+  const angle = smath.hypot(dx, dy) > 1e-6 ? smath.atan2(dy, dx) : 0;
   applyDamage(ctx, t.id, {
     attackerId: at.owner,
     source: at.item,
@@ -195,13 +196,13 @@ function blastTiles(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: n
       if (!map.inBounds(tx, ty) || !map.isSolid(tx, ty)) continue;
       const px = Math.min(tx + 1, Math.max(tx, at.x));
       const py = Math.min(ty + 1, Math.max(ty, at.y));
-      const d = Math.hypot(px - at.x, py - at.y);
+      const d = smath.hypot(px - at.x, py - at.y);
       const damage = Math.round(blastDamageAt(def, d) * def.tiles);
       if (damage <= 0) continue;
       const top = map.heightAt(tx, ty);
       const z = Math.min(oz, top);
       if (d > FACE_GAP && !clearLine(map, at.x, at.y, oz, px + ((at.x - px) / d) * FACE_GAP, py + ((at.y - py) / d) * FACE_GAP, z)) continue;
-      const angle = d > 1e-6 ? Math.atan2(py - at.y, px - at.x) : 0;
+      const angle = d > 1e-6 ? smath.atan2(py - at.y, px - at.x) : 0;
       damageTile(ctx, tx, ty, {
         attackerId: at.owner,
         source: at.item,

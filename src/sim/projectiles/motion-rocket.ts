@@ -13,6 +13,7 @@
  * `thrustShare` is the hook the client draws its motor by: the flame and the
  * smoke trail while it burns.
  */
+import * as smath from "../../core/smath";
 import { fall, type FlightBody } from "./flight";
 import type { ProjectileDef } from "./types";
 
@@ -37,25 +38,25 @@ export function thrustShare(def: ProjectileDef, age: number): number {
 export function integrateRocket(def: ProjectileDef, b: FlightBody, t0: number, dt: number, phase: number): void {
   const th = def.thrust;
   if (th && t0 < th.burn) {
-    const speed = Math.hypot(b.vx, b.vy, b.vz);
+    const speed = smath.hypot3(b.vx, b.vy, b.vz);
     if (speed > 1e-9 && speed < th.top) {
       let ux = b.vx / speed;
       let uy = b.vy / speed;
       let uz = b.vz / speed;
       if (th.wobble > 0) {
-        const yaw = th.wobble * Math.sin(TAU * th.wobbleRate * t0 + phase);
-        const pitch = th.wobble * Math.sin(TAU * th.wobbleRate * PITCH_RATE * t0 + phase * 2);
+        const yaw = th.wobble * smath.sin(TAU * th.wobbleRate * t0 + phase);
+        const pitch = th.wobble * smath.sin(TAU * th.wobbleRate * PITCH_RATE * t0 + phase * 2);
         // Turn the heading by the yaw about the vertical, then tilt it by the pitch.
-        const c = Math.cos(yaw);
-        const s = Math.sin(yaw);
+        const c = smath.cos(yaw);
+        const s = smath.sin(yaw);
         const hx = ux * c - uy * s;
         const hy = ux * s + uy * c;
-        const h = Math.hypot(hx, hy);
+        const h = smath.hypot(hx, hy);
         if (h > 1e-9) {
-          const up = Math.atan2(uz, h) + pitch;
-          ux = (hx / h) * Math.cos(up);
-          uy = (hy / h) * Math.cos(up);
-          uz = Math.sin(up);
+          const up = smath.atan2(uz, h) + pitch;
+          ux = (hx / h) * smath.cos(up);
+          uy = (hy / h) * smath.cos(up);
+          uz = smath.sin(up);
         }
       }
       const dv = Math.min(th.accel * Math.min(dt, th.burn - t0), th.top - speed);

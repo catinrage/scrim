@@ -31,6 +31,7 @@
  * nothing but `lit` written.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import { AREA } from "./areas/area";
 import type { AreaEntity } from "./areas/types";
 import { AREAS, ITEMS, STATUSES } from "./content";
@@ -54,7 +55,7 @@ export const DARK_SIGHT = {
   /** A lamp shows a soldier within this share of its light's radius (the bright pool; its edge is too dim). */
   lamp: 0.75,
   /** A floodlight's cone: the cosine of its half-angle (client/systems/map-lights.ts FLOOD_OUTER, 125° across). */
-  floodCos: Math.cos((62.5 * Math.PI) / 180),
+  floodCos: smath.cos((62.5 * Math.PI) / 180),
   /** A floodlight's head: this far (m) out from its pole along its aim (client/systems/map-lights.ts). */
   floodHead: 0.35,
   /** A flashlight's beam: its reach (m) and half-angle (rad) — client/rig/draw.ts FLASHLIGHT's radius and outer cone. */
@@ -169,11 +170,11 @@ function lampsOf(map: GameMap): readonly Lamp[] {
     // stop every line from the pole's centre) — as client/systems/map-lights.ts places them.
     const arm = street ? STREET_ARM * p.scale : flood ? DARK_SIGHT.floodHead : 0;
     out.push({
-      x: p.x + Math.cos(p.rot) * arm,
-      y: p.y + Math.sin(p.rot) * arm,
+      x: p.x + smath.cos(p.rot) * arm,
+      y: p.y + smath.sin(p.rot) * arm,
       z: light.height * (street ? p.scale : 1),
       reach: light.radius * Math.max(p.scale, 0.8) * DARK_SIGHT.lamp,
-      cone: flood ? { x: Math.cos(p.rot), y: Math.sin(p.rot) } : null,
+      cone: flood ? { x: smath.cos(p.rot), y: smath.sin(p.rot) } : null,
     });
   }
   list = out;
@@ -202,7 +203,7 @@ function inBeam(ctx: SimContext, s: Readonly<Soldier>): boolean {
     const dy = s.y - o.y;
     const d2 = dx * dx + dy * dy;
     if (d2 > range * range) continue;
-    if (d2 > 1e-6 && Math.abs(angleDiff(o.aim, Math.atan2(dy, dx))) > half) continue;
+    if (d2 > 1e-6 && Math.abs(angleDiff(o.aim, smath.atan2(dy, dx))) > half) continue;
     if (lineOfSight(ctx.map, ctx.world.sightBlockers(), o.x, o.y, s.x, s.y, eyeHeight(o), eyeHeight(s))) return true;
   }
   return false;

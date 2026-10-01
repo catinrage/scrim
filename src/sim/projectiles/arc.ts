@@ -5,6 +5,7 @@
  * The same flight the sim solves a launch with (sim/projectiles/launch.ts `solvePitch`, `reachAt`) over flat ground.
  * Pure; a solve is costly (a few thousand integration steps), so callers that ask every frame keep what they got.
  */
+import * as smath from "../../core/smath";
 import { TICK_DT } from "../types";
 import { farthestPitch, integratorOf, PITCH, reachAt, solvePitch } from "./launch";
 import type { FlightBody } from "./flight";
@@ -23,7 +24,7 @@ export function arcRange(def: ProjectileDef, speed: number, z: number, tz = 0): 
 export function flightTime(def: ProjectileDef, speed: number, z: number, dist: number, tz = 0): number {
   const pitch = solvePitch(def, speed, z, dist, tz, "high");
   const integrate = integratorOf(def);
-  const b: FlightBody = { x: 0, y: 0, z, vx: speed * Math.cos(pitch), vy: 0, vz: speed * Math.sin(pitch), bounces: 0, travelled: 0 };
+  const b: FlightBody = { x: 0, y: 0, z, vx: speed * smath.cos(pitch), vy: 0, vz: speed * smath.sin(pitch), bounces: 0, travelled: 0 };
   const ticks = Math.round(PITCH.maxFlight / TICK_DT);
   for (let i = 0; i < ticks; i++) {
     const z0 = b.z;
@@ -53,7 +54,7 @@ const ARC_ROWS = 96;
 /** How far a round launched at `pitch` goes and how long it flies (s), down through `tz`; null if it never comes down. */
 function flight(def: ProjectileDef, speed: number, pitch: number, z: number, tz: number): { dist: number; t: number } | null {
   const integrate = integratorOf(def);
-  const b: FlightBody = { x: 0, y: 0, z, vx: speed * Math.cos(pitch), vy: 0, vz: speed * Math.sin(pitch), bounces: 0, travelled: 0 };
+  const b: FlightBody = { x: 0, y: 0, z, vx: speed * smath.cos(pitch), vy: 0, vz: speed * smath.sin(pitch), bounces: 0, travelled: 0 };
   const ticks = Math.round(PITCH.maxFlight / TICK_DT);
   for (let i = 0; i < ticks; i++) {
     const x0 = b.x;

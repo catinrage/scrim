@@ -11,6 +11,7 @@
  * The muzzle is pulled in by a wall in front of it, as a gun's is. A
  * recoilless tube's backblast follows the launch (sim/items/backblast.ts).
  */
+import * as smath from "../../core/smath";
 import { AMMO, PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { traceLine } from "../hitscan";
@@ -42,22 +43,22 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   const h = w.hands;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
+  const cone = coneOf(h, action, smath.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   let aim = rays[0] ?? center;
   let dist = w.aimDist;
   // A round that lands somewhere round its aim point (a mortar's: sim/items/dispersion.ts), aimed there instead.
   if (action.dispersion) {
     const off = dispersionOffset(action.dispersion, w.aimDist, w.jitterId, shotIndex, spot);
-    const tx = w.x + Math.cos(aim) * w.aimDist + off.x;
-    const ty = w.y + Math.sin(aim) * w.aimDist + off.y;
-    aim = Math.atan2(ty - w.y, tx - w.x);
-    dist = Math.hypot(tx - w.x, ty - w.y);
+    const tx = w.x + smath.cos(aim) * w.aimDist + off.x;
+    const ty = w.y + smath.sin(aim) * w.aimDist + off.y;
+    aim = smath.atan2(ty - w.y, tx - w.x);
+    dist = smath.hypot(tx - w.x, ty - w.y);
   }
   spendRound(ctx.state.rules, item);
   const flies = PROJECTILES.get(AMMO.find(item.ammo)?.projectile ?? action.projectile);
-  const cx = Math.cos(aim);
-  const cy = Math.sin(aim);
+  const cx = smath.cos(aim);
+  const cy = smath.sin(aim);
   const wall = traceLine(ctx.map, w.x, w.y, z, cx, cy, 0, w.reach);
   const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
   const mx = w.x + cx * muzzle;

@@ -20,6 +20,7 @@
  * behind, splashing off the wall). Pure and deterministic: fixed rays, bodies
  * in roster and id order.
  */
+import * as smath from "../../core/smath";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
@@ -57,7 +58,7 @@ export function reflectedShare(ctx: SimContext, x: number, y: number, z: number,
   let sum = 0;
   for (let i = 0; i < WALL_RAYS; i++) {
     const a = angle + arc * ((2 * i) / (WALL_RAYS - 1) - 1);
-    const hit = traceLine(ctx.map, x, y, z, Math.cos(a), Math.sin(a), 0, reach, TILES_ONLY);
+    const hit = traceLine(ctx.map, x, y, z, smath.cos(a), smath.sin(a), 0, reach, TILES_ONLY);
     if (hit) sum += 1 - hit.t / reach;
   }
   return sum / WALL_RAYS;
@@ -65,8 +66,8 @@ export function reflectedShare(ctx: SimContext, x: number, y: number, z: number,
 
 /** Where the gas leaves a tube held by `w` along `aim`: `back` m behind it, or short of a wall it would be inside. */
 function tubeEnd(ctx: SimContext, w: Wielder, bb: BackblastDef, aim: number): { x: number; y: number } {
-  const ux = -Math.cos(aim);
-  const uy = -Math.sin(aim);
+  const ux = -smath.cos(aim);
+  const uy = -smath.sin(aim);
   const back = bb.back ?? 0;
   const hit = back > 0 ? traceLine(ctx.map, w.x, w.y, w.muzzleZ, ux, uy, 0, back, TILES_ONLY) : null;
   const d = hit ? Math.max(0, hit.t - WALL_GAP) : back;
@@ -100,13 +101,14 @@ export function coneShare(x: number, y: number, ux: number, uy: number, arc: num
   const dy = ty - y;
   const along = dx * ux + dy * uy;
   if (along <= -r) return 0;
-  const dist = Math.max(0, Math.hypot(dx, dy) - r);
+  const dist = Math.max(0, smath.hypot(dx, dy) - r);
   if (dist >= length) return 0;
   // Off its axis: the angle to the body's nearest edge (0 when the axis passes through it).
   const perp = Math.abs(dx * uy - dy * ux);
-  const off = Math.atan2(Math.max(0, perp - r), Math.max(along, 1e-3));
+  const off = smath.atan2(Math.max(0, perp - r), Math.max(along, 1e-3));
   if (off > arc) return 0;
-  const edge = 1 - (1 - EDGE) * (off / arc) ** 2;
+  const across = off / arc;
+  const edge = 1 - (1 - EDGE) * (across * across);
   return (1 - dist / length) * edge;
 }
 
@@ -119,8 +121,8 @@ export function fireBackblast(ctx: SimContext, w: Wielder, def: ItemDef, bb: Bac
   const z = w.muzzleZ;
   const end = tubeEnd(ctx, w, bb, aim);
   const blow = aim + Math.PI;
-  const ux = Math.cos(blow);
-  const uy = Math.sin(blow);
+  const ux = smath.cos(blow);
+  const uy = smath.sin(blow);
   const axis = traceLine(ctx.map, end.x, end.y, z, ux, uy, 0, bb.length, TILES_ONLY);
   const reflected = bb.reflect ? reflectedShare(ctx, end.x, end.y, z, blow, bb.arc, bb.reflect.reach) : 0;
   const result: BackblastResult = { x: end.x, y: end.y, z, wall: axis ? axis.t : -1, reflected };
@@ -141,9 +143,9 @@ export function fireBackblast(ctx: SimContext, w: Wielder, def: ItemDef, bb: Bac
     }
     const damage = Math.round(bb.damage * share);
     if (damage <= 0) continue;
-    const angle = Math.atan2(t.y - end.y, t.x - end.x);
-    const distance = Math.hypot(t.x - end.x, t.y - end.y);
-    applyDamage(ctx, t.id, { attackerId: w.id, source: def.id, damage, angle, x: t.x - Math.cos(angle) * t.r, y: t.y - Math.sin(angle) * t.r, z: BODY_Z, distance, type: "explosive", penetration: 0.1, byId: -1, fromAbove: false });
+    const angle = smath.atan2(t.y - end.y, t.x - end.x);
+    const distance = smath.hypot(t.x - end.x, t.y - end.y);
+    applyDamage(ctx, t.id, { attackerId: w.id, source: def.id, damage, angle, x: t.x - smath.cos(angle) * t.r, y: t.y - smath.sin(angle) * t.r, z: BODY_Z, distance, type: "explosive", penetration: 0.1, byId: -1, fromAbove: false });
   }
   if (reflected > 0 && bb.reflect) throwBack(ctx, w, def, bb, aim, reflected, dose);
   return result;
@@ -154,10 +156,10 @@ function throwBack(ctx: SimContext, w: Wielder, def: ItemDef, bb: BackblastDef, 
   const s = w.soldier;
   const reflect = bb.reflect!;
   if (!s || !s.alive) return;
-  s.vx += Math.cos(aim) * reflect.push * share;
-  s.vy += Math.sin(aim) * reflect.push * share;
+  s.vx += smath.cos(aim) * reflect.push * share;
+  s.vy += smath.sin(aim) * reflect.push * share;
   if (bb.deafen) applyStatus(ctx, s, DEAFENED, bb.deafen * share, dose);
   const damage = Math.round(reflect.damage * share);
   if (damage <= 0) return;
-  applyDamage(ctx, s.id, { attackerId: w.id, source: def.id, damage, angle: aim, x: s.x - Math.cos(aim) * s.radius, y: s.y - Math.sin(aim) * s.radius, z: BODY_Z, distance: 0, type: "explosive", penetration: 0.1, byId: -1, fromAbove: false });
+  applyDamage(ctx, s.id, { attackerId: w.id, source: def.id, damage, angle: aim, x: s.x - smath.cos(aim) * s.radius, y: s.y - smath.sin(aim) * s.radius, z: BODY_Z, distance: 0, type: "explosive", penetration: 0.1, byId: -1, fromAbove: false });
 }

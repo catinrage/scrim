@@ -17,6 +17,7 @@
  * - In hand, its bearer moves at its stance's `speed` (sim/soldiers.ts
  *   `maxSpeed`): 80 % behind it in front, 95 % with it aside.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { unstow, type ItemInstance } from "../items/inventory";
@@ -87,8 +88,8 @@ export function guardBlow(ctx: SimContext, victim: Soldier, blow: DamageInfo): D
   // Where it struck the plate: straight back along the blow from the bearer's centre, at the plate's reach.
   const back = blow.angle + Math.PI;
   const r = stance.reach;
-  const nx = Math.cos(back);
-  const ny = Math.sin(back);
+  const nx = smath.cos(back);
+  const ny = smath.sin(back);
   const z = Math.min(plateTop(victim), Math.max(plateLow(victim, stance), blow.z));
   plateTakes(ctx, victim, item, blow.damage - through, blow, victim.x + nx * r, victim.y + ny * r, z, nx, ny);
   return through > 0 ? { ...blow, damage: through } : null;

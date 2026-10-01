@@ -11,6 +11,7 @@
  *
  * Canopies are derived from the map (never state): built once per map and kept.
  */
+import * as smath from "../../core/smath";
 import type { GameMap } from "../game-map";
 import { TILES_ONLY } from "../hitscan";
 import { clearLine, denseLength, SMOKE_SEE_DEPTH, smokeChord } from "../los";
@@ -45,8 +46,8 @@ export const palmCrown = (p: Pick<PropPlacement, "seed" | "scale">): number => (
 export function palmLean(seed: number, out = { x: 0, y: 0 }): { x: number; y: number } {
   const a = fract(seed * 7.13) * TAU;
   const r = 0.3 + 0.45 * fract(seed * 3.31);
-  out.x = Math.cos(a) * r;
-  out.y = Math.sin(a) * r;
+  out.x = smath.cos(a) * r;
+  out.y = smath.sin(a) * r;
   return out;
 }
 
@@ -89,7 +90,7 @@ export function skyClear(map: GameMap, smokes: readonly SmokeCloud[], ax: number
   // The stretch under the roofs: from where the line comes down through their height to its end.
   if (bz < COVERED_ROOF_HEIGHT) {
     const from = drop > 1e-6 ? Math.max(0, (COVERED_ROOF_HEIGHT - az) / -drop) : 0;
-    const len = Math.hypot(dx, dy) * (1 - from);
+    const len = smath.hypot(dx, dy) * (1 - from);
     const steps = Math.max(1, Math.ceil(len / ROOF_STEP));
     for (let i = 0; i <= steps; i++) {
       const t = from + ((1 - from) * i) / steps;
@@ -117,12 +118,12 @@ const extent: SmokeExtent = { radius: 0, density: 0 };
  * cloud does not reach left out) times its length in the air.
  */
 function smokeHides(smokes: readonly SmokeCloud[], ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
-  const flat = Math.hypot(bx - ax, by - ay);
-  const long = Math.hypot(flat, az - bz);
+  const flat = smath.hypot(bx - ax, by - ay);
+  const long = smath.hypot(flat, az - bz);
   for (const c of smokes) {
     smokeExtent(c, extent);
     if (extent.density < SMOKE_BLOCKS_SIGHT) continue;
-    const share = flat > 1e-6 ? (c.carves.length > 0 || c.flood ? denseLength(c, ax, ay, bx, by) : smokeChord(c, ax, ay, bx, by, extent.radius)) / flat : Math.hypot(bx - c.x, by - c.y) < extent.radius ? 1 : 0;
+    const share = flat > 1e-6 ? (c.carves.length > 0 || c.flood ? denseLength(c, ax, ay, bx, by) : smokeChord(c, ax, ay, bx, by, extent.radius)) / flat : smath.hypot(bx - c.x, by - c.y) < extent.radius ? 1 : 0;
     if (share * long > SMOKE_SEE_DEPTH) return true;
   }
   return false;

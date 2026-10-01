@@ -18,6 +18,7 @@
  * what the client draws while a launcher is aimed. Pure; deterministic (a
  * fixed number of steps).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { predictFlight, type FlightBody, type FlightPrediction, type Integrate } from "./flight";
@@ -65,7 +66,7 @@ export const integratorOf = (def: ProjectileDef): Integrate => MOTIONS[def.motio
  */
 export function reachAt(def: ProjectileDef, speed: number, pitch: number, z: number, tz: number): number {
   const integrate = integratorOf(def);
-  const b: FlightBody = { x: 0, y: 0, z, vx: speed * Math.cos(pitch), vy: 0, vz: speed * Math.sin(pitch), bounces: 0, travelled: 0 };
+  const b: FlightBody = { x: 0, y: 0, z, vx: speed * smath.cos(pitch), vy: 0, vz: speed * smath.sin(pitch), bounces: 0, travelled: 0 };
   const ticks = Math.round(PITCH.maxFlight / TICK_DT);
   for (let i = 0; i < ticks; i++) {
     const x0 = b.x;
@@ -144,9 +145,9 @@ export interface LaunchBody {
 
 /** The pitch a launch of `def` at `speed` takes from `a` (its action's `pitch` rule, above); the ground under the aim point from `map`. */
 export function launchPitch(map: SweepMap, def: ProjectileDef, speed: number, pitch: "level" | "solve-low" | "solve-high", a: LaunchAim): number {
-  if (pitch === "level") return a.aimZ === null ? 0 : Math.atan2(a.aimZ - a.z, Math.max(a.aimDist, 0.5));
-  const tx = a.x + Math.cos(a.aim) * a.aimDist;
-  const ty = a.y + Math.sin(a.aim) * a.aimDist;
+  if (pitch === "level") return a.aimZ === null ? 0 : smath.atan2(a.aimZ - a.z, Math.max(a.aimDist, 0.5));
+  const tx = a.x + smath.cos(a.aim) * a.aimDist;
+  const ty = a.y + smath.sin(a.aim) * a.aimDist;
   const tz = map.inBounds(Math.floor(tx), Math.floor(ty)) ? map.heightAt(Math.floor(tx), Math.floor(ty)) : 0;
   return solvePitch(def, speed, a.z, a.aimDist, tz, pitch === "solve-low" ? "low" : "high");
 }
@@ -154,8 +155,8 @@ export function launchPitch(map: SweepMap, def: ProjectileDef, speed: number, pi
 /** The launch of `def` at `speed` from `a` along its aim, at its pitch rule's pitch. */
 export function aimedLaunch(map: SweepMap, def: ProjectileDef, speed: number, pitch: "level" | "solve-low" | "solve-high", a: LaunchAim): LaunchBody {
   const p = launchPitch(map, def, speed, pitch, a);
-  const h = speed * Math.cos(p);
-  return { x: a.x, y: a.y, z: a.z, vx: Math.cos(a.aim) * h, vy: Math.sin(a.aim) * h, vz: speed * Math.sin(p) };
+  const h = speed * smath.cos(p);
+  return { x: a.x, y: a.y, z: a.z, vx: smath.cos(a.aim) * h, vy: smath.sin(a.aim) * h, vz: speed * smath.sin(p) };
 }
 
 /**

@@ -936,7 +936,7 @@
 575 view 920fb7b2
 576 shot soldierId=12 weapon=carbine x=32.1510768058 y=11.9687358117 z=1.2 angle=2.23391565944 burst=2 mag=0 tracer=false spread=0.028
 576 bullet soldierId=12 weapon=carbine x0=32.1530877699 y0=11.9702991223 x1=28.668105582 y1=16.4746916358 z=1.2 tracer=false end=wall
-576 impact soldierId=12 weapon=carbine x=28.668105582 y=16.4746916358 z=1.2 nx=0.98885636477 ny=-0.148872730387 nz=0 surface=wood ricochet=false
+576 impact soldierId=12 weapon=carbine x=28.668105582 y=16.4746916358 z=1.2 nx=0.98885636477 ny=-0.148872730388 nz=0 surface=wood ricochet=false
 576 view dd9396a3
 576 S 11 x=26.5 y=19.5 vx=0 vy=0 aim=0.231090667196 hp=100 armour=0 alive=true hand=flash mag=1 reserve=0 blind=0 kills=0 deaths=0
 576 S 12 x=32.4896447683 y=11.53529408 vx=0 vy=0 aim=2.21251432162 hp=100 armour=0 alive=true hand=carbine mag=0 reserve=90 blind=0 kills=0 deaths=0

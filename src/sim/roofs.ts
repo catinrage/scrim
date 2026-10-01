@@ -15,6 +15,7 @@
  * its height or over it flies on over it, comes down ON it, rolls and rests there; what is lower is under it, and meets
  * its ceiling going up.
  */
+import * as smath from "../core/smath";
 import { COVERED_ROOF_HEIGHT, type Surface } from "./map-types";
 
 /** What the roof rules need of a map (GameMap has it all; without `isCovered` there are no roofs). */
@@ -97,7 +98,7 @@ export function pourOff(map: PourMap, x: number, y: number): { x: number; y: num
       // The tile's nearest point to (x, y), then a little further in (off the eaves).
       const px = Math.min(tx + 1, Math.max(tx, x));
       const py = Math.min(ty + 1, Math.max(ty, y));
-      const d = Math.hypot(px - x, py - y);
+      const d = smath.hypot(px - x, py - y);
       if (d >= bestD) continue;
       const k = d > 1e-9 ? POUR_GAP / d : 0;
       best = { x: Math.min(tx + 1 - 1e-3, Math.max(tx + 1e-3, px + (px - x) * k)), y: Math.min(ty + 1 - 1e-3, Math.max(ty + 1e-3, py + (py - y) * k)) };

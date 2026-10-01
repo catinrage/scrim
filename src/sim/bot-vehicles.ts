@@ -14,6 +14,7 @@
  * Nothing here draws a random number on a map without vehicles (the golden master's).
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import { MAN, type ManIntent } from "./bot-man";
 import { navigate, patrolPoints, setGoal, NAV } from "./bot-nav";
 import { operate } from "./bot-operator";
@@ -86,7 +87,7 @@ function choose(ctx: SimContext, s: Soldier, all: readonly VehicleEntity[]): Veh
     const def = VEHICLES.get(e.def);
     const want = wantedSeat(ctx, s, e, def);
     if (want < 0) continue;
-    const d = Math.hypot(e.x - s.x, e.y - s.y);
+    const d = smath.hypot(e.x - s.x, e.y - s.y);
     if (d >= bestD || d > (want === gunSeat(def) ? RIDE.near : RIDE.nearWheel)) continue;
     best = e;
     bestD = d;
@@ -128,10 +129,10 @@ export function rideIntent(ctx: SimContext, s: Soldier, b: BotBrain): ManIntent 
     return null;
   }
   if (nav.arrived) {
-    const d = Math.max(Math.hypot(e.x - s.x, e.y - s.y), 1e-6);
+    const d = Math.max(smath.hypot(e.x - s.x, e.y - s.y), 1e-6);
     return { move: { x: (e.x - s.x) / d, y: (e.y - s.y) / d }, aim: e.angle, aimDist: 8, buttons: 0 };
   }
-  return { move: { x: nav.mx, y: nav.my }, aim: Math.atan2(nav.my, nav.mx), aimDist: 4, buttons: 0 };
+  return { move: { x: nav.mx, y: nav.my }, aim: smath.atan2(nav.my, nav.mx), aimDist: 4, buttons: 0 };
 }
 
 /**
@@ -186,12 +187,12 @@ function drive(ctx: SimContext, s: Soldier, b: BotBrain, e: VehicleEntity): Comm
     nextGoal(ctx, s, b);
     return { ...still(s), moveY: clamp1(fwd * RIDE.hold) };
   }
-  const off = angleDiff(e.angle, Math.atan2(nav.my, nav.mx));
+  const off = angleDiff(e.angle, smath.atan2(nav.my, nav.mx));
   if (b.driveBack > 0) {
     b.driveBack = Math.max(0, b.driveBack - TICK_DT);
     return { ...still(s), moveX: -Math.sign(off), moveY: 0.8 };
   }
-  const want = RIDE.cruise * Math.max(RIDE.turnShare, Math.cos(Math.min(Math.abs(off), Math.PI / 2)));
+  const want = RIDE.cruise * Math.max(RIDE.turnShare, smath.cos(Math.min(Math.abs(off), Math.PI / 2)));
   const throttle = clamp1((want - fwd) * RIDE.hold);
   b.driveStuck = throttle > 0.3 && Math.abs(fwd) < RIDE.crawl ? b.driveStuck + TICK_DT : 0;
   if (b.driveStuck > RIDE.stuck) {
