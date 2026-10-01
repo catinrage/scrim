@@ -20,8 +20,10 @@
  *     const d = smath.hypot(dx, dy);
  *
  * Accuracy: under 1 ulp for the fdlibm functions (under 2 for hypot), the
- * special values of `Math.*` (±0, ±Infinity, NaN). They cost about what the
- * native ones do.
+ * special values of `Math.*` (±0, ±Infinity, NaN). Cost: hypot is several
+ * times faster than `Math.hypot`; sin and cos cost what the native ones do in
+ * JavaScriptCore and about twice that in V8 (20 ns); the sim's tick, a few
+ * per cent more.
  *
  * sin, cos, tan, atan, atan2, asin, acos, exp, log, pow and cbrt are ports of
  * fdlibm (smath/*.ts), whose notice is kept here and in each of them:
