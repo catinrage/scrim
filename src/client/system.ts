@@ -15,6 +15,7 @@ import type { VisibilityQuery } from "./visibility";
 import type { WeatherState } from "./weather";
 import type { SubViews } from "./sub-views";
 import type { Sim } from "../sim/sim";
+import type { PingCommand } from "../sim/command";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -71,6 +72,13 @@ export interface ClientContext {
    * team's bot (Sim.takeControl) and everything local follows the new one. False if it cannot be taken.
    */
   takeControl?(id: number): boolean;
+  /**
+   * Ping for the local player's side on the next tick (appended, team pings: `Command.ping`, client/systems/pings.ts);
+   * dropped while a menu or panel has the controls. Absent in tests' bare contexts.
+   */
+  sendPing?(ping: PingCommand): void;
+  /** The player's controls are live: no menu or panel holds them (appended, team pings). Absent: live. */
+  readonly controlsLive?: boolean;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

@@ -9,7 +9,7 @@ import type { InputSource } from "../core/input";
 import { DEFAULT_MAP_ID, mapById } from "../maps";
 import { LevelTextures } from "../render/level-textures";
 import type { Renderer } from "../render/renderer";
-import { idleCommand, type Command } from "../sim/command";
+import { idleCommand, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
@@ -401,6 +401,16 @@ export class Game implements ClientContext {
 
   setControlsEnabled(enabled: boolean): void {
     this.controls.enabled = enabled;
+  }
+
+  /** The player's controls are live (no menu or panel holds them): ClientContext.controlsLive. */
+  get controlsLive(): boolean {
+    return this.controls.enabled;
+  }
+
+  /** Ping on the next tick (ClientContext.sendPing: the ping wheel, client/systems/pings.ts). */
+  sendPing(ping: PingCommand): void {
+    this.controls.ping(ping);
   }
 
   start(): void {
