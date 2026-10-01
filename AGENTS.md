@@ -33,6 +33,8 @@ bun run desktop:build && bun run desktop:install    # the desktop app; bun run d
 - The sim is pure and deterministic: no `Math.random`, `Date`, `performance.now`; `state.ts`, `events.ts`, `command.ts`
   are append-only.
 - A new thing is a definition in a registry plus its look, never a special case by id.
+- A test's own definitions (`test-` ids) go through `withTestDefs` (`tests/test-defs.ts`), which takes them out again:
+  the suite must pass in one process too (plain `bun test`).
 - Never lower the visual quality. Small modules (200–400 lines). No `console.log` in game code.
 - Report in 10 lines or fewer.
 

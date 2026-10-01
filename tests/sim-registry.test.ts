@@ -77,6 +77,27 @@ describe("Registry", () => {
     }).toThrow();
     expect(r.get("carbine").damage).toBe(30);
   });
+
+  test("a test's own definition can be removed again: lookups, order and indices are as if it never was", () => {
+    const r = new Registry<GunDef>("gun").add(gun("carbine"), gun(`${TEST_PREFIX}burst`), gun("sidearm"), gun(`${TEST_PREFIX}slug`));
+    const all = r.all;
+    r.remove(`${TEST_PREFIX}burst`);
+    expect(r.all.map((d) => d.id)).toEqual(["carbine", "sidearm", `${TEST_PREFIX}slug`]);
+    expect(all).toBe(r.all);
+    expect([r.size, r.has(`${TEST_PREFIX}burst`), r.find(`${TEST_PREFIX}burst`)]).toEqual([3, false, undefined]);
+    expect(["carbine", "sidearm", `${TEST_PREFIX}slug`].map((id) => r.index(id))).toEqual([0, 1, 2]);
+    expect(() => r.index(`${TEST_PREFIX}burst`)).toThrow("Unknown gun");
+    // The id is free again, and a definition added later goes to the end.
+    r.add(gun(`${TEST_PREFIX}burst`, 9));
+    expect([r.get(`${TEST_PREFIX}burst`).damage, r.index(`${TEST_PREFIX}burst`)]).toEqual([9, 3]);
+  });
+
+  test("only a test's definitions are removed: content stays, and an unknown id throws", () => {
+    const r = new Registry<GunDef>("gun").add(gun("carbine"), gun(`${TEST_PREFIX}burst`));
+    expect(() => r.remove("carbine")).toThrow(`Only test definitions (ids starting with "${TEST_PREFIX}") are removed, not gun "carbine"`);
+    expect(() => r.remove(`${TEST_PREFIX}nothing`)).toThrow(`Unknown gun "${TEST_PREFIX}nothing"`);
+    expect(r.all.map((d) => d.id)).toEqual(["carbine", `${TEST_PREFIX}burst`]);
+  });
 });
 
 describe("deepFreeze and notPlainData", () => {

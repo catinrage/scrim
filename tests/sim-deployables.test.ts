@@ -19,8 +19,8 @@ import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { LAYER, type BodyShape, type Entity, type EntityKindDef } from "../src/sim/world/entity";
-import { addTestKind } from "../src/sim/world/kinds";
 import { addAt, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { withTestKind } from "./test-kinds";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -104,7 +104,7 @@ describe("the AT mine", () => {
   interface Heavy extends Entity {
     mass: number;
   }
-  const HEAVY: EntityKindDef<Heavy> = addTestKind<Heavy>({
+  const HEAVY: EntityKindDef<Heavy> = withTestKind<Heavy>({
     id: "test-heavy",
     layers: LAYER.Body,
     extent: () => 1.5,

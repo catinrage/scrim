@@ -15,8 +15,9 @@ import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import type { Entity, EntityKindDef } from "../src/sim/world/entity";
-import { addTestKind } from "../src/sim/world/kinds";
 import { addAt, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
+import { withTestKind } from "./test-kinds";
 
 /** What the test kinds place: the definition they were given. */
 interface Placed extends Entity {
@@ -33,7 +34,7 @@ const placedKind = (id: string, detonates: boolean): EntityKindDef<Placed> => {
     deploy: (ctx, by, def, at) => ctx.world.spawn(kind, { x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, angle: at.angle, owner: by.id, team: by.team, def }),
     ...(detonates ? { detonate: (ctx, e) => ctx.world.remove(e, "went-off") } : {}),
   };
-  return addTestKind(kind);
+  return withTestKind(kind);
 };
 const MINE_KIND = placedKind("test-deploy-mine", false);
 const CHARGE_KIND = placedKind("test-deploy-charge", true);
@@ -63,7 +64,7 @@ const BOX = deployable("test-deploy-box-item", "Test wall box", 3, {
   aim: "chest",
   fire: { kind: "deploy", entity: MINE_KIND.id, def: "test-box", place: "wall", reach: 1.5, time: 0, maxOwned: 3 },
 });
-for (const d of [MINE, CHARGE, BOX]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, MINE, CHARGE, BOX);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const mines = (sim: Sim): readonly Placed[] => sim.world.all(MINE_KIND);

@@ -11,25 +11,25 @@ import { stepStatuses } from "../src/sim/damage/status-phase";
 import { respawn } from "../src/sim/respawn";
 import { TICK_DT } from "../src/sim/types";
 import { LAYER, type Entity } from "../src/sim/world/entity";
-import { addTestKind } from "../src/sim/world/kinds";
 import { blow } from "./damage-fixtures";
 import { applyDamage } from "../src/sim/damage/damage";
 import { addAt, rangeSim, runTicks } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
+import { withTestKind } from "./test-kinds";
 
 const ticks = (s: number): number => Math.round(s / TICK_DT);
 const NONE = { source: "world", by: -1 } as const;
 
-if (!STATUSES.has("test-adds")) {
-  STATUSES.add(
-    { id: "test-adds", stack: "add", maxAmount: 3, hold: 2, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
-    { id: "test-refreshes", stack: "refresh", maxAmount: 1, hold: 1, decay: 0.5, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
-  );
-}
+withTestDefs(
+  STATUSES,
+  { id: "test-adds", stack: "add", maxAmount: 3, hold: 2, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  { id: "test-refreshes", stack: "refresh", maxAmount: 1, hold: 1, decay: 0.5, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+);
 
 interface Burnable extends Entity {
   status: StatusBearer["status"];
 }
-const BURNABLE = addTestKind<Burnable>({ id: "test-burnable", layers: LAYER.Body, extent: () => 0.5, interpolate: false, roundScoped: false });
+const BURNABLE = withTestKind<Burnable>({ id: "test-burnable", layers: LAYER.Body, extent: () => 0.5, interpolate: false, roundScoped: false });
 
 describe("doses", () => {
   test("max: the larger amount and the longer hold are kept (the whiteout of two flashes)", () => {

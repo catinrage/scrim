@@ -15,6 +15,7 @@ import { channelOf } from "../src/ui/channel-bar";
 import { modeName } from "../src/ui/format";
 import { modeCalloutOf } from "../src/ui/mode-callout";
 import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
+import { shipped } from "./test-defs";
 
 /** The local soldier on the range with `id` in hand. */
 function range(id: string) {
@@ -71,7 +72,7 @@ describe("the mode callout", () => {
   });
 
   test("each toggle that takes time says what it does on the dial (a mode's look names its channel)", () => {
-    for (const look of ITEM_LOOKS.all) {
+    for (const look of shipped(ITEM_LOOKS.all)) {
       const def = ITEMS.find(look.id);
       const alt = def?.alt;
       if (!def?.modes || alt?.kind !== "toggle" || alt.time <= 0) continue;
