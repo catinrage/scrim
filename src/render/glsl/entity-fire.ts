@@ -29,13 +29,14 @@
 import { FLOOD_EDGE } from "../../client/smoke-flood";
 import { WALLDIST_MAX } from "../level-textures";
 import { ENTITY_PRELUDE } from "./entity-common";
+import { FIRE_RAMP } from "./particle-fire";
 import { WALL_CUT } from "./wall-cut";
 
 /** The volume's modes (client/fire-volume.ts FIRE_MODE mirrors them). */
 export const FIRE_MODES = { pool: 0, body: 1, box: 2, ball: 3 } as const;
 
 /** Steps down the ray through the volume (more for its first few: a jittered start hides the steps). */
-export const FIRE_STEPS = 18;
+export const FIRE_STEPS = 24;
 
 export const FIRE_FS = /* glsl */ `${ENTITY_PRELUDE}
 ${WALL_CUT}
@@ -60,14 +61,7 @@ float fnoise3(vec3 p) {
   return mix(vnoise(p.xy + o0), vnoise(p.xy + o1), f);
 }
 
-/** A blackbody's colour at T (0 a dull red .. 1 white-hot), its brightness rising steeply with it. */
-vec3 fireRamp(float T) {
-  vec3 c = mix(vec3(0.55, 0.045, 0.012), vec3(1.0, 0.2, 0.03), smoothstep(0.05, 0.35, T));
-  c = mix(c, vec3(1.0, 0.46, 0.085), smoothstep(0.3, 0.6, T));
-  c = mix(c, vec3(1.0, 0.74, 0.3), smoothstep(0.55, 0.85, T));
-  c = mix(c, vec3(1.0, 0.92, 0.72), smoothstep(0.85, 1.0, T));
-  return c * (0.1 + 1.5 * T * T);
-}
+${FIRE_RAMP}
 
 /** The pool's flood fills tile t (0 or 1). */
 float fireFloodTile(ivec2 t) {
@@ -253,8 +247,9 @@ void main() {
   }
   int steps = int(uExtra[7].z + 0.5);
   float dz = (zTop - zBot) / float(steps);
-  // Where each pixel starts its steps: interleaved gradient noise (a fine, even dither, not a grain).
-  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // Where each pixel starts its steps: its own, new every frame (a fine grain that flickers with the flames, not a
+  // fixed pattern of steps).
+  float jit = hash1(ivec2(gl_FragCoord.xy) + ivec2(int(fract(TIME * 7.31) * 4096.0), int(fract(TIME * 3.17) * 4096.0)));
   // Soot is lit by the sky and the sun, and close over the flames by them (a fire's smoke glows over it at night).
   vec3 amb = vec3(uExtra[6].z) * (uSky.rgb + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.55);
   vec3 glowOn = fireRamp(0.5) * I * 0.3;
@@ -274,7 +269,9 @@ void main() {
     bool stop;
     float dens = fireAt(vec3(xy, z - ground), mode, t, T, soot, warm, stop);
     if (stop) break;
-    float sf = dens * shows * FLAME_SIGMA;
+    // Hot flame is thick with glowing soot; its cool edges and tips are thin (they glow red over what is under them
+    // rather than darken it).
+    float sf = dens * shows * FLAME_SIGMA * (0.2 + 0.8 * T);
     float ss = soot * shows * SOOT_SIGMA;
     float s = sf + ss;
     if (s < 1e-3) continue;

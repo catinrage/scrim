@@ -73,7 +73,7 @@ const HULL_FIRE = {
   engine: { length: 0.3, width: 0.7, base: 0.55, height: 1.0 },
   wreck: { cover: 0.88, base: 0.38, height: 2.4, embers: 7 },
   bright: 2.2,
-  heat: 0.88,
+  heat: 0.82,
   soot: 0.5,
   grain: 1.5,
   lean: 0.16,
@@ -374,7 +374,7 @@ export function vehicleFxSystem(): ClientSystem {
     vol.top = vol.m1 + H * 1.65;
     vol.bottom = Math.max(0, vol.m1 - 0.3);
     vol.reach = Math.hypot(vol.a, vol.b) + 0.5;
-    vol.steps = wreckFire > 0 ? 18 : 12;
+    vol.steps = wreckFire > 0 ? 22 : 12;
     // Heat haze shimmering over it.
     let haze = hazes.get(e.id);
     if (!haze) hazes.set(e.id, (haze = { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 }));
