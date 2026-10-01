@@ -249,6 +249,12 @@ export interface TileMaterial {
   readonly profile?: string;
   /** What a broken tile becomes: open floor or a lower solid (map-types SolidName), with these flags added (rubble). */
   readonly breaksInto: { readonly solid: "floor" | "low" | "wall"; readonly flags: number };
+  // appended (the hearing service, sim/perception/hearing.ts)
+  /**
+   * The share of a sound's reach a metre of it leaves, wall-high, between the sound and an ear (0..1; absent:
+   * HEARING.wall). A shut door is a tile of its definition's material: wood muffles less than masonry.
+   */
+  readonly sound?: number;
 }
 
 /**

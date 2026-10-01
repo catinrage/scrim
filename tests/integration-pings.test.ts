@@ -1,14 +1,17 @@
 /**
  * Sound made visible (PLAN §3 "Line of sight", lead M6): the pings' hearing
- * ranges are the audio's own (CUE_INFO reach through a wall), the player's own
- * grenades never ping, and the world draws each ping as faint sound fronts.
+ * ranges are the hearing service's (sim/perception/hearing.ts SOUNDS `audible`:
+ * where the audio still plays a sound in the open — a test holds the two
+ * together), cut by walls like every listener's; the player's own grenades
+ * never ping, and the world draws each ping as faint sound fronts.
  */
 import { describe, expect, test } from "bun:test";
 import { CUE_INFO } from "../src/audio/cues";
 import { distanceGain, hearingRange, WALL_GAIN } from "../src/audio/spatial";
 import { GLOW_KIND, Particles } from "../src/client/particles";
 import { PING_LOOK, spawnPingRings } from "../src/client/systems/hud-pings";
-import { PING_HEARD, PING_REACH, UiEvents, type Listener, type Ping } from "../src/ui/ui-events";
+import { SOUNDS } from "../src/sim/perception/hearing";
+import { PING_HEARD, PING_REACH, PING_REACH_SILENCED, UiEvents, type Listener, type Ping } from "../src/ui/ui-events";
 import { addAt, rangeSim } from "./sim-fixtures";
 
 function unseen(localId: number, x: number, y: number): Listener {
@@ -27,10 +30,12 @@ describe("sound pings", () => {
     expect(hearingRange({ half: 1, max: 1 }, 2, false)).toBe(0);
   });
 
-  test("pings carry as far as the audio plays them", () => {
-    expect(PING_REACH.shot).toBeCloseTo(hearingRange(CUE_INFO.shot.reach, PING_HEARD, true), 6);
-    expect(PING_REACH.blast).toBeCloseTo(hearingRange(CUE_INFO.explode.reach, PING_HEARD, true), 6);
-    expect(PING_REACH.step).toBeCloseTo(hearingRange(CUE_INFO.step.reach, PING_HEARD, true), 6);
+  test("pings carry as far as the audio plays them in the open: the hearing service's one table, held to the audio's reach", () => {
+    // The table is the sim's (it cannot read the audio): this holds its `audible` to where the audio falls to PING_HEARD.
+    expect(Math.abs(SOUNDS.shot.audible - hearingRange(CUE_INFO.shot.reach, PING_HEARD, false))).toBeLessThan(0.5);
+    expect(Math.abs(SOUNDS.blast.audible - hearingRange(CUE_INFO.explode.reach, PING_HEARD, false))).toBeLessThan(0.5);
+    expect(Math.abs(SOUNDS.step.audible - hearingRange(CUE_INFO.step.reach, PING_HEARD, false))).toBeLessThan(0.5);
+    expect([PING_REACH.shot, PING_REACH.blast, PING_REACH.step, PING_REACH_SILENCED]).toEqual([SOUNDS.shot.audible, SOUNDS.blast.audible, SOUNDS.step.audible, SOUNDS.silenced.audible]);
     // A blast carries further than a shot, a shot than a running step.
     expect(PING_REACH.blast).toBeGreaterThan(PING_REACH.shot);
     expect(PING_REACH.shot).toBeGreaterThan(PING_REACH.step);

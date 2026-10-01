@@ -31,6 +31,7 @@ import { FIRE_GAS_ICONS, FIRE_GAS_LOOKS } from "./fire-gas/looks";
 import { CRYO_ICONS, CRYO_LOOKS } from "./cryo/looks";
 import { HEIST_ICONS, HEIST_LOOKS } from "./heist/looks";
 import { NOISE_ICONS, NOISE_LOOKS } from "./noise/looks";
+import { ARCANA_ICONS, ARCANA_ITEM_LOOKS, ARCANA_PROJECTILE_LOOKS } from "./arcana";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -87,6 +88,10 @@ ITEM_LOOKS.add(...HEIST_LOOKS);
 // appended (Heist's world pieces: the noise maker, client/looks/noise/)
 ICONS.add(...NOISE_ICONS);
 ITEM_LOOKS.add(...NOISE_LOOKS);
+// appended (Arcana: client/looks/arcana/, batch by batch)
+ICONS.add(...ARCANA_ICONS);
+ITEM_LOOKS.add(...ARCANA_ITEM_LOOKS);
+PROJECTILE_LOOKS.add(...ARCANA_PROJECTILE_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

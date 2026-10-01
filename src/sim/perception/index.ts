@@ -10,10 +10,15 @@
  * - `openLook` / `closeLook`: the per-tick cache (sim/perception/look.ts) — between the two, each soldier's eyes
  *   are made once and each pair's line is traced once, whoever asks.
  *
+ * - `hears(ctx, listener, sound)`: how well a soldier hears a sound, 0 for not at all (docs/plan M2.2;
+ *   sim/perception/hearing.ts has the rule in full: the sound's reach — SOUNDS, the one table —, the weather, the
+ *   ear, and the walls and shut doors between). `hearsAt` for an ear that is no soldier's.
+ *
  * What is not behind it yet, each with its own rule: what a drone's camera spots (sim/drone/spot.ts), who knows of
- * a mine (sim/deployables/spotting.ts), the player's fog of war (client/visibility.ts: M2.4), and hearing (M2.2).
+ * a mine (sim/deployables/spotting.ts), and the player's fog of war (client/visibility.ts: M2.4).
  */
 export { canSee, canSeePoint, eyeToEye, inView, makesOut, seesDirect, seesThrough } from "./sight";
 export { closeLook, eyeLine, eyeOf, heatOf, onScreen, openLook, type Eye } from "./look";
+export { HEARING, hears, hearsAt, SOUNDS, soundThrough, type HearingContext, type Sound, type SoundDef } from "./hearing";
 export { BLIND_LIMIT, botView, inBotView, sightScale, VIEW, type BotView } from "./view";
 export { sightingOf, teamSees as seenBy } from "../team-sight";
