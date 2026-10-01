@@ -54,7 +54,7 @@ export interface BotBrain {
   reactTimer: number;
   /** Current aim error (radians); shrinks while the target stays in sight. */
   aimError: number;
-  /** Where the target was last seen or heard, and seconds since. */
+  /** Where a throw under way is aimed (M2.3: no longer where the target was seen or heard — that is its `memory`'s), and seconds its search has run. */
   lastKnownX: number;
   lastKnownY: number;
   lostTimer: number;
@@ -139,6 +139,7 @@ export interface BotBrain {
   // appended (Heist's world pieces: doors, sim/bot-doors.ts)
   /** The door it opened on its way and means to shut behind it (an entity id; -1: none). */
   door: number;
+  memory: import("./bot-memory").BotMemory; // appended (M2.3): what it saw and what it heard, kept apart — written by its senses, read through sim/bot-memory.ts
 }
 
 export function createBotBrain(): BotBrain {
@@ -193,6 +194,7 @@ export function createBotBrain(): BotBrain {
     campTime: 0,
     lobbing: false,
     door: -1,
+    memory: { seen: [], heard: null },
   };
 }
 
