@@ -10,6 +10,8 @@
  * - **A rift waiting** (`style` "rift": what was thrown lies with its rift open — a projectile waiting for its
  *   thrower's press): a pulsing glow over it and a ring on the floor round it that closes as its time runs out; when
  *   the time is up it gutters out.
+ * - **A swap** (`style` "swap": two jumps crossing): each of the two comes out in a colour of its own (the look's
+ *   `color` and `other`), and for a moment a thread of both runs between the two places.
  * - **A jump that could not be** (`warpFail`): the seam spits and dies in its `fail` colour, a wisp of smoke.
  *
  * An enemy's effects the local eye cannot see at their height are not drawn (the rule the other effects keep); the
@@ -37,6 +39,8 @@ const SEAM_Z = 1.0;
 const GUTTER = 0.35;
 /** How much of its colour washes over the view of whoever jumped, at its peak (0..1). */
 const WASH = 0.07;
+/** How long the thread between two places changing hands shows (s). */
+const THREAD = 0.22;
 
 /** A seam of light, drawn afresh every frame while it lives. */
 interface Seam {
@@ -64,6 +68,18 @@ interface Pull {
   view: ShockView;
 }
 
+/** The thread between two places changing hands: half in each one's colour, gone in a moment. */
+interface Thread {
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+  near: RGB;
+  far: RGB;
+  age: number;
+  life: number;
+}
+
 /** A wash of colour over the local player's view (its own jump). */
 interface Wash {
   color: RGB;
@@ -73,6 +89,21 @@ interface Wash {
 }
 
 const scaled = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+const top = (c: RGB): number => Math.max(c[0], c[1], c[2], 1e-6);
+
+/** How bright a colour is to the eye. */
+const luminance = (c: RGB): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+/**
+ * Look `L` in another colour: its glow that colour, its light as bright to the eye as it was, and its seam's heart
+ * leaning that way too (a white-hot line would look the same in either).
+ */
+function tinted(L: WarpLook, color: RGB): WarpLook {
+  const hue = scaled(color, 1 / top(color));
+  const hot = top(L.core);
+  const core: RGB = [hot * (0.35 + 0.65 * hue[0]), hot * (0.35 + 0.65 * hue[1]), hot * (0.35 + 0.65 * hue[2])];
+  return { ...L, color, core, light: scaled(color, luminance(L.light) / Math.max(luminance(color), 1e-6)) };
+}
 
 export function warpSystem(): ClientSystem {
   const rng = new Rng(0x71f7_da66);
@@ -81,6 +112,7 @@ export function warpSystem(): ClientSystem {
   const seams: Seam[] = [];
   const pulls: Pull[] = [];
   const washes: Wash[] = [];
+  const threads: Thread[] = [];
   /** Where each waiting rift was last seen (by its projectile's id): where it gutters out when its time is up. */
   const rifts = new Map<number, { x: number; y: number; z: number; look: WarpLook; owner: number; team: number }>();
   const offs: (() => void)[] = [];
@@ -147,8 +179,7 @@ export function warpSystem(): ClientSystem {
     shocks.ring(e.x2, e.y2, L.ring, L.warp, 0.4);
     if (local) {
       // A breath of its colour over the view, no more: its hue at full, faint.
-      const top = Math.max(L.color[0], L.color[1], L.color[2], 1e-6);
-      washes.push({ color: scaled(L.color, 1 / top), amount: WASH, age: 0, life: 0.2 });
+      washes.push({ color: scaled(L.color, 1 / top(L.color)), amount: WASH, age: 0, life: 0.2 });
       ctx.camera.shake(0.1);
     }
     if (!shown) return;
@@ -253,8 +284,19 @@ export function warpSystem(): ClientSystem {
           if (!L) return;
           const team = s?.team ?? -1;
           const local = e.soldierId === ctx.localId;
-          leave(ctx, L, e, local || seenByEye(ctx, e.soldierId, team, e.x, e.y, SEAM_Z));
-          arrive(ctx, L, e, local || seenByEye(ctx, e.soldierId, team, e.x2, e.y2, SEAM_Z), local);
+          const here = local || seenByEye(ctx, e.soldierId, team, e.x, e.y, SEAM_Z);
+          const there = local || seenByEye(ctx, e.soldierId, team, e.x2, e.y2, SEAM_Z);
+          if (L.style === "swap") {
+            // Two jumps crossing: each comes out in its own colour (the lower id the look's, the other its `other`),
+            // and the first of the pair draws the thread between the two places — seen whole, or not at all.
+            const first = e.soldierId < e.otherId;
+            const mine = first ? L.color : (L.other ?? L.color);
+            arrive(ctx, tinted(L, mine), e, there, local);
+            if (first && (local || e.otherId === ctx.localId || (here && there))) threads.push({ x: e.x, y: e.y, x2: e.x2, y2: e.y2, near: L.other ?? L.color, far: L.color, age: 0, life: THREAD });
+            return;
+          }
+          leave(ctx, L, e, here);
+          arrive(ctx, L, e, there, local);
         }),
         ev.on("warpFail", (e) => {
           const L = lookOf(e.item)?.warp;
@@ -270,6 +312,7 @@ export function warpSystem(): ClientSystem {
           seams.length = 0;
           pulls.length = 0;
           washes.length = 0;
+          threads.length = 0;
           rifts.clear();
           ended.clear();
         }),
@@ -280,7 +323,7 @@ export function warpSystem(): ClientSystem {
       time = frame.time;
       lights.update(frame.dt);
       shocks.update(frame.dt);
-      for (const list of [seams, pulls, washes] as { age: number; life: number }[][]) {
+      for (const list of [seams, pulls, washes, threads] as { age: number; life: number }[][]) {
         for (let i = list.length - 1; i >= 0; i--) {
           const o = list[i]!;
           o.age += frame.dt;
@@ -304,6 +347,20 @@ export function warpSystem(): ClientSystem {
         const t = w.age / w.life;
         raiseFlash(out.post, w.color[0], w.color[1], w.color[2], w.amount * (1 - t) * (1 - t));
       }
+      // The threads: each half in the colour that comes out at its end, drawn thin and gone in a moment.
+      for (const th of threads) {
+        const dx = th.x2 - th.x;
+        const dy = th.y2 - th.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-3) continue;
+        const k = Math.pow(1 - th.age / th.life, 1.5) * glowScale();
+        const ux = dx / len;
+        const uy = dy / len;
+        const mx = th.x + dx / 2;
+        const my = th.y + dy / 2;
+        ctx.glow.emit({ x: mx, y: my, z: SEAM_Z, size: 0.09, color: th.near, alpha: k, kind: GLOW_KIND.Beam, dirX: ux, dirY: uy, stretch: len / 2, seed: 0.21 });
+        ctx.glow.emit({ x: th.x2, y: th.y2, z: SEAM_Z, size: 0.09, color: th.far, alpha: k, kind: GLOW_KIND.Beam, dirX: ux, dirY: uy, stretch: len / 2, seed: 0.63 });
+      }
       drawRifts(ctx, frame);
     },
     dispose() {
@@ -314,6 +371,7 @@ export function warpSystem(): ClientSystem {
       seams.length = 0;
       pulls.length = 0;
       washes.length = 0;
+      threads.length = 0;
       rifts.clear();
       ended.clear();
     },
