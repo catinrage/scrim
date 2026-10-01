@@ -26,42 +26,34 @@
  * spawning, respawn, scoring and win conditions, and its own state
  * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
-import * as smath from "../core/smath";
-import { heftAim } from "./melee/heft";
 import { cleanAction, refused, type ActionResult, type JoinInit, type LoggedAction, type SimAction } from "./actions";
 import { runDebugOp } from "./debug-ops";
 import { applyEnvRules, createEnv, setTimeOfDay, setWeatherTarget, settleWeather, stepEnv, withoutEnvRules, type EnvSetup } from "./environment";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
-import type { CircleObstacle } from "./collision";
-import { holdCommand, idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
+import { sanitizeCommand, type Command } from "./command";
 import type { SimContext } from "./context";
-import { createDummies, DUMMY, type DummyEntity } from "./dummies";
+import { createDummies } from "./dummies";
 import { createRacks } from "./drops";
 import { EventChannel } from "./event-channel";
 import type { EventStamp, LoggedEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
-import { heldRigid, isHeld } from "./damage/status";
-import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import { resetLamps } from "./lamps/lamps";
 import type { MapData } from "./map-types";
 import { stepDead } from "./respawn";
-import { endGuardOn, guardAtSpawn, wearGuard } from "./spawn-guard";
+import { endGuardOn, guardAtSpawn } from "./spawn-guard";
 import { botSkin, validSkin } from "./skins";
-import { bodyRadius, separateSoldiers } from "./separate";
-import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
+import { separateSoldiers } from "./separate";
+import { placeAtSpawn } from "./soldiers";
+import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { closePortalsOf } from "./portals/portal";
 import { clearMinesOf } from "./deployables/mine";
-import { releaseSeat, stepSeated } from "./seats/control";
-import { kindOf } from "./world/kinds";
 import { leaveSeat } from "./seats/seats";
-import { soldierThrough } from "./portals/transit";
-import { stepStance } from "./stance";
 import { ITEMS, VEHICLES } from "./content";
 import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
@@ -72,24 +64,13 @@ import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRule
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
-import { stepHands } from "./items/hands";
 import { restock } from "./items/inventory";
 import { resetLoadout } from "./loadout";
-import { LAYER, PHASE, PHASES, type Phase } from "./world/entity";
+import { PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
-import { NO_BOXES, type BoxObstacle } from "./collision";
-import { solidBoxesNear } from "./world/blockers";
-import type { Obb } from "./world/obb";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
-
-/**
- * How far round a moving soldier the bodies it may bump are looked for (m):
- * far more than a tick's move carries it, pushes out of bodies, props and
- * walls included (a soldier runs 0.08 m a tick; a push is at most two radii).
- */
-const MOVE_REACH = 2;
 
 export interface SimOptions {
   seed?: number;
@@ -167,13 +148,6 @@ export class Sim implements SimContext {
   readonly world: World;
   /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
   readonly hooks: SimHooks = createHooks();
-  /** The movement bodies of one soldier's move, their circles and the query's ids (reused). */
-  private readonly moveBodies: CircleObstacle[] = [];
-  private readonly circles: CircleObstacle[] = [];
-  private readonly nearIds: number[] = [];
-  /** The solid boxes round one soldier's move (hulls, wrecks: sim/world/blockers.ts), and their pool (reused). */
-  private readonly moveBoxes: BoxObstacle[] = [];
-  private readonly boxPool: Obb[] = [];
   /** The pings this tick's commands ask for (sim/pings.ts), in roster order (reused). */
   private readonly pingAsks: PingAsk[] = [];
   /**
@@ -584,7 +558,7 @@ export class Sim implements SimContext {
           s.missed = 0;
         }
         if (frozen) standStill(this, s);
-        else if (s.alive) this.stepSoldier(s, cmd);
+        else if (s.alive) stepSoldier(this, s, cmd);
         else if (!wasAlive[i]) stepDead(this, s, cmd);
         s.buttons = cmd.buttons;
         world.touch(s);
@@ -592,7 +566,7 @@ export class Sim implements SimContext {
         if (cmd.ping) asks.push({ soldier: s, ping: cmd.ping });
       });
       // Solid soldiers (sim/separate.ts): any overlap left — a spawn on top of someone, a squeeze — eased apart a little.
-      separateSoldiers(this, (s) => this.bodiesNear(s, false));
+      separateSoldiers(this, (s) => bodiesNear(this, s, false));
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
       // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
@@ -609,70 +583,6 @@ export class Sim implements SimContext {
     return hashValue(this.state);
   }
 
-  private stepSoldier(s: Soldier, cmd: Command): void {
-    // Its spawn protection runs out (sim/spawn-guard.ts).
-    wearGuard(s);
-    // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
-    if (isHeld(s)) {
-      this.stepHeld(s, cmd);
-      return;
-    }
-    // Seated (an MG nest, a mortar pit): its command drives the seat, not its legs and hands (sim/seats/control.ts);
-    // the tick it gets out it stands where it was, on its feet from the next.
-    if (s.seat >= 0) {
-      stepSeated(this, s, cmd);
-      return;
-    }
-    // As the command points it — slower with something heavy in hand (a chainsaw: sim/melee/heft.ts).
-    s.aim = heftAim(s, cmd.aimAngle);
-    s.aimDist = cmd.aimDist;
-    // A vertical aim when the command gives one (a drone overhead, a mine on the floor): else chest to chest.
-    s.aimZ = cmd.aimZ ?? null;
-    // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
-    stepStance(this, s, cmd);
-    const moved = moveSoldier(s, cmd, this.map, this.bodiesNear(s), TICK_DT, this.boxesNear(s));
-    // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
-    soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
-    if (moved.step) {
-      const speed = smath.hypot(s.vx, s.vy);
-      this.emit("step", {
-        soldierId: s.id,
-        x: s.x,
-        y: s.y,
-        foot: s.foot,
-        surface: this.map.floorSurface(Math.floor(s.x), Math.floor(s.y)),
-        speed,
-        loud: !s.walking && speed > MOVE.quietSpeed,
-      });
-    }
-    if (pressedNow(cmd.buttons, s.buttons, BUTTON.Flashlight)) {
-      s.flashlight = !s.flashlight;
-      this.emit("flashlight", { soldierId: s.id, on: s.flashlight });
-    }
-    stepHands(this, s, cmd);
-  }
-
-  /**
-   * A soldier held by a status (a taser's stun): down on its knees, it brakes to a stop; it neither steers nor turns,
-   * and its hands wait — their timers too (a reload, a draw, a pin held out) — whatever `cmd` says. What it carries
-   * runs on (heat cools, a spin runs down). Seated, its seat gets no command (a gun stops firing, a vehicle rolls to a
-   * halt). Held rigid (frozen in ice: sim/damage/status.ts `heldRigid`), it stops dead and its stance stays as it was.
-   */
-  private stepHeld(s: Soldier, cmd: Command): void {
-    const still: Command = { ...idleCommand(s.aim), aimDist: s.aimDist };
-    if (s.seat >= 0) {
-      stepSeated(this, s, still);
-      return;
-    }
-    // Frozen where it stood (rigid): stopped dead, its stance as it was. A stun drops it to its knees, braking.
-    if (heldRigid(s)) {
-      s.vx = 0;
-      s.vy = 0;
-    } else stepStance(this, s, cmd, true);
-    moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT);
-    carryItems(this, s, null, false);
-  }
-
   /** The map's lamps, dummies, weapon racks and placements (item spawns), in a fixed order (ids repeat after reset). */
   private populate(): void {
     // Every lamp of the map lit (sim/lamps/lamps.ts), before what the map places: a switch reads them.
@@ -687,81 +597,4 @@ export class Sim implements SimContext {
     const mode = modeById(this.state.mode.id);
     this.state.mode.state = mode.setup(this, this.modeOptions);
   }
-
-  /**
-   * The living bodies round soldier `s` it may bump into as it moves, as
-   * collision circles, in the order they are resolved: soldiers in roster
-   * order (the roster is in id order) — when `rules.solidSoldiers` holds and
-   * `soldiers` asks for them; one it already overlaps only as big as the gap
-   * left (sim/separate.ts `bodyRadius`) — then standing dummies in id order:
-   * a scan of everything in that order, less what is too far to touch
-   * (sim/world's hash). The list and its circles are reused.
-   */
-  private bodiesNear(s: Soldier, soldiers = true): CircleObstacle[] {
-    const out = this.moveBodies;
-    out.length = 0;
-    const ids = this.world.near(s.x, s.y, MOVE_REACH, LAYER.Body, this.nearIds);
-    if (soldiers && this.state.rules.solidSoldiers) {
-      for (const id of ids) {
-        const o = this.world.soldier(id);
-        if (o && o.alive && o.id !== s.id) this.circle(out, o.x, o.y, bodyRadius(s, o));
-      }
-    }
-    for (const id of ids) {
-      const d = this.world.get(id);
-      if (d?.kind === DUMMY.id && (d as DummyEntity).resetTimer <= 0) this.circle(out, d.x, d.y, (d as DummyEntity).radius);
-    }
-    // What stands on the floor to walk round (its kind's `footprint`): the guns on their tripods and the mortars' tubes
-    // (sim/seats/emplacement.ts), the drone stations' tables (sim/drone/station.ts), a safe (sim/heist/safe.ts), where
-    // the map has any.
-    if (this.world.hasFootprints()) {
-      for (const id of this.world.near(s.x, s.y, MOVE_REACH, LAYER.Interact, this.nearIds)) {
-        const e = this.world.get(id);
-        const f = e ? kindOf(e).footprint?.(e) : null;
-        if (f) this.circle(out, f.x, f.y, f.r);
-      }
-    }
-    return out;
-  }
-
-  /** The solid boxes round soldier `s` it may walk into (hulls, wrecks: sim/world/blockers.ts); none on a map without. */
-  private boxesNear(s: Soldier): readonly BoxObstacle[] {
-    if (this.world.all(VEHICLE).length === 0 && this.world.all(WRECK).length === 0) return NO_BOXES;
-    return solidBoxesNear(this, s.x, s.y, MOVE_REACH, this.boxPool, this.moveBoxes);
-  }
-
-  private circle(out: CircleObstacle[], x: number, y: number, r: number): void {
-    const c = this.circles[out.length] ?? (this.circles[out.length] = { x: 0, y: 0, r: 0 });
-    c.x = x;
-    c.y = y;
-    c.r = r;
-    out.push(c);
-  }
-}
-
-/**
- * The command of a soldier given none this tick (`CommandSet`): a human's last one held, for up to `hold` ticks in a
- * row (counted on the soldier); then, and for anyone else, idle, aiming where it aims — and once the hold has run out
- * nothing is kept of the command it held.
- */
-function missingCommand(s: Soldier, hold: number): Command {
-  const last = s.lastCommand;
-  if (s.isBot || !last) return idleCommand(s.aim);
-  if (s.missed < hold) {
-    s.missed++;
-    return holdCommand(last);
-  }
-  s.lastCommand = null;
-  s.missed = 0;
-  return idleCommand(s.aim);
-}
-
-/**
- * A soldier while play is frozen: where it stands, at rest (a statue, not a runner in place) — and, seated, not at the
- * controls: what it drives or flies gets no input, not its last command's (sim/seats/control.ts `releaseSeat`).
- */
-function standStill(ctx: SimContext, s: Soldier): void {
-  s.vx = 0;
-  s.vy = 0;
-  if (s.alive && s.seat >= 0) releaseSeat(ctx, s);
 }
