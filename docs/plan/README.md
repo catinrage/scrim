@@ -81,7 +81,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Now** | The desktop app renamed to Scrim (it still installs as Echo Strike) | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
 | | Deterministic sim maths (`smath`) | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
-| | High-severity sim defects (A1, A2, A3, A4, A10, A12) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ◐ |
+| | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | Renderer guard (E1–E3, a context-loss screen) | `track/render-guard` | [M1](milestones/m01-defects.md) | ◐ |
 | | Network spike: a real server and two clients on today's code | `spike/net` | [spikes/net.md](spikes/net.md) | ◐ |
