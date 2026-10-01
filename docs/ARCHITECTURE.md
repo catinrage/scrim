@@ -10,7 +10,7 @@ How the code is laid out, how a frame flows, the contracts between parts, and wh
                                   │
                                   ▼
                    Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
-                                  │                                           SimEvents (typed channel + per-step log)
+                                  │                                           SimEvents (typed emitter + per-step log)
                                   │ events (after each tick, read-only)
              ┌────────────────────┼─────────────────────┬──────────────────────┐
              ▼                    ▼                     ▼                      ▼
@@ -191,13 +191,13 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   (hp, armour, team, velocity, aim, inventory + ammo, draw/reload/fire timers, burst, spread, recoil, scope, grenade
   hold, flashlight, status effects, last hit, score, respawn, the bot brain) **and the rules** (`state.rules`; `sim.rules`
   is an accessor), so hashes and snapshots cover everything that changes behaviour. Add fields, never repurpose them.
-- **Events** go through `sim.events` (`EventChannel`, `sim/event-channel.ts`) and `sim.log` (this step's
-  `LoggedEvent[]`). Every event carries its stamp beside its own fields: `tick` (an action's events: the tick the
-  action takes effect on) and `seq`, its number within that tick. Listeners are called once the tick — or the action —
-  is whole, in emission order, each one isolated (what one throws goes to `events.onError`, else it is thrown again
-  after all have run); the sim's own consumers (the bots' hearing, the spawn guard) hear an event as it is emitted.
-  A listener reads the state and never writes it; an action it dispatches waits for the next tick. A test that
-  compares a whole event uses `toMatchObject` (the stamp and the `type` are in it).
+- **Events** go through `sim.events` (a typed `Emitter<SimEventMap>`, `core/events.ts`) and `sim.log` (this step's
+  `SimEvent[]`). Listeners are called once the tick — or the action — is whole, in emission order, each one isolated
+  (what one throws goes to `events.onError`, else it is thrown again after all have run); the sim's own consumers (the
+  bots' hearing, the spawn guard) hear an event as it is emitted. A listener gets the event's fields exactly as they
+  were emitted and, as a second argument it may ignore, the event's stamp (`EventStamp`): `tick` (an action's events:
+  the tick the action takes effect on) and `seq`, its number within that tick; `events.onAny` hears every event (a
+  recorder, a server). A listener reads the state and never writes it; an action it dispatches waits for the next tick.
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
   `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
   emits nothing), `give` (an item into a living soldier's inventory, raised as a pickup is: the give-weapon picker;

@@ -640,20 +640,14 @@ export type SimEventType = keyof SimEventMap;
 /** Discriminated union of all events, for logs, replays and tests. */
 export type SimEvent = { [K in SimEventType]: { type: K } & SimEventMap[K] }[SimEventType];
 
-// appended (the sim's state, M3.7: events after the step, sim/event-channel.ts)
+// appended (the sim's state, M3.7: events after the step — sim/sim.ts `emit`, core/events.ts)
 /**
- * When an event happened: every event the sim emits carries it, in its log (`Sim.log`), on a wire and as listeners get
- * it — beside its own fields, which never use these two names (nor `type`).
+ * When an event happened: the tick — an action's events carry the tick the action takes effect on (sim/actions.ts):
+ * the one to come, when it was dispatched between two ticks — and its number among the events of that tick, from 0, in
+ * the order they were emitted. The sim stamps every event it emits; a listener gets the stamp as its second argument
+ * (it may ignore it), beside the event's fields, which stay exactly what was emitted.
  */
-export interface EventStamp {
-  /**
-   * The tick it happened in. An action's events carry the tick the action takes effect on (sim/actions.ts): the one
-   * to come, when it was dispatched between two ticks.
-   */
-  readonly tick: number;
-  /** Its number among the events of that tick, from 0, in the order they were emitted. */
-  readonly seq: number;
-}
+export type { EventStamp } from "../core/events";
 
-/** An event as the sim logs it and as a listener gets it: its type, its stamp, its fields. */
-export type LoggedEvent = SimEvent & EventStamp;
+/** An event with its stamp in one record: what a recorder keeps and a server sends (no event's own field is named `type`, `tick` or `seq`). */
+export type StampedEvent = SimEvent & { readonly tick: number; readonly seq: number };

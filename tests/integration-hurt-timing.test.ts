@@ -13,7 +13,7 @@ import { DEBUG_EXT } from "../src/client/debug-ext";
 import { GLOW_KIND } from "../src/client/particles";
 import { ShownVitals } from "../src/client/shown-vitals";
 import { TRACER_SPEED } from "../src/client/tracer";
-import { EventChannel } from "../src/sim/event-channel";
+import { Emitter } from "../src/core/events";
 import { BUTTON } from "../src/sim/command";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import { headlessGame } from "./game-fixtures";
@@ -179,7 +179,7 @@ describe("one clock: what waits for a tracer shows in the frame its head gets th
 
 describe("ShownVitals", () => {
   function rig() {
-    const events = new EventChannel();
+    const events = new Emitter<SimEventMap>();
     const v = new ShownVitals();
     v.follow(events);
     const soldier = { id: 2, hp: 100, armour: 50, alive: true };

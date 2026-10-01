@@ -72,8 +72,7 @@ describe("the entity store", () => {
     expect(Object.keys(e)).toEqual(["id", "kind", "x", "y", "z", "vx", "vy", "vz", "angle", "owner", "team", "dead", "tag", "steps"]);
     expect(e.kind).toBe("test-loose");
     expect(probes(sim).at(-1)).toBe(e);
-    // (An event carries its type and its stamp beside its own fields: the tick, and its number within it.)
-    expect(seen).toMatchObject([{ entityId: e.id, kind: "test-loose", x: 6, y: 4, z: 0.5, owner: s.id }]);
+    expect(seen).toEqual([{ entityId: e.id, kind: "test-loose", x: 6, y: 4, z: 0.5, owner: s.id }]);
     expect(sim.world.get(e.id)).toBe(e);
     expect(kindOf(e)).toBe(LOOSE);
   });
@@ -100,7 +99,7 @@ describe("the entity store", () => {
     sim.events.on("entityEnd", (e) => ended.push(e));
     sim.world.remove(a, "expired");
     sim.world.remove(a, "again");
-    expect(ended).toMatchObject([{ entityId: a.id, kind: "test-loose", reason: "expired" }]);
+    expect(ended).toEqual([{ entityId: a.id, kind: "test-loose", reason: "expired" }]);
     expect(a.dead).toBe(true);
     expect(probes(sim)).toEqual([b]);
     expect(sim.state.entities).not.toContain(a);

@@ -3,7 +3,7 @@
  * WebGL, no wall-clock time, no Math.random — the same seed and the same
  * commands always produce the same state (see stateHash and tests/sim.test.ts).
  *
- * Listeners never run inside a tick (sim/event-channel.ts, M3.7): the events
+ * Listeners never run inside a tick (M3.7; core/events.ts): the events
  * of a tick are stamped with it and their number within it, heard by the
  * sim's own consumers as they are emitted, and handed to the listeners once
  * the tick is whole — each listener isolated, in emission order. They read the
@@ -35,8 +35,8 @@ import { sanitizeCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { createDummies } from "./dummies";
 import { createRacks } from "./drops";
-import { EventChannel } from "./event-channel";
-import type { EventStamp, LoggedEvent, SimEventMap } from "./events";
+import { Emitter, type EventStamp } from "../core/events";
+import type { SimEvent, SimEventMap, SimEventType } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
@@ -137,10 +137,10 @@ export class Sim implements SimContext {
   readonly map: GameMap;
   /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
   readonly state: SimState;
-  /** Where listeners hear what happened: after the tick, each isolated (sim/event-channel.ts). */
-  readonly events = new EventChannel(() => this.nextStamp());
-  /** Every event of the last step, in emission order, each with its tick and its number within it (tests, replays, network). */
-  readonly log: LoggedEvent[] = [];
+  /** Where listeners hear what happened: once the tick is whole, each one isolated, each event with its stamp (core/events.ts). */
+  readonly events = new Emitter<SimEventMap>(() => this.nextStamp());
+  /** Every event of the last step, in emission order (tests; a recorder or a server listens: `events.onAny`, with each event's stamp). */
+  readonly log: SimEvent[] = [];
   readonly seed: number;
   /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
   readonly modeOptions: ModeOptions;
@@ -163,8 +163,10 @@ export class Sim implements SimContext {
   private ticked = false;
   /** The next event's number within its tick (`EventStamp.seq`): from 0 again once a tick is whole. */
   private seq = 0;
-  /** Events emitted and not yet handed to listeners: they wait for the tick, or the action, to be whole. */
-  private readonly outbox: LoggedEvent[] = [];
+  /** Events emitted and not yet handed to listeners — they wait for the tick, or the action, to be whole —: each one's type, its fields as they were emitted, and its stamp. */
+  private readonly outTypes: SimEventType[] = [];
+  private readonly outPayloads: SimEventMap[SimEventType][] = [];
+  private readonly outStamps: EventStamp[] = [];
   /** How many steps and actions are under way (0: an event emitted now goes to listeners at once). */
   private hold = 0;
   /** Listeners are being called (an action one dispatches waits for the next tick; an event emitted now joins the queue). */
@@ -292,34 +294,36 @@ export class Sim implements SimContext {
    * listener, which gets it once the tick (or the action) is whole (`deliver`).
    */
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
-    const e = { type, tick: this.ticked ? this.state.tick : this.state.tick + 1, seq: this.seq++, ...payload } as LoggedEvent;
+    const e = { type, ...payload } as SimEvent;
     this.log.push(e);
     // Bots hear gunfire, footsteps, blasts and blows as they happen (into their brains, in the state).
     hearEvent(this, e);
     // A soldier who fires, throws or uses an item ends its spawn protection (sim/spawn-guard.ts).
     endGuardOn(this, e);
-    this.outbox.push(e);
+    this.outTypes.push(type);
+    this.outPayloads.push(payload);
+    this.outStamps.push(this.nextStamp());
     if (this.hold === 0) this.deliver();
   }
 
-  /** The stamp an event emitted now would get (sim/event-channel.ts: one handed to the listeners from outside). */
+  /** The stamp of an event emitted now: the running tick's — else the next one's, an action's — and its number in it. */
   private nextStamp(): EventStamp {
     return { tick: this.ticked ? this.state.tick : this.state.tick + 1, seq: this.seq++ };
   }
 
   /**
-   * Hand the listeners every event that waits, in the order they were emitted (sim/event-channel.ts: each listener
-   * isolated; what one threw is thrown again here, once all have run, unless the channel's `onError` took it). An
+   * Hand the listeners every event that waits, in the order they were emitted (core/events.ts: each listener
+   * isolated; what one threw is thrown again here, once all have run, unless the emitter's `onError` took it). An
    * event emitted meanwhile is handed out in its turn; an action dispatched meanwhile waits for the next tick.
    */
   private deliver(): void {
-    const out = this.outbox;
+    const out = this.outTypes;
     if (this.delivering || this.hold > 0 || out.length === 0) return;
     this.delivering = true;
     try {
-      for (let i = 0; i < out.length; i++) this.events.publish(out[i]!);
+      for (let i = 0; i < out.length; i++) this.events.publish(out[i]!, this.outPayloads[i]!, this.outStamps[i]!);
     } finally {
-      out.length = 0;
+      this.dropOutbox();
       this.delivering = false;
     }
     this.events.rethrow();
@@ -519,9 +523,15 @@ export class Sim implements SimContext {
       this.seq = 0;
       this.hold--;
       // A tick that threw is not handed out: no listener sees half of one.
-      if (!whole) this.outbox.length = 0;
+      if (!whole) this.dropOutbox();
     }
     this.deliver();
+  }
+
+  private dropOutbox(): void {
+    this.outTypes.length = 0;
+    this.outPayloads.length = 0;
+    this.outStamps.length = 0;
   }
 
   /** The tick itself (`step`). */
