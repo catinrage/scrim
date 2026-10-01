@@ -6,9 +6,12 @@
  * and set up, into a scratch texel, and the GL errors are read: once per program, never per frame. The builds treat a
  * draw that raised one as a failed build (render/program-builds.ts).
  *
- * Where the driver compiles for good only at a first draw (Vulkan's pipelines, Mesa), this is also where it does:
- * behind the loading bar, not at the program's first frame in play (render/renderer-programs.ts builds everything
- * before the first frame there).
+ * What the draw costs depends on the backend. On FXC's the link has compiled everything: the draw of a healthy
+ * program compiles nothing. Elsewhere a first draw is where the driver compiles the program for good (Vulkan's
+ * pipelines; Mesa over D3D12, the shot harness's backend, takes seconds a program): fine behind the loading bar — the
+ * desktop app builds every program there, and so makes its pipelines there too, not at their first frame in play —
+ * but it would block a frame of play, so the builds probe a program built in play only on FXC's backend
+ * (render/program-builds.ts `probeInPlay`).
  *
  * The draw is valid for every program the renderer registers, so that a healthy one is never called broken:
  *  - the Frame block (the only uniform block, binding 0) is backed by the renderer's buffer, bound again here;

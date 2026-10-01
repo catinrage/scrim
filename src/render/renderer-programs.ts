@@ -66,9 +66,9 @@ export type ProgramNeed = "required" | "optional";
 export interface RendererOptions {
   /**
    * Build every program before the first frame, all handed to the driver at once (the shot harness's `?manual` pages:
-   * deterministic stills never wait for a build). Default: by the backend (RendererPrograms `upFront`): on FXC's with
-   * parallel compilation only what the first frame draws, the rest pre-warmed in the background after it; everywhere
-   * else every program before the first frame, a few at a time.
+   * deterministic stills never wait for a build). Default: by the backend (RendererPrograms `upFront`): with parallel
+   * compilation only what the first frame draws, the rest pre-warmed in the background after it; without, every
+   * program before the first frame, one at a time.
    */
   readonly eager?: boolean;
   /**
@@ -86,8 +86,9 @@ export interface RendererOptions {
    */
   readonly fxc?: boolean;
   /**
-   * Draw once with every program as it is built and read the GL errors (render/program-probe.ts, defect E1). On
-   * unless false (`?glprobe=0`, debug: the link is trusted, as before).
+   * Draw once with every program as it is built and read the GL errors (render/program-probe.ts, defect E1) — in
+   * play only on FXC's backend, where a first draw compiles nothing. On unless false (`?glprobe=0`: the link is
+   * trusted, as before; the shot harness's default, whose backend compiles each program for seconds at its first draw).
    */
   readonly probe?: boolean;
   /**
@@ -166,15 +167,13 @@ export class RendererPrograms implements ProgramRegistry {
    */
   readonly entityPrePasses = new Map<EntityShaderId, ProgramBuild<Program>[]>();
   /**
-   * Every program is built before the first frame, behind the loading bar, and none during play (defect E3) —
-   * wherever a build, or a program's first draw, blocks the frame it happens in:
-   *  - asked for (RendererOptions.eager: the shot harness);
-   *  - no KHR_parallel_shader_compile: compile and link block (ANGLE's Vulkan backend, the desktop app's: the
-   *    pre-warm used to build a whole program inside a frame of play, one frame after another);
-   *  - any backend but FXC's: its driver compiles fast, but for good only at a program's first draw (Vulkan's
-   *    pipelines, Mesa) — the probe's draw as it is built (render/program-probe.ts), or else its first frame in play.
-   * Only FXC's backend with parallel compilation pre-warms in the background: its builds take seconds to minutes (the
-   * page cannot wait for them all), run off the main thread, and a built program's first draw compiles nothing more.
+   * Every program is built before the first frame, behind the loading bar, and none during play (defect E3): asked
+   * for (RendererOptions.eager: the shot harness), or because the backend has no KHR_parallel_shader_compile — its
+   * compile and link block (ANGLE's Vulkan backend, the desktop app's: the pre-warm used to build a whole program
+   * inside a frame of play, one frame after another). There every program also draws once as it is built
+   * (render/program-probe.ts), which is where such a driver compiles it for good: its pipelines too are made behind
+   * the loading bar. With the extension the rest is pre-warmed in the background after the first frame, off the main
+   * thread (FXC's backend needs that: its builds take seconds to minutes).
    */
   private readonly upFront: boolean;
   /** The first whole frame is drawn (markBooted). */
@@ -188,7 +187,7 @@ export class RendererPrograms implements ProgramRegistry {
     this.backend = env.backend;
     this.bindWorldSamplers = env.bindWorldSamplers;
     const eager = options.eager === true;
-    this.upFront = eager || !fxc || parallel === null;
+    this.upFront = eager || parallel === null;
     const inFlight = options.serial ? 1 : eager ? Number.POSITIVE_INFINITY : maxInFlight();
     this.builds = new ProgramBuilds<Program>(
       {
@@ -206,6 +205,10 @@ export class RendererPrograms implements ProgramRegistry {
         announcePumps: options.serial ? 3 : 0,
         onPick: options.onPick,
         backend: env.backend,
+        // A program built in play draws its first draw there only where that compiles nothing more: FXC's backend (the
+        // link has compiled everything; and it is the backend whose link may lie). Elsewhere a first draw is where
+        // the driver compiles for good (Vulkan's pipelines, Mesa: seconds a program) and would block the frame.
+        probeInPlay: fxc,
         onFail: (f) => this.failed(f),
       },
     );

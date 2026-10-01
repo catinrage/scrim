@@ -228,12 +228,33 @@ describe("no build during play where a build blocks (E3)", () => {
     expect(renderer.programFailures()).toEqual([]);
   });
 
-  test("so is it on every backend but FXC's, parallel compilation or not: a program's first draw is where the driver compiles it for good", () => {
-    for (const parallel of [true, false]) {
-      const { renderer, fake, atFirstFrame } = load(MESA, parallel);
-      expect(atFirstFrame.ready).toBe(atFirstFrame.total);
-      expect(play(renderer, fake)).toBe(0);
-    }
+  test("with parallel compilation the rest is pre-warmed in the background, on any backend (Mesa: the shot harness's)", () => {
+    const { renderer, fake, atFirstFrame } = load(MESA, true);
+    expect(atFirstFrame.ready).toBeLessThan(atFirstFrame.total);
+    expect(play(renderer, fake, 200)).toBeGreaterThan(0);
+    expect(renderer.buildsIdle).toBe(true);
+    // … and without it, everything before the first frame there too.
+    const blocking = load(MESA, false);
+    expect(blocking.atFirstFrame.ready).toBe(blocking.atFirstFrame.total);
+    expect(play(blocking.renderer, blocking.fake)).toBe(0);
+  });
+
+  test("a program built in play draws its first draw there only on FXC's backend, where that compiles nothing; elsewhere it would block the frame", () => {
+    // Mesa, Vulkan with the extension, Metal: the first frame's programs drew once behind the loading bar; the ones
+    // pre-warmed in play are not drawn until something shows them (their first draw is where the driver compiles them).
+    const mesa = load(MESA, true);
+    const probedAtFirstFrame = mesa.renderer.probed;
+    expect(probedAtFirstFrame).toBe(mesa.atFirstFrame.ready);
+    const reads = mesa.fake.named("getError").length;
+    play(mesa.renderer, mesa.fake, 200);
+    expect(mesa.renderer.buildProgress().ready).toBeGreaterThan(mesa.atFirstFrame.ready);
+    expect(mesa.renderer.probed).toBe(probedAtFirstFrame);
+    expect(mesa.fake.named("getError")).toHaveLength(reads);
+    // FXC's backend: every program draws once as it is built, in play too (this is where a link lies).
+    const fxc = load(D3D11_RENDERER, true);
+    play(fxc.renderer, fxc.fake, 200);
+    expect(fxc.renderer.probed).toBe(fxc.renderer.buildProgress().ready);
+    expect(fxc.renderer.probed).toBeGreaterThan(fxc.atFirstFrame.ready);
   });
 
   test("FXC with parallel compilation pre-warms in the background: its builds take too long to wait for, and run off the main thread", () => {

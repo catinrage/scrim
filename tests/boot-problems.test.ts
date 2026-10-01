@@ -159,3 +159,15 @@ describe("the desktop app's boot check reads the page's report", () => {
     expect(await Bun.file(new URL("../src/index.html", import.meta.url)).text()).toContain('<section id="fatal"');
   });
 });
+
+describe("the shot harness's page options", () => {
+  test("the scenario's map and no build-time probe, unless SHOT_QUERY says otherwise", async () => {
+    const { pageQuery } = await import("../tools/scenarios/common");
+    expect(pageQuery("", "dust-yard")).toBe("map=dust-yard&glprobe=0");
+    expect(pageQuery("bots=2v3", "dust-yard")).toBe("map=dust-yard&glprobe=0&bots=2v3");
+    expect(pageQuery("map=test-yard&ai=1", "dust-yard")).toBe("glprobe=0&map=test-yard&ai=1");
+    // A full check of every program on the harness's backend.
+    expect(pageQuery("glprobe=1", "dust-valley")).toBe("map=dust-valley&glprobe=1");
+    expect(pageQuery("gldebug=1&glprobe=1&map=dust-yard", "dust-valley")).toBe("gldebug=1&glprobe=1&map=dust-yard");
+  });
+});

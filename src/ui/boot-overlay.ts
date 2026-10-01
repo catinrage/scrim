@@ -78,7 +78,8 @@ export function showBootOverlay(read: () => BootReport): { refresh(): void } {
       const html = bootOverlayHtml(r);
       if (html !== last) panel.innerHTML = html;
       last = html;
-      done = r.programs.total > 0 && r.programs.allDoneMs !== null && r.firstFrameMs !== null;
+      // (… or the page stopped on its error screen: nothing more will change.)
+      done = (r.programs.total > 0 && r.programs.allDoneMs !== null && r.firstFrameMs !== null) || r.fatal !== null;
     } catch {
       // A report that cannot be read (the context lost): keep the last one on screen.
     }

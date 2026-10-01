@@ -932,10 +932,26 @@ instance a category's key raises), `ext.<track>` (per-track helpers: `world` `st
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
 `audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()` / `radarContacts()` / `radarGlare()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
-its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`, and they and a
-lost GPU context halt the game for good (`Game.halt`: the loop stops, every system is disposed, so the sim, the bots
-and the audio stop behind the overlay). Scenarios can fail
-a run with `fail()` from `tools/scenarios/common.ts`.
+its other fields idle; scenarios drive bots exactly with it). An error thrown by a frame, a shader program the game
+cannot draw without that failed, and a lost GPU context halt the game for good (`Game.halt` / `haltOn`: the loop
+stops, every system is disposed, so the sim, the bots and the audio stop) on the error screen (`#fatal`,
+`ui/fatal-screen.ts`). Scenarios can fail a run with `fail()` from `tools/scenarios/common.ts`.
+
+**The renderer guard** (`render/program-builds.ts`, `program-probe.ts`, `gl-errors.ts`; defects E1–E4, K4). A
+program draws once into a scratch texel as it is built and `getError` is read (once per program, never per frame): a
+link that reported success does not mean the program draws (ANGLE's D3D11 backend compiles a pixel shader for good at
+its first draw). Programs built before the first frame are probed on every backend; one built in play only on FXC's
+backend, where a first draw compiles nothing (elsewhere it is where the driver compiles for good, and would block the
+frame). A program that fails to compile, to link or to draw is a state, `failed`: a **required** one (the
+composite, the scene, the occlusion rows, the soldier: `ProgramRegistry.request(…, need)`, `REQUIRED_ENTITY_SHADERS`;
+of a program and its weather-free copy one is enough) stops the game with an error naming the program and the backend;
+an **optional** one is skipped, with one line in the console and the boot report. The occlusion rows fail closed: they
+read "everything blocked" (`OCC_BLOCKED`) until their pass has drawn them, so no light passes a wall and the fog hides
+whenever it cannot. Without `KHR_parallel_shader_compile` (ANGLE's Vulkan backend: the desktop app) a build blocks,
+so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play; with
+it the rest is pre-warmed in the background after the first frame. `__scrim.boot` (the boot report)
+lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
+`tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 
@@ -953,6 +969,8 @@ a run with `fail()` from `tools/scenarios/common.ts`.
 | `?mode=tdm` / `?mode=dm` | A game mode (foundation P6b; default the sandbox): Team Deathmatch (the teams score their kills; the player's team and two bots v three: `?bots` overrides) or Deathmatch (everyone on their own, five bots); the panel's Mode group reopens the page in another |
 | `?limit=N` / `?minutes=M` | The mode's score that wins and its time limit (0: none; TDM 25 kills / 10 min, DM 15 / 10 by default) |
 | `?map=<id>` | A map from the registry: `dust-valley` (default), `dust-yard` or `test-yard` |
+| `?gldebug=1` | Debug: `getError` is read after every pass of every frame, and the pass that raised an error is named in the console and the boot report's `glErrors` (off by default: every read waits for the GPU process) |
+| `?glprobe=0` | No first draw of each program as it is built: a link that reports success is trusted. The shot harness's default (on its backend, Mesa over D3D12, each first draw takes seconds; `SHOT_QUERY=glprobe=1 SHOT_LOAD_TIMEOUT=600` probes them all) |
 
 A scenario that needs other options than the harness gave calls `reopen(page, "map=test-yard")` (common.ts): the
 page reloads with them, the shaders build again and the GPU is warmed up before it returns, the harness's own path

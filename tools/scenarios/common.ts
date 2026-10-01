@@ -45,8 +45,23 @@ export async function holdUntil(page: Page, key: string, condition: string, time
  */
 /** Default for every page wait (a screenshot, a click, a waitForFunction without its own timeout): tools/shot.ts. */
 export const PAGE_TIMEOUT = 120_000;
-/** A navigation's commit, then the page's shader build until `__scrim.ready`: each may take this long. */
-export const LOAD_TIMEOUT = 180_000;
+/**
+ * A navigation's commit, then the page's shader build until `__scrim.ready`: each may take this long (ms). SHOT_LOAD_TIMEOUT
+ * (seconds) overrides it: a run that probes every program (`SHOT_QUERY=glprobe=1`) waits for the driver to compile
+ * each one at its first draw, minutes in all on a busy machine.
+ */
+export const LOAD_TIMEOUT = Number(process.env.SHOT_LOAD_TIMEOUT ?? 180) * 1000;
+
+/**
+ * The page's URL options for a run: the scenario's own map unless SHOT_QUERY (`extra`) names one, and no first draw of
+ * every program as it is built (`glprobe=0`) unless SHOT_QUERY asks for it — on the harness's backend (Mesa over
+ * D3D12) each first draw is where the driver compiles the program, seconds apiece: a minute or two more for every
+ * page. The run still fails on a program that failed to build and on any GL error its frames raised (renderProblems).
+ */
+export function pageQuery(extra: string, map: string): string {
+  const has = (key: string): boolean => new RegExp(`(^|&)${key}=`).test(extra);
+  return [has("map") ? "" : `map=${map}`, has("glprobe") ? "" : "glprobe=0", extra].filter(Boolean).join("&");
+}
 
 const READY = "(window.__scrim && window.__scrim.ready) || document.getElementById('fatal')?.hidden === false";
 const FATAL = "document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''";

@@ -16,7 +16,8 @@
  * the renderer asks for every program before the first frame (render/renderer-programs.ts, defect E3).
  *
  * A build can fail (defects E1, E2): its shaders do not compile, it does not link, or its first draw — made here once,
- * as it is built (`probe`: render/program-probe.ts) — raises a GL error although the link said it was fine. A failed
+ * as it is built (`probe`: render/program-probe.ts; in play only where that draw costs nothing: `probeInPlay`) —
+ * raises a GL error although the link said it was fine. A failed
  * build is a state, `failed`: the program is given up, never asked for again, and whoever draws with it draws
  * without (`get()` is null and no miss: the feature is skipped). Only a `required` build with no alternative left —
  * a program the game cannot draw a frame without — stops the game: `pump` throws a `ProgramFailedError`, which names
@@ -174,6 +175,12 @@ export interface BuildOptions {
   readonly onPick?: (label: string) => void;
   /** The GPU and driver the programs are built on: a `ProgramFailedError` names it. */
   readonly backend?: string;
+  /**
+   * May a program built after the first frame (pre-warmed, or first asked for in play) be probed? Default true. False
+   * where a program's first draw is where the driver compiles it for good (a pipeline, a variant): the probe would
+   * block a frame of play there, so only what is built before the first frame — behind the loading bar — is probed.
+   */
+  readonly probeInPlay?: boolean;
   /** Called once as a build fails (the console's line). */
   readonly onFail?: (failure: BuildFailure) => void;
 }
@@ -354,7 +361,7 @@ export class ProgramBuilds<P> {
     try {
       this.compiler.finalize(program);
       b.setup(program);
-      this.compiler.probe?.(program, b.spec);
+      if (!this.booted || this.options.probeInPlay !== false) this.compiler.probe?.(program, b.spec);
     } catch (err) {
       // A lost context fails every call: not this program's failure (the game stops on the loss itself).
       if (err instanceof ContextLostError) throw err;
