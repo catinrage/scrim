@@ -113,4 +113,11 @@ export class Emitter<Events extends object> {
     if (this.onError) this.onError(error, type, payload, stamp);
     else this.thrown ??= { error };
   }
+
+  /** How many handlers are subscribed, over every type (tests: none once a match has ended). */
+  get listeners(): number {
+    let n = 0;
+    for (const set of this.handlers.values()) n += set.size;
+    return n;
+  }
 }

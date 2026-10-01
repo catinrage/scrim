@@ -320,16 +320,25 @@ describe("bots", () => {
     expect(held(bot)!.heat).toBeLessThan(LASER_RIFLE.bot!.cool!.from + 0.02);
   });
 
-  test("bots hear a beam humming within 20 m", () => {
+  test("bots hear a beam humming within 20 m; the block between them muffles it", () => {
     const sim = arena();
-    // Either side of the block in the middle: out of each other's sight, 11 m apart.
-    const bot = addAt(sim, 21.5, 6.5, { team: 1, isBot: true, name: "bot", aim: 0 });
-    const s = addAt(sim, 10.5, 6.5, { team: 0, aim: N });
+    // In the open, 11 m behind the bot's back: out of its sight, and heard.
+    const bot = addAt(sim, 12.5, 2.5, { team: 1, isBot: true, name: "bot", aim: 0 });
+    const s = addAt(sim, 1.5, 2.5, { team: 0, aim: N });
     arm(sim, s, LASER_RIFLE.id);
     s.drawTimer = 0;
     expect(bot.bot!.mode).toBe("patrol");
+    expect(bot.bot!.memory.heard).toBeNull();
     hold(sim, s.id, FIRE_UP, 0.3);
-    expect(bot.bot!.mode).toBe("search");
+    expect(bot.bot!.memory.heard).toMatchObject({ kind: "beam" });
+    // Either side of the block in the middle, 11 m apart: six metres of wall leave a hum a fifth of its reach.
+    const walled = arena();
+    const behind = addAt(walled, 21.5, 6.5, { team: 1, isBot: true, name: "bot", aim: 0 });
+    const s1 = addAt(walled, 10.5, 6.5, { team: 0, aim: N });
+    arm(walled, s1, LASER_RIFLE.id);
+    s1.drawTimer = 0;
+    hold(walled, s1.id, FIRE_UP, 0.3);
+    expect(behind.bot!.memory.heard).toBeNull();
     // Past its reach, nobody hears it.
     const far = arena();
     const deaf = addAt(far, 26.5, 10.5, { team: 1, isBot: true, name: "bot", aim: 0 });

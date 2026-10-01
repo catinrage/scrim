@@ -99,6 +99,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   noise: { x: 12, y: 5, z: 0.06, reach: 12, by: BOT, source: "noise-maker", sourceId: 41 },
   lamp: { soldierId: BOT, entityId: 70, def: "light-switch", on: false, circuit: "yard", count: 2, x: 15, y: 4, z: 1.25 },
   door: { entityId: 71, def: "wooden-door", soldierId: BOT, what: "open", loud: false, x: 15.5, y: 4.5 },
+  alert: { soldierId: BOT, level: 1, was: 0, x: 12, y: 5, why: "noise", target: -1 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -197,6 +198,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   noise: ["rattle"],
   lamp: ["switch"],
   door: ["door"],
+  // A guard's alert changing: silent until the heist's sound track gives it a voice.
+  alert: [],
 };
 
 describe("sim events → sound cues", () => {

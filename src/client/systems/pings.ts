@@ -25,6 +25,7 @@ import type { Pose } from "../interpolate";
 import { iconOf, WORLD_ICON, type IconId } from "../looks";
 import { pingLookOf } from "../looks/ping-looks";
 import { GLOW_KIND } from "../particles";
+import { matchLayer } from "../match-layer";
 import { PingControl, type PingPick } from "../pinging";
 import { pingSpot } from "../ping-target";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
@@ -48,7 +49,7 @@ export function pingsSystem(): ClientSystem {
   return {
     name: "pings",
     attach(ctx) {
-      const root = typeof document === "undefined" ? null : document.getElementById("ui");
+      const root = matchLayer();
       if (root) {
         marks = new PingMarksView(root);
         wheel = new PingWheelView(root);

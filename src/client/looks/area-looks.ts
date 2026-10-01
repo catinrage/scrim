@@ -20,6 +20,7 @@
  */
 import type { RGB } from "../../core/math";
 import type { ModelId } from "./model-types";
+import { ARCANA_AREA_LOOKS } from "./arcana";
 
 export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark";
 
@@ -258,6 +259,8 @@ export const AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   frost: { style: "frost", frost: FROST },
   // appended (Heist: the way out)
   extraction: { style: "mark", mark: EXIT },
+  // appended (Arcana: client/looks/arcana/, batch by batch)
+  ...ARCANA_AREA_LOOKS,
 };
 
 const NONE: AreaLook = { style: "none" };

@@ -61,6 +61,11 @@ export function publishPunches(p: ShownPunch | null): void {
   live = p;
 }
 
+/** Soldier system only, as its match ends: its table is read no more (another match's since is left alone). */
+export function retractPunches(p: ShownPunch): void {
+  if (live === p) live = null;
+}
+
 /** Soldier `id`'s punch as shown this frame (rad; 0 with no soldier system or no punch). */
 export const livePunch = (id: number): number => live?.of(id) ?? 0;
 

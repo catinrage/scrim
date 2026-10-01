@@ -24,6 +24,7 @@
  * which the sim asks before the step).
  */
 import * as smath from "../core/smath";
+import { gripAt } from "./areas/ground";
 import { BUTTON, holdCommand, idleCommand, pressedNow, type Command } from "./command";
 import { NO_BOXES, type BoxObstacle, type CircleObstacle } from "./collision";
 import type { SimContext, SimRead } from "./context";
@@ -139,7 +140,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   s.aimZ = cmd.aimZ ?? null;
   // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
   stepStance(ctx, s, cmd);
-  const moved = moveSoldier(s, cmd, ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s));
+  // As far as the ground under it grips (sim/areas/ground.ts: an ice pool's fraction; 1 on a dry floor).
+  const moved = moveSoldier(s, cmd, ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
   // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
   soldierThrough(ctx, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
   if (moved.step) {
@@ -178,7 +180,8 @@ function stepHeld(ctx: SimContext, s: Soldier, cmd: Command): void {
     s.vx = 0;
     s.vy = 0;
   } else stepStance(ctx, s, cmd, true);
-  moveSoldier(s, still, ctx.map, bodiesNear(ctx, s), TICK_DT);
+  // Braking as far as the ground grips: stunned on ice, it slides on.
+  moveSoldier(s, still, ctx.map, bodiesNear(ctx, s), TICK_DT, NO_BOXES, gripAt(ctx, s.x, s.y));
   carryItems(ctx, s, null, false);
 }
 

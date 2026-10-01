@@ -7,6 +7,21 @@
  * (sim/view.ts), and what a system asks of the sim it asks by action
  * (`ctx.dispatch`, sim/actions.ts). Register a system with ONE line in
  * systems/index.ts.
+ *
+ * A match ends (the page starts another, or goes back to its menu:
+ * client/session), and a system ends with it — without keeping a list of what
+ * to undo:
+ *
+ * - its subscriptions to the sim's events go with the match's sim (the
+ *   driver lets every listener go: client/driver.ts `close`);
+ * - whatever it mounted under the match's layer (`#ui`) is taken out with the
+ *   layer;
+ * - anything else — a listener on the window or the document, a timer, a
+ *   node on the page outside that layer — it hands back from `attach`: the
+ *   release (or a list of them), or it takes it through `ctx.scope`
+ *   (`listen`, `timeout`), which attaches and remembers in one call
+ *   (core/scope.ts). `dispose()` is still called, for what a system would
+ *   rather undo itself.
  */
 import type { InputSource } from "../core/input";
 import type { Camera, Point } from "./camera";
@@ -20,6 +35,9 @@ import type { SubViews } from "./sub-views";
 import type { SimView } from "../sim/view";
 import type { PingCommand } from "../sim/command";
 import type { Dispatch } from "../sim/actions";
+import type { Releasable, Scope } from "../core/scope";
+import type { AudioCore } from "../audio/engine";
+import type { AirAim } from "./air-aim";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -99,6 +117,25 @@ export interface ClientContext {
    * for a server's word).
    */
   dispatch: Dispatch;
+  /**
+   * What the match lets go of when it ends (appended, the session: core/scope.ts): a system that listens on the
+   * window or sets a timer does it through here (`ctx.scope?.listen(window, "keydown", fn)`), or hands the release
+   * back from `attach`. Absent in tests' bare contexts (nothing ends there).
+   */
+  readonly scope?: Scope;
+  /**
+   * The page's session (appended: client/session): how a match asks for what only the page can do — itself again,
+   * another map or mode in its place, the way back to the main menu. Absent: a game on its own (tests, a headless
+   * game), which has nobody to ask.
+   */
+  readonly host?: MatchHost;
+  /**
+   * The page's audio engine (appended, the session: audio/engine.ts), which outlives the match: the audio system
+   * plays through it and leaves it running. Absent: the audio system makes its own, and closes it as it ends.
+   */
+  readonly audio?: AudioCore;
+  /** The drone overhead the local player's aim has taken this frame (appended: client/air-aim.ts); null or absent: none. */
+  readonly airAim?: AirAim | null;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
@@ -131,15 +168,38 @@ export interface FrameInfo {
   aim: Point;
 }
 
+/** Another match in the place of the one that runs: what of its setup changes (the rest stays). */
+export interface MatchChange {
+  /** The game mode (a MODES id): it brings its own teams, roster and rules. */
+  readonly mode?: string;
+  /** The map (a MAPS id). */
+  readonly map?: string;
+}
+
+/** What a match asks of the page's session (see `ClientContext.host`). */
+export interface MatchHost {
+  /** The page has a main menu to go back to (`leave`). */
+  readonly menu: boolean;
+  /** The match again, from its setup: a new one in its place. */
+  restart(): void;
+  /** Another match in its place: another mode, another map. */
+  change(to: MatchChange): void;
+  /** Back to the main menu (nothing without one). */
+  leave(): void;
+}
+
 export interface ClientSystem {
   readonly name: string;
-  /** Once, when the game starts or the map loads: subscribe to sim events here. */
-  attach?(ctx: ClientContext): void;
+  /**
+   * Once, as the match starts: subscribe to sim events here. What it returns is released when the match ends (see the
+   * header): a function, something with a `dispose`, a list of them — or nothing.
+   */
+  attach?(ctx: ClientContext): Releasable;
   /** Every rendered frame, after the sim ticks. */
   update?(ctx: ClientContext, frame: FrameInfo): void;
   /** Every rendered frame: add entities, lights, shocks, decals; raise post layers. */
   draw?(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void;
-  /** Unsubscribe and free resources. */
+  /** As the match ends, after what `attach` returned: whatever else it holds. */
   dispose?(): void;
 }
 

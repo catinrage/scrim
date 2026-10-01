@@ -27,6 +27,12 @@ export interface TileSource {
   readonly variant: Uint8Array;
 }
 
+/** How a level's textures are made. */
+export interface LevelOptions {
+  /** Build the distance field later, a band of rows at a time (`buildSome`: the page stays responsive while it loads). */
+  readonly deferDistances?: boolean;
+}
+
 export class LevelTextures {
   readonly w: number;
   readonly h: number;
@@ -48,8 +54,8 @@ export class LevelTextures {
    */
   constructor(
     gl: GL,
-    private readonly src: TileSource,
-    options: { readonly deferDistances?: boolean } = {},
+    private src: TileSource,
+    options: LevelOptions = {},
   ) {
     this.w = src.w;
     this.h = src.h;
@@ -110,6 +116,28 @@ export class LevelTextures {
   dispose(gl: GL): void {
     gl.deleteTexture(this.tiles);
     gl.deleteTexture(this.wallDist);
+  }
+
+  /**
+   * Can these textures serve `src` as they are: tiles of the same size that pack to the same texels, with the same
+   * solids (the next match on the same map, when the last one left its tiles as they were)? Then they are `src`'s
+   * from now on — its changes are marked on them — and nothing is built or sent again. False: another map, or this
+   * one changed (a door left open): the caller makes new ones.
+   */
+  adopt(src: TileSource): boolean {
+    if (src.w !== this.w || src.h !== this.h) return false;
+    const was = this.src;
+    for (let i = 0; i < src.solid.length; i++) if (src.solid[i] !== was.solid[i]) return false;
+    const packed = new Uint8Array(this.tileData.length);
+    packTiles(src, packed);
+    for (let i = 0; i < packed.length; i++) if (packed[i] !== this.tileData[i]) return false;
+    this.src = src;
+    return true;
+  }
+
+  /** How much of the distance field is built, 0..1 (1: complete): the loading screen's honest share of a big map. */
+  get built(): number {
+    return this.h > 0 ? Math.min(1, this.distRow / this.h) : 1;
   }
 
   /** Tile heights or materials changed (a door, a destroyed wall): repack everything. */
@@ -174,6 +202,17 @@ export class LevelTextures {
     }
     gl.texSubImage2D(gl.TEXTURE_2D, 0, rect.x0, rect.y0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this.part, 0);
   }
+}
+
+/**
+ * The textures for a match's tiles, given the ones of the match before (`old`: null at the first). Those serve when
+ * the map is the same and its tiles stand as they did (`adopt`: nothing is built or sent again); another map's are
+ * freed and new ones made.
+ */
+export function levelFor(gl: GL, old: LevelTextures | null, tiles: TileSource, options: LevelOptions = {}): LevelTextures {
+  if (old?.adopt(tiles)) return old;
+  old?.dispose(gl);
+  return new LevelTextures(gl, tiles, options);
 }
 
 /** `rect` grown to hold (x0, y0)–(x1, y1) too (null: nothing yet). */
