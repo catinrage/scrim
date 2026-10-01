@@ -11,6 +11,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
+import { assertFinite } from "../../src/sim/finite";
 import { GOLDEN_EVENT_TYPES } from "./format";
 import { logPath, SCRIPTS } from "./index";
 import { record, viewAfter, type Script } from "./recorder";
@@ -50,7 +51,8 @@ describe("the golden master: today's behaviour, byte for byte", () => {
       const file = Bun.file(logPath(script.name));
       if (!(await file.exists())) throw new Error(`No golden log for "${script.name}": record it with bun tests/golden/record.ts ${script.name}`);
       const expected = await file.text();
-      const actual = record(script);
+      // Every number in the state stays finite, tick after tick (docs/plan M3.9: sim/finite.ts).
+      const actual = record(script, (sim) => assertFinite(sim.state));
       if (actual !== expected) throw new Error(await explain(script, expected, actual));
     });
   }
