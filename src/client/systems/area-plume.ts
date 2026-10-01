@@ -102,7 +102,7 @@ export function drawPlume(env: AreaEnv, a: AreaEntity, P: PlumeLook, spread: num
     ctx.lit.emit(puff);
     drawn++;
     // At night, low over the flames, the puff's underside glows with their light.
-    const g = fx && fx.dark > 0.05 && u < GLOW_RISE ? fx.dark * s * (1 - u / GLOW_RISE) * puff.alpha : 0;
+    const g = fx && fx.dark > 0.05 && u < GLOW_RISE ? 0.6 * fx.dark * s * (1 - u / GLOW_RISE) * puff.alpha : 0;
     if (g > 0.01) {
       under.x = puff.x;
       under.y = puff.y;

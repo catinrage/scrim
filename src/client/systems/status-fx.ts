@@ -40,7 +40,7 @@ import { statusLookOf, type BodyLook, type IceBody } from "../looks/status-looks
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { fireFlicker, NIGHT_DIM } from "./area-fire";
+import { fireFlicker, fireSeen } from "./area-fire";
 import { BLOOD } from "./effects-palette";
 import { spawnEmber } from "./fire-embers";
 import { shockArcs, shockLight, shockSparks } from "./status-shock";
@@ -87,7 +87,7 @@ const FIRE_PRIORITY = 3.5;
  */
 /** Burning bodies whose flames are drawn at most a frame. */
 const MAX_BODY_FIRES = 12;
-const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.4, heat: 0.92, soot: 0.3, grain: 4.6 } as const;
+const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.3, heat: 0.8, soot: 0.3, grain: 4.6 } as const;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const kit = [0, 0, 0, 0, 0];
@@ -190,7 +190,7 @@ export function statusFxSystem(): ClientSystem {
     body.ground = ctx.sim.map.groundAt(x, y);
     body.seed = ((s.id * 0.6180339887) % 1 + 1) % 1;
     body.height = H;
-    body.bright = BODY_FIRE.bright * (0.75 + 0.25 * a) * (0.85 + 0.3 * fl) * (1 - NIGHT_DIM * dark);
+    body.bright = BODY_FIRE.bright * (0.75 + 0.25 * a) * (0.85 + 0.3 * fl) * fireSeen(dark);
     body.heat = BODY_FIRE.heat;
     body.soot = BODY_FIRE.soot;
     body.leanX = lx;
@@ -201,7 +201,7 @@ export function statusFxSystem(): ClientSystem {
     body.m2 = -Math.sin(s.aim);
     body.top = top + H + 0.35;
     body.bottom = 0.25;
-    body.reach = 0.5;
+    body.reach = 0.5 + 0.1 * body.top;
     body.steps = 14;
     body.walls = solidsNear(ctx.sim.map, x, y, 0.6 + Math.hypot(lx, ly) * body.top, body.ground);
     if (!fires.draw(out.entities, cam, body)) return;
