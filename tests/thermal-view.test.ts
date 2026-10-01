@@ -20,6 +20,7 @@ import type { InputSource } from "../src/core/input";
 import type { FrameView, HeatStamp } from "../src/render/frame";
 import { wornIn } from "../src/sim/items/toggle";
 import { Sim } from "../src/sim/sim";
+import type { SimAction } from "../src/sim/actions";
 import { EYE_HEIGHT } from "../src/sim/types";
 import { addAt, RANGE } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
@@ -92,6 +93,7 @@ function scene(): { ctx: ClientContext & { sim: Sim; visibility: Visibility }; e
     setControlsEnabled: () => {},
     applySettings: () => {},
     restart: () => sim.reset(),
+    dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
   };
   return { ctx, enemy: enemy.id };
 }

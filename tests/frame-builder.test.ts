@@ -14,6 +14,7 @@ import { TEST_YARD } from "../src/maps/test-yard";
 import { MAX_LIGHTS, MAX_SMOKES } from "../src/render/frame-uniforms";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
+import type { SimAction } from "../src/sim/actions";
 import { addCloud, dummies } from "./world-fixtures";
 
 const idleInput: InputSource = {
@@ -52,6 +53,7 @@ function context(): ClientContext & { sim: Sim } {
     setControlsEnabled: () => {},
     applySettings: () => {},
     restart: () => sim.reset(),
+    dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
   };
 }
 

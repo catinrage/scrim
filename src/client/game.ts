@@ -11,6 +11,7 @@ import { ContextLostError } from "../render/gl-errors";
 import { LevelTextures } from "../render/level-textures";
 import { ProgramFailedError } from "../render/program-builds";
 import type { Renderer } from "../render/renderer";
+import type { ActionResult, SimAction } from "../sim/actions";
 import { idleCommand, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
 import { parseMap } from "../sim/map-parser";
@@ -337,6 +338,11 @@ export class Game implements ClientContext {
     const me = this.sim.soldier(this.homeId);
     const kit = me ? pickedSkin(s, teamLook(this.sim.state, me.team)) : 0;
     if (me && me.skin !== kit) this.sim.setSkin(me.id, kit);
+  }
+
+  /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
+  dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined {
+    return this.sim.dispatch(action);
   }
 
   /** Debug: pin camera fields, or null to see the following camera again. */

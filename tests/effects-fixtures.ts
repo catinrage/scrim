@@ -23,6 +23,7 @@ import type { Command } from "../src/sim/command";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
+import type { SimAction } from "../src/sim/actions";
 import type { SimEventMap } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
 
@@ -110,6 +111,7 @@ export function harness(opts: HarnessOptions = {}): Harness {
     setControlsEnabled: () => {},
     applySettings: () => {},
     restart: () => sim.reset(),
+    dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
   };
   const fx = effectsSystem();
   fx.attach?.(ctx);
