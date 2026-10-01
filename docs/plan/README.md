@@ -82,7 +82,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | The desktop app renamed to Scrim: `Scrim.exe`, `%USERPROFILE%\Scrim\`, the profile and settings carried over, `SCRIM_BOOT_APP_DIR` to boot-check a build that is not installed. The owner installs it. | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ☑ |
 | | The desktop app presented at 30 fps with laggy overlays (the owner, 2026-10-01). Cause: software compositing behind the GPU sandbox (D24). Fixed: 165 fps in a match, with the panel open and under the pause menu; `desktop:check` now measures it. The owner rebuilds and installs | `track/desktop-fps` | [tracks](milestones/tracks.md) | ☑ |
 | | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
-| | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
+| | The shell, first step: the UI kit and the main menu over a live backdrop. Done, on `main` behind `?menu=1`; waiting for the owner's yes on the look | `track/shell-menu` | [Shell](milestones/shell.md) | ☑ |
 | | Deterministic sim maths (`smath`): done. Every golden script reproduces byte for byte under V8; the cost in Bun is 0–5 % | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Heist, first piece: doors, switchable lamps and a fuse box, the noise payload and its throwable (`?map=test-annex`) | `track/heist-world` | [M14](milestones/m14-heist.md) | ☑ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
