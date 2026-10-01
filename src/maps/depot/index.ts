@@ -21,6 +21,7 @@ import { guards } from "./routes";
 import { cover, perimeter, plants, surfaces, surroundings } from "./yard";
 
 export { BLOCKS, CIRCUITS, DEPOT_SIZE, DEPOT_SPOTS, DOORS, doorSpot, FENCE, GATE, ROOMS } from "./layout";
+export type { Circuit, DoorName, DoorPlan } from "./layout";
 export { POSTS, ROUTES } from "./routes";
 
 /** How far the radar reaches on the Depot (m): the yard from the gate to the office's front. */
