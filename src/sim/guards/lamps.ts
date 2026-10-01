@@ -164,7 +164,7 @@ export function lampFound(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardD
   }
   if (lamp < 0) return null;
   const l = lamps[lamp]!;
-  return { x: l.x, y: l.y, why: ALERT_WHY.Dark, thing };
+  return { x: l.x, y: l.y, why: ALERT_WHY.Dark, thing, quiet: false };
 }
 
 /** Guard with mind `g` found no way to switch `e`: it leaves it to the others while it stays off. */

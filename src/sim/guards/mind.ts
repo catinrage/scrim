@@ -1,12 +1,16 @@
 /**
- * A guard's mind as it begins, and the three ways its alert changes (docs/plan M14: "suspicion … he walks over,
- * sweeps his light, then goes back"; "a clear sight raises the alarm"):
+ * A guard's mind as it begins, and the ways its alert changes (docs/plan M14: "suspicion … he walks over, sweeps his
+ * light, then goes back"; "a clear sight raises the alarm"):
  *
  * - **Suspicious** (`suspect`): something it perceived — a glimpse, a noise, a lamp gone dark, a door found open —
  *   becomes the place it looks into. It reports it (sim/heist/alarm.ts `reportSuspicion`: the mode keeps the last
  *   few, the HUD and the other guards may read them) and says so (`alert`). A guard that is hunting takes a noise as
- *   a new lead instead, and never steps down for it.
- * - **Calm again** (`calm`): it found nothing, or what it saw to is done: back to its route.
+ *   a new lead instead, and never steps down for it; one that keeps its route through an alarm goes and looks, and
+ *   stays alarmed.
+ * - **An errand** (`errand`): a thing to see to that is nothing to wonder at (a door it left open itself): it goes,
+ *   as calm as it was.
+ * - **Calm again** (`calm`): it found nothing, or what it saw to is done: back to its route — alarmed still while an
+ *   alarm is on.
  * - **Alarmed**: the brain's own (sim/guards/brain.ts).
  *
  * The mind is plain data in the brain (`BotBrain.guard`); what a guard does about it is sim/guards/brain.ts.
@@ -77,6 +81,7 @@ export function createGuardMind(ctx: SimContext, s: Soldier): GuardMind {
     dark: [],
     darkAt: -1,
     left: [],
+    ajar: [],
     doorTime: 0,
     heardAt: -1,
   };
@@ -107,7 +112,8 @@ export function suspect(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef
     lead(g, x, y, now);
     return;
   }
-  const fresh = g.task !== TASK.Look;
+  // (On an errand it was calm: this is the first it wonders at.)
+  const fresh = g.task !== TASK.Look || g.why === "";
   const anew = fresh || why !== g.why || smath.hypot(x - g.x, y - g.y) > MIND.relook;
   g.task = TASK.Look;
   g.x = x;
@@ -121,7 +127,23 @@ export function suspect(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef
     g.reported = now;
     reportSuspicion(ctx, s.id, x, y, why);
   }
-  setAlert(ctx, s, ALERT.Suspicious, x, y, why, target);
+  // (Keeping its route through an alarm, it stays alarmed while it looks.)
+  if (s.alert !== ALERT.Alarmed) setAlert(ctx, s, ALERT.Suspicious, x, y, why, target);
+}
+
+/**
+ * Guard `s`, calm, has `thing` at (x, y) to see to that is nothing to wonder at (a door it left open itself): it
+ * goes there and sees to it — no suspicion reported, its alert as it was.
+ */
+export function errand(ctx: SimContext, g: GuardMind, x: number, y: number, thing: number): void {
+  g.task = TASK.Look;
+  g.x = x;
+  g.y = y;
+  g.why = "";
+  g.since = ctx.state.time;
+  g.thing = thing;
+  g.pause = 0;
+  g.linger = 0;
 }
 
 /** A new place to hunt from, known since `at`: it runs there and searches afresh. */
@@ -135,7 +157,10 @@ export function lead(g: GuardMind, x: number, y: number, at: number): void {
   g.linger = 0;
 }
 
-/** Guard `s` is calm again: it goes back to its post or its route (its path is planned afresh). */
+/**
+ * Guard `s` has done with what it was looking into: back to its post or its route (its path is planned afresh), calm
+ * again — or, while an alarm it has made up its mind about is on, alarmed as before.
+ */
 export function calm(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): void {
   g.task = TASK.Patrol;
   g.thing = -1;
@@ -143,5 +168,5 @@ export function calm(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): vo
   g.linger = 0;
   g.waiting = false;
   setGoal(b, -1, -1);
-  setAlert(ctx, s, ALERT.Calm, s.x, s.y, ALERT_WHY.Clear);
+  if (g.alarmNo === 0) setAlert(ctx, s, ALERT.Calm, s.x, s.y, ALERT_WHY.Clear);
 }

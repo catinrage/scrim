@@ -148,6 +148,8 @@ export interface GuardMind {
   darkAt: number;
   /** The switches it found no way to (entity ids, ascending; while they stay off): it leaves them to the others. */
   left: number[];
+  /** The doors it left open in a hurry (entity ids, ascending): calm again, it goes back and shuts them. */
+  ajar: number[];
   /** Seconds it has spent on the door it means to shut behind it (it gives up after a while). */
   doorTime: number;
   /** When the last sound it has answered was heard (sim time, s): one sound is answered once. */

@@ -14,8 +14,8 @@
  *    round;
  * 3. **listens**: a sound its ears took in (the hearing service, through sim/bot-senses.ts into its memory) is a
  *    place to go and look at — never a target; hunting, a new place to hunt from;
- * 4. **looks the house over** (sim/guards/house.ts, lamps.ts), calm: a door it believes shut found open, a lamp of
- *    its beat gone dark that is its to put back. While one is dark it is warier;
+ * 4. **looks the house over** (sim/guards/house.ts, lamps.ts), calm: a door it believes shut found open, one it left
+ *    open in a hurry, a lamp of its beat gone dark that is its to put back. While one is dark it is warier;
  * 5. **does its task** (sim/guards/tasks.ts, arrest.ts): patrol, look, hunt, or the arrest of a thief it clearly sees
  *    this tick — the only thing its taser and its cuffs are ever for.
  *
@@ -41,12 +41,12 @@ import { alarmOn, heistOf } from "../heist/state";
 import { HEIST_PHASE } from "../heist/types";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { ALERT, ALERT_WHY, setAlert } from "./alert";
+import { ALERT, ALERT_WHY, setAlert, type AlertWhy } from "./alert";
 import { arrest, inHand, kitOf } from "./arrest";
 import { watch } from "./eyes";
 import { doorBehind, inspect } from "./house";
 import { darkened } from "./lamps";
-import { calm, createGuardMind, guardDef, lead, suspect } from "./mind";
+import { calm, createGuardMind, errand, guardDef, lead, suspect } from "./mind";
 import { answers, NO_SPOT } from "./search";
 import { giveUp, hunt, look, patrol, type Step } from "./tasks";
 import { TASK, type GuardDef, type GuardMind } from "./types";
@@ -119,7 +119,7 @@ function begin(b: BotBrain, g: GuardMind, on: Alarm): void {
   setGoal(b, -1, -1);
 }
 
-/** The alarm has run out: calm again, and wary from now on — its route the other way round. */
+/** The alarm has run out: calm again (suspicious still, of what it is looking into), and wary from now on — its route the other way round. */
 function standDown(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): void {
   g.alarmNo = 0;
   g.responds = false;
@@ -127,7 +127,9 @@ function standDown(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): void
   g.aimed = 0;
   g.spot = NO_SPOT;
   if (g.task === TASK.Hunt || g.task === TASK.Arrest) calm(ctx, s, b, g);
-  else if (s.alert === ALERT.Alarmed) setAlert(ctx, s, ALERT.Calm, s.x, s.y, ALERT_WHY.Clear);
+  else if (s.alert !== ALERT.Alarmed) return;
+  else if (g.task === TASK.Look && g.why !== "") setAlert(ctx, s, ALERT.Suspicious, g.x, g.y, g.why as AlertWhy);
+  else setAlert(ctx, s, ALERT.Calm, s.x, s.y, ALERT_WHY.Clear);
 }
 
 /**
@@ -212,7 +214,8 @@ export function guardThink(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   listen(ctx, s, b, g, def);
   // (What it finds, it finds calm: nothing while it looks into something else, or hunts.)
   const found = inspect(ctx, s, b, g, def);
-  if (found) suspect(ctx, s, g, def, found.x, found.y, found.why, -1, found.thing);
+  if (found?.quiet) errand(ctx, g, found.x, found.y, found.thing);
+  else if (found) suspect(ctx, s, g, def, found.x, found.y, found.why, -1, found.thing);
   return command(ctx, s, b, g, def, stepOf(ctx, s, b, g, def, clear ? seen : null));
 }
 
@@ -225,7 +228,11 @@ function noticing(ctx: SimContext, g: GuardMind, def: GuardDef, alarmed: boolean
 /** This tick's step, by its task. */
 function stepOf(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, seen: Readonly<Soldier> | null): Step {
   if (g.task === TASK.Arrest && seen) return arrest(ctx, s, b, g, def, seen);
-  if (g.task === TASK.Arrest || g.task === TASK.Hunt) return hunt(ctx, s, b, g, def);
+  if (g.task === TASK.Arrest || g.task === TASK.Hunt) {
+    // (The thief out of its sight: the moment it had in its taser's reach is gone.)
+    g.aimed = 0;
+    return hunt(ctx, s, b, g, def);
+  }
   if (g.task === TASK.Look) return look(ctx, s, b, g, def) ?? giveUp(ctx, s, b, g);
   return patrol(ctx, s, b, g);
 }

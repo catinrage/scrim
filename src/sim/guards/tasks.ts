@@ -152,8 +152,10 @@ export function look(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def
     if (thing && off > GUARD.exact) return { mx: (at.x - s.x) / off, my: (at.y - s.y) / off, aim: toward(s, thing.x, thing.y), aimDist: GUARD.ahead, buttons: 0, run: false };
     const buttons = tend(ctx, s, g, thing);
     if (buttons >= 0 && thing) return stand(toward(s, thing.x, thing.y), buttons);
-    // Seen to: a look round, and back.
+    // Seen to: a look round where it stands, and back.
     g.thing = -1;
+    g.x = s.x;
+    g.y = s.y;
     g.linger = Math.max(g.linger, def.look - GUARD.after);
   }
   g.linger += TICK_DT;

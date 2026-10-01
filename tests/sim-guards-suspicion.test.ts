@@ -171,9 +171,10 @@ describe("a lamp gone dark", () => {
     const fixed = play(sim, 30, () => lampLit(sim.state, yard[0]!));
     expect(of(fixed, "lamp")).toMatchObject([{ soldierId: g.id, entityId: yardSwitch.id, on: true, circuit: "yard", count: 1 }]);
     expect(switchOn(sim, yardSwitch)).toBe(true);
-    // A look round, calm again, and back to its stop.
+    // A look round where it stands — by the switch, not back under the lamp —, calm again, and back to its stop.
     const after = play(sim, 30, () => g.alert === ALERT.Calm);
     expect(of(after, "alert")).toMatchObject([{ soldierId: g.id, level: 0, why: "clear" }]);
+    expect(dist(g, yardSwitch)).toBeLessThan(1.5);
     play(sim, 14);
     expect(dist(g, DEPOT_SPOTS.beatPost)).toBeLessThan(0.6);
     // No alarm for a lamp; nothing dark on its mind, its torch off again.
@@ -339,6 +340,26 @@ describe("a door found open", () => {
     expect(g.bot!.guard!.shut).toEqual([door.id]);
     expect([st.alarms, g.bot!.guard!.task]).toEqual([0, TASK.Patrol]);
     expect(guardDef(sim.rules, g).giveUp).toBeGreaterThan(8);
+  });
+
+  test("called away on its way to it — a noise —, it has not forgotten the door: back on its post it finds it open again, and shuts it", () => {
+    const { sim, thief, guard, door } = depot();
+    const g = guard({ x: 11.5, y: 12.5 });
+    g.aim = -Math.PI / 2;
+    play(sim, 1);
+    openDoor(sim, thief, door);
+    put(thief, { x: 7.5, y: 4.5 });
+    const first = play(sim, 2, () => g.bot!.guard!.thing === door.id);
+    expect(of(first, "alert").map((e) => [e.level, e.why])).toEqual([[1, "door"]]);
+    // A clatter behind it, a moment later: it turns to that instead.
+    play(sim, 0.3);
+    makeNoise(sim, { x: 11.5, y: 19.5, reach: 10, by: thief.id, source: "test-clatter" });
+    play(sim, 0.2);
+    expect([g.bot!.guard!.why, g.bot!.guard!.thing, isShut(door), g.bot!.guard!.shut]).toEqual(["noise", -1, false, [door.id]]);
+    // Done with the noise and back on its post, it sees the door open — as it never should be — and sees to it.
+    const log = play(sim, 60, () => isShut(door) && g.alert === ALERT.Calm);
+    expect(of(log, "door").filter((e) => e.what === "close").map((e) => e.soldierId)).toEqual([g.id]);
+    expect([isShut(door), g.alert, g.bot!.guard!.shut]).toEqual([true, ALERT.Calm, [door.id]]);
   });
 
   test("a door left open on its way it shuts behind it, whoever opened it", () => {
