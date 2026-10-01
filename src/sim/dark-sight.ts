@@ -28,9 +28,19 @@
  *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye.
  * Explosions are not counted (a moment's light); nor are the mounts' guns.
  *
+ * **Exposure** (`Soldier.exposure`, judged with `lit`: Heist's light gem, and
+ * what a guard notices a thief by — sim/guards/): how visible a body is to an
+ * eye a few metres away, 0..1. It agrees with the rule: 1 for a lit soldier
+ * (and for everyone while the rule is off: by day the dark hides nobody);
+ * for an unlit one, the most of what reaches it — the moonlight (1 − gloom:
+ * nothing on the darkest night), the edge of a lamp's pool (fading from the
+ * bright pool, where it would be lit, out to EXPOSURE.lampEdge of the lamp's
+ * radius), the spill round a flashlight's beam and past its reach, the edge
+ * of a flare's or a fire's light. 0 for the dead.
+ *
  * Cost: nothing unless the night is dark; then, per soldier, a few distance
  * tests and at most one line per light that reaches it. No randomness, and
- * nothing but `lit` written.
+ * nothing but `lit` and `exposure` written.
  */
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
@@ -66,6 +76,17 @@ export const DARK_SIGHT = {
   areaZ: 0.5,
 } as const;
 
+/** Where light fades out round what makes a soldier `lit`: an unlit soldier there is partly exposed. */
+export const EXPOSURE = {
+  /** A lamp's light fades from its bright pool (DARK_SIGHT.lamp of its radius) to nothing at this share of its radius. */
+  lampEdge: 1.1,
+  /** A beam's spill: it fades out over this many radians past its cone, and over this many metres past its reach. */
+  beamSpill: 0.16,
+  beamFade: 3,
+  /** An area's light (a flare, a fire) fades from its radius to nothing at this share of it. */
+  areaEdge: 1.3,
+} as const;
+
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /**
@@ -94,11 +115,34 @@ export function seenInDark(rules: Readonly<SimRules>, viewer: Readonly<Soldier>,
   return dx * dx + dy * dy <= range * range || seesInDark(viewer);
 }
 
-/** Each soldier's `lit` for this tick (false for everyone while the rule is off). Called from team sight, before it looks. */
+/**
+ * Each soldier's `lit` for this tick (false for everyone while the rule is off), and its `exposure` with it (1 for
+ * everyone alive while the rule is off). Called from team sight, before it looks.
+ */
 export function stepLight(ctx: SimContext): void {
   const on = darkSightRange(ctx.state.rules) !== Number.POSITIVE_INFINITY;
   const reach = on ? areaLightReach() : 0;
-  for (const s of ctx.state.soldiers) s.lit = on && s.alive && litNow(ctx, s, reach);
+  const moon = on ? moonlit(ctx.state.rules) : 1;
+  for (const s of ctx.state.soldiers) {
+    s.lit = on && s.alive && litNow(ctx, s, reach);
+    s.exposure = !s.alive ? 0 : !on || s.lit ? 1 : dimExposure(ctx, s, reach, moon);
+  }
+}
+
+/** How much the night itself shows of a body, 0..1: the moon's share (nothing on the darkest night). */
+export const moonlit = (rules: Readonly<Pick<SimRules, "gloom">>): number => 1 - clamp01(rules.gloom ?? 0);
+
+/**
+ * The exposure of a living soldier that is not lit, on a dark night: the most of the moonlight (`moon`) and of the
+ * light fading out round it — a lamp's pool, a beam, an area's light (see the file's comment). `reach`: how far any
+ * area's light goes (areaLightReach).
+ */
+export function dimExposure(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach(), moon = moonlit(ctx.state.rules)): number {
+  let e = moon;
+  if (e < 1) e = Math.max(e, lampEdge(ctx, s, e));
+  if (e < 1) e = Math.max(e, beamSpill(ctx, s, e));
+  if (e < 1 && reach > 0) e = Math.max(e, areaEdge(ctx, s, reach, e));
+  return clamp01(e);
 }
 
 /**
@@ -161,6 +205,61 @@ function inLampLight(ctx: SimContext, s: Readonly<Soldier>): boolean {
     if (clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s))) return true;
   }
   return false;
+}
+
+/** The most a lamp's fading edge shows of `s` (over `least`: what it has already): between its bright pool and EXPOSURE.lampEdge of its radius, a line reaching. */
+function lampEdge(ctx: SimContext, s: Readonly<Soldier>, least: number): number {
+  const lamps = mapLamps(ctx.map);
+  let best = least;
+  for (let i = 0; i < lamps.length; i++) {
+    const l = lamps[i]!;
+    const dx = s.x - l.x;
+    const dy = s.y - l.y;
+    const d2 = dx * dx + dy * dy;
+    const outer = l.radius * EXPOSURE.lampEdge;
+    if (d2 >= outer * outer || !lampLit(ctx.state, i)) continue;
+    if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < DARK_SIGHT.floodCos) continue;
+    const full = l.radius * DARK_SIGHT.lamp;
+    const e = Math.min(1, (outer - Math.sqrt(d2)) / (outer - full));
+    if (e > best && clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s))) best = e;
+  }
+  return best;
+}
+
+/** The most the spill of another's flashlight shows of `s` (over `least`): just outside its cone, or just past its reach, eye to eye. */
+function beamSpill(ctx: SimContext, s: Readonly<Soldier>, least: number): number {
+  const { range, half } = DARK_SIGHT.beam;
+  const far = range + EXPOSURE.beamFade;
+  let best = least;
+  for (const o of ctx.state.soldiers) {
+    if (o === s || !o.alive || !o.flashlight) continue;
+    const dx = s.x - o.x;
+    const dy = s.y - o.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > far * far) continue;
+    const off = d2 > 1e-6 ? Math.abs(angleDiff(o.aim, smath.atan2(dy, dx))) : 0;
+    if (off >= half + EXPOSURE.beamSpill) continue;
+    const e = Math.min(1, (half + EXPOSURE.beamSpill - off) / EXPOSURE.beamSpill, (far - Math.sqrt(d2)) / EXPOSURE.beamFade);
+    if (e > best && eyeLine(ctx, o, s, true)) best = e;
+  }
+  return best;
+}
+
+/** The most the fading edge of an area's light (a flare, a fire) shows of `s` (over `least`), a line from it reaching its eyes. */
+function areaEdge(ctx: SimContext, s: Readonly<Soldier>, reach: number, least: number): number {
+  let best = least;
+  for (const id of ctx.world.near(s.x, s.y, reach * EXPOSURE.areaEdge, LAYER.Area, ids)) {
+    const a = ctx.world.get(id);
+    if (a?.kind !== AREA.id) continue;
+    const light = (AREAS.get((a as AreaEntity).def).light ?? 0) * (a as AreaEntity).strength;
+    if (light <= 0) continue;
+    const outer = light * EXPOSURE.areaEdge;
+    const d = smath.hypot(s.x - a.x, s.y - a.y);
+    if (d >= outer) continue;
+    const e = Math.min(1, (outer - d) / (outer - light));
+    if (e > best && clearLine(ctx.map, a.x, a.y, DARK_SIGHT.areaZ, s.x, s.y, eyeHeight(s))) best = e;
+  }
+  return best;
 }
 
 /** In another living soldier's flashlight beam, eye to eye (dense smoke swallows it). */

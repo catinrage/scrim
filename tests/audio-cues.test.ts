@@ -99,6 +99,9 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   noise: { x: 12, y: 5, z: 0.06, reach: 12, by: BOT, source: "noise-maker", sourceId: 41 },
   lamp: { soldierId: BOT, entityId: 70, def: "light-switch", on: false, circuit: "yard", count: 2, x: 15, y: 4, z: 1.25 },
   door: { entityId: 71, def: "wooden-door", soldierId: BOT, what: "open", loud: false, x: 15.5, y: 4.5 },
+  alert: { soldierId: BOT, level: 1, was: 0, x: 12, y: 5, why: "noise", target: -1 },
+  warp: { soldierId: BOT, how: "teleport", item: "rift-dagger", x: 12, y: 5, x2: 18, y2: 7, sourceId: 80, otherId: -1 },
+  warpFail: { soldierId: BOT, how: "teleport", item: "rift-dagger", reason: "no-room", x: 18, y: 7, z: 0, nx: 0, ny: 0, nz: 0 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -169,7 +172,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   portalFizzle: ["portal"],
   transit: ["portal"],
   mode: [],
-  heist: [],
+  // The alarm raised (the sample's): its sting, in the head (audio/cues-heist.ts; tests/audio-heist.test.ts has the rest).
+  heist: ["sting"],
   backblast: [],
   seat: [],
   supply: ["equip"],
@@ -197,6 +201,11 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   noise: ["rattle"],
   lamp: ["switch"],
   door: ["door"],
+  // A guard who has noticed something: his handset, where he stands (the sting is the local player's to earn: audio/cues-heist.ts).
+  alert: ["radio"],
+  // A jump, as its item sounds: where it left and where it came out; one that could not be, where it would have landed.
+  warp: ["warp", "warp"],
+  warpFail: ["warp"],
 };
 
 describe("sim events → sound cues", () => {

@@ -26,7 +26,7 @@ import type { SimContext } from "./context";
 import { blindness } from "./damage/status";
 import { dispersionAt } from "./items/dispersion";
 import { arcRange } from "./projectiles/arc";
-import { randomRange } from "./random";
+import { botRange } from "./random";
 import { bears } from "./seats/control";
 import { pivotOf } from "./seats/mount";
 import { crewOf, seatedIn } from "./seats/seats";
@@ -190,7 +190,7 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
   if (b.targetId !== target.id) {
     b.targetId = target.id;
     b.mode = "engage";
-    b.reactTimer = randomRange(ctx.state, d.react[0], d.react[1]);
+    b.reactTimer = botRange(ctx.state, d.react[0], d.react[1]);
     b.aimError = d.aimErrorStart;
     b.burstLeft = 0;
     b.burstTimer = 0;
@@ -210,7 +210,7 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
   const heat = ITEMS.get(item.def).heat;
   if (b.burstLeft > 0 && m.sinceShot === 0) {
     b.burstLeft--;
-    if (b.burstLeft === 0) b.burstTimer = randomRange(ctx.state, OPERATOR.pause[0], OPERATOR.pause[1]);
+    if (b.burstLeft === 0) b.burstTimer = botRange(ctx.state, OPERATOR.pause[0], OPERATOR.pause[1]);
   } else if (b.burstLeft === 0) b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   if (heat && item.heat >= OPERATOR.hot) {
     b.burstLeft = 0;
@@ -218,7 +218,7 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
   }
   if (b.burstLeft === 0 && b.burstTimer > 1.2) return aimAt(s, target.x, target.y, BUTTON.Crouch, error);
   const on = Math.abs(angleDiff(m.yaw, bearing(e, def, index, target.x, target.y))) <= smath.atan2(target.radius, Math.max(1, smath.hypot(target.x - s.x, target.y - s.y))) + b.aimError + 0.01;
-  if (ctx.state.rules.botsFire && reacted && on && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = Math.round(randomRange(ctx.state, OPERATOR.burst[0], OPERATOR.burst[1]));
+  if (ctx.state.rules.botsFire && reacted && on && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = Math.round(botRange(ctx.state, OPERATOR.burst[0], OPERATOR.burst[1]));
   const fire = ctx.state.rules.botsFire && reacted && on && b.burstLeft > 0 ? BUTTON.Fire : 0;
   return aimAt(s, target.x, target.y, fire, error);
 }

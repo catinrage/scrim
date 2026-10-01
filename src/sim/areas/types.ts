@@ -24,6 +24,9 @@ export interface CarveKind {
 export interface AreaDrift {
   readonly share: number;
   readonly max: number;
+  // appended (the push areas obey: sim/areas/push.ts)
+  /** The share of a push's speed it takes as its own (a gust blowing a cloud along; all of it when absent, 0: it holds its ground). */
+  readonly push?: number;
 }
 
 /** It hides what lies more than `depth` m into it (sim/los.ts) while its density is at least `blocks`: a sight blocker. */
@@ -90,6 +93,9 @@ export interface AreaSpread {
   readonly creep: number;
   readonly reach: number;
   readonly surfaces: Readonly<Partial<Record<string, number>>>;
+  // appended (the push areas obey: sim/areas/push.ts)
+  /** How readily a push fans it (a gust on a fire: × what the push gives it to grow, lean and burn on; 1 when absent, 0: not at all). */
+  readonly fan?: number;
 }
 
 /**
@@ -142,6 +148,21 @@ export interface AreaDef {
    * it ends ("melted"). (A fire melts it through `smotheredBy`.)
    */
   readonly thaw?: { readonly blast: number };
+  // appended (surfaces: what an area makes of the ground it lies on — sim/areas/ground.ts)
+  /**
+   * The grip its ground gives (0..1; 1 when absent: the floor's own): the share of their acceleration and braking
+   * that soldiers keep on it (sim/soldiers.ts: on ice they cannot stop at once, nor turn on the spot), and of the
+   * floor's friction for what rolls, slides and lands on it (the bounce motion, a weapon on the floor). As thin as it
+   * is: the grip comes back as it fades or melts.
+   */
+  readonly grip?: number;
+  /** How wet it makes the ground it lies on (0..1, × its strength and density): what the rain's wet ground does (`wetAt`) — a fire on it is damped, a current arcs further across it. */
+  readonly wet?: number;
+  /**
+   * What it puts out, the other way round from `smotheredBy`: an area of `area` whose heart it reaches loses strength
+   * at `rate` a second, by the same rule — so a definition can put out one it knows without that one knowing it.
+   */
+  readonly smothers?: readonly AreaSmother[];
 }
 
 /**

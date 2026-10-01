@@ -247,6 +247,31 @@
   z-index: -1;
 }
 
+/*
+ * The way on from a match's end (ui/mode-hud.ts `offer`): the overlay's text buttons in a row under the banner, the
+ * pointer theirs while they are up (the banner itself lets it through).
+ */
+.mode-actions {
+  display: flex;
+  justify-content: center;
+  gap: 2.4rem;
+  margin-top: 1.5rem;
+  pointer-events: auto;
+  text-shadow: var(--legible);
+  animation: rise 0.9s 0.25s var(--ease-out) both;
+}
+
+.mode-actions .text-button {
+  margin-top: 0;
+  color: var(--text-soft);
+}
+
+.mode-actions .text-button:hover,
+.mode-actions .text-button:focus-visible,
+.mode-actions .text-button:focus {
+  color: var(--amber);
+}
+
 .mode-eyebrow {
   margin-bottom: 0.6rem;
 }

@@ -21,6 +21,13 @@
  *   **area** starts one.
  * - **noise** — a sound heard as far as the payload's reach (sim/noise.ts: a
  *   noise maker), put down to whoever set it off.
+ * - **teleport** — whoever threw it jumps to where it went off, room allowing
+ *   (sim/projectiles/teleport.ts: a rift dagger).
+ * - **swap** — whoever it struck changes places with whoever launched it, room
+ *   allowing at both ends (sim/projectiles/swap.ts: a changeling bolt).
+ *
+ * A payload may be unable to go off where it lies (`ready`: a teleport with no
+ * room for its thrower there): what asks first — a detonator — then leaves it be.
  */
 import { startArea } from "../areas/area";
 import type { SimContext } from "../context";
@@ -32,6 +39,8 @@ import { onRoof, pourOff } from "../roofs";
 import { probesStruck } from "../damage/stun";
 import { burstStatus } from "./burst";
 import { makeNoise } from "../noise";
+import { swap } from "./swap";
+import { teleport, teleportReady } from "./teleport";
 import type { AreaPayload, BurstPayload, NoisePayload, PayloadDef, PayloadKind } from "./types";
 
 /**
@@ -96,7 +105,21 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   burst,
   // appended (Heist's world pieces: the noise maker)
   noise,
+  // appended (jumps: a rift dagger, a changeling bolt)
+  teleport,
+  swap,
 };
+
+/** Which payloads may be unable to go off where they are, and how each tells (saying why not, as its own event). */
+const READY: { readonly [K in PayloadKind]?: (ctx: SimContext, at: PayloadSource, payload: Extract<PayloadDef, { kind: K }>) => boolean } = {
+  teleport: teleportReady,
+};
+
+/** Could `payload` go off at `at` now? True for every kind that always can. */
+export function ready(ctx: SimContext, at: PayloadSource, payload: PayloadDef): boolean {
+  const check = READY[payload.kind] as ((ctx: SimContext, at: PayloadSource, payload: PayloadDef) => boolean) | undefined;
+  return check ? check(ctx, at, payload) : true;
+}
 
 /** Set `payload` off at `at`. */
 export function setOff(ctx: SimContext, at: PayloadSource, payload: PayloadDef): void {

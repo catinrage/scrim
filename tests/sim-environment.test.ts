@@ -8,8 +8,8 @@
 import { describe, expect, test } from "bun:test";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { cleanAction, type SimAction } from "../src/sim/actions";
-import { darknessAt, DAY_KEYS, DEFAULT_HOUR, flashlightsAt, gloomAt, moonShareAt } from "../src/sim/daylight";
-import { ENV_RULES } from "../src/sim/environment";
+import { darknessAt, DAY_KEYS, DEFAULT_HOUR, flashlightsAt, gloomAt, hoursBetween, moonShareAt } from "../src/sim/daylight";
+import { ENV_RULES, HOUR_SNAP } from "../src/sim/environment";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES } from "../src/sim/state";
@@ -106,6 +106,88 @@ describe("the hour and the moon", () => {
     expect(sim.state.env!.mix).toEqual({ ...emptyMix(), windX: 4, windY: 0 });
     expect(sim.rules.dark).toBe(1);
     expect(sim.rules.windX).toBe(4);
+  });
+});
+
+describe("the hour turns in the sim, a tick at a time", () => {
+  test("setTimeOfDay with an ease heads for the hour the short way round the clock, and is there in a few seconds", () => {
+    const sim = new Sim(MAP, { seed: 3, env: { hour: 21 } });
+    expect(sim.state.env).toMatchObject({ hour: 21, hourTarget: 21, hourEase: 0 });
+    expect(sim.dispatch({ type: "setTimeOfDay", hour: 2, ease: 2 })).toBe(true);
+    // Nothing jumps: the sky starts to turn with the next tick.
+    expect(sim.state.env).toMatchObject({ hour: 21, hourTarget: 2, hourEase: 2 });
+    run(sim, 1);
+    // On past midnight (21 → 2 is five hours forward), not back through the afternoon; a share of what is left a tick.
+    expect(sim.state.env!.hour).toBeCloseTo(21 + 5 * 2 * TICK_DT, 12);
+    let last = sim.state.env!.hour;
+    let wrapped = 0;
+    for (let i = 0; i < 64 * 6 && sim.state.env!.hourEase > 0; i++) {
+      run(sim, 1);
+      const h = sim.state.env!.hour;
+      // Forward all the way, slowing; over midnight once.
+      const step = hoursBetween(last, h);
+      expect(step).toBeGreaterThan(0);
+      if (h < last) wrapped++;
+      last = h;
+    }
+    expect(wrapped).toBe(1);
+    expect(sim.state.env).toMatchObject({ hour: 2, hourTarget: 2, hourEase: 0 });
+    expect(sim.state.tick).toBeLessThan(64 * 5);
+    // At rest it stays there, and the dark rules are the hour's.
+    const hash = sim.stateHash();
+    run(sim, 3);
+    expect(sim.state.env!.hour).toBe(2);
+    expect(sim.rules).toMatchObject({ dark: darknessAt(2), botFlashlights: true });
+    expect(sim.stateHash()).not.toBe(hash);
+    expect(HOUR_SNAP).toBeLessThan(0.01);
+  });
+
+  test("the rules follow the hour as it turns; back the other way round when that is shorter", () => {
+    const sim = new Sim(MAP, { seed: 3, env: { hour: 1 } });
+    expect(sim.rules.dark).toBe(1);
+    sim.dispatch({ type: "setTimeOfDay", hour: 19, ease: 4 });
+    run(sim, 8);
+    // 1 → 19 is six hours back: through midnight, not eighteen hours forward through noon.
+    expect(sim.state.env!.hour).toBeGreaterThan(19);
+    expect(sim.state.env!.hour).toBeLessThan(24);
+    expect(sim.rules.dark).toBe(darknessAt(sim.state.env!.hour));
+    run(sim, 64 * 4);
+    expect(sim.state.env!.hour).toBe(19);
+  });
+
+  test("an hour set without an ease is the hour at once, and ends a turn under way; so does a reset keep where it had got to", () => {
+    const sim = new Sim(MAP, { seed: 3, env: { hour: 6 } });
+    sim.dispatch({ type: "setTimeOfDay", hour: 12, ease: 1 });
+    run(sim, 10);
+    expect(sim.state.env!.hour).toBeGreaterThan(6);
+    expect(sim.state.env!.hour).toBeLessThan(12);
+    sim.dispatch({ type: "setTimeOfDay", hour: 15 });
+    expect(sim.state.env).toMatchObject({ hour: 15, hourTarget: 15, hourEase: 0 });
+    run(sim, 10);
+    expect(sim.state.env!.hour).toBe(15);
+    // A turn under way goes on through a reset (the environment stays as it is).
+    sim.dispatch({ type: "setTimeOfDay", hour: 18, ease: 1 });
+    run(sim, 5);
+    const at = sim.state.env!.hour;
+    sim.reset();
+    expect(sim.state.env).toMatchObject({ hour: at, hourTarget: 18, hourEase: 1 });
+  });
+
+  test("the same turn whatever the frames: an action in the session's log replays to the same hash", () => {
+    const play = (): Sim => {
+      const sim = new Sim(MAP, { seed: 9, env: { hour: 21 } });
+      sim.addSoldier({ name: "A", team: 0 });
+      run(sim, 5);
+      sim.dispatch({ type: "setTimeOfDay", hour: 9.5, ease: 2 });
+      run(sim, 400);
+      return sim;
+    };
+    const a = play();
+    const b = play();
+    expect(a.stateHash()).toBe(b.stateHash());
+    expect(a.actionLog.filter((l) => l.action.type === "setTimeOfDay")).toHaveLength(1);
+    // The sim's maths here is plain arithmetic: nothing an engine could round differently.
+    expect(a.state.env!.hour).toBe(9.5);
   });
 });
 
@@ -222,6 +304,10 @@ describe("the environment's actions are checked", () => {
   test("an hour or a mix that is no number is refused; a mix is held to its ranges", () => {
     expect(cleanAction({ type: "setTimeOfDay", hour: Number.NaN })).toBeNull();
     expect(cleanAction({ type: "setTimeOfDay", hour: 3, moonlight: Number.POSITIVE_INFINITY })).toBeNull();
+    // An ease is a rate: a positive number, or not there.
+    for (const ease of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) expect(cleanAction({ type: "setTimeOfDay", hour: 3, ease })).toBeNull();
+    expect(cleanAction({ type: "setTimeOfDay", hour: 3, ease: 2 })).toEqual({ type: "setTimeOfDay", hour: 3, ease: 2 });
+    expect(cleanAction({ type: "setTimeOfDay", hour: 3 })).toEqual({ type: "setTimeOfDay", hour: 3 });
     expect(cleanAction({ type: "setWeatherTarget", target: { ...STORM, rain: Number.NaN } })).toBeNull();
     expect(cleanAction({ type: "setWeatherTarget", target: {} as WeatherMix })).toBeNull();
     expect(cleanAction({ type: "settleWeather", ground: { wet: Number.NaN } })).toBeNull();

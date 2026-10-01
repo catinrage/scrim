@@ -1,0 +1,346 @@
+/**
+ * The page's session (client/session/session.ts; shell.md SH.3): matches
+ * start, end and change inside the page, on one renderer, one input and one
+ * audio engine. Checked here over real games on the fake renderer: the page
+ * that opens its match by its address is as it was; the menu's loop — the
+ * backdrop, Start, pause, the way back —; restart and another mode or map;
+ * who has the input; nothing of a match that ended is drawn or stepped again.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { createDebugApi } from "../src/client/debug";
+import type { Game } from "../src/client/game";
+import { MENU_STAGE } from "../src/client/looks/backdrops";
+import { MATCH_FADE_IN } from "../src/client/session/session";
+import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan } from "../src/client/session/spec";
+import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { optionsFromQuery } from "../src/client/url-options";
+import { DEFAULT_MAP_ID, mapById } from "../src/maps";
+import { applyDamage } from "../src/sim/damage/damage";
+import { blow } from "./damage-fixtures";
+import { headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
+
+const YARD: MatchPlan = { map: mapById("dust-yard"), mode: "tdm", spawnProtection: 0 };
+let raf: ManualRaf | null = null;
+
+afterEach(() => {
+  raf?.restore();
+  raf = null;
+});
+
+/** Run frames of the live loop until the session is on `screen` (a level's distance field is built a few ms a frame). */
+function until(h: { session: { screen: string } }, screen: string, max = 400): void {
+  for (let i = 0; i < max && h.session.screen !== screen; i++) raf!.frames(1);
+  expect(h.session.screen).toBe(screen);
+}
+
+/** Step the game that runs `seconds` at 30 frames a second (a manual page's clock is the test's). */
+function step(game: Game, seconds: number): void {
+  for (let i = 0; i < Math.round(seconds * 30); i++) game.advance(1 / 30);
+}
+
+describe("a page that opens its match by its address", () => {
+  test("boots straight into it, exactly the game its options make: no menu, no curtain, the input handed over as it shows", () => {
+    const h = headlessSession({ first: optionsFromQuery(new URLSearchParams("map=dust-yard&bots=2v3&mode=tdm&difficulty=hard")) });
+    expect([h.session.screen, h.session.menu, h.session.started, h.input.enabled]).toEqual(["boot", false, false, false]);
+    h.session.boot();
+    const game = h.session.game;
+    expect(h.session.screen).toBe("playing");
+    expect([h.ready, h.games.length, h.curtain.labels.length, h.curtain.opens]).toEqual([[true], 1, 0, 0]);
+    expect([game.backdrop, game.sim.state.mode.id, game.sim.map.data.def.id, game.settings.botDifficulty]).toEqual([false, "tdm", "dust-yard", "hard"]);
+    expect(game.sim.state.soldiers.filter((s) => s.isBot).map((s) => s.team).sort()).toEqual([0, 0, 1, 1, 1]);
+    expect(game.sim.soldier(game.localId)?.name).toBe("Player");
+    expect([h.input.enabled, game.controlsLive, game.host, game.audio]).toEqual([true, true, h.session, h.audio]);
+    // The first match shows as the loading screen goes: no fade of its own.
+    expect(game.fade.active).toBe(false);
+    // Booting again does nothing.
+    h.session.boot();
+    expect(h.games).toHaveLength(1);
+    // And the way back to a menu it does not have is refused.
+    h.session.leave();
+    expect([h.session.screen, h.session.game]).toEqual(["playing", game]);
+  });
+
+  test("with no options it is the sandbox on its own map, as ever", () => {
+    const h = headlessSession({ first: optionsFromQuery(new URLSearchParams("")) });
+    h.session.boot();
+    const game = h.session.game;
+    expect([game.sim.state.mode.id, game.sim.map.data.def.id]).toEqual(["sandbox", DEFAULT_MAP_ID]);
+    expect(game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
+  });
+
+  test("the debug API follows the match that runs; ready is false while another is being made", () => {
+    const h = headlessSession({ first: YARD });
+    h.session.boot();
+    const api = createDebugApi(() => h.session.game, undefined, h.session);
+    const first = api.game;
+    expect([api.ready, api.screen]).toEqual([true, "playing"]);
+    api.debugStep(0.5);
+    expect(first.sim.state.tick).toBeGreaterThan(20);
+    // Another match, its making held under the curtain.
+    h.curtain.hold = true;
+    h.session.restart();
+    expect([api.screen, api.ready, api.game]).toEqual(["loading", false, first]);
+    h.curtain.finish();
+    expect([api.screen, api.ready]).toEqual(["playing", true]);
+    expect(api.game).not.toBe(first);
+    expect(api.game.sim.state.tick).toBe(0);
+    api.debugStep(0.25);
+    expect(api.soldier()?.alive).toBe(true);
+    expect([api.game.sim.state.tick > 10, first.sim.state.tick]).toEqual([true, first.sim.state.tick]);
+    // A game on its own is always "playing".
+    expect(createDebugApi(first).screen).toBe("playing");
+  });
+});
+
+describe("the menu's loop", () => {
+  test("boot → menu over its backdrop → Start → the match → pause → Main menu → the backdrop again", () => {
+    const h = headlessSession({ menu: true });
+    const menu = h.menu!;
+    h.session.boot();
+    const backdrop = h.session.game;
+    expect([h.session.screen, backdrop.backdrop, backdrop.localId, backdrop.sim.map.data.def.id]).toEqual(["menu", true, -1, MENU_STAGE.map]);
+    expect([menu.opened, menu.entered, h.input.enabled, backdrop.controlsLive]).toEqual([[backdrop], 1, true, false]);
+    step(backdrop, 0.5);
+
+    // Start: the menu leaves, the curtain comes down saying where to; the backdrop runs on under it until it is down.
+    h.curtain.hold = true;
+    menu.start(YARD);
+    expect([h.session.screen, menu.left, h.input.enabled, h.session.game]).toEqual(["loading", 1, false, backdrop]);
+    expect(h.curtain.labels).toEqual([{ title: "Dust Yard", note: "Team Deathmatch" }]);
+    expect(backdrop.disposed).toBe(false);
+    h.curtain.finish();
+    const match = h.session.game;
+    expect([backdrop.disposed, match.backdrop, match.sim.state.mode.id, h.session.screen]).toEqual([true, false, "tdm", "playing"]);
+    expect([h.curtain.opens, h.input.enabled, match.controlsLive, match.host]).toEqual([1, true, true, h.session]);
+    expect(h.ready).toEqual([true, false]);
+    step(match, 1);
+
+    // The pause menu is the match's own; the machine follows it.
+    match.setPaused(true);
+    step(match, 0.1);
+    expect(h.session.screen).toBe("paused");
+    match.setPaused(false);
+    step(match, 0.1);
+    expect(h.session.screen).toBe("playing");
+    match.setPaused(true);
+    step(match, 0.1);
+
+    // Main menu: the match ends behind the curtain, and the menu opens again on a new backdrop.
+    h.curtain.hold = false;
+    h.session.leave();
+    const again = h.session.game;
+    expect([match.disposed, again.backdrop, again !== backdrop, h.session.screen]).toEqual([true, true, true, "menu"]);
+    expect([menu.opened.length, menu.entered, h.curtain.labels.at(-1)]).toEqual([2, 2, { title: "Main menu", note: "Scrim" }]);
+    expect(h.games).toEqual([backdrop, match, again]);
+    // The old worlds are never stepped or drawn again, whoever still holds them.
+    const [tick, frames] = [match.sim.state.tick, h.renderer.frames.length];
+    step(match, 0.5);
+    step(backdrop, 0.5);
+    expect([match.sim.state.tick, h.renderer.frames.length]).toEqual([tick, frames]);
+    step(again, 0.2);
+    expect(h.renderer.frames.length).toBeGreaterThan(frames);
+    expect(h.fatal).toEqual([]);
+  });
+
+  test("a match that ends says so: results, the pause menu over them, the next beginning by itself, the way back from the results", () => {
+    const h = headlessSession({ menu: true });
+    h.session.boot();
+    h.menu!.start({ ...YARD, modeOptions: { scoreLimit: 1, intermission: 1 }, bots: [0, 1], settings: { botsAi: false } });
+    const match = h.session.game;
+    const score = (): void => {
+      const enemy = match.sim.state.soldiers.find((s) => s.team === 1 && s.alive)!;
+      applyDamage(match.sim, enemy.id, blow({ damage: 500, attackerId: match.localId }));
+    };
+    step(match, 0.2);
+    expect([h.session.screen, match.matchOver]).toEqual(["playing", false]);
+    // The player's side scores the one point it takes.
+    score();
+    step(match, 0.2);
+    expect([match.matchOver, h.session.screen, h.input.enabled]).toEqual([true, "results", true]);
+    // Esc over the results: the pause menu; back from it, the results again.
+    match.setPaused(true);
+    step(match, 0.1);
+    expect(h.session.screen).toBe("paused");
+    match.setPaused(false);
+    step(match, 0.1);
+    expect(h.session.screen).toBe("results");
+    // The intermission over, the mode begins the next match by itself: play goes on.
+    step(match, 1.2);
+    expect([match.matchOver, h.session.screen, h.session.game]).toEqual([false, "playing", match]);
+    // Over again; from the results, back to the menu.
+    score();
+    step(match, 0.2);
+    expect(h.session.screen).toBe("results");
+    h.session.leave();
+    expect([h.session.screen, match.disposed, h.session.game.backdrop]).toEqual(["menu", true, true]);
+  });
+});
+
+describe("the match again, and another in its place", () => {
+  test("Restart is a new match of the same plan, with the roster and the settings as they stand", () => {
+    const h = headlessSession({ first: { ...YARD, bots: [1, 1], settings: { botsAi: false } } });
+    h.session.boot();
+    const first = h.session.game;
+    // What the player changed since: a rule, the hour, a bot more on the other side.
+    Object.assign(first.settings, { godMode: true, timeOfDay: 3 });
+    first.applySettings();
+    first.dispatch({ type: "addSoldier", init: { name: "Extra", team: 1, isBot: true } });
+    step(first, 1);
+    expect(first.sim.state.tick).toBeGreaterThan(50);
+    h.session.restart();
+    const next = h.session.game;
+    expect([next !== first, first.disposed, h.session.screen]).toEqual([true, true, "playing"]);
+    expect([next.sim.state.tick, next.sim.state.mode.id, next.sim.map.data.def.id]).toEqual([0, "tdm", "dust-yard"]);
+    expect(next.sim.state.soldiers.filter((s) => s.isBot).map((s) => s.team).sort()).toEqual([0, 1, 1]);
+    expect([next.settings.godMode, next.settings.timeOfDay, next.sim.rules.godMode, next.sim.state.env?.hour]).toEqual([true, 3, true, 3]);
+    expect(h.curtain.labels).toEqual([{ title: "Dust Yard", note: "Team Deathmatch" }]);
+    // A fresh game: fresh controls, a player at home in its own body.
+    expect([next.controlsLive, next.localId === next.homeId, next.sim.soldier(next.localId)?.name]).toEqual([true, true, "Player"]);
+  });
+
+  test("another mode brings its own roster and map; another map keeps the mode; neither keeps the last match's toggles", () => {
+    const h = headlessSession({ first: optionsFromQuery(new URLSearchParams("bots=3v3&noreload=1")) });
+    h.session.boot();
+    const sandbox = h.session.game;
+    expect([sandbox.sim.state.mode.id, sandbox.sim.map.data.def.id, sandbox.settings.noReloads]).toEqual(["sandbox", DEFAULT_MAP_ID, true]);
+    Object.assign(sandbox.settings, { godMode: true });
+    sandbox.applySettings();
+    h.session.restart();
+    expect(h.session.game.settings.godMode).toBe(true);
+
+    h.session.change({ mode: "dm" });
+    const dm = h.session.game;
+    expect([dm.sim.state.mode.id, dm.sim.map.data.def.id, h.session.screen]).toEqual(["dm", "dust-yard", "playing"]);
+    // The mode's own roster (the page's `?bots=3v3` was the sandbox's), the page's own options kept, the toggle gone.
+    expect(dm.sim.state.soldiers.filter((s) => s.isBot)).toHaveLength(5);
+    expect([dm.settings.noReloads, dm.settings.godMode]).toEqual([true, false]);
+
+    h.session.change({ map: "dust-valley" });
+    const valley = h.session.game;
+    expect([valley.sim.state.mode.id, valley.sim.map.data.def.id]).toEqual(["dm", "dust-valley"]);
+    // Back to the sandbox: the map picked stays picked.
+    h.session.change({ mode: "sandbox" });
+    expect([h.session.game.sim.state.mode.id, h.session.game.sim.map.data.def.id]).toEqual(["sandbox", "dust-valley"]);
+    expect(h.games).toHaveLength(5);
+    expect(h.games.slice(0, 4).every((g) => g.disposed)).toBe(true);
+    // A mode or a map the game does not have changes nothing.
+    const errors: unknown[] = [];
+    const real = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    try {
+      h.session.change({ mode: "no-such-mode" });
+      h.session.change({ map: "no-such-map" });
+    } finally {
+      console.error = real;
+    }
+    expect([errors.length, h.games.length, h.session.screen]).toEqual([2, 5, "playing"]);
+  });
+
+  test("the plans are plain data: a restart leaves the plan as it was, a change drops the roster's options", () => {
+    const plan: MatchPlan = { mode: "tdm", map: mapById("dust-yard"), bots: [2, 3], teams: ["raiders", "taskforce"], freeForAll: true, modeOptions: { scoreLimit: 9 }, settings: { botsAi: false } };
+    const again = restartSpec(plan, { settings: { ...DEFAULT_SETTINGS, godMode: true }, bots: [1.9, 99, -3] });
+    expect(again.plan).toBe(plan);
+    expect(again.options).toMatchObject({ mode: "tdm", bots: [1, 8, 0], prefs: {}, modeOptions: { scoreLimit: 9 } });
+    expect(again.options.settings).toMatchObject({ godMode: true });
+    const dm = changedSpec(plan, { mode: "dm" });
+    expect(dm.plan).toEqual({ mode: "dm", map: mapById("dust-yard"), settings: { botsAi: false } });
+    expect(dm.options).toBe(dm.plan);
+    // The same mode is no change of mode: its roster stays.
+    expect(changedSpec(plan, { mode: "tdm" }).plan).toEqual(plan);
+    expect(changedSpec(plan, { map: "dust-valley" }).plan).toEqual({ ...plan, map: mapById("dust-valley") });
+    expect(() => changedSpec(plan, { mode: "no-such-mode" })).toThrow();
+    expect(specOf(plan)).toEqual({ options: plan, plan });
+    // What the curtain says: the plan's map, else its mode's own; the mode's name.
+    expect(matchLabel(plan)).toEqual({ title: "Dust Yard", note: "Team Deathmatch" });
+    expect(matchLabel({})).toEqual({ title: mapById(DEFAULT_MAP_ID).name, note: "Sandbox" });
+    expect(matchLabel({ mode: "dm" })).toEqual({ title: "Dust Yard", note: "Deathmatch" });
+  });
+});
+
+describe("on the live loop", () => {
+  test("a world is made behind the curtain: the old one runs until it is down, the new one loads, then plays from its first tick as the curtain lifts", () => {
+    raf = manualRaf();
+    const h = headlessSession({ menu: true, manual: false });
+    h.session.boot();
+    const backdrop = h.session.game;
+    // Its own loop: the first whole frame takes it to the menu.
+    expect(h.session.screen).toBe("boot");
+    until(h, "menu");
+    expect(h.ready).toEqual([true]);
+    raf.frames(20);
+    const ticks = backdrop.sim.state.tick;
+    expect(ticks).toBeGreaterThan(10);
+
+    h.curtain.hold = true;
+    h.menu!.start(YARD);
+    raf.frames(5);
+    // Under the falling curtain the backdrop still runs; nobody has the input.
+    expect(backdrop.sim.state.tick).toBeGreaterThan(ticks);
+    expect([h.session.screen, h.input.enabled]).toEqual(["loading", false]);
+    h.curtain.finish();
+    const match = h.session.game;
+    expect([backdrop.disposed, h.session.screen, match.controlsLive]).toEqual([true, "loading", false]);
+    const drawn = h.renderer.frames.length;
+    until(h, "playing");
+    // Its first whole frame: the curtain lifts, the match comes up out of black from its first tick.
+    expect([match.sim.state.tick, match.fade.active, match.controlsLive, h.input.enabled]).toEqual([0, true, true, true]);
+    expect(MATCH_FADE_IN.from).toBe(1);
+    raf.frames(30);
+    expect(match.sim.state.tick).toBeGreaterThan(20);
+    // Every frame since the swap was the match's; the backdrop's loop asked for none.
+    expect(h.renderer.frames.length).toBeGreaterThan(drawn + 20);
+    expect(backdrop.sim.state.tick).toBeLessThan(ticks + 30);
+    const after = backdrop.sim.state.tick;
+    raf.frames(10);
+    expect(backdrop.sim.state.tick).toBe(after);
+  });
+
+  test("a keypress made while the match loaded is not the match's first command", () => {
+    raf = manualRaf();
+    const h = headlessSession({ first: YARD, manual: false });
+    h.session.boot();
+    until(h, "playing");
+    h.curtain.hold = true;
+    h.session.restart();
+    h.curtain.finish();
+    // Pressed under the curtain (a real device would not even hear it: the session has its switch off).
+    const match = h.session.game;
+    let shots = 0;
+    match.sim.events.on("shot", () => void shots++);
+    h.input.pressedNow.add("respawn");
+    h.input.pressedNow.add("fire");
+    expect(match.controlsLive).toBe(false);
+    until(h, "playing");
+    expect(h.input.pressedNow.size).toBe(0);
+    raf.frames(10);
+    expect([match.sim.state.tick > 3, shots]).toEqual([true, 0]);
+  });
+
+  test("a frame that throws stops the page on its error screen: the machine is halted, the input off, nothing asked for after", () => {
+    raf = manualRaf();
+    const h = headlessSession({ first: YARD, manual: false });
+    h.session.boot();
+    until(h, "playing");
+    raf.frames(5);
+    h.renderer.failWith = new Error("shader exploded");
+    raf.frames(1);
+    expect([h.session.screen, h.fatal.length, h.input.enabled, h.session.game.halted]).toEqual(["halted", 1, false, true]);
+    expect(h.fatal[0]).toContain("shader exploded");
+    h.session.restart();
+    h.session.change({ mode: "dm" });
+    expect([h.games.length, raf.pending]).toEqual([1, 0]);
+    // A loss of the context after that says nothing twice.
+    h.session.haltOn(new Error("again"));
+    expect(h.fatal).toHaveLength(1);
+  });
+});
+
+describe("a world that cannot be made", () => {
+  test("stops the page on its error screen, with what failed", () => {
+    const h = headlessSession({ first: { ...YARD, teams: ["no-such-team"] } });
+    h.session.boot();
+    expect([h.session.screen, h.session.started, h.fatal.length]).toEqual(["halted", false, 1]);
+    expect(h.fatal[0]).toContain("no-such-team");
+    expect(() => h.session.game).toThrow("no game");
+  });
+});

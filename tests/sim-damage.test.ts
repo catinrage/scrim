@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { absorbArmour, falloffDamage } from "../src/sim/damage/damage";
 import { PICKUP_RADIUS, RACK_RESPAWN } from "../src/sim/drops";
-import { nextRandom } from "../src/sim/random";
+import { cosmeticRandom } from "../src/sim/random";
 import { MIN_DEAD_TIME } from "../src/sim/respawn";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -147,7 +147,7 @@ describe("death", () => {
     const sides = new Set<number>();
     for (let seed = 1; seed <= 12; seed++) {
       const { sim, killer, victim } = duel(10);
-      for (let i = 0; i < seed; i++) nextRandom(sim.state);
+      for (let i = 0; i < seed; i++) cosmeticRandom(sim.state);
       arm(sim, victim, "longshot");
       const at = { x: victim.x, y: victim.y };
       kill(sim, killer, victim);

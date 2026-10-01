@@ -1,6 +1,6 @@
 /**
  * Tased (Phase 4: the taser; a status look's `shock` body, client/systems/status-fx.ts `convulsionOf`): the current
- * locks every muscle. Down on its knees (the sim's crouch: sim/sim.ts `stepHeld`), the body goes rigid and arches back,
+ * locks every muscle. Down on its knees (the sim's crouch: sim/soldier-step.ts `stepHeld`), the body goes rigid and arches back,
  * the shoulders drawn up, the head thrown back, the arms clenched in against the chest, the gun pointing at the floor
  * in a fist — and all of it shaking in a hard, fast tremor, a jolt with each of the current's pulses.
  *

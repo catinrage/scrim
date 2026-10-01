@@ -16,6 +16,10 @@ import { playCue } from "../../src/audio/recipes";
 import { SpinLoop } from "../../src/audio/spin-loops";
 import { EngineLoop, ENGINE_REACH, type Bite } from "../../src/audio/engine-loops";
 import { BeamLoop, BEAM_REACH, type Burning } from "../../src/audio/beam-loops";
+import { DUCK } from "../../src/audio/mode-loops";
+import { MODE_SOUNDS, sirenLevel } from "../../src/audio/mode-sounds";
+import { NightBed } from "../../src/audio/night-bed";
+import { Siren } from "../../src/audio/siren";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "../../src/audio/spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "../../src/audio/synth-grenades";
 import { lookOf } from "../../src/client/looks";
@@ -345,6 +349,59 @@ const LASER: readonly Job[] = [
   beamJob("beam-laser-overheat", "laser-rifle", 1.5, 8, 4, (t) => ({ on: t > 0.2 && t < 1.2, burning: "wall" }), 1.2),
 ];
 
+/**
+ * Heist's alarm (audio/siren.ts, as audio/mode-loops.ts follows it) heard `distance` m from its horn, through a wall
+ * or not: raised at 0.3 s with its sting, it sits forward, then eases back; a door's latch at the ear at 4 s and at
+ * 4.6 s (it steps back under each); the alarm over at `seconds` − 2.4 s, it winds down.
+ */
+function sirenJob(name: string, distance: number, blocked: boolean, seconds: number): Job {
+  return {
+    name,
+    seconds,
+    schedule(core, when) {
+      const def = MODE_SOUNDS.heist?.siren;
+      if (!def) return;
+      const [x, y] = spot(distance);
+      const p = emptyPlacement();
+      place(p, x, y, 0, 0, VIEW_WIDTH, def.reach, blocked);
+      const raised = 0.3;
+      const over = seconds - 2.4;
+      const latches = [4, 4.6];
+      let siren: Siren | null = null;
+      let duck = 0;
+      when(raised, () => play(core, makeCue("sting", 0, 0, { positional: false, variant: "alarm" }), null));
+      for (const t of latches) when(t, () => play(core, makeCue("door", 0.4, 0, { variant: "shut", surface: "wood" }), null));
+      for (let t = raised; t < over; t += 0.02) {
+        const at = t;
+        when(at, (now) => {
+          siren ??= new Siren(core, def.voice, now);
+          if (latches.some((l) => at >= l && at < l + 0.02)) duck = 1;
+          duck *= Math.exp(-0.02 / DUCK.back);
+          siren.follow(now, sirenLevel(def, at - raised) * (1 - DUCK.most * duck), p);
+        });
+      }
+      when(over, (now) => siren?.stop(now));
+    },
+  };
+}
+
+/** Heist's night (audio/night-bed.ts) for `seconds`: the hum, the air, and whatever far-off sounds come due. */
+function nightJob(name: string, seconds: number): Job {
+  return {
+    name,
+    seconds,
+    schedule(core, when) {
+      const def = MODE_SOUNDS.heist?.bed;
+      if (!def) return;
+      const bed = new NightBed(core, def);
+      when(0, (now) => bed.start(now));
+      for (let t = 0; t < seconds; t += 0.1) when(t, (now) => bed.update(1, now));
+    },
+  };
+}
+
+const HEIST: readonly Job[] = [sirenJob("heist-siren", 6, false, 20), sirenJob("heist-siren-far", 30, true, 12), nightJob("heist-night", 45)];
+
 export const JOBS: readonly Job[] = [
   ...SOUNDS.map(specJob),
   BLIND,
@@ -357,4 +414,5 @@ export const JOBS: readonly Job[] = [
   ...MINIGUN,
   ...CHAINSAW,
   ...LASER,
+  ...HEIST,
 ];

@@ -113,6 +113,8 @@ export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods)
 export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId, amount: number, dose: Dose): StatusInstance | null {
   const def = STATUSES.get(id);
   if (!(amount > 0)) return null;
+  // A prediction doses its own soldier alone (sim/predict.ts): what it would do to anyone else is the server's to say.
+  if (ctx.predicting !== undefined && bearer.id !== ctx.predicting) return null;
   // What it wears on may keep the status off (a gas mask) or scale the dose (night vision): sim/items/passives.ts.
   if (statusBlocked(bearer, def)) return null;
   // A status it carries may keep it off (a stun while stunned, or numb after one: `blocks`).

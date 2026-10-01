@@ -35,7 +35,16 @@ export interface SimDriver {
   dispatch: Dispatch;
   /** Start counting time afresh (after a restart: no fraction of a tick left over). */
   resync(): void;
+  /**
+   * The match is over for this client (it starts another, or goes back to its menu: client/session): nothing more
+   * comes from the sim — every listener on its events is let go, whoever subscribed and whether or not it kept its
+   * way to unsubscribe. A driver that is closed is not advanced again.
+   */
+  close(): void;
 }
+
+/** How a game gets its driver for the sim it made (`GameOptions.driver`). */
+export type DriverFactory = (sim: Sim) => SimDriver;
 
 /** A local game keeps no replay: past this many logged actions the driver keeps the newest half (sim/sim.ts `actionLog`). */
 const LOG_CAP = 4096;
@@ -79,5 +88,9 @@ export class LocalDriver implements SimDriver {
 
   resync(): void {
     this.loop.reset();
+  }
+
+  close(): void {
+    this.sim.events.clear();
   }
 }

@@ -40,6 +40,8 @@ function fireStylesFor(def: ItemDef): string[] {
   // A blade that runs (a chainsaw's pulses) cuts as a saw; a shield (its bash) shoves.
   if (fire?.kind === "melee" && fire.pulse !== undefined) return ["saw"];
   if (!fire && def.shield) return ["shield"];
+  // A blade that is thrown on Fire and stabs on Alt (a rift dagger) swings and strikes as a blade.
+  if (fire?.kind === "throw" && def.alt?.kind === "melee") return ["thrown-blade"];
   return [fire?.kind ?? "none"];
 }
 

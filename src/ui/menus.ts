@@ -19,6 +19,9 @@ export interface MenuHandlers {
   back(): void;
   /** A setting changed (apply it, remember it). */
   changed(): void;
+  // appended (the session: a match that ends inside the page, client/session)
+  /** Back to the main menu; absent: the page has none, and the pause menu does not offer it. */
+  leave?(): void;
 }
 
 /** PLAN §4's control table, as the pause menu lists it. */
@@ -67,6 +70,7 @@ export class Menus {
               ${item("settings", "Settings")}
               ${item("sandbox", "Sandbox", "<kbd>F1</kbd>")}
               ${item("restart", "Restart")}
+              ${h.leave ? item("leave", "Main menu") : ""}
             </nav>
           </div>
           <dl class="controls-card" data-ui="controls"></dl>
@@ -211,6 +215,9 @@ export class Menus {
         break;
       case "restart":
         this.h.restart();
+        break;
+      case "leave":
+        this.h.leave?.();
         break;
       case "back":
         this.h.back();

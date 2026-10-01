@@ -53,15 +53,16 @@ export type CycleStyleId = "pump" | "bolt";
  * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
  * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own); `taser` a
  * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs). Heist:
- * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires).
+ * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
+ * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
 export type CasingSoundId = "brass" | "shell" | "none";
-/** A thrown one striking things: a solid body's clack, a hollow canister's ring over it. */
-export type BounceSoundId = "solid" | "hollow";
+/** A thrown one striking things: a solid body's clack, a hollow canister's ring over it, a blade's steel singing. */
+export type BounceSoundId = "solid" | "hollow" | "blade";
 /**
  * The reload's last stage (a bolt, a slide, a charging handle), as heard: the charging handle, the slide released,
  * the pump or bolt cycled, a revolver's cylinder shut, a machine gun's feed cover slammed down (`cover`).
@@ -84,9 +85,10 @@ export type SwingSoundId = "knife" | "machete" | "bash" | "arc";
 export type ChargeSoundId = "hammer";
 /**
  * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
- * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
+ * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts); a bolt of the jump
+ * its item makes (`bolt`: its `warp` sound's own launch, audio/synth-warp.ts).
  */
-export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser";
+export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser" | "bolt";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
 /**
@@ -347,7 +349,16 @@ export interface SoundLook {
   // appended (Phase 4: the laser rifle)
   /** A beam's loops while it is on (audio/beam-loops.ts): its charge hum, its crackle, the sizzle where it burns. */
   readonly beam?: BeamVoice;
+  // appended (jumps: the sim's `warp` and `warpFail` by this item — audio/synth-warp.ts)
+  /**
+   * What a jump it makes sounds like: a rift torn open and shut (`rift`: a dagger's), two places changing hands
+   * (`swap`), time run back (`rewind`).
+   */
+  readonly warp?: WarpSoundId;
 }
+
+/** How a jump sounds (audio/synth-warp.ts). */
+export type WarpSoundId = "rift" | "swap" | "rewind";
 
 /**
  * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
@@ -614,6 +625,68 @@ export interface ItemLook {
   readonly wires?: WireLook;
   /** Its Alt's blow is the gun thrust forward in both hands (a taser's drive stun: rig/thrust.ts), not a swing. */
   readonly thrust?: boolean;
+  // appended (jumps: the sim's `warp` by this item — client/systems/arcana/warp-fx.ts)
+  /** What a jump it makes looks like, where the soldier left and where it came out. */
+  readonly warp?: WarpLook;
+  /** What it fires is a bolt of light (an `energy` fire style: client/systems/arcana/bolt-fx.ts draws it in flight and as it leaves). */
+  readonly bolt?: BoltLook;
+}
+
+/**
+ * A bolt of light in flight (client/systems/arcana/bolt-fx.ts, for an item of the `energy` fire style that names
+ * one): a white-hot heart, two strands of light wound round it as it flies — each leaving its motes behind, so the
+ * twist reads —, the light it carries; and as it leaves the hand, a burst of both strands' sparks and a small kick.
+ */
+export interface BoltLook {
+  /** Its heart (HDR) and how big it is drawn (m). */
+  readonly core: RGB;
+  readonly size: number;
+  /** The two strands (HDR), how far from its line they wind (m) and how many turns they make a metre. */
+  readonly strands: readonly [RGB, RGB];
+  readonly twist: number;
+  readonly turns: number;
+  /** How long a mote of a strand lingers behind it (s), and how far apart they are laid (m). */
+  readonly trail: number;
+  readonly every: number;
+  /** The light it carries (HDR) and its reach (m). */
+  readonly light: RGB;
+  readonly reach: number;
+  /** As it leaves: sparks out of the muzzle; the camera's kick back (m) and shake, for the local player. */
+  readonly sparks: number;
+  readonly kick: number;
+  readonly shake: number;
+}
+
+/**
+ * A jump as it is seen (the sim's `warp`, client/systems/arcana/warp-fx.ts): where the soldier left, the air closes on
+ * a seam of light and motes are drawn into it; where it comes out the seam tears open — a flash and its light, a ring
+ * racing out over the ground (and a ripple in the air), sparks thrown out, dust lifted. `style` says what else:
+ * a `rift`'s seams stand upright and what was thrown shows where it will open (a ring that closes as its time runs
+ * out); a `swap` draws a thread between the two places as they change hands; a `rewind` lays the way back in fading
+ * ghosts and freezes the picture a moment for whoever jumped (the afterimage).
+ */
+export interface WarpLook {
+  readonly style: "rift" | "swap" | "rewind";
+  /** Its glow (HDR) and its white-hot heart (HDR). */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** The flash where it comes out: its light (HDR) and reach (m), how long it lasts (s). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly time: number;
+  /** The seam: how tall it stands (m) and how long it takes to close (s). */
+  readonly seam: number;
+  readonly close: number;
+  /** Motes drawn in where it left, sparks thrown out where it arrives. */
+  readonly motes: number;
+  readonly sparks: number;
+  /** The ring over the ground where it comes out: how far it races (m), how hard it bends the picture (0..1). */
+  readonly ring: number;
+  readonly warp: number;
+  /** A jump that could not happen (`warpFail`): the colour of its fizzle (HDR). */
+  readonly fail: RGB;
+  /** A second colour, for a jump that takes two (a swap): one comes out in `color`, the other in this (HDR). */
+  readonly other?: RGB;
 }
 
 /**

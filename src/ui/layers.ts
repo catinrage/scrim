@@ -4,19 +4,23 @@
  * backs out. Pausing freezes the sim; any open layer stops the player's
  * commands and brings the OS cursor back. `pick` is the take-control picker
  * over the running world (ui/take-control.ts: the panel's Bots group opens
- * it): Esc and B cancel it, F1 goes back to the panel.
+ * it): Esc and B cancel it, F1 goes back to the panel. `results` is the
+ * match's end with its way on (ui/mode-hud.ts: play again, the main menu),
+ * up while the page's session says the match is over (client/session): the
+ * world goes on behind it, Esc pauses over it, and B leaves it where it is —
+ * it goes when play does.
  */
-export type Layer = "none" | "pause" | "settings" | "panel" | "pick";
+export type Layer = "none" | "pause" | "settings" | "panel" | "pick" | "results";
 export type LayerKey = "pause" | "panel" | "back";
 
 export function nextLayer(layer: Layer, key: LayerKey): Layer {
   switch (key) {
     case "pause":
-      return layer === "none" ? "pause" : layer === "settings" ? "pause" : "none";
+      return layer === "none" || layer === "results" || layer === "settings" ? "pause" : "none";
     case "panel":
       return layer === "panel" ? "none" : "panel";
     case "back":
-      return layer === "settings" ? "pause" : "none";
+      return layer === "settings" ? "pause" : layer === "results" ? "results" : "none";
   }
 }
 

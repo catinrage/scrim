@@ -108,10 +108,12 @@ describe("bots hear a noise", () => {
     expect(heard(6, { nobody: true }).searching).toBe(true);
   });
 
-  test("a bot in a fight does not leave it for a noise; a wall does not stop a sound", () => {
+  test("a bot in a fight does not leave it for a noise; a wall muffles a sound, it does not stop it", () => {
     const s = sim(ROOMS);
     const thrower = addAt(s, 2.5, 2.5, { team: 0 });
-    const b = bot(s, 12.5, 2.5);
+    // Behind the rooms' wall (a metre of it: half a sound's reach), 3 m from the noise — and one 6 m from it.
+    const b = bot(s, 11.5, 2.5);
+    const far = bot(s, 14.5, 2.5);
     b.bot!.mode = "engage";
     makeNoise(s, { x: 8.5, y: 2.5, reach: 8, by: thrower.id, source: "test-clacker" });
     expect(modeOf(b)).toBe("engage");
@@ -120,18 +122,23 @@ describe("bots hear a noise", () => {
     b.bot!.mode = "patrol";
     makeNoise(s, { x: 8.5, y: 2.5, reach: 8, by: thrower.id, source: "test-clacker" });
     expect(b.bot).toMatchObject({ mode: "search" });
-    expect(Math.abs(leadAt(b)!.x - 8.5)).toBeLessThanOrEqual(blurOf(4));
+    expect(Math.abs(leadAt(b)!.x - 8.5)).toBeLessThanOrEqual(blurOf(3));
+    // Within the noise's 8 m, past the 4 m the wall leaves of it: unheard.
+    expect(far.bot!.memory.heard).toBeNull();
+    expect(modeOf(far)).toBe("patrol");
   });
 
   test("thrown, its noise pulls a bot that could not see the throw; the same seed, the same state", () => {
     const run = (): Sim => {
       const s = sim(ROOMS);
       const me = addAt(s, 2.5, 2.5, { team: 0 });
-      const b = bot(s, 16.5, 3.5);
+      // Behind the wall, within the half of its reach the wall leaves — and held there (a command of its own) until it has heard.
+      const b = bot(s, 11.5, 3.5);
       addGrenade(s, CLACKER.id, 8.5, 3.5, { owner: me.id, team: me.team, z: 1, vx: -1, fuse: CLACKER.fuse, item: "test-clacker" });
       // Step until it goes off (the rooms are sealed from each other: the bot cannot walk there, so it is asked at once).
-      let log = runTicks(s, 1, () => new Map([[me.id, cmd()]]));
-      for (let i = 0; i < 120 && of(log, "noise").length === 0; i++) log = runTicks(s, 1, () => new Map([[me.id, cmd()]]));
+      const still = () => new Map([[me.id, cmd()], [b.id, cmd()]]);
+      let log = runTicks(s, 1, still);
+      for (let i = 0; i < 120 && of(log, "noise").length === 0; i++) log = runTicks(s, 1, still);
       expect(of(log, "noise")).toHaveLength(1);
       expect(modeOf(b)).toBe("search");
       const lead = leadAt(b) as HeardFact;
