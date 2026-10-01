@@ -10,7 +10,7 @@
  * - `WeatherState` (ClientContext.weather): the mix and the ground the
  *   systems draw, the roofs' drain and the lightning.
  */
-import { CLEAR_VISIBILITY, DEFAULT_WIND } from "../sim/weather";
+import { CLEAR_VISIBILITY } from "../sim/weather";
 import {
   emptyMix,
   extinctionOf,
@@ -21,7 +21,6 @@ import {
   stepGround,
   stepMix,
   weatherTarget,
-  windBearing,
   type GroundState,
   type WeatherMix,
   type WeatherRules,
@@ -34,6 +33,7 @@ export {
   BLEND,
   blowingSnowOf,
   CONTRAST_CUT,
+  DEFAULT_WIND_FROM,
   dustOf,
   emptyMix,
   EXTINCTION,
@@ -70,9 +70,6 @@ export const PRECIP_BUDGET: Readonly<Record<GraphicsQuality, { drops: number; sp
   medium: { drops: 3200, splashes: 820, flakes: 3500 },
   high: { drops: 5200, splashes: 1300, flakes: 6000 },
 };
-
-/** The default wind's bearing (degrees it comes from): the sim's default breeze (sim/weather.ts DEFAULT_WIND), from the west-north-west. */
-export const DEFAULT_WIND_FROM = Math.round(windBearing(DEFAULT_WIND.x, DEFAULT_WIND.y));
 
 /** Seconds the roofs keep running after the rain stops. */
 export const ROOF_DRAIN = 40;

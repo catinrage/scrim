@@ -1,10 +1,10 @@
 /**
  * Actions: every input of the sim besides the soldiers' commands (docs/plan
  * principle 2: the sim's only inputs are tick-stamped, logged inputs). A rule
- * changed, an item given, a soldier or a vehicle put in or taken out, a body
- * handed over, a restart, the debug harness's pokes: each is a plain-JSON
- * `SimAction` handed to `Sim.dispatch` (or to `Sim.step` with that tick's
- * commands), which
+ * changed, the hour or the weather set, an item given, a soldier or a vehicle
+ * put in or taken out, a body handed over, a restart, the debug harness's
+ * pokes: each is a plain-JSON `SimAction` handed to `Sim.dispatch` (or to
+ * `Sim.step` with that tick's commands), which
  *
  *  1. checks it (`cleanAction`: the sim never trusts its input — a malformed
  *     one is dropped, its numbers are held to their ranges);
@@ -25,6 +25,7 @@
  */
 import { ACTORS, ITEMS, VEHICLES } from "./content";
 import type { SimRules, SoldierInit } from "./state";
+import { cleanGround, cleanMix, type GroundState, type WeatherMix } from "./weather-mix";
 import { cleanRules } from "./rules-check";
 import type { JsonValue } from "./teams/modes";
 
@@ -34,6 +35,12 @@ export type JoinInit = Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }
 export type SimAction =
   /** Change rules: the keys given, each checked and held to its range (sim/rules-check.ts). */
   | { readonly type: "setRules"; readonly rules: Partial<SimRules> }
+  /** The hour (0..24, wrapped) and, when given, the moon's light (0..1): sim/environment.ts. */
+  | { readonly type: "setTimeOfDay"; readonly hour: number; readonly moonlight?: number }
+  /** The weather to head for: the mix eases toward it tick by tick (sim/environment.ts). */
+  | { readonly type: "setWeatherTarget"; readonly target: WeatherMix }
+  /** Debug: the weather is at its target now, and the ground as given. */
+  | { readonly type: "settleWeather"; readonly ground?: Partial<GroundState> }
   /** A soldier joins a team in play. Result: its id (-1: refused). */
   | { readonly type: "addSoldier"; readonly init: JoinInit }
   | { readonly type: "removeSoldier"; readonly id: number }
@@ -60,6 +67,9 @@ export type ActionType = SimAction["type"];
 /** What each action answers once applied. */
 export interface ActionResults {
   setRules: boolean;
+  setTimeOfDay: boolean;
+  setWeatherTarget: boolean;
+  settleWeather: boolean;
   addSoldier: number;
   removeSoldier: boolean;
   takeControl: boolean;
@@ -85,6 +95,9 @@ export interface LoggedAction {
 /** What a refused action answers: nothing joined, nothing done. */
 const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   setRules: false,
+  setTimeOfDay: false,
+  setWeatherTarget: false,
+  settleWeather: false,
   addSoldier: -1,
   removeSoldier: false,
   takeControl: false,
@@ -149,6 +162,19 @@ export function cleanAction(raw: SimAction): SimAction | null {
   switch (a.type) {
     case "setRules":
       return a.rules && typeof a.rules === "object" ? { type: a.type, rules: cleanRules(a.rules) } : null;
+    case "setTimeOfDay": {
+      if (!finite(a.hour) || (a.moonlight !== undefined && !finite(a.moonlight))) return null;
+      return { type: a.type, hour: a.hour, ...(a.moonlight !== undefined ? { moonlight: a.moonlight } : {}) };
+    }
+    case "setWeatherTarget": {
+      const target = cleanMix(a.target);
+      return target ? { type: a.type, target } : null;
+    }
+    case "settleWeather": {
+      if (a.ground === undefined) return { type: a.type };
+      const ground = cleanGround(a.ground);
+      return ground ? { type: a.type, ground } : null;
+    }
     case "addSoldier": {
       const init = cleanJoin(a.init);
       return init ? { type: a.type, init } : null;

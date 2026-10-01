@@ -28,6 +28,7 @@ import { heftAim } from "./melee/heft";
 import { Emitter } from "../core/events";
 import { cleanAction, refused, type ActionResult, type JoinInit, type LoggedAction, type SimAction } from "./actions";
 import { runDebugOp } from "./debug-ops";
+import { applyEnvRules, createEnv, setTimeOfDay, setWeatherTarget, settleWeather, stepEnv, withoutEnvRules, type EnvSetup } from "./environment";
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
@@ -101,6 +102,12 @@ export interface SimOptions {
   mode?: string;
   /** The mode's knobs over its defaults (a score limit, a time limit …: its `options`). */
   modeOptions?: ModeOptions;
+  // appended (the sim boundary, M3.2: sim/environment.ts)
+  /**
+   * The environment it has from the start (the hour, the moon, the weather), part by part over its mode's (`env`).
+   * Neither: none — a bare sim's rules stay as they are given.
+   */
+  env?: EnvSetup;
 }
 
 /** The teams a sim is made with: the mode's (the sandbox's two by default) unless `opts` names others. */
@@ -169,6 +176,11 @@ export class Sim implements SimContext {
     const mode = modeById(opts.mode ?? DEFAULT_MODE);
     this.modeOptions = { ...mode.options, ...opts.modeOptions };
     this.state = createState(this.seed, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
+    // Its environment, when its mode or its options give one: the rules that follow are written before anyone joins.
+    if (mode.env || opts.env) {
+      this.state.env = createEnv({ ...mode.env, ...opts.env }, this.state.rules);
+      applyEnvRules(this.state);
+    }
     this.world = new World(this);
     this.populate();
     this.setupMode();
@@ -207,7 +219,17 @@ export class Sim implements SimContext {
   private apply(a: SimAction): ActionResult {
     switch (a.type) {
       case "setRules":
-        Object.assign(this.state.rules, a.rules);
+        // With an environment, the rules that follow from it are not a rule change's to make (sim/environment.ts).
+        Object.assign(this.state.rules, this.state.env ? withoutEnvRules(a.rules) : a.rules);
+        return true;
+      case "setTimeOfDay":
+        setTimeOfDay(this.state, a.hour, a.moonlight);
+        return true;
+      case "setWeatherTarget":
+        setWeatherTarget(this.state, a.target);
+        return true;
+      case "settleWeather":
+        settleWeather(this.state, a.ground);
         return true;
       case "addSoldier":
         return this.join(a.init);
@@ -407,7 +429,8 @@ export class Sim implements SimContext {
    * Back to the initial state (sandbox restart): same seed and rules, the same
    * roster re-added in order with the same loadouts (so ids repeat), dummies
    * standing, racks full, nothing thrown or dropped; everyone keeps their
-   * skin, the teams and their relations stay, their scores start again.
+   * skin, the teams and their relations stay, their scores start again; the
+   * environment stays as it is (the hour, the weather, the ground).
    * Emits `reset`, then a `spawn` per soldier.
    */
   reset(): void {
@@ -418,7 +441,10 @@ export class Sim implements SimContext {
     const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin, actor: s.actor }));
     const retile = this.state.tiles.length > 0;
     const teams: TeamSetup = { teams: this.state.teams.map((t) => ({ ...t, score: 0 })), relations: this.state.relations };
+    // The environment stays as it is, like the rules: the same hour, the same weather, the ground as wet.
+    const env = this.state.env;
     Object.assign(this.state, createState(this.seed, this.state.rules, teams, this.state.mode.id));
+    this.state.env = env;
     this.log.length = 0;
     // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
     if (retile) this.map.applyTiles(this.state.tiles);
@@ -448,6 +474,8 @@ export class Sim implements SimContext {
     const st = this.state;
     st.tick++;
     st.time = st.tick * TICK_DT;
+    // The environment's tick (sim/environment.ts): the weather eases toward its target, the rules follow.
+    stepEnv(st, TICK_DT);
     const world = this.world;
     world.beginStep();
     this.stepping = true;

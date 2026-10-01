@@ -22,6 +22,7 @@ import { checkRelations, teamStates, versus } from "./teams/teams";
 import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
+import type { EnvState } from "./environment";
 
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
@@ -469,8 +470,8 @@ export interface SimRules {
   // appended (M6)
   /**
    * Bots carry their flashlights on (night): each bot presses F until its
-   * light agrees, AI on or off. The client sets it from the time of day
-   * (client/game.ts), so the sim stays free of clocks and skies.
+   * light agrees, AI on or off. With an environment it follows the hour
+   * (sim/environment.ts); without one it stays as given.
    */
   botFlashlights: boolean;
   // appended (feedback: fair bot vision)
@@ -478,11 +479,12 @@ export interface SimRules {
    * Half the width and height (m) of a bot's "screen": a bot sees only what a
    * player standing where it stands would have in view (sim/bot-senses.ts
    * `botView`). The defaults are a 1920 × 1080 player's view (15 m tall at
-   * 16:9); the client pushes its own view height (client/game.ts).
+   * 16:9): a rule of the match (a mode's, a server's), never the local
+   * player's camera.
    */
   botViewHalfWidth: number;
   botViewHalfHeight: number;
-  // appended (weather round: the client pushes them as the weather blends, client/weather.ts; sim/weather.ts)
+  // appended (weather round: sim/weather.ts; with an environment they follow its weather, tick by tick — sim/environment.ts)
   /** The base wind (m/s, the way it blows); gusts ride on it (sim/weather.ts windAt). Smoke drifts on it. */
   windX: number;
   windY: number;
@@ -500,14 +502,14 @@ export interface SimRules {
   teamBotDifficulty: string[];
   /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
   solidSoldiers: boolean;
-  // appended (foundation P5: areas, sim/areas/; the client pushes them as the weather blends and the hour turns)
+  // appended (foundation P5: areas, sim/areas/; with an environment they follow its weather and its hour)
   /** How hard it rains now (0..1): a fire in the open burns out sooner and lower under it (AreaDef.damp). */
   rain: number;
   /** How wet the ground is (0..1: rain soaked in, snow lying): a fire on it burns out sooner and lower. */
   wet: number;
   /** How dark it is (0 day .. 1 night): what a flare shows (AreaApply.dark). */
   dark: number;
-  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts; the client pushes it from the hour and the moonlight)
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts; with an environment it follows the hour and the moon)
   /**
    * How dark the night is beyond what lights show (0 by day or under a full moon .. 1 with no moon): past a short
    * range (sim/dark-sight.ts `darkSightRange`) a soldier is seen only while it is lit — by bots, teams and the fog of war.
@@ -619,6 +621,14 @@ export interface SimState {
   pings: TeamPing[];
   /** The next ping's id (pings count on their own: they never shift soldiers' and entities' ids). */
   nextPingId: number;
+  // appended (the sim boundary, M3.2: the hour, the moon and the weather as sim state, sim/environment.ts)
+  /**
+   * The environment: the hour, the moon's light, the weather easing toward its target and what it left on the
+   * ground — set by actions, moved once a tick; the rules that follow from it (dark, gloom, the bots' flashlights,
+   * the wind, the visibility, the hearing, rain and wet) are written from it. Null: none (a bare sim: the rules stay
+   * as they were given).
+   */
+  env: EnvState | null;
 }
 
 /** A team in play (sim/teams/teams.ts). Every field is always present. */
@@ -682,6 +692,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     mode: { id: mode, state: {} },
     pings: [],
     nextPingId: 1,
+    env: null,
   };
 }
 
