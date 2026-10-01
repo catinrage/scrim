@@ -13,6 +13,9 @@ dist
 /scrim-shots/
 /scrim-sounds/
 
+# recorded matches (bun tools/replay.ts record; the dev server serves them: `?replay=/replays/<name>.json`)
+/replays/
+
 # code coverage
 coverage
 *.lcov
