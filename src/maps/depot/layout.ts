@@ -30,6 +30,7 @@
  * A short cut for whoever picks its lock: the back gate, a steel door from the
  * lot where the way out is, onto the east end of the back strip.
  */
+import type { FloorName } from "../../sim/map-types";
 import type { Rect } from "../builder";
 
 export const DEPOT_SIZE = { w: 64, h: 48, seed: 0x0de907 } as const;
@@ -79,19 +80,25 @@ const SOUTH = Math.PI / 2;
 const WEST = Math.PI;
 const NORTH = -Math.PI / 2;
 
-/** A door: its tile, the way it faces, its definition and lock when they are not the default's (a wooden door, unlocked). */
+/**
+ * A door: its tile, the way it faces, its definition and lock when they are not the default's (a wooden door,
+ * unlocked), the floor of its doorway (paving when it says nothing) and whether it stands under the sky (a gate in the
+ * perimeter: every other doorway is roofed like the room it leads to).
+ */
 export interface DoorPlan {
   readonly tx: number;
   readonly ty: number;
   readonly angle: number;
   readonly def?: string;
   readonly locked?: boolean;
+  readonly floor?: FloorName;
+  readonly outdoors?: boolean;
 }
 
 /** Every door of the depot, by name. */
 export const DOORS = {
-  warehouseWest: { tx: 7, ty: 14, angle: WEST },
-  warehouseEast: { tx: 27, ty: 11, angle: EAST },
+  warehouseWest: { tx: 7, ty: 14, angle: WEST, floor: "concrete" },
+  warehouseEast: { tx: 27, ty: 11, angle: EAST, floor: "concrete" },
   officeWest: { tx: 34, ty: 11, angle: WEST },
   front: { tx: 37, ty: 17, angle: SOUTH },
   /** Locked at night: three seconds' work for a pick, in the back porch's light. */
@@ -104,7 +111,7 @@ export const DOORS = {
   between: { tx: 47, ty: 15, angle: EAST },
   safeRoom: { tx: 55, ty: 12, angle: NORTH, def: "steel-door" },
   /** The short cut: from the lot onto the back strip. */
-  backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door" },
+  backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door", floor: "gravel", outdoors: true },
 } as const satisfies Record<string, DoorPlan>;
 
 export type DoorName = keyof typeof DOORS;

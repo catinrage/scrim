@@ -18,7 +18,7 @@
  *  - **The guard hut**: a booth by the gate, open toward it.
  */
 import { building, partition, rect, type MapBuilder } from "../builder";
-import { BLOCKS, DOORS, ROOMS, type DoorName } from "./layout";
+import { BLOCKS, DOORS, ROOMS, type DoorName, type DoorPlan } from "./layout";
 
 /** Shelving: its rows' columns, and the two runs of each (the cross aisle between them). */
 const SHELVES = { columns: [11, 15, 19, 23], runs: [[12, 3], [17, 3]] } as const;
@@ -82,9 +82,7 @@ export function hut(b: MapBuilder): void {
 /** The doorways: each door's tile is floor (the door makes it wall while it is shut), roofed like the room it leads to. */
 export function doorways(b: MapBuilder): void {
   for (const name of Object.keys(DOORS) as DoorName[]) {
-    const d = DOORS[name];
-    const outdoors = name === "backGate";
-    const floor = name === "warehouseWest" || name === "warehouseEast" ? "concrete" : outdoors ? "gravel" : "paving";
-    b.ground(rect(d.tx, d.ty, 1, 1), floor, { covered: !outdoors });
+    const d: DoorPlan = DOORS[name];
+    b.ground(rect(d.tx, d.ty, 1, 1), d.floor ?? "paving", { covered: !d.outdoors });
   }
 }
