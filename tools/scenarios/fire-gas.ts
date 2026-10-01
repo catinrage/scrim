@@ -183,7 +183,7 @@ async function perfPart(page: Page, snap: Snap): Promise<void> {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await run(page, `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); document.getElementById("ui").style.visibility = "hidden"; })()`);
   await wield(page, me!, "flamethrower", LANE.x, LANE.y, 0);
-  await run(page, `(() => { __scrim.setAim(${LANE.x + 8}, ${LANE.y}); __scrim.camera(${js({ x: LANE.x + 4, y: LANE.y, viewHeight: 15 })}); __scrim.game.sim.rules.infiniteAmmo = true; })()`);
+  await run(page, `(() => { __scrim.setAim(${LANE.x + 8}, ${LANE.y}); __scrim.camera(${js({ x: LANE.x + 4, y: LANE.y, viewHeight: 15 })}); __scrim.game.sim.dispatch({ type: "setRules", rules: { infiniteAmmo: true } }); })()`);
   await hold(page, 0.6, { buttons: FIRE });
   await snap("perf-stream");
   await run(page, "__scrim.ext.perf.settle(6000)");

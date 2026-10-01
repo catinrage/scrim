@@ -6,8 +6,7 @@
  * bots, by team sight and by the player's fog of war alike.
  */
 import { describe, expect, test } from "bun:test";
-import { rulesFrom } from "../src/client/game";
-import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { DEFAULT_SETTINGS, type SandboxSettings } from "../src/client/settings";
 import { darkness, FULL_MOON, gloomAt, moonScale, skyAt, STARLIGHT, TIME_PRESETS } from "../src/client/sky";
 import { Visibility } from "../src/client/visibility";
 import { visibleEnemy } from "../src/sim/bot-senses";
@@ -19,8 +18,9 @@ import type { SimRules, Soldier } from "../src/sim/state";
 import { teamSees } from "../src/sim/team-sight";
 import { pickPrefs, sanitizePrefs } from "../src/ui/prefs";
 import { sandboxStatus } from "../src/ui/format";
-import { addAt, runTicks } from "./sim-fixtures";
-import { PHYS } from "./sim-yards";
+import { addAt, runTicks, setRules } from "./sim-fixtures";
+import { headlessGame } from "./game-fixtures";
+import { PHYS, PHYS_DEF } from "./sim-yards";
 import { addCloud } from "./world-fixtures";
 
 const NIGHT = TIME_PRESETS.night;
@@ -80,9 +80,11 @@ describe("the moonlight's sky", () => {
     expect(gloomAt(NIGHT, 1)).toBe(0);
     expect(gloomAt(NIGHT, 0)).toBe(1);
     expect(gloomAt(NIGHT, 0.5)).toBeCloseTo(0.5, 9);
-    expect(rulesFrom(DEFAULT_SETTINGS).gloom).toBe(0);
-    expect(rulesFrom({ ...DEFAULT_SETTINGS, timeOfDay: NIGHT, moonlight: 0 }).gloom).toBe(1);
-    expect(rulesFrom({ ...DEFAULT_SETTINGS, timeOfDay: 12, moonlight: 0 }).gloom).toBe(0);
+    // In the game the sim derives it from the hour and the moon the panel asks for (M3.2).
+    const gloomOf = (settings: Partial<SandboxSettings>): number => headlessGame({ map: PHYS_DEF, bots: [0, 0], settings }).game.sim.rules.gloom;
+    expect(gloomOf({})).toBe(0);
+    expect(gloomOf({ timeOfDay: NIGHT, moonlight: 0 })).toBe(1);
+    expect(gloomOf({ timeOfDay: 12, moonlight: 0 })).toBe(0);
   });
 
   test("remembered like the other settings, and shown in the sandbox status only below a full moon", () => {
@@ -191,13 +193,14 @@ describe("the dark's rule", () => {
     const enemy = addAt(sim, 12.5, 1.5, { team: 1, aim: Math.PI });
     runTicks(sim, 1);
     const vis = new Visibility();
-    const look = (s = DEFAULT_SETTINGS) => {
-      vis.update(sim, me.id, s);
+    const look = (fogOfWar = true) => {
+      setRules(sim, { fogOfWar });
+      vis.update(sim, me.id);
       return vis.canSeeSoldier(enemy.x, enemy.y, undefined, enemy.id);
     };
     expect(look()).toBe(false);
     expect(vis.canSeeSoldier(enemy.x, enemy.y)).toBe(true);
-    expect(look({ ...DEFAULT_SETTINGS, fogOfWar: false })).toBe(true);
+    expect(look(false)).toBe(true);
     enemy.flashlight = true;
     runTicks(sim, 1);
     expect(look()).toBe(true);

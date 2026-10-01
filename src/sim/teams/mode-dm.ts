@@ -69,6 +69,9 @@ export const DM: GameModeDef<MatchState> = {
   id: "dm",
   name: "Deathmatch",
   teams: ["everyone"],
+  // Six in the yard with the player.
+  bots: [5],
+  map: "dust-yard",
   relations: () => REL.Enemy,
   rules: { respawnDelay: 2, botRespawnDelay: 2 },
   options: { scoreLimit: 15, timeLimit: 600, intermission: 10 },

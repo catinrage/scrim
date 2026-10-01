@@ -108,7 +108,7 @@ export const FEEDBACK_LIVE_SCENARIOS: Scenarios = {
     if (!recovered) fail("the flashed enemy never recovered");
 
     // 4. An enemy shot dead in front of the player, then an HE at its feet: body and gun shoved.
-    await run(page, `${G}.sim.state.rules.botRespawnDelay = 60`);
+    await run(page, `${G}.sim.dispatch({ type: "setRules", rules: { botRespawnDelay: 60 } })`);
     await run(page, `${G}.teleport(14.5, 16)`);
     const body = await stageEnemy(page, 21.5, 15.9, Math.PI, 1);
     await draw(page, "Digit1", 0);
@@ -131,7 +131,7 @@ export const FEEDBACK_LIVE_SCENARIOS: Scenarios = {
     if (moved(before.body, after.body) < 0.3) fail("the HE did not shove the body");
     if (pushed < 1 || moved(before.drop, after.drop) < 0.3) fail("the HE did not shove the gun");
     // Back to the usual delay; whoever died meanwhile comes back soon.
-    await run(page, `(() => { const g = ${G}; g.sim.state.rules.botRespawnDelay = 4;
+    await run(page, `(() => { const g = ${G}; g.sim.dispatch({ type: "setRules", rules: { botRespawnDelay: 4 } });
       for (const s of g.sim.state.soldiers) if (s.isBot && !s.alive) s.respawnTimer = Math.min(s.respawnTimer, 1); })()`);
 
     // 5. A smoke, a burst through it: the tunnel shows the enemy behind it, the fog of war opens down it.

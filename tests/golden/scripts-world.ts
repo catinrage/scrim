@@ -139,7 +139,7 @@ export const FRIENDLY_FIRE: Script = {
     return {
       sim,
       commands: (t) => {
-        if (t === sec(6)) sim.rules = { ...sim.rules, friendlyFire: true };
+        if (t === sec(6)) sim.dispatch({ type: "setRules", rules: { friendlyFire: true } });
         return plan.commands(t);
       },
     };

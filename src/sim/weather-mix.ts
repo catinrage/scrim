@@ -24,7 +24,7 @@
 import { clamp01, damp, smoothstep } from "../core/math";
 import * as smath from "../core/smath";
 import type { SimRules } from "./state";
-import { CLEAR_VISIBILITY, DEFAULT_WIND_SPEED } from "./weather";
+import { CLEAR_VISIBILITY, DEFAULT_WIND, DEFAULT_WIND_SPEED } from "./weather";
 
 export type WeatherKind = "clear" | "windy" | "mist" | "rain" | "storm" | "snow" | "blizzard";
 export const WEATHER_KINDS: readonly WeatherKind[] = ["clear", "windy", "mist", "rain", "storm", "snow", "blizzard"];
@@ -132,6 +132,25 @@ export function windVector(from: number, speed: number, out: { x: number; y: num
 export function windBearing(vx: number, vy: number): number {
   const deg = (smath.atan2(-vx, vy) * 180) / Math.PI;
   return ((deg % 360) + 360) % 360;
+}
+
+/** The default wind's bearing (degrees it comes from): the sim's default breeze (sim/weather.ts DEFAULT_WIND), from the west-north-west. */
+export const DEFAULT_WIND_FROM = Math.round(windBearing(DEFAULT_WIND.x, DEFAULT_WIND.y));
+
+/** The weather nobody chose: clear, in the default breeze. */
+export const DEFAULT_WEATHER: Readonly<WeatherSettings> = { weather: "clear", weatherIntensity: 0.8, windStrength: PRESET_WIND.clear, windFrom: DEFAULT_WIND_FROM };
+
+const numberOr = (v: unknown, or: number): number => (typeof v === "number" && Number.isFinite(v) ? v : or);
+
+/** A weather asked for in part (a match's options): what is left out is the default's, the wind its preset's own. */
+export function weatherSettings(w: Partial<WeatherSettings> = {}): WeatherSettings {
+  const kind = w.weather !== undefined && WEATHER_KINDS.includes(w.weather) ? w.weather : DEFAULT_WEATHER.weather;
+  return {
+    weather: kind,
+    weatherIntensity: numberOr(w.weatherIntensity, DEFAULT_WEATHER.weatherIntensity),
+    windStrength: numberOr(w.windStrength, PRESET_WIND[kind]),
+    windFrom: numberOr(w.windFrom, DEFAULT_WEATHER.windFrom),
+  };
 }
 
 const blowing = { x: 0, y: 0 };

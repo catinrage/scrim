@@ -14,6 +14,7 @@ import { TEST_YARD } from "../src/maps/test-yard";
 import { MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
+import type { SimAction } from "../src/sim/actions";
 
 const KEYS: (keyof QualityPreset)[] = ["maxScale", "lights", "glowParticles", "litParticles", "bloomLevels"];
 
@@ -39,6 +40,7 @@ function context(): ClientContext {
     setControlsEnabled: () => {},
     applySettings: () => {},
     restart: () => sim.reset(),
+    dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
   };
 }
 

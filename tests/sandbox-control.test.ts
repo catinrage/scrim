@@ -19,7 +19,7 @@ import { controlList, soldierAt } from "../src/ui/take-control";
 import { UiEvents } from "../src/ui/ui-events";
 import { blow } from "./damage-fixtures";
 import { headlessGame } from "./game-fixtures";
-import { addAt, arm, of, runTicks } from "./sim-fixtures";
+import { addAt, arm, of, runTicks, setRules } from "./sim-fixtures";
 import { PHYS, PHYS_DEF } from "./sim-yards";
 
 const DT = 1 / 60;
@@ -58,7 +58,7 @@ describe("the brain swap (Sim.takeControl)", () => {
 
   test("commands drive the chosen soldier; the AI drives the body left; the rules follow the bodies (god mode, respawn)", () => {
     const { sim, me, viper } = yard();
-    sim.rules = { ...sim.rules, botsAi: true, godMode: true };
+    setRules(sim, { botsAi: true, godMode: true });
     sim.takeControl(me.id, viper.id);
     const given = new Map([[viper.id, { moveX: -1, moveY: 0, aimAngle: Math.PI, aimDist: 4, buttons: 0, slot: -1 }]]);
     const thinks = botCommands(sim, given);
@@ -77,7 +77,7 @@ describe("the brain swap (Sim.takeControl)", () => {
   test("the same swap twice is the same game; a reset keeps who is who", () => {
     const play = () => {
       const { sim, me, viper } = yard();
-      sim.rules = { ...sim.rules, botsAi: true };
+      setRules(sim, { botsAi: true });
       runTicks(sim, 20);
       sim.takeControl(me.id, viper.id);
       runTicks(sim, 120);

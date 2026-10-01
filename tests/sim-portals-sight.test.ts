@@ -73,12 +73,12 @@ describe("who sees through it", () => {
     const near = addAt(sim, 22.5, 11, { team: 1 });
     const off = addAt(sim, 22.5, 14.5, { team: 1 });
     const vis = new Visibility();
-    vis.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    vis.update(sim, me.id);
     // No portals: W1 hides both.
     expect(vis.canSeeSoldier(near.x, near.y)).toBe(false);
     expect(vis.canSeeSoldier(off.x, off.y)).toBe(false);
     pair(sim, me.id);
-    vis.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    vis.update(sim, me.id);
     expect(vis.canSeeSoldier(near.x, near.y)).toBe(true);
     expect(vis.canSeeSoldier(off.x, off.y)).toBe(false);
     // Its muzzle flash at chest height, and the floor it stands on, too.

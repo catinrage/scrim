@@ -8,6 +8,11 @@
 export const TICK_RATE = 64;
 /** Seconds per tick. */
 export const TICK_DT = 1 / TICK_RATE;
+/**
+ * Ticks a human soldier's last command is held when a tick brings it none (a quarter of a second): the default
+ * `rules.commandHold` (the missing-command policy: sim/sim.ts `CommandSet`, sim/command.ts `holdCommand`).
+ */
+export const COMMAND_HOLD_TICKS = 16;
 
 /**
  * A team: an index into `state.teams`, the teams in play (sim/teams/teams.ts;

@@ -64,7 +64,6 @@ import { eyeAt } from "../sim/stance";
 import type { Sim } from "../sim/sim";
 import type { SimRules, SmokeCloud, Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
-import type { SandboxSettings } from "./settings";
 import { EYE_SIGHT_MAX, type SmokeDisc } from "./sight";
 import { smokeDisc } from "./sight-carve";
 
@@ -72,7 +71,7 @@ import { smokeDisc } from "./sight-carve";
 export const eyeSight = (rules: Readonly<Pick<SimRules, "visibility">>): number => Math.min(EYE_SIGHT_MAX, rules.visibility);
 
 export interface VisibilityQuery {
-  /** Fog of war is on (settings.fogOfWar) and there is a local eye. */
+  /** Fog of war is on (the match's rule: `rules.fogOfWar`) and there is a local eye. */
   readonly enabled: boolean;
   /** The local eye sees heat (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. Absent: no. */
   readonly heat?: boolean;
@@ -130,7 +129,7 @@ export class Visibility implements VisibilityQuery {
    * floor is seen behind a low wall). A dead soldier still looks from where it
    * fell; spectating, with no local soldier, sees everything.
    */
-  update(sim: Sim, localId: number, settings: SandboxSettings, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
+  update(sim: Sim, localId: number, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
     this.map = sim.map;
     this.sim = sim;
     const me = sim.soldier(localId);
@@ -146,7 +145,8 @@ export class Visibility implements VisibilityQuery {
       const d = smokeDisc(c);
       if (d) this.smokes.push(d);
     }
-    this.enabled = settings.fogOfWar && !!me;
+    // The fog of war is the match's rule (`rules.fogOfWar`), not this client's to switch.
+    this.enabled = sim.rules.fogOfWar && !!me;
     // Night vision on sees in the dark: no range limits it (sim/dark-sight.ts seesInDark).
     this.darkSight = me && !seesInDark(me) ? darkSightRange(sim.rules) : Number.POSITIVE_INFINITY;
     if (!me) return;

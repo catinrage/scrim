@@ -9,12 +9,12 @@
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
 import type { BotOrder } from "./bot-orders";
+import type { Command } from "./command";
 import type { TeamPing } from "./ping-types";
-import type { Flood } from "./areas/flood";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
-import type { TeamId } from "./types";
+import { COMMAND_HOLD_TICKS, type TeamId } from "./types";
 import { validSkin } from "./skins";
 import { actorOf, DEFAULT_ACTOR } from "./teams/actors";
 import { DEFAULT_MODE, type ModeInPlay } from "./teams/modes";
@@ -22,18 +22,11 @@ import { checkRelations, teamStates, versus } from "./teams/teams";
 import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
+import type { EnvState } from "./environment";
+import type { HitInfo, Sighting } from "./state-parts";
 
-/** The last damage a body took (death direction, damage arcs, kill feed). */
-export interface HitInfo {
-  attackerId: number;
-  /** What dealt it: an item id or "world" (the kill feed's icon is its look's). */
-  source: string;
-  /** Direction the damage travelled (radians): a body falls along it. */
-  angle: number;
-  damage: number;
-  tick: number;
-  headshot: boolean;
-}
+// Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
+export type { HitInfo, Sighting, SmokeCarve, SmokeCloud } from "./state-parts";
 
 /**
  * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
@@ -405,54 +398,19 @@ export interface Soldier {
   // ---------------------------------------------------------------- appended (team pings, sim/pings.ts)
   /** When it pinged lately (sim time, s; the last PING.memory s): too many within PING.window and the next is refused. */
   pinged: number[];
+
+  // ------------------------------------- appended (the sim boundary, M3.5: the missing-command policy, sim/command.ts)
+  /**
+   * The last command a human soldier was given, kept while the rules hold missing commands (`rules.commandHold` > 0):
+   * what is held over a tick that brings none. Null for a bot, before its first command, and once its hold has run out.
+   */
+  lastCommand: Command | null;
+  /** Ticks in a row its last command has been held for want of one (0: it had one, or nothing is held). */
+  missed: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
 export const SINCE_SHOT_CAP = 10;
-
-/**
- * A smoke cloud as the code that reads clouds sees it (sight, carving, the eye row, the veil, the FrameBuilder, the
- * effects). Since foundation P5 a cloud is an area entity (sim/areas/types.ts `AreaEntity`, which keeps these names):
- * the world's sight blockers (`World.sightBlockers`); a cloud made by hand (tests) is one of these alone.
- */
-export interface SmokeCloud {
-  readonly id: number;
-  x: number;
-  y: number;
-  /** Seconds since it started. */
-  age: number;
-  duration: number;
-  /** Full radius once swollen (m). */
-  radius: number;
-  // appended (feedback: CS2-style smoke carving, sim/smoke-carve.ts)
-  /** Holes bullets and blasts cleared through it, filling back in (at most CARVE.max). */
-  carves: SmokeCarve[];
-  // appended (fix round: the cloud drifts, sim/smoke-clouds.ts smokeDrift; x, y is its centre now)
-  /** Where the canister lies, the cloud's start (absent on a cloud made by hand: its x, y at its first tick). */
-  originX?: number;
-  originY?: number;
-  // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
-  /** The tiles it fills, flooded from its centre (absent on a cloud made by hand: its whole disc). */
-  flood?: Flood;
-}
-
-/**
- * A hole cleared through a smoke cloud (sim/smoke-carve.ts): a capsule round
- * the segment (ax, ay)–(bx, by) — a bullet's tunnel; a blast's is a disc,
- * both ends at its centre — open to `radius` when carved, closing to nothing
- * over `refill` seconds.
- */
-export interface SmokeCarve {
-  ax: number;
-  ay: number;
-  bx: number;
-  by: number;
-  /** Full radius (m) when carved. */
-  radius: number;
-  /** The cloud's age when it was carved, and the seconds it takes to fill back in. */
-  at: number;
-  refill: number;
-}
 
 /** Rules the sandbox panel can change. Read by the sim every tick. */
 export interface SimRules {
@@ -473,8 +431,8 @@ export interface SimRules {
   // appended (M6)
   /**
    * Bots carry their flashlights on (night): each bot presses F until its
-   * light agrees, AI on or off. The client sets it from the time of day
-   * (client/game.ts), so the sim stays free of clocks and skies.
+   * light agrees, AI on or off. With an environment it follows the hour
+   * (sim/environment.ts); without one it stays as given.
    */
   botFlashlights: boolean;
   // appended (feedback: fair bot vision)
@@ -482,11 +440,12 @@ export interface SimRules {
    * Half the width and height (m) of a bot's "screen": a bot sees only what a
    * player standing where it stands would have in view (sim/bot-senses.ts
    * `botView`). The defaults are a 1920 × 1080 player's view (15 m tall at
-   * 16:9); the client pushes its own view height (client/game.ts).
+   * 16:9): a rule of the match (a mode's, a server's), never the local
+   * player's camera.
    */
   botViewHalfWidth: number;
   botViewHalfHeight: number;
-  // appended (weather round: the client pushes them as the weather blends, client/weather.ts; sim/weather.ts)
+  // appended (weather round: sim/weather.ts; with an environment they follow its weather, tick by tick — sim/environment.ts)
   /** The base wind (m/s, the way it blows); gusts ride on it (sim/weather.ts windAt). Smoke drifts on it. */
   windX: number;
   windY: number;
@@ -504,14 +463,14 @@ export interface SimRules {
   teamBotDifficulty: string[];
   /** Living soldiers can't walk through each other: they slide round one another, and overlaps are eased apart (off: they pass through). */
   solidSoldiers: boolean;
-  // appended (foundation P5: areas, sim/areas/; the client pushes them as the weather blends and the hour turns)
+  // appended (foundation P5: areas, sim/areas/; with an environment they follow its weather and its hour)
   /** How hard it rains now (0..1): a fire in the open burns out sooner and lower under it (AreaDef.damp). */
   rain: number;
   /** How wet the ground is (0..1: rain soaked in, snow lying): a fire on it burns out sooner and lower. */
   wet: number;
   /** How dark it is (0 day .. 1 night): what a flare shows (AreaApply.dark). */
   dark: number;
-  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts; the client pushes it from the hour and the moonlight)
+  // appended (the sandbox tools: the moonlight, sim/dark-sight.ts; with an environment it follows the hour and the moon)
   /**
    * How dark the night is beyond what lights show (0 by day or under a full moon .. 1 with no moon): past a short
    * range (sim/dark-sight.ts `darkSightRange`) a soldier is seen only while it is lit — by bots, teams and the fog of war.
@@ -530,6 +489,21 @@ export interface SimRules {
    * SPAWN_PROTECTION (client/game.ts), and a mode may set its own (its `rules`).
    */
   spawnProtection: number;
+  // appended (the sim boundary, M3.5: the missing-command policy, sim/command.ts `holdCommand`)
+  /**
+   * Ticks a human soldier's last command is held when a tick brings it none (its held buttons, no impulse, no
+   * release); after that many in a row it idles. COMMAND_HOLD_TICKS by default; 0: it idles at once.
+   */
+  commandHold: number;
+  // appended (the sim boundary, M3.12: rules apart from preferences)
+  /**
+   * The fog of war is on: a player's screen shows of the enemy only what its eye and its team see (the client's
+   * visibility hides the rest; a server will not send it). Off: everything is shown. A rule of the match — a client's
+   * saved preference is only what its local match is created with.
+   */
+  fogOfWar: boolean;
+  /** Unseen shots and steps show as rings where they rang out (the HUD's sound pings). As the fog of war: the match's rule. */
+  soundPings: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -562,6 +536,9 @@ export const DEFAULT_RULES: SimRules = {
   gloom: 0,
   noReloads: false,
   spawnProtection: 0,
+  commandHold: COMMAND_HOLD_TICKS,
+  fogOfWar: true,
+  soundPings: true,
 };
 
 export interface SimState {
@@ -630,6 +607,14 @@ export interface SimState {
    * reads it (sim/dark-sight.ts: a lamp that is off lights nobody), and so do the client's lights.
    */
   lamps: number[];
+  // appended (the sim boundary, M3.2: the hour, the moon and the weather as sim state, sim/environment.ts)
+  /**
+   * The environment: the hour, the moon's light, the weather easing toward its target and what it left on the
+   * ground — set by actions, moved once a tick; the rules that follow from it (dark, gloom, the bots' flashlights,
+   * the wind, the visibility, the hearing, rain and wet) are written from it. Null: none (a bare sim: the rules stay
+   * as they were given).
+   */
+  env: EnvState | null;
 }
 
 /** A team in play (sim/teams/teams.ts). Every field is always present. */
@@ -650,26 +635,6 @@ export interface TeamSetup {
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
 export const sandboxTeams = (): TeamSetup => ({ teams: teamStates(SANDBOX_TEAMS), relations: versus(SANDBOX_TEAMS.length) });
-
-/**
- * A team's knowledge of one enemy (sim/team-sight.ts). Every field is always
- * present (the state is hashed as it is written and as JSON reads it back).
- */
-export interface Sighting {
-  /** The team that saw it, and the enemy seen (a soldier id). */
-  team: number;
-  id: number;
-  /** A living member of `team` sees it this tick (or it wears a `spotted` status one of them dosed). */
-  seen: boolean;
-  /** Where it was when last seen (m), and when (sim time, s). */
-  x: number;
-  y: number;
-  at: number;
-  /** The member who saw it then (the first in roster order). */
-  by: number;
-  /** The enemy's `deaths` then: a respawn is a new body the team has not seen (the record is dropped). */
-  life: number;
-}
 
 /**
  * A fresh state: `teams` in play (the sandbox's by default) under `mode` (its id: its `setup` fills
@@ -694,6 +659,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     pings: [],
     nextPingId: 1,
     lamps: [],
+    env: null,
   };
 }
 
@@ -790,6 +756,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     hidden: false,
     spawnGuard: 0,
     pinged: [],
+    lastCommand: null,
+    missed: 0,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

@@ -11,9 +11,10 @@
  *    mix, the ground, the sight, the mist's and sand's drift, and how many
  *    drops, splashes and flakes the weather pass draws (PRECIP_BUDGET by
  *    graphics quality).
- * The Game steps the weather itself (ctx.weather) and pushes its rules into
- * the sim. Debug: `__scrim.ext.weather` — set(fields), settle(ground?),
- * strike(distance?, angle?), lightning(auto), state().
+ * The weather itself is the sim's (sim/environment.ts: eased tick by tick,
+ * its rules written there); ctx.weather presents it. Debug:
+ * `__scrim.ext.weather` — set(fields), settle(ground?), strike(distance?,
+ * angle?), lightning(auto), state().
  */
 import { Rng } from "../../core/rng";
 import type { WindNow } from "../../sim/weather";

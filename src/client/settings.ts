@@ -1,8 +1,12 @@
 /**
  * Sandbox settings (PLAN §4 "Sandbox panel") — the shared shape the UI track's
  * panel edits and the rest of the client reads. APPEND-ONLY fields.
- * Sim-side rules (god mode, ammo, armour, bots) live in SimRules and are
- * pushed into the sim by Game.applySettings().
+ *
+ * What of them is the match's — its rules (god mode, ammo, armour, bots, the
+ * fog of war, sound pings …), its hour, its moon, its weather — lives in the
+ * sim; here it is what the local player asks for, and Game.applySettings()
+ * turns a change into an action (client/match-settings.ts). The hour and the
+ * moonlight are kept as the sim holds them.
  */
 import { BASE_VIEW_HEIGHT, CAMERA_HEIGHT } from "./camera";
 import type { GraphicsQuality } from "./quality";

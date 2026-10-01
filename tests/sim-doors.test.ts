@@ -24,7 +24,7 @@ import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { EYE_HEIGHT, TICK_DT } from "../src/sim/types";
 import { interactable } from "../src/sim/world/interact";
-import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, arm, cmd, type Logged, of, runTicks, setRules } from "./sim-fixtures";
 import { withTestDefs } from "./test-defs";
 import { addGrenade, areas } from "./world-fixtures";
 
@@ -174,7 +174,7 @@ describe("a shut door is wall; an open one is floor", () => {
   test("a blast", () => {
     for (const open of [false, true]) {
       const s = open ? opened() : sim();
-      s.rules = { ...s.rules, godMode: false };
+      setRules(s, { godMode: false });
       const inside = addAt(s, 10.5, 5.6, { team: 1 });
       addGrenade(s, "he", 10.5, 3.4, { owner: -1, team: 0, resting: true });
       const log = runTicks(s, 6);

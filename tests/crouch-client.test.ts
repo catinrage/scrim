@@ -42,7 +42,7 @@ function sighted(at: { x: number; y: number }, crouch: number): { sim: Sim; v: V
   me.y = at.y;
   me.crouch = crouch;
   const v = new Visibility();
-  v.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+  v.update(sim, me.id);
   return { sim, v, me: me.id };
 }
 
@@ -51,7 +51,7 @@ describe("the crouched eye", () => {
     expect(sighted(SOUTH, 0).v.eyeZ).toBe(EYE_HEIGHT);
     expect(sighted(SOUTH, 1).v.eyeZ).toBeCloseTo(1.1, 12);
     const { sim, v, me } = sighted(SOUTH, 1);
-    v.update(sim, me, { ...DEFAULT_SETTINGS, fogOfWar: true }, { x: SOUTH.x, y: SOUTH.y, z: 0.5 });
+    v.update(sim, me, { x: SOUTH.x, y: SOUTH.y, z: 0.5 });
     expect(v.eyeZ).toBeCloseTo(eyeAt(0.5), 12);
   });
 

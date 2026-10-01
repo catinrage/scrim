@@ -11,7 +11,7 @@ import { armWith } from "../src/sim/loadout";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { Sim, type SimOptions } from "../src/sim/sim";
-import type { Soldier } from "../src/sim/state";
+import type { SimRules, Soldier } from "../src/sim/state";
 import type { Team } from "../src/sim/types";
 import { TICK_DT } from "../src/sim/types";
 
@@ -47,6 +47,17 @@ export const DUMMY_RANGE = parseMap({
 /** A range sim. Infinite ammo is OFF unless the test asks for it (reserves are checked). */
 export function rangeSim(opts: SimOptions & { map?: typeof RANGE } = {}): Sim {
   return new Sim(opts.map ?? RANGE, { seed: 7, ...opts, rules: { infiniteAmmo: false, ...opts.rules } });
+}
+
+/**
+ * Change some of a sim's rules in a test: the `setRules` action (sim/actions.ts). The rules are no longer assigned
+ * (`sim.rules = { ...sim.rules, … }` is gone: the sim's only inputs are commands and actions) — name the rules that
+ * change. Checked like any action: a rule the sim does not have is dropped, a number is held to its range; and where
+ * the sim has an environment (`state.env`: a match's), the rules that follow from it are not set this way
+ * (sim/environment.ts ENV_RULES: set the hour or the weather instead).
+ */
+export function setRules(sim: Sim, rules: Partial<SimRules>): void {
+  sim.dispatch({ type: "setRules", rules });
 }
 
 export interface PlaceOpts {
@@ -131,13 +142,29 @@ export const cmd = (p: Partial<Command> = {}): Command => ({ ...idleCommand(p.ai
 export type Logged = SimEvent & { at: number };
 
 /**
+ * `given`, with an idle command for every human soldier it leaves out: these tests mean "it lets go of everything" by
+ * leaving a soldier out, and say so — left without a command, the sim would hold its last one for a while
+ * (sim/sim.ts `CommandSet`: the missing-command policy, tested in tests/sim-missing-command.test.ts).
+ */
+export function letGo(sim: Sim, given: ReadonlyMap<number, Command>): ReadonlyMap<number, Command> {
+  let out: Map<number, Command> | null = null;
+  for (const s of sim.state.soldiers) {
+    if (s.isBot || !s.lastCommand || given.has(s.id)) continue;
+    out ??= new Map(given);
+    out.set(s.id, idleCommand(s.aim));
+  }
+  return out ?? given;
+}
+
+/**
  * Step `ticks` times. `commands(i)` gives the commands for the i-th step
- * (0-based). Every event is recorded with the tick it happened on.
+ * (0-based); a human soldier it leaves out idles (`letGo`). Every event is
+ * recorded with the tick it happened on.
  */
 export function runTicks(sim: Sim, ticks: number, commands: (i: number) => ReadonlyMap<number, Command> = () => new Map()): Logged[] {
   const out: Logged[] = [];
   for (let i = 0; i < ticks; i++) {
-    sim.step(commands(i));
+    sim.step(letGo(sim, commands(i)));
     for (const e of sim.log) out.push({ ...e, at: sim.state.tick });
   }
   return out;
