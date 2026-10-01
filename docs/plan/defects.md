@@ -9,7 +9,17 @@ file. Re-verify a defect before fixing it.
 
 ## Fixed
 
-_None recorded yet._
+| Id | Fixed in | Test | Notes |
+| --- | --- | --- | --- |
+| C1 | `5a6f527` | `tests/thermal-fog.test.ts` | Hidden vehicles and beams send no heat. Left for the fog service (M2.4): an abandoned warm vehicle, burning wrecks and fires still show heat through walls. |
+| C2 | `1a9189e`, `768a3d3` | `tests/vehicle-tracks-fog.test.ts` | The vehicle's "seen" rule is shared as `hullSeenByEye` (`src/client/renderers/fog.ts`). |
+| C3 | `c9310e7` | `tests/soldier-seen.test.ts` | |
+| D1 | `ce83ad3` | `tests/soldier-corpse-respawn.test.ts` | |
+| D2 | `d39f684` | `tests/vehicle-springs.test.ts` | |
+| F1 | `45ccb77` | `tests/effects-quality-budget.test.ts` | |
+| F2 | `4c0a32f` | `tests/effects-light-slots.test.ts` | Follow-up under way: slots kept free for flashes, so no ember's light pops off. |
+| G1 | `2f3e95f` | `tests/audio-suspend.test.ts` | The pause menu is now silent; volume previews come with the shell's settings (SH.4). |
+| K2, K3, K19 | `track/toolchain` | `tests/test-defs.test.ts`, `tests/toolchain.test.ts` | Test isolation, the pinned toolchain, `.gitignore`. |
 
 ---
 
