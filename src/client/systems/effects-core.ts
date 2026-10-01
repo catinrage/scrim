@@ -14,6 +14,7 @@ import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
 import { legTime, RoundLegs, TRACER_SOURCES } from "../tracer";
 import { DecalQueue } from "./effects-decals";
+import { Fireballs } from "./fireballs";
 
 /** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
@@ -183,6 +184,8 @@ export class FxEnv {
   readonly lights = new TimedLights();
   readonly shocks = new TimedShocks();
   readonly decals = new DecalQueue();
+  /** Blasts' balls of fire, drawn as volumes (fireballs.ts), on this env's clock (`time`). */
+  readonly fireballs = new Fireballs();
   readonly stats: FxStats = { events: {}, hidden: 0, dropped: 0, wallMarks: 0, wallSplashes: 0 };
   /** Shooters whose next bullet whizzed past the local player (its tracer is drawn bright). */
   readonly nearMiss = new Set<number>();
@@ -257,6 +260,7 @@ export class FxEnv {
     this.lights.clear();
     this.shocks.clear();
     this.decals.reset();
+    this.fireballs.clear();
     this.later.length = 0;
     this.nearMiss.clear();
     this.muzzles.clear();

@@ -25,10 +25,9 @@
  *      (a smoke cloud's puff: the smoke look, cut where bullets and blasts
  *      carved holes through the cloud, glsl/smoke-carve.ts) · 13 gas (a toxic
  *      cloud's wisp: a low, flat, wispy haze flowing on the wind, lit per
- *      vertex as smoke, never fogged) · 14 flames (a slice of a burning pool's
- *      flames at one height, in world space; emissive: particle-fire.ts) ·
- *      15 fuel (a burning pool's fuel, a sheet of flame on the ground in
- *      world space; emissive) · 16 core (a flare's burning core, its own
+ *      vertex as smoke, never fogged) · 14 flames and 15 fuel (a pool's old
+ *      slices and fuel: drawn as 11; the pools are volumes now,
+ *      entity-fire.ts) · 16 core (a flare's burning core, its own
  *      colour, sputtering; emissive) · 17 beam core (a laser's white-hot
  *      core, placed as the glow beam; emissive) · 18 molten spot (upright on a
  *      wall face as a wall mark; emissive, its heat's colour) · 19 stream (a
@@ -238,8 +237,6 @@ void main() {
   vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
   // Inside a smoke cloud it fades with the smoke above it (not the cloud's own puffs, blast smoke, fire).
   if (vKind != 7 && vKind != K_CARVED && vKind != 11 && vKind != K_FLAMES && vKind != K_FUEL && vKind != K_CORE && vKind != K_STREAM) vColor.a *= smokeVeil(w);
-  // A pool's layers take their grain from their quads' size (particle-fire.ts): a small patch's flames are finer.
-  if (vKind == K_FLAMES || vKind == K_FUEL) vStretch = aPos.w;
   vWorld = w;
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
@@ -571,14 +568,12 @@ void main() {
     own = true;
     fog = false;
   } else if (vKind == 11 || vKind == 14 || vKind == 15 || vKind == 16 || vKind == 19) {
-    // Fire (particle-fire.ts): a blast's ball of flame (11), a slice of a burning pool's flames (14), its fuel
-    // burning on the ground (15), a flare's core (16), a blob of a flamethrower's stream (19) — emissive over the
+    // Fire (particle-fire.ts): a small flame (11; 14 and 15, a pool's old slices and fuel, as it: the pools are
+    // volumes now, entity-fire.ts), a flare's core (16), a blob of a flamethrower's stream (19) — emissive over the
     // scene, so they hold their colour by day.
-    vec4 f = vKind == 11 ? fireBall(vLocal, r, vSeed, vColor)
-      : vKind == 14 ? fireSlice(r, vWorld.xy, vStretch, vColor)
-      : vKind == 15 ? fireFuel(r, vWorld.xy, vStretch, vColor)
-      : vKind == 19 ? fireStream(vLocal, r, vSeed, vColor)
-      : fireCore(vLocal, r, vSeed, vColor);
+    vec4 f = vKind == 19 ? fireStream(vLocal, r, vSeed, vColor)
+      : vKind == 16 ? fireCore(vLocal, r, vSeed, vColor)
+      : fireBall(vLocal, r, vSeed, vColor);
     a = f.a;
     col = f.rgb;
     own = true;

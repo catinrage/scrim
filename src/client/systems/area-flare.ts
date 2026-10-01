@@ -15,7 +15,7 @@ import type { DrawLists } from "../frame-builder";
 import type { FlareLook } from "../looks/area-looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import type { AreaEnv } from "./area-env";
-import { drawPlume } from "./area-plume";
+import { drawPlume, type PlumeExtras } from "./area-plume";
 import { budgeted, TIER } from "./effects-core";
 
 const TAU = Math.PI * 2;
@@ -23,6 +23,8 @@ const ext: SmokeExtent = { radius: 0, density: 0 };
 const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
 const glow: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: GLOW_KIND.Glow, seed: 0 };
 const core: FrameParticle & { color: [number, number, number] } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: LIT_KIND.Core, seed: 0 };
+/** Its red smoke glows over it at night with its light (the plume's underside). */
+const plume: PlumeExtras = { wet: 0, steam: [0.6, 0.55, 0.56], glow: [0, 0, 0], dark: 0 };
 
 /** 0..1: a flare's sputter at time t — mostly bright, with quick dips (its own for every flare). */
 export function flareSputter(t: number, id: number): number {
@@ -65,9 +67,11 @@ export function drawFlare(env: AreaEnv, a: AreaEntity, L: FlareLook, out: DrawLi
   core.alpha = L.heart * sp;
   core.seed = hash2(a.id, Math.floor(time * 20), 5);
   ctx.lit.emit(core);
-  // Its red smoke drifting off it (drawn over its core, as smoke over a flare is).
+  // Its red smoke drifting off it (drawn over its core, as smoke over a flare is), glowing red over it at night.
   windAt(ctx.sim.rules, time, wind);
-  return 2 + drawPlume(env, a, L.smoke, 0.05, s, ground, wind);
+  plume.dark = env.dark;
+  plume.glow = L.halo;
+  return 2 + drawPlume(env, a, L.smoke, 0.05, s, ground, wind, plume);
 }
 
 /** Its sparks this frame (pool particles). */

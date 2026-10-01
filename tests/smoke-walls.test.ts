@@ -166,21 +166,17 @@ describe("a blast's look at a wall", () => {
   test("a rocket's blast high on a wall: its fireball stays on its side at any height, above the wall's top too", () => {
     const h = harness({ map: CORRIDORS, glow: 3000, lit: 3000 });
     h.emit("explode", { grenadeId: 98, ownerId: -1, x: 4.5, y: 3.8, z: 1.5, radius: 4.5, def: "rpg-rocket" });
-    let past = 0;
-    let high = 0;
-    for (let i = 0; i < 60; i++) {
-      h.tick(1 / 60);
-      for (const [pool, kind] of [[h.ctx.lit, LIT_KIND.Fire], [h.ctx.glow, GLOW_KIND.Flame]] as const) {
-        for (let j = 0; j < pool.count; j++) {
-          const p = pool.peek(j)!;
-          if (p.kind !== kind) continue;
-          if (p.z > 2.2) high++;
-          if (p.y >= 4) past++;
-        }
-      }
+    h.tick(1 / 60);
+    // Its ball of fire (a volume: client/systems/fireballs.ts) on its side, cut at the wall's line at any height
+    // (render/glsl/entity-fire.ts: its uExtra[5].z); the flash at its heart on its side too.
+    const balls = h.build().entities.filter((e) => e.shader === "fire");
+    expect(balls).toHaveLength(1);
+    expect(balls[0]!.params[1]).toBeLessThan(4);
+    expect(balls[0]!.extra![22]).toBe(1);
+    for (let j = 0; j < h.ctx.glow.count; j++) {
+      const p = h.ctx.glow.peek(j)!;
+      if (p.kind === GLOW_KIND.Flame) expect(p.y).toBeLessThan(4);
     }
-    expect(high).toBeGreaterThan(20);
-    expect(past).toBe(0);
   });
 });
 

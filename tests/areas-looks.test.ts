@@ -1,8 +1,8 @@
 /**
  * The areas' looks (foundation P5.2; client/looks/area-looks.ts, the areas
  * client system and its styles): every area definition has a look; a burning
- * pool draws its fuel (lit Fuel) and slices of its flames over it (lit
- * Flames), a glow for the bloom,
+ * pool draws its flames as one volume over its flood (the `fire` entity:
+ * client/fire-volume.ts), a glow for the bloom at night,
  * one shadowed flickering light, heat haze and — once — a scorch, only where
  * it floods (never past a wall), as strong as the sim says it burns; a gas
  * cloud one thin volume (FrameView.gases) inside its flood; a flare a red light and its
@@ -11,6 +11,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { FrameBuilder } from "../src/client/frame-builder";
+import { FIRE_MODE } from "../src/client/fire-volume";
 import { AREA_LOOKS, areaLookOf } from "../src/client/looks/area-looks";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { createPost } from "../src/client/post";
@@ -57,6 +58,16 @@ function setup() {
   return { h, sys, build, tick, start };
 }
 
+/** The fire volumes a frame draws (the `fire` entity: client/fire-volume.ts). */
+const firesOf = (view: FrameView) => view.entities.filter((e) => e.shader === "fire");
+
+/** The tiles a fire volume's flood fills (its uExtra: the window, then the rows). */
+function floodTiles(extra: Float32Array): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let j = 0; j < extra[3]!; j++) for (let i = 0; i < extra[2]!; i++) if ((extra[4 + j]! >> i) & 1) out.push({ x: extra[0]! + i, y: extra[1]! + j });
+  return out;
+}
+
 /** The per-frame particles of a kind in a frame's batch, with where they are. */
 function drawnOf(view: FrameView["lit"], kind: number): { x: number; y: number; z: number }[] {
   const out: { x: number; y: number; z: number }[] = [];
@@ -77,18 +88,26 @@ describe("area looks", () => {
     expect(areaLookOf("test-nothing").style).toBe("none");
   });
 
-  test("a burning pool: its fuel and its flames in slices, a glow, a shadowed light, haze — none past the wall", () => {
+  test("a burning pool: one volume of flames over its flood, a glow at night, a shadowed light, haze — none past the wall", () => {
     const { h, build, tick, start } = setup();
+    h.ctx.settings.timeOfDay = 0;
     start("fire", 5.5, 3.3);
     for (let i = 0; i < 64; i++) h.ctx.sim.step(new Map());
     tick(1);
     const view = build();
-    const flames = drawnOf(view.lit, LIT_KIND.Flames);
-    const fuel = drawnOf(view.lit, LIT_KIND.Fuel);
-    expect(fuel.length).toBeGreaterThan(3);
-    expect(flames.length).toBe(fuel.length * areaLookOf("fire").fire!.slices.length);
-    expect([...flames, ...fuel].every((p) => p.y < 4)).toBe(true);
-    expect(drawnOf(view.glow, GLOW_KIND.Glow).length).toBe(fuel.length);
+    const fires = firesOf(view);
+    expect(fires).toHaveLength(1);
+    const f = fires[0]!;
+    // A pool's volume, its flames as tall as the look's at about full strength, its quad over the pool.
+    expect(f.params[4]).toBe(FIRE_MODE.Pool);
+    expect(f.params[5]).toBeGreaterThan(areaLookOf("fire").fire!.height * 0.4);
+    expect(Math.abs(f.x - 5.5)).toBeLessThan(f.hw);
+    expect(Math.abs(f.y - 3.3)).toBeLessThan(f.hh);
+    // Its flood fills tiles on its side of the wall only.
+    const tiles = floodTiles(f.extra!);
+    expect(tiles.length).toBeGreaterThan(3);
+    expect(tiles.every((t) => t.y < 4)).toBe(true);
+    expect(drawnOf(view.glow, GLOW_KIND.Glow).length).toBeGreaterThan(0);
     const light = view.lights.find((l) => Math.hypot(l.x - 5.5, l.y - 3.3) < 0.5)!;
     expect(light.shadowRow).toBeGreaterThan(0);
     expect(light.color[0]).toBeGreaterThan(light.color[2] * 4);
@@ -148,8 +167,7 @@ describe("area looks", () => {
     f.age = 2;
     f.strength = 0;
     const view = build();
-    expect(drawnOf(view.lit, LIT_KIND.Flames)).toHaveLength(0);
-    expect(drawnOf(view.lit, LIT_KIND.Fuel)).toHaveLength(0);
+    expect(firesOf(view)).toHaveLength(0);
     expect(view.lights).toHaveLength(0);
   });
 

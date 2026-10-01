@@ -7,11 +7,17 @@
  * when it ends (`forget`) or the sim restarts (`clear`).
  */
 import { Rng } from "../../core/rng";
-import type { ShockView } from "../../render/frame";
+import type { CameraView, ShockView } from "../../render/frame";
+import { FireVolumes } from "../fire-volume";
 import type { ClientContext } from "../system";
 
 export class AreaEnv {
   readonly rng = new Rng(0x5eed_a2ea);
+  /** A random number in [a, b) off the cosmetic RNG. */
+  readonly range = (a: number, b: number): number => this.rng.range(a, b);
+  /** The fire volumes drawn this frame (client/fire-volume.ts), and the camera they are seen from (set by the draw). */
+  readonly fires = new FireVolumes();
+  cam: CameraView = { x: 0, y: 0, viewHeight: 15, height: 20 };
   /** The frame's time (s: the interpolated sim clock, as the shaders') and how dark it is (0 day .. 1 night). */
   time = 0;
   dark = 0;

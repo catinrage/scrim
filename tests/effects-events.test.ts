@@ -5,6 +5,7 @@
  * system, headless.
  */
 import { describe, expect, test } from "bun:test";
+import { FIRE_MODE } from "../src/client/fire-volume";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { muzzleAnchor } from "../src/client/rig/anchors";
@@ -402,9 +403,15 @@ describe("grenades", () => {
     expect(view.decals.some((s) => s.kind === DECAL_KIND.Scorch && s.radius > 1 && s.z === 0)).toBe(true);
     const glow = kinds(h.ctx.glow);
     const lit = kinds(h.ctx.lit);
-    expect(glow.get(GLOW_KIND.Flame) ?? 0).toBeGreaterThan(4);
-    expect(lit.get(LIT_KIND.Fire) ?? 0).toBeGreaterThan(8);
-    expect(lit.get(LIT_KIND.Smoke) ?? 0).toBeGreaterThan(10);
+    // Its ball of fire, one volume over where it went off (client/systems/fireballs.ts), and the flash at its heart.
+    const balls = view.entities.filter((e) => e.shader === "fire" && e.params[4] === FIRE_MODE.Ball);
+    expect(balls).toHaveLength(1);
+    expect(Math.hypot(balls[0]!.params[0]! - (me.x + 3), balls[0]!.params[1]! - me.y)).toBeLessThan(1e-6);
+    expect(glow.get(GLOW_KIND.Flame) ?? 0).toBeGreaterThanOrEqual(1);
+    // Its smoke rolls up a moment later, as the ball of fire cools into it.
+    expect(lit.get(LIT_KIND.Smoke) ?? 0).toBe(0);
+    for (let i = 0; i < 30; i++) h.tick(1 / 60);
+    expect(kinds(h.ctx.lit).get(LIT_KIND.Smoke) ?? 0).toBeGreaterThan(10);
     expect(lit.get(LIT_KIND.Puff) ?? 0).toBeGreaterThan(20);
     expect((lit.get(LIT_KIND.Slab) ?? 0) + (lit.get(LIT_KIND.Brick) ?? 0)).toBeGreaterThan(8);
     expect(Math.max(...h.ctx.camera.shakes)).toBeGreaterThan(0.6);

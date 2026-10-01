@@ -21,6 +21,7 @@ import { ShownVitals } from "../shown-vitals";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
 import { onBlind, onExplode, onFlash, onSmoke } from "./effects-blasts";
+import { NIGHT_DIM } from "./area-fire";
 import { drawSmokes, smokeWisps } from "./effects-clouds";
 import { onSmokeCarve } from "./effects-carve";
 import { FxEnv } from "./effects-core";
@@ -115,10 +116,11 @@ export function effectsSystem(): ClientSystem {
       }
       post.update(fx, frame.dt);
     },
-    draw(_ctx, frame, out) {
+    draw(ctx, frame, out) {
       if (!fx) return;
       fx.lights.draw(out.lights);
       fx.shocks.draw(out.shocks);
+      if (fx.fireballs.count > 0) fx.fireballs.draw(out.entities, ctx.camera.view(), fx.time, NIGHT_DIM * fx.dark);
       drawn.pools = pools.draw(out);
       fx.decals.flush(out.decals);
       drawn.smokePuffs = drawSmokes(fx);

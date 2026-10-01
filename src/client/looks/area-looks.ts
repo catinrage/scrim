@@ -38,25 +38,24 @@ export interface PlumeLook {
 }
 
 export interface FireLook {
-  /** Quads per layer per m² of burning pool (at most `maxSheets`): its fuel and each slice of its flames lie on them. */
-  readonly sheets: number;
-  readonly maxSheets: number;
-  /** The heights (m) of the slices of its flames over the fuel, burning fully (lower as it dies down). */
-  readonly slices: readonly number[];
+  /** How tall its flames stand burning fully (m): lower as it dies down, taller where they lick up a wall. */
+  readonly height: number;
+  /** Its turbulence's grain (per m): a small patch's tongues are finer than a pool's. */
+  readonly grain: number;
   /** How far its flames lean downwind per m/s of wind (m per m of height). */
   readonly lean: number;
-  /** Brightness (HDR) of its flames and their heat low down (0..1: a sooty red .. white-hot). */
+  /** Brightness (HDR) of its flames and their heat at the root (0..1: a sooty red .. white-hot). */
   readonly bright: number;
   readonly heat: number;
-  /** Its fuel burning on the ground: brightness (× bright) and heat. */
-  readonly fuelBright: number;
-  readonly fuelHeat: number;
-  /** A soft glow over each sheet for the bloom: its strength at night (by day a third); 0: none. */
+  /** How dark the crown of soot over its flames is (0..1). */
+  readonly soot: number;
+  /** A soft glow round it for the bloom at night; 0: none. */
   readonly glow: number;
   /** Embers rising per second per m² of pool. */
   readonly embers: number;
-  /** Its smoke rising off it. */
+  /** Its smoke rising off it, and the light under it at night (HDR: its low puffs glow so). */
   readonly smoke: PlumeLook;
+  readonly smokeGlow: RGB;
   /** Its light: colour (HDR), reach (m) and height (m over the pool); how much it flickers (0..1). */
   readonly light: RGB;
   readonly lightRadius: number;
@@ -136,37 +135,36 @@ export interface AreaLook {
   readonly frost?: FrostLook;
 }
 
-/** A Molotov's pool: its fuel burning on the ground, a sheet of flames licking up off it. */
+/** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */
 const POOL: FireLook = {
-  sheets: 0.5,
-  maxSheets: 12,
-  slices: [0.22, 0.5, 0.85],
-  lean: 0.06,
-  bright: 2,
-  heat: 0.66,
-  fuelBright: 0.5,
-  fuelHeat: 0.3,
-  glow: 0.25,
-  embers: 1.4,
-  smoke: { puffs: 14, life: [2.8, 4.2], from: 0.9, rise: 0.9, size: [0.45, 2.1], drift: 0.35, wander: 0.3, color: [0.075, 0.068, 0.062], alpha: 0.42 },
+  height: 0.95,
+  grain: 3.0,
+  lean: 0.24,
+  bright: 2.1,
+  heat: 0.86,
+  soot: 0.55,
+  glow: 0.22,
+  embers: 1.6,
+  smoke: { puffs: 16, life: [2.8, 4.4], from: 1.1, rise: 0.95, size: [0.5, 2.3], drift: 0.4, wander: 0.3, color: [0.06, 0.055, 0.05], alpha: 0.5 },
+  smokeGlow: [0.5, 0.17, 0.04],
   light: [3.4, 1.45, 0.42],
   lightRadius: 7.5,
   lightZ: 0.9,
-  flicker: 0.35,
+  flicker: 0.38,
   haze: 0.7,
   scorch: 0.55,
 };
 
-/** Scattered small flames: a patch of the same fire, lower. */
+/** Scattered small flames: a patch of the same fire, lower and finer. */
 const PATCH: FireLook = {
   ...POOL,
-  sheets: 2.5,
-  maxSheets: 5,
-  slices: [0.15, 0.35, 0.6],
-  bright: 1.9,
-  heat: 0.55,
+  height: 0.62,
+  grain: 3.8,
+  bright: 1.95,
+  heat: 0.82,
+  soot: 0.45,
   embers: 2,
-  smoke: { puffs: 4, life: [2.2, 3.2], from: 0.6, rise: 0.8, size: [0.25, 1.1], drift: 0.35, wander: 0.25, color: [0.075, 0.068, 0.062], alpha: 0.3 },
+  smoke: { puffs: 4, life: [2.2, 3.2], from: 0.7, rise: 0.8, size: [0.25, 1.1], drift: 0.35, wander: 0.25, color: [0.06, 0.055, 0.05], alpha: 0.34 },
   light: [1.7, 0.7, 0.2],
   lightRadius: 3.6,
   lightZ: 0.5,
