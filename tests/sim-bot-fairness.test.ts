@@ -8,15 +8,17 @@ import { blurOf, isSight, type HeardFact } from "../src/sim/bot-memory";
 import { inBotView, SENSES, silencedShot } from "../src/sim/bot-senses";
 import { BOT } from "../src/sim/bots";
 import { BUTTON } from "../src/sim/command";
-import { ITEMS } from "../src/sim/content";
+import { DRONE_SENSE, droneThreat } from "../src/sim/bot-drone";
+import { DRONES, ITEMS } from "../src/sim/content";
 import { HEAVY } from "../src/sim/content/arsenal/heavy";
 import { held } from "../src/sim/items/inventory";
 import { makeNoise } from "../src/sim/noise";
-import { canSee } from "../src/sim/perception";
+import { canSee, canSeePoint } from "../src/sim/perception";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { leadAt } from "./bot-fixtures";
+import { ARCADE, droneSim, fly, flyFor, launchKit, pilotAt } from "./drone-fixtures";
 import { setBlind } from "./damage-fixtures";
 import { addAt, arm, cmd, of, raise, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, FIELD, ROOMS } from "./sim-yards";
@@ -270,6 +272,75 @@ describe("B3: the launcher choice ignores unseen enemies", () => {
     expect([canSee(sim, b, foes[0]!), canSee(sim, b, foes[1]!)]).toEqual([true, true]);
     expect(launches.length).toBeGreaterThan(0);
     expect(launches[0]!.item).toBe("m32");
+  });
+});
+
+describe("B5: a drone is shot at only when seen", () => {
+  /** A hostile drone hovering over (50.5, 10.5), its pilot 30 m off to the west, and a bot `south` m south of it. */
+  function under(south: number, o: { roofed?: boolean } = {}) {
+    const sim = droneSim({ rules: { godMode: true, botsAi: true } });
+    const pilot = pilotAt(sim, 20.5, 10.5, 0);
+    const e = launchKit(sim, pilot);
+    flyFor(sim, pilot, fly(pilot, 0, 0), 4);
+    Object.assign(e, o.roofed ? { x: ARCADE.x0 + 3.5, y: ARCADE.y0 - south } : { x: 50.5, y: 10.5 }, { vx: 0, vy: 0 });
+    flyFor(sim, pilot, fly(pilot, 0, 0), 0.1);
+    const b = o.roofed ? bot(sim, ARCADE.x0 + 3.5, ARCADE.y0 + 2.5, { aim: -Math.PI / 2 }) : bot(sim, 50.5, 10.5 + south, { aim: -Math.PI / 2 });
+    return { sim, pilot, e, b };
+  }
+  const QUAD = DRONES.get("quad");
+
+  /** Run `secs`; how many rounds the bot fired at ticks it thought without the drone in its sight, and with. */
+  function watch(t: ReturnType<typeof under>, secs: number) {
+    const { sim, pilot, e, b } = t;
+    let unseen = 0;
+    let seen = 0;
+    let sawIt = false;
+    let sawLast = false;
+    for (let i = 0; i < ticks(secs); i++) {
+      // What the bot sees as it thinks: the state before the step.
+      const sees = canSeePoint(sim, b, e.x, e.y, e.z);
+      sawIt ||= sees;
+      const fired = shotsBy(runTicks(sim, 1, () => new Map([[pilot.id, fly(pilot, 0, 0)]])), b.id).length;
+      // (A round may leave the tick after the thought that pulled the trigger.)
+      if (sees || sawLast) seen += fired;
+      else unseen += fired;
+      sawLast = sees;
+    }
+    return { unseen, seen, sawIt };
+  }
+
+  test("a drone it hears but cannot see — in earshot, off its screen — draws no fire; it goes to look, and shoots once it sees it", () => {
+    const t = under(14);
+    const { sim, e, b } = t;
+    // In earshot (20 m through the air), off its screen whichever way it leans (7.5 m each way, 5 m of lean at most).
+    expect(Math.hypot(14, e.z - 1.6)).toBeLessThan(DRONE_SENSE.hearing);
+    expect(canSeePoint(sim, b, e.x, e.y, e.z)).toBe(false);
+    expect(droneThreat(sim, b)).toBeNull();
+    // Until its buzz reaches the bot (told every DRONE_SENSE.every ticks): nothing fired.
+    let waited = 0;
+    while (b.bot!.memory.heard === null && waited++ < DRONE_SENSE.every) expect(watch(t, TICK_DT).unseen).toBe(0);
+    // It heard it: a sound in its memory, a place to walk to — nobody's, and nothing to shoot at.
+    expect(b.bot!.mode).toBe("search");
+    expect(leadAt(b)).toMatchObject({ kind: "drone" });
+    expect(b.bot!.memory.seen).toEqual([]);
+    // It walks under it, sees it, and only then shoots — and hits it.
+    const then = watch(t, 10);
+    expect(then.unseen).toBe(0);
+    expect(then.sawIt).toBe(true);
+    expect(then.seen).toBeGreaterThan(0);
+    expect(e.hp).toBeLessThan(QUAD.hp);
+  });
+
+  test("under a roof the drone overhead is no target, and never fired at unseen; from the open, in its sight, it is shot at at once", () => {
+    const roofed = under(3, { roofed: true });
+    expect(canSeePoint(roofed.sim, roofed.b, roofed.e.x, roofed.e.y, roofed.e.z)).toBe(false);
+    expect(droneThreat(roofed.sim, roofed.b)).toBeNull();
+    // (It may walk out from under the roof and see it: every round it fires is at a drone in its sight.)
+    expect(watch(roofed, 4).unseen).toBe(0);
+    const open = under(6);
+    expect(droneThreat(open.sim, open.b)).toBe(open.e);
+    const fight = watch(open, 3);
+    expect([fight.unseen, fight.seen > 0]).toEqual([0, true]);
   });
 });
 

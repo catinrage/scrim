@@ -62,7 +62,7 @@ import { goggled, kitEquip, kitStep } from "./bot-kit";
 import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
-import { droneIntent, droneThreat } from "./bot-drone";
+import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
 import { BUTTON, idleCommand, type Command } from "./command";
@@ -151,6 +151,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   const rules = ctx.state.rules;
   // One look for all of them (sim/perception/look.ts): nobody moves while the bots think, so each one's eyes are made
   // once and the line between two of them is traced once, whichever asks.
+  // The drones' buzz, for the bots in earshot (sim/bot-drone.ts: nothing where none flies): a sound, never a target.
+  if (rules.botsAi) droneBuzz(ctx);
   openLook(ctx);
   try {
     for (const s of ctx.state.soldiers) {
@@ -180,7 +182,8 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
     // What it sees goes into its memory (sim/bot-memory.ts): the only thing it ever fires at, now or a moment after.
     see(b.memory, target.id, target.x, target.y, ctx.state.time);
   } else {
-    // No soldier in sight, a hostile drone overhead seen or heard: it shoots up at it (sim/bot-drone.ts).
+    // No soldier in sight, a hostile drone overhead in its sight: it shoots up at it (sim/bot-drone.ts; one it only
+    // hears is a sound to go and look at).
     const drone = droneThreat(ctx, s);
     if (drone) {
       const aimed = droneIntent(ctx, s, b, drone, d, arms);
