@@ -166,7 +166,7 @@ export class Game implements ClientContext {
     opts: GameOptions = {},
   ) {
     // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs, HUD and map.
-    const mode = opts.mode ?? DEFAULT_MODE;
+    const mode = opts.match?.mode ?? opts.mode ?? DEFAULT_MODE;
     const timed = opts.timeline ?? UNTIMED;
     this.host = opts.host;
     this.audio = opts.audio;
