@@ -2,6 +2,10 @@
  * Values that are not numbers are refused (defect A10): NaN and ±Infinity never reach hit points — a NaN blow would
  * leave a soldier with NaN hp, which no blow ever brings to 0 —, a vehicle is not put down at a place that is none, and
  * the tile loops of the collision and spawn code end whatever they are given (Infinity made them run for ever).
+ *
+ * A loop that never ends cannot fail a test: it hangs the suite. So the calls that used to hang are first made apart,
+ * in a process of their own under a time limit (tests/non-finite-calls.ts); the tests that make them here are skipped
+ * if that one did not come back.
  */
 import { describe, expect, test } from "bun:test";
 import { moveCircle, resolveTiles } from "../src/sim/collision";
@@ -14,10 +18,17 @@ import { roomFor } from "../src/sim/respawn";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
 import { roomAt } from "../src/sim/world/blockers";
 import { blow } from "./damage-fixtures";
+import { NOT_NUMBERS, NOWHERE } from "./non-finite-calls";
 import { addAt, cmd, DUMMY_RANGE, of, RANGE, rangeSim, runTicks } from "./sim-fixtures";
 import { vehicle, vehicleSim } from "./vehicle-fixtures";
 
-const NOT_NUMBERS = [NaN, Infinity, -Infinity] as const;
+/** The calls that used to never end, made apart: `bun tests/non-finite-calls.ts`, given 30 s (it takes a fraction of one). */
+const APART = Bun.spawnSync([process.execPath, `${import.meta.dir}/non-finite-calls.ts`], { stdout: "pipe", stderr: "pipe", timeout: 30_000 });
+const ENDED = APART.exitCode === 0;
+
+test("the collision and spawn loops end on values that are not numbers (each call made apart, under a time limit)", () => {
+  expect({ exit: APART.exitCode, stderr: APART.stderr.toString() }).toEqual({ exit: 0, stderr: "" });
+});
 
 describe("damage that is not a number", () => {
   test("a NaN or infinite blow is no blow: no hit points, no armour, no event — and the soldier can still be killed", () => {
@@ -78,7 +89,7 @@ describe("damage that is not a number", () => {
   });
 });
 
-describe("a vehicle put down nowhere", () => {
+describe.skipIf(!ENDED)("a vehicle put down nowhere", () => {
   test("spawnVehicle refuses a spot or a heading that is not a number, roomy or not: nothing is spawned", () => {
     const sim = vehicleSim({ parked: false });
     for (const bad of NOT_NUMBERS) {
@@ -94,10 +105,8 @@ describe("a vehicle put down nowhere", () => {
   });
 });
 
-describe("the tile loops end, whatever they are given", () => {
+describe.skipIf(!ENDED)("the tile loops end, whatever they are given", () => {
   const map = new GameMap(RANGE);
-  /** Not numbers, and numbers no map reaches (past 2⁵³ a tile index no longer counts up). */
-  const NOWHERE = [...NOT_NUMBERS, 1e300, -1e300, 2 ** 60] as const;
 
   test("resolveTiles: a circle that is nowhere, or of no size a body has, is left where it is", () => {
     for (const bad of NOWHERE) {
