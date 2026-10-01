@@ -15,6 +15,11 @@
  * audio params when a value changes. Sounds allocate their Web Audio nodes
  * when an event fires; before the first user gesture unlocks the context,
  * events are ignored outright.
+ *
+ * While the game stands still (paused, or its tab hidden) the audio does too
+ * (`hold`): the context is suspended, so the loops — engines, a minigun's
+ * spin, fires, beams, the ambience, the ringing — stop with every tail, and
+ * all of it goes on from where it was when the game does.
  */
 import type { ClientContext } from "../client/system";
 import { deafness } from "../sim/damage/status";
@@ -180,6 +185,11 @@ export class AudioDirector implements CueWorld {
   /** Create / resume the context (first user gesture, or the debug API). */
   unlock(): void {
     this.core.unlock();
+  }
+
+  /** The game stands still (paused, its tab hidden), or goes on: the audio's clock stops and starts with it. */
+  hold(held: boolean): void {
+    this.core.hold(held);
   }
 
   dispose(): void {
