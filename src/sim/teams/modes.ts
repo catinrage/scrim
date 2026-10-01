@@ -81,6 +81,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * sim has no environment; a match opens at golden hour in clear weather).
    */
   readonly env?: EnvSetup;
+  /**
+   * What a match of it opens with when its host says nothing (sim/recipe.ts): the bots per team in play (none
+   * otherwise), and the map by its id (the map registry resolves it: src/maps `mapForMode`; the default map otherwise).
+   */
+  readonly bots?: readonly number[];
+  readonly map?: string;
   /** Its state at the start (and after a reset), once the map is populated: flags, sites, zones would be spawned here. */
   setup(ctx: SimContext, options: ModeOptions): S;
   /** What a soldier joins and (re)spawns with, in the order carried. */

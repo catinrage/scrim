@@ -59,6 +59,8 @@ export const SANDBOX: GameModeDef<SandboxState> = {
   id: "sandbox",
   name: "Sandbox",
   teams: SANDBOX_TEAMS,
+  // One bot to fight: Viper.
+  bots: [0, 1],
   setup: () => ({}),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnInTurn(ctx, s, joining),
