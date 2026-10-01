@@ -7,8 +7,8 @@
  *   pick:   the thief on a knee at the safe, the pick in its lock (the channel half run)
  *   carry:  the safe open, a bag in its mouth; the thief walking off with the loot on his back
  *   wary:   a guard suspicious in the dark yard: stopped, his torch held out ahead, his head turned, the beam where he faces
- *   cuff:   a guard down behind the thief he tased, his torch on the wrists the cuffs have just locked on (the match
- *           is lost with it: the last still)
+ *   cuff:   a guard down behind the thief he tased — turned his back to him —, his torch on the wrists the cuffs
+ *           have just locked on (the match is lost with it: the last still)
  *
  * HEIST_LOOKS (a comma list of the stills' names; default: all of them) picks which are shot; each logs what the
  * still cannot be measured from — where the hands and the lights are (`[heist-looks] …`).
@@ -174,7 +174,8 @@ export const HEIST_LOOKS_SCENARIOS: Scenarios = {
 
     if (wanted("cuff")) {
       // In the yard: the guard tases the thief from three metres, comes in behind him — a little to his right — and
-      // holds E on him: down on a knee, the cuffs to the wrists, his torch held out on the work.
+      // holds E on him: down on a knee, the cuffs to the wrists, his torch held out on the work; the thief is turned
+      // the rest of the way round as they go on, his back to the guard.
       const T = { x: 12.6, y: 14.2, aim: 0.35 };
       await stand(page, thief, T.x, T.y, T.aim);
       await run(page, `__scrim.setAim(18, 16.2)`);
@@ -198,7 +199,7 @@ export const HEIST_LOOKS_SCENARIOS: Scenarios = {
       await log(page, "cuff", `(() => { const g = __scrim.game; g.render(); const t = g.sim.soldier(${thief}); const gp = ${POSE(guard)}; const tp = ${POSE(thief)}; const r = ${R2};
         const d = (a, b) => r(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)); const w = { x: (tp.handL.x + tp.handR.x) / 2, y: (tp.handL.y + tp.handR.y) / 2, z: (tp.handL.z + tp.handR.z) / 2 };
         return { statuses: t.status.map((x) => x.id), result: g.sim.state.mode.state.result, guardShows: gp.weapon.id, guardHandToWrists: d(gp.handR, w), torchHandToWrists: d(gp.handL, w), torchOnto: r(gp.offYaw === undefined ? 9 : gp.offYaw - Math.atan2(w.y - gp.handL.y, w.x - gp.handL.x)),
-          guardPelvis: r(gp.pelvis.z), thiefPelvis: r(tp.pelvis.z), thiefKnees: [r(tp.kneeL.z), r(tp.kneeR.z)], wristsBehind: r((w.x - tp.pelvis.x) * Math.cos(tp.aim) + (w.y - tp.pelvis.y) * Math.sin(tp.aim)), worn: __scrim.ext.worn.stats() }; })()`);
+          guardPelvis: r(gp.pelvis.z), thiefPelvis: r(tp.pelvis.z), thiefKnees: [r(tp.kneeL.z), r(tp.kneeR.z)], thiefTurned: r(Math.atan2(Math.sin(tp.aim - t.aim), Math.cos(tp.aim - t.aim))), wristsBehind: r((w.x - tp.pelvis.x) * Math.cos(tp.aim) + (w.y - tp.pelvis.y) * Math.sin(tp.aim)), worn: __scrim.ext.worn.stats() }; })()`);
       await puppet(page, guard, null);
       await frameAt(page, snap, "cuff", [12.25, 14.2, 3.0]);
     }
