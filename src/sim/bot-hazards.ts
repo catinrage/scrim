@@ -1,8 +1,9 @@
 /**
  * What bots keep out of (ROADMAP Phases 4–5): the areas that would hurt them — a burning pool, a flamethrower's
- * patches, a toxic cloud: an area whose status deals damage and would take on the bot (its who-rule and friendly
- * fire, as its doses decide: sim/areas/apply.ts; not a status the bot's worn kit keeps off — a gas mask on in gas,
- * which sim/bot-kit.ts pulls on when it is near). All of it read from the areas' and statuses' data: no area named.
+ * patches, a toxic cloud, a freeze grenade's frost: an area whose status harms (it deals damage, holds its bearer or
+ * slows it: `harmful`) and would take on the bot (its who-rule and friendly fire, as its doses decide:
+ * sim/areas/apply.ts; not a status the bot's worn kit keeps off — a gas mask on in gas, which sim/bot-kit.ts pulls on
+ * when it is near). All of it read from the areas' and statuses' data: no area named.
  *
  * - **Out** (`steerClear`, on the move a bot is about to make): standing in one, it walks out the nearest way to open
  *   floor; its move leading into one (HAZARD.ahead m on), it turns along the area's rim the side nearer its move — or,
@@ -18,6 +19,7 @@ import type { SimContext } from "./context";
 import { statusBlocked } from "./items/passives";
 import type { WalkGrid } from "./pathfinding";
 import type { SmokeExtent } from "./smoke";
+import type { StatusDef } from "./damage/types";
 import type { BotBrain, Soldier } from "./state";
 import { friendly, hostile } from "./teams/teams";
 
@@ -37,12 +39,15 @@ export const HAZARD = {
 const ext: SmokeExtent = { radius: 0, density: 0 };
 const side = { id: -1, team: -1 };
 
-/** Would area `a` hurt soldier `s` standing in it (its status deals damage, takes on `s`, and would dose it)? */
+/** A status that harms its bearer: it deals damage (fire, gas), holds it or slows it (frost's chill). */
+export const harmful = (status: StatusDef): boolean => status.damage !== undefined || status.holds === true || (status.mods?.speed ?? 1) < 1;
+
+/** Would area `a` hurt soldier `s` standing in it (its status harms, takes on `s`, and would dose it)? */
 export function hurts(ctx: SimContext, a: Readonly<AreaEntity>, s: Soldier): boolean {
   const ap = AREAS.get(a.def).apply;
   if (!ap) return false;
   const status = STATUSES.get(ap.status);
-  if (!status.damage || statusBlocked(s, status)) return false;
+  if (!harmful(status) || statusBlocked(s, status)) return false;
   const st = ctx.state;
   if (ap.dark !== undefined && st.rules.dark < ap.dark) return false;
   side.id = a.owner;
@@ -55,7 +60,7 @@ export function hurts(ctx: SimContext, a: Readonly<AreaEntity>, s: Soldier): boo
 function anyHazard(ctx: SimContext): boolean {
   for (const a of ctx.world.all(AREA)) {
     const ap = AREAS.get(a.def).apply;
-    if (ap && STATUSES.get(ap.status).damage) return true;
+    if (ap && harmful(STATUSES.get(ap.status))) return true;
   }
   return false;
 }

@@ -128,6 +128,14 @@ export interface BotBrain {
   // appended (team pings: bots answer a player's, sim/bot-orders.ts)
   /** The ping it is answering — going there, checking it, holding it — or null. */
   order: BotOrder | null;
+  // appended (the freeze grenade: bots lob it at a group or a foe holding its spot, sim/bot-lobs.ts)
+  /** The foe it watches hold a spot (-1: none), the spot (m), and how long it has held it in its sight (s). */
+  campId: number;
+  campX: number;
+  campY: number;
+  campTime: number;
+  /** The throw under way (throwStage) is a lob at foes it knows of (sim/bot-lobs.ts), not a grenade at a lost one's spot. */
+  lobbing: boolean;
 }
 
 export function createBotBrain(): BotBrain {
@@ -176,6 +184,11 @@ export function createBotBrain(): BotBrain {
     driveStuck: 0,
     driveBack: 0,
     order: null,
+    campId: -1,
+    campX: 0,
+    campY: 0,
+    campTime: 0,
+    lobbing: false,
   };
 }
 

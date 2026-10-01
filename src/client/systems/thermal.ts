@@ -28,6 +28,7 @@ import { FULL_FALL_ROOM } from "../rig/fall-room";
 import { muzzleAnchor, type Anchor } from "../rig/anchors";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL } from "../thermal-heat";
+import { chillOf } from "./status-ice";
 
 /** Something hot for a moment, where it was (a blast, a pop, a beam's or a stream's stretch, a footprint). */
 interface Moment {
@@ -150,7 +151,8 @@ export function thermalSystem(): ClientSystem {
         if (!(ours(s) || vis.canSeeSoldier(pose.x, pose.y, eyeZ, s.id)) || !open(pose.x, pose.y, eyeZ - THERMAL.body.below)) continue;
         let burn = 0;
         for (const inst of s.status) burn = Math.max(burn, (STATUSES.find(inst.id)?.heat ?? 0) * Math.min(1, inst.amount));
-        writer.body(pose.x, pose.y, pose.angle, eyeZ, burn > 0 ? THERMAL.burning.body : 0);
+        // Burning, it blazes; iced over (frozen, chilled: client/systems/status-ice.ts), it reads cold.
+        writer.body(pose.x, pose.y, pose.angle, eyeZ, burn > 0 ? THERMAL.burning.body : chillOf(s));
         if (burn > 0) writer.disc(pose.x, pose.y, 0.2, burn, THERMAL.burning.ground, false);
         barrel(s);
       }
@@ -201,7 +203,7 @@ export function thermalSystem(): ClientSystem {
         writer.capsule(at.x - at.dirX * R.length, at.y - at.dirY * R.length, at.x, at.y, at.z, R.r, R.heat * h, true);
       }
 
-      /** Hot areas round themselves (a fire, a pool, a flare), gas a faint cool haze, smoke a thin warm one. */
+      /** Hot areas round themselves (a fire, a pool, a flare), gas a faint cool haze, smoke a thin warm one, frost very cold. */
       function areas(): void {
         for (const a of ctx.sim.world.all(AREA)) {
           const def = AREAS.find(a.def);
@@ -211,6 +213,7 @@ export function thermalSystem(): ClientSystem {
           const style = areaLookOf(a.def).style;
           if ((def.heat ?? 0) > 0) writer.disc(a.x, a.y, THERMAL.area.z, ext.radius * def.heat! * k, THERMAL.area.heat * k, false);
           else if (style === "gas") writer.disc(a.x, a.y, THERMAL.gas.z, ext.radius, THERMAL.gas.heat * k, false);
+          else if (style === "frost") writer.disc(a.x, a.y, THERMAL.frost.z, ext.radius, THERMAL.frost.heat * k * ext.density, false);
           else if (style === "cloud") writer.disc(a.x, a.y, THERMAL.smoke.z, ext.radius, THERMAL.smoke.heat * ext.density, false);
         }
       }

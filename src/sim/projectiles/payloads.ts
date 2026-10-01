@@ -16,6 +16,9 @@
  *   sim/portals/place.ts); anywhere else it fizzles.
  * - **stun** — a taser's current through the body its probes struck
  *   (sim/damage/stun.ts); no body, nothing.
+ * - **burst** — a status on every soldier the burst reaches (the freeze
+ *   grenade's cold: sim/projectiles/burst.ts), then the area it leaves, as
+ *   **area** starts one.
  */
 import { startArea } from "../areas/area";
 import type { SimContext } from "../context";
@@ -25,7 +28,8 @@ import { popFlash } from "./flash";
 import { placePortal } from "../portals/place";
 import { onRoof, pourOff } from "../roofs";
 import { probesStruck } from "../damage/stun";
-import type { AreaPayload, PayloadDef, PayloadKind } from "./types";
+import { burstStatus } from "./burst";
+import type { AreaPayload, BurstPayload, PayloadDef, PayloadKind } from "./types";
 
 /**
  * What went off: its id (events name it: `explode.grenadeId` …), the soldier
@@ -65,6 +69,12 @@ function area(ctx: SimContext, at: PayloadSource, payload: AreaPayload): void {
   startArea(ctx, payload.area, { x: spot.x, y: spot.y, owner: at.owner, team: at.team, item: at.item, source: at.id });
 }
 
+/** A burst of a status on everyone it reaches (sim/projectiles/burst.ts), then the area it leaves (`area`). */
+function burst(ctx: SimContext, at: PayloadSource, payload: BurstPayload): void {
+  burstStatus(ctx, at, payload);
+  if (payload.area !== undefined) area(ctx, at, { kind: "area", area: payload.area });
+}
+
 /** Every payload, by kind. */
 const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kind: K }>> } = {
   blast,
@@ -74,6 +84,8 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   portal: placePortal,
   // appended (Phase 4: the taser)
   stun: probesStruck,
+  // appended (the freeze grenade)
+  burst,
 };
 
 /** Set `payload` off at `at`. */

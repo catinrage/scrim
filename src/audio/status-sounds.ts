@@ -7,6 +7,7 @@
  *   of pops every 0.18–0.3 s;
  * - a cough ("cough") from a gassed body every 1.2–2.6 s;
  * - a taser's clacks ("zap") at every stunned body, bursts of five back to back;
+ * - ice creaking ("creak") on a frozen body every 0.45–1 s;
  * - the local player's heart ("heartbeat"), in the head, while a wound bleeds
  *   it, quickening and louder as its health falls;
  * - the local player's breath through its gas mask ("breath" in, then out),
@@ -37,7 +38,7 @@ type Play = (cue: Cue) => void;
 
 export class StatusSounds {
   /** Each body's next crackle, cough and zap (real s from now), by soldier id. */
-  private readonly next = new Map<number, { crackle: number; cough: number; zap: number }>();
+  private readonly next = new Map<number, { crackle: number; cough: number; zap: number; creak: number }>();
   private breath = 0;
   private breathing = false;
   private beat = 0;
@@ -57,7 +58,7 @@ export class StatusSounds {
       let timers = this.next.get(s.id);
       for (const inst of s.status) {
         const sound = statusLookOf(inst.id)?.sound;
-        if (sound !== "crackle" && sound !== "cough" && sound !== "zap") continue;
+        if (sound !== "crackle" && sound !== "cough" && sound !== "zap" && sound !== "creak") continue;
         timers ??= this.timers(s.id);
         timers[sound] -= dt;
         if (timers[sound] > 0) continue;
@@ -68,6 +69,12 @@ export class StatusSounds {
           play(makeCue("taser", s.x, s.y, { z: 0.9, variant: "zap", local: s === me, source: s.id }));
           continue;
         }
+        if (sound === "creak") {
+          // Ice holding a body: a strained creak now and then (audio/synth-frost.ts).
+          timers.creak = 0.45 + Math.random() * 0.55;
+          play(makeCue("frost", s.x, s.y, { z: 1, variant: "creak", local: s === me, source: s.id }));
+          continue;
+        }
         timers[sound] = sound === "crackle" ? 0.18 + Math.random() * 0.12 : 1.2 + Math.random() * 1.4;
         play(makeCue(sound, s.x, s.y, { z: 1.4, gain: sound === "crackle" ? clamp(inst.amount, 0.3, 1) : 1, local: s === me, source: s.id }));
       }
@@ -76,9 +83,9 @@ export class StatusSounds {
     this.breathe(me, dt, play);
   }
 
-  private timers(id: number): { crackle: number; cough: number; zap: number } {
-    // (The zap's first burst waits for the jolt's own: the `tase` cue.)
-    const t = { crackle: 0, cough: 0.4 + Math.random(), zap: 0.3 };
+  private timers(id: number): { crackle: number; cough: number; zap: number; creak: number } {
+    // (The zap's first burst waits for the jolt's own: the `tase` cue; the first creak, the burst's.)
+    const t = { crackle: 0, cough: 0.4 + Math.random(), zap: 0.3, creak: 0.35 + Math.random() * 0.3 };
     this.next.set(id, t);
     return t;
   }

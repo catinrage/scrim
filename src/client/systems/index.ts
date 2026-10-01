@@ -25,6 +25,7 @@ import { VEHICLE_SYSTEMS } from "./registry-vehicles";
 import { FIRE_GAS_SYSTEMS } from "./registry-fire-gas";
 import { TASER_SYSTEMS } from "./registry-taser";
 import { THERMAL_SYSTEMS } from "./registry-thermal";
+import { CRYO_SYSTEMS } from "./registry-cryo";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -43,4 +44,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...FIRE_GAS_SYSTEMS,
   ...TASER_SYSTEMS,
   ...THERMAL_SYSTEMS,
+  ...CRYO_SYSTEMS,
 ];

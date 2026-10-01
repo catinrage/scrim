@@ -23,6 +23,7 @@ import { bounceGain } from "./surfaces";
 import type { VoiceKind } from "./voices";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
+import { statusLookOf } from "../client/looks/status-looks";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -99,7 +100,9 @@ export type CueName =
   // appended (Phase 4: the taser — audio/synth-taser.ts): its cartridge's pop, the current's clacks
   | "taser"
   // appended (team pings — audio/synth-ping.ts): a ping's chime at its spot, "too many pings" in the head
-  | "ping";
+  | "ping"
+  // appended (Phase 5: the freeze grenade — audio/synth-frost.ts): its burst, ice creaking on a body, the thaw's shatter
+  | "frost";
 
 export interface Cue {
   name: CueName;
@@ -231,6 +234,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   taser: { kind: "impact", reach: r(3.5, 32), dur: 0.8, reverb: 0.12 },
   // (team pings) A ping's chime, at its spot: quieter far off, heard across the map, never muffled by walls.
   ping: { kind: "ui", reach: r(30, 360), dur: 0.6, reverb: 0.05, gap: 0.05, open: true },
+  // (Phase 5) The freeze grenade: its crack and hiss carry as a small blast's; ice creaking and breaking, heard nearer.
+  frost: { kind: "blast", reach: r(7, 60), dur: 1.8, reverb: 0.3 },
 };
 
 export interface Point {
@@ -333,7 +338,12 @@ const HANDLERS: Handlers = {
     if (e.status !== DEAFENED || e.targetId !== w.localId || e.fromX === undefined || e.fromY === undefined) return;
     out.push(cue("tinnitus", e.fromX, e.fromY, { positional: false, local: true, amount: e.amount }));
   },
-  statusEnd: silent,
+  // A body's ice falling away as it thaws or dies (an ice status look with shards): its shatter.
+  statusEnd(e, w, out) {
+    const body = statusLookOf(e.status)?.body;
+    if (body?.kind !== "ice" || body.shards <= 0 || e.reason === "cleansed") return;
+    atSoldier(w, e.targetId, out, "frost", { z: 1, variant: "shatter", local: e.targetId === w.localId });
+  },
   heal: silent,
   tile: silent,
   // A team saw or lost sight of an enemy (sim/team-sight.ts): the radar shows it; nothing to hear.
@@ -527,6 +537,10 @@ const HANDLERS: Handlers = {
   },
   pingRefused(e, w, out) {
     if (e.soldierId === w.localId) out.push(cue("ping", e.x, e.y, { positional: false, local: true, variant: "refused" }));
+  },
+  // (Phase 5) A burst of cold (the freeze grenade), as its look says: a crystalline crack and the vapour's hiss.
+  burst(e, w, out) {
+    if (lookOf(e.item)?.sound.burst === "frost") out.push(cue("frost", e.x, e.y, { z: e.z + 0.2, weapon: e.item, variant: "burst", echo: true, local: e.ownerId === w.localId }));
   },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.

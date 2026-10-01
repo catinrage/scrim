@@ -11,11 +11,14 @@
  *    light, a scorch;
  *  - gas: a thin, sickly volume rolling and swirling on the wind, lit as smoke, what is inside it always seen;
  *  - flare: a hot red core spitting sparks, drifting red smoke, a red light;
- *  - none: invisible (a mode's zone).
+ *  - none: invisible (a mode's zone);
+ *  - frost (appended: the freeze grenade): a thin white-blue vapour rolling out low and curling, lit as the gas is;
+ *    feathery frost spreading over the ground and up the foot of the walls under it, sparkling, melting back to wet
+ *    ground after it (client/systems/area-frost.ts).
  */
 import type { RGB } from "../../core/math";
 
-export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none";
+export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost";
 
 /** A column of smoke rising off an area (client/systems/area-plume.ts). */
 export interface PlumeLook {
@@ -97,11 +100,40 @@ export interface FlareLook {
   readonly flicker: number;
 }
 
+/**
+ * Freezing vapour and the frost it lays (the freeze grenade's area: client/systems/area-frost.ts): the vapour a thin
+ * lit volume as the gas is (render/gas.ts) — lower, rolling outward from its heart and curling —, and under it the
+ * ground freezing (render/frost.ts): feathery ice spreading out from the heart, up the foot of the walls, sparkling;
+ * melting back to wet ground once the vapour is gone.
+ */
+export interface FrostLook {
+  /** The vapour: its colour (albedo) and opacity (per m of full-density vapour); how high it reaches (m). */
+  readonly color: RGB;
+  readonly opacity: number;
+  readonly top: number;
+  /** How fast it rolls outward from its heart (m/s at its rim) and how fast it turns round it (rad/s). */
+  readonly roll: number;
+  readonly swirl: number;
+  /** The frost on the ground: its colour (albedo); how far out it spreads (a share of the vapour's full radius) and how fast (s to its edge). */
+  readonly rime: RGB;
+  readonly reach: number;
+  readonly creep: number;
+  /** How high it climbs the foot of a wall (m); how much it sparkles (0..1). */
+  readonly climb: number;
+  readonly sparkle: number;
+  /** Seconds the ground stays wet after it melts. */
+  readonly wet: number;
+  /** Ice crystals glinting in the vapour, a second at its fullest. */
+  readonly glints: number;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
   readonly gas?: GasLook;
   readonly flare?: FlareLook;
+  // appended (the freeze grenade)
+  readonly frost?: FrostLook;
 }
 
 /** A Molotov's pool: its fuel burning on the ground, a sheet of flames licking up off it. */
@@ -165,6 +197,22 @@ const FLARE: FlareLook = {
   flicker: 0.45,
 };
 
+/** A freeze grenade's vapour: a thin white-blue haze rolling out low over feathery frost. */
+const FROST: FrostLook = {
+  color: [0.7, 0.83, 1.0],
+  opacity: 0.42,
+  top: 1.1,
+  roll: 0.35,
+  swirl: 0.05,
+  rime: [0.84, 0.92, 1.0],
+  reach: 1.05,
+  creep: 1.6,
+  climb: 0.6,
+  sparkle: 1,
+  wet: 6,
+  glints: 26,
+};
+
 export const AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   smoke: { style: "cloud" },
   fire: { style: "fire", fire: POOL },
@@ -172,6 +220,8 @@ export const AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   gas: { style: "gas", gas: GAS },
   flare: { style: "flare", flare: FLARE },
   zone: { style: "none" },
+  // appended (the freeze grenade)
+  frost: { style: "frost", frost: FROST },
 };
 
 const NONE: AreaLook = { style: "none" };

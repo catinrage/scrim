@@ -32,7 +32,7 @@ import type { SimEvent, SimEventMap } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { stepStatuses } from "./damage/status-phase";
-import { isHeld } from "./damage/status";
+import { heldRigid, isHeld } from "./damage/status";
 import { carryItems } from "./items/carry";
 import { createHooks, type SimHooks } from "./hooks";
 import { give } from "./pickup";
@@ -417,7 +417,7 @@ export class Sim implements SimContext {
    * A soldier held by a status (a taser's stun): down on its knees, it brakes to a stop; it neither steers nor turns,
    * and its hands wait — their timers too (a reload, a draw, a pin held out) — whatever `cmd` says. What it carries
    * runs on (heat cools, a spin runs down). Seated, its seat gets no command (a gun stops firing, a vehicle rolls to a
-   * halt).
+   * halt). Held rigid (frozen in ice: sim/damage/status.ts `heldRigid`), it stops dead and its stance stays as it was.
    */
   private stepHeld(s: Soldier, cmd: Command): void {
     const still: Command = { ...idleCommand(s.aim), aimDist: s.aimDist };
@@ -425,7 +425,11 @@ export class Sim implements SimContext {
       stepSeated(this, s, still);
       return;
     }
-    stepStance(this, s, cmd, true);
+    // Frozen where it stood (rigid): stopped dead, its stance as it was. A stun drops it to its knees, braking.
+    if (heldRigid(s)) {
+      s.vx = 0;
+      s.vy = 0;
+    } else stepStance(this, s, cmd, true);
     moveSoldier(s, still, this.map, this.bodiesNear(s), TICK_DT);
     carryItems(this, s, null, false);
   }

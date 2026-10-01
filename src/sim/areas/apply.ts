@@ -13,9 +13,12 @@
  *   over its ground; a light's (`apply.reach`: a flare) any body within reach
  *   a line from it reaches over the tile height field. A mode reads its zones
  *   so (`inArea`).
- * - **Smothered** (`smotherArea`): a dense area of `smotheredBy.area` that
+ * - **Smothered** (`smotherArea`): a dense area of a `smotheredBy` kind that
  *   reaches its heart puts it out, the faster the more of it it covers (CS2:
- *   smoke puts a Molotov out); at no strength left it ends ("smothered").
+ *   smoke puts a Molotov out; frost puts fire out, fire melts frost); at no
+ *   strength left it ends ("smothered").
+ * - **Thawed** (`thawBlast`): a blast that reaches what heat melts (frost)
+ *   takes some of its strength; at none left it ends ("melted").
  * - **Weather** (`wetness`): rain in the open and a wet ground shorten and
  *   lower what `damp`s (sim/areas/area.ts).
  */
@@ -30,6 +33,7 @@ import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { AREA, areaDef, areaExtent, endArea } from "./area";
 import { floodHas, floodsPoint } from "./flood";
+import { blastReaches } from "../projectiles/blast-reach";
 import type { AreaApply, AreaDef, AreaEntity, AreaSmother } from "./types";
 import type { SmokeExtent } from "../smoke";
 
@@ -98,25 +102,57 @@ export function doseArea(ctx: SimContext, a: AreaEntity, def: AreaDef, ap: AreaA
 }
 
 /**
- * Put area `a` out as far as the areas of `s.area` that reach its heart cover
- * it (their density × the share of its disc they cover, the most of them):
- * its strength falls at `s.rate` a second at full cover. True if it went out.
+ * Put area `a` out as far as what smothers it covers it: for each of `by`, the
+ * areas of its kind that reach its heart (their density and strength × the
+ * share of its disc they cover, the most of them), its strength falling at
+ * that one's `rate` a second at full cover — together, the sum. True if it
+ * went out.
  */
-export function smotherArea(ctx: SimContext, a: AreaEntity, s: AreaSmother): boolean {
+export function smotherArea(ctx: SimContext, a: AreaEntity, by: readonly AreaSmother[]): boolean {
   areaExtent(a, extent);
   if (extent.radius <= 0) return false;
-  let cover = 0;
-  for (const o of ctx.world.all(AREA)) {
-    if (o === a || o.dead || o.def !== s.area) continue;
-    areaExtent(o, other);
-    if (other.radius <= 0 || other.density <= 0 || !floodsPoint(o.flood, a.x, a.y)) continue;
-    cover = Math.max(cover, discCover(a.x, a.y, extent.radius, o.x, o.y, other.radius) * other.density);
+  let loss = 0;
+  for (const s of by) {
+    const cover = coverOf(ctx, a, s.area, extent.radius);
+    if (cover > 0) loss += s.rate * cover;
   }
-  if (cover <= 0) return false;
-  a.strength = Math.max(0, a.strength - s.rate * cover * TICK_DT);
+  if (loss <= 0) return false;
+  a.strength = Math.max(0, a.strength - loss * TICK_DT);
   if (a.strength > 0) return false;
   endArea(ctx, a, "smothered");
   return true;
+}
+
+/** How much of area `a`'s disc (radius `r` now) the areas of `kind` that reach its heart cover: the most of them, × their density and strength. */
+function coverOf(ctx: SimContext, a: AreaEntity, kind: string, r: number): number {
+  let cover = 0;
+  for (const o of ctx.world.all(AREA)) {
+    if (o === a || o.dead || o.def !== kind) continue;
+    areaExtent(o, other);
+    if (other.radius <= 0 || other.density <= 0 || !floodsPoint(o.flood, a.x, a.y)) continue;
+    cover = Math.max(cover, discCover(a.x, a.y, r, o.x, o.y, other.radius) * other.density * Math.min(1, o.strength));
+  }
+  return cover;
+}
+
+/** Where a blast must reach to melt an area it went off outside of: its heart, at knee height (m). */
+const THAW_HEART = 0.5;
+
+/**
+ * A blast of `radius` m at (x, y), `z` up, melts what heat melts (`AreaDef.thaw`: frost) — an area it went off in
+ * (floods where it went off) or whose heart it reaches (sim/projectiles/blast-reach.ts): up to its `thaw.blast` of
+ * strength, × the share of the area's disc the blast's covers; at none left it ends ("melted").
+ */
+export function thawBlast(ctx: SimContext, x: number, y: number, radius: number, z: number): void {
+  for (const a of ctx.world.all(AREA)) {
+    const thaw = areaDef(a).thaw;
+    if (!thaw || a.dead) continue;
+    areaExtent(a, extent);
+    if (extent.radius <= 0 || Math.hypot(x - a.x, y - a.y) >= extent.radius + radius) continue;
+    if (!floodsPoint(a.flood, x, y) && !blastReaches(ctx.map, x, y, z, a.x, a.y, THAW_HEART)) continue;
+    a.strength = Math.max(0, a.strength - thaw.blast * discCover(a.x, a.y, extent.radius, x, y, radius));
+    if (a.strength <= 0) endArea(ctx, a, "melted");
+  }
 }
 
 /** The share (0..1) of the disc round (ax, ay) of radius ra that the disc round (bx, by) of radius rb covers. */

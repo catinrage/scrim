@@ -6,7 +6,8 @@
  *
  * - `explode`, then it blows a hole through any smoke it reaches
  *   (sim/smoke-carve.ts), which fills back in, and shoves the loose things
- *   about (sim/projectiles/blast-push.ts), when the definition says so.
+ *   about (sim/projectiles/blast-push.ts), when the definition says so; its
+ *   heat melts the frost it reaches (sim/areas/apply.ts `thawBlast`).
  * - Its bang numbs the ears of everyone near — the thrower, teammates and bots
  *   too — by distance, half through a wall (sim/projectiles/bang.ts:
  *   `deafened`, so the audio muffles and rings and a bot hears less far for
@@ -31,6 +32,7 @@ import type { Target } from "../hitscan";
 import { clearLine } from "../los";
 import { blastReaches } from "./blast-reach";
 import { carveBlast } from "../smoke-carve";
+import { thawBlast } from "../areas/apply";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
@@ -54,6 +56,8 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
   const dir = facing && def.cone ? { dirX: facing.x, dirY: facing.y, reach: def.cone.reach, spread: def.cone.half } : NO_DIR;
   ctx.emit("explode", { grenadeId: at.id, ownerId: at.owner, x: at.x, y: at.y, z: at.z, radius: def.radius, item: at.item, ...(at.def !== undefined ? { def: at.def } : {}), ...dir });
   if (def.carve) carveBlast(ctx, at.x, at.y, def.radius, at.z + def.lift);
+  // Its heat melts frost it reaches (sim/areas/apply.ts: an area that `thaw`s).
+  thawBlast(ctx, at.x, at.y, def.radius, at.z + def.lift);
   if (def.push) pushLoose(ctx, at);
   const oz = at.z + def.lift;
   // The bang numbs the ears of everyone near before the blow lands (one it kills goes down deafened: the ringing

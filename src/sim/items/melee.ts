@@ -41,7 +41,7 @@ export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
       return false;
     }
     swing(ctx, w, def, action);
-    cooldown(h, action, button.cycling);
+    cooldown(h, action, button.cycling, w.pace ?? 1);
     return true;
   },
   botPress: (action) => botPressOf(action.trigger),
@@ -50,13 +50,13 @@ export const meleeBehaviour: ActionBehaviour<MeleeAction> = {
     if (!action) return;
     const w = wielderOf(s);
     swing(ctx, w, def, action);
-    cooldown(w.hands, action, false);
+    cooldown(w.hands, action, false, w.pace ?? 1);
   },
 };
 
-/** One swing's cooldown at the action's rate (the remainder carried while swings follow each other). */
-function cooldown(h: HandState, action: MeleeAction, cycling: boolean): void {
-  const interval = 60 / action.trigger.rpm;
+/** One swing's cooldown at the action's rate (the remainder carried while swings follow each other), slower at a `pace` below 1 (chilled). */
+function cooldown(h: HandState, action: MeleeAction, cycling: boolean, pace: number): void {
+  const interval = 60 / action.trigger.rpm / pace;
   h.fireCooldown = interval + (cycling ? h.fireCooldown : 0);
   h.actionTimer = interval;
   h.sinceShot = 0;

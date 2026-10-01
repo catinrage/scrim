@@ -13,6 +13,7 @@ import { LAUNCHER_SOUNDS } from "./catalog-launchers";
 import { MELEE_SOUNDS } from "./catalog-melee";
 import { LASER_SOUNDS } from "./catalog-laser";
 import { FIRE_GAS_SOUNDS } from "./catalog-fire-gas";
+import { CRYO_SOUNDS } from "./catalog-cryo";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -150,6 +151,7 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...LASER_SOUNDS,
   // Fire and gas (Phases 4–5): a Molotov lit and bursting, a gas canister venting, a flamethrower's burst (catalog-fire-gas.ts).
   ...FIRE_GAS_SOUNDS,
+  ...CRYO_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

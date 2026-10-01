@@ -46,6 +46,7 @@ import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { throwStep } from "./bot-grenades";
+import { lobStep } from "./bot-lobs";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
 import { heldShield, shieldBash, shieldLetsFire, shieldSwing } from "./bot-shield";
 import { goggled, kitEquip, kitStep } from "./bot-kit";
@@ -169,8 +170,9 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   }
   // Out of a fight: a bandage, a medkit, an ammo box for its friends (sim/bot-kit.ts: nothing without them).
   const kit = kitStep(ctx, s, b, target);
-  // A grenade where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
-  const thrown = kit ?? throwStep(ctx, s, b, d, target);
+  // A freeze grenade lobbed at a group or a foe holding its spot (sim/bot-lobs.ts: nothing without one); else a grenade
+  // where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
+  const thrown = kit ?? lobStep(ctx, s, b, d, target) ?? throwStep(ctx, s, b, d, target);
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
   const planted = thrown ?? plantStep(ctx, s, b, target);
   // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).

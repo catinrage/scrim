@@ -76,6 +76,15 @@ export function isHeld(bearer: Readonly<StatusBearer>): boolean {
   return false;
 }
 
+/** What holds the bearer holds it as it stands (`rigid`: frozen in ice), not on its knees (a stun). */
+export function heldRigid(bearer: Readonly<StatusBearer>): boolean {
+  for (const inst of bearer.status) {
+    const def = STATUSES.get(inst.id);
+    if (def.holds === true && def.rigid === true && inst.amount > 0) return true;
+  }
+  return false;
+}
+
 /** A dose of status `id` would take on the bearer now: nothing it carries or wears keeps it off. */
 export const canTake = (bearer: Readonly<StatusBearer>, id: StatusId): boolean => !resists(bearer, id) && !statusBlocked(bearer, STATUSES.get(id));
 
@@ -151,6 +160,8 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
     by: dose.by,
     ...(dose.fromX !== undefined && dose.fromY !== undefined ? { fromX: dose.fromX, fromY: dose.fromY } : {}),
   });
+  // What it puts an end to (frost: a fire on the bearer — the statuses its tag cleanses).
+  if (def.cleanses !== undefined) cleanse(ctx, bearer, def.cleanses);
   return inst;
 }
 
