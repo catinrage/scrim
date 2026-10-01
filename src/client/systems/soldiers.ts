@@ -7,6 +7,10 @@
  * lights from the weapon's light). Training dummies and weapons on the floor
  * are world entities, drawn by their renderers (client/renderers/, P7c).
  *
+ * A body left behind keeps the rig it fell on: its fall is its own, played on
+ * to the ground however soon its soldier is back — which stands up at its
+ * spawn on a new rig.
+ *
  * A blow is felt when its tracer arrives (client/tracer.ts): the flinch and
  * the fall wait for it, and the rig keeps the gun in hand meanwhile (the gun
  * the fallen lets go of waits for the fall too: renderers/pickup.ts). So does
@@ -46,7 +50,7 @@ import { lookOf } from "../looks";
 import { paletteRow, teamLook } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
-import { clonePose, type LivePose, type RigPose } from "../rig/body";
+import type { LivePose, RigPose } from "../rig/body";
 import { liftPose } from "../rig/lift";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
 import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
@@ -83,16 +87,15 @@ interface Corpse {
   key: string;
   /** Whose body it is: the soldier and its team (the fog of war shows a friend's). */
   side: Side;
-  /** Its pose where it fell, and as drawn (carried by a blast's shove). */
-  pose: RigPose;
-  shown: RigPose;
-  motion: CorpseMotion;
+  /**
+   * The body as it fell, taken whole from its soldier: the rig that owns its fall (it plays on to its end), its
+   * motion (a blast's shove, the fling of the blast that killed it), the pose drawn and its buffers.
+   */
+  body: Body;
   /** The palette row it died in (its team look's kit) and its ring's paint. */
   row: number;
   ring: Rgb;
-  seed: number;
   at: number;
-  buf: BodyBuffers;
 }
 
 interface Body {
@@ -217,8 +220,14 @@ export function soldierSystem(): ClientSystem {
       // A fall still waiting for its tracer is shown first (it leaves a corpse); the sim's punch starts over.
       tracers.flush(`s${e.soldierId}`);
       punches.forget(e.soldierId);
+      // Fallen: its body stays behind as a corpse, rig and all (its fall is its own: it plays on however soon the
+      // soldier is back), and the soldier stands up at its spawn in a new one.
+      const fell = bodies.get(s.id);
+      if (fell?.rig.dead) {
+        keepCorpse(fell, s, fallenKey(s.id, s.deaths));
+        bodies.delete(s.id);
+      }
       const b = bodyOf(s);
-      if (b.rig.dead) keepCorpse(b, s, fallenKey(s.id, s.deaths));
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
       b.blown = null;
@@ -309,10 +318,9 @@ export function soldierSystem(): ClientSystem {
     });
   }
 
+  /** Body `b` of soldier `s`, fallen, stays where it fell: the corpse takes it whole (the soldier gets another). */
   function keepCorpse(b: Body, s: Soldier, key: string): void {
-    // A copy: the rig goes on (a fall just flushed may still have its live, standing pose).
-    const pose = clonePose(b.rig.pose);
-    corpses.push({ key, side: { id: s.id, team: s.team }, pose, shown: pose, motion: { ...b.motion }, row: rowOf(s), ring: ringOf(s), seed: b.rig.seed, at: now, buf: bodyBuffers() });
+    corpses.push({ key, side: { id: s.id, team: s.team }, body: b, row: rowOf(s), ring: ringOf(s), at: now });
     if (corpses.length > MAX_CORPSES) corpses.shift();
   }
 
@@ -327,9 +335,10 @@ export function soldierSystem(): ClientSystem {
         shoveCorpse(m, vel.vx, vel.vy, vel.vz, seed);
       };
       for (const b of bodies.values()) if (b.rig.dead && !b.blown) shove(b.rig.pose, b.motion, b.rig.seed);
-      for (const c of corpses) shove(c.pose, c.motion, c.seed);
+      for (const { body: b } of corpses) if (!b.blown) shove(b.rig.pose, b.motion, b.rig.seed);
     }
     for (const b of bodies.values()) if (b.blown) flingBlown(b);
+    for (const { body: b } of corpses) if (b.blown) flingBlown(b);
     blasts.length = 0;
   }
 
@@ -449,7 +458,8 @@ export function soldierSystem(): ClientSystem {
       const b = bodies.get(s.id);
       if (b) judge(ctx, s, b, frame.realDt);
     }
-    for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
+    // The bodies left behind: each one's own rig plays its fall on (a soldier back early leaves one still going down).
+    for (const { body: b } of corpses) b.shown = carry(b.rig.fall(frame.time), b.motion, map, frame.dt);
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
     // Where each fallen body lies now, so the blood it bleeds can follow it (rig/fallen.ts).
     beginFallen();
@@ -457,7 +467,7 @@ export function soldierSystem(): ClientSystem {
       const b = bodies.get(s.id);
       if (b?.rig.dead) publishFallen(fallenKey(s.id, s.deaths), b.rig.pose.pelvis.x * DRAW_SCALE.xy, b.rig.pose.pelvis.y * DRAW_SCALE.xy, b.motion);
     }
-    for (const c of corpses) publishFallen(c.key, c.pose.pelvis.x * DRAW_SCALE.xy, c.pose.pelvis.y * DRAW_SCALE.xy, c.motion);
+    for (const { key, body: b } of corpses) publishFallen(key, b.rig.pose.pelvis.x * DRAW_SCALE.xy, b.rig.pose.pelvis.y * DRAW_SCALE.xy, b.motion);
     endFallen();
   }
 
@@ -469,11 +479,12 @@ export function soldierSystem(): ClientSystem {
     for (const c of corpses) {
       const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
       const friendly = !me || friendlyTo(state, me, c.side);
-      if (!lyingPoint(c.shown, canSee, lie) && !friendly) continue;
+      const body = c.body;
+      if (!lyingPoint(body.shown, canSee, lie) && !friendly) continue;
       look.row = c.row;
       look.ring = c.ring;
       look.local = false;
-      look.seed = c.seed;
+      look.seed = body.rig.seed;
       look.alpha = fade;
       look.rim = RIM * 0.5;
       look.flashlight = false;
@@ -482,7 +493,7 @@ export function soldierSystem(): ClientSystem {
       look.crouch = 0;
       look.spin = look.heat = look.worn = 0;
       look.kit = null;
-      drawSoldier(out, cam, c.shown, look, c.buf, frame.time, ORDER.corpse);
+      drawSoldier(out, cam, body.shown, look, body.buf, frame.time, ORDER.corpse);
       stats.corpses++;
     }
     for (const s of state.soldiers) {

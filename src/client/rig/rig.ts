@@ -448,9 +448,14 @@ export class SoldierRig {
     return this.pose;
   }
 
-  /** The fall: a pose a frame while it lasts, then the one it came to rest in, kept (death.ts). */
-  private fall(time: number): RigPose {
-    const d = this.death!;
+  /**
+   * The fall at `time`: a pose a frame while it lasts, then the one it came to rest in, kept (death.ts). A fallen rig
+   * needs nothing else: a body whose soldier is back plays its fall on by this alone (the soldier system's corpses).
+   * A standing rig: its pose as it is.
+   */
+  fall(time: number): RigPose {
+    const d = this.death;
+    if (!d) return this.pose;
     const t = Math.max(0, time - d.at) * (d.rate ?? 1);
     this.pose = t >= SETTLED ? (this.fallen ??= deathPose(d, t)) : deathPose(d, t);
     return this.pose;
