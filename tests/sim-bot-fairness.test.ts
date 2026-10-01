@@ -5,17 +5,19 @@
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { blurOf, isSight, type HeardFact } from "../src/sim/bot-memory";
+import { inBotView, SENSES, silencedShot } from "../src/sim/bot-senses";
 import { BOT } from "../src/sim/bots";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { HEAVY } from "../src/sim/content/arsenal/heavy";
+import { held } from "../src/sim/items/inventory";
 import { makeNoise } from "../src/sim/noise";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { leadAt } from "./bot-fixtures";
 import { setBlind } from "./damage-fixtures";
-import { addAt, cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, FIELD, ROOMS } from "./sim-yards";
 
 // Seconds of simulation per test: a machine under load needs longer than the default 5 s.
@@ -171,7 +173,74 @@ describe("B1: an enemy that was only heard is never fired at", () => {
   });
 });
 
+describe("B2: a hit tells a bot which way, not where", () => {
+  /** A bot facing east on the long range, hit once in the back by a rifle `dist` m west of it (`gun`: what fires). */
+  function hitFrom(dist: number, gun: string, o: { silenced?: boolean } = {}) {
+    const sim = new Sim(RANGE, { seed: 7, rules: { godMode: true } });
+    const b = bot(sim, 46.5, 4.5);
+    b.hp = 10_000;
+    const shooter = addAt(sim, 46.5 - dist, 4.5, { team: 0, primary: gun });
+    // Through its scope, if it has one: the round goes where it is aimed.
+    if (ITEMS.get(gun).alt?.kind === "zoom") shooter.scope = 1;
+    if (o.silenced !== undefined) expect(silencedShot({ weapon: gun, mode: held(shooter)!.mode })).toBe(o.silenced);
+    const log = runTicks(sim, 4, (i) => new Map([[shooter.id, cmd({ aimAngle: 0, aimDist: dist, buttons: i === 0 ? BUTTON.Fire : 0 })], [b.id, cmd()]]));
+    expect({ gun, dist, hits: of(log, "hit").filter((e) => e.targetId === b.id).length }).toEqual({ gun, dist, hits: 1 });
+    return { sim, b, shooter, lead: leadAt(b) as HeardFact };
+  }
+
+  test("a hit from 40 m — past earshot of the shot — does not reveal the shooter's position: only a direction to look back along", () => {
+    const { b, shooter, lead } = hitFrom(40, "longshot");
+    expect(SENSES.hearShot).toBeLessThan(40);
+    expect(b.bot).toMatchObject({ mode: "search", targetId: -1 });
+    expect(b.bot!.memory.seen).toEqual([]);
+    // What it has is a blow felt: a guess SENSES.hitGuess m back along it, as unsure as that is far.
+    expect(lead).toMatchObject({ kind: "hit", r: SENSES.hitGuess });
+    expect(Math.hypot(lead.x - b.x, lead.y - b.y)).toBeLessThan(SENSES.hitGuess + 0.5);
+    expect(Math.hypot(lead.x - shooter.x, lead.y - shooter.y)).toBeGreaterThan(30);
+    // The right way all the same: toward the shooter, not away.
+    expect(lead.x).toBeLessThan(b.x - 5);
+  });
+
+  test("when the shot itself was heard, the hit adds nothing: the bot goes by the sound of the shot", () => {
+    const { b, shooter, lead } = hitFrom(20, "longshot");
+    expect(lead.kind).toBe("shot");
+    // (As unsure as a sound from the muzzle, half a metre nearer than the shooter, is.)
+    expect(Math.abs(lead.r - blurOf(Math.hypot(b.x - shooter.x, b.y - shooter.y)))).toBeLessThan(0.1);
+    expect(Math.hypot(lead.x - shooter.x, lead.y - shooter.y)).toBeLessThan(lead.r * 1.5 + 1);
+  });
+
+  test("a suppressed shot is heard only close by: hit from 20 m by one, the bot again knows only which way", () => {
+    const { b, shooter, lead } = hitFrom(20, "mp5sd", { silenced: true });
+    expect(SENSES.hearSilenced).toBeLessThan(20);
+    expect(lead).toMatchObject({ kind: "hit", r: SENSES.hitGuess });
+    expect(Math.hypot(lead.x - shooter.x, lead.y - shooter.y)).toBeGreaterThan(10);
+    expect(lead.x).toBeLessThan(b.x - 5);
+  });
+
+  test("hit again and again from far off, it works its way toward the shooter a guess at a time, and fires at nothing it does not see", () => {
+    const sim = new Sim(RANGE, { seed: 7, rules: { godMode: true } });
+    const b = bot(sim, 46.5, 4.5);
+    b.hp = 100_000;
+    const shooter = addAt(sim, 3.5, 4.5, { team: 0, primary: "longshot" });
+    shooter.scope = 1;
+    const log: Logged[] = [];
+    let nearest = Infinity;
+    for (let i = 0; i < ticks(6); i++) {
+      const aim = Math.atan2(b.y - shooter.y, b.x - shooter.x);
+      log.push(...runTicks(sim, 1, () => new Map([[shooter.id, cmd({ aimAngle: aim, aimDist: 40, buttons: i % 100 === 0 ? BUTTON.Fire : 0 })]])));
+      const lead = leadAt(b);
+      // While the shooter is past earshot, nothing the bot knows is near him.
+      if (lead && Math.hypot(b.x - shooter.x, b.y - shooter.y) > SENSES.hearShot + 1) nearest = Math.min(nearest, Math.hypot(lead.x - shooter.x, lead.y - shooter.y));
+      if (!inBotView(b, sim.rules, shooter.x, shooter.y)) expect({ tick: sim.state.tick, shots: shotsBy(sim.log.map((e) => ({ ...e, at: sim.state.tick })), b.id).length }).toEqual({ tick: sim.state.tick, shots: 0 });
+    }
+    expect(of(log, "hit").filter((e) => e.targetId === b.id).length).toBeGreaterThan(1);
+    expect(nearest).toBeGreaterThan(SENSES.hearShot - SENSES.hitGuess - 2);
+    // It came on, toward the fire.
+    expect(b.x).toBeLessThan(46.5 - SENSES.hitGuess);
+  });
+});
+
 /** The guns a test of "whatever it carries" names exist (a renamed item would make the loop above test nothing). */
 test("the guns named above are items", () => {
-  for (const id of ["carbine", "scattergun", "longshot"]) expect(ITEMS.find(id)?.id).toBe(id);
+  for (const id of ["carbine", "scattergun", "longshot", "mp5sd"]) expect(ITEMS.find(id)?.id).toBe(id);
 });

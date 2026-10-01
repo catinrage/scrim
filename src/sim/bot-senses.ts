@@ -19,7 +19,7 @@
  *   and its difficulty's `hearing` scales them (sim/bot-difficulty.ts). A
  *   noise something made (`noise`, sim/noise.ts: a noise maker, a door, a
  *   switch) is heard within its own reach. A blow from an enemy tells it
- *   where to look back along.
+ *   which way to look, not where the enemy is — unless it heard the shot.
  *
  * The two are kept apart in its memory (sim/bot-memory.ts; docs/plan M2.3). A
  * sight is who, where and when. A sound is a place, when, what kind and how
@@ -66,7 +66,7 @@ export const SENSES = {
   hearBlast: 40,
   /** A shot through a suppressor (appended, Phase 3: the MP5-SD, a USP-S or M4A1-S with its can on), heard this far (m). */
   hearSilenced: 10,
-  /** How far back along a blow to look when its distance is unknown (m). */
+  /** How far back along a blow a bot looks (m): a blow tells it which way, not how far (B2). */
   hitGuess: 8,
   /** The camera's look-ahead, as every soldier's screen leans (sim/perception/view.ts VIEW; a test holds them equal to the camera's). */
   lookAhead: VIEW.lookAhead,
@@ -243,7 +243,12 @@ function screams(ctx: SimContext, sourceId: number, range: number): void {
   if (src) noise(ctx, sourceId, src.x, src.y, range, "melee");
 }
 
-/** A bot hit by an enemy (not itself, not a friend's stray round) it is not fighting looks back along the blow. */
+/**
+ * A bot hit by an enemy (not itself, not a friend's stray round): the blow tells it which way it came from, not from
+ * where (B2) — a guess SENSES.hitGuess m back along it goes into its memory, as unsure as that is far, and a bot that
+ * is not fighting looks that way. Unless it heard the blow's own sound this tick (the shot, the blast, the saw:
+ * `hearEvent` got it first, or gets it next and replaces the guess): then it knows where already.
+ */
 function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   if (e.targetKind !== "soldier") return;
   const st = ctx.state;
@@ -251,7 +256,8 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   if (!b?.bot || !b.alive) return;
   const attacker = st.soldiers.find((o) => o.id === e.attackerId);
   if (!attacker || !hostile(st, b, attacker)) return;
-  const back = e.distance ?? SENSES.hitGuess;
-  hear(b.bot.memory, e.x - smath.cos(e.angle) * back, e.y - smath.sin(e.angle) * back, st.time, "hit", 0);
+  const heard = b.bot.memory.heard;
+  if (heard !== null && heard.at === st.time && heard.kind !== "hit") return;
+  hear(b.bot.memory, e.x - smath.cos(e.angle) * SENSES.hitGuess, e.y - smath.sin(e.angle) * SENSES.hitGuess, st.time, "hit", SENSES.hitGuess);
   if (b.bot.mode !== "engage") investigate(b.bot);
 }
