@@ -74,12 +74,7 @@ const desktop = (
 const quoted = (names: readonly string[]): string => names.map((n) => `"${n}"`).join(", ");
 console.log(`\n  installed ${dir.win}\\${replaced ? ` (in place of the ${APP_NAME} that was there)` : ""}\n  shortcuts on ${desktop}: ${quoted(shortcuts.map((s) => s.name))}`);
 
-// The app under its old name, now that the new one is in place.
-const removedOld = removeInstall(old.wsl, LEGACY_EXE_NAME);
-if (removedOld) {
-  console.log(`  removed ${old.win}\\ (the app under its old name, ${LEGACY_APP_NAME})`);
-  console.log(`    its settings are kept: on its first start ${APP_NAME} moves the profile from %APPDATA%\\${LEGACY_APP_NAME}… to %APPDATA%\\${APP_NAME}…`);
-} else if (existsSync(old.wsl)) console.log(`  left ${old.win}\\ alone: no ${LEGACY_EXE_NAME} in it, so not an install of the app`);
+// The app under its old name, now that the new one is in place: its shortcuts, then its folder.
 const desktopWsl = (await bothPaths(desktop)).wsl;
 const oldNames = [LEGACY_APP_NAME, `${LEGACY_APP_NAME}${DEV_SUFFIX}`];
 const oldShortcuts = existsSync(desktopWsl) ? removeShortcuts(desktopWsl, oldNames, LEGACY_EXE_NAME) : null;
@@ -87,4 +82,12 @@ if (!oldShortcuts) console.log(`  did not look for the old shortcuts (${quoted(o
 else {
   if (oldShortcuts.removed.length > 0) console.log(`  removed the old shortcuts from ${desktop}: ${quoted(oldShortcuts.removed)}`);
   if (oldShortcuts.kept.length > 0) console.log(`  left ${quoted(oldShortcuts.kept)} on ${desktop}: they do not start ${LEGACY_EXE_NAME}`);
+}
+try {
+  if (removeInstall(old.wsl, LEGACY_EXE_NAME)) {
+    console.log(`  removed ${old.win}\\ (the app under its old name, ${LEGACY_APP_NAME})`);
+    console.log(`    its settings are kept: on its first start ${APP_NAME} moves the profile from %APPDATA%\\${LEGACY_APP_NAME}… to %APPDATA%\\${APP_NAME}…`);
+  } else if (existsSync(old.wsl)) console.log(`  left ${old.win}\\ alone: no ${LEGACY_EXE_NAME} in it, so not an install of the app`);
+} catch (err) {
+  console.log(`  could not remove all of ${old.win}\\ (the app under its old name): ${err instanceof Error ? err.message : String(err)}\n    the next install removes the rest, or delete it by hand`);
 }
