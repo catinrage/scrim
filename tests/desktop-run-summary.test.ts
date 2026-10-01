@@ -60,8 +60,9 @@ describe("a test run in a few figures (desktop/run-summary.ts)", () => {
     expect(setupLines(s)[0]).toBe("Chromium composites the window in software (disabled_software; WebGL enabled_readback)");
     expect(setupLines(s)[1]).toContain("eglCreateWindowSurface");
     const wrong = problems(posts);
-    expect(wrong.length).toBe(1);
+    expect(wrong.length).toBe(2);
     expect(wrong[0]).toContain("31 fps on a 165 Hz display");
+    expect(wrong[1]).toBe("the window is composited in software (gpu_compositing: disabled_software)");
   });
 
   test("a run composited on the GPU at the display's rate: nothing wrong", () => {

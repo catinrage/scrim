@@ -7,13 +7,19 @@
  *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page;
  *  - `--profile=DIR` — where the app keeps its data (settings, window, logs, GPU caches) instead of the default
  *    %APPDATA%\Scrim (the dev build's: %APPDATA%\Scrim (dev));
- *  - `--gpu=bare` — none of the app's own GPU switches (desktop/gpu-config.ts): the command line's are all there are
- *    (desktop/gpu-matrix.ts compares configurations with it);
+ *  - `--gpu=vulkan|default|bare` — the GPU backend (desktop/gpu-config.ts), instead of the app's own choice: Vulkan,
+ *    Chromium's own (D3D11 on Windows), or none of the app's GPU switches at all: the command line's are all there
+ *    are (desktop/gpu-matrix.ts compares configurations with it);
  *  - `--boot-report=URL` — a test run: POST the boot report, the frame report and a screenshot to URL, then quit
  *    (desktop/boot-check.ts);
+ *  - `--boot-timeout=SECONDS` — in a test run: how long the app waits for every program to be built before it gives
+ *    up (default BOOT_TIMEOUT_S; FXC takes longer);
+ *  - `--boot-offscreen` — in a test run: the window opens off the screen, where nobody sees it, and no frames are
+ *    counted (what the run times is the boot: the first frame, every program built);
  *  - `--boot-trace[=CATEGORIES]` — in a test run: a Chromium trace of the frames counted in the match, written to
  *    boot-trace.json in the profile (categories separated by commas; default TRACE_CATEGORIES).
  */
+import { GPU_OVERRIDES } from "./gpu-config";
 import { LEGACY_APP_NAME } from "./legacy";
 
 /** The app's name: its window, its exe and install folder (windows.ts), its shortcut, its profile folder. */
@@ -32,6 +38,8 @@ export const ICON_FILE = "scrim.ico";
 /** The dev server as the user runs it in WSL (`PORT=4433 bun run dev`); Windows reaches WSL's localhost. */
 export const DEV_URL = "http://localhost:4433/";
 
+/** How long a test run waits for every program to be built before it gives up (s), unless `--boot-timeout` says. */
+export const BOOT_TIMEOUT_S = 300;
 /** The trace `--boot-trace` records, in the profile. */
 export const TRACE_FILE = "boot-trace.json";
 /** What `--boot-trace` records by default: the GPU process, the display compositor, the page's compositor and each frame's stages. */
@@ -44,9 +52,13 @@ export interface DesktopOptions {
   readonly query: string;
   readonly profile: string | null;
   readonly bootReport: string | null;
+  /** How long a test run waits for every program to be built (s). */
+  readonly bootTimeoutS: number;
+  /** A test run whose window opens off the screen: it times the boot and counts no frames. */
+  readonly bootOffscreen: boolean;
   /** The categories of the Chromium trace a test run records, or null for none. */
   readonly bootTrace: readonly string[] | null;
-  /** `--gpu=NAME`: which GPU switches the app starts with (desktop/gpu-config.ts), or null for its own choice. */
+  /** `--gpu=NAME`: the GPU backend asked for (desktop/gpu-config.ts GPU_OVERRIDES), or null for the app's own choice. */
   readonly gpu: string | null;
   /** What was wrong with the options (the app says so and quits). */
   readonly errors: readonly string[];
@@ -68,6 +80,8 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
   let query = "";
   let profile: string | null = null;
   let bootReport: string | null = null;
+  let bootTimeoutS = BOOT_TIMEOUT_S;
+  let bootOffscreen = false;
   let bootTrace: readonly string[] | null = null;
   let gpu: string | null = null;
   const errors: string[] = [];
@@ -87,13 +101,20 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
       bootReport = value === null ? null : httpUrl(value);
       if (bootReport === null) errors.push(`--boot-report: "${value ?? ""}" is not an http(s) URL`);
     } else if (name === "--gpu") {
-      gpu = value || null;
+      gpu = value !== null && GPU_OVERRIDES.includes(value) ? value : null;
+      if (gpu === null) errors.push(`--gpu: "${value ?? ""}" is not one of ${GPU_OVERRIDES.join(", ")}`);
+    } else if (name === "--boot-timeout") {
+      const seconds = Number(value ?? "");
+      if (value && Number.isFinite(seconds) && seconds > 0) bootTimeoutS = seconds;
+      else errors.push(`--boot-timeout: "${value ?? ""}" is not a number of seconds`);
+    } else if (name === "--boot-offscreen") {
+      bootOffscreen = true;
     } else if (name === "--boot-trace") {
       const categories = (value ?? "").split(",").filter((c) => c.trim() !== "");
       bootTrace = categories.length > 0 ? categories : TRACE_CATEGORIES;
     }
   }
-  return { dev, query, profile, bootReport, bootTrace, gpu, errors };
+  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, gpu, errors };
 }
 
 /** The page the window opens: the dev server or the bundled build, with the game's URL options. */

@@ -115,4 +115,4 @@ const wrong = problems(run.posts);
 if (wrong.length > 0) {
   console.log(`FAILED: ${wrong.join("; ")}`);
   process.exitCode = 1;
-} else console.log("ok: a first frame, every program built, and frames presented as fast as the GPU draws them");
+} else console.log("ok: a first frame, every program built, the window composited on the GPU and presented as fast as it draws");

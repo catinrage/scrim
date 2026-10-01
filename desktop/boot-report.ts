@@ -4,15 +4,15 @@
  * first frame, with the app's versions; `"all"` once every program is built; `"frames"`, how fast the window is
  * presented in the match and under its menus (desktop/frame-report.ts); `"shot"`, a screenshot of the window (PNG,
  * base64); `"gpu"`, what Chromium says of its GPU setup; then `"done"` — or `"timeout"`. main.ts quits when it returns.
+ *
+ * With `--boot-offscreen` the window is off the screen (window.ts): no frames, no screenshot — the boot alone.
  */
 import { app, type BrowserWindow } from "electron";
 import { frameReport, gpuSetup, type FrameReportOptions } from "./frame-report";
 import type { Log } from "./log";
 
 const POLL_MS = 250;
-/** Give up after this long without every program built. */
-const TIMEOUT_MS = 300_000;
-/** Between the last program built and the screenshot: a few frames drawn with everything ready. */
+/** Between the last program built and the frames being counted: a few frames drawn with everything ready. */
 const SETTLE_MS = 1000;
 
 /** The page's boot report and its clock's origin (epoch ms), or null before the game exists. */
@@ -33,7 +33,14 @@ export function launchedAt(): number {
   return app.getAppMetrics().find((m) => m.type === "Browser")?.creationTime ?? performance.timeOrigin;
 }
 
-export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, frames: FrameReportOptions, log: Log): Promise<void> {
+export interface BootReportOptions extends FrameReportOptions {
+  /** Count the window's frames and take its picture (not in a run whose window is off the screen: `--boot-offscreen`). */
+  readonly frames: boolean;
+  /** Give up after this long without every program built (ms). */
+  readonly timeoutMs: number;
+}
+
+export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, o: BootReportOptions, log: Log): Promise<void> {
   const post = async (body: Record<string, unknown>): Promise<void> => {
     try {
       const res = await fetch(target, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -59,7 +66,7 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
   const t0 = Date.now();
   let first = false;
   let last: Seen | null = null;
-  while (Date.now() - t0 < TIMEOUT_MS) {
+  while (Date.now() - t0 < o.timeoutMs) {
     await sleep(POLL_MS);
     if (win.isDestroyed()) return;
     const seen = (await read(READ_REPORT)) as Seen | null;
@@ -81,16 +88,22 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     }
     if (first && seen.report.programs.allDoneMs !== null) {
       await post({ stage: "all", sinceLaunchMs: sinceLaunch(seen, seen.report.programs.allDoneMs), report: seen.report });
-      await sleep(SETTLE_MS);
-      if (win.isDestroyed()) return;
-      await post({ stage: "frames", ...(await frameReport(win, read, frames, log)) });
-      if (win.isDestroyed()) return;
-      const image = await win.webContents.capturePage();
-      await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
+      if (o.frames) {
+        await sleep(SETTLE_MS);
+        if (win.isDestroyed()) return;
+        await post({ stage: "frames", ...(await frameReport(win, read, o, log)) });
+        if (win.isDestroyed()) return;
+        const image = await win.webContents.capturePage();
+        // Its frames counted and its picture taken, the window has nothing more to show.
+        win.hide();
+        await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
+      }
       await post({ stage: "gpu", ...(await gpuSetup(log)) });
       await post({ stage: "done" });
       return;
     }
   }
+  // Given up: what Chromium says of its GPU setup is the first place to look for why.
+  await post({ stage: "gpu", ...(await gpuSetup(log)) });
   await post({ stage: "timeout", report: last?.report ?? null });
 }

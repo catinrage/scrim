@@ -12,6 +12,8 @@ import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState 
 export const BACKGROUND = "#120d08";
 /** How often the dev build asks a dev server that did not answer again (ms). */
 const RETRY_MS = 2000;
+/** Where a window nobody is to see opens (px, each way): far off every screen. */
+const OFFSCREEN = -32000;
 /** Chromium's net::ERR_ABORTED: a load replaced by another (not a failure). */
 const ERR_ABORTED = -3;
 
@@ -26,10 +28,12 @@ export interface GameWindowOptions {
   readonly retry: boolean;
   /**
    * A test run's window (desktop/boot-report.ts): it keeps rendering whatever covers it, stays above the other windows
-   * (a covered window is not presented, so its frame rate would say nothing) and never takes the keyboard (the game
-   * someone is playing beside it would pause).
+   * (a covered window is not presented, so its frame rate would say nothing) and never takes the keyboard (whoever is
+   * at the machine keeps what they were doing; a game played beside it would pause). "offscreen": it opens off the
+   * screen instead, where nobody sees it (a run that times the boot alone: a hidden window's frames are throttled, and
+   * a boot in one takes many times as long).
    */
-  readonly testRun: boolean;
+  readonly testRun: boolean | "offscreen";
   /**
    * Something to do in the window before the game loads (main.ts: the settings carried over, once per profile).
    * Whatever becomes of it, the game loads next; a failure is logged.
@@ -134,18 +138,23 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     icon: o.icon,
     backgroundColor: BACKGROUND,
     show: false,
-    focusable: !o.testRun,
+    focusable: o.testRun === false,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: !o.testRun },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: o.testRun === false },
   });
-  if (o.testRun) {
-    win.setAlwaysOnTop(true, "screen-saver");
+  if (o.testRun === "offscreen") {
+    win.setPosition(OFFSCREEN, OFFSCREEN);
     win.showInactive();
+  } else {
+    if (o.testRun) {
+      win.setAlwaysOnTop(true, "screen-saver");
+      win.showInactive();
+    }
+    // Maximizing shows the window already maximized; fullscreen comes once it is shown.
+    if (state.maximized) win.maximize();
+    else if (!o.testRun) win.show();
+    if (state.fullScreen) win.setFullScreen(true);
   }
-  // Maximizing shows the window already maximized; fullscreen comes once it is shown.
-  if (state.maximized) win.maximize();
-  else if (!o.testRun) win.show();
-  if (state.fullScreen) win.setFullScreen(true);
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());
   win.on("close", () => {

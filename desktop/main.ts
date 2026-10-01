@@ -3,7 +3,8 @@
  *
  * Why: in Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, whose shaders compile through FXC — a cold load
  * takes about a minute to the first frame. On ANGLE's Vulkan backend it takes seconds. So this is Chromium with ANGLE
- * on Vulkan (the discrete GPU), one window (window.ts), and the game:
+ * on Vulkan (the discrete GPU; gpu-config.ts has the switches that takes, and gpu-watch.ts the way back to Chromium's
+ * own backend on a machine where Vulkan does not work), one window (window.ts), and the game:
  *
  *  - by default the bundled build (`bun run build`, packaged in the app) on app://scrim/ (bundle.ts): the stable
  *    build, changed only by rebuilding the app, on an origin that does not change, so its settings persist;
@@ -17,12 +18,13 @@
  * of the bundled build's old origin are carried to the new one before the game loads (settings-carry.ts).
  */
 import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler } from "./bundle";
-import { gpuSwitches } from "./gpu-config";
+import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
+import { watchGpu } from "./gpu-watch";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
 import { moveProfile, NODE_FS } from "./profile-move";
@@ -33,6 +35,15 @@ import { BACKGROUND, createGameWindow } from "./window";
 const BUILD = process.env.SCRIM_BUILD ?? "unpackaged";
 /** Chromium's GPU program caches, in memory and on disk (6 MB by default): room for every program the game builds. */
 const GPU_CACHE_KB = 256 * 1024;
+
+/** A file's text, or null when there is none to read. */
+function readText(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
 
 const opts = parseArgs(process.argv.slice(1));
 const dev = opts.dev !== null;
@@ -50,9 +61,18 @@ const url = startUrl(opts);
 log(`start ${APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${url}; profile ${userData}`);
 if (moved?.note) log(moved.note);
 
-const gpu = gpuSwitches(opts.gpu, { has: (name) => app.commandLine.hasSwitch(name) });
-for (const [name, value] of gpu) app.commandLine.appendSwitch(name, value);
-log(`GPU switches: ${gpu.map(([name, value]) => (value === undefined ? name : `${name}=${value}`)).join(" ") || "none"}`);
+// The GPU backend (gpu-config.ts): Vulkan, unless the profile remembers that it did not work on this machine, or the
+// command line asks for another. A test run starts on what a fresh profile would.
+const fallbackFile = join(userData, GPU_FALLBACK_FILE);
+const gpu = gpuPlan({
+  override: opts.gpu,
+  commandLine: { has: (name) => app.commandLine.hasSwitch(name), value: (name) => app.commandLine.getSwitchValue(name) },
+  fallback: opts.bootReport ? null : parseFallback(readText(fallbackFile)),
+  build: BUILD,
+  platform: process.platform,
+});
+for (const [name, value] of gpu.switches) app.commandLine.appendSwitch(name, value);
+log(`GPU: ${gpu.why}; switches: ${switchText(gpu.switches) || "none"}`);
 app.commandLine.appendSwitch("gpu-program-cache-size-kb", String(GPU_CACHE_KB));
 app.commandLine.appendSwitch("gpu-disk-cache-size-kb", String(GPU_CACHE_KB));
 if (opts.bootReport) {
@@ -101,9 +121,10 @@ function start(): void {
     stateFile: join(userData, "window-state.json"),
     log,
     retry: dev,
-    testRun: opts.bootReport !== null,
+    testRun: opts.bootReport === null ? false : opts.bootOffscreen ? "offscreen" : true,
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
   });
+  watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {
     if (win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
@@ -111,13 +132,16 @@ function start(): void {
   });
   const reportTo = opts.bootReport;
   if (reportTo) {
-    const switches = [...gpu.map(([name, value]) => (value === undefined ? `--${name}` : `--${name}=${value}`)), ...process.argv.slice(1).filter((a) => a.startsWith("--"))];
-    const info = { build: BUILD, mode: dev ? "dev" : "bundle", url, appReadyMs: Math.round(Date.now() - launchedAt()), switches: switches.join(" ") };
+    const switches = [switchText(gpu.switches), ...process.argv.slice(1).filter((a) => a.startsWith("--"))].filter((s) => s !== "").join(" ");
+    const info = { build: BUILD, mode: dev ? "dev" : "bundle", url, appReadyMs: Math.round(Date.now() - launchedAt()), switches };
     // The report asks the game's page: not while other pages pass through the window (an answer lost with its page
     // would never come). The window logs what went wrong with them.
     carried
       .catch(() => undefined)
-      .then(() => runBootReport(win, reportTo, info, { trace: opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null }, log))
+      .then(() => {
+        const trace = opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null;
+        return runBootReport(win, reportTo, info, { trace, frames: !opts.bootOffscreen, timeoutMs: opts.bootTimeoutS * 1000 }, log);
+      })
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());
   }
@@ -131,7 +155,7 @@ function fail(what: string): void {
 }
 
 if (opts.errors.length > 0) {
-  void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: --dev[=URL|PORT], --query=…, --profile=DIR, --boot-report=URL`));
+  void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: --dev[=URL|PORT], --query=…, --profile=DIR, --gpu=vulkan|default, --boot-report=URL`));
 } else if (!app.requestSingleInstanceLock()) {
   // This profile's app is already open (the shortcut clicked twice): that window comes to the front instead.
   app.quit();

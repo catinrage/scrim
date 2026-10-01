@@ -6,6 +6,7 @@
  */
 import type { Post } from "./boot-run";
 import { presentProblem, type FrameStats } from "./frames";
+import { gpuTrouble, type GpuFeatures } from "./gpu-config";
 
 export interface RunSummary {
   /** The GPU and the API WebGL runs on, short ("RTX 3070 Laptop GPU, Vulkan"), or "" before a first frame. */
@@ -95,9 +96,12 @@ export function summarise(posts: readonly Post[]): RunSummary {
   };
 }
 
+/** A run that built every program and counted no frames (a run with `--boot-offscreen` counts none by design). */
+export const NO_FRAMES = "no frames were counted";
+
 /**
- * What is wrong with a run ([] for a first frame, every program built, and frames presented as fast as the GPU draws
- * them): what the check fails by.
+ * What is wrong with a run ([] for a first frame, every program built, frames presented as fast as the GPU draws
+ * them, and a window composited on the GPU): what the check fails by.
  */
 export function problems(posts: readonly Post[]): string[] {
   const out: string[] = [];
@@ -109,7 +113,10 @@ export function problems(posts: readonly Post[]): string[] {
   if (frames?.match && frames.display) {
     const slow = presentProblem({ fps: frames.match.fps, refreshHz: frames.display.refreshHz, gpuMs: frames.gpu?.totalMs ?? null });
     if (slow) out.push(slow);
-  } else if (all) out.push("no frames were counted");
+  } else if (all) out.push(NO_FRAMES);
+  // What the slow frames come from, by name: Chromium compositing in software (it does not say so by itself).
+  const trouble = gpuTrouble((posts.find((p) => p.stage === "gpu")?.features ?? {}) as GpuFeatures);
+  if (trouble) out.push(trouble);
   return out;
 }
 
