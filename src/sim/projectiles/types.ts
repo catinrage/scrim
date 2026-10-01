@@ -112,6 +112,12 @@ export interface ProjectileDef {
    * and it drops, spent (a dud). Absent: no wire.
    */
   readonly tether?: number;
+  // appended (jumps: what waits for its thrower's press waits only so long)
+  /**
+   * s it stays in the world from its launch: past that it is gone, spent, without going off ("lapsed": a rift dagger's
+   * rift closing). Absent: until it goes off — or, a dud, lingers out.
+   */
+  readonly life?: number;
 }
 
 // ------------------------------------------------------------------ payloads
@@ -258,5 +264,26 @@ export interface NoisePayload {
   readonly reach: number;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload;
+/**
+ * Its thrower jumps to where it went off (sim/projectiles/teleport.ts, under the jumps' rules: sim/warp.ts): a living
+ * soldier, onto the floor there — or, with no room for its body exactly there, pushed out to room no further than
+ * `nudge` m off. No room, nothing happens (`warpFail` "no-room"); a detonator that asks for it then leaves it lying
+ * where it is, to be asked again.
+ */
+export interface TeleportPayload {
+  readonly kind: "teleport";
+  readonly nudge: number;
+}
+
+/**
+ * Whoever it struck changes places with whoever launched it (sim/projectiles/swap.ts, under the jumps' rules:
+ * sim/warp.ts): two living soldiers, each with room for its body where the other stands — or pushed out to room no
+ * further than `nudge` m off. Striking no soldier, or with no room at either end, nothing happens (`warpFail`).
+ */
+export interface SwapPayload {
+  readonly kind: "swap";
+  readonly nudge: number;
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload;
 export type PayloadKind = PayloadDef["kind"];

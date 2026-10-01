@@ -13,12 +13,13 @@
  *   through a suppressor — its gun "silenced" in the mode it is in — only
  *   close by), a chainsaw screaming (far: its action's `heard`), a laser's
  *   beam humming (its action's `heard`), running
- *   footsteps (walking is silent; rain and wind mask them:
- *   `rules.stepHearing`) and explosions within their ranges, through walls;
- *   a deafened bot's ranges shrink by its hearing mod (sim/damage/status.ts),
- *   and its difficulty's `hearing` scales them (sim/bot-difficulty.ts). A
- *   noise something made (`noise`, sim/noise.ts: a noise maker, a door, a
- *   switch) is heard within its own reach. A blow from an enemy tells it
+ *   footsteps (walking is silent) and explosions, and a noise something made
+ *   (`noise`, sim/noise.ts: a noise maker, a door, a switch) within its own
+ *   reach. Whether a bot hears one is the hearing service's rule
+ *   (sim/perception/hearing.ts `hears`: the sound's reach, less in rain and
+ *   wind for a footstep, less for a deafened ear, cut by the walls and shut
+ *   doors between); its difficulty's `hearing` is how keen its ear is
+ *   (sim/bot-difficulty.ts). A blow from an enemy tells it
  *   which way to look, not where the enemy is — unless it heard the shot.
  *
  * The two are kept apart in its memory (sim/bot-memory.ts; docs/plan M2.3). A
@@ -30,14 +31,15 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { difficultyOf } from "./bot-difficulty";
+import { brainOf } from "./brains";
 import { ITEMS } from "./content";
 import { blurOf, hear, MEMORY, type HeardKind } from "./bot-memory";
 import type { SimContext } from "./context";
-import { statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
 import { beamHeard, HEARD_EVERY } from "./items/beam";
+import { hears, SOUNDS, type Sound, type SoundDef } from "./perception/hearing";
 import { eyeOf, type Eye } from "./perception/look";
 import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
 import { BLIND_LIMIT, VIEW } from "./perception/view";
@@ -60,12 +62,12 @@ export const SENSES = {
   nearSense: 3,
   /** Blinder than this, a bot sees nothing (below it, its screen shrinks: sim/perception/view.ts `sightScale`). */
   blindLimit: BLIND_LIMIT,
-  /** Hearing ranges (m). */
-  hearShot: 30,
-  hearStep: 9,
-  hearBlast: 40,
+  /** Hearing ranges in the open (m): the hearing service's table (sim/perception/hearing.ts SOUNDS), under the names they had here. */
+  hearShot: SOUNDS.shot.reach,
+  hearStep: SOUNDS.step.reach,
+  hearBlast: SOUNDS.blast.reach,
   /** A shot through a suppressor (appended, Phase 3: the MP5-SD, a USP-S or M4A1-S with its can on), heard this far (m). */
-  hearSilenced: 10,
+  hearSilenced: SOUNDS.silenced.reach,
   /** How far back along a blow a bot looks (m): a blow tells it which way, not how far (B2). */
   hitGuess: 8,
   /** A blow adds nothing to a sound heard this lately (s): the blow's own, most likely (a beam hums every 8 ticks). */
@@ -167,22 +169,23 @@ export function heardBy(ctx: SimContext, s: Soldier, x: number, y: number, d: nu
   const r = blurOf(d);
   const t = now * MEMORY.wander;
   hear(b.memory, x + r * simNoise(t, s.id * 2 + 1), y + r * simNoise(t, s.id * 2 + 2), now, kind, r);
-  // The memory is every brain's; what follows is the soldier brain's reaction to it (a second brain's goes here: it
-  // reads the same fact, `lastHeard`, and decides for itself).
-  if (b.mode !== "engage") investigate(b);
+  // The memory is every brain's; what it does about the sound is its brain's (sim/brains.ts: a soldier not fighting
+  // goes to look; a guard answers it as it next thinks).
+  brainOf(ctx, s).heard(ctx, s, b);
 }
 
 /** Let the bots hear an event (called by Sim.emit for every event). */
 export function hearEvent(ctx: SimContext, e: SimEvent): void {
   switch (e.type) {
     case "shot":
-      noise(ctx, e.soldierId, e.x, e.y, silencedShot(e) ? SENSES.hearSilenced : SENSES.hearShot, "shot");
+      noise(ctx, e.soldierId, e.x, e.y, silencedShot(e) ? SOUNDS.silenced : SOUNDS.shot, "shot");
       return;
     case "step":
-      if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SENSES.hearStep * ctx.state.rules.stepHearing, "step");
+      // (Rain and wind mask a footstep: the table says so, the service applies `rules.stepHearing`.)
+      if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SOUNDS.step, "step");
       return;
     case "explode":
-      noise(ctx, e.ownerId, e.x, e.y, SENSES.hearBlast, "blast");
+      noise(ctx, e.ownerId, e.x, e.y, SOUNDS.blast, "blast");
       return;
     case "melee":
       // A blade is silent; a chainsaw screams (its action's `heard`: sim/items/melee.ts).
@@ -224,19 +227,21 @@ function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
 }
 
 /**
- * Bots hostile to the source (sim/teams/teams.ts) within `range` hear a sound of `kind` at (x, y) (`heardBy`: into
- * their memory; those not fighting go to look). `anyone`: a sound put down to nobody (`sourceId` -1: a `noise` the
- * world made) is everyone's to hear.
+ * Bots hostile to the source (sim/teams/teams.ts) hear a sound of `kind` at (x, y): `of` its kind's row of the one
+ * table (SOUNDS: its reach in the open, whether rain and wind mask it, how loud it is), or — a number — the reach
+ * it brings itself (m: a noise's, a blade's scream, a beam's hum). Each one that the hearing service says hears it
+ * (sim/perception/hearing.ts: the reach to its ear, cut by what stands between; its difficulty hears less far or
+ * further) takes it into its memory (`heardBy`), and those not fighting go to look. `anyone`: a sound put down to
+ * nobody (`sourceId` -1: a `noise` the world made) is everyone's to hear.
  */
-function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number, kind: HeardKind, anyone = false): void {
+function noise(ctx: SimContext, sourceId: number, x: number, y: number, of: SoundDef | number, kind: HeardKind, anyone = false): void {
   const st = ctx.state;
   const src = st.soldiers.find((o) => o.id === sourceId);
   if (!src && !(anyone && sourceId < 0)) return;
+  const sound: Sound = typeof of === "number" ? { x, y, reach: of } : { x, y, reach: of.reach, masked: of.masked, loud: of.loud };
   for (const b of st.soldiers) {
     if (!b.bot || !b.alive || (src !== undefined && !hostile(st, b, src))) continue;
-    // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
-    const d = smath.hypot(b.x - x, b.y - y);
-    if (d <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) heardBy(ctx, b, x, y, d, kind);
+    if (hears(ctx, b, sound, difficultyOf(st.rules, b).hearing) > 0) heardBy(ctx, b, x, y, smath.hypot(b.x - x, b.y - y), kind);
   }
 }
 
@@ -264,5 +269,5 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   const heard = b.bot.memory.heard;
   if (heard !== null && heard.kind !== "hit" && st.time - heard.at <= SENSES.heardFresh) return;
   hear(b.bot.memory, e.x - smath.cos(e.angle) * SENSES.hitGuess, e.y - smath.sin(e.angle) * SENSES.hitGuess, st.time, "hit", SENSES.hitGuess);
-  if (b.bot.mode !== "engage") investigate(b.bot);
+  brainOf(ctx, b).heard(ctx, b, b.bot);
 }

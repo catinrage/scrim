@@ -20,6 +20,12 @@
  * (`hold`): the context is suspended, so the loops — engines, a minigun's
  * spin, fires, beams, the ambience, the ringing — stop with every tail, and
  * all of it goes on from where it was when the game does.
+ *
+ * A director is one match's. Its engine may be the page's, which goes on to
+ * the next match (client/session): as the match ends (`dispose`) every loop
+ * is stopped and the match's whole mix is cut from the engine's output, so
+ * nothing of it — sounding, or scheduled to — is heard after; the engine
+ * itself is closed only when it was this director's own.
  */
 import type { ClientContext } from "../client/system";
 import { deafness } from "../sim/damage/status";
@@ -62,6 +68,11 @@ import { EngineLoops } from "./engine-loops";
 import { BeamLoops } from "./beam-loops";
 import { lookOf, strikesOnAndOn } from "../client/looks";
 import { awningSpots, dripSources, nearest } from "../client/weather-roofs";
+import { lampLit, lampOfProp, lampsOn, mapLamps } from "../sim/lamps/lamps";
+import { eyeHeight } from "../sim/stance";
+import type { LampSpot } from "./cue-table";
+import { ModeLoops } from "./mode-loops";
+import { WorkSounds } from "./work-sounds";
 
 /** A spinning gun's loops are judged for walls from its height at the hip (m). */
 const SPIN_Z = 1.0;
@@ -96,34 +107,44 @@ export interface AudioStats {
   sources: number;
   /** Context time (s). */
   time: number;
+  // appended (Heist: audio/mode-loops.ts)
+  /** The mode's alarm siren sounds, and how far back it stands under other sounds (0: forward .. 1). */
+  siren: boolean;
+  duck: number;
 }
 
 export class AudioDirector implements CueWorld {
-  readonly core = new AudioCore();
-  readonly ambience = new Ambience(this.core);
-  readonly ringing = new Ringing(this.core);
+  readonly core: AudioCore;
+  readonly ambience: Ambience;
+  readonly ringing: Ringing;
   /** Rain, drips, splashes and thunder (weather round). */
-  readonly weather = new WeatherSound(this.core);
+  readonly weather: WeatherSound;
   /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
-  readonly deployables = new DeployableLoops(this.core);
+  readonly deployables: DeployableLoops;
   /** A fire's roar and crackle, a flamethrower's pilot and roar (Phases 4–5: audio/fire-loops.ts). */
-  readonly fires = new FireLoops(this.core);
+  readonly fires: FireLoops;
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
-  readonly spins = new SpinLoops(this.core);
+  readonly spins: SpinLoops;
   /** The drones' rotors (audio/drone-loops.ts). */
-  readonly drones = new DroneLoops(this.core);
+  readonly drones: DroneLoops;
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
   /** Vehicles' engines, skids and horns (Phase 8: audio/vehicle-loops.ts). */
-  readonly vehicles = new VehicleLoops(this.core);
+  readonly vehicles: VehicleLoops;
   private readonly vehicleSounds: VehicleSound[] = [];
   private readonly vehicleSoundPool: VehicleSound[] = [];
   private readonly vehicleDefs = new Map<number, string>();
   private readonly playCue = (cue: Cue): void => void this.play(cue);
   /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
-  readonly engines = new EngineLoops(this.core);
+  readonly engines: EngineLoops;
   /** Beams on: their hum, crackle and sizzle (Phase 4's laser rifle: audio/beam-loops.ts). */
-  readonly beams = new BeamLoops(this.core);
+  readonly beams: BeamLoops;
+  /** The hands heard at work on a lock (Heist: audio/work-sounds.ts). */
+  readonly work = new WorkSounds();
+  /** What the mode in play keeps sounding: its night's bed, its alarm's siren (Heist: audio/mode-loops.ts). */
+  readonly modeLoops: ModeLoops;
+  /** The engine is this director's own (made here, closed with it), not the page's. */
+  private readonly ownCore: boolean;
   /** Context time of the last frame (the loops' quiet timers). */
   private lastFrame = 0;
   /** Rockets tearing past the listener (Phase 5). */
@@ -136,7 +157,13 @@ export class AudioDirector implements CueWorld {
   private lastStrike = 0;
   private game: ClientContext | null = null;
   private rooms: RoomCache | null = null;
-  private lamps: Point[] = [];
+  /** The lamps that hum (lanterns and floodlights): where each stands, and which of the map's lamps it is (sim/lamps/lamps.ts). */
+  private lamps: (Point & { readonly lamp: number })[] = [];
+  /** Does lamp `i` of `lamps` burn now: one switched off or cut hums no more. */
+  private readonly burns = (i: number): boolean => {
+    const game = this.game;
+    return !game || lampLit(game.sim.state, this.lamps[i]!.lamp);
+  };
   private readonly cues: Cue[] = [];
   private readonly placement = emptyPlacement();
   /** Where the cue being placed is heard through a portal (reused). */
@@ -160,6 +187,23 @@ export class AudioDirector implements CueWorld {
   private viewWidth = 26;
   private off: (() => void)[] = [];
 
+  /** `core`: the engine to play through — the page's, which outlives the match; absent: one of its own. */
+  constructor(core?: AudioCore) {
+    this.ownCore = core === undefined;
+    this.core = core ?? new AudioCore();
+    this.ambience = new Ambience(this.core);
+    this.ringing = new Ringing(this.core);
+    this.weather = new WeatherSound(this.core);
+    this.deployables = new DeployableLoops(this.core);
+    this.fires = new FireLoops(this.core);
+    this.spins = new SpinLoops(this.core);
+    this.drones = new DroneLoops(this.core);
+    this.vehicles = new VehicleLoops(this.core);
+    this.engines = new EngineLoops(this.core);
+    this.beams = new BeamLoops(this.core);
+    this.modeLoops = new ModeLoops(this.core);
+  }
+
   attach(game: ClientContext): void {
     this.detach();
     this.game = game;
@@ -167,7 +211,8 @@ export class AudioDirector implements CueWorld {
     this.rooms = new RoomCache(game.sim.map);
     this.clock.reset();
     this.gate.reset();
-    this.lamps = game.sim.map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y }));
+    const map = game.sim.map;
+    this.lamps = map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y, lamp: lampOfProp(map, p.id) }));
     this.awnings = awningSpots(game.sim.map);
     this.edges = dripSources(game.sim.map);
     // Every event the sim emits (the cue handlers list them all): a hand-kept list fell behind once, and the
@@ -192,17 +237,32 @@ export class AudioDirector implements CueWorld {
     this.core.hold(held);
   }
 
+  /**
+   * The match ends: it hears no more of the sim, every loop it kept is stopped, and its mix is cut from the engine's
+   * output — no voice, loop, tail or sound scheduled ahead (a far bang yet to arrive, thunder on its way) is heard
+   * again. The engine goes on for the next match, unless it was this director's own: then it is closed.
+   */
   dispose(): void {
     this.detach();
     this.spins.stopAll();
     this.engines.stopAll();
     this.beams.stopAll();
     this.drones.stopAll();
+    this.vehicles.stopAll();
     this.fires.stopAll();
+    this.modeLoops.stopAll();
+    this.deployables.dispose();
+    this.statusSounds.clear();
+    this.work.clear();
+    this.flybys.reset();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
-    this.core.close();
+    this.lastShot.clear();
+    this.muzzles.clear();
+    this.legs.clear();
+    this.core.cut();
+    if (this.ownCore) this.core.close();
   }
 
   // ------------------------------------------------------------------ CueWorld
@@ -237,6 +297,31 @@ export class AudioDirector implements CueWorld {
     const st = this.game?.sim.state;
     const me = st ? this.game!.sim.soldier(this.localId) : undefined;
     return !!st && !!me && pingSeenBy(st, me, { by: e.soldierId, team: e.team });
+  }
+
+  /** The local eye sees soldier `id` now: the fog of war's rule (client/visibility.ts). */
+  seesSoldier(id: number): boolean {
+    const game = this.game;
+    const s = game?.sim.soldier(id);
+    return !!game && !!s && game.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+  }
+
+  teamOf(id: number): number | null {
+    return this.game?.sim.soldier(id)?.team ?? null;
+  }
+
+  /** The definition entity `id` is of (a bag's, a safe's), or null. */
+  defOf(id: number): string | null {
+    const def = (this.game?.sim.world.get(id) as { def?: unknown } | undefined)?.def;
+    return typeof def === "string" ? def : null;
+  }
+
+  /** The lamps on `circuits`: where each hangs, and whether it burns now. */
+  lampsOn(circuits: string): LampSpot[] {
+    const sim = this.game?.sim;
+    if (!sim) return [];
+    const lamps = mapLamps(sim.map);
+    return lampsOn(sim.map, circuits).map((i) => ({ x: lamps[i]!.x, y: lamps[i]!.y, z: lamps[i]!.z, lit: lampLit(sim.state, i) }));
   }
 
   // -------------------------------------------------------------------- events
@@ -311,6 +396,8 @@ export class AudioDirector implements CueWorld {
     }
     this.count(cue);
     if (cue.name === "shot" && cue.source >= 0) this.duckTail(cue.source, v);
+    // An alarm's siren steps back under whatever sounds (audio/mode-loops.ts).
+    this.modeLoops.heard(p.gain * cue.gain);
     return v;
   }
 
@@ -372,6 +459,8 @@ export class AudioDirector implements CueWorld {
 
   private reset(): void {
     this.statusSounds.clear();
+    this.work.clear();
+    this.modeLoops.quiet();
     this.flybys.reset();
     this.core.stopAll();
     this.deployables.stop();
@@ -409,7 +498,7 @@ export class AudioDirector implements CueWorld {
     if (!this.ambience.active) this.ambience.start();
     const map = game.sim.map;
     const sheltered = map.isCovered(Math.floor(this.lx), Math.floor(this.ly));
-    ambienceMix(game.settings.timeOfDay, sheltered, lampHum(this.lx, this.ly, this.lamps), this.mix);
+    ambienceMix(game.settings.timeOfDay, sheltered, lampHum(this.lx, this.ly, this.lamps, this.burns), this.mix);
     // The weather: the wind bed follows the one wind (sim/weather.ts), birds and crickets hush in rain and snow.
     const weather = game.weather.mix;
     windAt(game.sim.rules, game.sim.state.time, this.wind);
@@ -434,6 +523,9 @@ export class AudioDirector implements CueWorld {
     this.followVehicles(game, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
+    // Hands at work on a lock (Heist); the mode's own loops: its night's bed, its alarm's siren.
+    if (!game.paused) this.work.follow(game.sim.state.soldiers, game.localId, this.lx, this.ly, dt, this.playCue);
+    this.modeLoops.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, sheltered);
     // What burns: the fires' roar and crackle, the flamethrowers' pilots and roar (Phases 4–5).
     if (!game.paused) this.fires.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);
@@ -544,6 +636,8 @@ export class AudioDirector implements CueWorld {
       rooms: this.rooms?.size ?? 0,
       sources: this.core.sources,
       time: this.core.now,
+      siren: this.modeLoops.sounding,
+      duck: this.modeLoops.duck,
     };
   }
 

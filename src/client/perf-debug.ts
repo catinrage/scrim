@@ -57,7 +57,8 @@ function spread(xs: number[]): Spread {
 const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const round = (v: number): number => Math.round(v * 1000) / 1000;
 
-export function registerPerfDebug(game: Game, renderer: Renderer): void {
+/** `current`: how to find the game that runs now (the page's session goes from one match to the next; the helpers are the page's). */
+export function registerPerfDebug(current: () => Game, renderer: Renderer): void {
   const gl = renderer.gl;
   const pixel = new Uint8Array(4);
   const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -86,7 +87,7 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
     settle: async (ms: number = 10_000) => {
       const until = performance.now() + ms;
       while (performance.now() < until) {
-        for (let i = 0; i < 4; i++) game.render();
+        for (let i = 0; i < 4; i++) current().render();
         sync();
         await nextTask();
       }
@@ -98,7 +99,7 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
       timer.enabled = false;
       const warmUntil = performance.now() + (o.warmMs ?? 800);
       while (performance.now() < warmUntil) {
-        for (let i = 0; i < 4; i++) game.render();
+        for (let i = 0; i < 4; i++) current().render();
         sync();
         await nextTask();
       }
@@ -110,7 +111,7 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
       let done = 0;
       while (done < frames) {
         const t0 = performance.now();
-        for (let i = 0; i < BATCH; i++) game.render();
+        for (let i = 0; i < BATCH; i++) current().render();
         sync();
         wall.push((performance.now() - t0) / BATCH);
         done += BATCH;
@@ -131,17 +132,17 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
       const wall: number[] = [];
       for (let i = 0; i < frames; i++) {
         const t0 = performance.now();
-        game.render();
+        current().render();
         sync();
         wall.push(performance.now() - t0);
       }
       return spread(wall);
     },
     throughput: (frames: number = 60) => {
-      for (let i = 0; i < 4; i++) game.render();
+      for (let i = 0; i < 4; i++) current().render();
       sync();
       const t0 = performance.now();
-      for (let i = 0; i < frames; i++) game.render();
+      for (let i = 0; i < frames; i++) current().render();
       sync();
       return round((performance.now() - t0) / frames);
     },
@@ -150,9 +151,9 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
       const render: number[] = [];
       for (let i = 0; i < frames; i++) {
         const t0 = performance.now();
-        game.advance(dt, false);
+        current().advance(dt, false);
         const t1 = performance.now();
-        game.render();
+        current().render();
         const t2 = performance.now();
         sync();
         advance.push(t1 - t0);
@@ -166,7 +167,7 @@ export function registerPerfDebug(game: Game, renderer: Renderer): void {
         STRESS.particles = 0;
         return { ...STRESS };
       }
-      const view = game.camera.view();
+      const view = current().camera.view();
       Object.assign(STRESS, { lights: 16, particles: 3000, x: view.x, y: view.y }, cfg);
       return { ...STRESS };
     },

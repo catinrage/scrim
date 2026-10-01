@@ -22,7 +22,7 @@ import { BUTTON, type Command } from "./command";
 import { VEHICLES } from "./content";
 import type { SimContext } from "./context";
 import { tilesClear } from "./los";
-import { nextRandom } from "./random";
+import { botRandom } from "./random";
 import { inFrame } from "./seats/mount";
 import { canSit, seatedIn } from "./seats/seats";
 import type { BotBrain, Soldier } from "./state";
@@ -110,7 +110,7 @@ export function rideIntent(ctx: SimContext, s: Soldier, b: BotBrain): ManIntent 
     const pick = choose(ctx, s, all);
     if (!pick) return null;
     const def = VEHICLES.get(pick.def);
-    if (wantedSeat(ctx, s, pick, def) === gunSeat(def) && nextRandom(ctx.state) > RIDE.chance) {
+    if (wantedSeat(ctx, s, pick, def) === gunSeat(def) && botRandom(ctx.state) > RIDE.chance) {
       b.rideCooldown = RIDE.pass;
       return null;
     }
@@ -172,7 +172,7 @@ export function ride(ctx: SimContext, s: Soldier, b: BotBrain): Command | null {
 function nextGoal(ctx: SimContext, s: Soldier, b: BotBrain): void {
   const points = patrolPoints(ctx.map);
   if (points.length === 0) return setGoal(b, s.x, s.y);
-  const i = Math.floor(nextRandom(ctx.state) * points.length) % points.length;
+  const i = Math.floor(botRandom(ctx.state) * points.length) % points.length;
   const p = points[i === b.waypoint && points.length > 1 ? (i + 1) % points.length : i]!;
   b.waypoint = points.indexOf(p);
   setGoal(b, p.x, p.y);

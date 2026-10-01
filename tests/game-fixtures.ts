@@ -6,6 +6,7 @@
 import { Game, type GameInput, type GameOptions } from "../src/client/game";
 import type { Action } from "../src/core/input";
 import type { FrameView } from "../src/render/frame";
+import { levelFor, type LevelOptions, type LevelTextures, type TileSource } from "../src/render/level-textures";
 import type { Renderer } from "../src/render/renderer";
 
 /** GL constants read as 1, every method is a no-op returning an empty object. */
@@ -24,16 +25,25 @@ export interface FakeRenderer {
   failWith: Error | null;
   /** Every frame is drawn whole (no program to wait for). */
   frameWhole: boolean;
-  setLevel(): void;
+  /** No program is waiting to be built. */
+  buildsIdle: boolean;
+  /** The level it draws: kept from one game to the next on the same renderer when it serves, as the real one's is. */
+  level: LevelTextures | null;
+  useLevel(tiles: TileSource, options?: LevelOptions): LevelTextures;
   render(view: FrameView): void;
   pump(): void;
   markBooted(): void;
-  buildProgress(): { ready: number; wanted: number; total: number; building: string };
+  /** How often a match was about to play (the real one then wants every program left). */
+  required: number;
+  requireAll(): void;
+  buildProgress(): { ready: number; wanted: number; total: number; building: string; pending: number };
 }
 
 export class ScriptedInput implements GameInput {
   readonly down = new Set<Action>();
   readonly pressedNow = new Set<Action>();
+  /** The devices' own switch (core/input.ts `Input.enabled`: the session turns it off while nobody has the input). */
+  enabled = true;
   mouseX = 640;
   mouseY = 360;
   mouseInside = false;
@@ -51,8 +61,9 @@ export class ScriptedInput implements GameInput {
   }
 }
 
-export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: FakeRenderer; input: ScriptedInput } {
-  const renderer: FakeRenderer = {
+/** The fake renderer on its own (a session builds its games on one: tests/session-fixtures.ts). */
+export function fakeGameRenderer(): FakeRenderer {
+  return {
     gl: NULL_GL,
     ready: true,
     width: 1280,
@@ -62,15 +73,27 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
     frames: [],
     failWith: null,
     frameWhole: true,
-    setLevel() {},
+    buildsIdle: true,
+    level: null,
+    useLevel(tiles, options) {
+      return (this.level = levelFor(NULL_GL as never, this.level, tiles, options));
+    },
     render(view) {
       if (this.failWith) throw this.failWith;
       this.frames.push(view);
     },
     pump() {},
     markBooted() {},
-    buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "" }),
+    required: 0,
+    requireAll() {
+      this.required++;
+    },
+    buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "", pending: 0 }),
   };
+}
+
+export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: FakeRenderer; input: ScriptedInput } {
+  const renderer = fakeGameRenderer();
   const input = new ScriptedInput();
   // A headless game fights at once, as a bare sim does: no spawn protection unless the test asks for it.
   const game = new Game(renderer as unknown as Renderer, input, { spawnProtection: 0, ...opts });

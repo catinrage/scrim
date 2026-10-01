@@ -1,6 +1,6 @@
 /**
- * Water in the world (surfaces): what an orb of it bursting shows (its look's `gush`, on its `burst` event), and what
- * a pool of it shows besides the water on the ground (an area look's `water`; the water itself is stamped:
+ * Water in the world (surfaces): what an orb of it bursting shows (its look's `elements.gush`, on its `burst` event),
+ * and what a pool of it shows besides the water on the ground (an area look's `water`; the water itself is stamped:
  * ground-stamps.ts):
  *
  * - **The gush**: a column of white water thrown up where it broke and a crown of drops thrown out round it, falling
@@ -20,7 +20,8 @@ import { floodHas } from "../../../sim/areas/flood";
 import { onGround } from "../../../sim/areas/ground";
 import type { AreaEntity } from "../../../sim/areas/types";
 import type { SmokeExtent } from "../../../sim/smoke";
-import { lookOf, type GushLook } from "../../looks";
+import { lookOf } from "../../looks";
+import type { GushLook } from "../../looks/element-looks";
 import { areaLookOf, type WaterLook } from "../../looks/area-looks";
 import { GLOW_KIND, LIT_KIND } from "../../particles";
 import { seenByEye } from "../../renderers/fog";
@@ -178,7 +179,7 @@ export function waterFxSystem(): ClientSystem {
       const ev = ctx.sim.events;
       offs.push(
         ev.on("burst", (e) => {
-          const L = lookOf(e.item)?.grenade?.gush;
+          const L = lookOf(e.item)?.elements?.gush;
           if (!L) return;
           const owner = ctx.sim.soldier(e.ownerId);
           gush(ctx, L, e.x, e.y, ctx.sim.map.groundAt(e.x, e.y), e.ownerId, owner?.team ?? -1);

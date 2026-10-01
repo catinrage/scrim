@@ -183,4 +183,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   resetStance(s);
   // A new life: nobody has a part in it yet (sim/assists.ts).
   clearLedger(s);
+  // A guard comes back calm, noticing nobody (sim/guards/alert.ts).
+  s.alert = 0;
+  s.notice = 0;
 }

@@ -5,11 +5,13 @@
  *
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
+ *
+ * Who may know each field — everyone, whoever perceives the body, its owner, the server alone — is said beside
+ * these types, in sim/field-groups.ts: a field added here without a group there does not compile.
  */
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
-import { createMemory, type BotMemory } from "./bot-memory";
-import type { BotOrder } from "./bot-orders";
+import { createBotBrain, type BotBrain } from "./bot-brain";
 import type { Command } from "./command";
 import type { TeamPing } from "./ping-types";
 import type { StatusInstance, TileChange } from "./damage/types";
@@ -24,186 +26,14 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Sighting } from "./state-parts";
+import type { HitInfo, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+import { STREAM, streamSeed } from "./random";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Sighting, SmokeCarve, SmokeCloud } from "./state-parts";
+export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 
-/**
- * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
- * flashbang blinded it past SENSES.blindLimit, and it panics (sim/bot-blind.ts).
- */
-export type BotMode = "idle" | "patrol" | "engage" | "search" | "blind";
-
-/**
- * A bot's mind (M5, sim track). Bots build their own commands inside the sim
- * (sim/bots.ts), so this lives in the state: snapshots, hashes and a future
- * server carry it. Other tracks may read it (debug overlays), never write it.
- */
-export interface BotBrain {
-  mode: BotMode;
-  /** Soldier being engaged or searched for (-1: none). */
-  targetId: number;
-  /** Seconds until the bot reacts to a target it just saw (250–400 ms). */
-  reactTimer: number;
-  /** Current aim error (radians); shrinks while the target stays in sight. */
-  aimError: number;
-  /**
-   * `lastKnownX`, `lastKnownY`: no longer kept (M2.3) — where a bot saw its enemy and where it only heard something
-   * are its `memory`'s (sim/bot-memory.ts `leadOf`: where it goes to look). `lostTimer`: seconds its search has run.
-   */
-  lastKnownX: number;
-  lastKnownY: number;
-  lostTimer: number;
-  /** A* path being followed (tile centres) and the next point on it. */
-  path: { x: number; y: number }[];
-  pathIndex: number;
-  /** Index into the map's waypoints (patrol). */
-  waypoint: number;
-  /** Rounds left in the current burst, and seconds until the next one. */
-  burstLeft: number;
-  burstTimer: number;
-  /** Strafe direction between bursts (-1, 0, 1) and seconds until it changes. */
-  strafe: -1 | 0 | 1;
-  strafeTimer: number;
-  // appended (M5)
-  /** Where the current path leads (-1: no goal yet). */
-  goalX: number;
-  goalY: number;
-  /** Where the bot last made progress while trying to move, and seconds since (stuck check). */
-  anchorX: number;
-  anchorY: number;
-  stuckTimer: number;
-  /** A sidestep round something in the way: seconds left, and its direction. */
-  dodgeTimer: number;
-  dodgeX: number;
-  dodgeY: number;
-  // appended (M5 review)
-  /** Times it got stuck on the way to the current goal; a few and it gives the goal up. */
-  stuckCount: number;
-  // appended (feedback: flashbangs blind bots, sim/bot-blind.ts)
-  /** Where the flash that blinded it went off: it turns and backs away from it. */
-  flashX: number;
-  flashY: number;
-  /** Seconds of wild, blind spraying left (at where it last saw an enemy). */
-  sprayTimer: number;
-  /** Daze after a blindness wore off (s): added once to its next reaction. */
-  dazeTimer: number;
-  // appended (the crouch round: bots crouch behind low cover and to shoot far, sim/bot-stance.ts)
-  /** Seconds its last stance choice holds before it may change it (no bobbing up and down every tick). */
-  stanceTimer: number;
-  // appended (the playtest round: bot difficulty's grenades, sim/bot-grenades.ts)
-  /** Seconds before it may throw another grenade. */
-  grenadeTimer: number;
-  /** A throw under way (sim/bot-grenades.ts THROW_STAGE): 0 none, 1 raising it and pulling the pin, 2 let go, 3 waiting for it to go off. */
-  throwStage: number;
-  /** Seconds left: for the pin to come out before the throw is given up (stage 1), of the wait for the blast (stage 3). */
-  throwTimer: number;
-  // appended (the emplacements: bots man nests and pits, sim/bot-man.ts, sim/bot-operator.ts)
-  /** The emplacement it is on its way to man (an entity id; -1: none). */
-  manGoal: number;
-  /** Seconds before it thinks of manning one again (after it left one, or chose to walk on by). */
-  manCooldown: number;
-  /** Seconds it has manned its gun with nothing to shoot at (it gives up after a while). */
-  manIdle: number;
-  // appended (Phase 5: bots lay mines in choke points, sim/bot-mines.ts)
-  /** Seconds before it looks for a choke point to mine again (it waits longer after planting one). */
-  plantWait: number;
-  /** A planting under way: the mine's item uid (-1: none), how many of it were out as it began, which way it plants, seconds left. */
-  plantUid: number;
-  plantOwned: number;
-  plantAim: number;
-  plantTimer: number;
-  // appended (Phase 8: bots in the vehicles, sim/bot-vehicles.ts)
-  /** The vehicle it is on its way to get into (an entity id; -1: none). */
-  rideGoal: number;
-  /** Seconds before it thinks of getting into one again (it chose to walk on by, or bailed out). */
-  rideCooldown: number;
-  /** At the wheel: seconds it has pressed on without getting anywhere, and seconds left of backing off. */
-  driveStuck: number;
-  driveBack: number;
-  // appended (team pings: bots answer a player's, sim/bot-orders.ts)
-  /** The ping it is answering — going there, checking it, holding it — or null. */
-  order: BotOrder | null;
-  // appended (the freeze grenade: bots lob it at a group or a foe holding its spot, sim/bot-lobs.ts)
-  /** The foe it watches hold a spot (-1: none), the spot (m), and how long it has held it in its sight (s). */
-  campId: number;
-  campX: number;
-  campY: number;
-  campTime: number;
-  /** The throw under way (throwStage) is a lob at foes it knows of (sim/bot-lobs.ts), not a grenade at a lost one's spot. */
-  lobbing: boolean;
-  // appended (Heist's world pieces: doors, sim/bot-doors.ts)
-  /** The door it opened on its way and means to shut behind it (an entity id; -1: none). */
-  door: number;
-  // appended (M2.3: what a bot saw and what it heard are different things, sim/bot-memory.ts)
-  /**
-   * What it has seen (whom, where, when) and the last thing it heard (where, when, what kind, how unsure — never
-   * who): written by its senses, read by its brain through sim/bot-memory.ts. It fires only at what it saw.
-   */
-  memory: BotMemory;
-  /** Where a throw under way is aimed (m): the spot it was begun for (sim/bot-grenades.ts, sim/bot-lobs.ts). */
-  throwX: number;
-  throwY: number;
-}
-
-export function createBotBrain(): BotBrain {
-  return {
-    mode: "patrol",
-    targetId: -1,
-    reactTimer: 0,
-    aimError: 0,
-    lastKnownX: 0,
-    lastKnownY: 0,
-    lostTimer: 0,
-    path: [],
-    pathIndex: 0,
-    waypoint: 0,
-    burstLeft: 0,
-    burstTimer: 0,
-    strafe: 0,
-    strafeTimer: 0,
-    goalX: -1,
-    goalY: -1,
-    anchorX: 0,
-    anchorY: 0,
-    stuckTimer: 0,
-    dodgeTimer: 0,
-    dodgeX: 0,
-    dodgeY: 0,
-    stuckCount: 0,
-    flashX: 0,
-    flashY: 0,
-    sprayTimer: 0,
-    dazeTimer: 0,
-    stanceTimer: 0,
-    grenadeTimer: 0,
-    throwStage: 0,
-    throwTimer: 0,
-    manGoal: -1,
-    manCooldown: 0,
-    manIdle: 0,
-    plantWait: 0,
-    plantUid: -1,
-    plantOwned: 0,
-    plantAim: 0,
-    plantTimer: 0,
-    rideGoal: -1,
-    rideCooldown: 0,
-    driveStuck: 0,
-    driveBack: 0,
-    order: null,
-    campId: -1,
-    campX: 0,
-    campY: 0,
-    campTime: 0,
-    lobbing: false,
-    door: -1,
-    memory: createMemory(),
-    throwX: 0,
-    throwY: 0,
-  };
-}
+// A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
+export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
 
 /**
  * Reload stage in progress (sim/items/reload.ts). Each stage's `reload` event fires
@@ -639,22 +469,10 @@ export interface SimState {
    * as they were given).
    */
   env: EnvState | null;
-}
-
-/** A team in play (sim/teams/teams.ts). Every field is always present. */
-export interface TeamState {
-  /** Its definition's id (TEAMS, content/teams.ts). */
-  def: string;
-  /** The map's spawn group it spawns at: the number its spawn markers (and placements' `params.team`) carry. */
-  spawns: number;
-  /** What it has scored (the sandbox: its members' kills of enemies, those who left included). */
-  score: number;
-}
-
-/** The teams a state starts with, and their relations (sim/teams/teams.ts `versus`, `freeForAll`). */
-export interface TeamSetup {
-  readonly teams: readonly TeamState[];
-  readonly relations: readonly number[];
+  // appended (the sim's state, M3.8: RNG streams, sim/random.ts)
+  /** The bots' dice, and the cosmetic ones (a dropped gun's spin, the side it is flung to): streams of their own, so a draw of one never moves another's (`rng` is gameplay's). */
+  rngBots: number;
+  rngCosmetic: number;
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
@@ -668,7 +486,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
   return {
     tick: 0,
     time: 0,
-    rng: seed >>> 0,
+    rng: streamSeed(seed, STREAM.Gameplay),
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
@@ -684,24 +502,9 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     nextPingId: 1,
     lamps: [],
     env: null,
+    rngBots: streamSeed(seed, STREAM.Bots),
+    rngCosmetic: streamSeed(seed, STREAM.Cosmetic),
   };
-}
-
-export interface SoldierInit {
-  name: string;
-  /** A team in play (an index into `SimState.teams`). */
-  team: TeamId;
-  isBot?: boolean;
-  x: number;
-  y: number;
-  aim?: number;
-  /** Its primary (an item id; null: none; absent: the kit's, content/kits.ts). */
-  primary?: ItemId | null;
-  /** Which of its team's skins it wears (sim/skins.ts; held to the team's count by the sim); absent: the classic look, or a dealt one for a bot. */
-  skin?: number;
-  // appended (foundation P6b)
-  /** The body it fights in (ACTORS); absent: a soldier (the sim gives it its team's). */
-  actor?: string;
 }
 
 /**

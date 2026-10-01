@@ -334,7 +334,7 @@ describe("the Tide Orb's looks", () => {
   test("a look of its own: the orb's model and icon, a gush where it lands, water as its sound; its pool and a chip for the soaked", () => {
     const look = lookOf(ORB)!;
     expect(look).toMatchObject({ model: ORB, hold: "grenade", fire: "throw", icon: ORB, sound: { burst: "water", bounce: "solid" } });
-    expect(look.grenade!.gush).toBeDefined();
+    expect(look.elements!.gush).toBeDefined();
     expect(look.grenade!.burst).toBeUndefined();
     expect(areaLookOf(POOL)).toMatchObject({ style: "none", water: { reach: 1 } });
     expect(areaLookOf(POOL).ice).toBeUndefined();
@@ -391,7 +391,7 @@ describe("the Tide Orb's looks", () => {
     const { h } = setup();
     const lit0 = h.ctx.lit.count;
     h.emit("burst", { grenadeId: 9999, ownerId: -1, x: 12.5, y: 3.5, z: 0, radius: 3, status: SOAKED, hold: 10, took: 0, item: ORB });
-    const L = lookOf(ORB)!.grenade!.gush!;
+    const L = lookOf(ORB)!.elements!.gush!;
     expect(h.ctx.lit.count - lit0).toBe(9 + L.drops + L.puffs + L.mist);
     // A burst of something else gushes nothing.
     const lit1 = h.ctx.lit.count;

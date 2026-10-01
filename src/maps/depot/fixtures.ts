@@ -1,0 +1,96 @@
+/**
+ * What is fixed to the Depot: its doors, its lamps and what switches them,
+ * the safe and the way out (the placement contracts: docs/plan M14).
+ *
+ * **Lamps and circuits.** Every lamp is on a named circuit with a switch
+ * where a hand would look for it; the fuse box on the warehouse's back wall
+ * names no circuit, so every lamp of the depot is its.
+ *
+ * | circuit   | lamps                                             | switch                                   |
+ * | --------- | ------------------------------------------------- | ---------------------------------------- |
+ * | gate      | two floodlights (inside, outside), the hut's lamp | in the hut                               |
+ * | yard      | the lamp post over the forecourt's parking bays   | on the hut's back wall, outside          |
+ * | dock      | the floodlight over the apron                     | inside the dock door, west jamb          |
+ * | warehouse | two lamps: the loading floor, the middle aisle    | inside the dock door, east jamb          |
+ * | walkway   | the lamp under the canopy                         | in the warehouse, by its east door       |
+ * | lobby     | the lobby's lamp                                  | in the lobby, by the front door          |
+ * | corridor  | three lamps along it: no dark stretch             | at both of its ends                      |
+ * | office    | the first office's lamp (the lit window)          | in that office, on the corridor's wall   |
+ * | safe      | the lamp in the safe's room                       | in the room, on its west wall            |
+ * | back      | the tired lamp over the back door                 | in the corridor, east of the back door   |
+ *
+ * The yard's big lights leave three pools — the apron (a fan south of the
+ * dock), the gate (a fan east across the gateway and the hut's front, and one
+ * across its front on the street), the forecourt (a disc) — and between them
+ * the dark lane up the drive.
+ */
+import type { MapBuilder } from "../builder";
+import { DEPOT_SPOTS, DOORS, type Circuit, type DoorName } from "./layout";
+
+const EAST = 0;
+const SOUTH = Math.PI / 2;
+const WEST = Math.PI;
+const NORTH = -Math.PI / 2;
+
+export function doors(b: MapBuilder): void {
+  for (const name of Object.keys(DOORS) as DoorName[]) {
+    const d: { tx: number; ty: number; angle: number; def?: string; locked?: boolean } = DOORS[name];
+    const params = { ...(d.def ? { def: d.def } : {}), ...(d.locked === undefined ? {} : { locked: d.locked }) };
+    b.entity("door", d.tx + 0.5, d.ty + 0.5, d.angle, Object.keys(params).length > 0 ? params : undefined);
+  }
+}
+
+/** A lantern hung under a roof (`scale` under 0.95: an old one that dips and stutters; over 1: a big one that reaches further). */
+const lantern = (b: MapBuilder, x: number, y: number, circuit: Circuit, scale = 1): void => void b.prop("lantern", x, y, { circuit, scale });
+
+export function lamps(b: MapBuilder): void {
+  // The gate: a floodlight inside its west jamb, across the gateway and the hut's front; one outside on the sidewalk,
+  // across the gate's front and the street before it; the hut's own lamp.
+  b.prop("floodlight", 29.5, 37.5, { rot: 0.17, circuit: "gate" });
+  b.prop("floodlight", 28.5, 41.5, { rot: 0.35, circuit: "gate" });
+  lantern(b, 38.4, 38.1, "gate", 1.2);
+  // The forecourt's lamp post, at the foot of the line between the first two parking bays: its arm reaches north over
+  // them, near enough the office for its front — the window, the walk — to stand in its light, and a bay away from the
+  // container parked in the third, whose shadow it throws at the east wall.
+  b.prop("streetlight", 46.5, 27.1, { rot: NORTH, scale: 0.8, circuit: "yard" });
+  // The dock: a floodlight on the warehouse's corner of the door, down across the apron.
+  b.prop("floodlight", 20.5, 24.5, { rot: 1.75, circuit: "dock" });
+  // The warehouse: one lamp over the loading floor — its light falls out of the dock door —, one over the middle aisle
+  // between the shelving's north runs (the cross aisle south of it stays in the dark).
+  lantern(b, 17.5, 21.2, "warehouse");
+  lantern(b, 17.5, 12.2, "warehouse");
+  lantern(b, DEPOT_SPOTS.walkway.x, DEPOT_SPOTS.walkway.y, "walkway");
+  // The office: the lobby, the corridor's three, the first office's by its window, the safe's room.
+  lantern(b, 37.5, 13.2, "lobby");
+  for (const x of [43.5, 49.5, 55.5]) lantern(b, x, 11, "corridor");
+  lantern(b, 43.9, 16.2, "office", 1.5);
+  lantern(b, 56.2, 14.2, "safe");
+  // Over the back door: an old lamp.
+  lantern(b, 44.5, 8.4, "back", 0.8);
+}
+
+/** A switch on the wall behind (x, y), facing `angle` out of it. */
+const lightSwitch = (b: MapBuilder, x: number, y: number, angle: number, circuit: Circuit): void => void b.entity("switch", x, y, angle, { circuit });
+
+export function switches(b: MapBuilder): void {
+  // Each a good step from any door or the safe, and two metres from the next: E is never in doubt between two things.
+  lightSwitch(b, 39.6, 38.5, WEST, "gate");
+  lightSwitch(b, 41.4, 38.5, EAST, "yard");
+  lightSwitch(b, 15.5, 22.6, NORTH, "dock");
+  lightSwitch(b, 19.5, 22.6, NORTH, "warehouse");
+  lightSwitch(b, 26.6, 13.5, WEST, "walkway");
+  lightSwitch(b, 35.5, 16.6, NORTH, "lobby");
+  lightSwitch(b, 41.5, 10.4, SOUTH, "corridor");
+  lightSwitch(b, 57.5, 10.4, SOUTH, "corridor");
+  lightSwitch(b, 46.5, 10.4, SOUTH, "back");
+  lightSwitch(b, 45.5, 13.4, SOUTH, "office");
+  lightSwitch(b, 54.4, 15.5, EAST, "safe");
+  // The fuse box, on the warehouse's back wall: no circuit named, every lamp is its.
+  b.entity("switch", DEPOT_SPOTS.fuseBox.x, DEPOT_SPOTS.fuseBox.y, NORTH, { def: "fuse-box" });
+}
+
+/** The safe, its door toward the room; the way out, in the lot. */
+export function objectives(b: MapBuilder): void {
+  b.entity("safe", DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y, WEST);
+  b.entity("extraction", DEPOT_SPOTS.wayOut.x, DEPOT_SPOTS.wayOut.y, 0, { radius: DEPOT_SPOTS.wayOut.radius });
+}

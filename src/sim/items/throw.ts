@@ -16,10 +16,16 @@
  * inventory raises what comes next (`useUp`, sim/items/switching.ts) — for
  * the soldier using its own hands (`Wielder.soldier`; a mount throws
  * nothing).
+ *
+ * A **bound** throw (`ThrowAction.bound`: a rift dagger) throws the item
+ * itself: nothing is used up, and it is out of the hand (`boundOut`) until
+ * what it threw is gone from the world. While that waits for a detonator, a
+ * press of the throw's button sets it off (`setOffBound`: what the Gadget
+ * does too, sim/items/gadget.ts) instead of pulling another pin.
  */
 import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { PROJECTILE, spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
 import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
@@ -27,7 +33,7 @@ import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
 import { carried, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
-import type { ThrowAction } from "./types";
+import type { ItemDef, ThrowAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
 
 /**
@@ -38,12 +44,39 @@ import { mountOf, type Wielder } from "./wielder";
 export const throwBehaviour: ActionBehaviour<ThrowAction> = {
   kind: "throw",
   onPress: false,
-  use(ctx, w, item, _def, action, button) {
+  use(ctx, w, item, def, action, button) {
+    // Bound to what it threw, which is still out there: a press sets that off; no other pin meanwhile.
+    if (action.bound && boundOut(ctx, w.id, action)) {
+      if (button.pressed) setOffBound(ctx, w.id, def, action);
+      return false;
+    }
     stepGrenadeHand(ctx, w, item, button.held, action);
     return false;
   },
   botPress: () => "tap",
 };
+
+/** The item's bound throw (Fire's or Alt's), if it has one. */
+export const boundThrow = (def: ItemDef): ThrowAction | null =>
+  def.fire?.kind === "throw" && def.fire.bound ? def.fire : def.alt?.kind === "throw" && def.alt.bound ? def.alt : null;
+
+/** Is what `owner`'s bound throw `action` threw still out there (in flight, or lying where it came down)? */
+export function boundOut(ctx: Pick<SimRead, "world">, owner: number, action: ThrowAction): boolean {
+  for (const p of ctx.world.all(PROJECTILE)) if (p.owner === owner && p.def === action.projectile) return true;
+  return false;
+}
+
+/**
+ * Set off what `owner`'s bound throw `action` (item `def`'s) threw, oldest first — each as its detonator would
+ * (`detonate` says how many were asked; one that cannot go off where it lies stays). False: none waits for it.
+ */
+export function setOffBound(ctx: SimContext, owner: number, def: ItemDef, action: ThrowAction): boolean {
+  const out = ctx.world.all(PROJECTILE).filter((p) => p.owner === owner && p.def === action.projectile && PROJECTILE.detonable?.(p) !== false);
+  if (out.length === 0) return false;
+  ctx.emit("detonate", { soldierId: owner, item: def.id, kind: PROJECTILE.id, count: out.length });
+  for (const p of out) if (!p.dead) PROJECTILE.detonate?.(ctx, p, owner);
+  return true;
+}
 
 /** One tick of a grenade in hand (`item`, its stack): Fire (`held`) pulls the pin, hold to aim, let go to throw. */
 export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance | null, held: boolean, action: ThrowAction): void {
@@ -79,7 +112,8 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: Item
   if (action.maxOwned !== undefined) replaceOldest(ctx, w.id, flies.id, action.maxOwned);
   w.hands.grenadeHold = 0;
   // One fewer on the belt (not with infinite ammo): the next of it is raised after `redraw`, or the belt moves on.
-  useUp(ctx, s, item, action.redraw);
+  // (A bound throw uses nothing up: the item itself is out there, and back once that is gone.)
+  if (!action.bound) useUp(ctx, s, item, action.redraw);
   w.hands.actionTimer = action.swing;
   return g;
 }

@@ -21,7 +21,8 @@
  */
 import type { AreaLook, FrostLook, WaterLook } from "../area-looks";
 import type { StatusLook } from "../status-looks";
-import type { BurstLook, GrenadeLook, GushLook, ItemLook } from "../types";
+import type { GushLook } from "../element-looks";
+import type { BurstLook, GrenadeLook, ItemLook } from "../types";
 import { ELEMENTS_ICONS } from "./elements-icons";
 import { ELEMENTS_MODELS } from "./elements-models";
 import type { ArcanaLooks } from "./index";
@@ -62,7 +63,6 @@ const RIME_FLASK_LOOK: GrenadeLook = {
   arc: RIME_ARC,
   trail: trail(RIME_ARC),
   ring: 0.5,
-  crack: RIME_CRACK,
 };
 
 /**
@@ -114,7 +114,6 @@ const TIDE_ORB_LOOK: GrenadeLook = {
   arc: TIDE_ARC,
   trail: trail(TIDE_ARC),
   ring: 0.5,
-  gush: TIDE_GUSH,
 };
 
 /** Its pool: the whole of its area, rippling (three faint rings a second at its fullest), splashing underfoot, steaming on fire. */
@@ -150,6 +149,7 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     reload: "none",
     fire: "throw",
     grenade: RIME_FLASK_LOOK,
+    elements: { crack: RIME_CRACK },
     sound: { draw: "grenade", bounce: "solid", shatter: "ice" },
     icon: "rime-flask",
     short: "Rime",
@@ -161,6 +161,7 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     reload: "none",
     fire: "throw",
     grenade: TIDE_ORB_LOOK,
+    elements: { gush: TIDE_GUSH },
     sound: { draw: "grenade", bounce: "solid", burst: "water" },
     icon: "tide-orb",
     short: "Tide",

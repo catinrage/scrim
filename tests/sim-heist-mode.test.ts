@@ -8,6 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mapForMode } from "../src/maps";
+import { DEPOT, DEPOT_SPOTS, POSTS } from "../src/maps/depot";
 import { HEIST_SPOTS, HEIST_TEST } from "../src/maps/heist-test";
 import { AREA } from "../src/sim/areas/area";
 import { BUTTON, type Command } from "../src/sim/command";
@@ -17,6 +18,7 @@ import { ALARM, reportSight, reportSuspicion } from "../src/sim/heist/alarm";
 import { CUFFS } from "../src/sim/heist/cuffs";
 import { carriedBy, LOOT } from "../src/sim/heist/loot";
 import { SAFE } from "../src/sim/heist/safe";
+import { brainOf } from "../src/sim/brains";
 import { starsOf } from "../src/sim/heist/score";
 import { alarmLeft, heistOf, heistTime } from "../src/sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../src/sim/heist/types";
@@ -42,9 +44,13 @@ interface Heist {
   st: HeistState;
 }
 
-/** A heist on the test map: one thief (the player's place) and a guard at each post. */
+/**
+ * A heist on the test map: one thief (the player's place) and a guard at each post — who stand there (`guardsAi` 0:
+ * the mode's own rules are asked here, by scripted commands; the guards' brain is tests/sim-guards-*.test.ts) unless
+ * the options say otherwise.
+ */
 function heist(opts: SimOptions = {}): Heist {
-  const sim = new Sim(MAP, { seed: 11, mode: "heist", ...opts });
+  const sim = new Sim(MAP, { seed: 11, mode: "heist", ...opts, modeOptions: { guardsAi: 0, ...opts.modeOptions } });
   const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
   const yard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
   const hall = sim.addSoldier({ name: "Ortiz", team: HEIST_SIDE.Guards, isBot: true });
@@ -116,11 +122,14 @@ function job(h: Heist): Logged[] {
 }
 
 describe("the heist mode", () => {
-  test("is a mode of the game: thieves against guards, at night, one life each, the guards without a brain", () => {
+  test("is a mode of the game: thieves against guards, at night, one life each, the guards with a brain of their own", () => {
     expect(modes().heist).toBe(HEIST as never);
     expect(HEIST.teams).toEqual(["thieves", "guards"]);
     expect(HEIST.options).toEqual(HEIST_OPTIONS);
+    // The guards think unless a match says otherwise, with the guard brain (sim/brains.ts); a thief is nobody's bot.
+    expect(HEIST_OPTIONS).toEqual({ alarmTime: 60, guardsAi: 1 });
     const { sim, thief, yard, hall, st } = heist();
+    expect([brainOf(sim, yard).id, brainOf(sim, hall).id, brainOf(sim, thief).id]).toEqual(["guard", "guard", "soldier"]);
     expect(sim.state.teams.map((t) => t.def)).toEqual(["thieves", "guards"]);
     expect(sim.state.relations).toEqual([REL.Ally, REL.Enemy, REL.Enemy, REL.Ally]);
     // Night with a sliver of moon — the mode's own environment, and the rules that follow from it: past six metres
@@ -148,14 +157,13 @@ describe("the heist mode", () => {
     expect(sim.world.all(SAFE)[0]).toMatchObject({ x: HEIST_SPOTS.safe.x, y: HEIST_SPOTS.safe.y, open: false });
   });
 
-  test("a match of it opens on its own map with two guards at their posts, in its own night — unless its host says otherwise", () => {
-    expect([HEIST.map, HEIST.bots]).toEqual(["test-heist", [0, 2]]);
-    expect(mapForMode("heist")).toBe(HEIST_TEST);
+  test("a match of it opens on its own map — its level, the Depot — with a guard at each post, in its own night — unless its host says otherwise", () => {
+    expect([HEIST.map, HEIST.bots]).toEqual(["depot", [0, 5]]);
+    expect(mapForMode("heist")).toBe(DEPOT);
     const { sim, players } = createMatch({ mode: "heist", map: mapForMode("heist"), options: { players: [{ name: "Player", team: HEIST_SIDE.Thieves }] } });
     expect(sim.state.soldiers.map((s) => [s.team, s.isBot, s.x, s.y])).toEqual([
-      [HEIST_SIDE.Thieves, false, HEIST_SPOTS.start.x, HEIST_SPOTS.start.y],
-      [HEIST_SIDE.Guards, true, HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y],
-      [HEIST_SIDE.Guards, true, HEIST_SPOTS.hallPost.x, HEIST_SPOTS.hallPost.y],
+      [HEIST_SIDE.Thieves, false, DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y],
+      ...POSTS.map((p) => [HEIST_SIDE.Guards, true, p.at.x, p.at.y]),
     ]);
     expect(players).toEqual([sim.state.soldiers[0]!.id]);
     expect(sim.state.env).toMatchObject({ hour: 1, moonlight: 0.15 });
@@ -166,8 +174,9 @@ describe("the heist mode", () => {
     expect(dusk.rules.gloom).toBeLessThan(0.5);
   });
 
-  test("guards stand at their posts, their flashlights on, until the option gives them their AI", () => {
+  test("the option takes the guards' AI away: they stand at their posts, their flashlights on; with it they walk their routes", () => {
     const still = heist();
+    expect(still.st.guardsAi).toBe(0);
     idle(still.sim, 6);
     expect([still.yard.x, still.yard.y, still.yard.aim]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, Math.PI]);
     expect([still.yard.flashlight, still.hall.flashlight]).toEqual([true, true]);
@@ -178,8 +187,8 @@ describe("the heist mode", () => {
     const thinking = heist({ modeOptions: { guardsAi: 1 } });
     expect(thinking.st.guardsAi).toBe(1);
     idle(thinking.sim, 6);
-    const moved = [thinking.yard, thinking.hall].some((g, i) => Math.hypot(g.x - [HEIST_SPOTS.yardPost, HEIST_SPOTS.hallPost][i]!.x, g.y - [HEIST_SPOTS.yardPost, HEIST_SPOTS.hallPost][i]!.y) > 0.5);
-    expect(moved).toBe(true);
+    const posts = [HEIST_SPOTS.yardPost, HEIST_SPOTS.hallPost];
+    expect([thinking.yard, thinking.hall].map((g, i) => Math.hypot(g.x - posts[i]!.x, g.y - posts[i]!.y) > 0.5)).toEqual([true, true]);
   });
 
   test("a job done by script — in by the side door, the lock, the loot, out by the gate — is won, clean: three stars", () => {

@@ -16,9 +16,10 @@ import type { SimContext } from "./context";
 import type { DamageInfo } from "./damage/damage";
 import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
+import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
 import { held, NO_ITEM, unstow, wieldedDef, type ItemInstance } from "./items/inventory";
 import { setScope } from "./loadout";
-import { nextRandom } from "./random";
+import { cosmeticRandom } from "./random";
 import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
 import { releaseTrigger } from "./items/trigger";
@@ -51,6 +52,9 @@ export function killSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo):
   setScope(ctx, victim, 0);
   // A burst under way ends, a charge is lost (sim/items/trigger.ts).
   if (victim.burstLeft > 0 || victim.charge > 0) releaseTrigger(ctx, ownHands(victim), wieldedDef(victim));
+  // A guard that falls is calm, and notices nobody (sim/guards/alert.ts: said, if its alert was up).
+  setAlert(ctx, victim, ALERT.Calm, victim.x, victim.y, ALERT_WHY.Clear);
+  victim.notice = 0;
   victim.alive = false;
   victim.hp = 0;
   victim.vx = 0;
@@ -101,6 +105,6 @@ export function dropOnDeath(ctx: SimContext, s: Soldier, angle: number): void {
   if (s.hand === item.uid) s.hand = NO_ITEM;
   const st = ctx.state;
   const [least, most] = DEATH_FLING.side;
-  const side = (nextRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * nextRandom(st));
+  const side = (cosmeticRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * cosmeticRandom(st));
   spawnDrop(ctx, s, item, angle + side, DEATH_FLING);
 }

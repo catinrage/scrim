@@ -1,21 +1,24 @@
 /**
  * A match's setup in the main menu (shell.md SH.2: "setup — map, bots,
  * difficulty, time of day, weather — then start"): what the player has
- * chosen, the rows the menu prints for it, how a row steps, and the address
- * the page opens to start it.
+ * chosen, the rows the menu prints for it, how a row steps, and the match it
+ * starts.
  *
  * Every choice comes from a registry: the maps (src/maps; a test's own are
  * left out), the bot difficulties (BOT_DIFFICULTIES), the weather presets,
- * the game's own teams. Start goes by address for now, as the sandbox panel's
- * mode picker does (ui/mode-picker.ts): `matchUrl` — starting a match inside
- * the page is SH.3's.
+ * the game's own teams. Start makes the match inside the page: `setupPlan`
+ * is the plan the session builds its game from (client/session), with no
+ * address in between; `matchUrl` is the address that opens the same match by
+ * itself (a bookmark, the console) — the two agree, and a test holds them to
+ * it.
  *
  * Pure and immutable: a step returns a new setup.
  */
 import { MAX_BOTS_PER_TEAM } from "../../client/game";
+import type { MatchPlan } from "../../client/session/spec";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
-import { WEATHER_KINDS, type WeatherKind } from "../../client/weather";
-import { MAPS } from "../../maps";
+import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../../client/weather";
+import { mapById, MAPS } from "../../maps";
 import { BOT_DIFFICULTIES } from "../../sim/content";
 import { TEST_PREFIX } from "../../sim/registry";
 import { clockText, dayPart } from "../format";
@@ -172,4 +175,35 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   if (setup.hour !== base.hour) q.set("time", String(setup.hour));
   if (setup.weather !== base.weather) q.set("weather", setup.weather);
   return url.toString();
+}
+
+/** `params` without the options a setup decides (SETUP_OPTIONS): what of the page's address a match started from the menu keeps. */
+export function withoutSetup(params: URLSearchParams): URLSearchParams {
+  const rest = new URLSearchParams(params);
+  for (const key of SETUP_OPTIONS) rest.delete(key);
+  return rest;
+}
+
+/**
+ * The plan of the match `setup` describes (client/session/spec.ts: what its game is built with), over `page` — the
+ * options of the page's own address that are not a setup's (`?ai=0`, `?solid=0` …: client/url-options.ts read of
+ * `withoutSetup`). As `matchUrl`: always its mode, and only what differs from what the game opens by itself — its
+ * own map and bots, the baseline's difficulty, hour and weather (so a mode's own hour stays its own).
+ */
+export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaseline = baselineOf(), page: MatchPlan = {}): MatchPlan {
+  const settings: Partial<SandboxSettings> = { ...page.settings };
+  if (setup.difficulty !== base.difficulty && BOT_DIFFICULTIES.has(setup.difficulty)) settings.botDifficulty = setup.difficulty;
+  if (setup.hour !== base.hour) settings.timeOfDay = setup.hour;
+  if (setup.weather !== base.weather) {
+    // A preset brings its own wind, as picking it in the sandbox panel does.
+    settings.weather = setup.weather;
+    settings.windStrength = PRESET_WIND[setup.weather];
+  }
+  return {
+    ...page,
+    mode: setup.mode,
+    ...(setup.map !== game.map ? { map: mapById(setup.map) } : {}),
+    ...(!sameRoster(setup.bots, game.bots) ? { bots: setup.bots.map((n) => Math.min(MAX_BOTS_PER_TEAM, Math.max(0, Math.floor(n)))) } : {}),
+    settings,
+  };
 }

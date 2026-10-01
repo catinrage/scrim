@@ -1,0 +1,149 @@
+/**
+ * The Depot's plan (docs/plan M14: Heist's first level): the map's size, every
+ * block's rectangle, the doors, the lamp circuits and the named spots the
+ * tests and the shot scenario use. All in tiles (1 m); rectangles are x0, y0
+ * inclusive, x1, y1 exclusive.
+ *
+ *      north lane (dark) ──────────────────────────────── the lot: the way out
+ *   ┌───────────────────────────────────────────────────┬─[back gate]
+ *   │ fuse box            back strip        back door   │
+ *   │ ┌──────────────────┐ walk ┌───────────────────────┴───┐
+ * a │ │ WAREHOUSE        ├──────┤ lobby │ corridor          │
+ * l │ │ shelving, crates │ way  │       │ A │ B │ SAFE ROOM │ east
+ * l gap                  │      └─front─┴─window────────────┤ lane
+ * e │ └────[dock door]───┘         │     forecourt: bays,   │
+ * y │   apron (floodlit)      the dark lane   a lamp post   │
+ *   │ containers                   │     ┌hut┐  containers  │
+ *   └────────────────────────[ GATE ]────┴───┴──────────────┘
+ *      the street: the thieves start here, west of the gate
+ *
+ * Three ways to the safe, different in kind:
+ *  - **the yard**: in by the fence's gap (or the gate, behind smoke), south of
+ *    the apron's floodlight, up the dark lane between the pools — the yard
+ *    patrol's beat — to the office's front door and the lobby;
+ *  - **the warehouse**: in by its west door, along the shelving, out of its
+ *    east door under the lit walkway (its switch is inside, by that door) to
+ *    the office's west door, behind the lobby guard's back;
+ *  - **the back**: north along the fence to the fuse box on the warehouse's
+ *    back wall — every lamp of the depot is its —, then east along the back
+ *    strip to the office's back door (locked), into a dark corridor.
+ * A short cut for whoever picks its lock: the back gate, a steel door from the
+ * lot where the way out is, onto the east end of the back strip.
+ */
+import type { Rect } from "../builder";
+
+export const DEPOT_SIZE = { w: 64, h: 48, seed: 0x0de907 } as const;
+
+/** The depot's blocks. */
+export const BLOCKS = {
+  /** The street along the south: a sidewalk under the wall, four lanes of asphalt. */
+  street: { x0: 1, y0: 41, x1: 63, y1: 46 },
+  /** The lot behind the depot's north-east corner, where the way out is. */
+  lot: { x0: 55, y0: 1, x1: 63, y1: 9 },
+  /** The perimeter wall's ring (the lot is cut out of its north-east corner). */
+  wall: { x0: 4, y0: 4, x1: 60, y1: 41 },
+  warehouse: { x0: 7, y0: 9, x1: 28, y1: 24 },
+  /** The canopy between the warehouse's east door and the office's west door. */
+  walkway: { x0: 28, y0: 10, x1: 34, y1: 13 },
+  /** The office block: its east wall is the perimeter's. */
+  office: { x0: 34, y0: 9, x1: 60, y1: 18 },
+  /** The guard hut: a booth open to the west, toward the gate; the perimeter is its south wall. */
+  hut: { x0: 36, y0: 36, x1: 41, y1: 40 },
+  /** The back strip between the buildings and the north wall, the west strip along the fence. */
+  backStrip: { x0: 5, y0: 5, x1: 54, y1: 9 },
+  westStrip: { x0: 5, y0: 9, x1: 7, y1: 24 },
+  /** The passage between the two buildings, from the yard to the back strip. */
+  passage: { x0: 28, y0: 9, x1: 34, y1: 24 },
+  /** The dock's apron, the drive from the gate, the paved forecourt in front of the office (its parking bays under the lamp post). */
+  apron: { x0: 8, y0: 24, x1: 28, y1: 31 },
+  drive: { x0: 30, y0: 24, x1: 34, y1: 42 },
+  forecourt: { x0: 35, y0: 18, x1: 59, y1: 30 },
+} as const satisfies Record<string, Rect>;
+
+/** The office's rooms (their floors: the walls between them are the partitions at x 40, 47, 53 and y 12). */
+export const ROOMS = {
+  lobby: { x0: 35, y0: 10, x1: 40, y1: 17 },
+  corridor: { x0: 41, y0: 10, x1: 59, y1: 12 },
+  officeA: { x0: 41, y0: 13, x1: 47, y1: 17 },
+  officeB: { x0: 48, y0: 13, x1: 53, y1: 17 },
+  safeRoom: { x0: 54, y0: 13, x1: 59, y1: 17 },
+} as const satisfies Record<string, Rect>;
+
+/** The main gate: a gap in the south wall (its first tile and width). */
+export const GATE = { x: 30, y: 40, width: 4 } as const;
+/** The fence: corrugated sheet in the west wall from y0 to y1, a sheet missing (the gap), two bent down low enough to look over. */
+export const FENCE = { x: 4, y0: 12, y1: 31, gap: 21, low: [26, 27] } as const;
+
+const EAST = 0;
+const SOUTH = Math.PI / 2;
+const WEST = Math.PI;
+const NORTH = -Math.PI / 2;
+
+/** A door: its tile, the way it faces, its definition and lock when they are not the default's (a wooden door, unlocked). */
+export interface DoorPlan {
+  readonly tx: number;
+  readonly ty: number;
+  readonly angle: number;
+  readonly def?: string;
+  readonly locked?: boolean;
+}
+
+/** Every door of the depot, by name. */
+export const DOORS = {
+  warehouseWest: { tx: 7, ty: 14, angle: WEST },
+  warehouseEast: { tx: 27, ty: 11, angle: EAST },
+  officeWest: { tx: 34, ty: 11, angle: WEST },
+  front: { tx: 37, ty: 17, angle: SOUTH },
+  /** Locked at night: three seconds' work for a pick, in the back porch's light. */
+  back: { tx: 44, ty: 9, angle: NORTH, locked: true },
+  /** The door that closes the lit corridor off from the lobby. */
+  corridor: { tx: 40, ty: 11, angle: EAST },
+  officeA: { tx: 43, ty: 12, angle: NORTH },
+  officeB: { tx: 50, ty: 12, angle: NORTH },
+  /** Between the two offices: a way past five metres of corridor. */
+  between: { tx: 47, ty: 15, angle: EAST },
+  safeRoom: { tx: 55, ty: 12, angle: NORTH, def: "steel-door" },
+  /** The short cut: from the lot onto the back strip. */
+  backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door" },
+} as const satisfies Record<string, DoorPlan>;
+
+export type DoorName = keyof typeof DOORS;
+
+/** The lamp circuits: every lamp is on one, every one has a switch (fixtures.ts); the fuse box cuts them all. */
+export const CIRCUITS = ["gate", "yard", "dock", "warehouse", "walkway", "lobby", "corridor", "office", "safe", "back"] as const;
+export type Circuit = (typeof CIRCUITS)[number];
+
+/** Places the tests and the shot scenario use (m). */
+export const DEPOT_SPOTS = {
+  /** Where the first thief starts: on the street, west of the gate, out of its light and of the gate guard's view. */
+  start: { x: 18.5, y: 44.5 },
+  /** The middle of the gateway, of the fence's gap, and the alley's corner on the way to it. */
+  gate: { x: 32, y: 40.5 },
+  gap: { x: 4.5, y: 21.5 },
+  /** The way out, in the lot: its middle and radius. */
+  wayOut: { x: 58.5, y: 4.5, radius: 2.5 },
+  /** The safe against the safe room's east wall, its door to the west, and where a thief stands to work it. */
+  safe: { x: 58.45, y: 14.5 },
+  atSafe: { x: 57.35, y: 14.5 },
+  /** The fuse box on the warehouse's back wall, and where a thief stands to pull it. */
+  fuseBox: { x: 10.5, y: 8.6 },
+  atFuseBox: { x: 10.5, y: 8.2 },
+  /** The guards' posts, in the placements' order. */
+  gatePost: { x: 35.5, y: 37.5 },
+  yardPost: { x: 33.5, y: 21.5 },
+  dockPost: { x: 17.5, y: 27.5 },
+  lobbyPost: { x: 37.5, y: 15.5 },
+  backPost: { x: 22.5, y: 6.5 },
+  /** The middle of the yard's dark lane, of the forecourt's pool (the parking bays), of the apron's, of the corridor and of the safe room. */
+  lane: { x: 31.5, y: 27.5 },
+  parking: { x: 48.5, y: 24.5 },
+  apronPool: { x: 18.5, y: 28.5 },
+  corridor: { x: 49.5, y: 11 },
+  safeRoom: { x: 56.5, y: 15 },
+  lobby: { x: 37.5, y: 13.5 },
+  walkway: { x: 31, y: 11.5 },
+  lot: { x: 58.5, y: 4.5 },
+} as const;
+
+/** The middle of a door's tile. */
+export const doorSpot = (name: DoorName): { x: number; y: number } => ({ x: DOORS[name].tx + 0.5, y: DOORS[name].ty + 0.5 });

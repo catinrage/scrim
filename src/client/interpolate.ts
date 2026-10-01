@@ -79,6 +79,8 @@ export class Interpolator {
       events.on("leave", (e) => this.forget(e.soldierId)),
       // Through a portal (the portal gun): out of the other end, not a glide across the map.
       events.on("transit", (e) => this.forget(e.id)),
+      // A jump (a teleport, a swap, a rewind: sim/warp.ts): there at once, never a glide between the two.
+      events.on("warp", (e) => this.forget(e.soldierId)),
     ];
     return () => offs.forEach((off) => off());
   }

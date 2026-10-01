@@ -122,7 +122,7 @@ describe("today's grenades as projectile definitions", () => {
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
     for (const d of shipped(PROJECTILES.all)) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
-      expect(["blast", "flashbang", "area", "none", "portal", "stun", "burst", "noise"]).toContain(d.payload.kind);
+      expect(["blast", "flashbang", "area", "none", "portal", "stun", "burst", "noise", "teleport", "swap"]).toContain(d.payload.kind);
       if (d.payload.kind === "area") expect({ id: d.id, area: AREAS.has(d.payload.area) }).toEqual({ id: d.id, area: true });
       // A burst (the freeze grenade's): its status and the area it leaves exist.
       if (d.payload.kind === "burst") expect({ id: d.id, status: STATUSES.has(d.payload.status), area: d.payload.area === undefined || AREAS.has(d.payload.area) }).toEqual({ id: d.id, status: true, area: true });

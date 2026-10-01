@@ -1,0 +1,101 @@
+/**
+ * The Depot's guards: five posts (`guard-post` placements: where each stands
+ * and faces as the heist begins, in the order the guards take them) and the
+ * routes four of them walk once they think (`waypoint` placements, `params:
+ * { route, order, wait?, look? }`: walked in ascending order, in a loop,
+ * `wait` seconds at a point, facing `look`).
+ *
+ *  1. **The gate**: no route. He stands by the hut and watches the gateway,
+ *     his back to the yard — and to the hut's back wall, where the yard
+ *     lamp's switch is.
+ *  2. **yard** (66 m; a loop of about 36 s at a walk, its waits counted):
+ *     the passage's mouth, the office's front, round the forecourt's pool and
+ *     back up the dark lane.
+ *  3. **dock** (69 m, 39 s): the apron, the passage's mouth — where it
+ *     crosses the yard patrol —, the walkway, through the warehouse's east
+ *     door, the north aisle, down the west one and out by the dock.
+ *  4. **office** (46 m, 31 s): the lobby — eight seconds watching the front
+ *     door, his back to the corridor's door —, through that door (which he
+ *     shuts behind him) to the corridor's far end, and back.
+ *  5. **back** (126 m, about a minute): the fuse box, down the fence past
+ *     the gap, along the warehouse's front, up the passage and east along the
+ *     back strip to the back gate, then the whole strip back.
+ *
+ * The windows these leave: the lobby guard gives the corridor ten seconds
+ * behind a shut door on every round; the back strip sees its guard for a few
+ * seconds a minute; the passage's mouth, where three routes meet, is the
+ * place to watch before crossing to the office's front.
+ */
+import * as smath from "../../core/smath";
+import type { MapBuilder } from "../builder";
+import { DEPOT_SPOTS } from "./layout";
+
+const EAST = 0;
+const SOUTH = Math.PI / 2;
+const WEST = Math.PI;
+const NORTH = -Math.PI / 2;
+
+/** A point of a route: where, how long he stands there (s) and which way he looks meanwhile. */
+export interface RoutePoint {
+  readonly x: number;
+  readonly y: number;
+  readonly wait?: number;
+  readonly look?: number;
+}
+
+/** The patrol routes, each in the order it is walked. */
+export const ROUTES = {
+  yard: [
+    { x: 33.5, y: 21.5, wait: 3, look: SOUTH },
+    { x: 38.5, y: 20.5, wait: 2, look: NORTH },
+    { x: 52.5, y: 20.5 },
+    { x: 56.5, y: 28.5, wait: 3, look: WEST },
+    { x: 50.5, y: 34.5 },
+    { x: 42.5, y: 34.5, wait: 2, look: EAST },
+    { x: 34.5, y: 31.5 },
+  ],
+  dock: [
+    { x: 17.5, y: 27.5, wait: 4, look: SOUTH },
+    { x: 26.5, y: 26.5 },
+    { x: 31.5, y: 21.5 },
+    { x: 31.5, y: 14.5, wait: 2, look: NORTH },
+    { x: 25.5, y: 11.5 },
+    { x: 12.5, y: 11.5, wait: 2, look: WEST },
+    { x: 9.5, y: 16.5 },
+    { x: 17.5, y: 20.5, wait: 3, look: NORTH },
+  ],
+  office: [
+    { x: DEPOT_SPOTS.lobbyPost.x, y: DEPOT_SPOTS.lobbyPost.y, wait: 8, look: SOUTH },
+    { x: 57.5, y: 10.5, wait: 4, look: WEST },
+  ],
+  back: [
+    { x: 11.5, y: 6.5, wait: 4, look: SOUTH },
+    { x: 5.5, y: 22.5, wait: 2, look: WEST },
+    { x: 9.5, y: 25.5 },
+    { x: 27.5, y: 25.5 },
+    { x: 30.5, y: 7.5 },
+    { x: 51.5, y: 6.5, wait: 3, look: EAST },
+  ],
+} as const satisfies Record<string, readonly RoutePoint[]>;
+
+export type RouteName = keyof typeof ROUTES;
+
+/** The posts, in the order the guards take them: where, facing, and the route walked from there (none: he keeps his post). */
+export const POSTS: readonly { readonly at: { readonly x: number; readonly y: number }; readonly angle: number; readonly route?: RouteName }[] = [
+  // Toward the gateway's middle, from beside the hut.
+  { at: DEPOT_SPOTS.gatePost, angle: smath.atan2(DEPOT_SPOTS.gate.y - DEPOT_SPOTS.gatePost.y, DEPOT_SPOTS.gate.x - DEPOT_SPOTS.gatePost.x) },
+  { at: DEPOT_SPOTS.yardPost, angle: SOUTH, route: "yard" },
+  { at: DEPOT_SPOTS.dockPost, angle: SOUTH, route: "dock" },
+  { at: DEPOT_SPOTS.lobbyPost, angle: SOUTH, route: "office" },
+  { at: DEPOT_SPOTS.backPost, angle: WEST, route: "back" },
+];
+
+export function guards(b: MapBuilder): void {
+  for (const p of POSTS) b.entity("guard-post", p.at.x, p.at.y, p.angle, p.route ? { route: p.route } : undefined);
+  for (const name of Object.keys(ROUTES) as RouteName[]) {
+    ROUTES[name].forEach((p: RoutePoint, i) => {
+      const params = { route: name, order: i + 1, ...(p.wait === undefined ? {} : { wait: p.wait }), ...(p.look === undefined ? {} : { look: p.look }) };
+      b.entity("waypoint", p.x, p.y, p.look ?? 0, params);
+    });
+  }
+}

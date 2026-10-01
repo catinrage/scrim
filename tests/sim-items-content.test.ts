@@ -58,6 +58,7 @@ describe("the content registries", () => {
       ...CRYO_ITEMS.map((d) => d.id),
       ...HEIST_ITEMS.map((d) => d.id),
       ...NOISE_ITEMS.map((d) => d.id),
+      // Arcana's, batch by batch (content/arcana/: whatever is registered).
       ...ARCANA_ITEMS.map((d) => d.id),
     ]);
   });

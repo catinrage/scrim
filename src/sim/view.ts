@@ -30,7 +30,7 @@
 import type { AreaEntity } from "./areas/types";
 import type { LoggedAction } from "./actions";
 import type { TileChange } from "./damage/types";
-import type { SimEvent, SimEventMap } from "./events";
+import type { EventStamp, SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import type { SimRules, SimState, Soldier } from "./state";
 import type { ModeOptions } from "./teams/modes";
@@ -67,10 +67,14 @@ export type Frozen<T> = T extends (...args: never[]) => unknown
         ? { readonly [K in keyof T]: Frozen<T[K]> }
         : T;
 
-/** The sim's events, to subscribe to (the sim emits them; nothing else does). */
+/**
+ * The sim's events, to subscribe to (the sim emits them; nothing else does). A handler is called once the tick that
+ * emitted the event is whole (sim/sim.ts `emit`), with the event's fields and, second, its stamp — the tick it
+ * happened in and its number within that tick (`EventStamp`) —, which it may ignore.
+ */
 export interface SimEvents {
   /** Call `handler` for every event of `type` from now on; returns the way to stop. */
-  on<K extends keyof SimEventMap>(type: K, handler: (payload: SimEventMap[K]) => void): () => void;
+  on<K extends keyof SimEventMap>(type: K, handler: (payload: SimEventMap[K], stamp: EventStamp) => void): () => void;
 }
 
 /** The map, to query: its tiles are changed by the sim alone. */
@@ -104,7 +108,7 @@ export interface SimView {
   readonly state: Frozen<SimState>;
   readonly map: GameMapView;
   readonly world: WorldView;
-  /** Subscribe to what happens (handlers run as the sim steps; they read, never write). */
+  /** Subscribe to what happens (handlers run once each tick is whole; they read, never write). */
   readonly events: SimEvents;
   /** The rules in force (`state.rules`). */
   readonly rules: Frozen<SimRules>;

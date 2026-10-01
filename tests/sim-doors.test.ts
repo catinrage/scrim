@@ -354,7 +354,8 @@ describe("a door is heard", () => {
   test("a guard within its reach goes to look; one beyond it hears nothing", () => {
     const s = sim();
     const thief = addAt(s, 10.5, 3.2, { team: 0 });
-    const near = addAt(s, 10.5 + WOODEN_DOOR.noise.open - 0.5, 4.5, { team: 1, isBot: true, aim: 0 });
+    // In the yard in front of the door, 3.6 m from it (opened at a walk it carries 4 m), nothing between.
+    const near = addAt(s, 12, 1.2, { team: 1, isBot: true, aim: 0 });
     const far = addAt(s, 20.5, 9.5, { team: 1, isBot: true, aim: 0 });
     // The bots are held still (given commands): only their ears are asked.
     runTicks(s, 1, () => new Map([[thief.id, cmd({ buttons: BUTTON.Use })], [near.id, cmd()], [far.id, cmd()]]));

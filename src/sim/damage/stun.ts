@@ -4,7 +4,7 @@
  * sim/melee/swing.ts).
  *
  * The body takes the current's damage (its type: `shock`, which no kevlar stops) and a soldier is stunned for the
- * hold (the `stunned` status, content/statuses.ts: held down on its knees, convulsing — sim/sim.ts `stepHeld`),
+ * hold (the `stunned` status, content/statuses.ts: held down on its knees, convulsing — sim/soldier-step.ts `stepHeld`),
  * unless it resists (stunned already, or numb after a stun: the status's `blocks`). A raised riot shield's plate
  * facing it takes the probes or the contacts instead: nothing reaches the body. Either way a `tase` event says where
  * the current went in and how long it holds (0: it did not take) — for the looks: the wires, the arcs, the crackle.

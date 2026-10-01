@@ -282,7 +282,7 @@ describe("the Rime Flask's looks", () => {
   test("a look of its own: the flask's model and icon, a crack of cold where it lands, its glass and the sheet setting as its sound", () => {
     const look = lookOf(FLASK)!;
     expect(look).toMatchObject({ model: FLASK, hold: "grenade", fire: "throw", icon: FLASK, sound: { shatter: "ice", bounce: "solid" } });
-    expect(look.grenade!.crack).toBeDefined();
+    expect(look.elements!.crack).toBeDefined();
     expect(look.grenade!.burst).toBeUndefined();
     const area = areaLookOf(ICE);
     expect(area.ice).toEqual({ reach: 1 });
@@ -378,7 +378,7 @@ describe("the Rime Flask's looks", () => {
     // (Started by hand it is its own definition's item: no look, no crack.)
     expect(h.ctx.lit.count).toBe(lit0);
     h.emit("area", { areaId: 9999, def: ICE, item: FLASK, sourceId: -1, owner: -1, x: 12.5, y: 3.5, radius: 3.2, duration: 14 });
-    const L = lookOf(FLASK)!.grenade!.crack!;
+    const L = lookOf(FLASK)!.elements!.crack!;
     expect(h.ctx.lit.count - lit0).toBe(L.shards + L.puffs);
     expect(build().lights.some((l) => Math.hypot(l.x - 12.5, l.y - 3.5) < 1e-9 && l.color[2] > l.color[0])).toBe(true);
     const world: CueWorld = { localId: -1, floorSurface: () => "stone", soldierAt: () => null, dummyAt: () => null, random: () => 0.5 };

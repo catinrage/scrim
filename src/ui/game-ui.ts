@@ -4,6 +4,12 @@
  * client/systems/hud.ts — update() reads the input (Esc, F1 / `, Tab, a
  * gamepad in menus) and moves timers; draw() places everything pinned to the
  * world after the camera has moved, and draws the radar and debug views.
+ *
+ * What only the page can do it asks of the page's session (`ctx.host`,
+ * client/session): the match again (the pause menu's Restart), another mode
+ * or map (the sandbox panel's pickers), the way back to the main menu (the
+ * pause menu, and the results' way on while the session says the match is
+ * over). A game on its own (no host) restarts in place and offers no way out.
  */
 import { cursorAimHeight } from "../client/aim";
 import { aimedItem, ownItemUp } from "../client/mounts";
@@ -42,7 +48,6 @@ import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { DroneFeedView } from "./drone-feed";
 import { AirLockView } from "./air-lock";
-import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { fixtureHint } from "./fixture-hints";
@@ -156,16 +161,26 @@ export class GameUi {
       homeId: () => ctx.homeId ?? ctx.localId,
       pickControl: () => this.setLayer("pick"),
       backHome: () => this.take(ctx.homeId ?? ctx.localId),
+      ...(ctx.host ? { change: (to) => ctx.host?.change(to) } : {}),
     });
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
+    const host = ctx.host;
     this.menus = new Menus(root, ctx.settings, mapName, {
       resume: () => this.setLayer("none"),
-      restart: () => this.restart(),
+      restart: () => this.restartMatch(),
       openSettings: () => this.setLayer("settings"),
       openSandbox: () => this.setLayer("panel"),
       back: () => this.key("back"),
       changed: () => this.settingsChanged(),
+      ...(host?.menu ? { leave: () => host.leave() } : {}),
     });
+    // The way on from a match's end, where the page has a main menu to go back to.
+    if (host?.menu) {
+      this.mode.offer([
+        { id: "again", label: "Play again", act: () => this.restartMatch() },
+        { id: "leave", label: "Main menu", act: () => host.leave() },
+      ]);
+    }
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
   }
@@ -188,6 +203,7 @@ export class GameUi {
     this.menus.settingsScreen.hidden = layer !== "settings";
     this.panel.show(layer === "panel");
     this.picker.show(layer === "pick");
+    this.mode.showActions(layer === "results");
     this.root.classList.toggle("has-panel", layer === "panel");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
@@ -207,6 +223,10 @@ export class GameUi {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
     if (input.pressed("panel")) this.key("panel");
+    // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
+    const over = ctx.host?.menu === true && ctx.host.screen === "results";
+    if (over && this.layer === "none") this.setLayer("results");
+    else if (!over && this.layer === "results") this.setLayer("none");
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
     if (this.layer !== "none") this.padMenu(ctx);
     const dt = ctx.paused ? 0 : frame.realDt;
@@ -275,7 +295,7 @@ export class GameUi {
       const feed = this.menuOpen ? null : droneFeedModel(ctx.sim, feedOf(), ctx.localId, ctx.camera, ctx.aspect(), w, h, frame.interp, frame.alpha);
       this.droneFeed.render(feed, w, h, frame.time, feedCutOf() > 0.15);
       // Aimed at a drone overhead: a ring round it (client/air-aim.ts).
-      const air = up && !this.menuOpen ? airAimOf() : null;
+      const air = up && !this.menuOpen ? (ctx.airAim ?? null) : null;
       this.airLock.render(air ? proj.toScreen(air.x, air.y, air.z) : null, air ? Math.hypot(air.x - me.x, air.y - me.y, air.z - 1.2) : 0);
       this.root.classList.toggle("is-feed", feed !== null && feed.up > 0.5);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null && !(feed && feed.up > 0.5);
@@ -379,10 +399,19 @@ export class GameUi {
     savePrefs(this.store, this.ctx.settings);
   }
 
+  /** The sandbox's restart, in place (the panel's "Restart the yard"): the sim goes back to its first tick, its roster and rules as they are. */
   private restart(): void {
     this.setLayer("none");
     this.ctx.restart();
     this.played = 0;
+  }
+
+  /** The match again (the pause menu's Restart, the results' Play again): a new one in its place, through the page's session — in place where there is none. */
+  private restartMatch(): void {
+    const host = this.ctx.host;
+    if (!host) return this.restart();
+    this.setLayer("none");
+    host.restart();
   }
 
   /**
@@ -537,6 +566,7 @@ export class GameUi {
     if (this.layer === "settings") return this.menus.settingsScreen;
     if (this.layer === "panel") return this.panel.root;
     if (this.layer === "pick") return this.picker.root;
+    if (this.layer === "results") return this.mode.actions;
     return null;
   }
 
@@ -564,7 +594,7 @@ export class GameUi {
       if (nudge(active!, e.code === "ArrowRight" ? 1 : -1)) e.preventDefault();
       return;
     }
-    const letters = this.layer !== "panel";
+    const letters = this.layer !== "panel" && this.layer !== "results";
     const up = e.code === "ArrowUp" || (letters && e.code === "KeyW");
     const down = e.code === "ArrowDown" || (letters && e.code === "KeyS");
     if (!up && !down) return;
