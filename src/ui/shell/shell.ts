@@ -10,12 +10,18 @@
  * read — and goes when the game does. Nothing in it waits or measures: an
  * input is a few field writes, a frame a few comparisons.
  *
- * Start goes by address for now (setup.ts `matchUrl`); the match inside the
- * page is SH.3's. Settings opens the game's existing page (settings-page.ts).
+ * Start hands the session the match's plan (setup.ts `setupPlan`:
+ * client/session builds the game from it inside the page, the backdrop ended
+ * behind the curtain); the menu then leaves, and it ends with its backdrop.
+ * When the player comes back, a new one opens where this one was left
+ * (`ShellOptions.state`). Settings opens the game's existing page
+ * (settings-page.ts).
  */
 import { BackdropDirector, liveSettings } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
 import type { Game } from "../../client/game";
+import type { MenuHandle } from "../../client/session/session";
+import type { MatchPlan } from "../../client/session/spec";
 import { BACKDROPS, type StageDef } from "../../client/looks/backdrops";
 import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../client/system";
@@ -28,7 +34,7 @@ import type { PrefStore } from "../prefs";
 import { FeedSwitch } from "./feed";
 import { focusOf, gameOf, initialState, reduce, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
 import { SettingsPage } from "./settings-page";
-import { baselineOf, matchUrl } from "./setup";
+import { baselineOf, matchUrl, setupPlan } from "./setup";
 import { ShellView } from "./view";
 
 export interface ShellOptions {
@@ -43,20 +49,26 @@ export interface ShellOptions {
   readonly still: boolean;
   /** The S logo's address; null: none. */
   readonly logo: string | null;
-  /** Open an address (the page's own navigation by default), and close the app. */
-  readonly go?: (href: string) => void;
+  /** Start the match of a plan (the session's `play`: the backdrop ends, the match is built in the page). */
+  play(plan: MatchPlan): void;
+  /** What of the page's own address a match started here keeps (setup.ts `setupPlan`): `?ai=0`, `?solid=0` … */
+  readonly page?: MatchPlan;
+  /** Where the menu was when it was last left (its focus at each level, the match being set up): it opens there, on its main list. */
+  readonly state?: ShellState;
+  /** Called as the menu ends, with where it was: what the next one opens from. */
+  readonly keep?: (state: ShellState) => void;
+  /** Close the app (the window, by default). */
   readonly quit?: () => void;
 }
-
-/** Start: the ink comes down this long (ms) before the page goes. */
-const LEAVE_MS = 340;
 
 /** The version line: the name, the stage of the work, the content the build holds, where it runs. */
 export const versionLine = (desktop: boolean): string => `Scrim · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
 
-export class Shell implements ClientSystem {
+export class Shell implements ClientSystem, MenuHandle {
   readonly name = "shell";
-  private state: ShellState = initialState();
+  private state: ShellState;
+  /** Takes its debug helpers out again (it registers them itself, outside its game's own). */
+  private readonly offDebug: () => void;
   private readonly data: ShellData;
   private readonly view: ShellView;
   private readonly director: BackdropDirector;
@@ -79,6 +91,7 @@ export class Shell implements ClientSystem {
     private readonly opts: ShellOptions,
   ) {
     const reduced = prefersReducedMotion();
+    this.state = opts.state ? { ...opts.state, level: "main" } : initialState();
     this.sounds = new UiSounds(() => game.audio ?? null);
     this.data = shellData(opts.desktop, baselineOf(opts.user));
     this.director = new BackdropDirector(game, opts.stage, !reduced);
@@ -97,13 +110,15 @@ export class Shell implements ClientSystem {
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     window.addEventListener("pointerdown", this.onPointerDown, { passive: true });
-    registerDebug("shell", {
+    this.offDebug = registerDebug("shell", {
       /** The menu's state: its level, the row in focus, the match being set up, the camera shown. */
       state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director.shown, settings: this.settings.open }),
       /** An action, as a device would give it. */
       act: (action: NavAction) => this.act(action),
-      /** The address Start would open now (null before a game is picked). */
+      /** The address that opens the match Start would start now (null before a game is picked). */
       startUrl: () => this.startUrl(),
+      /** The plan Start would hand the session now (null before a game is picked): its mode, map, bots and settings. */
+      startPlan: () => this.startPlan(),
       /** Show a scene behind the menu, as a setup's rows do: an hour, a weather, how much of it. No hour: the stage's own again. */
       scene: (hour?: number, weather: WeatherKind = "clear", intensity = 0.8) => this.director.preview(hour === undefined ? null : { hour, weather, weatherIntensity: intensity }),
     });
@@ -116,6 +131,13 @@ export class Shell implements ClientSystem {
     this.view.enter(this.opts.still);
     // The scene comes up out of black behind it.
     if (!this.opts.still) this.game.fade.cut({ from: 1, seconds: 1.5 });
+  }
+
+  /** The menu goes (the session's: a match is starting): its parts leave, and it hears no more. */
+  leave(): void {
+    if (this.disposed) return;
+    this.leaving = true;
+    this.view.leave();
   }
 
   /** A device's action. */
@@ -146,6 +168,8 @@ export class Shell implements ClientSystem {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.opts.keep?.(this.state);
+    this.offDebug();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("pointermove", this.onPointer);
     window.removeEventListener("pointerdown", this.onPointerDown);
@@ -218,20 +242,24 @@ export class Shell implements ClientSystem {
       case "quit":
         (this.opts.quit ?? (() => window.close()))();
         return;
-      case "start": {
-        const url = matchUrl(location.href, effect.setup, effect.game, this.data.baseline);
+      case "start":
+        // The session takes it from here: the curtain, the backdrop's end (and this menu's with it), the match.
         this.leaving = true;
-        this.view.leave();
-        const go = this.opts.go ?? ((href: string) => location.assign(href));
-        setTimeout(() => go(url), this.opts.still || prefersReducedMotion() ? 0 : LEAVE_MS);
+        this.opts.play(setupPlan(effect.setup, effect.game, this.data.baseline, this.opts.page));
         return;
-      }
     }
   }
 
   private startUrl(): string | null {
     const game = gameOf(this.state, this.data);
     return this.state.setup && game ? matchUrl(location.href, this.state.setup, game, this.data.baseline) : null;
+  }
+
+  private startPlan(): { mode: string; map: string | null; bots: readonly number[] | null; settings: object } | null {
+    const game = gameOf(this.state, this.data);
+    if (!this.state.setup || !game) return null;
+    const plan = setupPlan(this.state.setup, game, this.data.baseline, this.opts.page);
+    return { mode: plan.mode ?? "", map: plan.map?.id ?? null, bots: plan.bots ?? null, settings: plan.settings ?? {} };
   }
 
   private closeSettings(): void {

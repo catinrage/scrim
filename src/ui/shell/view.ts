@@ -151,7 +151,7 @@ export class ShellView {
     foot.append(el("p", "shell-version k-label k-label--dim", opts.version), this.hints);
 
     this.legacy = el("div", "shell-legacy");
-    root.append(brand, column, feed, foot, this.legacy, el("div", "shell-curtain"));
+    root.append(brand, column, feed, foot, this.legacy);
     parent.append(root);
   }
 
@@ -195,9 +195,10 @@ export class ShellView {
     this.root.dataset.state = "in";
   }
 
-  /** The menu goes: ink over everything (a match is starting). */
+  /** The menu goes (a match is starting): its parts leave toward the margin they came from, under the page's curtain (curtain.ts). */
   leave(): void {
     this.root.dataset.state = "out";
+    for (const l of LEVELS) this.panels[l].inert = true;
   }
 
   /** The menu itself, or the settings page over it. */

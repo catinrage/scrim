@@ -21,7 +21,7 @@ import { isDesktopApp, prepareShell } from "../src/ui/shell/open";
 import { userSettings } from "../src/ui/shell/settings-page";
 import { PREFS_KEY } from "../src/ui/prefs";
 import { backdropOptions } from "../src/client/backdrop/director";
-import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupRows, type MatchSetup } from "../src/ui/shell/setup";
+import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupPlan, setupRows, withoutSetup, type MatchSetup } from "../src/ui/shell/setup";
 import { versionLine } from "../src/ui/shell/shell";
 import { withTestDefs } from "./test-defs";
 import { withTestMode } from "./test-kinds";
@@ -37,10 +37,10 @@ describe("the gate", () => {
   test("an address that does not ask gets no shell at all; one that does gets the backdrop's game to build: nobody playing", () => {
     for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0"]) expect(prepareShell(params(q))).toBeNull();
     for (const q of ["menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm"]) {
-      const shell = prepareShell(params(q))!;
+      const options = prepareShell(params(q))!.backdrop();
       // The menu's own stage, whatever else the address says: a match's options are for a match.
-      expect(shell.options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { timeOfDay: MENU_STAGE.hour, weather: MENU_STAGE.weather, botsAi: false } });
-      expect(shell.options.map?.id).toBe(MENU_STAGE.map);
+      expect(options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { timeOfDay: MENU_STAGE.hour, weather: MENU_STAGE.weather, botsAi: false } });
+      expect(options.map?.id).toBe(MENU_STAGE.map);
     }
   });
 
@@ -190,6 +190,43 @@ describe("a match's setup", () => {
     const snowy = baselineOf({ ...DEFAULT_SETTINGS, weather: "snow" });
     expect(matchUrl(here, defaultSetup(tdm(), snowy), tdm(), snowy)).toBe("http://localhost:4433/?mode=tdm");
     expect(matchUrl(here, { ...defaultSetup(tdm(), snowy), weather: "clear" }, tdm(), snowy)).toBe("http://localhost:4433/?mode=tdm&weather=clear");
+  });
+
+  test("Start makes the match in the page: the plan it hands the session is the very match its address would open", () => {
+    const dm = menuGames().find((g) => g.id === "dm")!;
+    const snowy = baselineOf({ ...DEFAULT_SETTINGS, weather: "snow" });
+    const cases: readonly { page: string; setup: MatchSetup; game: typeof dm; base?: ReturnType<typeof baselineOf> }[] = [
+      { page: "menu=1", setup: defaultSetup(tdm()), game: tdm() },
+      { page: "menu=1", setup: defaultSetup(sandbox()), game: sandbox() },
+      { page: "menu=1", setup: { mode: "tdm", map: "dust-valley", bots: [4, 6], difficulty: "expert", hour: 21.5, weather: "storm" }, game: tdm() },
+      { page: "menu=1", setup: { ...defaultSetup(dm), bots: [8], hour: 0 }, game: dm },
+      // The page's own options stay a match's; a match's left over in the address do not.
+      { page: "menu=1&manual&ai=1&solid=0&noreload=1&map=test-yard&bots=1v1&teams=a,b&ffa&limit=3&minutes=2", setup: { ...defaultSetup(tdm()), weather: "mist" }, game: tdm() },
+      { page: "live&menu=1&manual", setup: defaultSetup(sandbox()), game: sandbox() },
+      // The remembered weather is the page's own: only another one is the plan's.
+      { page: "menu=1", setup: defaultSetup(tdm(), snowy), game: tdm(), base: snowy },
+      { page: "menu=1", setup: { ...defaultSetup(tdm(), snowy), weather: "clear" }, game: tdm(), base: snowy },
+    ];
+    for (const c of cases) {
+      const base = c.base ?? baselineOf();
+      const page = optionsFromQuery(withoutSetup(params(c.page)));
+      const plan = setupPlan(c.setup, c.game, base, page);
+      const byAddress = optionsFromQuery(new URL(matchUrl(`http://x/?${c.page}`, c.setup, c.game, base)).searchParams);
+      expect({ page: c.page, plan }).toEqual({ page: c.page, plan: byAddress });
+      // Never the menu's own game: a plan is a match to play.
+      expect([plan.mode, (plan as { backdrop?: boolean }).backdrop]).toEqual([c.setup.mode, undefined]);
+    }
+    // What the page's address keeps for a match: everything that is not a setup's to say.
+    expect(withoutSetup(params("menu=1&mode=dm&map=x&bots=1v1&teams=a&ffa&limit=1&minutes=2&difficulty=hard&time=3&weather=rain&ai=0&solid=0&boot=1")).toString()).toBe("ai=0&solid=0&boot=1");
+    // A mode with an hour of its own keeps it unless the player moved the row (a heist is at night).
+    const heist = { ...tdm(), id: "heist", map: "heist-test", bots: [0, 2] };
+    const plain = setupPlan(defaultSetup(heist), heist);
+    expect([plain.mode, plain.settings, plain.map, plain.bots]).toEqual(["heist", {}, undefined, undefined]);
+    expect(setupPlan({ ...defaultSetup(heist), hour: 12 }, heist).settings).toEqual({ timeOfDay: 12 });
+    // Nothing of the setup is changed in place, and the plan's roster is its own list.
+    const setup = defaultSetup(tdm());
+    const made = setupPlan({ ...setup, bots: [3, 3.9, 99] as number[] }, tdm());
+    expect([made.bots, setup.bots]).toEqual([[3, 3, 8], [2, 3]]);
   });
 
   test("the page opens what the address says: the mode, the map, the bots, the difficulty, the hour and the weather with its wind", () => {

@@ -25,6 +25,8 @@ export interface FakeRenderer {
   failWith: Error | null;
   /** Every frame is drawn whole (no program to wait for). */
   frameWhole: boolean;
+  /** No program is waiting to be built. */
+  buildsIdle: boolean;
   /** The level it draws: kept from one game to the next on the same renderer when it serves, as the real one's is. */
   level: LevelTextures | null;
   useLevel(tiles: TileSource, options?: LevelOptions): LevelTextures;
@@ -37,6 +39,8 @@ export interface FakeRenderer {
 export class ScriptedInput implements GameInput {
   readonly down = new Set<Action>();
   readonly pressedNow = new Set<Action>();
+  /** The devices' own switch (core/input.ts `Input.enabled`: the session turns it off while nobody has the input). */
+  enabled = true;
   mouseX = 640;
   mouseY = 360;
   mouseInside = false;
@@ -54,8 +58,9 @@ export class ScriptedInput implements GameInput {
   }
 }
 
-export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: FakeRenderer; input: ScriptedInput } {
-  const renderer: FakeRenderer = {
+/** The fake renderer on its own (a session builds its games on one: tests/session-fixtures.ts). */
+export function fakeGameRenderer(): FakeRenderer {
+  return {
     gl: NULL_GL,
     ready: true,
     width: 1280,
@@ -65,6 +70,7 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
     frames: [],
     failWith: null,
     frameWhole: true,
+    buildsIdle: true,
     level: null,
     useLevel(tiles, options) {
       return (this.level = levelFor(NULL_GL as never, this.level, tiles, options));
@@ -77,6 +83,10 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
     markBooted() {},
     buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "" }),
   };
+}
+
+export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: FakeRenderer; input: ScriptedInput } {
+  const renderer = fakeGameRenderer();
   const input = new ScriptedInput();
   // A headless game fights at once, as a bare sim does: no spawn protection unless the test asks for it.
   const game = new Game(renderer as unknown as Renderer, input, { spawnProtection: 0, ...opts });

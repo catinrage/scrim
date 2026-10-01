@@ -404,16 +404,26 @@ body.shell-on .notice {
   visibility: hidden;
 }
 
-/* Start: ink over everything, then the page goes. */
-.shell-curtain {
-  inset: 0;
-  background: var(--k-ink);
+/*
+ * Start: the menu leaves the way it came — its parts back toward the margin, the dark side thinning — while the
+ * page's curtain comes down over it (ui/shell/curtain.ts) and the backdrop ends behind.
+ */
+.shell[data-state="out"] .shell-rise {
   opacity: 0;
-  transition: opacity 320ms ease;
+  transform: translateX(-1.5em);
+  transition:
+    opacity 220ms ease,
+    transform 300ms cubic-bezier(0.4, 0, 1, 1);
 }
 
-.shell[data-state="out"] .shell-curtain {
-  opacity: 1;
+.shell[data-state="out"] .shell-feed {
+  transform: none;
+}
+
+.shell[data-state="out"] .shell-scrim,
+.shell[data-state="out"] .shell-marks {
+  opacity: 0;
+  transition: opacity 300ms ease;
 }
 
 /* -------------------------------------------------------------- entrance */
