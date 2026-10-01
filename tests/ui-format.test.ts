@@ -26,6 +26,7 @@ import type { ItemDef } from "../src/sim/items/types";
 import type { Soldier } from "../src/sim/state";
 import { armWith } from "../src/sim/loadout";
 import { addAt, cmd, emptySlot, hold, holdSlot, raise, rangeSim, slotItem } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 /** What a death does to the hands: the gun in them flies (sim/death.ts), and they hold nothing. */
 function fling(s: Soldier): void {
@@ -41,7 +42,9 @@ const BANDAGE: ItemDef = { id: "test-hud-bandage", name: "Test bandage", categor
 /** A gun that overheats, and one whose cell refills by itself (foundation P3c). */
 const HOT: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-hot", name: "Test hot gun", heat: { perShot: 0.1, coolPerSecond: 0.2, lockAt: 1, unlockAt: 0.3 } };
 const CELL: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-cell", name: "Test cell gun", ammo: { types: ["556"], magazine: 10, reserve: 0, reload: { kind: "none" }, regen: 1 } };
-for (const d of [HOT, CELL]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+/** An item that spins and nothing else. */
+const SPINNER: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-spin", name: "Test spinner", spin: { up: 0.5, down: 1, by: "alt" } };
+withTestDefs(ITEMS, HEAVY, BANDAGE, HOT, CELL, SPINNER);
 
 describe("HUD view model", () => {
   test("a fresh carbine: 30 │ 90, health 100, no armour, carbine selected, nothing to hint", () => {
@@ -139,7 +142,6 @@ describe("HUD view model", () => {
   test("keys 5–7 join the strip while they hold something, and every belt carried has its row of chips", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);
-    for (const d of [HEAVY, BANDAGE]) if (!ITEMS.has(d.id)) ITEMS.add(d);
     sim.give(s.id, HEAVY.id);
     sim.give(s.id, BANDAGE.id);
     const m = hudModel(s, sim.rules);
@@ -208,8 +210,6 @@ describe("HUD view model", () => {
     expect(down).toBeGreaterThan(0);
     expect(down).toBeLessThan(1);
     // Any item that spins shows it, heat or not (a test item: a spin and nothing else).
-    const SPINNER: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-spin", name: "Test spinner", spin: { up: 0.5, down: 1, by: "alt" } };
-    if (!ITEMS.has(SPINNER.id)) ITEMS.add(SPINNER);
     const spinner = armWith(sim.state, s, SPINNER.id);
     spinner.spin = 0.25;
     expect(hudModel(s, sim.rules)).toMatchObject({ spin: 0.25, heat: -1 });

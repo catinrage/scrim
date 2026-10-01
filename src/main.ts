@@ -10,7 +10,7 @@ import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { Game } from "./client/game";
 import { registerPerfDebug } from "./client/perf-debug";
-import { optionsFromQuery } from "./client/url-options";
+import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
@@ -85,6 +85,7 @@ async function boot(): Promise<void> {
   await nextFrame();
   BOOT.begin("shaders");
   const input = new Input(canvas);
+  registerTestDefs(params);
   const game = BOOT.run("game", () => new Game(r, input, { ...optionsFromQuery(params), timeline: BOOT, deferLevel: !manual }));
   let loaded = false;
   game.onFatal = showFatal;

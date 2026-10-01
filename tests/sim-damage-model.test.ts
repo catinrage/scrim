@@ -10,11 +10,13 @@ import { CONTENT_REGISTRIES, DAMAGE_TYPES, PROFILES } from "../src/sim/content";
 import { applyDamage } from "../src/sim/damage/damage";
 import { armourShare, resist } from "../src/sim/damage/profiles";
 import type { DamageInfo } from "../src/sim/damage/types";
-import { addTarget, blow, INERT } from "./damage-fixtures";
+import { addTarget, blow, INERT, useDamageKinds } from "./damage-fixtures";
 import { addAt, arm, cmd, DUMMY_RANGE, holdSlot, of, rangeSim, runTicks } from "./sim-fixtures";
 import { addGrenade, dummies } from "./world-fixtures";
+import { shipped, withTestDefs } from "./test-defs";
 
-if (!PROFILES.has("test-plated")) PROFILES.add({ id: "test-plated", scale: { gas: 0, explosive: 1.5 }, threshold: 5 });
+useDamageKinds();
+withTestDefs(PROFILES, { id: "test-plated", scale: { gas: 0, explosive: 1.5 }, threshold: 5 });
 
 describe("damage types and profiles (content)", () => {
   test("the thirteen kinds of damage (the blade appended by Phase 4's melee, shock by the taser, cold by the freeze grenade), registered after the items", () => {
@@ -45,7 +47,7 @@ describe("damage types and profiles (content)", () => {
   });
 
   test("every profile's armour names damage types that exist", () => {
-    for (const p of PROFILES.all) for (const t of p.armour?.types ?? []) expect({ profile: p.id, type: t, known: DAMAGE_TYPES.has(t) }).toEqual({ profile: p.id, type: t, known: true });
+    for (const p of shipped(PROFILES.all)) for (const t of p.armour?.types ?? []) expect({ profile: p.id, type: t, known: DAMAGE_TYPES.has(t) }).toEqual({ profile: p.id, type: t, known: true });
   });
 
   test("resistance: a profile that changes nothing hands back the very blow; scales round to whole points; the threshold", () => {

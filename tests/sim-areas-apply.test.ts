@@ -22,6 +22,7 @@ import { bodyTop } from "../src/sim/stance";
 import { TICK_DT } from "../src/sim/types";
 import { BOTTLE } from "./projectile-fixtures";
 import { addAt, cmd, of, runTicks } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 import { addCloud, addGrenade, areas } from "./world-fixtures";
 
 /**
@@ -50,6 +51,10 @@ const ticks = (s: number): number => Math.round(s / TICK_DT);
 const at = (x: number, y: number, owner = -1, team = -1, item = "test-area") => ({ x, y, owner, team, item, source: -1 });
 const fire = (sim: Sim, x: number, y: number, owner = -1, team = -1): AreaEntity => startArea(sim, "fire", at(x, y, owner, team));
 const idle = (sim: Sim, seconds: number) => runTicks(sim, ticks(seconds));
+
+/** A bottle whose payload is the fire (the fixtures' bottle, which breaks where it lands). */
+const MOLOTOV: ProjectileDef = { ...BOTTLE, id: "test-area-molotov", payload: { kind: "area", area: "fire" } };
+withTestDefs(PROJECTILES, MOLOTOV);
 
 describe("fire", () => {
   test("whoever stands in it burns (60 a second, as fire, credited to its owner); not past the wall, nor outside it", () => {
@@ -155,11 +160,9 @@ describe("fire", () => {
   });
 
   test("a bottle whose payload is the fire starts one where it breaks, owned by its thrower", () => {
-    const molotov: ProjectileDef = { ...BOTTLE, id: "test-area-molotov", payload: { kind: "area", area: "fire" } };
-    if (!PROJECTILES.has(molotov.id)) PROJECTILES.add(molotov);
     const sim = make();
     const s = addAt(sim, 2.5, 2.5, { team: 0 });
-    addGrenade(sim, molotov.id, 6.5, 2.5, { z: 1, vx: 3, owner: s.id, team: 0, fuse: -1, item: "test-area-molotov" });
+    addGrenade(sim, MOLOTOV.id, 6.5, 2.5, { z: 1, vx: 3, owner: s.id, team: 0, fuse: -1, item: "test-area-molotov" });
     const log = idle(sim, 1);
     const started = of(log, "area")[0]!;
     expect(started).toMatchObject({ def: "fire", owner: s.id, item: "test-area-molotov" });
@@ -182,7 +185,7 @@ describe("gas", () => {
     aim: "chest",
     worn: { slot: "face", toggle: 0.5, passive: { immune: ["gas-mask"] } },
   };
-  if (!ITEMS.has(mask.id)) ITEMS.add(mask);
+  withTestDefs(ITEMS, mask);
 
   test("whoever breathes it is gassed (6 a second, as gas); a gas mask on keeps it off", () => {
     const sim = make();

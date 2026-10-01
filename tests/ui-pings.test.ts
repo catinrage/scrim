@@ -15,6 +15,7 @@ import type { SimEvent } from "../src/sim/events";
 import type { TeamPing } from "../src/sim/ping-types";
 import { createState } from "../src/sim/state";
 import { markPlace, pingMarks } from "../src/ui/ping-model";
+import { shipped } from "./test-defs";
 
 class FakeInput implements InputSource {
   down = new Set<Action>();
@@ -116,7 +117,9 @@ describe("the mouse: the middle button and Alt + left click ping, never fire", (
   const target = { addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn), getBoundingClientRect: () => ({ left: 0, top: 0 }), clientWidth: 800, clientHeight: 600 };
   const input = new Input(target as unknown as HTMLElement);
   afterAll(() => {
-    win.window = before;
+    // As it was: gone again when it was not there (left as `undefined`, the next file in the same process would find a `window`).
+    if (before === undefined) delete win.window;
+    else win.window = before;
   });
   const pointer = (type: string, buttons: number, altKey = false) => listeners.get(type === "up" ? "window:pointerup" : "pointermove")!({ clientX: 10, clientY: 20, buttons, altKey });
 
@@ -184,7 +187,7 @@ describe("what the markers show", () => {
 
 describe("pings' looks and chime", () => {
   test("every kind has a look; every kind that rides something falls back to one that does not", () => {
-    for (const d of PINGS.all) {
+    for (const d of shipped(PINGS.all)) {
       expect({ id: d.id, look: PING_LOOKS[d.id] !== undefined }).toEqual({ id: d.id, look: true });
       if (d.attach) expect(PINGS.get(d.fallback!).attach).toBeUndefined();
     }

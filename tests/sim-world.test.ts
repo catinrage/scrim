@@ -12,20 +12,21 @@ import { interactable } from "../src/sim/world/interact";
 import { addTestKind, entityKinds, kindOf } from "../src/sim/world/kinds";
 import { cmd, emptySlot, of, RANGE, runTicks } from "./sim-fixtures";
 import { addPickup, pickups, racks } from "./world-fixtures";
+import { withTestKind } from "./test-kinds";
 
 interface Probe extends Entity {
   tag: string;
   steps: number;
 }
 
-/** Every step of a probe, as "<kind>:<tag>@<tick>" (the kinds stay registered: only this file's sims are traced). */
+/** Every step of a probe, as "<kind>:<tag>@<tick>" (only this file's sims are traced; the kinds are registered while it runs). */
 const trace: string[] = [];
 const ours = new WeakSet<object>();
 /** What a probe does when it steps, by tag (spawn others, remove one …). */
 const actions = new Map<string, (sim: Sim, e: Probe) => void>();
 
 function probeKind(id: string, phase: Phase | undefined): EntityKindDef<Probe> {
-  return addTestKind<Probe>({
+  return withTestKind<Probe>({
     id,
     ...(phase !== undefined ? { phase } : {}),
     layers: 0,

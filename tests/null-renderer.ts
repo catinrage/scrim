@@ -21,7 +21,7 @@ function nullGl(rendererString: string): object {
 /** Every program a renderer on that GPU registers: label and sources. */
 export function rendererPrograms(rendererString: string, options: RendererOptions = {}): { label: string; vs: string; fs: string }[] {
   const g = globalThis as Record<string, unknown>;
-  const stub = !("window" in g);
+  const stub = g.window === undefined;
   if (stub) g.window = { devicePixelRatio: 1, addEventListener() {} };
   try {
     const gl = nullGl(rendererString);

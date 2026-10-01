@@ -3,7 +3,9 @@
  * by the `kind` string every entity record carries (`entityKinds()`). A
  * plain record filled in a fixed order; a new kind is its module plus one
  * entry in `fill`. Tests may add kinds of their own under ids starting with
- * `test-` (`addTestKind`).
+ * `test-` (`addTestKind`), and take them out again when they are done
+ * (`removeTestKind`, through tests/test-kinds.ts): a kind's `begin` runs in
+ * every sim of the process.
  *
  * It fills itself on first use, not as this module loads: the kinds' modules
  * import half the sim (a pickup's E, a grenade's blast), and some of that
@@ -76,4 +78,10 @@ export function addTestKind<E extends Entity>(def: EntityKindDef<E>): EntityKind
   fill();
   if (KINDS[def.id] !== (def as unknown as EntityKindDef)) add(def as unknown as EntityKindDef);
   return def;
+}
+
+/** Take a test's own kind out again (a kind of the game is never removed: the id must start with `test-`). */
+export function removeTestKind(id: EntityKindId): void {
+  if (!id.startsWith("test-")) throw new Error(`Only test entity kinds (ids starting with "test-") are removed, not "${id}"`);
+  delete KINDS[id];
 }

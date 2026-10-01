@@ -12,6 +12,7 @@ import { wornIn } from "../src/sim/items/toggle";
 import type { HitscanAction, ItemDef } from "../src/sim/items/types";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 /** Ten rounds in its cell, two a second back while it is not fired, nothing to reload. */
 const CELL: ItemDef = {
@@ -35,7 +36,7 @@ const GOGGLES: ItemDef = {
   aim: "chest",
   worn: { slot: "eyes", toggle: 0, passive: { doses: { blinded: 1.6 }, battery: 2, recharge: 0.5 } },
 };
-for (const d of [CELL, GOGGLES]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, CELL, GOGGLES);
 
 const EYES = 1;
 

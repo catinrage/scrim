@@ -1,7 +1,8 @@
 /**
  * Helpers for the damage-model tests (foundation P2, sim/damage/): a blow
  * with every field filled, and a test entity kind that is a body with hp of
- * its own under a resistance profile the test names.
+ * its own under a resistance profile the test names (registered for the test
+ * file that calls `useDamageKinds()`: tests/test-kinds.ts).
  */
 import { BODY_ZONES } from "../src/sim/content/profiles";
 import type { SimContext } from "../src/sim/context";
@@ -10,7 +11,7 @@ import type { DamageInfo } from "../src/sim/damage/types";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { LAYER, type Entity, type EntityKindDef } from "../src/sim/world/entity";
-import { addTestKind } from "../src/sim/world/kinds";
+import { withTestKind } from "./test-kinds";
 
 /** A blow from the world: 10 points of `bullet` at (0, 0), travelling east, unless the test says otherwise. */
 export const blow = (p: Partial<DamageInfo> = {}): DamageInfo => ({
@@ -36,7 +37,7 @@ export interface TargetEntity extends Entity {
   took: number[];
 }
 
-export const TARGET: EntityKindDef<TargetEntity> = addTestKind<TargetEntity>({
+export const TARGET: EntityKindDef<TargetEntity> = {
   id: "test-damage-target",
   layers: LAYER.Body,
   extent: () => 0.5,
@@ -48,17 +49,23 @@ export const TARGET: EntityKindDef<TargetEntity> = addTestKind<TargetEntity>({
     e.hp = Math.max(0, e.hp - info.damage);
     return info.damage;
   },
-});
+};
 
 /** A body that takes no blows at all (no `damage`). */
-export const INERT: EntityKindDef<Entity> = addTestKind<Entity>({
+export const INERT: EntityKindDef<Entity> = {
   id: "test-damage-inert",
   layers: LAYER.Body,
   extent: () => 0.5,
   interpolate: false,
   roundScoped: false,
   body: () => ({ shape: "circle", r: 0.5, hw: 0, z0: 0, z1: 1.8, profile: "dummy" }),
-});
+};
+
+/** Register TARGET and INERT for the test file that calls this (at its top level); they are removed when it is done. */
+export function useDamageKinds(): void {
+  withTestKind(TARGET);
+  withTestKind(INERT);
+}
 
 /** A test target at (x, y), heading `angle`, with `hp` and the profile `profile`. */
 export function addTarget(sim: Sim, x: number, y: number, o: { hp?: number; profile?: string; angle?: number } = {}): TargetEntity {

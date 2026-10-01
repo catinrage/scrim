@@ -8,7 +8,7 @@
  * heard and shown in the kill feed through the real Game and every client
  * system, headless, with no line of code that names it.
  */
-import { beforeAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { RECIPES } from "../src/audio/recipes";
 import { cuesFor, type Cue, type CueWorld } from "../src/audio/cues";
 import type { AudioCore } from "../src/audio/engine";
@@ -35,6 +35,7 @@ import { RANGE_DEF } from "./sim-fixtures";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { harness, kinds } from "./effects-fixtures";
 import { arm } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 import { modelShader, soldierShader } from "../src/client/looks/model-custom";
 
 const ID = "test-looks-rifle";
@@ -109,12 +110,10 @@ const LOOK: ItemLook = {
 
 const ICON: IconDef = { id: ID, path: "M3 7h40v4h-40zM40 6h20v2h-20z" };
 
-beforeAll(() => {
-  // Data only, and only once however many suites share the registries.
-  if (!ITEMS.find(ID)) ITEMS.add(RIFLE);
-  if (!ITEM_LOOKS.find(ID)) ITEM_LOOKS.add(LOOK);
-  if (!ICONS.find(ID)) ICONS.add(ICON);
-});
+// Data only: in the registries for this file's tests, and out again after them.
+withTestDefs(ITEMS, RIFLE);
+withTestDefs(ITEM_LOOKS, LOOK);
+withTestDefs(ICONS, ICON);
 
 const DT = 1 / 120;
 

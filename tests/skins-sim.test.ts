@@ -12,13 +12,14 @@ import { Sim } from "../src/sim/sim";
 import { botSkin, DEFAULT_SKIN, validSkin } from "../src/sim/skins";
 import { skinsOf } from "../src/sim/teams/teams";
 import { RANGE } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 const sim = (seed = 7) => new Sim(RANGE, { seed, rules: { botsAi: false } });
 const bots = (s: Sim, team: number, n: number) => Array.from({ length: n }, (_, i) => s.addSoldier({ name: `b${team}${i}`, team, isBot: true }));
 
 /** A test team with two looks (its definition's `skins`). */
 const DUO = "test-duo-skins";
-if (!TEAMS.find(DUO)) TEAMS.add({ id: DUO, name: "Duo", skins: 2, spawns: 1, roster: { names: ["A", "B"], primaries: [] }, actor: "soldier" });
+withTestDefs(TEAMS, { id: DUO, name: "Duo", skins: 2, spawns: 1, roster: { names: ["A", "B"], primaries: [] }, actor: "soldier" });
 
 describe("skin table (sim/skins.ts)", () => {
   test("a skin is one of its team's (the sandbox's two have four each), else the classic look", () => {

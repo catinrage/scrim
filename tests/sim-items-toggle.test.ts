@@ -18,6 +18,7 @@ import type { HitscanAction, ItemDef } from "../src/sim/items/types";
 import { wornIn } from "../src/sim/items/toggle";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, SLOT } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 const carbine = ITEMS.get("carbine");
 const carbineFire = carbine.fire as HitscanAction;
@@ -65,7 +66,7 @@ const MASK_2 = worn("test-toggle-mask-2", "Test gas mask, another", { slot: "fac
 const GOGGLES = worn("test-toggle-goggles", "Test night vision", { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 } } });
 /** A gun that fires as a 0.5 s charge fills. */
 const CHARGER: ItemDef = { ...carbine, id: "test-toggle-charger", name: "Test charge gun", fire: { ...carbineFire, trigger: { press: "charge", rpm: 60, charge: { time: 0.5, fire: "full" } } } };
-for (const d of [SELECTOR, SUPPRESSED, LIT, MASK, MASK_2, GOGGLES, CHARGER]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, SELECTOR, SUPPRESSED, LIT, MASK, MASK_2, GOGGLES, CHARGER);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const FACE = 0;

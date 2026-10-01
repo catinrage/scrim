@@ -8,18 +8,19 @@ import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { Sim } from "../src/sim/sim";
 import { LAYER, type Entity } from "../src/sim/world/entity";
-import { addTestKind, kindOf } from "../src/sim/world/kinds";
+import { kindOf } from "../src/sim/world/kinds";
 import { HASH_CELL, HASH_PAD, SpatialHash, type HashSlot } from "../src/sim/world/spatial-hash";
 import { DUST_YARD } from "./golden/maps";
 import { RANGE } from "./sim-fixtures";
+import { withTestKind } from "./test-kinds";
 
 interface Blob extends Entity {
   r: number;
 }
 
-const BLOB = addTestKind<Blob>({ id: "test-blob", layers: LAYER.Body | LAYER.Interact, extent: (e) => e.r, interpolate: false, roundScoped: false });
-const TRIGGER = addTestKind<Blob>({ id: "test-trigger", layers: LAYER.Trigger, extent: (e) => e.r, interpolate: false, roundScoped: false });
-const UNINDEXED = addTestKind<Blob>({ id: "test-unindexed", layers: 0, extent: (e) => e.r, interpolate: false, roundScoped: false });
+const BLOB = withTestKind<Blob>({ id: "test-blob", layers: LAYER.Body | LAYER.Interact, extent: (e) => e.r, interpolate: false, roundScoped: false });
+const TRIGGER = withTestKind<Blob>({ id: "test-trigger", layers: LAYER.Trigger, extent: (e) => e.r, interpolate: false, roundScoped: false });
+const UNINDEXED = withTestKind<Blob>({ id: "test-unindexed", layers: 0, extent: (e) => e.r, interpolate: false, roundScoped: false });
 
 /** Distance from (px, py) to the segment (x0, y0)–(x1, y1). */
 function segmentDistance(px: number, py: number, x0: number, y0: number, x1: number, y1: number): number {

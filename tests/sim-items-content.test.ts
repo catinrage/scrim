@@ -20,12 +20,18 @@ import { CRYO_ITEMS } from "../src/sim/content/cryo";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
+import { shipped, withTestDefs } from "./test-defs";
 
 /** Today's eight, typed as today's union: tsc holds every id to it (the bots' tables and the legacy models still key by it). */
 const TODAY: readonly WeaponId[] = ["carbine", "scattergun", "longshot", "sidearm", "knife", "he", "flash", "smoke"];
 
 const actions = (d: ItemDef): ActionDef[] => [d.fire, d.alt].filter((a): a is ActionDef => a !== undefined);
 const finite = (n: number): boolean => Number.isFinite(n);
+
+/** The content hash as this file loads, and then a test-only item: the hash must not see it. */
+const HASH_BEFORE = contentHash();
+const TEST_RIFLE: ItemDef = { ...ITEMS.get("carbine"), id: "test-content-rifle", name: "Test rifle" };
+withTestDefs(ITEMS, TEST_RIFLE);
 
 describe("the content registries", () => {
   test("are filled in one fixed order: categories, ammunition, items (later packages append theirs)", () => {
@@ -65,19 +71,19 @@ describe("the content registries", () => {
   });
 
   test("every reference resolves: categories, ammunition, and what a throw or a launcher (or its ammunition) sends flying", () => {
-    for (const d of ITEMS.all) {
+    for (const d of shipped(ITEMS.all)) {
       expect({ id: d.id, category: CATEGORIES.has(d.category) }).toEqual({ id: d.id, category: true });
       for (const a of d.ammo?.types ?? []) expect({ id: d.id, ammo: a, known: AMMO.has(a) }).toEqual({ id: d.id, ammo: a, known: true });
       // What flies is a projectile definition (P4).
       for (const a of actions(d)) if (a.kind === "throw" || a.kind === "projectile") expect({ id: d.id, projectile: a.projectile, known: PROJECTILES.has(a.projectile) }).toEqual({ id: d.id, projectile: a.projectile, known: true });
     }
-    for (const a of AMMO.all) {
+    for (const a of shipped(AMMO.all)) {
       if (a.projectile !== undefined) expect({ id: a.id, projectile: a.projectile, known: PROJECTILES.has(a.projectile) }).toEqual({ id: a.id, projectile: a.projectile, known: true });
     }
   });
 
   test("every number is finite and in range", () => {
-    for (const d of ITEMS.all) {
+    for (const d of shipped(ITEMS.all)) {
       const ok = {
         weight: finite(d.weight) && d.weight >= 0,
         runSpeed: finite(d.runSpeed) && d.runSpeed > 0,
@@ -89,16 +95,16 @@ describe("the content registries", () => {
       };
       expect({ id: d.id, ...ok }).toEqual({ id: d.id, weight: true, runSpeed: true, drawTime: true, stack: true, ammo: true, actions: true, aimed: true });
     }
-    for (const a of AMMO.all) expect({ id: a.id, penetration: a.penetration >= 0 && a.penetration <= 1 }).toEqual({ id: a.id, penetration: true });
+    for (const a of shipped(AMMO.all)) expect({ id: a.id, penetration: a.penetration >= 0 && a.penetration <= 1 }).toEqual({ id: a.id, penetration: true });
   });
 
   test("every action of every item has a behaviour; today's are hitscan, melee, throw and zoom", () => {
-    for (const d of ITEMS.all) for (const a of actions(d)) expect({ id: d.id, kind: a.kind, runs: hasBehaviour(a.kind) }).toEqual({ id: d.id, kind: a.kind, runs: true });
+    for (const d of shipped(ITEMS.all)) for (const a of actions(d)) expect({ id: d.id, kind: a.kind, runs: hasBehaviour(a.kind) }).toEqual({ id: d.id, kind: a.kind, runs: true });
     const kinds = new Set(TODAY.flatMap((id) => actions(ITEMS.get(id)).map((a) => a.kind)));
     expect([...kinds].sort()).toEqual(["hitscan", "melee", "throw", "zoom"]);
     // Today's eight hold or press; any trigger says how it fires: a burst its count and rate, a charge its time (P3c).
     for (const id of TODAY) for (const a of actions(ITEMS.get(id))) if ("trigger" in a) expect({ id, press: a.trigger.press }).toMatchObject({ id, press: expect.stringMatching(/^(hold|press)$/) });
-    for (const d of ITEMS.all) {
+    for (const d of shipped(ITEMS.all)) {
       for (const a of actions(d)) {
         if (!("trigger" in a)) continue;
         const t = a.trigger;
@@ -127,9 +133,8 @@ describe("the content registries", () => {
   });
 
   test("the content hash is stable, and a test-only item leaves it alone", () => {
-    const before = contentHash();
-    expect(contentHash()).toBe(before);
-    if (!ITEMS.has("test-content-rifle")) ITEMS.add({ ...ITEMS.get("carbine"), id: "test-content-rifle", name: "Test rifle" });
-    expect(contentHash()).toBe(before);
+    expect(ITEMS.has(TEST_RIFLE.id)).toBe(true);
+    expect(contentHash()).toBe(HASH_BEFORE);
+    expect(contentHash()).toBe(HASH_BEFORE);
   });
 });
