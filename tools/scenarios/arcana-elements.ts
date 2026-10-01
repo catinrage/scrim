@@ -5,13 +5,16 @@
  *               blue with a white, ragged rim, rime up the wall's foot — and a soldier sliding across it, ice dust
  *               spraying off his boots
  *   rime-night: the same sheet by night, the lamps and a flashlight streaking across it
+ *   tide-fire:  a Tide Orb bursting beside a Molotov's pool — its column and crown of water in the air, its spray
+ *               racing out, the fire dying under it in a boil of steam
+ *   tide-night: its pool by night, standing dark and mirror-bright, a soaked soldier wading through it
  *
  * ARCANA_ONLY=rime (…) runs one item's stills; ARCANA_DRY=1 the run and its log, no stills (the shaders built, the
  * systems run: any console error fails it).
  */
 import type { Page } from "playwright-core";
 import { run, type Scenarios } from "./common";
-import { hold, js, warmUp } from "./effects-kit";
+import { hold, js, stepUntil, warmUp } from "./effects-kit";
 import { hud } from "./looks-kit";
 import { frameAt, put, recruit, stage } from "./signature-kit";
 
@@ -69,7 +72,38 @@ async function rime(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { __scrim.game.sim.soldier(${me}).flashlight = false; __scrim.ext.areas.clear(); __scrim.game.sim.removeSoldier(${slider}); })()`);
 }
 
-const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime };
+/** The Tide Orb's stills: a Molotov's pool going out under its burst by day, and its pool by night with a soaked soldier wading it. */
+async function tide(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay(15)`);
+  await put(page, me, 31.2, 20.4, 0.5);
+  const wader = await recruit(page, 1, "Viper");
+  await put(page, wader, 41.6, 21.2, Math.PI);
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  await hold(page, 0.3);
+  // A Molotov burning on the open sand; then the orb breaks beside it and its water runs under the fire.
+  await drop(page, me, "molotov", 38.1, 22.9);
+  await hold(page, 2.4);
+  await drop(page, me, "tide-orb", 36.5, 22.5);
+  await stepUntil(page, `__scrim.ext.areas.list().some((a) => a.def === "tide-pool")`, 2);
+  await hold(page, 0.4);
+  await logState(page, "tide-fire");
+  await frameAt(page, snap, "tide-fire", [37.2, 22.7, 9]);
+  // By night: the pool standing, the soldier soaked by a second orb running through it.
+  await run(page, `(() => { __scrim.ext.areas.clear(); __scrim.timeOfDay("night"); })()`);
+  await put(page, me, 32.6, 23.0, 0);
+  await put(page, wader, 39.4, 22.4, Math.PI);
+  await drop(page, me, "tide-orb", 37.5, 22.8);
+  await run(page, `(() => { const s = __scrim.game.sim.soldier(${me}); if (!s.flashlight) { s.flashlight = true; } })()`);
+  await hold(page, 2.2);
+  await puppet(page, wader, { moveX: -1, aimAngle: Math.PI, aimDist: 6 });
+  await hold(page, 0.5);
+  await logState(page, "tide-night");
+  await frameAt(page, snap, "tide-night", [36.6, 22.7, 9]);
+  await puppet(page, wader, null);
+  await run(page, `(() => { __scrim.game.sim.soldier(${me}).flashlight = false; __scrim.ext.areas.clear(); __scrim.game.sim.removeSoldier(${wader}); })()`);
+}
+
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide };
 
 export const ARCANA_ELEMENTS_SCENARIOS: Scenarios = {
   async "arcana-elements"(page, shoot) {

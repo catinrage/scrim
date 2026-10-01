@@ -261,13 +261,15 @@ void applyWeatherSurface(inout Mat m, vec3 pos, vec3 n, bool top, Tile ti, bool 
   if (!top || (uWeather2.y <= 0.0 && gStampWet <= 0.0)) return;
   float pd = puddleAt(pos.xy, 1.0 - m.ao, k.z) * ex.x + ex.y * uWeather2.y * 0.7;
   // Water poured there stands where it is deep, and in the ground's hollows first where it thins toward its rim.
-  pd = max(pd, smoothstep(0.7, 1.15, gStampWet + (puddleBasin(pos.xy) - 0.5) * 0.8));
-  pd = clamp(pd, 0.0, 1.0);
+  float poured = smoothstep(0.7, 1.15, gStampWet + (puddleBasin(pos.xy) - 0.5) * 0.8);
+  pd = clamp(max(pd, poured), 0.0, 1.0);
   if (pd <= 0.001) return;
-  // Standing water: flat, dark, glassy, ringed by the rain.
+  // Standing water: flat, dark, glassy, ringed by the rain; poured water still moves — a slow swell across it.
   vec2 rip = uWeather.x > 0.0 ? rainRipples(pos.xy) : vec2(0.0);
+  rip += sin(pos.xy * vec2(5.1, 4.7) + pos.yx * vec2(2.3, -1.9) + TIME * vec2(1.3, -1.1)) * (0.03 * poured);
   m.n = normalize(mix(m.n, normalize(vec3(rip, 1.0)), pd));
-  m.albedo = mix(m.albedo, m.albedo * 0.38 + vec3(0.004, 0.006, 0.01), pd);
+  // The rain's puddles are dark with what they stand in; poured water is clear and shallow over its ground, sea-green.
+  m.albedo = mix(m.albedo, mix(m.albedo * 0.38 + vec3(0.004, 0.006, 0.01), m.albedo * vec3(0.62, 0.9, 1.0) + vec3(0.012, 0.045, 0.06), poured), pd);
   m.spec = mix(m.spec, 1.1, pd);
   m.gloss = mix(m.gloss, 480.0, pd);
   m.ao = mix(m.ao, 1.0, pd * 0.5);

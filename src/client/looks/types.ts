@@ -191,6 +191,33 @@ export interface GrenadeLook {
    * with no burst of its own): the flash, the shards, the crystals and the ring of vapour, as `burst`.
    */
   readonly crack?: BurstLook;
+  // appended (surfaces: an orb of water, client/systems/arcana/water-fx.ts)
+  /** It bursts into water (its `burst` event): a crown of it thrown up and falling back, white spray racing out low, a mist over it. */
+  readonly gush?: GushLook;
+}
+
+/**
+ * A burst of water (an orb of it breaking: client/systems/arcana/water-fx.ts): a crown of water thrown up and out
+ * that falls back in drops, a ring of white spray racing out low over the ground, a mist hanging over it for a
+ * moment and a glint of the sky in it as it breaks.
+ */
+export interface GushLook {
+  /** The crown: how many drops, how fast they are thrown out (m/s) and up (m/s). */
+  readonly drops: number;
+  readonly speed: number;
+  readonly up: number;
+  /** The water's colour (lit albedo), and the white of its spray. */
+  readonly water: RGB;
+  readonly spray: RGB;
+  /** The ring of spray: puffs, how far it rolls out (m) and how long a puff lives (s). */
+  readonly puffs: number;
+  readonly roll: number;
+  readonly life: number;
+  /** Puffs of mist hanging over it. */
+  readonly mist: number;
+  /** The glint as it breaks (HDR) and its size (m). */
+  readonly glint: RGB;
+  readonly size: number;
 }
 
 /**
@@ -346,8 +373,8 @@ export interface SoundLook {
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
-  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour. */
-  readonly burst?: "frost";
+  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour; (appended) with water: a deep slap, a wash of spray, drops pattering down. */
+  readonly burst?: "frost" | "water";
   // appended (Heist's world pieces: the noise maker, audio/synth-fixtures.ts)
   /** The noise it makes where it lands (its `noise` event): a wind-up clacker's rattle. */
   readonly noise?: "rattle";

@@ -9,7 +9,10 @@
  * is wiped (`frostWipe`: the clock is never rebased) — and past FROST_CLOCK_MAX with something always lying, the
  * same. A restart wipes the map with the decals.
  *
- * It names no area: what has a sheet or a pool is its look's to say.
+ * And what a wet body leaves (a status whose look is `wet`: client/looks/status-looks.ts `WetBody`): a damp patch
+ * under it where it stands and a trail of it where it walks, drying in seconds — the same water, a stamp a body.
+ *
+ * It names no area and no status: what has a sheet, a pool or a print is its look's to say.
  */
 import { FROST_CLOCK_MAX, FROST_FADE, stepFrostClock, WATER_DEEP } from "../../../render/melt-layout";
 import type { MeltStamp } from "../../../render/frame";
@@ -17,6 +20,7 @@ import { AREA } from "../../../sim/areas/area";
 import { iceStamps, waterStamps } from "../../frost-stamps";
 import { areaLookOf } from "../../looks/area-looks";
 import type { ClientSystem } from "../../system";
+import { wetOn } from "./wet-bodies";
 
 /** How long after the last stamp something may still lie (s): the deepest water's draining and drying, and a frame or two. */
 const LINGER = FROST_FADE * WATER_DEEP + 0.25;
@@ -54,6 +58,12 @@ export function groundStampsSystem(): ClientSystem {
         const look = areaLookOf(a.def);
         if (look.ice) iceStamps(a, look.ice.reach, frost);
         if (look.water) waterStamps(a, look.water.reach, water);
+      }
+      // What drips off the wet: a damp patch under each soaked body on the ground, as deep as it is wet.
+      for (const s of ctx.sim.state.soldiers) {
+        if (s.status.length === 0 || s.hidden || s.lift > 0) continue;
+        const wet = wetOn(s);
+        if (wet && wet.look.print > 0) water.push({ x: s.x, y: s.y, x2: s.x, y2: s.y, r: wet.look.reach, melt: wet.look.print * wet.amount });
       }
       if (frost.length > 0 || water.length > 0) since = 0;
       const m = out.melt;

@@ -9,11 +9,19 @@
  *   ragged rim, the lamps streaking across it), rime's feathers creeping at its rim and up the foot of the walls and a
  *   thin mist lying low over it (`frost`, the freeze grenade's ground: thinner, no cloud to speak of), the ground
  *   left wet when it has gone. It sounds its glass and the sheet cracking as it sets (`shatter: "ice"`).
+ * - **Tide Orb**: a glass float full of sea in a net of cord, thrown as the grenades are; a deep teal arc. Where it
+ *   lands it bursts (`gush`, client/systems/arcana/water-fx.ts): a column of white water and a crown of drops thrown
+ *   up and out, spray racing out low, a mist over it — and its pool (`water`): standing water stamped onto the ground
+ *   (dark and mirror-bright, in the hollows first as it drains, wet ground after), ringed by ripples, thrown up by
+ *   whoever wades through it, steaming where it reaches a fire. **Soaked** shows on the body: water running off it,
+ *   a glisten on it, the wet it leaves where it walks; a blue chip in the HUD. It sounds a deep slap and its drops
+ *   pattering down (`burst: "water"`).
  *
  * APPEND ONLY.
  */
-import type { AreaLook, FrostLook } from "../area-looks";
-import type { BurstLook, GrenadeLook, ItemLook } from "../types";
+import type { AreaLook, FrostLook, WaterLook } from "../area-looks";
+import type { StatusLook } from "../status-looks";
+import type { BurstLook, GrenadeLook, GushLook, ItemLook } from "../types";
 import { ELEMENTS_ICONS } from "./elements-icons";
 import { ELEMENTS_MODELS } from "./elements-models";
 import type { ArcanaLooks } from "./index";
@@ -79,6 +87,61 @@ const RIME_FROST: FrostLook = {
 
 const RIME_ICE_LOOK: AreaLook = { style: "frost", frost: RIME_FROST, ice: { reach: 1 } };
 
+// ------------------------------------------------------------------ the Tide Orb
+
+/** The orb bursting: a column and a crown thrown 3 m up and out, spray racing out to the pool's rim, a mist, a glint. */
+const TIDE_GUSH: GushLook = {
+  drops: 110,
+  speed: 5.2,
+  up: 5.4,
+  water: [0.3, 0.58, 0.82],
+  spray: [0.86, 0.93, 1.0],
+  puffs: 38,
+  roll: 3.1,
+  life: 0.9,
+  mist: 9,
+  glint: [1.3, 1.9, 2.3],
+  size: 1.5,
+};
+
+const TIDE_ARC: readonly [number, number, number] = [0.5, 1.9, 2.1];
+
+const TIDE_ORB_LOOK: GrenadeLook = {
+  scale: THROWN_SCALE,
+  half: 0.07,
+  radius: 0.06,
+  shader: 0,
+  arc: TIDE_ARC,
+  trail: trail(TIDE_ARC),
+  ring: 0.5,
+  gush: TIDE_GUSH,
+};
+
+/** Its pool: the whole of its area, rippling (three faint rings a second at its fullest), splashing underfoot, steaming on fire. */
+const TIDE_WATER: WaterLook = {
+  reach: 1,
+  ripples: 3,
+  ring: 0.6,
+  life: 1.3,
+  glint: [0.11, 0.15, 0.18],
+  wade: 9,
+  water: [0.3, 0.58, 0.82],
+  steam: 30,
+  vapour: [0.9, 0.92, 0.94],
+};
+
+const TIDE_POOL_LOOK: AreaLook = { style: "none", water: TIDE_WATER };
+
+/** Soaked: water running off the body, glints on it, a damp patch under it that dries in a couple of seconds. */
+const SOAKED_LOOK: StatusLook = {
+  id: "soaked",
+  icon: "status-soaked",
+  label: "Soaked",
+  color: "#5fb4e6",
+  hud: true,
+  body: { kind: "wet", drops: 22, color: [0.36, 0.62, 0.84], glints: 5, glint: [0.9, 1.25, 1.5], print: 0.7, reach: 0.42 },
+};
+
 const ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "rime-flask",
@@ -91,6 +154,17 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     icon: "rime-flask",
     short: "Rime",
   },
+  {
+    id: "tide-orb",
+    model: "tide-orb",
+    hold: "grenade",
+    reload: "none",
+    fire: "throw",
+    grenade: TIDE_ORB_LOOK,
+    sound: { draw: "grenade", bounce: "solid", burst: "water" },
+    icon: "tide-orb",
+    short: "Tide",
+  },
 ];
 
 export const ELEMENTS_LOOKS: ArcanaLooks = {
@@ -98,5 +172,6 @@ export const ELEMENTS_LOOKS: ArcanaLooks = {
   icons: ELEMENTS_ICONS,
   looks: ITEM_LOOKS,
   models: ELEMENTS_MODELS,
-  areaLooks: { "rime-ice": RIME_ICE_LOOK },
+  areaLooks: { "rime-ice": RIME_ICE_LOOK, "tide-pool": TIDE_POOL_LOOK },
+  statusLooks: [SOAKED_LOOK],
 };

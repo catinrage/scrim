@@ -207,6 +207,13 @@ export interface StatusDef {
    * frost puts out a burning soldier (`burning` is cleansed by "frost", which `chilled` and `frozen` carry).
    */
   readonly cleanses?: string;
+  // appended (surfaces: soaked — what a status makes of the blows its bearer takes)
+  /**
+   * The blows its bearer takes while it lasts, by damage type (as a resistance profile's `scale`): × this at a full
+   * dose (1 + (k − 1) × min(amount, 1): it wears off with the status), in whole points — soaked, a current bites
+   * twice as deep. Over every status it carries, the product; absent: 1, and nothing changes.
+   */
+  readonly scale?: Readonly<Partial<Record<DamageTypeId, number>>>;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */

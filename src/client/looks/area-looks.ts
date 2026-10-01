@@ -167,21 +167,25 @@ export interface IceLook {
 }
 
 /**
- * Standing water (appended, surfaces: an area that wets its ground): a pool of it where the area floods — dark, flat
- * and mirror-bright, ringed by the ripples of what stands and falls in it —, shallower as it drains, the ground left
- * wet after it; and steam where it meets fire (client/systems/arcana/water-pools.ts).
+ * Standing water (appended, surfaces: an area that wets its ground): a pool of it where the area floods, stamped onto
+ * the ground as the ice is (the scene draws it as the rain's standing water: dark, flat and mirror-bright; in the
+ * hollows first as it drains, wet ground after it) — ringed by ripples, thrown up by whoever wades through it, and
+ * steaming where it meets fire (client/systems/arcana/water-fx.ts).
  */
 export interface WaterLook {
-  /** Its colour (the water's own tint over the ground, linear) and how much of the ground it hides at its deepest (0..1). */
-  readonly tint: RGB;
-  readonly depth: number;
   /** How far it reaches, as a share of the area's radius as it is now. */
   readonly reach: number;
-  /** Ripples a second across it at its fullest, and how long a ring lives (s). */
+  /** Ripples a second across it at its fullest, how wide a ring spreads (m), how long it lives (s) and the light it catches (HDR). */
   readonly ripples: number;
   readonly ring: number;
-  /** Seconds the ground stays wet after the area is gone. */
-  readonly wet: number;
+  readonly life: number;
+  readonly glint: RGB;
+  /** What wading through it throws up: drops per metre moved, their colour (lit albedo). */
+  readonly wade: number;
+  readonly water: RGB;
+  /** Steam where it meets a fire: puffs a second off each fire it reaches, their colour (lit albedo). */
+  readonly steam: number;
+  readonly vapour: RGB;
 }
 
 export interface AreaLook {

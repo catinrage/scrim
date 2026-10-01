@@ -91,7 +91,9 @@ export type CueName =
   // breaker's clack; the noise maker's rattle
   | "door"
   | "switch"
-  | "rattle";
+  | "rattle"
+  // appended (surfaces — audio/synth-water.ts): an orb of water bursting; a fire hissing out
+  | "water";
 
 export interface Cue {
   name: CueName;
@@ -230,6 +232,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   door: { kind: "foley", reach: r(4, 34), dur: 0.9, reverb: 0.22 },
   switch: { kind: "foley", reach: r(2.5, 18), dur: 0.8, reverb: 0.1 },
   rattle: { kind: "grenade", reach: r(9, 70), dur: 1.9, reverb: 0.25 },
+  // (surfaces) Water bursting where an orb of it lands: a small blast's slap and wash; a fire's steam as it goes out.
+  water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25 },
 };
 
 export interface Point {

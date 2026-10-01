@@ -6,6 +6,9 @@
  * - **Rime Flask**: an alchemist's flask held in the right hand, its neck forward — a round bulb of rime glowing cold
  *   blue through its glass, crusted white with frost round its shoulder and its foot, a clear glass neck with a brass
  *   collar, a cork driven into its lip and a leather thong tied round it.
+ * - **Tide Orb**: a glass float full of sea — deep teal water, softly lit, inside a shell of clear glass — carried in
+ *   a net of tarred cord: a band round its middle, two more over its crown and a cord across it, gathered at a brass
+ *   neck with a loop of cord to carry it by.
  *
  * The weapon frame: x forward from the hand, y right, z up.
  */
@@ -47,5 +50,33 @@ const RIME_FLASK: ModelDef = {
   ],
 };
 
+/** Sea water with the light in it (a lit screen's cool teal), the glass round it, and the net's cord. */
+const SEA = "screen";
+const FLOAT_GLASS = "polycarb-window";
+const CORD = "tan";
+
+/**
+ * The orb: the water (softly lit), the glass round it, the net — a band at its middle, two over its crown, a cord
+ * across —, the brass neck the net is gathered at and its carrying loop.
+ */
+const TIDE_ORB: ModelDef = {
+  id: "tide-orb",
+  anchors: thrownGeometry(-0.05, 0.075, 0.05),
+  rest: { roll: 0 },
+  parts: [
+    ball(P(0, 0, 0), { mat: SEA, r: 0.043 }),
+    ball(P(0, 0, 0), { mat: FLOAT_GLASS, r: 0.048 }),
+    // The net: the band round its middle, two rings over its crown, a cord across it and one along it.
+    ring(P(0, 0, 0.004), { mat: CORD, r: 0.0482, tube: 0.0022 }),
+    ring(P(0, 0, 0.03), { mat: CORD, r: 0.038, tube: 0.0018 }),
+    ring(P(0, 0, 0.044), { mat: CORD, r: 0.02, tube: 0.0016 }),
+    box(-0.019, 0.019, { mat: CORD, w: 0.0015, h: 0.0008, z: 0.0478, bevel: 0.0006, turn: { yaw: Math.PI / 2 } }),
+    box(-0.019, 0.046, { mat: CORD, w: 0.0015, h: 0.0008, z: 0.0478, bevel: 0.0006 }),
+    // The neck it is gathered at, and the loop it is carried by.
+    tube(0.044, 0.058, { mat: "brass", r: 0.0115, r1: 0.0095, solid: true, bevel: 0.002, detail: "ribs", n: 2 }),
+    ring(P(0.066, 0, 0.002), { mat: CORD, r: 0.0088, tube: 0.002 }),
+  ],
+};
+
 /** The batch's models, in the atlas's order (append only). */
-export const ELEMENTS_MODELS: readonly ModelDef[] = [RIME_FLASK];
+export const ELEMENTS_MODELS: readonly ModelDef[] = [RIME_FLASK, TIDE_ORB];

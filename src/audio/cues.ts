@@ -22,6 +22,7 @@ import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
+import { areaLookOf } from "../client/looks/area-looks";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -216,7 +217,10 @@ const HANDLERS: Handlers = {
     else if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
     if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
   },
-  areaEnd: silent,
+  // (surfaces) A fire put out — water, frost or smoke over it — hisses as it goes; an area ending any other way is silent.
+  areaEnd(e, _w, out) {
+    if (e.reason === "smothered" && areaLookOf(e.def).fire) out.push(cue("water", e.x, e.y, { z: 0.2, variant: "quench" }));
+  },
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
     out.push(cue("portal", e.x, e.y, { z: 1, variant: "open", amount: e.end, local: e.owner === w.localId }));
@@ -312,9 +316,12 @@ const HANDLERS: Handlers = {
   pingRefused(e, w, out) {
     if (e.soldierId === w.localId) out.push(cue("ping", e.x, e.y, { positional: false, local: true, variant: "refused" }));
   },
-  // (Phase 5) A burst of cold (the freeze grenade), as its look says: a crystalline crack and the vapour's hiss.
+  // (Phase 5) A burst of cold (the freeze grenade), as its look says: a crystalline crack and the vapour's hiss;
+  // (surfaces) of water: its slap, its wash and its drops coming down.
   burst(e, w, out) {
-    if (lookOf(e.item)?.sound.burst === "frost") out.push(cue("frost", e.x, e.y, { z: e.z + 0.2, weapon: e.item, variant: "burst", echo: true, local: e.ownerId === w.localId }));
+    const kind = lookOf(e.item)?.sound.burst;
+    if (kind === "frost") out.push(cue("frost", e.x, e.y, { z: e.z + 0.2, weapon: e.item, variant: "burst", echo: true, local: e.ownerId === w.localId }));
+    else if (kind === "water") out.push(cue("water", e.x, e.y, { z: e.z + 0.2, weapon: e.item, variant: "burst", echo: true, local: e.ownerId === w.localId }));
   },
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
