@@ -3,6 +3,7 @@
  * bytes allocated per tick with 64 moving bodies.
  *
  *   bun tools/bench-world.ts [seconds=20] [bots=64]
+ *   bun tools/bench-world.ts [seconds=20] [guards=8] heist
  *
  * Two loads, each after a warm-up, the same commands every run:
  *  - `crowd`: 64 soldiers on Dust Valley's plaza walking where their scripts
@@ -13,6 +14,12 @@
  *    a side (32: the plan's bot budget, 1 ms a tick on average), with the
  *    worst tick beside the average.
  *
+ * With `heist`, three loads on Heist's level instead (the guards' brain, sim/guards/: their cost is what `guards`
+ * and `alarm` take over `posts`):
+ *  - `posts`: `guards` guards standing at their posts, their AI off (the mode's `guardsAi` 0): the sim without them;
+ *  - `guards`: the same guards thinking — walking their routes, watching, looking the house over;
+ *  - `alarm`: the alarm up for the whole run — every guard running from search spot to search spot.
+ *
  * Allocations come from JavaScriptCore's own GC log (`BUN_JSC_logGC`): the
  * bench runs each load in a child process and adds up the bytes each
  * collection reports it allocated during the measured ticks (± one cycle,
@@ -20,8 +27,11 @@
  */
 import { spawnSync } from "node:child_process";
 import { fullGC } from "bun:jsc";
+import { mapForMode } from "../src/maps";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { BUTTON, type Command } from "../src/sim/command";
+import { reportSight } from "../src/sim/heist/alarm";
+import { HEIST_MODE, HEIST_SIDE } from "../src/sim/heist/types";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { GunId } from "../src/sim/types";
@@ -85,9 +95,26 @@ function fight(bots: number): Load {
   return { sim, commands: () => new Map() };
 }
 
+/**
+ * A heist on its level with `guards` guards (one at each post, the rest at their spawn points) and nobody to find:
+ * `posts` — their AI off —, `guards` — thinking, calm —, `alarm` — the alarm raised as it begins (by a thief who is
+ * gone the next moment) and never running out.
+ */
+function heist(name: string, guards: number): Load {
+  const sim = new Sim(parseMap(mapForMode(HEIST_MODE)), { seed: 13, mode: HEIST_MODE, modeOptions: { guardsAi: name === "posts" ? 0 : 1, alarmTime: 1e6 } });
+  const thief = sim.addSoldier({ name: "thief", team: HEIST_SIDE.Thieves });
+  const ids: number[] = [];
+  for (let i = 0; i < guards; i++) ids.push(sim.addSoldier({ name: `g${i}`, team: HEIST_SIDE.Guards, isBot: true }).id);
+  if (name === "alarm") reportSight(sim, ids[0]!, thief.id);
+  sim.removeSoldier(thief.id);
+  return { sim, commands: () => new Map() };
+}
+
+const HEIST_LOADS = ["posts", "guards", "alarm"];
+
 /** Child: run one load, print the ms per tick, and mark the measured window for the parent's GC log. */
 function child(name: string, seconds: number, bots: number): void {
-  const load = name === "crowd" ? crowd() : fight(bots);
+  const load = name === "crowd" ? crowd() : HEIST_LOADS.includes(name) ? heist(name, bots) : fight(bots);
   const warm = 3 * TICK_RATE;
   const ticks = seconds * TICK_RATE;
   for (let t = 1; t <= warm; t++) load.sim.step(load.commands(t));
@@ -108,8 +135,8 @@ function child(name: string, seconds: number, bots: number): void {
 }
 
 /** Parent: each load in a child with the GC log on; bytes allocated in the window from the log. */
-function parent(seconds: number, bots: number): void {
-  for (const name of ["crowd", "fight"]) {
+function parent(seconds: number, bots: number, loads: readonly string[]): void {
+  for (const name of loads) {
     const r = spawnSync("bun", [import.meta.path, "--child", name, String(seconds), String(bots)], { env: { ...process.env, BUN_JSC_logGC: "1" }, encoding: "utf8", maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(`${name} failed: ${r.stderr.slice(-2000)}`);
     const log = r.stderr.split("\n");
@@ -124,11 +151,12 @@ function parent(seconds: number, bots: number): void {
       gcs++;
     }
     const out = JSON.parse(r.stdout.trim().split("\n").at(-1)!) as { ms: number; worst: number; ticks: number; entities: number; alive: number };
-    const what = name === "fight" ? `fight (${bots} bots)` : name;
+    const what = name === "fight" ? `fight (${bots} bots)` : HEIST_LOADS.includes(name) ? `${name} (${bots} guards)` : name;
     console.log(`${what.padEnd(6)} ${out.ms.toFixed(3)} ms/tick, worst ${out.worst.toFixed(2)} ms  ${(bytes / out.ticks / 1024).toFixed(1)} KB/tick allocated (${gcs} collections)  ${out.ticks} ticks, ${out.entities} entities, ${out.alive} alive at the end`);
   }
 }
 
 const args = process.argv.slice(2);
 if (args[0] === "--child") child(args[1]!, Number(args[2] ?? 20), Number(args[3] ?? 64));
-else parent(Number(args[0] ?? 20), Number(args[1] ?? 64));
+else if (args[2] === "heist") parent(Number(args[0] ?? 20), Number(args[1] ?? 8), HEIST_LOADS);
+else parent(Number(args[0] ?? 20), Number(args[1] ?? 64), ["crowd", "fight"]);

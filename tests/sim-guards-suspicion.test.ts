@@ -120,6 +120,48 @@ describe("a lamp gone dark", () => {
     expect([st.alarms, st.phase, g.bot!.guard!.dark]).toEqual([0, HEIST_PHASE.Stealth, []]);
   });
 
+  test("the power cut at the fuse box: it walks all the way there and holds the breaker until the lamps are back", () => {
+    const { sim, thief, guard, fuseBox } = depot();
+    const g = guard(DEPOT_SPOTS.watchPost);
+    play(sim, 1);
+    // The thief pulls the main fuse (E held 2.5 s at the box, behind the hall) and is gone.
+    put(thief, { x: DEPOT_SPOTS.fuseBox.x - 0.5, y: DEPOT_SPOTS.fuseBox.y }, 0);
+    const cut = play(sim, 2.8, () => !lampLit(sim.state, 0), () => new Map([[thief.id, cmd({ aimAngle: 0, buttons: BUTTON.Use })]]));
+    expect(of(cut, "lamp")).toMatchObject([{ soldierId: thief.id, entityId: fuseBox.id, def: "fuse-box", on: false, count: 2 }]);
+    expect(sim.state.lamps.every((bits) => bits !== 0)).toBe(true);
+    // (Off to the yard's far corner: nowhere near the box when the guard comes.)
+    put(thief, { x: 36.5, y: 20.5 });
+    // The guard sees the yard's lamp dark, and the box is the one thing that puts it back: 17 m of walking away.
+    const log = play(sim, 40, () => sim.state.lamps.every((bits) => bits === 0));
+    expect(of(log, "alert")).toMatchObject([{ soldierId: g.id, level: 1, why: "dark" }]);
+    const reset = of(log, "lamp");
+    expect(reset).toMatchObject([{ soldierId: g.id, entityId: fuseBox.id, on: true, count: 2 }]);
+    // A held E, the box's second: its channel ran its time under the guard's hand.
+    expect(of(log, "busy").filter((e) => e.soldierId === g.id).map((e) => e.state)).toEqual(["start", "done"]);
+    expect(dist(g, fuseBox)).toBeLessThan(1.3);
+    // Longer than a look's patience, and it did not give up on the way.
+    expect(reset[0]!.at / 64).toBeGreaterThan(8);
+    play(sim, 30, () => g.alert === ALERT.Calm);
+    expect(g.alert).toBe(ALERT.Calm);
+  });
+
+  test("one guard sees to a dark lamp, not all of them", () => {
+    const { sim, thief, guard, yardSwitch } = depot();
+    const first = guard(DEPOT_SPOTS.watchPost, "Mason");
+    // A second guard beside the first, looking the same way.
+    const second = guard({ x: DEPOT_SPOTS.watchPost.x, y: DEPOT_SPOTS.watchPost.y + 2 }, "Ortiz");
+    play(sim, 1);
+    throwSwitch(sim, thief, yardSwitch);
+    const log = play(sim, 40, () => switchOn(sim, yardSwitch) && first.alert === ALERT.Calm && second.alert === ALERT.Calm);
+    // Both see it; one says so and goes, the other keeps his place.
+    const said = of(log, "alert").filter((e) => e.level === ALERT.Suspicious);
+    expect(said).toHaveLength(1);
+    expect(of(log, "lamp").map((e) => [e.soldierId, e.on])).toEqual([[said[0]!.soldierId, true]]);
+    const stayed = said[0]!.soldierId === first.id ? second : first;
+    expect(stayed.bot!.guard!.dark).toEqual([]);
+    expect(stayed.bot!.guard!.task).toBe(TASK.Patrol);
+  });
+
   test("a lamp it cannot put back it looks into once, then lets be", () => {
     const { sim, thief, guard, yardSwitch } = depot();
     const g = guard(DEPOT_SPOTS.watchPost);
@@ -161,6 +203,23 @@ describe("a door found open", () => {
     expect(g.bot!.guard!.shut).toEqual([door.id]);
     expect([st.alarms, g.bot!.guard!.task]).toEqual([0, TASK.Patrol]);
     expect(guardDef(sim.rules, g).giveUp).toBeGreaterThan(8);
+  });
+
+  test("a door left open on its way it shuts behind it, whoever opened it", () => {
+    const { sim, guard, door } = depot();
+    // A fellow guard far off opened it (a test's hand) and left it: nothing suspicious — but not as it should be.
+    const other = guard(DEPOT_SPOTS.idlePost, "Ortiz");
+    play(sim, 0.5);
+    openDoor(sim, other, door);
+    const walker = guard(DEPOT_SPOTS.doorPost, "Mason");
+    const log = play(sim, 12, () => isShut(door));
+    expect(of(log, "alert")).toEqual([]);
+    expect(of(log, "door").filter((e) => e.what === "close").map((e) => e.soldierId)).toEqual([walker.id]);
+    expect(isShut(door)).toBe(true);
+    // Through it first: he shut it from inside the hall.
+    expect(walker.y).toBeLessThan(DEPOT_SPOTS.door.y);
+    // And nothing rattled meanwhile: it is asked to shut only when its doorway is clear.
+    expect(of(log, "door").filter((e) => e.what === "blocked")).toEqual([]);
   });
 
   test("a door a fellow guard opened, and the one it opened itself, are nothing to it", () => {
