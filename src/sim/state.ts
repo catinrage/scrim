@@ -5,6 +5,9 @@
  *
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
+ *
+ * Who may know each field — everyone, whoever perceives the body, its owner, the server alone — is said beside
+ * these types, in sim/field-groups.ts: a field added here without a group there does not compile.
  */
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
@@ -23,10 +26,11 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Sighting } from "./state-parts";
+import type { HitInfo, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+import { STREAM, streamSeed } from "./random";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Sighting, SmokeCarve, SmokeCloud } from "./state-parts";
+export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 
 // A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
 export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
@@ -465,22 +469,10 @@ export interface SimState {
    * as they were given).
    */
   env: EnvState | null;
-}
-
-/** A team in play (sim/teams/teams.ts). Every field is always present. */
-export interface TeamState {
-  /** Its definition's id (TEAMS, content/teams.ts). */
-  def: string;
-  /** The map's spawn group it spawns at: the number its spawn markers (and placements' `params.team`) carry. */
-  spawns: number;
-  /** What it has scored (the sandbox: its members' kills of enemies, those who left included). */
-  score: number;
-}
-
-/** The teams a state starts with, and their relations (sim/teams/teams.ts `versus`, `freeForAll`). */
-export interface TeamSetup {
-  readonly teams: readonly TeamState[];
-  readonly relations: readonly number[];
+  // appended (the sim's state, M3.8: RNG streams, sim/random.ts)
+  /** The bots' dice, and the cosmetic ones (a dropped gun's spin, the side it is flung to): streams of their own, so a draw of one never moves another's (`rng` is gameplay's). */
+  rngBots: number;
+  rngCosmetic: number;
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
@@ -494,7 +486,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
   return {
     tick: 0,
     time: 0,
-    rng: seed >>> 0,
+    rng: streamSeed(seed, STREAM.Gameplay),
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
@@ -510,24 +502,9 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     nextPingId: 1,
     lamps: [],
     env: null,
+    rngBots: streamSeed(seed, STREAM.Bots),
+    rngCosmetic: streamSeed(seed, STREAM.Cosmetic),
   };
-}
-
-export interface SoldierInit {
-  name: string;
-  /** A team in play (an index into `SimState.teams`). */
-  team: TeamId;
-  isBot?: boolean;
-  x: number;
-  y: number;
-  aim?: number;
-  /** Its primary (an item id; null: none; absent: the kit's, content/kits.ts). */
-  primary?: ItemId | null;
-  /** Which of its team's skins it wears (sim/skins.ts; held to the team's count by the sim); absent: the classic look, or a dealt one for a bot. */
-  skin?: number;
-  // appended (foundation P6b)
-  /** The body it fights in (ACTORS); absent: a soldier (the sim gives it its team's). */
-  actor?: string;
 }
 
 /**

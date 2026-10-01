@@ -78,7 +78,7 @@ import { heldItem } from "./loadout";
 import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
-import { nextRandom, randomRange } from "./random";
+import { botRandom, botRange } from "./random";
 import { botThinks } from "./teams/modes";
 import { canReload, isReloading } from "./items/reload";
 import { runSpeedOf } from "./items/scoped-speed";
@@ -272,7 +272,7 @@ function acquire(ctx: SimContext, b: BotBrain, t: Soldier, d: BotDifficultyDef):
   b.targetId = t.id;
   const react = again ? d.reactAgain : d.react;
   // Just over a flash: the daze comes on top, once.
-  b.reactTimer = randomRange(ctx.state, react[0], react[1]) + b.dazeTimer;
+  b.reactTimer = botRange(ctx.state, react[0], react[1]) + b.dazeTimer;
   b.dazeTimer = 0;
   b.aimError = again ? Math.max(b.aimError, d.aimErrorReacquire) : d.aimErrorStart;
   b.burstLeft = 0;
@@ -323,7 +323,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // The burst clock: a shot last tick uses up a round of the burst; an empty burst starts a pause.
   if (b.burstLeft > 0 && s.sinceShot === 0) {
     b.burstLeft--;
-    if (b.burstLeft === 0) b.burstTimer = randomRange(st, d.pause[0], d.pause[1]);
+    if (b.burstLeft === 0) b.burstTimer = botRange(st, d.pause[0], d.pause[1]);
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
@@ -399,9 +399,9 @@ const TAP: Span = [1, 1];
 function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef, arms: Armoury, d: BotDifficultyDef): Vec2 {
   b.strafeTimer -= TICK_DT;
   if (b.strafeTimer <= 0) {
-    const r = nextRandom(ctx.state);
+    const r = botRandom(ctx.state);
     b.strafe = r < d.strafe / 2 ? -1 : r < d.strafe ? 1 : 0;
-    b.strafeTimer = randomRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
+    b.strafeTimer = botRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
   }
   // On a backup gun while the better one is out of reach, it keeps closing in to the better one's range.
   const better = backup(arms);
@@ -503,7 +503,7 @@ function patrol(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): 
 function pickPatrolPoint(ctx: SimContext, s: Soldier, b: BotBrain): void {
   const points = patrolPoints(ctx.map);
   const n = points.length;
-  const first = Math.floor(nextRandom(ctx.state) * n);
+  const first = Math.floor(botRandom(ctx.state) * n);
   for (let k = 0; k < n; k++) {
     const i = (first + k) % n;
     const p = points[i]!;
@@ -553,4 +553,4 @@ function tidy(s: Soldier, rules: SimRules): number {
   return edge(s, BUTTON.Reload);
 }
 
-const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(nextRandom(ctx.state) * (hi - lo + 1));
+const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(botRandom(ctx.state) * (hi - lo + 1));

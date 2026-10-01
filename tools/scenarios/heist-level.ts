@@ -1,0 +1,131 @@
+/**
+ * Heist's level, the Depot (src/maps/depot), as `?mode=heist` opens it: its night, a guard at each post. Five stills:
+ *
+ *   yard:      the yard from the dark lane: the apron's, the gate's and the forecourt's pools round the thief standing
+ *              in the dark between them, the guards at the gate, the passage's mouth and the dock, the lit window
+ *   corridor:  the office from inside its lit corridor: the lobby and its guard behind the shut door, the doors along
+ *              it, the dark offices, the back door's old lamp outside
+ *   safe-room: the safe's room, its steel door picked and open, the safe cracked, the bag in its mouth
+ *   yard-dark: the same yard with the fuse box pulled: only the guards' flashlights and the moon
+ *   overview:  the whole depot at night, the guards taken out (their five flashlights and the map's lamps are more
+ *              than one frame's sixteen lights), no fog of war: every pool, the lot's way out
+ *
+ * HEIST_DRY=1: the run and its log, no stills. HEIST_STILLS=yard,overview: only those stills (the run is the same).
+ */
+import type { Page } from "playwright-core";
+import { DEPOT_SPOTS, DOORS } from "../../src/maps/depot";
+import { reopen, run, type Scenarios } from "./common";
+import { hold } from "./effects-kit";
+import { hud } from "./looks-kit";
+import { brightness, frameAt, js } from "./signature-kit";
+
+type Snap = (n: string) => Promise<void>;
+type View = [number, number, number];
+
+/** Button bit (sim/command.ts BUTTON): Use. */
+const USE = 8;
+/** Where the yard's stills look from: over the drive, wide enough for the three pools and the office's front. */
+const YARD: View = [33, 29.5, 26];
+const CORRIDOR: View = [46.5, 11.5, 14];
+const SAFE_ROOM: View = [56, 13.6, 7.5];
+/** The whole depot, wall to wall: the street's near half below it, the lot above. */
+const OVERVIEW: View = [32, 23.5, 42];
+/** Where the thief stands in the yard's stills: west of the drive, in the dark between the apron's pool and the gate's. */
+const IN_THE_LANE = { x: 28.5, y: 32.5 };
+
+/** The thief to (x, y), looking at `at`, standing; a moment for the world to settle round him. */
+async function stand(page: Page, x: number, y: number, at: { x: number; y: number }, seconds = 0.4): Promise<void> {
+  await run(page, `(() => { __scrim.teleport(${x}, ${y}); __scrim.setAim(${at.x}, ${at.y}); })()`);
+  await hold(page, seconds);
+}
+
+/** E held for `seconds` where the thief stands. */
+const use = (page: Page, seconds: number): Promise<number> => hold(page, seconds, { buttons: USE });
+
+/** What the lamps, the doors and the frame are doing (the run's log). */
+async function logState(page: Page, label: string): Promise<void> {
+  const s = await run(
+    page,
+    `(() => { const g = __scrim.game; const st = g.sim.state; g.render();
+      const me = g.sim.soldier(g.localId);
+      return JSON.stringify({ mode: st.mode.id, map: g.sim.map.data.def.id, hour: st.env && st.env.hour, moon: st.env && st.env.moonlight,
+        soldiers: st.soldiers.length, lampsDark: st.lamps.filter((l) => l !== 0).length + "/" + st.lamps.length,
+        doorsOpen: st.entities.filter((e) => e.kind === "door" && e.open).length, safeOpen: st.entities.some((e) => e.kind === "safe" && e.open),
+        lights: g.stats.lights, lit: me.lit, phase: st.mode.state.phase }); })()`,
+  );
+  console.log(`[heist-level] ${label}: ${s}`);
+}
+
+/** A still, and how bright it came out: the frame's mean luminance (0..255), and the darkest and brightest of a 4 × 3 grid of it. */
+async function still(page: Page, snap: Snap, label: string, at: View): Promise<void> {
+  const wanted = process.env.HEIST_STILLS?.split(",").map((n) => n.trim());
+  await frameAt(page, wanted && !wanted.includes(label) ? async () => {} : snap, label, at);
+  const cells: number[] = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) cells.push(await brightness(page, [i / 4, j / 3, (i + 1) / 4, (j + 1) / 3]));
+  const mean = cells.reduce((a, b) => a + b, 0) / cells.length;
+  console.log(`[heist-level] ${label}: luminance ${mean.toFixed(1)} (cells ${cells.map((c) => c.toFixed(0)).join(" ")})`);
+}
+
+/** One frame drawn and finished by the GPU: how long it took (ms). */
+const frameMs = (page: Page): Promise<number> =>
+  run(
+    page,
+    `(() => { const g = __scrim.game; const gl = g.renderer.gl; g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      return Math.round((performance.now() - t) * 10) / 10; })()`,
+  ) as Promise<number>;
+
+export const HEIST_LEVEL_SCENARIOS: Scenarios = {
+  async "heist-level"(page, shoot) {
+    const snap: Snap = process.env.HEIST_DRY ? async () => {} : shoot;
+    // The page as the mode opens it (its own map, night and guards), unless the run already asked for it.
+    if (new URL(page.url()).searchParams.get("mode") !== "heist") await reopen(page, "mode=heist");
+    await hud(page, false);
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true, fogOfWar: true }); g.applySettings(); __scrim.camera(null); })()`);
+    await hold(page, 0.5);
+    await logState(page, "as it opens");
+
+    // The yard, from the dark lane, looking up the drive at the office.
+    await stand(page, IN_THE_LANE.x, IN_THE_LANE.y, { x: 36, y: 20 }, 0.8);
+    await logState(page, "the yard");
+    await still(page, snap, "yard", YARD);
+
+    // The corridor: the thief half way along it, looking toward the safe room's end.
+    await stand(page, 47.5, 11, { x: 56, y: 11 }, 0.8);
+    await logState(page, "the corridor");
+    await still(page, snap, "corridor", CORRIDOR);
+
+    // The safe's room: its door picked (four seconds), the safe cracked (eight), a moment for its door to swing.
+    const door = DOORS.safeRoom;
+    await stand(page, door.tx + 0.5, door.ty - 0.8, { x: door.tx + 0.5, y: door.ty + 2 });
+    await use(page, 4.3);
+    await hold(page, 0.2);
+    await stand(page, DEPOT_SPOTS.atSafe.x, DEPOT_SPOTS.atSafe.y, DEPOT_SPOTS.safe);
+    await use(page, 8.3);
+    await hold(page, 1.4);
+    await logState(page, "the safe's room");
+    await still(page, snap, "safe-room", SAFE_ROOM);
+
+    // The fuse box pulled (two and a half seconds), then the same yard.
+    await stand(page, DEPOT_SPOTS.atFuseBox.x, DEPOT_SPOTS.atFuseBox.y, DEPOT_SPOTS.fuseBox);
+    await use(page, 2.8);
+    await stand(page, IN_THE_LANE.x, IN_THE_LANE.y, { x: 36, y: 20 }, 1.2);
+    await logState(page, "the yard, the power cut");
+    await still(page, snap, "yard-dark", YARD);
+
+    // The whole depot: the power back (a second at the box, then the lamps' stutter), the guards out, no fog of war.
+    await stand(page, DEPOT_SPOTS.atFuseBox.x, DEPOT_SPOTS.atFuseBox.y, DEPOT_SPOTS.fuseBox);
+    await hold(page, 0.2);
+    await use(page, 1.3);
+    await run(
+      page,
+      `(() => { const g = __scrim.game; for (const b of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(b.id);
+        Object.assign(g.settings, { fogOfWar: false }); g.applySettings(); })()`,
+    );
+    await stand(page, DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y, { x: 30, y: 44.5 }, 3);
+    await run(page, `__scrim.camera(${js({ x: OVERVIEW[0], y: OVERVIEW[1], viewHeight: OVERVIEW[2] })})`);
+    console.log(`[heist-level] the overview's frame: ${await frameMs(page)} ms`);
+    await logState(page, "the overview");
+    await still(page, snap, "overview", OVERVIEW);
+  },
+};

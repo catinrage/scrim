@@ -20,6 +20,12 @@
  * (`hold`): the context is suspended, so the loops — engines, a minigun's
  * spin, fires, beams, the ambience, the ringing — stop with every tail, and
  * all of it goes on from where it was when the game does.
+ *
+ * A director is one match's. Its engine may be the page's, which goes on to
+ * the next match (client/session): as the match ends (`dispose`) every loop
+ * is stopped and the match's whole mix is cut from the engine's output, so
+ * nothing of it — sounding, or scheduled to — is heard after; the engine
+ * itself is closed only when it was this director's own.
  */
 import type { ClientContext } from "../client/system";
 import { deafness } from "../sim/damage/status";
@@ -108,35 +114,37 @@ export interface AudioStats {
 }
 
 export class AudioDirector implements CueWorld {
-  readonly core = new AudioCore();
-  readonly ambience = new Ambience(this.core);
-  readonly ringing = new Ringing(this.core);
+  readonly core: AudioCore;
+  readonly ambience: Ambience;
+  readonly ringing: Ringing;
   /** Rain, drips, splashes and thunder (weather round). */
-  readonly weather = new WeatherSound(this.core);
+  readonly weather: WeatherSound;
   /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
-  readonly deployables = new DeployableLoops(this.core);
+  readonly deployables: DeployableLoops;
   /** A fire's roar and crackle, a flamethrower's pilot and roar (Phases 4–5: audio/fire-loops.ts). */
-  readonly fires = new FireLoops(this.core);
+  readonly fires: FireLoops;
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
-  readonly spins = new SpinLoops(this.core);
+  readonly spins: SpinLoops;
   /** The drones' rotors (audio/drone-loops.ts). */
-  readonly drones = new DroneLoops(this.core);
+  readonly drones: DroneLoops;
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
   /** Vehicles' engines, skids and horns (Phase 8: audio/vehicle-loops.ts). */
-  readonly vehicles = new VehicleLoops(this.core);
+  readonly vehicles: VehicleLoops;
   private readonly vehicleSounds: VehicleSound[] = [];
   private readonly vehicleSoundPool: VehicleSound[] = [];
   private readonly vehicleDefs = new Map<number, string>();
   private readonly playCue = (cue: Cue): void => void this.play(cue);
   /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
-  readonly engines = new EngineLoops(this.core);
+  readonly engines: EngineLoops;
   /** Beams on: their hum, crackle and sizzle (Phase 4's laser rifle: audio/beam-loops.ts). */
-  readonly beams = new BeamLoops(this.core);
+  readonly beams: BeamLoops;
   /** The hands heard at work on a lock (Heist: audio/work-sounds.ts). */
   readonly work = new WorkSounds();
   /** What the mode in play keeps sounding: its night's bed, its alarm's siren (Heist: audio/mode-loops.ts). */
-  readonly modeLoops = new ModeLoops(this.core);
+  readonly modeLoops: ModeLoops;
+  /** The engine is this director's own (made here, closed with it), not the page's. */
+  private readonly ownCore: boolean;
   /** Context time of the last frame (the loops' quiet timers). */
   private lastFrame = 0;
   /** Rockets tearing past the listener (Phase 5). */
@@ -179,6 +187,23 @@ export class AudioDirector implements CueWorld {
   private viewWidth = 26;
   private off: (() => void)[] = [];
 
+  /** `core`: the engine to play through — the page's, which outlives the match; absent: one of its own. */
+  constructor(core?: AudioCore) {
+    this.ownCore = core === undefined;
+    this.core = core ?? new AudioCore();
+    this.ambience = new Ambience(this.core);
+    this.ringing = new Ringing(this.core);
+    this.weather = new WeatherSound(this.core);
+    this.deployables = new DeployableLoops(this.core);
+    this.fires = new FireLoops(this.core);
+    this.spins = new SpinLoops(this.core);
+    this.drones = new DroneLoops(this.core);
+    this.vehicles = new VehicleLoops(this.core);
+    this.engines = new EngineLoops(this.core);
+    this.beams = new BeamLoops(this.core);
+    this.modeLoops = new ModeLoops(this.core);
+  }
+
   attach(game: ClientContext): void {
     this.detach();
     this.game = game;
@@ -212,18 +237,32 @@ export class AudioDirector implements CueWorld {
     this.core.hold(held);
   }
 
+  /**
+   * The match ends: it hears no more of the sim, every loop it kept is stopped, and its mix is cut from the engine's
+   * output — no voice, loop, tail or sound scheduled ahead (a far bang yet to arrive, thunder on its way) is heard
+   * again. The engine goes on for the next match, unless it was this director's own: then it is closed.
+   */
   dispose(): void {
     this.detach();
     this.spins.stopAll();
     this.engines.stopAll();
     this.beams.stopAll();
     this.drones.stopAll();
+    this.vehicles.stopAll();
     this.fires.stopAll();
     this.modeLoops.stopAll();
+    this.deployables.dispose();
+    this.statusSounds.clear();
+    this.work.clear();
+    this.flybys.reset();
     this.ambience.stop();
     this.ringing.stop();
     this.weather.stop();
-    this.core.close();
+    this.lastShot.clear();
+    this.muzzles.clear();
+    this.legs.clear();
+    this.core.cut();
+    if (this.ownCore) this.core.close();
   }
 
   // ------------------------------------------------------------------ CueWorld

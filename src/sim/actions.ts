@@ -35,8 +35,12 @@ export type JoinInit = Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number }
 export type SimAction =
   /** Change rules: the keys given, each checked and held to its range (sim/rules-check.ts). */
   | { readonly type: "setRules"; readonly rules: Partial<SimRules> }
-  /** The hour (0..24, wrapped) and, when given, the moon's light (0..1): sim/environment.ts. */
-  | { readonly type: "setTimeOfDay"; readonly hour: number; readonly moonlight?: number }
+  /**
+   * The hour (0..24, wrapped) and, when given, the moon's light (0..1): sim/environment.ts. With `ease` (> 0: the
+   * share of what is left that it covers a second) the hour is headed for, the short way round the clock, by the
+   * ticks to come — one action for a sky that turns; without, it is the hour at once.
+   */
+  | { readonly type: "setTimeOfDay"; readonly hour: number; readonly moonlight?: number; readonly ease?: number }
   /** The weather to head for: the mix eases toward it tick by tick (sim/environment.ts). */
   | { readonly type: "setWeatherTarget"; readonly target: WeatherMix }
   /** Debug: the weather is at its target now, and the ground as given. */
@@ -167,7 +171,8 @@ export function cleanAction(raw: SimAction): SimAction | null {
       return a.rules && typeof a.rules === "object" ? { type: a.type, rules: cleanRules(a.rules) } : null;
     case "setTimeOfDay": {
       if (!finite(a.hour) || (a.moonlight !== undefined && !finite(a.moonlight))) return null;
-      return { type: a.type, hour: a.hour, ...(a.moonlight !== undefined ? { moonlight: a.moonlight } : {}) };
+      if (a.ease !== undefined && !(finite(a.ease) && a.ease > 0)) return null;
+      return { type: a.type, hour: a.hour, ...(a.moonlight !== undefined ? { moonlight: a.moonlight } : {}), ...(a.ease !== undefined ? { ease: a.ease } : {}) };
     }
     case "setWeatherTarget": {
       const target = cleanMix(a.target);

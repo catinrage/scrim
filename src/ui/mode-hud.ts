@@ -8,6 +8,11 @@
  * score line by line). The sandbox has no model: both
  * stay hidden, and the overlay is as it was. Markup comes from pure
  * functions (tested); the DOM is written only when it changes.
+ *
+ * Under the banner, the way on from a match's end (`offer`, `showActions`):
+ * "Play again" and "Main menu", when the page's session offers them
+ * (ui/game-ui.ts: its `results` layer). They stand outside the banner's body,
+ * which is rewritten as its countdown runs.
  */
 import type { ModeBanner, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
@@ -58,6 +63,18 @@ function factsHtml(facts: NonNullable<ModeBanner["facts"]>): string {
   return `<dl class="mode-facts">${facts.map((f) => `<div class="mode-fact"><dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd></div>`).join("")}</dl>`;
 }
 
+/** Something to do at a match's end: its id (the button's `data-action`), what the button says, what it does. */
+export interface ModeAction {
+  readonly id: string;
+  readonly label: string;
+  act(): void;
+}
+
+/** The actions' markup: a row of the overlay's text buttons. */
+export function actionsHtml(actions: readonly Pick<ModeAction, "id" | "label">[]): string {
+  return actions.map((a) => `<button class="text-button mode-action" type="button" data-action="${escapeHtml(a.id)}">${escapeHtml(a.label)}</button>`).join("");
+}
+
 /** The banner's markup: eyebrow, the winner in its colour, its rating, how, its facts or the podium, the countdown or what to do now. */
 export function bannerHtml(b: ModeBanner): string {
   const podium = b.podium.length > 0 ? `<ol class="mode-podium">${b.podium.map(place).join("")}</ol>` : "";
@@ -71,14 +88,38 @@ export function bannerHtml(b: ModeBanner): string {
 export class ModeHudView {
   readonly bar: HTMLElement;
   readonly banner: HTMLElement;
+  /** The way on from the match's end, under the banner (empty unless `offer` was given some). */
+  readonly actions: HTMLElement;
+  private offered: readonly ModeAction[] = [];
   private readonly w = new Writer();
   private readonly root: HTMLElement;
 
   constructor(mount: HTMLElement) {
     this.root = mount;
     this.bar = fromHtml(`<section class="mode-bar" data-ui="mode-bar" aria-label="Match" hidden></section>`);
-    this.banner = fromHtml(`<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div></section>`);
+    this.banner = fromHtml(
+      `<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div><nav class="mode-actions" data-ui="mode-actions" aria-label="What next" hidden></nav></section>`,
+    );
+    this.actions = part(this.banner, "mode-actions");
+    this.actions.addEventListener("click", (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
+      this.offered.find((a) => a.id === id)?.act();
+    });
     mount.append(this.bar, this.banner);
+  }
+
+  /** What the player may do at a match's end (in order); shown by `showActions`. */
+  offer(actions: readonly ModeAction[]): void {
+    this.offered = actions;
+    this.actions.innerHTML = actionsHtml(actions);
+  }
+
+  /** Show the way on under the banner, or take it away; shown, its first button takes the focus. */
+  showActions(on: boolean): void {
+    const shown = on && this.offered.length > 0;
+    if (this.actions.hidden === !shown) return;
+    this.actions.hidden = !shown;
+    if (shown) this.actions.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   }
 
   /** Show the mode's HUD now (null: none — the sandbox). */

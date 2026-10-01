@@ -15,7 +15,7 @@
  */
 import * as smath from "../core/smath";
 import { CATEGORIES, ITEMS } from "./content";
-import type { SimContext } from "./context";
+import { isPrediction, type SimContext } from "./context";
 import { PICKUP, RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
 import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, type ItemInstance } from "./items/inventory";
 import { tilesClear } from "./los";
@@ -64,6 +64,8 @@ export function dropHeld(ctx: SimContext, s: Soldier): void {
  * (`pickUp`), work a door, a switch, a safe.
  */
 export function tryPickup(ctx: SimContext, s: Soldier): void {
+  // A prediction's E does nothing (sim/predict.ts): cuffs on someone, a gun off a rack, a door — the server's to say.
+  if (isPrediction(ctx)) return;
   if (restrainOnUse(ctx, s)) return;
   interact(ctx, s);
 }
@@ -100,6 +102,7 @@ const nearIds: number[] = [];
  * nothing or a blade, and are not busy. With the category full, E swaps them (the HUD: "Replace …", `letGoFor`).
  */
 export function autoPickup(ctx: SimContext, s: Soldier): void {
+  if (isPrediction(ctx)) return;
   let best: PickupEntity | null = null;
   let bestD = AUTO_PICKUP_RADIUS;
   for (const id of ctx.world.near(s.x, s.y, AUTO_PICKUP_RADIUS, LAYER.Interact, nearIds)) {

@@ -85,9 +85,10 @@ export type SwingSoundId = "knife" | "machete" | "bash" | "arc";
 export type ChargeSoundId = "hammer";
 /**
  * What a launch sounds like (its `launch` event): a portal bolt leaving the gun's emitter (audio/synth-portal.ts); a
- * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts).
+ * rocket's whoosh-bang and roar, a grenade launcher's thunk and puff (audio/synth-launchers.ts); a bolt of the jump
+ * its item makes (`bolt`: its `warp` sound's own launch, audio/synth-warp.ts).
  */
-export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser";
+export type LaunchSoundId = "portal" | "rocket" | "thump" | "mortar" | "taser" | "bolt";
 /** How a launcher's reload sounds (audio/synth-launchers.ts): a rocket slid into the tube, 40 mm rounds into a cylinder. */
 export type LoadSoundId = "rocket" | "cylinder";
 /**
@@ -627,6 +628,33 @@ export interface ItemLook {
   // appended (jumps: the sim's `warp` by this item — client/systems/arcana/warp-fx.ts)
   /** What a jump it makes looks like, where the soldier left and where it came out. */
   readonly warp?: WarpLook;
+  /** What it fires is a bolt of light (an `energy` fire style: client/systems/arcana/bolt-fx.ts draws it in flight and as it leaves). */
+  readonly bolt?: BoltLook;
+}
+
+/**
+ * A bolt of light in flight (client/systems/arcana/bolt-fx.ts, for an item of the `energy` fire style that names
+ * one): a white-hot heart, two strands of light wound round it as it flies — each leaving its motes behind, so the
+ * twist reads —, the light it carries; and as it leaves the hand, a burst of both strands' sparks and a small kick.
+ */
+export interface BoltLook {
+  /** Its heart (HDR) and how big it is drawn (m). */
+  readonly core: RGB;
+  readonly size: number;
+  /** The two strands (HDR), how far from its line they wind (m) and how many turns they make a metre. */
+  readonly strands: readonly [RGB, RGB];
+  readonly twist: number;
+  readonly turns: number;
+  /** How long a mote of a strand lingers behind it (s), and how far apart they are laid (m). */
+  readonly trail: number;
+  readonly every: number;
+  /** The light it carries (HDR) and its reach (m). */
+  readonly light: RGB;
+  readonly reach: number;
+  /** As it leaves: sparks out of the muzzle; the camera's kick back (m) and shake, for the local player. */
+  readonly sparks: number;
+  readonly kick: number;
+  readonly shake: number;
 }
 
 /**
@@ -657,6 +685,8 @@ export interface WarpLook {
   readonly warp: number;
   /** A jump that could not happen (`warpFail`): the colour of its fizzle (HDR). */
   readonly fail: RGB;
+  /** A second colour, for a jump that takes two (a swap): one comes out in `color`, the other in this (HDR). */
+  readonly other?: RGB;
 }
 
 /**

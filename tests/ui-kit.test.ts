@@ -71,14 +71,16 @@ describe("navigation", () => {
 
 /** An engine that records what it is asked to play. */
 function fakeCore(ready = true) {
-  const calls: { kind: string; t: number; gain: number }[] = [];
+  const calls: { kind: string; t: number; gain: number; out: unknown }[] = [];
   const core = {
     ready,
     start: 12.5,
+    // The match's own buses, and the engine's bus for the UI: a menu's sounds go to the last (it outlives a match).
     post: { bus: "post" },
-    tone: (_out: unknown, t: number, o: { gain: number }) => calls.push({ kind: "tone", t, gain: o.gain }),
-    click: (_out: unknown, t: number, _freq: number, gain: number) => calls.push({ kind: "click", t, gain }),
-    burst: (_out: unknown, t: number, o: { gain: number }) => calls.push({ kind: "burst", t, gain: o.gain }),
+    ui: { bus: "ui" },
+    tone: (out: unknown, t: number, o: { gain: number }) => calls.push({ kind: "tone", t, gain: o.gain, out }),
+    click: (out: unknown, t: number, _freq: number, gain: number) => calls.push({ kind: "click", t, gain, out }),
+    burst: (out: unknown, t: number, o: { gain: number }) => calls.push({ kind: "burst", t, gain: o.gain, out }),
   };
   return { core: core as unknown as AudioCore, calls };
 }
@@ -101,6 +103,7 @@ describe("the kit's sounds", () => {
         // Quiet: well under a hit marker's 0.16.
         expect(c.gain).toBeGreaterThan(0);
         expect(c.gain).toBeLessThanOrEqual(0.12);
+        expect(c.out).toEqual({ bus: "ui" });
       }
     }
   });
