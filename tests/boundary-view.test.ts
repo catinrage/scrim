@@ -193,8 +193,8 @@ describe("the client's sim is read-only", () => {
 
 // ------------------------------------------------------------------ 2. and 3. the lint
 
-/** The client-side modules that drive the sim: they hold the mutable `Sim` (the game, its driver, the debug API). */
-const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/debug.ts"]);
+/** The client-side modules that drive the sim: they hold the mutable `Sim` (the game, its drivers — the local one, a replay's — and the debug API). */
+const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replay-driver.ts", "src/client/debug.ts"]);
 
 /** The source with its comments blanked (a name in a comment is not a use). */
 const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");

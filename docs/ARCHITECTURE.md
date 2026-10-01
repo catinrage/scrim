@@ -217,6 +217,12 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   is refilled in place and what is derived is built again (the map's tiles, the world's indices). A client's replica
   is a never-stepped sim that loads the server's. `tests/sim-snapshot.test.ts` saves and loads every golden script at
   several ticks. A snapshot is only as old as its build (the state's fields grow); what lasts is a replay (inputs).
+- **Replays** (`sim/replay.ts`, D23): a match as its inputs — the engine's fingerprint and the content hash, the recipe
+  and seed, the commands (one entry where a soldier's changes) and the actions by step, the state's hash every second.
+  `ReplayRecorder` is told each step by whoever steps the sim (`LocalDriver.recorder`; `?record=1`,
+  `__scrim.game.replay()`); `playReplay` runs one headless and checks its hashes (`bun tools/replay.ts record|check`);
+  `?replay=<file>` plays one in the page through `client/replay-driver.ts`, with everything a live match shows. The
+  same hashes in Bun and V8 (`tests/sim-replay.test.ts`).
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
   `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
   emits nothing), `give` (an item into a living soldier's inventory, raised as a pickup is: the give-weapon picker;

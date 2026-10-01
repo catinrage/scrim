@@ -3,7 +3,7 @@
  * and start the loop (unless the page was opened with ?manual).
  *
  * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); `?menu=1`: the main menu
- * (ui/shell).
+ * (ui/shell); `?replay=<file>`: a recorded match played back (client/replay-driver.ts).
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
@@ -11,6 +11,7 @@ import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { Game } from "./client/game";
 import { registerPerfDebug } from "./client/perf-debug";
+import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import { ContextLostError } from "./render/gl-errors";
@@ -122,7 +123,9 @@ async function boot(): Promise<void> {
   registerTestDefs(params);
   // `?menu=1`: the main menu over a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
   const menu = prepareShell(params);
-  const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual }));
+  // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
+  const replay = menu ? null : await replayFromQuery(params);
+  const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : replay ? replayOptions(replay) : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual }));
   const shell = menu?.open(game) ?? null;
   let loaded = false;
   // (In the HUD's layer, which the game's UI has just built.)

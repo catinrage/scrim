@@ -9,7 +9,7 @@
 import type { AudioCore } from "../audio/engine";
 import type { InputSource } from "../core/input";
 import type { MapDef } from "../sim/map-types";
-import type { BotRoster } from "../sim/recipe";
+import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
 import type { SandboxSettings } from "./settings";
@@ -66,4 +66,14 @@ export interface GameOptions {
   host?: MatchHost;
   /** The page's audio engine, which outlives the match (`ClientContext.audio`); absent: the match's own. */
   audio?: AudioCore;
+  // appended (replays, client/replay-driver.ts; sim/replay.ts)
+  /**
+   * The match to make, whole (a replay's recorded recipe): its mode's rules, roster, options and seed, on `map` — over
+   * everything the settings and the options above would make of it.
+   */
+  match?: Omit<MatchRecipe, "map">;
+  /** With no player in the match: the soldier (by its place in the roster) the camera and the HUD follow, as if it were the player's. */
+  spectate?: number;
+  /** Record the match as it is played (`Game.replay()` gives the replay so far): a local game's, stepped in the page. */
+  record?: boolean;
 }
