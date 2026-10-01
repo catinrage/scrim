@@ -29,8 +29,11 @@ export const THERMAL = {
   burning: { body: 0.6, ground: 0.7 },
   /** A gun's barrel: heat a shot and cooling a second (0..1), how hot at the top, its length back from the muzzle and radius (m). */
   barrel: { perShot: 0.07, cool: 0.12, heat: 0.75, length: 0.45, r: 0.08, least: 0.03 },
-  /** A beam or a stream: its line's heat and radius (m), its strike's, how long either shows (s). */
-  beam: { heat: 0.7, r: 0.06, strike: 1.6, strikeR: 0.35, fade: 0.2 },
+  /**
+   * A beam or a stream: its line's heat and radius (m), its strike's, how long either shows (s); an enemy's is judged
+   * for the fog of war in pieces this long (m), as a beam is drawn.
+   */
+  beam: { heat: 0.7, r: 0.06, strike: 1.6, strikeR: 0.35, fade: 0.2, piece: 2 },
   /** A hot area (AreaDef.heat): its core's heat (× its strength), out to its extent × its heat (m); seen this high (m). */
   area: { heat: 1.35, z: 0.3 },
   /** Gas (an area drawn as gas): a faint cool haze over its extent (× its strength), seen this high (m). */

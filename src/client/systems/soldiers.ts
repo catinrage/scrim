@@ -22,9 +22,11 @@
  * through walls) is not drawn — nor its shadow or its body — never the
  * local player or a friend (a teammate, an ally: sim/teams/teams.ts). A
  * fallen body is judged where it lies (its pelvis, chest or head:
- * rig/fallen.ts lyingPoint), not where it stood. A flashlight's light is kept
- * (like explosion light, it spills). Each body is drawn in its team look's
- * palette row and ring (client/looks/team-looks.ts).
+ * rig/fallen.ts lyingPoint), not where it stood. A body fades in and out of
+ * the fog, but is judged at once the first time it is shown and as it
+ * respawns: an enemy added or respawned out of sight starts hidden. A
+ * flashlight's light is kept (like explosion light, it spills). Each body is
+ * drawn in its team look's palette row and ring (client/looks/team-looks.ts).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
  * registers __scrim.ext.soldier.
  */
@@ -96,7 +98,10 @@ interface Corpse {
 interface Body {
   rig: SoldierRig;
   buf: BodyBuffers;
+  /** How much of it shows through the fog of war (0 hidden .. 1 seen), eased. */
   seen: number;
+  /** Judged for the fog of war since it was made or last respawned: until then `seen` is taken at once, with no fade. */
+  judged: boolean;
   /** A fallen body's shove by blasts (feedback round), and the pose drawn (the rig's, moved by it). */
   motion: CorpseMotion;
   shown: RigPose;
@@ -189,7 +194,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 1, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null };
+      b = { rig, buf: bodyBuffers(), seen: 0, judged: false, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null };
       bodies.set(s.id, b);
     }
     return b;
@@ -217,6 +222,8 @@ export function soldierSystem(): ClientSystem {
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       resetMotion(b.motion);
       b.blown = null;
+      // Somewhere else now: seen or not is judged afresh there (how it showed where it fell does not follow it).
+      b.judged = false;
     });
     // Through a portal (the portal gun): the body is carried out of the other end, stride and all.
     on("transit", (e) => {
@@ -359,6 +366,16 @@ export function soldierSystem(): ClientSystem {
   }
   let canSee: (x: number, y: number) => boolean = () => true;
 
+  /**
+   * How much of soldier `s` shows now: easing in and out of the fog of war — but taken at once the first time it is
+   * judged and as it respawns, so a body the local eye cannot see is never drawn fading out where it appeared.
+   */
+  function judge(ctx: ClientContext, s: Soldier, b: Body, dt: number): void {
+    const to = visible(ctx, s, b) ? 1 : 0;
+    b.seen = b.judged ? damp(b.seen, to, SEEN_RATE, dt) : to;
+    b.judged = true;
+  }
+
   function update(ctx: ClientContext, frame: FrameInfo): void {
     now = frame.time;
     // The shown punches move on to now; then the blows whose tracers land join them at their age.
@@ -430,7 +447,7 @@ export function soldierSystem(): ClientSystem {
     // Seen or not, judged on the pose as drawn (a fallen body where it lies now).
     for (const s of ctx.sim.state.soldiers) {
       const b = bodies.get(s.id);
-      if (b) b.seen = damp(b.seen, visible(ctx, s, b) ? 1 : 0, SEEN_RATE, frame.realDt);
+      if (b) judge(ctx, s, b, frame.realDt);
     }
     for (const c of corpses) c.shown = carry(c.pose, c.motion, map, frame.dt);
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
@@ -472,6 +489,8 @@ export function soldierSystem(): ClientSystem {
       // Inside a hull (a vehicle's driver or passenger): not seen.
       if (s.hidden && s.alive) continue;
       const b = bodyOf(s);
+      // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
+      if (!b.judged) judge(ctx, s, b, 0);
       if (s.alive && s.flashlight) {
         addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;

@@ -18,7 +18,6 @@
  */
 import { VEHICLES } from "../../sim/content";
 import type { CameraView, ShockView } from "../../render/frame";
-import { friendly } from "../../sim/teams/teams";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import type { VehicleDef, VehicleEntity } from "../../sim/vehicles/types";
 import { forwardSpeed } from "../../sim/vehicles/drive";
@@ -30,6 +29,7 @@ import type { LampLook } from "../looks/vehicles/looks";
 import { mountAt, mountFrame, mountLookOf, onGun } from "../mounts";
 import { drawShadow, RING, NO_PAINT } from "../rig/draw";
 import type { ClientContext } from "../system";
+import { hullSeenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
 
 /** Draw orders: its shadow under the soldiers' (4), the wheels and the body among the bodies, the gun over them. */
@@ -171,19 +171,7 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       }
     },
     visible(ctx, e, pose) {
-      const vis = ctx.visibility;
-      if (!vis.enabled || e.team < 0) return true;
-      const me = ctx.sim.soldier(ctx.localId);
-      if (!me || friendly(ctx.sim.state, me, { id: e.owner, team: e.team })) return true;
-      const def = VEHICLES.get(e.def);
-      const c = Math.cos(pose.angle);
-      const n = Math.sin(pose.angle);
-      const hl = def.hull.length / 2;
-      const hw = def.hull.width / 2;
-      const z = def.hull.height * 0.6;
-      if (vis.canSee(pose.x, pose.y, z)) return true;
-      for (const [u, v] of CORNERS) if (vis.canSee(pose.x + c * u * hl - n * v * hw, pose.y + n * u * hl + c * v * hw, z)) return true;
-      return false;
+      return hullSeenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.angle, VEHICLES.get(e.def).hull);
     },
     draw(ctx, f, e, pose, out, cam) {
       const look = VEHICLE_LOOKS.find(e.def);
@@ -236,13 +224,6 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
     },
   };
 }
-
-const CORNERS: readonly (readonly [number, number])[] = [
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
 
 /** A critically damped-ish spring of the body's `key` ("pitch" or "roll") toward `target` (rad). */
 function spring(s: Show, key: "pitch" | "roll", target: number, dt: number): void {
