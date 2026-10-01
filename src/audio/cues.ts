@@ -768,6 +768,9 @@ const HANDLERS: Handlers = {
     const at = doorSide(e.x, e.y, w.soldierAt(e.soldierId));
     out.push(cue("door", at.x, at.y, { z: 1, variant: e.what, surface: look.sound === "steel" ? "metal" : "wood", amount: e.loud ? 1 : 0, gain: e.loud ? 1.6 : 1, local: e.soldierId === w.localId }));
   },
+  // appended (Heist: the guards' brain, sim/guards/alert.ts) — a guard's alert changed: the HUD marks it ("?", "!");
+  // its sound — a guard's grunt, the sting — comes with the heist's sound track.
+  alert: silent,
 };
 
 /**
