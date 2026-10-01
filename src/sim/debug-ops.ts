@@ -28,6 +28,8 @@ import { launchProjectile, type Launch } from "./projectiles/launch";
 import type { Soldier } from "./state";
 import type { JsonValue } from "./teams/modes";
 import { VEHICLE } from "./vehicles/vehicle";
+import { fillMouth, SAFE } from "./heist/safe";
+import type { SafeEntity } from "./heist/types";
 
 /** An item instance's fields a kit shortcut may set. */
 export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
@@ -154,6 +156,18 @@ export const DEBUG_OPS = {
     const e = ctx.world.get(id);
     if (e?.kind !== VEHICLE.id) return 0;
     return applyDamage(ctx, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
+  },
+
+  // ------------------------------------------------------------------ the heist (the shot harness's stills)
+  /**
+   * Another bag of what safe `id` holds laid in its open mouth, soldier `owner`'s side's to take (a still of the open
+   * safe with its bag, beside a thief who already carries one). Its id (-1: no such safe, it is shut, or it holds nothing).
+   */
+  "heist.bag"(ctx: SimContext, id: number, owner: number): number {
+    const e = ctx.world.get(id);
+    const by = soldierOf(ctx, owner);
+    if (e?.kind !== SAFE.id || !(e as SafeEntity).open || !by) return -1;
+    return fillMouth(ctx, e as SafeEntity, by.id, by.team)?.id ?? -1;
   },
 } satisfies Record<string, (ctx: SimContext, ...args: never[]) => JsonValue | undefined>;
 

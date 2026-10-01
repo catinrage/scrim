@@ -284,12 +284,15 @@ describe("the heist's things are drawn", () => {
     const inMouth = drawsOf(drawn, "loot-bag");
     expect(inMouth.map((d) => [d.params[0], d.params[1], d.params[2]])).toEqual([[Math.fround(bag.x), Math.fround(bag.y), Math.fround(bag.z)]]);
     expect(inMouth[0]!.order).toBeLessThan(drawsOf(drawn, "safe")[0]!.order);
-    // Taken up: it rides behind the chest, drawn after the body.
+    // Taken up: it swings up off the safe's floor (a little on its way after six frames), then rides behind the
+    // chest, drawn after the body.
     game.forced = { buttons: BUTTON.Use };
     game.advance(1 / 60, false);
     game.forced = null;
     for (let i = 0; i < 6; i++) game.advance(1 / 60, false);
     expect(bag.carrier).toBe(me.id);
+    expect(drawsOf(frame(), "loot-bag")[0]!.params[2]).toBeLessThan(0.6);
+    for (let i = 0; i < 40; i++) game.advance(1 / 60, false);
     drawn = frame();
     const [onBack] = drawsOf(drawn, "loot-bag");
     expect(onBack!.params[2]).toBeGreaterThan(0.9);
@@ -302,8 +305,11 @@ describe("the heist's things are drawn", () => {
     game.puppets.set(guard.id, { buttons: BUTTON.Use });
     for (let i = 0; i < 60 * 2.3; i++) game.advance(1 / 60, false);
     expect(sim.world.all(CUFFS).length).toBe(1);
+    // (The bag takes a moment to fall from his back to the floor.)
+    for (let i = 0; i < 40; i++) game.advance(1 / 60, false);
     drawn = frame();
-    expect(drawsOf(drawn, "cuffs").length).toBe(1);
+    // One pair on his wrists, behind his back (the guards wear theirs at the belt: client/systems/worn-kit.ts).
+    expect(drawsOf(drawn, "cuffs").filter((d) => Math.hypot(d.params[0]! - me.x, d.params[1]! - me.y) < 0.6).length).toBe(1);
     expect(drawsOf(drawn, "loot-bag")[0]!.params[2]).toBe(0);
     // Some twelve seconds of the whole game: the suite's own time limit, also when run alone on a busy machine.
   }, 20_000);

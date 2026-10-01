@@ -71,6 +71,8 @@ import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
 import { stillOf } from "./status-ice";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
+import { bodyState, restraints, stepBodyState, type BodyState } from "./body-state";
+import { wornLight } from "../worn";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -122,6 +124,9 @@ interface Body {
   // appended (the freeze grenade)
   /** Frozen solid (an ice look's `still`): the frame time its rig's clock stopped at (null: running). */
   stillAt: number | null;
+  // appended (Heist: the thief and the guard as characters)
+  /** Its bearing, the work its hands are at, its load and its bonds (systems/body-state.ts). */
+  state: BodyState;
 }
 
 export interface SoldierStats {
@@ -192,12 +197,14 @@ export function soldierSystem(): ClientSystem {
   const aimAt = { x: 0, y: 0 };
   /** A seated soldier's hands on its mount's grips (reused). */
   const mountHands = seatedHands();
+  /** Whom cuffs are going on this frame, and how far they have got (systems/body-state.ts `restraints`). */
+  const bound = new Map<number, number>();
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 0, judged: false, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null };
+      b = { rig, buf: bodyBuffers(), seen: 0, judged: false, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState() };
       bodies.set(s.id, b);
     }
     return b;
@@ -391,8 +398,11 @@ export function soldierSystem(): ClientSystem {
     punches.step(frame.dt);
     tracers.advance(frame.dt, frame.time);
     barrels.update(ctx.sim.state.soldiers, frame.dt);
+    restraints(ctx.sim, bound);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
+      // How it carries itself, what its hands work at, its load and its bonds (systems/body-state.ts).
+      const st = stepBodyState(ctx.sim, s, b.state, bound.get(s.id) ?? 0);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
       if (s.alive) {
@@ -445,6 +455,13 @@ export function soldierSystem(): ClientSystem {
         shield: stepMeleeRig(b.melee, s).shield,
         shake: b.melee.shake,
         shieldTurn: b.melee.turn,
+        bearing: st.bearing,
+        alert: st.alert,
+        lit: st.lit,
+        work: st.work,
+        cue: st.cue,
+        burden: st.burden,
+        bound: st.bound,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);
@@ -503,7 +520,10 @@ export function soldierSystem(): ClientSystem {
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+        // From the light its team look wears — a torch in the off hand, a head torch (client/worn.ts) —, else from
+        // the weapon's own, a little behind its muzzle.
+        if (wornLight(teamLook(teams, s.team), s, b.rig.pose, b.buf.muzzle)) addFlashlight(out, b.buf.muzzle, b.buf.light, ctx.sim.map, s.x, s.y, 0);
+        else addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {
@@ -516,7 +536,8 @@ export function soldierSystem(): ClientSystem {
       look.local = local;
       look.seed = b.rig.seed;
       look.alpha = b.seen;
-      look.rim = local ? RIM_LOCAL : RIM;
+      // (A side dressed in black takes a stronger rim: its team look's.)
+      look.rim = (local ? RIM_LOCAL : RIM) * (teamLook(teams, s.team)?.rim ?? 1);
       look.flashlight = s.alive && s.flashlight;
       look.lie = b.rig.dead ? b.lie : null;
       look.held = wieldedRow(s.id);
