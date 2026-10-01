@@ -111,6 +111,29 @@ export interface InteractDef<E extends Entity = Entity> {
   readonly prompt: string;
   can(ctx: SimContext, s: Soldier, e: E): boolean;
   use(ctx: SimContext, s: Soldier, e: E): void;
+  // appended (Heist's world pieces: doors and switches, sim/world/interact.ts)
+  /**
+   * Where the hand reaches for it: the floor line from the soldier to there must be clear. Absent: its centre. A door's
+   * centre lies in its own (solid) tile, so it gives the near edge of that tile instead.
+   */
+  at?(s: Soldier, e: E, out: { x: number; y: number }): void;
+  /**
+   * What E must be held for, now, by `s` (a held E: sim/world/interact.ts): a channel of `time` s — a lock picked, a
+   * fuse pulled — after which `done` happens. Null (or absent): E acts at once (`use`).
+   */
+  channel?(ctx: SimContext, s: Soldier, e: E): HoldDef | null;
+  /** A held E ran its time on it: what that does. */
+  done?(ctx: SimContext, s: Soldier, e: E): void;
+}
+
+/** A held E (sim/world/interact.ts `startHold`): what the soldier's hands are kept busy with, and for how long. */
+export interface HoldDef {
+  /** What it is, as `Soldier.busy.what` and the `busy` event name it ("pick-lock", "cut-power" …): the dial's label is by it. */
+  readonly what: string;
+  /** s it takes, E held all along. */
+  readonly time: number;
+  /** The carried item it needs (its uid: a lockpick — lost, the channel stops), or none: bare hands (NO_ITEM, -1). */
+  readonly tool: number;
 }
 
 /** A kind of entity: its phase, its layers and reach, and what its entities do. Code, not data (sim/world/kinds.ts). */

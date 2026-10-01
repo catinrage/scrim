@@ -96,6 +96,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   pingRefused: { soldierId: ME, kind: "spot", x: 6, y: 5 },
   burst: { grenadeId: 40, ownerId: ME, x: 12, y: 5, z: 0.06, radius: 2, status: "frozen", hold: 2, took: 1, item: "freeze-grenade", def: "freeze-grenade" },
   noise: { x: 12, y: 5, z: 0.06, reach: 12, by: BOT, source: "noise-maker", sourceId: 41 },
+  lamp: { soldierId: BOT, entityId: 70, def: "light-switch", on: false, circuit: "yard", count: 2, x: 15, y: 4, z: 1.25 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -190,6 +191,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   pingRefused: ["ping"],
   burst: ["frost"],
   noise: [],
+  lamp: [],
 };
 
 describe("sim events → sound cues", () => {

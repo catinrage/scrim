@@ -714,6 +714,8 @@ const HANDLERS: Handlers = {
   },
   // appended (Heist's world pieces: sim/noise.ts) — a noise's sound is its maker's: nothing by itself yet.
   noise: silent,
+  // appended (Heist's world pieces: sim/lamps/) — a switch's click: nothing yet.
+  lamp: silent,
 };
 
 /**
