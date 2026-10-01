@@ -1,9 +1,14 @@
 /**
- * The client game: owns the sim, the fixed-step loop, input → commands, the
- * camera, the client systems and the renderer. One rendered frame:
+ * The client game: input → commands, the camera, the client systems and the
+ * renderer, over the sim its driver advances (client/driver.ts: today the
+ * sim is local and stepped in the page). One rendered frame:
  *
- *   input → latch presses → N fixed ticks (capture for interpolation, command,
- *   sim.step) → systems update → particles → camera → FrameBuilder → render
+ *   input → latch presses → the settings' requests → N fixed ticks (capture
+ *   for interpolation, command, step) → systems update → particles → camera →
+ *   FrameBuilder → render
+ *
+ * The game changes the sim by action only (`dispatch`), and its systems read
+ * it through a read-only view (client/system.ts).
  */
 import type { InputSource } from "../core/input";
 import { DEFAULT_MAP_ID, mapById } from "../maps";
@@ -17,7 +22,7 @@ import { heldDef } from "../sim/items/inventory";
 import { parseMap } from "../sim/map-parser";
 import type { MapDef } from "../sim/map-types";
 import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
-import type { Sim } from "../sim/sim";
+import type { CommandSet, Sim } from "../sim/sim";
 import { DEFAULT_MODE, modeById, type ModeOptions } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
 import { teamStates } from "../sim/teams/teams";
@@ -32,7 +37,7 @@ import { SubViews } from "./sub-views";
 import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
 import { Interpolator, type Pose } from "./interpolate";
-import { FixedStep } from "./loop";
+import { LocalDriver, type SimDriver } from "./driver";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
 import { applyQuality } from "./quality";
@@ -91,6 +96,9 @@ export interface GameOptions {
    * Absent: read from the page's storage (none for a backdrop, the shot harness or a test).
    */
   prefs?: Partial<SandboxSettings>;
+  // appended (the sim boundary: the driver seam, client/driver.ts)
+  /** What advances the game's sim; default: a LocalDriver (the sim stepped in the page). Where a loopback or a remote driver plugs in. */
+  driver?: (sim: Sim) => SimDriver;
 }
 
 /** Times a synchronous step (client/boot/timeline.ts BootTimeline.run). */
@@ -116,7 +124,8 @@ export { FLASHLIGHT_DARKNESS, flashlightsAt };
 export class Game implements ClientContext {
   readonly sim: Sim;
   readonly camera = new Camera();
-  readonly loop = new FixedStep();
+  /** What advances the sim, takes its actions and shows it (client/driver.ts): local today. */
+  readonly driver: SimDriver;
   readonly interp = new Interpolator();
   readonly controls = new CommandSampler();
   readonly glow = new Particles();
@@ -216,6 +225,7 @@ export class Game implements ClientContext {
       }),
     );
     this.sim = match.sim;
+    this.driver = opts.driver ? opts.driver(match.sim) : new LocalDriver(match.sim);
     const me = this.sim.soldier(match.players[0] ?? -1) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
     this.localId = me?.id ?? -1;
@@ -277,6 +287,11 @@ export class Game implements ClientContext {
     return this.renderer.ready;
   }
 
+  /** The driver's clock under its old name (`game.loop.timeScale`, `.alpha`: the scenarios and the console read it). */
+  get loop(): Pick<SimDriver, "timeScale" | "alpha"> {
+    return this.driver;
+  }
+
   aspect(): number {
     return this.renderer.width / Math.max(1, this.renderer.height);
   }
@@ -286,7 +301,7 @@ export class Game implements ClientContext {
     const s = this.settings;
     this.requests.apply();
     this.weather.request(s);
-    this.loop.timeScale = this.pausedFlag ? 0 : s.slowMotion;
+    this.driver.timeScale = this.pausedFlag ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
@@ -305,7 +320,7 @@ export class Game implements ClientContext {
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
   dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined {
-    return this.sim.dispatch(action);
+    return this.driver.dispatch(action);
   }
 
   /** Debug: pin camera fields, or null to see the following camera again. */
@@ -326,7 +341,7 @@ export class Game implements ClientContext {
     this.localId = this.sim.state.soldiers[index]?.id ?? -1;
     this.homeId = this.sim.state.soldiers[home]?.id ?? this.localId;
     this.interp.reset();
-    this.loop.reset();
+    this.driver.resync();
     this.glow.clear();
     this.lit.clear();
     this.builder.clearDecals();
@@ -409,7 +424,7 @@ export class Game implements ClientContext {
     this.haltedFlag = true;
     this.running = false;
     this.controls.enabled = false;
-    this.loop.timeScale = 0;
+    this.driver.timeScale = 0;
     const errors: string[] = [];
     for (const s of this.systems) {
       try {
@@ -472,9 +487,8 @@ export class Game implements ClientContext {
     this.controls.latch(input);
     // What the settings ask of the match (a change is an action, once); the weather shown is the sim's, eased by its ticks.
     this.requests.follow();
-    this.weather.update(this.settings, realSeconds * this.loop.timeScale);
-    const ticks = this.loop.advance(realSeconds);
-    for (let i = 0; i < ticks; i++) this.tick();
+    this.weather.update(this.settings, realSeconds * this.driver.timeScale);
+    const ticks = this.driver.advance(realSeconds, this.tick);
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;
@@ -528,7 +542,8 @@ export class Game implements ClientContext {
     return this.aimPoint;
   }
 
-  private tick(): void {
+  /** The commands of the tick the driver is about to make (asked once per tick: client/driver.ts). */
+  private tick = (): CommandSet => {
     this.onTick?.(this.sim.state.tick + 1);
     this.interp.capture(this.sim.state);
     this.commands.clear();
@@ -560,13 +575,13 @@ export class Game implements ClientContext {
     // A human soldier nobody is at the controls of idles, and is told so: the sim would hold its last command for a
     // while (sim/sim.ts `CommandSet`), which is for commands lost on the way, not for bodies nobody drives.
     for (const s of this.sim.state.soldiers) if (!s.isBot && !this.commands.has(s.id)) this.commands.set(s.id, idleCommand(s.aim));
-    this.sim.step(this.commands);
-  }
+    return this.commands;
+  };
 
   private frameInfo(realSeconds: number, ticks: number): FrameInfo {
-    const alpha = this.loop.alpha;
+    const alpha = this.driver.alpha;
     return {
-      dt: realSeconds * this.loop.timeScale,
+      dt: realSeconds * this.driver.timeScale,
       realDt: realSeconds,
       time: Math.max(0, this.sim.state.time - (1 - alpha) * TICK_DT),
       alpha,
@@ -581,7 +596,7 @@ export class Game implements ClientContext {
     const me = this.sim.soldier(this.localId);
     if (!me) return { x: this.camera.x, y: this.camera.y, z: 0, angle: 0 };
     // z: how far down it is (client/interpolate.ts), for the eye's height.
-    return this.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, this.loop.alpha, this.pose);
+    return this.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, this.driver.alpha, this.pose);
   }
 
   /**
@@ -603,7 +618,7 @@ export class Game implements ClientContext {
       const height = cursorAimHeight(soldier ? aimedItem(this.sim, soldier) : null);
       const p = this.camera.screenToWorld(input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect(), height);
       // On a drone overhead the aim takes the drone itself: its spot, up at its height (client/air-aim.ts).
-      const air = pickAirTarget(this.sim, this.camera, this.visibility, this.localId, input.mouseX, input.mouseY, input.viewWidth, input.viewHeight, this.interp, this.loop.alpha);
+      const air = pickAirTarget(this.sim, this.camera, this.visibility, this.localId, input.mouseX, input.mouseY, input.viewWidth, input.viewHeight, this.interp, this.driver.alpha);
       this.aimPoint.x = air ? air.x : p.x;
       this.aimPoint.y = air ? air.y : p.y;
       fromCursor = true;
