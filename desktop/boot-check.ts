@@ -4,7 +4,9 @@
  * (C:\Temp\echo-desktop-bench; --cold wipes it first: nothing in Chromium's GPU caches) and `--boot-report`
  * (desktop/boot-report.ts), and print what the app posts: the GPU (its renderer string), the time to the first frame,
  * every program built. Its screenshot goes to out/desktop/boot-shot.png, every report (in full) to
- * out/desktop/boot-report.json.
+ * out/desktop/boot-report.json. The check fails (exit code 1) when a shader program failed to build or to draw, a GL
+ * error was raised, or the app stopped on its error screen (the boot report's problems: defect K4) — and when the app
+ * never reported.
  *
  *   bun desktop/boot-check.ts [--cold] [--dev[=URL|PORT]] [--query=map=dust-yard]
  *
@@ -12,6 +14,7 @@
  * processes started with the throwaway profile is stopped — no other Echo Strike window is touched.
  */
 import { mkdir, rm } from "node:fs/promises";
+import { bootProblems, type GlErrorReport, type ProgramFailureReport } from "../src/client/boot/timeline";
 import { appProcesses, EXE_NAME, installDir, powershell } from "./windows";
 
 const args = process.argv.slice(2);
@@ -38,7 +41,19 @@ interface Report {
   readonly firstFrameMs: number | null;
   readonly steps: readonly { readonly name: string; readonly startMs: number; readonly ms: number }[];
   readonly longTasks: { readonly count: number; readonly totalMs: number; readonly maxMs: number };
-  readonly programs: { readonly total: number; readonly ready: number; readonly firstFrame: number; readonly allDoneMs: number | null; readonly slowest: readonly ProgramRow[] };
+  readonly programs: {
+    readonly total: number;
+    readonly ready: number;
+    readonly firstFrame: number;
+    readonly allDoneMs: number | null;
+    readonly slowest: readonly ProgramRow[];
+    readonly failed?: number;
+    readonly probed?: number;
+    readonly afterFirstFrame?: number;
+  };
+  readonly failures?: readonly ProgramFailureReport[];
+  readonly glErrors?: readonly GlErrorReport[];
+  readonly fatal?: string | null;
 }
 
 interface Post {
@@ -55,6 +70,8 @@ interface Post {
   readonly url?: string;
   readonly png?: string;
   readonly size?: { readonly width: number; readonly height: number };
+  /** The error screen's text (stage "fatal"). */
+  readonly fatal?: string;
 }
 
 const secs = (ms: number | null | undefined): string => (ms === null || ms === undefined ? "—" : `${(ms / 1000).toFixed(2)} s`);
@@ -71,13 +88,19 @@ const stopApp = (): Promise<unknown> =>
   );
 
 const posts: Post[] = [];
+/** What went wrong, a line each: the last report's problems (each report repeats the ones before it), a stop, no report. */
+let problems: string[] = [];
 let reported = false;
 let finish: () => void = () => {};
 const finished = new Promise<void>((resolve) => (finish = resolve));
 
 function print(p: Post): void {
   const r = p.report;
-  if (p.stage === "first-frame" && r) {
+  if (r) problems = bootProblems(r);
+  if (p.stage === "fatal") {
+    console.log(`the app stopped on its error screen:\n${(p.fatal ?? "").trim()}`);
+    if (problems.length === 0) problems = ["the app stopped on its error screen"];
+  } else if (p.stage === "first-frame" && r) {
     console.log(`renderer: ${r.gl.renderer} (${r.gl.vendor}), parallel compile ${r.gl.parallelCompile ? "on" : "off"}`);
     console.log(`app: ${p.mode === "dev" ? `the dev server (${p.url})` : "the bundled build"}, build ${p.build}, Electron ${p.electron} (Chromium ${p.chrome}), ANGLE backend "${p.angle}", ready ${secs(p.appReadyMs)} after its start`);
     console.log(`first frame: ${secs(r.firstFrameMs)} after the page's start, ${secs(p.sinceLaunchMs)} after the app's; ${r.programs.firstFrame} programs for it`);
@@ -86,11 +109,13 @@ function print(p: Post): void {
   } else if (p.stage === "all" && r) {
     const q = r.programs;
     console.log(`all programs built: ${q.ready}/${q.total} at ${secs(q.allDoneMs)} after the page's start, ${secs(p.sinceLaunchMs)} after the app's`);
+    console.log(`  ${q.probed ?? 0} drew once as they were built, ${q.failed ?? 0} failed; built after the first frame (during play): ${q.afterFirstFrame ?? "?"}`);
     for (const s of q.slowest.slice(0, 8)) console.log(`  ${s.label.padEnd(30)} ${secs(s.ms).padStart(8)}${s.firstFrame ? "  first frame" : ""}`);
   } else if (p.stage === "shot") {
     console.log(`screenshot: ${SHOT} (${p.size?.width}×${p.size?.height})`);
   } else if (p.stage === "timeout") {
     console.log(`the app gave up waiting: first frame ${secs(r?.firstFrameMs)}, ${r?.programs.ready ?? 0}/${r?.programs.total ?? 0} programs built`);
+    problems = [...problems, "the app never built every program (timeout)"];
   }
 }
 
@@ -134,8 +159,11 @@ const timer = setTimeout(() => {
   finish();
 }, timeoutS * 1000);
 await Promise.race([finished, app.exited.then(() => reported || console.log(`the app quit before it reported (exit ${app.exitCode}); see ${PROFILE_WIN}\\main.log`))]);
+if (!reported) problems = [...problems, "the app never reported"];
 clearTimeout(timer);
 await Promise.race([app.exited, Bun.sleep(QUIT_GRACE_MS)]);
 await stopApp();
 server.stop(true);
 await Bun.write(REPORTS, `${JSON.stringify(posts, null, 2)}\n`);
+for (const line of problems) console.log(`PROBLEM: ${line}`);
+if (problems.length > 0) process.exitCode = 1;

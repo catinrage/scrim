@@ -95,8 +95,18 @@ describe("the occlusion rows fail closed", () => {
   });
 
   test("in the renderer: a failed occlusion program stops the game, and its rows were never anything but blocked", () => {
-    const { renderer, fake } = fakeRenderer({ eager: true }, { failDraw: [OCCLUSION_FS] });
-    expect(() => pumpToIdle(renderer)).toThrow('The shader program "occlusion" failed');
-    expect(fake.named("clearColor").some((c) => c.args[0] === OCC_FAR)).toBe(false);
+    const realConsoleError = console.error;
+    const lines: string[] = [];
+    console.error = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+    try {
+      const { renderer, fake } = fakeRenderer({ eager: true }, { failDraw: [OCCLUSION_FS] });
+      expect(() => pumpToIdle(renderer)).toThrow('The shader program "occlusion" failed');
+      expect(fake.named("clearColor").some((c) => c.args[0] === OCC_FAR)).toBe(false);
+      // … together with the visible error.
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('shader program "occlusion" failed on Fake GL (the game cannot draw without it)');
+    } finally {
+      console.error = realConsoleError;
+    }
   });
 });

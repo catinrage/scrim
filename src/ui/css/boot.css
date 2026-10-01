@@ -56,6 +56,25 @@
   color: var(--amber-hot);
 }
 
+/* What failed: the programs given up, the GL errors read (ui/boot-overlay.ts), a line each. */
+.boot-overlay .boot-head.boot-bad {
+  margin-top: 0;
+  color: var(--blood);
+}
+
+.boot-overlay .boot-block.boot-bad {
+  margin-bottom: 0.6rem;
+  border-top-color: var(--blood-glow);
+}
+
+.boot-overlay .boot-problem {
+  margin: 0;
+  padding: 0.16rem 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .boot-overlay .boot-row {
   display: grid;
   grid-template-columns: minmax(7rem, 1.1fr) auto minmax(0, 1.6fr);

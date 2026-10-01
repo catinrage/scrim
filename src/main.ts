@@ -53,13 +53,30 @@ async function boot(): Promise<void> {
   const bootMode = params.get("boot");
   const bootReport = bootMode === "1" || bootMode === "serial";
   let renderer: Renderer | null = null;
+  // (Reading the report reads the GL errors raised since the last read: Renderer.glErrors.)
   const report = (): BootReport =>
     BOOT.report(
       renderer
-        ? { gl: renderer.glInfo(), programs: renderer.programTimings(), compiling: renderer.compiling(), gpu: renderer.gpuMemory.snapshot(), heapBytes: heapBytes() }
-        : { heapBytes: heapBytes() },
+        ? {
+            gl: renderer.glInfo(),
+            programs: renderer.programTimings(),
+            compiling: renderer.compiling(),
+            gpu: renderer.gpuMemory.snapshot(),
+            heapBytes: heapBytes(),
+            failures: renderer.programFailures(),
+            glErrors: renderer.glErrors(),
+            probed: renderer.probed,
+            fatal: fatalMessage,
+          }
+        : { heapBytes: heapBytes(), fatal: fatalMessage },
     );
   const overlay = bootReport ? showBootOverlay(report) : null;
+  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built — or
+  // as the page stops on its error screen, whenever that is; `&bootreload=first-frame|all`: then the page reloads
+  // itself once and reports again (the shader cache warm).
+  const bootPost = params.get("bootpost");
+  const bootReload = params.get("bootreload");
+  if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   const loading = new LoadingScreen(document.getElementById("loading"));
   loading.show("Starting the graphics…", 0.02);
   await nextFrame();
@@ -113,11 +130,6 @@ async function boot(): Promise<void> {
   };
   track();
   window.__scrim = createDebugApi(game, report);
-  // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built;
-  // `&bootreload=first-frame|all`: then the page reloads itself once and reports again (the shader cache warm).
-  const bootPost = params.get("bootpost");
-  const bootReload = params.get("bootreload");
-  if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   // `&bootshot=<frames>` (dev): the picture that many frames after the page plays, to the dev server too.
   const bootShot = Number(params.get("bootshot") ?? 0);
   if (bootPost && bootShot > 0) postBootShot(r, bootPost, bootShot);

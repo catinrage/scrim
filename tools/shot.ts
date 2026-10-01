@@ -7,8 +7,10 @@
  *
  * Serves the game on a random port, drives it through a scenario via the
  * debug API (window.__scrim) and writes PNG frames. Browser console errors are
- * echoed and make the run fail (exit code 1), as do a fatal error on the page
- * and a shader build that does not finish (common.ts LOAD_TIMEOUT). The
+ * echoed and make the run fail (exit code 1), as do a fatal error on the page,
+ * a shader build that does not finish (common.ts LOAD_TIMEOUT), a shader
+ * program that failed to build or to draw, and any GL error a frame of the
+ * run raised (common.ts renderProblems; SHOT_QUERY=gldebug=1 names the pass). The
  * scenario starts once the shaders are built and a first frame is drawn
  * (common.ts waitForGame warms the GPU up), so its first screenshot does not
  * wait on the driver.
@@ -27,7 +29,7 @@
 import { chromium, type Video } from "playwright-core";
 import index from "../src/index.html";
 import { pageMapFor, SCENARIOS } from "./scenarios";
-import { openGame, PAGE_TIMEOUT } from "./scenarios/common";
+import { openGame, PAGE_TIMEOUT, renderProblems } from "./scenarios/common";
 
 const name = process.argv[2] ?? "basic";
 const outDir = process.argv[3] ?? "/tmp/scrim-shots";
@@ -113,6 +115,11 @@ try {
     const t0 = performance.now();
     await scenario(page, snap);
     console.log(`scenario "${name}" finished in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+    // Failed programs, and the GL errors of any frame of the run (the last page's: reopen checked the ones before).
+    for (const problem of await renderProblems(page)) {
+      errors++;
+      console.log(`[shot] RENDER: ${problem}`);
+    }
   }
 } finally {
   // The video is complete once its page closes; name it after the scenario.
@@ -129,6 +136,6 @@ try {
   server.stop(true);
 }
 if (errors > 0) {
-  console.log(`${errors} error(s) (browser console, page, or the page never started)`);
+  console.log(`${errors} error(s) (browser console, page, failed programs or GL errors, or the page never started)`);
   process.exitCode = 1;
 }

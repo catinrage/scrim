@@ -4,6 +4,7 @@
  * for each frame it wants saved.
  */
 import type { Page } from "playwright-core";
+import { bootProblems, type BootReport } from "../../src/client/boot/timeline";
 
 export type Scenario = (page: Page, snap: (name: string) => Promise<void>) => Promise<void>;
 export type Scenarios = Readonly<Record<string, Scenario>>;
@@ -69,10 +70,29 @@ export async function waitForGame(page: Page): Promise<void> {
 }
 
 /**
+ * What went wrong with the page's rendering, a line each ([] when nothing did; defect K4): the shader programs that
+ * failed to build or to draw, and the GL errors any call raised since the page opened — its boot report's
+ * (client/boot/timeline.ts `bootProblems`; reading it reads the context's pending errors, so one read at the end of a
+ * run finds an error raised by any frame of it; `SHOT_QUERY=gldebug=1` names the pass). tools/shot.ts fails the run on
+ * any. A page without a game (none opened yet, or one that never started) has nothing to say here.
+ */
+export async function renderProblems(page: Page): Promise<string[]> {
+  const json = await page.evaluate("window.__scrim ? JSON.stringify(window.__scrim.boot) : 'null'").catch(() => "null");
+  try {
+    return bootProblems(JSON.parse(String(json)) as BootReport | null);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Open `url` and wait for the game (waitForGame). The navigation waits for the
- * commit only, not for `load` (that comes after the whole shader build).
+ * commit only, not for `load` (that comes after the whole shader build). The
+ * page being left is checked first (renderProblems: its GL errors would go
+ * with it).
  */
 export async function openGame(page: Page, url: string): Promise<void> {
+  for (const problem of await renderProblems(page)) fail(problem);
   await page.goto(url, { waitUntil: "commit", timeout: LOAD_TIMEOUT });
   await waitForGame(page);
 }

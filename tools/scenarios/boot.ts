@@ -28,6 +28,7 @@ export const BOOT_SCENARIOS: Scenarios = {
     console.log(`[boot] GPU: ${r.gl.renderer} (${r.gl.vendor}), parallel compile ${r.gl.parallelCompile ? "on" : "off"}`);
     console.log(`[boot] bundle ran at ${secs(r.bundleMs)}; first frame at ${secs(r.firstFrameMs)}`);
     console.log(`[boot] programs: ${p.total} (${p.firstFrame} for the first frame, ready at ${secs(p.firstFrameDoneMs)}; all at ${secs(p.allDoneMs)})`);
+    console.log(`[boot] first draws: ${p.probed} programs drew once as they were built (${secs(p.probeMs)} in all), ${p.failed} failed; built after the first frame: ${p.afterFirstFrame}`);
     console.log(`[boot] long tasks: ${r.longTasks.count}, ${secs(r.longTasks.totalMs)} in all, longest ${secs(r.longTasks.maxMs)}`);
     console.log(`[boot] JS heap: ${r.heap ? `${r.heap.usedMB} MB (peak ${r.heap.peakMB} MB)` : "n/a"}; GPU: ${r.gpu ? `${r.gpu.totalMB} MB (peak ${r.gpu.peakMB} MB: textures ${r.gpu.texturesMB}, depth ${r.gpu.renderbuffersMB}, buffers ${r.gpu.buffersMB})` : "n/a"}`);
     console.log(`[boot] steps: ${[...r.steps].sort((a, b) => b.ms - a.ms).map((s) => `${s.name} ${secs(s.ms)}`).join(", ")}`);
