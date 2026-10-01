@@ -71,7 +71,7 @@ async function wreck(page: Page, snap: Snap): Promise<void> {
 async function blast(page: Page, snap: Snap): Promise<void> {
   await run(page, `__echo.timeOfDay("golden")`);
   await run(page, `(() => { const g = __echo.game; g.sim.events.emit("explode", { grenadeId: 9100, ownerId: g.localId, x: ${ROAD.blastX}, y: ${ROAD.blastY}, z: g.sim.map.groundAt(${ROAD.blastX}, ${ROAD.blastY}), radius: 4.5 }); })()`);
-  await hold(page, 0.14);
+  await hold(page, 0.25);
   await frameAt(page, snap, "blast-golden", [ROAD.blastX, ROAD.blastY, 7]);
 }
 
@@ -108,6 +108,10 @@ async function perf(page: Page, snap: Snap): Promise<void> {
   const fire = median(totals.fire);
   console.log(`[fire-look-perf] GPU median: none ${none.toFixed(3)} ms · pool + wreck ${fire.toFixed(3)} ms (+${(fire - none).toFixed(3)})`);
   console.log(`[fire-look-perf] passes with fire: ${Object.entries(passes).map(([k, v]) => `${k} ${median(v).toFixed(3)}`).join(" · ")}`);
+  // The fire volumes' own time (each entity timed on its own: the detailed timer).
+  const d = JSON.parse((await run(page, "__echo.ext.perf.bench(120, { detailed: true }).then(JSON.stringify)")) as string) as { gpu: { details: Record<string, number> } | null };
+  const own = Object.entries(d.gpu?.details ?? {}).filter(([k]) => k.includes("fire"));
+  console.log(`[fire-look-perf] fire volumes (detailed): ${own.map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · ") || "none timed"}`);
   const pools = await run(page, `(() => { const s = __echo.ext.effects.stats(); return JSON.stringify({ lit: s.lit, glow: s.glow }); })()`);
   console.log(`[fire-look-perf] pooled particles at the end: ${pools}`);
 }

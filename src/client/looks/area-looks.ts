@@ -42,6 +42,8 @@ export interface FireLook {
   readonly height: number;
   /** Its turbulence's grain (per m): a small patch's tongues are finer than a pool's. */
   readonly grain: number;
+  /** Steps down each ray through its flames (client/fire-volume.ts): fewer for a small, low fire. */
+  readonly steps: number;
   /** How far its flames lean downwind per m/s of wind (m per m of height). */
   readonly lean: number;
   /** Brightness (HDR) of its flames and their heat at the root (0..1: a sooty red .. white-hot). */
@@ -139,6 +141,7 @@ export interface AreaLook {
 const POOL: FireLook = {
   height: 0.95,
   grain: 3.0,
+  steps: 18,
   lean: 0.24,
   bright: 2.1,
   heat: 0.86,
@@ -160,6 +163,7 @@ const PATCH: FireLook = {
   ...POOL,
   height: 0.62,
   grain: 3.8,
+  steps: 12,
   bright: 1.95,
   heat: 0.82,
   soot: 0.45,

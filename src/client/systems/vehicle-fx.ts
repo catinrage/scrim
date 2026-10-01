@@ -27,7 +27,7 @@ import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { WRECK } from "../../sim/vehicles/wreck";
 import { DECAL_KIND } from "../../render/decal-layout";
 import type { CameraView, DecalStamp } from "../../render/frame";
-import { FIRE_MODE, fireVolume, FireVolumes } from "../fire-volume";
+import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
 import type { DrawLists, LightInput } from "../frame-builder";
 import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
@@ -104,7 +104,7 @@ export function vehicleFxSystem(): ClientSystem {
   const stamps: DecalStamp[] = [];
   const lights: Glow[] = [];
   const burning = new Map<number, LightInput>();
-  const fires = new FireVolumes();
+  const fires = new FireVolumes(8);
   const fireballs = new Fireballs();
   const vol = fireVolume(FIRE_MODE.Box);
   const offs: (() => void)[] = [];
@@ -356,9 +356,11 @@ export function vehicleFxSystem(): ClientSystem {
     }
     vol.height = H;
     vol.m2 = 0;
-    vol.top = vol.m1 + H * 1.9;
+    vol.top = vol.m1 + H * 1.65;
     vol.bottom = Math.max(0, vol.m1 - 0.3);
-    vol.reach = Math.hypot(vol.a, vol.b) + 0.2;
+    vol.reach = Math.hypot(vol.a, vol.b) + 0.5;
+    vol.steps = wreckFire > 0 ? 18 : 12;
+    vol.walls = solidsNear(ctx.sim.map, vol.x, vol.y, vol.reach + Math.hypot(vol.leanX, vol.leanY) * vol.top, vol.ground);
     fires.draw(out.entities, cam, vol);
   }
 

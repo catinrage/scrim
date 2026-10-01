@@ -9,9 +9,10 @@
  */
 import { SOLID, SOLID_HEIGHT } from "../../sim/map-types";
 import type { HeightQuery } from "../../sim/hitscan";
+import type { SolidQuery } from "../fire-volume";
 import { blastReachAlong } from "../../sim/projectiles/blast-reach";
 import type { CameraView } from "../../render/frame";
-import { FIRE_MODE, fireVolume, FireVolumes } from "../fire-volume";
+import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
 import type { EntityList } from "../frame-builder";
 
 /**
@@ -35,6 +36,8 @@ interface Ball {
   seed: number;
   /** A wall stands within its reach: cut it at the wall. */
   cut: boolean;
+  /** A wall or a block stands within its reach: its rays end at their faces. */
+  walls: boolean;
 }
 
 const vol = fireVolume(FIRE_MODE.Ball);
@@ -47,7 +50,7 @@ export function ballAt(k: number, z: number, u: number): { radius: number; heigh
 
 export class Fireballs {
   private readonly balls: Ball[] = [];
-  private readonly vols = new FireVolumes();
+  private readonly vols = new FireVolumes(8);
 
   /** Fireballs alive. */
   get count(): number {
@@ -58,7 +61,7 @@ export class Fireballs {
    * A ball of size `k` where a blast went off at (x, y), height `z` over the ground `ground` (m), at time `now` (the
    * clock `draw` is given); `map` tells whether a wall stands within its reach (then it is cut at the wall).
    */
-  add(map: HeightQuery, x: number, y: number, z: number, ground: number, k: number, now: number, seed: number): void {
+  add(map: HeightQuery & SolidQuery, x: number, y: number, z: number, ground: number, k: number, now: number, seed: number): void {
     if (this.balls.length >= MAX_BALLS) this.balls.shift();
     const reach = k * FIREBALL.r1 * 1.7;
     let cut = false;
@@ -67,7 +70,8 @@ export class Fireballs {
       const a = (i / 8) * Math.PI * 2;
       cut = blastReachAlong(map, x, y, zs, Math.cos(a), Math.sin(a), reach) < reach;
     }
-    this.balls.push({ x, y, z: Math.max(0, z), ground, k, born: now, seed, cut });
+    const walls = cut || solidsNear(map, x, y, reach, ground);
+    this.balls.push({ x, y, z: Math.max(0, z), ground, k, born: now, seed, cut, walls });
   }
 
   /** Draw the live ones at time `now` as camera `cam` sees them (`dim`: how much dimmer, at night); the spent ones go. */
@@ -103,6 +107,8 @@ export class Fireballs {
       vol.top = at.height + R * 1.6;
       vol.bottom = Math.max(0, at.height - R * 1.6);
       vol.reach = R * 1.6;
+      vol.walls = b.walls;
+      vol.steps = 16;
       this.vols.draw(entities, cam, vol);
     }
     this.balls.length = kept;
