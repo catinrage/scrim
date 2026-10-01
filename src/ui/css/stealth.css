@@ -1,0 +1,411 @@
+/*
+ * The stealth instruments on the screen (ui/stealth-hud.ts; docs/plan M14): the job at the top centre, the alert
+ * strip across the top, the light gem and the loot carried at the bottom centre. The UI kit's family (ui/kit/tokens.css:
+ * its ink, bone and gold, Tektur condensed for display, small print, hairlines, corners cut like the logo's strokes),
+ * at the HUD's own scale: 1em here is the HUD's rem, so they sit with the numbers round them at every window size.
+ *
+ * What moves, moves by transform and opacity.
+ */
+.stealth,
+.watch {
+  /* The alarm's red: warm, so it sits with the gold. */
+  --st-alarm: #ff5b47;
+  --st-alarm-hot: #ffb4a6;
+  --st-alarm-rgb: 255, 91, 71;
+  /* The gem unseen takes the night's own light: a cold steel. */
+  --st-cold: #b4c4d6;
+  position: absolute;
+  inset: 0;
+  display: block;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ the job */
+
+.st-job {
+  position: absolute;
+  top: var(--gutter);
+  left: 50%;
+  translate: -50% 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-shadow: var(--k-legible);
+  transition: transform var(--k-mid) var(--k-ease);
+  animation: fade-in 0.5s ease-out both;
+}
+
+/* A pool of shade behind it: a lamp's lit floor is nearly white, and the small print must hold over it. */
+.st-job::before {
+  content: "";
+  position: absolute;
+  inset: -1.6em -5.5em -1.5em;
+  background: radial-gradient(farthest-side, rgba(var(--k-ink-rgb), 0.88), rgba(var(--k-ink-rgb), 0.8) 46%, rgba(var(--k-ink-rgb), 0.42) 74%, rgba(var(--k-ink-rgb), 0));
+  z-index: -1;
+}
+
+/* The mode's banner says how it went: the job steps aside while it is up. */
+#ui.has-mode-banner .st-job {
+  visibility: hidden;
+}
+
+/* Under the alert strip it steps down, clear of it. */
+.stealth.has-alert .st-job {
+  transform: translateY(1.1em);
+}
+
+.st-job-eyebrow {
+  display: flex;
+  gap: 0.9em;
+  margin: 0;
+  font-size: 0.72em;
+  color: var(--k-bone-soft);
+}
+
+.st-job-count {
+  color: var(--k-gold);
+}
+
+.st-job-line {
+  margin: 0.22em 0 0.4em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.72em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone);
+}
+
+.st-job.is-new .st-job-line {
+  animation: st-step-in var(--k-slow) var(--k-ease) both;
+}
+
+@keyframes st-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.36em);
+  }
+  30% {
+    color: var(--k-gold-hot);
+  }
+}
+
+.st-steps {
+  display: flex;
+  gap: 0.32em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A tick per step: a stroke with its ends cut, as the kit's marker is. */
+.st-step {
+  width: 2.2em;
+  height: 0.2em;
+  background: rgba(235, 228, 211, 0.3);
+  clip-path: polygon(0.14em 0, 100% 0, calc(100% - 0.14em) 100%, 0 100%);
+}
+
+.st-step.is-done {
+  background: var(--k-bone-soft);
+}
+
+.st-step.is-now {
+  background: var(--k-gold);
+}
+
+/* The sandbox's rule chips stand under the job as they do under a match bar; and a step lower under the strip. */
+#ui.has-alert .hud-status {
+  top: calc(var(--gutter) + 6.7rem);
+}
+
+/* ---------------------------------------------------------- the alert strip */
+
+.st-alert {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.9em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1em;
+  text-shadow: var(--k-legible);
+}
+
+/* The wash behind it: down from the top edge, out from the middle. */
+.st-alert::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1.4em;
+  background:
+    linear-gradient(180deg, rgba(var(--st-alarm-rgb), 0.3), rgba(var(--st-alarm-rgb), 0.1) 55%, rgba(var(--st-alarm-rgb), 0)),
+    linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.72), rgba(var(--k-ink-rgb), 0.3) 60%, rgba(var(--k-ink-rgb), 0));
+  z-index: -1;
+}
+
+/* A hairline along the very top: the strip's edge. */
+.st-alert::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: max(2px, calc(var(--k-hair) * 2));
+  background: linear-gradient(90deg, rgba(var(--st-alarm-rgb), 0), var(--st-alarm) 22%, var(--st-alarm-hot) 50%, var(--st-alarm) 78%, rgba(var(--st-alarm-rgb), 0));
+}
+
+.st-alert[data-tone="alarm"]::before {
+  animation: st-alarm-breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes st-alarm-breathe {
+  from {
+    opacity: 0.62;
+  }
+}
+
+.st-alert.is-in {
+  animation: st-alert-in var(--k-slow) var(--k-ease) both;
+}
+
+@keyframes st-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+.st-alert-title {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.12em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--st-alarm);
+}
+
+.st-alert-clock {
+  min-width: 2.5em;
+  font-family: var(--k-display);
+  font-size: 1.22em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--k-bone);
+}
+
+.st-alert-line {
+  font-size: 0.72em;
+  color: var(--st-alarm-hot);
+}
+
+/* Caution: the guards are only wary — no wash, a gold hairline, small print. */
+.st-alert[data-tone="caution"] {
+  height: 1.5em;
+}
+
+.st-alert[data-tone="caution"]::before {
+  background: linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.6), rgba(var(--k-ink-rgb), 0));
+}
+
+.st-alert[data-tone="caution"]::after {
+  height: var(--k-hair);
+  background: linear-gradient(90deg, rgba(252, 193, 55, 0), var(--k-gold) 30%, var(--k-gold) 70%, rgba(252, 193, 55, 0));
+  opacity: 0.8;
+}
+
+.st-alert[data-tone="caution"] .st-alert-title {
+  font-size: 0.86em;
+  color: var(--k-gold);
+}
+
+.st-alert[data-tone="caution"] .st-alert-line {
+  color: var(--k-bone-soft);
+}
+
+/* ------------------------------------------------------------ the light gem */
+
+.st-gem {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) * 0.55 + 2.1rem);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.34em;
+  animation: fade-in 0.8s ease-out both;
+}
+
+.st-gem-stone {
+  --lit: 0;
+  --gem-dark: #0c0f13;
+  --gem-hot: var(--st-cold);
+  --gem-rim: rgba(235, 228, 211, 0.34);
+  position: relative;
+  width: 3.5em;
+  height: 1.97em;
+  isolation: isolate;
+}
+
+.st-gem-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0.08em 0.2em rgba(var(--k-ink-rgb), 0.9));
+}
+
+/* Each facet takes its share (--tone) of the light on the thief (--lit). */
+.st-facet {
+  fill: color-mix(in srgb, var(--gem-hot) calc(var(--lit) * var(--tone) * 100%), var(--gem-dark));
+  stroke: rgba(var(--k-ink-rgb), 0.78);
+  stroke-width: 0.55;
+  stroke-linejoin: round;
+  transition: fill 140ms linear;
+}
+
+.st-gem-rim {
+  fill: none;
+  stroke: var(--gem-rim);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  transition: stroke 140ms linear;
+}
+
+/* A glint on the table's corner, only while it burns. */
+.st-gem-glint {
+  fill: #fffaf0;
+  opacity: 0;
+  transform-origin: 19px 9.5px;
+  transition: opacity 200ms ease;
+}
+
+/* The glow round it while it burns. */
+.st-gem-halo {
+  position: absolute;
+  inset: -1.5em -1.9em;
+  background: radial-gradient(closest-side, rgba(252, 193, 55, 0.62), rgba(252, 193, 55, 0.2) 55%, rgba(252, 193, 55, 0));
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 220ms ease,
+    transform var(--k-mid) var(--k-ease);
+  z-index: -1;
+}
+
+/* Seen: from cold steel to gold — amber in the facets turned away, white-hot in those that face the light. */
+.st-gem[data-state="seen"] .st-gem-stone {
+  --gem-dark: #a8650a;
+  --gem-hot: #ffe58a;
+  --gem-rim: #fff6d8;
+}
+
+.st-gem[data-state="seen"] .st-gem-halo {
+  opacity: 1;
+  transform: scale(1);
+  animation: st-gem-breathe 1.5s ease-in-out infinite alternate;
+}
+
+.st-gem[data-state="seen"] .st-gem-glint {
+  opacity: 0.95;
+  animation: st-gem-glint 2.4s ease-in-out infinite;
+}
+
+@keyframes st-gem-breathe {
+  from {
+    opacity: 0.6;
+  }
+}
+
+@keyframes st-gem-glint {
+  50% {
+    transform: scale(0.55) rotate(18deg);
+  }
+}
+
+/* The moment it can be seen: the stone flares once. */
+.st-gem-stone.is-flare {
+  animation: st-gem-flare 0.5s var(--k-ease) both;
+}
+
+@keyframes st-gem-flare {
+  from {
+    transform: scale(1.34);
+    filter: brightness(1.8);
+  }
+}
+
+.st-gem-word {
+  margin: 0;
+  margin-right: -0.26em;
+  font-size: 0.72em;
+  color: var(--k-bone-dim);
+  text-shadow: var(--k-legible);
+  transition: color 160ms ease;
+}
+
+.st-gem[data-state="seen"] .st-gem-word {
+  color: var(--k-gold);
+}
+
+/* ----------------------------------------------------------- the loot carried */
+
+.st-carry {
+  position: absolute;
+  left: calc(50% + 2.9em);
+  bottom: calc(var(--gutter) * 0.55 + 3.06rem);
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  margin: 0;
+  text-shadow: var(--k-legible);
+  animation: st-carry-in var(--k-slow) var(--k-ease) both;
+}
+
+@keyframes st-carry-in {
+  from {
+    opacity: 0;
+    transform: translateX(-0.5em);
+  }
+}
+
+.st-carry-icon {
+  width: 1.5em;
+  height: 1.5em;
+  fill: var(--k-gold);
+  filter: drop-shadow(0 0.06em 0.16em rgba(var(--k-ink-rgb), 0.9));
+}
+
+.st-carry-tie {
+  fill: none;
+  stroke: var(--k-ink);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.st-carry-count {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.3em;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+}
+
+.st-carry-label {
+  font-size: 0.72em;
+  color: var(--k-bone-dim);
+}

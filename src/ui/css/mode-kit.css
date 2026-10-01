@@ -1,0 +1,280 @@
+/*
+ * A mode's banner in the UI kit's print (ui/mode-hud.ts: a banner whose model asks for it — `look`; Heist's result):
+ * near-black ink, bone, the logo's gold; Tektur condensed for the title, small print for the rest, hairline rules, key
+ * caps for what to do next. Two settings of it:
+ *
+ *  - `kit`: at the centre, as the deathmatches' banner stands — the stars, the score line by line;
+ *  - `caption`: a caption under the scene, which is left to be seen (a thief in cuffs, the guards over him): the rest
+ *    of the HUD steps back, the picture is held between two dark edges, and the words stand bottom left.
+ *
+ * The other modes' banner (css/mode.css) is untouched: every rule here asks for `data-look`.
+ */
+
+.mode-banner[data-look="kit"],
+.mode-banner[data-look="caption"] {
+  /* The kit's tokens at the HUD's own scale (1em: the HUD's rem), and its own layout (not the kit screens' column). */
+  display: block;
+  font-size: 1rem;
+  --st-alarm: #ff5b47;
+  --st-alarm-rgb: 255, 91, 71;
+}
+
+.mode-banner[data-look] .mode-banner-body {
+  text-shadow: var(--k-legible);
+}
+
+/* The shade behind it: ink, not the dusk's brown. */
+.mode-banner[data-look="kit"]::before {
+  width: 50em;
+  height: 34em;
+  background: radial-gradient(closest-side, rgba(var(--k-ink-rgb), 0.9), rgba(var(--k-ink-rgb), 0.68) 58%, rgba(var(--k-ink-rgb), 0));
+}
+
+.mode-banner[data-look] .mode-eyebrow {
+  margin: 0 0 0.9em;
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: var(--k-gold);
+  opacity: 1;
+}
+
+.mode-banner[data-look] .mode-title {
+  margin-right: 0;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: clamp(3.2em, 1.6em + 3.6vw, 5.4em);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  color: var(--k-bone);
+  text-shadow: var(--k-legible);
+}
+
+.mode-banner[data-look][data-outcome="win"] .mode-title {
+  color: var(--k-gold);
+  text-shadow:
+    0 0 0.5em rgba(252, 193, 55, 0.28),
+    var(--k-legible);
+}
+
+/* The stars: struck in gold; one not earned is its outline in a hairline. */
+.mode-banner[data-look] .mode-rating {
+  gap: 0.5em;
+  margin: 1.1em 0 0;
+}
+
+.mode-banner[data-look] .mode-star {
+  width: 2.3em;
+  height: 2.3em;
+  stroke: var(--k-bone-dim);
+  stroke-width: 0.9;
+}
+
+.mode-banner[data-look] .mode-star.is-earned {
+  fill: var(--k-gold);
+  stroke: var(--k-gold-hot);
+  filter: drop-shadow(0 0 0.5em var(--k-gold-glow));
+}
+
+.mode-banner[data-look] .mode-detail {
+  margin: 1em 0 0;
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
+  color: var(--k-bone-soft);
+}
+
+/* The score, line by line: small print over the figures in the display face, between hairlines. */
+.mode-banner[data-look] .mode-facts {
+  gap: 0;
+  margin: 1.5em 0 0;
+  padding: 0;
+  border-top: var(--k-hair) solid var(--k-rule);
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.mode-banner[data-look] .mode-fact {
+  min-width: 6.4em;
+  gap: 0.3em;
+  padding: 0.7em 1.1em 0.6em;
+}
+
+.mode-banner[data-look] .mode-fact + .mode-fact {
+  border-left: var(--k-hair) solid var(--k-rule);
+}
+
+.mode-banner[data-look] .mode-fact dt {
+  font-size: 0.72em;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
+  color: var(--k-bone-dim);
+}
+
+.mode-banner[data-look] .mode-fact dd {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.6em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+/* The keys that act on it: a key cap and what it does, each a button for the pointer too. */
+.mode-keys {
+  display: flex;
+  justify-content: center;
+  gap: 2em;
+  margin: 1.5em 0 0;
+}
+
+.mode-key {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0.3em 0.4em;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  transition: transform var(--k-fast, 130ms) ease;
+}
+
+.mode-key .k-key {
+  font-size: 0.66em;
+  transition:
+    color var(--k-fast, 130ms) ease,
+    border-color var(--k-fast, 130ms) ease;
+}
+
+.mode-key .k-label {
+  transition: color var(--k-fast, 130ms) ease;
+}
+
+/* The first key is what a confirm does: it stands in gold. */
+.mode-key[data-act="again"] .k-key {
+  border-color: var(--k-gold);
+  color: var(--k-gold);
+}
+
+.mode-key:hover .k-key,
+.mode-key:focus-visible .k-key {
+  border-color: var(--k-gold-hot);
+  color: var(--k-gold-hot);
+}
+
+.mode-key:hover .k-label,
+.mode-key:focus-visible .k-label {
+  color: var(--k-bone);
+}
+
+.mode-key:active {
+  transform: scale(0.96);
+}
+
+/* ------------------------------------------------------------ the caption */
+
+.mode-banner[data-look="caption"] {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  translate: none;
+}
+
+/* The picture's lower edge: ink rising under the words. */
+.mode-banner[data-look="caption"]::before {
+  left: 0;
+  top: auto;
+  bottom: 0;
+  width: 100%;
+  height: 170%;
+  transform: none;
+  background: linear-gradient(0deg, rgba(var(--k-ink-rgb), 0.94), rgba(var(--k-ink-rgb), 0.74) 48%, rgba(var(--k-ink-rgb), 0));
+}
+
+/* Its upper edge, at the top of the screen. */
+.mode-banner[data-look="caption"]::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14vh;
+  background: linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.92), rgba(var(--k-ink-rgb), 0));
+  animation: fade-in 0.9s ease-out both;
+}
+
+.mode-banner[data-look="caption"] .mode-banner-body {
+  position: relative;
+  align-items: flex-start;
+  padding: 0 calc(var(--gutter) + 1.6em) calc(var(--gutter) + 0.4em);
+  text-align: left;
+}
+
+/* A red stroke beside the words, its ends cut as the kit's marker is. */
+.mode-banner[data-look="caption"] .mode-banner-body::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--gutter) + 0.3em);
+  top: 0.2em;
+  bottom: calc(var(--gutter) + 0.6em);
+  width: 0.32em;
+  background: var(--st-alarm);
+  clip-path: polygon(0 0.3em, 100% 0, 100% calc(100% - 0.3em), 0 100%);
+}
+
+.mode-banner[data-look="caption"] .mode-eyebrow {
+  margin-bottom: 0.5em;
+  color: var(--st-alarm);
+}
+
+.mode-banner[data-look="caption"] .mode-title {
+  font-size: clamp(3.4em, 1.8em + 4vw, 6em);
+}
+
+.mode-banner[data-look="caption"] .mode-rating {
+  display: none;
+}
+
+.mode-banner[data-look="caption"] .mode-detail {
+  margin-top: 0.7em;
+}
+
+.mode-banner[data-look="caption"] .mode-facts {
+  margin-top: 1.1em;
+}
+
+.mode-banner[data-look="caption"] .mode-fact {
+  align-items: flex-start;
+  padding-left: 0;
+  padding-right: 2.2em;
+}
+
+.mode-banner[data-look="caption"] .mode-fact + .mode-fact {
+  padding-left: 1.4em;
+}
+
+.mode-banner[data-look="caption"] .mode-keys {
+  justify-content: flex-start;
+  margin-top: 1.1em;
+  margin-left: -0.4em;
+}
+
+/* The picture is left to be seen: the rest of the HUD steps back from it. */
+#ui.has-mode-caption .hud,
+#ui.has-mode-caption .radar,
+#ui.has-mode-caption .killfeed,
+#ui.has-mode-caption .stealth,
+#ui.has-mode-caption .watch,
+#ui.has-mode-caption .floaters,
+#ui.has-mode-caption .pingmarks {
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}

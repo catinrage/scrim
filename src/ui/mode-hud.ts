@@ -8,6 +8,11 @@
  * score line by line). The sandbox has no model: both
  * stay hidden, and the overlay is as it was. Markup comes from pure
  * functions (tested); the DOM is written only when it changes.
+ *
+ * A mode whose model has an `objective` (Heist: ui/stealth-hud.ts prints it at
+ * the top centre) shows no bar. A banner may ask for the UI kit's print
+ * (`look`: at the centre, or as a caption under the scene) and name the keys
+ * that act on it (`keys`): each is a key cap that can be clicked too.
  */
 import type { ModeBanner, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
@@ -58,6 +63,19 @@ function factsHtml(facts: NonNullable<ModeBanner["facts"]>): string {
   return `<dl class="mode-facts">${facts.map((f) => `<div class="mode-fact"><dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd></div>`).join("")}</dl>`;
 }
 
+/** What a banner's key does: `again` starts the match again (the first key of a banner that offers it), `menu` opens the menu. */
+export type BannerAct = "again" | "menu";
+
+/** The keys that act on a banner: a key cap and what it does, each a button (the pointer may press it too). */
+export function keysHtml(b: ModeBanner): string {
+  if (!b.keys || b.keys.length === 0) return "";
+  const key = ([cap, what]: readonly [string, string], i: number): string => {
+    const act: BannerAct = b.again && i === 0 ? "again" : "menu";
+    return `<button type="button" class="mode-key" data-act="${act}" tabindex="-1"><span class="k-key">${escapeHtml(cap)}</span><span class="k-label">${escapeHtml(what)}</span></button>`;
+  };
+  return `<p class="mode-keys">${b.keys.map(key).join("")}</p>`;
+}
+
 /** The banner's markup: eyebrow, the winner in its colour, its rating, how, its facts or the podium, the countdown or what to do now. */
 export function bannerHtml(b: ModeBanner): string {
   const podium = b.podium.length > 0 ? `<ol class="mode-podium">${b.podium.map(place).join("")}</ol>` : "";
@@ -65,7 +83,16 @@ export function bannerHtml(b: ModeBanner): string {
   const rating = b.rating ? ratingHtml(b.rating) : "";
   const facts = b.facts && b.facts.length > 0 ? factsHtml(b.facts) : "";
   const hint = b.hint ? `<p class="mode-next mode-hint">${escapeHtml(b.hint)}</p>` : "";
-  return `<p class="eyebrow mode-eyebrow">${escapeHtml(b.eyebrow)}</p><h2 class="mode-title"${team(b.color)}>${escapeHtml(b.title)}</h2>${rating}<p class="mode-detail">${escapeHtml(b.detail)}</p>${facts}${podium}${next}${hint}`;
+  return `<p class="eyebrow mode-eyebrow">${escapeHtml(b.eyebrow)}</p><h2 class="mode-title"${team(b.color)}>${escapeHtml(b.title)}</h2>${rating}<p class="mode-detail">${escapeHtml(b.detail)}</p>${facts}${podium}${next}${hint}${keysHtml(b)}`;
+}
+
+/** Is the match bar shown for model `m`: a mode with its own top line (its `objective`: ui/stealth-hud.ts) shows none. */
+export const showsBar = (m: ModeHudModel | null): boolean => !!m && !m.objective;
+
+/** What a banner's keys do (the game's: ui/game-ui.ts). */
+export interface BannerActions {
+  again(): void;
+  menu(): void;
 }
 
 export class ModeHudView {
@@ -74,26 +101,44 @@ export class ModeHudView {
   private readonly w = new Writer();
   private readonly root: HTMLElement;
 
-  constructor(mount: HTMLElement) {
+  /** The banner up offers another go (`ModeBanner.again`): confirm, or a click on its key, takes it. */
+  offersAgain = false;
+
+  constructor(
+    mount: HTMLElement,
+    private readonly actions: BannerActions | null = null,
+  ) {
     this.root = mount;
     this.bar = fromHtml(`<section class="mode-bar" data-ui="mode-bar" aria-label="Match" hidden></section>`);
     this.banner = fromHtml(`<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div></section>`);
     mount.append(this.bar, this.banner);
+    this.banner.addEventListener("click", this.onClick);
+  }
+
+  dispose(): void {
+    this.banner.removeEventListener("click", this.onClick);
   }
 
   /** Show the mode's HUD now (null: none — the sandbox). */
   render(m: ModeHudModel | null): void {
-    show(this.bar, !!m);
+    const bar = showsBar(m);
+    show(this.bar, bar);
     this.root.classList.toggle("has-mode", !!m);
     const b = m?.banner ?? null;
     show(this.banner, !!b);
+    this.offersAgain = !!b?.again;
     // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
     this.root.classList.toggle("has-mode-banner", !!b);
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
+    // A caption leaves the scene to be seen: the rest of the HUD steps back (css/mode-kit.css).
+    this.root.classList.toggle("has-mode-caption", b?.look === "caption");
     if (!m) return;
-    this.w.html(this.bar, barHtml(m));
+    if (bar) this.w.html(this.bar, barHtml(m));
     if (b) {
       this.w.data(this.banner, "outcome", b.outcome);
+      // The kit's print (its tokens are the class's: ui/kit/tokens.css), at the centre or as a caption.
+      this.w.data(this.banner, "look", b.look ?? "");
+      this.banner.classList.toggle("kit", !!b.look);
       this.w.html(part(this.banner, "mode-banner-body"), bannerHtml(b));
     }
   }
@@ -102,4 +147,12 @@ export class ModeHudView {
   get bannerShown(): boolean {
     return !this.banner.hidden;
   }
+
+  /** A click on one of the banner's keys does what the key does. */
+  private readonly onClick = (e: Event): void => {
+    const key = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-act]");
+    if (!key || !this.actions) return;
+    if (key.dataset.act === "again") this.actions.again();
+    else this.actions.menu();
+  };
 }

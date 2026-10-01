@@ -16,11 +16,12 @@
 import type { SimState } from "../../sim/state";
 import { DEFAULT_MODE, modes } from "../../sim/teams/modes";
 import type { BotRoster } from "../game";
-import { heistHud } from "./mode-hud-heist";
+import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
+import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
 
-/** What a mode HUD reads: the sim's state. */
-export type ModeView = Readonly<Pick<SimState, "mode" | "teams" | "relations" | "soldiers" | "time">>;
+/** What a mode HUD reads: the sim's state (its `entities` too, appended: a heist's safe, its loot, its ways out). */
+export type ModeView = Readonly<Pick<SimState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities">>;
 
 /** A score on the bar, the leaderboard or the podium: a team's or a soldier's. */
 export interface ModeScore {
@@ -62,6 +63,17 @@ export interface ModeBanner {
   readonly facts?: readonly ModeFact[];
   /** What to do now, where no next match comes by itself ("Esc · Restart"). Absent: nothing. */
   readonly hint?: string;
+  // appended (Heist's result in the kit's print, and the picture a loss is)
+  /**
+   * How it is set: `kit` — the UI kit's print (ui/kit: its display face, its gold, hairline rules) at the centre;
+   * `caption` — the same print as a caption under the scene, which is left to be seen (a thief in cuffs). Absent:
+   * the HUD's own, as the deathmatches have it.
+   */
+  readonly look?: "kit" | "caption";
+  /** The keys that act on it, each with what it does: [["Space", "Again"], ["Esc", "Menu"]]. Absent: none shown. */
+  readonly keys?: readonly (readonly [string, string])[];
+  /** Confirm (Space, Enter, a gamepad's A, a click on its key) starts the match again. Absent: it does not. */
+  readonly again?: boolean;
 }
 
 /** One line of a result: what was counted, and what it came to (as it is printed). */
@@ -84,6 +96,17 @@ export interface ModeHudModel {
   readonly board: readonly ModeScore[];
   /** The banner at the centre (a match's end); null while it plays. */
   readonly banner: ModeBanner | null;
+  // appended (Heist: the stealth instruments, client/looks/mode-stealth.ts — each absent: not shown)
+  /** The job in hand, at the top centre instead of the bar (the bar is not shown while this is). */
+  readonly objective?: ModeObjective;
+  /** The strip across the top while the guards are roused. */
+  readonly alert?: ModeAlert;
+  /** The light gem. */
+  readonly gem?: ModeGem;
+  /** What the local player carries that the job is about. */
+  readonly carry?: ModeCarry;
+  /** The guards' attention: a mark for each the local eye sees that has one. */
+  readonly watch?: readonly ModeWatcher[];
 }
 
 /** How the main menu lists a game (ui/shell/games.ts): the shell reads it, never a list of its own. */
@@ -107,7 +130,20 @@ export interface ModeHud {
   // appended (the shell: the main menu's list of games, ui/shell/games.ts)
   /** Its entry in the main menu; absent: the menu does not offer it. */
   readonly menu?: ModeMenu;
-  model(view: ModeView, localId: number): ModeHudModel | null;
+  // appended (Heist: what the HUD remembers and rings for the local player)
+  /**
+   * The kinds of entity whose place the local eye remembers once it has seen one (client/seen-things.ts: `ModeEye.seen`
+   * answers from it) — a heist's safe and its loot. Absent: none.
+   */
+  readonly remembers?: readonly string[];
+  /**
+   * The local player's own noise is drawn at its true reach — every loud step it takes too — so it learns how far a
+   * sound carries (ui/ui-events.ts, client/systems/own-noise.ts). Absent: only what its doors, switches and thrown
+   * things make, as a plain ring.
+   */
+  readonly ownNoise?: boolean;
+  /** Its model now; `eye`: what the local player sees and has seen (absent: nothing — it marks nobody). */
+  model(view: ModeView, localId: number, eye?: ModeEye): ModeHudModel | null;
 }
 
 /** The sandbox: nothing of its own on the HUD, the sandbox's one enemy (Viper). */
@@ -137,8 +173,9 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   },
   // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards at their posts, on its
   // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'). Not in
-  // the main menu until its guards' brain is in.
-  heist: { id: "heist", bots: [0, 5], map: "depot", model: heistHud },
+  // the main menu until its guards' brain is in. Its HUD remembers where the safe and the loot were seen, and draws
+  // the thief's own noise at its true reach.
+  heist: { id: "heist", bots: [0, 5], map: "depot", remembers: HEIST_REMEMBERS, ownNoise: true, model: heistHud },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

@@ -1,31 +1,39 @@
 /**
- * Heist's HUD (docs/plan M14; client/looks/mode-huds.ts): the minimal one —
- * what there is to do next, the alarm's clock, and how it ended.
+ * Heist's HUD (docs/plan M14; client/looks/mode-huds.ts): a thief's instruments, as data — what the views print
+ * (ui/stealth-hud.ts, ui/watch-marks.ts, ui/mode-hud.ts) is all in the model this fills.
  *
- *  - The bar: "Heist" and the objective line — crack the safe, take the
- *    loot, get to the way out (the sim's `objective`) — with what the guards
- *    are at beside it while they are roused; two tiles, the times the thieves
- *    were seen and the alarms raised; and between them the alarm's clock,
- *    counting down from the last clear sight (urgent all the way: it is an
- *    alarm). For a guard the line is his own: guard the safe, find them.
- *    Once it is over the line says how it went.
- *  - The banner once it is over: who it went to and how — a clean job, a
- *    getaway, caught —, its stars, and the score line by line: the time, the
- *    loot, the alarms, the times seen.
+ *  - **The job** at the top centre: find the safe, crack it, take the loot, get to the way out — the sim's
+ *    `objective`, and one step before it that is the HUD's own: the safe is "found" once the local eye has seen it.
+ *    The step in hand has a marker in the world once its thing has been seen (the safe, the bag where it was last
+ *    seen lying); the ways out are known from the start: the thieves came in by them. A guard reads his own line.
+ *  - **The strip across the top** while the guards are roused: the alarm with its clock — "they know you are here" —,
+ *    then caution for the rest of the night.
+ *  - **The light gem**: how lit the thief is (`Soldier.exposure`), and whether that is enough to be seen from across
+ *    the yard — the dark's own rule: exposure at its full.
+ *  - **The loot on its back.**
+ *  - **The guards' attention**: for each guard the local eye sees, its mark ("?" suspicious, "!" alarmed) and, while
+ *    it is noticing the local thief, how far its notice has filled. Never one it does not see.
+ *  - **How it ended**: the banner in the kit's print — a clean job and its stars, the score line by line — or, lost,
+ *    a caption under the picture of a thief in cuffs: who caught him.
  *
- * It reads the sim's heist (sim/heist/state.ts `heistOf`) and nothing else:
- * the light gem, the noise ring and the guards' suspicion marks are the real
- * HUD's, a later track's.
+ * The bar's title and goal are kept for the scoreboard's foot. It reads the sim's heist (sim/heist/state.ts `heistOf`),
+ * the soldiers and the entities; what the player may know it asks of its eye (`ModeEye`).
  */
-import { alarmLeft, alarmOn, heistOf, heistOn, heistTime } from "../../sim/heist/state";
-import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../../sim/heist/types";
-import type { ModeBanner, ModeFact, ModeHudModel, ModeScore, ModeView } from "./mode-huds";
+import { CUFFS } from "../../sim/heist/cuffs";
+import { LOOT, lootDef } from "../../sim/heist/loot";
+import { SAFE } from "../../sim/heist/safe";
+import { alarmLeft, alarmOn, heistOf, heistOn, heistTime, thiefInPlay } from "../../sim/heist/state";
+import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type CuffsEntity, type HeistState, type LootEntity, type SafeEntity } from "../../sim/heist/types";
+import type { Soldier } from "../../sim/state";
+import type { Entity } from "../../sim/world/entity";
+import type { ModeBanner, ModeFact, ModeHudModel, ModeView } from "./mode-huds";
+import { BLIND_EYE, type ModeAlert, type ModeCarry, type ModeEye, type ModeGem, type ModeMarker, type ModeObjective, type ModeStep, type ModeWatcher } from "./mode-stealth";
 import { teamCss } from "./team-looks";
 
 /** The most stars a heist earns. */
 export const HEIST_STARS = 3;
-/** The alarm's colour on the bar (the HUD's red). */
-const ALARM_CSS = "#ff6b5e";
+/** The kinds of thing whose place a thief remembers once he has seen one (client/seen-things.ts): the safe, the loot. */
+export const HEIST_REMEMBERS: readonly string[] = [SAFE.id, LOOT.id];
 
 /** What a thief has to do next, by the sim's objective. */
 const THIEF_LINES: Readonly<Record<string, string>> = {
@@ -34,6 +42,9 @@ const THIEF_LINES: Readonly<Record<string, string>> = {
   [HEIST_OBJECTIVE.Out]: "Get to the way out",
 };
 
+/** The job's steps, in order: the first is the HUD's own (the safe not seen yet), the rest the sim's objectives. */
+export const HEIST_STEPS: readonly string[] = ["Find the safe", THIEF_LINES[HEIST_OBJECTIVE.Safe]!, THIEF_LINES[HEIST_OBJECTIVE.Loot]!, THIEF_LINES[HEIST_OBJECTIVE.Out]!];
+
 /** What the guards are at, beside the objective, while they are roused. */
 const PHASE_NOTES: Readonly<Record<string, string>> = {
   [HEIST_PHASE.Stealth]: "",
@@ -41,7 +52,7 @@ const PHASE_NOTES: Readonly<Record<string, string>> = {
   [HEIST_PHASE.Caution]: "The guards are wary",
 };
 
-/** What the bar says once it is over: [to a thief, to a guard], by the result. */
+/** What the line says once it is over: [to a thief, to a guard], by the result. */
 const ENDED: Readonly<Record<string, readonly [string, string]>> = {
   [HEIST_RESULT.Won]: ["Out with the loot", "The thieves got away"],
   [HEIST_RESULT.Lost]: ["Caught", "Every thief is in cuffs"],
@@ -71,46 +82,200 @@ export function heistFacts(now: number, st: Readonly<HeistState>): ModeFact[] {
   return [
     { label: "Time", value: stopwatch(heistTime(now, st)) },
     { label: "Loot", value: count(st.loot, "bag", "bags") },
-    { label: "Alarms", value: count(st.alarms, "alarm", "alarms") },
+    { label: "Alarms", value: st.alarms <= 0 ? "none" : String(st.alarms) },
     { label: "Seen", value: count(st.seen, "time", "times", "never") },
   ];
 }
 
-/** The banner of a heist that is over, for a player of side `team`. */
-function banner(v: ModeView, st: Readonly<HeistState>, team: number): ModeBanner {
+// ------------------------------------------------------------------ the light gem
+
+/** A thief this lit or less is hidden: the gem's word (above it, short of being seen, he stands in half light). */
+export const GEM_HIDDEN = 0.34;
+/** Exposure counts as full from here (the sim's own steps of it end at exactly 1). */
+const FULL = 1 - 1e-6;
+
+/**
+ * The gem for a body this exposed (`Soldier.exposure`: 0 in full dark .. 1): seen from across the yard exactly when
+ * the dark's rule no longer hides it — exposure at its full, as a lit soldier's is (sim/dark-sight.ts) — and a word
+ * for the corner of the eye.
+ */
+export function gemOf(exposure: number): ModeGem {
+  const light = Math.min(1, Math.max(0, Number.isFinite(exposure) ? exposure : 0));
+  const seen = light >= FULL;
+  return { light, seen, word: seen ? "Exposed" : light <= GEM_HIDDEN ? "Hidden" : "Half light" };
+}
+
+// ------------------------------------------------------------------ the job
+
+const nearest = <T extends { readonly x: number; readonly y: number }>(list: readonly T[], from: { readonly x: number; readonly y: number }): T | null => {
+  let best: T | null = null;
+  let bestD = Infinity;
+  for (const p of list) {
+    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    if (d < bestD) {
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+};
+
+/** Where the things of `kind` the local eye has seen were when it last saw them (those `keep` lets through). */
+function seenPlaces<T extends Entity>(v: ModeView, eye: ModeEye, kind: string, keep: (e: T) => boolean): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (const e of v.entities) {
+    if (e.kind !== kind || !keep(e as unknown as T)) continue;
+    const at = eye.seen(e.id);
+    if (at) out.push({ x: at.x, y: at.y });
+  }
+  return out;
+}
+
+const marker = (kind: ModeMarker["kind"], label: string, at: { x: number; y: number } | null): ModeMarker | null => (at ? { kind, label, x: at.x, y: at.y } : null);
+
+/**
+ * A thief's job: which step is in hand (0: the safe not seen yet .. 3: the way out) and where it is, once seen.
+ * The ways out are known from the start.
+ */
+export function thiefJob(v: ModeView, st: Readonly<HeistState>, me: { readonly x: number; readonly y: number }, eye: ModeEye): { step: number; marker: ModeMarker | null } {
+  if (st.objective === HEIST_OBJECTIVE.Out) {
+    const zones = v.entities.filter((e) => st.zones.includes(e.id));
+    return { step: 3, marker: marker("exit", "Way out", nearest(zones, me)) };
+  }
+  if (st.objective === HEIST_OBJECTIVE.Loot) {
+    const bags = seenPlaces<LootEntity>(v, eye, LOOT.id, (e) => e.carrier < 0);
+    return { step: 2, marker: marker("loot", "Loot", nearest(bags, me)) };
+  }
+  const safes = seenPlaces<SafeEntity>(v, eye, SAFE.id, (e) => !e.open);
+  return safes.length === 0 ? { step: 0, marker: null } : { step: 1, marker: marker("safe", "Safe", nearest(safes, me)) };
+}
+
+/** The steps as the tracker shows them with step `now` in hand (every one done when `now` is past the last). */
+const stepsAt = (now: number): ModeStep[] => HEIST_STEPS.map((label, i) => ({ label, state: i < now ? "done" : i === now ? "now" : "todo" }));
+
+/** The job in hand for the local player: a thief's steps and marker, a guard's watch; over, how it went. */
+function objectiveOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Soldier> | undefined, team: number, caught: boolean, eye: ModeEye): ModeObjective {
+  const thief = team === HEIST_SIDE.Thieves;
+  if (!heistOn(st)) {
+    const line = ENDED[st.result]?.[thief ? 0 : 1] ?? "";
+    return { eyebrow: "Heist", line, steps: thief && st.result === HEIST_RESULT.Won ? stepsAt(HEIST_STEPS.length) : [], marker: null };
+  }
+  if (!thief || !me) return { eyebrow: "Watch", line: alarmOn(st) ? "Find the thieves" : "Guard the safe", steps: [], marker: null };
+  const job = thiefJob(v, st, me, eye);
+  if (caught) return { eyebrow: "Objective", line: "Caught", steps: stepsAt(job.step), marker: null };
+  return { eyebrow: "Objective", line: HEIST_STEPS[job.step]!, steps: stepsAt(job.step), marker: job.marker };
+}
+
+/** The strip across the top: the alarm and its clock, then caution; nothing in stealth, nor once it is over. */
+function alertOf(now: number, st: Readonly<HeistState>, team: number): ModeAlert | undefined {
+  if (!heistOn(st)) return undefined;
+  const thief = team === HEIST_SIDE.Thieves;
+  if (alarmOn(st)) return { tone: "alarm", title: "Alarm", line: thief ? "They know you are here" : "A thief has been seen", seconds: alarmLeft(now, st) };
+  if (st.phase === HEIST_PHASE.Caution) return { tone: "caution", title: "Caution", line: thief ? "The guards are wary" : "Stay wary", seconds: null };
+  return undefined;
+}
+
+/** The loot on soldier `id`'s back: how many bags' worth; nothing when it carries none. */
+function carryOf(v: ModeView, id: number): ModeCarry | undefined {
+  let bags = 0;
+  for (const e of v.entities) if (e.kind === LOOT.id && (e as LootEntity).carrier === id) bags += lootDef(e as LootEntity).value;
+  return bags > 0 ? { label: "Loot", count: bags } : undefined;
+}
+
+// ------------------------------------------------------------------ the guards' attention
+
+/** The thief in play nearest to guard `g`: the one its notice is of (the sim keeps how far it has filled, not of whom). */
+function noticedBy(v: ModeView, st: Readonly<HeistState>, g: Readonly<Soldier>): number {
+  let best = -1;
+  let bestD = Infinity;
+  for (const s of v.soldiers) {
+    if (!thiefInPlay(st, s)) continue;
+    const d = Math.hypot(s.x - g.x, s.y - g.y);
+    if (d < bestD) {
+      best = s.id;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * The guards' attention as thief `me` may know it: a mark for each living guard the local eye sees that is suspicious,
+ * alarmed, or noticing him. A guard out of sight has none — whatever it is doing.
+ */
+export function watchOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Soldier>, eye: ModeEye): ModeWatcher[] {
+  const out: ModeWatcher[] = [];
+  if (!thiefInPlay(st, me)) return out;
+  for (const g of v.soldiers) {
+    if (!g.alive || g.team !== HEIST_SIDE.Guards || (g.alert <= 0 && g.notice <= 0) || !eye.sees(g)) continue;
+    const notice = g.notice > 0 && noticedBy(v, st, g) === me.id ? Math.min(1, g.notice) : 0;
+    const mark = g.alert >= 2 ? "!" : g.alert >= 1 ? "?" : "";
+    if (mark !== "" || notice > 0) out.push({ id: g.id, x: g.x, y: g.y, mark, notice });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ how it ended
+
+/** Who locked the cuffs on soldier `id`: his name, or "" (none hold him, or the guard is gone). */
+function cuffedBy(v: ModeView, id: number): string {
+  const cuffs = v.entities.find((e) => e.kind === CUFFS.id && (e as CuffsEntity).on === id);
+  return v.soldiers.find((s) => s.id === cuffs?.owner)?.name ?? "";
+}
+
+/** The keys that act on a heist that is over. */
+const END_KEYS: readonly (readonly [string, string])[] = [["Space", "Again"], ["Esc", "Menu"]];
+
+/**
+ * The banner of a heist that is over, for player `id` of side `team`: won, the kit's print at the centre — its stars
+ * and its score; a thief caught, a caption under the picture: who has him.
+ */
+function banner(v: ModeView, st: Readonly<HeistState>, team: number, id: number): ModeBanner {
   const won = st.result === HEIST_RESULT.Won;
+  const thief = team === HEIST_SIDE.Thieves;
   const mine = (won ? HEIST_SIDE.Thieves : HEIST_SIDE.Guards) === team;
   const title = !won ? "Caught" : st.stars >= HEIST_STARS ? "A clean job" : st.stars === 2 ? "Got away" : "Got away, loudly";
+  const by = thief && !won ? cuffedBy(v, id) : "";
   return {
     eyebrow: won ? "The heist is done" : "The heist is over",
     title,
     color: teamCss(v, won ? HEIST_SIDE.Thieves : HEIST_SIDE.Guards),
     outcome: mine ? "win" : "loss",
-    detail: won ? "Out through the gate with the loot" : "Every thief is in cuffs",
+    detail: won ? "Out through the gate with the loot" : by ? `${by} has you in cuffs` : "Every thief is in cuffs",
     next: null,
     podium: [],
     rating: { earned: st.stars, of: HEIST_STARS },
     facts: heistFacts(v.time, st),
-    hint: "Esc · Restart",
+    look: thief && !won ? "caption" : "kit",
+    keys: END_KEYS,
+    again: true,
   };
 }
 
-/** A count on the bar: its label and number, lit in the alarm's colour while one is on. */
-const tile = (label: string, value: number, lit: boolean): ModeScore => ({ label, value, color: lit ? ALARM_CSS : null, mine: false, lead: lit, rank: 0 });
-
-/** Heist: the objective line, the alarm's clock between what was seen and the alarms raised; at the end, the result. */
-export function heistHud(v: ModeView, localId: number): ModeHudModel | null {
+/**
+ * Heist: the job, the alarm's strip, the gem, the loot carried, the guards' attention; at the end, the result. `eye`:
+ * what the local player sees and has seen (absent: nothing — no guard is marked, the safe is still to find).
+ */
+export function heistHud(v: ModeView, localId: number, eye: ModeEye = BLIND_EYE): ModeHudModel | null {
   const st = heistOf(v);
   if (!st) return null;
   const me = v.soldiers.find((s) => s.id === localId);
   const team = me?.team ?? HEIST_SIDE.Thieves;
-  const alarm = alarmOn(st);
+  const caught = st.caught.includes(localId);
+  const on = heistOn(st);
+  const sneaking = on && !!me && thiefInPlay(st, me);
+  const alert = alertOf(v.time, st, team);
+  const carry = on ? carryOf(v, localId) : undefined;
   return {
     title: "Heist",
-    goal: objectiveLine(st, team, st.caught.includes(localId)),
-    clock: alarm ? { seconds: alarmLeft(v.time, st), urgent: true } : null,
-    scores: [tile("Seen", st.seen, false), tile("Alarms", st.alarms, alarm)],
+    goal: objectiveLine(st, team, caught),
+    clock: null,
+    scores: [],
     board: [],
-    banner: heistOn(st) ? null : banner(v, st, team),
+    banner: on ? null : banner(v, st, team, localId),
+    objective: objectiveOf(v, st, me, team, caught, eye),
+    ...(alert ? { alert } : {}),
+    ...(sneaking ? { gem: gemOf(me.exposure), watch: watchOf(v, st, me, eye) } : {}),
+    ...(carry ? { carry } : {}),
   };
 }
