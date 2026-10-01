@@ -12,7 +12,8 @@
  * - **One tick** (id order): it ages (faster when the weather damps it:
  *   rain in the open, a wet ground); spent, it ends ("expired"); else its
  *   filled-in holes are forgotten, it drifts on the one wind (its
- *   definition's share and cap, sim/areas/drift.ts), a pool creeps over
+ *   definition's share and cap, sim/areas/drift.ts) and on with what a
+ *   push left it (a gust: sim/areas/push.ts), a pool creeps over
  *   flammable floor, the weather lowers it, what smothers it puts it out
  *   ("smothered": its own `smotheredBy`, and the areas whose `smothers` names
  *   it), and it doses its status on the bodies in it (sim/areas/apply.ts).
@@ -39,6 +40,7 @@ import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/en
 import type { World } from "../world/world";
 import { doseArea, smotherArea, wetness } from "./apply";
 import { driftArea } from "./drift";
+import { carryArea } from "./push";
 import { emptyFlood, floodFrom, floodReach } from "./flood";
 import type { AreaDef, AreaEntity, AreaSpread } from "./types";
 
@@ -190,6 +192,8 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   }
   if (def.carve) pruneCarves(a);
   if (def.drift) driftArea(ctx, a, def.drift);
+  // What a push left it with (sim/areas/push.ts: a gust): carried on, on top of the wind.
+  if (a.vx !== 0 || a.vy !== 0) carryArea(ctx, a);
   if (def.spread && wet < DAMP_SPREAD) creep(ctx, a, def, def.spread);
   if (def.damp && wet > 0) a.strength = Math.min(a.strength, 1 - def.damp.strength * wet);
   if ((def.smotheredBy || smotherers.length > 0) && smotherArea(ctx, a, def.smotheredBy, smotherers)) return;

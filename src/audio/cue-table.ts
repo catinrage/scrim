@@ -109,7 +109,9 @@ export type CueName =
   // appended (surfaces — audio/synth-water.ts): an orb of water bursting; a fire hissing out
   | "water"
   // appended (the elements — audio/synth-thunder.ts): a bolt of lightning and its thunder, where it lands, its arcs
-  | "thunder";
+  | "thunder"
+  // appended (the elements — audio/synth-gust.ts): a fan's beat and the rush of air it drives off
+  | "gust";
 
 export interface Cue {
   name: CueName;
@@ -267,6 +269,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25 },
   // (the elements) A bolt's crack and its thunder carry as a heavy shot's; where it lands and its arcs, as a blow's.
   thunder: { kind: "shot", reach: r(14, 150), dur: 2.4, reverb: 0.5 },
+  // (the elements) A fan's beat: a rush of air heard close by, about as far as a blade's swing and a little more.
+  gust: { kind: "foley", reach: r(4, 30), dur: 0.7, reverb: 0.12 },
 };
 
 export interface Point {

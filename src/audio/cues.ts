@@ -25,7 +25,7 @@ import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
-import { arcCues, lightningCues } from "./cues-elements";
+import { arcCues, gustCues, lightningCues } from "./cues-elements";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -530,6 +530,8 @@ const HANDLERS: Handlers = {
   warpFail: warpFailCues,
   // appended (the elements, sim/damage/chain.ts) A current arcing on to another body (audio/cues-elements.ts).
   arc: arcCues,
+  // appended (the elements, sim/items/gust.ts) A fan's beat and the air it drives off.
+  gust: gustCues,
 };
 
 /**

@@ -12,11 +12,14 @@
  * - **Stormcaller Staff**: a staff of dark wood held as a rifle is, its head forward: a brass shoe on its foot, a
  *   leather grip where the hands hold it, a coil of brass wound round its neck, and in a claw of three brass prongs at
  *   its head a ball of caught storm, glowing blue, with a steel rod through it for the bolt to leave by.
+ * - **Gale Fan**: a folding fan held open and flat, its pivot in the hand: eight ribs of black lacquer (the two
+ *   guards heavier), a leaf of cream paper pleated between them with a red band near its edge, a brass rivet and a
+ *   red tassel on a cord.
  *
  * The weapon frame: x forward from the hand, y right, z up.
  */
 import type { WeaponGeometry } from "../../rig/holds";
-import { ball, box, P, ring, tube } from "../model-parts";
+import { ball, box, disc, P, ring, tube } from "../model-parts";
 import type { ModelDef } from "../model-types";
 
 /** A thrown thing's anchors: held in the right hand, `front` its tip. */
@@ -133,5 +136,37 @@ const STORMCALLER_STAFF: ModelDef = {
   ],
 };
 
+/** The fan: where its pivot is (m along the hand's x), how far its ribs reach from it, where its leaf starts, and how wide it opens (rad either side). */
+const FAN = { pivot: -0.02, reach: 0.3, leaf: 0.11, open: 1.05, ribs: 8 } as const;
+
+/** A flat part of the fan along the ray at `angle` from its pivot, from `r0` to `r1` m out, `w` half wide at `r0` and `w1` at `r1`. */
+function ray(angle: number, r0: number, r1: number, w: number, w1: number, mat: string, z: number): ReturnType<typeof box> {
+  const mid = (r0 + r1) / 2;
+  const x = FAN.pivot + Math.cos(angle) * mid;
+  return box(x - (r1 - r0) / 2, x + (r1 - r0) / 2, { mat, w, w1, y: Math.sin(angle) * mid, z, bevel: 0.0008, turn: { yaw: angle } });
+}
+
+/** The angle of rib `i` (0 the left guard .. the right guard), and half the gap between two ribs. */
+const ribAt = (i: number): number => -FAN.open + (2 * FAN.open * i) / (FAN.ribs - 1);
+const HALF_GAP = FAN.open / (FAN.ribs - 1);
+
+/** The fan: its leaf's pleats and the red band over them, its ribs over those (the guards heavier), the rivet, the cord and its tassel. */
+const GALE_FAN: ModelDef = {
+  id: "gale-fan",
+  anchors: thrownGeometry(-0.04, 0.28, 0.01),
+  rest: { roll: 0 },
+  parts: [
+    ...Array.from({ length: FAN.ribs - 1 }, (_, i) => ray(ribAt(i) + HALF_GAP, FAN.leaf, FAN.reach - 0.012, FAN.leaf * Math.tan(HALF_GAP), (FAN.reach - 0.012) * Math.tan(HALF_GAP), "paint-cream", 0)),
+    ...Array.from({ length: FAN.ribs - 1 }, (_, i) => ray(ribAt(i) + HALF_GAP, FAN.reach - 0.06, FAN.reach - 0.034, (FAN.reach - 0.06) * Math.tan(HALF_GAP), (FAN.reach - 0.034) * Math.tan(HALF_GAP), "paint-red", 0.0006)),
+    ...Array.from({ length: FAN.ribs }, (_, i) => {
+      const guard = i === 0 || i === FAN.ribs - 1;
+      return ray(ribAt(i), 0, FAN.reach, guard ? 0.0052 : 0.0026, guard ? 0.0042 : 0.0018, guard ? "blade-black" : "black", guard ? 0.0022 : 0.0012);
+    }),
+    disc(P(FAN.pivot, 0, 0.003), { mat: "brass", r: 0.0052, bevel: 0.001 }),
+    box(-0.062, -0.022, { mat: "paint-red", w: 0.0011, h: 0.0008, y: 0.006, z: 0.001, turn: { yaw: 0.3 } }),
+    ball(P(-0.07, 0.013, 0), { mat: "paint-red", r: 0.0075, ry: 0.0055, rz: 0.0055 }),
+  ],
+};
+
 /** The batch's models, in the atlas's order (append only). */
-export const ELEMENTS_MODELS: readonly ModelDef[] = [RIME_FLASK, TIDE_ORB, STORMCALLER_STAFF];
+export const ELEMENTS_MODELS: readonly ModelDef[] = [RIME_FLASK, TIDE_ORB, STORMCALLER_STAFF, GALE_FAN];

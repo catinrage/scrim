@@ -57,7 +57,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
  * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -631,8 +631,7 @@ export interface ItemLook {
   readonly warp?: WarpLook;
   /** What it fires is a bolt of light (an `energy` fire style: client/systems/arcana/bolt-fx.ts draws it in flight and as it leaves). */
   readonly bolt?: BoltLook;
-  // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts; this file is full)
-  readonly elements?: ElementLooks;
+  readonly elements?: ElementLooks; // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts; this file is full)
 }
 
 /**

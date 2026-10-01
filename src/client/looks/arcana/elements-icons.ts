@@ -34,6 +34,20 @@ function waveBand(x0: number, x1: number, y: number, t: number, amp: number, wav
   return `${d}Z`;
 }
 
+/** A fan opened upward from its pivot at (cx, cy): `pleats` wedges of leaf from `r0` to `r1`, `open` rad either side of straight up, a gap between two. */
+function fanLeaf(cx: number, cy: number, r0: number, r1: number, open: number, pleats: number): string {
+  const at = (a: number, r: number): string => `${n2(cx + Math.sin(a) * r)} ${n2(cy - Math.cos(a) * r)}`;
+  const step = (2 * open) / pleats;
+  const gap = 0.035;
+  let d = "";
+  for (let i = 0; i < pleats; i++) {
+    const a0 = -open + i * step + gap;
+    const a1 = -open + (i + 1) * step - gap;
+    d += `M${at(a0, r0)}L${at(a0, r1)}L${at(a1, r1)}L${at(a1, r0)}Z`;
+  }
+  return d;
+}
+
 export const ELEMENTS_ICONS: readonly IconDef[] = [
   {
     // The flask on its side, neck right: its bulb with a flake of rime cut out of it, the neck in two lengths either
@@ -84,6 +98,11 @@ export const ELEMENTS_ICONS: readonly IconDef[] = [
       circle(52.6, 10, 3.5),
       "M58 5.4L62 5.4L60 9.2L62.6 9.2L57.4 15.4L58.8 11L56.8 11Z",
     ].join(""),
+  },
+  {
+    // The fan open, its pivot down: seven pleats of its leaf, the rivet — and the wind it drives off, three streams.
+    id: "gale-fan",
+    path: [fanLeaf(17, 18, 4.6, 16, 1.15, 7), circle(17, 18, 1.7), waveBand(35, 61, 5.4, 1.4, 1.3, 2), waveBand(32, 54, 10, 1.4, 1.3, 2), waveBand(36, 60, 14.6, 1.4, 1.3, 2)].join(""),
   },
   {
     // Soaked (a status: the frame's middle square): a drop over a run of waves.

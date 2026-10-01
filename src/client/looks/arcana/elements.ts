@@ -21,12 +21,17 @@
  *   in a violet-blue glow — from the staff's head to what it strikes, and thinner ones from body to body as it chains,
  *   struck three times over in a third of a second; its flash lights the scene 13 m round for an instant, sparks fly
  *   where it lands, and its thunder cracks and rolls. Whoever it stuns shows the taser's arcs over the body.
+ * - **Gale Fan**: a folding fan of black lacquer and cream paper, held open and flat as a blade is and beaten as a
+ *   machete is swung. Its gust is seen (`gust`, client/systems/arcana/gust-fx.ts): pale streaks of air racing out
+ *   down its cone, dust lifted along the ground with them, a ripple in the air; the particles in its way are shoved
+ *   along and smoke is torn off a cloud it blows on — a cloud it carries leans the way it goes. It sounds its leaf
+ *   snapping open and the rush of air.
  *
  * APPEND ONLY.
  */
 import type { AreaLook, FrostLook, WaterLook } from "../area-looks";
 import type { StatusLook } from "../status-looks";
-import type { GushLook, LightningLook } from "../element-looks";
+import type { GushLook, GustLook, LightningLook } from "../element-looks";
 import type { BurstLook, GrenadeLook, ItemLook } from "../types";
 import { ELEMENTS_ICONS } from "./elements-icons";
 import { ELEMENTS_MODELS } from "./elements-models";
@@ -167,6 +172,22 @@ const STORM_LIGHTNING: LightningLook = {
   arc: 0.7,
 };
 
+// ------------------------------------------------------------------ the Gale Fan
+
+/** Its wind: four dozen pale streaks leaving at 16 m/s, dust along the ground, the particles in its way shoved at up to 9 m/s. */
+const GALE_GUST: GustLook = {
+  streaks: 48,
+  color: [0.97, 0.96, 0.93],
+  alpha: 0.5,
+  speed: 16,
+  dust: 30,
+  shove: 9,
+  wisps: 18,
+  embers: 56,
+  ember: [3.4, 1.4, 0.28],
+  warp: 0.07,
+};
+
 const ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "rime-flask",
@@ -204,6 +225,19 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     sound: { draw: "rifle", clatter: 0.9 },
     icon: "stormcaller-staff",
     short: "Storm",
+  },
+  {
+    id: "gale-fan",
+    model: "gale-fan",
+    hold: "blade",
+    holdOffset: { forward: 0.03, up: 0.02 },
+    reload: "none",
+    fire: "gust",
+    swing: "machete",
+    elements: { gust: GALE_GUST },
+    sound: { draw: "blade", clatter: 0.4 },
+    icon: "gale-fan",
+    short: "Gale",
   },
 ];
 

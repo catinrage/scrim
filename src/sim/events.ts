@@ -669,6 +669,13 @@ export interface SimEventMap {
    * how wet the ground it crossed is (0..1: it reached further for it). `blocked`: a raised shield's plate took it.
    */
   arc: { soldierId: number; item: string; fromId: number; targetId: number; targetKind: string; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; jump: number; damage: number; hold: number; wet: number; blocked: boolean };
+  // appended (the elements: a gust — sim/items/gust.ts)
+  /**
+   * A gust of wind left soldier `soldierId`'s `item` (a fan's beat): a cone from (x, y, z) along `angle`, `arc` rad
+   * either side, `length` m long. What it moved: `soldiers`, loose things (`loose`: their `push` events follow) and
+   * `areas` (clouds blown along, fires fanned).
+   */
+  gust: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; arc: number; length: number; soldiers: number; loose: number; areas: number; mountId?: number };
 }
 
 export type SimEventType = keyof SimEventMap;

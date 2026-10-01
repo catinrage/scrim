@@ -1,7 +1,7 @@
 /**
  * Surfaces and the elements in the catalog (`__echo.ext.audio.play(name)`, tools/render-sounds.ts): water bursting
  * where an orb of it lands, a fire hissing out under it; a bolt of lightning and its thunder, where it lands, and the
- * current arcing on three times.
+ * current arcing on three times; a fan's beat, with nothing in its way and with something.
  */
 import type { SoundSpec } from "./catalog";
 
@@ -20,4 +20,5 @@ export const SURFACE_SOUNDS: readonly SoundSpec[] = [
     distance: 8,
     room: "yard",
   },
+  { name: "fan-gust", cues: [0, 0.8].map((at, i) => ({ at, cue: { name: "gust" as const, amount: i } })), seconds: 1.8, distance: 3 },
 ];

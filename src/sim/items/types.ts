@@ -474,6 +474,24 @@ export interface RestrainAction {
   readonly breaks?: ChannelBreaks;
 }
 
+/**
+ * A gust of wind (appended, the elements — sim/items/gust.ts: a fan's beat): a cone from the wielder along its aim,
+ * `arc` rad either side and `length` m long, that walls stop as they stop a blast. What it reaches it pushes — harder
+ * the nearer it is and the nearer the cone's axis (sim/items/backblast.ts `coneShare`): a soldier by `push` m/s, away
+ * from the wielder (friend or foe: it hurts nobody); a loose projectile or a weapon on the floor by `loose` m/s, with
+ * a little lift; an area by `areas` m/s along the aim, as its definition takes a push (sim/areas/push.ts: a cloud is
+ * blown along, a burning pool fanned). One beat a trigger's cycle; nothing is spent.
+ */
+export interface GustAction {
+  readonly kind: "gust";
+  readonly trigger: TriggerDef;
+  readonly arc: number;
+  readonly length: number;
+  readonly push: number;
+  readonly loose: number;
+  readonly areas: number;
+}
+
 export type ActionDef =
   | HitscanAction
   | ProjectileAction
@@ -487,7 +505,9 @@ export type ActionDef =
   | ZoomAction
   | DetonateAction
   // appended (Heist: handcuffs)
-  | RestrainAction;
+  | RestrainAction
+  // appended (the elements: a fan's beat)
+  | GustAction;
 
 export type ActionKind = ActionDef["kind"];
 

@@ -28,12 +28,19 @@
  *   of the one before (36, 22, 13) and a 0.75 s stun. Never its wielder, its friends only with friendly fire on. A
  *   soaked body takes double: the bolt kills it outright. Three charges; one gathers every 2.5 s it is not fired, and
  *   1.33 s between bolts. Its thunder is heard by bots 45 m off.
+ * - **Gale Fan** (sidearm, key 2): Fire beats the fan — a gust of wind (the `gust` behaviour): a cone 0.6 rad either
+ *   side of the aim and 8 m long, stopped by walls as a blast is, 75 beats a minute while held; nothing is spent.
+ *   Soldiers in it are shoved away — up to 15 m/s at its mouth: two metres on dry ground, less further out, and
+ *   right across a sheet of ice —, friend or foe, unhurt. Grenades and weapons lying loose are thrown along it (up to
+ *   10 m/s: a grenade on the floor goes back where it came from). Clouds are blown along the aim — smoke, gas and a
+ *   freezing vapour 2.6 m a beat at its mouth, on top of the wind they drift on —, and a burning pool is fanned: it
+ *   leans downwind (0.9 m a beat), flares up, spreads out to its reach and burns 0.6 s longer for each beat.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
 import type { StatusDef } from "../../damage/types";
-import type { AmmoDef, ChainDef, ItemDef } from "../../items/types";
+import type { AmmoDef, ChainDef, GustAction, ItemDef } from "../../items/types";
 import type { BurstPayload, ProjectileDef } from "../../projectiles/types";
 import { TICK_DT } from "../../types";
 import { speed } from "../arsenal/cs2";
@@ -224,11 +231,34 @@ export const STORMCALLER_STAFF: ItemDef = {
   },
 };
 
+// ------------------------------------------------------------------ the Gale Fan
+
+/**
+ * Its beat: a cone 0.6 rad (34°) either side of the aim, 8 m long; soldiers shoved up to 15 m/s at its mouth, loose
+ * things 10 m/s, areas 5 m/s (what each makes of that is its definition's: sim/areas/push.ts); 75 a minute, held.
+ */
+export const GALE_BEAT = { kind: "gust", trigger: { press: "hold", rpm: 75 }, arc: 0.6, length: 8, push: 15, loose: 10, areas: 5 } as const satisfies GustAction;
+
+/** The fan: a folding fan of lacquered ribs and paper, on the sidearm's key; half a kilo, a pistol's run speed (CS2's 240 units). */
+export const GALE_FAN: ItemDef = {
+  id: "gale-fan",
+  name: "Gale Fan",
+  category: "secondary",
+  tags: ["fan", ARCANA],
+  weight: 0.5,
+  runSpeed: speed(240),
+  drawTime: 0.35,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  fire: GALE_BEAT,
+};
+
 /** What the batch adds to the registries, each list in its registry's order. */
 export const ELEMENTS: ArcanaBatch = {
   id: "elements",
   ammo: [STORM_CHARGE],
-  items: [RIME_FLASK, TIDE_ORB, STORMCALLER_STAFF],
+  items: [RIME_FLASK, TIDE_ORB, STORMCALLER_STAFF, GALE_FAN],
   projectiles: [RIME_FLASK_PROJECTILE, TIDE_ORB_PROJECTILE],
   areas: [RIME_ICE, TIDE_POOL],
   statuses: [SOAKED],

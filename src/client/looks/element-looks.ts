@@ -63,6 +63,30 @@ export interface LightningLook {
   readonly arc: number;
 }
 
+/**
+ * A gust of wind seen (a fan's beat: client/systems/arcana/gust-fx.ts): streaks of air racing out down its cone,
+ * dust lifted off the ground and carried along with them, a ripple in the air — and what is in its way goes with it:
+ * the particles in the cone are shoved along (smoke's wisps, embers, dust, leaves), smoke is torn off the lee of a
+ * cloud it blows on in streamers, and embers off a fire it fans.
+ */
+export interface GustLook {
+  /** Streaks of air: how many, their colour (lit albedo) and opacity, how fast they leave (m/s). */
+  readonly streaks: number;
+  readonly color: RGB;
+  readonly alpha: number;
+  readonly speed: number;
+  /** Puffs of dust lifted along the ground. */
+  readonly dust: number;
+  /** How hard the particles in its cone are shoved (m/s at its mouth). */
+  readonly shove: number;
+  /** Wisps torn off each cloud it blows on, a beat; embers off each fire it fans, and their colour (HDR). */
+  readonly wisps: number;
+  readonly embers: number;
+  readonly ember: RGB;
+  /** The ripple in the air: how hard it bends the picture (0..1). */
+  readonly warp: number;
+}
+
 export interface ElementLooks {
   /**
    * Thrown, it cracks open where it lands and its cold bursts out (its `area` starting: one whose payload is its area
@@ -74,4 +98,6 @@ export interface ElementLooks {
   readonly gush?: GushLook;
   /** Its beam is a bolt of lightning (its `beam` events, and the `arc`s that chain on from it), with its thunder. */
   readonly lightning?: LightningLook;
+  /** Its gust is seen (its `gust` events): the wind's streaks and dust, and what it carries off. */
+  readonly gust?: GustLook;
 }

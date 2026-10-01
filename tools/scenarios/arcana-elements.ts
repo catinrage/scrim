@@ -12,6 +12,9 @@
  *               of four soldiers and its arcs on through the other three, the yard lit by it
  *   storm-day:  the same by day across a Tide Orb's pool: three soaked soldiers standing in the water, struck from one
  *               end of it to the other
+ *   gale-smoke: the Gale Fan beaten at a smoke cloud — the cloud leaning away as it is carried off, smoke torn from
+ *               it, streaks of air and dust down the cone
+ *   gale-fire:  by night, a Molotov's pool fanned at a soldier — its flames laid over downwind, the soldier shoved back
  *
  * ARCANA_ONLY=rime (…) runs one item's stills; ARCANA_DRY=1 the run and its log, no stills (the shaders built, the
  * systems run: any console error fails it).
@@ -152,7 +155,39 @@ async function storm(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { __scrim.ext.areas.clear(); for (const id of ${js(wet)}) __scrim.game.sim.removeSoldier(id); })()`);
 }
 
-const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide, storm };
+/** `beats` beats of the fan from the local player along `aim`, then `after` s on (the fan still raised). */
+async function beatFan(page: Page, aim: number, beats: number, after: number, label: string): Promise<void> {
+  await countEvents(page, ["gust"]);
+  await stepUntil(page, `window.__sig.gust >= ${beats}`, 4, { buttons: FIRE, aimAngle: aim, aimDist: 5 });
+  await hold(page, after, { aimAngle: aim, aimDist: 5 });
+  console.log(`[arcana-elements] ${label}: ${js(await counted(page))}`);
+}
+
+/** The Gale Fan's stills: a smoke cloud blown off by day, and a Molotov's pool fanned at a soldier by night. */
+async function gale(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay(15)`);
+  await put(page, me, 34.2, 22.8, 0, "gale-fan");
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  // A smoke grenade's cloud, swollen; then two beats of the fan from its west edge.
+  await drop(page, me, "smoke", 38.2, 22.7, 0.2);
+  await hold(page, 4.5);
+  await beatFan(page, 0, 2, 0.3, "gale-smoke");
+  await logState(page, "gale-smoke");
+  await frameAt(page, snap, "gale-smoke", [38.4, 22.5, 9.5]);
+  await hold(page, 0.5);
+  // By night: a Molotov burning between the fanner and a soldier, fanned at him.
+  await run(page, `(() => { __scrim.ext.areas.clear(); __scrim.timeOfDay("night"); })()`);
+  await put(page, me, 34.2, 22.9, 0, "gale-fan");
+  const [foe] = await line(page, [[41.2, 22.6]]);
+  await drop(page, me, "molotov", 37.4, 22.8);
+  await hold(page, 1.6);
+  await beatFan(page, 0, 2, 0.12, "gale-fire");
+  await logState(page, "gale-fire");
+  await frameAt(page, snap, "gale-fire", [38, 22.6, 9]);
+  await run(page, `(() => { __scrim.ext.areas.clear(); __scrim.game.sim.removeSoldier(${foe}); })()`);
+}
+
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide, storm, gale };
 
 export const ARCANA_ELEMENTS_SCENARIOS: Scenarios = {
   async "arcana-elements"(page, shoot) {
