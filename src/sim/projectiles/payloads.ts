@@ -19,6 +19,8 @@
  * - **burst** — a status on every soldier the burst reaches (the freeze
  *   grenade's cold: sim/projectiles/burst.ts), then the area it leaves, as
  *   **area** starts one.
+ * - **noise** — a sound heard as far as the payload's reach (sim/noise.ts: a
+ *   noise maker), put down to whoever set it off.
  */
 import { startArea } from "../areas/area";
 import type { SimContext } from "../context";
@@ -29,7 +31,8 @@ import { placePortal } from "../portals/place";
 import { onRoof, pourOff } from "../roofs";
 import { probesStruck } from "../damage/stun";
 import { burstStatus } from "./burst";
-import type { AreaPayload, BurstPayload, PayloadDef, PayloadKind } from "./types";
+import { makeNoise } from "../noise";
+import type { AreaPayload, BurstPayload, NoisePayload, PayloadDef, PayloadKind } from "./types";
 
 /**
  * What went off: its id (events name it: `explode.grenadeId` …), the soldier
@@ -75,6 +78,11 @@ function burst(ctx: SimContext, at: PayloadSource, payload: BurstPayload): void 
   if (payload.area !== undefined) area(ctx, at, { kind: "area", area: payload.area });
 }
 
+/** A noise where it went off, as far as the payload says, put down to whoever set it off (sim/noise.ts). */
+function noise(ctx: SimContext, at: PayloadSource, payload: NoisePayload): void {
+  makeNoise(ctx, { x: at.x, y: at.y, z: at.z, reach: payload.reach, by: at.owner, source: at.item, sourceId: at.id });
+}
+
 /** Every payload, by kind. */
 const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kind: K }>> } = {
   blast,
@@ -86,6 +94,8 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   stun: probesStruck,
   // appended (the freeze grenade)
   burst,
+  // appended (Heist's world pieces: the noise maker)
+  noise,
 };
 
 /** Set `payload` off at `at`. */

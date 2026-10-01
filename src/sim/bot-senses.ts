@@ -24,8 +24,10 @@
  *   send a bot that is not fighting to search there; a deafened bot's ranges
  *   shrink by its hearing mod (sim/damage/status.ts), and its difficulty's
  *   `hearing` scales them (sim/bot-difficulty.ts). A blow from an
- *   enemy it did not see sends it toward where the blow came from. Hearing
- *   only ever sends a bot to look: it fires at what it sees.
+ *   enemy it did not see sends it toward where the blow came from. A noise
+ *   something made (`noise`, sim/noise.ts: a noise maker, a door, a switch)
+ *   is heard within its own reach. Hearing only ever sends a bot to look: it
+ *   fires at what it sees.
  */
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
@@ -207,6 +209,11 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     case "beam":
       if (e.hop === 0 && ctx.state.tick % HEARD_EVERY === 0) noise(ctx, e.soldierId, e.x0, e.y0, beamHeard(e.item));
       return;
+    // appended (Heist's world pieces: sim/noise.ts) A noise something made — a noise maker landing, a door, a switch:
+    // heard within its own reach. A place to go and look at, like every sound: never a sighting.
+    case "noise":
+      noise(ctx, e.by, e.x, e.y, e.reach, true);
+      return;
   }
 }
 
@@ -227,13 +234,16 @@ function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
   b.flashY = e.fromY;
 }
 
-/** Bots hostile to the source (sim/teams/teams.ts) within `range` who are not fighting go to look. */
-function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number): void {
+/**
+ * Bots hostile to the source (sim/teams/teams.ts) within `range` who are not fighting go to look. `anyone`: a sound
+ * put down to nobody (`sourceId` -1: a `noise` the world made) is everyone's to hear.
+ */
+function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: number, anyone = false): void {
   const st = ctx.state;
   const src = st.soldiers.find((o) => o.id === sourceId);
-  if (!src) return;
+  if (!src && !(anyone && sourceId < 0)) return;
   for (const b of st.soldiers) {
-    if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
+    if (!b.bot || !b.alive || (src !== undefined && !hostile(st, b, src)) || b.bot.mode === "engage") continue;
     // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
     if (smath.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
   }

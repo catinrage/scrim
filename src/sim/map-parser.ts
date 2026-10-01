@@ -120,6 +120,7 @@ export function parseMap(def: MapDef): MapData {
             seed: hash2(x, y, seed + 31),
             ...(marker.weapon ? { weapon: marker.weapon } : {}),
             ...(marker.label ? { label: marker.label } : {}),
+            ...(marker.circuit ? { circuit: marker.circuit } : {}),
           });
           break;
         case "dummy":
@@ -156,6 +157,7 @@ export function parseMap(def: MapDef): MapData {
       seed: hash2(qx, qy, seed + 31),
       ...(p.weapon ? { weapon: p.weapon } : {}),
       ...(p.label ? { label: p.label } : {}),
+      ...(p.circuit ? { circuit: p.circuit } : {}),
     });
   }
   for (const e of def.entities ?? []) {

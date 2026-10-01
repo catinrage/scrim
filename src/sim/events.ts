@@ -590,6 +590,22 @@ export interface SimEventMap {
    * of them did (resisting it, or kept off it, the rest did not). An area it starts says so after it (`area`).
    */
   burst: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; status: string; hold: number; took: number; item: string; def?: string };
+  // appended (Heist's world pieces: noise, sim/noise.ts)
+  /**
+   * Something made a noise at (x, y, z) that carries `reach` m (sim/noise.ts): `by` the soldier it is put down to
+   * (-1: nobody), `source` what made it — an item (a noise maker), a door's or a switch's definition — and `sourceId`
+   * its entity (-1: none). Bots within its reach who are not fighting go and look there (heard, never seen:
+   * sim/bot-senses.ts); the client draws its ring, out to its reach.
+   */
+  noise: { x: number; y: number; z: number; reach: number; by: number; source: string; sourceId: number };
+  // appended (Heist's world pieces: lamps as state, sim/lamps/)
+  /**
+   * Soldier `soldierId` threw switch `entityId` (of definition `def`: a light switch, a fuse box) at (x, y, z): the
+   * lamps on its circuits (`circuit`: their names; "": every lamp) are `on` again, or dark; `count` of them changed
+   * whether they burn (a lamp both switched off and cut stays dark until both are undone). `state.lamps` holds each
+   * lamp's state (sim/lamps/lamps.ts); the click's `noise` follows.
+   */
+  lamp: { soldierId: number; entityId: number; def: string; on: boolean; circuit: string; count: number; x: number; y: number; z: number };
 }
 
 export type SimEventType = keyof SimEventMap;
