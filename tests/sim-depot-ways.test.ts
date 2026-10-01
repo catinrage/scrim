@@ -31,4 +31,12 @@ describe("the Depot's ways in, against the guards' brain", () => {
     // One lock picked: the back door's.
     expect(of(n.log, "door").filter((e) => e.what === "unlock").map((e) => e.soldierId)).toEqual([n.thief().id]);
   }, 120_000);
+
+  test("the yard: the gap, the dark along the south wall, the dark lane, the front door while the lobby guard walks his round, the door behind his desk — unnoticed", () => {
+    const n = night();
+    careful(n, WAYS.yard);
+    expectInUnnoticed(n);
+    // No lock on this way.
+    expect(of(n.log, "door").filter((e) => e.what === "unlock")).toEqual([]);
+  }, 120_000);
 });

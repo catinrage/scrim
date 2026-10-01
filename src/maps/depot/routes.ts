@@ -22,10 +22,13 @@
  *     the gap, along the warehouse's front, up the passage and east along the
  *     back strip to the back gate, then the whole strip back.
  *
- * The windows these leave: the lobby guard gives the corridor ten seconds
- * behind a shut door on every round; the back strip sees its guard for a few
- * seconds a minute; the passage's mouth, where three routes meet, is the
- * place to watch before crossing to the office's front.
+ * The windows these leave: at his post the lobby guard has his back to the
+ * corridor's door and the lobby's north wall; on his round the lobby is
+ * nobody's, and the door behind its desk leads on; the back strip sees its
+ * guard twice a minute, and has a skip to stand behind; the passage's mouth,
+ * where three routes meet, is the place to watch before crossing to the
+ * office's front. (How long each lasts is the guards' pace: sim/guards/. The
+ * level's tests find them, whatever it is: tests/depot-thief.ts.)
  */
 import * as smath from "../../core/smath";
 import type { MapBuilder } from "../builder";

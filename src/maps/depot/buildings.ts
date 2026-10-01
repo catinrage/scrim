@@ -11,7 +11,8 @@
  *  - **The walkway**: a tin canopy from that door to the office's west door.
  *  - **The office**: plaster. A lobby behind the front door; from it, through
  *    a door, the corridor along the north wall with the back door in it;
- *    south of the corridor two offices — a door between them, a window each
+ *    south of the corridor two offices — the first also reached from the
+ *    lobby, by a door behind its desk; a door between them, a window each
  *    onto the forecourt (a sill to look over: sight and light pass, a body
  *    does not) — and, at the far end, the safe's room. Paving in the lobby
  *    and the corridor, boards in the offices, concrete under the safe.

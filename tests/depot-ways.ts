@@ -8,7 +8,10 @@
  *    walkway, the office's west door and the lobby's north wall behind its guard's back, the corridor's door, the
  *    first office and the door between the two;
  *  - **the back**: the gap, up the fence, the back strip to the skip that hides him from the back guard's walk west;
- *    then the rest of the strip, the back door's lock, the corridor and the offices.
+ *    then the rest of the strip, the back door's lock, the corridor and the offices;
+ *  - **the yard**: the gap, down the fence to the dark along the south wall; then round the containers, up the dark
+ *    lane between the pools, the front door while the lobby guard walks his round, the door behind his desk into
+ *    the first office and the door between the two.
  * From the dark office: the corridor, the safe room's lock, the safe; and out by the back door, the back strip and
  * the back gate to the lot.
  */
@@ -24,6 +27,8 @@ export const HIDES = {
   aisle: { x: 25, y: 18.8 },
   /** West of the skip on the back strip: it hides him from the back guard walking west, who then has his back to him. */
   skip: { x: 23.5, y: 8.5 },
+  /** Along the south wall, west of the containers: dark, and past the reach of the gate guard's light. */
+  southLane: { x: 19.5, y: 37.5 },
   /** The second office: dark, its doors shut. */
   darkOffice: { x: 50.5, y: 14.3 },
 } as const;
@@ -64,6 +69,17 @@ export const WAYS = {
       h.pass("back", SOUTH);
       h.go([{ x: 43.5, y: 11.3 }]);
       h.pass("officeA", SOUTH);
+      h.pass("between", EAST);
+      h.go([HIDES.darkOffice]);
+    }),
+  ],
+  yard: [
+    toAlley,
+    leg("the gap, down the fence, the dark along the south wall", (h) => h.go([...GAP, { x: 5.9, y: 30.5 }, { x: 6.5, y: 37.5 }, HIDES.southLane])),
+    leg("the dark lane, the front door while the lobby guard walks his round, the door behind his desk, the offices", (h) => {
+      h.go([{ x: 26.5, y: 37.5 }, { x: 27.5, y: 31.5 }, { x: 31.5, y: 29.5 }, { x: 31.5, y: 19.8 }]);
+      h.pass("front", NORTH);
+      h.pass("reception", EAST);
       h.pass("between", EAST);
       h.go([HIDES.darkOffice]);
     }),

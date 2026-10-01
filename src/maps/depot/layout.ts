@@ -20,15 +20,19 @@
  * Three ways to the safe, different in kind:
  *  - **the yard**: in by the fence's gap (or the gate, behind smoke), south of
  *    the apron's floodlight, up the dark lane between the pools — the yard
- *    patrol's beat — to the office's front door and the lobby;
+ *    patrol's beat — to the office's front door; in while the lobby guard
+ *    walks his round, and on through the door behind his desk into the first
+ *    office;
  *  - **the warehouse**: in by its west door, along the shelving, out of its
  *    east door under the lit walkway (its switch is inside, by that door) to
- *    the office's west door, behind the lobby guard's back;
+ *    the office's west door, and along the lobby's north wall to the
+ *    corridor's door while the lobby guard stands at his post, his back to it;
  *  - **the back**: north along the fence to the fuse box on the warehouse's
  *    back wall — every lamp of the depot is its: pulled, the depot is dark
  *    until a guard resets it, and the guards who see a lamp go out come to
- *    look —, then east along the back strip, or round the block, to the
- *    office's back door (locked) and a corridor nobody is watching.
+ *    look —, then east along the back strip (a skip to stand behind while its
+ *    guard walks by), or round the block, to the office's back door (locked)
+ *    and the corridor, which the lobby guard walks on his round.
  * A short cut for whoever picks its lock: the back gate, a steel door from the
  * lot where the way out is, onto the east end of the back strip.
  */
@@ -114,6 +118,8 @@ export const DOORS = {
   safeRoom: { tx: 55, ty: 12, angle: NORTH, def: "steel-door" },
   /** The short cut: from the lot onto the back strip. */
   backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door", floor: "gravel", outdoors: true },
+  /** Behind the lobby's desk, into the first office: the way on from the front door while the lobby guard walks his round. */
+  reception: { tx: 40, ty: 15, angle: EAST },
 } as const satisfies Record<string, DoorPlan>;
 
 export type DoorName = keyof typeof DOORS;
