@@ -712,6 +712,8 @@ const HANDLERS: Handlers = {
     if (!DRONE_SOUNDS.has(e.what)) return;
     out.push(cue("drone", e.x, e.y, { z: e.z, variant: e.what, local: e.pilotId === w.localId || e.by === w.localId }));
   },
+  // appended (Heist's world pieces: sim/noise.ts) — a noise's sound is its maker's: nothing by itself yet.
+  noise: silent,
 };
 
 /**

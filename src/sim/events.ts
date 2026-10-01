@@ -590,6 +590,14 @@ export interface SimEventMap {
    * of them did (resisting it, or kept off it, the rest did not). An area it starts says so after it (`area`).
    */
   burst: { grenadeId: number; ownerId: number; x: number; y: number; z: number; radius: number; status: string; hold: number; took: number; item: string; def?: string };
+  // appended (Heist's world pieces: noise, sim/noise.ts)
+  /**
+   * Something made a noise at (x, y, z) that carries `reach` m (sim/noise.ts): `by` the soldier it is put down to
+   * (-1: nobody), `source` what made it — an item (a noise maker), a door's or a switch's definition — and `sourceId`
+   * its entity (-1: none). Bots within its reach who are not fighting go and look there (heard, never seen:
+   * sim/bot-senses.ts); the client draws its ring, out to its reach.
+   */
+  noise: { x: number; y: number; z: number; reach: number; by: number; source: string; sourceId: number };
 }
 
 export type SimEventType = keyof SimEventMap;
