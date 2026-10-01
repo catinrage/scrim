@@ -1,6 +1,6 @@
 /**
  * A test run of the app (`--boot-report=URL`, driven from WSL by desktop/boot-check.ts): watch the game's boot report
- * (window.__echo.boot, src/client/boot/timeline.ts) and POST it to URL as JSON — `{ stage: "first-frame" }` at the
+ * (window.__scrim.boot, src/client/boot/timeline.ts) and POST it to URL as JSON — `{ stage: "first-frame" }` at the
  * first frame, with the GPU and the app's versions; `"all"` once every program is built; `"shot"`, a screenshot of the
  * window (PNG, base64) a moment later; then `"done"` — or `"timeout"`. main.ts quits when it returns.
  */
@@ -14,7 +14,7 @@ const TIMEOUT_MS = 300_000;
 const SETTLE_MS = 1000;
 
 /** The page's boot report and its clock's origin (epoch ms), or null before the game exists. */
-const READ_REPORT = "(() => { const r = window.__echo && window.__echo.boot; return r ? { timeOrigin: performance.timeOrigin, report: r } : null; })()";
+const READ_REPORT = "(() => { const r = window.__scrim && window.__scrim.boot; return r ? { timeOrigin: performance.timeOrigin, report: r } : null; })()";
 /** This run counted in the page's localStorage: 1 on a fresh profile, 2 on the next launch if the settings persist. */
 const COUNT_RUN =
   "(() => { try { const k = 'echo-desktop:boot-checks'; const n = Number(localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, String(n)); return n; } catch (e) { return -1; } })()";
