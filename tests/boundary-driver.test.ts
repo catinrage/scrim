@@ -109,6 +109,7 @@ function spy(sim: Sim): SimDriver & { actions: SimAction[]; advances: number; as
       return local.dispatch(action);
     }) as SimDriver["dispatch"],
     resync: () => local.resync(),
+    close: () => local.close(),
   };
   return s;
 }

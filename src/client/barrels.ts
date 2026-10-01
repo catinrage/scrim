@@ -163,5 +163,10 @@ export const publishBarrels = (b: Barrels | null): void => {
   current = b;
 };
 
+/** Soldier system only, as its match ends: its barrels are published no more (another match's since are left alone). */
+export const retractBarrels = (b: Barrels): void => {
+  if (current === b) current = null;
+};
+
 /** What soldier `id`'s hands show of its gun, as the soldier system last drew them. */
 export const barrelOf = (id: number): Readonly<Barrel> | undefined => current?.of(id);
