@@ -50,7 +50,7 @@ downloaded to clients.
 | D1 | Networking: server-authoritative snapshots, client prediction of the local soldier, lag compensation, interest management. Not lockstep. *The network spike confirms or adjusts this.* |
 | D2 | Single player is an in-process listen server over a loopback transport: one code path. Hosting for friends is done from the desktop app (a browser tab cannot accept connections). |
 | D3 | Top-down camera only. |
-| D4 | Scripts: TypeScript/JavaScript in an isolated runtime on the server (candidate QuickJS-WASM; alternative Lua). A spike in M10 decides. |
+| D4 | Scripts: **TypeScript/JavaScript** (*owner, 2026-10-01*), in an isolated runtime on the server. The spike in M10 picks the runtime (candidate QuickJS-WASM), not the language. |
 | D5 | Clients receive data only (definitions, maps, looks, sound recipes, HUD layouts), never code. |
 | D6 | Transport: WebSocket first, behind a `Transport` interface; datagrams evaluated later. |
 | D7 | Determinism: bit-exact, **across engines** (revised by D18). State hashes are canonical. |
@@ -58,15 +58,18 @@ downloaded to clients.
 | D9 | Code layout `src/engine`, `src/kits`, `src/games`, `server/`: one scripted move, when the tree is quiet. |
 | D10 | Lanes (MOBA): a prototype behind a go/no-go gate. Parked (D19). |
 | D11 | Big maps: a chunked world, only if battle royale is confirmed. Parked (D19). |
-| D12 | Reference game: Strike (bomb defusal). |
+| D12 | Reference games: **Heist** first (it proves the base is not bound to guns), then Strike (bomb defusal; the competitive game for networked play). *Revised 2026-10-01: the owner discarded a first Strike test.* |
 | D13 | Bun is pinned exactly: 1.4.2. |
 | D14 | Script trust, like SourceMod: the operator chooses and trusts the scripts; isolation is for robustness. |
-| D15 | Name: Scrim. Games are "Scrim: \<game\>". Prefixes: `scrim`, `SCRIM_`, `__scrim`. |
+| D15 | Name: Scrim, spelled so. Games are "Scrim: \<game\>"; the names **Strike** and **Heist** are confirmed (*owner, 2026-10-01*). Prefixes: `scrim`, `SCRIM_`, `__scrim`. |
 | D16 | **Primary client: the desktop app** (Electron on ANGLE Vulkan). Budgets and checks target it first. The browser build stays supported, best effort: Chrome on Windows compiles shaders slowly through FXC. *Owner, 2026-10-01.* |
 | D17 | **Game-first.** Games are built on today's code; kits and packages are extracted from working games. No kit without a game that needs it. |
 | D18 | **Deterministic maths is mandatory in the sim** (`smath`): transcendental functions built from + − × ÷ √, so results match bit for bit in Bun (JavaScriptCore) and V8. Replays and the golden master become portable, and client prediction exact. |
 | D19 | **Parked:** Lanes, battle royale, big worlds, the tank. No work, and no kits built for them, until the owner un-parks one. |
 | D20 | **Light process:** a local merge gate (type check + the full suite on every merge), cheap checks by agents (§5), a nightly check on GitHub. |
+| D21 | **Servers are self-hosted only, for now:** a dedicated server, or a game hosted from the desktop app; players connect by address. No official servers and no master server list yet. *Owner, 2026-10-01.* |
+| D22 | **Competitive Strike has no sandbox tools;** they exist only in practice mode. *Owner, 2026-10-01.* |
+| D23 | **Spectating and replay sharing are in scope for the first servers:** spectators join as viewers, and a server records every match as a small replay file (inputs, seed, content hash) that plays on any machine, which D18 makes possible. *Owner, 2026-10-01.* |
 
 ## 4. Order of work
 
@@ -80,11 +83,12 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1) | `track/client-reds` | [M1](milestones/m01-defects.md) | ◐ |
 | | Renderer guard (E1–E3, a context-loss screen) | `track/render-guard` | [M1](milestones/m01-defects.md) | ◐ |
 | | Network spike: a real server and two clients on today's code | `spike/net` | [spikes/net.md](spikes/net.md) | ◐ |
-| **Waiting on the owner** | Strike: play `codex/dust2-defusal`, then integrate it | `codex/dust2-defusal` | [M6](milestones/m06-strike.md) | ⏸ |
-| **Next** | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
+| **Next** | Heist (single player), per the design note in M14: starts when `track/smath` has landed | | [M14](milestones/m14-heist.md) | ☐ |
+| | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
 | | Sim inputs as actions; weather and time in the sim; a read-only sim for client systems | | [M3](milestones/m03-sim-inputs.md) | ☐ |
-| | Heist: a design note for the owner, then the game (single player) | | [M14](milestones/m14-heist.md) | ☐ |
+| | The desktop app renamed to Scrim (it still installs as Echo Strike) | | [M0](milestones/m00-guardrails.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
+| | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |
 | **Parked** | Lanes, battle royale, big worlds, the tank | | [parked](milestones/parked.md) | ⏸ |
@@ -129,8 +133,5 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 
 ## 7. Open questions for the owner
 
-1. Names for the games (Strike and Heist are working titles); the public spelling (Scrim or SCRIM) and a tagline.
-2. Self-hosted servers only, or also official servers and a master server list?
-3. Script language: TypeScript/JavaScript (recommended), or Lua for CS2D familiarity?
-4. Should competitive Strike keep any sandbox tools outside practice mode?
-5. Spectating and replay sharing: in scope for the first servers?
+None blocking. The five questions of 2026-10-01 were answered the same day and are recorded as D4, D15 and D21–D23.
+For later: a tagline for the public page.

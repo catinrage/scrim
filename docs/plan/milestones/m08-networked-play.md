@@ -4,7 +4,8 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** Pending the network spike: see the notes in [M7](m07-client-server.md).
+**Lead's notes (2026-10-01).** Pending the network spike: see the notes in [M7](m07-client-server.md). Spectators
+(M8.8) are in scope for the first servers (D23, the owner).
 
 ---
 

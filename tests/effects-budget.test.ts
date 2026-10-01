@@ -19,7 +19,7 @@ import { harness, kinds } from "./effects-fixtures";
 
 describe("budgets", () => {
   test("as a pool fills, cosmetic bits thin first, then ordinary ones; vital ones last", () => {
-    const pool = (fill: number) => ({ count: fill * 1000, capacity: 1000 });
+    const pool = (fill: number) => ({ count: fill * 1000, limit: 1000 });
     expect(budgeted(pool(0.3), 10, TIER.Cosmetic)).toBe(10);
     expect(budgeted(pool(0.6), 10, TIER.Cosmetic)).toBeLessThan(10);
     expect(budgeted(pool(0.6), 10, TIER.Normal)).toBe(10);

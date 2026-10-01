@@ -18,7 +18,6 @@
  */
 import { VEHICLES } from "../../sim/content";
 import type { CameraView, ShockView } from "../../render/frame";
-import { friendly } from "../../sim/teams/teams";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import type { VehicleDef, VehicleEntity } from "../../sim/vehicles/types";
 import { forwardSpeed } from "../../sim/vehicles/drive";
@@ -29,7 +28,9 @@ import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
 import type { LampLook } from "../looks/vehicles/looks";
 import { mountAt, mountFrame, mountLookOf, onGun } from "../mounts";
 import { drawShadow, RING, NO_PAINT } from "../rig/draw";
+import { spring1, stepSpring1, type Spring1 } from "../rig/torso";
 import type { ClientContext } from "../system";
+import { hullSeenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
 
 /** Draw orders: its shadow under the soldiers' (4), the wheels and the body among the bodies, the gun over them. */
@@ -37,8 +38,11 @@ export const VEHICLE_ORDER = { shadow: 3.9, wheels: 4.8, body: 4.9, gun: 5.8 } a
 /** How a mount's gun kicks back per round (m) and comes home (1/s); a hot barrel's shimmer (from heat, strength). */
 const KICK = { back: 0.035, rate: 16 } as const;
 const HAZE = { from: 0.28, strength: 0.9 } as const;
-/** The springs: how stiff (1/s²) and how damped (1/s) the body's pitch and roll follow what pulls it. */
-const SPRING = { stiff: 90, damp: 11 } as const;
+/**
+ * The springs: how stiff (1/s²) and how damped (1/s) the body's pitch and roll follow what pulls it, and the furthest
+ * that pull leans it (rad).
+ */
+const SPRING = { stiff: 90, damp: 11, most: 0.08 } as const;
 /** Headlamps are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */
 export const LIGHTS_FROM = 0.45;
 /**
@@ -63,11 +67,9 @@ interface Show {
   /** The wheels' turn (rad), the front wheels' steering as shown (rad). */
   wheel: number;
   steer: number;
-  /** The body on its springs: pitch and roll (rad) and their rates; its bob's phase. */
-  pitch: number;
-  pitchV: number;
-  roll: number;
-  rollV: number;
+  /** The body on its springs: pitch and roll (rad: each spring's value and its rate); its bob's phase. */
+  readonly pitch: Spring1;
+  readonly roll: Spring1;
   bob: number;
   /** The speed along its heading last frame (m/s): how hard it pulls or brakes. */
   fwd: number;
@@ -115,10 +117,8 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       s = {
         wheel: 0,
         steer: e.steer,
-        pitch: 0,
-        pitchV: 0,
-        roll: 0,
-        rollV: 0,
+        pitch: spring1(),
+        roll: spring1(),
         bob: (e.id % 97) * 0.37,
         fwd: forwardSpeed(e),
         brake: 0,
@@ -161,8 +161,8 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
         const accel = (fwd - s.fwd) / dt;
         s.fwd = fwd;
         const side = fwd * e.spin;
-        spring(s, "pitch", -accel * look.springs.pitch, dt);
-        spring(s, "roll", -side * look.springs.roll, dt);
+        lean(s.pitch, -accel * look.springs.pitch, dt);
+        lean(s.roll, -side * look.springs.roll, dt);
         s.bob += dt * (3 + Math.abs(fwd) * 0.9);
         // The brakes: pressed against the way it rolls, or the handbrake while it moves.
         const braking = (e.throttle !== 0 && Math.sign(e.throttle) !== Math.sign(fwd) && Math.abs(fwd) > 0.3) || (e.handbrake && Math.abs(fwd) > 0.3 && e.seats.some((id) => id >= 0));
@@ -171,19 +171,7 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       }
     },
     visible(ctx, e, pose) {
-      const vis = ctx.visibility;
-      if (!vis.enabled || e.team < 0) return true;
-      const me = ctx.sim.soldier(ctx.localId);
-      if (!me || friendly(ctx.sim.state, me, { id: e.owner, team: e.team })) return true;
-      const def = VEHICLES.get(e.def);
-      const c = Math.cos(pose.angle);
-      const n = Math.sin(pose.angle);
-      const hl = def.hull.length / 2;
-      const hw = def.hull.width / 2;
-      const z = def.hull.height * 0.6;
-      if (vis.canSee(pose.x, pose.y, z)) return true;
-      for (const [u, v] of CORNERS) if (vis.canSee(pose.x + c * u * hl - n * v * hw, pose.y + n * u * hl + c * v * hw, z)) return true;
-      return false;
+      return hullSeenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.angle, VEHICLES.get(e.def).hull);
     },
     draw(ctx, f, e, pose, out, cam) {
       const look = VEHICLE_LOOKS.find(e.def);
@@ -213,7 +201,7 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       drawModel(out, cam, modelRow(look.wheels), wheels, VEHICLE_ORDER.wheels);
       // The body on its springs, its lamps.
       const bob = Math.sin(s.bob) * look.springs.bob * Math.min(1, Math.abs(s.fwd) / 6);
-      place(body, x, y, bob, yaw, s.pitch, s.roll, ex, 0);
+      place(body, x, y, bob, yaw, s.pitch.v, s.roll.v, ex, 0);
       const lit = lightsOn(ctx, e);
       bodyAnim[0] = s.brake;
       bodyAnim[1] = lit ? 1 : 0;
@@ -237,19 +225,13 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
   };
 }
 
-const CORNERS: readonly (readonly [number, number])[] = [
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
-
-/** A critically damped-ish spring of the body's `key` ("pitch" or "roll") toward `target` (rad). */
-function spring(s: Show, key: "pitch" | "roll", target: number, dt: number): void {
-  const v = key === "pitch" ? "pitchV" : "rollV";
-  const clamped = Math.max(-0.08, Math.min(0.08, target));
-  s[v] += ((clamped - s[key]) * SPRING.stiff - s[v] * SPRING.damp) * dt;
-  s[key] += s[v] * dt;
+/**
+ * The body's lean (its pitch or its roll) on its spring toward `target` (rad), over a frame of `dt` s: a damped
+ * spring stepped in small sub-steps (rig/torso.ts stepSpring1), so a long frame — the game feeds up to 0.25 s —
+ * settles it as a short one does, where one explicit step that long overshoots further every frame.
+ */
+function lean(s: Spring1, target: number, dt: number): void {
+  stepSpring1(s, Math.max(-SPRING.most, Math.min(SPRING.most, target)), SPRING.stiff, SPRING.damp, dt);
 }
 
 /** A model's place: on the hull's pose, life size, its uExtra `ex`, a contact shadow of `shadow`. */

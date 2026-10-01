@@ -223,8 +223,11 @@ export class Particles {
     return Math.max(0, this.limit - this.count);
   }
 
-  /** Particles alive at most: the budget, within the capacity. */
-  private get limit(): number {
+  /**
+   * Particles alive at most: the budget, within the capacity. What the effects' tiers thin against
+   * (systems/effects-core.ts `budgeted`), so a lower quality drops its cosmetic bits first, never its tracers.
+   */
+  get limit(): number {
     return Math.min(this.capacity, this.budget);
   }
 
