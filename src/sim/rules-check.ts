@@ -34,10 +34,11 @@ export const RANGES: Readonly<Partial<Record<NumberRule, readonly [number, numbe
   dark: [0, 1],
   gloom: [0, 1],
   spawnProtection: [0, FOREVER],
+  commandHold: [0, 640],
 };
 
 /** Rules that count whole things (ticks): rounded. */
-const WHOLE: ReadonlySet<string> = new Set<NumberRule>([]);
+const WHOLE: ReadonlySet<string> = new Set<NumberRule>(["commandHold"]);
 
 /** A rule that names a bot difficulty ("" in a team's list: the match's own). */
 const difficulty = (v: unknown, allowNone: boolean): v is string => typeof v === "string" && ((allowNone && v === "") || BOT_DIFFICULTIES.has(v));

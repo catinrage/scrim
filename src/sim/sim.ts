@@ -32,7 +32,7 @@ import { applyEnvRules, createEnv, setTimeOfDay, setWeatherTarget, settleWeather
 import { hearEvent } from "./bot-senses";
 import { botCommands } from "./bots";
 import type { CircleObstacle } from "./collision";
-import { idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
+import { holdCommand, idleCommand, pressedNow, sanitizeCommand, BUTTON, type Command } from "./command";
 import type { SimContext } from "./context";
 import { createDummies, DUMMY, type DummyEntity } from "./dummies";
 import { createRacks } from "./drops";
@@ -116,7 +116,20 @@ function teamSetup(opts: SimOptions, mode: GameModeDef): TeamSetup {
   return { teams, relations: opts.relations ?? relationsOf(mode, teams.length) };
 }
 
-/** Commands for this tick, by soldier id. Missing soldiers idle. */
+/**
+ * Commands for this tick, by soldier id. A soldier without one:
+ *
+ * - a bot thinks for itself (a bot with one is a puppet: the command drives it);
+ * - a human soldier's last command is held — what was held stays held: the move, the aim, the buttons; no impulse
+ *   is repeated (a slot, an item, equipment, a seat, a ping, a wheel notch), and no button is let go that the
+ *   player did not let go (sim/command.ts `holdCommand`) — for `rules.commandHold` ticks in a row; after that, and
+ *   where it never had a command, it idles: nothing pressed, aiming where it aims. So a command lost on the way to a
+ *   server does not throw the grenade in the player's hand, and a player who has gone does not run on for ever.
+ *
+ * The hold is a rule: COMMAND_HOLD_TICKS (16: a quarter of a second) by default, 0 for none. Whoever knows a human
+ * soldier to be undriven gives it an idle command of its own (the local game does, for every soldier nobody
+ * controls; the sim tests' fixtures do: tests/sim-fixtures.ts `letGo`), so nothing is held that nobody holds.
+ */
 export type CommandSet = ReadonlyMap<number, Command>;
 
 /**
@@ -373,6 +386,9 @@ export class Sim implements SimContext {
     to.bot = null;
     from.isBot = true;
     from.bot = createBotBrain();
+    // The body left is the AI's: nothing of the player's last command is held on it.
+    from.lastCommand = null;
+    from.missed = 0;
     this.emit("control", { soldierId: toId, fromId });
     return true;
   }
@@ -488,8 +504,15 @@ export class Sim implements SimContext {
       const wasAlive = st.soldiers.map((s) => s.alive);
       const asks = this.pingAsks;
       asks.length = 0;
+      const hold = st.rules.commandHold;
       st.soldiers.forEach((s, i) => {
-        const cmd = sanitizeCommand(commands.get(s.id) ?? bots.get(s.id) ?? idleCommand(s.aim));
+        const given = commands.get(s.id) ?? bots.get(s.id);
+        const cmd = sanitizeCommand(given ?? missingCommand(s, hold));
+        // A human's command is remembered while the rules hold missing ones (`CommandSet`).
+        if (given && hold > 0 && !s.isBot) {
+          s.lastCommand = cmd;
+          s.missed = 0;
+        }
         if (frozen) standStill(this, s);
         else if (s.alive) this.stepSoldier(s, cmd);
         else if (!wasAlive[i]) stepDead(this, s, cmd);
@@ -642,6 +665,23 @@ export class Sim implements SimContext {
     c.r = r;
     out.push(c);
   }
+}
+
+/**
+ * The command of a soldier given none this tick (`CommandSet`): a human's last one held, for up to `hold` ticks in a
+ * row (counted on the soldier); then, and for anyone else, idle, aiming where it aims — and once the hold has run out
+ * nothing is kept of the command it held.
+ */
+function missingCommand(s: Soldier, hold: number): Command {
+  const last = s.lastCommand;
+  if (s.isBot || !last) return idleCommand(s.aim);
+  if (s.missed < hold) {
+    s.missed++;
+    return holdCommand(last);
+  }
+  s.lastCommand = null;
+  s.missed = 0;
+  return idleCommand(s.aim);
 }
 
 /**

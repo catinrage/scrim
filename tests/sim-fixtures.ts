@@ -131,13 +131,29 @@ export const cmd = (p: Partial<Command> = {}): Command => ({ ...idleCommand(p.ai
 export type Logged = SimEvent & { at: number };
 
 /**
+ * `given`, with an idle command for every human soldier it leaves out: these tests mean "it lets go of everything" by
+ * leaving a soldier out, and say so — left without a command, the sim would hold its last one for a while
+ * (sim/sim.ts `CommandSet`: the missing-command policy, tested in tests/sim-missing-command.test.ts).
+ */
+export function letGo(sim: Sim, given: ReadonlyMap<number, Command>): ReadonlyMap<number, Command> {
+  let out: Map<number, Command> | null = null;
+  for (const s of sim.state.soldiers) {
+    if (s.isBot || !s.lastCommand || given.has(s.id)) continue;
+    out ??= new Map(given);
+    out.set(s.id, idleCommand(s.aim));
+  }
+  return out ?? given;
+}
+
+/**
  * Step `ticks` times. `commands(i)` gives the commands for the i-th step
- * (0-based). Every event is recorded with the tick it happened on.
+ * (0-based); a human soldier it leaves out idles (`letGo`). Every event is
+ * recorded with the tick it happened on.
  */
 export function runTicks(sim: Sim, ticks: number, commands: (i: number) => ReadonlyMap<number, Command> = () => new Map()): Logged[] {
   const out: Logged[] = [];
   for (let i = 0; i < ticks; i++) {
-    sim.step(commands(i));
+    sim.step(letGo(sim, commands(i)));
     for (const e of sim.log) out.push({ ...e, at: sim.state.tick });
   }
   return out;
