@@ -11,6 +11,7 @@
  * itself (NO_RESPAWN: the next round).
  */
 import * as smath from "../core/smath";
+import { tileRange } from "./collision";
 import { BUTTON, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
 import { resetLoadout } from "./loadout";
@@ -103,8 +104,14 @@ const selfOf = (ctx: SimContext, selfId: number): HasActor => ctx.state.soldiers
 export function roomFor(ctx: SimContext, x: number, y: number, selfId: number, self: HasActor = selfOf(ctx, selfId)): boolean {
   const r = actorOf(self).radius;
   const map = ctx.map;
-  for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
-    for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+  const tx0 = Math.floor(x - r);
+  const tx1 = Math.floor(x + r);
+  const ty0 = Math.floor(y - r);
+  const ty1 = Math.floor(y + r);
+  // Nobody fits at a place that is none (a position or a radius that is no number: sim/collision.ts `tileRange`).
+  if (!tileRange(tx0, tx1, ty0, ty1)) return false;
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.max(tx, Math.min(x, tx + 1));
       const cy = Math.max(ty, Math.min(y, ty + 1));

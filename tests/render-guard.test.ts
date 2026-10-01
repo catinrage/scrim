@@ -1,0 +1,161 @@
+/**
+ * The renderer guard (defects E1–E3), on the real Renderer over a recording fake GL (tests/fake-gl.ts): which programs
+ * the game cannot draw a frame without, what a failed one does (the optional ones are skipped, the frame still drawn;
+ * a required one stops the game with an error that names it and the backend).
+ */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { FrameView } from "../src/render/frame";
+import { LevelTextures } from "../src/render/level-textures";
+import { OCCLUSION_FS } from "../src/render/glsl/occlusion";
+import { BLOOM_DOWN_FS, COMPOSITE_FS, SHOCK_FS } from "../src/render/glsl/post";
+import { SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_NAMES } from "../src/render/glsl/scene";
+import { ProgramFailedError } from "../src/render/program-builds";
+import type { Renderer } from "../src/render/renderer";
+import { DUST_YARD } from "../src/maps/dust-yard";
+import { parseMap } from "../src/sim/map-parser";
+import { skyAt, TIME_PRESETS } from "../src/client/sky";
+import { createPost } from "../src/client/post";
+import { fakeRenderer, pumpToIdle, withWindow, type FakeGl } from "./fake-gl";
+import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
+
+const VULKAN = "ANGLE (NVIDIA, Vulkan 1.3.277 (NVIDIA NVIDIA GeForce RTX 3070 Laptop GPU (0x000024DD)), NVIDIA-560.94.0.0)";
+
+const MAP = parseMap(DUST_YARD);
+
+/** The console's error lines of the test under way (a failed program says so there, once). */
+let consoleErrors: string[] = [];
+const realConsoleError = console.error;
+beforeEach(() => {
+  consoleErrors = [];
+  console.error = (...args: unknown[]) => void consoleErrors.push(args.map(String).join(" "));
+});
+afterEach(() => {
+  console.error = realConsoleError;
+});
+
+function view(): FrameView {
+  return {
+    time: 3.5,
+    dt: 1 / 60,
+    camera: { x: 20, y: 12, viewHeight: 15, height: 20.4 },
+    sky: skyAt(TIME_PRESETS.golden),
+    fog: { enabled: 1, eyeX: 20, eyeY: 12, eyeZ: 1.6, outsideDim: 0.5, desaturate: 0.6, cool: 0.4, aim: 0.3, focusCos: 0.26, focusDim: 0.2 },
+    lights: [{ x: 4, y: 6, z: 2, color: [1, 0.5, 0.25], radius: 5, coneX: 1, coneY: 0, coneInner: -2, coneOuter: -2, shadowRow: 1 }],
+    shocks: [],
+    smokes: [],
+    entities: [],
+    glow: { count: 0, data: new Float32Array(0) },
+    lit: { count: 0, data: new Float32Array(0) },
+    decals: [],
+    clearDecals: false,
+    post: createPost(),
+  };
+}
+
+/** A renderer with its level, every program built (eager, as the shot harness's): throws what the builds throw. */
+function built(glOptions: Parameters<typeof fakeRenderer>[1] = {}, options: Parameters<typeof fakeRenderer>[0] = { eager: true }): { renderer: Renderer; fake: FakeGl } {
+  const made = fakeRenderer(options, { renderer: VULKAN, ...glOptions });
+  // (Its distance field is left unbuilt: nothing here reads a texel.)
+  made.renderer.setLevel(new LevelTextures(made.fake.gl, MAP, { deferDistances: true }));
+  pumpToIdle(made.renderer);
+  return made;
+}
+
+/** Draw a frame; the fragment sources of the programs it drew with, in order. */
+function frame(renderer: Renderer, fake: FakeGl, v = view()): string[] {
+  const from = fake.calls.length;
+  withWindow(() => renderer.render(v));
+  const drawn: string[] = [];
+  let current = "";
+  for (const c of fake.calls.slice(from)) {
+    if (c.name === "useProgram") current = fake.fragmentOf(c.args[0]);
+    else if (c.name.startsWith("draw")) drawn.push(current);
+  }
+  return drawn;
+}
+
+describe("which programs the game cannot draw a frame without (E2)", () => {
+  const required = (renderer: string): string[] => rendererPrograms(renderer).filter((s) => s.required).map((s) => s.label);
+
+  test("the composite, the scene, the occlusion rows and the soldier; everything else is optional", () => {
+    expect(required(VULKAN)).toEqual(["composite", "scene", "scene:clear", "entity:soldier", "entity:soldier:clear", "occlusion"]);
+    const optional = rendererPrograms(VULKAN).filter((s) => !s.required).map((s) => s.label);
+    for (const label of ["bloomDown", "bloomUp", "shock", "decals", "faceDecals", "melt", "melt-shift", "weather-rain", "weather-splash", "weather-snow", "portal-window", "gas", "frost", "heat"]) {
+      expect(optional).toContain(label);
+    }
+    for (const label of ["glowParticles", "litParticles:clear", "entity:grenade", "entity:model", "entity:soldier-shadow", "entity:roof-layer:clear", "entity:soldier-custom"]) expect(optional).toContain(label);
+  });
+
+  test("on FXC's backend: the scene's trace, depth and every part, the soldier's passes and the bodies' lighting", () => {
+    const parts = SCENE_PART_NAMES.flatMap((name) => [`scene-${name}`, `scene-${name}:clear`]);
+    expect(required(D3D11_RENDERER)).toEqual(["composite", "scene-trace", "scene-depth", ...parts, "entity:body-light", "entity:body-light:clear", "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "occlusion"]);
+    // (The model's own pass is optional though it shares the bodies' lighting with the soldier.)
+    expect(rendererPrograms(D3D11_RENDERER).find((s) => s.label === "entity:model#0")?.required).toBe(false);
+  });
+});
+
+describe("a failed program (E2)", () => {
+  test("nothing failed: every frame is whole and no failure is reported", () => {
+    const { renderer, fake } = built();
+    expect(renderer.programFailures()).toEqual([]);
+    const drawn = frame(renderer, fake);
+    expect(renderer.frameWhole).toBe(true);
+    for (const fs of [OCCLUSION_FS, SCENE_CLEAR_FS, SHOCK_FS, BLOOM_DOWN_FS, COMPOSITE_FS]) expect(drawn).toContain(fs);
+  });
+
+  test("an optional one is skipped: the frame is drawn whole without its pass, the failure is reported", () => {
+    for (const [fs, label] of [[SHOCK_FS, "shock"], [BLOOM_DOWN_FS, "bloomDown"]] as const) {
+      consoleErrors = [];
+      const { renderer, fake } = built({ failLink: [fs] });
+      expect(renderer.programFailures().map((f) => [f.label, f.required, f.fatal])).toEqual([[label, false, false]]);
+      // One clear line in the console: the program, the backend, what it means, why.
+      expect(consoleErrors).toEqual([`[render] shader program "${label}" failed on ${VULKAN} (optional: its feature is skipped): [${label}] program failed to link: the fake's link error`]);
+      const drawn = frame(renderer, fake);
+      expect(renderer.frameWhole).toBe(true);
+      expect(drawn).not.toContain(fs);
+      expect(drawn).toContain(COMPOSITE_FS);
+      expect(drawn).toContain(OCCLUSION_FS);
+      // (No bloom without both of its programs: no half of it is drawn.)
+      if (label === "bloomDown") expect(drawn.filter((d) => d.includes("uTexel"))).toEqual([]);
+    }
+  });
+
+  test("a required one stops the game: the error names the program and the backend", () => {
+    let thrown: unknown = null;
+    try {
+      built({ failLink: [OCCLUSION_FS] });
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(ProgramFailedError);
+    const err = thrown as ProgramFailedError;
+    expect(err.label).toBe("occlusion");
+    expect(err.backend).toBe(VULKAN);
+    expect(err.message).toContain(`The shader program "occlusion" failed on ${VULKAN}`);
+    expect(err.detail).toContain("program failed to link");
+    expect(consoleErrors).toHaveLength(1);
+    expect(consoleErrors[0]).toContain(`shader program "occlusion" failed on ${VULKAN} (the game cannot draw without it)`);
+  });
+
+  test("the scene's weather-free copy failed: the full program draws the frame; both failed: the game stops", () => {
+    const { renderer, fake } = built({ failLink: [SCENE_CLEAR_FS] });
+    expect(renderer.programFailures().map((f) => [f.label, f.required, f.fatal])).toEqual([["scene:clear", true, false]]);
+    const drawn = frame(renderer, fake);
+    expect(renderer.frameWhole).toBe(true);
+    expect(drawn).toContain(SCENE_FS);
+    expect(drawn).not.toContain(SCENE_CLEAR_FS);
+    expect(() => built({ failLink: [SCENE_CLEAR_FS, SCENE_FS] })).toThrow(/The shader program "scene(:clear)?" failed on ANGLE/);
+  });
+
+  test("a failed program is freed, and never built again", () => {
+    const { renderer, fake } = built({ failLink: [SHOCK_FS] });
+    const made = fake.named("createProgram").length;
+    for (let i = 0; i < 5; i++) {
+      renderer.pump();
+      frame(renderer, fake);
+    }
+    expect(fake.named("createProgram")).toHaveLength(made);
+    const freed = fake.named("deleteProgram").map((c) => fake.fragmentOf(c.args[0]));
+    expect(freed).toEqual([SHOCK_FS]);
+  });
+});

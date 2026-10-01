@@ -18,6 +18,7 @@ import { SCRIPTS } from "./golden";
 import type { StartSim } from "./golden/recorder";
 import { addAt, belt, cmd, handSlot, lastSlot, of, rangeSim, runTicks, setBelt, slotItem, SLOT } from "./sim-fixtures";
 import { loose } from "./world-fixtures";
+import { withTestDefs } from "./test-defs";
 
 /** A heavy weapon that is only data (category 5, key "5"). */
 const HEAVY: ItemDef = {
@@ -30,7 +31,7 @@ const HEAVY: ItemDef = {
 };
 /** A stack of three on the consumables' belt (key "7"). */
 const BANDAGE: ItemDef = { id: "test-inventory-bandage", name: "Test bandage", category: "consumable", tags: ["bandage"], weight: 0.1, runSpeed: 5, drawTime: 0.3, stack: 3, droppable: false, aim: "chest" };
-for (const d of [HEAVY, BANDAGE]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, HEAVY, BANDAGE);
 
 const HEAVY_SLOT = CATEGORIES.get("heavy").index;
 const CONSUMABLE_SLOT = CATEGORIES.get("consumable").index;

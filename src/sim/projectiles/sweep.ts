@@ -7,8 +7,8 @@
  *   sim/hitscan.ts: a solid blocks a line only where the line is below its
  *   top), or the map's edge at any height;
  * - the ground: a solid's top or the floor, coming down onto it;
- * - a covered tile's roof (COVERED_ROOF_HEIGHT), from above, or its ceiling
- *   from below; above a roof it flies on over the arcade;
+ * - a covered tile's roof, from above, or its ceiling from below; above a
+ *   roof it flies on over the arcade (the one roof query: sim/roofs.ts);
  * - a post: a thin one every line meets (a palm's trunk, a pole: the map's
  *   `stems`) or a low prop (a barrel, the well, a rack, a sign: the map's
  *   `posts` with a top), its side below the top, its top from above.
@@ -21,7 +21,8 @@
  */
 import * as smath from "../../core/smath";
 import type { LinePost } from "../hitscan";
-import { COVERED_ROOF_HEIGHT, type Surface } from "../map-types";
+import type { Surface } from "../map-types";
+import { NO_ROOF, ROOF_SURFACE, roofAt } from "../roofs";
 import type { PhysicsMap } from "./motion-bounce";
 
 /** What the sweep needs of a map (GameMap has it all). */
@@ -167,16 +168,17 @@ function within(map: SweepMap, tx: number, ty: number, f0: number, f1: number, o
       what = "ground";
     }
   }
-  if (map.isCovered(tx, ty)) {
-    const f = (COVERED_ROOF_HEIGHT - seg.z0) / dz;
+  const roof = roofAt(map, tx, ty);
+  if (roof !== NO_ROOF) {
+    const f = (roof - seg.z0) / dz;
     if (f > f0 && f <= f1 && f < best) {
       best = f;
       what = dz < 0 ? "roof" : "ceiling";
     }
   }
   if (best === Infinity) return false;
-  if (what === "ceiling") return hitAt(out, best, 0, 0, -1, what, "stone");
-  if (what === "roof") return hitAt(out, best, 0, 0, 1, what, "stone");
+  if (what === "ceiling") return hitAt(out, best, 0, 0, -1, what, ROOF_SURFACE);
+  if (what === "roof") return hitAt(out, best, 0, 0, 1, what, ROOF_SURFACE);
   // A solid's top is its own material; the floor its floor's.
   hitAt(out, best, 0, 0, 1, "ground", ground > 0 ? map.wallSurface(tx, ty) : map.floorSurface(tx, ty));
   out.z = ground;

@@ -11,34 +11,45 @@
  *
  * Each sub-step is solved exactly, event by event: the body flies its true
  * parabola to the first of (a) crossing into another tile, (b) reaching the
- * ground of its tile, (c) reaching a covered tile's roof — then responds and
- * flies on with the time left. Nothing is sampled, so it cannot tunnel
- * through a wall or slip between two blocks that touch at a corner, at any
- * speed. It is a ball of its radius: after each sub-step it is pushed
+ * ground of its tile, (c) reaching the ceiling of a roof it is under — then
+ * responds and flies on with the time left. Nothing is sampled, so it cannot
+ * tunnel through a wall or slip between two blocks that touch at a corner,
+ * at any speed. It is a ball of its radius: after each sub-step it is pushed
  * out of any wall it overlaps and bounces off it (slow grenades meet walls
  * that way, a whisker before their centre would reach the face).
  *
  * - A tile it crosses into blocks it when the body is below the tile's top
- *   (or above a covered tile's roof, or off the map): a wall bounce. The
- *   normal speed reverses times `wallRestitution`; the sliding speed keeps
- *   (1 - wallFriction); the vertical speed is left to gravity. The corner
- *   rule is the hitscan's (a diagonal normal at tips and inside corners).
+ *   (or off the map): a wall bounce. The normal speed reverses times
+ *   `wallRestitution`; the sliding speed keeps (1 - wallFriction); the
+ *   vertical speed is left to gravity. The corner rule is the hitscan's (a
+ *   diagonal normal at tips and inside corners).
  * - Above a lower tile it simply flies on, so it lands on crates and low
  *   walls (their top is its ground there) and rolls off their edges.
+ * - A covered tile's roof is a surface (the one roof query, sim/roofs.ts):
+ *   at the roof's height or over it the body flies on over the roof, lands
+ *   on it (its ground there), rolls on it and off its edge; lower, it is
+ *   under the roof and bounces off its ceiling — set a hair under it, so it
+ *   stays on its side. Never a solid block from the roof up. What is over
+ *   a roof does not meet what stands under it (a soldier in an arcade).
  * - Floor (or top) bounce: vertical speed times `floorRestitution`; sliding
  *   speed loses Coulomb friction, floorFriction × (1 + e) × impact speed.
  *   Below `rollSpeed` it stops hopping and rolls, slowing by the surface's
  *   ROLL_FRICTION until it rests (`resting`, never moved again).
  * - Round props (the map's `posts`) and bodies (passed in by the sim) are
  *   upright cylinders (sim/projectiles/posts.ts), solved the same way: reaching
- *   one's rim below its top is a wall bounce off its side; above a prop's
- *   top it flies over, lands on the top and rolls off the rim.
+ *   one's rim below its top is a wall bounce off its side; above its top
+ *   it flies over, lands on the top and rolls off the rim. A prop has a
+ *   top, and so has a hull (a body with a finite top: its roof is ground
+ *   and its sides an obstacle, like a prop's); a soldier or a dummy is
+ *   taller than any throw, and one that walked into the body is let be
+ *   until the body is out of it.
  *
  * `z` is the height of the body's lowest point: 0 on the floor, the tile's
  * top on a crate.
  */
 import * as smath from "../../core/smath";
-import { COVERED_ROOF_HEIGHT, type Surface } from "../map-types";
+import type { Surface } from "../map-types";
+import { groundUnder, NO_ROOF, overRoof, roofAt, ROOF_SURFACE } from "../roofs";
 import { TICK_DT } from "../types";
 import { belowTop, insideRim, rimState, sideNormal, type Post } from "./posts";
 import type { BounceDef, ProjectileDef } from "./types";
@@ -163,9 +174,14 @@ const NO_POSTS: readonly Post[] = [];
 export const isAudible = (c: Contact, bounce: BounceDef): boolean => c.speed >= bounce.quietImpact;
 
 const Z_EPS = 1e-9;
+/**
+ * A top no more than this (m) over the body is level with it, no wall: the map keeps heights as float32, so the top
+ * of a wall-height pillar stands 48 nm over the plane of the roof it reaches, and what rolls on the roof rolls on over it.
+ */
+const LEVEL_EPS = 1e-6;
 /** A tie between two crossing times closer than this is a corner. */
 const CORNER_EPS = 1e-12;
-/** How far a body is set back off a wall face after a bounce (m). */
+/** How far a body is set back off a wall face (or down off a ceiling) after a bounce (m). */
 const PULL_BACK = 1e-7;
 /** Events handled in one sub-step at most (a corner can take a few). */
 const MAX_EVENTS = 8;
@@ -238,12 +254,8 @@ export function predictArc(map: PhysicsMap, launch: Readonly<GrenadeBody>, body:
 /** Tile a coordinate is in, for a body moving with velocity v (on a boundary it belongs to the tile ahead). */
 const cellOf = (p: number, v: number): number => (v < 0 ? Math.ceil(p) - 1 : Math.floor(p));
 
-/** A tile keeps the body out at height z: below its top, above a covered roof, or off the map. */
-function blocks(map: PhysicsMap, tx: number, ty: number, z: number): boolean {
-  if (!map.inBounds(tx, ty)) return true;
-  if (z < map.heightAt(tx, ty) - Z_EPS) return true;
-  return map.isCovered(tx, ty) && z > COVERED_ROOF_HEIGHT + Z_EPS;
-}
+/** A tile keeps the body out at height z: below its top, or off the map (a roof is no block: the body flies on over it). */
+const blocks = (map: PhysicsMap, tx: number, ty: number, z: number): boolean => !map.inBounds(tx, ty) || z < map.heightAt(tx, ty) - LEVEL_EPS;
 
 /** What the ground of a tile is made of: a solid's top is its own material. */
 const groundSurface = (map: PhysicsMap, tx: number, ty: number): Surface =>
@@ -254,16 +266,36 @@ interface Ground {
   surface: Surface;
 }
 
-/** The ground under the body: its tile's (floor or top), or the top of a prop it is over. */
-function groundOf(sc: Scene, b: GrenadeBody, cx: number, cy: number): Ground {
-  let h = sc.map.heightAt(cx, cy);
+/** The tallest of `posts` whose top the body is over (inside its rim, at its top or above), taller than `h`; null: none. */
+function topUnder(posts: readonly Post[], b: Readonly<GrenadeBody>, radius: number, h: number): Post | null {
   let over: Post | null = null;
-  for (const p of sc.props) {
-    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + sc.body.radius, b.x, b.y, b.vx, b.vy)) continue;
+  for (const p of posts) {
+    if (p.top <= h || p.top > b.z + Z_EPS || !insideRim(p.x, p.y, p.r + radius, b.x, b.y, b.vx, b.vy)) continue;
     h = p.top;
     over = p;
   }
-  return { h, surface: over ? over.surface : groundSurface(sc.map, cx, cy) };
+  return over;
+}
+
+/**
+ * The ground under the body: its tile's (floor or top), the roof it is over (sim/roofs.ts), or the top of a prop or
+ * of a body it is over (a hull's roof: one taller than any throw has no top to land on).
+ */
+function groundOf(sc: Scene, b: Readonly<GrenadeBody>, cx: number, cy: number): Ground {
+  const top = sc.map.heightAt(cx, cy);
+  const h = groundUnder(sc.map, cx, cy, b.z);
+  const prop = topUnder(sc.props, b, sc.body.radius, h);
+  const over = topUnder(sc.bodies, b, sc.body.radius, prop ? prop.top : h) ?? prop;
+  return over ? { h: over.top, surface: over.surface } : { h, surface: h !== top ? ROOF_SURFACE : groundSurface(sc.map, cx, cy) };
+}
+
+/**
+ * Does body `b`, lying still, still have under it what it lies on — its tile's ground, a roof, a prop's top or a
+ * body's (`bodies`: a hull's roof)? False once that is gone from under it (the hull drove off): it hangs in the air.
+ */
+export function supported(map: PhysicsMap, b: Readonly<GrenadeBody>, body: BounceBody, bodies: readonly Post[] = NO_POSTS): boolean {
+  const sc: Scene = { map, props: map.posts ?? NO_POSTS, bodies, body, gate: null };
+  return b.z <= groundOf(sc, b, Math.floor(b.x), Math.floor(b.y)).h + Z_EPS;
 }
 
 const wallSurfaceOf = (map: PhysicsMap, tx: number, ty: number): Surface => (map.inBounds(tx, ty) ? map.wallSurface(tx, ty) : "stone");
@@ -303,6 +335,7 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
   const cy = cellOf(b.y, b.vy);
   const floor = groundOf(sc, b, cx, cy);
   const ground = floor.h;
+  const roof = roofAt(map, cx, cy);
   const rolling = b.vz === 0 && b.z <= ground + Z_EPS;
   if (rolling) b.z = ground;
   const g = rolling ? 0 : sc.body.gravity;
@@ -326,8 +359,9 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
       t = tf;
       event = FLOOR;
     }
-    if (map.isCovered(cx, cy) && b.vz > 0) {
-      const tr = timeToRise(Math.max(0, COVERED_ROOF_HEIGHT - b.z), b.vz, g);
+    // Under a roof and rising: its ceiling.
+    if (b.vz > 0 && roof !== NO_ROOF && !overRoof(roof, b.z)) {
+      const tr = timeToRise(Math.max(0, roof - b.z), b.vz, g);
       if (tr < t) {
         t = tr;
         event = CEILING;
@@ -344,11 +378,12 @@ function advance(sc: Scene, b: GrenadeBody, limit: number, out?: Contact[]): num
       bounceFloor(b, bounce, floor, out);
       break;
     case POST:
-      atPost(b, bounce, post!.post, out);
+      atPost(sc, b, bounce, post!.post, out);
       break;
     case CEILING:
-      out?.push({ kind: "ceiling", x: b.x, y: b.y, z: COVERED_ROOF_HEIGHT, nx: 0, ny: 0, nz: -1, speed: b.vz, surface: "stone" });
-      b.z = COVERED_ROOF_HEIGHT;
+      out?.push({ kind: "ceiling", x: b.x, y: b.y, z: roof, nx: 0, ny: 0, nz: -1, speed: b.vz, surface: ROOF_SURFACE });
+      // A hair under the ceiling: still under the roof (at its height it would be over it).
+      b.z = roof - PULL_BACK;
       b.vz = -b.vz * bounce.wallRestitution;
       break;
     case CROSS:
@@ -429,21 +464,27 @@ function cross(sc: Scene, b: GrenadeBody, cx: number, cy: number, onX: boolean, 
 function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
   const found: { post: Post | null; t: number } = { post: null, t: limit };
   const reach = smath.hypot(b.vx, b.vy) * limit + 1e-6;
-  firstRim(sc.props, b, sc.body.radius, reach, found);
-  firstRim(sc.bodies, b, sc.body.radius, reach, found);
+  firstRim(sc, sc.props, b, reach, found);
+  firstRim(sc, sc.bodies, b, reach, found);
   return found.post ? { post: found.post, t: found.t } : null;
 }
 
 const RIM = { inside: false, onRim: false, t: Infinity };
 
-function firstRim(posts: readonly Post[], b: GrenadeBody, radius: number, reach: number, found: { post: Post | null; t: number }): void {
+/**
+ * Post `p`'s side is in the way of a body `z` up: the body is below its top — and not over a roof the post stands
+ * under (sim/roofs.ts: what is over a roof does not meet what stands under it, however tall the post counts as).
+ */
+const sideInWay = (map: PhysicsMap, p: Post, z: number): boolean => belowTop(p, z) && !overRoof(roofAt(map, Math.floor(p.x), Math.floor(p.y)), z);
+
+function firstRim(sc: Scene, posts: readonly Post[], b: GrenadeBody, reach: number, found: { post: Post | null; t: number }): void {
   for (const p of posts) {
-    const rim = p.r + radius;
+    const rim = p.r + sc.body.radius;
     // Too far to reach its rim this segment (the common case): skip the quadratic.
     if (smath.hypot(b.x - p.x, b.y - p.y) - rim > reach) continue;
     rimState(p.x, p.y, rim, b.x, b.y, b.vx, b.vy, RIM);
     let at = RIM.t;
-    if (RIM.inside && belowTop(p, b.z)) {
+    if (RIM.inside && sideInWay(sc.map, p, b.z)) {
       // At its side moving in: now. Inside it (a body walked into the grenade): ignored until it is out.
       if (!RIM.onRim) continue;
       at = 0;
@@ -455,9 +496,9 @@ function firstRim(posts: readonly Post[], b: GrenadeBody, radius: number, reach:
   }
 }
 
-/** On a post's rim: below its top, bounce off its side; above it, fly on (over it, or off its rim). */
-function atPost(b: GrenadeBody, bounce: BounceDef, p: Post, out?: Contact[]): void {
-  if (!belowTop(p, b.z)) return;
+/** On a post's rim: below its top, bounce off its side; above it (or over the roof it stands under), fly on (over it, or off its rim). */
+function atPost(sc: Scene, b: GrenadeBody, bounce: BounceDef, p: Post, out?: Contact[]): void {
+  if (!sideInWay(sc.map, p, b.z)) return;
   const [nx, ny] = sideNormal(p, b.x, b.y);
   if (!bounceWall(b, bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out)) return;
   b.x += nx * PULL_BACK;
@@ -533,12 +574,22 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
   }
 }
 
-/** A wall push can put the ball into a prop standing close to it: push it back out off the prop's side. */
+/**
+ * A wall push can put the ball into a prop standing close to it: push it back out off the prop's side. And out of a
+ * body with a top (a hull: an obstacle as a prop is, whichever of the two moved into the other); one taller than any
+ * throw (a soldier that walked into it) is let be.
+ */
 function touchProps(sc: Scene, b: GrenadeBody, out?: Contact[]): boolean {
+  const props = touchPosts(sc, sc.props, false, b, out);
+  return touchPosts(sc, sc.bodies, true, b, out) || props;
+}
+
+function touchPosts(sc: Scene, posts: readonly Post[], topped: boolean, b: GrenadeBody, out?: Contact[]): boolean {
   let moved = false;
-  for (const p of sc.props) {
+  for (const p of posts) {
+    if (topped && p.top === Infinity) continue;
     const rim = p.r + sc.body.radius;
-    if (!belowTop(p, b.z) || smath.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9) continue;
+    if (smath.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9 || !sideInWay(sc.map, p, b.z)) continue;
     const [nx, ny] = sideNormal(p, b.x, b.y);
     b.x = p.x + nx * (rim + PULL_BACK);
     b.y = p.y + ny * (rim + PULL_BACK);

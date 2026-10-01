@@ -15,10 +15,12 @@ import { launchProjectile, predictLaunch, reachAt, solvePitch } from "../src/sim
 import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
-import { GL, MORTAR, ROCKET, ROUND_40MM, RPG, SHELL, SKIPPER, SLUG } from "./projectile-fixtures";
+import { GL, MORTAR, ROCKET, ROUND_40MM, RPG, SHELL, SKIPPER, SLUG, useProjectileFixtures } from "./projectile-fixtures";
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 import { FIELD } from "./sim-yards";
 import { grenades } from "./world-fixtures";
+
+useProjectileFixtures();
 
 const DEG = Math.PI / 180;
 

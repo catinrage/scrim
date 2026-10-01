@@ -95,7 +95,7 @@ const NULL_GL = new Proxy({}, { get: (_t, k) => (typeof k === "string" && /^[A-Z
 
 function programs(): { label: string; vs: string; fs: string }[] {
   const g = globalThis as Record<string, unknown>;
-  const stub = !("window" in g);
+  const stub = g.window === undefined;
   if (stub) g.window = { devicePixelRatio: 1, addEventListener() {} };
   try {
     const canvas = { getContext: () => NULL_GL, clientWidth: 1280, clientHeight: 720 } as unknown as HTMLCanvasElement;

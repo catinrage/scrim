@@ -9,7 +9,8 @@
  * play the same matches.
  */
 import { describe, expect, test } from "bun:test";
-import { SANDBOX_TEAMS } from "../src/sim/content/teams";
+import { TEAMS } from "../src/sim/content";
+import { SANDBOX_TEAMS, TEST_TEAM_DEFS } from "../src/sim/content/teams";
 import { applyDamage } from "../src/sim/damage/damage";
 import { Sim } from "../src/sim/sim";
 import { MATCH, nextMatchIn, timeLeft, type MatchState } from "../src/sim/teams/match";
@@ -22,6 +23,10 @@ import { addAt, arm, cmd, of, RANGE, runTicks } from "./sim-fixtures";
 import { BUTTON } from "../src/sim/command";
 import { held } from "../src/sim/items/inventory";
 import { ARENA } from "./sim-yards";
+import { withTestDefs } from "./test-defs";
+
+// The N-team proofs' third team (test-militia), for "any number of teams".
+withTestDefs(TEAMS, ...TEST_TEAM_DEFS);
 
 const match = (sim: Sim): MatchState => sim.state.mode.state as MatchState;
 const kill = (sim: Sim, victim: number, by: number) => applyDamage(sim, victim, blow({ damage: 500, attackerId: by }));

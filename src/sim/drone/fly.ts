@@ -30,6 +30,13 @@ const FACE_MIN = 0.6;
 /** The worn slot whose key (N: the eyes' goggles) cycles the feed's camera. */
 const EYES = WORN_SLOTS.indexOf("eyes");
 
+/** Nobody at the sticks of `e` though its pilot holds the controller (play frozen: sim/seats/control.ts `releaseSeat`): it hovers, its clamp shut. */
+export function releaseFly(e: DroneEntity): void {
+  e.stickX = 0;
+  e.stickY = 0;
+  e.drop = false;
+}
+
 /** One tick of a drone's pilot, seated (false: it let go this tick — the kit's key). */
 export function flyControl(ctx: SimContext, s: Soldier, entity: CrewedEntity, cmd: Command, prev: number): boolean {
   const e = entity as DroneEntity;

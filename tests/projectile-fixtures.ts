@@ -3,12 +3,14 @@
  * itself): a rocket, a 40 mm round and a mortar shell as the Phase 5 and 7
  * weapons will be — definitions away — plus a few that isolate one mechanic
  * (a slug that only strikes, a round that skips, a proximity fuze, a bottle
- * that breaks on impact). Registered once, under `test-` ids (outside the
- * content hash).
+ * that breaks on impact). Under `test-` ids (outside the content hash), and
+ * in the registries only for a test file that calls `useProjectileFixtures()`
+ * at its top: out again when that file is done (tests/test-defs.ts).
  */
 import { AMMO, ITEMS, PROJECTILES } from "../src/sim/content";
 import type { AmmoDef, ItemDef, ProjectileAction } from "../src/sim/items/types";
 import type { BlastPayload, ProjectileDef } from "../src/sim/projectiles/types";
+import { withTestDefs } from "./test-defs";
 
 const DEG = Math.PI / 180;
 
@@ -173,6 +175,9 @@ export const GL = launcher("test-gl", ROUND_40MM.id, 76, "solve-low", [ROUND.id,
 export const MORTAR = launcher("test-mortar", SHELL.id, 40, "solve-high", ["9mm"]);
 export const RPG = launcher("test-rpg", ROCKET.id, 25, "level", ["9mm"]);
 
-for (const d of [ROCKET, ROUND_40MM, SHELL, SLUG, SKIPPER, PROX, BOTTLE]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
-for (const a of [ROUND, SLUG_ROUND]) if (!AMMO.has(a.id)) AMMO.add(a);
-for (const d of [GL, MORTAR, RPG, BOTTLE_ITEM]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+/** Register every fixture for the test file that calls this (at its top level); they are removed when it is done. */
+export function useProjectileFixtures(): void {
+  withTestDefs(PROJECTILES, ROCKET, ROUND_40MM, SHELL, SLUG, SKIPPER, PROX, BOTTLE);
+  withTestDefs(AMMO, ROUND, SLUG_ROUND);
+  withTestDefs(ITEMS, GL, MORTAR, RPG, BOTTLE_ITEM);
+}

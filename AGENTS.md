@@ -12,12 +12,15 @@ client; the browser build is best effort.
 ## Commands
 
 ```bash
-bun install
+bun install            # Bun 1.4.2 exactly (.bun-version); TypeScript and @types/bun are pinned in package.json
 bun run dev            # the game; port 4433 on the owner's machine (PORT in .env), 3000 without it
 bun run test           # the whole suite, 8 workers (about 5 s)
 bun test <file>        # one file
-bunx tsc --noEmit      # types (TypeScript 7)
+bunx tsc --noEmit      # types (TypeScript 7); bun run typecheck also checks desktop/
 bun run build          # production bundle in dist/
+bun run check          # typecheck + test + build: what "green" means
+bun run gate           # the merge gate, one round: every track/* branch whose merge is green lands on main
+bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
 ```
@@ -32,6 +35,9 @@ bun run desktop:build && bun run desktop:install    # the desktop app; bun run d
 - The sim is pure and deterministic: no `Math.random`, `Date`, `performance.now`; `state.ts`, `events.ts`, `command.ts`
   are append-only.
 - A new thing is a definition in a registry plus its look, never a special case by id.
+- A test's own definitions, entity kinds and modes (`test-` ids) go through `withTestDefs`, `withTestKind` and
+  `withTestMode` (`tests/test-defs.ts`, `tests/test-kinds.ts`), which take them out again: the suite must pass in one
+  process too (plain `bun test`).
 - Never lower the visual quality. Small modules (200–400 lines). No `console.log` in game code.
 - Report in 10 lines or fewer.
 

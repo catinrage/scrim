@@ -19,6 +19,18 @@ export interface MoveResult {
   hit: boolean;
 }
 
+/** The most tiles across one body's tile loop spans, and the most steps one move takes: far more than any body is wide, or moves in a tick. */
+const MAX_SPAN = 1024;
+const MAX_STEPS = 256;
+
+/**
+ * [a0, a1] × [b0, b1] is a tile range a loop can walk to its end: whole numbers that count up, no wider than MAX_SPAN.
+ * It is not when the position or the radius it came from was not finite, or absurd (past 2⁵³ a tile index no longer
+ * counts up) — a `for` over such a range never ends (defect A10) — and then there is nothing there to visit.
+ */
+export const tileRange = (a0: number, a1: number, b0: number, b1: number): boolean =>
+  Number.isSafeInteger(a0) && Number.isSafeInteger(b0) && a1 - a0 <= MAX_SPAN && b1 - b0 <= MAX_SPAN;
+
 /** Push a circle out of any blocked tiles it overlaps. */
 export function resolveTiles(q: BlockQuery, x: number, y: number, r: number): { x: number; y: number; hit: boolean } {
   let hit = false;
@@ -28,6 +40,8 @@ export function resolveTiles(q: BlockQuery, x: number, y: number, r: number): { 
     const tx1 = Math.floor(x + r);
     const ty0 = Math.floor(y - r);
     const ty1 = Math.floor(y + r);
+    // Nowhere a map could be (a position or a radius that is no number): nothing to be pushed out of.
+    if (!tileRange(tx0, tx1, ty0, ty1)) break;
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         if (!q.isBlocked(tx, ty)) continue;
@@ -117,7 +131,10 @@ function resolveBoxes(boxes: readonly BoxObstacle[], x: number, y: number, r: nu
   return { x, y };
 }
 
-/** Moves a circle by (dx, dy) with sub-stepping, sliding along walls and round obstacles (and boxes: hulls). */
+/**
+ * Moves a circle by (dx, dy) with sub-stepping, sliding along walls and round obstacles (and boxes: hulls).
+ * It always ends: see MAX_STEPS and `tileRange`.
+ */
 export function moveCircle(
   q: BlockQuery,
   obstacles: readonly CircleObstacle[],
@@ -129,6 +146,9 @@ export function moveCircle(
   boxes: readonly BoxObstacle[] = NO_BOXES,
 ): MoveResult {
   const steps = Math.max(1, Math.ceil(smath.hypot(dx, dy) / (r * 0.45)));
+  // A move no body makes — not a number, or hundreds of its own radii in one go (a body of no size: any) — goes
+  // nowhere: it is stopped where it stands, as against a wall, rather than stepped for ever.
+  if (!(steps <= MAX_STEPS)) return { x, y, hit: true };
   let hit = false;
   for (let i = 0; i < steps; i++) {
     x += dx / steps;

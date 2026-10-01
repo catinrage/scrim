@@ -7,12 +7,16 @@
  * or an entity that is a body with `hp` and `maxHp` up to its
  * max — and emits `heal`. Amounts are whole points, like damage (a heal over
  * time adds its fractions up itself). Ending statuses is `cleanse`
- * (sim/damage/status.ts).
+ * (sim/damage/status.ts). An amount that is not a number (NaN, ±Infinity:
+ * as it comes in, or as a hook leaves it) heals nothing (defect A10).
  */
 import type { SimContext } from "../context";
 import { actorOf } from "../teams/actors";
 import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
+
+/** An amount there is to heal: a number, more than nothing. */
+const real = (amount: number): boolean => amount > 0 && Number.isFinite(amount);
 
 /** An entity with hit points of its own (a dummy; later a vehicle, a crate). */
 type Healable = Entity & { hp?: unknown; maxHp?: unknown };
@@ -20,11 +24,11 @@ type Healable = Entity & { hp?: unknown; maxHp?: unknown };
 /** Heal a soldier or an entity by id; the hp it gained (0: dead, at full, no hp, or cancelled). */
 export function heal(ctx: SimContext, targetId: number, amount: number, source: string): number {
   let give = amount;
+  if (!real(give)) return 0;
   for (const hook of ctx.hooks.heal.list) {
     give = hook(ctx, targetId, give, source);
-    if (!(give > 0)) return 0;
+    if (!real(give)) return 0;
   }
-  if (!(give > 0)) return 0;
   const s = ctx.state.soldiers.find((o) => o.id === targetId);
   if (s) {
     const healed = s.alive ? Math.min(give, actorOf(s).hp - s.hp) : 0;

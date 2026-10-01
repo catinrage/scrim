@@ -13,6 +13,7 @@
 import { Program, RenderTarget, type GL } from "./gl";
 import type { FrameView } from "./frame";
 import type { LevelTextures } from "./level-textures";
+import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
 import { TEX_UNIT } from "./glsl/common";
 import { OCCLUSION_FS } from "./glsl/occlusion";
@@ -24,7 +25,8 @@ export { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
 
 export class OcclusionMap {
   readonly target: RenderTarget;
-  private program: Program | null = null;
+  /** Required (render/renderer-programs.ts): without the rows there is no fog of war and no shadow. */
+  private readonly build: ProgramBuild<Program>;
 
   constructor(
     private readonly gl: GL,
@@ -40,7 +42,7 @@ export class OcclusionMap {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.clearColor(0, 0, 0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    programs.request("occlusion", FULLSCREEN_VS, OCCLUSION_FS, (p) => (this.program = p));
+    this.build = programs.request("occlusion", FULLSCREEN_VS, OCCLUSION_FS, () => {}, "boot", "required");
   }
 
   get texture(): WebGLTexture {
@@ -54,7 +56,8 @@ export class OcclusionMap {
    */
   update(view: FrameView, level: LevelTextures): void {
     const { gl } = this;
-    if (!this.program) return;
+    const program = this.build.program;
+    if (!program) return;
     // Never sample the texture being drawn; the pass reads the tiles.
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.occlusion);
     gl.bindTexture(gl.TEXTURE_2D, null);
@@ -63,7 +66,7 @@ export class OcclusionMap {
     this.target.bind();
     // The smoke rows only while a light crosses smoke (nothing reads them otherwise).
     if (!lightsCrossSmoke(view.lights)) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);
-    this.program.use();
+    program.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

@@ -25,6 +25,7 @@ import { SOLDIER_RADIUS, TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, runTicks } from "./sim-fixtures";
 import { body, FIELD, HE_BODY, PHYS_MAP } from "./sim-yards";
 import { addGrenade, grenades } from "./world-fixtures";
+import { shipped, withTestDefs } from "./test-defs";
 
 /** A bouncier, bigger ball on a short fuse that does nothing when it goes off. */
 const BOUNCER: ProjectileDef = {
@@ -70,8 +71,8 @@ const BOUNCER_NADE: ItemDef = {
   fire: { kind: "throw", projectile: BOUNCER.id, pin: 0.2, swing: 0.35, redraw: 0.6 },
 };
 
-for (const d of [BOUNCER, POPPER]) if (!PROJECTILES.has(d.id)) PROJECTILES.add(d);
-if (!ITEMS.has(BOUNCER_NADE.id)) ITEMS.add(BOUNCER_NADE);
+withTestDefs(PROJECTILES, BOUNCER, POPPER);
+withTestDefs(ITEMS, BOUNCER_NADE);
 
 /** Today's grenades: the content's first three projectiles (the launchers' rockets and rounds come after them), the tests' and the portal gun's bolts left out (tests/sim-portals.test.ts). */
 const today = (): readonly ProjectileDef[] => PROJECTILES.all.filter((d) => !d.id.startsWith("test-") && d.payload.kind !== "portal").slice(0, 3);
@@ -119,7 +120,7 @@ describe("today's grenades as projectile definitions", () => {
   });
 
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
-    for (const d of PROJECTILES.all) {
+    for (const d of shipped(PROJECTILES.all)) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
       expect(["blast", "flashbang", "area", "none", "portal", "stun", "burst"]).toContain(d.payload.kind);
       if (d.payload.kind === "area") expect({ id: d.id, area: AREAS.has(d.payload.area) }).toEqual({ id: d.id, area: true });

@@ -29,10 +29,12 @@ import { settlePunch } from "../punch";
 import { CROUCH } from "../stance";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { flyControl } from "../drone/fly";
+import { flyControl, releaseFly } from "../drone/fly";
+import type { DroneEntity } from "../drone/types";
 import { aimInArc, mountWielder, pivotOf, traverse } from "./mount";
 import { leaveSeat, moveSeat, placeInSeat, seatedIn, stowHand } from "./seats";
-import { driveControl } from "../vehicles/drive-control";
+import { driveControl, releaseDrive } from "../vehicles/drive-control";
+import type { VehicleEntity } from "../vehicles/types";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
 
 /** Past this far down, a gunner at a "stand" seat is ducked behind the parapet: its gun does not fire. */
@@ -69,6 +71,20 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   s.aimZ = null;
   carryItems(ctx, s, null, false);
   return true;
+}
+
+/**
+ * Seated soldier `s` while play is frozen (a match's end: sim/sim.ts): its command is not read, so nobody is at the
+ * controls of what it sits in. What its seat drives gets no input — a vehicle no throttle and its handbrake, a drone
+ * no stick — instead of keeping the last command's: the inputs are entity fields that only this soldier's step writes
+ * (defects A3 and H8).
+ */
+export function releaseSeat(ctx: SimContext, s: Soldier): void {
+  const seated = seatedIn(ctx, s);
+  if (!seated) return;
+  const control = seated.crew.seats[s.seatIndex]!.control;
+  if (control === "drive") releaseDrive(seated.e as VehicleEntity);
+  else if (control === "fly") releaseFly(seated.e as DroneEntity);
 }
 
 /** Down or up: a "kneel" seat keeps it down all along; a "stand" seat as its Crouch says (a `stance` event as it changes). */

@@ -25,7 +25,7 @@ import { DUMMY } from "../dummies";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } from "./flight";
-import { bounceOf, isAudible, predictArc, stepGrenadeBody, strikePoint, type BounceBody, type Contact, type PhysicsMap } from "./motion-bounce";
+import { bounceOf, isAudible, predictArc, stepGrenadeBody, strikePoint, supported, type BounceBody, type Contact, type PhysicsMap } from "./motion-bounce";
 import { integrateRocket } from "./motion-rocket";
 import { gateFor } from "../portals/transit";
 import { sweptMotion } from "./motion-swept";
@@ -92,13 +92,13 @@ const hullPostsOf = (ctx: SimContext, id: number): readonly Post[] | null => {
 
 /**
  * The bodies gathered this tick that projectile `p` can reach in one tick, in
- * the order grenades always met them: soldiers (roster order), then dummies.
+ * the order grenades always met them: soldiers (roster order), then dummies
+ * — and the hulls near it, soldiers gathered or not.
  * How far past a tick's flight a body can be met: its radius and a body's,
  * and a margin (the flight itself is its speed, gravity added, × TICK_DT).
  */
 function bodiesNear(ctx: SimContext, p: ProjectileEntity, body: BounceBody): readonly Post[] {
   nearBodies.length = 0;
-  if (bodyPosts.size === 0) return nearBodies;
   const flight = (smath.hypot3(p.vx, p.vy, p.vz) + body.gravity * TICK_DT) * TICK_DT;
   const ids = ctx.world.near(p.x, p.y, flight + (body.radius + 0.3 + 0.25), LAYER.Body, nearIds);
   for (const id of ids) {
@@ -115,6 +115,12 @@ function bodiesNear(ctx: SimContext, p: ProjectileEntity, body: BounceBody): rea
 
 const NO_POSTS: readonly Post[] = [];
 
+/** `p`, at rest, has nothing under it any more (what it lay on is gone: sim/projectiles/motion-bounce.ts `supported`). */
+function hangs(ctx: SimContext, p: ProjectileEntity): boolean {
+  const body = bounceOf(PROJECTILES.get(p.def));
+  return !supported(ctx.map, p, body, bodiesNear(ctx, p, body));
+}
+
 const bounce: Motion = {
   id: "bounce",
   pushable: true,
@@ -122,6 +128,9 @@ const bounce: Motion = {
   integrate: integrateBallistic,
   begin(ctx, projectiles) {
     bodyPosts.clear();
+    // One at rest above the floor lies on something — a crate, a prop, a roof, or a hull's roof, and a hull may have
+    // driven off: with nothing under it any more (the hulls near it: no bodies are gathered yet) it falls again.
+    for (const p of projectiles) if (p.resting && p.z > 0 && hangs(ctx, p)) p.resting = false;
     if (projectiles.some((p) => !p.resting && motionOf(p, PROJECTILES.get(p.def)) === bounce)) gatherBodies(ctx);
   },
   fly(ctx, p, def, strike) {

@@ -27,6 +27,8 @@ export interface ProgramTiming {
   /** When it was checked and set up and could draw, −1 until then; and how long that took (a blocking link without KHR_parallel_shader_compile). */
   readonly readyAt: number;
   readonly finalizeMs: number;
+  /** When it failed to build or to draw and was given up (render/program-builds.ts), −1 or absent when it did not. */
+  readonly failedAt?: number;
   /** Wanted by the first frame (true), or pre-warmed in the background after it. */
   readonly firstFrame: boolean;
 }
@@ -68,10 +70,12 @@ export interface BootReport {
   readonly programs: {
     readonly total: number;
     readonly ready: number;
+    /** Failed to build or to draw, and given up (render/program-builds.ts): `failures` names them. */
+    readonly failed: number;
     /** Built before the first frame, and when the last of them was ready (ms since navigation start). */
     readonly firstFrame: number;
     readonly firstFrameDoneMs: number | null;
-    /** Every program ready (the background pre-warm included), ms since navigation start. */
+    /** Every program done with — ready, or failed and given up (the background pre-warm included) —, ms since navigation start. */
     readonly allDoneMs: number | null;
     /** The slowest first (their build as the page waited for it). */
     readonly slowest: readonly ProgramReport[];
@@ -185,8 +189,10 @@ export class BootTimeline {
     const programs = src.programs ?? [];
     const ready = programs.filter((p) => p.readyAt >= 0);
     const first = programs.filter((p) => p.firstFrame);
+    // When a program was done with: ready, or failed and given up (nothing waits for a failed program).
+    const doneAt = (p: ProgramTiming): number => (p.readyAt >= 0 ? p.readyAt : (p.failedAt ?? -1));
     const lastReady = (list: readonly ProgramTiming[]): number | null =>
-      list.length > 0 && list.every((p) => p.readyAt >= 0) ? round(Math.max(...list.map((p) => p.readyAt))) : null;
+      list.length > 0 && list.every((p) => doneAt(p) >= 0) ? round(Math.max(...list.map(doneAt))) : null;
     const slowest = programs
       .filter((p) => p.submittedAt >= 0 && (p.completedAt >= 0 || p.readyAt >= 0))
       .map((p) => ({ label: p.label, ms: round((p.completedAt >= 0 ? p.completedAt : p.readyAt) - p.submittedAt), submitMs: round(p.submitMs), finalizeMs: round(p.finalizeMs), firstFrame: p.firstFrame }))
@@ -201,6 +207,7 @@ export class BootTimeline {
       programs: {
         total: programs.length,
         ready: ready.length,
+        failed: programs.filter((p) => p.readyAt < 0 && (p.failedAt ?? -1) >= 0).length,
         firstFrame: first.length,
         firstFrameDoneMs: lastReady(first),
         allDoneMs: lastReady(programs),

@@ -8,7 +8,8 @@
 bit-identical in Bun (JavaScriptCore) and in V8 (Chrome, the desktop app, Node). Reason: single player runs its server
 inside the client (V8) while tests and dedicated servers run in Bun, and a replay must play on both. Doing now:
 `track/smath`. Next: M3.1–M3.4 (inputs as actions; weather and time in the sim; a read-only sim for client systems).
-Then M3.5–M3.10 as the netcode needs them.
+Then M3.5–M3.10 as the netcode needs them. Replays (M3.10) are in scope for the first servers (D23): a file of inputs,
+seed and content hash that plays on any machine, which D18 makes possible.
 
 ---
 

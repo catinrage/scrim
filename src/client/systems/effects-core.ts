@@ -19,9 +19,13 @@ import { Fireballs } from "./fireballs";
 /** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
 
-/** Light priorities: above the lamps (0), so a flash is never the one dropped. */
-export const PRIORITY = { muzzle: 2, flash: 4, explosion: 6 } as const;
-/** Effect lights alive at once (the weakest go first; explosions always win). */
+/**
+ * Light priorities: above the lamps (0), so a flash is never the one dropped. A blast's burning bits (`embers`) burn
+ * for seconds, many at once: they rank under a muzzle flash, so they are the first to give way — a slot here
+ * (`TimedLights`), a place in the frame's light budget (client/frame-builder.ts) — and never keep a flash dark.
+ */
+export const PRIORITY = { embers: 1, muzzle: 2, flash: 4, explosion: 6 } as const;
+/** Effect lights alive at once (the weakest gives way: `TimedLights.add`). */
 export const MAX_FX_LIGHTS = 10;
 /** Screen warps (rings, heat haze) at once; the world's noon haze uses up to 2 of the 8 slots. */
 export const MAX_FX_SHOCKS = 6;
@@ -30,16 +34,22 @@ export const MAX_FX_SHOCKS = 6;
 export const TIER = { Cosmetic: 0, Normal: 1, Vital: 2 } as const;
 export type Tier = (typeof TIER)[keyof typeof TIER];
 
-/** Pool fill (0..1) from which a tier starts thinning, and where it stops spawning. */
+/**
+ * Pool fill (0..1) from which a tier starts thinning, and where it stops spawning: its fill of what it may hold now
+ * (`Particles.limit`: the graphics quality's budget, within its capacity).
+ */
 const THIN: readonly (readonly [number, number])[] = [
   [0.45, 0.75],
   [0.65, 0.92],
   [0.88, 1.0],
 ];
 
-/** How many of `n` particles a tier may spawn with the pool this full (graceful dropping). */
-export function budgeted(pool: Pick<Particles, "count" | "capacity">, n: number, tier: Tier): number {
-  const fill = pool.count / Math.max(1, pool.capacity);
+/**
+ * How many of `n` particles a tier may spawn with the pool this full (graceful dropping) — full of its limit, not of
+ * its capacity: on a lower quality the cosmetic bits stop short of the budget too, and a tracer still finds a slot.
+ */
+export function budgeted(pool: Pick<Particles, "count" | "limit">, n: number, tier: Tier): number {
+  const fill = pool.count / Math.max(1, pool.limit);
   const [a, b] = THIN[tier]!;
   const k = fill <= a ? 1 : fill >= b ? 0 : 1 - (fill - a) / (b - a);
   return Math.floor(n * k + 0.5);
@@ -54,19 +64,41 @@ interface TimedLight extends LightInput {
   hold: number;
 }
 
-/** Flash lights with a life: full for a moment, then a quick fall-off. */
+/** How much of its full strength a light has left (1 while it holds, then a quick fall-off to 0). */
+function fade(l: TimedLight): number {
+  const t = l.age / l.life;
+  return t <= l.hold ? 1 : Math.pow(Math.max(0, 1 - (t - l.hold) / (1 - l.hold)), 2);
+}
+
+/** How bright a light is now: its colour at full strength (its luminance), as far as it has faded. */
+const brightness = (l: TimedLight): number => (0.2126 * l.base[0] + 0.7152 * l.base[1] + 0.0722 * l.base[2]) * fade(l);
+
+/** How two lights rank: below 0 when `a` is the weaker — of a lower priority, or as high and dimmer now. */
+function rank(a: TimedLight, b: TimedLight): number {
+  const p = (a.priority ?? 0) - (b.priority ?? 0);
+  return p !== 0 ? p : brightness(a) - brightness(b);
+}
+
+/**
+ * Flash lights with a life: full for a moment, then a quick fall-off; MAX_FX_LIGHTS at once. With every slot taken, a
+ * new light takes the weakest one's — the lowest priority, then the dimmest now (of two as bright, the further
+ * spent). A flash (a muzzle flash's priority or more) always gets its slot; a lesser light (a burning bit's glow)
+ * only that of a light weaker than itself. So a blast's lingering lights never keep a muzzle flash dark, and give
+ * way one at a time, the dimmest first.
+ */
 export class TimedLights {
   private readonly list: TimedLight[] = [];
 
   add(l: Omit<LightInput, "color"> & { color: RGB; life: number; hold?: number }): void {
     const light: TimedLight = { ...l, color: [l.color[0], l.color[1], l.color[2]], base: l.color, age: 0, hold: l.hold ?? 0.25 };
     if (this.list.length >= MAX_FX_LIGHTS) {
-      // Drop the weakest: lowest priority, then the most spent.
-      let worst = 0;
-      const score = (t: TimedLight) => (t.priority ?? 0) * 10 - t.age / t.life;
-      for (let i = 1; i < this.list.length; i++) if (score(this.list[i]!) < score(this.list[worst]!)) worst = i;
-      if (score(this.list[worst]!) > score(light)) return;
-      this.list.splice(worst, 1);
+      let worst = this.list[0]!;
+      for (const t of this.list) {
+        const r = rank(t, worst);
+        if (r < 0 || (r === 0 && t.age / t.life > worst.age / worst.life)) worst = t;
+      }
+      if ((light.priority ?? 0) < PRIORITY.muzzle && rank(worst, light) >= 0) return;
+      this.list.splice(this.list.indexOf(worst), 1);
     }
     this.list.push(light);
   }
@@ -81,8 +113,7 @@ export class TimedLights {
 
   draw(out: LightList): void {
     for (const l of this.list) {
-      const t = l.age / l.life;
-      const k = t <= l.hold ? 1 : Math.pow(1 - (t - l.hold) / (1 - l.hold), 2);
+      const k = fade(l);
       const c = l.color as [number, number, number];
       c[0] = l.base[0] * k;
       c[1] = l.base[1] * k;

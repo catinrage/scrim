@@ -464,7 +464,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 - **Appended state** (foundation P6a): `SimState.teams` (`TeamState`: def, spawns, score), `relations`;
   `SimOptions.teams`, `relations`; `createState(seed, rules, teams)` (`TeamSetup`, `sandboxTeams()`); `TeamId`
   (`Team` is its old name: any index now), `NO_TEAM`; content: `TEAMS` (appended to `CONTENT_REGISTRIES`; the
-  `test-militia` third team outside the content hash). Gone: the `TEAMS` constant of `sim/types.ts`,
+  `test-militia` third team is test-only: in `TEAMS` for a test or a `?testdefs` page alone). Gone: the `TEAMS` constant of `sim/types.ts`,
   `SKINS_PER_TEAM` (a team's `skins`), the kit's `BOT_PRIMARIES` (a team's `roster`).
 - **Appended state** (foundation P6b): `SimState.mode` (`ModeInPlay`: `id`, `state`), `Soldier.actor`, `assists`,
   `ledger` (`Contribution`: by, damage, dosedAt); `SimOptions.mode`, `modeOptions`; `SoldierInit.actor`;
@@ -945,7 +945,8 @@ a run with `fail()` from `tools/scenarios/common.ts`.
 | `?live` (or none) | The real-time loop; bots think |
 | `?ai=0` / `?ai=1` | Bots' AI off / on, whatever the mode |
 | `?bots=FvE` | F bot teammates and E enemy bots (≤ 8 a side); default `0v1`: the player and Viper (the first enemy, always right after the player in the roster). One count per team in play: `?bots=2v3v3` with three teams (the other teams' bots join first each round) |
-| `?teams=a,b,c` | The teams in play, by index (`TEAMS` ids; the player is on the first): default `raiders,taskforce`; `test-militia` is the N-team proofs' third team (foundation P6a) |
+| `?teams=a,b,c` | The teams in play, by index (`TEAMS` ids; the player is on the first): default `raiders,taskforce`; `test-militia` is the N-team proofs' third team (foundation P6a), registered only with `?testdefs` |
+| `?testdefs` | The shot harness: the test-only definitions join the registries before the game is built (`registerTestDefs`: the `test-militia` team) |
 | `?ffa` | Everyone hostile, each team to itself too: a free-for-all (`?teams=raiders&ffa&bots=3`) |
 | `?difficulty=<id>` | The bots' difficulty: `easy`, `normal` (default), `hard`, `expert` (an unknown one is ignored) |
 | `?solid=0` | Soldiers pass through each other (`rules.solidSoldiers` off); `?solid=1` keeps them solid (the default) |

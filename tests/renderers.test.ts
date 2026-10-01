@@ -16,9 +16,11 @@ import type { EntityDraw } from "../src/render/frame";
 import { PROP_INFO } from "../src/sim/map-types";
 import { entityKinds } from "../src/sim/world/kinds";
 import { harness } from "./effects-fixtures";
-import { ROCKET, RPG } from "./projectile-fixtures";
+import { ROCKET, RPG, useProjectileFixtures } from "./projectile-fixtures";
 import { RANGE_DEF } from "./sim-fixtures";
 import { addCloud, addGrenade, addPickup, clouds, dummies, pickups, racks } from "./world-fixtures";
+
+useProjectileFixtures();
 
 const stats = () => DEBUG_EXT.entities!.stats!() as { drawn: Record<string, number>; hidden: number; held: Record<string, number> };
 const models = (list: readonly EntityDraw[]) => list.filter((e) => e.shader === "model");

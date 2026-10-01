@@ -9,6 +9,7 @@
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { MeltStamp, MeltView } from "./frame";
+import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
 import { TEX_UNIT } from "./glsl/common";
 import { MELT_FS, MELT_SHIFT_FS, MELT_VS } from "./glsl/melt";
@@ -22,8 +23,9 @@ const MAX_MELT_STAMPS = 512;
 
 export class MeltMap {
   readonly target: RenderTarget;
-  private stampProgram: Program | null = null;
-  private shiftProgram: Program | null = null;
+  /** Optional: if one failed to build, heat melts no snow (the map stays as it is). */
+  private readonly stampBuild: ProgramBuild<Program>;
+  private readonly shiftBuild: ProgramBuild<Program>;
   private readonly vao: WebGLVertexArrayObject;
   private readonly empty: WebGLVertexArrayObject;
   private readonly buffer: WebGLBuffer;
@@ -46,8 +48,8 @@ export class MeltMap {
     this.vao = this.createVao();
     this.empty = gl.createVertexArray()!;
     this.clear();
-    programs.request("melt", MELT_VS, MELT_FS, (p) => (this.stampProgram = p));
-    programs.request("melt-shift", FULLSCREEN_VS, MELT_SHIFT_FS, (p) => (this.shiftProgram = p));
+    this.stampBuild = programs.request("melt", MELT_VS, MELT_FS, () => {});
+    this.shiftBuild = programs.request("melt-shift", FULLSCREEN_VS, MELT_SHIFT_FS, () => {});
   }
 
   get texture(): WebGLTexture {
@@ -81,6 +83,8 @@ export class MeltMap {
     if (wipe || melt?.clear) this.clear();
     if (!melt) return;
     const { gl } = this;
+    const stampProgram = this.stampBuild.program;
+    const shiftProgram = this.shiftBuild.program;
     const base = meltBase(melt.clock);
     const shift = base !== this.base && !this.blank;
     if (!shift && melt.stamps.length === 0) {
@@ -92,18 +96,18 @@ export class MeltMap {
     this.target.bind();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    if (shift && this.shiftProgram) {
+    if (shift && shiftProgram) {
       // The clock passed a rebase: every stored value drops with it (added: blend ONE, ONE).
       gl.blendEquation(gl.FUNC_ADD);
-      this.shiftProgram.use().f("uShift", this.base - base);
+      shiftProgram.use().f("uShift", this.base - base);
       gl.bindVertexArray(this.empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     this.base = base;
     const n = this.pack(melt.stamps);
-    if (n > 0 && this.stampProgram) {
+    if (n > 0 && stampProgram) {
       gl.blendEquation(gl.MAX);
-      this.stampProgram.use().f2("uMapSize", this.mapW, this.mapH).f("uClock", melt.clock - base);
+      stampProgram.use().f2("uMapSize", this.mapW, this.mapH).f("uClock", melt.clock - base);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, this.packed.subarray(0, n * STAMP_FLOATS), gl.DYNAMIC_DRAW);
       gl.bindVertexArray(this.vao);

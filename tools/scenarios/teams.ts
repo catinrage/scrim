@@ -3,7 +3,8 @@
  * Dust Yard, the default two-team sandbox left as it is:
  *
  * - `teams-three`: the page reopened with a third team — the N-team proofs'
- *   militia (`?teams=raiders,taskforce,test-militia&bots=1v2v2`). Two of each
+ *   militia, a test-only definition the page registers when asked
+ *   (`?testdefs=1&teams=raiders,taskforce,test-militia&bots=1v2v2`). Two of each
  *   team lined up on the courtyard, each in its own colour (crimson, cobalt,
  *   emerald: heads, shoulders, rings, name tags), at play zoom and close up;
  *   then the three sides fight (bots think and fire, the player spared):
@@ -65,7 +66,7 @@ async function scoreboard(page: Page, snap: (n: string) => Promise<void>, label:
 
 export const TEAMS_SCENARIOS: Scenarios = {
   async "teams-three"(page, snap) {
-    await reopen(page, "teams=raiders,taskforce,test-militia&bots=1v2v2");
+    await reopen(page, "testdefs=1&teams=raiders,taskforce,test-militia&bots=1v2v2");
     const ids = await stage(page, { time: "noon", ai: false, keepBots: 5, fog: false, god: true });
     const all = await roster(page);
     check(

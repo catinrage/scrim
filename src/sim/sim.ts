@@ -46,7 +46,7 @@ import { bodyRadius, separateSoldiers } from "./separate";
 import { moveSoldier, MOVE, placeAtSpawn } from "./soldiers";
 import { closePortalsOf } from "./portals/portal";
 import { clearMinesOf } from "./deployables/mine";
-import { stepSeated } from "./seats/control";
+import { releaseSeat, stepSeated } from "./seats/control";
 import { EMPLACEMENT } from "./seats/emplacement";
 import { DRONE_STATION } from "./drone/station";
 import { kindOf } from "./world/kinds";
@@ -260,12 +260,14 @@ export class Sim implements SimContext {
 
   /**
    * Put a vehicle of definition `def` (VEHICLES: "pickup", "humvee") down at (x, y) facing `angle` (sandbox: the
-   * Vehicles group), nobody's until someone gets in. Emits `entity`. Null for an unknown definition, or — `roomy` —
-   * when there is no room for its hull there (sim/vehicles/vehicle.ts `roomForHull`).
+   * Vehicles group), nobody's until someone gets in. Emits `entity`. Null for an unknown definition, for a spot or a
+   * heading that is not a number (NaN, ±Infinity: nothing is put down nowhere), or — `roomy` — when there is no room
+   * for its hull there (sim/vehicles/vehicle.ts `roomForHull`).
    */
   spawnVehicle(def: string, x: number, y: number, angle: number, roomy = false): VehicleEntity | null {
     const d = VEHICLES.find(def);
-    if (!d || (roomy && !roomForHull(this, d, x, y, angle))) return null;
+    if (!d || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return null;
+    if (roomy && !roomForHull(this, d, x, y, angle)) return null;
     return spawnVehicle(this, d, x, y, angle);
   }
 
@@ -336,7 +338,8 @@ export class Sim implements SimContext {
     const world = this.world;
     world.beginStep();
     try {
-      // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down.
+      // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down,
+      // and nobody is at the controls of a vehicle or a drone.
       const frozen = isFrozen(this);
       const bots = frozen ? NO_COMMANDS : botCommands(this, commands);
       // Who was alive as the tick began: one killed this tick by someone earlier in the roster starts counting next tick, like everyone else.
@@ -345,7 +348,7 @@ export class Sim implements SimContext {
       asks.length = 0;
       st.soldiers.forEach((s, i) => {
         const cmd = sanitizeCommand(commands.get(s.id) ?? bots.get(s.id) ?? idleCommand(s.aim));
-        if (frozen) standStill(s);
+        if (frozen) standStill(this, s);
         else if (s.alive) this.stepSoldier(s, cmd);
         else if (!wasAlive[i]) stepDead(this, s, cmd);
         s.buttons = cmd.buttons;
@@ -498,8 +501,12 @@ export class Sim implements SimContext {
   }
 }
 
-/** A soldier while play is frozen: where it stands, at rest (a statue, not a runner in place). */
-function standStill(s: Soldier): void {
+/**
+ * A soldier while play is frozen: where it stands, at rest (a statue, not a runner in place) — and, seated, not at the
+ * controls: what it drives or flies gets no input, not its last command's (sim/seats/control.ts `releaseSeat`).
+ */
+function standStill(ctx: SimContext, s: Soldier): void {
   s.vx = 0;
   s.vy = 0;
+  if (s.alive && s.seat >= 0) releaseSeat(ctx, s);
 }
