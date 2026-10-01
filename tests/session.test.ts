@@ -50,6 +50,7 @@ describe("a page that opens its match by its address", () => {
     expect(game.sim.state.soldiers.filter((s) => s.isBot).map((s) => s.team).sort()).toEqual([0, 0, 1, 1, 1]);
     expect(game.sim.soldier(game.localId)?.name).toBe("Player");
     expect([h.input.enabled, game.controlsLive, game.host, game.audio]).toEqual([true, true, h.session, h.audio]);
+    expect(h.renderer.required).toBe(1);
     // The first match shows as the loading screen goes: no fade of its own.
     expect(game.fade.active).toBe(false);
     // Booting again does nothing.
@@ -100,6 +101,8 @@ describe("the menu's loop", () => {
     const backdrop = h.session.game;
     expect([h.session.screen, backdrop.backdrop, backdrop.localId, backdrop.sim.map.data.def.id]).toEqual(["menu", true, -1, MENU_STAGE.map]);
     expect([menu.opened, menu.entered, h.input.enabled, backdrop.controlsLive]).toEqual([[backdrop], 1, true, false]);
+    // The menu's backdrop does not wait for the programs a match would (where builds block, they are built behind it).
+    expect(h.renderer.required).toBe(0);
     step(backdrop, 0.5);
 
     // Start: the menu leaves, the curtain comes down saying where to; the backdrop runs on under it until it is down.
@@ -113,6 +116,8 @@ describe("the menu's loop", () => {
     expect([backdrop.disposed, match.backdrop, match.sim.state.mode.id, h.session.screen]).toEqual([true, false, "tdm", "playing"]);
     expect([h.curtain.opens, h.input.enabled, match.controlsLive, match.host]).toEqual([1, true, true, h.session]);
     expect(h.ready).toEqual([true, false]);
+    // A match that is played waits for every program first: nothing builds during play.
+    expect(h.renderer.required).toBe(1);
     step(match, 1);
 
     // The pause menu is the match's own; the machine follows it.
