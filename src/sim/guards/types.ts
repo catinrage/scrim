@@ -62,6 +62,9 @@ export interface GuardDef {
   readonly turnRate: number;
 }
 
+/** The guard brain's id (BRAINS, sim/brains.ts): what a mode names for its guards. */
+export const GUARD_BRAIN_ID = "guard";
+
 /** What a guard is doing (`GuardMind.task`). */
 export const TASK = {
   /** Calm: at its post, or walking its route. */
@@ -104,6 +107,8 @@ export interface GuardMind {
   /** Seconds it still stands turned to it before it goes; seconds it has looked round at the place. */
   pause: number;
   linger: number;
+  /** When it last reported a suspicion (sim time, s; -1: never): it does not report one after another. */
+  reported: number;
 
   // ------------------------------------------------------------------ whom it notices
   /** The thief it is noticing (a soldier id; -1: nobody), and when it last saw one clearly (sim time, s; -1: never). */

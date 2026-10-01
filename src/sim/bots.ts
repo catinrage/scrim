@@ -49,7 +49,8 @@ import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
 import { doorPress } from "./bot-doors";
 import { foeSeen, isSight, leadOf, see, seenOf, ageOf } from "./bot-memory";
-import { visibleEnemy } from "./bot-senses";
+import { investigate, visibleEnemy } from "./bot-senses";
+import { brainOf, type BrainDef } from "./brains";
 import { armoury, backup, charging, hintsOf, refuelChoice, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
@@ -159,7 +160,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   try {
     for (const s of ctx.state.soldiers) {
       if (!s.bot || !s.alive || given.has(s.id)) continue;
-      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, think(ctx, s, s.bot));
+      // Each with its own brain (sim/brains.ts: its mode's for it, else its actor's).
+      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, brainOf(ctx, s).think(ctx, s, s.bot));
       else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
     }
   } finally {
@@ -167,6 +169,18 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   }
   return out;
 }
+
+/**
+ * The soldier brain (BRAINS "soldier", sim/brains.ts): this file's state machine. A sound it has heard sends it to
+ * look, unless it is fighting.
+ */
+export const SOLDIER_BRAIN: BrainDef = {
+  id: "soldier",
+  think,
+  heard(_ctx, _s, b) {
+    if (b.mode !== "engage") investigate(b);
+  },
+};
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   // A search's clock runs whatever else the bot does meanwhile (an order, a gun to man, a seat): searches time out.
