@@ -6,12 +6,14 @@
 import { BrowserWindow, screen, shell } from "electron";
 import { APP_NAME } from "./args";
 import type { Log } from "./log";
-import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState } from "./window-state";
+import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState, type WindowState } from "./window-state";
 
 /** The page's own background (src/index.html's theme colour): no white flash before its first paint. */
 export const BACKGROUND = "#120d08";
 /** How often the dev build asks a dev server that did not answer again (ms). */
 const RETRY_MS = 2000;
+/** Where a window nobody is to see opens (px, each way): far off every screen. */
+const OFFSCREEN = -32000;
 /** Chromium's net::ERR_ABORTED: a load replaced by another (not a failure). */
 const ERR_ABORTED = -3;
 
@@ -24,8 +26,14 @@ export interface GameWindowOptions {
   readonly log: Log;
   /** Load the page again every RETRY_MS while it fails (the dev server). */
   readonly retry: boolean;
-  /** Keep rendering when hidden or covered (a test run must reach its first frame whatever lies over it). */
-  readonly alwaysRender: boolean;
+  /**
+   * A test run's window (desktop/boot-report.ts): it keeps rendering whatever covers it, stays above the other windows
+   * (a covered window is not presented, so its frame rate would say nothing) and never takes the keyboard (whoever is
+   * at the machine keeps what they were doing; a game played beside it would pause). "offscreen": it opens off the
+   * screen instead, where nobody sees it, until bringOnScreen (a hidden window would not do: its frames are
+   * throttled, and a boot in one takes many times as long).
+   */
+  readonly testRun: boolean | "offscreen";
   /**
    * Something to do in the window before the game loads (main.ts: the settings carried over, once per profile).
    * Whatever becomes of it, the game loads next; a failure is logged.
@@ -115,6 +123,19 @@ function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
   win.webContents.on("responsive", () => o.log("page responsive again"));
 }
 
+/** The windows opened off the screen, and where each belongs on it. */
+const offscreen = new WeakMap<BrowserWindow, WindowState>();
+
+/** Bring a test run's window that opened off the screen to its place on it: above the other windows, not activated. */
+export function bringOnScreen(win: BrowserWindow): void {
+  const state = offscreen.get(win);
+  if (!state || win.isDestroyed()) return;
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setPosition(state.x, state.y);
+  if (state.maximized) win.maximize();
+  if (state.fullScreen) win.setFullScreen(true);
+}
+
 /** Open the window where it was last time and load the game. */
 export function createGameWindow(o: GameWindowOptions): BrowserWindow {
   const areas = screen.getAllDisplays().map((d) => d.workArea);
@@ -130,13 +151,24 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     icon: o.icon,
     backgroundColor: BACKGROUND,
     show: false,
+    focusable: o.testRun === false,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: !o.alwaysRender },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: o.testRun === false },
   });
-  // Maximizing shows the window already maximized; fullscreen comes once it is shown.
-  if (state.maximized) win.maximize();
-  else win.show();
-  if (state.fullScreen) win.setFullScreen(true);
+  if (o.testRun === "offscreen") {
+    offscreen.set(win, state);
+    win.setPosition(OFFSCREEN, OFFSCREEN);
+    win.showInactive();
+  } else {
+    if (o.testRun) {
+      win.setAlwaysOnTop(true, "screen-saver");
+      win.showInactive();
+    }
+    // Maximizing shows the window already maximized; fullscreen comes once it is shown.
+    if (state.maximized) win.maximize();
+    else if (!o.testRun) win.show();
+    if (state.fullScreen) win.setFullScreen(true);
+  }
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());
   win.on("close", () => {

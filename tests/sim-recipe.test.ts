@@ -113,12 +113,19 @@ describe("createMatch", () => {
 
 describe("what a mode opens with is the sim's to say", () => {
   test("a mode's HUD names the same bots and map as the mode itself (until the page's defaults are read off the sim)", () => {
+    let checked = 0;
     for (const [id, hud] of Object.entries(MODE_HUDS)) {
       const mode = modes()[id];
-      if (!mode || (mode.bots === undefined && mode.map === undefined)) continue;
-      expect({ id, bots: [...hud.bots], map: hud.map }).toEqual({ id, bots: [...(mode.bots ?? [])], map: mode.map });
-      if (mode.map !== undefined) expect(mapById(mode.map).id).toBe(mode.map);
+      if (!mode) continue;
+      // Each only where the mode says it: a mode that names no bots or no map of its own leaves the page's as they are.
+      if (mode.bots !== undefined) expect({ id, bots: [...hud.bots] }).toEqual({ id, bots: [...mode.bots] });
+      if (mode.map !== undefined) {
+        expect({ id, map: hud.map }).toEqual({ id, map: mode.map });
+        expect(mapById(mode.map).id).toBe(mode.map);
+      }
+      checked++;
     }
+    expect(checked).toBeGreaterThanOrEqual(3);
   });
 });
 

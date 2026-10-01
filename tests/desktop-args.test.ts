@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { posix, win32 } from "node:path";
-import { APP_ORIGIN, DEV_URL, parseArgs, profilePlan, startUrl } from "../desktop/args";
+import { APP_ORIGIN, BOOT_TIMEOUT_S, DEV_URL, parseArgs, profilePlan, startUrl, TRACE_CATEGORIES } from "../desktop/args";
 
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
     const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
-    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, errors: [] });
+    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, gpu: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
     expect(APP_ORIGIN).toBe("app://scrim");
   });
@@ -39,6 +39,41 @@ describe("desktop app options (desktop/args.ts)", () => {
     expect(o.dev).toBeNull();
     expect(o.errors).toEqual([]);
     expect(parseArgs(["--profile="]).errors.length).toBe(1);
+  });
+
+  test("--boot-trace asks a test run for a Chromium trace: of the default categories, or of those named", () => {
+    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootTrace).toBeNull();
+    expect(parseArgs(["--boot-trace"]).bootTrace).toEqual(TRACE_CATEGORIES);
+    expect(parseArgs(["--boot-trace="]).bootTrace).toEqual(TRACE_CATEGORIES);
+    expect(parseArgs(["--boot-trace=gpu,viz, ,toplevel"]).bootTrace).toEqual(["gpu", "viz", "toplevel"]);
+    expect(TRACE_CATEGORIES).toContain("gpu");
+  });
+
+  test("--gpu names a backend the app knows; anything else is an error", () => {
+    for (const name of ["vulkan", "default", "bare"]) expect(parseArgs([`--gpu=${name}`])).toMatchObject({ gpu: name, errors: [] });
+    for (const bad of ["--gpu", "--gpu=", "--gpu=d3d12"]) {
+      const o = parseArgs([bad]);
+      expect(o.gpu).toBeNull();
+      expect(o.errors.length).toBe(1);
+      expect(o.errors[0]).toContain("vulkan, default, bare");
+    }
+  });
+
+  test("--boot-timeout says how long a test run waits for its programs; anything but seconds is an error", () => {
+    expect(BOOT_TIMEOUT_S).toBe(300);
+    expect(parseArgs(["--boot-timeout=900"])).toMatchObject({ bootTimeoutS: 900, errors: [] });
+    for (const bad of ["--boot-timeout", "--boot-timeout=", "--boot-timeout=soon", "--boot-timeout=-5", "--boot-timeout=0"]) {
+      const o = parseArgs([bad]);
+      expect(o.bootTimeoutS).toBe(BOOT_TIMEOUT_S);
+      expect(o.errors.length).toBe(1);
+    }
+  });
+
+  test("--boot-offscreen asks for a test run whose window opens off the screen: for good, or until its frames are counted", () => {
+    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootOffscreen).toBeNull();
+    expect(parseArgs(["--boot-report=http://localhost:4466/report", "--boot-offscreen"]).bootOffscreen).toBe("always");
+    expect(parseArgs(["--boot-offscreen=boot"])).toMatchObject({ bootOffscreen: "boot", errors: [] });
+    expect(parseArgs(["--boot-offscreen=later"]).errors.length).toBe(1);
   });
 
   test("the profile: the app's own folder under %APPDATA%, the dev build's beside it — each with the folder it had under the app's old name", () => {

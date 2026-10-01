@@ -4,7 +4,7 @@
  * same thing: the focus follows the pointer), pressed, and unavailable — and a ring for the keyboard and the gamepad
  * (`.kit[data-nav]`, ui/kit/nav.ts).
  *
- * Motion is transform and opacity only.
+ * What moves, moves by transform and opacity only; a state's colour fades in over a short moment.
  */
 
 /* ------------------------------------------------------------------ list */
