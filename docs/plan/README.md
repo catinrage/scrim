@@ -82,7 +82,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | **Urgent:** the desktop app presents at 30 fps and its DOM overlays lag, while Chrome runs the game at 165 fps (the owner, 2026-10-01). The GPU is the RTX 3070 at 19 %: the suspect is Chromium's present path with ANGLE on Vulkan on a hybrid laptop | `track/desktop-fps` | [tracks](milestones/tracks.md) | ◐ |
 | | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
-| | Deterministic sim maths (`smath`): landed (library, every sim call converted, a lint, the golden master re-recorded and replayed under V8); the agent's closing numbers are pending | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
+| | Deterministic sim maths (`smath`): done. Every golden script reproduces byte for byte under V8; the cost in Bun is 0–5 % | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Heist, first piece: doors, switchable lamps, the noise payload | `track/heist-world` | [M14](milestones/m14-heist.md) | ◐ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
