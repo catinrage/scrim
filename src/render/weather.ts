@@ -39,9 +39,10 @@ export class WeatherPass {
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    this.rain = programs.request("weather-rain", RAIN_VS, RAIN_FS, () => {}, "use");
-    this.splash = programs.request("weather-splash", SPLASH_VS, SPLASH_FS, () => {}, "use");
-    this.snow = programs.request("weather-snow", SNOW_VS, SNOW_FS, () => {}, "use");
+    // (Optional: the weather's rules — the wind, how far anyone sees or hears — are the sim's, whatever is drawn.)
+    this.rain = programs.request("weather-rain", RAIN_VS, RAIN_FS, () => {}, "use", "optional", "rain");
+    this.splash = programs.request("weather-splash", SPLASH_VS, SPLASH_FS, () => {}, "use", "optional", "rain splashes");
+    this.snow = programs.request("weather-snow", SNOW_VS, SNOW_FS, () => {}, "use", "optional", "snowfall");
   }
 
   /** The programs this frame's precipitation draws with (the renderer waits for them with the rest of the weather). */

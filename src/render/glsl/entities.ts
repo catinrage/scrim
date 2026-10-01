@@ -56,10 +56,27 @@ export const SHARED_ENTITY_PROGRAMS: ReadonlyMap<string, string> = new Map([[BOD
 export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom"]);
 
 /**
- * The looks the game cannot draw a frame without (render/renderer-programs.ts, defect E2): if one's program fails to
- * build or to draw (with its weather-free copy, and on FXC's backend its passes), the game stops on the error screen.
- * Every other look is optional: what it draws is left out, with one line in the console and the boot report.
+ * The cosmetic looks (render/renderer-programs.ts, defect E2), each with the player's words for what it draws: if
+ * one's program fails to build or to draw, what it draws is left out and the game goes on — with a line in the
+ * console and the boot report, and a notice on screen that names it (ui/skipped-notice.ts).
+ *
+ * Every look not listed here is **required**: its absence would hide gameplay information from the player — a
+ * soldier, a weapon, vehicle, mine, deployable or drone (the models), a grenade or shell in flight, fire, a frozen
+ * body, a portal, a trunk or a pole that blocks the way and the line of fire, a drum, a rack. If such a look's
+ * program fails (with its weather-free copy, and on FXC's backend its passes), the game stops on the error screen. A
+ * new look is required unless it is listed here.
  */
-export const REQUIRED_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier"]);
+export const COSMETIC_ENTITY_SHADERS: ReadonlyMap<string, string> = new Map<EntityShaderId, string>([
+  // On the roofs and over the arcades: nothing stands behind them, nothing is hidden without them.
+  ["roof-prop", "roof domes and vents"],
+  ["awning", "awnings"],
+  ["roof-layer", "the roofs over covered ground"],
+  // A body's shadow and a pool still spreading (the pool's mark stays in the decal map, cosmetic too).
+  ["soldier-shadow", "soldiers' shadows"],
+  ["pool", "spreading blood pools"],
+  // The legacy looks: no shipped item is drawn with them (ON_DEMAND_ENTITY_SHADERS).
+  ["soldier-custom", "the legacy weapon looks"],
+  ["model-custom", "the legacy weapon looks"],
+]);
 
 export { ENTITY_VS };

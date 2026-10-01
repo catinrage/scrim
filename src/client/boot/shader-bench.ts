@@ -164,10 +164,12 @@ export async function runShaderBench(
  * drawn and again once every program is built (the background's too) — tools/fxc-bench.ts --load reads them: a real
  * cold load on Windows (ANGLE, FXC), timed without anyone reading the page. `reloadAfter` (`?bootreload=first-frame`
  * or `all`): once that stage is posted, the page reloads itself, once (the same browser, its shader cache as the
- * first load left it), and the reload posts its stages as "reload first-frame" and "reload all".
+ * first load left it), and the reload posts its stages as "reload first-frame" and "reload all". A page that stopped
+ * on its error screen (a program the game cannot draw without failed, the context was lost) posts "fatal" instead,
+ * once, with the report that says why.
  */
 export function postBootReport(
-  read: () => { firstFrameMs: number | null; programs: { allDoneMs: number | null } },
+  read: () => { firstFrameMs: number | null; programs: { allDoneMs: number | null }; fatal?: string | null },
   run: string,
   reloadAfter: "first-frame" | "all" | null = null,
 ): void {
@@ -196,6 +198,10 @@ export function postBootReport(
       r = read();
     } catch {
       setTimeout(tick, 1000);
+      return;
+    }
+    if (r.fatal) {
+      void post({ run, stage: `${prefix}fatal`, report: r });
       return;
     }
     if (!sentFirst && r.firstFrameMs !== null) {

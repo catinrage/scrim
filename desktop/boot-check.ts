@@ -4,7 +4,9 @@
  * wipes it first: nothing in Chromium's GPU caches) and `--boot-report` (desktop/boot-report.ts), and print what the
  * app posts — the GPU (its renderer string), the time to the first frame, every program built — and what it logged.
  * Its screenshot goes to out/desktop/boot-shot.png, every report (in full) to out/desktop/boot-report.json. The
- * check fails (exit 1) unless the app drew a first frame and built every program.
+ * check fails (exit 1) unless the app drew a first frame and built every program — and when a shader program failed
+ * to build or to draw, a GL error was raised, or the app stopped on its error screen (the boot report's problems:
+ * src/client/boot/timeline.ts `bootProblems`, defect K4).
  *
  *   bun desktop/boot-check.ts [--cold] [--dev[=URL|PORT]] [--query=map=dust-yard]
  *
@@ -21,6 +23,7 @@
  */
 import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
+import { bootProblems, type GlErrorReport, type ProgramFailureReport } from "../src/client/boot/timeline";
 import { appProcesses, bothPaths, EXE_NAME, installDir, onWindowsDrive, PACKAGED_DIR, powershell, type WinPath } from "./windows";
 
 const args = process.argv.slice(2);
@@ -51,7 +54,20 @@ interface Report {
   readonly firstFrameMs: number | null;
   readonly steps: readonly { readonly name: string; readonly startMs: number; readonly ms: number }[];
   readonly longTasks: { readonly count: number; readonly totalMs: number; readonly maxMs: number };
-  readonly programs: { readonly total: number; readonly ready: number; readonly failed?: number; readonly firstFrame: number; readonly allDoneMs: number | null; readonly slowest: readonly ProgramRow[] };
+  readonly programs: {
+    readonly total: number;
+    readonly ready: number;
+    readonly failed?: number;
+    readonly firstFrame: number;
+    readonly allDoneMs: number | null;
+    readonly slowest: readonly ProgramRow[];
+    /** Programs that drew once as they were built (the probe), and those built after the first frame (in play). */
+    readonly probed?: number;
+    readonly afterFirstFrame?: number;
+  };
+  readonly failures?: readonly ProgramFailureReport[];
+  readonly glErrors?: readonly GlErrorReport[];
+  readonly fatal?: string | null;
 }
 
 interface Post {
@@ -68,6 +84,8 @@ interface Post {
   readonly url?: string;
   readonly png?: string;
   readonly size?: { readonly width: number; readonly height: number };
+  /** The error screen's text (stage "fatal": the app stopped). */
+  readonly fatal?: string;
 }
 
 const secs = (ms: number | null | undefined): string => (ms === null || ms === undefined ? "—" : `${(ms / 1000).toFixed(2)} s`);
@@ -115,7 +133,9 @@ const finished = new Promise<void>((resolve) => (finish = resolve));
 
 function print(p: Post): void {
   const r = p.report;
-  if (p.stage === "first-frame" && r) {
+  if (p.stage === "fatal") {
+    console.log(`the app stopped on its error screen:\n${(p.fatal ?? "").trim()}`);
+  } else if (p.stage === "first-frame" && r) {
     console.log(`renderer: ${r.gl.renderer} (${r.gl.vendor}), parallel compile ${r.gl.parallelCompile ? "on" : "off"}`);
     console.log(`app: ${p.mode === "dev" ? `the dev server (${p.url})` : "the bundled build"}, build ${p.build}, Electron ${p.electron} (Chromium ${p.chrome}), ANGLE backend "${p.angle}", ready ${secs(p.appReadyMs)} after its start`);
     console.log(`first frame: ${secs(r.firstFrameMs)} after the page's start, ${secs(p.sinceLaunchMs)} after the app's; ${r.programs.firstFrame} programs for it`);
@@ -124,6 +144,7 @@ function print(p: Post): void {
   } else if (p.stage === "all" && r) {
     const q = r.programs;
     console.log(`all programs built: ${q.ready}/${q.total} at ${secs(q.allDoneMs)} after the page's start, ${secs(p.sinceLaunchMs)} after the app's`);
+    console.log(`  ${q.probed ?? 0} drew once as they were built, ${q.failed ?? 0} failed; built after the first frame (during play): ${q.afterFirstFrame ?? "?"}`);
     for (const s of q.slowest.slice(0, 8)) console.log(`  ${s.label.padEnd(30)} ${secs(s.ms).padStart(8)}${s.firstFrame ? "  first frame" : ""}`);
   } else if (p.stage === "shot") {
     console.log(`screenshot: ${SHOT} (${p.size?.width}×${p.size?.height})`);
@@ -132,14 +153,20 @@ function print(p: Post): void {
   }
 }
 
-/** What is wrong with the run, as the app reported it ([] for a first frame and every program built). */
+/**
+ * What is wrong with the run, as the app reported it ([] for a first frame, every program built, none failed and no
+ * GL error): the app stopped on its error screen; no first frame; programs not built; and what its last boot report
+ * says failed (each report repeats the ones before it).
+ */
 function problems(): string[] {
   const out: string[] = [];
+  if (posts.some((p) => p.stage === "fatal")) out.push("the app stopped on its error screen");
   if (!posts.some((p) => p.stage === "first-frame")) out.push("no first frame");
   const all = posts.find((p) => p.stage === "all")?.report?.programs;
   if (!all) out.push("not every program was built");
   else if ((all.failed ?? 0) > 0 || all.ready < all.total) out.push(`${all.total - all.ready} of ${all.total} programs were not built`);
-  return out;
+  const last = posts.findLast((p) => p.report)?.report;
+  return [...out, ...bootProblems(last)];
 }
 
 const server = Bun.serve({

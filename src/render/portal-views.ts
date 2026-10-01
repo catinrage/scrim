@@ -35,7 +35,8 @@ export class PortalViews {
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    this.build = programs.request("portal-window", WINDOW_VS, WINDOW_FS, () => {}, "use");
+    // (Optional: the portal itself is an entity look, which is required; this is the view through it.)
+    this.build = programs.request("portal-window", WINDOW_VS, WINDOW_FS, () => {}, "use", "optional", "the view through portals");
   }
 
   /** The windows' program once built; else null (and it is wanted now). */
