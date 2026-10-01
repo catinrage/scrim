@@ -57,6 +57,10 @@
 
 ## Batch 3 — nature and death (`track/arcana-nature`)
 
+*Lead's note:* Thornseed's timed tile changes are the same mechanism as the Sandbag Line of the
+[buildings](buildings.md) (batch 3 there builds it): do the other four items first and Thornseed last, on whatever
+exists by then.
+
 - [ ] **Thornseed** (grenade, L). Grows a ring of thorn hedge for 15 s. It's real low cover (0.95 m) that you can shoot
   over and crouch behind but can't walk through. Fire burns it away fast. *Built on:* tile heights and the tile-change
   layer (a tile change now uploads only its rectangle). The walls rise out of the floor in the renderer for free.
