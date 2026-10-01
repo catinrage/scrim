@@ -26,6 +26,10 @@ float gSteer = 0.0;
 float gEmbers = 0.0;
 vec3 gLivery = vec3(1.0);
 float gScorch = 0.0;
+/** A building's draw (Buildings; the same flag): how many of its parts are up (0: all of them — a site shows the
+ * first ones), and a plan held up (1: it may stand there, 2: it may not; 0: a thing that is). */
+int gParts = 0;
+float gGhost = 0.0;
 ${MODEL_SHAPES}
 ${MODEL_MATERIALS}
 
@@ -209,6 +213,10 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   ivec4 mask = ivec4(0);
   for (int k = k0; k <= k1; k++) mask |= ivec4(mdl(row, BIN_TEXEL + k) + 0.5);
   int n = int(head.x + 0.5);
+#ifndef MODEL_HELD
+  // A site: only what is built of it, in the order its parts are written.
+  if (gParts > 0) n = min(n, gParts);
+#endif
   // Every part in order, a cluster's tubes one after another, in one loop: a step a part, or a tube of a cluster
   // (FXC, ANGLE's D3D compiler, took a third longer over the tubes' loop nested in the parts'). \`part\`, \`tube\`:
   // what the next step draws; H0.w: the steps a model takes at most (render/model-atlas.ts).
