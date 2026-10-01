@@ -12,12 +12,13 @@ import { ITEMS } from "../src/sim/content";
 import { HEAVY } from "../src/sim/content/arsenal/heavy";
 import { held } from "../src/sim/items/inventory";
 import { makeNoise } from "../src/sim/noise";
+import { canSee } from "../src/sim/perception";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { leadAt } from "./bot-fixtures";
 import { setBlind } from "./damage-fixtures";
-import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
+import { addAt, arm, cmd, of, raise, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, FIELD, ROOMS } from "./sim-yards";
 
 // Seconds of simulation per test: a machine under load needs longer than the default 5 s.
@@ -237,6 +238,38 @@ describe("B2: a hit tells a bot which way, not where", () => {
     expect(nearest).toBeGreaterThan(SENSES.hearShot - SENSES.hitGuess - 2);
     // It came on, toward the fire.
     expect(b.x).toBeLessThan(46.5 - SENSES.hitGuess);
+  });
+});
+
+describe("B3: the launcher choice ignores unseen enemies", () => {
+  /** A bot in the east room with a carbine in hand and a grenade launcher on its back; `foes` stand still. */
+  function withLauncher(place: (sim: Sim) => Soldier[]) {
+    const sim = new Sim(ROOMS, { seed: 5, rules: { godMode: true, botsCrouch: false } });
+    const b = bot(sim, 18.5, 2.5, { aim: Math.PI, primary: "carbine" });
+    arm(sim, b, "m32");
+    raise(b, "carbine");
+    const foes = place(sim);
+    const log = runTicks(sim, ticks(3), () => new Map(foes.map((f) => [f.id, cmd({ aimAngle: 0 })])));
+    return { sim, b, foes, launches: of(log, "launch").filter((e) => e.soldierId === b.id), rifle: shotsBy(log, b.id).filter((e) => e.weapon === "carbine") };
+  }
+
+  test("one foe in sight and another within the blast but behind a wall: no group — it keeps its rifle", () => {
+    const splash = ITEMS.get("m32").bot!.splash!;
+    expect(splash.group).toBe(2);
+    // The second stands 2 m from the first, in the sealed room next door: nobody on the bot's side has seen him.
+    const { sim, b, foes, launches, rifle } = withLauncher((sim) => [addAt(sim, 11.5, 2.5, { team: 0 }), addAt(sim, 9.5, 2.5, { team: 0 })]);
+    expect(Math.hypot(foes[0]!.x - foes[1]!.x, foes[0]!.y - foes[1]!.y)).toBeLessThan(splash.radius);
+    expect([canSee(sim, b, foes[0]!), canSee(sim, b, foes[1]!)]).toEqual([true, false]);
+    expect(launches).toHaveLength(0);
+    expect(rifle.length).toBeGreaterThan(0);
+    expect(held(b)?.def).toBe("carbine");
+  });
+
+  test("the same two both in its sight are a group: it takes the launcher up", () => {
+    const { sim, b, foes, launches } = withLauncher((sim) => [addAt(sim, 11.5, 2.5, { team: 0 }), addAt(sim, 12.2, 3.9, { team: 0 })]);
+    expect([canSee(sim, b, foes[0]!), canSee(sim, b, foes[1]!)]).toEqual([true, true]);
+    expect(launches.length).toBeGreaterThan(0);
+    expect(launches[0]!.item).toBe("m32");
   });
 });
 
