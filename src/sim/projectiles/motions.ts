@@ -21,6 +21,7 @@
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { DUMMY } from "../dummies";
+import { bodyTop } from "../stance";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } from "./flight";
@@ -74,8 +75,13 @@ const nearIds: number[] = [];
 
 /** Living soldiers and standing dummies, where they stand after this tick's moves: grenades bounce off them. */
 function gatherBodies(ctx: SimContext): void {
-  for (const s of ctx.state.soldiers) if (s.alive) bodyPosts.set(s.id, bodyPost(s.x, s.y, s.radius, "flesh"));
-  for (const d of ctx.world.all(DUMMY)) if (d.resetTimer <= 0) bodyPosts.set(d.id, bodyPost(d.x, d.y, d.radius, "cloth"));
+  // Each as tall as it stands (its stance's top over its feet; a dummy's body's): above that a grenade meets nothing.
+  // One riding inside a hull is no body of its own (`hidden`: nobody bumps into it): the hull is what a grenade meets.
+  for (const s of ctx.state.soldiers) if (s.alive && !s.hidden) bodyPosts.set(s.id, bodyPost(s.x, s.y, s.radius, s.lift + bodyTop(s), "flesh"));
+  for (const d of ctx.world.all(DUMMY)) {
+    const shape = DUMMY.body?.(d);
+    if (shape) bodyPosts.set(d.id, bodyPost(d.x, d.y, d.radius, shape.z1, "cloth"));
+  }
 }
 
 /**

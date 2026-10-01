@@ -133,8 +133,8 @@ describe("the bounce motion and roofs", () => {
   });
 
   test("what is over a roof does not meet what stands under it: a grenade rolling on the roof passes over a soldier in the arcade", () => {
-    // A soldier's body (taller than any throw) under the strip's roof, in the grenade's way.
-    const under = [bodyPost(6.5, 10.5, 0.29, "flesh")];
+    // A body under the strip's roof that stands taller than the roof (a gunner up in a hull's ring), in the grenade's way.
+    const under = [bodyPost(6.5, 10.5, 0.29, 3, "flesh")];
     const roll = (z: number, vx: number) => {
       const b = body({ x: 3.5, y: 10.5, z, vx });
       const contacts: Contact[] = [];
