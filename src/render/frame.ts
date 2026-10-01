@@ -567,13 +567,17 @@ export interface MeltView {
   clear: boolean;
   /** New heat this frame. */
   stamps: MeltStamp[];
-  // appended (surfaces: frost stamped into the snow layer — client/frost-stamps.ts)
+  // appended (surfaces: frost and water stamped on the ground — client/frost-stamps.ts)
   /** The frost clock (render/melt-layout.ts `stepFrostClock`: a unit every FROST_FADE s of game time); absent: 0. */
   frostClock?: number;
-  /** Any frost lies on the map (a stamp laid less than FROST_FADE s ago): the scene's snow reads the map's frost, under any sky. */
+  /** Frost or water lies on the map (a stamp laid a little while ago): the scene reads the map's second channel, under any sky. */
   frostAny?: boolean;
   /** This frame's frost: each a disc (or a strip) of ice `melt` whole at its middle (0..1), laid again every frame while it lasts. */
   frost?: MeltStamp[];
+  /** This frame's water: each a disc `melt` deep at its middle (0..WATER_DEEP: damp, wet, standing), laid again every frame. */
+  water?: MeltStamp[];
+  /** Wipe the frost and water first (nothing has lain for a while: the frost clock starts again from 0). */
+  frostWipe?: boolean;
 }
 
 /**

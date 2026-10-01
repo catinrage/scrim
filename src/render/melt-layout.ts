@@ -16,14 +16,21 @@
  * clock is kept small by rebasing (`meltBase`: every MELT_REBASE units the
  * stored values and the clock drop by that much together).
  *
- * The map's second channel is the opposite stamp (appended, surfaces: frost
- * stamped into the snow layer — an ice pool, client/frost-stamps.ts): where a
- * frost stamp lies the ground is iced over whatever the weather, read by the
- * same snow (`rimeAt`). Its clock runs with the game's time, a unit every
- * FROST_FADE s (`frostClock`): a stamp of 1 is whole while it is laid again
- * each frame, and gone FROST_FADE s after the last time — so the ice thins
- * away by itself once what froze the ground is gone. The same max, the same
- * rebase.
+ * The map's second channel is what an area leaves on the ground whatever the weather (appended, surfaces:
+ * client/frost-stamps.ts): **frost** — an ice pool stamped into the snow layer, read by the same snow (`stampAt`) —
+ * and **standing water**, which the wet ground and the puddles read. One number a texel says which and how much,
+ * against one clock that runs with the game's time, a unit every FROST_FADE s (`stepFrostClock`):
+ *
+ *  - frost is stored above zero, `clock + ice` (ice 0..1), stamped with the map's max;
+ *  - water below zero, `−(clock + depth)` (depth 0..WATER_DEEP: damp, wet, then standing), stamped with a min —
+ *    after the frost, so water lies over ice where both are laid;
+ *  - what is left is the stored value's size less the clock (`frostLeft`, `waterLeft`): a stamp is whole while it is
+ *    laid again each frame, and thins away FROST_FADE s a unit after the last time — ice, and a pool draining to wet
+ *    ground and drying. 0 is a texel nothing was ever laid on.
+ *
+ * Its clock is not rebased (a shift cannot tell the two signs apart): the client starts it again from 0, the channel
+ * wiped, whenever nothing has lain for a while — and past FROST_CLOCK_MAX units of something always lying, at the
+ * cost of one frame's pop.
  */
 
 /** Texels per metre: a laser's strip (~0.3 m wide) spans five. */
@@ -58,9 +65,22 @@ export function stampValue(clock: number, melt: number, d: number, r: number): n
 
 /** Seconds a frost stamp of 1 takes to thin away once it is no longer laid (the frost clock's unit). */
 export const FROST_FADE = 3;
+/** The deepest a water stamp lies: up to 1 the ground is damp, then wet; past 1 water stands on it. */
+export const WATER_DEEP = 2;
+/** The frost clock's limit: half floats keep a sixteenth of a unit this far up; past it the client wipes and starts again. */
+export const FROST_CLOCK_MAX = 120;
+/** What a texel nothing was laid on holds in the frost and water channel. */
+export const GROUND_EMPTY = 0;
 
 /** The frost clock after `dt` more game seconds: a unit every FROST_FADE s, always running. */
 export const stepFrostClock = (clock: number, dt: number): number => clock + Math.max(0, dt) / FROST_FADE;
 
-/** How iced over a texel holding `stored` is at frost clock `clock` (both less the same base), 0 (none) .. 1 (a whole sheet): the shader's `rimeAt`. */
-export const frostLeft = (stored: number, clock: number): number => Math.min(1, Math.max(0, stored - clock));
+/** What a frost stamp of `ice` (0..1) leaves a texel at frost clock `clock`, and a water stamp of `depth` (0..WATER_DEEP). */
+export const frostStored = (clock: number, ice: number): number => clock + ice;
+export const waterStored = (clock: number, depth: number): number => -(clock + depth);
+
+/** How iced over a texel holding `stored` is at frost clock `clock`, 0 (none) .. 1 (a whole sheet): the shader's `stampAt`, above zero. */
+export const frostLeft = (stored: number, clock: number): number => (stored > 0 ? Math.min(1, Math.max(0, stored - clock)) : 0);
+
+/** How much water lies on a texel holding `stored` at frost clock `clock`, 0 .. WATER_DEEP: the shader's `stampAt`, below zero. */
+export const waterLeft = (stored: number, clock: number): number => (stored < 0 ? Math.min(WATER_DEEP, Math.max(0, -stored - clock)) : 0);

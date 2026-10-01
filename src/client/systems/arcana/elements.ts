@@ -3,6 +3,7 @@
  * say (client/looks/arcana/elements.ts); none names an item.
  */
 import type { SystemFactory } from "../../system";
-import { iceSheetsSystem } from "./ice-sheets";
+import { groundStampsSystem } from "./ground-stamps";
+import { slideSpraySystem } from "./slide-spray";
 
-export const ELEMENTS_SYSTEMS: readonly SystemFactory[] = [iceSheetsSystem];
+export const ELEMENTS_SYSTEMS: readonly SystemFactory[] = [groundStampsSystem, slideSpraySystem];

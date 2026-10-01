@@ -1,22 +1,8 @@
 /**
- * Ice sheets (surfaces: an area whose look has an `ice` sheet — client/looks/area-looks.ts `IceLook`): every frame,
- * each such area's frost stamps (client/frost-stamps.ts: a stamp a flooded tile, as whole as the area is) into
- * `DrawLists.melt.frost`, which the melt map draws into its frost channel and the scene's snow reads — so the sheet
- * lies on the ground under any sky, swells out with its area and thins away FROST_FADE s after the last stamp. The
- * frost clock runs with the game's time; while any frost may still lie the frame says so (`frostAny`: the renderer
- * then draws the weather's programs, whose snow layer it is). A restart wipes the map with the decals.
- *
- * And who slides on one shows it: a soldier moving over ground that grips little (sim/areas/ground.ts `gripAt`:
- * whatever gives it) scrapes a spray of ice dust up behind its boots, a glint in it now and then — the faster, the
- * more —, where the local eye sees it.
- *
- * It names no area: what has a sheet is its look's to say.
+ * Who slides shows it (surfaces): a soldier moving over ground that grips little (sim/areas/ground.ts `gripAt`:
+ * whatever gives it — an ice pool) scrapes a spray of ice dust up behind its boots, a glint in it now and then — the
+ * faster, the more —, where the local eye sees it. Cosmetic: its own RNG, nothing here is the sim's.
  */
-import { FROST_FADE, stepFrostClock } from "../../../render/melt-layout";
-import type { MeltStamp } from "../../../render/frame";
-import { AREA } from "../../../sim/areas/area";
-import { iceStamps } from "../../frost-stamps";
-import { areaLookOf } from "../../looks/area-looks";
 import { Rng } from "../../../core/rng";
 import { gripAt } from "../../../sim/areas/ground";
 import { GLOW_KIND, LIT_KIND } from "../../particles";
@@ -24,19 +10,13 @@ import { seenByEye } from "../../renderers/fog";
 import type { ClientContext, ClientSystem } from "../../system";
 import { budgeted, TIER } from "../effects-core";
 
-/** How long after the last stamp frost may still lie (s): its fade, and a frame or two. */
-const LINGER = FROST_FADE + 0.25;
 /** A slide's spray: on ground gripping less than this, moving faster than this (m/s), so many puffs a second per m/s. */
 const SLIDE = { grip: 0.6, speed: 1.2, rate: 14 } as const;
-/** The ice dust's colour (lit: whiter than the sheet's glaze, so it reads over it), and its glint (HDR). */
+/** The ice dust's colour (lit: whiter than a sheet's glaze, so it reads over it), and its glint (HDR). */
 const ICE_DUST: readonly [number, number, number] = [1, 1, 1];
 const ICE_GLINT: readonly [number, number, number] = [1.6, 2.1, 2.6];
 
-export function iceSheetsSystem(): ClientSystem {
-  let clock = 0;
-  /** Game seconds since a stamp was last laid (Infinity: never, or wiped). */
-  let since = Infinity;
-  const stamps: MeltStamp[] = [];
+export function slideSpraySystem(): ClientSystem {
   const offs: (() => void)[] = [];
   const rng = new Rng(0x1ce_5ea7);
   /** Spray owed per sliding soldier (fractions carry). */
@@ -67,32 +47,15 @@ export function iceSheetsSystem(): ClientSystem {
     }
   };
   return {
-    name: "ice-sheets",
+    name: "slide-spray",
     attach(ctx) {
       offs.push(
-        ctx.sim.events.on("reset", () => {
-          since = Infinity;
-          owed.clear();
-        }),
+        ctx.sim.events.on("reset", () => owed.clear()),
         ctx.sim.events.on("leave", (e) => owed.delete(e.soldierId)),
       );
     },
     update(ctx, frame) {
-      clock = stepFrostClock(clock, frame.dt);
-      since += frame.dt;
       if (frame.dt > 0) spray(ctx, frame.dt);
-    },
-    draw(ctx, _frame, out) {
-      stamps.length = 0;
-      for (const a of ctx.sim.world.all(AREA)) {
-        const ice = areaLookOf(a.def).ice;
-        if (ice) iceStamps(a, ice.reach, stamps);
-      }
-      if (stamps.length > 0) since = 0;
-      const m = out.melt;
-      m.frostClock = clock;
-      m.frost = stamps;
-      m.frostAny = since <= LINGER;
     },
     dispose() {
       for (const off of offs) off();

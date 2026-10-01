@@ -20,11 +20,13 @@
  *   map, render/melt.ts, `meltAt`): a fire, a blast, a flare, a burning
  *   body, a laser's beam leave bare, wet, dark ground with a ragged edge,
  *   which the snow takes back from the edge in while it keeps snowing.
- * - **Frost** stamped on the ground (appended, surfaces: the melt map's
- *   second channel, `rimeAt` — an ice pool) lies in the same layer whatever
- *   the sky, under a roof too: a glazed sheet, blue and glassy at its heart,
- *   white with rime at its ragged rim and along its cracks, that the lamps
- *   and the sun streak across.
+ * - **Frost and water** an area left on the ground (appended, surfaces: the
+ *   melt map's second channel, `stampAt`) lie there whatever the sky, under
+ *   a roof too. An ice pool: a glazed sheet in the snow's layer, blue and
+ *   glassy at its heart, white with rime at its ragged rim and along its
+ *   cracks, that the lamps and the sun streak across. A pool of water: the
+ *   ground wet as the rain wets it, and standing water where it is deep — in
+ *   the hollows first where it thins.
  *
  * Free when dry: one uniform test. Requires HEADER, NOISE, WORLD, LIGHTING
  * and MATERIALS (the Mat struct) before it.
@@ -65,14 +67,18 @@ float meltAt(vec3 pos) {
 }
 
 /**
- * How iced over the ground is at pos, 0..1: the frost a stamp left there (the map's second channel) less the frost
- * clock (uMelt.z; render/melt-layout.ts frostLeft is the CPU twin). Ice lies on the ground: nothing on a wall's top.
+ * What an area left on the ground at pos (the map's second channel less the frost clock, uMelt.z;
+ * render/melt-layout.ts frostLeft and waterLeft are the CPU twins): above zero how iced over it is (0..1), below zero
+ * how much water lies on it (0..2: damp, wet, standing). It lies on the ground: nothing on a wall's top.
  */
-float rimeAt(vec3 pos) {
+float stampAt(vec3 pos) {
   if (uMelt.w <= 0.0) return 0.0;
   float b = textureLod(uMeltMap, pos.xy / MAP_SIZE, 0.0).g;
-  return clamp(b - uMelt.z, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.9, pos.z));
+  return sign(b) * clamp(abs(b) - uMelt.z, 0.0, 2.0) * (1.0 - smoothstep(0.3, 0.9, pos.z));
 }
+
+/** The water an area left on this pixel, 0..2 (applySnow reads the stamp; applyWeatherSurface wets the ground and floods it). */
+float gStampWet = 0.0;
 
 /** The melt water on this pixel (applySnow sets it where heat bared the snow; applyWeatherSurface wets the ground). */
 float gMeltWet = 0.0;
@@ -137,8 +143,10 @@ vec2 rainExposure(vec3 pos, vec3 n) {
  */
 void applySnow(inout Mat m, vec3 pos, vec3 n, bool top) {
   float cover = uWeather2.z;
-  // Frost stamped there (an ice pool) lies in this layer whatever the sky.
-  float rime = top ? rimeAt(pos) : 0.0;
+  // What an area left there: frost (an ice pool) lies in this layer whatever the sky; water is the wet ground's.
+  float stamp = top ? stampAt(pos) : 0.0;
+  float rime = min(max(stamp, 0.0), 1.0);
+  gStampWet = max(-stamp, 0.0);
   if ((cover <= 0.0 && rime <= 0.0) || !top) return;
   float open = 1.0 - roofAt(pos, n);
   if (open <= 0.001 && rime <= 0.0) return;
@@ -223,10 +231,11 @@ void applyBlowing(inout Mat m, vec3 pos, bool top, Tile ti, bool solid) {
 /** Wet the surface (the ground's memory, uWeather2.xy): darker, richer, a sheen; puddles in the low spots. */
 void applyWeatherSurface(inout Mat m, vec3 pos, vec3 n, bool top, Tile ti, bool solid) {
   float wet = uWeather2.x;
-  if (wet <= 0.0 && gMeltWet <= 0.0) return;
+  if (wet <= 0.0 && gMeltWet <= 0.0 && gStampWet <= 0.0) return;
   vec2 ex = rainExposure(pos, n);
-  // The ground's memory, where the rain reaches; and the water of the snow heat melted here (applySnow).
-  float w = max(wet * ex.x, gMeltWet * 0.85);
+  // The ground's memory, where the rain reaches; the water of the snow heat melted here (applySnow); and the water
+  // an area poured there (its stamp), under a roof too.
+  float w = max(max(wet * ex.x, gMeltWet * 0.85), min(gStampWet, 1.0));
   if (w <= 0.001) return;
   vec3 k = wetness(top, ti.floorMat, ti.wallMat, solid);
   if (!top) {
@@ -249,8 +258,10 @@ void applyWeatherSurface(inout Mat m, vec3 pos, vec3 n, bool top, Tile ti, bool 
     gStreakX = mix(0.24, 0.13, film);
     gStreakY = mix(0.1, 0.035, film);
   }
-  if (!top || uWeather2.y <= 0.0) return;
+  if (!top || (uWeather2.y <= 0.0 && gStampWet <= 0.0)) return;
   float pd = puddleAt(pos.xy, 1.0 - m.ao, k.z) * ex.x + ex.y * uWeather2.y * 0.7;
+  // Water poured there stands where it is deep, and in the ground's hollows first where it thins toward its rim.
+  pd = max(pd, smoothstep(0.7, 1.15, gStampWet + (puddleBasin(pos.xy) - 0.5) * 0.8));
   pd = clamp(pd, 0.0, 1.0);
   if (pd <= 0.001) return;
   // Standing water: flat, dark, glassy, ringed by the rain.

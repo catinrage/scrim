@@ -365,9 +365,11 @@ export class Renderer {
     const core = programs.coreReady();
     // The weather (or a light crossing smoke) shows only once every program it needs this frame is built: until
     // then it waits, whole (the weather-free programs draw the frame).
-    // (Frost stamped on the ground lies in the weather's snow layer: it shows with it, under any sky.)
-    const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights) || view.melt?.frostAny === true;
+    const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
+    // What is stamped on the ground (an ice sheet, standing water: render/melt.ts) lies in the weather's layers: its
+    // programs draw it, under any sky.
+    if (!weather && view.melt?.frostAny === true) this.weatherShows = programs.weatherReady(view, this.weather.programsFor(view.weather));
     // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
     const scenes = this.scenePrograms;
     scenes.length = 0;

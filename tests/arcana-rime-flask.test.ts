@@ -13,9 +13,9 @@ import { lookOf } from "../src/client/looks";
 import { areaLookOf } from "../src/client/looks/area-looks";
 import { createPost } from "../src/client/post";
 import { areasSystem } from "../src/client/systems/areas";
-import { iceSheetsSystem } from "../src/client/systems/arcana/ice-sheets";
+import { groundStampsSystem } from "../src/client/systems/arcana/ground-stamps";
 import { cryoSystem } from "../src/client/systems/cryo-fx";
-import { FROST_FADE, frostLeft, stampValue, stepFrostClock } from "../src/render/melt-layout";
+import { FROST_FADE, frostLeft, frostStored, stampValue, stepFrostClock, waterLeft } from "../src/render/melt-layout";
 import type { MeltStamp } from "../src/render/frame";
 import type { AreaEntity } from "../src/sim/areas/area";
 import { floodHas } from "../src/sim/areas/flood";
@@ -263,7 +263,7 @@ describe("the same throws on the same seed", () => {
 
 function setup() {
   const h = harness({ map: YARD_DEF, players: false, glow: 4000, lit: 4000 });
-  const systems = [areasSystem(), cryoSystem(), iceSheetsSystem()];
+  const systems = [areasSystem(), cryoSystem(), groundStampsSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(0), systems);
@@ -343,23 +343,32 @@ describe("the Rime Flask's looks", () => {
     expect(view.melt!.stamps).toEqual([]);
     h.ctx.sim.dispatch({ type: "debug", op: "areas.clear", args: [ICE] });
     expect(ice.dead || !areas(h.ctx.sim).includes(ice)).toBe(true);
-    run(FROST_FADE - 0.5);
+    // (Twice the fade: the longest anything stamped lasts — a pool of water draining, then drying.)
+    run(FROST_FADE * 2 - 0.5);
     view = build();
-    expect(view.melt).toMatchObject({ frostAny: true, frost: [] });
+    expect(view.melt).toMatchObject({ frostAny: true, frost: [], frostWipe: false });
+    // Nothing lies any more: the channel is wiped once and the clock starts again.
     run(1);
-    expect(build().melt!.frostAny).toBe(false);
+    expect(build().melt).toMatchObject({ frostAny: false, frostWipe: true });
+    const later = build().melt!;
+    expect(later.frostWipe).toBe(false);
+    expect(later.frostClock!).toBeLessThan(1 / FROST_FADE);
   });
 
   test("the frost clock: a stamp is whole while it is laid, and gone FROST_FADE s after the last time", () => {
-    let clock = 0;
-    const laid = stampValue(clock, 1, 0, 1);
+    let clock = 2.5;
+    const laid = frostStored(clock, 1);
+    expect(laid).toBe(stampValue(clock, 1, 0, 1));
     expect(frostLeft(laid, clock)).toBe(1);
     clock = stepFrostClock(clock, FROST_FADE / 2);
     expect(frostLeft(laid, clock)).toBeCloseTo(0.5, 9);
     clock = stepFrostClock(clock, FROST_FADE / 2);
     expect(frostLeft(laid, clock)).toBe(0);
-    // Laid again every frame, it stays whole.
-    expect(frostLeft(Math.max(laid, stampValue(clock, 1, 0, 1)), clock)).toBe(1);
+    // Laid again every frame, it stays whole (the map keeps the larger).
+    expect(frostLeft(Math.max(laid, frostStored(clock, 1)), clock)).toBe(1);
+    // Frost is stored above zero: it is no water, and a texel nothing was laid on is neither.
+    expect(waterLeft(laid, 2.5)).toBe(0);
+    expect([frostLeft(0, clock), waterLeft(0, clock)]).toEqual([0, 0]);
   });
 
   test("where it lands it cracks open — a flash, shards and crystals — and sounds its glass and the ground freezing over", () => {
