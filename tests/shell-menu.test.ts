@@ -5,6 +5,7 @@
  * DOM: the view only prints a state.
  */
 import { describe, expect, test } from "bun:test";
+import { MENU_STAGE } from "../src/client/looks/backdrops";
 import { MODE_HUDS, modeChoices, modeHudOf, type ModeHud } from "../src/client/looks/mode-huds";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { optionsFromQuery } from "../src/client/url-options";
@@ -15,7 +16,12 @@ import { modeById, modes } from "../src/sim/teams/modes";
 import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
 import { menuRequested } from "../src/ui/shell/gate";
 import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
+import { isDesktopApp, prepareShell } from "../src/ui/shell/open";
+import { userSettings } from "../src/ui/shell/settings-page";
+import { PREFS_KEY } from "../src/ui/prefs";
+import { backdropOptions } from "../src/client/backdrop/director";
 import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupRows, type MatchSetup } from "../src/ui/shell/setup";
+import { versionLine } from "../src/ui/shell/shell";
 import { withTestDefs } from "./test-defs";
 import { withTestMode } from "./test-kinds";
 
@@ -25,6 +31,41 @@ describe("the gate", () => {
   test("the menu opens only when the address asks for it", () => {
     expect(["menu=1", "menu", "menu=true", "map=dust-yard&menu=1"].map((q) => menuRequested(params(q)))).toEqual([true, true, true, true]);
     expect(["", "manual", "map=dust-yard&bots=2v3", "mode=tdm", "menu=0", "menu=off", "menu=false", "live&ai=1"].map((q) => menuRequested(params(q)))).toEqual([false, false, false, false, false, false, false, false]);
+  });
+
+  test("an address that does not ask gets no shell at all; one that does gets the backdrop's game to build: nobody playing", () => {
+    for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0"]) expect(prepareShell(params(q))).toBeNull();
+    for (const q of ["menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm"]) {
+      const shell = prepareShell(params(q))!;
+      // The menu's own stage, whatever else the address says: a match's options are for a match.
+      expect(shell.options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { timeOfDay: MENU_STAGE.hour, weather: MENU_STAGE.weather, botsAi: false } });
+      expect(shell.options.map?.id).toBe(MENU_STAGE.map);
+    }
+  });
+
+  test("the player's own settings are the defaults under what the page remembers, and the backdrop's scene never becomes theirs", () => {
+    const kept: Record<string, string> = { [PREFS_KEY]: JSON.stringify({ volumeMaster: 0.25, weather: "snow", graphicsQuality: "low" }) };
+    const store = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) };
+    const user = userSettings(store);
+    expect([user.volumeMaster, user.weather, user.graphicsQuality, user.timeOfDay]).toEqual([0.25, "snow", "low", DEFAULT_SETTINGS.timeOfDay]);
+    // The shot harness's page remembers nothing; no storage at all is the defaults too.
+    expect(userSettings(store, false)).toEqual(DEFAULT_SETTINGS);
+    expect(userSettings(null)).toEqual(DEFAULT_SETTINGS);
+    // The game behind the menu takes the player's volumes and quality, and the stage's own hour and weather; the
+    // player's settings are left as they were (what the settings page saves is theirs, not the scene's).
+    const before = { ...user };
+    const options = backdropOptions(MENU_STAGE, user);
+    expect(options.settings).toMatchObject({ volumeMaster: 0.25, graphicsQuality: "low", weather: MENU_STAGE.weather, timeOfDay: MENU_STAGE.hour });
+    expect(user).toEqual(before);
+    expect(user.weather).toBe("snow");
+  });
+
+  test("Quit is for the desktop app: Electron names itself in the user agent", () => {
+    expect(isDesktopApp("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Scrim/1.0.0 Chrome/140.0.0.0 Electron/44.5.1 Safari/537.36")).toBe(true);
+    expect(isDesktopApp("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")).toBe(false);
+    expect(isDesktopApp("")).toBe(false);
+    expect([versionLine(true).endsWith("· Desktop"), versionLine(false).endsWith("· Web")]).toEqual([true, true]);
+    expect(versionLine(true)).toMatch(/^Scrim · Pre-alpha · Content [0-9A-F]{8} · Desktop$/);
   });
 
   test("the menu's option changes nothing of a match's options: an address without it reads as before", () => {

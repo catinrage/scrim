@@ -10,12 +10,12 @@ this look for it.
 
 | File | What |
 | --- | --- |
-| `tokens.css` | Colours, faces, the unit, timings: custom properties on `.kit`; small print (`.k-label`), key caps (`.k-key`). |
+| `tokens.css` | Colours, faces, the unit, timings: custom properties on `.kit`; small print (`.k-label`), key caps (`.k-key`), `--k-legible` for print that lies over the scene. |
 | `controls.css` | The controls' looks and states: list and entry, option row, slab, text button, the focus ring. |
 | `kit.css` | Imports the two; `src/styles.css` imports it. |
 | `button.ts` | `entryButton`, `slabButton`, `textButton`, `keyCap`, `keyHint`, `setFocusMark`. |
 | `list.ts` | `KitList`: a column of large entries, one in focus, a marker that travels to it. |
-| `option.ts` | `KitOption`: a value to step through (a select, a stepper), an arrow either side. |
+| `option.ts` | `KitOption`: a value to step through (a select, a stepper), its two arrows at the row's end. |
 | `nav.ts` | The six actions and how the keyboard, a gamepad and its stick give them. |
 | `transitions.ts` | `swapPanels`: one level of a screen for another, the motion saying which way; `prefersReducedMotion`. |
 | `sounds.ts` | `UiSounds`: move, adjust, confirm, back, deny, start — synthesized, through the game's audio engine. |
