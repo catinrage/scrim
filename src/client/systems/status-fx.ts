@@ -335,7 +335,7 @@ export function statusFxSystem(): ClientSystem {
           else if (look.kind === "pulse") pulse(ctx, b, look, pose.x, pose.y, top, dt);
         }
         // Ice on it (frozen, chilled): its breath in white puffs.
-        if (seen && iceOn(s, ice)) b.breath = breathe(ctx.lit, rng, ice.look, b.breath, pose.x, pose.y, pose.angle, top - 0.14, dt);
+        if (seen && !s.hidden && iceOn(s, ice)) b.breath = breathe(ctx.lit, rng, ice.look, b.breath, pose.x, pose.y, pose.angle, top - 0.14, dt);
       }
     },
     draw(ctx, frame, out) {
@@ -359,7 +359,7 @@ export function statusFxSystem(): ClientSystem {
         // A current through it: the arcs crackling over it, where the local eye sees it (client/systems/status-shock.ts).
         if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s, me);
         // Ice on it: its shell and the crust round its feet, where the local eye sees it (client/systems/status-ice.ts).
-        if (s.alive && iceOn(s, ice)) iceOver(ctx, frame, s, me, out);
+        if (s.alive && !s.hidden && iceOn(s, ice)) iceOver(ctx, frame, s, me, out);
         // Night vision's lenses by night: a green spark at the brow that reads at play zoom (thermal's: a dull amber).
         if (!s.alive || dark < 0.2 || wornKit(s, kit)[2]! < 0.05) continue;
         if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) continue;
