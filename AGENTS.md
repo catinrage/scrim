@@ -31,7 +31,8 @@ SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what
 - Work in your own worktree on a `track/<name>` branch; never touch the main checkout or other agents' branches.
 - A merge loop lands `track/*` branches on `main` when the type check and the full suite pass. Merge `main` into your
   branch before you finish.
-- Checks are cheap: your own tests and `tsc`; at most 2–3 screenshots; no perf runs unless that is the task.
+- Checks are cheap: your own tests and `tsc`; no perf runs unless that is the task. Screenshots: up to 5–6 for work
+  that is seen (looks, UI, effects), each looked at once and judged honestly; none for work that is not.
 - Golden master: re-record only in its own commit, with the reason.
 - The sim is pure and deterministic: no `Math.random`, `Date`, `performance.now`; `state.ts`, `events.ts`, `command.ts`
   are append-only.
