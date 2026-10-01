@@ -1,0 +1,152 @@
+/**
+ * The shell's backdrops (docs/plan/milestones/shell.md: "the game is the
+ * backdrop"): behind every menu runs the game's own renderer, on a quiet
+ * scene. Two kinds of definition, both data:
+ *
+ * - a **stage** (`MENU_STAGE`): the match the menu is built over — its map,
+ *   the hour, the weather and the ground it has left, and the guards on it
+ *   (one team, so nobody fights): each stands at its post or walks its beat
+ *   (client/backdrop/sentries.ts);
+ * - a **backdrop** (`BACKDROPS`): a view of a stage's map — the loop the
+ *   camera drifts along and how far up it looks from. The main menu has one
+ *   (`MENU_STAGE.backdrop`) and every game names its own
+ *   (client/looks/mode-huds.ts `ModeMenu.backdrop`), shown while that game
+ *   is picked.
+ *
+ * A backdrop on another map than the stage's is skipped until a match can be
+ * rebuilt inside the page (shell.md SH.3). Hours and weather are chosen for
+ * the look: dusk, the lamps lit, a light rain.
+ */
+import type { GroundState, WeatherKind } from "../weather";
+
+/** A view of a map behind the menu: where the camera drifts. */
+export interface BackdropDef {
+  readonly id: string;
+  /** The map it is a view of (MAPS id). */
+  readonly map: string;
+  /** The camera's loop: it drifts through these points (m) in turn and back to the first, on a smooth curve. One point: it stands. */
+  readonly path: readonly (readonly [number, number])[];
+  /** How fast it drifts (m/s). */
+  readonly speed: number;
+  /** Tiles visible vertically, and the camera's height above the floor (m). */
+  readonly viewHeight: number;
+  readonly height: number;
+}
+
+/** A guard on a stage: where it stands, or the beat it walks. */
+export interface GuardPost {
+  /**
+   * Its beat (m): it starts at the first point; with more than one it walks to each in turn and back the way it came,
+   * waiting at both ends. Every leg is a straight line over open floor (tests/shell-backdrop.test.ts checks).
+   */
+  readonly beat: readonly (readonly [number, number])[];
+  /** Where a guard with one point looks (radians, world: 0 east, π/2 south); one on a beat looks where it goes next. */
+  readonly facing?: number;
+  /** How far either side of that it sweeps its light while it waits (radians; default SENTRY.sweep). */
+  readonly sweep?: number;
+  /** Seconds it waits at each end of its beat (default SENTRY.wait). */
+  readonly wait?: number;
+}
+
+/** The match the menu is built over. */
+export interface StageDef {
+  /** The map (MAPS id). */
+  readonly map: string;
+  /** The main menu's own view of it (a BACKDROPS id). */
+  readonly backdrop: string;
+  /** The hour (0..24) and the weather the menu shows it in. */
+  readonly hour: number;
+  readonly weather: WeatherKind;
+  readonly weatherIntensity: number;
+  /** What that weather has left on the ground by the time the menu opens. */
+  readonly ground: Readonly<GroundState>;
+  /** The guards on it, all of the map's first team: at their posts as the menu opens. */
+  readonly guards: readonly GuardPost[];
+}
+
+/*
+ * Dust Yard at dusk. The arcade's lanterns run along the top (y 6.5, every four tiles from x 18.5), the floodlight
+ * (44.5, 12.5) rakes west-south-west across the courtyard to the well (31.5, 18.5) and its palm (28.5, 16.5). The
+ * menu's dark side is the left 40 % of the screen, so every view keeps what is lit right of its centre.
+ */
+const YARD = "dust-yard";
+
+export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
+  // The main menu: the whole court — the lantern row, the floodlight's reach, the well's square.
+  "yard-court": {
+    id: "yard-court",
+    map: YARD,
+    path: [
+      [28.5, 12.4],
+      [32.2, 11.8],
+      [33.4, 14.2],
+      [29.6, 15.0],
+    ],
+    speed: 0.32,
+    viewHeight: 18,
+    height: 21,
+  },
+  // The paved square: the palm and the well in the floodlight, their shadows thrown long.
+  "yard-square": {
+    id: "yard-square",
+    map: YARD,
+    path: [
+      [26.6, 17.2],
+      [28.4, 16.6],
+      [28.0, 18.4],
+    ],
+    speed: 0.2,
+    viewHeight: 13,
+    height: 17,
+  },
+  // The east of the court: the floodlight's pole, the L wall and the sandbags in its glare.
+  "yard-east": {
+    id: "yard-east",
+    map: YARD,
+    path: [
+      [35.6, 13.6],
+      [37.6, 14.4],
+      [36.4, 15.6],
+    ],
+    speed: 0.2,
+    viewHeight: 14,
+    height: 18,
+  },
+  // Inside the arcade: the pools under the lanterns, the pillars' shadows, the awnings' edge.
+  "yard-arcade": {
+    id: "yard-arcade",
+    map: YARD,
+    path: [
+      [27.2, 8.2],
+      [29.4, 7.8],
+      [28.6, 9.0],
+    ],
+    speed: 0.16,
+    viewHeight: 11,
+    height: 15,
+  },
+};
+
+/**
+ * The match behind the menu: Dust Yard at dusk in a light rain, five raiders on watch — one walks the court's north
+ * edge through the floodlight, one the arcade under its lanterns, one the east side; one stands on the well's square
+ * and one under the awnings, looking out over the court.
+ */
+export const MENU_STAGE: StageDef = {
+  map: YARD,
+  backdrop: "yard-court",
+  hour: 19.4,
+  weather: "rain",
+  weatherIntensity: 0.34,
+  ground: { wet: 0.9, puddles: 0.45, snowCover: 0 },
+  guards: [
+    { beat: [[29.5, 13.5], [36.5, 13.5]] },
+    { beat: [[25.5, 7.5], [41.5, 7.5]], wait: 5 },
+    { beat: [[42.5, 15.5], [42.5, 21.5]] },
+    { beat: [[34.5, 20.5]], facing: 0.5, sweep: 0.9 },
+    { beat: [[31.5, 10.6]], facing: 1.45, sweep: 0.6 },
+  ],
+};
+
+/** Backdrop `id`, or undefined for an unknown one. */
+export const backdropById = (id: string): BackdropDef | undefined => BACKDROPS[id];
