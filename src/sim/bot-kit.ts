@@ -15,7 +15,9 @@
  * - at night (the rules' `botFlashlights`) it wears its night vision down —
  *   and its flashlight off (sim/bots.ts `lamp`) —, by day up; thermal
  *   goggles (they see through smoke: sim/thermal-sight.ts) come down at night
- *   and whenever a smoke cloud is about (within KIT.smokeNear of its edge).
+ *   and whenever a smoke cloud is about (within KIT.smokeNear of its edge);
+ * - none of it in the middle of a reload (the toggle would break it off), and
+ *   in a fight only the mask: its goggles wait until its foe is out of sight.
  *
  * `kitStep` gives the hands' intent (null: nothing to use); `kitEquip` the
  * worn slot to toggle this tick (-1: none). Neither draws a random number:
@@ -32,6 +34,7 @@ import { statusAmount } from "./damage/status";
 import { deploySpot } from "./items/deploy";
 import { stocked, type ItemInstance } from "./items/inventory";
 import { canSwitchOn } from "./items/regen";
+import { isReloading } from "./items/reload";
 import { wornIn } from "./items/toggle";
 import { WORN_SLOTS, type ConsumeAction, type DeployAction, type ItemDef, type WornSlot } from "./items/types";
 import type { Intent } from "./bots";
@@ -167,13 +170,22 @@ function smokeAbout(ctx: SimContext, s: Soldier): boolean {
   return false;
 }
 
-/** The worn slot a bot toggles this tick (`Command.equip`; -1: none): one a tick, never while its hands are busy. */
-export function kitEquip(ctx: SimContext, s: Soldier): number {
-  if (s.busy) return -1;
+/** What it wears keeps something off it (a mask: it lends immunity): worth its hands even in a fight. */
+const protects = (def: ItemDef): boolean => (def.worn?.passive.immune?.length ?? 0) > 0;
+
+/**
+ * The worn slot a bot toggles this tick (`Command.equip`; -1: none): one a tick. Never while its hands are busy or a
+ * reload is under way — a toggle takes the hands and breaks a reload off (B6: it finishes loading first). And with an
+ * enemy in sight (`target`) only what keeps something off it (a mask in gas): its goggles wait until the fight is
+ * over, or the foe is out of its sight.
+ */
+export function kitEquip(ctx: SimContext, s: Soldier, target: Soldier | null): number {
+  if (s.busy || isReloading(s)) return -1;
   for (let i = 0; i < WORN_SLOTS.length; i++) {
     const it = wornIn(s, i);
     if (!it) continue;
     const def = ITEMS.get(it.def);
+    if (target !== null && !protects(def)) continue;
     const want = wantOn(ctx, s, WORN_SLOTS[i]!, def);
     if (want === null || want === it.on) continue;
     if (want && !canSwitchOn(it, def)) continue;

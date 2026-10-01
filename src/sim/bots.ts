@@ -210,8 +210,8 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
-  // Worn kit: the mask in gas, night vision at night (-1: nothing to toggle).
-  const equip = kitEquip(ctx, s);
+  // Worn kit: the mask in gas, night vision at night (-1: nothing to toggle — never mid-reload, and in a fight only the mask).
+  const equip = kitEquip(ctx, s, target);
   if (equip >= 0) out.equip = equip;
   return out;
 }
