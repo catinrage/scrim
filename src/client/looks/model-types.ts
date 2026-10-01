@@ -190,6 +190,13 @@ export interface ModelDef {
    * its livery's colour and its scorch (0 new .. 1 burnt out: charred, rusted, the tyres gone).
    */
   readonly vehicle?: boolean;
+  // appended (Heist's world pieces: doors and switches, client/looks/fixtures/)
+  /**
+   * Part of the building (atlas H0 flag 4): a door's leaf and frame, a switch on its wall. It is lit as the walls
+   * round it are — by the sun, the sky and the lamps — and takes no rim light of its own by night (the cool rim that
+   * lets a weapon on the floor be found in the dark would make a door glow out of its wall).
+   */
+  readonly fixture?: boolean;
 }
 
 /** A material: how a part's surface looks. Colours are linear RGB. */

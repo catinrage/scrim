@@ -56,3 +56,10 @@ export function intensityText(kind: WeatherKind, k: number): string {
   const words = kind === "mist" ? (["thin", "patchy", "thick"] as const) : (["light", "moderate", "heavy"] as const);
   return `${pct} · ${k < 0.35 ? words[0] : k < 0.7 ? words[1] : words[2]}`;
 }
+
+/** The sky in two words, for print: "Light rain", "Thick mist", "Heavy snow"; a preset with no measure is its name ("Clear", "Storm"). */
+export function skyText(kind: WeatherKind, k: number): string {
+  if (kind !== "mist" && kind !== "rain" && kind !== "snow") return WEATHER_NAME[kind];
+  const words = kind === "mist" ? (["Thin", "Patchy", "Thick"] as const) : (["Light", "Moderate", "Heavy"] as const);
+  return `${k < 0.35 ? words[0] : k < 0.7 ? words[1] : words[2]} ${WEATHER_NAME[kind].toLowerCase()}`;
+}

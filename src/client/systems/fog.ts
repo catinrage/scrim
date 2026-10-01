@@ -44,7 +44,12 @@ export function fogSystem(): ClientSystem {
     draw(ctx, frame, out) {
       const me = ctx.sim.soldier(ctx.localId);
       if (!me) {
+        // Nobody plays (the shell's backdrop): no fog of war, and the eye is where the camera looks — the air's haze
+        // (mist, rain, snow: glsl/weather-mist.ts) thickens with the distance from it, not from the map's corner.
+        const view = ctx.camera.view();
         out.fog.enabled = 0;
+        out.fog.eyeX = view.x;
+        out.fog.eyeY = view.y;
         return;
       }
       frame.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, frame.alpha, pose);

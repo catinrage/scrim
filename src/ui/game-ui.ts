@@ -45,6 +45,7 @@ import { AirLockView } from "./air-lock";
 import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
+import { fixtureHint } from "./fixture-hints";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
@@ -502,6 +503,9 @@ export class GameUi {
     if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
+    // A door or a switch in reach (ui/fixture-hints.ts).
+    const fixture = fixtureHint(ctx.sim, me, e);
+    if (fixture) return fixture;
     return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 

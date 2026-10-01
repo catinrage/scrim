@@ -16,6 +16,7 @@ import { eyeSight } from "../visibility";
 import { OCC_ANGLES } from "../../render/occlusion-layout";
 import { occlusionRows, rowSeesAt, type RowLight } from "../sight";
 import { floodlightPower, floodlightsOn, lanternPower } from "./map-lights";
+import { lampPower } from "../lamp-power";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
 import { OVERHEAD, OVERHEAD_ORDER, overheadDraw } from "../overhead";
 import type { ClientContext, ClientSystem } from "../system";
@@ -185,6 +186,8 @@ export function propsSystem(): ClientSystem {
       worldStats.props = 0;
       casters.length = 0;
       const overhead = OVERHEAD.enabled;
+      // How much each lamp gives now (the sim's lamps, eased: client/lamp-power.ts): off, its bulb is dark and its halo gone.
+      const power = lampPower(ctx.sim);
       for (let i = 0; i < props.length; i++) {
         const p = props[i]!;
         const s = p.scale;
@@ -211,7 +214,7 @@ export function propsSystem(): ClientSystem {
             const light = PROP_INFO.lantern.light!;
             projectedBounds(p.x, p.y, 0.75, light.height - 0.2, light.height + 0.8, light.height, cam.x, cam.y, H, b);
             if (!shown(p)) continue;
-            const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1) * LANTERN_GLOW * (0.35 + 0.65 * lanternPower(hours));
+            const glow = lampFlicker(t, p.seed, s < 0.95) * (s < 0.95 ? 0.75 : 1) * LANTERN_GLOW * (0.35 + 0.65 * lanternPower(hours)) * power.ofProp(p.id);
             const c = light.color;
             // Hung above chest height: overhead, over the rounds that pass under it.
             const d = add(ctx, out, "lamp", b, light.height, overhead ? OVERHEAD_ORDER.lantern : ORDER.lamp, four(P0, p.x, p.y, light.height, 0), four(P1, p.seed, glow, p.rot, s), four(P2, c[0], c[1], c[2], 0));
@@ -224,7 +227,7 @@ export function propsSystem(): ClientSystem {
             projectedBounds(p.x + Math.cos(p.rot) * 0.3, p.y + Math.sin(p.rot) * 0.3, 1.0, 0, light.height + 0.3, 0, cam.x, cam.y, H, b);
             if (!shown(p)) continue;
             const col = light.color;
-            add(ctx, out, "lamp", b, 0, ORDER.lamp, four(P0, p.x, p.y, light.height, 1), four(P1, p.seed, flood * lampFlicker(t * 0.2, p.seed, false), p.rot, s), four(P2, col[0], col[1], col[2], 0));
+            add(ctx, out, "lamp", b, 0, ORDER.lamp, four(P0, p.x, p.y, light.height, 1), four(P1, p.seed, flood * lampFlicker(t * 0.2, p.seed, false) * power.ofProp(p.id), p.rot, s), four(P2, col[0], col[1], col[2], 0));
             continue;
           }
           case "streetlight": {
@@ -233,7 +236,7 @@ export function propsSystem(): ClientSystem {
             const arm = STREET_ARM * s;
             projectedBounds(p.x + Math.cos(p.rot) * arm * 0.5, p.y + Math.sin(p.rot) * arm * 0.5, arm * 0.5 + 0.45 * s, 0, (light.height + 0.3) * s, 0, cam.x, cam.y, H, b);
             if (!shown(p)) continue;
-            const glow = Math.min(1, street * 2.2) * lampFlicker(t * 0.3, p.seed, false);
+            const glow = Math.min(1, street * 2.2) * lampFlicker(t * 0.3, p.seed, false) * power.ofProp(p.id);
             const col = light.color;
             add(ctx, out, "streetlight", b, 0, ORDER.lamp, four(P0, p.x, p.y, (light.height + 0.2) * s, arm), four(P1, p.seed, glow, p.rot, s), four(P2, col[0], col[1], col[2], 0));
             continue;

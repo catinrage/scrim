@@ -50,9 +50,9 @@ describe("the games", () => {
       expect(g.bots).toHaveLength(g.teams.length);
     }
     const limit = (id: string): string => `First to ${modeById(id).options!.scoreLimit}`;
-    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "5 bots", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
-    expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "5 bots", "Dust Yard"], bots: [5] });
-    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "1 bot", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
+    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
+    expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "Dust Yard"], bots: [5] });
+    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
   });
 
   describe("a new mode", () => {
@@ -64,7 +64,7 @@ describe("the games", () => {
       const src: GameSources = { ...gameSources(), huds: { ...MODE_HUDS, [mode.id]: hud, "test-shell-silent": { id: "test-shell-silent", bots: [], model: () => null }, "test-shell-unknown": { ...hud, id: "test-shell-unknown" } } };
       const games = menuGames(src);
       expect(games.map((g) => g.id)).toEqual([...modeChoices().map((m) => m.id), mode.id]);
-      expect(games.at(-1)).toMatchObject({ title: "Raid", facts: ["3 teams", "5 min", "3 bots", "Dust Valley"], bots: [1, 2, 0], teams: [{ name: "Raiders" }, { name: "Task Force" }, { name: "Thirds" }] });
+      expect(games.at(-1)).toMatchObject({ title: "Raid", facts: ["3 teams", "5 min", "Dust Valley"], bots: [1, 2, 0], teams: [{ name: "Raiders" }, { name: "Task Force" }, { name: "Thirds" }] });
       // The game's own list does not have it: it is in the registry only for this block.
       expect(menuGames().some((g) => g.id === mode.id)).toBe(false);
       expect(modes()[mode.id]).toBe(mode);
