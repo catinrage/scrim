@@ -465,6 +465,9 @@ const HANDLERS: Handlers = {
   },
   // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
   mode: silent,
+  // The heist moved on (sim/heist/: its phase, a sighting, the safe, the loot, the cuffs, its end): the HUD shows it;
+  // its sounds — the siren, the lock's clicks — come with the heist's sound track.
+  heist: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

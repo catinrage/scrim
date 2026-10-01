@@ -25,6 +25,8 @@ import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
 import { SWITCH } from "../lamps/switch";
 import { DOOR } from "../doors/door";
+import { LOOT } from "../heist/loot";
+import { SAFE } from "../heist/safe";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -62,6 +64,9 @@ function fill(): void {
   add(SWITCH);
   // appended (Heist's world pieces: doors, their leaves swinging in the static phase)
   add(DOOR);
+  // appended (Heist: the loot, riding with its carrier once the soldiers have moved; the safe, which never steps)
+  add(LOOT);
+  add(SAFE);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

@@ -161,5 +161,20 @@ export const FROST_AREA = {
   max: 8,
 } as const satisfies AreaDef;
 
+/**
+ * appended (Heist, sim/teams/mode-heist.ts) The way out: a mode's rule area with a mark on the ground — whole at once
+ * and until the mode removes it, its radius the map's (its `extraction` placement's); a thief who stands in it with the
+ * loot has got away. It does nothing itself: the mode asks who is in it (`inArea`).
+ */
+export const EXTRACTION_AREA = {
+  id: "extraction",
+  radius: 2.5,
+  duration: -1,
+  swell: 0,
+  fade: 0,
+  pool: false,
+  max: 8,
+} as const satisfies AreaDef;
+
 /** Every area, in the registry's order. */
-export const AREA_DEFS: readonly AreaDef[] = [SMOKE_AREA, FIRE_AREA, FIRE_PATCH_AREA, GAS_AREA, FLARE_AREA, ZONE_AREA, FROST_AREA];
+export const AREA_DEFS: readonly AreaDef[] = [SMOKE_AREA, FIRE_AREA, FIRE_PATCH_AREA, GAS_AREA, FLARE_AREA, ZONE_AREA, FROST_AREA, EXTRACTION_AREA];
