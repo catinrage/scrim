@@ -84,6 +84,9 @@ export interface ArmsInput {
   reachR: MutV3;
   /** The elbows bend backward too (the pole's part against the aim): arms pumping at a run. */
   elbowBack: number;
+  /** The off arm's elbow bends this way instead (the aim frame: forward, right, up), by `poleBy` (0..1): a torch held out on a work. */
+  poleL: WPoint | null;
+  poleBy: number;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -117,6 +120,8 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   reachL: { x: 0, y: 0, z: 0 },
   reachR: { x: 0, y: 0, z: 0 },
   elbowBack: 0,
+  poleL: null,
+  poleBy: 0,
 });
 
 // Scratch (never re-entered).
@@ -129,6 +134,8 @@ const handRw: MutV3 = { x: 0, y: 0, z: 0 };
 const ra: MutV3 = { x: 0, y: 0, z: 0 };
 const rb: MutV3 = { x: 0, y: 0, z: 0 };
 const pole: MutV3 = { x: 0, y: 0, z: 0 };
+const bend: MutV3 = { x: 0, y: 0, z: 0 };
+const ORIGIN: V3 = { x: 0, y: 0, z: 0 };
 const support: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
 const spot: MutV3 = { x: 0, y: 0, z: 0 };
 /** The gun's frame this frame, for `resolveTo`. */
@@ -218,7 +225,13 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   const w = pose.weapon;
   if (shown !== null && hold.inHand) copy3(w.origin, handRw);
   else addTo(w.origin, grip, kickBack);
-  solveTwoBoneTo(pose.shoulderL, handLw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowL, -0.85, a.elbowBack), pose.elbowL, pose.handL);
+  const bendL = elbowPole(aim, hold.elbowL, -0.85, a.elbowBack);
+  // (A bearing's own bend for the off arm, by as much as it says: rig-manner.ts.)
+  if (a.poleL && a.poleBy > 0) {
+    inFrameTo(bend, ORIGIN, aim, a.poleL.x, a.poleL.y, a.poleL.z);
+    normTo(bendL, bendL.x + (bend.x - bendL.x) * a.poleBy, bendL.y + (bend.y - bendL.y) * a.poleBy, bendL.z + (bend.z - bendL.z) * a.poleBy);
+  }
+  solveTwoBoneTo(pose.shoulderL, handLw, BODY.upperArm, BODY.forearm, bendL, pose.elbowL, pose.handL);
   solveTwoBoneTo(pose.shoulderR, handRw, BODY.upperArm, BODY.forearm, elbowPole(aim, hold.elbowR, -0.9, a.elbowBack), pose.elbowR, pose.handR);
   w.id = shown;
   w.yaw = gunYaw;
@@ -231,5 +244,5 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
 }
 
 /** Elbow bend direction: `right` across the aim (+ right), `up` (− down), `back` against it (0: none); into the scratch pole. */
-const elbowPole = (aim: number, right: number, up: number, back = 0): V3 =>
+const elbowPole = (aim: number, right: number, up: number, back = 0): MutV3 =>
   back === 0 ? normTo(pole, -Math.sin(aim) * right, Math.cos(aim) * right, up) : normTo(pole, -Math.sin(aim) * right - Math.cos(aim) * back, Math.cos(aim) * right - Math.sin(aim) * back, up);

@@ -34,7 +34,7 @@ export type BearingId = "prowler" | "watchman";
 export interface WornLook {
   /**
    * The joint it rides: the belt (the pelvis, turned with the hips), the head (turned with it), the off hand
-   * (turned with the aim).
+   * (turned with the aim, or onto the spot the other hand works at: the pose's `offYaw`).
    */
   readonly on: "belt" | "head" | "handL";
   /** Where on the joint (m: forward, right, up in its frame), and how it is turned there (rad; absent: 0). */

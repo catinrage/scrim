@@ -191,6 +191,28 @@ describe("the rig's works (client/rig/work.ts WORKS)", () => {
     });
   }
 
+  test("a tool that stays on its work (cuffs, locked on) is gone from the hand when the channel has run out; broken off, it comes away with the hand", () => {
+    expect([WORKS.cuff.leaves, WORKS.pick.leaves]).toEqual([true, undefined]);
+    const at = spot(0.7, 0, 0.61);
+    const shownAfter = (style: WorkStyleId, tool: string, until: number): (string | null)[] => {
+      const body = new Body(BEARINGS.prowler);
+      body.run(0.4);
+      const t0 = body.t;
+      body.run(1, (t) => ({ work: { style, ...at, u: Math.min(until, t - t0), tool } }));
+      expect(body.pose.weapon.id).toBe(tool);
+      const shown: (string | null)[] = [];
+      body.run(0.15, () => ({}), 0, (p) => {
+        if (p.weapon.id !== shown.at(-1)) shown.push(p.weapon.id);
+      });
+      return shown;
+    };
+    // Locked on: the hand is empty from the frame the channel ends. Broken off half way: still in the hand as it
+    // comes away. A pick is the thief's own either way.
+    expect(shownAfter("cuff", "cuffs", 1)).toEqual([null]);
+    expect(shownAfter("cuff", "cuffs", 0.5)).toEqual(["cuffs"]);
+    expect(shownAfter("pick", "lockpick", 1)).toEqual(["lockpick"]);
+  });
+
   test("the reach for a far spot: the hips go forward first, then the back bends in; none of either within its near range", () => {
     const st = workState();
     const out = { shift: 0, lean: 0 };

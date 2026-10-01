@@ -12,7 +12,8 @@
  *     works; the shoulders' turn eased between what is held and empty hands;
  *  3. `mannerArms`, after the gait: the arms' swing, where free hands hang;
  *  4. `mannerInto`, before the arms are posed: those spots in the world,
- *     the hand on the holster, a torch under the gun, the hands at the work.
+ *     the hand on the holster, a torch under the gun, the hands at the work
+ *     (a torch held aside and turned onto it: `offYawOf`, once they are).
  *
  * Without a bearing, a work or a cue (`MannerNow.on` false) every number
  * here is the identity — the aim, what is in hand, 0, 1 — and steps 2–4 are
@@ -156,7 +157,8 @@ export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<Act
   out.fist = true;
   out.inHand = inp.inHand;
   if (h && out.holsters) {
-    out.drawn = stepDraw(st.bearing, h, (inp.alert ?? 0) >= h.draw || using(actions, inp.time), work !== null, inp.time, dt);
+    // (Its hand is wanted from the moment a work begins until it is back from it: the last of the work still shows.)
+    out.drawn = stepDraw(st.bearing, h, (inp.alert ?? 0) >= h.draw || using(actions, inp.time), work !== null || st.work.ramp > 0, inp.time, dt);
     out.fist = inFist(h, out.drawn);
     if (!out.fist) out.inHand = null;
     else if (work) work = null;
@@ -284,6 +286,8 @@ export function mannerInto(st: MannerState, m: MannerNow, a: ArmsInput, pelvis: 
   a.underGun = null;
   a.reach = 0;
   a.elbowBack = 0;
+  a.poleL = null;
+  a.poleBy = 0;
   if (bearing) {
     inFrameTo(a.freeL, a.frame, a.aim, st.freeL.x, st.freeL.y, st.freeL.z);
     inFrameTo(a.freeR, a.frame, a.aim, st.freeR.x, st.freeR.y, st.freeR.z);
@@ -301,6 +305,13 @@ export function mannerInto(st: MannerState, m: MannerNow, a: ArmsInput, pelvis: 
   }
   if (m.working > 0) {
     workHands(st.work, inp.x, inp.y, inp.time, seed, a.reachR, a.reachL);
+    // A torch in the off hand stays out of the work: held to the side, it lights what the other hand does.
+    const torch = bearing?.torch;
+    if (torch && (inp.lit ?? false)) {
+      inFrameTo(a.reachL, a.frame, a.aim, torch.work.x, torch.work.y, torch.work.z);
+      a.poleL = torch.workElbow;
+      a.poleBy = m.working;
+    }
     a.reach = m.working;
   } else if (st.cue.reach > 0 && inp.cue) {
     const c = inp.cue;
@@ -317,6 +328,17 @@ export function mannerInto(st: MannerState, m: MannerNow, a: ArmsInput, pelvis: 
     a.reachL.z = c.z;
     a.reach = st.cue.reach;
   }
+}
+
+/**
+ * Which way a thing carried in the off hand points once the arms are posed (`handL`: where that hand is, body space):
+ * the body's facing — turned onto the spot the other hand works at, by as much of the work as shows, when it is a
+ * bearing's torch (it lights the work). Undefined: the facing itself (nothing to say).
+ */
+export function offYawOf(st: MannerState, m: MannerNow, handL: V3, inp: RigInput): number | undefined {
+  if (!m.on || m.working <= 0 || !m.bearing?.torch || !(inp.lit ?? false)) return undefined;
+  const to = Math.atan2(st.work.y - handL.y, st.work.x - handL.x);
+  return m.aim + angleDiff(m.aim, to) * m.working;
 }
 
 /** The farthest a back bends forward from upright (rad). */
@@ -344,4 +366,6 @@ export function noManner(a: ArmsInput): void {
   a.underGun = null;
   a.reach = 0;
   a.elbowBack = 0;
+  a.poleL = null;
+  a.poleBy = 0;
 }

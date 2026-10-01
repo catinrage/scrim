@@ -74,17 +74,22 @@ export interface WorkDef {
   /** Seconds to ease in, and out. */
   readonly easeIn: number;
   readonly easeOut: number;
+  /** Its tool stays on the work when the channel has run out (cuffs, locked on): the hand comes away empty. */
+  readonly leaves?: boolean;
 }
+
+/** A channel this far through when it stops has run out (it was not broken off). */
+const RAN_OUT = 0.95;
 
 export const WORKS: Readonly<Record<WorkStyleId, WorkDef>> = {
   // A lock: the pick in the firing hand, raked in and out and up and down; the wrench in the off hand, just under it, turning slowly.
   pick: { kneel: 1, short: 0.1, off: P(-0.085, -0.045, -0.035), rake: 0.009, turn: 0.005, jolts: [[0, 0]], near: 0.74, shift: 0.15, lean: 0.14, easeIn: 0.32, easeOut: 0.38 },
-  // Cuffs: the firing hand brings them to the wrists and ratchets them shut, twice; the off hand holds him by the
-  // upper arm, clear of the wrists (what it carries — a torch — is not in the way of the work).
+  // Cuffs: the firing hand brings them to the wrists and ratchets them shut, twice; the off hand holds the wrists
+  // steady from its own side (a hand that carries a torch holds that on the work instead: bearing.ts).
   cuff: {
     kneel: 1,
     short: 0.02,
-    off: P(0.13, -0.17, 0.14),
+    off: P(-0.04, -0.11, 0.02),
     rake: 0.004,
     turn: 0.003,
     jolts: [
@@ -101,6 +106,7 @@ export const WORKS: Readonly<Record<WorkStyleId, WorkDef>> = {
     lean: 0.14,
     easeIn: 0.34,
     easeOut: 0.4,
+    leaves: true,
   },
 };
 
@@ -191,6 +197,7 @@ export function stepWork(st: WorkState, work: RigWork | null, dt: number): numbe
     st.tool = work.tool;
   }
   const def = WORKS[st.style];
+  if (!work && def.leaves && st.u >= RAN_OUT) st.tool = null;
   const step = Math.max(0, dt) / Math.max(work ? def.easeIn : def.easeOut, 1e-3);
   st.ramp = work ? Math.min(1, st.ramp + step) : Math.max(0, st.ramp - step);
   st.w = smoothstep(0, 1, st.ramp);

@@ -185,6 +185,9 @@ export interface RigPose {
   shieldThrust?: number;
   /** Where the shield in hand is turned off the aim (rad, + right): 0 in front; aside, round at the left flank. */
   shieldTurn?: number;
+  // appended (Heist: a guard's torch, rig/rig-manner.ts)
+  /** Which way a thing carried in the off hand points (rad): a torch turned onto the spot the other hand works at. Absent: `aim`. */
+  offYaw?: number;
 }
 
 /** A soldier standing at (x, y) facing `yaw`, arms at rest: the pose before any update. */

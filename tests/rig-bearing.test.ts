@@ -2,10 +2,11 @@
  * How a body carries itself (client/rig/bearing.ts, rig-manner.ts; Heist:
  * the thief and the guard as characters): a thief's empty hands — hanging
  * loose, swinging against the legs, low in a sneak, pumping at a run — and a
- * guard's — the torch in the off hand, raised when he is suspicious; the
- * sidearm at the belt until he is alarmed, drawn from the holster and put
- * back —, every change eased: no joint jumps between two frames. Without a
- * bearing a soldier's pose is what it was.
+ * guard's — the torch in the off hand, held out ahead when he is suspicious,
+ * turned onto what his other hand works at; the sidearm at the belt until he
+ * is alarmed, drawn from the holster and put back —, every change eased: no
+ * joint jumps between two frames. Without a bearing a soldier's pose is what
+ * it was.
  */
 import { describe, expect, test } from "bun:test";
 import { TEAM_LOOKS } from "../src/client/looks/team-looks";
@@ -226,7 +227,7 @@ describe("a guard's bearing (watchman)", () => {
     expect(armed.run(1, { inHand: "carbine", lit: true }).weapon.id).toBe("carbine");
   });
 
-  test("suspicious: the torch comes up beside the head, the gun hand goes to the grip in its holster, the head looks from side to side", () => {
+  test("suspicious: the torch is held out ahead at the height of the eyes, the gun hand goes to the grip in its holster, the head looks from side to side", () => {
     const guard = new Body(BEARINGS.watchman);
     guard.run(1, { inHand: GUN, lit: true });
     let left = 0;
@@ -237,8 +238,13 @@ describe("a guard's bearing (watchman)", () => {
     });
     whole(p);
     expect(p.weapon.id).toBeNull();
-    expect(dist3(guard.local(p.handL), BEARINGS.watchman.torch!.raised)).toBeLessThan(0.02);
+    const torch = BEARINGS.watchman.torch!;
+    expect(dist3(guard.local(p.handL), torch.raised)).toBeLessThan(0.02);
     expect(p.handL.z).toBeGreaterThan(p.shoulderL.z);
+    // Out ahead, a forearm's length past where he carries it calm, and in front of his face: an arm that reads from above.
+    expect(torch.raised.x).toBeGreaterThan(torch.carry.x + 0.2);
+    expect(Math.abs(torch.raised.y)).toBeLessThan(0.1);
+    expect(dist3(p.shoulderL, p.handL)).toBeLessThan(ARM - 0.05);
     const h = BEARINGS.watchman.holster!;
     const grip = inFrame(p.pelvis, p.hipYaw, h.at.x, h.at.y, h.at.z);
     expect(dist3(p.handR, grip)).toBeLessThan(0.06);
@@ -281,6 +287,63 @@ describe("a guard's bearing (watchman)", () => {
     // Nothing jumped: the hands at most as fast as a quick draw (a hand's width a frame).
     expect(guard.step).toBeLessThan(0.075);
     expect(guard.arm).toBeLessThan(ARM - 0.02);
+  });
+
+  test("at a work: the sidearm goes back first; then the tool's hand is at the spot, the torch held out at the side and turned onto it; the gun comes out again only when the hand is back", () => {
+    const h = BEARINGS.watchman.holster!;
+    const torch = BEARINGS.watchman.torch!;
+    const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+    // Wrists at the height they are bound at: ahead, round to the right, close by on the left.
+    for (const [d, a] of [[0.7, 0], [0.9, 0.8], [0.55, -1.5]] as const) {
+      const guard = new Body(BEARINGS.watchman);
+      const alarmed = guard.run(1.2, { inHand: GUN, lit: true, alert: 2 });
+      expect(alarmed.weapon.id).toBe(GUN);
+      expect(alarmed.offYaw).toBeUndefined();
+      const at = { x: 5 + Math.cos(a) * d, y: 5 + Math.sin(a) * d, z: 0.61 };
+      const shown: (string | null)[] = [GUN];
+      const p = guard.run(1.5, { inHand: GUN, lit: true, alert: 2, work: { style: "cuff", ...at, u: 0.3, tool: "cuffs" } }, [0, 0], 0, (q) => {
+        if (q.weapon.id !== shown.at(-1)) shown.push(q.weapon.id);
+      });
+      // The gun away, empty hands, then the tool.
+      expect({ d, a, shown }).toEqual({ d, a, shown: [GUN, null, "cuffs"] });
+      whole(p);
+      expect(dist3(p.handR, at)).toBeLessThan(0.06);
+      // The torch: out on the off side of the body as it faces the work, the elbow out beyond the shoulder, clear of
+      // the work — a forearm's length and more from it.
+      const here = v3(guard.x, guard.y, 0);
+      const hand = toFrame(here, p.aim, p.handL);
+      expect({ d, a, out: hand.y < -0.3 && toFrame(here, p.aim, p.elbowL).y < toFrame(here, p.aim, p.shoulderL).y - 0.1 }).toEqual({ d, a, out: true });
+      expect(dist3(p.handL, at)).toBeGreaterThan(BODY.forearm);
+      // Turned onto the work: from the hand it points at the spot — the middle of its beam —, in off the facing.
+      const to = Math.atan2(at.y - p.handL.y, at.x - p.handL.x);
+      expect(Math.abs(turn(p.offYaw! - to))).toBeLessThan(0.02);
+      expect(turn(p.offYaw! - p.aim)).toBeGreaterThan(0.3);
+      // The work over (he is still alarmed): the gun comes out again — from its holster, the hand there to take it —,
+      // the torch back under it, pointing where he does.
+      let first: RigPose | null = null;
+      const back = guard.run(1.6, { inHand: GUN, lit: true, alert: 2 }, [0, 0], 0, (q) => {
+        if (q.weapon.id === GUN && !first) first = q;
+      });
+      const taken = first! as RigPose;
+      const grip = inFrame(taken.pelvis, taken.hipYaw, h.at.x, h.at.y, h.at.z);
+      expect({ d, a, taken: dist3(taken.handR, grip) < 0.12 && dist3(taken.weapon.origin, grip) < 0.12 }).toEqual({ d, a, taken: true });
+      expect(back.weapon.id).toBe(GUN);
+      expect(back.offYaw).toBeUndefined();
+      expect(dist3(back.handL, back.weapon.origin)).toBeLessThan(0.12);
+      // Calm, and its light on: at the hip again.
+      const calm = guard.run(h.keep + 1.5, { inHand: GUN, lit: true });
+      expect(dist3(guard.local(calm.handL), torch.carry)).toBeLessThan(0.02);
+      // Nothing jumped on the way down, at the work or back up (a turn to it and a knee down in a third of a second
+      // are quick — its fastest joint goes a hand's width a frame; a pop is an arm's reach in one).
+      expect({ d, a, smooth: guard.step < 0.12 }).toEqual({ d, a, smooth: true });
+    }
+    // A torch that is off is no torch in the hand: both hands go to the work.
+    const dark = new Body(BEARINGS.watchman);
+    dark.run(0.6, { inHand: GUN, lit: false });
+    const at = { x: 5.7, y: 5, z: 0.61 };
+    const q = dark.run(1.5, { inHand: GUN, lit: false, work: { style: "cuff", ...at, u: 0.3, tool: "cuffs" } });
+    expect(dist3(q.handL, at)).toBeLessThan(0.2);
+    expect(q.offYaw).toBeUndefined();
   });
 
   test("the draw itself: a reach for the grip, then the raise; a round fired brings it out without an alarm", () => {

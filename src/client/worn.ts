@@ -8,7 +8,8 @@
  *
  * A worn thing rides a joint of the pose (body space): the belt — the
  * pelvis, turned with the hips —, the head, or the off hand, turned with the
- * body's facing. Its place is given in the world (the draw scale applied).
+ * body's facing (or onto what the other hand works at: the pose's `offYaw`).
+ * Its place is given in the world (the draw scale applied).
  */
 import { ITEMS } from "../sim/content";
 import type { Soldier } from "../sim/state";
@@ -58,7 +59,7 @@ function joint(w: WornLook, pose: RigPose, out: { x: number; y: number; z: numbe
   out.x = j.x;
   out.y = j.y;
   out.z = j.z;
-  return w.on === "belt" ? pose.hipYaw : w.on === "head" ? pose.headYaw : pose.aim;
+  return w.on === "belt" ? pose.hipYaw : w.on === "head" ? pose.headYaw : (pose.offYaw ?? pose.aim);
 }
 
 const at = { x: 0, y: 0, z: 0 };

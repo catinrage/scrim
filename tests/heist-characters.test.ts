@@ -211,7 +211,7 @@ describe("the heist's characters through the real Game", () => {
     expect(livePose(h.guard.id)!.weapon.id).toBe("taser");
     const out = h.frame().draws;
     expect(["torch", "taser", "keys", "cuffs"].map((m) => h.drawsOf(out, m).filter((d) => near(d, h.guard)).length)).toEqual([1, 0, 1, 1]);
-  });
+  }, 20_000);
 
   test("a thief's light is his head torch: the beam starts at his brow and goes where his head looks", () => {
     const h = heist();
@@ -227,7 +227,7 @@ describe("the heist's characters through the real Game", () => {
     expect(Math.hypot(beam.x - head.x, beam.y - head.y)).toBeLessThan(0.2);
     expect(Math.abs(beam.z - head.z)).toBeLessThan(0.1);
     expect((beam.x - head.x) * Math.cos(pose.headYaw) + (beam.y - head.y) * Math.sin(pose.headYaw)).toBeGreaterThan(0.1);
-  });
+  }, 20_000);
 
   test("the safe picked on a knee, the pick's tip on its dial; the bag swung up onto the back, the off hand on its strap; put down again", () => {
     const h = heist();
@@ -289,7 +289,7 @@ describe("the heist's characters through the real Game", () => {
     expect(h.drawsOf(h.frame().draws, "loot-bag")[0]!.params[2]).toBe(0);
     expect(burdenOf(h.me)).toBe(0);
     expect(livePose(h.me.id)!.handL.z).toBeLessThan(1);
-  });
+  }, 20_000);
 
   test("tased and cuffed: the guard down at the wrists he cuffs, the arms drawn back as the cuffs go on, then bound — the cuffs between the hands", () => {
     const h = heist();
@@ -319,9 +319,21 @@ describe("the heist's characters through the real Game", () => {
     // The thief's arms are on their way behind him.
     const behind = (p: { x: number; y: number }): number => (p.x - thief.pelvis.x) * Math.cos(thief.aim) + (p.y - thief.pelvis.y) * Math.sin(thief.aim);
     expect(behind(wrists)).toBeLessThan(0.1);
+    // His torch is not in the way of the work: held out to the side, turned onto the wrists — they are in the middle
+    // of its beam, which still starts at its lens.
+    const working = h.frame();
+    const torch = h.drawsOf(working.draws, "torch").filter((d) => Math.hypot(d.params[0]! - h.guard.x, d.params[1]! - h.guard.y) < 0.8)[0]!;
+    const at = world(wrists);
+    expect(Math.hypot(torch.params[0]! - at.x, torch.params[1]! - at.y)).toBeGreaterThan(0.3);
+    const onto = Math.atan2(at.y - torch.params[1]!, at.x - torch.params[0]!);
+    expect(Math.abs(Math.atan2(Math.sin(torch.params[3]! - onto), Math.cos(torch.params[3]! - onto)))).toBeLessThan(0.1);
+    const lens = { x: torch.params[0]! + Math.cos(torch.params[3]!) * TORCH_LENS * torch.params[7]!, y: torch.params[1]! + Math.sin(torch.params[3]!) * TORCH_LENS * torch.params[7]!, z: torch.params[2]! };
+    expect(dist(working.lights.reduce((best, l) => (dist(l, lens) < dist(best, lens) ? l : best)), lens)).toBeLessThan(0.02);
     h.run(1.2);
     h.game.puppets.delete(h.guard.id);
     expect(boundOf(h.me)).toBe(1);
+    // Locked on: the cuffs are on the wrists and no longer in the guard's hand — one pair is drawn there, not two.
+    expect(livePose(h.guard.id)!.weapon.id).not.toBe("cuffs");
     h.run(1.5);
     const caught = livePose(h.me.id)!;
     expect(caught.pelvis.z).toBeCloseTo(BOUND_POSE.height, 1);

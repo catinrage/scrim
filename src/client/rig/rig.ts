@@ -42,7 +42,7 @@ import { easeShock, shockLayer } from "./shock";
 import { breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
 import { BODY, clonePose, restPose, type LivePose, type RigInput, type RigPose } from "./body";
 import { boundLayer, easeBound } from "./bound";
-import { bendSpine, manner, mannerArms, mannerHands, mannerInto, mannerState, noManner, resetManner, stepManner } from "./rig-manner";
+import { bendSpine, manner, mannerArms, mannerHands, mannerInto, mannerState, noManner, offYawOf, resetManner, stepManner } from "./rig-manner";
 import { deathPose, FALL_TIME, type DeathInfo, type FallLay } from "./death";
 import { carryGait, createGait, gaitPhase, snapGait, stepGait, type Gait, type GaitInput, type GaitPhase } from "./gait";
 import { holdOf } from "./holds";
@@ -460,6 +460,7 @@ export class SoldierRig {
     if (m.on) mannerInto(this.manner, m, a, pelvis, this.hipYaw, inp, this.seed);
     else noManner(a);
     poseArms(p, this.hands, a);
+    p.offYaw = offYawOf(this.manner, m, p.handL, inp);
     p.shield = this.shieldUp >= 0 ? this.shieldUp : undefined;
     p.shieldThrust = thrust;
     p.shieldTurn = a.turn;

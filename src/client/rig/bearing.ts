@@ -12,7 +12,9 @@
  * - **A torch** (a watchman's): the off hand carries it at the hip while its
  *   light is on, pointing where he looks; suspicious, he holds it out ahead
  *   at the height of his eyes. With his sidearm drawn the torch hand goes
- *   under the gun hand, the two wrists crossed.
+ *   under the gun hand, the two wrists crossed. While his other hand works
+ *   at something (cuffs on a pair of wrists) he holds it out to the side,
+ *   turned onto the work.
  * - **A holster** (a watchman's): the sidearm stays at the belt while he is
  *   calm — the gun hand swings free, or rests on the grip when he is
  *   suspicious — and is drawn when he is alarmed, or uses it: the hand goes to
@@ -46,6 +48,13 @@ export interface TorchCarry {
   readonly raised: WPoint;
   /** With a gun in the other hand: where the torch hand goes on the gun (its frame: under the grip, wrists crossed). */
   readonly under: WPoint;
+  /**
+   * While the other hand works at a spot (the body down and facing it): where the torch is held meanwhile — out to
+   * the side, clear of the work, turned onto it: it lights what the other hand does.
+   */
+  readonly work: WPoint;
+  /** And the way that arm's elbow bends there (the aim frame: forward, right, up): out to its side, so the forearm — and the torch on it — points in at the work. */
+  readonly workElbow: WPoint;
 }
 
 /** A sidearm kept at the belt until it is wanted. */
@@ -118,10 +127,11 @@ export const BEARINGS: Readonly<Record<BearingId, Bearing>> = {
     elbowBack: 0.6,
     lean: 0.03,
     peer: 0.05,
-    scan: 0.5,
+    scan: 0.6,
     scanRate: 0.42,
     // Suspicious, the torch is held out ahead at the height of the eyes: from above, an arm reaching where he looks.
-    torch: { carry: P(0.24, -0.19, 1.06), raised: P(0.4, -0.13, 1.5), under: P(-0.025, -0.07, -0.065) },
+    // At a work it is held out at the side, the elbow out, turned in onto what the other hand does.
+    torch: { carry: P(0.24, -0.19, 1.06), raised: P(0.5, -0.07, 1.47), under: P(-0.025, -0.07, -0.065), work: P(0.2, -0.36, 1.2), workElbow: P(-0.5, -0.8, -0.45) },
     holster: {
       holds: ["pistol"],
       at: P(0.0, 0.225, -0.02),
