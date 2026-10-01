@@ -19,6 +19,7 @@
  * spawning, respawn, scoring and win conditions, and its own state
  * (`state.mode`). A reset keeps the mode and makes its state afresh.
  */
+import * as smath from "../core/smath";
 import { heftAim } from "./melee/heft";
 import { Emitter } from "../core/events";
 import { hearEvent } from "./bot-senses";
@@ -395,7 +396,7 @@ export class Sim implements SimContext {
     // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
     soldierThrough(this, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
     if (moved.step) {
-      const speed = Math.hypot(s.vx, s.vy);
+      const speed = smath.hypot(s.vx, s.vy);
       this.emit("step", {
         soldierId: s.id,
         x: s.x,

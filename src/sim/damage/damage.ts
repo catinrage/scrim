@@ -24,6 +24,7 @@
  *
  * Also here: a round's falloff with distance (`falloffDamage`).
  */
+import * as smath from "../../core/smath";
 import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
 import type { SimContext } from "../context";
@@ -57,7 +58,7 @@ export interface Falloff {
  */
 export function falloffDamage(def: Falloff, distance: number): number {
   const past = Math.max(0, distance - (def.falloffStart ?? 0));
-  return Math.max(1, Math.round(def.damage * Math.pow(def.falloff, past / 10)));
+  return Math.max(1, Math.round(def.damage * smath.pow(def.falloff, past / 10)));
 }
 
 /** Split a hit between health and armour: armour takes `absorb` of it (rounded down; a soldier's kevlar: half) while it lasts. */

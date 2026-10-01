@@ -17,6 +17,7 @@
  * Deterministic and random-free; nothing here touches today's weapons (no
  * hints of these kinds, no backblast).
  */
+import * as smath from "../core/smath";
 import type { Armoury } from "./bot-arms";
 import { hintsOf } from "./bot-arms";
 import { ITEMS } from "./content";
@@ -41,8 +42,8 @@ export function launchClear(ctx: SimContext, s: Soldier, def: ItemDef): LaunchBl
   if (fire?.kind !== "projectile" || !fire.backblast) return "clear";
   const bb = fire.backblast;
   const blow = s.aim + Math.PI;
-  const ux = Math.cos(blow);
-  const uy = Math.sin(blow);
+  const ux = smath.cos(blow);
+  const uy = smath.sin(blow);
   const z = chestHeight(s);
   // The tube's end behind it (short of a wall it would be inside), as the backblast finds it.
   const back = bb.back ?? 0;
@@ -61,7 +62,7 @@ export function launchClear(ctx: SimContext, s: Soldier, def: ItemDef): LaunchBl
 /** Enemies of `s` standing within `radius` m of `t` (t included). */
 function groupAround(ctx: SimContext, s: Soldier, t: Soldier, radius: number): number {
   let n = 0;
-  for (const o of ctx.state.soldiers) if (o.alive && !friendly(ctx.state, s, o) && Math.hypot(o.x - t.x, o.y - t.y) <= radius) n++;
+  for (const o of ctx.state.soldiers) if (o.alive && !friendly(ctx.state, s, o) && smath.hypot(o.x - t.x, o.y - t.y) <= radius) n++;
   return n;
 }
 

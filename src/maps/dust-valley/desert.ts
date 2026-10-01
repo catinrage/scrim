@@ -8,6 +8,7 @@
  * sniper's perch), and scattered cover — sandbag positions, crates, drums —
  * with bot waypoints across it all.
  */
+import * as smath from "../../core/smath";
 import { clearAround, fillCracks, nearRoad, outcrop, patch, rect, scatter, type MapBuilder, type OutcropOpts } from "../builder";
 import { DISTRICTS } from "./layout";
 
@@ -62,9 +63,9 @@ function oasis(b: MapBuilder): void {
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * Math.PI * 2 + r.range(-0.25, 0.25);
     const d = 4.2 + r.range(0, 2.4);
-    const x = 60 + Math.cos(a) * d * 1.5;
-    const y = 13 + Math.sin(a) * d * 0.8;
-    if (clearAround(b, x, y, 0.8) && Math.hypot(x - 50.5, y - 14.5) > 4) b.prop("palm", x, y, { scale: 0.85 + r.range(0, 0.35) });
+    const x = 60 + smath.cos(a) * d * 1.5;
+    const y = 13 + smath.sin(a) * d * 0.8;
+    if (clearAround(b, x, y, 0.8) && smath.hypot(x - 50.5, y - 14.5) > 4) b.prop("palm", x, y, { scale: 0.85 + r.range(0, 0.35) });
   }
   // The hut: two walls standing in an L, the others fallen to low rubble with gaps between.
   b.block(rect(69, 9, 5, 1), "wall", { cracks: true });
@@ -142,9 +143,9 @@ function boulders(b: MapBuilder): void {
     clearAround(b, x, y, 3.6) &&
     !nearRoad(b, x, y, 2.2) &&
     !onDistrict(x, y) &&
-    nodes.every((n) => Math.hypot(n.x - x, n.y - y) > 7) &&
-    b.props.every((q) => Math.hypot(q.x - x, q.y - y) > 2.6) &&
-    b.entities.every((e) => Math.hypot(e.x - x, e.y - y) > 5);
+    nodes.every((n) => smath.hypot(n.x - x, n.y - y) > 7) &&
+    b.props.every((q) => smath.hypot(q.x - x, q.y - y) > 2.6) &&
+    b.entities.every((e) => smath.hypot(e.x - x, e.y - y) > 5);
   const spots = scatter({ x0: 8, y0: 8, x1: 186, y1: 122 }, 60, 7, r, free);
   const stone = { wall: "rock" } as const;
   for (const p of spots) {

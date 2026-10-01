@@ -14,6 +14,7 @@
  * A crash harder than `crash.speed` hurts the hull (a `crush` blow of the speed past it), and those inside past
  * theirs; each is a `vehicleCrash` event (the client's bang, sparks and dust).
  */
+import * as smath from "../../core/smath";
 import { resolveTiles } from "../collision";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
@@ -111,14 +112,14 @@ function bounceOff(e: VehicleEntity, def: VehicleDef, nx: number, ny: number, de
   // A scrape along it slows the rest, as hard as it was pressed against it.
   const tx = e.vx - nx * (e.vx * nx + e.vy * ny);
   const ty = e.vy - ny * (e.vx * nx + e.vy * ny);
-  const slide = Math.hypot(tx, ty);
+  const slide = smath.hypot(tx, ty);
   if (slide > 1e-9) {
     const lose = Math.min(slide, SCRAPE * k) / slide;
     e.vx -= tx * lose;
     e.vy -= ty * lose;
   }
   // Off its centre line, the push turns it (a box's inertia: m (L² + W²) / 12).
-  const inertia = (def.hull.length ** 2 + def.hull.width ** 2) / 12;
+  const inertia = (def.hull.length * def.hull.length + def.hull.width * def.hull.width) / 12;
   e.spin += ((rx * ny - ry * nx) * k * TWIST) / inertia;
   return impact;
 }
@@ -130,7 +131,7 @@ const blocks = (ctx: SimContext, tx: number, ty: number, clearance: number): boo
 function solids(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
   const cl = def.hull.clearance;
   for (let pass = 0; pass < TILE_PASSES; pass++) {
-    const reach = Math.hypot(box.hl, box.hw);
+    const reach = smath.hypot(box.hl, box.hw);
     const tx0 = Math.floor(box.x - reach);
     const tx1 = Math.floor(box.x + reach);
     const ty0 = Math.floor(box.y - reach);
@@ -162,7 +163,7 @@ function solids(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
 
 /** Out of the props' circles and the emplacements' tripods. */
 function props(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
-  const reach = Math.hypot(box.hl, box.hw);
+  const reach = smath.hypot(box.hl, box.hw);
   for (const o of ctx.map.obstacles) {
     if (Math.abs(o.x - box.x) > reach + o.r || Math.abs(o.y - box.y) > reach + o.r) continue;
     if (!circleOut(box, o.x, o.y, o.r, p)) continue;
@@ -193,7 +194,7 @@ function solidOf(t: Entity, out: Obb): boolean {
 
 /** Apart from the other hulls (shared by their masses) and wrecks (which do not move). */
 function hulls(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
-  const reach = Math.hypot(box.hl, box.hw);
+  const reach = smath.hypot(box.hl, box.hw);
   for (const id of ctx.world.near(box.x, box.y, reach, LAYER.Blocker, near)) {
     if (id === e.id) continue;
     const t = ctx.world.get(id);
@@ -241,7 +242,7 @@ export function crewOrOwner(e: Readonly<VehicleEntity>): number {
 
 /** Soldiers in its way: shoved out; run over when hit hard enough; one pinned against a wall stops it. */
 function soldiers(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
-  const reach = Math.hypot(box.hl, box.hw);
+  const reach = smath.hypot(box.hl, box.hw);
   const map = ctx.map;
   for (const id of ctx.world.near(box.x, box.y, reach, LAYER.Body, near)) {
     const s = ctx.world.soldier(id);
@@ -277,7 +278,7 @@ function runOver(ctx: SimContext, e: VehicleEntity, def: VehicleDef, s: Soldier,
     attackerId: crewOrOwner(e),
     source: def.id,
     damage,
-    angle: Math.atan2(e.vy, e.vx),
+    angle: smath.atan2(e.vy, e.vx),
     x,
     y,
     z: 0.9,

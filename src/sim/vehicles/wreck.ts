@@ -4,6 +4,7 @@
  * and a rocket stop at, a box soldiers and hulls cannot pass — burning for `wreck.burn` s (black smoke, flames: the
  * client's), then smouldering. While it burns, a soldier touching it catches fire (`burning`).
  */
+import * as smath from "../../core/smath";
 import { VEHICLES } from "../content";
 import type { SimContext } from "../context";
 import { applyStatus } from "../damage/status";
@@ -33,7 +34,7 @@ export const WRECK: EntityKindDef<WreckEntity> = {
   id: "wreck",
   phase: PHASE.Static,
   layers: LAYER.Body | LAYER.Blocker,
-  extent: (e) => Math.hypot(VEHICLES.get(e.def).hull.length, VEHICLES.get(e.def).hull.width) / 2,
+  extent: (e) => smath.hypot(VEHICLES.get(e.def).hull.length, VEHICLES.get(e.def).hull.width) / 2,
   interpolate: false,
   roundScoped: false,
   step: stepWreck,
@@ -61,7 +62,7 @@ function stepWreck(ctx: SimContext, e: WreckEntity): void {
   box.angle = e.angle;
   box.hl = def.hull.length / 2 + def.wreck.reach;
   box.hw = def.hull.width / 2 + def.wreck.reach;
-  for (const id of ctx.world.near(e.x, e.y, Math.hypot(box.hl, box.hw), LAYER.Body, near)) {
+  for (const id of ctx.world.near(e.x, e.y, smath.hypot(box.hl, box.hw), LAYER.Body, near)) {
     const s = ctx.world.soldier(id);
     if (!s || !s.alive || !circleOut(box, s.x, s.y, s.radius, p)) continue;
     applyStatus(ctx, s, "burning", 1, { source: def.id, by: -1, fromX: e.x, fromY: e.y });

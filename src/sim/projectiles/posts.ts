@@ -12,6 +12,7 @@
  * and nothing tunnels. A body that walks into a grenade (and the thrower, as
  * the grenade leaves the hand) is ignored until the grenade is out of it.
  */
+import * as smath from "../../core/smath";
 import { PROP_INFO, type MapData, type PropKind, type Surface } from "../map-types";
 
 export interface Post {
@@ -114,6 +115,6 @@ export const belowTop = (p: Post, z: number): boolean => z < p.top - Z_EPS;
 export function sideNormal(p: Post, x: number, y: number): [number, number] {
   const dx = x - p.x;
   const dy = y - p.y;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   return d > 1e-12 ? [dx / d, dy / d] : [1, 0];
 }

@@ -17,6 +17,7 @@
  * reproducible from who fired it and how many shots they had fired before.
  */
 import { clamp01 } from "../../core/math";
+import * as smath from "../../core/smath";
 import type { Aimed, ItemDef, SpreadDef, TriggerDef } from "./types";
 import type { HandState } from "./wielder";
 import { shotJitter } from "../random";
@@ -91,7 +92,7 @@ export function spreadCone(s: Soldier): number {
   const def = wieldedDef(s);
   const aimed = aimedOf(def, wielded(s));
   // As the round will leave (sim/items/wielder.ts `steady`): the stance's steadiness and the statuses' accuracy.
-  return aimed ? coneOf(s, aimed, Math.hypot(s.vx, s.vy), runSpeedOf(def, s.scope), steadiness(s) * statusMod(s, "accuracy"), s.aimDist) : s.spread;
+  return aimed ? coneOf(s, aimed, smath.hypot(s.vx, s.vy), runSpeedOf(def, s.scope), steadiness(s) * statusMod(s, "accuracy"), s.aimDist) : s.spread;
 }
 
 /**

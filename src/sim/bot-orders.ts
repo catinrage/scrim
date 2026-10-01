@@ -8,6 +8,7 @@
  * The order lives in the brain (`BotBrain.order`), so a server runs it as the sandbox does; nothing random. Without an
  * order a bot thinks exactly as before (sim/bots.ts).
  */
+import * as smath from "../core/smath";
 import { navigate, setGoal } from "./bot-nav";
 import type { Intent } from "./bots";
 import type { SimContext } from "./context";
@@ -56,18 +57,18 @@ export const ORDER = {
  */
 export function orderBots(ctx: SimContext, p: Readonly<TeamPing>, def: PingOrderDef, pinger: Readonly<Soldier>): void {
   const st = ctx.state;
-  const toSpot = (s: Soldier): number => Math.hypot(s.x - p.x, s.y - p.y);
-  const near = (s: Soldier): boolean => toSpot(s) <= def.reach || Math.hypot(s.x - pinger.x, s.y - pinger.y) <= def.reach;
+  const toSpot = (s: Soldier): number => smath.hypot(s.x - p.x, s.y - p.y);
+  const near = (s: Soldier): boolean => toSpot(s) <= def.reach || smath.hypot(s.x - pinger.x, s.y - pinger.y) <= def.reach;
   const picked = st.soldiers
     .filter((s) => s.bot !== null && s.alive && s.seat < 0 && s.id !== pinger.id && friendly(st, pinger, s) && near(s))
     .sort((a, b) => toSpot(a) - toSpot(b) || a.id - b.id)
     .slice(0, def.count);
-  const away = Math.hypot(p.x - pinger.x, p.y - pinger.y);
-  const face = away > 1 ? Math.atan2(p.y - pinger.y, p.x - pinger.x) : pinger.aim;
+  const away = smath.hypot(p.x - pinger.x, p.y - pinger.y);
+  const face = away > 1 ? smath.atan2(p.y - pinger.y, p.x - pinger.x) : pinger.aim;
   picked.forEach((s, rank) => {
     const a = rank * 2.4;
     const off = rank === 0 ? 0 : ORDER.spread;
-    s.bot!.order = { ping: p.id, what: def.order, x: p.x, y: p.y, ox: Math.cos(a) * off, oy: Math.sin(a) * off, face, left: def.time, stay: def.stay, there: false };
+    s.bot!.order = { ping: p.id, what: def.order, x: p.x, y: p.y, ox: smath.cos(a) * off, oy: smath.sin(a) * off, face, left: def.time, stay: def.stay, there: false };
   });
 }
 
@@ -89,7 +90,7 @@ export function orderIntent(ctx: SimContext, s: Soldier, b: BotBrain): Intent | 
   if (o.left <= 0 || o.stay <= 0) return finish(b);
   const gx = o.x + o.ox;
   const gy = o.y + o.oy;
-  if (o.there && Math.hypot(gx - s.x, gy - s.y) <= ORDER.slack) return stand(ctx, s, o);
+  if (o.there && smath.hypot(gx - s.x, gy - s.y) <= ORDER.slack) return stand(ctx, s, o);
   const nav = navigate(ctx, s, b, gx, gy);
   if (nav.failed) return finish(b);
   if (nav.arrived) {
@@ -99,7 +100,7 @@ export function orderIntent(ctx: SimContext, s: Soldier, b: BotBrain): Intent | 
   // On its way it looks where it walks; sent to check a spot, at the spot once near (where an enemy shows first).
   const dx = o.x - s.x;
   const dy = o.y - s.y;
-  const look = o.what === "check" && Math.hypot(dx, dy) <= ORDER.preAim ? Math.atan2(dy, dx) : Math.atan2(nav.my, nav.mx);
+  const look = o.what === "check" && smath.hypot(dx, dy) <= ORDER.preAim ? smath.atan2(dy, dx) : smath.atan2(nav.my, nav.mx);
   return intent(look, nav.mx, nav.my);
 }
 
@@ -107,7 +108,7 @@ export function orderIntent(ctx: SimContext, s: Soldier, b: BotBrain): Intent | 
 function stand(ctx: SimContext, s: Soldier, o: BotOrder): Intent {
   o.stay -= TICK_DT;
   if (o.what === "check") return intent(s.aim + ORDER.lookRate * TICK_DT, 0, 0);
-  if (o.what === "hold") return intent(o.face + ORDER.sweep * Math.sin(ctx.state.time * ORDER.sway + s.id), 0, 0);
+  if (o.what === "hold") return intent(o.face + ORDER.sweep * smath.sin(ctx.state.time * ORDER.sway + s.id), 0, 0);
   return intent(o.face, 0, 0);
 }
 

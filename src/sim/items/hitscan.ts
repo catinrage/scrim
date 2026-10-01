@@ -19,6 +19,7 @@
  * or through the height the command gave (`Command.aimZ`). One that runs out
  * of range over a low block comes down on its top.
  */
+import * as smath from "../../core/smath";
 import { AMMO } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage, falloffDamage } from "../damage/damage";
@@ -61,12 +62,12 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   const weapon = def.id;
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
-  const cone = coneOf(h, action, Math.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
+  const cone = coneOf(h, action, smath.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
   const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
   spendRound(ctx.state.rules, item);
   const tracer = action.tracerEvery > 0 && shotIndex % action.tracerEvery === 0;
-  const cx = Math.cos(center);
-  const cy = Math.sin(center);
+  const cx = smath.cos(center);
+  const cy = smath.sin(center);
   const wall = traceLine(ctx.map, w.x, w.y, z, cx, cy, 0, w.reach);
   const muzzle = wall ? Math.max(0, wall.t - 0.02) : w.reach;
   const mx = w.x + cx * muzzle;
@@ -86,7 +87,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     // Chest to chest by default: level between standing soldiers, down to a crouched one's chest, up from one's own.
     const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range, aimAt);
     // A riot shield's plate in its line (in front, aside, on a back) first stops it (sim/melee/shield-plate.ts).
-    const plate = plateAlong(ctx, w.id, w.x, w.y, z, Math.cos(angle), Math.sin(angle), r.rise, r.t, PLATE);
+    const plate = plateAlong(ctx, w.id, w.x, w.y, z, smath.cos(angle), smath.sin(angle), r.rise, r.t, PLATE);
     if (plate) stopOnPlate(r, plate);
     for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {
       if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id) || plate?.soldier.id === m.id) continue;
@@ -95,8 +96,8 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     }
     // The tracer starts at the muzzle distance along its own ray, so it draws exactly the path that was traced.
     const start = Math.min(muzzle, r.t);
-    const x0 = w.x + Math.cos(angle) * start;
-    const y0 = w.y + Math.sin(angle) * start;
+    const x0 = w.x + smath.cos(angle) * start;
+    const y0 = w.y + smath.sin(angle) * start;
     // Into a linked portal's opening: it flies on out of the other end (sim/portals/rounds.ts).
     const link = roundInto(ctx, r);
     ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, ...(link ? { portal: link.from.id } : NO_PORTAL) });
@@ -184,7 +185,7 @@ export function roundHits(
  * distance from the centre to the ray's line in plan).
  */
 export function rayOffset(t: Readonly<Pick<Target, "x" | "y" | "r">>, x: number, y: number, angle: number): number {
-  const across = Math.abs((t.x - x) * Math.sin(angle) - (t.y - y) * Math.cos(angle));
+  const across = Math.abs((t.x - x) * smath.sin(angle) - (t.y - y) * smath.cos(angle));
   return Math.min(1, across / Math.max(t.r, 1e-9));
 }
 
@@ -209,7 +210,7 @@ export function emitImpact(ctx: SimContext, w: Wielder, weapon: ItemId, r: RayRe
   const map = ctx.map;
   const hit = r.wall;
   if (r.end === "wall" && hit) {
-    const incidence = Math.abs(Math.cos(angle) * hit.nx + Math.sin(angle) * hit.ny);
+    const incidence = Math.abs(smath.cos(angle) * hit.nx + smath.sin(angle) * hit.ny);
     ctx.emit("impact", {
       soldierId: w.id,
       weapon,

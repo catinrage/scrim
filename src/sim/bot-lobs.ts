@@ -17,6 +17,7 @@
  * BOT_LOB.cooldown. Deterministic and random-free; nothing is read or written for a bot that carries no lob.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import type { BotDifficultyDef } from "./bot-difficulty";
 import { BOT_GRENADE, THROW_STAGE } from "./bot-grenades";
 import { walkClear } from "./bot-nav";
@@ -82,7 +83,7 @@ export function lobStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficul
   }
   // Up in hand, the hands free and facing the spot: the pin (Fire, pressed afresh).
   const up = held(s)?.uid === nade.uid && s.drawTimer <= 0 && s.actionTimer <= 0;
-  const facing = Math.abs(angleDiff(s.aim, Math.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x))) <= BOT_GRENADE.facing;
+  const facing = Math.abs(angleDiff(s.aim, smath.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x))) <= BOT_GRENADE.facing;
   const press = up && facing && (s.buttons & BUTTON.Fire) === 0 ? BUTTON.Fire : 0;
   return aimAt(s, b, nade.uid, press);
 }
@@ -100,8 +101,8 @@ function finish(b: BotBrain, cooldown: number): null {
 function aimAt(s: Soldier, b: BotBrain, uid: number, buttons: number): Intent {
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
-  const aim = Math.atan2(dy, dx);
-  return { move: STILL, aim, aimDist: Math.hypot(dx, dy), fire: false, exact: aim, tolerance: 0, buttons, item: uid };
+  const aim = smath.atan2(dy, dx);
+  return { move: STILL, aim, aimDist: smath.hypot(dx, dy), fire: false, exact: aim, tolerance: 0, buttons, item: uid };
 }
 
 /** Keep watch on how long the foe it fights has held its spot (within `spot` m of where it was): a camper, a holder. */
@@ -111,7 +112,7 @@ function watch(b: BotBrain, target: Soldier | null, spot: number): void {
     b.campTime = 0;
     return;
   }
-  if (b.campId !== target.id || Math.hypot(target.x - b.campX, target.y - b.campY) > spot) {
+  if (b.campId !== target.id || smath.hypot(target.x - b.campX, target.y - b.campY) > spot) {
     b.campId = target.id;
     b.campX = target.x;
     b.campY = target.y;
@@ -134,7 +135,7 @@ function pickSpot(ctx: SimContext, s: Soldier, b: BotBrain, target: Soldier | nu
     let sx = 0;
     let sy = 0;
     for (const o of known) {
-      if (Math.hypot(o.x - a.x, o.y - a.y) > L.radius) continue;
+      if (smath.hypot(o.x - a.x, o.y - a.y) > L.radius) continue;
       n++;
       sx += o.x;
       sy += o.y;
@@ -161,13 +162,13 @@ function knownFoes(ctx: SimContext, s: Soldier, target: Soldier | null): Soldier
 function tryAt(ctx: SimContext, s: Soldier, b: BotBrain, x: number, y: number, hints: BotHints): boolean {
   const dx = x - s.x;
   const dy = y - s.y;
-  const dist = Math.hypot(dx, dy);
+  const dist = smath.hypot(dx, dy);
   if (dist < (hints.minRange ?? 0) || dist > hints.fireRange) return false;
   const room = BOT_GRENADE.room / dist;
   if (!walkClear(ctx.map, s.x, s.y, s.x + dx * room, s.y + dy * room)) return false;
   if (!clearLine(ctx.map, s.x, s.y, BOT_GRENADE.lob, x, y, BOT_GRENADE.lob)) return false;
   const st = ctx.state;
-  if (st.rules.friendlyFire && st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && Math.hypot(o.x - x, o.y - y) < BOT_LOB.friendClear)) return false;
+  if (st.rules.friendlyFire && st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && smath.hypot(o.x - x, o.y - y) < BOT_LOB.friendClear)) return false;
   b.lastKnownX = x;
   b.lastKnownY = y;
   return true;

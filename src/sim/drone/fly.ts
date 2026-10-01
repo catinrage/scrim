@@ -12,6 +12,7 @@
  *   off, and goes off when its pilot lets go (sim/drone/flight.ts);
  * - the kit's key (6), like E (the seat's own rule), hands control back to the soldier: the drone flies home.
  */
+import * as smath from "../../core/smath";
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { DRONES } from "../content";
 import type { SimContext } from "../context";
@@ -40,9 +41,9 @@ export function flyControl(ctx: SimContext, s: Soldier, entity: CrewedEntity, cm
   e.stickX = cmd.moveX;
   e.stickY = cmd.moveY;
   // The aim point (the command's, from the pilot's body): the drone turns to face it.
-  const px = s.x + Math.cos(cmd.aimAngle) * cmd.aimDist;
-  const py = s.y + Math.sin(cmd.aimAngle) * cmd.aimDist;
-  if (Math.hypot(px - e.x, py - e.y) > FACE_MIN) e.face = Math.atan2(py - e.y, px - e.x);
+  const px = s.x + smath.cos(cmd.aimAngle) * cmd.aimDist;
+  const py = s.y + smath.sin(cmd.aimAngle) * cmd.aimDist;
+  if (smath.hypot(px - e.x, py - e.y) > FACE_MIN) e.face = smath.atan2(py - e.y, px - e.x);
   // The wheel: up (Prev) climbs a step, down (Next) sinks one.
   if (hasButton(cmd.buttons, BUTTON.Prev)) e.alt = Math.min(def.maxAlt, e.alt + def.altStep);
   if (hasButton(cmd.buttons, BUTTON.Next)) e.alt = Math.max(def.minAlt, e.alt - def.altStep);

@@ -1,4 +1,5 @@
 import { clamp } from "../core/math";
+import * as smath from "../core/smath";
 import { circleOut, type Obb, type Push } from "./world/obb";
 
 export interface BlockQuery {
@@ -127,7 +128,7 @@ export function moveCircle(
   dy: number,
   boxes: readonly BoxObstacle[] = NO_BOXES,
 ): MoveResult {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.45)));
+  const steps = Math.max(1, Math.ceil(smath.hypot(dx, dy) / (r * 0.45)));
   let hit = false;
   for (let i = 0; i < steps; i++) {
     x += dx / steps;

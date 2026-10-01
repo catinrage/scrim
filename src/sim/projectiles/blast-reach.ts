@@ -13,6 +13,7 @@
  * (sim/projectiles/blast-push.ts), the holes it blows in smoke
  * (sim/smoke-carve.ts), and the client's fire, smoke, debris and scorch.
  */
+import * as smath from "../../core/smath";
 import type { HeightQuery, LinePost } from "../hitscan";
 import { TILES_ONLY, traceLine } from "../hitscan";
 import { clearLine } from "../los";
@@ -25,8 +26,8 @@ const WRAP_X: number[] = [];
 const WRAP_Y: number[] = [];
 for (let k = 0; k < BLAST_WRAP.points; k++) {
   const a = (k / BLAST_WRAP.points) * Math.PI * 2;
-  WRAP_X.push(Math.cos(a) * BLAST_WRAP.radius);
-  WRAP_Y.push(Math.sin(a) * BLAST_WRAP.radius);
+  WRAP_X.push(smath.cos(a) * BLAST_WRAP.radius);
+  WRAP_Y.push(smath.sin(a) * BLAST_WRAP.radius);
 }
 
 /** An open line for a blast: clear through the tiles and posts, and not through a roof. */

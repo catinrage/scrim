@@ -3,6 +3,7 @@
  * sim/items/inventory.ts (`held`, `heldDef`).
  * Movement is CS-like: quick acceleration, a short stop, counter-strafing works.
  */
+import * as smath from "../core/smath";
 import { clearLedger } from "./assists";
 import type { BoxObstacle, CircleObstacle } from "./collision";
 import { moveCircle, NO_BOXES } from "./collision";
@@ -59,7 +60,7 @@ export interface StepInfo {
  * opposite key stops you faster than letting go (CS-style).
  */
 function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number): void {
-  const len = Math.hypot(moveX, moveY);
+  const len = smath.hypot(moveX, moveY);
   const ux = moveX / len;
   const uy = moveY / len;
   const want = top * Math.min(1, len);
@@ -67,7 +68,7 @@ function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number
   let along = s.vx * ux + s.vy * uy;
   let px = s.vx - ux * along;
   let py = s.vy - uy * along;
-  const side = Math.hypot(px, py);
+  const side = smath.hypot(px, py);
   const keep = side > brake ? (side - brake) / side : 0;
   px *= keep;
   py *= keep;
@@ -77,7 +78,7 @@ function steer(s: Soldier, moveX: number, moveY: number, top: number, dt: number
   const vy = uy * along + py;
   const dx = ux * want - vx;
   const dy = uy * want - vy;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   if (d <= MOVE.accel * dt) {
     // Reached: exactly the wished velocity (no rounding drift at top speed).
     s.vx = ux * want;
@@ -108,13 +109,13 @@ export function moveSoldier(
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
     steer(s, cmd.moveX, cmd.moveY, top, dt);
   } else {
-    const sp = Math.hypot(s.vx, s.vy);
+    const sp = smath.hypot(s.vx, s.vy);
     const next = Math.max(0, sp - MOVE.friction * dt);
     const k = sp > 1e-9 ? next / sp : 0;
     s.vx *= k;
     s.vy *= k;
   }
-  const speed = Math.hypot(s.vx, s.vy);
+  const speed = smath.hypot(s.vx, s.vy);
   if (speed < 1e-6) {
     s.vx = 0;
     s.vy = 0;
@@ -131,12 +132,12 @@ export function moveSoldier(
   s.y = r.y;
   const mx = s.x - x0;
   const my = s.y - y0;
-  const moved = Math.hypot(mx, my);
+  const moved = smath.hypot(mx, my);
   if (r.hit) {
     // Keep only the velocity that actually carried us (sliding along the wall).
     const vx = mx / dt;
     const vy = my / dt;
-    const vs = Math.hypot(vx, vy);
+    const vs = smath.hypot(vx, vy);
     const k = vs > speed ? speed / vs : 1;
     s.vx = vx * k;
     s.vy = vy * k;

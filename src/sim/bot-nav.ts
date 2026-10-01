@@ -11,6 +11,7 @@
  * (`navigate` fails: patrol picks another point, search ends).
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
@@ -120,7 +121,7 @@ export function botGrid(map: GameMap): WalkGrid {
       const reach = o.r + SOLDIER_RADIUS;
       for (let ty = Math.floor(o.y - reach); ty <= Math.floor(o.y + reach); ty++) {
         for (let tx = Math.floor(o.x - reach); tx <= Math.floor(o.x + reach); tx++) {
-          if (map.inBounds(tx, ty) && Math.hypot(tx + 0.5 - o.x, ty + 0.5 - o.y) < reach) taken[ty * map.w + tx] = 1;
+          if (map.inBounds(tx, ty) && smath.hypot(tx + 0.5 - o.x, ty + 0.5 - o.y) < reach) taken[ty * map.w + tx] = 1;
         }
       }
     }
@@ -147,8 +148,8 @@ export function replan(b: BotBrain): void {
 
 /** Steer toward (gx, gy) along an A* path, planning it when the goal is new or moved. */
 export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, gy: number): Steer {
-  if (b.goalX < 0 || Math.hypot(gx - b.goalX, gy - b.goalY) > NAV.repath) setGoal(b, gx, gy);
-  if (Math.hypot(b.goalX - s.x, b.goalY - s.y) <= NAV.arrive) return ARRIVED;
+  if (b.goalX < 0 || smath.hypot(gx - b.goalX, gy - b.goalY) > NAV.repath) setGoal(b, gx, gy);
+  if (smath.hypot(b.goalX - s.x, b.goalY - s.y) <= NAV.arrive) return ARRIVED;
   if (b.stuckCount >= NAV.giveUp) {
     b.stuckCount = 0;
     return FAILED;
@@ -167,7 +168,7 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
   return { mx: (p.x - s.x) / d, my: (p.y - s.y) / d, arrived: false, failed: false };
 }
 
-const dist = (s: Soldier, p: Vec2): number => Math.hypot(p.x - s.x, p.y - s.y);
+const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
@@ -187,7 +188,7 @@ function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
 
 /** A body could walk straight from a to b: no solid within CLEARANCE of the line, no blocking prop or dummy. */
 export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
-  const len = Math.hypot(bx - ax, by - ay);
+  const len = smath.hypot(bx - ax, by - ay);
   if (len < 1e-6) return true;
   const ux = (bx - ax) / len;
   const uy = (by - ay) / len;
@@ -196,7 +197,7 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
   }
   for (const o of navObstacles(map)) {
     const along = Math.max(0, Math.min(len, (o.x - ax) * ux + (o.y - ay) * uy));
-    if (Math.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
+    if (smath.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
   }
   return true;
 }
@@ -209,9 +210,9 @@ export function roomFor(map: GameMap, x: number, y: number): boolean {
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.min(tx + 1, Math.max(tx, x));
       const cy = Math.min(ty + 1, Math.max(ty, y));
-      if (Math.hypot(x - cx, y - cy) < r) return false;
+      if (smath.hypot(x - cx, y - cy) < r) return false;
     }
   }
-  for (const o of navObstacles(map)) if (Math.hypot(x - o.x, y - o.y) < o.r + r) return false;
+  for (const o of navObstacles(map)) if (smath.hypot(x - o.x, y - o.y) < o.r + r) return false;
   return true;
 }

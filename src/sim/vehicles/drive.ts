@@ -13,6 +13,7 @@
  *  4. The heading turns under the velocity; the tyres then take out as much of the sideways part as they grip (less
  *     under the handbrake): what is left slides — a drift, a skid (`slip`: the screech and the tyre marks).
  */
+import * as smath from "../../core/smath";
 import type { VehicleEntity, WheeledDrive } from "./types";
 
 /** A drive: one tick of a hull's motion under its driver's input. */
@@ -31,16 +32,22 @@ export const steerLock = (def: WheeledDrive, speed: number): number => def.steer
 /** Move `v` toward `to` by at most `step` (step ≥ 0). */
 const toward = (v: number, to: number, step: number): number => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
 
+/** The pull left at speed `v` of a top speed `top`: all of it at rest, none at the top. */
+function pull(v: number, top: number): number {
+  const share = v / top;
+  return Math.max(0, 1 - share * share);
+}
+
 /** The speed along the heading after a tick of throttle `t` (-1..1) and brakes. */
 function along(fwd: number, t: number, handbrake: boolean, def: WheeledDrive, dt: number): number {
   let v = fwd;
   if (t > 0) {
     // Rolling back: the throttle brakes first.
     if (v < -0.3) v = toward(v, 0, def.brake * t * dt);
-    else v = Math.min(def.top, v + def.accel * t * Math.max(0, 1 - (v / def.top) ** 2) * dt);
+    else v = Math.min(def.top, v + def.accel * t * pull(v, def.top) * dt);
   } else if (t < 0) {
     if (v > 0.3) v = toward(v, 0, def.brake * -t * dt);
-    else v = Math.max(-def.reverse, v - def.accel * 0.7 * -t * Math.max(0, 1 - (v / def.reverse) ** 2) * dt);
+    else v = Math.max(-def.reverse, v - def.accel * 0.7 * -t * pull(v, def.reverse) * dt);
   } else {
     v = toward(v, 0, def.coast * dt);
   }
@@ -50,23 +57,23 @@ function along(fwd: number, t: number, handbrake: boolean, def: WheeledDrive, dt
 
 /** One tick of a wheeled hull (a bicycle model with grip and a little drift). */
 export const wheeled: Drive = (e, def, dt) => {
-  const c = Math.cos(e.angle);
-  const s = Math.sin(e.angle);
+  const c = smath.cos(e.angle);
+  const s = smath.sin(e.angle);
   let fwd = e.vx * c + e.vy * s;
   // 1. The front wheels toward the stick, inside the lock at this speed.
   e.steer = toward(e.steer, e.steerIn * steerLock(def, fwd), def.steerRate * dt);
   // 2. Along the heading.
   fwd = along(fwd, e.throttle, e.handbrake, def, dt);
   // 3. The bicycle's turn, held to what the tyres grip, a slide past it.
-  const want = (fwd * Math.tan(e.steer)) / def.wheelbase;
+  const want = (fwd * smath.tan(e.steer)) / def.wheelbase;
   const held = (def.grip * (1 + def.drift)) / Math.max(1, Math.abs(fwd));
   const turn = Math.max(-held, Math.min(held, want));
   e.spin += (turn - e.spin) * Math.min(1, YAW_FOLLOW * dt);
   // 4. The heading turns under the velocity; the tyres take out what they grip of the sideways part.
   const lat = -e.vx * s + e.vy * c;
   e.angle += e.spin * dt;
-  const c2 = Math.cos(e.angle);
-  const s2 = Math.sin(e.angle);
+  const c2 = smath.cos(e.angle);
+  const s2 = smath.sin(e.angle);
   // What was along the old heading, seen in the new frame, and the old sideways part.
   const vx = c * fwd - s * lat;
   const vy = s * fwd + c * lat;
@@ -80,7 +87,7 @@ export const wheeled: Drive = (e, def, dt) => {
   e.slip = Math.abs(l2);
   e.vx = c2 * f2 - s2 * l2;
   e.vy = s2 * f2 + c2 * l2;
-  if (Math.hypot(e.vx, e.vy) < REST_SPEED && e.throttle === 0) {
+  if (smath.hypot(e.vx, e.vy) < REST_SPEED && e.throttle === 0) {
     e.vx = 0;
     e.vy = 0;
     e.spin = 0;
@@ -91,4 +98,4 @@ export const wheeled: Drive = (e, def, dt) => {
 export const DRIVES: Readonly<Record<string, Drive>> = { wheeled };
 
 /** The speed along a hull's heading (m/s, − backing up). */
-export const forwardSpeed = (e: Readonly<Pick<VehicleEntity, "vx" | "vy" | "angle">>): number => e.vx * Math.cos(e.angle) + e.vy * Math.sin(e.angle);
+export const forwardSpeed = (e: Readonly<Pick<VehicleEntity, "vx" | "vy" | "angle">>): number => e.vx * smath.cos(e.angle) + e.vy * smath.sin(e.angle);
