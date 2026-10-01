@@ -146,16 +146,14 @@ describe("the shot harness reads them off the page", () => {
   });
 });
 
-describe("the desktop app's boot check reads the page's report", () => {
-  test("off the page's own debug global (window.__scrim), and its error screen", async () => {
-    // (desktop/boot-report.ts runs in Electron's main process: read as text here. It asked for window.__echo, the
-    // global's name before the project was renamed, and so never saw a report.)
+describe("the desktop app's boot check reads the page's error screen too", () => {
+  test("a page that stopped is reported at once, with the screen's text (tests/desktop-boot-report.test.ts has the report's global)", async () => {
+    // (desktop/boot-report.ts runs in Electron's main process: read as text here.)
     const src = await Bun.file(new URL("../desktop/boot-report.ts", import.meta.url)).text();
-    const main = await Bun.file(new URL("../src/main.ts", import.meta.url)).text();
-    expect(main).toContain("window.__scrim = createDebugApi(game, report);");
-    expect(src).toContain("window.__scrim && window.__scrim.boot");
-    expect(src).not.toContain("window.__echo");
-    expect(src).toContain("document.getElementById('fatal')");
+    const script = /const READ_REPORT = "(.*)";/.exec(src)?.[1] ?? "";
+    expect(script).toContain("document.getElementById('fatal')");
+    expect(script).toContain("report: r || null, fatal");
+    expect(src).toContain('stage: "fatal"');
     expect(await Bun.file(new URL("../src/index.html", import.meta.url)).text()).toContain('<section id="fatal"');
   });
 });
