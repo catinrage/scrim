@@ -1,7 +1,8 @@
 /**
  * Bots and drones (docs/tracks/drone.md): a bot with no enemy soldier in sight that sees a hostile drone in the air —
- * on its screen (`botView`), within the weather's visibility and its reach — or hears its buzz close by, and has the
- * line up to it clear (sim/drone/sky.ts: no roof over it, no crown or wall in the way), shoots at it: it reacts (its
+ * the perception service's rule for a point in the sky (sim/perception/sight.ts `canSeePoint`: on its screen, within
+ * the weather's visibility, the line up to it clear — no roof over the bot, no crown or wall in the way) and within
+ * its reach — or hears its buzz close by with that line clear, shoots at it: it reacts (its
  * difficulty's reaction), stands still, aims up at it (`Command.aimZ` at the drone's height; its aim error, shrinking
  * while it keeps it in sight, as against a soldier) and fires its gun in bursts. An enemy soldier in sight comes
  * first; a drone gone, shot down or out of sight lets it go back to what it was doing.
@@ -12,7 +13,6 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { hintsOf, weaponChoice, type Armoury } from "./bot-arms";
-import { inBotView } from "./bot-senses";
 import type { BotDifficultyDef } from "./bot-difficulty";
 import { BUTTON } from "./command";
 import { DRONES } from "./content";
@@ -23,13 +23,13 @@ import type { DroneEntity } from "./drone/types";
 import { heldDef } from "./items/inventory";
 import { isReloading } from "./items/reload";
 import { heldItem } from "./loadout";
+import { canSeePoint } from "./perception/sight";
 import { nextRandom, randomRange } from "./random";
 import { chestAt, eyeHeight } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { smokeFor } from "./thermal-sight";
 import { TICK_DT } from "./types";
-import { withinVisibility } from "./weather";
 
 /** A bot looks for drones this far out (m, along the floor), and hears one this near (m, its height too). */
 export const DRONE_SENSE = { sight: 34, hearing: 20 } as const;
@@ -67,11 +67,11 @@ export function droneThreat(ctx: SimContext, s: Soldier): DroneEntity | null {
     const dy = e.y - s.y;
     const flat = smath.hypot(dx, dy);
     if (flat > DRONE_SENSE.sight || flat >= bestD) continue;
-    const heard = smath.hypot(flat, e.z - eye) <= DRONE_SENSE.hearing * rules.stepHearing;
-    const seen = inBotView(s, rules, e.x, e.y) && withinVisibility(rules, flat, e.z - eye);
-    if (!heard && !seen) continue;
     // Seeing up to it is the drone's own seeing down (the same line): no roof over the bot, no crown in the way.
-    if (!skyClear(ctx.map, smokeFor(ctx, s), e.x, e.y, e.z, s.x, s.y, eye)) continue;
+    if (!canSeePoint(ctx, s, e.x, e.y, e.z)) {
+      const heard = smath.hypot(flat, e.z - eye) <= DRONE_SENSE.hearing * rules.stepHearing;
+      if (!heard || !skyClear(ctx.map, smokeFor(ctx, s), e.x, e.y, e.z, s.x, s.y, eye)) continue;
+    }
     best = e;
     bestD = flat;
   }

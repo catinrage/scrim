@@ -5,20 +5,19 @@
  * `hostile`) it sees now; a team hostile to itself (a free-for-all) shares
  * nothing, its members see for themselves (the radar's local eye):
  *
- * - **by eye**: any living member who has the enemy on its screen (the
- *   rules' view round it, leaned along its aim: `inBotView`, what a player
- *   standing there has in view; a whiteout shrinks it, to nothing at the
- *   bots' blind limit: `sightScale`), within the weather's visibility
- *   (`withinVisibility`) and eye to eye (`soldiersSee`, each at its stance's
- *   eye height: walls, tall blocks and dense smoke hide it; low cover does
- *   not; smoke hides nothing from a member whose eyes see heat — thermal
- *   goggles on, sim/thermal-sight.ts);
+ * - **by eye**: any living member who SEES the enemy — the perception
+ *   service's rule (sim/perception/sight.ts: the enemy on its screen, what a
+ *   player standing there has in view, shrunk by a whiteout; within the
+ *   weather's visibility; made out in the dark; eye to eye, each at its
+ *   stance's eye height: walls, tall blocks and dense smoke hide it, low cover
+ *   does not, and smoke hides nothing from eyes that see heat; or through a
+ *   linked pair of portals);
  * - **by a device**: an enemy wearing a `spotted` status that a member dosed
  *   (a drone, a flare: later), for as long as it lasts.
  *
  * On a dark night (the sandbox's moonlight: `rules.gloom`) an enemy past the
- * dark-sight range is seen by eye only while it is lit (sim/dark-sight.ts
- * `seenInDark`; `stepLight` judges who is lit first, once a tick).
+ * dark-sight range is seen by eye only while it is lit (sim/dark-sight.ts:
+ * `stepLight` judges who is lit first, once a tick).
  *
  * The team remembers where and when it last saw each enemy it has seen in
  * that enemy's present life (`state.sightings`, sorted by team, then id); a
@@ -29,21 +28,19 @@
  *
  * Nothing else changes: no randomness is drawn, no other state is written.
  * Cost: at most one line of sight per pair of enemies a tick, and only when
- * one of them has the other on screen and its team does not see it already.
+ * one of them has the other on screen and its team does not see it already
+ * (the whole look is one of the service's: sim/perception/look.ts).
  */
-import { sightScale } from "./bot-blind";
-import { botView, inBotView, type BotView } from "./bot-senses";
-import { bodyThrough, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
 import type { SimContext } from "./context";
-import { seenInDark, stepLight } from "./dark-sight";
-import { blindness } from "./damage/status";
-import { clearLine, smokeClear, soldiersSee } from "./los";
-import { eyeHeight } from "./stance";
-import { seesHeat, smokeFor } from "./thermal-sight";
+import { stepLight } from "./dark-sight";
+import { closeLook, eyeOf, openLook, type Eye } from "./perception/look";
+import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
 import type { Sighting, SimState, Soldier } from "./state";
 import { hostile, REL, sharesSight, teamRelation } from "./teams/teams";
-import { withinVisibility } from "./weather";
+
+// `a` has `b` in view (its screen, the weather, the dark; the line is the caller's): the perception service's.
+export { inView } from "./perception/sight";
 
 /** The status a drone or a flare doses on what it spots (content/statuses.ts): its dosing member's team sees the bearer. */
 export const SPOTTED = "spotted";
@@ -72,27 +69,31 @@ export function sightingOf(state: Readonly<SimState>, team: number, id: number):
 /** `team` sees soldier `id` this tick. */
 export const teamSees = (state: Readonly<SimState>, team: number, id: number): boolean => sightingOf(state, team, id)?.seen ?? false;
 
-/**
- * Soldier `a` has `b` in view: on its screen (shrunk by a whiteout), within
- * the weather's visibility, made out in the dark (sim/dark-sight.ts). The
- * line of sight is the caller's (one per pair).
- */
-export function inView(state: Readonly<SimState>, a: Readonly<Soldier>, b: Readonly<Soldier>): boolean {
-  const scale = sightScale(blindness(a));
-  if (scale <= 0) return false;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return inBotView(a, state.rules, b.x, b.y, scale) && withinVisibility(state.rules, dx, dy) && seenInDark(state.rules, a, b, dx, dy);
-}
-
 /** The tick's team sight: who sees whom, the `spotted` statuses, then the records' changes announced. */
 export function stepTeamSight(ctx: SimContext): void {
+  // One look (sim/perception/look.ts): nothing moves while the teams look, so each soldier's eyes are made once and
+  // each pair's line is traced once — the flashlights' beams ask the same lines (sim/dark-sight.ts).
+  openLook(ctx);
+  try {
+    look(ctx);
+  } finally {
+    closeLook(ctx);
+  }
+}
+
+/** Each living soldier's eyes this look, in roster order (reused; null: not asked yet). */
+const eyes: (Eye | null)[] = [];
+
+function look(ctx: SimContext): void {
   const st = ctx.state;
   const now = st.time;
   // Who shows in the dark this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
   stepLight(ctx);
   forgetStale(st);
   const list = st.soldiers;
+  const rules = st.rules;
+  eyes.length = 0;
+  for (let i = 0; i < list.length; i++) eyes.push(null);
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
     if (!a.alive) continue;
@@ -100,24 +101,12 @@ export function stepTeamSight(ctx: SimContext): void {
       const b = list[j]!;
       if (!b.alive) continue;
       // Each side looks for its enemies, if its team shares what it sees (a free-for-all's members see for themselves).
-      const aLooks = hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now) && inView(st, a, b);
-      const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && inView(st, b, a);
-      if (!aLooks && !bLooks) continue;
-      const smokes = ctx.world.sightBlockers();
-      // Eyes that see heat (thermal goggles: sim/thermal-sight.ts) look through the smoke, walls still stop them.
-      const aHeat = aLooks && smokes.length > 0 && seesHeat(a);
-      const bHeat = bLooks && smokes.length > 0 && seesHeat(b);
-      if (aHeat || bHeat) {
-        if (!clearLine(ctx.map, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b))) continue;
-        const clear = smokeClear(smokes, a.x, a.y, b.x, b.y);
-        if (aLooks && (aHeat || clear)) mark(st, a.team, b, a.id, now);
-        if (bLooks && (bHeat || clear)) mark(st, b.team, a, b.id, now);
-        continue;
-      }
-      // Eye to eye is mutual: one line serves both ways.
-      if (!soldiersSee(ctx.map, smokes, a.x, a.y, b.x, b.y, eyeHeight(a), eyeHeight(b))) continue;
-      if (aLooks) mark(st, a.team, b, a.id, now);
-      if (bLooks) mark(st, b.team, a, b.id, now);
+      const aLooks = hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now) && makesOut(rules, (eyes[i] ??= eyeOf(ctx, a)), a, b);
+      const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && makesOut(rules, (eyes[j] ??= eyeOf(ctx, b)), b, a);
+      // Eye to eye is mutual: one line serves both ways (the look keeps it) — but dense smoke hides nothing from the
+      // side whose eyes see heat (thermal goggles: sim/thermal-sight.ts), walls still stop them.
+      if (aLooks && eyeToEye(ctx, eyes[i]!, a, b)) mark(st, a.team, b, a.id, now);
+      if (bLooks && eyeToEye(ctx, eyes[j]!, b, a)) mark(st, b.team, a, b.id, now);
     }
   }
   seenThroughPortals(ctx, now);
@@ -125,29 +114,21 @@ export function stepTeamSight(ctx: SimContext): void {
   announce(ctx, now);
 }
 
-const screen: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 };
-
 /**
  * Through a linked pair of portals (the portal gun, sim/portals/sight.ts): a living member with the entry's window
  * on its screen, within the weather's visibility, sees an enemy inside the exit's window eye to eye through it.
  * Nothing to do without a linked pair.
  */
 function seenThroughPortals(ctx: SimContext, now: number): void {
-  const pairs = links(ctx.world);
-  if (pairs.length === 0) return;
+  if (links(ctx.world).length === 0) return;
   const st = ctx.state;
   for (const a of st.soldiers) {
     if (!a.alive || !sharesSight(st, a.team)) continue;
-    const scale = sightScale(blindness(a));
-    if (scale <= 0) continue;
-    botView(a, st.rules, screen);
+    const eye = eyeOf(ctx, a);
+    if (eye.scale <= 0) continue;
     for (const b of st.soldiers) {
       if (!b.alive || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
-      const l = bodyThrough(ctx.map, smokeFor(ctx, a), pairs, a.x, a.y, eyeHeight(a), b.x, b.y, eyeHeight(b), screen, scale);
-      if (!l) continue;
-      const dx = spotX(l.from) - a.x;
-      const dy = spotY(l.from) - a.y;
-      if (withinVisibility(st.rules, dx, dy) && seenInDark(st.rules, a, b, dx, dy)) mark(st, a.team, b, a.id, now);
+      if (seesThrough(ctx, eye, a, b)) mark(st, a.team, b, a.id, now);
     }
   }
 }
