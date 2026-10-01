@@ -12,12 +12,13 @@ client; the browser build is best effort.
 ## Commands
 
 ```bash
-bun install
+bun install            # Bun 1.4.2 exactly (.bun-version); TypeScript and @types/bun are pinned in package.json
 bun run dev            # the game; port 4433 on the owner's machine (PORT in .env), 3000 without it
 bun run test           # the whole suite, 8 workers (about 5 s)
 bun test <file>        # one file
-bunx tsc --noEmit      # types (TypeScript 7)
+bunx tsc --noEmit      # types (TypeScript 7); bun run typecheck also checks desktop/
 bun run build          # production bundle in dist/
+bun run check          # typecheck + test + build: what "green" means
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
 ```
