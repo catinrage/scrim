@@ -194,6 +194,14 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   `reset()` reproduces a fresh sim exactly), `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks
   and `Math.random` out of `src/sim/`, and the golden master (`tests/golden/`) holds today's behaviour tick by tick.
   Ids are behaviour too: shot jitter, the bots' sway and a blast push's direction use them.
+- **Determinism across engines (D18):** the sim gives the same bits in JavaScriptCore (Bun: tests, golden master,
+  dedicated server) and V8 (Chrome, the desktop app, Node), so single player, replays and prediction agree with a
+  server. Its maths is `smath` (`src/core/smath.ts`: sin, cos, tan, atan, atan2, asin, acos, exp, log, pow, cbrt ported
+  from fdlibm, `hypot`/`hypot3` as `sqrt(x*x + y*y)`), never the transcendental `Math.*`, `Math.pow` or `**` (a square is
+  `x * x`): those differ between engines in their last bits. Exact, and used as they are: + − × ÷ %, `Math.sqrt`, abs,
+  floor, ceil, round, trunc, sign, min, max, fround, imul. `tests/smath-lint.test.ts` enforces it over every module the
+  sim's results depend on (src/sim, src/maps and what they import, read from the import graph), and
+  `tests/golden/v8.test.ts` runs the golden master under Node: every log byte for byte, the same state hashes.
 - **Smoke** size and density come from `smokeExtent()` (`sim/smoke.ts`) — the sim's LOS, the renderer (`uSmoke`) and
   the smoke particles must all use it. A cloud drifts downwind in the state (fix round; since the weather round
   `smokeDrift(rules, time)` in `sim/smoke-clouds.ts`: `SMOKE_WIND_SHARE` 5 % of the one wind, gusts included, ≤
