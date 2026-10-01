@@ -49,8 +49,12 @@ import { FREEZE_SCENARIOS } from "./freeze";
 import { FIRE_LOOK_SCENARIOS } from "./fire-look";
 import { HEIST_WORLD_SCENARIOS } from "./heist-world";
 import { SHELL_SCENARIOS } from "./shell";
+import { HEIST_LOOKS_SCENARIOS } from "./heist-looks";
 
 const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, EFFECTS_SCENARIOS, AUDIO_SCENARIOS, UI_SCENARIOS, PERF_SCENARIOS, SIGNATURE_SCENARIOS, M6_SCENARIOS, FEEDBACK_SCENARIOS, HEIGHTS_SCENARIOS, SMOKE_SCENARIOS, WEATHER_SCENARIOS, VALLEY_SCENARIOS, CROUCH_SCENARIOS, DAMAGE_SCENARIOS, RADAR_SCENARIOS, LOOKS_SCENARIOS, TEAMS_SCENARIOS, PROJECTILE_SCENARIOS, PISTOLS_SCENARIOS, BOTS_SCENARIOS, MODES_SCENARIOS, OVERHEAD_SCENARIOS, AREAS_SCENARIOS, LAUNCHERS_SCENARIOS, EMPLACEMENT_SCENARIOS, EQUIPMENT_SCENARIOS, DEPLOYABLES_SCENARIOS, PORTAL_SCENARIOS, MELEE_SCENARIOS, SANDBOX_TOOLS_SCENARIOS, LASER_SCENARIOS, DRONE_SCENARIOS, VEHICLE_SCENARIOS, FIRE_GAS_SCENARIOS, BOOT_SCENARIOS, FXC_SCENARIOS, THERMAL_SCENARIOS, BURN_GAS_SCENARIOS, FREEZE_SCENARIOS, FIRE_LOOK_SCENARIOS, SHELL_SCENARIOS, HEIST_WORLD_SCENARIOS];
+
+// appended (Heist: the thief and the guard, tools/scenarios/heist-looks.ts)
+ALL.push(HEIST_LOOKS_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};
@@ -74,5 +78,15 @@ export const SCENARIOS: Scenarios = merge();
 export function pageMapFor(name: string): string {
   // Heist's world pieces stand on the test annex (src/maps/test-annex.ts).
   if (name in HEIST_WORLD_SCENARIOS) return "test-annex";
+  // Heist's characters stand on its test map (src/maps/heist-test.ts).
+  if (name in HEIST_LOOKS_SCENARIOS) return "test-heist";
   return name in VALLEY_SCENARIOS || name in EMPLACEMENT_SCENARIOS || name in DRONE_SCENARIOS || name in VEHICLE_SCENARIOS || name in BOOT_SCENARIOS || name in FIRE_LOOK_SCENARIOS ? "dust-valley" : "dust-yard";
+}
+
+/**
+ * The other URL options a scenario's page opens with (tools/shot.ts adds them after SHOT_QUERY's, which win): the
+ * mode of a scenario staged in one — so its page is built once, not opened and reopened.
+ */
+export function pageOptionsFor(name: string): string {
+  return name in HEIST_LOOKS_SCENARIOS ? "mode=heist" : "";
 }
