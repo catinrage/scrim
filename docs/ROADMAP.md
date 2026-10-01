@@ -593,6 +593,26 @@ run in parallel.
     burns 40 s where it comes to rest (the areas' `flare`: its flickering red shadowed light, sparks and red smoke on
     the wind; by night its thrower's enemies in its light are spotted for the team); its stick lies there, its end
     lit; bots throw one at night where they lost an enemy
+- [x] Freeze grenade (the user: "add freeze grenade") — a cryo canister on the grenade belt (`content/cryo.ts`), thrown
+  as the HE with a 1.5 s fuse. Its new `burst` payload (`sim/projectiles/burst.ts`, a `burst` event) doses the new
+  `frozen` 2 s on whoever stands within 2 m that its line reaches (the blast's rule: never past a wall) — `holds`, and
+  the new `rigid`: stopped dead in its stance, no moving, turning, firing, throwing or using; 5 of the new `cold`
+  damage — then `thawed` 3 s, when no freeze takes (no chain-freezing). It leaves the new `frost` area: a freezing
+  vapour rolling out to 4.5 m for 6 s (thinning over its last 2) that doses `chilled` (40 % run speed, half the turn
+  rate — a bot's, and anyone's aim through the new `swing` mod —, a 30 % slower trigger through the new `fireRate`, 3 s
+  past leaving it). Frost puts out Molotov pools and fire patches (`smotheredBy` is now a list) and burning soldiers
+  (the new StatusDef `cleanses`); fire melts it and a blast takes half its strength (AreaDef `thaw`). Bots walk round
+  frost (a hazard is now a status that hurts, holds or slows) and lob it (`sim/bot-lobs.ts`, `BotHints.lob`) at the
+  middle of a group, at a foe holding its spot or manning a gun, 6–18 m off. Looks: the white canister with glowing
+  frost-blue bands and rimed vents; the burst's white-blue flash and light, ice shards and crystals, a ring of vapour
+  rolling out low (`client/systems/cryo-fx.ts`); the vapour as a low lit volume rolling out and curling (the gas pass,
+  given its height, roll and swirl); feathery frost spreading over the ground and up the foot of the walls, glinting,
+  melting back to wet ground (`render/frost.ts`, its own small program); a frozen soldier in a faceted shell of ice
+  with spikes and a crust round its feet, breathing white, its pose held, cracking and falling away in shards as it
+  thaws; a chilled one's frost sheen and breath (`status-ice.ts`, the small `ice` entity program); thermal reads frost
+  and iced bodies cold. Sounds: the burst's crystalline crack and hiss, ice creaking, the thaw's shatter
+  (`audio/synth-frost.ts`); its icon and the HUD's Frozen, Thawed and Chilled chips ([sim-freeze](../tests/sim-freeze.test.ts),
+  [sim-bot-freeze](../tests/sim-bot-freeze.test.ts), [cryo-looks](../tests/cryo-looks.test.ts), scenario `freeze`)
 - [x] Mines: anti-personnel and anti-tank · laser tripwire mines on walls · satchel charge (remote) — the `mine`
   entity kind (`src/sim/deployables/`) with its definitions as data (`MINES`, `content/deployables.ts`: body, arming,
   trigger — a body near it, a heavy weight, a body crossing its beam —, a bounding leap, the payload, who sees it, a

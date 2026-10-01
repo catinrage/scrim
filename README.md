@@ -170,6 +170,11 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
   out); the **gas grenade** vents a toxic cloud that drifts on the wind (a gas mask keeps it off); the **flamethrower**
   (key 5) pours a short stream of burning fuel that sets whoever it reaches on fire and leaves burning patches — slow to
   carry, deadly in corridors. Bots walk round fire and gas, and use the flamethrower close in.
+- **The freeze grenade** (F1 › Give): a cryo canister thrown like the HE that bursts 1.5 s later — whoever stands
+  within 2 m of it, in its line, is frozen solid in a shell of ice for 2 s (no moving, turning, firing or throwing; 5
+  damage), then can't be frozen again for 3 s. Its freezing vapour rolls out to 4.5 m for 6 s over spreading frost and
+  chills whoever it reaches (40 % speed, half the turn rate, 30 % slower fire, until 3 s after leaving it); it puts out
+  fires and burning soldiers, and heat melts it faster. Bots walk round frost and throw it at groups and campers.
 - Fog of war hides what you can't see; sounds you can't see show as faint rings.
 - Each team has four faction skins, as in Counter-Strike: the raiders are Desert Raiders, Street Crew, Guerrilla and
   Mercenary; the task force is Task Force, Urban SWAT, Arctic and Recon — each its own uniform, headgear, vest or rig

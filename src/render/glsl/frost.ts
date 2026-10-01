@@ -160,6 +160,8 @@ void main() {
   float small = feather(pp / 0.3 + seed * 13.0, dir, 1.7);
   float pat = max(big, small * 0.8);
   float cover = 1.0 - smoothstep(front - 0.35, front + 0.25, r + rag);
+  // Where it floods (the floor's tiles; a face stands only beside them).
+  float fl = face ? 1.0 : frostFlood(p);
   // Fingers of frost reaching past the front.
   float fingers = pat * (1.0 - smoothstep(front, front + 0.9, r + rag * 0.5)) * smoothstep(0.0, 0.3, grown);
   float ice = max(cover * (0.3 + 0.7 * pat), fingers);
@@ -169,15 +171,14 @@ void main() {
     float climb = uFrostD.y * cover * (0.55 + 0.45 * (1.0 - r / R));
     ice = max(cover * (0.4 + 0.6 * pat), 0.0) * (1.0 - smoothstep(climb * 0.6, climb + 0.08 * pat, h + rag * 0.08));
   } else {
-    ice *= frostFlood(p);
-    // A glassy sheet at its heart.
-    ice = max(ice, (1.0 - smoothstep(0.4, 1.3, r + rag * 0.4)) * cover * 0.95);
+    // A glassy sheet at its heart; all of it only where it floods (never past a wall).
+    ice = max(ice, (1.0 - smoothstep(0.4, 1.3, r + rag * 0.4)) * cover * 0.95) * fl;
   }
   // Melting: the thin parts go first, back to the spines; then it lies wet where it was, drying from its rim.
   float left = clamp(uFrostC.w, 0.0, 1.0);
   float shows = smoothstep(1.0 - left, 1.0 - left + 0.22, ice * 0.9 + 0.08);
   float a = min(1.0, ice * shows * 1.05);
-  float wasIce = max(cover, fingers) * (face ? 0.6 : 1.0);
+  float wasIce = max(cover, fingers) * (face ? 0.6 : fl);
   float wet = uFrostD.w * wasIce * smoothstep(0.0, 0.25, uFrostD.w + rag * 0.3) * (1.0 - a);
   if (a + wet <= 0.003) discard;
   // Rime: white-blue, its feathers brightest, the thin rime between them cooler; lit whiter than what lights it (frost
