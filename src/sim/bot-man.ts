@@ -8,6 +8,7 @@
  * Nothing here draws a random number on a map without emplacements (the golden master's).
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import { BUTTON } from "./command";
 import { EMPLACEMENTS } from "./content";
 import type { SimContext } from "./context";
@@ -57,7 +58,7 @@ function choose(ctx: SimContext, s: Soldier): EmplacementEntity | null {
   for (const e of ctx.world.all(EMPLACEMENT)) {
     if (!mayMan(ctx, s, e)) continue;
     const pit = shells(EMPLACEMENTS.get(e.def));
-    const d = Math.hypot(e.x - s.x, e.y - s.y);
+    const d = smath.hypot(e.x - s.x, e.y - s.y);
     if (d > (pit ? MAN.nearPit : MAN.near) || d >= bestD) continue;
     if (pit && mortarTargets(ctx, s, e, 0).length === 0) continue;
     best = e;
@@ -92,7 +93,7 @@ export function manIntent(ctx: SimContext, s: Soldier, b: BotBrain): ManIntent |
   const def = EMPLACEMENTS.get(e.def);
   const seat = def.seats[freeSeat(e)]!;
   seatSpot(e, def.mounts, seat, spot);
-  const d = Math.hypot(e.x - s.x, e.y - s.y);
+  const d = smath.hypot(e.x - s.x, e.y - s.y);
   // In reach with a clear floor line: E (a press: up last tick).
   if (d <= def.reach - 0.25 && tilesClear(ctx.map, s.x, s.y, e.x, e.y)) {
     const press = (s.buttons & BUTTON.Use) !== 0 ? 0 : BUTTON.Use;
@@ -105,5 +106,5 @@ export function manIntent(ctx: SimContext, s: Soldier, b: BotBrain): ManIntent |
     return null;
   }
   if (nav.arrived) return { move: { x: (e.x - s.x) / Math.max(d, 1e-6), y: (e.y - s.y) / Math.max(d, 1e-6) }, aim: e.angle, aimDist: 8, buttons: 0 };
-  return { move: { x: nav.mx, y: nav.my }, aim: Math.atan2(nav.my, nav.mx), aimDist: 4, buttons: 0 };
+  return { move: { x: nav.mx, y: nav.my }, aim: smath.atan2(nav.my, nav.mx), aimDist: 4, buttons: 0 };
 }

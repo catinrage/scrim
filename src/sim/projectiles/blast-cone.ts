@@ -6,6 +6,7 @@
  * off to its sides) no farther than its radius. A blast with no cone, or
  * one that faces nowhere, reaches its radius all round.
  */
+import * as smath from "../../core/smath";
 import type { PayloadSource } from "./payloads";
 import type { BlastPayload } from "./types";
 
@@ -15,7 +16,7 @@ export const blastReachOf = (def: BlastPayload): number => Math.max(def.radius, 
 /** Which way a blast faces (a unit vector), or null: it has no cone, or went off facing nowhere. */
 export function blastFacing(def: BlastPayload, at: PayloadSource): { x: number; y: number } | null {
   if (!def.cone || at.nx === undefined || at.ny === undefined) return null;
-  const len = Math.hypot(at.nx, at.ny);
+  const len = smath.hypot(at.nx, at.ny);
   return len > 1e-9 ? { x: at.nx / len, y: at.ny / len } : null;
 }
 
@@ -25,8 +26,8 @@ export function blastRadiusToward(def: BlastPayload, at: PayloadSource, tx: numb
   if (!facing || !def.cone) return def.radius;
   const dx = tx - at.x;
   const dy = ty - at.y;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   if (d < 1e-9) return Math.max(def.radius, def.cone.reach);
   const cos = (dx * facing.x + dy * facing.y) / d;
-  return cos >= Math.cos(def.cone.half) ? Math.max(def.radius, def.cone.reach) : def.radius;
+  return cos >= smath.cos(def.cone.half) ? Math.max(def.radius, def.cone.reach) : def.radius;
 }

@@ -16,6 +16,7 @@
  * - **beam** (the tripwire): a body crossing its laser — its circle over the
  *   beam's line, its band of heights round the beam's.
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { carriedWeight } from "../items/weight";
 import { bodyTop } from "../stance";
@@ -83,13 +84,13 @@ function firstHostile(ctx: SimContext, m: MineEntity, found: readonly number[], 
 /** A body on the ground within the radius (to its edge). */
 const proximity: Trigger<ProximityTrigger> = (ctx, m, t) => {
   const found = ctx.world.near(m.x, m.y, t.radius + BODY_PAD, LAYER.Body, ids);
-  return firstHostile(ctx, m, found, (x, y, r, z0) => z0 <= m.z + ON_GROUND && Math.hypot(x - m.x, y - m.y) - r <= t.radius);
+  return firstHostile(ctx, m, found, (x, y, r, z0) => z0 <= m.z + ON_GROUND && smath.hypot(x - m.x, y - m.y) - r <= t.radius);
 };
 
 /** A heavy body over it: its footprint covers the mine, and it weighs at least the threshold. */
 const weight: Trigger<WeightTrigger> = (ctx, m, t) => {
   const found = ctx.world.near(m.x, m.y, BODY_PAD, LAYER.Body, ids);
-  return firstHostile(ctx, m, found, (x, y, r, z0, _z1, body) => z0 <= m.z + ON_GROUND && Math.hypot(x - m.x, y - m.y) <= r && massOf(body) >= t.mass);
+  return firstHostile(ctx, m, found, (x, y, r, z0, _z1, body) => z0 <= m.z + ON_GROUND && smath.hypot(x - m.x, y - m.y) <= r && massOf(body) >= t.mass);
 };
 
 /** A body across the beam: its circle over the line from the lens to the beam's end, its band round the beam's height. */
@@ -105,7 +106,7 @@ const span = { enter: 0, exit: 0 };
 
 /** Does the segment (ax, ay)–(bx, by) cross box `b` (a hull across a tripwire's beam)? */
 function acrossBox(b: Obb, ax: number, ay: number, bx: number, by: number): boolean {
-  const len = Math.hypot(bx - ax, by - ay);
+  const len = smath.hypot(bx - ax, by - ay);
   if (len < 1e-9) return false;
   return rayObb(b, ax, ay, (bx - ax) / len, (by - ay) / len, span) && span.enter <= len;
 }
@@ -116,7 +117,7 @@ export function crosses(ax: number, ay: number, bx: number, by: number, x: numbe
   const dy = by - ay;
   const len2 = dx * dx + dy * dy;
   const t = len2 > 1e-12 ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
-  return Math.hypot(ax + dx * t - x, ay + dy * t - y) <= r;
+  return smath.hypot(ax + dx * t - x, ay + dy * t - y) <= r;
 }
 
 /** Every trigger, by kind. */

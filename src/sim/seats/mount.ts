@@ -6,6 +6,7 @@
  * its events naming the mount (`mountId`).
  */
 import { angleDiff, wrapAngle } from "../../core/math";
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { statusMod } from "../damage/status";
 import { newItem, type ItemUids } from "../items/inventory";
@@ -40,8 +41,8 @@ export function newMount(uids: ItemUids, def: MountDef, yaw: number): MountState
 
 /** A point of a frame at (x, y) turned `angle`: its `p` in world axes (x forward, y right). */
 export function inFrame(x: number, y: number, angle: number, p: Readonly<Pick<Point3, "x" | "y">>, out: { x: number; y: number }): { x: number; y: number } {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = smath.cos(angle);
+  const s = smath.sin(angle);
   out.x = x + c * p.x - s * p.y;
   out.y = y + s * p.x + c * p.y;
   return out;

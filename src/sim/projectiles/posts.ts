@@ -4,7 +4,11 @@
  * floodlights — and bodies (soldiers, training dummies). Each is a "post",
  * an upright cylinder from the floor to its top. Below the top a grenade
  * bounces off its side; above it, it flies over, lands on the top and rolls
- * off the rim. Bodies are taller than any throw.
+ * off the rim. A body is as tall as its stance (its actor's heights,
+ * sim/stance.ts `bodyTop`: 1.8 m standing, 1.2 m crouched): a throw arcing
+ * over a head passes, and what comes down on a body strikes its top — but
+ * nothing comes to rest there (`Post.yields`): it bounces, then drops or
+ * rolls off to the ground.
  *
  * The geometry here is exact, like the tile grid's: projectiles/motion-bounce.ts asks
  * when the grenade's centre next crosses a post's rim (the post's radius
@@ -12,6 +16,7 @@
  * and nothing tunnels. A body that walks into a grenade (and the thrower, as
  * the grenade leaves the hand) is ignored until the grenade is out of it.
  */
+import * as smath from "../../core/smath";
 import { PROP_INFO, type MapData, type PropKind, type Surface } from "../map-types";
 
 export interface Post {
@@ -22,6 +27,13 @@ export interface Post {
   /** Height of its top (m); Infinity: taller than any throw. */
   readonly top: number;
   readonly surface: Surface;
+  // appended (defect A25: bodies have a top)
+  /**
+   * A body — a soldier, a dummy — not a thing: it gives way. One that walked into a grenade is let be until the
+   * grenade is out of it, and its top holds nothing: what comes down on it bounces, then drops or rolls off to the
+   * ground. Absent: a prop, a hull.
+   */
+  readonly yields?: boolean;
 }
 
 /**
@@ -55,8 +67,8 @@ export function propPosts(data: MapData): Post[] {
   return out;
 }
 
-/** A soldier or a dummy: a post taller than any throw. */
-export const bodyPost = (x: number, y: number, r: number, surface: Surface): Post => ({ x, y, r, top: Infinity, surface });
+/** A soldier or a dummy, its top `top` m up (its stance's: sim/stance.ts `bodyTop`): a post that gives way (`yields`). */
+export const bodyPost = (x: number, y: number, r: number, top: number, surface: Surface): Post => ({ x, y, r, top, surface, yields: true });
 
 /** Anything this close to a rim (in m², on the squared distance) is on it: moving in counts as inside, out as outside. */
 const RIM_EPS = 1e-9;
@@ -114,6 +126,6 @@ export const belowTop = (p: Post, z: number): boolean => z < p.top - Z_EPS;
 export function sideNormal(p: Post, x: number, y: number): [number, number] {
   const dx = x - p.x;
   const dy = y - p.y;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   return d > 1e-12 ? [dx / d, dy / d] : [1, 0];
 }

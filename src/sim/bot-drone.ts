@@ -10,6 +10,7 @@
  * it sends the bot back to patrol). Nothing changes where no drone flies.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import { hintsOf, weaponChoice, type Armoury } from "./bot-arms";
 import { inBotView } from "./bot-senses";
 import type { BotDifficultyDef } from "./bot-difficulty";
@@ -64,9 +65,9 @@ export function droneThreat(ctx: SimContext, s: Soldier): DroneEntity | null {
     if (!flying(e.mode) || e.z < AIRBORNE || !hostile(st, s, e)) continue;
     const dx = e.x - s.x;
     const dy = e.y - s.y;
-    const flat = Math.hypot(dx, dy);
+    const flat = smath.hypot(dx, dy);
     if (flat > DRONE_SENSE.sight || flat >= bestD) continue;
-    const heard = Math.hypot(flat, e.z - eye) <= DRONE_SENSE.hearing * rules.stepHearing;
+    const heard = smath.hypot(flat, e.z - eye) <= DRONE_SENSE.hearing * rules.stepHearing;
     const seen = inBotView(s, rules, e.x, e.y) && withinVisibility(rules, flat, e.z - eye);
     if (!heard && !seen) continue;
     // Seeing up to it is the drone's own seeing down (the same line): no roof over the bot, no crown in the way.
@@ -94,15 +95,15 @@ export function droneIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: DroneEn
   }
   const dx = e.x - s.x;
   const dy = e.y - s.y;
-  const flat = Math.max(1e-6, Math.hypot(dx, dy));
+  const flat = Math.max(1e-6, smath.hypot(dx, dy));
   const up = e.z - chestAt(s.crouch);
-  const dist = Math.hypot(flat, up);
+  const dist = smath.hypot(flat, up);
   // Tracking a drone that moves: where it was a moment ago (its difficulty's lag).
-  const exact = d.trackLag > 0 ? Math.atan2(dy - e.vy * d.trackLag, dx - e.vx * d.trackLag) : Math.atan2(dy, dx);
+  const exact = d.trackLag > 0 ? smath.atan2(dy - e.vy * d.trackLag, dx - e.vx * d.trackLag) : smath.atan2(dy, dx);
   b.lastKnownX = e.x;
   b.lastKnownY = e.y;
   b.lostTimer = 0;
-  b.aimError = Math.max(d.aimErrorMin * HARDER, b.aimError * Math.exp(-d.aimSettle * TICK_DT));
+  b.aimError = Math.max(d.aimErrorMin * HARDER, b.aimError * smath.exp(-d.aimSettle * TICK_DT));
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
   const item = weaponChoice(s, arms, dist, 1);
@@ -122,7 +123,7 @@ export function droneIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: DroneEn
     const [lo, hi] = hints.burst;
     b.burstLeft = lo + Math.floor(nextRandom(st) * (hi - lo + 1));
   }
-  const aim = exact + b.aimError * Math.sin(st.time * d.aimSway + s.id * 1.7);
+  const aim = exact + b.aimError * smath.sin(st.time * d.aimSway + s.id * 1.7);
   const radius = DRONES.get(e.def).radius;
   const buttons = gun && held && held.mag === 0 && !isReloading(s) ? edge(s, BUTTON.Reload) : 0;
   return {
@@ -131,7 +132,7 @@ export function droneIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: DroneEn
     aimDist: flat,
     fire: ready && b.burstLeft > 0,
     exact,
-    tolerance: b.aimError + Math.atan2(radius, dist) + 0.005,
+    tolerance: b.aimError + smath.atan2(radius, dist) + 0.005,
     buttons,
     item,
     aimZ: e.z,
@@ -144,4 +145,4 @@ const STILL = { x: 0, y: 0 } as const;
 const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
 
 /** The angle between where a bot aims and a drone (the tests' measure of how well it tracks). */
-export const offAim = (s: Soldier, e: DroneEntity): number => Math.abs(angleDiff(s.aim, Math.atan2(e.y - s.y, e.x - s.x)));
+export const offAim = (s: Soldier, e: DroneEntity): number => Math.abs(angleDiff(s.aim, smath.atan2(e.y - s.y, e.x - s.x)));

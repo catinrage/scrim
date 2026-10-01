@@ -1,4 +1,5 @@
 import { clamp } from "../core/math";
+import * as smath from "../core/smath";
 import { circleOut, type Obb, type Push } from "./world/obb";
 
 export interface BlockQuery {
@@ -144,7 +145,7 @@ export function moveCircle(
   dy: number,
   boxes: readonly BoxObstacle[] = NO_BOXES,
 ): MoveResult {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.45)));
+  const steps = Math.max(1, Math.ceil(smath.hypot(dx, dy) / (r * 0.45)));
   // A move no body makes — not a number, or hundreds of its own radii in one go (a body of no size: any) — goes
   // nowhere: it is stopped where it stands, as against a wall, rather than stepped for ever.
   if (!(steps <= MAX_STEPS)) return { x, y, hit: true };

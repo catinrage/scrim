@@ -19,7 +19,7 @@ const SETTLE_MS = 1000;
  * The page's boot report and its clock's origin (epoch ms), and the error screen's text when it shows (`#fatal`,
  * src/ui/fatal-screen.ts); null before the game exists (and while no error shows).
  */
-export const READ_REPORT =
+const READ_REPORT =
   "(() => { const r = window.__scrim && window.__scrim.boot; const f = document.getElementById('fatal'); const fatal = f && !f.hidden ? f.textContent : null; return r || fatal ? { timeOrigin: performance.timeOrigin, report: r || null, fatal } : null; })()";
 /** This run counted in the page's localStorage: 1 on a fresh profile, 2 on the next launch if the settings persist. */
 const COUNT_RUN =

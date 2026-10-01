@@ -6,6 +6,7 @@
  * south ridge across the south desert. Rock outcrops in the open desert come last
  * (desert.ts), once the districts have taken their ground.
  */
+import * as smath from "../../core/smath";
 import { outcrop, patch, ridges, type MapBuilder } from "../builder";
 
 /** The wadi's centre line (tiles), from the south ridge up toward the base's south-east corner. */
@@ -48,7 +49,7 @@ export function terrain(b: MapBuilder): void {
   for (let k = 0; k + 1 < WADI.length; k++) {
     const [ax, ay] = WADI[k]!;
     const [bx, by] = WADI[k + 1]!;
-    const n = Math.ceil(Math.hypot(bx - ax, by - ay));
+    const n = Math.ceil(smath.hypot(bx - ax, by - ay));
     for (let s = 0; s <= n; s++) patch(b, ax + ((bx - ax) * s) / n, ay + ((by - ay) * s) / n, 2.6, "earth", 400 + k);
   }
 }

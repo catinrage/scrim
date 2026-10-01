@@ -47,12 +47,12 @@ downloaded to clients.
 
 | # | Decision |
 | --- | --- |
-| D1 | Networking: server-authoritative snapshots, client prediction of the local soldier, lag compensation, interest management. Not lockstep. *The network spike confirms or adjusts this.* |
+| D1 | Networking: server-authoritative snapshots, client prediction of the local soldier, lag compensation, interest management. Not lockstep. *Confirmed by the network spike (2026-10-01), with one simplification: the client keeps a never-stepped `Sim` as its replica, so no client system is ported.* |
 | D2 | Single player is an in-process listen server over a loopback transport: one code path. Hosting for friends is done from the desktop app (a browser tab cannot accept connections). |
 | D3 | Top-down camera only. |
 | D4 | Scripts: **TypeScript/JavaScript** (*owner, 2026-10-01*), in an isolated runtime on the server. The spike in M10 picks the runtime (candidate QuickJS-WASM), not the language. |
 | D5 | Clients receive data only (definitions, maps, looks, sound recipes, HUD layouts), never code. |
-| D6 | Transport: WebSocket first, behind a `Transport` interface; datagrams evaluated later. |
+| D6 | Transport: a `Transport` interface that offers reliable and unreliable delivery from day one. WebSocket first; datagrams at the start of networked play, not its end (the spike: at 2 % loss a reliable stream freezes about 190 ms). The desktop app can open a UDP socket; the browser keeps the WebSocket. |
 | D7 | Determinism: bit-exact, **across engines** (revised by D18). State hashes are canonical. |
 | D8 | Content is scoped per match (content sets built from packages), when packages arrive (M4). |
 | D9 | Code layout `src/engine`, `src/kits`, `src/games`, `server/`: one scripted move, when the tree is quiet. |
@@ -64,7 +64,7 @@ downloaded to clients.
 | D15 | Name: Scrim, spelled so. Games are "Scrim: \<game\>"; the names **Strike** and **Heist** are confirmed (*owner, 2026-10-01*). Prefixes: `scrim`, `SCRIM_`, `__scrim`. |
 | D16 | **Primary client: the desktop app** (Electron on ANGLE Vulkan). Budgets and checks target it first. The browser build stays supported, best effort: Chrome on Windows compiles shaders slowly through FXC. *Owner, 2026-10-01.* |
 | D17 | **Game-first.** Games are built on today's code; kits and packages are extracted from working games. No kit without a game that needs it. |
-| D18 | **Deterministic maths is mandatory in the sim** (`smath`): transcendental functions built from + − × ÷ √, so results match bit for bit in Bun (JavaScriptCore) and V8. Replays and the golden master become portable, and client prediction exact. |
+| D18 | **Deterministic maths is mandatory in the sim** (`smath`): transcendental functions built from + − × ÷ √, so results match bit for bit in Bun (JavaScriptCore) and V8. Replays and the golden master become portable. The netcode never depends on it: it reconciles by state. |
 | D19 | **Parked:** Lanes, battle royale, big worlds, the tank. No work, and no kits built for them, until the owner un-parks one. |
 | D20 | **Light process:** a local merge gate (type check + the full suite on every merge), cheap checks by agents (§5), a nightly check on GitHub. |
 | D21 | **Servers are self-hosted only, for now:** a dedicated server, or a game hosted from the desktop app; players connect by address. No official servers and no master server list yet. *Owner, 2026-10-01.* |
@@ -80,14 +80,16 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Done** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo, a nightly check | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ☑ |
 | **Now** | The desktop app renamed to Scrim (it still installs as Echo Strike) | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
-| | Deterministic sim maths (`smath`) | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
+| | Deterministic sim maths (`smath`): landed (library, every sim call converted, a lint, the golden master re-recorded and replayed under V8); the agent's closing numbers are pending | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
+| | Heist, first piece: doors, switchable lamps, the noise payload | `track/heist-world` | [M14](milestones/m14-heist.md) | ◐ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | Renderer guard (E1–E3, a context-loss screen) | `track/render-guard` | [M1](milestones/m01-defects.md) | ◐ |
-| | Network spike: a real server and two clients on today's code | `spike/net` | [spikes/net.md](spikes/net.md) | ◐ |
-| **Next** | Heist (single player), per the design note in M14: starts when `track/smath` has landed | | [M14](milestones/m14-heist.md) | ☐ |
+| | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
+| | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm) | `track/heist-mode` | [M14](milestones/m14-heist.md) | ◐ |
+| **Next** | Heist, the rest: the guards' brain, the level, looks, HUD and sound | | [M14](milestones/m14-heist.md) | ☐ |
 | | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
-| | Sim inputs as actions; weather and time in the sim; a read-only sim for client systems | | [M3](milestones/m03-sim-inputs.md) | ☐ |
+| | M3 in two tracks, as the spike lists them: the boundary (actions, weather and time in the sim, the match recipe out of the client, a driver seam) and the state (snapshot and load, events with tick and sequence, field groups, an exported soldier step) | | [M3](milestones/m03-sim-inputs.md) | ☐ |
 | | The shell, the rest: session lifecycle, settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |

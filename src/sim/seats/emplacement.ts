@@ -13,6 +13,7 @@
  *   team (the bots man their own side's first), but anyone may man it.
  * - Soldiers walk round its footprint (the tripod, the tube: Sim.bodiesNear); bullets pass it by (its gun is no body).
  */
+import * as smath from "../../core/smath";
 import { EMPLACEMENTS, ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { coolDown } from "../items/heat";
@@ -44,7 +45,7 @@ export const EMPLACEMENT: EntityKindDef<EmplacementEntity> = {
     reach: MAN_REACH,
     hold: 0,
     prompt: "man",
-    can: (_ctx, s, e) => canSit(s) && freeSeat(e) >= 0 && Math.hypot(e.x - s.x, e.y - s.y) <= EMPLACEMENTS.get(e.def).reach,
+    can: (_ctx, s, e) => canSit(s) && freeSeat(e) >= 0 && smath.hypot(e.x - s.x, e.y - s.y) <= EMPLACEMENTS.get(e.def).reach,
     use: (ctx, s, e) => void takeSeat(ctx, s, e, freeSeat(e)),
   },
 };

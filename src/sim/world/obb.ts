@@ -5,6 +5,7 @@
  * separating axis test), a box pushed out of a tile through its open faces (a hull against a wall), and where a ray
  * enters and leaves one (a round, a line of sight). Pure geometry: numbers in, numbers out, nothing allocated.
  */
+import * as smath from "../../core/smath";
 
 /** A turned box in plan: centre (m), heading (rad), half length along the heading and half width across it (m). */
 export interface Obb {
@@ -36,17 +37,17 @@ const EPS = 1e-9;
 
 /** Point (px, py) in the box's frame: `u` along its heading, `v` across it (to its right). */
 export function localU(o: Readonly<Obb>, px: number, py: number): number {
-  return (px - o.x) * Math.cos(o.angle) + (py - o.y) * Math.sin(o.angle);
+  return (px - o.x) * smath.cos(o.angle) + (py - o.y) * smath.sin(o.angle);
 }
 
 export function localV(o: Readonly<Obb>, px: number, py: number): number {
-  return -(px - o.x) * Math.sin(o.angle) + (py - o.y) * Math.cos(o.angle);
+  return -(px - o.x) * smath.sin(o.angle) + (py - o.y) * smath.cos(o.angle);
 }
 
 /** The point of the box nearest (px, py) — the point itself inside it — into `out`. */
 export function obbNearest(o: Readonly<Obb>, px: number, py: number, out: { x: number; y: number }): { x: number; y: number } {
-  const c = Math.cos(o.angle);
-  const s = Math.sin(o.angle);
+  const c = smath.cos(o.angle);
+  const s = smath.sin(o.angle);
   const dx = px - o.x;
   const dy = py - o.y;
   const u = Math.max(-o.hl, Math.min(o.hl, dx * c + dy * s));
@@ -60,7 +61,7 @@ export function obbNearest(o: Readonly<Obb>, px: number, py: number, out: { x: n
 export function obbDistance(o: Readonly<Obb>, px: number, py: number): number {
   const du = Math.max(0, Math.abs(localU(o, px, py)) - o.hl);
   const dv = Math.max(0, Math.abs(localV(o, px, py)) - o.hw);
-  return Math.hypot(du, dv);
+  return smath.hypot(du, dv);
 }
 
 /**
@@ -68,8 +69,8 @@ export function obbDistance(o: Readonly<Obb>, px: number, py: number): number {
  * box, and how far). False when they do not touch. A centre inside the box leaves through the nearest face.
  */
 export function circleOut(o: Readonly<Obb>, cx: number, cy: number, r: number, out: Push): boolean {
-  const c = Math.cos(o.angle);
-  const s = Math.sin(o.angle);
+  const c = smath.cos(o.angle);
+  const s = smath.sin(o.angle);
   const dx = cx - o.x;
   const dy = cy - o.y;
   const u = dx * c + dy * s;
@@ -97,7 +98,7 @@ export function circleOut(o: Readonly<Obb>, cx: number, cy: number, r: number, o
   // Outside the box, near an edge or a corner: away from its nearest point.
   const nu = u - Math.max(-o.hl, Math.min(o.hl, u));
   const nv = v - Math.max(-o.hw, Math.min(o.hw, v));
-  const d = Math.hypot(nu, nv);
+  const d = smath.hypot(nu, nv);
   if (d >= r) return false;
   const ku = d > EPS ? nu / d : 1;
   const kv = d > EPS ? nv / d : 0;
@@ -117,10 +118,10 @@ function radiusAlong(o: Readonly<Obb>, c: number, s: number, ax: number, ay: num
  * out for `b` (`out`: the unit normal from a toward b, and the depth). False when they do not overlap.
  */
 export function obbOverlap(a: Readonly<Obb>, b: Readonly<Obb>, out: Push): boolean {
-  const ca = Math.cos(a.angle);
-  const sa = Math.sin(a.angle);
-  const cb = Math.cos(b.angle);
-  const sb = Math.sin(b.angle);
+  const ca = smath.cos(a.angle);
+  const sa = smath.sin(a.angle);
+  const cb = smath.cos(b.angle);
+  const sb = smath.sin(b.angle);
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   let best = Infinity;
@@ -156,8 +157,8 @@ export const FACE = { W: 1, E: 2, N: 4, S: 8 } as const;
  * for the box. False when they do not overlap.
  */
 export function tileOut(o: Readonly<Obb>, tx: number, ty: number, open: number, out: Push): boolean {
-  const c = Math.cos(o.angle);
-  const s = Math.sin(o.angle);
+  const c = smath.cos(o.angle);
+  const s = smath.sin(o.angle);
   const cx = tx + 0.5;
   const cy = ty + 0.5;
   const dx = o.x - cx;
@@ -230,8 +231,8 @@ export function tileOut(o: Readonly<Obb>, tx: number, ty: number, open: number, 
  * exit, in metres along it). False when it misses it, or it lies wholly behind.
  */
 export function rayObb(o: Readonly<Obb>, x0: number, y0: number, dx: number, dy: number, out: Span): boolean {
-  const c = Math.cos(o.angle);
-  const s = Math.sin(o.angle);
+  const c = smath.cos(o.angle);
+  const s = smath.sin(o.angle);
   const pu = (x0 - o.x) * c + (y0 - o.y) * s;
   const pv = -(x0 - o.x) * s + (y0 - o.y) * c;
   const du = dx * c + dy * s;
@@ -264,8 +265,8 @@ export function rayObb(o: Readonly<Obb>, x0: number, y0: number, dx: number, dy:
 
 /** The corners of the box (world), counter-clockwise from its front right: x0, y0, … x3, y3 into `out`. */
 export function obbCorners(o: Readonly<Obb>, out: number[]): number[] {
-  const c = Math.cos(o.angle);
-  const s = Math.sin(o.angle);
+  const c = smath.cos(o.angle);
+  const s = smath.sin(o.angle);
   const fx = c * o.hl;
   const fy = s * o.hl;
   const rx = -s * o.hw;
@@ -283,7 +284,7 @@ export function obbCorners(o: Readonly<Obb>, out: number[]): number[] {
 
 /** The half extents of the box's bounds along x and y (m). */
 export function obbReach(o: Readonly<Obb>): { x: number; y: number } {
-  const c = Math.abs(Math.cos(o.angle));
-  const s = Math.abs(Math.sin(o.angle));
+  const c = Math.abs(smath.cos(o.angle));
+  const s = Math.abs(smath.sin(o.angle));
   return { x: o.hl * c + o.hw * s, y: o.hl * s + o.hw * c };
 }

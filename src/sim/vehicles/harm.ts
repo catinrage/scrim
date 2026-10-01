@@ -9,6 +9,7 @@
  *    doors; its explosion's blast; a wreck in its place (sim/vehicles/wreck.ts).
  *  - A crash hurts it past `crash.speed` (a `crush` blow), and those inside past `occupants.crash`.
  */
+import * as smath from "../../core/smath";
 import { VEHICLES } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
@@ -89,7 +90,7 @@ export function crashHarm(ctx: SimContext, e: VehicleEntity, def: VehicleDef, cr
   if (crash.speed < CRASH_FELT) return;
   ctx.emit("vehicleCrash", { entityId: e.id, def: e.def, x: crash.x, y: crash.y, speed: crash.speed, what: crash.what, with: crash.with });
   const other = crash.what === "vehicle" ? (ctx.world.get(crash.with) as VehicleEntity | undefined) : undefined;
-  const angle = Math.atan2(crash.y - e.y, crash.x - e.x);
+  const angle = smath.atan2(crash.y - e.y, crash.x - e.x);
   const by = other?.kind === e.kind ? crewOrOwner(other) : -1;
   hurtHull(ctx, e, def, crash.speed, by, other?.kind === e.kind ? other.def : "world", angle, crash);
   // The other hull (it will not see this crash itself: they are apart now).
@@ -118,7 +119,7 @@ function blowUp(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     const s = id >= 0 ? ctx.world.soldier(id) : undefined;
     if (!s || !s.alive) continue;
     // The blow goes out from the hull's middle through its seat (one killed is flung away from it); dead centre, forward.
-    const angle = Math.hypot(s.x - e.x, s.y - e.y) > 1e-6 ? Math.atan2(s.y - e.y, s.x - e.x) : e.angle;
+    const angle = smath.hypot(s.x - e.x, s.y - e.y) > 1e-6 ? smath.atan2(s.y - e.y, s.x - e.x) : e.angle;
     applyDamage(ctx, id, { attackerId: e.lastBy, source: def.id, damage: def.occupants.wreck, angle, x: s.x, y: s.y, z: 1, type: "explosive", penetration: 1, byId: e.id, fromAbove: false });
     if (s.alive && s.seat === e.id) leaveSeat(ctx, s, "gone");
   }
