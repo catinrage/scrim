@@ -20,7 +20,6 @@ import { BACKDROPS, type StageDef } from "../../client/looks/backdrops";
 import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../client/system";
 import type { WeatherKind } from "../../client/weather";
-import { audioCore } from "../../client/systems/audio";
 import { contentHash } from "../../sim/content";
 import { keyAction, leftStick, padActions, repeats, StickRepeat, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
@@ -61,7 +60,8 @@ export class Shell implements ClientSystem {
   private readonly data: ShellData;
   private readonly view: ShellView;
   private readonly director: BackdropDirector;
-  private readonly sounds = new UiSounds(audioCore);
+  /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
+  private readonly sounds: UiSounds;
   private readonly settings: SettingsPage;
   private readonly stick = new StickRepeat();
   private readonly actions: NavAction[] = [];
@@ -79,6 +79,7 @@ export class Shell implements ClientSystem {
     private readonly opts: ShellOptions,
   ) {
     const reduced = prefersReducedMotion();
+    this.sounds = new UiSounds(() => game.audio ?? null);
     this.data = shellData(opts.desktop, baselineOf(opts.user));
     this.director = new BackdropDirector(game, opts.stage, !reduced);
     this.feed = new FeedSwitch(opts.stage.backdrop);

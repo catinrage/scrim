@@ -26,6 +26,8 @@ const CRACKLE = { rate: 3.2, far: 32 } as const;
 export class DeployableLoops {
   private out: GainNode | null = null;
   private pan: StereoPannerNode | null = null;
+  /** The hum's oscillators, running from the first tripwire heard until `dispose`. */
+  private sources: OscillatorNode[] = [];
   private level = -1;
   private readonly next = new Map<number, number>();
 
@@ -45,6 +47,17 @@ export class DeployableLoops {
     if (this.out && ctx) this.out.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
     this.level = -1;
     this.next.clear();
+  }
+
+  /** The match ends: the hum's oscillators stop for good (a later tripwire builds them again). */
+  dispose(): void {
+    this.stop();
+    const ctx = this.core.ctx;
+    const at = (ctx?.currentTime ?? 0) + 0.2;
+    for (const o of this.sources) o.stop(at);
+    this.sources = [];
+    this.out = null;
+    this.pan = null;
   }
 
   private hum(game: ClientContext, lx: number, ly: number, ctx: BaseAudioContext): void {
@@ -93,6 +106,7 @@ export class DeployableLoops {
       gain.gain.value = g;
       o.connect(gain).connect(lp);
       o.start(at);
+      this.sources.push(o);
     }
     this.out = out;
     this.pan = pan;
