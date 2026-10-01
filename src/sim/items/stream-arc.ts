@@ -10,7 +10,7 @@
  * there. Read-only: the client casts it too (its own blobs of flame, between the sim's pulses).
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimRead } from "../context";
 import { sweepHit, sweepWorld, type SweepHit } from "../projectiles/sweep";
 import { bodyTop } from "../stance";
 import { friendly, type Side } from "../teams/teams";
@@ -73,7 +73,7 @@ const ids: number[] = [];
  * soldier other than its wielder (its friends only with friendly fire on: as a round passes them), or a standing
  * body entity (a dummy) — into `hitBody`; false if none.
  */
-function firstBody(ctx: SimContext, side: Readonly<Side>, px: number, py: number, pz: number, qx: number, qy: number, qz: number, pad: number): boolean {
+function firstBody(ctx: SimRead, side: Readonly<Side>, px: number, py: number, pz: number, qx: number, qy: number, qz: number, pad: number): boolean {
   const st = ctx.state;
   const ff = st.rules.friendlyFire;
   let found = false;
@@ -104,7 +104,7 @@ function firstBody(ctx: SimContext, side: Readonly<Side>, px: number, py: number
  * Fly one ray of `action`'s stream, poured by `side` (null: bodies never stop it), from the nozzle (x0, y0, z0)
  * along `angle`, coming down `land` m out: where it ends, into `out`.
  */
-export function castStream(ctx: SimContext, side: Readonly<Side> | null, x0: number, y0: number, z0: number, angle: number, land: number, action: StreamAction, out: StreamRay): StreamRay {
+export function castStream(ctx: SimRead, side: Readonly<Side> | null, x0: number, y0: number, z0: number, angle: number, land: number, action: StreamAction, out: StreamRay): StreamRay {
   const c = smath.cos(angle);
   const s = smath.sin(angle);
   const arc = arcAt(action, land);

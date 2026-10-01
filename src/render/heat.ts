@@ -33,7 +33,7 @@ export class HeatMap {
     this.target = new RenderTarget(gl, 1, 1, gl.RG16F, gl.RG, gl.HALF_FLOAT, false, gl.LINEAR);
     this.buffer = gl.createBuffer()!;
     this.vao = this.createVao();
-    this.build = programs.request("heat", HEAT_VS, HEAT_FS, () => {}, "use");
+    this.build = programs.request("heat", HEAT_VS, HEAT_FS, () => {}, "use", "optional", "the thermal view");
   }
 
   get texture(): WebGLTexture {

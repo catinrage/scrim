@@ -5,6 +5,7 @@
  * DOM: the view only prints a state.
  */
 import { describe, expect, test } from "bun:test";
+import { MENU_STAGE } from "../src/client/looks/backdrops";
 import { MODE_HUDS, modeChoices, modeHudOf, type ModeHud } from "../src/client/looks/mode-huds";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { optionsFromQuery } from "../src/client/url-options";
@@ -12,10 +13,16 @@ import { PRESET_WIND } from "../src/client/weather";
 import { DEFAULT_MAP_ID, MAPS } from "../src/maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../src/sim/content";
 import { modeById, modes } from "../src/sim/teams/modes";
+import { FEED_REST, FeedSwitch } from "../src/ui/shell/feed";
 import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
 import { menuRequested } from "../src/ui/shell/gate";
 import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
+import { isDesktopApp, prepareShell } from "../src/ui/shell/open";
+import { userSettings } from "../src/ui/shell/settings-page";
+import { PREFS_KEY } from "../src/ui/prefs";
+import { backdropOptions } from "../src/client/backdrop/director";
 import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupRows, type MatchSetup } from "../src/ui/shell/setup";
+import { versionLine } from "../src/ui/shell/shell";
 import { withTestDefs } from "./test-defs";
 import { withTestMode } from "./test-kinds";
 
@@ -25,6 +32,41 @@ describe("the gate", () => {
   test("the menu opens only when the address asks for it", () => {
     expect(["menu=1", "menu", "menu=true", "map=dust-yard&menu=1"].map((q) => menuRequested(params(q)))).toEqual([true, true, true, true]);
     expect(["", "manual", "map=dust-yard&bots=2v3", "mode=tdm", "menu=0", "menu=off", "menu=false", "live&ai=1"].map((q) => menuRequested(params(q)))).toEqual([false, false, false, false, false, false, false, false]);
+  });
+
+  test("an address that does not ask gets no shell at all; one that does gets the backdrop's game to build: nobody playing", () => {
+    for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0"]) expect(prepareShell(params(q))).toBeNull();
+    for (const q of ["menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm"]) {
+      const shell = prepareShell(params(q))!;
+      // The menu's own stage, whatever else the address says: a match's options are for a match.
+      expect(shell.options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { timeOfDay: MENU_STAGE.hour, weather: MENU_STAGE.weather, botsAi: false } });
+      expect(shell.options.map?.id).toBe(MENU_STAGE.map);
+    }
+  });
+
+  test("the player's own settings are the defaults under what the page remembers, and the backdrop's scene never becomes theirs", () => {
+    const kept: Record<string, string> = { [PREFS_KEY]: JSON.stringify({ volumeMaster: 0.25, weather: "snow", graphicsQuality: "low" }) };
+    const store = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) };
+    const user = userSettings(store);
+    expect([user.volumeMaster, user.weather, user.graphicsQuality, user.timeOfDay]).toEqual([0.25, "snow", "low", DEFAULT_SETTINGS.timeOfDay]);
+    // The shot harness's page remembers nothing; no storage at all is the defaults too.
+    expect(userSettings(store, false)).toEqual(DEFAULT_SETTINGS);
+    expect(userSettings(null)).toEqual(DEFAULT_SETTINGS);
+    // The game behind the menu takes the player's volumes and quality, and the stage's own hour and weather; the
+    // player's settings are left as they were (what the settings page saves is theirs, not the scene's).
+    const before = { ...user };
+    const options = backdropOptions(MENU_STAGE, user);
+    expect(options.settings).toMatchObject({ volumeMaster: 0.25, graphicsQuality: "low", weather: MENU_STAGE.weather, timeOfDay: MENU_STAGE.hour });
+    expect(user).toEqual(before);
+    expect(user.weather).toBe("snow");
+  });
+
+  test("Quit is for the desktop app: Electron names itself in the user agent", () => {
+    expect(isDesktopApp("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Scrim/1.0.0 Chrome/140.0.0.0 Electron/44.5.1 Safari/537.36")).toBe(true);
+    expect(isDesktopApp("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")).toBe(false);
+    expect(isDesktopApp("")).toBe(false);
+    expect([versionLine(true).endsWith("· Desktop"), versionLine(false).endsWith("· Web")]).toEqual([true, true]);
+    expect(versionLine(true)).toMatch(/^Scrim · Pre-alpha · Content [0-9A-F]{8} · Desktop$/);
   });
 
   test("the menu's option changes nothing of a match's options: an address without it reads as before", () => {
@@ -50,9 +92,9 @@ describe("the games", () => {
       expect(g.bots).toHaveLength(g.teams.length);
     }
     const limit = (id: string): string => `First to ${modeById(id).options!.scoreLimit}`;
-    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "5 bots", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
-    expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "5 bots", "Dust Yard"], bots: [5] });
-    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "1 bot", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
+    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
+    expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "Dust Yard"], bots: [5] });
+    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
   });
 
   describe("a new mode", () => {
@@ -64,7 +106,7 @@ describe("the games", () => {
       const src: GameSources = { ...gameSources(), huds: { ...MODE_HUDS, [mode.id]: hud, "test-shell-silent": { id: "test-shell-silent", bots: [], model: () => null }, "test-shell-unknown": { ...hud, id: "test-shell-unknown" } } };
       const games = menuGames(src);
       expect(games.map((g) => g.id)).toEqual([...modeChoices().map((m) => m.id), mode.id]);
-      expect(games.at(-1)).toMatchObject({ title: "Raid", facts: ["3 teams", "5 min", "3 bots", "Dust Valley"], bots: [1, 2, 0], teams: [{ name: "Raiders" }, { name: "Task Force" }, { name: "Thirds" }] });
+      expect(games.at(-1)).toMatchObject({ title: "Raid", facts: ["3 teams", "5 min", "Dust Valley"], bots: [1, 2, 0], teams: [{ name: "Raiders" }, { name: "Task Force" }, { name: "Thirds" }] });
       // The game's own list does not have it: it is in the registry only for this block.
       expect(menuGames().some((g) => g.id === mode.id)).toBe(false);
       expect(modes()[mode.id]).toBe(mode);
@@ -271,5 +313,36 @@ describe("the menu's navigation", () => {
   test("with no game to play, Play knocks", () => {
     const empty: ShellData = { ...data, games: [] };
     expect(run(initialState(), [nav("accept")], empty)).toEqual({ state: initialState(), effects: [{ type: "sound", sound: "deny" }] });
+  });
+});
+
+describe("the feed's camera", () => {
+  test("a level entered cuts at once; running down the games waits for the focus to rest, and only the last one is cut to", () => {
+    const feed = new FeedSwitch("court");
+    // Into the games: the first game's camera, now.
+    expect(feed.want("square", "court", true)).toBe("square");
+    // Down the list, quickly: nothing yet.
+    expect(feed.want("east", "square", false)).toBeNull();
+    expect(feed.tick(FEED_REST / 2, "square")).toBeNull();
+    expect(feed.want("arcade", "square", false)).toBeNull();
+    expect(feed.tick(FEED_REST / 2, "square")).toBeNull();
+    // Rested: the cut, once.
+    expect(feed.tick(FEED_REST / 2 + 0.01, "square")).toBe("arcade");
+    expect(feed.tick(1, "arcade")).toBeNull();
+  });
+
+  test("back on the camera already shown, nothing waits; into a level whose camera still waited, the cut is at once", () => {
+    const feed = new FeedSwitch("court");
+    expect(feed.want("east", "court", false)).toBeNull();
+    expect(feed.want("court", "court", false)).toBeNull();
+    expect(feed.tick(1, "court")).toBeNull();
+    // The focus moved to a game and Enter came before it had rested: its setup shows its camera at once.
+    expect(feed.want("east", "court", false)).toBeNull();
+    expect(feed.want("east", "court", true)).toBe("east");
+    expect(feed.tick(1, "east")).toBeNull();
+    // A frame slower than the rest still cuts, once.
+    expect(feed.want("arcade", "east", false)).toBeNull();
+    expect(feed.tick(0.25, "east")).toBeNull();
+    expect(feed.tick(0.25, "east")).toBe("arcade");
   });
 });

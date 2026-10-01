@@ -127,8 +127,12 @@ describe("the match behind the menu", () => {
     play(game, director, 2, true);
     expect(game.halted).toBe(false);
     expect(renderer.frames.length).toBe(60);
-    expect(renderer.frames.at(-1)!.fog.enabled).toBe(0);
+    const frame = renderer.frames.at(-1)!;
+    expect(frame.fog.enabled).toBe(0);
     expect(game.visibility.enabled).toBe(false);
+    // The air's haze is measured from where the camera looks (not from the map's corner, where an unset eye would be).
+    expect([frame.fog.eyeX, frame.fog.eyeY]).toEqual([frame.camera.x, frame.camera.y]);
+    expect(frame.fog.eyeX).toBeGreaterThan(20);
   });
 
   test("a game that is played is as it was: the player joins, and it is no backdrop", () => {
@@ -137,7 +141,7 @@ describe("the match behind the menu", () => {
     expect(game.sim.soldier(game.localId)?.name).toBe("Player");
   });
 
-  test("the guards join at their posts, walk their beats at a stroll and put their lights on at dusk; the standing ones stand", () => {
+  test("the guards join at their posts, walk their beats at a stroll and put their lights on after dark; the standing ones stand", () => {
     const { game } = stageGame();
     const director = new BackdropDirector(game, MENU_STAGE);
     const guards = director.guards.map((id) => game.sim.soldier(id)!);
@@ -148,7 +152,8 @@ describe("the match behind the menu", () => {
     });
     const far = guards.map(() => 0);
     let fastest = 0;
-    for (let t = 0; t < 40; t++) {
+    // Long enough for each walker to have waited its first wait and walked a good way down its beat.
+    for (let t = 0; t < 14; t++) {
       play(game, director, 1);
       guards.forEach((s, i) => {
         const [x, y] = MENU_STAGE.guards[i]!.beat[0]!;
@@ -223,7 +228,8 @@ describe("the director", () => {
     director.preview({ hour: 2, weather: "snow", weatherIntensity: 0.8 });
     expect([game.settings.weather, game.settings.weatherIntensity]).toEqual(["snow", 0.8]);
     director.update(1 / 30, 1 / 30);
-    // On past midnight (19.4 → 2 is 6.6 hours forward), not back through the afternoon.
+    // On past midnight (dusk → 2 is the shorter way forward), not back through the afternoon.
+    expect(MENU_STAGE.hour).toBeGreaterThan(14);
     expect(game.settings.timeOfDay).toBeGreaterThan(MENU_STAGE.hour);
     play(game, director, 6);
     expect(game.settings.timeOfDay).toBe(2);

@@ -24,6 +24,7 @@ import { AREAS } from "../src/sim/content";
 import type { MapDef } from "../src/sim/map-types";
 import { harness, kinds } from "./effects-fixtures";
 import { shipped } from "./test-defs";
+import { setRules } from "./sim-fixtures";
 
 /** Two corridors either side of a 2.2 m wall (y 4) with a doorway at x 10. */
 const CORRIDORS: MapDef = {
@@ -129,8 +130,7 @@ describe("area looks", () => {
   test("its smoke drifts downwind, but never through a wall: it stops short of the wall's face", () => {
     const { h, build, start } = setup();
     // A gale blowing straight at the wall (y 4) from a pool beside it; and blowing along the corridor.
-    h.ctx.sim.state.rules.windX = 0;
-    h.ctx.sim.state.rules.windY = 9;
+    setRules(h.ctx.sim, { windX: 0, windY: 9 });
     start("fire", 5.5, 3.2);
     for (let i = 0; i < 64; i++) h.ctx.sim.step(new Map());
     let far = 0;
@@ -142,8 +142,7 @@ describe("area looks", () => {
     }
     // It did drift toward the wall (up to its face), not stand still.
     expect(far).toBeGreaterThan(3.4);
-    h.ctx.sim.state.rules.windX = 9;
-    h.ctx.sim.state.rules.windY = 0;
+    setRules(h.ctx.sim, { windX: 9, windY: 0 });
     let east = 0;
     for (let k = 0; k < 40; k++) {
       h.ctx.sim.state.time += 0.1;

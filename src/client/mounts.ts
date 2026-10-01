@@ -12,7 +12,7 @@ import { held, heldDef, type ItemInstance } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { crewOf, seatedIn, seatWeapon } from "../sim/seats/seats";
 import { chestAt } from "../sim/stance";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
 import type { CrewedEntity, EmplacementEntity, MountDef } from "../sim/seats/types";
 import type { WPoint } from "./rig/holds";
@@ -158,7 +158,7 @@ const hands = mountFrame();
  * Where soldier `s`'s hands go while it mans a gun (null: it mans nothing, or the mount has no look): the mount's grips
  * this frame, in body space (client/rig/space.ts), into `out`.
  */
-export function handsOnMount(sim: Sim, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
+export function handsOnMount(sim: SimView, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
   // A remote seat (the drone's pilot): both hands on its controller, in front of the chest.
   if (pilotHands(sim, s, interp, alpha, out)) return out;
   const seat = seatWeapon(sim, s);
@@ -268,7 +268,7 @@ export function mountNow(e: Crewed, index: number, out: MountFrame): MountFrame 
 }
 
 /** The crewed thing (an emplacement, a vehicle) and the mount a hand event came from (`mountId`, and the item it fired), or null. */
-export function eventMount(sim: Sim, mountId: number | undefined, item: string): { e: EmplacementEntity; index: number } | null {
+export function eventMount(sim: SimView, mountId: number | undefined, item: string): { e: EmplacementEntity; index: number } | null {
   if (mountId === undefined) return null;
   const e = sim.world.get(mountId) as EmplacementEntity | undefined;
   if (!e || !Array.isArray(e.mounts)) return null;
@@ -284,7 +284,7 @@ export function eventMount(sim: Sim, mountId: number | undefined, item: string):
 export const ownItemUp = (s: Readonly<Soldier>): ItemInstance | null => (s.seat >= 0 ? null : held(s));
 
 /** What `s` aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/aim.ts `cursorAimHeight`). */
-export function aimedItem(sim: Sim, s: Readonly<Soldier>): ItemDef {
+export function aimedItem(sim: SimView, s: Readonly<Soldier>): ItemDef {
   const seat = s.alive ? seatWeapon(sim, s) : null;
   return seat ? ITEMS.get(seat.e.mounts[seat.index]!.item.def) : heldDef(s);
 }
@@ -299,7 +299,7 @@ const blend2: Pose = { x: 0, y: 0, z: 0, angle: 0 };
  * Where soldier `s`'s hands hold a remote seat's controller (the drone's pilot), in body space, into `out`; null: it
  * sits in no remote seat.
  */
-export function pilotHands(sim: Sim, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
+export function pilotHands(sim: SimView, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
   if (s.seat < 0 || !s.alive) return null;
   const seated = seatedIn(sim, s);
   if (!seated?.crew.seats[s.seatIndex]?.remote) return null;

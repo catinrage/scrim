@@ -44,7 +44,12 @@ export function fogSystem(): ClientSystem {
     draw(ctx, frame, out) {
       const me = ctx.sim.soldier(ctx.localId);
       if (!me) {
+        // Nobody plays (the shell's backdrop): no fog of war, and the eye is where the camera looks — the air's haze
+        // (mist, rain, snow: glsl/weather-mist.ts) thickens with the distance from it, not from the map's corner.
+        const view = ctx.camera.view();
         out.fog.enabled = 0;
+        out.fog.eyeX = view.x;
+        out.fog.eyeY = view.y;
         return;
       }
       frame.interp.pose(me.id, me.x, me.y, me.crouch, me.aim, frame.alpha, pose);
@@ -57,7 +62,7 @@ export function fogSystem(): ClientSystem {
       const aim = Math.atan2(frame.aim.y - pose.y, frame.aim.x - pose.x);
       // The eye's row from its stance's height (crouched: less floor seen behind a low wall), as Visibility's.
       const eyeZ = ctx.visibility.eyeZ;
-      setFog(out.fog, ctx.settings.fogOfWar, pose.x, pose.y, aim, eyeZ);
+      setFog(out.fog, ctx.sim.rules.fogOfWar, pose.x, pose.y, aim, eyeZ);
       // Bound to its own view (the mortar's targeting view: client/visibility.ts `bound`), as the systems see it.
       out.fog.view = ctx.visibility.view ?? null;
       if (sky) out.fog.focusDim *= 1 - ctx.camera.sky;

@@ -41,7 +41,8 @@ import type { SimContext } from "./context";
 import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
 import { FLOOD_HEAD, lampLit, mapLamps } from "./lamps/lamps";
-import { clearLine, lineOfSight } from "./los";
+import { clearLine } from "./los";
+import { eyeLine } from "./perception/look";
 import { eyeHeight } from "./stance";
 import type { SimRules, Soldier } from "./state";
 import { LAYER } from "./world/entity";
@@ -172,7 +173,8 @@ function inBeam(ctx: SimContext, s: Readonly<Soldier>): boolean {
     const d2 = dx * dx + dy * dy;
     if (d2 > range * range) continue;
     if (d2 > 1e-6 && Math.abs(angleDiff(o.aim, smath.atan2(dy, dx))) > half) continue;
-    if (lineOfSight(ctx.map, ctx.world.sightBlockers(), o.x, o.y, s.x, s.y, eyeHeight(o), eyeHeight(s))) return true;
+    // The line between their eyes, as sight asks it (one trace a pair a look: sim/perception/look.ts).
+    if (eyeLine(ctx, o, s, true)) return true;
   }
   return false;
 }

@@ -4,6 +4,11 @@ export interface WalkGrid {
   readonly w: number;
   readonly h: number;
   isWalkable(tx: number, ty: number): boolean;
+  /**
+   * What stepping onto a tile costs beyond the step itself (tiles; absent: nothing): a shut door a bot can open is
+   * walkable, at a price (sim/bot-doors.ts) — a way round that is not much longer is taken instead.
+   */
+  cost?(tx: number, ty: number): number;
 }
 
 const DIRS: readonly (readonly [number, number, number])[] = [
@@ -102,7 +107,7 @@ export function findPath(grid: WalkGrid, sx: number, sy: number, gx: number, gy:
       if (!grid.isWalkable(nx, ny)) continue;
       if (dx !== 0 && dy !== 0 && (!grid.isWalkable(x + dx, y) || !grid.isWalkable(x, y + dy))) continue;
       const ni = ny * w + nx;
-      const ng = g[i]! + cost;
+      const ng = g[i]! + cost + (grid.cost ? grid.cost(nx, ny) : 0);
       if (ng < g[ni]!) {
         g[ni] = ng;
         came[ni] = i;

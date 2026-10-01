@@ -79,6 +79,19 @@ describe("a test run in a few figures (desktop/run-summary.ts)", () => {
     expect(problems(run({ fps: 165, panel: 165, pause: 165, software: false }).filter((p) => p.stage !== "frames"))).toEqual(["no frames were counted"]);
   });
 
+  test("what the boot report says failed fails the run too: the error screen, a failed program, a GL error", () => {
+    const good = run({ fps: 165, panel: 165, pause: 165, software: false });
+    const failure = { label: "entity:soldier", error: "link failed:\n  C9999", required: true, fatal: false };
+    const withReport = good.map((p) => (p.stage === "all" ? { ...p, report: { ...p.report!, failures: [failure], glErrors: [{ error: "INVALID_OPERATION", where: "scene", count: 3 }] } } : p));
+    const wrong = problems(withReport as Post[]);
+    expect(wrong.length).toBe(2);
+    expect(wrong[0]).toContain('shader program "entity:soldier" failed');
+    expect(wrong[1]).toBe("GL error INVALID_OPERATION at scene (3 times)");
+    // The app stopped on its error screen before a first frame.
+    const stopped: Post[] = [{ stage: "fatal", fatal: "WebGL2 is not available", report: null }, { stage: "done" }];
+    expect(problems(stopped)).toEqual(["the app stopped on its error screen", "no first frame", "not every program was built"]);
+  });
+
   test("the matrix: a row per configuration, frame rates from the warm run, load times cold / warm", () => {
     const warm = summarise(run({ fps: 30.5, panel: 15, pause: 6, software: true }));
     const table = matrixTable([

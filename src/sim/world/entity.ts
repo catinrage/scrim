@@ -12,7 +12,7 @@
  * found (`LAYER`) and how far they reach, whether the client interpolates
  * them, and what they do: `step`, `body`, `interact`.
  */
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import type { DamageInfo } from "../damage/types";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
@@ -109,7 +109,7 @@ export interface InteractDef<E extends Entity = Entity> {
   readonly hold: number;
   /** What the HUD's hint says it does ("pick-up", later "enter", "man", "defuse" …). */
   readonly prompt: string;
-  can(ctx: SimContext, s: Soldier, e: E): boolean;
+  can(ctx: SimRead, s: Soldier, e: E): boolean;
   use(ctx: SimContext, s: Soldier, e: E): void;
   // appended (Heist's world pieces: doors and switches, sim/world/interact.ts)
   /**
@@ -198,7 +198,7 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * Why one of definition `def` may not be placed at `at` by `by` (a reason: "too-close" — a mine within another's
    * spacing), or null: it may. Asked before a deploy's channel starts and again as it is placed. Absent: never refused.
    */
-  refuse?(ctx: SimContext, by: Soldier, def: string, at: DeploySpot): string | null;
+  refuse?(ctx: SimRead, by: Soldier, def: string, at: DeploySpot): string | null;
   // appended (Phase 7: the drone station)
   /**
    * What it takes up on the floor: a circle soldiers walk round (an emplacement's tripod or tube, a drone station's

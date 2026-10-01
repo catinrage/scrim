@@ -15,7 +15,7 @@ import { hearingRange } from "../audio/spatial";
 import { SENSES, silencedShot } from "../sim/bot-senses";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import { eyeHeight } from "../sim/stance";
 import { EYE_HEIGHT, type TeamId } from "../sim/types";
 import { ShownVitals } from "../client/shown-vitals";
@@ -51,7 +51,8 @@ export interface DamageNumber {
   solid: boolean;
 }
 
-export type PingKind = "shot" | "blast" | "step";
+/** (`noise`, appended: a noise something made — a door, a switch, a noise maker: sim/noise.ts.) */
+export type PingKind = "shot" | "blast" | "step" | "noise";
 
 export interface Ping {
   x: number;
@@ -59,6 +60,8 @@ export interface Ping {
   kind: PingKind;
   age: number;
   life: number;
+  /** A noise's reach (m): its ring runs out to it, so it shows how far the noise carries. Absent for the rest. */
+  reach?: number;
 }
 
 export interface Ray {
@@ -79,7 +82,7 @@ export const NUMBER_LIFE = 1.1;
 export const NUMBER_MERGE = 0.18;
 export const RAY_LIFE = 2.2;
 export const RAY_MAX = 96;
-export const PING_LIFE: Readonly<Record<PingKind, number>> = { shot: 1.3, blast: 1.8, step: 0.9 };
+export const PING_LIFE: Readonly<Record<PingKind, number>> = { shot: 1.3, blast: 1.8, step: 0.9, noise: 1.5 };
 /**
  * Loudness (linear gain, after the wall's muffle) below which a sound no
  * longer pings: about −24 dB, where the audio's shot is a distant thud.
@@ -94,6 +97,8 @@ export const PING_REACH: Readonly<Record<PingKind, number>> = {
   shot: hearingRange(CUE_INFO.shot.reach, PING_HEARD, true),
   blast: hearingRange(CUE_INFO.explode.reach, PING_HEARD, true),
   step: hearingRange(CUE_INFO.step.reach, PING_HEARD, true),
+  // A noise carries as far as it says (its event's reach): this is only how far beyond that the local ear still hears it.
+  noise: 8,
 };
 /** A shot through a suppressor pings only as close as the bots hear it (sim/bot-senses.ts SENSES.hearSilenced). */
 export const PING_REACH_SILENCED = SENSES.hearSilenced;
@@ -127,6 +132,8 @@ export class UiEvents {
   /** Pings the world should draw a ring for this frame (taken by the pings system). */
   readonly newPings: Ping[] = [];
   private readonly lastPing = new Map<string, number>();
+  /** The last noise ring of each source, and when (one ring for what a thing does in one go). */
+  private readonly lastNoise = new Map<string, { at: number; ping: Ping }>();
   private clock = 0;
   /** Health, armour and life as shown: a blow counts when its tracer lands. */
   readonly vitals: ShownVitals;
@@ -135,7 +142,7 @@ export class UiEvents {
   private readonly unsub: (() => void)[] = [];
 
   constructor(
-    private readonly sim: Sim,
+    private readonly sim: SimView,
     private readonly listener: Listener,
   ) {
     const ev = sim.events;
@@ -158,6 +165,8 @@ export class UiEvents {
       ev.on("step", (e) => {
         if (e.loud) this.hear(e.soldierId, e.x, e.y, "step");
       }),
+      // A noise something made (a door, a switch, a noise maker: sim/noise.ts): its ring, out to its reach.
+      ev.on("noise", (e) => this.hearNoise(e)),
       ev.on("reset", () => this.clear()),
     );
   }
@@ -211,6 +220,7 @@ export class UiEvents {
     this.newPings.length = 0;
     this.rays.length = 0;
     this.lastPing.clear();
+    this.lastNoise.clear();
     this.marker = 0;
     this.solid = false;
   }
@@ -323,6 +333,34 @@ export class UiEvents {
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
     this.lastPing.set(key, this.clock);
     const ping: Ping = { x, y, kind, age: 0, life: PING_LIFE[kind] };
+    this.pings.push(ping);
+    this.newPings.push(ping);
+    if (this.pings.length > PING_MAX) this.pings.shift();
+    this.counts.pings++;
+  }
+
+  /**
+   * A noise (sim/noise.ts) becomes a ring that runs out to its reach — how far it carries, for whoever must not be
+   * heard: always the local player's own (seen or not: it is its noise to judge), anyone else's while the local ear is
+   * within its reach and a little more (PING_REACH.noise). One ring per source and place at a time (a door's unlock
+   * and its opening are one ring: the widest).
+   */
+  private hearNoise(e: SimEventMap["noise"]): void {
+    const l = this.listener;
+    if (!l.soundPings) return;
+    const ear = l.ear();
+    if (!ear) return;
+    if (e.by !== l.localId && Math.hypot(e.x - ear.x, e.y - ear.y) > e.reach + PING_REACH.noise) return;
+    const key = `${e.sourceId}:${e.source}:noise`;
+    const last = this.lastNoise.get(key);
+    if (last && this.clock - last.at < PING_GAP) {
+      // The same thing again at once (a lock giving, then the door): its ring is the wider of the two.
+      if (e.reach > (last.ping.reach ?? 0)) last.ping.reach = e.reach;
+      return;
+    }
+    const ping: Ping = { x: e.x, y: e.y, kind: "noise", age: 0, life: PING_LIFE.noise, reach: e.reach };
+    this.lastNoise.set(key, { at: this.clock, ping });
+    if (this.lastNoise.size > PING_MAX) this.lastNoise.delete(this.lastNoise.keys().next().value!);
     this.pings.push(ping);
     this.newPings.push(ping);
     if (this.pings.length > PING_MAX) this.pings.shift();

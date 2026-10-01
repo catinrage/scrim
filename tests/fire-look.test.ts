@@ -14,6 +14,7 @@ import type { FrameView } from "../src/render/frame";
 import { applyDamage } from "../src/sim/damage/damage";
 import { applyStatus } from "../src/sim/damage/status";
 import { harness } from "./effects-fixtures";
+import { setRules } from "./sim-fixtures";
 
 const firesOf = (view: FrameView) => view.entities.filter((e) => e.shader === "fire");
 
@@ -44,8 +45,7 @@ describe("a body on fire", () => {
     // The volume reaches over the head (the body's top is its uExtra[5].x).
     expect(f.z).toBeGreaterThan(f.extra![20]! + 0.3);
     me.vx = 4;
-    h.ctx.sim.state.rules.windX = 0;
-    h.ctx.sim.state.rules.windY = 0;
+    setRules(h.ctx.sim, { windX: 0, windY: 0 });
     const running = firesOf(build())[0]!;
     // Leaning back, against its run (uP[3].x).
     expect(running.params[12]).toBeLessThan(-0.3);

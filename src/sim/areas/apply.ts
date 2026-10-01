@@ -23,7 +23,7 @@
  *   lower what `damp`s (sim/areas/area.ts).
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { applyStatus } from "../damage/status";
 import { clearLine } from "../los";
 import { TILES_ONLY } from "../hitscan";
@@ -46,7 +46,7 @@ const other: SmokeExtent = { radius: 0, density: 0 };
  * How wet an area is (0..1): the ground's wetness and the rain falling on it,
  * none under a roof (covered floors stay dry).
  */
-export function wetness(ctx: SimContext, a: Readonly<AreaEntity>): number {
+export function wetness(ctx: SimRead, a: Readonly<AreaEntity>): number {
   if (ctx.map.isCovered(Math.floor(a.originX), Math.floor(a.originY))) return 0;
   const r = ctx.state.rules;
   return Math.min(1, Math.max(0, r.wet, r.rain));

@@ -1,19 +1,13 @@
 /**
  * What a bot perceives (PLAN §4 "Targets and bots").
  *
- * - **Sight** (`visibleEnemy`): a living enemy on the bot's "screen" — the
- *   view a player standing where it stands would have (`botView`: the 16:9
- *   rectangle of rules.botViewHalfWidth × botViewHalfHeight, pushed along
- *   its aim by the camera's look-ahead), so a bot never sees, and never
- *   shoots, anyone who could not see it back — in its field of view (or very
- *   close, or the target it is already fighting), in line of sight
- *   (sim/los.ts `soldiersSee`: eye to eye, over crates, sandbags and low
- *   walls; walls, tall blocks and dense smoke block it), and no farther
- *   than the weather lets anyone see (`rules.visibility`, sim/weather.ts:
- *   the player's fog of war stops at the same distance). A flashbang's
- *   whiteout shrinks that screen, to nothing at the blind limit
- *   (sim/bot-blind.ts). On a dark night, past the dark-sight range, only a
- *   lit enemy is seen (sim/dark-sight.ts: the player's fog of war too).
+ * - **Sight** (`visibleEnemy`): a living enemy the bot SEES — the perception service's rule (sim/perception/: on its
+ *   screen, the view a player standing where it stands would have, shrunk by a flashbang's whiteout to nothing at
+ *   the blind limit; within the weather's visibility; made out in the dark; the line between their eyes clear of
+ *   walls and dense smoke; or all of that through a linked pair of portals) — so a bot never sees, and never
+ *   shoots, anyone who could not see it back. What is the bot's own is whom it looks at: an enemy in its field of
+ *   view (or very close, or the target it is already fighting), not one under spawn protection, the one it already
+ *   fights if still in sight, else the nearest.
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire (a shot
  *   through a suppressor — its gun "silenced" in the mode it is in — only
@@ -31,25 +25,26 @@
  */
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
-import { BLIND, sightScale } from "./bot-blind";
+import { BLIND } from "./bot-blind";
 import { difficultyOf } from "./bot-difficulty";
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
-import { seenInDark } from "./dark-sight";
-import { blindness, statusMod } from "./damage/status";
+import { statusMod } from "./damage/status";
 import type { SimEvent, SimEventMap } from "./events";
-import { soldiersSee } from "./los";
-import { eyeHeight } from "./stance";
-import { smokeFor } from "./thermal-sight";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
 import { beamHeard, HEARD_EVERY } from "./items/beam";
-import type { BotBrain, SimRules, Soldier } from "./state";
+import { eyeOf, type Eye } from "./perception/look";
+import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
+import { VIEW } from "./perception/view";
+import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
-import { withinVisibility } from "./weather";
-import { apparent, bodyThrough, spotX, spotY } from "./portals/sight";
+import { apparent, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
 import { guarded } from "./spawn-guard";
+
+// A soldier's screen is the perception service's (sim/perception/view.ts): the names it has always had here.
+export { botView, inBotView, type BotView } from "./perception/view";
 
 export const SENSES = {
   /** Farthest a bot notices anyone (m): never reached any more, its screen (`botView`) is smaller. */
@@ -68,73 +63,44 @@ export const SENSES = {
   hearSilenced: 10,
   /** How far back along a blow to look when its distance is unknown (m). */
   hitGuess: 8,
-  /**
-   * The camera's look-ahead (client/camera.ts LOOK_AHEAD, LOOK_AHEAD_MAX; a
-   * test holds them equal): a bot's screen leans along its aim by this share
-   * of its aim distance, capped (m).
-   */
-  lookAhead: 0.3,
-  lookAheadMax: 5,
+  /** The camera's look-ahead, as every soldier's screen leans (sim/perception/view.ts VIEW; a test holds them equal to the camera's). */
+  lookAhead: VIEW.lookAhead,
+  lookAheadMax: VIEW.lookAheadMax,
 } as const;
 
-/** A bot's screen: the centre of the view rectangle and its half extents (m, world axes). */
-export interface BotView {
-  x: number;
-  y: number;
-  halfWidth: number;
-  halfHeight: number;
-}
-
 /**
- * What a player standing where the bot stands would see: the rules' view
- * rectangle centred on the bot, leaned along its aim like the camera leans
- * toward the cursor (a share of the aim distance, capped).
+ * The enemy a bot sees and should fight (sim/teams/teams.ts `hostile`): the one it already fights if still in sight,
+ * else the nearest. Seeing is the perception service's (its screen, the weather, the dark, the line between their
+ * eyes, smoke and heat: sim/perception/sight.ts); whom it looks at is the bot's — its field of view, the spawn
+ * guard, the nearest first.
  */
-export function botView(s: Readonly<Soldier>, rules: Readonly<SimRules>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
-  const lean = Math.min(SENSES.lookAhead * Math.max(0, s.aimDist), SENSES.lookAheadMax);
-  out.x = s.x + smath.cos(s.aim) * lean;
-  out.y = s.y + smath.sin(s.aim) * lean;
-  out.halfWidth = rules.botViewHalfWidth;
-  out.halfHeight = rules.botViewHalfHeight;
-  return out;
-}
-
-const view: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 };
-
-/** (x, y) is on the bot's screen (`scale` < 1: a screen shrunk by a whiteout, round the same centre). */
-export function inBotView(s: Readonly<Soldier>, rules: Readonly<SimRules>, x: number, y: number, scale = 1): boolean {
-  botView(s, rules, view);
-  return Math.abs(x - view.x) <= view.halfWidth * scale && Math.abs(y - view.y) <= view.halfHeight * scale;
-}
-
-/** The enemy a bot sees and should fight (sim/teams/teams.ts `hostile`): the one it already fights if still in sight, else the nearest. */
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
-  // A whiteout shrinks its screen, down to nothing at the blind limit.
-  const sight = sightScale(blindness(s));
-  if (sight <= 0) return null;
+  // Its eyes this look: a whiteout shrinks its screen, down to nothing at the blind limit.
+  const eye = eyeOf(ctx, s);
+  if (eye.scale <= 0) return null;
   const st = ctx.state;
   const current = s.bot && s.bot.mode === "engage" ? s.bot.targetId : -1;
   let best: Soldier | null = null;
   let bestScore = Infinity;
   for (const o of st.soldiers) {
     // One under spawn protection is no target (sim/spawn-guard.ts): no shot is wasted on it.
-    if (!o.alive || guarded(o) || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
+    if (!o.alive || guarded(o) || !hostile(st, s, o) || !makesOut(st.rules, eye, s, o)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = smath.hypot(dx, dy);
-    if (d > SENSES.sightRange || !withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
+    if (d > SENSES.sightRange) continue;
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
-    if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
-    // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
-    // Smoke hides nothing from eyes that see heat (thermal goggles: sim/thermal-sight.ts).
-    if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    if (o.id !== current && d > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen); smoke hides
+    // nothing from eyes that see heat. The costly part, asked last — and once a pair a look.
+    if (!eyeToEye(ctx, eye, s, o)) continue;
     best = o;
     bestScore = score;
   }
   // Nobody in plain sight: maybe someone through a linked pair of portals (sim/portals/sight.ts).
   if (best || links(ctx.world).length === 0) return best;
-  return throughPortals(ctx, s, sight, current);
+  return throughPortals(ctx, s, eye, current);
 }
 
 const seen = { x: 0, y: 0 };
@@ -147,22 +113,19 @@ const seen = { x: 0, y: 0 };
  * holds its fire: its line to him is the wall, sim/bot-stance.ts). A copy
  * with that place, never kept; null if none.
  */
-function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: number): Soldier | null {
+function throughPortals(ctx: SimContext, s: Soldier, eye: Eye, current: number): Soldier | null {
   const st = ctx.state;
-  const pairs = links(ctx.world);
-  botView(s, st.rules, view);
   let best: Soldier | null = null;
   let bestD = Infinity;
   let bx = 0;
   let by = 0;
   for (const o of st.soldiers) {
     if (!o.alive || guarded(o) || !hostile(st, s, o)) continue;
-    const l = bodyThrough(ctx.map, smokeFor(ctx, s), pairs, s.x, s.y, eyeHeight(s), o.x, o.y, eyeHeight(o), view, sight);
+    const l = seesThrough(ctx, eye, s, o);
     if (!l) continue;
     const dx = spotX(l.from) - s.x;
     const dy = spotY(l.from) - s.y;
-    if (!withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
-    if (o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    if (o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     apparent(l, o.x, o.y, seen);
     const d = smath.hypot(seen.x - s.x, seen.y - s.y);
     if (d >= bestD) continue;

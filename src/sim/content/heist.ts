@@ -1,0 +1,87 @@
+/**
+ * Heist's content (docs/plan M14; the rules are sim/heist/, the mode
+ * sim/teams/mode-heist.ts): what a thief and a guard carry, as data.
+ *
+ * - **The tools** are equipment that is carried, never raised and never worn:
+ *   what they are for is their tags, which the things they work on ask for
+ *   (a carried item's `tags`, sim/doors/door.ts `carried`) — a `lockpick`
+ *   picks a lock over a held E (a safe's, a locked door's), `keys` open a
+ *   locked door at once. Code names a tag, never an item.
+ * - **The cuffs** are a tool with an action of their own (`restrain`, sim/items/restrain.ts): E held on a stunned
+ *   enemy leaves him `cuffed` — held for good.
+ * - **The safe** (SAFES; the `safe` entity kind, sim/heist/safe.ts): its lock gives to a held E with the tool it asks
+ *   for, and what it holds slumps out in front of it.
+ * - **The loot** (LOOTS; the `loot` entity kind, sim/heist/loot.ts): a bag, heavy with what was in the safe. Whoever
+ *   carries it is `laden` (content/statuses.ts: slower) and its running footsteps are heard further.
+ *
+ * APPEND-ONLY, like every content list.
+ */
+import type { LootDef, SafeDef } from "../heist/types";
+import type { ItemDef } from "../items/types";
+
+/** A thief's picks: a hook and a tension wrench in a roll. E held on a lock works it (its tag is what the lock asks for). */
+export const LOCKPICK: ItemDef = {
+  id: "lockpick",
+  name: "Lockpick",
+  category: "equipment",
+  tags: ["tool", "lockpick"],
+  weight: 0.1,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+};
+
+/** A guard's ring of keys: a locked door opens to it at once. */
+export const KEYS: ItemDef = {
+  id: "keys",
+  name: "Keys",
+  category: "equipment",
+  tags: ["tool", "keys"],
+  weight: 0.15,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+};
+
+/**
+ * A guard's handcuffs: E held two seconds within 1.3 m of an enemy a taser has stunned — standing over him, unhurt —
+ * and he is `cuffed` (content/statuses.ts): held where he kneels for the rest of the match.
+ */
+export const CUFFS: ItemDef = {
+  id: "cuffs",
+  name: "Handcuffs",
+  category: "equipment",
+  tags: ["tool", "cuffs"],
+  weight: 0.3,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+  fire: { kind: "restrain", time: 2, reach: 1.3, needs: "stunned", status: "cuffed", breaks: { speed: 0.9, hurt: true } },
+};
+
+/** Heist's items, in the registry's order. */
+export const HEIST_ITEMS: readonly ItemDef[] = [LOCKPICK, KEYS, CUFFS];
+
+/**
+ * The loot bag: its carrier runs at 72 % of its speed (the `laden` status), its running steps are heard 14.4 m off (a
+ * step alone 9 m: 1.6 times as far), and cuffs make it let go. One bag, one point.
+ */
+export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, dropsOn: ["cuffed"], value: 1 };
+
+/** Every kind of loot, in the registry's order. */
+export const LOOT_DEFS: readonly LootDef[] = [LOOT_BAG];
+
+/**
+ * The safe: a floor safe a soldier walks round (0.42 m), its lock eight seconds' work for a lockpick; open, it gives up
+ * one bag of loot, and the clunk of its bolts is heard 7 m off.
+ */
+export const SAFE: SafeDef = { id: "safe", name: "Safe", time: 8, tool: "lockpick", radius: 0.42, loot: "loot-bag", noise: 7 };
+
+/** Every safe, in the registry's order. */
+export const SAFE_DEFS: readonly SafeDef[] = [SAFE];

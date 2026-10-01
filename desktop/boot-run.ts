@@ -11,6 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
+import type { GlErrorReport, ProgramFailureReport } from "../src/client/boot/timeline";
 import type { FrameReport } from "./frame-report";
 import type { WindowState } from "./window-state";
 import { appProcesses, bothPaths, EXE_NAME, installDir, onWindowsDrive, PACKAGED_DIR, powershell, type WinPath } from "./windows";
@@ -33,7 +34,20 @@ export interface Report {
   readonly firstFrameMs: number | null;
   readonly steps: readonly { readonly name: string; readonly startMs: number; readonly ms: number }[];
   readonly longTasks: { readonly count: number; readonly totalMs: number; readonly maxMs: number };
-  readonly programs: { readonly total: number; readonly ready: number; readonly failed?: number; readonly firstFrame: number; readonly allDoneMs: number | null; readonly slowest: readonly ProgramRow[] };
+  readonly programs: {
+    readonly total: number;
+    readonly ready: number;
+    readonly failed?: number;
+    readonly firstFrame: number;
+    readonly allDoneMs: number | null;
+    readonly slowest: readonly ProgramRow[];
+    /** Programs that drew once as they were built (the probe), and those built after the first frame (in play). */
+    readonly probed?: number;
+    readonly afterFirstFrame?: number;
+  };
+  readonly failures?: readonly ProgramFailureReport[];
+  readonly glErrors?: readonly GlErrorReport[];
+  readonly fatal?: string | null;
 }
 
 /** What the app posts (desktop/boot-report.ts), stage by stage. */
@@ -52,6 +66,8 @@ export interface Post extends Partial<FrameReport> {
   readonly url?: string;
   readonly png?: string;
   readonly size?: { readonly width: number; readonly height: number };
+  /** The error screen's text (stage "fatal": the app stopped). */
+  readonly fatal?: string;
   /** The "gpu" stage: Electron's GPU info, its feature status, the text of chrome://gpu. */
   readonly info?: unknown;
   readonly features?: unknown;

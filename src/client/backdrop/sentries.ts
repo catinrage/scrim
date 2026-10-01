@@ -4,7 +4,7 @@
  * lights on after dark. Nobody fights — there is one team — and nobody runs:
  * a menu's scene is quiet.
  *
- * They join through the sim's own `addSoldier` (at their posts) and are
+ * They join through the sim's own `addSoldier` action (at their posts) and are
  * driven by commands, like any soldier: the game's puppet commands
  * (`Game.puppets`, the scenarios' hook), written here once a frame. A guard
  * walks (the Walk button, at a stroll) straight to the next point of its
@@ -13,7 +13,8 @@
  */
 import { angleDiff, wrapAngle } from "../../core/math";
 import { BUTTON, type Command } from "../../sim/command";
-import type { Sim } from "../../sim/sim";
+import type { Dispatch } from "../../sim/actions";
+import type { SimView } from "../../sim/view";
 import { teamDef } from "../../sim/teams/teams";
 import type { GuardPost } from "../looks/backdrops";
 
@@ -54,9 +55,10 @@ interface Sentry {
   readonly command: Partial<Command>;
 }
 
-/** What the sentries drive: the sim they join, and the game's commands for other soldiers by id. */
+/** What the sentries drive: the sim they join (read, and asked by action), and the game's commands for other soldiers by id. */
 export interface SentryHost {
-  readonly sim: Sim;
+  readonly sim: SimView;
+  readonly dispatch: Dispatch;
   readonly puppets: Map<number, Partial<Command>>;
 }
 
@@ -74,11 +76,12 @@ export class Sentries {
       const to = post.beat[1];
       const facing = post.facing ?? (to ? Math.atan2(to[1] - y, to[0] - x) : 0);
       const primary = primaries[i % Math.max(1, primaries.length)];
-      const s = host.sim.addSoldier({ name: names[i % Math.max(1, names.length)] ?? `Guard ${i + 1}`, team: GUARD_TEAM, isBot: true, x, y, aim: facing, ...(primary ? { primary } : {}) });
+      const id = host.dispatch({ type: "addSoldier", init: { name: names[i % Math.max(1, names.length)] ?? `Guard ${i + 1}`, team: GUARD_TEAM, isBot: true, x, y, aim: facing, ...(primary ? { primary } : {}) } });
+      if (id === undefined || id < 0) throw new Error(`The backdrop's guard ${i + 1} could not join at (${x}, ${y})`);
       const command: Partial<Command> = { moveX: 0, moveY: 0, aimAngle: facing, aimDist: SENTRY.reach, buttons: BUTTON.Walk };
-      host.puppets.set(s.id, command);
+      host.puppets.set(id, command);
       // Each starts somewhere else in its sweep and its wait, so they never move as one.
-      this.list.push({ id: s.id, post, next: post.beat.length > 1 ? 1 : 0, step: 1, waiting: (i * 2.3) % (post.wait ?? SENTRY.wait), facing, phase: i * 1.7, aim: facing, command });
+      this.list.push({ id, post, next: post.beat.length > 1 ? 1 : 0, step: 1, waiting: (i * 2.3) % (post.wait ?? SENTRY.wait), facing, phase: i * 1.7, aim: facing, command });
     });
   }
 

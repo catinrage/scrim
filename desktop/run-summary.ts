@@ -4,6 +4,7 @@
  * the times to the first frame and to every program built, the frame rates, the GPU's time per frame — and what is
  * wrong with the run.
  */
+import { bootProblems } from "../src/client/boot/timeline";
 import type { Post } from "./boot-run";
 import { presentProblem, type FrameStats } from "./frames";
 import { gpuTrouble, type GpuFeatures } from "./gpu-config";
@@ -100,11 +101,14 @@ export function summarise(posts: readonly Post[]): RunSummary {
 export const NO_FRAMES = "no frames were counted";
 
 /**
- * What is wrong with a run ([] for a first frame, every program built, frames presented as fast as the GPU draws
- * them, and a window composited on the GPU): what the check fails by.
+ * What is wrong with a run ([] for a first frame, every program built, none failed, no GL error, frames presented as
+ * fast as the GPU draws them, and a window composited on the GPU): what the check fails by — the app stopped on its
+ * error screen; no first frame; programs not built; slow presenting with the GPU idle; software compositing; and what
+ * the boot report itself says failed (src/client/boot/timeline.ts `bootProblems`).
  */
 export function problems(posts: readonly Post[]): string[] {
   const out: string[] = [];
+  if (posts.some((p) => p.stage === "fatal")) out.push("the app stopped on its error screen");
   if (!posts.some((p) => p.stage === "first-frame")) out.push("no first frame");
   const all = posts.find((p) => p.stage === "all")?.report?.programs;
   if (!all) out.push("not every program was built");
@@ -117,7 +121,8 @@ export function problems(posts: readonly Post[]): string[] {
   // What the slow frames come from, by name: Chromium compositing in software (it does not say so by itself).
   const trouble = gpuTrouble((posts.find((p) => p.stage === "gpu")?.features ?? {}) as GpuFeatures);
   if (trouble) out.push(trouble);
-  return out;
+  // What the app's last boot report says failed (each report repeats the ones before it): defect K4.
+  return [...out, ...bootProblems(posts.findLast((p) => p.report)?.report)];
 }
 
 const fps = (s: FrameStats | null): string => (s ? `${s.fps.toFixed(0)} fps` : "—");

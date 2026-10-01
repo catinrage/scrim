@@ -5,8 +5,7 @@
  * cursor); the gunner keeps the aim's lean to fight. Leaving, it eases back to the settings' view.
  */
 import { VEHICLES } from "../../sim/content";
-import { applyDamage } from "../../sim/damage/damage";
-import { registerDebug } from "../debug-ext";
+import { debugOp, registerDebug } from "../debug-ext";
 import type { VehicleEntity } from "../../sim/vehicles/types";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
@@ -38,11 +37,8 @@ export function vehicleViewSystem(): ClientSystem {
           const r = riding(ctx);
           return r ? { id: r.e.id, def: r.e.def, seat: r.seat } : null;
         },
-        hurt: (id: number, damage: number) => {
-          const e = ctx.sim.world.get(id);
-          if (e?.kind !== VEHICLE.id) return 0;
-          return applyDamage(ctx.sim, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
-        },
+        // A blow is the sim's to deal: its debug operation (sim/debug-ops.ts), dispatched like any action.
+        hurt: (id: number, damage: number) => debugOp(ctx, "vehicles.hurt", id, damage),
       });
     },
     update(ctx) {

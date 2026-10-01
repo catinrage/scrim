@@ -1,0 +1,167 @@
+/**
+ * Heist (docs/plan M14): the shapes of the no-weapon game — thieves against
+ * guards at night. The mode is sim/teams/mode-heist.ts; its rules are the
+ * modules beside this one (alarm.ts: the phases, the alarm's clock and what
+ * the guards report; score.ts: how it ends and what it is worth), and its
+ * objects are entity kinds with definitions in content (content/heist.ts):
+ * the safe (safe.ts), the loot (loot.ts), the cuffs (cuffs.ts).
+ *
+ * Everything the mode keeps is `HeistState` (`state.mode.state`): plain JSON,
+ * hashed and snapshotted, every field always present.
+ */
+import type { StatusId } from "../items/types";
+import type { Entity } from "../world/entity";
+
+/** The mode's id (MODES, sim/teams/modes.ts). */
+export const HEIST_MODE = "heist";
+
+/** The heist's sides, by team index in play: the thieves (the player's side) and the guards. */
+export const HEIST_SIDE = { Thieves: 0, Guards: 1 } as const;
+
+/**
+ * The heist's phases: `stealth` until a guard clearly sees a thief; `alarm` while the alarm's clock runs (each new
+ * clear sight starts it again); `caution` once an alarm has run out — the guards stay wary for the rest of the night,
+ * and the next clear sight raises the alarm again.
+ */
+export const HEIST_PHASE = { Stealth: "stealth", Alarm: "alarm", Caution: "caution" } as const;
+export type HeistPhase = (typeof HEIST_PHASE)[keyof typeof HEIST_PHASE];
+
+/** How a heist stands: still on, won (a thief got out with the loot), lost (every thief is caught). */
+export const HEIST_RESULT = { Playing: "", Won: "won", Lost: "lost" } as const;
+export type HeistResult = (typeof HEIST_RESULT)[keyof typeof HEIST_RESULT];
+
+/** Something a guard found suspicious (alarm.ts `reportSuspicion`): where, when, who, and what it was. */
+export type Suspicion = {
+  x: number;
+  y: number;
+  /** Sim time (s). */
+  at: number;
+  /** The guard who noticed it. */
+  by: number;
+  /** What it was: "noise", "glimpse", "dark" (a lamp gone out), "door", "safe" … — the brain's word, shown and logged as it is. */
+  why: string;
+};
+
+/** When a thief was last clearly seen: what makes the next report of it a new sight or the same one going on. */
+export type Sight = {
+  /** The thief (a soldier id). */
+  id: number;
+  /** Sim time (s) of the last report of it. */
+  at: number;
+};
+
+/** The heist's own state (`state.mode.state`). */
+export type HeistState = {
+  /** HEIST_PHASE. */
+  phase: string;
+  /** Sim time (s) the alarm runs out (-1: none is on). */
+  alarmUntil: number;
+  /** How long an alarm lasts from the last clear sight (s): the mode's `alarmTime` option. */
+  alarmTime: number;
+  /** HEIST_RESULT: "" while it is on. */
+  result: string;
+  /** Sim time (s) it began, and ended (-1 while it is on). */
+  startedAt: number;
+  endedAt: number;
+  /** The score: bags of loot lifted, alarms raised, times a thief was clearly seen (a new sight each) — and, at the end, its stars (0..3). */
+  loot: number;
+  alarms: number;
+  seen: number;
+  stars: number;
+  /** The thieves caught, in the order they were (soldier ids): out of play for the rest of it. */
+  caught: number[];
+  /** The thief who got out with the loot (a soldier id; -1: nobody yet). */
+  winner: number;
+  /**
+   * Where a thief was last clearly seen (m), when (s; -1: never), which thief and by which guard (-1): where an
+   * alarm sends the guards.
+   */
+  seenX: number;
+  seenY: number;
+  seenAt: number;
+  seenId: number;
+  seenBy: number;
+  /** Each thief's last clear sight, in the order they were first seen. */
+  sights: Sight[];
+  /** What the guards found suspicious lately, oldest first (at most HEIST.suspicions). */
+  suspicions: Suspicion[];
+  /** The ways out: the extraction zones' entity ids (areas of the map's `extraction` placements), in the map's order. */
+  zones: number[];
+  /** The guards think (1) or stand at their posts (0): the mode's `guardsAi` option. */
+  guardsAi: number;
+};
+
+// ------------------------------------------------------------------ definitions (content/heist.ts)
+
+/** A safe (SAFES): how long its lock holds out against which tool, and what it holds. */
+export interface SafeDef {
+  readonly id: string;
+  /** Shown on the HUD: "Safe". */
+  readonly name: string;
+  /** s its lock takes, E held, with the tool. */
+  readonly time: number;
+  /** The tag of the item that opens it (a carried item's `tags`: "lockpick"). */
+  readonly tool: string;
+  /** m: the circle it takes up on the floor (soldiers walk round it). */
+  readonly radius: number;
+  /** What it holds (LOOTS): it slumps out onto the floor in front of it as its door swings open. */
+  readonly loot: string;
+  /** m its door is heard from as its lock gives and its bolts draw back (a clunk; 0: silent). */
+  readonly noise: number;
+}
+
+/** Loot (LOOTS): a bag a thief carries out. */
+export interface LootDef {
+  readonly id: string;
+  /** Shown on the HUD: "Loot". */
+  readonly name: string;
+  /** The status its carrier wears while it carries it (STATUSES: "laden" — slower). */
+  readonly burden: StatusId;
+  /** m its carrier's running footsteps are heard from under it (a step alone: 9 — sim/bot-senses.ts SENSES.hearStep; 0: no farther). */
+  readonly noise: number;
+  /** The statuses that make its carrier let go of it (caught: "cuffed"). */
+  readonly dropsOn: readonly StatusId[];
+  /** What it is worth on the score (bags: 1). */
+  readonly value: number;
+}
+
+// ------------------------------------------------------------------ entities
+
+/** A safe in the world (the `safe` kind, safe.ts). */
+export interface SafeEntity extends Entity {
+  /** Its definition (SAFES). */
+  def: string;
+  /** Its door stands open (its lock gave). */
+  open: boolean;
+  /** Who opened it (a soldier id; -1: nobody yet). */
+  by: number;
+  /** Sim time (s) it opened (-1: shut): its door swings from then. */
+  openedAt: number;
+}
+
+/** Loot in the world (the `loot` kind, loot.ts): lying where it was put, or carried — then it is where its carrier is. */
+export interface LootEntity extends Entity {
+  /** Its definition (LOOTS). */
+  def: string;
+  /** Who carries it (a soldier id; -1: it lies on the floor). */
+  carrier: number;
+  /** The safe it came out of (an entity id; -1: none). */
+  safe: number;
+  /** It has been lifted once (the score counts a bag the first time). */
+  taken: boolean;
+  /** Its carrier held Drop on the last tick (the press is the edge), and the foot it stood on (a step is the change). */
+  dropHeld: boolean;
+  foot: number;
+}
+
+/** Cuffs locked on a soldier (the `cuffs` kind, cuffs.ts): they are where he is. */
+export interface CuffsEntity extends Entity {
+  /** The item they are (ITEMS: "cuffs" — its look). */
+  item: string;
+  /**
+   * Whom they hold (a soldier id), and the status that holds him (STATUSES: "cuffed"). (Not `status`: an entity's
+   * `status` is a list of the statuses it bears itself, sim/damage/status-phase.ts.)
+   */
+  on: number;
+  holds: StatusId;
+}

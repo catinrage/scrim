@@ -155,8 +155,8 @@ describe("weather-free copies", () => {
     // The scene's parts (glsl/scene-parts.ts; FXC's backend) or the whole scene (every other backend), each with its copy.
     expect(programs).toContain('? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!, "use", "required"))');
     expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS, "use", "required")];');
-    expect(programs).toContain('this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS));');
-    expect(programs).toContain('this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS));');
+    expect(programs).toContain('this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS), "use", "required");');
+    expect(programs).toContain('this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS), "use", "required");');
     // Every entity look (a program several share, once: the bodies' lighting).
     // (… and whether the game can draw without it: render/renderer-programs.ts ProgramNeed.)
     expect(programs).toContain("this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when, ");

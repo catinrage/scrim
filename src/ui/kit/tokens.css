@@ -1,0 +1,123 @@
+/*
+ * The UI kit's tokens: "a night-ops field manual" (docs/plan/milestones/shell.md) — near-black ink, bone text, and
+ * the sand gold of the S logo as the one accent; Tektur, condensed, for display, Jost for text; hairline rules.
+ *
+ * Scoped to `.kit`: the in-game HUD, the pause menu and the settings page keep their own tokens (src/styles.css)
+ * until the owner approves this look for them too.
+ *
+ * Everything in the kit is sized in em of one unit, `--k-u`: 1/45 of the height of a 16:9 screen — 16px at
+ * 1280 × 720, 24px at 1920 × 1080, 48px at 3840 × 2160 — so a screen is the same picture at every size, 45 units
+ * tall and at least 80 wide, and nothing reflows between them (down to the desktop window's smallest, 800 × 450).
+ */
+.kit {
+  /* Ink: near-black, a shade to the cold side, so the gold and the scene's warm light stand off it. */
+  --k-ink: #08090b;
+  --k-ink-rgb: 8, 9, 11;
+  --k-bone: #ebe4d3;
+  --k-bone-soft: rgba(235, 228, 211, 0.68);
+  --k-bone-dim: rgba(235, 228, 211, 0.42);
+  --k-bone-faint: rgba(235, 228, 211, 0.2);
+  --k-rule: rgba(235, 228, 211, 0.16);
+  /* The logo's gold: the median colour of the S in assets/branding/scrim-icon.png. */
+  --k-gold: #fcc137;
+  --k-gold-hot: #ffdf85;
+  --k-gold-wash: rgba(252, 193, 55, 0.1);
+  --k-gold-glow: rgba(252, 193, 55, 0.3);
+
+  --k-display: "Tektur", "Jost", "Arial Narrow", sans-serif;
+  --k-text: "Jost", "Futura", "Avenir Next", system-ui, sans-serif;
+
+  --k-u: clamp(10px, min(1.25vw, 2.2222vh), 64px);
+  /* A hairline: one device pixel up to 1440p, two at 4K. */
+  --k-hair: 1px;
+  /* The chamfer of a cut corner, as on the logo's strokes. */
+  --k-cut: 0.34em;
+  /* Print over the scene itself: a tight dark edge and a soft dark halo. */
+  --k-legible: 0 0.06em 0.14em rgba(var(--k-ink-rgb), 0.9), 0 0 0.9em rgba(var(--k-ink-rgb), 0.75);
+
+  --k-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --k-fast: 130ms;
+  --k-mid: 240ms;
+  --k-slow: 720ms;
+
+  font-family: var(--k-text);
+  font-size: var(--k-u);
+  font-weight: 300;
+  line-height: 1.2;
+  color: var(--k-bone);
+}
+
+@supports (width: round(1.4px, 1px)) {
+  .kit {
+    --k-hair: max(1px, round(calc(var(--k-u) * 0.045), 1px));
+  }
+}
+
+/* Small print: labels, coordinates, the version line (11.5px at 1280 × 720: no smaller). */
+.k-label {
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.k-label--gold {
+  color: var(--k-gold);
+}
+
+.k-label--dim {
+  color: var(--k-bone-dim);
+}
+
+/* A key cap, squared like a stamp. */
+.k-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.3em;
+  height: 2.3em;
+  padding: 0 0.6em;
+  margin: 0 0.5em 0 0;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  font-family: var(--k-text);
+  font-size: 0.6em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+  background: rgba(var(--k-ink-rgb), 0.5);
+}
+
+/* An arrow key: the kit's chevron, turned. */
+.k-key--arrow::before {
+  content: "";
+  width: 0.5em;
+  height: 0.86em;
+  background: currentColor;
+  clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%);
+}
+
+.k-key--arrow[data-arrow="left"]::before {
+  transform: scaleX(-1);
+}
+
+.k-key--arrow[data-arrow="up"]::before {
+  transform: rotate(-90deg);
+}
+
+.k-key--arrow[data-arrow="down"]::before {
+  transform: rotate(90deg);
+}
+
+/* A hint: key caps and what they do. */
+.k-hint {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2.2em;
+}
+
+.k-hint .k-key:last-of-type {
+  margin-right: 0.9em;
+}

@@ -606,6 +606,33 @@ export interface SimEventMap {
    * lamp's state (sim/lamps/lamps.ts); the click's `noise` follows.
    */
   lamp: { soldierId: number; entityId: number; def: string; on: boolean; circuit: string; count: number; x: number; y: number; z: number };
+  // appended (Heist's world pieces: doors, sim/doors/door.ts)
+  /**
+   * Door `entityId` (of definition `def`, its tile's centre at x, y) did something, `soldierId` behind it (-1:
+   * nobody) — `what`: "open" (its doorway is clear from now, its leaf swinging open), "close" (its leaf starts
+   * shut), "shut" (it latched: its tile is wall again — the `tile` event came first), "unlock" (its lock gave to a
+   * key or a pick), "locked" (rattled by someone with neither), "blocked" (a body in its doorway: it stays, or
+   * swings back, open). `loud`: whoever did it was running (thrown open, slammed). Its `noise` follows.
+   */
+  door: { entityId: number; def: string; soldierId: number; what: string; loud: boolean; x: number; y: number };
+  // appended (Heist: the mode and its objects, sim/heist/)
+  /**
+   * The heist moved on (sim/heist/; its state, `state.mode.state`, holds the phase, the alarm's clock and the score).
+   * `what`, with who did it (`by`, a soldier id; -1: nobody), to whom (`target`; -1), with or to which thing
+   * (`entityId`; -1), where (x, y), a number (`value`) and a word (`note`) of its own, and the phase it is in (`phase`:
+   * "stealth", "alarm", "caution"; "" in another mode):
+   * - "phase": the phase changed to `phase` from `note` — `by` the guard whose clear sight of `target` raised the
+   *   alarm (-1, -1: its clock ran out), at the place the thief was last seen; `value` the alarms raised so far;
+   * - "sighted": guard `by` clearly saw thief `target` there, a new sight; `value` the times seen so far;
+   * - "suspicious": guard `by` noticed something there; `note` says what ("noise", "glimpse", "dark" …);
+   * - "safe": `by` opened safe `entityId` (`note` its definition);
+   * - "loot": `by` took loot `entityId` up (`note` its definition, `value` what it is worth); "lootDropped": it was
+   *   put down, where it lies now — `note` why: "dropped" (its carrier's Drop), "caught", "died", "gone";
+   * - "cuffing": guard `by` began to cuff `target`; "caught": he locked them — cuffs `entityId` hold `target` for good;
+   * - "won": thief `by` got out through way out `entityId` with the loot (`value` the stars: 1..3); "lost": every
+   *   thief is caught (`by` the guard who caught the last one, `target`).
+   */
+  heist: { what: string; phase: string; by: number; target: number; entityId: number; x: number; y: number; value: number; note: string };
 }
 
 export type SimEventType = keyof SimEventMap;

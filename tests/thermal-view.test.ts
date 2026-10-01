@@ -20,6 +20,7 @@ import type { InputSource } from "../src/core/input";
 import type { FrameView, HeatStamp } from "../src/render/frame";
 import { wornIn } from "../src/sim/items/toggle";
 import { Sim } from "../src/sim/sim";
+import type { SimAction } from "../src/sim/actions";
 import { EYE_HEIGHT } from "../src/sim/types";
 import { addAt, RANGE } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
@@ -68,7 +69,7 @@ const idleInput: InputSource = {
 };
 
 /** The range at night with the fog of war on: the player at (8.5, 4.5), an enemy 8 m east inside a dense cloud. */
-function scene(): { ctx: ClientContext & { sim: Sim; visibility: Visibility }; enemy: number } {
+function scene(): { ctx: Omit<ClientContext, "sim"> & { sim: Sim; visibility: Visibility }; enemy: number } {
   const sim = new Sim(RANGE, { seed: 1 });
   const me = addAt(sim, 8.5, 4.5, { team: 0 });
   const enemy = addAt(sim, 16.5, 4.5, { team: 1, isBot: true, aim: Math.PI });
@@ -92,19 +93,20 @@ function scene(): { ctx: ClientContext & { sim: Sim; visibility: Visibility }; e
     setControlsEnabled: () => {},
     applySettings: () => {},
     restart: () => sim.reset(),
+    dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
   };
   return { ctx, enemy: enemy.id };
 }
 
 /** A second of frames (the kit's view eases in); the last one. */
-function frames(ctx: ClientContext & { sim: Sim; visibility: Visibility }): FrameView {
+function frames(ctx: Omit<ClientContext, "sim"> & { sim: Sim; visibility: Visibility }): FrameView {
   const systems = SYSTEM_FACTORIES.map((f) => f());
   for (const s of systems) s.attach?.(ctx);
   const builder = new FrameBuilder(createPost());
   const info: FrameInfo = { dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 1, ticks: 1, interp: new Interpolator(), aim: { x: 16.5, y: 4.5 } };
   let view: FrameView | null = null;
   for (let i = 0; i < 60; i++) {
-    ctx.visibility.update(ctx.sim, ctx.localId, ctx.settings);
+    ctx.visibility.update(ctx.sim, ctx.localId);
     for (const s of systems) s.update?.(ctx, info);
     view = builder.build(ctx, info, systems);
   }

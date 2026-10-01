@@ -84,13 +84,12 @@ export function menuGames(src: GameSources = gameSources()): GameEntry[] {
     const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
     const map = hud.map ?? src.defaultMap;
     const bots = rosterOf(hud, teams.length);
-    const total = bots.reduce((a, b) => a + b, 0);
     out.push({
       id,
       title: hud.menu.title,
       blurb: hud.menu.blurb,
       backdrop: hud.menu.backdrop,
-      facts: [teams.length === 1 ? teams[0]!.name : plural(teams.length, "team"), ...goalFacts(mode), plural(total, "bot"), src.maps.find((m) => m.id === map)?.name ?? map],
+      facts: [teams.length === 1 ? teams[0]!.name : plural(teams.length, "team"), ...goalFacts(mode), src.maps.find((m) => m.id === map)?.name ?? map],
       teams,
       map,
       bots,

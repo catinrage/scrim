@@ -12,7 +12,7 @@
 import * as smath from "../../core/smath";
 import { BUTTON, hasButton } from "../command";
 import { ITEMS } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { cancelChannel } from "../items/channel";
 import { bestItem, heldDef, itemOf, NO_ITEM } from "../items/inventory";
 import { cancelReload, stopReload } from "../items/reload";
@@ -34,7 +34,7 @@ export function crewOf(e: Entity): CrewDef | null {
 }
 
 /** The entity `s` sits in, and its crew (null: it sits in nothing, or what it sat in is gone). */
-export function seatedIn(ctx: SimContext, s: Readonly<Soldier>): { e: CrewedEntity; crew: CrewDef } | null {
+export function seatedIn(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity; crew: CrewDef } | null {
   if (s.seat < 0) return null;
   const e = ctx.world.get(s.seat);
   const crew = e ? crewOf(e) : null;
@@ -220,7 +220,7 @@ export function seatHeld(ctx: SimContext, e: CrewedEntity, index: number): boole
 export const isMounted = (item: string): boolean => ITEMS.find(item)?.tags.includes("mounted") ?? false;
 
 /** What a seated soldier's HUD shows in hand: the first mount of its seat (null: it sits in nothing, or the seat has none). */
-export function seatWeapon(ctx: SimContext, s: Readonly<Soldier>): { e: CrewedEntity; index: number } | null {
+export function seatWeapon(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity; index: number } | null {
   const seated = seatedIn(ctx, s);
   const first = seated?.crew.seats[s.seatIndex]?.mounts[0];
   return seated && first !== undefined ? { e: seated.e, index: first } : null;

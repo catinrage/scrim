@@ -14,11 +14,14 @@
  *  - none: invisible (a mode's zone);
  *  - frost (appended: the freeze grenade): a thin white-blue vapour rolling out low and curling, lit as the gas is;
  *    feathery frost spreading over the ground and up the foot of the walls under it, sparkling, melting back to wet
- *    ground after it (client/systems/area-frost.ts).
+ *    ground after it (client/systems/area-frost.ts);
+ *  - mark (appended: Heist's way out): a mark on the ground the size of the area — a model laid at its radius — and a
+ *    soft light over it, breathing (client/systems/area-mark.ts).
  */
 import type { RGB } from "../../core/math";
+import type { ModelId } from "./model-types";
 
-export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost";
+export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark";
 
 /** A column of smoke rising off an area (client/systems/area-plume.ts). */
 export interface PlumeLook {
@@ -128,6 +131,22 @@ export interface FrostLook {
   readonly glints: number;
 }
 
+/**
+ * A mark on the ground round a mode's area (Heist's way out: client/systems/area-mark.ts): a model made for a radius
+ * of 1 m, laid at the area's own, and a soft shadowed light over its middle that breathes — brighter by night.
+ */
+export interface MarkLook {
+  readonly model: ModelId;
+  /** Its light: colour (HDR, at night; by day `day` of it), reach (× the area's radius) and height (m). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly lightZ: number;
+  readonly day: number;
+  /** How much it breathes (0..1 of its light) and how often (a second). */
+  readonly pulse: number;
+  readonly rate: number;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
@@ -135,6 +154,8 @@ export interface AreaLook {
   readonly flare?: FlareLook;
   // appended (the freeze grenade)
   readonly frost?: FrostLook;
+  // appended (Heist: the way out)
+  readonly mark?: MarkLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */
@@ -215,6 +236,17 @@ const FROST: FrostLook = {
   glints: 26,
 };
 
+/** The way out: a ring and chevrons sprayed on the ground, green light sticks round it and their glow, breathing slowly. */
+const EXIT: MarkLook = {
+  model: "exit-mark",
+  light: [0.16, 1.05, 0.34],
+  reach: 1.9,
+  lightZ: 0.45,
+  day: 0.25,
+  pulse: 0.22,
+  rate: 0.35,
+};
+
 export const AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   smoke: { style: "cloud" },
   fire: { style: "fire", fire: POOL },
@@ -224,6 +256,8 @@ export const AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   zone: { style: "none" },
   // appended (the freeze grenade)
   frost: { style: "frost", frost: FROST },
+  // appended (Heist: the way out)
+  extraction: { style: "mark", mark: EXIT },
 };
 
 const NONE: AreaLook = { style: "none" };

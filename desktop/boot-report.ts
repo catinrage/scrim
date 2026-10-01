@@ -3,7 +3,10 @@
  * (window.__scrim.boot, src/client/boot/timeline.ts) and POST it to URL as JSON — `{ stage: "first-frame" }` at the
  * first frame, with the app's versions; `"all"` once every program is built; `"frames"`, how fast the window is
  * presented in the match and under its menus (desktop/frame-report.ts); `"shot"`, a screenshot of the window (PNG,
- * base64); `"gpu"`, what Chromium says of its GPU setup; then `"done"` — or `"timeout"`. main.ts quits when it returns.
+ * base64); `"gpu"`, what Chromium says of its GPU setup; then `"done"` — or `"timeout"`. A page that stopped on its
+ * error screen (a shader program the game cannot draw without failed, the context was lost) posts `"fatal"` with the
+ * screen's text and its screenshot, at once: the check need not wait for a timeout to say so. main.ts quits when it
+ * returns.
  *
  * With `--boot-offscreen` the window is off the screen (window.ts): no frames, no screenshot — the boot alone. With
  * `--boot-offscreen=boot` it is on the screen only while its frames are counted.
@@ -16,15 +19,20 @@ const POLL_MS = 250;
 /** Between the last program built and the frames being counted: a few frames drawn with everything ready. */
 const SETTLE_MS = 1000;
 
-/** The page's boot report and its clock's origin (epoch ms), or null before the game exists. */
-const READ_REPORT = "(() => { const r = window.__scrim && window.__scrim.boot; return r ? { timeOrigin: performance.timeOrigin, report: r } : null; })()";
+/**
+ * The page's boot report and its clock's origin (epoch ms), and the error screen's text when it shows (`#fatal`,
+ * src/ui/fatal-screen.ts); null before the game exists (and while no error shows).
+ */
+const READ_REPORT = "(() => { const r = window.__scrim && window.__scrim.boot; const f = document.getElementById('fatal'); const fatal = f && !f.hidden ? f.textContent : null; return r || fatal ? { timeOrigin: performance.timeOrigin, report: r || null, fatal } : null; })()";
 /** This run counted in the page's localStorage: 1 on a fresh profile, 2 on the next launch if the settings persist. */
 const COUNT_RUN =
   "(() => { try { const k = 'scrim:desktop:boot-checks'; const n = Number(localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, String(n)); return n; } catch (e) { return -1; } })()";
 
 interface Seen {
   readonly timeOrigin: number;
-  readonly report: { readonly firstFrameMs: number | null; readonly programs: { readonly allDoneMs: number | null } };
+  /** null: the page stopped before the game existed (no WebGL2). */
+  readonly report: { readonly firstFrameMs: number | null; readonly programs: { readonly allDoneMs: number | null } } | null;
+  readonly fatal: string | null;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,6 +84,16 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     const seen = (await read(READ_REPORT)) as Seen | null;
     if (!seen) continue;
     last = seen;
+    if (seen.fatal !== null) {
+      // The error screen: what it says, the report that says why, how it looks, and what Chromium says of the GPU.
+      const image = await win.webContents.capturePage();
+      await post({ stage: "fatal", ...info, fatal: seen.fatal, report: seen.report });
+      await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
+      await post({ stage: "gpu", ...(await gpuSetup(log)) });
+      await post({ stage: "done" });
+      return;
+    }
+    if (!seen.report) continue;
     if (!first && seen.report.firstFrameMs !== null) {
       first = true;
       const storageRuns = await read(COUNT_RUN);

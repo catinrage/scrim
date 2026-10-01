@@ -28,7 +28,7 @@ import type { SimState } from "../sim/state";
 import { VEHICLE } from "../sim/vehicles/vehicle";
 import { WRECK } from "../sim/vehicles/wreck";
 import { VEHICLE_STATE } from "../sim/vehicles/types";
-import type { World } from "../sim/world/world";
+import type { WorldRead } from "../sim/context";
 import { GROUND } from "./weather";
 
 /** How the heat sources melt (a melt of 1: bare now; more: bare that many regrowths less one before the snow comes back). */
@@ -74,7 +74,7 @@ export function beamMelt(e: Readonly<SimEventMap["beam"]>, out: MeltStamp[]): vo
 }
 
 /** Everything in the world hot now — areas, soldiers, vehicles and wrecks on fire — as melt stamps (into `out`). */
-export function heatNow(sim: { readonly state: SimState; readonly world: World }, out: MeltStamp[]): MeltStamp[] {
+export function heatNow(sim: { readonly state: SimState; readonly world: WorldRead }, out: MeltStamp[]): MeltStamp[] {
   for (const a of sim.world.all(AREA)) areaMelt(a, out);
   for (const s of sim.state.soldiers) {
     if (!s.alive) continue;

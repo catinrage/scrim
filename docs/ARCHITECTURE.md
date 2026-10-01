@@ -26,15 +26,27 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
-3. the weather eases toward the panel on game time and pushes the rules it changed into the sim (`followWeather`);
-   `FixedStep.advance(real dt × time scale)` → N ticks; each tick: `Interpolator.capture(state)`, build the local
-   command, `sim.step(commands)` (bots build their own commands inside the step);
+3. what the settings ask of the match is dispatched as actions, once per change (`client/match-settings.ts`); then
+   the driver (`client/driver.ts`: `LocalDriver`, the fixed-step loop) makes the N ticks due; each tick:
+   `Interpolator.capture(state)`, build the local command, `sim.step(commands)` (bots build their own commands
+   inside the step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`);
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
 6. `FrameBuilder.build()` resets the draw lists and transient post layers, calls every system's `draw()`, culls and
    budgets lights, copies the smoke clouds from the sim → `FrameView` → `Renderer.render()`; `ClientContext.stats`
    records what was drawn.
+
+**The sim boundary** (docs/plan M3: the sim's only inputs are tick-stamped, logged inputs). Besides the commands the
+sim takes **actions** (`sim/actions.ts`: `setRules`, `setTimeOfDay`, `setWeatherTarget`, `addSoldier`, `give`, `reset`,
+the debug `teleport` and `debug` operations …): `Sim.dispatch` checks one, logs it with the tick it takes effect on
+(`Sim.actionLog`) and applies it as that tick starts; `Sim.rules` has no setter, and tests change rules with
+`setRules(sim, rules)` (`tests/sim-fixtures.ts`). The hour, the moon and the weather are sim state (`state.env`), and
+the rules that follow from them are the sim's to write. Client systems, the UI and the audio read a `SimView`
+(`sim/view.ts`: frozen state, queries, events to subscribe to) and change the sim only by `ctx.dispatch(action)`; a
+sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
+`createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
+`rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -104,7 +116,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
-| `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the teams (`GameOptions.teams`, `freeForAll`) and the roster (`addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper) |
+| `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
 | `src/client/interpolate.ts` | `Interpolator`: previous-tick poses by id — soldiers, and every entity whose kind has `interpolate` (grenades, pickups; the header's `angle`); `follow(events)` forgets a soldier on `spawn` / `leave` (a respawn is a jump, not a glide) |
@@ -243,7 +255,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   padded by `HASH_PAD`, ids ascending — every sim query that scanned all bodies now asks it and gets the same
   answer). Events `entity` / `entityEnd` (with a reason) announce them. E acts on the nearest entity whose kind has
   an `InteractDef` (`sim/world/interact.ts`: in reach, clear floor line, ties to the newest).
-- **Rules** (`SimRules`, pushed from `SandboxSettings` by `Game.applySettings`): god mode (humans only), infinite ammo
+- **Rules** (`SimRules`; what the sandbox panel's `SandboxSettings` name is asked for by a `setRules` action, what
+  follows from the hour and the weather is written by the sim's environment — the "pushed" and "the client sets" below
+  are how these rules came about, not how they are set now): god mode (humans only), infinite ammo
   (the default; grenades too), armour, `botsAi` (off: bots stand still), `botsFire` (off: they aim, never fire),
   `respawnDelay` 3 s, `botRespawnDelay` 4 s, `friendlyFire` (off), `botFlashlights` (appended in M6: each bot presses
   F until its light agrees, AI on or off; the client sets it from the time of day, `flashlightsAt(hours)`: darkness ≥
@@ -861,8 +875,8 @@ interface ClientSystem {
 }
 ```
 
-`ClientContext` gives read access to the sim, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
-`weather` (the `WeatherState`: mix, ground, lightning; the Game steps it on game time and pushes its rules),
+`ClientContext` gives read-only access to the sim (`sim`: a `SimView`) and `dispatch(action)` to ask it for a change, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
+`weather` (the `WeatherState`: the sim's mix and ground, presented, with the picture's drain and lightning),
 the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemy bodies where
 `canSeeSoldier` is false and their grenades and effects where `canSee(x, y, z)` is at their height; never hide
 explosion light or sound), `stats` (frame time, render scale, draw
@@ -941,10 +955,33 @@ instance a category's key raises), `ext.<track>` (per-track helpers: `world` `st
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
 `audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()` / `radarContacts()` / `radarGlare()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
 `game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
-its other fields idle; scenarios drive bots exactly with it). Shader or GL errors show in `#fatal`, and they and a
-lost GPU context halt the game for good (`Game.halt`: the loop stops, every system is disposed, so the sim, the bots
-and the audio stop behind the overlay). Scenarios can fail
-a run with `fail()` from `tools/scenarios/common.ts`.
+its other fields idle; scenarios drive bots exactly with it). An error thrown by a frame, a shader program the game
+cannot draw without that failed, and a lost GPU context halt the game for good (`Game.halt` / `haltOn`: the loop
+stops, every system is disposed, so the sim, the bots and the audio stop) on the error screen (`#fatal`,
+`ui/fatal-screen.ts`). Scenarios can fail a run with `fail()` from `tools/scenarios/common.ts`.
+
+**The renderer guard** (`render/program-builds.ts`, `program-probe.ts`, `gl-errors.ts`; defects E1–E4, K4). A
+program draws once into a scratch texel as it is built and `getError` is read (once per program, never per frame): a
+link that reported success does not mean the program draws (ANGLE's D3D11 backend compiles a pixel shader for good at
+its first draw). Programs built before the first frame are probed on every backend; one built in play only on FXC's
+backend, where a first draw compiles nothing (elsewhere it is where the driver compiles for good, and would block the
+frame). A program that fails to compile, to link or to draw is a state, `failed`. A **required** one stops the game
+with an error naming the program and the backend: required is everything whose absence would hide gameplay
+information from the player — the composite, the scene, the occlusion rows, both particle batches, the gas, and every
+entity look not listed as cosmetic (`ProgramRegistry.request(…, need, effect)`, `COSMETIC_ENTITY_SHADERS`; of a
+program and its weather-free copy one is enough). An **optional** one — what is cosmetic: bloom, shock and heat haze,
+marks, melted snow, the weather's own programs and variants, frost, the thermal view, a portal's window, roof details,
+shadows, the legacy looks — is skipped, and that is said three times: a line in the console, the boot report, and a
+notice on screen for about 8 s that names the effects that are off in the player's words (`Renderer.skippedEffects`,
+`ui/skipped-notice.ts`). The occlusion rows fail closed: they
+read "everything blocked" (`OCC_BLOCKED`) until their pass has drawn them, so no light passes a wall and the fog hides
+whenever it cannot. Without `KHR_parallel_shader_compile` (ANGLE's Vulkan backend: the desktop app) a build blocks,
+so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play (a
+cold driver cache makes that a load of about 50 s once, then about 7 s); with it the rest is pre-warmed in the
+background after the first frame. Later, when the main menu is the front door, the optional programs will be built
+while the menu is up instead of behind the loading bar (the shell track's). `__scrim.boot` (the boot report)
+lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
+`tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 
@@ -962,6 +999,8 @@ a run with `fail()` from `tools/scenarios/common.ts`.
 | `?mode=tdm` / `?mode=dm` | A game mode (foundation P6b; default the sandbox): Team Deathmatch (the teams score their kills; the player's team and two bots v three: `?bots` overrides) or Deathmatch (everyone on their own, five bots); the panel's Mode group reopens the page in another |
 | `?limit=N` / `?minutes=M` | The mode's score that wins and its time limit (0: none; TDM 25 kills / 10 min, DM 15 / 10 by default) |
 | `?map=<id>` | A map from the registry: `dust-valley` (default), `dust-yard` or `test-yard` |
+| `?gldebug=1` | Debug: `getError` is read after every pass of every frame, and the pass that raised an error is named in the console and the boot report's `glErrors` (off by default: every read waits for the GPU process) |
+| `?glprobe=0` | No first draw of each program as it is built: a link that reports success is trusted. The shot harness's default (on its backend, Mesa over D3D12, each first draw takes seconds; `SHOT_QUERY=glprobe=1 SHOT_LOAD_TIMEOUT=600` probes them all) |
 
 A scenario that needs other options than the harness gave calls `reopen(page, "map=test-yard")` (common.ts): the
 page reloads with them, the shaders build again and the GPU is warmed up before it returns, the harness's own path

@@ -9,7 +9,9 @@
  *
  * The check fails (exit 1) unless the app drew a first frame, built every program, and presents as fast as its GPU
  * draws: under PRESENT_SHARE of the display's refresh with the GPU idle most of each frame is a failure
- * (desktop/frames.ts) — the app is presenting through something slow (Chromium compositing in software, say).
+ * (desktop/frames.ts) — the app is presenting through something slow —, and so is Chromium compositing the window
+ * in software. It fails too when a shader program failed to build or to draw, a GL error was raised, or the app
+ * stopped on its error screen (the boot report's problems: src/client/boot/timeline.ts `bootProblems`, defect K4).
  *
  *   bun desktop/boot-check.ts [--cold] [--window=maximized|fullscreen|WxH] [--dev[=URL|PORT]] [--query=map=dust-yard]
  *                             [--gpu=vulkan|default] [--boot-trace[=CATEGORIES]] [<Chromium switches>]
@@ -60,7 +62,9 @@ function giveUp(why: string): never {
 
 function print(p: Post): void {
   const r = p.report;
-  if (p.stage === "first-frame" && r) {
+  if (p.stage === "fatal") {
+    console.log(`the app stopped on its error screen:\n${(p.fatal ?? "").trim()}`);
+  } else if (p.stage === "first-frame" && r) {
     console.log(`renderer: ${r.gl.renderer} (${r.gl.vendor}), parallel compile ${r.gl.parallelCompile ? "on" : "off"}`);
     console.log(`app: ${p.mode === "dev" ? `the dev server (${p.url})` : "the bundled build"}, build ${p.build}, Electron ${p.electron} (Chromium ${p.chrome}), ANGLE backend "${p.angle}", ready ${secs(p.appReadyMs)} after its start`);
     console.log(`  switches: ${p.switches || "none"}`);
@@ -70,6 +74,7 @@ function print(p: Post): void {
   } else if (p.stage === "all" && r) {
     const q = r.programs;
     console.log(`all programs built: ${q.ready}/${q.total} at ${secs(q.allDoneMs)} after the page's start, ${secs(p.sinceLaunchMs)} after the app's`);
+    console.log(`  ${q.probed ?? 0} drew once as they were built, ${q.failed ?? 0} failed; built after the first frame (during play): ${q.afterFirstFrame ?? "?"}`);
     for (const s of q.slowest.slice(0, 8)) console.log(`  ${s.label.padEnd(30)} ${secs(s.ms).padStart(8)}${s.firstFrame ? "  first frame" : ""}`);
   } else if (p.stage === "frames") {
     for (const l of frameLines(summarise([p]))) console.log(l);

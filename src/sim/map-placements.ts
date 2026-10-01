@@ -71,6 +71,19 @@ export const PLACEMENT_KINDS = {
    * absent: every lamp). Put it on the open floor in front of its wall: it hangs on the face behind it.
    */
   switch: disc("fixture", 0),
+  /**
+   * A door filling the tile it stands on, a one-tile doorway in a wall (sim/doors/door.ts): its angle is the way it
+   * faces — square to the wall, out of the side its leaf is on —, `params.def` its definition (DOORS: "wooden-door",
+   * "steel-door"; the first when absent), `params.locked` whether it starts locked (absent: its definition's),
+   * `params.open` that it starts open. The map's tile there is floor: the door makes it wall while it is shut.
+   */
+  door: disc("fixture", 0.45),
+  // appended (Heist: the mode's objects, sim/heist/)
+  /**
+   * A safe (sim/heist/safe.ts): its angle is the way its door faces — what it holds comes out there, so leave that
+   * floor open —, `params.def` its definition (SAFES: "safe"; the first when absent).
+   */
+  safe: disc("fixture", 0.45),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

@@ -9,7 +9,7 @@
  */
 import { deployBlocked } from "../sim/items/deploy";
 import { heldDef } from "../sim/items/inventory";
-import type { SimContext } from "../sim/context";
+import type { SimRead } from "../sim/context";
 import type { Soldier } from "../sim/state";
 
 /** What each refusal says. */
@@ -27,7 +27,7 @@ const LAUNCH: Readonly<Record<string, string>> = {
 };
 
 /** The hint for `s`'s deployable in hand ("": none — nothing to say, or not a deployable). */
-export function deployHint(ctx: SimContext, s: Soldier): string {
+export function deployHint(ctx: SimRead, s: Soldier): string {
   if (!s.alive || s.busy) return "";
   const action = heldDef(s).fire;
   if (action?.kind !== "deploy") return "";

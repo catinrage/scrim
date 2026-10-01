@@ -34,10 +34,13 @@ export class LevelTextures {
   readonly wallDist: WebGLTexture;
   private readonly tileData: Uint8Array;
   private readonly distData: Uint8Array;
-  private tilesDirty = true;
-  private distDirty = true;
+  /** What of each texture is still to upload (texels, both corners included; null: nothing): the whole of it at first. */
+  private tilesDirty: TileRect | null;
+  private distDirty: TileRect | null;
   /** The next row of tiles whose distances are still to build (h: all built). */
   private distRow = 0;
+  /** The texels of a part upload, copied out of the whole (reused; it grows to the largest part asked). */
+  private part = new Uint8Array(0);
 
   /**
    * `deferDistances` (load performance): the distance field is built later, a band of rows at a time (`buildSome`),
@@ -68,12 +71,20 @@ export class LevelTextures {
       type: gl.UNSIGNED_BYTE,
     });
     packTiles(src, this.tileData);
-    if (options.deferDistances) {
-      this.distDirty = false;
-      return;
-    }
+    this.tilesDirty = this.allTiles();
+    this.distDirty = null;
+    if (options.deferDistances) return;
     buildDistances(src, this.distData);
     this.distRow = src.h;
+    this.distDirty = this.allDistances();
+  }
+
+  private allTiles(): TileRect {
+    return { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
+  }
+
+  private allDistances(): TileRect {
+    return { x0: 0, y0: 0, x1: this.w * WALLDIST_RES - 1, y1: this.h * WALLDIST_RES - 1 };
   }
 
   /** Is the distance field complete (not still being built a band at a time)? */
@@ -90,7 +101,7 @@ export class LevelTextures {
       const y1 = Math.min(this.h - 1, this.distRow + DIST_BAND - 1);
       buildDistances(this.src, this.distData, { x0: 0, y0: this.distRow, x1: this.w - 1, y1 });
       this.distRow = y1 + 1;
-      if (this.distRow >= this.h) this.distDirty = true;
+      if (this.distRow >= this.h) this.distDirty = this.allDistances();
       if (now() >= deadline) break;
     }
     return this.complete;
@@ -106,39 +117,69 @@ export class LevelTextures {
     packTiles(this.src, this.tileData);
     buildDistances(this.src, this.distData);
     this.distRow = this.h;
-    this.tilesDirty = true;
-    this.distDirty = true;
+    this.tilesDirty = this.allTiles();
+    this.distDirty = this.allDistances();
   }
 
   /**
-   * One tile changed (the sim's `tile` event: a wall broke, sim/damage/tiles.ts):
-   * repack it, and rebuild the distance field only round it — the tiles
-   * within WALLDIST_MAX of it, the only ones whose distances it can move.
+   * One tile changed (the sim's `tile` event: a door opened or shut, a wall
+   * broke: sim/damage/tiles.ts): repack it, and rebuild the distance field
+   * only round it — the tiles within WALLDIST_MAX of it, the only ones whose
+   * distances it can move. Only those texels are uploaded (`sync`): one texel
+   * of the tile texture and a 5 × 5 tile patch of the distance field, the same
+   * on Dust Valley as on a yard. (While the field is still being built a band
+   * at a time, the patch waits: the whole field is uploaded when it is done.)
    */
   markTile(tx: number, ty: number): void {
     if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) return;
     packTile(this.src, this.tileData, ty * this.w + tx);
-    buildDistances(this.src, this.distData, { x0: tx - REACH, y0: ty - REACH, x1: tx + REACH, y1: ty + REACH });
-    this.tilesDirty = true;
-    this.distDirty = true;
+    this.tilesDirty = union(this.tilesDirty, tx, ty, tx, ty);
+    const x0 = Math.max(0, tx - REACH);
+    const y0 = Math.max(0, ty - REACH);
+    const x1 = Math.min(this.w - 1, tx + REACH);
+    const y1 = Math.min(this.h - 1, ty + REACH);
+    // (Rows a deferred build has not reached yet are built from the tiles as they are now when it gets there.)
+    buildDistances(this.src, this.distData, { x0, y0, x1, y1: Math.min(y1, this.distRow - 1) });
+    if (!this.complete) return;
+    const R = WALLDIST_RES;
+    this.distDirty = union(this.distDirty, x0 * R, y0 * R, (x1 + 1) * R - 1, (y1 + 1) * R - 1);
   }
 
   sync(gl: GL): void {
     if (this.tilesDirty) {
       gl.bindTexture(gl.TEXTURE_2D, this.tiles);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.w, this.h, gl.RGBA, gl.UNSIGNED_BYTE, this.tileData);
-      this.tilesDirty = false;
+      this.upload(gl, this.tileData, this.w, this.h, this.tilesDirty);
+      this.tilesDirty = null;
     }
     if (this.distDirty) {
       gl.bindTexture(gl.TEXTURE_2D, this.wallDist);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      const W = this.w * WALLDIST_RES;
-      const H = this.h * WALLDIST_RES;
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, this.distData);
-      this.distDirty = false;
+      this.upload(gl, this.distData, this.w * WALLDIST_RES, this.h * WALLDIST_RES, this.distDirty);
+      this.distDirty = null;
     }
   }
+
+  /** Upload the texels of `rect` from `data` (a `width` × `height` RGBA8 image) to the bound texture: the whole image at once, a part copied out. */
+  private upload(gl: GL, data: Uint8Array, width: number, height: number, rect: TileRect): void {
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const w = rect.x1 - rect.x0 + 1;
+    const h = rect.y1 - rect.y0 + 1;
+    if (w >= width && h >= height) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      return;
+    }
+    if (this.part.length < w * h * 4) this.part = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const from = ((rect.y0 + y) * width + rect.x0) * 4;
+      this.part.set(data.subarray(from, from + w * 4), y * w * 4);
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, rect.x0, rect.y0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this.part, 0);
+  }
+}
+
+/** `rect` grown to hold (x0, y0)–(x1, y1) too (null: nothing yet). */
+function union(rect: TileRect | null, x0: number, y0: number, x1: number, y1: number): TileRect {
+  if (!rect) return { x0, y0, x1, y1 };
+  return { x0: Math.min(rect.x0, x0), y0: Math.min(rect.y0, y0), x1: Math.max(rect.x1, x1), y1: Math.max(rect.y1, y1) };
 }
 
 /** Pack the tile texture (exported for tests). */

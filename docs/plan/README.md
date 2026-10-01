@@ -79,9 +79,11 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | --- | --- | --- | --- | --- |
 | **Done** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo, a nightly check | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ☑ |
 | | The desktop app renamed to Scrim: `Scrim.exe`, `%USERPROFILE%\Scrim\`, the profile and settings carried over, `SCRIM_BOOT_APP_DIR` to boot-check a build that is not installed. The owner installs it. | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ☑ |
+| | **Urgent:** the desktop app presents at 30 fps and its DOM overlays lag, while Chrome runs the game at 165 fps (the owner, 2026-10-01). The GPU is the RTX 3070 at 19 %: the suspect is Chromium's present path with ANGLE on Vulkan on a hybrid laptop | `track/desktop-fps` | [tracks](milestones/tracks.md) | ◐ |
+| | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
-| | Deterministic sim maths (`smath`): landed (library, every sim call converted, a lint, the golden master re-recorded and replayed under V8); the agent's closing numbers are pending | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
-| | Heist, first piece: doors, switchable lamps, the noise payload | `track/heist-world` | [M14](milestones/m14-heist.md) | ◐ |
+| | Deterministic sim maths (`smath`): done. Every golden script reproduces byte for byte under V8; the cost in Bun is 0–5 % | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ☑ |
+| | Heist, first piece: doors, switchable lamps and a fuse box, the noise payload and its throwable (`?map=test-annex`) | `track/heist-world` | [M14](milestones/m14-heist.md) | ☑ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | Renderer guard (E1–E3, a context-loss screen): done and probed clean on three backends; a small follow-up (what counts as required; a notice for skipped effects) | `track/render-guard` | [M1](milestones/m01-defects.md) | ☑ |
@@ -89,7 +91,6 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
 | | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm) | `track/heist-mode` | [M14](milestones/m14-heist.md) | ◐ |
 | **Next** | Heist, the rest: the guards' brain, the level, looks, HUD and sound | | [M14](milestones/m14-heist.md) | ☐ |
-| | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
 | | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step | | [M3](milestones/m03-sim-inputs.md) | ☐ |
 | | The shell, the rest: session lifecycle, settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
@@ -111,9 +112,10 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 2. **The merge gate lands your work.** A loop merges every `track/*` branch into `main` when the merge is clean and the
    type check and the full suite pass. Commit in small green steps; before you finish, merge `main` into your branch and
    re-run your tests. Branches with another prefix (`spike/`, `review/`, `codex/`) are never merged automatically.
-3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. At most 2–3
-   screenshots, each looked at once. No performance measurements, sound renders or before/after series unless that is
-   the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
+3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. Screenshots:
+   for work that is seen (looks, UI, effects) up to 5–6, each looked at once and judged honestly against the look the
+   game already has, because good visuals need the iteration (*owner, 2026-10-01; it was 2–3*); for work that is not
+   seen, none. No performance measurements, sound renders or before/after series unless that is the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
    modes are registered through the helpers in `tests/test-defs.ts` and `tests/test-kinds.ts`, never added to a
    registry directly (a lint test enforces it), and stubbed browser globals are put back exactly.
 4. **Golden master** (`tests/golden/`): never re-record inside a feature commit. If behaviour changed on purpose,

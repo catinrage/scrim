@@ -9,6 +9,7 @@ import { Sim } from "../src/sim/sim";
 import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
 import { dummies } from "./world-fixtures";
+import { setRules } from "./sim-fixtures";
 
 const MAP = parseMap(TEST_YARD);
 
@@ -110,7 +111,7 @@ describe("Sim behaviour", () => {
 
   test("a command moves and aims its soldier; others idle (bots too, with their AI off)", () => {
     const { sim, ids } = newSim();
-    sim.rules = { ...sim.rules, botsAi: false };
+    setRules(sim, { botsAi: false });
     const me = sim.soldier(ids[0]!)!;
     const other = sim.soldier(ids[1]!)!;
     const x0 = me.x;
@@ -143,7 +144,7 @@ describe("Sim behaviour", () => {
   test("the per-step log holds only the last step's events", () => {
     const { sim, ids } = newSim();
     // Only the player's steps: the bots, who see over the test yard's crates, would open fire.
-    sim.rules = { ...sim.rules, botsAi: false };
+    setRules(sim, { botsAi: false });
     const walk: Command = { ...idleCommand(), moveX: 1 };
     let sawStep = false;
     for (let i = 0; i < 64; i++) {
@@ -167,7 +168,7 @@ describe("Sim behaviour", () => {
   test("rules live in the state: changing one changes the hash", () => {
     const a = newSim();
     const b = newSim();
-    b.sim.rules = { ...b.sim.rules, godMode: true };
+    setRules(b.sim, { godMode: true });
     expect(b.sim.state.rules.godMode).toBe(true);
     expect(a.sim.stateHash()).not.toBe(b.sim.stateHash());
   });

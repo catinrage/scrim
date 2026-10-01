@@ -1,7 +1,9 @@
 /**
- * Weather as the sim sees it (weather round): three rules the client pushes
- * as the weather blends (client/weather.ts; rules live in the state, so the
- * hash and snapshots cover them), and the one wind everything moves on.
+ * Weather as the sim sees it (weather round): three rules — written by the
+ * sim's environment as its weather blends, tick by tick (sim/environment.ts,
+ * sim/weather-mix.ts), or given as they are to a sim without one; rules live
+ * in the state, so the hash and snapshots cover them — and the one wind
+ * everything moves on.
  *
  * - **Wind** (`rules.windX`, `rules.windY`: m/s, the way it blows): the base
  *   wind; slow gusts and a little veer ride on it, from deterministic noise

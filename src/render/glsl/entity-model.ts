@@ -48,12 +48,16 @@ void modelSpace() {
 /** Does atlas row \`row\` lie as a legacy weapon (its header's flag)? */
 bool modelLegacy(int row) { return (int(mdl(row, 0).z + 0.5) & 1) != 0; }
 
-/** How a model is lit: a legacy weapon judged on the floor where it lies, any other model over its base; a cool rim by night. */
+/**
+ * How a model is lit: a legacy weapon judged on the floor where it lies, any other model over its base; a cool rim by
+ * night — but none for a fixture of the building (its header's flag 4: a door, a switch), lit as the walls round it are.
+ */
 BodyLight modelLight(bool legacy) {
   BodyLight l;
   l.base = legacy ? uP[0].xy : uP[3].xy;
   l.fogZ = legacy ? 0.0 : uP[3].z;
-  l.rim = 0.15 * darkness();
+  bool fixture = (int(mdl(int(uP[1].x + 0.5), 0).z + 0.5) & 4) != 0;
+  l.rim = fixture ? 0.0 : 0.15 * darkness();
   l.rimCol = vec3(0.5, 0.6, 0.8);
   l.alpha = 1.0;
   // Aloft (a drone in the air): its rotors' blur and outline at its height, so no wall or roof under it cuts them.

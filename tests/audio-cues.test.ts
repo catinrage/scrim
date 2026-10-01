@@ -74,6 +74,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   portalFizzle: { owner: BOT, end: 1, item: "portal-gun", x: 12, y: 3, z: 1.2, nx: 0, ny: 0, nz: 1 },
   transit: { id: BOT, what: "soldier", from: 40, to: 41, x: 12, y: 3.3, z: 0, x2: 20, y2: 8.3, z2: 0, turn: 0 },
   mode: { mode: "tdm", what: "end", winner: 0, match: 1 },
+  heist: { what: "phase", phase: "alarm", by: BOT, target: ME, entityId: -1, x: 15, y: 5, value: 1, note: "stealth" },
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
@@ -97,6 +98,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   burst: { grenadeId: 40, ownerId: ME, x: 12, y: 5, z: 0.06, radius: 2, status: "frozen", hold: 2, took: 1, item: "freeze-grenade", def: "freeze-grenade" },
   noise: { x: 12, y: 5, z: 0.06, reach: 12, by: BOT, source: "noise-maker", sourceId: 41 },
   lamp: { soldierId: BOT, entityId: 70, def: "light-switch", on: false, circuit: "yard", count: 2, x: 15, y: 4, z: 1.25 },
+  door: { entityId: 71, def: "wooden-door", soldierId: BOT, what: "open", loud: false, x: 15.5, y: 4.5 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -167,6 +169,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   portalFizzle: ["portal"],
   transit: ["portal"],
   mode: [],
+  heist: [],
   backblast: [],
   seat: [],
   supply: ["equip"],
@@ -190,8 +193,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   ping: ["ping"],
   pingRefused: ["ping"],
   burst: ["frost"],
-  noise: [],
-  lamp: [],
+  // A noise maker's rattle where it lies; a switch's click; a door's latch.
+  noise: ["rattle"],
+  lamp: ["switch"],
+  door: ["door"],
 };
 
 describe("sim events → sound cues", () => {

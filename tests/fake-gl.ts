@@ -67,6 +67,8 @@ export interface FakeGl {
   readonly calls: GlCall[];
   /** Errors raised and not read yet (push a code to raise one from outside a draw). */
   readonly pending: number[];
+  /** The fragment sources whose program raises INVALID_OPERATION at every draw (add one to break a program later). */
+  readonly failDraw: Set<string>;
   /** Lose the context: every question answers null from now on, `getError` says so once. */
   lose(): void;
   /** The calls named `name`. */
@@ -80,6 +82,7 @@ export interface FakeGl {
 export function fakeGl(options: FakeGlOptions = {}): FakeGl {
   const calls: GlCall[] = [];
   const pending: number[] = [];
+  const failDraw = new Set(options.failDraw ?? []);
   const ids = new Map<string, number>();
   let lost = false;
   let lostSaid = false;
@@ -96,7 +99,8 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
   };
   const fragmentOf = (program: unknown): string => (program as FakeProgram | null)?.shaders?.find((s) => s.type === ENUMS.FRAGMENT_SHADER)?.src ?? "";
   const draw = (): void => {
-    if (!lost && current && options.failDraw?.includes(fragmentOf(current))) pending.push(ENUMS.INVALID_OPERATION!);
+    // (WebGL keeps one flag per kind of error until it is read, however many calls raised it.)
+    if (!lost && current && failDraw.has(fragmentOf(current)) && !pending.includes(ENUMS.INVALID_OPERATION!)) pending.push(ENUMS.INVALID_OPERATION!);
   };
   const own: Record<string, (...args: never[]) => unknown> = {
     getExtension: (name: string) => {
@@ -169,6 +173,7 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
     gl,
     calls,
     pending,
+    failDraw,
     lose: () => {
       lost = true;
     },
@@ -178,10 +183,14 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
   };
 }
 
-/** Run `fn` with a `window` to read (the renderer reads its devicePixelRatio as it is made and as it draws a frame). */
+/**
+ * Run `fn` with a `window` to read (the renderer reads its devicePixelRatio as it is made and as it draws a frame),
+ * and put things back as they were: gone again when there was none (never left as `undefined` for the next file in
+ * the same process).
+ */
 export function withWindow<T>(fn: () => T): T {
   const g = globalThis as Record<string, unknown>;
-  const stub = !("window" in g);
+  const stub = g.window === undefined;
   if (stub) g.window = { devicePixelRatio: 1, addEventListener() {} };
   try {
     return fn();

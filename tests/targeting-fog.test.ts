@@ -25,7 +25,7 @@ describe("the eye bound to the crew's own view", () => {
     const me = addAt(sim, 20, 4.5, { aim: 0 });
     me.aimDist = 100;
     const vis = new Visibility();
-    vis.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+    vis.update(sim, me.id);
     const view = botView(me, sim.rules);
     // 5 m toward the aim; the play screen's half extents.
     expect(view.x).toBeCloseTo(25, 6);
