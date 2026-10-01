@@ -63,9 +63,9 @@ import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOnMount, seatedHands } from "../mounts";
-import { punchedPoint, publishPunches, ShownPunch } from "../shown-punch";
+import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
-import { Barrels, publishBarrels } from "../barrels";
+import { Barrels, publishBarrels, retractBarrels } from "../barrels";
 import { modelRow } from "../looks/models";
 import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
@@ -540,9 +540,11 @@ export function soldierSystem(): ClientSystem {
     dispose() {
       for (const u of unsub) u();
       unsub.length = 0;
+      // What it published for the other systems goes with it (module state: client/rig/anchors.ts, fallen.ts).
       clearPoses();
-      publishPunches(null);
-      publishBarrels(null);
+      clearFallen();
+      retractPunches(punches);
+      retractBarrels(barrels);
     },
   };
 }

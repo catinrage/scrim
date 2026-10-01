@@ -23,4 +23,11 @@ export class Emitter<Events extends object> {
   clear(): void {
     this.handlers.clear();
   }
+
+  /** How many handlers are subscribed, over every type (tests: none once a match has ended). */
+  get listeners(): number {
+    let n = 0;
+    for (const set of this.handlers.values()) n += set.size;
+    return n;
+  }
 }
