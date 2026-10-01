@@ -15,12 +15,16 @@
  *   another as the thread is drawn back to it, gold motes running with it; where it stands again rings close on it
  *   and sand rises off the floor into it. Whoever went back sees what it saw before fade over what it sees now
  *   (`dissolve`).
+ * - **Void Pearl**: in the right hand as a grenade is, thrown as one, a violet arc; a solid knock where it bounces.
+ *   Open (`field`): the picture bent in toward it, a black heart boiling inside a violet rim, motes spiralling in,
+ *   dust and brass and the fallen dragged to it. Its pop: the heart gone in a violet-white flash, a ring out, and a
+ *   blast with no fire in it (`grenade.blast`) — its shock, the dust it lifts, the stones it throws.
  *
  * APPEND ONLY.
  */
-import type { BoltLook, GrenadeLook, IconDef, ItemLook, WarpLook } from "../types";
+import type { BoltLook, FieldLook, GrenadeLook, IconDef, ItemLook, WarpLook } from "../types";
 import type { ArcanaLooks } from "./index";
-import { BACKSTEP_HOURGLASS_MODEL, CHANGELING_BOLT_MODEL, RIFT_DAGGER_MODEL } from "./space-models";
+import { BACKSTEP_HOURGLASS_MODEL, CHANGELING_BOLT_MODEL, RIFT_DAGGER_MODEL, VOID_PEARL_MODEL } from "./space-models";
 
 /** Thrown ones are drawn this much larger than life (they read from the camera's height; the grenades' is 1.62). */
 const THROWN_SCALE = 1.55;
@@ -153,6 +157,55 @@ const BACKSTEP_HOURGLASS_LOOK: ItemLook = {
   short: "Backstep",
 };
 
+/**
+ * The void: a heart half a metre through inside a violet rim, hanging over the heads of whoever it has drawn in
+ * (they pile onto the pearl: at their height it was hidden under them); the picture bent in within about 2 m, a
+ * ring of the bend closing on it every 0.55 s; a little violet light. Its end: a violet-white flash.
+ */
+const VOID: FieldLook = {
+  heart: 0.62,
+  lift: 1.95,
+  color: [2.8, 0.8, 4.8],
+  core: [4.6, 3.8, 5.4],
+  bend: 0.6,
+  lens: 1.9,
+  pulse: 0.55,
+  ring: 3.6,
+  motes: 70,
+  dust: 22,
+  light: [0.5, 0.18, 0.95],
+  reach: 4.5,
+  flash: [2.4, 1.2, 3.8],
+  flashReach: 8,
+  flashTime: 0.3,
+  sparks: 34,
+};
+
+const VOID_PEARL_THROWN: GrenadeLook = {
+  scale: THROWN_SCALE,
+  half: 0.075,
+  radius: 0.04,
+  shader: 0,
+  arc: [1.6, 0.55, 3.0],
+  trail: [0.75, 0.26, 1.4],
+  ring: 0.45,
+  // Its pop: a small blast with no fire in it.
+  blast: { size: 0.5, light: 0, burning: 0, fire: false },
+};
+
+const VOID_PEARL_LOOK: ItemLook = {
+  id: "void-pearl",
+  model: VOID_PEARL_MODEL.id,
+  hold: "grenade",
+  reload: "none",
+  fire: "throw",
+  grenade: VOID_PEARL_THROWN,
+  field: VOID,
+  sound: { draw: "grenade", bounce: "solid", field: "void" },
+  icon: "void-pearl",
+  short: "Void",
+};
+
 /** Two decimals (the icons' paths). */
 const n2 = (v: number): string => String(Math.round(v * 100) / 100);
 
@@ -213,11 +266,26 @@ const SPACE_ICONS: readonly IconDef[] = [
       circle(57.4, 10, 1),
     ].join(""),
   },
+  {
+    // The Void Pearl: the pearl with its glint cut out, a thin ring round it, and six streaks drawn in to it from
+    // both sides, each a wedge narrowing to its point.
+    id: "void-pearl",
+    path: [
+      `${circle(32, 10, 4.9)}${circle(30.3, 8.3, 1.25)}`,
+      `${circle(32, 10, 8.1)}${circle(32, 10, 7)}`,
+      "M8.6 2.6L9.4 4.4L23 8.7Z",
+      "M5.6 9.1V10.9L22.8 10Z",
+      "M8.6 17.4L9.4 15.6L23 11.3Z",
+      "M55.4 2.6L54.6 4.4L41 8.7Z",
+      "M58.4 9.1V10.9L41.2 10Z",
+      "M55.4 17.4L54.6 15.6L41 11.3Z",
+    ].join(""),
+  },
 ];
 
 export const SPACE_LOOKS: ArcanaLooks = {
   id: "space",
   icons: SPACE_ICONS,
-  looks: [RIFT_DAGGER_LOOK, CHANGELING_BOLT_LOOK, BACKSTEP_HOURGLASS_LOOK],
-  models: [RIFT_DAGGER_MODEL, CHANGELING_BOLT_MODEL, BACKSTEP_HOURGLASS_MODEL],
+  looks: [RIFT_DAGGER_LOOK, CHANGELING_BOLT_LOOK, BACKSTEP_HOURGLASS_LOOK, VOID_PEARL_LOOK],
+  models: [RIFT_DAGGER_MODEL, CHANGELING_BOLT_MODEL, BACKSTEP_HOURGLASS_MODEL, VOID_PEARL_MODEL],
 };

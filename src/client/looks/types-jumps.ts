@@ -1,6 +1,7 @@
 /**
- * The looks of jumps (the sim's `warp`: a teleport's rift, a swap, a rewind) and of the bolts of light that carry
- * one — parts of an item's look (`ItemLook.warp`, `ItemLook.bolt`: client/looks/types.ts, which names them too).
+ * The looks of jumps (the sim's `warp`: a teleport's rift, a swap, a rewind), of the bolts of light that carry one,
+ * and of a field that holds (the sim's `field`: a pull) — parts of an item's look (`ItemLook.warp`, `ItemLook.bolt`,
+ * `ItemLook.field`: client/looks/types.ts, which names them too).
  */
 import type { RGB } from "../../core/math";
 
@@ -79,4 +80,37 @@ export interface GhostLook {
   readonly alpha: number;
   readonly fade: number;
   readonly sweep: number;
+}
+
+/**
+ * A field as it is seen (the sim's forces, sim/forces/forces.ts; client/systems/arcana/void-fx.ts): for as long as
+ * it holds, the picture bends in toward its point (the shock pass: a lens over it, and rings of the bend closing on
+ * it), a black heart boils over what holds it inside a thin bright rim, motes spiral in to it and dust creeps in
+ * along the floor — and what only the client has loose (brass, chips, dust, smoke, the fallen) is drawn in by the
+ * sim's own rule. As it ends the heart is gone in a hard flash of its light, a ring racing out and sparks thrown.
+ */
+export interface FieldLook {
+  /** Its heart: how big it is drawn (m) and how high over what holds it it hangs (m). */
+  readonly heart: number;
+  readonly lift: number;
+  /** The rim round the heart and the motes (HDR), and the pale heart of its flash (HDR). */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** How hard the picture bends toward its point (0..1), and how far out the bend reaches (m). */
+  readonly bend: number;
+  readonly lens: number;
+  /** Rings of the bend closing on it: one every `pulse` s, from `ring` m out. */
+  readonly pulse: number;
+  readonly ring: number;
+  /** Motes drawn in a second, and puffs of dust off the floor a second. */
+  readonly motes: number;
+  readonly dust: number;
+  /** The light it gives while it holds (HDR: little — it takes more than it gives) and its reach (m). */
+  readonly light: RGB;
+  readonly reach: number;
+  /** As it ends: its flash's light (HDR), reach (m) and time (s), and the sparks thrown out. */
+  readonly flash: RGB;
+  readonly flashReach: number;
+  readonly flashTime: number;
+  readonly sparks: number;
 }
