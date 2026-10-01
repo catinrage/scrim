@@ -45,8 +45,10 @@ export const bounce: Recipe = (c, out, t, cue) => {
       c.tone(out, t, { f0: 120 * w, f1: 70, decay: 0.05, gain: 0.2 * g });
       break;
   }
-  // A hollow canister (its look's bounce) rings over the strike.
-  if (lookOf(cue.weapon)?.sound.bounce === "hollow") c.ring(out, t, 620 * w, [1, 2.1], 0.12, 0.1 * g);
+  // A hollow canister (its look's bounce) rings over the strike; a blade's steel sings.
+  const sound = lookOf(cue.weapon)?.sound.bounce;
+  if (sound === "hollow") c.ring(out, t, 620 * w, [1, 2.1], 0.12, 0.1 * g);
+  else if (sound === "blade") c.ring(out, t, 3100 * w, [1, 1.47, 2.31], 0.26, 0.11 * g);
 };
 
 /** The HE's radius (m): a blast's cue `amount` is its radius, sounding as an HE's scaled by it (0: an HE's). */

@@ -103,7 +103,9 @@ export type CueName =
   | "radio"
   // appended (Heist's stings — audio/synth-stings.ts): a guard has noticed something; the alarm, its end, the win, the loss
   | "suspicion"
-  | "sting";
+  | "sting"
+  // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
+  | "warp";
 
 export interface Cue {
   name: CueName;
@@ -255,6 +257,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (Heist's stings) In the head. Two guards who notice the same noise make one sting.
   suspicion: { kind: "ui", reach: r(1, 1), dur: 0.8, reverb: 0.12, gap: 0.8 },
   sting: { kind: "ui", reach: r(1, 1), dur: 1.7, reverb: 0.14 },
+  // (jumps) A seam torn open and shut, two places changing hands, time run back: heard as far as a portal's.
+  warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
 };
 
 export interface Point {

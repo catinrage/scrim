@@ -16,7 +16,8 @@
  * world (`entityEnd` "went-off"), then its payload where it is (PAYLOADS,
  * sim/projectiles/payloads.ts). A dud (struck before it armed, or never meant
  * to go off on impact) tumbles as a bounce body, goes off only by its fuse,
- * and is gone DUD_LINGER s after it went dud once it rests ("expired").
+ * and is gone DUD_LINGER s after it went dud once it rests ("expired"). One
+ * with a `life` is gone that long after its launch, spent ("lapsed").
  */
 import { PROJECTILES } from "../content";
 import type { SimContext, SimRead } from "../context";
@@ -27,7 +28,7 @@ import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { armedBy } from "./flight";
 import { MOTIONS, motionOf, type Strike } from "./motions";
-import { setOff } from "./payloads";
+import { ready, setOff } from "./payloads";
 import type { ProjectileDef } from "./types";
 
 /**
@@ -82,7 +83,11 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   step: stepProjectile,
   // appended (Phase 5: the satchel charge): its owner's detonator sets off what waits for one — trigger "command".
   detonable: (p) => PROJECTILES.get(p.def).trigger === "command",
-  detonate: (ctx, p) => goOff(ctx, p),
+  // What cannot go off where it lies (a teleport with no room for its thrower there) stays, to be set off again.
+  detonate: (ctx, p) => {
+    const def = PROJECTILES.get(p.def);
+    if (ready(ctx, p, def.payload)) goOff(ctx, p, def);
+  },
 };
 
 /** What leaves a hand or a launcher: what flies (`def`) and what launched it (`item`), whose, where, how fast, its fuse and tumble. */
@@ -141,6 +146,11 @@ const strike: Strike = { struck: false, nx: 0, ny: 0, nz: 0, body: -1 };
 function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   const def = PROJECTILES.get(p.def);
   p.age += TICK_DT;
+  // Past its life it is gone, spent (what waited for a detonator waits no longer).
+  if (def.life !== undefined && p.age > def.life) {
+    ctx.world.remove(p, "lapsed");
+    return;
+  }
   if (p.fuse > 0) p.fuse = Math.max(0, p.fuse - TICK_DT);
   strike.struck = false;
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);

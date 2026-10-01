@@ -40,7 +40,9 @@ import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/project
 import { blindness, isHeld, statusMod } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
+import type { SimRead } from "../../sim/context";
 import { held, wielded } from "../../sim/items/inventory";
+import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
@@ -133,16 +135,19 @@ export interface SoldierStats {
 
 /**
  * The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands) —
- * with a riot shield in hand, the pistol held with it (the shield is the shields system's, on the off arm).
+ * with a riot shield in hand, the pistol held with it (the shield is the shields system's, on the off arm). One bound
+ * to what it threw (sim/items/throw.ts: a rift dagger out there) is not in the hand until that is gone.
  */
-function inHands(s: Soldier): ItemId | null {
+function inHands(sim: Pick<SimRead, "world">, s: Soldier): ItemId | null {
   const it = wielded(s);
-  return it && lookOf(it.def) ? it.def : null;
+  if (!it || !lookOf(it.def)) return null;
+  const bound = boundThrow(ITEMS.get(it.def));
+  return bound && boundOut(sim, s.id, bound) ? null : it.def;
 }
 
 /** A switch's item as the rig draws it: a shield's, the pistol held with it (null: the shield alone, empty hands). */
-function drawnFor(s: Soldier | undefined, id: ItemId): ItemId | null {
-  return ITEMS.find(id)?.shield ? (s ? inHands(s) : null) : id;
+function drawnFor(sim: Pick<SimRead, "world">, s: Soldier | undefined, id: ItemId): ItemId | null {
+  return ITEMS.find(id)?.shield ? (s ? inHands(sim, s) : null) : id;
 }
 
 /** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
@@ -238,6 +243,8 @@ export function soldierSystem(): ClientSystem {
     on("transit", (e) => {
       if (e.what === "soldier") bodies.get(e.id)?.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), e.turn);
     });
+    // A jump (a teleport, a swap, a rewind: sim/warp.ts): carried there as it stood, stride and all, nothing turned.
+    on("warp", (e) => bodies.get(e.soldierId)?.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0));
     on("shot", (e) => {
       bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
       barrels.onShot(e, soldier(e.soldierId));
@@ -246,8 +253,8 @@ export function soldierSystem(): ClientSystem {
     on("switch", (e) => {
       // To (or from) a riot shield: the rig draws the pistol held with it (the plate swings round on its own).
       const s = soldier(e.soldierId);
-      const to = drawnFor(s, e.to);
-      if (to !== null) bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from === null ? null : drawnFor(s, e.from), to, e.drawTime);
+      const to = drawnFor(ctx.sim, s, e.to);
+      if (to !== null) bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from === null ? null : drawnFor(ctx.sim, s, e.from), to, e.drawTime);
     });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
@@ -396,7 +403,7 @@ export function soldierSystem(): ClientSystem {
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
       if (s.alive) {
-        b.hand = inHands(s);
+        b.hand = inHands(ctx.sim, s);
         b.mode = wielded(s)?.mode ?? 0;
       }
       // z: how far down it is, blended between ticks (client/interpolate.ts).
@@ -429,7 +436,7 @@ export function soldierSystem(): ClientSystem {
         aim,
         aimX: toBody(aimX),
         aimY: toBody(aimY),
-        inHand: seated ? null : s.alive ? inHands(s) : up ? b.hand : null,
+        inHand: seated ? null : s.alive ? inHands(ctx.sim, s) : up ? b.hand : null,
         mode: b.mode,
         grenadeHold: s.grenadeHold,
         time: b.stillAt ?? frame.time,
@@ -503,7 +510,7 @@ export function soldierSystem(): ClientSystem {
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, inHands(s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+        addFlashlight(out, muzzleAnchor(s, inHands(ctx.sim, s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {

@@ -4,7 +4,8 @@
  * where the eyes are, with the gun's icon in that mode: "BURST", "AUTO", "SUPPRESSOR OFF", a riot shield's "SHIELD
  * UP" and "SHIELD ASIDE". It says what the HUD's chip then says (format.ts `modeName`: the mode's label), a moment
  * larger. Generic: any item with modes. A trigger pulled while a shield's stance keeps the pistol quiet (up in front)
- * flashes the stance again (`stoppedCalloutOf`): that is why nothing fired.
+ * flashes the stance again (`stoppedCalloutOf`): that is why nothing fired. A jump of the local soldier's that could not
+ * happen (the sim's `warpFail`: no room where it would land …) says so here too, with its item's icon (`refusedCalloutOf`).
  */
 import { lookOf, type IconId } from "../client/looks";
 import { BUTTON } from "../sim/command";
@@ -56,8 +57,22 @@ export function stoppedCalloutOf(s: Soldier, wasDown: boolean): ModeCalloutModel
   return { label: modeName(def, it.mode), icon: lookOf(it.def, it.mode)?.icon ?? null };
 }
 
-/** Subscribe to the sim's `toggle` event (its `events.on`). */
-type On = <K extends "toggle">(type: K, fn: (e: SimEventMap[K]) => void) => () => void;
+/** What a jump that could not happen says, by its reason (sim/warp.ts; a reason not listed says nothing: it shows). */
+const REFUSED: Readonly<Record<string, string>> = {
+  "no-room": "No room there",
+  seated: "Not from a seat",
+  empty: "Nothing to go back to",
+};
+
+/** The callout for a `warpFail` of `localId`'s (null: someone else's, or a reason that needs no words). */
+export function refusedCalloutOf(e: SimEventMap["warpFail"], localId: number): ModeCalloutModel | null {
+  const label = REFUSED[e.reason];
+  if (e.soldierId !== localId || label === undefined) return null;
+  return { label, icon: lookOf(e.item)?.icon ?? null };
+}
+
+/** Subscribe to the sim's `toggle` and `warpFail` events (its `events.on`). */
+type On = <K extends "toggle" | "warpFail">(type: K, fn: (e: SimEventMap[K]) => void) => () => void;
 
 export class ModeCallout {
   readonly root: HTMLElement;
@@ -74,10 +89,17 @@ export class ModeCallout {
     this.label = el("span", "mode-callout-label");
     this.root.append(this.glyph, this.label);
     mount.append(this.root);
-    this.off = on("toggle", (e) => {
-      const m = modeCalloutOf(e, localId());
-      if (m) this.show(m);
-    });
+    const offs = [
+      on("toggle", (e) => {
+        const m = modeCalloutOf(e, localId());
+        if (m) this.show(m);
+      }),
+      on("warpFail", (e) => {
+        const m = refusedCalloutOf(e, localId());
+        if (m) this.show(m);
+      }),
+    ];
+    this.off = () => offs.forEach((off) => off());
   }
 
   dispose(): void {

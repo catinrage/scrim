@@ -227,6 +227,16 @@ export class Game implements ClientContext {
       this.aiming.shift(dx, dy);
       this.steer.through(e.turn, this.rawMove.x, this.rawMove.y);
     });
+    // A jump of the local soldier's (a teleport, a swap, a rewind: sim/warp.ts): the camera and the aim point go with
+    // it at once, keeping the framing — a cut, never a pan across the map.
+    this.sim.events.on("warp", (e) => {
+      if (e.soldierId !== this.localId) return;
+      const dx = e.x2 - e.x;
+      const dy = e.y2 - e.y;
+      this.camera.x += dx;
+      this.camera.y += dy;
+      this.aiming.shift(dx, dy);
+    });
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them
     // back. The textures are the renderer's: the last match's when its map was this one, untouched (Renderer.useLevel).
     this.textures = timed.run("level-textures", () => renderer.useLevel(this.sim.map.tiles, { deferDistances: opts.deferLevel }));
