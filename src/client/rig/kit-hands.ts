@@ -121,7 +121,7 @@ const BROW_DOWN = [onBody(0.15, -0.04, 1.71), onBody(0.17, -0.03, 1.62)];
 
 /**
  * A builder's blows (the `work` hands): one every `every` s, landing `lands` of the way through each (the effects'
- * dust and sparks and the hammering are timed by the same numbers: client/systems/buildings-work.ts), after `settle`
+ * dust and sparks and the hammering are timed by the same numbers: client/systems/build/fx.ts, audio/build-sounds.ts), after `settle`
  * s of going down on the knee.
  */
 export const WORK_BLOW = { every: 0.52, lands: 0.5, settle: 0.28 } as const;

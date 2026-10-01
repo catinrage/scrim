@@ -4,7 +4,7 @@
  * tick: a click or a key tap is never lost between ticks.
  */
 import type { Action, InputSource } from "../core/input";
-import { BUTTON, IMPULSE_BUTTONS, type Command, type PingCommand } from "../sim/command";
+import { BUTTON, IMPULSE_BUTTONS, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
 import type { Soldier } from "../sim/state";
 
@@ -84,11 +84,18 @@ export class CommandSampler {
   crouchToggle = false;
   /** Toggle mode: crouched now (a press flips it; a death stands the soldier up, `standUp`). */
   crouched = false;
+  /**
+   * The plan a builder's kit holds up (Buildings: `Command.build`, client/systems/build/): sent with every command
+   * while there is one — not a one-shot: Fire puts down what the command of its own tick holds up.
+   */
+  plan: BuildOrder | null = null;
+  /** The wheel turns the plan held up, not the weapon in hand: its next and prev are not the command's. */
+  planTurns = false;
 
   /** Latch this frame's presses (call once per rendered frame, before stepping). */
   latch(input: InputSource): void {
     if (!this.enabled) return;
-    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit)) this.latched |= bit;
+    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit) && !this.turnsPlan(bit)) this.latched |= bit;
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
     for (const [action, slot] of WORN_ACTIONS) if (input.pressed(action)) this.latchedEquip = slot;
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
@@ -117,6 +124,11 @@ export class CommandSampler {
   /** Stand up in toggle mode (the soldier died, or the mode changed): the next crouch press goes down again. */
   standUp(): void {
     this.crouched = false;
+  }
+
+  /** Next and prev turn the plan held up, while one is (`planTurns`). */
+  private turnsPlan(bit: number): boolean {
+    return this.planTurns && (bit === BUTTON.Next || bit === BUTTON.Prev);
   }
 
   /** The Crouch bit comes from the toggle, not the key, in toggle mode. */
@@ -159,6 +171,7 @@ export class CommandSampler {
       equip: this.latchedEquip,
       seat: this.latchedSeat,
       ...(this.latchedPing ? { ping: this.latchedPing } : {}),
+      ...(this.plan ? { build: this.plan } : {}),
     };
     this.clearLatches();
     return cmd;

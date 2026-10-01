@@ -22,7 +22,7 @@ import type { LevelTextures } from "../render/level-textures";
 import { ProgramFailedError } from "../render/program-builds";
 import type { Renderer } from "../render/renderer";
 import type { ActionResult, SimAction } from "../sim/actions";
-import { idleCommand, type Command, type PingCommand } from "../sim/command";
+import { idleCommand, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
 import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster, type MatchRecipe } from "../sim/recipe";
 import { ReplayRecorder, type Replay } from "../sim/replay";
@@ -406,6 +406,12 @@ export class Game implements ClientContext {
   /** Ping on the next tick (ClientContext.sendPing: the ping wheel, client/systems/pings.ts). */
   sendPing(ping: PingCommand): void {
     this.controls.ping(ping);
+  }
+
+  /** The plan the local player's kit holds up (ClientContext.holdPlan: client/systems/build/). */
+  holdPlan(plan: BuildOrder | null, turning: boolean): void {
+    this.controls.plan = plan;
+    this.controls.planTurns = turning;
   }
 
   start(): void {
