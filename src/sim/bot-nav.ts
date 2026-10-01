@@ -6,7 +6,8 @@
  * way — steering, getting unstuck, giving way — is sim/bot-traffic.ts.
  *
  * Bots walk the tiles a soldier can stand on: floor, minus the tiles taken by
- * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy.
+ * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy —
+ * and, at a cost, the shut doors they can open (sim/bot-doors.ts).
  * A bot stuck NAV.giveUp times on the way to one goal gives the goal up
  * (`navigate` fails: patrol picks another point, search ends).
  */
@@ -18,6 +19,7 @@ import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
 import type { CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
+import { doorGrid } from "./bot-doors";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
 
@@ -173,7 +175,8 @@ const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
   const map = ctx.map;
-  const grid = hazardGrid(ctx, s, botGrid(map));
+  // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors).
+  const grid = doorGrid(ctx, s, hazardGrid(ctx, s, botGrid(map)));
   const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;

@@ -606,6 +606,15 @@ export interface SimEventMap {
    * lamp's state (sim/lamps/lamps.ts); the click's `noise` follows.
    */
   lamp: { soldierId: number; entityId: number; def: string; on: boolean; circuit: string; count: number; x: number; y: number; z: number };
+  // appended (Heist's world pieces: doors, sim/doors/door.ts)
+  /**
+   * Door `entityId` (of definition `def`, its tile's centre at x, y) did something, `soldierId` behind it (-1:
+   * nobody) — `what`: "open" (its doorway is clear from now, its leaf swinging open), "close" (its leaf starts
+   * shut), "shut" (it latched: its tile is wall again — the `tile` event came first), "unlock" (its lock gave to a
+   * key or a pick), "locked" (rattled by someone with neither), "blocked" (a body in its doorway: it stays, or
+   * swings back, open). `loud`: whoever did it was running (thrown open, slammed). Its `noise` follows.
+   */
+  door: { entityId: number; def: string; soldierId: number; what: string; loud: boolean; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

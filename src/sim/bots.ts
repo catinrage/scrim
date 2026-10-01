@@ -41,6 +41,7 @@ import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind
 import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
+import { doorPress } from "./bot-doors";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
@@ -209,6 +210,8 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
   buttons |= lamp(s, rules);
+  // A shut door in its way that it can open: E (and, on patrol, E again behind it — sim/bot-doors.ts).
+  buttons |= doorPress(ctx, s, b, move.x, move.y);
   const dist = target ? smath.hypot(target.x - s.x, target.y - s.y) : 0;
   // A taser against a foe it can still stun (sim/bot-stun.ts); a launcher for its blast (a group, a covered foe:
   // sim/bot-launchers.ts); else the best gun for the distance.

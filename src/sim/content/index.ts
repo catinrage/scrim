@@ -52,6 +52,8 @@ import { PING_DEFS } from "./pings";
 import { CRYO_ITEMS, CRYO_PROJECTILES } from "./cryo";
 import type { SwitchDef } from "../lamps/types";
 import { SWITCH_DEFS } from "./switches";
+import type { DoorDef } from "../doors/types";
+import { DOOR_DEFS } from "./doors";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -152,9 +154,12 @@ export const PINGS = new Registry<PingDef>("ping").add(...PING_DEFS);
 // appended (Heist's world pieces: lamps as state, content/switches.ts)
 /** What turns the map's lamps off and on: the light switch, the fuse box (sim/lamps/). */
 export const SWITCHES = new Registry<SwitchDef>("switch").add(...SWITCH_DEFS);
+// appended (Heist's world pieces: doors, content/doors.ts)
+/** The doors that fill a doorway: the wooden door, the steel door (sim/doors/). */
+export const DOORS = new Registry<DoorDef>("door").add(...DOOR_DEFS);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

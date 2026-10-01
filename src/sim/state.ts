@@ -136,6 +136,9 @@ export interface BotBrain {
   campTime: number;
   /** The throw under way (throwStage) is a lob at foes it knows of (sim/bot-lobs.ts), not a grenade at a lost one's spot. */
   lobbing: boolean;
+  // appended (Heist's world pieces: doors, sim/bot-doors.ts)
+  /** The door it opened on its way and means to shut behind it (an entity id; -1: none). */
+  door: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -189,6 +192,7 @@ export function createBotBrain(): BotBrain {
     campY: 0,
     campTime: 0,
     lobbing: false,
+    door: -1,
   };
 }
 

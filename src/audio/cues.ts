@@ -716,6 +716,8 @@ const HANDLERS: Handlers = {
   noise: silent,
   // appended (Heist's world pieces: sim/lamps/) — a switch's click: nothing yet.
   lamp: silent,
+  // appended (Heist's world pieces: sim/doors/) — a door's swing and latch: nothing yet.
+  door: silent,
 };
 
 /**
