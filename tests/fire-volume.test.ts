@@ -4,7 +4,7 @@
  * and its uExtra carries a pool's flood, its mode's numbers and the march's span.
  */
 import { describe, expect, test } from "bun:test";
-import { FIRE_MODE, fireExtra, fireQuad, fireVolume, FireVolumes, type FireQuad } from "../src/client/fire-volume";
+import { FIRE_MODE, fireExtra, fireQuad, fireVolume, FireVolumes, solidsNear, type FireQuad } from "../src/client/fire-volume";
 import { EntityList } from "../src/client/frame-builder";
 import type { CameraView } from "../src/render/frame";
 
@@ -44,6 +44,15 @@ describe("a fire volume's quad", () => {
 });
 
 describe("a fire volume's numbers", () => {
+  test("its steps test the walls only when a wall or a block stands within its reach", () => {
+    // A 1 m block at tile (5, 5) on a flat floor.
+    const map = { heightAt: (tx: number, ty: number) => (tx === 5 && ty === 5 ? 1 : 0) };
+    expect(solidsNear(map, 5.5, 3.0, 1.2, 0)).toBe(false);
+    expect(solidsNear(map, 5.5, 3.5, 1.6, 0)).toBe(true);
+    // On the block's own top it burns on its ground.
+    expect(solidsNear(map, 5.5, 5.5, 0.4, 1)).toBe(false);
+  });
+
   test("its uExtra: the flood's window and rows, its mode's numbers, the march from its top to its bottom", () => {
     const v = fireVolume(FIRE_MODE.Pool);
     Object.assign(v, { ground: 0.5, top: 2, bottom: 0, m0: 1.7, m1: 0.6, m2: -0.8 });
@@ -52,8 +61,25 @@ describe("a fire volume's numbers", () => {
     expect([...e.subarray(0, 6)]).toEqual([3, 4, 3, 2, 0b101, 0b011]);
     expect([...e.subarray(20, 23)].map((x) => +x.toFixed(4))).toEqual([1.7, 0.6, -0.8]);
     expect([...e.subarray(24, 27)]).toEqual([2.5, 0.5, 1]);
+    // Its reach (a ray passing wider is skipped) and whether its steps test the walls.
+    v.reach = 1.5;
+    v.walls = false;
+    expect([...fireExtra(v, e).subarray(28, 30)]).toEqual([1.5, 0]);
     v.flood = null;
     expect(fireExtra(v, e)[2]).toBe(0);
+  });
+
+  test("a system draws at most its cap a frame, and none off the view (they do not count)", () => {
+    const list = new EntityList();
+    const fires = new FireVolumes(3);
+    const v = fireVolume(FIRE_MODE.Pool);
+    fires.begin();
+    Object.assign(v, { x: 60, y: 0 });
+    expect(fires.draw(list, cam, v)).toBe(false);
+    Object.assign(v, { x: 1, y: 1 });
+    const drawn = [0, 1, 2, 3, 4].map(() => fires.draw(list, cam, v));
+    expect(drawn).toEqual([true, true, true, false, false]);
+    expect(list.items).toHaveLength(3);
   });
 
   test("each volume a frame draws keeps a buffer of its own, reused frame after frame", () => {

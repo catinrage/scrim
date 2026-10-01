@@ -22,7 +22,7 @@ import { wetness } from "../../sim/areas/apply";
 import type { SmokeExtent } from "../../sim/smoke";
 import { windAt, type WindNow } from "../../sim/weather";
 import { sootMarks } from "../face-marks";
-import { FIRE_MODE, fireVolume } from "../fire-volume";
+import { FIRE_MODE, fireVolume, solidsNear } from "../fire-volume";
 import type { DrawLists } from "../frame-builder";
 import type { FireLook } from "../looks/area-looks";
 import { GLOW_KIND, type FrameParticle } from "../particles";
@@ -117,8 +117,10 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
   vol.grain = L.grain;
   vol.top = H * VOLUME_TOP;
   vol.bottom = 0;
-  vol.reach = r + 0.1;
+  vol.reach = r * 1.25 + 0.05;
+  vol.steps = L.steps;
   vol.flood = a.flood;
+  vol.walls = solidsNear(ctx.sim.map, a.x, a.y, vol.reach + Math.hypot(vol.leanX, vol.leanY) * vol.top, ground);
   env.fires.draw(out.entities, env.cam, vol);
   // Its smoke over the flames, turning to steam where rain falls on it, lit from below by them at night.
   plume.wet = wetness(ctx.sim, a);

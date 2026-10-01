@@ -7,7 +7,7 @@
  * One entity per fire: its fragments march the view ray through the flames, so a fire's cost is the pixels its
  * quad covers (FIRE_STEPS steps each), whatever its size; its flames, smoke crown and their light are its own.
  */
-import { FIRE_MODES } from "../render/glsl/entity-fire";
+import { FIRE_MODES, FIRE_STEPS } from "../render/glsl/entity-fire";
 import type { CameraView } from "../render/frame";
 import type { Flood } from "../sim/areas/flood";
 import type { EntityList } from "./frame-builder";
@@ -56,6 +56,10 @@ export interface FireVolume {
   reach: number;
   /** A pool's flood (never past a wall); absent: no cut. */
   flood?: Readonly<Flood> | null;
+  /** A wall or a block stands within its reach: its rays end at their faces (each step tests the tile heights). */
+  walls: boolean;
+  /** Steps down each ray (at most FIRE_STEPS): fewer for a small fire, whose span is short. */
+  steps: number;
 }
 
 /** A fire volume with its numbers at rest (fill the fields, then draw it). */
@@ -83,7 +87,22 @@ export const fireVolume = (mode: FireMode): FireVolume => ({
   bottom: 0,
   reach: 1,
   flood: null,
+  walls: true,
+  steps: FIRE_STEPS,
 });
+
+/** The tile heights (GameMap has them). */
+export interface SolidQuery {
+  heightAt(tx: number, ty: number): number;
+}
+
+/** Does any tile within `reach` m of (x, y) stand above `ground` (a wall, a block): a fire there must test them. */
+export function solidsNear(map: SolidQuery, x: number, y: number, reach: number, ground: number): boolean {
+  for (let ty = Math.floor(y - reach); ty <= Math.floor(y + reach); ty++) {
+    for (let tx = Math.floor(x - reach); tx <= Math.floor(x + reach); tx++) if (map.heightAt(tx, ty) > ground + 0.01) return true;
+  }
+  return false;
+}
 
 /** Where a volume's quad goes: its centre (x, y) and half side (m), at the height of its top. */
 export interface FireQuad {
@@ -139,16 +158,26 @@ export function fireExtra(v: Readonly<FireVolume>, out: Float32Array): Float32Ar
   out[24] = v.ground + v.top;
   out[25] = v.ground + v.bottom;
   out[26] = 1;
+  out[28] = v.reach;
+  out[29] = v.walls ? 1 : 0;
+  out[30] = Math.max(1, Math.min(FIRE_STEPS, Math.round(v.steps)));
   return out;
 }
 
+/** The widest view a fire is kept for (half its width over half its height: an ultrawide screen's). */
+const WIDEST = 2.4;
+
 /**
- * The fire volumes one system draws in a frame: each its own uExtra buffer (the entity keeps a reference until the
- * frame is drawn), reused frame after frame.
+ * The fire volumes one system draws in a frame — at most `max` (the GPU's cost is bounded: each costs the pixels its
+ * quad covers; those off the view are not drawn and do not count) — each its own uExtra buffer (the entity keeps a
+ * reference until the frame is drawn), reused frame after frame.
  */
 export class FireVolumes {
   private readonly extras: Float32Array[] = [];
   private used = 0;
+
+  constructor(readonly max = 24) {}
+
   /** Volumes drawn since `begin`. */
   get count(): number {
     return this.used;
@@ -159,12 +188,15 @@ export class FireVolumes {
     this.used = 0;
   }
 
-  /** Draw volume `v` as camera `cam` sees it. */
-  draw(entities: EntityList, cam: Readonly<CameraView>, v: Readonly<FireVolume>): void {
+  /** Draw volume `v` as camera `cam` sees it; false: it is off the view, or this frame's volumes are spent. */
+  draw(entities: EntityList, cam: Readonly<CameraView>, v: Readonly<FireVolume>): boolean {
+    fireQuad(cam, v, quad);
+    const halfH = cam.viewHeight / 2;
+    if (Math.abs(quad.x - cam.x) > halfH * WIDEST + quad.half || Math.abs(quad.y - cam.y) > halfH + quad.half) return false;
+    if (this.used >= this.max) return false;
     const extra = (this.extras[this.used] ??= new Float32Array(64));
     this.used++;
     fireExtra(v, extra);
-    fireQuad(cam, v, quad);
     P0[0] = v.x;
     P0[1] = v.y;
     P0[2] = v.ground;
@@ -182,5 +214,6 @@ export class FireVolumes {
     P3[2] = v.turn;
     P3[3] = v.grain;
     entities.add("fire", quad.x, quad.y, v.ground + v.top, 0, quad.half, quad.half, ORDER_FIRE, P0, P1, P2, P3, extra);
+    return true;
   }
 }

@@ -22,6 +22,9 @@
  *     · a ball: its centre's height and its radius (m over ground), 1 when a wall stands within its reach (it is cut
  *     at the wall's line at any height, as a blast's fire always is: glsl/wall-cut.ts)
  *   uExtra[6] = the march: its top and bottom (m, absolute), the ambient on its smoke (how lit by the sky and sun)
+ *   uExtra[7] = how far its footprint reaches round its base (m: a ray passing further off is skipped), 1 when a
+ *   wall or a block stands within reach (each step then tests the tile height field: the ray ends at a face), its
+ *   steps (at most FIRE_STEPS: fewer for a small fire)
  */
 import { FLOOD_EDGE } from "../../client/smoke-flood";
 import { WALLDIST_MAX } from "../level-textures";
@@ -32,7 +35,7 @@ import { WALL_CUT } from "./wall-cut";
 export const FIRE_MODES = { pool: 0, body: 1, box: 2, ball: 3 } as const;
 
 /** Steps down the ray through the volume (more for its first few: a jittered start hides the steps). */
-export const FIRE_STEPS = 22;
+export const FIRE_STEPS = 18;
 
 export const FIRE_FS = /* glsl */ `${ENTITY_PRELUDE}
 ${WALL_CUT}
@@ -94,12 +97,21 @@ vec2 fireTurn(vec2 p, float rot) {
 }
 
 /**
+ * What each pixel works out once, before its steps (the noise that need not change along its ray): the warp of the
+ * turbulence, a footprint's ragged rim and its patches of taller flame, at the ray's middle.
+ */
+vec2 gWarp = vec2(0.0);
+float gRim = 0.5;
+float gTall = 0.5;
+/** A pool's flames by a wall lean in to it as they climb (they cling to its face): m per m of height, toward it. */
+vec2 gToWall = vec2(0.0);
+
+/**
  * The fire at p (x, y in the world; z over its ground): its flames' density (returned), their temperature T, the
  * soot's density, how warmly the flames under it light that soot, and whether p is inside what burns (the ray stops).
+ * Cheap tests first: a step outside the volume's bounds costs no noise.
  */
-float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop) {
-  int mode = int(uP[1].x + 0.5);
-  float t = TIME + uP[0].w * 61.0;
+float fireAt(vec3 p, int mode, float t, out float T, out float soot, out float warm, out bool stop) {
   float H = uP[1].y;
   vec2 c = uP[0].xy;
   vec2 lean = uP[3].xy;
@@ -115,9 +127,9 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
     float age = uP[3].z;
     vec3 v = (p - vec3(c, uExtra[5].x)) / R;
     float d = length(v);
-    if (d > 1.7) return 0.0;
-    vec3 q = v * grain + vec3(0.0, 0.0, -t * 1.3);
-    float N = fnoise3(q) * 0.6 + fnoise3(q * 2.2 + vec3(4.1, 2.3, 0.0)) * 0.4;
+    if (d > 1.45) return 0.0;
+    vec3 q = v * grain + vec3(gWarp * 0.5, -t * 1.3);
+    float N = fnoise3(q) * 0.6 + vnoise(q.xy * 2.2 + vec2(q.z * 1.7, 4.1)) * 0.4;
     float s = d - (N - 0.5) * 0.85;
     float dens = 1.0 - smoothstep(0.72, 1.0, s);
     float hot = 1.0 - smoothstep(0.0, 0.8, s);
@@ -133,6 +145,8 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
   // How dense its flames are at most (a body's sheath is thinner: the body shows through it).
   float thin = 1.0;
   vec2 b;
+  // How much of the pool's flood is under its drifting soot (it never crosses the flood's walls).
+  float sfl = 1.0;
   if (mode == F_BODY) {
     // A body on fire: its clothes burning — a sheath of flame round it, more over its shoulders and its back,
     // gathering into tongues over its head; the body itself hides what burns behind it.
@@ -149,6 +163,7 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
     float rho = length(o);
     float tip = top + H;
     float env = mix(0.4, 0.1, smoothstep(top - 0.4, tip, p.z));
+    if (rho > env || p.z < z0) return 0.0;
     float back = rho > 1e-3 ? dot(o / rho, uExtra[5].yz) : 0.0;
     float shoulders = 1.0 - smoothstep(0.0, 0.4, abs(p.z - (top - 0.32)));
     foot = (1.0 - smoothstep(env * 0.55, env, rho)) * smoothstep(z0, z0 + 0.3, p.z) * (0.62 + 0.25 * back + 0.25 * shoulders);
@@ -166,34 +181,34 @@ float fireAt(vec3 p, out float T, out float soot, out float warm, out bool stop)
     }
     b = p.xy - lean * max(p.z - z0, 0.0);
     l = fireTurn(b - c, rot);
-    float e = vnoise(b * 1.3 + uP[0].w * 17.0);
-    foot = 1.0 - smoothstep(-0.25, 0.12, sdRoundBox(l, ab, min(ab.x, ab.y) * 0.7) + (e - 0.5) * 0.6);
-    h = (p.z - z0) / (H * (0.5 + 0.85 * vnoise(b * 0.6 + vec2(t * 0.19, -t * 0.15))));
+    float box = sdRoundBox(l, ab, min(ab.x, ab.y) * 0.7);
+    if (box > 0.45 || p.z < z0) return 0.0;
+    foot = 1.0 - smoothstep(-0.25, 0.12, box + (gRim - 0.5) * 0.6);
+    h = (p.z - z0) / (H * (0.5 + 0.85 * gTall));
   } else {
     // A pool: its fuel's footprint (its flood: never past a wall), ragged at its rim; patches of taller flame
     // wandering over it, taller still where it licks up a wall.
-    b = p.xy - lean * p.z;
-    float e = vnoise(b * 1.9 + uP[0].w * 23.0);
-    foot = (1.0 - smoothstep(0.7, 1.0, length(b - c) / uP[1].z + (e - 0.5) * 0.45)) * fireFlood(b);
+    b = p.xy - (lean + gToWall) * p.z;
+    float rim = length(b - c) / uP[1].z + (gRim - 0.5) * 0.45;
+    if (rim > 1.0) return 0.0;
+    foot = (1.0 - smoothstep(0.7, 1.0, rim)) * fireFlood(b);
     float wall = 1.0 - smoothstep(0.08, 0.85, wallDistAt(b).g * F_WALLDIST);
-    h = p.z / (H * (0.45 + 0.85 * vnoise(b * 0.9 + vec2(t * 0.27, -t * 0.22))) * (1.0 + 1.1 * wall));
+    h = p.z / (H * (0.45 + 0.85 * gTall) * (1.0 + 1.1 * wall));
+    // Its soot drifts off downwind faster than the flames lean.
+    sfl = fireFlood(b - lean * p.z * 1.5);
   }
-  if (foot <= 0.002 || h > 2.6 || h < 0.0) return 0.0;
+  if (foot <= 0.002 || h > 1.5) return 0.0;
   // Turbulence climbing through the flames: warped, its features rising faster than they swirl.
-  vec3 q = vec3(b * grain, (p.z - z0) * grain * 0.85 - t * grain * 1.1);
-  q.xy += (vec2(vnoise(q.xy * 0.43 + vec2(t * 0.37, 3.1)), vnoise(q.xy * 0.43 + vec2(7.7, -t * 0.31))) - 0.5) * 1.9;
-  float N = fnoise3(q) * 0.62 + fnoise3(q * 2.13 + vec3(5.3, 1.7, 0.0)) * 0.38;
+  vec3 q = vec3(b * grain + gWarp, (p.z - z0) * grain * 0.85 - t * grain * 1.1);
+  float N = fnoise3(q) * 0.62 + vnoise(q.xy * 2.13 + vec2(q.z * 1.7, 5.3)) * 0.38;
   N = clamp((N - 0.5) * 1.8 + 0.5, 0.0, 1.0);
   float f = N * (1.2 - h) - 0.28;
   // Thin at a tongue's edge and its tip (they veil little), thick in its heart.
   float dens = smoothstep(0.0, 0.22, f) * foot * thin;
   // Hot deep inside a tongue and low down; its edges and its tips a deep red.
   T = uP[2].y * (0.3 + 0.7 * smoothstep(0.0, 0.42, f)) * (1.0 - 0.6 * clamp(h, 0.0, 1.0));
-  // The soot off its tips: a ragged dark crown carried off downwind faster than the flames lean, so the flames show
-  // under it; warm where it is close over them.
-  vec2 sb = b - lean * max(p.z - z0, 0.0) * 1.5;
-  float sfoot = mode == F_BODY || mode == F_BOX ? foot : foot * fireFlood(sb);
-  soot = uP[2].z * sfoot * smoothstep(0.62, 0.95, h) * (1.0 - smoothstep(1.1, 1.5, h)) * smoothstep(0.42, 0.75, fnoise3(vec3(sb * grain * 0.7, q.z * 0.6)));
+  // The soot off its tips: a ragged dark crown where a tongue would climb on, warm close over the flames.
+  soot = uP[2].z * foot * sfl * smoothstep(0.62, 0.95, h) * (1.0 - smoothstep(1.1, 1.5, h)) * smoothstep(0.4, 0.75, N);
   warm = 1.0 - smoothstep(0.7, 1.8, h);
   return dens;
 }
@@ -204,11 +219,40 @@ void main() {
   float zBot = uExtra[6].y;
   float I = uP[2].x;
   float shows = uP[2].w;
+  int mode = int(uP[1].x + 0.5);
+  float t = TIME + uP[0].w * 61.0;
   // The view ray through this fragment: at height z it is over cam + rel · (CAM_H − z).
   vec2 rel = (vWorld - uCam.xy) / (CAM_H - uEnt.z);
   // A ball by a wall: not past the wall's line, at any height (judged where the ray passes its heart's height).
-  if (int(uP[1].x + 0.5) == F_BALL && uExtra[5].z > 0.5 && wallBetween(uP[0].xy, uCam.xy + rel * (CAM_H - ground - uExtra[5].x))) discard;
-  float dz = (zTop - zBot) / float(FIRE_STEPS);
+  if (mode == F_BALL && uExtra[5].z > 0.5 && wallBetween(uP[0].xy, uCam.xy + rel * (CAM_H - ground - uExtra[5].x))) discard;
+  // A ray that passes wide of the footprint (as its flames lean: with the wind, and a pool's in to a wall) draws
+  // nothing: skip it before any noise or step.
+  vec2 lean = uP[3].xy;
+  bool walls = uExtra[7].y > 0.5;
+  vec2 b0 = uCam.xy + rel * (CAM_H - zTop) - lean * (zTop - ground);
+  vec2 b1 = uCam.xy + rel * (CAM_H - zBot) - lean * (zBot - ground);
+  vec2 seg = b1 - b0;
+  float along = clamp(dot(uP[0].xy - b0, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
+  float clings = mode == 0 && walls ? 0.4 * (zTop - ground) : 0.0;
+  if (length(b0 + seg * along - uP[0].xy) > uExtra[7].x + clings) discard;
+  // Once a pixel: the turbulence's warp, a footprint's ragged rim and its taller patches, where the ray is midway.
+  vec2 mid = uCam.xy + rel * (CAM_H - 0.5 * (zTop + zBot)) - uP[3].xy * (0.5 * (zTop + zBot) - ground);
+  vec2 wq = mid * uP[3].w * 0.43;
+  gWarp = (vec2(vnoise(wq + vec2(t * 0.37, 3.1)), vnoise(wq + vec2(7.7, -t * 0.31))) - 0.5) * 1.9;
+  if (mode == F_BOX || mode == 0) {
+    float k = mode == F_BOX ? 1.3 : 1.9;
+    gRim = vnoise(mid * k + uP[0].w * 23.0);
+    gTall = vnoise(mid * k * 0.47 + vec2(t * 0.25, -t * 0.2));
+  }
+  if (mode == 0 && walls) {
+    // Where the wall is (down the wall distance's slope) and how near: its flames lean in to it.
+    float w0 = wallDistAt(mid).g;
+    vec2 slope = vec2(wallDistAt(mid + vec2(0.2, 0.0)).g - w0, wallDistAt(mid + vec2(0.0, 0.2)).g - w0);
+    float near = 1.0 - smoothstep(0.1, 0.9, w0 * F_WALLDIST);
+    if (dot(slope, slope) > 1e-8) gToWall = -normalize(slope) * near * 0.4;
+  }
+  int steps = int(uExtra[7].z + 0.5);
+  float dz = (zTop - zBot) / float(steps);
   // Where each pixel starts its steps: interleaved gradient noise (a fine, even dither, not a grain).
   float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   // Soot is lit by the sky and the sun, and close over the flames by them (a fire's smoke glows over it at night).
@@ -218,16 +262,17 @@ void main() {
   float tr = 1.0;
   float zLast = zTop;
   for (int i = 0; i < FIRE_STEPS + LOOP_ZERO; i++) {
+    if (i >= steps) break;
     float z = zTop - (float(i) + jit) * dz;
     vec2 xy = uCam.xy + rel * (CAM_H - z);
     zLast = z;
     // A wall's face or top, a block: the ray ends there.
-    if (heightAt(ivec2(floor(xy))) > z + 0.01) break;
+    if (walls && heightAt(ivec2(floor(xy))) > z + 0.01) break;
     float T;
     float soot;
     float warm;
     bool stop;
-    float dens = fireAt(vec3(xy, z - ground), T, soot, warm, stop);
+    float dens = fireAt(vec3(xy, z - ground), mode, t, T, soot, warm, stop);
     if (stop) break;
     float sf = dens * shows * FLAME_SIGMA;
     float ss = soot * shows * SOOT_SIGMA;

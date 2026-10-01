@@ -31,9 +31,9 @@ import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { windAt, type WindNow } from "../../sim/weather";
-import { FIRE_MODE, fireVolume, FireVolumes } from "../fire-volume";
+import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
 import type { DrawLists, LightInput } from "../frame-builder";
-import type { CameraView } from "../../render/frame";
+import type { CameraView, ShockView } from "../../render/frame";
 import type { Pose } from "../interpolate";
 import { wornKit } from "../kit-worn";
 import { statusLookOf, type BodyLook, type IceBody } from "../looks/status-looks";
@@ -85,6 +85,8 @@ const FIRE_PRIORITY = 3.5;
  * A body's flames (the fire volume): how tall over its head at a full dose (m), how they trail a body that runs (m
  * per m of height per m/s) and lean on the wind, at most `maxLean`; their brightness, heat, soot and grain.
  */
+/** Burning bodies whose flames are drawn at most a frame. */
+const MAX_BODY_FIRES = 12;
 const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.4, heat: 0.9, soot: 0.3, grain: 4.6 } as const;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
@@ -98,7 +100,9 @@ export function statusFxSystem(): ClientSystem {
   const bodies = new Map<number, BodyFx>();
   const rng = new Rng(0x57a7);
   const range = (a: number, b: number): number => rng.range(a, b);
-  const fires = new FireVolumes();
+  const fires = new FireVolumes(MAX_BODY_FIRES);
+  /** Heat haze over each burning body (by id), reused frame after frame. */
+  const hazes = new Map<number, ShockView>();
   const offs: (() => void)[] = [];
   let dark = 0;
 
@@ -197,8 +201,17 @@ export function statusFxSystem(): ClientSystem {
     body.m2 = -Math.sin(s.aim);
     body.top = top + H + 0.35;
     body.bottom = 0.25;
-    body.reach = 0.55;
-    fires.draw(out.entities, cam, body);
+    body.reach = 0.5;
+    body.steps = 14;
+    body.walls = solidsNear(ctx.sim.map, x, y, 0.6 + Math.hypot(lx, ly) * body.top, body.ground);
+    if (!fires.draw(out.entities, cam, body)) return;
+    // A shimmer of heat over it.
+    let haze = hazes.get(s.id);
+    if (!haze) hazes.set(s.id, (haze = { x: 0, y: 0, radius: 0.7, width: 0, strength: 0, kind: 1 }));
+    haze.x = x + lx * top;
+    haze.y = y + ly * top;
+    haze.strength = 0.35 * a;
+    out.shocks.push(haze);
     void look;
   }
 
@@ -281,8 +294,14 @@ export function statusFxSystem(): ClientSystem {
     name: "status-fx",
     attach(ctx) {
       offs.push(
-        ctx.sim.events.on("leave", (e) => bodies.delete(e.soldierId)),
-        ctx.sim.events.on("reset", () => bodies.clear()),
+        ctx.sim.events.on("leave", (e) => {
+          bodies.delete(e.soldierId);
+          hazes.delete(e.soldierId);
+        }),
+        ctx.sim.events.on("reset", () => {
+          bodies.clear();
+          hazes.clear();
+        }),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
