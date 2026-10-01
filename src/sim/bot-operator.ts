@@ -24,18 +24,17 @@ import { AMMO, ITEMS, PROJECTILES } from "./content";
 import type { SimContext } from "./context";
 import { blindness } from "./damage/status";
 import { dispersionAt } from "./items/dispersion";
-import { soldiersSee } from "./los";
 import { arcRange } from "./projectiles/arc";
 import { randomRange } from "./random";
 import { bears } from "./seats/control";
 import { pivotOf } from "./seats/mount";
 import { crewOf, seatedIn } from "./seats/seats";
 import type { CrewedEntity, EmplacementDef, MountDef } from "./seats/types";
-import { eyeHeight } from "./stance";
+import { eyeOf, type Eye } from "./perception/look";
+import { eyeToEye } from "./perception/sight";
 import type { BotBrain, Soldier } from "./state";
 import { sightingOf } from "./team-sight";
 import { friendly, hostile } from "./teams/teams";
-import { smokeFor } from "./thermal-sight";
 import { TICK_DT } from "./types";
 import { underRoof } from "./roofs";
 
@@ -146,11 +145,13 @@ function gunnerTarget(ctx: SimContext, s: Soldier, e: CrewedEntity, def: Emplace
   const st = ctx.state;
   let best: Soldier | null = null;
   let bestD = Infinity;
+  let eye: Eye | null = null;
   for (const o of st.soldiers) {
     if (!o.alive || !hostile(st, s, o) || !sightingOf(st, s.team, o.id)?.seen) continue;
     const dist = smath.hypot(o.x - s.x, o.y - s.y);
     if (dist > OPERATOR.teamReach || dist >= bestD || !bears(e, def, index, o.x, o.y)) continue;
-    if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
+    // In line of sight from the gun: the perception service's line between their eyes (walls; smoke, unless it sees heat).
+    if (!eyeToEye(ctx, (eye ??= eyeOf(ctx, s)), s, o)) continue;
     best = o;
     bestD = dist;
   }
