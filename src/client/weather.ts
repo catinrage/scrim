@@ -8,9 +8,10 @@
  * - `PRECIP_BUDGET`: how many drops, splashes and flakes the weather pass
  *   draws, by graphics quality;
  * - `WeatherState` (ClientContext.weather): the mix and the ground the
- *   systems draw, the roofs' drain and the lightning.
+ *   systems draw — the sim's own, presented — the roofs' drain and the
+ *   lightning.
  */
-import { CLEAR_VISIBILITY, DEFAULT_WIND } from "../sim/weather";
+import { CLEAR_VISIBILITY } from "../sim/weather";
 import {
   emptyMix,
   extinctionOf,
@@ -21,12 +22,12 @@ import {
   stepGround,
   stepMix,
   weatherTarget,
-  windBearing,
   type GroundState,
   type WeatherMix,
   type WeatherRules,
   type WeatherSettings,
 } from "../sim/weather-mix";
+import type { SimAction } from "../sim/actions";
 import { Lightning } from "./lightning";
 import type { GraphicsQuality } from "./quality";
 
@@ -34,6 +35,7 @@ export {
   BLEND,
   blowingSnowOf,
   CONTRAST_CUT,
+  DEFAULT_WIND_FROM,
   dustOf,
   emptyMix,
   EXTINCTION,
@@ -71,25 +73,39 @@ export const PRECIP_BUDGET: Readonly<Record<GraphicsQuality, { drops: number; sp
   high: { drops: 5200, splashes: 1300, flakes: 6000 },
 };
 
-/** The default wind's bearing (degrees it comes from): the sim's default breeze (sim/weather.ts DEFAULT_WIND), from the west-north-west. */
-export const DEFAULT_WIND_FROM = Math.round(windBearing(DEFAULT_WIND.x, DEFAULT_WIND.y));
-
 /** Seconds the roofs keep running after the rain stops. */
 export const ROOF_DRAIN = 40;
 
+/** The sim a `WeatherState` presents: its environment now (null: it has none), and the way to ask it for a weather. */
+export interface WeatherLink {
+  env(): { readonly target: Readonly<WeatherMix>; readonly mix: Readonly<WeatherMix>; readonly ground: Readonly<GroundState> } | null;
+  dispatch(action: SimAction): unknown;
+}
+
+const sameWeather = (a: Readonly<WeatherSettings>, b: Readonly<WeatherSettings>): boolean =>
+  a.weather === b.weather && a.weatherIntensity === b.weatherIntensity && a.windStrength === b.windStrength && a.windFrom === b.windFrom;
+
 /**
- * The weather the game is in: the mix easing toward what the panel asks, and
- * the ground's memory. The Game owns one (ClientContext.weather), steps it
- * once a frame on game time (slow motion slows it, a pause stops it) and
- * pushes `rules` into the sim.
+ * The weather as the client shows it (ClientContext.weather): the mix, its target and the ground the systems draw,
+ * the roofs' drain and the lightning.
+ *
+ * In the game it presents the sim's (`bind`): `mix`, `target` and `ground` are the sim's environment
+ * (sim/environment.ts), eased by the sim tick by tick; `update` only asks the sim for the panel's weather when it
+ * changed (a `setWeatherTarget` action) and moves what is the picture's alone — the drain, the lightning — and
+ * `settle` (debug, scenarios, the menu's backdrop) asks it to jump there (`settleWeather`).
+ *
+ * On its own (tests, a bare context) it holds a weather of its own and eases it with the sim's functions.
  */
 export class WeatherState {
   /** Lightning while it storms (client/lightning.ts): the flash and the thunder read its strikes. */
   readonly lightning: Lightning;
-  readonly mix: WeatherMix = emptyMix();
-  readonly target: WeatherMix = emptyMix();
-  readonly ground: GroundState = { wet: 0, puddles: 0, snowCover: 0 };
-  /** The sim rules for the current mix (read after update). */
+  /** Its own weather, while it presents no sim's. */
+  private readonly own = { target: emptyMix(), mix: emptyMix(), ground: { wet: 0, puddles: 0, snowCover: 0 } as GroundState };
+  /** The sim it presents (null: its own weather). */
+  private link: WeatherLink | null = null;
+  /** The weather last asked of the sim (null: none yet). */
+  private asked: WeatherSettings | null = null;
+  /** The rules that follow from the mix and the ground shown (the sim writes its own: sim/environment.ts). */
   readonly rules: WeatherRules = { windX: 0, windY: 0, visibility: CLEAR_VISIBILITY, stepHearing: 1, rain: 0, wet: 0 };
   /** How hard the roofs run (0..1): with the rain, then easing off over ROOF_DRAIN seconds after it (drips, their sound). */
   drain = 0;
@@ -100,27 +116,77 @@ export class WeatherState {
     this.lightning = new Lightning(random);
   }
 
-  /** Ease toward the settings' weather over dt game seconds; `sun` 0..1 dries the ground faster. */
+  /** Present a sim's weather from now on; `asked` is the weather it was made with (so it is not asked for again). */
+  bind(link: WeatherLink, asked?: Readonly<WeatherSettings>): void {
+    this.link = link;
+    this.asked = asked ? { weather: asked.weather, weatherIntensity: asked.weatherIntensity, windStrength: asked.windStrength, windFrom: asked.windFrom } : null;
+    this.drain = this.mix.rain;
+    rulesOf(this.mix, this.ground, this.rules);
+  }
+
+  /** The sim's weather while it presents one that has an environment, else its own. */
+  private get shown(): { readonly target: Readonly<WeatherMix>; readonly mix: Readonly<WeatherMix>; readonly ground: Readonly<GroundState> } {
+    return this.link?.env() ?? this.own;
+  }
+
+  /** The sky as it is now, what it is heading for, and what the weather left on the ground. */
+  get mix(): Readonly<WeatherMix> {
+    return this.shown.mix;
+  }
+
+  get target(): Readonly<WeatherMix> {
+    return this.shown.target;
+  }
+
+  get ground(): Readonly<GroundState> {
+    return this.shown.ground;
+  }
+
+  /**
+   * Presenting a sim: the weather `s` is asked of it — a `setWeatherTarget` action — when it is not the one last
+   * asked (the panel changed it: Game.applySettings; someone wrote the settings: each frame's `update`). Nothing on
+   * its own.
+   */
+  request(s: Readonly<WeatherSettings>): void {
+    if (!this.link?.env() || (this.asked && sameWeather(this.asked, s))) return;
+    this.asked = { weather: s.weather, weatherIntensity: s.weatherIntensity, windStrength: s.windStrength, windFrom: s.windFrom };
+    this.link.dispatch({ type: "setWeatherTarget", target: weatherTarget(s) });
+  }
+
+  /**
+   * Once a frame, dt game seconds on. Presenting a sim: the settings' weather is asked of it when it changed (the sim
+   * eases toward it by itself). On its own: it eases toward the settings' weather (`sun` 0..1 dries the ground
+   * faster). Either way the drain and the lightning move on.
+   */
   update(s: Readonly<WeatherSettings>, dt: number, sun = 0): void {
-    weatherTarget(s, this.target);
-    if (!this.started) {
-      // The first frame starts in the weather asked for (a page load with a remembered storm is already raining).
-      this.started = true;
-      Object.assign(this.mix, this.target);
-    } else stepMix(this.mix, this.target, dt);
-    stepGround(this.ground, this.mix, dt, sun);
+    if (this.link?.env()) this.request(s);
+    else {
+      weatherTarget(s, this.own.target);
+      if (!this.started) {
+        // The first frame starts in the weather asked for (a page load with a remembered storm is already raining).
+        this.started = true;
+        Object.assign(this.own.mix, this.own.target);
+      } else stepMix(this.own.mix, this.own.target, dt);
+      stepGround(this.own.ground, this.own.mix, dt, sun);
+    }
     this.drain = Math.max(this.mix.rain, this.drain - Math.max(0, dt) / ROOF_DRAIN);
     this.lightning.update(dt, this.mix.storm);
     rulesOf(this.mix, this.ground, this.rules);
   }
 
-  /** Jump straight to the target, and optionally set the ground (debug, scenarios). */
+  /** Jump straight to the settings' weather, and optionally set the ground (debug, scenarios, the menu's backdrop). */
   settle(s: Readonly<WeatherSettings>, ground?: Partial<GroundState>): void {
-    weatherTarget(s, this.target);
-    Object.assign(this.mix, this.target);
-    if (ground) Object.assign(this.ground, ground);
+    if (this.link?.env()) {
+      this.asked = null;
+      this.request(s);
+      this.link.dispatch({ type: "settleWeather", ...(ground ? { ground } : {}) });
+    } else {
+      weatherTarget(s, this.own.target);
+      Object.assign(this.own.mix, this.own.target);
+      if (ground) Object.assign(this.own.ground, ground);
+      this.started = true;
+    }
     this.drain = this.mix.rain;
-    this.started = true;
     rulesOf(this.mix, this.ground, this.rules);
   }
 

@@ -62,7 +62,7 @@ export function fogSystem(): ClientSystem {
       const aim = Math.atan2(frame.aim.y - pose.y, frame.aim.x - pose.x);
       // The eye's row from its stance's height (crouched: less floor seen behind a low wall), as Visibility's.
       const eyeZ = ctx.visibility.eyeZ;
-      setFog(out.fog, ctx.settings.fogOfWar, pose.x, pose.y, aim, eyeZ);
+      setFog(out.fog, ctx.sim.rules.fogOfWar, pose.x, pose.y, aim, eyeZ);
       // Bound to its own view (the mortar's targeting view: client/visibility.ts `bound`), as the systems see it.
       out.fog.view = ctx.visibility.view ?? null;
       if (sky) out.fog.focusDim *= 1 - ctx.camera.sky;

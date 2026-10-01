@@ -4,8 +4,8 @@
  * debugStep(), so screenshots are deterministic. `?live` runs the loop.
  */
 import { BUTTON, type Command } from "../sim/command";
+import { debugAction, type ItemFields } from "../sim/debug-ops";
 import { categoryIndex, held, pickOf, type ItemInstance } from "../sim/items/inventory";
-import { holdNow, putIn } from "../sim/loadout";
 import { DEBUG_EXT, type DebugHelpers } from "./debug-ext";
 import type { CameraOverride } from "./camera";
 import type { Game } from "./game";
@@ -55,8 +55,10 @@ export interface ScrimDebug {
   carried(category: number, id?: number): ItemInstance | null;
 }
 
-/** An item instance's fields a kit may set. */
-export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
+export type { ItemFields };
+
+/** Soldier `id`'s carried item `uid` (what a kit shortcut answers: the instance itself, for the scenario to read), or null. */
+const carriedItem = (game: Game, id: number, uid: unknown): ItemInstance | null => game.sim.soldier(id)?.items.find((it) => it.uid === uid) ?? null;
 
 export function createDebugApi(game: Game, boot?: () => BootReport): ScrimDebug {
   return {
@@ -112,24 +114,15 @@ export function createDebugApi(game: Game, boot?: () => BootReport): ScrimDebug 
       if (!s) return null;
       return { id: s.id, x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim: s.aim, alive: s.alive };
     },
+    // The kit shortcuts are debug operations of the sim (sim/debug-ops.ts), dispatched like any action.
     arm(item, fields, id = game.localId) {
-      const s = game.sim.soldier(id);
-      if (!s) return null;
-      const it = Object.assign(putIn(game.sim.state, s, item), fields);
-      holdNow(s, it);
-      // Drawn and at rest: no draw, reload, cycle, swing or pin under way.
-      Object.assign(s, { drawTimer: 0, reloadStage: "idle", reloadTimer: 0, fireCooldown: 0, actionTimer: 0, grenadeHold: 0 });
-      return it;
+      return carriedItem(game, id, game.sim.dispatch(debugAction("kit.arm", id, item, fields ?? null)));
     },
     stow(item, fields, id = game.localId) {
-      const s = game.sim.soldier(id);
-      return s ? Object.assign(putIn(game.sim.state, s, item), fields) : null;
+      return carriedItem(game, id, game.sim.dispatch(debugAction("kit.stow", id, item, fields ?? null)));
     },
     pick(item, id = game.localId) {
-      const it = game.sim.soldier(id)?.items.find((x) => x.def === item);
-      if (!it) return null;
-      holdNow(game.sim.soldier(id)!, it);
-      return it;
+      return carriedItem(game, id, game.sim.dispatch(debugAction("kit.pick", id, item)));
     },
     held(id = game.localId) {
       const s = game.sim.soldier(id);

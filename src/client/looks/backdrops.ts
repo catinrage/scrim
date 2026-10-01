@@ -15,7 +15,7 @@
  *
  * A backdrop on another map than the stage's is skipped until a match can be
  * rebuilt inside the page (shell.md SH.3). The hour and the weather are
- * chosen for the look: dusk, the lamps lit, a thin mist.
+ * chosen for the look: night, the lamps lit, a thin mist.
  */
 import type { GroundState, WeatherKind } from "../weather";
 
@@ -67,7 +67,7 @@ export interface StageDef {
 }
 
 /*
- * Dust Yard at dusk. The arcade's lanterns run along the top (y 6.5, every four tiles from x 18.5), the floodlight
+ * Dust Yard after dark. The arcade's lanterns run along the top (y 6.5, every four tiles from x 18.5), the floodlight
  * (44.5, 12.5) rakes west-south-west across the courtyard to the well (31.5, 18.5) and its palm (28.5, 16.5). The
  * menu's dark side is the left 40 % of the screen, so every view keeps what is lit right of its centre.
  */
@@ -134,18 +134,19 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
 };
 
 /**
- * The match behind the menu: Dust Yard as the sun goes — its last light low and red across the court, the shade
- * violet, the lamps and the guards' lights on — in a thin ground mist that drifts in banks, wears halos round the
- * lanterns and shows the lights' beams. Five raiders on watch: one walks the court's north edge through the
- * floodlight, one the arcade under its lanterns, one the east side; one stands on the well's square and one under
- * the awnings, looking out over the court.
+ * The match behind the menu: Dust Yard at night — the moon's cold light on the court, the lanterns' and the
+ * floodlight's warm on it, the guards' lights sweeping — in the thinnest ground mist: a few drifting wisps, a halo
+ * round each lamp. (Measured, not guessed: a cloud deck — rain's, a thicker mist's — takes the moon away and leaves
+ * the picture one brown; seen from straight above, a mist of any weight veils the whole floor.) Five raiders on
+ * watch: one walks the court's north edge through the floodlight, one the arcade under its lanterns, one the east
+ * side; one stands on the well's square and one under the awnings, looking out over the court.
  */
 export const MENU_STAGE: StageDef = {
   map: YARD,
   backdrop: "yard-court",
-  hour: 18.8,
+  hour: 21,
   weather: "mist",
-  weatherIntensity: 0.2,
+  weatherIntensity: 0.1,
   ground: { wet: 0.3, puddles: 0.1, snowCover: 0 },
   guards: [
     { beat: [[29.5, 13.5], [36.5, 13.5]] },

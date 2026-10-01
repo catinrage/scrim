@@ -6,6 +6,7 @@
  * lamps and their switches (`?map=test-annex`).
  */
 import type { MapDef } from "../sim/map-types";
+import { modeById } from "../sim/teams/modes";
 import { DUST_VALLEY } from "./dust-valley";
 import { DUST_YARD } from "./dust-yard";
 import { TEST_ANNEX } from "./test-annex";
@@ -20,3 +21,9 @@ export function mapById(id: string): MapDef {
   if (!def) throw new Error(`Unknown map "${id}". Known: ${MAPS.map((m) => m.id).join(", ")}`);
   return def;
 }
+
+/**
+ * The map a match of game mode `mode` opens on when its host names none: the mode's own (`GameModeDef.map`), else the
+ * default map. What a headless server hands the match recipe (sim/recipe.ts `createMatch`), which imports no maps.
+ */
+export const mapForMode = (mode: string): MapDef => mapById(modeById(mode).map ?? DEFAULT_MAP_ID);

@@ -90,7 +90,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await put(page, me!, 24.5, 13.5, 0);
     await put(page, viper!, 28.5, 13.5, Math.PI);
     // Viper falls to the first round and stays down for the scene.
-    await run(page, `(() => { __scrim.game.sim.soldier(${viper}).hp = 1; __scrim.game.sim.state.rules.botRespawnDelay = 60; })()`);
+    await run(page, `(() => { __scrim.game.sim.soldier(${viper}).hp = 1; __scrim.game.sim.dispatch({ type: "setRules", rules: { botRespawnDelay: 60 } }); })()`);
     await run(page, "__scrim.setAim(28.5, 13.5)");
     await hold(page, 0.3);
     await warmUp(page);

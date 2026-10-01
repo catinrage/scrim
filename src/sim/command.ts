@@ -160,3 +160,27 @@ function pingOf(p: PingCommand | undefined): { ping?: PingCommand } {
   if (!p || indexIn(p.kind, PINGS.size) < 0 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return {};
   return { ping: { kind: p.kind, x: p.x, y: p.y, target: indexIn(p.target, Number.MAX_SAFE_INTEGER) } };
 }
+
+// appended (the sim boundary, M3.5: the missing-command policy; `CommandSet` in sim/sim.ts states it)
+
+/** Ticks a human's last command is held when one goes missing (a quarter of a second): the default `rules.commandHold`. */
+export { COMMAND_HOLD_TICKS } from "./types";
+
+/**
+ * The command a human soldier is given on a tick that brought none, while its hold lasts: its last command with
+ * what was held still held — the move, the aim, the buttons — and no impulse: no slot, item, equipment or seat
+ * change, no ping, no wheel notch (IMPULSE_BUTTONS). No button is let go, so nothing is released that the player
+ * did not release (a grenade with its pin out stays in the hand), and since the buttons are those of the tick
+ * before, no press is made twice either.
+ */
+export function holdCommand(last: Readonly<Command>): Command {
+  return {
+    moveX: last.moveX,
+    moveY: last.moveY,
+    aimAngle: last.aimAngle,
+    aimDist: last.aimDist,
+    buttons: last.buttons & ~IMPULSE_BUTTONS,
+    slot: -1,
+    ...(last.aimZ !== undefined ? { aimZ: last.aimZ } : {}),
+  };
+}

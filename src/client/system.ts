@@ -16,6 +16,7 @@ import type { WeatherState } from "./weather";
 import type { SubViews } from "./sub-views";
 import type { Sim } from "../sim/sim";
 import type { PingCommand } from "../sim/command";
+import type { ActionResult, SimAction } from "../sim/actions";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -52,8 +53,9 @@ export interface ClientContext {
   readonly stats: Readonly<FrameStats>;
   /**
    * The weather (client/weather.ts, appended): the sky's mix easing toward
-   * the panel's pick, what it left on the ground, and the rules it hands the
-   * sim. The Game steps it once a frame; systems read it.
+   * the panel's pick and what it left on the ground — the sim's own
+   * (sim/environment.ts), presented — with the roofs' drain and the
+   * lightning, which are the picture's. Systems read it.
    */
   readonly weather: WeatherState;
   /**
@@ -84,13 +86,20 @@ export interface ClientContext {
    * is not built, and nothing is hidden by a fog of war. Absent: a match being played.
    */
   readonly backdrop?: boolean;
+  /**
+   * Ask the sim for something (the sim boundary: sim/actions.ts): the only way the client changes it — a rule, the
+   * hour, the weather, an item given, a bot added or removed, a restart, a debug poke. Answers what the action did
+   * when the sim is local and took it at once; `undefined` when that is not known yet (it waits for the next tick, or
+   * for a server's word).
+   */
+  dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
   setPaused(paused: boolean): void;
   /** Stop turning input into commands (a panel has focus) without pausing. */
   setControlsEnabled(enabled: boolean): void;
-  /** Push changed `settings` into the sim rules, the loop and the camera. */
+  /** `settings` changed: what they ask of the match goes to the sim as actions; the loop and the camera follow them. */
   applySettings(): void;
   /**
    * Sandbox restart: the sim goes back to its first tick (it emits `reset`,

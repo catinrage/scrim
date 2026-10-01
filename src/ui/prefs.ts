@@ -5,6 +5,11 @@
  * player wears on each team (client/looks/team-looks.ts) and how the crouch key works. Sandbox rules (god mode,
  * bots, slow motion…) start fresh every time.
  *
+ * Some of these are not the client's to decide once a match runs — the fog of war, the sound pings and no reloads
+ * are rules of the match, the weather and the moonlight its environment (the sim's: sim/state.ts, sim/environment.ts).
+ * What is remembered of them is the value a local match is created with (`savedPrefs`), and what the panel asks for
+ * from then on (an action: client/match-settings.ts); a server's match has its own.
+ *
  * Storage can be missing or throw (private windows, blocked site data), so
  * every access is wrapped and a failure just means "not remembered".
  */
@@ -104,6 +109,17 @@ export function loadPrefs(store: PrefStore | null, settings: SandboxSettings): P
   }
   Object.assign(settings, prefs);
   return prefs;
+}
+
+/**
+ * What this page remembers, to start a match's settings from (client/match-settings.ts `startingSettings`): nothing
+ * for the shot harness's `?manual` pages (they get the defaults) or where storage is missing. The game reads it
+ * before it makes its match, so the rules among the preferences (fog of war, sound pings, no reloads) and the
+ * weather are what the local match is created with — they are the match's from then on, not this page's.
+ */
+export function savedPrefs(store: PrefStore | null = browserStore()): Prefs {
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).has("manual")) return {};
+  return loadPrefs(store, {} as SandboxSettings);
 }
 
 /** Settings stored under the pre-rename key, moved to PREFS_KEY (once): their text, or null when there are none. */

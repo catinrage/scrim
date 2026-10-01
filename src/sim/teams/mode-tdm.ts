@@ -42,6 +42,9 @@ export const TDM: GameModeDef<MatchState> = {
   id: "tdm",
   name: "Team Deathmatch",
   teams: SANDBOX_TEAMS,
+  // Three a side with the player, on the yard: an arena.
+  bots: [2, 3],
+  map: "dust-yard",
   options: { scoreLimit: 25, timeLimit: 600, intermission: 10 },
   setup: (ctx, options) => startMatch(ctx, options),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),

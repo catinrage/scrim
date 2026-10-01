@@ -18,7 +18,7 @@ import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { SUPPLY } from "../src/sim/supply/supply";
 import { TICK_DT } from "../src/sim/types";
-import { addAt, of, rangeSim, runTicks, slotItem, SLOT } from "./sim-fixtures";
+import { addAt, of, rangeSim, runTicks, setRules, SLOT, slotItem } from "./sim-fixtures";
 import { withTestDefs } from "./test-defs";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -174,7 +174,7 @@ describe("bots wear their kit", () => {
     const other = addAt(sim, 30.5, 2.5, { team: 1, isBot: true, name: "lamp" });
     runTicks(sim, ticks(0.5));
     expect(other.flashlight).toBe(true);
-    sim.rules = { ...sim.rules, botFlashlights: false };
+    setRules(sim, { botFlashlights: false });
     runTicks(sim, ticks(1));
     expect(wornIn(bot, 1)!.on).toBe(false);
     expect(bot.flashlight).toBe(false);
