@@ -17,20 +17,22 @@ describe("a guard's alert: the fields and the event", () => {
   test("each change is said once: who, the level and the one before, where it looks, why, and whom it noticed", () => {
     const sim = rangeSim();
     const guard = addAt(sim, 5.5, 4.5, { team: 1 });
-    const seen: unknown[] = [];
-    sim.events.on("alert", (e) => seen.push(e));
+    sim.log.length = 0;
     setAlert(sim, guard, ALERT.Suspicious, 9, 4, ALERT_WHY.Noise);
     // The same level again says nothing.
     setAlert(sim, guard, ALERT.Suspicious, 12, 4, ALERT_WHY.Glimpse, 7);
     setAlert(sim, guard, ALERT.Alarmed, 14, 3, ALERT_WHY.Sight, 7);
     setAlert(sim, guard, ALERT.Calm, guard.x, guard.y, ALERT_WHY.Clear);
     expect(guard.alert).toBe(ALERT.Calm);
-    expect(seen).toEqual([
+    // In the sim's log like every event (a listener's, a server's, a replay's).
+    const said = sim.log.filter((e) => e.type === "alert");
+    expect(said).toHaveLength(3);
+    expect(said).toMatchObject([
       { soldierId: guard.id, level: 1, was: 0, x: 9, y: 4, why: "noise", target: -1 },
       { soldierId: guard.id, level: 2, was: 1, x: 14, y: 3, why: "sight", target: 7 },
       { soldierId: guard.id, level: 0, was: 2, x: guard.x, y: guard.y, why: "clear", target: -1 },
     ]);
-    // In the step's log like every event (a server's, a replay's).
+    // Nothing more is said while nothing changes.
     expect(of(runTicks(sim, 1), "alert")).toEqual([]);
   });
 });

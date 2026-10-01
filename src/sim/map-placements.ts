@@ -95,6 +95,14 @@ export const PLACEMENT_KINDS = {
    * name; absent: he keeps his post).
    */
   "guard-post": disc("fixture", 0.3),
+  // appended (Heist's level: the routes the guards walk)
+  /**
+   * A point of a patrol route (the heist's): `params.route` the route it belongs to (a guard post's `params.route`
+   * names the route its guard walks), `params.order` its place along the walk (ascending; after the last, the first
+   * again: a loop), `params.wait` the seconds he stands there (absent: he walks on) and `params.look` the way he faces
+   * meanwhile (rad; absent: as he came). Nothing stands there: no footprint, nothing on the radar.
+   */
+  waypoint: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

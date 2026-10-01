@@ -42,6 +42,7 @@ import { hashValue } from "./hash";
 import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepStatuses } from "./damage/status-phase";
 import { createHooks, type SimHooks } from "./hooks";
+import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import { resetLamps } from "./lamps/lamps";
@@ -471,6 +472,9 @@ export class Sim implements SimContext {
     if (!from || !to || fromId === toId || !to.isBot || from.isBot) return false;
     to.isBot = false;
     to.bot = null;
+    // A guard taken over thinks no more: its alert and its notice were its brain's (sim/guards/alert.ts).
+    setAlert(this, to, ALERT.Calm, to.x, to.y, ALERT_WHY.Clear);
+    to.notice = 0;
     from.isBot = true;
     from.bot = createBotBrain();
     // The body left is the AI's: nothing of the player's last command is held on it.
