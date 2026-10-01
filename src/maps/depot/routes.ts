@@ -14,9 +14,10 @@
  *  3. **dock** (69 m, 39 s): the apron, the passage's mouth — where it
  *     crosses the yard patrol —, the walkway, through the warehouse's east
  *     door, the north aisle, down the west one and out by the dock.
- *  4. **office** (46 m, 31 s): the lobby — eight seconds watching the front
+ *  4. **office** (47 m, 33 s): the lobby — eight seconds watching the front
  *     door, his back to the corridor's door —, through that door (which he
- *     shuts behind him) to the corridor's far end, and back.
+ *     shuts behind him) to the corridor's far end, and back by the back
+ *     door, which he stops to look at.
  *  5. **back** (126 m, about a minute): the fuse box, down the fence past
  *     the gap, along the warehouse's front, up the passage and east along the
  *     back strip to the back gate, then the whole strip back.
@@ -67,6 +68,8 @@ export const ROUTES = {
   office: [
     { x: DEPOT_SPOTS.lobbyPost.x, y: DEPOT_SPOTS.lobbyPost.y, wait: 8, look: SOUTH },
     { x: 57.5, y: 10.5, wait: 4, look: WEST },
+    // On his way back he tries the back door (and so his round is no half of the back guard's: the two drift apart).
+    { x: 45.5, y: 10.8, wait: 2, look: NORTH },
   ],
   back: [
     { x: 11.5, y: 6.5, wait: 4, look: SOUTH },
