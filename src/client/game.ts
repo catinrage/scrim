@@ -24,7 +24,8 @@ import type { Renderer } from "../render/renderer";
 import type { ActionResult, SimAction } from "../sim/actions";
 import { idleCommand, type Command, type PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
-import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
+import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster, type MatchRecipe } from "../sim/recipe";
+import { ReplayRecorder, type Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import { DEFAULT_MODE, isFrozen, modeById } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
@@ -152,6 +153,8 @@ export class Game implements ClientContext {
   private pausedFlag = false;
   /** What the settings ask of the match, as actions (client/match-settings.ts). */
   private readonly requests: MatchRequests;
+  /** Records the match as it is played, when asked to (`GameOptions.record`). */
+  private recorder: ReplayRecorder | null = null;
   private readyFired = false;
   /** Programs built when the last loading frame was drawn (loadFrame draws again only once another is built). */
   private loadBuilt = -1;
@@ -163,7 +166,7 @@ export class Game implements ClientContext {
     opts: GameOptions = {},
   ) {
     // The game mode (sim/teams/modes.ts): its teams unless the page names others, its rules, knobs, HUD and map.
-    const mode = opts.mode ?? DEFAULT_MODE;
+    const mode = opts.match?.mode ?? opts.mode ?? DEFAULT_MODE;
     const timed = opts.timeline ?? UNTIMED;
     this.host = opts.host;
     this.audio = opts.audio;
@@ -178,25 +181,30 @@ export class Game implements ClientContext {
     // the player in its picked kit, then the mode's own roster unless the page asks for one (the sandbox's: Viper).
     const teams = opts.teams ?? modeById(mode).teams;
     const skin = pickedSkin(this.settings, teamLook({ teams: teamStates(teams), relations: [] }, 0));
-    const match = timed.run("sim", () =>
-      createMatch({
-        mode,
-        map: data,
-        bots: opts.bots ?? modeHudOf(mode).bots,
-        seed: opts.seed,
-        options: {
-          ...matchOptions(this.settings),
-          ...(opts.teams ? { teams: opts.teams } : {}),
-          ...(opts.freeForAll ? { freeForAll: true } : {}),
-          ...(opts.modeOptions ? { modeOptions: opts.modeOptions } : {}),
-          ...(opts.spawnProtection !== undefined ? { spawnProtection: opts.spawnProtection } : {}),
-          players: this.backdrop ? [] : [{ name: "Player", team: 0, skin }],
-        },
-      }),
-    );
+    // (A replay brings its match whole — `opts.match`, the recorded recipe —: nothing of the settings goes into it.)
+    const recipe: MatchRecipe = opts.match
+      ? { ...opts.match, map: data }
+      : {
+          mode,
+          map: data,
+          bots: opts.bots ?? modeHudOf(mode).bots,
+          seed: opts.seed,
+          options: {
+            ...matchOptions(this.settings),
+            ...(opts.teams ? { teams: opts.teams } : {}),
+            ...(opts.freeForAll ? { freeForAll: true } : {}),
+            ...(opts.modeOptions ? { modeOptions: opts.modeOptions } : {}),
+            ...(opts.spawnProtection !== undefined ? { spawnProtection: opts.spawnProtection } : {}),
+            players: this.backdrop ? [] : [{ name: "Player", team: 0, skin }],
+          },
+        };
+    const match = timed.run("sim", () => createMatch(recipe));
     this.sim = match.sim;
     this.driver = opts.driver ? opts.driver(match.sim) : new LocalDriver(match.sim);
-    const me = this.sim.soldier(match.players[0] ?? -1) ?? null;
+    // Recorded as it is played (sim/replay.ts): the recipe it was made from, then every step the local driver makes.
+    if (opts.record && this.driver instanceof LocalDriver) this.driver.recorder = this.recorder = new ReplayRecorder(match.sim, { ...recipe, map: def.id });
+    // The player's soldier; with none (a replay of a match nobody played), the one the options ask to watch.
+    const me = this.sim.soldier(match.players[0] ?? this.sim.state.soldiers[opts.spectate ?? -1]?.id ?? -1) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
     this.localId = me?.id ?? -1;
     this.homeId = this.localId;
@@ -308,6 +316,11 @@ export class Game implements ClientContext {
     const me = this.sim.soldier(this.homeId);
     const kit = me ? pickedSkin(s, teamLook(this.sim.state, me.team)) : 0;
     if (me && me.skin !== kit) this.dispatch({ type: "setSkin", id: me.id, skin: kit });
+  }
+
+  /** The match so far as a replay (sim/replay.ts), when it is being recorded (`GameOptions.record`); else null. */
+  replay(): Replay | null {
+    return this.recorder?.replay() ?? null;
   }
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */

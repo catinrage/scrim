@@ -5,7 +5,7 @@
  * world: the match its address names, or the main menu over its backdrop.
  *
  * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); `?menu=1`: the main menu
- * (ui/shell).
+ * (ui/shell); `?replay=<file>`: a recorded match played back (client/replay-driver.ts).
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
@@ -13,6 +13,7 @@ import { AudioCore } from "./audio/engine";
 import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { registerPerfDebug } from "./client/perf-debug";
+import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { Session } from "./client/session/session";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
@@ -135,6 +136,8 @@ async function boot(): Promise<void> {
   announceSkipped = () => {
     if (loaded) notice?.show(r.skippedEffects());
   };
+  // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
+  const replay = await replayFromQuery(params);
   // The session: one match at a time on the renderer, the input and the audio above. `?menu=1`: the main menu over
   // a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
   const session: Session = new Session({
@@ -142,7 +145,7 @@ async function boot(): Promise<void> {
     input,
     audio,
     menu: prepareShell(params),
-    first: optionsFromQuery(params),
+    first: replay ? replayOptions(replay) : optionsFromQuery(params),
     curtain: new Curtain(document.body, { progress: () => session.progress(), still: manual }),
     manual,
     timeline: BOOT,
