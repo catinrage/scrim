@@ -13,6 +13,7 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { hintsOf, weaponChoice, type Armoury } from "./bot-arms";
+import { see } from "./bot-memory";
 import type { BotDifficultyDef } from "./bot-difficulty";
 import { BUTTON } from "./command";
 import { DRONES } from "./content";
@@ -100,8 +101,8 @@ export function droneIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: DroneEn
   const dist = smath.hypot(flat, up);
   // Tracking a drone that moves: where it was a moment ago (its difficulty's lag).
   const exact = d.trackLag > 0 ? smath.atan2(dy - e.vy * d.trackLag, dx - e.vx * d.trackLag) : smath.atan2(dy, dx);
-  b.lastKnownX = e.x;
-  b.lastKnownY = e.y;
+  // A sight, as of a soldier (sim/bot-memory.ts): what it fires at.
+  see(b.memory, e.id, e.x, e.y, st.time);
   b.lostTimer = 0;
   b.aimError = Math.max(d.aimErrorMin * HARDER, b.aimError * smath.exp(-d.aimSettle * TICK_DT));
   const reacted = b.reactTimer <= 0;

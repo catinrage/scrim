@@ -20,16 +20,22 @@
  *   scopes. How far a weapon reaches, the range it likes and its bursts are
  *   the item's hints (`ItemDef.bot`); which one is in hand is `weaponChoice`,
  *   over everything the bot carries.
- * - **search**: go to where the enemy was last seen or heard (pre-aiming the
- *   spot, if its difficulty does; maybe a grenade there first:
- *   sim/bot-grenades.ts), look round, and after BOT.searchTime give up and
- *   patrol.
+ * - **search**: go to where its memory leads (sim/bot-memory.ts `leadOf`):
+ *   where it last SAW the enemy — pre-aiming the spot, if its difficulty does,
+ *   maybe a grenade there first (sim/bot-grenades.ts) — or where it has HEARD
+ *   something since, which is only ever a place to walk to and look at; look
+ *   round, and after BOT.searchTime give up and patrol.
  * - **blind** (a flashbang, sim/bot-blind.ts): a partly blinded bot sees a
  *   smaller screen, aims worse and turns slower; a fully blinded one panics
  *   (may spray, turns away, staggers back), then searches with a fresh
  *   reaction plus a daze.
  * Dying, dropping the gun and respawning are the soldiers' rules; a bot comes
  * back with a fresh mind (sim/respawn.ts).
+ *
+ * What it saw and what it heard are different things (docs/plan M2.3): a bot
+ * fires — at its foe, blind, or suppressing where its foe went — only at a
+ * sight of its own (`BotBrain.memory`, written here as it sees); a sound never
+ * gives it a target, an aim or a trigger.
  *
  * How well it does all this is its difficulty (sim/bot-difficulty.ts, data:
  * reaction, aim, spray control, awareness, utility, strafing and crouching);
@@ -42,6 +48,7 @@ import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
 import { doorPress } from "./bot-doors";
+import { foeSeen, isSight, leadOf, see, seenOf, ageOf } from "./bot-memory";
 import { visibleEnemy } from "./bot-senses";
 import { armoury, backup, charging, hintsOf, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
@@ -96,7 +103,7 @@ export const BOT = {
   swapBack: 0.75,
   /** Closer than this (m) it backs off. */
   tooClose: 2.5,
-  /** Pre-aiming (a difficulty's `preAim`): the spot it goes to look at, when this close (m); farther, it looks where it walks. */
+  /** Pre-aiming (a difficulty's `preAim`): the spot it last saw its enemy at, when this close (m); farther — or going after a sound — it looks where it walks. */
   preAimRange: 14,
   /** Search: give up after this long; look round this long at the spot, turning this fast (rad/s). */
   searchTime: 7,
@@ -158,6 +165,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
 }
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
+  // A search's clock runs whatever else the bot does meanwhile (an order, a gun to man, a seat): searches time out.
+  if (b.mode === "search") b.lostTimer += TICK_DT;
   // At a gun or a mortar: it works it (sim/bot-operator.ts); in a vehicle, its gun or its wheel (sim/bot-vehicles.ts).
   if (s.seat >= 0) return ride(ctx, s, b) ?? operate(ctx, s, b);
   const arms = armoury(s, ctx.state.rules);
@@ -166,8 +175,11 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms, d);
   if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
-  if (target) acquire(ctx, b, target, d);
-  else {
+  if (target) {
+    acquire(ctx, b, target, d);
+    // What it sees goes into its memory (sim/bot-memory.ts): the only thing it ever fires at, now or a moment after.
+    see(b.memory, target.id, target.x, target.y, ctx.state.time);
+  } else {
     // No soldier in sight, a hostile drone overhead seen or heard: it shoots up at it (sim/bot-drone.ts).
     const drone = droneThreat(ctx, s);
     if (drone) {
@@ -232,7 +244,8 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
 /** An enemy came into sight: engage it, after a reaction. */
 function acquire(ctx: SimContext, b: BotBrain, t: Soldier, d: BotDifficultyDef): void {
   if (b.mode === "engage" && b.targetId === t.id) return;
-  const again = b.targetId === t.id && b.lostTimer < BOT.reacquire;
+  // The one it lost, back in sight soon after it last SAW it (a sound since does not make the reaction quicker).
+  const again = b.targetId === t.id && ageOf(seenOf(b.memory, t.id), ctx.state.time) < BOT.reacquire;
   b.mode = "engage";
   b.targetId = t.id;
   const react = again ? d.reactAgain : d.react;
@@ -274,8 +287,6 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const dist = Math.max(1e-6, smath.hypot(dx, dy));
   // Tracking: a bot with a lag aims where a moving target was a moment ago (and thinks it is on it).
   const exact = d.trackLag > 0 ? smath.atan2(dy - t.vy * d.trackLag, dx - t.vx * d.trackLag) : smath.atan2(dy, dx);
-  b.lastKnownX = t.x;
-  b.lastKnownY = t.y;
   b.lostTimer = 0;
   b.aimError = Math.max(d.aimErrorMin, b.aimError * smath.exp(-d.aimSettle * TICK_DT));
   // A whiteout (a flash off to the side, or one wearing off) makes the aim wander much further.
@@ -385,14 +396,15 @@ function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number
 }
 
 function search(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): Intent {
-  b.lostTimer += TICK_DT;
   const suppressing = suppression(ctx, s, b);
   if (suppressing) return suppressing;
-  if (b.lostTimer >= BOT.searchTime) {
+  // Where its memory leads: where it last saw its enemy, or a sound it has heard since.
+  const lead = leadOf(b.memory);
+  if (!lead || b.lostTimer >= BOT.searchTime) {
     toPatrol(b);
     return patrol(ctx, s, b, d);
   }
-  const nav = navigate(ctx, s, b, b.lastKnownX, b.lastKnownY);
+  const nav = navigate(ctx, s, b, lead.x, lead.y);
   if (nav.failed) {
     toPatrol(b);
     return patrol(ctx, s, b, d);
@@ -402,26 +414,29 @@ function search(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): 
     b.lostTimer = Math.max(b.lostTimer, BOT.searchTime - BOT.lookAround);
     return calm(s, s.aim + BOT.lookRate * TICK_DT, ZERO);
   }
-  // Pre-aiming: near enough, it walks there aimed at the spot (where the enemy shows first), not where it walks.
-  const lx = b.lastKnownX - s.x;
-  const ly = b.lastKnownY - s.y;
-  if (d.preAim && smath.hypot(lx, ly) <= BOT.preAimRange) return calm(s, smath.atan2(ly, lx), { x: nav.mx, y: nav.my }, smath.hypot(lx, ly));
+  // Pre-aiming: near enough to where it SAW its enemy, it walks there aimed at the spot (where the enemy shows first),
+  // not where it walks. A sound gives it no such aim: it only knows roughly where to go.
+  const lx = lead.x - s.x;
+  const ly = lead.y - s.y;
+  if (d.preAim && isSight(lead) && smath.hypot(lx, ly) <= BOT.preAimRange) return calm(s, smath.atan2(ly, lx), { x: nav.mx, y: nav.my }, smath.hypot(lx, ly));
   return walk(s, nav);
 }
 
 /**
  * Suppressive fire (a machine gun's hints, `suppress`): for a moment after its foe went out of sight, a bot keeps
- * the trigger down where it was last seen or heard — standing, turning onto the spot — if it can reach it and a
- * wall in front does not stop the rounds within a few metres. Null: it searches as any bot does.
+ * the trigger down where it last SAW it (sim/bot-memory.ts `foeSeen`: never where it has heard something since) —
+ * standing, turning onto the spot — if it can reach it and a wall in front does not stop the rounds within a few
+ * metres. Null: it searches as any bot does.
  */
 function suppression(ctx: SimContext, s: Soldier, b: BotBrain): Intent | null {
   const def = wieldedDef(s);
   const hints = hintsOf(def);
   const item = heldItem(s);
-  if (!hints.suppress || b.lostTimer > hints.suppress || b.targetId < 0 || !ctx.state.rules.botsFire) return null;
+  const seen = foeSeen(b);
+  if (!hints.suppress || !seen || ctx.state.time - seen.at > hints.suppress || !ctx.state.rules.botsFire) return null;
   if (!item || item.mag <= 0 || item.locked || isReloading(s) || s.drawTimer > 0) return null;
-  const dx = b.lastKnownX - s.x;
-  const dy = b.lastKnownY - s.y;
+  const dx = seen.x - s.x;
+  const dy = seen.y - s.y;
   const dist = smath.hypot(dx, dy);
   if (dist < SUPPRESS_CLEAR || dist > hints.fireRange) return null;
   const exact = smath.atan2(dy, dx);

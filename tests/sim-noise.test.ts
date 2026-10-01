@@ -10,6 +10,8 @@ import type { ProjectileDef } from "../src/sim/projectiles/types";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { hashValue } from "../src/sim/hash";
+import { blurOf, isSight, type HeardFact } from "../src/sim/bot-memory";
+import { leadAt } from "./bot-fixtures";
 import { addAt, cmd, of, runTicks } from "./sim-fixtures";
 import { FIELD, ROOMS } from "./sim-yards";
 import { withTestDefs } from "./test-defs";
@@ -87,7 +89,12 @@ describe("bots hear a noise", () => {
 
   test("it sends the bot to where the noise was, as a heard place: no target, no sighting", () => {
     const { bot: b, s } = heard(6);
-    expect(b.bot).toMatchObject({ mode: "search", lastKnownX: 30.5, lastKnownY: 10.5, targetId: -1 });
+    expect(b.bot).toMatchObject({ mode: "search", targetId: -1 });
+    // A heard fact (sim/bot-memory.ts): a noise's place, 6 m off — within its doubt of where it was —, nobody's.
+    const lead = leadAt(b) as HeardFact;
+    expect(lead).toMatchObject({ kind: "noise", at: s.state.time, r: blurOf(6) });
+    expect([Math.abs(lead.x - 30.5) <= lead.r, Math.abs(lead.y - 10.5) <= lead.r, isSight(lead)]).toEqual([true, true, false]);
+    expect(b.bot!.memory.seen).toEqual([]);
     expect(s.state.sightings).toEqual([]);
     // Stepping on: it walks toward the noise, and its team still has seen nobody.
     const x0 = b.x;
@@ -108,9 +115,12 @@ describe("bots hear a noise", () => {
     b.bot!.mode = "engage";
     makeNoise(s, { x: 8.5, y: 2.5, reach: 8, by: thrower.id, source: "test-clacker" });
     expect(modeOf(b)).toBe("engage");
+    // (Heard all the same: it is in its memory, for when the fight is over.)
+    expect(b.bot!.memory.heard).toMatchObject({ kind: "noise" });
     b.bot!.mode = "patrol";
     makeNoise(s, { x: 8.5, y: 2.5, reach: 8, by: thrower.id, source: "test-clacker" });
-    expect(b.bot).toMatchObject({ mode: "search", lastKnownX: 8.5 });
+    expect(b.bot).toMatchObject({ mode: "search" });
+    expect(Math.abs(leadAt(b)!.x - 8.5)).toBeLessThanOrEqual(blurOf(4));
   });
 
   test("thrown, its noise pulls a bot that could not see the throw; the same seed, the same state", () => {
@@ -124,7 +134,9 @@ describe("bots hear a noise", () => {
       for (let i = 0; i < 120 && of(log, "noise").length === 0; i++) log = runTicks(s, 1, () => new Map([[me.id, cmd()]]));
       expect(of(log, "noise")).toHaveLength(1);
       expect(modeOf(b)).toBe("search");
-      expect(Math.hypot(b.bot!.lastKnownX - of(log, "noise")[0]!.x, b.bot!.lastKnownY - of(log, "noise")[0]!.y)).toBeLessThan(1e-9);
+      const lead = leadAt(b) as HeardFact;
+      expect(lead.kind).toBe("noise");
+      expect(Math.max(Math.abs(lead.x - of(log, "noise")[0]!.x), Math.abs(lead.y - of(log, "noise")[0]!.y))).toBeLessThanOrEqual(lead.r);
       runTicks(s, 60);
       return s;
     };

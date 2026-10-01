@@ -16,6 +16,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
+import { heardAt, lostAt } from "./bot-fixtures";
 import { addAt, of, runTicks } from "./sim-fixtures";
 
 /** A 3 m corridor between two rooms, waypoints at either end: the corridor is a choke point, the rooms are not. */
@@ -136,19 +137,18 @@ describe("a mine in a bot's way", () => {
 });
 
 describe("a flare at night", () => {
-  test("a bot that lost an enemy throws its flare toward the spot at night; by day it does not", () => {
-    const run = (dark: number) => {
+  test("a bot going to look for an enemy — one it lost, or only heard — throws its flare toward the spot at night; by day it does not", () => {
+    const run = (dark: number, heard = false) => {
       const s = sim({ dark });
       const bot = addAt(s, 3.5, 4.5, { team: 1, isBot: true, name: "lighter", aim: 0 });
       s.give(bot.id, "flare");
-      const b = bot.bot!;
-      b.mode = "search";
-      b.lastKnownX = 16.5;
-      b.lastKnownY = 4.5;
-      b.lostTimer = 0;
+      // A light hurts nobody: it goes where the bot is going to look, a sound's place too.
+      if (heard) heardAt(s, bot, 16.5, 4.5);
+      else lostAt(s, bot, 99, 16.5, 4.5);
       return of(runTicks(s, ticks(3)), "throw").filter((e) => e.kind === "flare");
     };
     expect(run(1)).toHaveLength(1);
+    expect(run(1, true)).toHaveLength(1);
     expect(run(0)).toHaveLength(0);
   });
 });

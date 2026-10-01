@@ -1,11 +1,13 @@
 /**
  * Bots' grenades (bot difficulty's utility, sim/bot-difficulty.ts): a bot
  * whose difficulty throws them (`grenades`, `grenadeCooldown`; none at Easy
- * and Normal), going to look for an enemy it lost or heard a moment ago, may
- * first throw one at the spot — when the spot is BOT_GRENADE.near–far metres
+ * and Normal), going to look for an enemy it lost a moment ago, may first
+ * throw one where it last SAW it (sim/bot-memory.ts `foeSeen`: a grenade is
+ * never thrown at a sound) — when the spot is BOT_GRENADE.near–far metres
  * off (clear of its own blast), a straight lob gets there over low cover (no
  * wall on the way), nothing stands right in front of it, and, with friendly
- * fire on, no teammate is near the spot.
+ * fire on, no teammate is near the spot. At night a flare it carries goes
+ * wherever it is going to look, seen or heard: a light hurts nobody.
  *
  * The throw is a player's: the grenade raised (`Command.item`), Fire pressed
  * once it is up and the bot faces the spot (the pin), let go (it leaves the
@@ -21,6 +23,7 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import type { BotDifficultyDef } from "./bot-difficulty";
+import { foeSeen, leadOf } from "./bot-memory";
 import { walkClear } from "./bot-nav";
 import type { Intent } from "./bots";
 import { BUTTON } from "./command";
@@ -36,7 +39,7 @@ export const BOT_GRENADE = {
   /** The spot: at least this far (its own HE reaches 4.5 m) and at most this far (m). */
   near: 6,
   far: 18,
-  /** Only for an enemy lost (or heard) this recently (s). */
+  /** Only for an enemy last seen (a flare: or something heard) this recently (s). */
   fresh: 2.5,
   /** Floor in front of it clear for this far (m): a wall right there would send it back. */
   room: 1.5,
@@ -67,9 +70,13 @@ const STILL = { x: 0, y: 0 } as const;
 export function throwStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, target: Soldier | null): Intent | null {
   if (b.grenadeTimer > 0) b.grenadeTimer = Math.max(0, b.grenadeTimer - TICK_DT);
   if (b.throwStage === THROW_STAGE.None) {
-    if (target || !wantsThrow(ctx, s, b, d)) return null;
+    const spot = target ? null : throwSpot(ctx, s, b, d);
+    if (!spot) return null;
     b.throwStage = THROW_STAGE.Raise;
     b.throwTimer = BOT_GRENADE.timeout;
+    // The spot the throw is for (the brain's `lastKnownX`, `lastKnownY`: all they hold now), kept whatever it hears meanwhile.
+    b.lastKnownX = spot.x;
+    b.lastKnownY = spot.y;
   }
   if (b.throwStage === THROW_STAGE.Wait) {
     b.throwTimer -= TICK_DT;
@@ -119,7 +126,7 @@ function fuseOf(nade: ItemInstance | null): number {
   return Math.max(0, fuse);
 }
 
-/** Stand still aimed at the spot at its distance, holding `uid` (a grenade; -1: its weapon choice). */
+/** Stand still aimed at the throw's spot at its distance, holding `uid` (a grenade; -1: its weapon choice). */
 function aimAt(s: Soldier, b: BotBrain, uid: number, buttons: number): Intent {
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
@@ -142,18 +149,29 @@ function grenadeOf(ctx: SimContext, s: Soldier, d: BotDifficultyDef): ItemInstan
   return null;
 }
 
-/** A moment to throw: looking for an enemy just lost or heard, the spot in reach of a lob, the way clear, no friend there. */
-function wantsThrow(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): boolean {
-  if (b.grenadeTimer > 0 || b.mode !== "search" || b.lostTimer > BOT_GRENADE.fresh || s.grenadeHold !== 0) return false;
-  if (d.grenades.length === 0 && ctx.state.rules.dark < BOT_GRENADE.night) return false;
-  const dx = b.lastKnownX - s.x;
-  const dy = b.lastKnownY - s.y;
+/** An item a bot throws for its light (a flare: its hints' role "light"), not to hurt. */
+const lights = (it: ItemInstance): boolean => ITEMS.get(it.def).bot?.role === "light";
+
+/**
+ * Where a throw would go now, if it is the moment for one (null: it is not): searching, what it throws in reach of a
+ * lob, the way clear, no friend there. What hurts goes only where it lost an enemy it SAW a moment ago; a light,
+ * wherever it is going to look — a sound's place too.
+ */
+function throwSpot(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): { readonly x: number; readonly y: number } | null {
+  if (b.grenadeTimer > 0 || b.mode !== "search" || s.grenadeHold !== 0) return null;
+  if (d.grenades.length === 0 && ctx.state.rules.dark < BOT_GRENADE.night) return null;
+  const nade = grenadeOf(ctx, s, d);
+  if (!nade) return null;
+  const spot = lights(nade) ? leadOf(b.memory) : foeSeen(b);
+  if (!spot || ctx.state.time - spot.at > BOT_GRENADE.fresh) return null;
+  const dx = spot.x - s.x;
+  const dy = spot.y - s.y;
   const dist = smath.hypot(dx, dy);
-  if (dist < BOT_GRENADE.near || dist > BOT_GRENADE.far || !grenadeOf(ctx, s, d)) return false;
+  if (dist < BOT_GRENADE.near || dist > BOT_GRENADE.far) return null;
   const room = BOT_GRENADE.room / dist;
-  if (!walkClear(ctx.map, s.x, s.y, s.x + dx * room, s.y + dy * room)) return false;
-  if (!clearLine(ctx.map, s.x, s.y, BOT_GRENADE.lob, b.lastKnownX, b.lastKnownY, BOT_GRENADE.lob)) return false;
+  if (!walkClear(ctx.map, s.x, s.y, s.x + dx * room, s.y + dy * room)) return null;
+  if (!clearLine(ctx.map, s.x, s.y, BOT_GRENADE.lob, spot.x, spot.y, BOT_GRENADE.lob)) return null;
   const st = ctx.state;
-  if (!st.rules.friendlyFire) return true;
-  return !st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && smath.hypot(o.x - b.lastKnownX, o.y - b.lastKnownY) < BOT_GRENADE.friendClear);
+  if (st.rules.friendlyFire && st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && smath.hypot(o.x - spot.x, o.y - spot.y) < BOT_GRENADE.friendClear)) return null;
+  return spot;
 }

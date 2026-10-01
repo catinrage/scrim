@@ -97,7 +97,7 @@ function finish(b: BotBrain, cooldown: number): null {
   return null;
 }
 
-/** Stand still aimed at the spot (b.lastKnown) at its distance, holding `uid`. */
+/** Stand still aimed at the lob's spot (the brain's `lastKnownX`, `lastKnownY`: where a throw under way is aimed) at its distance, holding `uid`. */
 function aimAt(s: Soldier, b: BotBrain, uid: number, buttons: number): Intent {
   const dx = b.lastKnownX - s.x;
   const dy = b.lastKnownY - s.y;
