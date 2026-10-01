@@ -5,10 +5,11 @@
 > have moved: search for the symbol.
 
 **Lead's notes (2026-10-01).** The next game, ahead of Strike: the proof that Scrim is not only a shooter. Built on
-today's code, single player first (D17); co-op once networked play exists. The design note below waits for the owner's
-OK; nothing is built before it.
+today's code, single player first (D17); co-op once networked play exists. The owner confirmed the name and raised no
+change to the design note below (2026-10-01); building starts when `track/smath` has landed, because that track rewrites
+every sim file. The three choices at the end of the note stay open to change.
 
-## Design note (lead, 2026-10-01) — waiting for the owner's OK
+## Design note (lead, 2026-10-01)
 
 **The game in one line:** you are a thief with no weapon, at night, in a guarded compound: get in, take the loot, get
 out — unseen if you can.

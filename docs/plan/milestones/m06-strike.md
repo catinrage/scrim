@@ -7,7 +7,8 @@
 **Lead's notes (2026-10-01).** Later, after Heist. A first test of it by another agent (`codex/dust2-defusal`) was
 discarded by the owner the same day ("it was just a test"); nothing of it is in the tree. Strike will be built on
 today's code when its turn comes, as the competitive game for networked play; rounds, economy and objectives are then
-extracted from it as kits (D17).
+extracted from it as kits (D17). Decided by the owner: competitive Strike has no sandbox tools; they exist only in
+practice mode (D22, M6.8).
 
 ---
 
