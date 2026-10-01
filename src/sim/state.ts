@@ -5,6 +5,9 @@
  *
  * Fields for later milestones are declared now (and kept at rest in M0) so
  * the tracks building on them read and write the same shape.
+ *
+ * Who may know each field — everyone, whoever perceives the body, its owner, the server alone — is said beside
+ * these types, in sim/field-groups.ts: a field added here without a group there does not compile.
  */
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";

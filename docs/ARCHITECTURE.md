@@ -198,6 +198,12 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   were emitted and, as a second argument it may ignore, the event's stamp (`EventStamp`): `tick` (an action's events:
   the tick the action takes effect on) and `seq`, its number within that tick; `events.onAny` hears every event (a
   recorder, a server). A listener reads the state and never writes it; an action it dispatches waits for the next tick.
+- **Field groups** (`sim/field-groups.ts`): every field of a soldier, of each entity kind, of an item and of the state
+  is `public` (a name, a team, a score, the rules), `presence` (known to whoever perceives the body: where it is, how it
+  aims, what is in hand), `owner` (hit points, ammunition, timers, inventory; a team's sightings and pings) or `server`
+  (a bot's mind, the dice, the shot counter). The tables are typed by the records, so a new field needs its group to
+  compile; `projectState(state, groups)` copies a state down to a set of groups. Which set a player gets for a body is
+  the interest filter's (M7).
 - **Snapshots** (`sim/snapshot.ts`): `sim.snapshot()` is the whole sim as plain, JSON-safe data — the state (a copy),
   the seed and the mode's knobs (a reset asks for them again), the actions that wait for the next tick, the next
   event's number — and `sim.loadState(snapshot)` makes any sim on the same map go on exactly from it: the state object
