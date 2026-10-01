@@ -697,3 +697,9 @@ run in parallel.
 
 ### Phase 9 — Integration
 - [ ] Bots use the new weapons, items and emplacements · balance pass · performance pass with many entities · docs
+- [x] Team pings, Dota 2's (the user, 2026-10-01: "ping a spot … on the player and their allies' view and the
+  mini map/radar") — `Command.ping` (kind, spot, target) and `state.pings` (sim/pings.ts, the PINGS registry): middle
+  click or Alt + left click pings, held (or Z) the wheel — Enemy here, Go here, Defend here, Need help, Danger;
+  "Enemy spotted" rides an enemy the side sees, "Item here" a weapon or a vehicle; the side's only, 3 per 4 s, ~5 s;
+  markers over the fog of war with edge arrows, the radar, a chime at the spot; bots go, check, hold, come to help
+  (sim/bot-orders.ts) and ping enemies they spot for a side with a player
