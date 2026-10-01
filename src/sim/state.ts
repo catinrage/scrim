@@ -423,6 +423,14 @@ export interface Soldier {
   lastCommand: Command | null;
   /** Ticks in a row its last command has been held for want of one (0: it had one, or nothing is held). */
   missed: number;
+
+  // ------------------ appended (Heist: light on a body, a guard's alert and notice — sim/dark-sight.ts, sim/guards/alert.ts)
+  /** How visible its body is to an eye a few metres away, 0 in full dark .. 1 in a lamp's pool, a beam, or by day: judged with `lit`, and high when lit. */
+  exposure: number;
+  /** A guard's alert: 0 calm, 1 suspicious, 2 alarmed (an `alert` event says each change); 0 for anyone else. */
+  alert: number;
+  /** How close a guard is to a clear sight of the thief it is noticing, 0..1 (the detection meter); 0 for anyone else. */
+  notice: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -774,6 +782,9 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     pinged: [],
     lastCommand: null,
     missed: 0,
+    exposure: 1,
+    alert: 0,
+    notice: 0,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

@@ -633,6 +633,16 @@ export interface SimEventMap {
    *   thief is caught (`by` the guard who caught the last one, `target`).
    */
   heist: { what: string; phase: string; by: number; target: number; entityId: number; x: number; y: number; value: number; note: string };
+  // appended (Heist: the guards' brain, sim/guards/)
+  /**
+   * Guard `soldierId`'s alert changed (`Soldier.alert`; sim/guards/alert.ts ALERT) to `level` from `was` — 0 calm,
+   * 1 suspicious, 2 alarmed —, and it is looking at (x, y): where it goes to look, where the thief was seen, or (calm
+   * again) where it stands. `why` (ALERT_WHY): "glimpse" (a thief half seen: `target`), "noise" (something heard),
+   * "dark" (a lamp of its route gone out), "door" (a door it knew shut found open), "sight" (its own clear sight of
+   * `target`: the alarm), "alarm" (the alarm another guard raised), "clear" (it found nothing and gives up, or the
+   * alarm ran out). `target`: the thief it noticed or saw (a soldier id; -1: none — a noise never says who made it).
+   */
+  alert: { soldierId: number; level: number; was: number; x: number; y: number; why: string; target: number };
 }
 
 export type SimEventType = keyof SimEventMap;
