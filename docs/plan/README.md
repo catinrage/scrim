@@ -77,7 +77,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 
 | When | What | Branch | File | |
 | --- | --- | --- | --- | --- |
-| **Now** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ◐ |
+| **Done** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo, a nightly check | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ☑ |
+| **Now** | The desktop app renamed to Scrim (it still installs as Echo Strike) | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ◐ |
 | | Deterministic sim maths (`smath`) | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ◐ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ◐ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1) | `track/client-reds` | [M1](milestones/m01-defects.md) | ◐ |
@@ -86,7 +87,6 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Next** | Heist (single player), per the design note in M14: starts when `track/smath` has landed | | [M14](milestones/m14-heist.md) | ☐ |
 | | Bots act on what they saw, not what they heard (B1–B5); the perception service | | [M2](milestones/m02-one-rule.md) | ☐ |
 | | Sim inputs as actions; weather and time in the sim; a read-only sim for client systems | | [M3](milestones/m03-sim-inputs.md) | ☐ |
-| | The desktop app renamed to Scrim (it still installs as Echo Strike) | | [M0](milestones/m00-guardrails.md) | ☐ |
 | **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
@@ -108,7 +108,9 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
    re-run your tests. Branches with another prefix (`spike/`, `review/`, `codex/`) are never merged automatically.
 3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. At most 2–3
    screenshots, each looked at once. No performance measurements, sound renders or before/after series unless that is
-   the task. Tests for core logic; a bug fix gets one failing-then-passing test.
+   the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
+   modes are registered through the helpers in `tests/test-defs.ts` and `tests/test-kinds.ts`, never added to a
+   registry directly (a lint test enforces it), and stubbed browser globals are put back exactly.
 4. **Golden master** (`tests/golden/`): never re-record inside a feature commit. If behaviour changed on purpose,
    re-record with `bun tests/golden/record.ts <names>` in its own commit that says which scripts changed and why. If the
    logs conflict after merging `main`: take `main`'s, then re-record yours.
