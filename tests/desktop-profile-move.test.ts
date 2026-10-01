@@ -2,11 +2,12 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { moveProfile, NODE_FS, PARTIAL_SUFFIX, type ProfileFs } from "../desktop/profile-move";
+import { ASIDE_SUFFIX, LOCK_FILE, moveProfile, NODE_FS, PARTIAL_SUFFIX, type ProfileFs } from "../desktop/profile-move";
 
 const OLD = "/appdata/Old Name";
 const NEW = "/appdata/New Name";
 const PARTIAL = `${NEW}${PARTIAL_SUFFIX}`;
+const ASIDE = `${OLD}${ASIDE_SUFFIX}`;
 
 /** Folders as a set of paths; every change is recorded, and `refuse` says which one fails. */
 function fakeFs(folders: readonly string[], refuse: (call: string) => boolean = () => false) {
@@ -58,13 +59,31 @@ describe("the profile folder follows the app to its new name (desktop/profile-mo
     expect(f.dirs()).toEqual([NEW]);
   });
 
-  test("a rename refused: a copy made beside the new name, put in place when whole, and the original removed", () => {
+  test("a profile a running app has open (its lock file is in it) is not touched: it stays the profile this time", () => {
+    const f = fakeFs([OLD, `${OLD}/${LOCK_FILE}`]);
+    const move = moveProfile(OLD, NEW, f.fs);
+    expect(move).toMatchObject({ outcome: "busy", dir: OLD });
+    expect(move.note).toContain("running app");
+    expect(f.calls).toEqual([]);
+    // Once that app has closed (the lock file goes with it), the next start moves the profile.
+    expect(moveProfile(OLD, NEW, fakeFs([OLD]).fs).outcome).toBe("renamed");
+  });
+
+  test("a rename refused: a copy made beside the new name, put in place when whole; the original moved aside, then removed", () => {
     // What an interrupted copy left behind is cleared first.
     const f = fakeFs([OLD, PARTIAL], (call) => call === `rename ${OLD} -> ${NEW}`);
     const move = moveProfile(OLD, NEW, f.fs);
     expect(move).toMatchObject({ outcome: "copied", dir: NEW });
     expect(move.note).toContain("refused: rename");
-    expect(f.calls).toEqual([`rename ${OLD} -> ${NEW}`, `remove ${PARTIAL}`, `copy ${OLD} -> ${PARTIAL}`, `rename ${PARTIAL} -> ${NEW}`, `remove ${OLD}`]);
+    expect(f.calls).toEqual([
+      `rename ${OLD} -> ${NEW}`,
+      `remove ${PARTIAL}`,
+      `copy ${OLD} -> ${PARTIAL}`,
+      `rename ${PARTIAL} -> ${NEW}`,
+      `remove ${ASIDE}`,
+      `rename ${OLD} -> ${ASIDE}`,
+      `remove ${ASIDE}`,
+    ]);
     expect(f.dirs()).toEqual([NEW]);
   });
 
@@ -100,14 +119,28 @@ describe("the profile folder follows the app to its new name (desktop/profile-mo
     expect(again.dirs()).toEqual([NEW]);
   });
 
-  test("an original that cannot be removed after the copy stays where it is: the new profile is in use", () => {
-    const f = fakeFs([OLD], (call) => call === `rename ${OLD} -> ${NEW}` || call === `remove ${OLD}`);
+  test("an original that is still held open after the copy stays whole: nothing in it is deleted", () => {
+    const f = fakeFs([OLD], (call) => call === `rename ${OLD} -> ${NEW}` || call === `rename ${OLD} -> ${ASIDE}`);
     const move = moveProfile(OLD, NEW, f.fs);
     expect(move).toMatchObject({ outcome: "copied", dir: NEW });
-    expect(move.note).toContain(`refused: remove ${OLD}`);
+    expect(move.note).toContain("the original stays where it is");
+    expect(f.calls).not.toContain(`remove ${OLD}`);
     expect(f.dirs()).toEqual([NEW, OLD].sort());
     // The leftover is never moved over the profile in use.
     expect(moveProfile(OLD, NEW, fakeFs(f.dirs()).fs).outcome).toBe("kept");
+  });
+
+  test("an original moved aside that cannot be deleted is left there: the new profile is in use", () => {
+    let aside = false;
+    const f = fakeFs([OLD], (call) => {
+      const refused = call === `rename ${OLD} -> ${NEW}` || (aside && call === `remove ${ASIDE}`);
+      aside ||= call === `rename ${OLD} -> ${ASIDE}`;
+      return refused;
+    });
+    const move = moveProfile(OLD, NEW, f.fs);
+    expect(move).toMatchObject({ outcome: "copied", dir: NEW });
+    expect(move.note).toContain(`refused: remove ${ASIDE}`);
+    expect(f.dirs()).toEqual([NEW, ASIDE].sort());
   });
 
   describe("on disk (node:fs)", () => {
@@ -138,12 +171,21 @@ describe("the profile folder follows the app to its new name (desktop/profile-mo
       const refusing: ProfileFs = {
         ...NODE_FS,
         rename: (a, b) => {
-          if (a === from) throw new Error("EPERM: operation not permitted, rename");
+          if (a === from && b === to) throw new Error("EPERM: operation not permitted, rename");
           NODE_FS.rename(a, b);
         },
       };
       expect(moveProfile(from, to, refusing).outcome).toBe("copied");
       moved(from, to);
+      expect(existsSync(`${from}${ASIDE_SUFFIX}`)).toBe(false);
+    });
+
+    test("a profile with Chromium's lock file in it is left exactly as it is", () => {
+      const { from, to } = profile("busy");
+      writeFileSync(join(from, LOCK_FILE), "");
+      expect(moveProfile(from, to, NODE_FS)).toMatchObject({ outcome: "busy", dir: from });
+      expect(readFileSync(join(from, "window-state.json"), "utf8")).toBe("{}");
+      expect(existsSync(to)).toBe(false);
     });
 
     test("removing a folder that is not there is no error", () => {
