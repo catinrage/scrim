@@ -21,7 +21,21 @@ every sim file. The three choices at the end of the note stay open to change.
     `{ kind: "switch", x, y, angle, params: { def?, circuit?: "a,b" } }`; each throw emits a `lamp` event.
   - *Noise:* `makeNoise(ctx, { x, y, reach, by, source, sourceId })` in `src/sim/noise.ts`; the payload
     `{ kind: "noise", reach }`.
-- ◐ **The mode** (`track/heist-mode`): teams, loadouts, the safe, loot, extraction, cuffs, phases and score.
+- ☑ **The mode** (`track/heist-mode`, done 2026-10-02; the golden master unchanged): open it with `?mode=heist` (map
+  `test-heist`) or from the sandbox panel's mode picker. The thief can pick the safe, carry the loot (slower, and heard
+  at 14.4 m once every 1.2 s when running) and win at the way out; guards stand at their posts until they get a brain.
+  - *Night:* `HEIST.env = { hour: 1, moonlight: 0.15 }`.
+  - *The guards' brain calls* (`src/sim/heist/alarm.ts`): `reportSight(ctx, guardId, thiefId)` raises or renews the
+    alarm; `reportSuspicion(ctx, guardId, x, y, why)` records a place; `heistOf(state)` gives `phase`, `alarmUntil`,
+    the last sight and the suspicions. Guards think when the mode option `guardsAi` is 1 (`GameModeDef.thinks`).
+    Cuffing is commands only: hold Use 2 s within 1.3 m of a stunned thief while carrying `cuffs`.
+  - *Placing:* `{ kind: "safe", x, y, angle, params: { def? } }`; `{ kind: "extraction", x, y, params: { radius? } }`
+    (2.5 m); `{ kind: "guard-post", x, y, angle, params: { route? } }`. Guards take posts in map order; thieves spawn
+    as team 0. Example: `src/maps/heist-test.ts`.
+  - *Rules chosen:* three stars with no alarm, two with one, one otherwise; being seen without an alarm costs none.
+  - *Left:* the thief's kit has no noise maker yet (it landed after); Heist is not in the main menu (no `menu` entry
+    until the level and the guards exist); a heist on a map without a safe cannot be won; the bag in the safe's mouth
+    and its quieter noise were changed after the last still.
 - ☐ **Hearing through walls, then the guards' brain.** Decided by the lead: a sound's reach is cut by walls and closed
   doors between source and listener (the hearing service, M2.2; today hearing is range only); guards close doors behind
   them and treat a door found open, like a lamp found dark, as suspicious; other bots leave doors as they are.

@@ -90,7 +90,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Renderer guard (E1–E3, a context-loss screen): done and probed clean on three backends; a small follow-up (what counts as required; a notice for skipped effects) | `track/render-guard` | [M1](milestones/m01-defects.md) | ☑ |
 | | M3, the boundary: actions, weather and time in the sim, a read-only sim for the client, the match recipe out of the client, a driver seam. Done; the golden master unchanged | `track/sim-boundary` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
-| | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm) | `track/heist-mode` | [M14](milestones/m14-heist.md) | ◐ |
+| | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm). Done: `?mode=heist`; guards stand still until they get a brain | `track/heist-mode` | [M14](milestones/m14-heist.md) | ☑ |
 | **Next** | Heist, the rest: the guards' brain, the level, looks, HUD and sound | | [M14](milestones/m14-heist.md) | ☐ |
 | | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step | | [M3](milestones/m03-sim-inputs.md) | ☐ |
 | | The shell, the rest: session lifecycle, settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
