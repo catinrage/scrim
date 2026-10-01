@@ -3,18 +3,20 @@
  * the game loads: Dust Valley, the big map (Phase 2). Dust Yard (M1–M6) stays
  * for the tests and shot scenarios written on it (`?map=dust-yard`), the M0
  * test yard for the tests that use it, the test annex for the doors, the
- * lamps and their switches (`?map=test-annex`). The heist's test map
- * (`test-heist`: a walled depot at night) is what `?mode=heist` opens.
+ * lamps and their switches (`?map=test-annex`). The Depot (`depot`: a walled
+ * depot at night) is Heist's level, the map `?mode=heist` opens; the heist's
+ * test map (`test-heist`) stays for the tests written on it.
  */
 import type { MapDef } from "../sim/map-types";
 import { modeById } from "../sim/teams/modes";
 import { DUST_VALLEY } from "./dust-valley";
+import { DEPOT } from "./depot";
 import { DUST_YARD } from "./dust-yard";
 import { HEIST_TEST } from "./heist-test";
 import { TEST_ANNEX } from "./test-annex";
 import { TEST_YARD } from "./test-yard";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 
