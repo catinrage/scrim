@@ -42,6 +42,7 @@ import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
 import { actorOf } from "../teams/actors";
 import { guardBlow } from "../melee/shield";
+import { struckBy } from "../bot-buildings";
 import { deflectBlow, guarded } from "../spawn-guard";
 import { armourShare, profileOf, resist } from "./profiles";
 import { applyStatus, type StatusBearer } from "./status";
@@ -125,6 +126,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };
   // A blow that lands (not a status's own pulse) breaks a channel that a blow breaks: a bandage, a medkit (Phase 6).
   if (!blow.pulse) hurtChannel(ctx, victim);
+  // A bot hurt by a thing that fights on its own (a building that fires) holds it against it (sim/bot-buildings.ts).
+  if (victim.bot && blow.byId >= 0) struckBy(ctx, victim, blow.byId);
   // A round jolts the aim of the soldier it hit (god mode spares the health, not the jolt); a dead one's is moot.
   const punch = blow.punch !== undefined && victim.hp > 0 ? kickPunch(victim, blow.punch, blow.damage, blow.angle, armoured, ctx.state.tick) : 0;
   ctx.emit("hit", {
