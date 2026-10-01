@@ -4,7 +4,7 @@
  * the arms block (ui/seat-hud.ts `seatHint` asks here first).
  */
 import { VEHICLES } from "../sim/content";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
 import type { VehicleEntity } from "../sim/vehicles/types";
 import { boardingSeat, VEHICLE } from "../sim/vehicles/vehicle";
@@ -16,7 +16,7 @@ import { VEHICLE_STATE } from "../sim/vehicles/types";
 import type { HudModel } from "./format";
 
 /** The hint for a vehicle `s` rides in or could get into (`e`: what it sits in, else what E would act on); "" none. */
-export function vehicleHint(_sim: Sim, s: Readonly<Soldier>, e: Entity | null): string {
+export function vehicleHint(_sim: SimView, s: Readonly<Soldier>, e: Entity | null): string {
   if (e?.kind !== VEHICLE.id) return "";
   const v = e as VehicleEntity;
   const def = VEHICLES.get(v.def);
@@ -37,7 +37,7 @@ export function vehicleHint(_sim: Sim, s: Readonly<Soldier>, e: Entity | null): 
  * name, its speed (km/h) where a gun's mode goes, and its hull's damage as the heat bar (burning red once it is on
  * fire). Null when `s` rides nothing.
  */
-export function vehicleHud(sim: Sim, s: Readonly<Soldier>, m: HudModel): HudModel | null {
+export function vehicleHud(sim: SimView, s: Readonly<Soldier>, m: HudModel): HudModel | null {
   const e = s.seat >= 0 ? sim.world.get(s.seat) : undefined;
   if (e?.kind !== VEHICLE.id) return null;
   const v = e as VehicleEntity;

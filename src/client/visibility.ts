@@ -61,7 +61,7 @@ import { NO_SMOKE, seesHeat } from "../sim/thermal-sight";
 import { seenThrough } from "../sim/portals/sight";
 import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { SimRules, SmokeCloud, Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { EYE_SIGHT_MAX, type SmokeDisc } from "./sight";
@@ -113,7 +113,7 @@ export class Visibility implements VisibilityQuery {
   darkSight = Number.POSITIVE_INFINITY;
   /** The eye sees heat this frame (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. */
   heat = false;
-  private sim: Sim | null = null;
+  private sim: SimView | null = null;
   /** Smoke clouds as sight sees them this frame (radius and density from sim/smoke.ts, their open holes), as the GPU row gets them. */
   readonly smokes: SmokeDisc[] = [];
   private map: GameMap | null = null;
@@ -129,7 +129,7 @@ export class Visibility implements VisibilityQuery {
    * floor is seen behind a low wall). A dead soldier still looks from where it
    * fell; spectating, with no local soldier, sees everything.
    */
-  update(sim: Sim, localId: number, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
+  update(sim: SimView, localId: number, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
     this.map = sim.map;
     this.sim = sim;
     const me = sim.soldier(localId);
@@ -224,7 +224,7 @@ export class Visibility implements VisibilityQuery {
 }
 
 /** The drone seated `seat` (a soldier's `seat`; -1 none) has its camera in thermal (sim/drone/feed.ts). */
-function droneThermal(sim: Sim, seat: number): boolean {
+function droneThermal(sim: SimView, seat: number): boolean {
   const e = seat >= 0 ? sim.world.get(seat) : undefined;
   return e?.kind === DRONE.id && (e as DroneEntity).thermal === true;
 }

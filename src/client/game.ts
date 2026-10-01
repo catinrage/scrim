@@ -321,7 +321,7 @@ export class Game implements ClientContext {
   restart(fade = true): void {
     const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
     const home = this.sim.state.soldiers.findIndex((s) => s.id === this.homeId);
-    this.sim.reset();
+    this.dispatch({ type: "reset" });
     this.puppets.clear();
     this.localId = this.sim.state.soldiers[index]?.id ?? -1;
     this.homeId = this.sim.state.soldiers[home]?.id ?? this.localId;
@@ -343,7 +343,7 @@ export class Game implements ClientContext {
    */
   takeControl(id: number): boolean {
     if (id === this.localId) return true;
-    return this.sim.takeControl(this.localId, id);
+    return this.dispatch({ type: "takeControl", from: this.localId, to: id }) === true;
   }
 
   /**
@@ -633,7 +633,7 @@ export class Game implements ClientContext {
   /** Move a soldier instantly (debug): no interpolation smear, camera follows at once. */
   teleport(x: number, y: number, id = this.localId): void {
     if (!this.sim.soldier(id)) throw new Error(`No soldier ${id}`);
-    this.sim.dispatch({ type: "teleport", id, x, y });
+    this.dispatch({ type: "teleport", id, x, y });
     this.interp.reset();
     if (id === this.localId) this.camera.snap(x, y);
   }

@@ -116,13 +116,13 @@ export function createDebugApi(game: Game, boot?: () => BootReport): ScrimDebug 
     },
     // The kit shortcuts are debug operations of the sim (sim/debug-ops.ts), dispatched like any action.
     arm(item, fields, id = game.localId) {
-      return carriedItem(game, id, game.sim.dispatch(debugAction("kit.arm", id, item, fields ?? null)));
+      return carriedItem(game, id, game.dispatch(debugAction("kit.arm", id, item, fields ?? null)));
     },
     stow(item, fields, id = game.localId) {
-      return carriedItem(game, id, game.sim.dispatch(debugAction("kit.stow", id, item, fields ?? null)));
+      return carriedItem(game, id, game.dispatch(debugAction("kit.stow", id, item, fields ?? null)));
     },
     pick(item, id = game.localId) {
-      return carriedItem(game, id, game.sim.dispatch(debugAction("kit.pick", id, item)));
+      return carriedItem(game, id, game.dispatch(debugAction("kit.pick", id, item)));
     },
     held(id = game.localId) {
       const s = game.sim.soldier(id);

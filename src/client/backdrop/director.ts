@@ -26,6 +26,7 @@ import { DEFAULT_MODE } from "../../sim/teams/modes";
 import type { CameraOverride, Point } from "../camera";
 import type { FadeCut } from "../fade";
 import type { Game, GameOptions } from "../game";
+import type { SimView } from "../../sim/view";
 import { backdropById, type BackdropDef, type StageDef } from "../looks/backdrops";
 import type { SandboxSettings } from "../settings";
 import { wrapHours } from "../sky";
@@ -86,7 +87,7 @@ export const DIRECTOR = {
 } as const;
 
 /** What the director asks of the game. */
-export type BackdropHost = Pick<Game, "camera" | "settings" | "weather" | "fade" | "sim" | "puppets">;
+export type BackdropHost = Pick<Game, "camera" | "settings" | "weather" | "fade" | "puppets" | "dispatch"> & { readonly sim: SimView };
 
 /** The backdrop as the menu prints it. */
 export interface BackdropReadout {

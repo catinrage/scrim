@@ -5,7 +5,7 @@
  * floor point itself.
  */
 import type { Point } from "./camera";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
 import { hostile } from "../sim/teams/teams";
 import { LAYER } from "../sim/world/entity";
@@ -30,7 +30,7 @@ const near: number[] = [];
  * The spot for a ping by `me` at the screen point that falls on `floor` (z 0) and `chest` (a body's chest height):
  * the nearest enemy `sees` says the player sees, the nearest thing E acts on, or the floor point.
  */
-export function pingSpot(sim: Sim, me: Soldier, floor: Point, chest: Point, sees: (s: Soldier) => boolean): PingSpot {
+export function pingSpot(sim: SimView, me: Soldier, floor: Point, chest: Point, sees: (s: Soldier) => boolean): PingSpot {
   const st = sim.state;
   let body: Soldier | null = null;
   let best = BODY_PICK;

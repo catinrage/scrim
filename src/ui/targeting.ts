@@ -16,7 +16,7 @@
 import type { SimEventMap } from "../sim/events";
 import { predictStrike } from "../sim/projectiles/projectile";
 import { PROJECTILE, type ProjectileEntity } from "../sim/projectiles/projectile";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import { friendly } from "../sim/teams/teams";
 import { fromHtml, part, Writer } from "./dom";
 import { CONTACT_MEMORY, type Inbound, type TargetingModel } from "./targeting-model";
@@ -76,7 +76,7 @@ export class TargetingView {
   private shown = false;
   private readonly offs: (() => void)[] = [];
 
-  constructor(mount: HTMLElement, sim: Sim, team: () => number | null) {
+  constructor(mount: HTMLElement, sim: SimView, team: () => number | null) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
     this.canvas = part<HTMLCanvasElement>(this.root, "canvas");

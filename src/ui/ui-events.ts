@@ -15,7 +15,7 @@ import { hearingRange } from "../audio/spatial";
 import { SENSES, silencedShot } from "../sim/bot-senses";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import { eyeHeight } from "../sim/stance";
 import { EYE_HEIGHT, type TeamId } from "../sim/types";
 import { ShownVitals } from "../client/shown-vitals";
@@ -142,7 +142,7 @@ export class UiEvents {
   private readonly unsub: (() => void)[] = [];
 
   constructor(
-    private readonly sim: Sim,
+    private readonly sim: SimView,
     private readonly listener: Listener,
   ) {
     const ev = sim.events;

@@ -16,7 +16,7 @@
  */
 import * as smath from "../../core/smath";
 import { BUTTON } from "../command";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { cancelChannel, startChannel } from "../items/channel";
 import { itemOf, NO_ITEM, type Busy } from "../items/inventory";
 import { tilesClear } from "../los";
@@ -39,14 +39,14 @@ function reachOfAll(): number {
 }
 
 /** Is the floor clear from `s` to where its hand reaches for `e` (its centre, or the point its kind gives)? */
-function handReaches(ctx: SimContext, s: Soldier, e: Entity, it: InteractDef): boolean {
+function handReaches(ctx: SimRead, s: Soldier, e: Entity, it: InteractDef): boolean {
   if (!it.at) return tilesClear(ctx.map, s.x, s.y, e.x, e.y);
   it.at(s, e, hand);
   return tilesClear(ctx.map, s.x, s.y, hand.x, hand.y);
 }
 
 /** What E would act on now (null: nothing in reach). Among the world's hash under LAYER.Interact, in id order. */
-export function interactable(ctx: SimContext, s: Soldier): Entity | null {
+export function interactable(ctx: SimRead, s: Soldier): Entity | null {
   let best: Entity | null = null;
   let bestD = Infinity;
   for (const id of ctx.world.near(s.x, s.y, reachOfAll(), LAYER.Interact, near)) {

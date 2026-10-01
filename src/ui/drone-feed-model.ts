@@ -20,7 +20,7 @@ import { CONTROLLER_Z } from "../sim/drone/flight";
 import { linkOf, linkView } from "../sim/drone/link";
 import { droneSees } from "../sim/drone/spot";
 import type { DroneEntity } from "../sim/drone/types";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import { bodyTop } from "../sim/stance";
 import { hostile } from "../sim/teams/teams";
 import { PROJECTILE, predictStrike } from "../sim/projectiles/projectile";
@@ -98,7 +98,7 @@ const seen: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const probe = { x: 0, y: 0, z: 0 } as DroneEntity;
 
 /** The feed's HUD for `f` on a `w` × `h` view (CSS px), or null when there is no feed. */
-export function droneFeedModel(sim: Sim, f: FeedState | null, localId: number, camera: Camera, aspect: number, w: number, h: number, interp: Interpolator, alpha: number): DroneFeedModel | null {
+export function droneFeedModel(sim: SimView, f: FeedState | null, localId: number, camera: Camera, aspect: number, w: number, h: number, interp: Interpolator, alpha: number): DroneFeedModel | null {
   if (!f || f.up <= 0.01) return null;
   const e = f.e;
   const def = DRONES.get(e.def);

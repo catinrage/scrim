@@ -25,7 +25,7 @@ import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { PROJECTILES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import { friendly } from "../../sim/teams/teams";
-import { registerDebug } from "../debug-ext";
+import { debugOp, registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { darkness } from "../sky";
@@ -257,35 +257,17 @@ function satchelLeds(ctx: ClientContext, time: number): void {
   }
 }
 
-/** The scenarios' handles: plant mines as their factory does, list them, count what was shown. */
+/** The scenarios' handles: plant mines as their factory does (the sim's debug operations: sim/debug-ops.ts), list them, count what was shown. */
 function debugApi(ctx: ClientContext, stats: DeployableStats) {
   const sim = ctx.sim;
-  const owner = (id?: number) => {
-    const s = sim.soldier(id ?? ctx.localId);
-    if (!s) throw new Error(`No soldier ${id ?? ctx.localId} to own the mine`);
-    return s;
-  };
-  const finish = (m: MineEntity, o: { arming?: boolean; item?: string }): number => {
-    if (!o.arming) m.armIn = 0;
-    m.item = o.item ?? m.def;
-    return m.id;
-  };
   return {
     plant: (def: string, x: number, y: number, o: { owner?: number; angle?: number; arming?: boolean; item?: string } = {}): number =>
-      finish(MINE.deploy!(sim, owner(o.owner), MINES.get(def).id, { x, y, z: 0, angle: o.angle ?? 0 }), o),
-    wall: (def: string, x: number, y: number, aim: number, o: { owner?: number; arming?: boolean; item?: string } = {}): number => {
-      const hit = traceLine(sim.map, x, y, WALL_Z, Math.cos(aim), Math.sin(aim), 0, 30, TILES_ONLY);
-      if (!hit) throw new Error(`No wall from (${x}, ${y}) along ${aim}`);
-      const at = { x: hit.x + hit.nx * 0.02, y: hit.y + hit.ny * 0.02, z: WALL_Z, angle: Math.atan2(hit.ny, hit.nx) };
-      return finish(MINE.deploy!(sim, owner(o.owner), MINES.get(def).id, at), o);
-    },
+      debugOp(ctx, "mines.plant", def, o.owner ?? ctx.localId, x, y, o.angle ?? 0, { arming: o.arming === true, ...(o.item !== undefined ? { item: o.item } : {}) }),
+    wall: (def: string, x: number, y: number, aim: number, o: { owner?: number; arming?: boolean; item?: string } = {}): number =>
+      debugOp(ctx, "mines.wall", def, o.owner ?? ctx.localId, x, y, aim, { arming: o.arming === true, ...(o.item !== undefined ? { item: o.item } : {}) }),
     list: () => sim.world.all(MINE).map((m) => JSON.parse(JSON.stringify(m)) as MineEntity),
     /** Take every mine out of the world (a sandbox action). */
-    clear: (): number => {
-      const all = [...sim.world.all(MINE)];
-      for (const m of all) sim.world.remove(m, "removed");
-      return all.length;
-    },
+    clear: (): number => debugOp(ctx, "mines.clear"),
     stats: () => ({ ...stats }),
     /** What the local player has in hand, and whether it is planting. */
     busy: () => {
