@@ -22,6 +22,8 @@ import type { GroundState, WeatherKind } from "../weather";
 /** A view of a map behind the menu: where the camera drifts. */
 export interface BackdropDef {
   readonly id: string;
+  /** What the menu's feed calls it: "Court", "Arcade". */
+  readonly name: string;
   /** The map it is a view of (MAPS id). */
   readonly map: string;
   /** The camera's loop: it drifts through these points (m) in turn and back to the first, on a smooth curve. One point: it stands. */
@@ -75,20 +77,22 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // The main menu: the whole court — the lantern row, the floodlight's reach, the well's square.
   "yard-court": {
     id: "yard-court",
+    name: "Court",
     map: YARD,
     path: [
-      [28.5, 12.4],
-      [32.2, 11.8],
-      [33.4, 14.2],
-      [29.6, 15.0],
+      [27.8, 12.8],
+      [30.8, 12.2],
+      [31.6, 13.9],
+      [28.6, 14.5],
     ],
-    speed: 0.32,
+    speed: 0.3,
     viewHeight: 18,
     height: 21,
   },
   // The paved square: the palm and the well in the floodlight, their shadows thrown long.
   "yard-square": {
     id: "yard-square",
+    name: "Well square",
     map: YARD,
     path: [
       [26.6, 17.2],
@@ -102,6 +106,7 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // The east of the court: the floodlight's pole, the L wall and the sandbags in its glare.
   "yard-east": {
     id: "yard-east",
+    name: "East court",
     map: YARD,
     path: [
       [35.6, 13.6],
@@ -115,6 +120,7 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // Inside the arcade: the pools under the lanterns, the pillars' shadows, the awnings' edge.
   "yard-arcade": {
     id: "yard-arcade",
+    name: "Arcade",
     map: YARD,
     path: [
       [27.2, 8.2],
@@ -142,8 +148,8 @@ export const MENU_STAGE: StageDef = {
   guards: [
     { beat: [[29.5, 13.5], [36.5, 13.5]] },
     { beat: [[25.5, 7.5], [41.5, 7.5]], wait: 5 },
-    { beat: [[42.5, 15.5], [42.5, 21.5]] },
-    { beat: [[34.5, 20.5]], facing: 0.5, sweep: 0.9 },
+    { beat: [[42.5, 14.5], [42.5, 18.5]] },
+    { beat: [[34.5, 19.5]], facing: 0.5, sweep: 0.9 },
     { beat: [[31.5, 10.6]], facing: 1.45, sweep: 0.6 },
   ],
 };

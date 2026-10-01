@@ -2,7 +2,8 @@
  * Entry point: create the renderer, input and game, expose window.__scrim,
  * and start the loop (unless the page was opened with ?manual).
  *
- * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`).
+ * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); `?menu=1`: the main menu
+ * (ui/shell).
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
@@ -16,6 +17,7 @@ import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
+import { prepareShell } from "./ui/shell/open";
 
 BOOT.end("modules");
 
@@ -86,7 +88,10 @@ async function boot(): Promise<void> {
   BOOT.begin("shaders");
   const input = new Input(canvas);
   registerTestDefs(params);
-  const game = BOOT.run("game", () => new Game(r, input, { ...optionsFromQuery(params), timeline: BOOT, deferLevel: !manual }));
+  // `?menu=1`: the main menu over a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
+  const menu = prepareShell(params);
+  const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual }));
+  const shell = menu?.open(game) ?? null;
   let loaded = false;
   game.onFatal = showFatal;
   game.onReady = () => {
@@ -96,6 +101,7 @@ async function boot(): Promise<void> {
     BOOT.sampleHeap(heapBytes());
     overlay?.refresh();
     loading.hide();
+    shell?.enter();
   };
   // The shaders' progress on the loading screen, until the first frame is drawn.
   const track = (): void => {
