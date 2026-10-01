@@ -84,6 +84,17 @@ export const PLACEMENT_KINDS = {
    * floor open —, `params.def` its definition (SAFES: "safe"; the first when absent).
    */
   safe: disc("fixture", 0.45),
+  /**
+   * A way out (the heist's, sim/teams/mode-heist.ts): a zone of `params.radius` m (absent: the `extraction` area's own)
+   * a thief gets away through with the loot. The mode marks it as it starts; in another mode it is nothing.
+   */
+  extraction: disc("fixture", 0),
+  /**
+   * A guard's post (the heist's): where a guard stands and which way he faces as the heist begins, the guards taking
+   * the posts in the map's order. `params.route`: the patrol route he walks once the guards think (a waypoint route's
+   * name; absent: he keeps his post).
+   */
+  "guard-post": disc("fixture", 0.3),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

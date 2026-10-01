@@ -1,0 +1,119 @@
+/**
+ * Heist (docs/plan M14): thieves against guards at night, no weapon on the
+ * thieves' side and no respawn on either. A thief gets in, works the safe's
+ * lock, takes the loot and carries it to a way out; the guards — who see
+ * only what is lit past a few metres — raise the alarm on a clear sight,
+ * stun with a taser and cuff: a cuffed thief is caught, out of play.
+ *
+ * - **Sides** (the mode's, by team index): team 0 the thieves, team 1 the
+ *   guards (HEIST_SIDE), hostile to each other.
+ * - **Night**: its rules say how dark it is (`dark`, `gloom`: a sliver of
+ *   moon — past 6 m only what is lit is seen, sim/dark-sight.ts) and that
+ *   bots carry their flashlights on. One smoke is one smoke (no infinite
+ *   ammo); nobody is protected at a spawn, nobody comes back.
+ * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick and a
+ *   smoke; a guard his taser, keys and cuffs.
+ * - **Where they start**: the thieves at their team's spawn points; the
+ *   guards at the map's guard posts (`guard-post` placements, in the map's
+ *   order, facing as the post does), then at their team's spawn points.
+ * - **The ways out**: an `extraction` area for each of the map's
+ *   `extraction` placements, made as the heist starts.
+ * - **Its state** (sim/heist/types.ts HeistState): the phase and the alarm's
+ *   clock (sim/heist/alarm.ts — what the guards' brain reports), the score
+ *   and how it ended (sim/heist/score.ts). Play is held once it is over.
+ * - **Options**: `alarmTime` (s an alarm lasts from the last clear sight),
+ *   `guardsAi` (0: the guards stand at their posts, driven only by the
+ *   commands they are given — until their brain comes; 1: they think).
+ */
+import { spawnArea } from "../areas/area";
+import { AREAS } from "../content";
+import { EXTRACTION_AREA } from "../content/areas";
+import { HEIST_KITS } from "../content/heist";
+import { HEIST_TEAMS } from "../content/teams";
+import type { SimContext } from "../context";
+import { stepAlarm } from "../heist/alarm";
+import { countHeist, stepResult } from "../heist/score";
+import { heistOn } from "../heist/state";
+import { HEIST_MODE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../heist/types";
+import type { EntityPlacement } from "../map-placements";
+import { spawnInTurn, type SpawnSpot } from "../respawn";
+import type { Soldier } from "../state";
+import type { GameModeDef, ModeOptions } from "./modes";
+import { spawnGroupOf } from "./teams";
+
+/** The heist's knobs: an alarm lasts a minute from the last clear sight; the guards have no brain yet. */
+export const HEIST_OPTIONS = { alarmTime: 60, guardsAi: 0 } as const;
+
+/** The map's placements of `kind`, in the map's order. */
+const placed = (ctx: SimContext, kind: string): EntityPlacement[] => ctx.map.data.entities.filter((p) => p.kind === kind);
+
+/** A way out for each of the map's `extraction` placements, the thieves' side's: its area, at the placement's radius. */
+function markWaysOut(ctx: SimContext): number[] {
+  const def = AREAS.get(EXTRACTION_AREA.id);
+  return placed(ctx, "extraction").map((p) => {
+    const r = p.params?.radius;
+    const radius = typeof r === "number" && r > 0 ? r : def.radius;
+    return spawnArea(ctx, def, { x: p.x, y: p.y, owner: -1, team: HEIST_SIDE.Thieves, item: "world", source: -1 }, { radius }).id;
+  });
+}
+
+/** A heist as it begins: stealth, no alarm, nothing counted, the ways out marked. */
+function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
+  return {
+    phase: HEIST_PHASE.Stealth,
+    alarmUntil: -1,
+    alarmTime: Math.max(1, o.alarmTime ?? HEIST_OPTIONS.alarmTime),
+    result: HEIST_RESULT.Playing,
+    startedAt: ctx.state.time,
+    endedAt: -1,
+    loot: 0,
+    alarms: 0,
+    seen: 0,
+    stars: 0,
+    caught: [],
+    winner: -1,
+    seenX: 0,
+    seenY: 0,
+    seenAt: -1,
+    seenId: -1,
+    seenBy: -1,
+    sights: [],
+    suspicions: [],
+    zones: markWaysOut(ctx),
+    guardsAi: (o.guardsAi ?? HEIST_OPTIONS.guardsAi) > 0 ? 1 : 0,
+  };
+}
+
+/**
+ * Where a guard starts: the map's guard posts in turn — a guard joining takes the post after its fellows', one coming
+ * back the post it had —, then, more guards than posts, its team's spawn points.
+ */
+function guardPost(ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null {
+  const posts = placed(ctx, "guard-post");
+  const index = joining ? ctx.state.soldiers.filter((o) => o.team === HEIST_SIDE.Guards).length : s.spawnIndex;
+  const post = posts[index];
+  if (!post) return spawnInTurn(ctx, s, joining);
+  return { index, spawn: { x: post.x, y: post.y, angle: post.angle, team: spawnGroupOf(ctx.state, s.team) } };
+}
+
+export const HEIST: GameModeDef<HeistState> = {
+  id: HEIST_MODE,
+  name: "Heist",
+  teams: HEIST_TEAMS,
+  rules: { dark: 1, gloom: 0.85, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 },
+  options: HEIST_OPTIONS,
+  setup: startHeist,
+  loadout: (_ctx, s) => (s.team === HEIST_SIDE.Thieves ? HEIST_KITS.thieves : HEIST_KITS.guards),
+  spawnAt: (ctx, s, _st, joining) => (s.team === HEIST_SIDE.Guards ? guardPost(ctx, s, joining) : spawnInTurn(ctx, s, joining)),
+  // Nobody comes back: a thief caught, or anyone dead, is out for the rest of it.
+  respawnDelay: () => null,
+  onKill: () => {},
+  frozen: (_ctx, st) => !heistOn(st),
+  tick: (ctx, st) => {
+    if (!heistOn(st)) return;
+    countHeist(ctx, st);
+    stepAlarm(ctx, st);
+    stepResult(ctx, st);
+  },
+  thinks: (_ctx, s, st) => s.team !== HEIST_SIDE.Guards || st.guardsAi > 0,
+};

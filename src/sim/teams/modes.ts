@@ -18,9 +18,10 @@
  *   event), `respawnDelay` (null: it waits for the mode — the next round),
  *   then, after the event, `onDeath` (what the body leaves: the gun flung);
  * - each tick: `frozen` before the soldiers act (nobody moves, fires or
- *   comes back while it holds: a match's end), and `tick` in the mode's
- *   phase (PHASE.Mode, after the world's; its clocks and win checks, which
- *   emit `mode` events).
+ *   comes back while it holds: a match's end), `thinks` for each bot (a
+ *   side a mode leaves without its AI: the heist's guards at their posts),
+ *   and `tick` in the mode's phase (PHASE.Mode, after the world's; its
+ *   clocks and win checks, which emit `mode` events).
  *
  * A mode's behaviour is code (this registry); its numbers are data where
  * they can be (content/kits.ts, content/modes.ts). Tests add toy modes under
@@ -36,6 +37,7 @@ import type { SimRules, SimState, Soldier } from "../state";
 import { versus } from "./teams";
 import type { Relation } from "./types";
 import { DM } from "./mode-dm";
+import { HEIST } from "./mode-heist";
 import { SANDBOX } from "./mode-sandbox";
 import { TDM } from "./mode-tdm";
 
@@ -90,13 +92,19 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   frozen?(ctx: SimContext, st: S): boolean;
   /** Once a tick, in the mode's phase (after the world's): clocks, win conditions, rounds. */
   tick?(ctx: SimContext, st: S): void;
+  // appended (Heist: guards that stand at their posts until their brain comes)
+  /**
+   * Does bot `s` think this tick (sim/bots.ts; absent: every bot does, while `rules.botsAi` holds)? A mode may leave a
+   * side standing where it was put — its flashlights still follow the rules.
+   */
+  thinks?(ctx: SimContext, s: Soldier, st: S): boolean;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
 let registry: Record<string, GameModeDef> | null = null;
 
 export function modes(): Readonly<Record<string, GameModeDef>> {
-  registry ??= { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM };
+  registry ??= { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST };
   return registry;
 }
 
@@ -145,6 +153,9 @@ export const respawnDelayOf = (ctx: SimContext, s: Soldier): number | null => mo
 
 /** Play is held this tick (sim/sim.ts: soldiers stand, bots wait, the dead stay down). */
 export const isFrozen = (ctx: SimContext): boolean => modeOf(ctx).frozen?.(ctx, ctx.state.mode.state) ?? false;
+
+/** Does bot `s` think under the mode in play (sim/bots.ts: a mode may leave a side without its AI)? */
+export const botThinks = (ctx: SimContext, s: Soldier): boolean => modeOf(ctx).thinks?.(ctx, s, ctx.state.mode.state) ?? true;
 
 /** The mode's phase of the tick (PHASE.Mode). */
 export function stepMode(ctx: SimContext): void {

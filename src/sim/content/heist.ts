@@ -17,6 +17,7 @@
  * APPEND-ONLY, like every content list.
  */
 import type { LootDef, SafeDef } from "../heist/types";
+import type { LoadoutEntry } from "../items/inventory";
 import type { ItemDef } from "../items/types";
 
 /** A thief's picks: a hook and a tension wrench in a roll. E held on a lock works it (its tag is what the lock asks for). */
@@ -85,3 +86,12 @@ export const SAFE: SafeDef = { id: "safe", name: "Safe", time: 8, tool: "lockpic
 
 /** Every safe, in the registry's order. */
 export const SAFE_DEFS: readonly SafeDef[] = [SAFE];
+
+/**
+ * What each side of a heist carries (its mode's loadouts, sim/teams/mode-heist.ts), and everyone has a flashlight
+ * (F): a thief no weapon — his lockpick and one smoke grenade —, a guard his taser, his keys and his cuffs.
+ */
+export const HEIST_KITS: { readonly thieves: readonly LoadoutEntry[]; readonly guards: readonly LoadoutEntry[] } = {
+  thieves: [{ item: "lockpick" }, { item: "smoke", count: 1 }],
+  guards: [{ item: "taser" }, { item: "keys" }, { item: "cuffs" }],
+};

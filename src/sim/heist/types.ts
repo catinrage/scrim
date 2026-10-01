@@ -83,7 +83,7 @@ export type HeistState = {
   seenBy: number;
   /** Each thief's last clear sight, in the order they were first seen. */
   sights: Sight[];
-  /** What the guards found suspicious lately, oldest first (at most HEIST.suspicions). */
+  /** What the guards found suspicious lately, oldest first (at most ALARM.suspicions: alarm.ts). */
   suspicions: Suspicion[];
   /** The ways out: the extraction zones' entity ids (areas of the map's `extraction` placements), in the map's order. */
   zones: number[];
