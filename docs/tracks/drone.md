@@ -79,6 +79,13 @@ seats framework as a **remote seat** (foundation decision 8, §3.8).
   (amber charging, green ready, red restocking), a laptop, a spare battery and an antenna mast.
 - **Its shadow** (`render/glsl/entity-drone.ts`, mode 0): the quad's silhouette cast along the sun onto the ground,
   softened by its height, as dark as the sun's share of the light there. Mode 1: the lights' halos.
+- **Aloft** (the playtest: over a wall or a roof only its frame showed, its rotors gone — their faint blur wrote the
+  floor's depth, which a wall's top failed, and the canopies were drawn after it): in the air above every block
+  (`CLEAR_HEIGHT`) and every canopy drawn (`overheadTop`), the airframe, its grenades and its lights' halos are drawn
+  aloft (`EntityDraw.aloft`, `renderers/drone.ts droneAloft`): last, after the overhead layer and the particles, before
+  the weather, its models' fringe and outline writing their depth at its height (`ModelPlace.aloft`: `uP[3].w < 0`,
+  `gFringeZ`). Its shadow stays on the ground, under the roofs and crowns. Climbing past a crown, or on the ground, it
+  is drawn with the soldiers as before.
 - **On its own feed** (the gadgets playtest: "the model is not drawn once launched" — the renderer left its own
   pilot's airframe out, the feed being its camera): its pilot sees the quad in flight too, the feed's camera being a
   chase view well above it. An enemy's quad, its shadow and its pilot's controller are drawn only where the local eye
