@@ -8,7 +8,8 @@
  *
  * - **bounce** — today's grenade physics (sim/projectiles/motion-bounce.ts):
  *   exact 2.5D flight in sub-steps off walls, floors, roofs, props and
- *   bodies, rolling to rest. As the phase starts it gathers the bodies
+ *   bodies, rolling to rest — further over ground that gives little grip
+ *   (sim/areas/ground.ts: an ice pool). As the phase starts it gathers the bodies
  *   grenades bounce off — the living soldiers and standing dummies, where
  *   they stand after this tick's moves (one a blast kills this tick still
  *   stops the grenades after it) — and each projectile meets those one
@@ -29,6 +30,7 @@ import { armedBy, integrateBallistic, type FlightPrediction, type Integrate } fr
 import { bounceOf, isAudible, predictArc, stepGrenadeBody, strikePoint, supported, type BounceBody, type Contact, type PhysicsMap } from "./motion-bounce";
 import { integrateRocket } from "./motion-rocket";
 import { gateFor } from "../portals/transit";
+import { groundGrip } from "../areas/ground";
 import { sweptMotion } from "./motion-swept";
 import { bodyPost, type Post } from "./posts";
 import { hullPosts } from "./hull-posts";
@@ -147,7 +149,7 @@ const bounce: Motion = {
     contacts.length = 0;
     // Through a linked portal it flies on out of the other end (sim/portals/transit.ts): `transit`.
     const gate = gateFor(ctx, p.id, "projectile");
-    stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate);
+    stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate, groundGrip(ctx));
     gate?.announce(ctx);
     // Through a portal its displacement is a jump: the tick's flight is its speed's.
     p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : smath.hypot3(p.x - x, p.y - y, p.z - z);

@@ -7,6 +7,7 @@
 import { GameUi } from "../../ui/game-ui";
 import { UiEvents, type Listener } from "../../ui/ui-events";
 import { registerDebug } from "../debug-ext";
+import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
 import { spawnPingRings } from "./hud-pings";
 
@@ -37,7 +38,7 @@ export function hudSystem(): ClientSystem {
     name: "hud",
     attach(ctx) {
       events = new UiEvents(ctx.sim, listenerFor(ctx));
-      const root = typeof document === "undefined" ? null : document.getElementById("ui");
+      const root = matchLayer();
       // Behind the shell's menus (a backdrop) there is no HUD: no crosshair, no pause, no panel, nothing remembered.
       if (root && !ctx.backdrop) ui = new GameUi(root, ctx, events);
       const ev = events;

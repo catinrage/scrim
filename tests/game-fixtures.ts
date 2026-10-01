@@ -6,6 +6,7 @@
 import { Game, type GameInput, type GameOptions } from "../src/client/game";
 import type { Action } from "../src/core/input";
 import type { FrameView } from "../src/render/frame";
+import { levelFor, type LevelOptions, type LevelTextures, type TileSource } from "../src/render/level-textures";
 import type { Renderer } from "../src/render/renderer";
 
 /** GL constants read as 1, every method is a no-op returning an empty object. */
@@ -24,7 +25,9 @@ export interface FakeRenderer {
   failWith: Error | null;
   /** Every frame is drawn whole (no program to wait for). */
   frameWhole: boolean;
-  setLevel(): void;
+  /** The level it draws: kept from one game to the next on the same renderer when it serves, as the real one's is. */
+  level: LevelTextures | null;
+  useLevel(tiles: TileSource, options?: LevelOptions): LevelTextures;
   render(view: FrameView): void;
   pump(): void;
   markBooted(): void;
@@ -62,7 +65,10 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
     frames: [],
     failWith: null,
     frameWhole: true,
-    setLevel() {},
+    level: null,
+    useLevel(tiles, options) {
+      return (this.level = levelFor(NULL_GL as never, this.level, tiles, options));
+    },
     render(view) {
       if (this.failWith) throw this.failWith;
       this.frames.push(view);

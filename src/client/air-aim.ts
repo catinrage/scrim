@@ -4,6 +4,9 @@
  * far beneath it. When the pointer is on a drone the local player may shoot at — flying, seen, not its own nor (friendly
  * fire aside) a friend's — the aim takes it: the aim point is the drone's own spot and the command aims up at its
  * height (`Command.aimZ`), so rounds rise to it (sim/shot-line.ts). The HUD rings it (ui/air-lock.ts).
+ *
+ * What the aim has taken is the match's own (client/local-aim.ts keeps it, `ClientContext.airAim` shows it): nothing
+ * of it is kept here.
  */
 import { DRONE, flying } from "../sim/drone/drone";
 import type { SimView } from "../sim/view";
@@ -26,18 +29,15 @@ export const LOCK_PX = 16;
 /** Its drawn half span (m, at its drawn scale): the rotors' tips from its middle. */
 const SPAN = 0.5;
 
+/** A drone's pose between ticks (scratch: read at once). */
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-let current: AirAim | null = null;
-
-/** The drone the local player's aim has taken this frame (null: none). */
-export const airAimOf = (): AirAim | null => current;
 
 /**
  * The drone under the pointer at (px, py) on a `w` × `h` view (CSS px) the local player may shoot at, the nearest to
- * the pointer (null: none). Sets what `airAimOf` returns.
+ * the pointer (null: none).
  */
 export function pickAirTarget(sim: SimView, camera: Camera, vis: VisibilityQuery, localId: number, px: number, py: number, w: number, h: number, interp: Interpolator, alpha: number): AirAim | null {
-  current = null;
+  let current: AirAim | null = null;
   const me = sim.soldier(localId);
   if (!me?.alive || me.seat >= 0) return null;
   const aspect = w / Math.max(1, h);
@@ -57,8 +57,3 @@ export function pickAirTarget(sim: SimView, camera: Camera, vis: VisibilityQuery
   }
   return current;
 }
-
-/** Forget the aim's drone (the pointer left the view, the game restarted). */
-export const clearAirAim = (): void => {
-  current = null;
-};

@@ -42,7 +42,6 @@ import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { DroneFeedView } from "./drone-feed";
 import { AirLockView } from "./air-lock";
-import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { fixtureHint } from "./fixture-hints";
@@ -275,7 +274,7 @@ export class GameUi {
       const feed = this.menuOpen ? null : droneFeedModel(ctx.sim, feedOf(), ctx.localId, ctx.camera, ctx.aspect(), w, h, frame.interp, frame.alpha);
       this.droneFeed.render(feed, w, h, frame.time, feedCutOf() > 0.15);
       // Aimed at a drone overhead: a ring round it (client/air-aim.ts).
-      const air = up && !this.menuOpen ? airAimOf() : null;
+      const air = up && !this.menuOpen ? (ctx.airAim ?? null) : null;
       this.airLock.render(air ? proj.toScreen(air.x, air.y, air.z) : null, air ? Math.hypot(air.x - me.x, air.y - me.y, air.z - 1.2) : 0);
       this.root.classList.toggle("is-feed", feed !== null && feed.up > 0.5);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null && !(feed && feed.up > 0.5);
