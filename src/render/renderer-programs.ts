@@ -172,10 +172,13 @@ export class RendererPrograms implements ProgramRegistry {
    * compile and link block (ANGLE's Vulkan backend, the desktop app's: the pre-warm used to build a whole program
    * inside a frame of play, one frame after another). There every program also draws once as it is built
    * (render/program-probe.ts), which is where such a driver compiles it for good: its pipelines too are made behind
-   * the loading bar. With the extension the rest is pre-warmed in the background after the first frame, off the main
-   * thread (FXC's backend needs that: its builds take seconds to minutes).
+   * the loading bar (on a cold driver cache that is most of the load: about 0.8 s a program on the owner's machine,
+   * 46 s in all; 1.5 s once the driver has them cached). With the extension the rest is pre-warmed in the background
+   * after the first frame, off the main thread (FXC's backend needs that: its builds take seconds to minutes).
    */
   private readonly upFront: boolean;
+  /** … the on-demand programs too (RendererOptions.eager: the shot harness draws the legacy looks). */
+  private readonly eager: boolean;
   /** The first whole frame is drawn (markBooted). */
   private booted = false;
   private readonly backend: string;
@@ -187,6 +190,7 @@ export class RendererPrograms implements ProgramRegistry {
     this.backend = env.backend;
     this.bindWorldSamplers = env.bindWorldSamplers;
     const eager = options.eager === true;
+    this.eager = eager;
     this.upFront = eager || parallel === null;
     const inFlight = options.serial ? 1 : eager ? Number.POSITIVE_INFINITY : maxInFlight();
     this.builds = new ProgramBuilds<Program>(
@@ -254,14 +258,14 @@ export class RendererPrograms implements ProgramRegistry {
   }
 
   /**
-   * The hooks have registered theirs: ask for what is built before the first frame — up front, everything (the
-   * on-demand programs too: nothing may build in play); else the core, the clear-weather scene and particles and the
-   * soldiers (the player is one), and the frame itself asks for the rest it shows (its props, the weather's programs
-   * if it starts in weather).
+   * The hooks have registered theirs: ask for what is built before the first frame — up front, every program that
+   * would be pre-warmed (eager: the on-demand ones too; else those stay unbuilt until something draws one, which
+   * nothing shipped does); else the core, the clear-weather scene and particles and the soldiers (the player is one),
+   * and the frame itself asks for the rest it shows (its props, the weather's programs if it starts in weather).
    */
   start(): void {
     if (this.upFront) {
-      this.builds.wantAll();
+      this.builds.wantAll(this.eager);
       return;
     }
     for (const b of this.core) this.builds.want(b);

@@ -200,7 +200,9 @@ describe("no build during play where a build blocks (E3)", () => {
     } while (!made.renderer.frameWhole);
     const atFirstFrame = made.renderer.buildProgress();
     made.renderer.markBooted();
-    return { ...made, atFirstFrame, frames };
+    // (The on-demand programs — the legacy looks' — are built only when something draws one, which nothing shipped does.)
+    const prewarmed = atFirstFrame.total - made.renderer.programSpecs().filter((s) => s.label.includes("-custom")).length;
+    return { ...made, atFirstFrame, prewarmed, frames };
   }
 
   /** Play on: frames that show the weather too (programs the first frame never drew with). Programs handed to the driver meanwhile. */
@@ -215,10 +217,13 @@ describe("no build during play where a build blocks (E3)", () => {
   }
 
   test("without KHR_parallel_shader_compile (ANGLE's Vulkan backend: the desktop app) everything is built behind the loading bar", () => {
-    const { renderer, fake, atFirstFrame, frames } = load(VULKAN, false);
+    const { renderer, fake, atFirstFrame, prewarmed, frames } = load(VULKAN, false);
     // One blocking build a pump, and no frame counts as whole until the last is built.
-    expect(atFirstFrame.ready).toBe(atFirstFrame.total);
-    expect(frames).toBeGreaterThanOrEqual(atFirstFrame.total);
+    expect(atFirstFrame.ready).toBe(prewarmed);
+    expect(prewarmed).toBe(atFirstFrame.total - 4);
+    expect(frames).toBeGreaterThanOrEqual(prewarmed);
+    // Each drew once as it was built: its pipeline too is made behind the loading bar.
+    expect(renderer.probed).toBe(prewarmed);
     expect(renderer.buildsIdle).toBe(true);
     expect(renderer.ready).toBe(true);
     expect(renderer.programTimings().every((t) => t.firstFrame)).toBe(true);
@@ -228,6 +233,23 @@ describe("no build during play where a build blocks (E3)", () => {
     expect(renderer.programFailures()).toEqual([]);
   });
 
+  test("an on-demand program (a legacy look, which nothing shipped draws) is not built up front: only when something draws it", () => {
+    const { renderer, fake, prewarmed } = load(VULKAN, false);
+    const legacy: FrameView = { ...view(), entities: [{ shader: "model-custom", x: 20, y: 12, z: 0.1, rot: 0, hw: 0.6, hh: 0.3, params: new Float32Array(16), order: 0 }] };
+    const linked = fake.named("linkProgram").length;
+    const probed = renderer.probed;
+    for (let i = 0; i < 6; i++) {
+      renderer.pump();
+      frame(renderer, fake, legacy);
+    }
+    // Its two programs (the look and its weather-free copy: the copy is wanted, then drawn) — built now, once.
+    expect(fake.named("linkProgram").length - linked).toBeGreaterThanOrEqual(1);
+    expect(renderer.buildProgress().ready).toBeGreaterThan(prewarmed);
+    expect(renderer.frameWhole).toBe(true);
+    // (Built in play off FXC's backend: no probe; its first frame is its first draw.)
+    expect(renderer.probed).toBe(probed);
+  });
+
   test("with parallel compilation the rest is pre-warmed in the background, on any backend (Mesa: the shot harness's)", () => {
     const { renderer, fake, atFirstFrame } = load(MESA, true);
     expect(atFirstFrame.ready).toBeLessThan(atFirstFrame.total);
@@ -235,7 +257,7 @@ describe("no build during play where a build blocks (E3)", () => {
     expect(renderer.buildsIdle).toBe(true);
     // … and without it, everything before the first frame there too.
     const blocking = load(MESA, false);
-    expect(blocking.atFirstFrame.ready).toBe(blocking.atFirstFrame.total);
+    expect(blocking.atFirstFrame.ready).toBe(blocking.prewarmed);
     expect(play(blocking.renderer, blocking.fake)).toBe(0);
   });
 
@@ -258,20 +280,18 @@ describe("no build during play where a build blocks (E3)", () => {
   });
 
   test("FXC with parallel compilation pre-warms in the background: its builds take too long to wait for, and run off the main thread", () => {
-    const { renderer, fake, atFirstFrame } = load(D3D11_RENDERER, true);
-    expect(atFirstFrame.ready).toBeLessThan(atFirstFrame.total);
+    const { renderer, fake, atFirstFrame, prewarmed } = load(D3D11_RENDERER, true);
+    expect(atFirstFrame.ready).toBeLessThan(prewarmed);
     expect(renderer.ready).toBe(true);
     // (One at a time while only pre-warming: the game is running.)
     expect(play(renderer, fake, 200)).toBeGreaterThan(0);
     expect(renderer.buildsIdle).toBe(true);
-    // (Every program but the on-demand ones, which nothing shipped draws.)
-    const onDemand = renderer.programSpecs().filter((s) => s.label.includes("-custom")).length;
-    expect(renderer.buildProgress().ready).toBe(atFirstFrame.total - onDemand);
+    expect(renderer.buildProgress().ready).toBe(prewarmed);
   });
 
   test("FXC without parallel compilation: everything before the first frame too (a blocking FXC build would freeze play for seconds)", () => {
-    const { renderer, fake, atFirstFrame } = load(D3D11_RENDERER, false);
-    expect(atFirstFrame.ready).toBe(atFirstFrame.total);
+    const { renderer, fake, atFirstFrame, prewarmed } = load(D3D11_RENDERER, false);
+    expect(atFirstFrame.ready).toBe(prewarmed);
     expect(play(renderer, fake)).toBe(0);
   });
 });

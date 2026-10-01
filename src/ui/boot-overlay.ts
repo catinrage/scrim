@@ -53,7 +53,7 @@ export function bootOverlayHtml(r: BootReport): string {
     `<div class="boot-block">`,
     row("First frame", secs(r.firstFrameMs), `bundle ran at ${secs(r.bundleMs)}`),
     row("Programs", built, `first frame ${p.firstFrame} ready at ${secs(p.firstFrameDoneMs)} · all at ${secs(p.allDoneMs)}`),
-    row("First draws", String(p.probed), p.probed > 0 ? `${secs(p.probeMs)} in all · ${p.afterFirstFrame} built after the first frame` : "off (?glprobe=1)"),
+    row("First draws", String(p.probed), p.probed > 0 ? `${secs(p.probeMs)} in all · ${p.afterFirstFrame} built after the first frame` : "none yet (off with ?glprobe=0)"),
     row("Long tasks", String(r.longTasks.count), `${secs(r.longTasks.totalMs)} in all · longest ${secs(r.longTasks.maxMs)}`),
     row("JS heap", heap),
     row("GPU memory", gpu, r.gpu ? `textures ${r.gpu.texturesMB} · buffers ${r.gpu.buffersMB} · depth ${r.gpu.renderbuffersMB} MB` : ""),

@@ -226,9 +226,13 @@ export class ProgramBuilds<P> {
     for (const b of this.builds) if (b.state === "idle" && b.prewarm) this.enqueue(b, PREWARM);
   }
 
-  /** Every program, now (the shot harness: deterministic frames never wait for a build; a backend whose builds block). */
-  wantAll(): void {
-    for (const b of this.builds) this.want(b);
+  /**
+   * Every program, now (the shot harness: deterministic frames never wait for a build) — or, `onDemand` false, every
+   * program but the on-demand ones (a backend whose builds block: everything that would be pre-warmed is built before
+   * the first frame instead).
+   */
+  wantAll(onDemand = true): void {
+    for (const b of this.builds) if (onDemand || b.prewarm) this.want(b);
   }
 
   /** The first frame is drawn: later wants are the background's in the report. */
