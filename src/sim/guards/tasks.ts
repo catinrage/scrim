@@ -46,6 +46,8 @@ export const GUARD = {
   after: 1.2,
   /** It stands within this (m) of the spot it sees to a thing from. */
   exact: 0.15,
+  /** Seconds more than a look's it gives itself to get to a thing it means to see to (a fuse box across the yard). */
+  errand: 90,
 } as const;
 
 /** One tick of a guard: where it moves (a unit direction, or nowhere), the way it looks and how far, what it presses, and whether it runs. */
@@ -112,7 +114,8 @@ const at = { x: 0, y: 0 };
 /** Suspicious: turned to it, on its way, seeing to it, looking round (see the file's comment). Null: it gives up — calm again. */
 export function look(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef): Step | null {
   b.mode = "search";
-  if (ctx.state.time - g.since > def.giveUp) return null;
+  // (With a thing to see to — a switch may be a long walk away — it has an errand's time, not a look's.)
+  if (ctx.state.time - g.since > def.giveUp + (g.thing >= 0 ? GUARD.errand : 0)) return null;
   if (g.pause > 0) {
     g.pause -= TICK_DT;
     return stand(toward(s, g.x, g.y));

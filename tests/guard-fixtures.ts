@@ -28,6 +28,8 @@ export const DEPOT_SPOTS = {
   /** The switches: the hall's inside on its south wall, the yard's outside on it. */
   hallSwitch: { x: 8.5, y: 6.6 },
   yardSwitch: { x: 14.5, y: 8.4 },
+  /** The fuse box, on the hall's west wall outside: every lamp is its. */
+  fuseBox: { x: 4.6, y: 5.5 },
   /** The posts: `door` walks the route "round" — into the hall and out again, through the door; `watch` stands looking east; `idle` has no route. */
   doorPost: { x: 11.5, y: 10.5 },
   watchPost: { x: 20.5, y: 10.5 },
@@ -41,7 +43,8 @@ export const DEPOT_SPOTS = {
 /**
  * The depot, 40 × 24: a yard walled all round; a hall (inside x 6–15, y 4–6: plaster, roofed) with a wooden door in
  * its south wall at tile (11, 7) and a lantern on the circuit "hall"; a lantern in the yard on the circuit "yard";
- * a switch for each on the hall's south wall — the hall's inside, the yard's outside.
+ * a switch for each on the hall's south wall — the hall's inside, the yard's outside —, and the fuse box on its west
+ * wall outside.
  */
 export const DEPOT: MapDef = {
   id: "test-depot",
@@ -81,6 +84,7 @@ export const DEPOT: MapDef = {
     { kind: "door", x: DEPOT_SPOTS.door.x, y: DEPOT_SPOTS.door.y, angle: Math.PI / 2 },
     { kind: "switch", x: DEPOT_SPOTS.hallSwitch.x, y: DEPOT_SPOTS.hallSwitch.y, angle: -Math.PI / 2, params: { circuit: "hall" } },
     { kind: "switch", x: DEPOT_SPOTS.yardSwitch.x, y: DEPOT_SPOTS.yardSwitch.y, angle: Math.PI / 2, params: { circuit: "yard" } },
+    { kind: "switch", x: DEPOT_SPOTS.fuseBox.x, y: DEPOT_SPOTS.fuseBox.y, angle: Math.PI, params: { def: "fuse-box" } },
     { kind: "guard-post", x: DEPOT_SPOTS.doorPost.x, y: DEPOT_SPOTS.doorPost.y, angle: -Math.PI / 2, params: { route: "round" } },
     { kind: "guard-post", x: DEPOT_SPOTS.watchPost.x, y: DEPOT_SPOTS.watchPost.y, angle: 0, params: { route: "watch" } },
     { kind: "guard-post", x: DEPOT_SPOTS.idlePost.x, y: DEPOT_SPOTS.idlePost.y, angle: Math.PI },
@@ -107,6 +111,7 @@ export interface Depot {
   door: DoorEntity;
   hallSwitch: SwitchEntity;
   yardSwitch: SwitchEntity;
+  fuseBox: SwitchEntity;
 }
 
 /** A heist on the depot at night: a thief at `at` (the thieves' start by default), no guard until the test adds one. */
@@ -114,7 +119,7 @@ export function depot(opts: SimOptions = {}, at: Point = DEPOT_SPOTS.start): Dep
   const sim = new Sim(DEPOT_MAP, { seed: 21, mode: "heist", ...opts });
   const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves, x: at.x, y: at.y });
   const posts = DEPOT.entities!.filter((p) => p.kind === "guard-post");
-  const [hallSwitch, yardSwitch] = sim.world.all(SWITCH);
+  const [hallSwitch, yardSwitch, fuseBox] = sim.world.all(SWITCH);
   return {
     sim,
     thief,
@@ -126,6 +131,7 @@ export function depot(opts: SimOptions = {}, at: Point = DEPOT_SPOTS.start): Dep
     door: sim.world.all(DOOR)[0]!,
     hallSwitch: hallSwitch!,
     yardSwitch: yardSwitch!,
+    fuseBox: fuseBox!,
   };
 }
 
