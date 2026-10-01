@@ -1,11 +1,11 @@
 /**
  * The world's solid boxes (the vehicles: docs/tracks/vehicles.md): entities under `LAYER.Blocker` whose body is a box
- * — a vehicle's hull, a wreck. Soldiers walk round them (Sim.bodiesNear hands them to the move), hulls collide with
+ * — a vehicle's hull, a wreck. Soldiers walk round them (sim/soldier-step.ts `bodiesNear` hands them to the move), hulls collide with
  * them (sim/vehicles/collide.ts), a soldier gets out of a hull only where there is room (`roomAt`).
  */
 import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { SOLDIER_RADIUS } from "../types";
 import { LAYER, type Entity } from "./entity";
 import { kindOf } from "./kinds";
@@ -31,7 +31,7 @@ export function solidBox(e: Entity, out: Obb): boolean {
  * The solid boxes whose reach comes within `r` of (x, y), but `skip`'s: written into `pool` (grown as needed, its
  * boxes reused) and returned as its first n — `out` is set to them. Ids ascending.
  */
-export function solidBoxesNear(ctx: SimContext, x: number, y: number, r: number, pool: Obb[], out: Obb[], skip = -1): Obb[] {
+export function solidBoxesNear(ctx: SimRead, x: number, y: number, r: number, pool: Obb[], out: Obb[], skip = -1): Obb[] {
   out.length = 0;
   for (const id of ctx.world.near(x, y, r, LAYER.Blocker, ids)) {
     if (id === skip) continue;

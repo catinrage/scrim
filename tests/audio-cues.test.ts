@@ -172,7 +172,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   portalFizzle: ["portal"],
   transit: ["portal"],
   mode: [],
-  heist: [],
+  // The alarm raised (the sample's): its sting, in the head (audio/cues-heist.ts; tests/audio-heist.test.ts has the rest).
+  heist: ["sting"],
   backblast: [],
   seat: [],
   supply: ["equip"],
@@ -200,8 +201,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   noise: ["rattle"],
   lamp: ["switch"],
   door: ["door"],
-  // A guard's alert changing: silent until the heist's sound track gives it a voice.
-  alert: [],
+  // A guard who has noticed something: his handset, where he stands (the sting is the local player's to earn: audio/cues-heist.ts).
+  alert: ["radio"],
   // A jump, as its item sounds: where it left and where it came out; one that could not be, where it would have landed.
   warp: ["warp", "warp"],
   warpFail: ["warp"],

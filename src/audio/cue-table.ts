@@ -92,6 +92,18 @@ export type CueName =
   | "door"
   | "switch"
   | "rattle"
+  // appended (Heist's sound — audio/synth-heist.ts): a lock worked, a safe's bolts and its door, the loot bag, the
+  // cuffs, a lamp going dark or catching, a building's power cut or back, a guard's handset
+  | "lock"
+  | "safe"
+  | "loot"
+  | "cuffs"
+  | "lamp"
+  | "power"
+  | "radio"
+  // appended (Heist's stings — audio/synth-stings.ts): a guard has noticed something; the alarm, its end, the win, the loss
+  | "suspicion"
+  | "sting"
   // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
   | "warp";
 
@@ -232,6 +244,19 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   door: { kind: "foley", reach: r(4, 34), dur: 0.9, reverb: 0.22 },
   switch: { kind: "foley", reach: r(2.5, 18), dur: 0.8, reverb: 0.1 },
   rattle: { kind: "grenade", reach: r(9, 70), dur: 1.9, reverb: 0.25 },
+  // (Heist's sound) A lock worked: heard at arm's length, and by a guard who stands at the door. A safe's bolts and
+  // its door carry through a room; a bag, the cuffs and a lamp's tick are small; a building's power dying is heard
+  // across the yard; a guard's handset about as far as his step.
+  lock: { kind: "foley", reach: r(1.8, 12), dur: 0.3, reverb: 0.06 },
+  safe: { kind: "impact", reach: r(4, 34), dur: 1.2, reverb: 0.3 },
+  loot: { kind: "foley", reach: r(3, 22), dur: 0.7, reverb: 0.1 },
+  cuffs: { kind: "foley", reach: r(2.5, 18), dur: 0.8, reverb: 0.08 },
+  lamp: { kind: "foley", reach: r(3, 22), dur: 0.75, reverb: 0.06 },
+  power: { kind: "grenade", reach: r(10, 80), dur: 1.9, reverb: 0.35 },
+  radio: { kind: "foley", reach: r(4, 30), dur: 1.2, reverb: 0.08, gap: 0.25 },
+  // (Heist's stings) In the head. Two guards who notice the same noise make one sting.
+  suspicion: { kind: "ui", reach: r(1, 1), dur: 0.8, reverb: 0.12, gap: 0.8 },
+  sting: { kind: "ui", reach: r(1, 1), dur: 1.7, reverb: 0.14 },
   // (jumps) A seam torn open and shut, two places changing hands, time run back: heard as far as a portal's.
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
 };
@@ -259,6 +284,21 @@ export interface CueWorld {
   legOf?(soldierId: number): RoundLeg | undefined;
   /** The local player sees this ping (its side's: sim/pings.ts `pingSeenBy`); absent: every ping is heard. */
   seesPing?(e: SimEventMap["ping"]): boolean;
+  // appended (Heist's sound: audio/cues-heist.ts)
+  /** The local eye sees soldier `id` now (the fog of war's rule: client/visibility.ts); absent: it sees nobody. */
+  seesSoldier?(id: number): boolean;
+  /** The team soldier `id` is on (null: gone); absent: unknown. */
+  teamOf?(id: number): number | null;
+  /** The definition entity `id` is of (a bag's, a safe's; null: gone, or it has none); absent: unknown. */
+  defOf?(id: number): string | null;
+  /** The lamps on the circuits a `lamp` event names: where each hangs, and whether it burns now; absent: none. */
+  lampsOn?(circuits: string): readonly LampSpot[];
+}
+
+/** A lamp, as the cues hear it: where its light hangs (m), and whether it burns. */
+export interface LampSpot extends Point {
+  readonly z: number;
+  readonly lit: boolean;
 }
 
 /** A cue with defaults. */

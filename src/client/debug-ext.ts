@@ -3,6 +3,13 @@
  * harness and the console (e.g. `__scrim.ext.effects.explode(20, 10)`). A track
  * registers its helpers from its own system's attach(), so nobody edits
  * client/debug.ts to add one.
+ *
+ * The helpers read the match they were registered in — its sim, its systems —
+ * so they are the match's: what a game's systems register as it is built is
+ * collected for it (`collectDebug`) and taken out again as it ends, and
+ * `__scrim.ext` never holds a helper of a match that is gone. Whoever
+ * registers outside a game (the page's `perf`, the shell's own) keeps the
+ * release `registerDebug` returns.
  */
 import { debugAction, type DebugArgs, type DebugOp, type DebugResult } from "../sim/debug-ops";
 import type { ClientContext } from "./system";
@@ -14,9 +21,37 @@ const EXT: Record<string, DebugHelpers> = {};
 /** The live registry (debug.ts exposes it as `__scrim.ext`). */
 export const DEBUG_EXT: Readonly<Record<string, DebugHelpers>> = EXT;
 
-/** Add (or replace) a track's helpers under `__scrim.ext[track]`. */
-export function registerDebug(track: string, helpers: DebugHelpers): void {
+/** The registrations being collected for an owner (`collectDebug`), the innermost last: only while its call runs. */
+const collecting: Map<string, DebugHelpers>[] = [];
+
+/** Take `track`'s helpers out, if they are still `helpers` (a later registration of the track is another owner's). */
+function unregister(track: string, helpers: DebugHelpers): void {
+  if (EXT[track] === helpers) delete EXT[track];
+}
+
+/** Add (or replace) a track's helpers under `__scrim.ext[track]`. Returns the way to take them out again. */
+export function registerDebug(track: string, helpers: DebugHelpers): () => void {
   EXT[track] = helpers;
+  collecting.at(-1)?.set(track, helpers);
+  return () => unregister(track, helpers);
+}
+
+/**
+ * Run `fn` and return the way to take out every helper registered while it ran: a game's, as it builds and attaches
+ * its systems (client/game.ts). A track someone else has registered since is left alone.
+ */
+export function collectDebug(fn: () => void): () => void {
+  const mine = new Map<string, DebugHelpers>();
+  collecting.push(mine);
+  try {
+    fn();
+  } finally {
+    collecting.pop();
+  }
+  return () => {
+    for (const [track, helpers] of mine) unregister(track, helpers);
+    mine.clear();
+  };
 }
 
 /**

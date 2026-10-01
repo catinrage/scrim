@@ -26,6 +26,8 @@ import { taser } from "./synth-taser";
 import { ping } from "./synth-ping";
 import { frost } from "./synth-frost";
 import { door, rattle, switchSound } from "./synth-fixtures";
+import { cuffs, lamp, lock, loot, power, radio, safe } from "./synth-heist";
+import { sting, suspicion } from "./synth-stings";
 import { warp } from "./synth-warp";
 import type { Recipe } from "./synth-kit";
 import {
@@ -122,6 +124,16 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   door,
   switch: switchSound,
   rattle,
+  // appended (Heist's sound and stings)
+  lock,
+  safe,
+  loot,
+  cuffs,
+  lamp,
+  power,
+  radio,
+  suspicion,
+  sting,
   // appended (jumps)
   warp,
 };

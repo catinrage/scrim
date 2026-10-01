@@ -17,6 +17,7 @@ import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
+import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { bounceGain } from "./surfaces";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
@@ -235,9 +236,8 @@ const HANDLERS: Handlers = {
   },
   // A game mode's match ended or began (foundation P6b): the HUD's banner shows it; a sting would come with the mode's look.
   mode: silent,
-  // The heist moved on (sim/heist/: its phase, a sighting, the safe, the loot, the cuffs, its end): the HUD shows it;
-  // its sounds — the siren, the lock's clicks — come with the heist's sound track.
-  heist: silent,
+  // The heist moved on (sim/heist/: its phase, the safe, the loot, the cuffs, its end): audio/cues-heist.ts.
+  heist: heistCues,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.
@@ -489,11 +489,14 @@ const HANDLERS: Handlers = {
   // where it lies (its look's). A door's and a switch's own events sound theirs.
   noise(e, w, out) {
     if (lookOf(e.source)?.sound.noise === "rattle") out.push(cue("rattle", e.x, e.y, { z: e.z, weapon: e.source, echo: true, local: e.by === w.localId }));
+    else noiseCues(e, w, out);
   },
   // appended (Heist's world pieces: sim/lamps/) — a switch thrown, as its look says: a click, a breaker's clack.
   lamp(e, w, out) {
     const look = SWITCH_LOOKS.find(e.def);
     if (look) out.push(cue("switch", e.x, e.y, { z: e.z, variant: look.sound, amount: e.on ? 1 : 0, local: e.soldierId === w.localId }));
+    // Its lamps ticking as they go dark or catch; a breaker's power dying (audio/cues-heist.ts).
+    lampCues(e, w, out);
   },
   // appended (Heist's world pieces: sim/doors/) — what a door does, in what it is made of; louder thrown open or slammed.
   // It sounds on the side of whoever worked it: a shut door's own tile is wall, and would muffle its own latch.
@@ -504,8 +507,8 @@ const HANDLERS: Handlers = {
     out.push(cue("door", at.x, at.y, { z: 1, variant: e.what, surface: look.sound === "steel" ? "metal" : "wood", amount: e.loud ? 1 : 0, gain: e.loud ? 1.6 : 1, local: e.soldierId === w.localId }));
   },
   // appended (Heist: the guards' brain, sim/guards/alert.ts) — a guard's alert changed: the HUD marks it ("?", "!");
-  // its sound — a guard's grunt, the sting — comes with the heist's sound track.
-  alert: silent,
+  // his handset where he stands, and a low sting when it is the local player's to know (audio/cues-heist.ts).
+  alert: alertCues,
   // appended (jumps, sim/warp.ts) — as the item that made the jump sounds (audio/cues-jumps.ts).
   warp: warpCues,
   warpFail: warpFailCues,
@@ -530,4 +533,4 @@ export function cuesOf<K extends SimEventType>(type: K, payload: SimEventMap[K],
 
 // The cue table (audio/cue-table.ts): names, what a cue carries, how each is heard, and `makeCue` (a cue with defaults:
 // debug `play`, offline rendering, tests).
-export { CUE_INFO, makeCue, type Cue, type CueInfo, type CueName, type CueWorld, type Point } from "./cue-table";
+export { CUE_INFO, makeCue, type Cue, type CueInfo, type CueName, type CueWorld, type LampSpot, type Point } from "./cue-table";
