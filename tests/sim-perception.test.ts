@@ -62,11 +62,12 @@ describe("canSee: soldier sees soldier", () => {
   });
 
   test("the weather's visibility and a whiteout: neither side of a mist sees the other; the blinded one sees nothing", () => {
+    // (Each weather its own sim: rules are given when a sim is made.)
+    const mist = yard({ visibility: 6 });
+    const inMist = facing(mist);
+    expect([canSee(mist, inMist.a, inMist.b), canSee(mist, inMist.b, inMist.a)]).toEqual([false, false]);
     const sim = yard();
     const { a, b } = facing(sim);
-    sim.rules = { ...sim.rules, visibility: 6 };
-    expect([canSee(sim, a, b), canSee(sim, b, a)]).toEqual([false, false]);
-    sim.rules = { ...sim.rules, visibility: 1000 };
     setBlind(a, 0.6, 1);
     expect([canSee(sim, a, b), canSee(sim, b, a)]).toEqual([false, true]);
     // Partly blinded, its screen is smaller: 7 m off is still on most of it, and outside a fifth of it.
@@ -123,9 +124,8 @@ describe("canSeePoint: soldier sees a point at its height", () => {
     const s = addAt(sim, 12.5, 2.5, { team: 0 });
     expect(canSeePoint(sim, s, 12.5, 11.5)).toBe(false);
     expect(canSeePoint(sim, s, 19.5, 2.5)).toBe(true);
-    sim.rules = { ...sim.rules, visibility: 6 };
-    expect(canSeePoint(sim, s, 19.5, 2.5)).toBe(false);
-    sim.rules = { ...sim.rules, visibility: 1000 };
+    const mist = yard({ visibility: 6 });
+    expect(canSeePoint(mist, addAt(mist, 12.5, 2.5, { team: 0 }), 19.5, 2.5)).toBe(false);
     setBlind(s, 0.6, 1);
     expect(canSeePoint(sim, s, 14.5, 2.5)).toBe(false);
   });
@@ -138,8 +138,9 @@ describe("canSeePoint: soldier sees a point at its height", () => {
     expect(canSeePoint(sim, open, 15.5, 10.5, 8)).toBe(true);
     expect(canSeePoint(sim, roofed, 8.5, 10.5, 8)).toBe(false);
     // The weather counts the height: 3 m along the floor is inside 7 m of mist, 8 m up it is not.
-    sim.rules = { ...sim.rules, visibility: 7 };
-    expect([canSeePoint(sim, open, 15.5, 10.5, 0), canSeePoint(sim, open, 15.5, 10.5, 8)]).toEqual([true, false]);
+    const mist = yard({ visibility: 7 });
+    const inMist = addAt(mist, 12.5, 10.5, { team: 0 });
+    expect([canSeePoint(mist, inMist, 15.5, 10.5, 0), canSeePoint(mist, inMist, 15.5, 10.5, 8)]).toEqual([true, false]);
   });
 });
 
