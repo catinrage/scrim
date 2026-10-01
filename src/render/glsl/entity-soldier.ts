@@ -190,8 +190,8 @@ void main() {
   Hit sL = sphere(shL - U * (armour ? 0.0 : 0.01), pad, px);
   Hit sR = sphere(shR - U * (armour ? 0.0 : 0.01), pad, px);
   // A team patch on each shoulder (the raiders' scarf ends).
-  float tL = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z);
-  float tR = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z);
+  float tL = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z)) * PATCH;
+  float tR = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z)) * PATCH;
   layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
   layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
 #endif
