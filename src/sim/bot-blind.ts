@@ -5,7 +5,7 @@
  * everything smoothly:
  *
  * - **Partly blinded** (below BLIND.limit): its screen shrinks
- *   (`sightScale`, sim/bot-senses.ts), its aim wanders much further
+ *   (`sightScale`, sim/perception/view.ts: every soldier's), its aim wanders much further
  *   (`blindAimError`, added to the brain's settled error) and it turns
  *   slower (`turnScale`).
  * - **Blinded** (at BLIND.limit or more): it sees nothing, drops the fight
@@ -37,14 +37,17 @@ import { heldItem } from "./loadout";
 import { nextRandom, randomRange } from "./random";
 import { isReloading } from "./items/reload";
 import { wieldedDef } from "./items/inventory";
+import { BLIND_LIMIT } from "./perception/view";
 import type { BotBrain, Soldier } from "./state";
 import { TICK_DT } from "./types";
+
+export { sightScale } from "./perception/view";
 
 type Span = readonly [number, number];
 
 export const BLIND = {
-  /** At or past this whiteout a bot sees nothing and panics. */
-  limit: 0.5,
+  /** At or past this whiteout a bot sees nothing (as any soldier: sim/perception/view.ts) and panics. */
+  limit: BLIND_LIMIT,
   /** Extra aim error (rad) at a full whiteout, scaled by the amount. */
   aimError: 0.8,
   /** Share of the turn rate lost at the limit (and beyond). */
@@ -69,12 +72,6 @@ export const BLIND = {
 const ZERO: Vec2 = { x: 0, y: 0 };
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
-
-/** Share of its screen a bot still sees at this whiteout: 1 clear, shrinking smoothly to 0 at the limit. */
-export function sightScale(amount: number): number {
-  const k = clamp01(amount / BLIND.limit);
-  return 1 - k * k;
-}
 
 /** Extra aim error (rad) at this whiteout. */
 export const blindAimError = (amount: number): number => BLIND.aimError * clamp01(amount);

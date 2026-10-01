@@ -5,7 +5,8 @@
  * blast clears a disc of its radius. A hole is open when carved and closes to
  * nothing over its `refill` seconds (`carveRadius`: slowly at first, then
  * swirling shut). Carves live in the cloud (`SmokeCloud.carves`: plain data,
- * hashed, at most CARVE.max, the most filled-in one giving way), so the sim's
+ * hashed, at most CARVE.max a cloud and CARVE.total over all of them, the
+ * most filled-in one giving way), so the sim's
  * line of sight (sim/los.ts: bots, flashbangs, the fog of war) sees down a
  * fresh tunnel. Hitscan damage ignores smoke, as before.
  *
@@ -39,6 +40,12 @@ export const CARVE = {
   blast: SMOKE_AREA.carve.blast as CarveKind,
   /** Holes a cloud keeps at once; the most filled-in one gives way. */
   max: SMOKE_AREA.carve.max,
+  /**
+   * Holes all the clouds keep between them: what a frame carries (render/frame-uniforms.ts MAX_CARVES; a test holds
+   * them equal). At it the most filled-in hole anywhere gives way, so the fog the GPU draws, the fog of war the client
+   * asks and the bots' sight all walk the very same holes (C12).
+   */
+  total: 32,
   /** Soft edge (m) of a hole for the density queries: half open at its radius. */
   edge: 0.2,
 } as const;
@@ -196,8 +203,31 @@ function present(c: Readonly<SmokeCloud>): boolean {
 
 function addCarve(ctx: SimContext, c: SmokeCloud, source: "bullet" | "blast", ax: number, ay: number, bx: number, by: number, kind: CarveKind, max: number): void {
   if (c.carves.length >= max) c.carves.splice(mostFilled(c), 1);
+  else makeRoom(ctx);
   c.carves.push({ ax, ay, bx, by, radius: kind.radius, at: c.age, refill: kind.refill });
   ctx.emit("smokeCarve", { smokeId: c.id, source, ax, ay, bx, by, radius: kind.radius, refill: kind.refill });
+}
+
+/** With CARVE.total holes over all the clouds already, the one closest to filled in anywhere gives way (the first of equals, the clouds in id order). */
+function makeRoom(ctx: SimContext): void {
+  const clouds = ctx.world.sightBlockers();
+  let total = 0;
+  for (const c of clouds) total += c.carves.length;
+  if (total < CARVE.total) return;
+  let from: SmokeCloud | null = null;
+  let index = 0;
+  let most = -Infinity;
+  for (const c of clouds) {
+    for (let i = 0; i < c.carves.length; i++) {
+      const k = c.carves[i]!;
+      const filled = (c.age - k.at) / k.refill;
+      if (filled <= most) continue;
+      most = filled;
+      from = c;
+      index = i;
+    }
+  }
+  from?.carves.splice(index, 1);
 }
 
 /** Index of the hole closest to filled in (the first of equals). */

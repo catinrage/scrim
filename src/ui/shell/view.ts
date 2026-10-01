@@ -1,0 +1,266 @@
+/**
+ * The main menu's view (shell.md SH.2; ui/css/shell.css): the DOM over the
+ * live backdrop. It prints a state of the model (model.ts) with the kit's
+ * controls (ui/kit) and reports what the pointer does; it decides nothing.
+ *
+ *   brand            the S and the wordmark                      the feed: which camera, where, the hour, the sky
+ *   section          where the player is, and the way back
+ *   a level's panel  main: the entries · games: the list from the mode registry · setup: the rows and Start
+ *   foot             the version line                             the keys of the device in hand
+ *
+ * A level change swaps the panels with the kit's transition (the way the
+ * motion goes says where the player came from); the focus is one lit control
+ * whatever the device, and the keyboard's and the gamepad's get a ring.
+ */
+import { el, Writer } from "../dom";
+import { clockText } from "../format";
+import { keyHint, setFocusMark, slabButton, textButton } from "../kit/button";
+import { KitList } from "../kit/list";
+import { focusQuietly, type NavDevice } from "../kit/nav";
+import { KitOption } from "../kit/option";
+import { swapPanels, type Direction } from "../kit/transitions";
+import { skyText } from "../weather-format";
+import type { BackdropReadout } from "../../client/backdrop/director";
+import type { GameEntry } from "./games";
+import { blurbOf, focusOf, gameOf, LEVELS, rowsOf, sectionOf, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
+
+export interface ViewHandlers {
+  /** The pointer did something to the menu. */
+  act(action: ShellAction): void;
+  /** The way back was clicked. */
+  back(): void;
+}
+
+export interface ViewOptions {
+  /** The S logo's address (the page's own copy); null: the wordmark alone. */
+  readonly logo: string | null;
+  /** The version line. */
+  readonly version: string;
+}
+
+/** Which camera of the stage the feed shows. */
+export interface FeedCamera {
+  readonly number: number;
+  readonly name: string;
+}
+
+const two = (n: number): string => String(n).padStart(2, "0");
+const grid = (m: number): string => m.toFixed(1).padStart(5, "0");
+
+export class ShellView {
+  readonly root: HTMLElement;
+  /** Where the settings page mounts (settings-page.ts). */
+  readonly legacy: HTMLElement;
+  private readonly panels: Record<Level, HTMLElement>;
+  private readonly main: KitList;
+  private readonly games: KitList;
+  private readonly rows: HTMLElement;
+  private readonly start: HTMLButtonElement;
+  private options: KitOption[] = [];
+  private optionFields = "";
+  private readonly back: HTMLButtonElement;
+  private readonly mark: HTMLElement;
+  private readonly title: HTMLElement;
+  private readonly blurbs: Record<"main" | "games", HTMLElement>;
+  private readonly facts: Record<"games" | "setup", HTMLElement>;
+  private readonly feed: { cam: HTMLElement; place: HTMLElement; data: HTMLElement };
+  private readonly hints: HTMLElement;
+  private readonly writer = new Writer();
+  private level: Level | null = null;
+  private device: NavDevice = "keys";
+  private hinted = "";
+
+  constructor(
+    parent: HTMLElement,
+    private readonly data: ShellData,
+    opts: ViewOptions,
+    private readonly handlers: ViewHandlers,
+  ) {
+    const root = (this.root = el("div", "kit shell"));
+    root.id = "shell";
+    root.dataset.state = "pre";
+    root.dataset.nav = this.device;
+    root.dataset.layer = "menu";
+
+    // The frame: a darker side for the menu, a little grain, a page's crop marks.
+    const marks = el("div", "shell-marks");
+    for (const corner of ["tl", "tr", "bl", "br"]) marks.append(el("i", `shell-mark shell-mark--${corner}`));
+    marks.append(el("i", "shell-scale"));
+    root.append(el("div", "shell-scrim"), el("div", "shell-grain"), marks);
+
+    const brand = el("header", "shell-brand shell-rise");
+    if (opts.logo) {
+      const logo = el("img", "shell-logo");
+      logo.src = opts.logo;
+      logo.alt = "";
+      logo.width = 256;
+      logo.height = 256;
+      logo.draggable = false;
+      brand.append(logo);
+    }
+    brand.append(el("h1", "shell-wordmark", "Scrim"));
+
+    // Where the player is: the way back, the level's number and name, on a rule.
+    const section = el("div", "shell-section shell-rise");
+    this.back = textButton("Back");
+    this.back.classList.add("shell-back");
+    this.back.addEventListener("click", () => this.handlers.back());
+    this.mark = el("span", "shell-section-mark k-label k-label--gold");
+    this.title = el("span", "shell-section-title k-label");
+    section.append(this.back, this.mark, this.title, el("i", "shell-rule shell-draw"));
+
+    const act = (action: ShellAction): void => this.handlers.act(action);
+    this.main = new KitList("shell-list shell-list--main", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
+    this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
+    this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
+    this.games.setItems(data.games.map((g, i) => ({ index: two(i + 1), label: g.title })));
+    this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb") };
+    this.facts = { games: el("p", "shell-facts"), setup: el("p", "shell-facts") };
+    this.rows = el("div", "shell-rows");
+    this.start = slabButton("Start");
+    this.start.classList.add("shell-start");
+    this.start.addEventListener("pointermove", () => act({ type: "point", row: this.options.length }));
+    this.start.addEventListener("click", () => act({ type: "press", row: this.options.length }));
+
+    const panel = (level: Level, ...children: HTMLElement[]): HTMLElement => {
+      const p = el("section", "shell-panel");
+      p.dataset.level = level;
+      p.hidden = true;
+      p.append(...children);
+      return p;
+    };
+    this.panels = {
+      main: panel("main", this.main.root, this.blurbs.main),
+      games: panel("games", this.games.root, this.blurbs.games, this.facts.games),
+      setup: panel("setup", this.rows, this.start, this.facts.setup),
+    };
+    const stage = el("div", "shell-stage shell-rise");
+    stage.append(...LEVELS.map((l) => this.panels[l]));
+    const column = el("main", "shell-col");
+    column.append(section, stage);
+
+    // The feed: the backdrop is the game, live — which camera, where it looks, the hour and the sky.
+    const feed = el("aside", "shell-feed shell-rise");
+    const live = el("p", "shell-live k-label");
+    this.feed = { cam: el("span"), place: el("p", "shell-place"), data: el("p", "shell-feed-data k-label") };
+    live.append(el("i", "shell-live-dot"), el("span", "", "Live"), this.feed.cam);
+    feed.append(live, this.feed.place, this.feed.data);
+
+    const foot = el("footer", "shell-foot shell-rise");
+    this.hints = el("p", "shell-hints");
+    foot.append(el("p", "shell-version k-label k-label--dim", opts.version), this.hints);
+
+    this.legacy = el("div", "shell-legacy");
+    root.append(brand, column, feed, foot, this.legacy, el("div", "shell-curtain"));
+    parent.append(root);
+  }
+
+  /**
+   * Print `state`. `stepped`: the way a setup's value was just stepped (it slides in from there). A level change swaps
+   * the panels; `grab`: the control in focus takes the keyboard's focus too (not while the pointer leads).
+   */
+  render(state: ShellState, stepped: 1 | -1 | 0 = 0): void {
+    const level = state.level;
+    const row = focusOf(state);
+    const grab = this.device !== "pointer";
+    if (level === "main") this.main.setFocus(row, grab);
+    if (level === "games") {
+      this.games.setFocus(row, grab);
+      this.printFacts(this.facts.games, this.data.games[row]);
+    }
+    if (level === "setup") this.printSetup(state, stepped, grab);
+    if (level !== "setup") this.writer.text(this.blurbs[level], blurbOf(state, this.data));
+    if (level !== this.level) this.swap(state, level);
+    this.printHints();
+  }
+
+  /** The device in hand: its ring and its keys. */
+  setDevice(device: NavDevice): void {
+    if (device === this.device) return;
+    this.device = device;
+    this.root.dataset.nav = device;
+    this.printHints();
+  }
+
+  /** The feed's print: the camera, the place, the camera's spot on the map, the hour and the sky. */
+  printFeed(camera: FeedCamera, r: Readonly<BackdropReadout>): void {
+    this.writer.text(this.feed.cam, `Cam ${two(camera.number)}`);
+    this.writer.text(this.feed.place, `${r.map} — ${camera.name}`);
+    this.writer.text(this.feed.data, `Grid ${grid(r.x)} / ${grid(r.y)} · ${clockText(r.hour)} · ${skyText(r.weather, r.weatherIntensity)}`);
+  }
+
+  /** The menu comes in (after the loading screen); `still`: at once, nothing animated (the shot harness). */
+  enter(still: boolean): void {
+    this.root.classList.toggle("is-still", still);
+    this.root.dataset.state = "in";
+  }
+
+  /** The menu goes: ink over everything (a match is starting). */
+  leave(): void {
+    this.root.dataset.state = "out";
+  }
+
+  /** The menu itself, or the settings page over it. */
+  setLayer(layer: "menu" | "settings"): void {
+    this.root.dataset.layer = layer;
+    for (const l of LEVELS) this.panels[l].inert = layer !== "menu" || l !== this.level;
+  }
+
+  dispose(): void {
+    this.root.remove();
+  }
+
+  private swap(state: ShellState, level: Level): void {
+    const from = this.level === null ? null : this.panels[this.level];
+    const dir: Direction = this.level !== null && LEVELS.indexOf(level) < LEVELS.indexOf(this.level) ? "back" : "deeper";
+    this.level = level;
+    this.root.dataset.level = level;
+    swapPanels(Object.values(this.panels), from, this.panels[level], dir, this.root.classList.contains("is-still") ? true : undefined);
+    const s = sectionOf(state, this.data);
+    this.writer.text(this.mark, `§ ${s.mark}`);
+    this.writer.text(this.title, s.title);
+    const behind = s.trail.at(-1);
+    this.back.hidden = behind === undefined;
+    if (behind !== undefined) this.back.textContent = behind;
+  }
+
+  private printSetup(state: ShellState, stepped: 1 | -1 | 0, grab: boolean): void {
+    const rows = rowsOf(state, this.data);
+    const fields = rows.map((r) => r.field).join(",");
+    if (fields !== this.optionFields) {
+      // Another game's rows (their number goes with its teams).
+      this.optionFields = fields;
+      this.options = rows.map((_, i) => new KitOption({ point: () => this.handlers.act({ type: "point", row: i }), step: (dir) => this.handlers.act({ type: "step", row: i, dir }) }));
+      this.rows.replaceChildren(...this.options.map((o) => o.root));
+    }
+    const row = focusOf(state);
+    rows.forEach((r, i) => {
+      this.options[i]!.render(r, i === row ? stepped : 0);
+      this.options[i]!.setFocus(i === row);
+    });
+    setFocusMark(this.start, row === rows.length);
+    if (grab) focusQuietly(row === rows.length ? this.start : this.options[row]?.root);
+    this.printFacts(this.facts.setup, gameOf(state, this.data));
+  }
+
+  private printFacts(node: HTMLElement, game: GameEntry | undefined): void {
+    const text = game ? game.facts.join("|") : "";
+    if (node.dataset.facts === text) return;
+    node.dataset.facts = text;
+    node.replaceChildren(...(game?.facts ?? []).map((f) => el("span", "k-label", f)));
+  }
+
+  /** The keys of the device in hand, for the level shown. */
+  private printHints(): void {
+    const setup = this.level === "setup";
+    const key = `${this.device}:${this.level}`;
+    if (key === this.hinted) return;
+    this.hinted = key;
+    const pad = this.device === "pad";
+    const hints = [keyHint(pad ? ["D-pad"] : ["up", "down"], "Select")];
+    if (setup) hints.push(keyHint(["left", "right"], "Change"));
+    hints.push(keyHint([pad ? "A" : "Enter"], "Confirm"));
+    if (this.level !== "main") hints.push(keyHint([pad ? "B" : "Esc"], "Back"));
+    this.hints.replaceChildren(...hints);
+  }
+}

@@ -67,6 +67,7 @@ import { held, heldDef, wielded, wieldedDef, type ItemInstance } from "./items/i
 import { fireOf } from "./items/modes";
 import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";
+import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
 import { nextRandom, randomRange } from "./random";
@@ -143,10 +144,17 @@ const ZERO: Vec2 = { x: 0, y: 0 };
 export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>): Map<number, Command> {
   const out = new Map<number, Command>();
   const rules = ctx.state.rules;
-  for (const s of ctx.state.soldiers) {
-    if (!s.bot || !s.alive || given.has(s.id)) continue;
-    if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, think(ctx, s, s.bot));
-    else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
+  // One look for all of them (sim/perception/look.ts): nobody moves while the bots think, so each one's eyes are made
+  // once and the line between two of them is traced once, whichever asks.
+  openLook(ctx);
+  try {
+    for (const s of ctx.state.soldiers) {
+      if (!s.bot || !s.alive || given.has(s.id)) continue;
+      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, think(ctx, s, s.bot));
+      else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
+    }
+  } finally {
+    closeLook(ctx);
   }
   return out;
 }
