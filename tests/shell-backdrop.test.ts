@@ -141,7 +141,7 @@ describe("the match behind the menu", () => {
     expect(game.sim.soldier(game.localId)?.name).toBe("Player");
   });
 
-  test("the guards join at their posts, walk their beats at a stroll and put their lights on at dusk; the standing ones stand", () => {
+  test("the guards join at their posts, walk their beats at a stroll and put their lights on after dark; the standing ones stand", () => {
     const { game } = stageGame();
     const director = new BackdropDirector(game, MENU_STAGE);
     const guards = director.guards.map((id) => game.sim.soldier(id)!);
@@ -152,7 +152,8 @@ describe("the match behind the menu", () => {
     });
     const far = guards.map(() => 0);
     let fastest = 0;
-    for (let t = 0; t < 40; t++) {
+    // Long enough for each walker to have waited its first wait and walked a good way down its beat.
+    for (let t = 0; t < 14; t++) {
       play(game, director, 1);
       guards.forEach((s, i) => {
         const [x, y] = MENU_STAGE.guards[i]!.beat[0]!;

@@ -112,9 +112,10 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 2. **The merge gate lands your work.** A loop merges every `track/*` branch into `main` when the merge is clean and the
    type check and the full suite pass. Commit in small green steps; before you finish, merge `main` into your branch and
    re-run your tests. Branches with another prefix (`spike/`, `review/`, `codex/`) are never merged automatically.
-3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. At most 2–3
-   screenshots, each looked at once. No performance measurements, sound renders or before/after series unless that is
-   the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
+3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. Screenshots:
+   for work that is seen (looks, UI, effects) up to 5–6, each looked at once and judged honestly against the look the
+   game already has, because good visuals need the iteration (*owner, 2026-10-01; it was 2–3*); for work that is not
+   seen, none. No performance measurements, sound renders or before/after series unless that is the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
    modes are registered through the helpers in `tests/test-defs.ts` and `tests/test-kinds.ts`, never added to a
    registry directly (a lint test enforces it), and stubbed browser globals are put back exactly.
 4. **Golden master** (`tests/golden/`): never re-record inside a feature commit. If behaviour changed on purpose,

@@ -73,6 +73,8 @@ export class Shell implements ClientSystem {
   private entered = false;
   private leaving = false;
   private disposed = false;
+  /** What the feed last printed, in short. */
+  private fed = "";
 
   constructor(
     private readonly game: Game,
@@ -89,6 +91,8 @@ export class Shell implements ClientSystem {
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     this.settings = new SettingsPage(this.view.legacy, opts.user, opts.store, { changed: () => this.userChanged(), close: () => this.closeSettings() });
     document.body.classList.add("shell-on");
+    // Nobody plays the match behind: its controls stay off (no ping wheel under a held key).
+    game.setControlsEnabled(false);
     this.view.render(this.state);
     this.printFeed();
     window.addEventListener("keydown", this.onKey);
@@ -251,8 +255,13 @@ export class Shell implements ClientSystem {
     this.game.applySettings();
   }
 
+  /** The feed's print, when what it says has changed: the camera, its spot to a decimetre, the hour to five minutes, the sky. */
   private printFeed(): void {
     const id = this.director.shown;
-    this.view.printFeed({ number: this.cameras.indexOf(id) + 1, name: BACKDROPS[id]?.name ?? id }, this.director.readout());
+    const r = this.director.readout();
+    const key = `${id}|${Math.round(r.x * 10)}|${Math.round(r.y * 10)}|${Math.round(r.hour * 12)}|${r.weather}|${Math.round(r.weatherIntensity * 20)}`;
+    if (key === this.fed) return;
+    this.fed = key;
+    this.view.printFeed({ number: this.cameras.indexOf(id) + 1, name: BACKDROPS[id]?.name ?? id }, r);
   }
 }
