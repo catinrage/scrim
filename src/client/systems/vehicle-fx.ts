@@ -26,7 +26,7 @@ import { VEHICLE_STATE, type VehicleEntity, type WreckEntity } from "../../sim/v
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { WRECK } from "../../sim/vehicles/wreck";
 import { DECAL_KIND } from "../../render/decal-layout";
-import type { CameraView, DecalStamp } from "../../render/frame";
+import type { CameraView, DecalStamp, ShockView } from "../../render/frame";
 import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
 import type { DrawLists, LightInput } from "../frame-builder";
 import { VEHICLE_LOOKS, type VehicleLook } from "../looks/vehicle-looks";
@@ -274,6 +274,7 @@ export function vehicleFxSystem(): ClientSystem {
     const wind = lean(ctx);
     const fire = Math.max(0, 1 - w.age / def.wreck.burn);
     const smoulder = fire <= 0 ? Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder) : 0;
+    const dark = darkness(ctx.settings.timeOfDay);
     const t = tracks.get(w.id) ?? { last: [], run: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
     tracks.set(w.id, t);
     const rate = fire > 0 ? 6 + 10 * fire : smoulder * 3;
@@ -293,7 +294,18 @@ export function vehicleFxSystem(): ClientSystem {
       const off = fire > 0 ? reach * 0.6 + range(0.3, 1.1) : 0;
       // Thick and black while it burns, climbing off the flames' crown and leaning away on the wind, billowing as it
       // goes (it thickens as it leaves them); a thin grey once it only smoulders.
-      lit.spawn({ x: pt.x + (wind.x / ws) * off, y: pt.y + (wind.y / ws) * off, z: def.hull.height * (fire > 0 ? 0.9 + 1.2 * fire : 0.7), vx: wind.x * range(0.85, 1.25) + range(-0.2, 0.2), vy: wind.y * range(0.85, 1.25) + range(-0.2, 0.2), vz: range(1.1, 2.2) * (fire > 0 ? 1 : 0.5), life: range(4.5, 7.5) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.6 : 0.3, sizeEnd: fire > 0 ? range(3, 4.8) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.75, 1.35)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.62 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: fire > 0 ? 1.1 : 0.6 });
+      const sx = pt.x + (wind.x / ws) * off;
+      const sy = pt.y + (wind.y / ws) * off;
+      const sz = def.hull.height * (fire > 0 ? 0.9 + 1.2 * fire : 0.7);
+      const vx = wind.x * range(0.85, 1.25) + range(-0.2, 0.2);
+      const vy = wind.y * range(0.85, 1.25) + range(-0.2, 0.2);
+      const vz = range(1.1, 2.2) * (fire > 0 ? 1 : 0.5);
+      lit.spawn({ x: sx, y: sy, z: sz, vx, vy, vz, life: range(4.5, 7.5) * (fire > 0 ? 1 : 0.7), size: fire > 0 ? 0.6 : 0.3, sizeEnd: fire > 0 ? range(3, 4.8) : range(1.6, 2.6), color: fire > 0 ? scale(SOOT, range(0.75, 1.35)) : scale(ENGINE_SMOKE, range(0.8, 1.05)), alpha: fire > 0 ? 0.62 : 0.22 * smoulder + 0.05, drag: 0.3, kind: LIT_KIND.Smoke, fadeIn: fire > 0 ? 1.1 : 0.6 });
+      // At night the column's root glows with the flames under it (smoke lit from below), dimming as it climbs away.
+      const g = fire * dark * 0.5;
+      if (g > 0.05 && budgeted(ctx.glow, 1, TIER.Cosmetic) > 0) {
+        ctx.glow.spawn({ x: sx, y: sy, z: sz - 0.3, vx, vy, vz, life: 1.6, size: 0.7, sizeEnd: 2.2, color: [0.55 * g, 0.2 * g, 0.05 * g], drag: 0.3, kind: GLOW_KIND.Glow, fadeIn: 0.5, fadeOut: 1 });
+      }
     }
     // Its fire: rolling flames over the hull (a volume, drawn each frame: `hullFires`), embers, a light flickering with them.
     if (fire > 0) {
@@ -313,6 +325,9 @@ export function vehicleFxSystem(): ClientSystem {
       l.color = [2.6 * k, 0.95 * k, 0.24 * k];
     } else burning.delete(w.id);
   }
+
+  /** Heat haze over each burning hull (by id), reused frame after frame. */
+  const hazes = new Map<number, ShockView>();
 
   /** The flames of hull `e` (a burning vehicle's engine, or a wreck: `wreck` 0..1 how fully it burns) this frame. */
   function hullFire(ctx: ClientContext, out: DrawLists, cam: CameraView, e: { id: number; x: number; y: number; angle: number; def: string }, wreckFire: number): void {
@@ -360,6 +375,14 @@ export function vehicleFxSystem(): ClientSystem {
     vol.bottom = Math.max(0, vol.m1 - 0.3);
     vol.reach = Math.hypot(vol.a, vol.b) + 0.5;
     vol.steps = wreckFire > 0 ? 18 : 12;
+    // Heat haze shimmering over it.
+    let haze = hazes.get(e.id);
+    if (!haze) hazes.set(e.id, (haze = { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 }));
+    haze.x = vol.x + vol.leanX * H;
+    haze.y = vol.y + vol.leanY * H;
+    haze.radius = Math.hypot(vol.a, vol.b) + 0.6;
+    haze.strength = wreckFire > 0 ? 0.55 + 0.45 * wreckFire : 0.45;
+    out.shocks.push(haze);
     vol.walls = solidsNear(ctx.sim.map, vol.x, vol.y, vol.reach + Math.hypot(vol.leanX, vol.leanY) * vol.top, vol.ground);
     fires.draw(out.entities, cam, vol);
   }
@@ -439,12 +462,14 @@ export function vehicleFxSystem(): ClientSystem {
         ev.on("entityEnd", (e) => {
           tracks.delete(e.entityId);
           burning.delete(e.entityId);
+          hazes.delete(e.entityId);
         }),
         ev.on("reset", () => {
           tracks.clear();
           burning.clear();
           lights.length = 0;
           fireballs.clear();
+          hazes.clear();
         }),
       );
     },

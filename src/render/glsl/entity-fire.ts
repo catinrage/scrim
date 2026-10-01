@@ -103,6 +103,8 @@ vec2 fireTurn(vec2 p, float rot) {
 vec2 gWarp = vec2(0.0);
 float gRim = 0.5;
 float gTall = 0.5;
+/** A pool's flames by a wall lean in to it as they climb (they cling to its face): m per m of height, toward it. */
+vec2 gToWall = vec2(0.0);
 
 /**
  * The fire at p (x, y in the world; z over its ground): its flames' density (returned), their temperature T, the
@@ -186,7 +188,7 @@ float fireAt(vec3 p, int mode, float t, out float T, out float soot, out float w
   } else {
     // A pool: its fuel's footprint (its flood: never past a wall), ragged at its rim; patches of taller flame
     // wandering over it, taller still where it licks up a wall.
-    b = p.xy - lean * p.z;
+    b = p.xy - (lean + gToWall) * p.z;
     float rim = length(b - c) / uP[1].z + (gRim - 0.5) * 0.45;
     if (rim > 1.0) return 0.0;
     foot = (1.0 - smoothstep(0.7, 1.0, rim)) * fireFlood(b);
@@ -223,6 +225,16 @@ void main() {
   vec2 rel = (vWorld - uCam.xy) / (CAM_H - uEnt.z);
   // A ball by a wall: not past the wall's line, at any height (judged where the ray passes its heart's height).
   if (mode == F_BALL && uExtra[5].z > 0.5 && wallBetween(uP[0].xy, uCam.xy + rel * (CAM_H - ground - uExtra[5].x))) discard;
+  // A ray that passes wide of the footprint (as its flames lean: with the wind, and a pool's in to a wall) draws
+  // nothing: skip it before any noise or step.
+  vec2 lean = uP[3].xy;
+  bool walls = uExtra[7].y > 0.5;
+  vec2 b0 = uCam.xy + rel * (CAM_H - zTop) - lean * (zTop - ground);
+  vec2 b1 = uCam.xy + rel * (CAM_H - zBot) - lean * (zBot - ground);
+  vec2 seg = b1 - b0;
+  float along = clamp(dot(uP[0].xy - b0, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
+  float clings = mode == 0 && walls ? 0.4 * (zTop - ground) : 0.0;
+  if (length(b0 + seg * along - uP[0].xy) > uExtra[7].x + clings) discard;
   // Once a pixel: the turbulence's warp, a footprint's ragged rim and its taller patches, where the ray is midway.
   vec2 mid = uCam.xy + rel * (CAM_H - 0.5 * (zTop + zBot)) - uP[3].xy * (0.5 * (zTop + zBot) - ground);
   vec2 wq = mid * uP[3].w * 0.43;
@@ -232,14 +244,13 @@ void main() {
     gRim = vnoise(mid * k + uP[0].w * 23.0);
     gTall = vnoise(mid * k * 0.47 + vec2(t * 0.25, -t * 0.2));
   }
-  // A ray that passes wide of the footprint (as its flames lean) draws nothing: skip it before any step.
-  vec2 lean = uP[3].xy;
-  vec2 b0 = uCam.xy + rel * (CAM_H - zTop) - lean * (zTop - ground);
-  vec2 b1 = uCam.xy + rel * (CAM_H - zBot) - lean * (zBot - ground);
-  vec2 seg = b1 - b0;
-  float along = clamp(dot(uP[0].xy - b0, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
-  if (length(b0 + seg * along - uP[0].xy) > uExtra[7].x) discard;
-  bool walls = uExtra[7].y > 0.5;
+  if (mode == 0 && walls) {
+    // Where the wall is (down the wall distance's slope) and how near: its flames lean in to it.
+    float w0 = wallDistAt(mid).g;
+    vec2 slope = vec2(wallDistAt(mid + vec2(0.2, 0.0)).g - w0, wallDistAt(mid + vec2(0.0, 0.2)).g - w0);
+    float near = 1.0 - smoothstep(0.1, 0.9, w0 * F_WALLDIST);
+    if (dot(slope, slope) > 1e-8) gToWall = -normalize(slope) * near * 0.4;
+  }
   int steps = int(uExtra[7].z + 0.5);
   float dz = (zTop - zBot) / float(steps);
   // Where each pixel starts its steps: interleaved gradient noise (a fine, even dither, not a grain).
