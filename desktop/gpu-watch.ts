@@ -1,8 +1,8 @@
 /**
  * Watch how Chromium uses the GPU once the app runs (desktop/main.ts), and act on trouble (desktop/gpu-config.ts has
  * the decisions): Chromium falls back to compositing in software without a word — the game then shows a fraction of
- * its frames, the GPU idle. The trouble is logged; on the backend the app chose by itself (Vulkan) it is also written
- * to the profile, and the app starts again on Chromium's own backend while it is still loading.
+ * its frames, the GPU idle. The trouble is logged; seen as the app starts on the backend it chose by itself (Vulkan),
+ * it is also written to the profile, and the app starts again on Chromium's own backend.
  */
 import { app } from "electron";
 import { writeFileSync } from "node:fs";
@@ -41,10 +41,6 @@ export function watchGpu(o: GpuWatchOptions): void {
     } catch (err) {
       // Not written: the next start would choose Vulkan again, so there is no starting again either.
       o.log(`${o.fallbackFile} not written: ${err instanceof Error ? err.message : String(err)}`);
-      return;
-    }
-    if (act === "remember") {
-      o.log("the next start uses Chromium's own backend");
       return;
     }
     o.log("starting again on Chromium's own backend");

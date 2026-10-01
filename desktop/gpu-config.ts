@@ -137,18 +137,22 @@ export function parseFallback(text: string | null): GpuFallback | null {
   return typeof r.build === "string" && typeof r.trouble === "string" ? { build: r.build, trouble: r.trouble } : null;
 }
 
-/** How long after its start the app may start again by itself on the other backend (ms): while it is still loading. */
+/**
+ * How long after its start the app acts on trouble (ms): while it is still loading. Vulkan that cannot composite on a
+ * machine shows at once (1.6 s after the start on the owner's laptop, with the sandbox left on); trouble that comes
+ * later is something else — a driver reset, the GPU process going as the app quits — and is only logged: a game is
+ * not restarted under its player, and one bad moment must not cost a machine its fast backend.
+ */
 export const FALL_BACK_WITHIN_MS = 20_000;
 
 /**
  * What to do about trouble seen `sinceStartMs` after the app started on `plan`: "fall-back" — remember it and start
- * again, on Chromium's own backend (at the start only: a game is not restarted under its player) —, "remember" (the
- * next start falls back), or "nothing": no trouble, a backend somebody asked for, a backend there is no falling back
- * from, or a test run (it reports what it sees).
+ * again, on Chromium's own backend —, or "nothing": no trouble, trouble that came late, a backend somebody asked for,
+ * a backend there is no falling back from, or a test run (it reports what it sees).
  */
-export function onTrouble(plan: Pick<GpuPlan, "backend" | "own">, trouble: string | null, sinceStartMs: number, testRun: boolean): "fall-back" | "remember" | "nothing" {
+export function onTrouble(plan: Pick<GpuPlan, "backend" | "own">, trouble: string | null, sinceStartMs: number, testRun: boolean): "fall-back" | "nothing" {
   if (trouble === null || !plan.own || plan.backend !== "vulkan" || testRun) return "nothing";
-  return sinceStartMs <= FALL_BACK_WITHIN_MS ? "fall-back" : "remember";
+  return sinceStartMs <= FALL_BACK_WITHIN_MS ? "fall-back" : "nothing";
 }
 
 /** A plan's switches as they would be typed (for the log and the boot report). */

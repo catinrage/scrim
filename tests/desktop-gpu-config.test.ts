@@ -66,11 +66,12 @@ describe("the desktop app's GPU backend (desktop/gpu-config.ts)", () => {
     for (const bad of [null, "", "{", "[]", "null", '"vulkan"', '{"build":1,"trouble":"x"}', '{"build":"x"}']) expect(parseFallback(bad)).toBeNull();
   });
 
-  test("the app leaves Vulkan by itself only when it chose it, and starts again only while it is still loading", () => {
+  test("the app leaves Vulkan by itself only when it chose it, and only for trouble seen while it is still loading", () => {
     const own = gpuPlan(input());
     const trouble = "the window is composited in software (gpu_compositing: disabled_software)";
     expect(onTrouble(own, trouble, 1500, false)).toBe("fall-back");
-    expect(onTrouble(own, trouble, FALL_BACK_WITHIN_MS + 1, false)).toBe("remember");
+    // Later trouble (a driver reset in the middle of a game, the GPU process going as the app quits) costs nothing.
+    expect(onTrouble(own, trouble, FALL_BACK_WITHIN_MS + 1, false)).toBe("nothing");
     expect(onTrouble(own, null, 1500, false)).toBe("nothing");
     // A test run reports what it sees.
     expect(onTrouble(own, trouble, 1500, true)).toBe("nothing");

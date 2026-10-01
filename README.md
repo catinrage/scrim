@@ -26,9 +26,10 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 ## Desktop app (Windows)
 
 In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: the first load
-takes about a minute. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan backend, on the
+takes a minute or two. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan backend, on the
 discrete GPU: the first frame in 2–3 s, every shader built by about 4 s (only the app's very first launch took 18 s,
-while Windows and the driver met a new exe; reinstalling did not bring that back). Build and install it from WSL:
+while Windows and the driver met a new exe; reinstalling did not bring that back), presented at the display's
+refresh rate (165 fps on the owner's 165 Hz laptop, the menus over the game too). Build and install it from WSL:
 
 ```bash
 bun run desktop:build     # bundles the game and packages release/Scrim-win32-x64/ (Electron for Windows x64)
@@ -41,15 +42,33 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   another server), so the latest code runs on Vulkan too; until the server answers, the window waits for it.
 - Keys: F11 fullscreen, F5 reload (in the dev build: the latest code), F12 DevTools. `--query=map=dust-yard&bots=2v3`
   adds URL options; `--use-angle=d3d11` compares with Chrome's backend.
+- The GPU backend (`desktop/gpu-config.ts`, with the measurements): Vulkan, with its GPU process outside Chromium's
+  sandbox (`disable-gpu-sandbox`). Inside the sandbox the Vulkan driver cannot attach a swapchain to the app's window,
+  and Chromium then composites the page in software without saying so: every WebGL frame is read back from the GPU,
+  the game shows 24–37 fps with the GPU idle and the menus a handful. The app loads only its own bundle (or the dev
+  server), so the sandbox it gives up guards code that is ours. Where Vulkan still does not composite on the GPU, the
+  app sees it as it starts (`desktop/gpu-watch.ts`), writes `gpu-fallback.json` in its profile and starts again on
+  Chromium's own backend (D3D11: the slow first load, then cached); the next build of the app tries Vulkan again.
+  `--gpu=vulkan` or `--gpu=default` insists on one.
 - Files: the app lives in `%USERPROFILE%\Scrim\`; its data in `%APPDATA%\Scrim\` (the dev build's in
   `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and fullscreen state
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
-- `bun run desktop:check [--cold] [--dev]` times the installed app's boot in a throwaway profile (`--cold` empties it
-  first) and prints the renderer string, the time to the first frame, every program built and the app's log; its
-  screenshot goes to `out/desktop/`. It fails unless there was a first frame and every program was built.
+- `bun run desktop:check [--cold] [--dev] [--window=maximized|fullscreen|WxH]` runs the installed app in a throwaway
+  profile (`--cold` empties it first) and prints the renderer string, the time to the first frame, every program
+  built, the frame rate in the match, with the sandbox panel open and under the pause menu beside the display's
+  refresh rate, the GPU's time per frame, how Chromium composites the window, and the app's log; its screenshot and
+  the whole report (chrome://gpu's text in it) go to `out/desktop/`. It fails unless there was a first frame, every
+  program was built, the window is composited on the GPU, and it is presented at 60 % of the display's refresh rate
+  or more whenever the GPU is idle for most of each frame. The run takes about 15 s; its window stays above the
+  others and never takes the keyboard. Any other option goes to the app (`--use-angle=d3d11`, `--gpu=default`,
+  `--boot-trace` for a Chromium trace of the frames counted).
   `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check` checks the packaged app without installing it
-  (any folder, as Windows or WSL names it); `SCRIM_BOOT_PORT` and `SCRIM_BOOT_TIMEOUT` change the report's port
-  (4466) and how long it waits (360 s).
+  (any folder, as Windows or WSL names it); `SCRIM_BOOT_PORT`, `SCRIM_BOOT_TIMEOUT` and `SCRIM_BOOT_SCRATCH` change
+  the report's port (4466), how long it waits (360 s) and the folder under `C:\Temp` it works in.
+- `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun desktop/gpu-matrix.ts [--only=NAME,…]` runs the app under each
+  GPU configuration (`--list` names them: Vulkan in and out of the sandbox, OpenGL, D3D11, …), cold in a window off
+  the screen and warm in one shown for the seconds its frames are counted, and writes the table to
+  `out/desktop/gpu-matrix.md`: what to run first on a machine where the app is slow.
 - The app was called Echo Strike until the project was renamed, and what was kept under that name comes along.
   `desktop:install` removes `%USERPROFILE%\EchoStrike\` (only if `EchoStrike.exe` is in it) and the shortcuts
   "Echo Strike" and "Echo Strike (dev)", refuses to install while the app runs under either name, and prints what
