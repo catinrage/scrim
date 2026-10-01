@@ -23,6 +23,7 @@
  * - each tick: `frozen` before the soldiers act (nobody moves, fires or
  *   comes back while it holds: a match's end), `thinks` for each bot (a
  *   side a mode leaves without its AI: the heist's guards at their posts),
+ *   `brain` for the mind it thinks with (a heist's guards: sim/brains.ts),
  *   and `tick` in the mode's phase (PHASE.Mode, after the world's; its
  *   clocks and win checks, which emit `mode` events).
  *
@@ -114,6 +115,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * side standing where it was put — its flashlights still follow the rules.
    */
   thinks?(ctx: SimContext, s: Soldier, st: S): boolean;
+  // appended (Heist: the guards' brain, sim/brains.ts)
+  /**
+   * The brain bot `s` thinks with (BRAINS: "soldier", "guard"), when the mode gives a side a mind of its own — a
+   * heist's guards. Absent, or nothing for this bot: its actor's (`ActorDef.brain`).
+   */
+  brain?(ctx: SimContext, s: Soldier, st: S): string | undefined;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
@@ -172,6 +179,9 @@ export const isFrozen = (ctx: SimContext): boolean => modeOf(ctx).frozen?.(ctx, 
 
 /** Does bot `s` think under the mode in play (sim/bots.ts: a mode may leave a side without its AI)? */
 export const botThinks = (ctx: SimContext, s: Soldier): boolean => modeOf(ctx).thinks?.(ctx, s, ctx.state.mode.state) ?? true;
+
+/** The brain the mode in play names for bot `s` (sim/brains.ts), or undefined: its actor's. */
+export const brainFor = (ctx: SimContext, s: Soldier): string | undefined => modeOf(ctx).brain?.(ctx, s, ctx.state.mode.state);
 
 /** The mode's phase of the tick (PHASE.Mode). */
 export function stepMode(ctx: SimContext): void {

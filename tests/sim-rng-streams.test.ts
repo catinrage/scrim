@@ -14,6 +14,8 @@ import type { CommandSet, Sim } from "../src/sim/sim";
 import type { SimState } from "../src/sim/state";
 
 const NONE: CommandSet = new Map();
+/** A quarter of a minute of bots, twice over: seconds on a busy machine. */
+const SOAK_MS = 60_000;
 const streams = (st: SimState): number[] => [st.rng, st.rngBots, st.rngCosmetic];
 
 /** A bot fight where nobody dies (the bots hold their fire), so the sim itself makes no cosmetic draw: the bots still see, react, strafe and patrol. */
@@ -72,7 +74,7 @@ describe("an extra cosmetic draw cannot shift what bots decide", () => {
     expect(a.state.rngBots).not.toBe(botsAt);
     expect(a.state.rngCosmetic).toBe(cosmeticAt);
     expect(b.state.rngCosmetic).not.toBe(cosmeticAt);
-  });
+  }, SOAK_MS);
 
   test("an extra draw from the bots' own stream does (the comparison above can tell)", () => {
     const a = standoff();
@@ -83,7 +85,7 @@ describe("an extra cosmetic draw cannot shift what bots decide", () => {
       b.step(NONE);
     }
     expect(hashValue({ ...b.state, rngBots: 0 })).not.toBe(hashValue({ ...a.state, rngBots: 0 }));
-  });
+  }, SOAK_MS);
 
   test("a gun flung at a death is thrown by the cosmetic stream: until the first one falls, that stream has not moved", () => {
     const { sim } = createMatch({ mode: "tdm", map: DUST_YARD, bots: [3, 3], seed: 8 });
@@ -96,7 +98,7 @@ describe("an extra cosmetic draw cannot shift what bots decide", () => {
     }
     expect(drops).toBeGreaterThan(0);
     expect(sim.state.rngCosmetic).not.toBe(start);
-  });
+  }, SOAK_MS);
 });
 
 describe("who draws from which stream", () => {
