@@ -132,7 +132,8 @@ export const DEPOT_SPOTS = {
   gatePost: { x: 35.5, y: 37.5 },
   yardPost: { x: 33.5, y: 21.5 },
   dockPost: { x: 17.5, y: 27.5 },
-  lobbyPost: { x: 37.5, y: 15.5 },
+  /** (In the lobby: more than a latch's five metres from the west door and from the corridor's: they open and shut behind his back unheard.) */
+  lobbyPost: { x: 37, y: 16.3 },
   backPost: { x: 22.5, y: 6.5 },
   /** The middle of the yard's dark lane, of the forecourt's pool (the parking bays), of the apron's, of the corridor and of the safe room. */
   lane: { x: 31.5, y: 27.5 },
