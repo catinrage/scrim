@@ -1,7 +1,7 @@
 /**
  * Parts of the state's shape that stand on their own: the last blow a body
  * took, a smoke cloud and the holes carved through it, a team's sighting of
- * an enemy. They are part of sim/state.ts (which passes them on under their
+ * an enemy, a team in play. They are part of sim/state.ts (which passes them on under their
  * names) and live here only to keep that file a readable size. PLAIN DATA
  * ONLY, as the rest of the state; APPEND-ONLY fields.
  */
@@ -81,4 +81,20 @@ export interface Sighting {
   by: number;
   /** The enemy's `deaths` then: a respawn is a new body the team has not seen (the record is dropped). */
   life: number;
+}
+
+/** A team in play (sim/teams/teams.ts). Every field is always present. */
+export interface TeamState {
+  /** Its definition's id (TEAMS, content/teams.ts). */
+  def: string;
+  /** The map's spawn group it spawns at: the number its spawn markers (and placements' `params.team`) carry. */
+  spawns: number;
+  /** What it has scored (the sandbox: its members' kills of enemies, those who left included). */
+  score: number;
+}
+
+/** The teams a state starts with, and their relations (sim/teams/teams.ts `versus`, `freeForAll`). */
+export interface TeamSetup {
+  readonly teams: readonly TeamState[];
+  readonly relations: readonly number[];
 }

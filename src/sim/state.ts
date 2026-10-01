@@ -24,10 +24,11 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Sighting } from "./state-parts";
+import type { HitInfo, Sighting, TeamSetup, TeamState } from "./state-parts";
+import { STREAM, streamSeed } from "./random";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Sighting, SmokeCarve, SmokeCloud } from "./state-parts";
+export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, TeamSetup, TeamState } from "./state-parts";
 
 /**
  * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
@@ -639,22 +640,10 @@ export interface SimState {
    * as they were given).
    */
   env: EnvState | null;
-}
-
-/** A team in play (sim/teams/teams.ts). Every field is always present. */
-export interface TeamState {
-  /** Its definition's id (TEAMS, content/teams.ts). */
-  def: string;
-  /** The map's spawn group it spawns at: the number its spawn markers (and placements' `params.team`) carry. */
-  spawns: number;
-  /** What it has scored (the sandbox: its members' kills of enemies, those who left included). */
-  score: number;
-}
-
-/** The teams a state starts with, and their relations (sim/teams/teams.ts `versus`, `freeForAll`). */
-export interface TeamSetup {
-  readonly teams: readonly TeamState[];
-  readonly relations: readonly number[];
+  // appended (the sim's state, M3.8: RNG streams, sim/random.ts)
+  /** The bots' dice, and the cosmetic ones (a dropped gun's spin, the side it is flung to): streams of their own, so a draw of one never moves another's (`rng` is gameplay's). */
+  rngBots: number;
+  rngCosmetic: number;
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
@@ -668,7 +657,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
   return {
     tick: 0,
     time: 0,
-    rng: seed >>> 0,
+    rng: streamSeed(seed, STREAM.Gameplay),
     nextId: 1,
     rules: { ...rules },
     soldiers: [],
@@ -684,6 +673,8 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     nextPingId: 1,
     lamps: [],
     env: null,
+    rngBots: streamSeed(seed, STREAM.Bots),
+    rngCosmetic: streamSeed(seed, STREAM.Cosmetic),
   };
 }
 

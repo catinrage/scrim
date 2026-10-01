@@ -214,8 +214,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   moving `localId`; `homeId` stays the player's own) — are the only writes other tracks may make
   (the ui panel, the Game dressing the player). Their events reach handlers as the action returns; the log drops them
   at the next `step()`.
-- **Determinism:** fixed `TICK_DT = 1/64`; randomness only from `state.rng` (`nextRandom`) or stateless
-  `shotJitter(soldier, shotIndex)`. `stateHash()` hashes the whole state, canonically (`sim/hash.ts`: a value's JSON
+- **Determinism:** fixed `TICK_DT = 1/64`; randomness only from the state's three streams (`sim/random.ts`:
+  gameplay `state.rng` — `nextRandom` —, the bots' `state.rngBots` — `botRandom` —, cosmetic `state.rngCosmetic` —
+  `cosmeticRandom`: a draw of one never moves another) or stateless `shotJitter(soldier, shotIndex)`. `stateHash()` hashes the whole state, canonically (`sim/hash.ts`: a value's JSON
   image — −0 as 0, NaN and ±Infinity as null — so it is the same on both sides of a wire; about a tick's cost at
   5 v 5); `tests/sim.test.ts` guards it (also that
   `reset()` reproduces a fresh sim exactly), `tests/conventions.test.ts` keeps DOM, WebGL, client code, clocks

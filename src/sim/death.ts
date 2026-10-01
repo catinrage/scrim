@@ -18,7 +18,7 @@ import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
 import { held, NO_ITEM, unstow, wieldedDef, type ItemInstance } from "./items/inventory";
 import { setScope } from "./loadout";
-import { nextRandom } from "./random";
+import { cosmeticRandom } from "./random";
 import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
 import { releaseTrigger } from "./items/trigger";
@@ -101,6 +101,6 @@ export function dropOnDeath(ctx: SimContext, s: Soldier, angle: number): void {
   if (s.hand === item.uid) s.hand = NO_ITEM;
   const st = ctx.state;
   const [least, most] = DEATH_FLING.side;
-  const side = (nextRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * nextRandom(st));
+  const side = (cosmeticRandom(st) < 0.5 ? -1 : 1) * (least + (most - least) * cosmeticRandom(st));
   spawnDrop(ctx, s, item, angle + side, DEATH_FLING);
 }
