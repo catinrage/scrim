@@ -574,6 +574,15 @@ export interface SimEventMap {
    * looks' deflect spark): who dealt it, with what, of which damage type, where it struck and the way it travelled.
    */
   deflect: { soldierId: number; attackerId: number; source: string; damageType: string; x: number; y: number; z: number; angle: number };
+  // appended (team pings, sim/pings.ts)
+  /**
+   * Soldier `soldierId` pinged for its side (`team`, its team then: it and its allies see it — sim/pings.ts
+   * `pingSeenBy`): ping `pingId` of kind `kind` (PINGS) at (x, y), riding `target` (an enemy its side sees, a thing E
+   * acts on; -1: the spot on the ground). It is up in `state.pings` until it goes.
+   */
+  ping: { pingId: number; soldierId: number; team: number; kind: string; x: number; y: number; target: number };
+  /** Soldier `soldierId` pinged too often (sim/pings.ts PING: `burst` in `window` s): nothing was placed — the pinger's soft cue. */
+  pingRefused: { soldierId: number; kind: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

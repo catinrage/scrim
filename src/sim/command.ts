@@ -5,7 +5,7 @@
  * IMPULSE_BUTTONS, which the sim obeys whenever they are set. One-shot inputs
  * (wheel, number keys) are latched by the client until a tick consumes them.
  */
-import { CATEGORIES } from "./content";
+import { CATEGORIES, PINGS } from "./content";
 import { WORN_SLOTS } from "./items/types";
 
 /** Button bits. APPEND-ONLY (bits are part of the network format later). */
@@ -84,6 +84,21 @@ export interface Command {
   equip?: number;
   /** Move to this seat of what the soldier rides (phases 7–8; nothing reads it yet). -1 (or absent): none. */
   seat?: number;
+  // appended (team pings, sim/pings.ts)
+  /** A ping for the soldier's side this tick (absent: none). The sim checks it all (sim/pings.ts). */
+  ping?: PingCommand;
+}
+
+/**
+ * A ping asked for (`Command.ping`): its kind (an index into PINGS), the spot (m) and what the pointer was on — an
+ * enemy's id or an entity's (-1: nothing). What it becomes is the sim's: on an enemy its side sees, "Enemy spotted";
+ * on a thing E acts on, "Item here"; anything else, the spot (sim/pings.ts).
+ */
+export interface PingCommand {
+  kind: number;
+  x: number;
+  y: number;
+  target: number;
 }
 
 /** The highest aim point a command may give (m): above any roof and a drone's flight. */
@@ -134,5 +149,13 @@ export function sanitizeCommand(c: Command): Command {
     item: indexIn(c.item, Number.MAX_SAFE_INTEGER),
     equip: indexIn(c.equip, WORN_SLOTS.length),
     seat: indexIn(c.seat, SEAT_MAX),
+    // appended (team pings): only a ping of a known kind at a finite spot
+    ...pingOf(c.ping),
   };
+}
+
+/** A command's ping, checked: a kind PINGS has, a finite spot, a target id or -1 (anything else: no ping). */
+function pingOf(p: PingCommand | undefined): { ping?: PingCommand } {
+  if (!p || indexIn(p.kind, PINGS.size) < 0 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return {};
+  return { ping: { kind: p.kind, x: p.x, y: p.y, target: indexIn(p.target, Number.MAX_SAFE_INTEGER) } };
 }
