@@ -14,7 +14,8 @@
  *    rolling flames over the hull (a fire volume), thick black smoke climbing in a column and drifting on the wind,
  *    embers spiralling up — for its `wreck.burn` s, dying down, then smouldering.
  *
- * An enemy's vehicle the local eye cannot see makes none of it (the fog of war).
+ * An enemy's vehicle the local eye cannot see makes none of it (the fog of war) — its tyre tracks neither: a decal
+ * stays for good.
  */
 import { TAU } from "../../core/math";
 import { VEHICLES } from "../../sim/content";
@@ -163,14 +164,15 @@ export function vehicleFxSystem(): ClientSystem {
       if (moved > 2) continue;
       const surf = map.floorSurface(Math.floor(pt.x), Math.floor(pt.y));
       const onFloor = map.groundAt(pt.x, pt.y) === 0;
-      // Tracks: pressed into soft ground; rubber burnt onto a hard one in a skid.
+      // Tracks: pressed into soft ground; rubber burnt onto a hard one in a skid. A decal is for good: an enemy's
+      // vehicle the local eye cannot see leaves none (its trail behind a wall would tell where it drove).
       t.run[i]! += moved;
       const skid = e.slip > SKID;
       const depth = TRACKS[surf] + (skid ? 0.35 : 0);
-      if (onFloor && t.run[i]! >= MARK_STEP && depth > 0) {
+      if (t.run[i]! >= MARK_STEP) {
         t.run[i] = 0;
-        stamps.push({ x: pt.x, y: pt.y, z: 0, radius: MARK_HALF, rot: Math.atan2(e.vy, e.vx) || e.angle, kind: DECAL_KIND.TyreMark, color: skid && TRACKS[surf] === 0 ? RUBBER_COLOR : TRACK_COLOR, alpha: Math.min(0.75, depth), seed: 0.5 + 0.3 * Math.min(1, look.wheelRadius / 0.46) });
-      } else if (t.run[i]! >= MARK_STEP) t.run[i] = 0;
+        if (t.seen && onFloor && depth > 0) stamps.push({ x: pt.x, y: pt.y, z: 0, radius: MARK_HALF, rot: Math.atan2(e.vy, e.vx) || e.angle, kind: DECAL_KIND.TyreMark, color: skid && TRACKS[surf] === 0 ? RUBBER_COLOR : TRACK_COLOR, alpha: Math.min(0.75, depth), seed: 0.5 + 0.3 * Math.min(1, look.wheelRadius / 0.46) });
+      }
       if (!t.seen || c.x > 0) continue;
       // Dust off the rear wheels (the front ones' is in it), thicker the faster.
       const dusty = DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
