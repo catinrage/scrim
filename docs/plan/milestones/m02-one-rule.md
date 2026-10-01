@@ -9,6 +9,19 @@ with M2.1 (the perception service, which the server's interest management also n
 reduced to the three high-severity leaks (C1–C3, in M1): once the server stops sending what a player can't perceive
 (M7.5), most client-side leak fixes are unnecessary. M2.2 and M2.6–M2.10 when a game or the netcode needs them.
 
+**Status (2026-10-02).**
+- ☑ **M2.5** (one roof query): `roofAt`, `overRoof`, `groundUnder` in `src/sim/roofs.ts`.
+- ☑ **M2.1** (the perception service): `src/sim/perception/` — `canSee(ctx, viewer, target)`,
+  `canSeePoint(ctx, viewer, x, y, z)`, `seenBy(state, team, id)`, `openLook`/`closeLook`; inside a look each soldier's
+  view frame is built once and each pair's line traced once. The golden master was byte-identical across the port.
+  Bot cost, 32 bots on Dust Valley: 0.448 → 0.445 ms a tick, worst 6.35 → 4.84 ms. *Left:* a tick still has two looks
+  (bots before anyone moves, teams after); mine spotting, the drone camera and the client fog are not behind the
+  service; a *player's* view (camera, scope, drone eye, portal windows) is not in it yet, and M7's filter needs that.
+- ☑ **M2.3** (bots: seen against heard): `src/sim/bot-memory.ts`, read through `seenOf`, `lastSeen`, `foeSeen`,
+  `lastHeard`, `ageOf`, `doubtOf`, `leadOf`. A guard brain's reaction to a sound goes in `heardBy` in
+  `src/sim/bot-senses.ts` (a comment marks the seam). Only the `fight` golden script was re-recorded.
+- ☐ **M2.2** (the hearing service: reach cut by walls and closed doors) comes with Heist's guards.
+
 ---
 
 **Goal:** remove the duplicated rules that caused the leaks and inconsistencies.

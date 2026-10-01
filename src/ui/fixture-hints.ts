@@ -8,7 +8,7 @@ import { carried, DOOR, DOOR_TAGS } from "../sim/doors/door";
 import type { DoorEntity } from "../sim/doors/types";
 import { SWITCH, switchOn } from "../sim/lamps/switch";
 import type { SwitchEntity } from "../sim/lamps/types";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
 import type { Entity } from "../sim/world/entity";
 
@@ -22,7 +22,7 @@ function doorHint(s: Readonly<Soldier>, d: Readonly<DoorEntity>): string {
 }
 
 /** What a switch in reach says: lights off or on; a fuse box, the power cut or restored (held, when its definition asks). */
-function switchHint(sim: Sim, e: Readonly<SwitchEntity>): string {
+function switchHint(sim: SimView, e: Readonly<SwitchEntity>): string {
   const def = SWITCHES.get(e.def);
   const on = switchOn(sim, e);
   const held = (on ? def.offTime : def.onTime) > 0 ? "Hold " : "";
@@ -31,7 +31,7 @@ function switchHint(sim: Sim, e: Readonly<SwitchEntity>): string {
 }
 
 /** The hint for `s` by what E would act on (`near`), or "" when that is no fixture — or its hands are busy (the dial says). */
-export function fixtureHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): string {
+export function fixtureHint(sim: SimView, s: Readonly<Soldier>, near: Entity | null): string {
   if (!near || s.busy) return "";
   if (near.kind === DOOR.id) return doorHint(s, near as DoorEntity);
   if (near.kind === SWITCH.id) return switchHint(sim, near as SwitchEntity);

@@ -7,12 +7,12 @@
  * grenades, weapons on the floor), and every crewed entity's mounts (where
  * each points: `mountKey`).
  */
-import type { Emitter } from "../core/events";
 import { angleDiff, lerp } from "../core/math";
 import type { SimEventMap } from "../sim/events";
 import type { SimState } from "../sim/state";
 import { kindOf } from "../sim/world/kinds";
 import type { CrewedEntity } from "../sim/seats/types";
+import type { SimEvents } from "../sim/view";
 
 /** The key a crewed entity's mount `index` is interpolated under (never a soldier's or an entity's id). */
 export const mountKey = (entityId: number, index: number): number => -(entityId * 8 + index + 1);
@@ -73,7 +73,7 @@ export class Interpolator {
    * across the map, not a glide from the corpse (the body, the fog eye and the
    * name tag would sit midway for a frame). Returns the unsubscribe.
    */
-  follow(events: Emitter<SimEventMap>): () => void {
+  follow(events: SimEvents): () => void {
     const offs = [
       events.on("spawn", (e) => this.forget(e.soldierId)),
       events.on("leave", (e) => this.forget(e.soldierId)),

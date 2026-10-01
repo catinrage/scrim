@@ -54,6 +54,23 @@
   rest.
 - [ ] **SH.7 Desktop bridge:** quit, window mode (windowed, borderless, fullscreen), through a minimal preload API.
 
+## Status (2026-10-02)
+
+- **SH.1 (as far as the menu needs) and SH.2 are on `main`, behind `?menu=1`** (desktop app: `--query=menu=1`). The
+  owner saw the stills and called the work promising; the look still needs an explicit yes before it becomes the front
+  door and goes on to the other screens.
+- The face is **Tektur** (SIL OFL, one variable woff2, about 26 KB): straight strokes with 45° cut corners, like the S
+  logo. The gold is `--k-gold: #fcc137`. The kit is `src/ui/kit/` (tokens, button, list, option, nav, sounds,
+  transitions; README beside it); the menu is `src/ui/shell/`.
+- The backdrop is a match with no local player (`GameOptions.backdrop`): a director moves the camera on a looped path,
+  eases the hour and cuts between cameras; each mode names its camera in `ModeHud.menu`; the scene is data
+  (`MENU_STAGE` in `src/client/looks/backdrops.ts`: night, thin mist). The setup's time and weather rows preview live.
+- **Left for the next pieces:** the kit parts the menu did not need (card, tabs, slider, toggle, modal, toast,
+  tooltip) and moving the old form controls onto it; Start still reloads the page (SH.3) and Settings is the old page
+  (SH.4); the hour easing dispatches an action per frame (one eased action is better); the version line needs a
+  build-time number; a gamepad was never tried on hardware; the games level, two of the four cameras and the motion
+  were never looked at by eye.
+
 ## Order
 
 1. SH.1 and SH.2 first (`track/shell-menu`): they set the look. The owner reacts to it before the style goes further;

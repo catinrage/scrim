@@ -3,10 +3,11 @@
  * `splash`): what a bot takes a launcher up for, and when it may fire one.
  *
  * - **For its blast** (`splashChoice`): over its other weapons, when at least
- *   `splash.group` enemies stand within `splash.radius` m of the one it fights,
- *   or that one hides behind cover its bullets would only strike (a low wall
- *   between their chests) — within the launcher's fire range, never closer
- *   than its `minRange`.
+ *   `splash.group` enemies it sees stand within `splash.radius` m of the one
+ *   it fights (an enemy it does not see is not counted), or that one hides
+ *   behind cover its bullets would only strike (a low wall between their
+ *   chests) — within the launcher's fire range, never closer than its
+ *   `minRange`.
  * - **Never point-blank**: a launcher is neither chosen (sim/bot-arms.ts
  *   `weaponChoice`) nor fired closer than its `minRange` — its own blast.
  * - **Minding the backblast** (`launchClear`): a tube with a backblast is not
@@ -25,6 +26,7 @@ import type { SimContext } from "./context";
 import { TILES_ONLY, traceLine } from "./hitscan";
 import { coneShare, reflectedShare } from "./items/backblast";
 import type { BotHints, ItemDef } from "./items/types";
+import { canSee } from "./perception/sight";
 import { reaches } from "./shot-line";
 import { chestHeight } from "./stance";
 import type { Soldier } from "./state";
@@ -59,10 +61,17 @@ export function launchClear(ctx: SimContext, s: Soldier, def: ItemDef): LaunchBl
   return "clear";
 }
 
-/** Enemies of `s` standing within `radius` m of `t` (t included). */
+/**
+ * Enemies of `s` it SEES standing within `radius` m of `t`, the one it fights (itself counted: it is in its sight).
+ * One it cannot see — behind a wall, in smoke, off its screen — is no part of the group (B3): the perception
+ * service's rule (sim/perception/sight.ts), each pair judged once a look.
+ */
 function groupAround(ctx: SimContext, s: Soldier, t: Soldier, radius: number): number {
   let n = 0;
-  for (const o of ctx.state.soldiers) if (o.alive && !friendly(ctx.state, s, o) && smath.hypot(o.x - t.x, o.y - t.y) <= radius) n++;
+  for (const o of ctx.state.soldiers) {
+    if (!o.alive || friendly(ctx.state, s, o) || smath.hypot(o.x - t.x, o.y - t.y) > radius) continue;
+    if (o.id === t.id || canSee(ctx, s, o)) n++;
+  }
   return n;
 }
 

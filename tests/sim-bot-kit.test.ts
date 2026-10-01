@@ -10,6 +10,7 @@ import { AREAS } from "../src/sim/content";
 import { SMOKE_AREA } from "../src/sim/content/areas";
 import { applyStatus, statusAmount, statusOf } from "../src/sim/damage/status";
 import { held } from "../src/sim/items/inventory";
+import { isReloading } from "../src/sim/items/reload";
 import { wornIn } from "../src/sim/items/toggle";
 import type { AreaDef } from "../src/sim/areas/types";
 import { spawnArea } from "../src/sim/areas/area";
@@ -113,6 +114,55 @@ describe("bots wear their kit", () => {
     spawnArea(sim, SMOKE_AREA, { x: bot.x, y: bot.y, owner: -1, team: -1, item: "smoke", source: -1 });
     runTicks(sim, ticks(1.5));
     expect(wornIn(bot, 0)!.on).toBe(false);
+  });
+
+  /**
+   * A bot with `kit` fighting a foe 10 m east of it (spared: god mode), its magazine down to two rounds; run until
+   * it is reloading.
+   */
+  function reloadingInAFight(kit: readonly string[]) {
+    const { sim, bot } = botWith(kit, 20.5, { godMode: true });
+    const foe = addAt(sim, 30.5, 4.5, { team: 0, name: "foe", aim: Math.PI });
+    const still = () => new Map([[foe.id, { moveX: 0, moveY: 0, aimAngle: Math.PI, aimDist: 4, buttons: 0, slot: -1 }]]);
+    slotItem(bot, SLOT.primary)!.mag = 2;
+    let waited = 0;
+    while (!isReloading(bot) && waited++ < ticks(4)) runTicks(sim, 1, still);
+    expect(isReloading(bot)).toBe(true);
+    return { sim, bot, foe, still };
+  }
+  /** The reload's events of a log: whether it was broken off, and whether it ended with the magazine in. */
+  const reloadOf = (log: ReturnType<typeof runTicks>, id: number) => of(log, "reload").filter((e) => e.soldierId === id).map((e) => e.stage);
+
+  test("B6: in a fight its goggles wait — smoke about does not break off its reload, nor take its hands while its foe is in sight", () => {
+    const { sim, bot, foe, still } = reloadingInAFight(["thermal"]);
+    // Smoke lands 12 m behind it: thermal goggles are for that, and out of a fight they come down at once.
+    spawnArea(sim, SMOKE_AREA, { x: 8.5, y: 4.5, owner: -1, team: -1, item: "smoke", source: -1 });
+    const log = runTicks(sim, ticks(4), still);
+    expect(of(log, "toggle")).toEqual([]);
+    expect(of(log, "busy")).toEqual([]);
+    expect(reloadOf(log, bot.id)).not.toContain("cancel");
+    expect(slotItem(bot, SLOT.primary)!.mag).toBeGreaterThan(2);
+    expect(of(log, "shot").some((e) => e.soldierId === bot.id)).toBe(true);
+    expect(wornIn(bot, 1)!.on).toBe(false);
+    // The foe gone from its sight (far down the range): now they come down.
+    foe.x = 47.5;
+    runTicks(sim, ticks(2), still);
+    expect(wornIn(bot, 1)!.on).toBe(true);
+  });
+
+  test("B6: gassed in a fight, it finishes its reload, then pulls its mask on (what protects it does not wait for the fight to end)", () => {
+    const { sim, bot, still } = reloadingInAFight(["gas-mask"]);
+    spawnArea(sim, GAS, { x: bot.x, y: bot.y, owner: -1, team: -1, item: "world", source: -1 }, { radius: 40 });
+    applyStatus(sim, bot, "gassed", 1, from);
+    const log = runTicks(sim, ticks(5), still);
+    expect(reloadOf(log, bot.id)).not.toContain("cancel");
+    // Its hands went to the mask only once the magazine was in.
+    const done = of(log, "reload").find((e) => e.soldierId === bot.id && e.stage === "done");
+    const masking = of(log, "busy").find((e) => e.soldierId === bot.id && e.state === "start");
+    expect([done !== undefined, masking !== undefined]).toEqual([true, true]);
+    expect(masking!.at).toBeGreaterThanOrEqual(done!.at);
+    expect(of(log, "toggle").some((e) => e.soldierId === bot.id && e.on)).toBe(true);
+    expect(wornIn(bot, 0)!.on).toBe(true);
   });
 
   test("at night its goggles come down and its flashlight stays off; by day they go up and nothing lights", () => {

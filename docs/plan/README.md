@@ -69,6 +69,7 @@ downloaded to clients.
 | D20 | **Light process:** a local merge gate (type check + the full suite on every merge), cheap checks by agents (§5), a nightly check on GitHub. |
 | D21 | **Servers are self-hosted only, for now:** a dedicated server, or a game hosted from the desktop app; players connect by address. No official servers and no master server list yet. *Owner, 2026-10-01.* |
 | D22 | **Competitive Strike has no sandbox tools;** they exist only in practice mode. *Owner, 2026-10-01.* |
+| D24 | **The desktop app runs Chromium's GPU process without its sandbox on Windows** (`disable-gpu-sandbox`, with `use-angle=vulkan`). Measured 2026-10-02: inside the sandbox ANGLE's Vulkan swapchain cannot attach to the window, Chromium falls back to software compositing in silence, and the app presents at 24–30 fps with laggy DOM overlays and an idle GPU; without it, 165 fps on a 165 Hz panel and a first frame in 2–4 s. The page itself stays sandboxed and isolated. `desktop:check` fails on software compositing or a frame rate far under the refresh. Revisit before clients connect to strangers' servers (track S). *Lead; the owner can veto.* |
 | D23 | **Spectating and replay sharing are in scope for the first servers:** spectators join as viewers, and a server records every match as a small replay file (inputs, seed, content hash) that plays on any machine, which D18 makes possible. *Owner, 2026-10-01.* |
 
 ## 4. Order of work
@@ -79,15 +80,15 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | --- | --- | --- | --- | --- |
 | **Done** | Toolchain pinned, `bun run check`, test isolation, the merge gate in the repo, a nightly check | `track/toolchain` | [M0](milestones/m00-guardrails.md) | ☑ |
 | | The desktop app renamed to Scrim: `Scrim.exe`, `%USERPROFILE%\Scrim\`, the profile and settings carried over, `SCRIM_BOOT_APP_DIR` to boot-check a build that is not installed. The owner installs it. | `track/desktop-scrim` | [M0](milestones/m00-guardrails.md) | ☑ |
-| | **Urgent:** the desktop app presents at 30 fps and its DOM overlays lag, while Chrome runs the game at 165 fps (the owner, 2026-10-01). The GPU is the RTX 3070 at 19 %: the suspect is Chromium's present path with ANGLE on Vulkan on a hybrid laptop | `track/desktop-fps` | [tracks](milestones/tracks.md) | ◐ |
-| | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
-| | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
+| | The desktop app presented at 30 fps with laggy overlays (the owner, 2026-10-01). Cause: software compositing behind the GPU sandbox (D24). Fixed: 165 fps in a match, with the panel open and under the pause menu; `desktop:check` now measures it. The owner rebuilds and installs | `track/desktop-fps` | [tracks](milestones/tracks.md) | ☑ |
+| | Bots act on what they saw, not what they heard (B1–B6); the perception service. Done; fights are as intense as before | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ☑ |
+| | The shell, first step: the UI kit and the main menu over a live backdrop. Done, on `main` behind `?menu=1`; waiting for the owner's yes on the look | `track/shell-menu` | [Shell](milestones/shell.md) | ☑ |
 | | Deterministic sim maths (`smath`): done. Every golden script reproduces byte for byte under V8; the cost in Bun is 0–5 % | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Heist, first piece: doors, switchable lamps and a fuse box, the noise payload and its throwable (`?map=test-annex`) | `track/heist-world` | [M14](milestones/m14-heist.md) | ☑ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | Renderer guard (E1–E3, a context-loss screen): done and probed clean on three backends; a small follow-up (what counts as required; a notice for skipped effects) | `track/render-guard` | [M1](milestones/m01-defects.md) | ☑ |
-| | M3, the boundary: actions, weather and time in the sim, a read-only sim for the client, the match recipe out of the client, a driver seam | `track/sim-boundary` | [M3](milestones/m03-sim-inputs.md) | ◐ |
+| | M3, the boundary: actions, weather and time in the sim, a read-only sim for the client, the match recipe out of the client, a driver seam. Done; the golden master unchanged | `track/sim-boundary` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
 | | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm) | `track/heist-mode` | [M14](milestones/m14-heist.md) | ◐ |
 | **Next** | Heist, the rest: the guards' brain, the level, looks, HUD and sound | | [M14](milestones/m14-heist.md) | ☐ |

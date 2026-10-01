@@ -26,15 +26,27 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
-3. the weather eases toward the panel on game time and pushes the rules it changed into the sim (`followWeather`);
-   `FixedStep.advance(real dt × time scale)` → N ticks; each tick: `Interpolator.capture(state)`, build the local
-   command, `sim.step(commands)` (bots build their own commands inside the step);
+3. what the settings ask of the match is dispatched as actions, once per change (`client/match-settings.ts`); then
+   the driver (`client/driver.ts`: `LocalDriver`, the fixed-step loop) makes the N ticks due; each tick:
+   `Interpolator.capture(state)`, build the local command, `sim.step(commands)` (bots build their own commands
+   inside the step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`);
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
 6. `FrameBuilder.build()` resets the draw lists and transient post layers, calls every system's `draw()`, culls and
    budgets lights, copies the smoke clouds from the sim → `FrameView` → `Renderer.render()`; `ClientContext.stats`
    records what was drawn.
+
+**The sim boundary** (docs/plan M3: the sim's only inputs are tick-stamped, logged inputs). Besides the commands the
+sim takes **actions** (`sim/actions.ts`: `setRules`, `setTimeOfDay`, `setWeatherTarget`, `addSoldier`, `give`, `reset`,
+the debug `teleport` and `debug` operations …): `Sim.dispatch` checks one, logs it with the tick it takes effect on
+(`Sim.actionLog`) and applies it as that tick starts; `Sim.rules` has no setter, and tests change rules with
+`setRules(sim, rules)` (`tests/sim-fixtures.ts`). The hour, the moon and the weather are sim state (`state.env`), and
+the rules that follow from them are the sim's to write. Client systems, the UI and the audio read a `SimView`
+(`sim/view.ts`: frozen state, queries, events to subscribe to) and change the sim only by `ctx.dispatch(action)`; a
+sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
+`createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
+`rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -66,7 +78,8 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/sim/projectiles/bang.ts` | How a bang deafens (the flashbang's, a blast's: each payload's own `BangDef`): `bangAt` (by distance, a share through a wall), `deafen` (one soldier: `deafened`), `deafenAround` (every living soldier in earshot) |
 | `src/sim/teams/` | Teams as data (foundation F6, P6a; [design/foundation.md](design/foundation.md) §3.9, §5.2 P6a): `types.ts` (`TeamDef`, `REL` — Self −1, Ally 0, Enemy 1, Neutral 2 —, `Relation`, `Side`), `teams.ts` (`relation` / `friendly` / `hostile` / `teamRelation` / `sharesSight` over a `TeamsView`: the state's `teams` and `relations`; the setups `versus(n)`, `freeForAll(n)`, `teamStates(defs)`, `checkRelations`; `isTeam`, `teamDef`, `skinsOf`, `spawnGroupOf`, `teamOfGroup`, `score`); P6b: `modes.ts` (`GameModeDef`, `ModeState`, the registry `modes()` = MODES, `modeOf`, `addTestMode`; what the sim asks: `loadoutFor`, `spawnFor`, `respawnDelayOf`, `isFrozen`, `stepMode`), `mode-sandbox.ts` (the Sandbox: today's rules; `scoreEnemyKill`, `rulesDelay`, `flingGun`), `match.ts` (matches to a score or a clock: `MatchState`, `tickMatch`, the end, the freeze, the next match; `matchOf`, `timeLeft`), `mode-tdm.ts` (Team Deathmatch), `mode-dm.ts` (Deathmatch, `spawnAway`), `actors.ts` (`actorOf`, `stanceOf`, `SOLDIER_ACTOR`) |
 | `src/sim/assists.ts` | Assists (the playtest round; CS2's rules, every mode): the damage ledger of a soldier's present life (`Soldier.ledger`: its enemies' hit points, `noteDamage`; their solid assist-earning doses, `noteDose` — `StatusDef.assist`: the flashbang's whiteout at 0.5), emptied at every spawn and death; `assistOf` at a kill (41+ from another enemy, the most; else the flash it died blinded by; never the killer's, none for a teamkill, a suicide or the world); `ASSIST` |
-| `src/sim/team-sight.ts` | Team sight (the radar's spotting): `stepTeamSight` once a tick, after the world's phases — the enemies any living member has on screen (`inView`: `inBotView` shrunk by a whiteout, the weather's visibility), eye to eye (`soldiersSee`, one line per enemy pair), or wearing a `spotted` status a member dosed — into `state.sightings` (seen now; where, when and by whom last seen; for the enemy's present life), each change a `sighting` event; `sightingOf`, `teamSees`, `SPOTTED` |
+| `src/sim/perception/` | The perception service (plan M2.1): the one rule for who sees what. `sight.ts`: `canSee(ctx, viewer, target)` (the screen shrunk by a whiteout, the weather's visibility, the dark and `lit`, the line between their eyes, smoke and its holes, heat, portals), `canSeePoint(ctx, viewer, x, y, z)` (the same to a point at its height; at or over the roofs' height by the sky's rule: roofs, canopies), and the parts callers ask in their own order (`makesOut`: all but the line; `eyeToEye`: the line; `seesDirect`, `seesThrough`, `inView`). `look.ts`: the per-tick cache — between `openLook` and `closeLook` (the bots thinking; the teams' sight) a soldier's eyes are made once (`eyeOf`: its screen's lean, whiteout, eye height, heat) and each pair's line is traced once (`eyeLine`, from the lower id to the higher); outside a look nothing is kept. `view.ts`: the screen (`botView`, `inBotView`, `sightScale`, `VIEW`, `BLIND_LIMIT`). `index.ts`: the API, with `seenBy(state, team, id)` (team sight's records). Not behind it yet: a drone's camera (`drone/spot.ts`), who knows of a mine (`deployables/spotting.ts`), the client's fog (`client/visibility.ts`), hearing |
+| `src/sim/team-sight.ts` | Team sight (the radar's spotting): `stepTeamSight` once a tick, after the world's phases, in one look of the perception service — the enemies any living member sees by eye (`makesOut` then `eyeToEye`: one line per enemy pair; then through portals), or wearing a `spotted` status a member dosed — into `state.sightings` (seen now; where, when and by whom last seen; for the enemy's present life), each change a `sighting` event; `sightingOf`, `teamSees`, `SPOTTED`; `inView` re-exported |
 | `src/sim/world/` | The world (foundation F1, [design/foundation.md](design/foundation.md) §3.3): `entity.ts` (`Entity`, `EntityKindDef`, `InteractDef`, `BodyShape`, `PHASE`, `PHASES`, `LAYER`, `MAP_IDS`), `kinds.ts` (`entityKinds()` = ENTITY_KINDS, `kindOf`, `addTestKind`), `world.ts` (`World`: the store over `state.entities` — `spawn`, `place`, `remove`, `get`, `all`, `runPhase` — and the hash's `near`, `along`, `verify`), `spatial-hash.ts` (`SpatialHash`, `HASH_CELL` 4 m, `HASH_PAD` 1 m), `interact.ts` (E: `interact`, `interactable`), `bodies.ts` (P4: `segmentEnters` — where a 3D segment enters a `BodyShape`, circle or box with its height band —, `bodiesAlong`: the first body along a segment, through the hash) |
 | `src/sim/portals/` | The portal gun ([tracks/portal.md](tracks/portal.md)): `types.ts` (`PortalPayload`, `PortalEntity`), `portal.ts` (the `portal` kind, `spawnPortal`, `closePortal`, `closePortalsOf`; a portal is its gun's, `PortalEntity.gun`: its step closes it, "dropped", once that gun is no longer its owner's), `place.ts` (`placePortal`: the payload — a face with room, the nudge, a fizzle), `transit.ts` (`links`, the mapping, `soldierThrough`, `PortalGate` / `gateFor` for the motions, `over` for predictions), `rounds.ts` (`roundInto`, `roundOnward`: a hitscan round's legs), `sight.ts` (`seenThrough`, `bodyThrough`, `seesWindow`, `apparent`: the one sight rule) |
 | `src/sim/placements.ts` | `SPAWNERS`: a map placement's kind → the entities it makes at populate (`item` → an item spawn; `mg` / `mortar` → an emplacement, `spawnEmplacement`); `spawnPlacements` |
@@ -91,7 +104,8 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/sim/smoke-carve.ts` | CS2-style smoke carving: `carveBullet` / `carveBlast` into `SmokeCloud.carves` (a blast carves only a cloud it went off in or whose heart it reaches: `blastReaches`), `pruneCarves`; queries `carveRadius`, `carveOpenAt`, `smokeDensityAt`, `denseSpans` (outside a cloud's flood left out); `CARVE` |
 | `src/sim/weather.ts` | Weather as the sim sees it (weather round, [tracks/weather.md](tracks/weather.md)): `windAt(rules, time)` (the one wind: the rules' base with deterministic gusts and veer; smoke drifts on it, and every drawing of wind reads the same function), `withinVisibility`, `CLEAR_VISIBILITY`, `DEFAULT_WIND` |
 | `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; `smokes` is `world.sightBlockers()`; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes and what lies outside its flood left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
-| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-traffic.ts`, `bot-blind.ts`, `bot-arms.ts`, `bot-difficulty.ts`, `bot-grenades.ts` | Bots think inside `step()` (patrol / engage / search / blind), see what a player would have on screen (`botView`) by `soldiersSee` (eye to eye, over low solids), hear sim events (less far deafened), A* with shortcuts (`bot-nav.ts`); round the soldiers in the way (`bot-traffic.ts`): steer round them (`avoid`), unstick, give way — the one nearer a passing place backs off to it; how well they do it is their difficulty (`BOT_DIFFICULTIES`, content/difficulties.ts, read by `difficultyOf`: reaction, aim, spray control, awareness, HE grenades — `bot-grenades.ts` — strafing, crouching; Normal the bots from before); flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`); what they fight with (`bot-arms.ts`, P3c: the items' hints `ItemDef.bot` — `hintsOf` —, and `weaponChoice` over everything carried, raised by `Command.item`) |
+| `src/sim/bot-memory.ts` | A bot's memory (plan M2.3), `BotBrain.memory`: what it SAW (`SeenFact` `{ id, x, y, at }`: the newest four enemies, the latest first) and the last thing it HEARD (`HeardFact` `{ x, y, at, kind, r }`: a place, off by up to `r` m, never who; `kind`: shot, step, blast, melee, beam, noise, drone, bang, or `hit` — a blow felt). The senses write (`see`, `hear`; `blurOf(d)`: 12 % of the distance); brains read: `seenOf(m, id)`, `lastSeen`, `foeSeen(brain)` (the soldier brain's target), `lastHeard`, `ageOf(fact, now)`, `doubtOf(fact, now)` (m it may be off by now), `leadOf(m)` (where to go and look: a sound leads only if it came after the last sight) and `isSight`. A bot fires only at what it saw |
+| `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-traffic.ts`, `bot-blind.ts`, `bot-arms.ts`, `bot-difficulty.ts`, `bot-grenades.ts` | Bots think inside `step()` (patrol / engage / search / blind), see by the perception service (`visibleEnemy`: its rule, plus the bot's own field of view, spawn guard and nearest-first), hear sim events into their memory (`hearEvent` → `heardBy`: less far deafened; a place a little off, and a bot not fighting goes to look: `investigate`), A* with shortcuts (`bot-nav.ts`); round the soldiers in the way (`bot-traffic.ts`): steer round them (`avoid`), unstick, give way — the one nearer a passing place backs off to it; how well they do it is their difficulty (`BOT_DIFFICULTIES`, content/difficulties.ts, read by `difficultyOf`: reaction, aim, spray control, awareness, HE grenades — `bot-grenades.ts` — strafing, crouching; Normal the bots from before); flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`); what they fight with (`bot-arms.ts`, P3c: the items' hints `ItemDef.bot` — `hintsOf` —, and `weaponChoice` over everything carried, raised by `Command.item`) |
 | `src/sim/bot-man.ts`, `bot-operator.ts` | Bots on the emplacements: `manIntent` (a bot with no fight on walks to a free nest within `MAN.near` — a mortar pit within `nearPit` — of its path, now and then, and presses E there); `operate` (the seated bot's tick: a gunner traverses onto the enemies it sees inside its arc and fires bursts that let the barrel cool — `OPERATOR.hot`, `coolTo` —, leaves when flanked, idle or hit hard; a mortar crew lays on the team's sightings within its reach, never where the blast and the dispersion would reach a friend, walks its fire onto a remembered contact, and leaves when an enemy comes close) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` (Dust Valley appended: floors asphalt / concrete / gravel, walls rock / concrete, flags `Lane` / `Paint` / `Bay`, prop `streetlight` + `STREET_ARM`, `PropSpec`, `MapDef.props` / `entities` / `roads` / `radarRange`, `MapData.entities` / `roads`) |
 | `src/sim/map-parser.ts` | ASCII + legend → `MapData` (built-in characters listed in `BUILTIN_LEGEND`), then the def's props anywhere, typed placements and road graph, all checked |
@@ -104,7 +118,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
-| `src/client/game.ts` | `Game` (implements `ClientContext`): loop, commands, systems, camera, render; the teams (`GameOptions.teams`, `freeForAll`) and the roster (`addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper) |
+| `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
 | `src/client/interpolate.ts` | `Interpolator`: previous-tick poses by id — soldiers, and every entity whose kind has `interpolate` (grenades, pickups; the header's `angle`); `follow(events)` forgets a soldier on `spawn` / `leave` (a respawn is a jump, not a glide) |
@@ -243,7 +257,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   padded by `HASH_PAD`, ids ascending — every sim query that scanned all bodies now asks it and gets the same
   answer). Events `entity` / `entityEnd` (with a reason) announce them. E acts on the nearest entity whose kind has
   an `InteractDef` (`sim/world/interact.ts`: in reach, clear floor line, ties to the newest).
-- **Rules** (`SimRules`, pushed from `SandboxSettings` by `Game.applySettings`): god mode (humans only), infinite ammo
+- **Rules** (`SimRules`; what the sandbox panel's `SandboxSettings` name is asked for by a `setRules` action, what
+  follows from the hour and the weather is written by the sim's environment — the "pushed" and "the client sets" below
+  are how these rules came about, not how they are set now): god mode (humans only), infinite ammo
   (the default; grenades too), armour, `botsAi` (off: bots stand still), `botsFire` (off: they aim, never fire),
   `respawnDelay` 3 s, `botRespawnDelay` 4 s, `friendlyFire` (off), `botFlashlights` (appended in M6: each bot presses
   F until its light agrees, AI on or off; the client sets it from the time of day, `flashlightsAt(hours)`: darkness ≥
@@ -301,19 +317,30 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 - **Smoke carving** (`sim/smoke-carve.ts`): a bullet whose ray crosses a cloud adds a carve to `SmokeCloud.carves` —
   a capsule of `CARVE.bullet.radius` (0.45 m) round the part of the ray inside the cloud — and an HE blast a disc of
   its radius (4.5 m) — only in a cloud it went off in or whose heart it reaches; a carve's open radius is `carveRadius()` = radius × (1 − (age / refill)²), refill 1.75 s
-  (bullet) / 3 s (blast); at most `CARVE.max` (16) per cloud (the most filled-in gives way), pruned once filled. Only
+  (bullet) / 3 s (blast); at most `CARVE.max` (16) per cloud and `CARVE.total` (32: what a frame carries, `MAX_CARVES`) over all clouds (the most filled-in gives way), pruned once filled. Only
   the *dense* stretches of a line count toward `SMOKE_SEE_DEPTH` (`denseSpans`: the cloud's disc less the open
   carves), so `lineOfSight` — bots, flashbangs, `Visibility.canSee` — sees down a fresh tunnel. The eye row must walk
   the same rule per angle (`smokeSeeReach(cloud, eye, dir, max)` is the CPU reference of one cloud's cut). Hitscan
   damage ignores smoke.
-- **Bots' sight** (`sim/bot-senses.ts`): a living enemy on the bot's screen (`botView`: the rules' view rectangle
-  round the bot, leaned along its aim by `SENSES.lookAhead` × aim distance, ≤ `lookAheadMax` — the camera's
-  `LOOK_AHEAD`, `LOOK_AHEAD_MAX`, a test holds them equal), in line of sight, within the rules' visibility (`withinVisibility`), in its field of
-  view (or within 3 m, or its current target). A whiteout shrinks that screen (`sightScale`, to nothing at `BLIND.limit` 0.5). Hearing sends
-  a bot to search, never to fire; running steps carry `SENSES.hearStep` × `rules.stepHearing`.
+- **Sight is one rule** (`sim/perception/`, plan M2.1): a soldier sees another when it is on its screen (`botView`:
+  the rules' view rectangle round it, leaned along its aim by `VIEW.lookAhead` × aim distance, ≤ `lookAheadMax` — the
+  camera's `LOOK_AHEAD`, `LOOK_AHEAD_MAX`, a test holds them equal; a whiteout shrinks it, `sightScale`, to nothing
+  at `BLIND_LIMIT` 0.5), within the rules' visibility, made out in the dark, and the line between their eyes is clear
+  (smoke hides nothing from eyes that see heat) — or all of that through a linked pair of portals. `canSee` is that
+  rule; the bots and the teams' sight ask its parts inside a look, so a pair's line is traced once whoever asks.
+- **Bots' sight** (`sim/bot-senses.ts` `visibleEnemy`): the service's rule, and the bot's own choice of whom to look
+  at — in its field of view (or within 3 m, or its current target), not under spawn protection, the nearest.
+- **Seen and heard are different things** (`sim/bot-memory.ts`, plan M2.3; defects B1–B5): a sight is who, where and
+  when; a sound is a place (off by up to 12 % of its distance, wandering slowly per bot: `heardBy`), when and what
+  kind — never who. Firing, suppression (a machine gun's `suppress`), the blind spray, an HE grenade, pre-aim, the
+  quick re-sight and the launcher's group read sights only; a sound only sends a bot that is not fighting to search
+  (`investigate`), and a search times out (`BOT.searchTime`, its clock running whatever else the bot does). A hit
+  gives a direction — a guess `SENSES.hitGuess` (8 m) back along the blow — unless the bot heard the blow's own sound
+  within `SENSES.heardFresh`. A drone is a target only when seen (`canSeePoint`); its buzz is a sound (`droneBuzz`).
+  Running steps carry `SENSES.hearStep` × `rules.stepHearing`.
 - **Flashbangs on bots** (`sim/bot-blind.ts`): below `BLIND.limit` a bot's aim error grows by `BLIND.aimError` ×
   amount and its turn rate falls (`turnScale`); at or above it the bot enters mode `blind` (panic, the harder the
-  whiter: `panicOf` — maybe a 0.3–0.7 s wild spray at its last known enemy position if it was fighting, likelier the
+  whiter: `panicOf` — maybe a 0.3–0.7 s wild spray at where it last saw its enemy if it was fighting one, likelier the
   whiter, then it turns away from the flash and backs off, a shuffle just past the limit, a stagger at full, while
   `blindHold` lasts), and on recovery searches with a fresh reaction plus `BLIND.daze` (0.3–0.6 s, once). The bang's
   `deafened` shrinks its hearing, `dazed` its turn and aim (the status mods).
@@ -346,8 +373,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   its blow lands: numb ~4 s at arm's length; the audio muffles and rings by it, a bot hears less far meanwhile. Every
   blast payload may have a `BangDef` of its own (`BlastPayload.bang`).
 - **Team sight** (`sim/team-sight.ts`, the user's ask after P2): each tick, per team, the enemies any living member
-  sees (its screen — the rules' view round it, leaned along its aim, shrunk by a whiteout —, the weather's visibility,
-  eye to eye) or that wear a `spotted` status a member dosed; `state.sightings` keeps each one's last place and time
+  sees (the perception service's `canSee` rule, asked in one look) or that wear a `spotted` status a member dosed; `state.sightings` keeps each one's last place and time
   for the enemy's present life. No randomness, nothing else written (the golden master is unchanged). The radar shows
   an enemy only while its team sees it (or the local eye has it on the actual screen), then a mark where it was last
   seen, fading over 3 s (`ui/radar-contacts.ts`); bots and a server can read the same records. A team shares its sight
@@ -861,8 +887,8 @@ interface ClientSystem {
 }
 ```
 
-`ClientContext` gives read access to the sim, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
-`weather` (the `WeatherState`: mix, ground, lightning; the Game steps it on game time and pushes its rules),
+`ClientContext` gives read-only access to the sim (`sim`: a `SimView`) and `dispatch(action)` to ask it for a change, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
+`weather` (the `WeatherState`: the sim's mix and ground, presented, with the picture's drain and lightning),
 the two particle pools, the local soldier id, input, `visibility` (fog of war: hide enemy bodies where
 `canSeeSoldier` is false and their grenades and effects where `canSee(x, y, z)` is at their height; never hide
 explosion light or sound), `stats` (frame time, render scale, draw

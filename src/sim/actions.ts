@@ -86,6 +86,9 @@ export interface ActionResults {
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
 export type ActionResult<A extends SimAction = SimAction> = ActionResults[A["type"]];
 
+/** The way to hand the sim an action: `Sim.dispatch`, and the client's `ctx.dispatch` (what it answers: `ActionResults`; `undefined`: not known yet). */
+export type Dispatch = <A extends SimAction>(action: A) => ActionResult<A> | undefined;
+
 /** An action in the log: the tick it took effect on (it was applied as that tick started). */
 export interface LoggedAction {
   readonly tick: number;

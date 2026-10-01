@@ -10,6 +10,25 @@ import type { SimHooks } from "./hooks";
 import type { SimState } from "./state";
 import type { World } from "./world/world";
 
+/**
+ * The entity store's queries (sim/world/world.ts): what a function that only asks of the world takes. The store is
+ * one; so is the frozen store of the client's view (sim/view.ts `WorldView`) — which is no `World`, so nothing that
+ * spawns or removes can be handed it.
+ */
+export type WorldRead = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "soldier" | "near" | "along">;
+
+/**
+ * What a query of the sim asks for: the state, the map and the entity store's queries — no event channel, no hooks,
+ * nothing to spawn or remove with. The sim's own context is one, and so is the read-only view the client gets
+ * (sim/view.ts `SimView`). A function that takes the whole `SimContext` may change the sim (it can emit, and what
+ * emits acts), and cannot be handed a view: type a function that only asks with `SimRead`.
+ */
+export interface SimRead {
+  readonly state: SimState;
+  readonly map: GameMap;
+  readonly world: WorldRead;
+}
+
 export interface SimContext {
   readonly state: SimState;
   readonly map: GameMap;

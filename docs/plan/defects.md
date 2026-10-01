@@ -16,6 +16,9 @@ file. Re-verify a defect before fixing it.
 | A3 | `633169b` | `tests/sim-frozen-controls.test.ts` | Also the visible part of H8. The control fields are still sticky: the full fix stays in M3. |
 | A4 | `60b0f95` | `tests/sim-grenade-hulls.test.ts` | What rests on a hull's roof falls when the hull drives off. |
 | A10 | `9c984f1`, `20f027e` | `tests/sim-non-finite.test.ts` | Left for M3.9: the same unguarded tile loop in bot-nav `roomFor`, `roomForHull` and the hull's `solids`. |
+| B1, B2, B3, B5 | `e37b759`, `455a3a3`, `21d536e`, `0ff6029`, `3dbe558` | (the bot fairness tests) | Bots keep what they saw apart from what they heard (`src/sim/bot-memory.ts`). A bot that only hears you walks to about where the sound was, looks round and gives up after 7 s; it never shoots, suppresses, grenades or pre-aims there. A hit from out of earshot gives a direction, not a position. Fights are as intense as before (5v5, 12 min: 521 → 523 deaths on Dust Yard). |
+| B4, B6 | `cd2e67f`, `3235dda` | | A bot with a dry chainsaw takes its gun or goes to refuel; nothing worn is toggled with a foe in sight or mid-reload. |
+| C12 | `d38cc6e` | | The sim keeps no more smoke holes than a frame carries. |
 | C1 | `5a6f527` | `tests/thermal-fog.test.ts` | Hidden vehicles and beams send no heat. Left for the fog service (M2.4): an abandoned warm vehicle, burning wrecks and fires still show heat through walls. |
 | C2 | `1a9189e`, `768a3d3` | `tests/vehicle-tracks-fog.test.ts` | The vehicle's "seen" rule is shared as `hullSeenByEye` (`src/client/renderers/fog.ts`). |
 | C3 | `c9310e7` | `tests/soldier-seen.test.ts` | |

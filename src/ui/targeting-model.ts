@@ -21,7 +21,7 @@ import { arcAt } from "../sim/projectiles/arc";
 import { pivotOf } from "../sim/seats/mount";
 import { seatWeapon } from "../sim/seats/seats";
 import type { EmplacementEntity } from "../sim/seats/types";
-import type { Sim } from "../sim/sim";
+import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
 import { sightingOf } from "../sim/team-sight";
 import { underRoof } from "../sim/roofs";
@@ -134,7 +134,7 @@ const roundName = (ammo: string): string => (AMMO.find(ammo)?.name ?? ammo).spli
  * The model for `me` manning a targeting mount (null: it mans none). `aim`: the cursor's floor point; `inbound`: the
  * team's shells in the air (ui/targeting.ts keeps them from the sim's `launch` and `incoming`).
  */
-export function targetingModel(sim: Sim, me: Readonly<Soldier>, camera: Camera, aspect: number, width: number, height: number, aim: ScreenPoint, inbound: Iterable<Inbound>): TargetingModel | null {
+export function targetingModel(sim: SimView, me: Readonly<Soldier>, camera: Camera, aspect: number, width: number, height: number, aim: ScreenPoint, inbound: Iterable<Inbound>): TargetingModel | null {
   const seat = me.alive ? seatWeapon(sim, me) : null;
   const e = seat?.e as EmplacementEntity | undefined;
   const looks = e && seat ? mountLook(e.def, seat.index) : undefined;

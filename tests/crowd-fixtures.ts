@@ -7,6 +7,7 @@
  * Fighting and blinded bots are left out (they stand still on purpose).
  */
 import { mapById } from "../src/maps";
+import { leadOf } from "../src/sim/bot-memory";
 import { NAV } from "../src/sim/bot-nav";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
@@ -99,7 +100,8 @@ export function crowdRun(mapId: string, o: CrowdOptions): CrowdResult {
     for (const s of sim.state.soldiers) {
       const b = s.bot!;
       const list = trail.get(s.id)!;
-      const looking = b.mode === "search" && Math.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y) <= NAV.arrive + 0.3;
+      const lead = leadOf(b.memory);
+      const looking = b.mode === "search" && lead !== null && Math.hypot(lead.x - s.x, lead.y - s.y) <= NAV.arrive + 0.3;
       // Manning a gun (sim/seats/) is no walk: it stands where its seat is.
       const nav = s.alive && s.seat < 0 && (b.mode === "patrol" || (b.mode === "search" && !looking));
       list.push({ x: s.x, y: s.y, nav });

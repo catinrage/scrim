@@ -9,16 +9,17 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { angleDiff } from "../src/core/math";
 import { DEFAULT_DIFFICULTY, difficultyById, difficultyOf } from "../src/sim/bot-difficulty";
 import { THROW_STAGE } from "../src/sim/bot-grenades";
-import { investigate } from "../src/sim/bot-senses";
 import { BOT_STANCE } from "../src/sim/bot-stance";
+import { BOT } from "../src/sim/bots";
 import { BOT_DIFFICULTIES, CONTENT_REGISTRIES, ITEMS } from "../src/sim/content";
 import { EASY, EXPERT, HARD, NORMAL } from "../src/sim/content/difficulties";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
+import { heardAt, lostAt } from "./bot-fixtures";
 import { addAt, cmd, runTicks, type Logged } from "./sim-fixtures";
-import { ARENA } from "./sim-yards";
+import { ARENA, FIELD } from "./sim-yards";
 import { shipped, withTestDefs } from "./test-defs";
 
 // Seconds of simulation per test: a machine under heavy load (other agents building) needs far longer than 5 s.
@@ -285,12 +286,14 @@ describe("awareness", () => {
     expect(hears("normal", 32)).toBe(false);
   });
 
-  test("pre-aim: going to look behind a wall, Hard aims at the spot as it goes round; Normal looks where it walks", () => {
-    const offAim = (level: Level) => {
+  test("pre-aim: going to look where it lost an enemy behind a wall, Hard aims at the spot as it goes round; Normal looks where it walks — and after a mere sound, so does Hard", () => {
+    const offAim = (level: Level, lost = true) => {
       const s = sim(level, { godMode: true });
       const b = bot(s, 9.5, 6.5, 0);
-      enemy(s, 2.5, 11.5);
-      investigate(b.bot!, 21.5, 6.5);
+      const e = enemy(s, 2.5, 11.5);
+      // It saw him there a moment ago — or only heard something there.
+      if (lost) lostAt(s, b, e.id, 21.5, 6.5);
+      else heardAt(s, b, 21.5, 6.5);
       const offs: number[] = [];
       for (let i = 0; i < ticks(2); i++) {
         runTicks(s, 1);
@@ -302,6 +305,8 @@ describe("awareness", () => {
     };
     expect(offAim("hard")).toBeLessThan(0.15);
     expect(offAim("normal")).toBeGreaterThan(0.4);
+    // A sound is a place to walk to, not a spot to hold its aim on (docs/plan M2.3).
+    expect(offAim("hard", false)).toBeGreaterThan(0.4);
   });
 
   test("corner checks: patrolling, Expert looks round the next bend of its path; Normal looks where it walks", () => {
@@ -373,6 +378,33 @@ describe("grenades", () => {
       expect(b.bot!.throwStage).toBe(THROW_STAGE.None);
       expect(b.bot!.grenadeTimer).toBeGreaterThan(difficultyById(level).grenadeCooldown - 7);
     }
+  });
+
+  test("the throw is part of the search, not time off it: after the blast it still walks to the far spot and looks", () => {
+    // The enemy lost 17 m off (a grenade's reach is 18): the throw and the wait take about three seconds of a search
+    // that gives up after BOT.searchTime.
+    const s = sim("hard", { godMode: true }, 5, FIELD);
+    const b = bot(s, 10.5, 20.5);
+    const e = enemy(s, 19.5, 20.5);
+    runTicks(s, 64, still(e));
+    // Last seen 17 m east; where he is now is far off its screen, even from there.
+    lostAt(s, b, e.id, 27.5, 20.5);
+    e.x = 55.5;
+    e.y = 36.5;
+    let nearest = Infinity;
+    let threw = false;
+    let there = 0;
+    for (let i = 0; i < ticks(BOT.searchTime + 5) && b.bot!.mode === "search"; i++) {
+      const log = runTicks(s, 1, still(e));
+      threw ||= log.some((ev) => ev.type === "throw" && ev.soldierId === b.id);
+      const d = Math.hypot(b.x - 27.5, b.y - 20.5);
+      nearest = Math.min(nearest, d);
+      if (d < 1 && b.bot!.mode === "search") there++;
+    }
+    expect(threw).toBe(true);
+    expect(nearest).toBeLessThan(1);
+    // And looks round it as long as after any search (the wait for the blast did not eat into that).
+    expect(there).toBeGreaterThanOrEqual(ticks(BOT.lookAround) - 4);
   });
 
   test("Easy and Normal never throw one", () => {

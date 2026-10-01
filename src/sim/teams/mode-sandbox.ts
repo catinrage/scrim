@@ -23,7 +23,7 @@
 import { SANDBOX_KIT } from "../content/kits";
 import { SANDBOX_TEAMS } from "../content/teams";
 import type { Assist } from "../assists";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { dropOnDeath } from "../death";
 import { kitLoadout } from "../items/inventory";
@@ -50,7 +50,7 @@ export function scoreEnemyKill(ctx: SimContext, victim: Soldier, info: DamageInf
 }
 
 /** The respawn delay the rules give (s): a bot's, or a player's. */
-export const rulesDelay = (ctx: SimContext, s: Soldier): number => (s.isBot ? ctx.state.rules.botRespawnDelay : ctx.state.rules.respawnDelay);
+export const rulesDelay = (ctx: SimRead, s: Soldier): number => (s.isBot ? ctx.state.rules.botRespawnDelay : ctx.state.rules.respawnDelay);
 
 /** The dead soldier's gun flies loose along the killing blow. */
 export const flingGun = (ctx: SimContext, victim: Soldier, info: DamageInfo): void => dropOnDeath(ctx, victim, info.angle);

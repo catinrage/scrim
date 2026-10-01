@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { startArea } from "../src/sim/areas/area";
 import { floodHas } from "../src/sim/areas/flood";
 import { doorGrid, DOORS_NAV } from "../src/sim/bot-doors";
+import type { HeardFact } from "../src/sim/bot-memory";
 import { botGrid } from "../src/sim/bot-nav";
 import { BUTTON } from "../src/sim/command";
 import { CONTENT_REGISTRIES, DOORS, ITEMS } from "../src/sim/content";
@@ -24,6 +25,7 @@ import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { EYE_HEIGHT, TICK_DT } from "../src/sim/types";
 import { interactable } from "../src/sim/world/interact";
+import { heardAt, leadAt } from "./bot-fixtures";
 import { addAt, arm, cmd, type Logged, of, runTicks, setRules } from "./sim-fixtures";
 import { withTestDefs } from "./test-defs";
 import { addGrenade, areas } from "./world-fixtures";
@@ -356,7 +358,11 @@ describe("a door is heard", () => {
     const far = addAt(s, 20.5, 9.5, { team: 1, isBot: true, aim: 0 });
     // The bots are held still (given commands): only their ears are asked.
     runTicks(s, 1, () => new Map([[thief.id, cmd({ buttons: BUTTON.Use })], [near.id, cmd()], [far.id, cmd()]]));
-    expect(near.bot).toMatchObject({ mode: "search", lastKnownX: 10.5, lastKnownY: 4.5 });
+    // A heard place (sim/bot-memory.ts): the door's, within the doubt of a sound that far off.
+    expect(near.bot).toMatchObject({ mode: "search" });
+    const lead = leadAt(near) as HeardFact;
+    expect(lead.kind).toBe("noise");
+    expect(Math.max(Math.abs(lead.x - 10.5), Math.abs(lead.y - 4.5))).toBeLessThanOrEqual(lead.r);
     expect(far.bot!.mode).toBe("patrol");
   });
 });
@@ -484,9 +490,7 @@ describe("bots and doors", () => {
   /** A guard north of the room who heard something inside it (nobody is there to be seen): it goes to look. */
   const listening = (s: Sim): Soldier => {
     const guard = addAt(s, 10.5, 1.5, { team: 1, isBot: true, aim: Math.PI / 2 });
-    guard.bot!.mode = "search";
-    guard.bot!.lastKnownX = 8.5;
-    guard.bot!.lastKnownY = 6.5;
+    heardAt(s, guard, 8.5, 6.5);
     return guard;
   };
 

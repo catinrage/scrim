@@ -3,8 +3,8 @@
  * item there is, by family — pistols, SMGs, rifles, shotguns, snipers, machine
  * guns, heavy weapons, melee, grenades, deployables, consumables, equipment —
  * each with its icon and name. A click puts a fresh one in the player's hands
- * (`Sim.give`: into its category, what was there tossed aside, as a pickup
- * would), and "Refill ammo" restocks everything carried (`Sim.refill`). The
+ * (the `give` action: into its category, what was there tossed aside, as a
+ * pickup would), and "Refill ammo" restocks everything carried (`refill`). The
  * list is built from ITEMS by tag and category, so every gun a family adds
  * shows up here by itself; test-only items stay out. `giveFamilies` is the
  * pure half (tests/ui-give.test.ts), `givePicker` its DOM.
@@ -13,7 +13,8 @@ import { iconOf } from "../client/looks";
 import { ITEMS } from "../sim/content";
 import type { ItemDef } from "../sim/items/types";
 import { TEST_PREFIX } from "../sim/registry";
-import type { Sim } from "../sim/sim";
+import type { Dispatch } from "../sim/actions";
+import type { SimView } from "../sim/view";
 import { el } from "./dom";
 import type { Control } from "./form";
 import { glyphSvg } from "./glyphs";
@@ -81,11 +82,12 @@ export function giveFamilies(list: readonly ItemDef[] = ITEMS.all): GiveFamily[]
 const FLASH_MS = 600;
 
 /**
- * The Give group for the sandbox panel: `sim()` is the game's sim, `me()` the
- * player's soldier id. Its `sync()` marks the item in hand (the panel calls it
- * when it opens).
+ * The Give group for the sandbox panel: `sim()` is the game's sim (to read),
+ * `me()` the player's soldier id, `dispatch` the way to ask the sim (a refused
+ * action flashes its button; one whose answer is not known yet does not). Its
+ * `sync()` marks the item in hand (the panel calls it when it opens).
  */
-export function givePicker(sim: () => Sim, me: () => number): Control {
+export function givePicker(sim: () => SimView, me: () => number, dispatch: Dispatch): Control {
   const node = el("fieldset", "group give");
   node.dataset.ui = "give";
   node.append(el("legend", "group-title", "Give"));
@@ -124,12 +126,12 @@ export function givePicker(sim: () => Sim, me: () => number): Control {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b || !node.contains(b)) return;
     if (b === refill) {
-      flash(b, sim().refill(me()) ? "is-done" : "is-refused");
+      flash(b, dispatch({ type: "refill", id: me() }) === false ? "is-refused" : "is-done");
       return;
     }
     const id = b.dataset.control?.slice("give-".length);
     if (!id || !buttons.has(id)) return;
-    if (!sim().give(me(), id)) flash(b, "is-refused");
+    if (dispatch({ type: "give", id: me(), item: id }) === false) flash(b, "is-refused");
     sync();
   });
   sync();

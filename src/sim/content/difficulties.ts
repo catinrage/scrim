@@ -9,7 +9,7 @@
  *   on the move, short ears, no crouching, little strafing, no grenades.
  * - **Normal** — the bots as they were.
  * - **Hard** — quicker, steadier, pulls half the kick, taps at long range,
- *   hears further, pre-aims the spot it goes to look at, an HE now and then.
+ *   hears further, pre-aims the spot where it lost sight of its enemy, an HE there now and then.
  * - **Expert** — dangerous but fair: a quick human reaction (160–240 ms), a
  *   tight aim that settles fast, most of the kick pulled, pre-aims and looks
  *   round corners, HE grenades more often. Still bound by the fair-vision
