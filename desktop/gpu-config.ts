@@ -10,7 +10,8 @@
  *    frame is read back from the GPU, the menus over the game are blurred and blended on the CPU, and the game shows
  *    24–37 frames a second (4–13 under a menu) with the GPU idle. So Vulkan comes with `disable-gpu-sandbox`: the
  *    swapchain is made, the window is composited on the GPU and presented at the display's refresh rate (165 fps
- *    there, the menus too), and the first frame still comes in 2–3 s.
+ *    there, the menus too), and the game loads in half the time (every shader built and the first frame drawn 4–7 s
+ *    after the app starts, against 12.6 s).
  *    The sandbox guards the GPU process against hostile web content; the app loads its own bundle (or the dev server),
  *    in a sandboxed page, so what it gives up is a second fence around code that is ours.
  *  - Chromium's default (D3D11, on the discrete GPU with `force_high_performance_gpu`: Chromium by itself takes the

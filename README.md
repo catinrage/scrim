@@ -27,10 +27,10 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 
 In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: a load takes a
 minute or two to the first frame. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan
-backend, on the discrete GPU: the first frame in 2–3 s, every shader built by about 4 s (only the app's very first
-launch took 18 s, while Windows and the driver met a new exe; reinstalling did not bring that back), presented at
-the display's refresh rate (165 fps on the owner's 165 Hz laptop, the menus over the game too). Build and install
-it from WSL:
+backend, on the discrete GPU: every shader built and the first frame drawn 4–7 s after the app starts (only the
+app's very first launch took 18 s, while Windows and the driver met a new exe; reinstalling did not bring that
+back), presented at the display's refresh rate (165 fps on the owner's 165 Hz laptop, the menus over the game too).
+Build and install it from WSL:
 
 ```bash
 bun run desktop:build     # bundles the game and packages release/Scrim-win32-x64/ (Electron for Windows x64)
