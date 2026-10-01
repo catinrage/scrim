@@ -13,7 +13,9 @@
  * whether it is done (COMPLETION_STATUS, non-blocking); a program is set up (`finalize`: its link status, the Frame
  * block, its samplers: calls that would wait for the build) only once the driver says it is complete, a few a frame.
  * Without the extension a build blocks, so one is built a pump at most — behind the loading bar: where a build blocks,
- * the renderer asks for every program before the first frame (render/renderer-programs.ts, defect E3).
+ * the renderer asks for every program before the first frame (render/renderer-programs.ts, defect E3) — or, when the
+ * page's first screen is its main menu, for the required ones before it and the rest behind it, a build every few
+ * pumps (`pump(false)` holds the background's builds back; `wantRequired`).
  *
  * A build can fail (defects E1, E2): its shaders do not compile, it does not link, or its first draw — made here once,
  * as it is built (`probe`: render/program-probe.ts; in play only where that draw costs nothing: `probeInPlay`) —
@@ -179,8 +181,9 @@ export interface BuildOptions {
    * May a program built after the first frame (pre-warmed, or first asked for in play) be probed? Default true. False
    * where a program's first draw is where the driver compiles it for good (a pipeline, a variant): the probe would
    * block a frame of play there, so only what is built before the first frame — behind the loading bar — is probed.
+   * A function is asked as each program is built (a page whose builds go on behind its menu is not in play yet).
    */
-  readonly probeInPlay?: boolean;
+  readonly probeInPlay?: boolean | (() => boolean);
   /** Called once as a build fails (the console's line). */
   readonly onFail?: (failure: BuildFailure) => void;
 }
@@ -235,26 +238,33 @@ export class ProgramBuilds<P> {
     for (const b of this.builds) if (onDemand || b.prewarm) this.want(b);
   }
 
+  /** Every program the game cannot draw a frame without (and its alternative), now: the least a first screen needs. */
+  wantRequired(): void {
+    for (const b of this.builds) if (b.required) this.want(b);
+  }
+
   /** The first frame is drawn: later wants are the background's in the report. */
   markBooted(): void {
     this.booted = true;
   }
 
   /**
-   * Poll, set up and start builds (once a frame). Throws a `ProgramFailedError` when a program the game cannot draw
-   * without has failed (now or before), and a `ContextLostError` when the context is gone.
+   * Poll, set up and start builds (once a frame). `background` false: nothing that is only pre-warming is started
+   * this pump (what a frame wants now still is) — how a caller spaces the builds that block out behind a menu.
+   * Throws a `ProgramFailedError` when a program the game cannot draw without has failed (now or before), and a
+   * `ContextLostError` when the context is gone.
    */
-  pump(): void {
-    this.advance();
+  pump(background = true): void {
+    this.advance(background);
     const fatal = this.fatal;
     if (fatal) throw new ProgramFailedError(fatal.label, this.options.backend ?? "", fatal.error);
   }
 
-  private advance(): void {
+  private advance(background: boolean): void {
     const { compiler, options } = this;
     if (!options.parallel) {
       // Each build blocks: one a pump.
-      const next = this.next();
+      const next = this.next(background);
       if (!next) return;
       this.startBuild(next);
       this.finish(next);
@@ -277,7 +287,7 @@ export class ProgramBuilds<P> {
       const urgent = this.queue.some((b) => b.urgency === NOW) || this.building.some((b) => b.urgency === NOW);
       const limit = urgent ? options.maxInFlight : options.maxPrewarm;
       if (this.building.length >= limit) break;
-      const next = this.next();
+      const next = this.next(background);
       if (!next) break;
       this.building.push(next);
       this.startBuild(next);
@@ -331,15 +341,16 @@ export class ProgramBuilds<P> {
     this.queue.push(build);
   }
 
-  /** The most urgent queued build (first wanted first). */
-  private next(): ProgramBuild<P> | null {
+  /** The most urgent queued build (first wanted first), taken off the queue; `background` false: only one wanted now. */
+  private next(background = true): ProgramBuild<P> | null {
     let best = -1;
     for (let i = 0; i < this.queue.length; i++) {
       const b = this.queue[i]!;
       const cur = best >= 0 ? this.queue[best]! : null;
       if (!cur || b.urgency < cur.urgency || (b.urgency === cur.urgency && b.seq < cur.seq)) best = i;
     }
-    return best >= 0 ? this.queue.splice(best, 1)[0]! : null;
+    if (best < 0 || (!background && this.queue[best]!.urgency !== NOW)) return null;
+    return this.queue.splice(best, 1)[0]!;
   }
 
   private startBuild(b: ProgramBuild<P>): void {
@@ -365,7 +376,7 @@ export class ProgramBuilds<P> {
     try {
       this.compiler.finalize(program);
       b.setup(program);
-      if (!this.booted || this.options.probeInPlay !== false) this.compiler.probe?.(program, b.spec);
+      if (!this.booted || this.probesInPlay()) this.compiler.probe?.(program, b.spec);
     } catch (err) {
       // A lost context fails every call: not this program's failure (the game stops on the loss itself).
       if (err instanceof ContextLostError) throw err;
@@ -373,6 +384,11 @@ export class ProgramBuilds<P> {
       return;
     }
     b.state = "ready";
+  }
+
+  private probesInPlay(): boolean {
+    const may = this.options.probeInPlay;
+    return typeof may === "function" ? may() : may !== false;
   }
 
   private fail(b: ProgramBuild<P>, error: string): void {

@@ -102,8 +102,16 @@ describe("menu layers", () => {
   });
 
   test("only the pause menu (and its settings) stops the clock; every layer holds the player's commands", () => {
-    expect((["none", "pause", "settings", "panel"] as Layer[]).map(isPausedLayer)).toEqual([false, true, true, false]);
-    expect((["none", "pause", "settings", "panel"] as Layer[]).map(controlsOn)).toEqual([true, false, false, false]);
+    expect((["none", "pause", "settings", "panel", "pick", "results"] as Layer[]).map(isPausedLayer)).toEqual([false, true, true, false, false, false]);
+    expect((["none", "pause", "settings", "panel", "pick", "results"] as Layer[]).map(controlsOn)).toEqual([true, false, false, false, false, false]);
+  });
+
+  test("a match's end with its way on: Esc pauses over it, F1 opens the panel, B leaves it where it is", () => {
+    expect(nextLayer("results", "pause")).toBe("pause");
+    expect(nextLayer("results", "panel")).toBe("panel");
+    expect(nextLayer("results", "back")).toBe("results");
+    // Resume from the pause menu goes back to play (the results come up again while the match is still over).
+    expect(nextLayer(nextLayer("results", "pause"), "pause")).toBe("none");
   });
 });
 

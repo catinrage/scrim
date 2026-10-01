@@ -4,16 +4,16 @@
  * tests and the shot scenario use. All in tiles (1 m); rectangles are x0, y0
  * inclusive, x1, y1 exclusive.
  *
- *      north lane (dark) ─────────────────────────────────── the lot: the way out
- *   ┌────────────────────────────────────────────────────┬─[back gate]
- *   │ fuse box            back strip        back door    │
- *   │ ┌──────────────────┐ walk ┌────────────────────────┴──┐
+ *      north lane (dark) ──────────────────────────────── the lot: the way out
+ *   ┌───────────────────────────────────────────────────┬─[back gate]
+ *   │ fuse box            back strip        back door   │
+ *   │ ┌──────────────────┐ walk ┌───────────────────────┴───┐
  * a │ │ WAREHOUSE        ├──────┤ lobby │ corridor          │
  * l │ │ shelving, crates │ way  │       │ A │ B │ SAFE ROOM │ east
  * l gap                  │      └─front─┴─window────────────┤ lane
- * e │ └────[dock door]───┘                      parking     │
- * y │   apron (floodlit)      the dark lane    (lamp post)  │
- *   │ containers                 │       ┌hut┐ containers   │
+ * e │ └────[dock door]───┘         │     forecourt: bays,   │
+ * y │   apron (floodlit)      the dark lane   a lamp post   │
+ *   │ containers                   │     ┌hut┐  containers  │
  *   └────────────────────────[ GATE ]────┴───┴──────────────┘
  *      the street: the thieves start here, west of the gate
  *
@@ -54,10 +54,10 @@ export const BLOCKS = {
   westStrip: { x0: 5, y0: 9, x1: 7, y1: 24 },
   /** The passage between the two buildings, from the yard to the back strip. */
   passage: { x0: 28, y0: 9, x1: 34, y1: 24 },
-  /** The dock's apron, the drive from the gate, the parking in front of the office. */
+  /** The dock's apron, the drive from the gate, the paved forecourt in front of the office (its parking bays under the lamp post). */
   apron: { x0: 8, y0: 24, x1: 28, y1: 31 },
   drive: { x0: 30, y0: 24, x1: 34, y1: 42 },
-  parking: { x0: 41, y0: 21, x1: 57, y1: 30 },
+  forecourt: { x0: 35, y0: 18, x1: 59, y1: 30 },
 } as const satisfies Record<string, Rect>;
 
 /** The office's rooms (their floors: the walls between them are the partitions at x 40, 47, 53 and y 12). */
@@ -71,7 +71,7 @@ export const ROOMS = {
 
 /** The main gate: a gap in the south wall (its first tile and width). */
 export const GATE = { x: 30, y: 40, width: 4 } as const;
-/** The fence: corrugated sheet in the west wall, a sheet missing (the gap), one bent down low enough to look over. */
+/** The fence: corrugated sheet in the west wall from y0 to y1, a sheet missing (the gap), two bent down low enough to look over. */
 export const FENCE = { x: 4, y0: 12, y1: 31, gap: 21, low: [26, 27] } as const;
 
 const EAST = 0;
@@ -132,11 +132,12 @@ export const DEPOT_SPOTS = {
   gatePost: { x: 35.5, y: 37.5 },
   yardPost: { x: 33.5, y: 21.5 },
   dockPost: { x: 17.5, y: 27.5 },
-  lobbyPost: { x: 37.5, y: 15.5 },
+  /** (In the lobby: more than a latch's five metres from the west door and from the corridor's: they open and shut behind his back unheard.) */
+  lobbyPost: { x: 37, y: 16.3 },
   backPost: { x: 22.5, y: 6.5 },
-  /** The middle of the yard's dark lane, of the parking's pool, of the apron's, of the corridor and of the safe room. */
+  /** The middle of the yard's dark lane, of the forecourt's pool (the parking bays), of the apron's, of the corridor and of the safe room. */
   lane: { x: 31.5, y: 27.5 },
-  parking: { x: 49.5, y: 26.5 },
+  parking: { x: 48.5, y: 24.5 },
   apronPool: { x: 18.5, y: 28.5 },
   corridor: { x: 49.5, y: 11 },
   safeRoom: { x: 56.5, y: 15 },

@@ -83,6 +83,14 @@ export interface RendererOptions {
    */
   readonly eager?: boolean;
   /**
+   * The page's first screen is its main menu (docs/plan/milestones/shell.md SH.6): where builds block, only the
+   * programs the game cannot draw without are built before it (and what the menu's own frame shows); the optional
+   * ones are built behind the menu, a build every few frames, and whatever is left is built before a match plays
+   * (`requireAll`: the loading state shows it) — so nothing is built during play, as ever. No effect with parallel
+   * compilation (its builds never block a frame), nor on `eager` pages.
+   */
+  readonly staged?: boolean;
+  /**
    * One program at a time, each named before it is handed to the driver (`?boot=serial`: the boot overlay shows which
    * one is building, so a program the driver chokes on is named on screen even if the browser hangs on it, and each
    * program's time is its own).
@@ -139,6 +147,11 @@ function maxInFlight(): number {
 
 type Check = { readonly ready: boolean; readonly failed: boolean; get(): Program | null } | undefined;
 
+/** Staged, behind the menu: a build that blocks starts only this long after the first frame (ms: the menu's entrance plays first) … */
+const PREWARM_AFTER_MS = 1600;
+/** … and then one every this many pumps (the frames between stay smooth). */
+const PREWARM_EVERY = 6;
+
 /** Of a failed program's error, what its line in the console shows (the boot report has it all). */
 const FAILURE_LINE_CHARS = 240;
 
@@ -192,6 +205,16 @@ export class RendererPrograms implements ProgramRegistry {
   private readonly upFront: boolean;
   /** … the on-demand programs too (RendererOptions.eager: the shot harness draws the legacy looks). */
   private readonly eager: boolean;
+  /**
+   * Up front, but in two stages (RendererOptions.staged: the page opens on its main menu): the required programs
+   * before the first frame, the optional ones behind the menu, all of them before a match (`requireAll`).
+   */
+  private readonly staged: boolean;
+  /** Staged: a match is about to play — every program is wanted now, and the page waits for them all. */
+  private finishing = false;
+  /** Staged: when the builds behind the menu may begin (performance.now() ms: its entrance plays first), and the pumps since. */
+  private prewarmFrom = 0;
+  private pumps = 0;
   /** The first whole frame is drawn (markBooted). */
   private booted = false;
   private readonly backend: string;
@@ -211,6 +234,7 @@ export class RendererPrograms implements ProgramRegistry {
     const eager = options.eager === true;
     this.eager = eager;
     this.upFront = eager || parallel === null;
+    this.staged = options.staged === true && parallel === null && !eager;
     const inFlight = options.serial ? 1 : eager ? Number.POSITIVE_INFINITY : maxInFlight();
     this.builds = new ProgramBuilds<Program>(
       {
@@ -230,8 +254,9 @@ export class RendererPrograms implements ProgramRegistry {
         backend: env.backend,
         // A program built in play draws its first draw there only where that compiles nothing more: FXC's backend (the
         // link has compiled everything; and it is the backend whose link may lie). Elsewhere a first draw is where
-        // the driver compiles for good (Vulkan's pipelines, Mesa: seconds a program) and would block the frame.
-        probeInPlay: fxc,
+        // the driver compiles for good (Vulkan's pipelines, Mesa: seconds a program) and would block the frame —
+        // which is the point of it behind the menu and the loading state (staged): those builds are not in play.
+        probeInPlay: () => fxc || this.behindPlay(),
         onFail: (f) => this.failed(f),
       },
     );
@@ -286,6 +311,11 @@ export class RendererPrograms implements ProgramRegistry {
    * and the frame itself asks for the rest it shows (its props, the weather's programs if it starts in weather).
    */
   start(): void {
+    if (this.staged) {
+      // The menu is the first screen: the required programs now; its own frame asks for what else it shows.
+      this.builds.wantRequired();
+      return;
+    }
     if (this.upFront) {
       this.builds.wantAll(this.eager);
       return;
@@ -309,7 +339,7 @@ export class RendererPrograms implements ProgramRegistry {
     );
     this.effects.set(build, effect);
     if (when === "boot") this.core.push(build);
-    if (this.booted && !this.upFront) this.builds.prewarmAll();
+    if (this.booted && (!this.upFront || this.staged)) this.builds.prewarmAll();
     return build;
   }
 
@@ -379,9 +409,34 @@ export class RendererPrograms implements ProgramRegistry {
     return this.booted && this.loaded;
   }
 
-  /** Is every program that must be built before the page plays built (up front: all of them; else nothing waits)? */
+  /**
+   * Is every program that must be built before the page shows its next screen built? Up front: all of them — staged,
+   * before the menu: the ones wanted now (the required ones, and what its frame shows), the rest pre-warming behind
+   * it; else nothing waits.
+   */
   get loaded(): boolean {
-    return !this.upFront || this.builds.idle;
+    if (!this.upFront) return true;
+    return this.staged && !this.finishing ? this.builds.waiting === 0 : this.builds.idle;
+  }
+
+  /**
+   * A match is about to play: where builds block and the optional programs were left for the menu's time (staged),
+   * every one not built yet is wanted now, and the page waits for them (`loaded`) — nothing is built during play.
+   * Nothing to do otherwise.
+   */
+  requireAll(): void {
+    if (!this.staged || this.finishing) return;
+    this.finishing = true;
+    this.builds.wantAll(false);
+  }
+
+  /** Programs the page waits for before its next screen shows: wanted now and not built (up front: every one not built). */
+  get pending(): number {
+    if (this.upFront && !(this.staged && !this.finishing)) {
+      const p = this.builds.progress();
+      return p.wanted - p.ready;
+    }
+    return this.builds.waiting;
   }
 
   get idle(): boolean {
@@ -394,15 +449,34 @@ export class RendererPrograms implements ProgramRegistry {
   }
 
   pump(): void {
-    this.builds.pump();
+    this.builds.pump(this.background());
   }
 
-  /** The first whole frame is drawn: every program not built yet is pre-warmed in the background from now on (up front: none is left). */
+  /** Staged, and some program that is built ahead of play is not built yet: the page is behind its menu or its loading state, not in play. */
+  private behindPlay(): boolean {
+    return this.staged && this.builds.all().some((b) => b.prewarm && b.state !== "ready" && b.state !== "failed");
+  }
+
+  /**
+   * May a build that is only pre-warming start this pump? Always, but staged behind the menu, where each one blocks
+   * a frame: there none until the menu has come in, then one every PREWARM_EVERY pumps.
+   */
+  private background(): boolean {
+    if (!this.staged || this.finishing) return true;
+    if (performance.now() < this.prewarmFrom) return false;
+    return ++this.pumps % PREWARM_EVERY === 0;
+  }
+
+  /**
+   * The first whole frame is drawn: every program not built yet is pre-warmed in the background from now on (up front:
+   * none is left — unless staged: the optional ones, behind the menu).
+   */
   markBooted(): void {
     if (this.booted) return;
     this.booted = true;
     this.builds.markBooted();
-    if (!this.upFront) this.builds.prewarmAll();
+    if (!this.upFront || this.staged) this.builds.prewarmAll();
+    this.prewarmFrom = performance.now() + PREWARM_AFTER_MS;
   }
 
   progress(): { ready: number; wanted: number; total: number; building: string } {

@@ -8,15 +8,16 @@
  *  1. **The gate**: no route. He stands by the hut and watches the gateway,
  *     his back to the yard — and to the hut's back wall, where the yard
  *     lamp's switch is.
- *  2. **yard** (about 63 m; a loop of 35 s at a walk): the passage's mouth,
- *     the office's front, round the parking and back up the dark lane.
- *  3. **dock** (67 m, 38 s): the apron, the passage's mouth — where it
+ *  2. **yard** (66 m; a loop of about 36 s at a walk, its waits counted):
+ *     the passage's mouth, the office's front, round the forecourt's pool and
+ *     back up the dark lane.
+ *  3. **dock** (69 m, 39 s): the apron, the passage's mouth — where it
  *     crosses the yard patrol —, the walkway, through the warehouse's east
  *     door, the north aisle, down the west one and out by the dock.
- *  4. **office** (44 m, 30 s): the lobby — eight seconds watching the front
+ *  4. **office** (46 m, 31 s): the lobby — eight seconds watching the front
  *     door, his back to the corridor's door —, through that door (which he
  *     shuts behind him) to the corridor's far end, and back.
- *  5. **back** (124 m, about a minute): the fuse box, down the fence past
+ *  5. **back** (126 m, about a minute): the fuse box, down the fence past
  *     the gap, along the warehouse's front, up the passage and east along the
  *     back strip to the back gate, then the whole strip back.
  *

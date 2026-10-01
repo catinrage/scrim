@@ -38,6 +38,7 @@ import type { Dispatch } from "../sim/actions";
 import type { Releasable, Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
+import type { Screen } from "./session/machine";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -178,6 +179,8 @@ export interface MatchChange {
 
 /** What a match asks of the page's session (see `ClientContext.host`). */
 export interface MatchHost {
+  /** What the session says is on screen (client/session/machine.ts): the match's UI shows what belongs to it — the results' way on while it reads "results". */
+  readonly screen: Screen;
   /** The page has a main menu to go back to (`leave`). */
   readonly menu: boolean;
   /** The match again, from its setup: a new one in its place. */

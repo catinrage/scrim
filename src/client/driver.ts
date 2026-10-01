@@ -46,13 +46,20 @@ export interface SimDriver {
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */
 export type DriverFactory = (sim: Sim) => SimDriver;
 
-/** A local game keeps no replay: past this many logged actions the driver keeps the newest half (sim/sim.ts `actionLog`). */
+/** Past this many logged actions the driver keeps the newest half (sim/sim.ts `actionLog`): a replay's recorder keeps its own record. */
 const LOG_CAP = 4096;
+
+/** What is told every step a driver makes, with the commands it gave the sim (a replay's recorder: sim/replay.ts). */
+export interface StepRecorder {
+  record(commands: CommandSet): void;
+}
 
 /** The sim stepped in the page: today's game. */
 export class LocalDriver implements SimDriver {
   /** The fixed-step accumulator: the sim steps by exactly one tick at a time, rendering blends between two. */
   readonly loop = new FixedStep();
+  /** Told each step as it is made (a replay being recorded); null: nobody. */
+  recorder: StepRecorder | null = null;
 
   constructor(readonly sim: Sim) {}
 
@@ -78,9 +85,15 @@ export class LocalDriver implements SimDriver {
 
   advance(realSeconds: number, commands: () => CommandSet): number {
     const ticks = this.loop.advance(realSeconds);
-    for (let i = 0; i < ticks; i++) this.sim.step(commands());
+    for (let i = 0; i < ticks; i++) {
+      const given = commands();
+      this.sim.step(given);
+      this.recorder?.record(given);
+    }
     const log = this.sim.actionLog;
-    if (log.length > LOG_CAP) log.splice(0, log.length - LOG_CAP / 2);
+    // (While a match is recorded the log is trimmed only once a step has been made: the recorder took what was logged
+    // up to it, and has yet to see what was dispatched since.)
+    if (log.length > LOG_CAP && (ticks > 0 || !this.recorder)) log.splice(0, log.length - LOG_CAP / 2);
     return ticks;
   }
 

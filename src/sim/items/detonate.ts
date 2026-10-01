@@ -7,6 +7,7 @@
  * hand with none of its stack left, so what is out there can still be set
  * off (sim/items/inventory.ts `carried`).
  */
+import { isPrediction } from "../context";
 import { entityKinds } from "../world/kinds";
 import type { ActionBehaviour } from "./behaviours";
 import type { DetonateAction } from "./types";
@@ -21,6 +22,8 @@ export const detonateBehaviour: ActionBehaviour<DetonateAction> = {
     // Only what waits for a detonator (a satchel lying there, not a grenade of the same kind in flight).
     const mine = ctx.world.all(kind).filter((e) => e.owner === w.id && (kind.detonable?.(e) ?? true));
     ctx.emit("detonate", { soldierId: w.id, item: def.id, kind: kind.id, count: mine.length });
+    // A prediction sets nothing off (sim/predict.ts): the press is the soldier's, the blasts are the server's.
+    if (isPrediction(ctx)) return false;
     for (const e of mine) if (!e.dead) kind.detonate(ctx, e, w.id);
     return false;
   },

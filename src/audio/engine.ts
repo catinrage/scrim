@@ -18,9 +18,15 @@
  * (`hold`: paused, its tab hidden): suspended, so its clock stops and every
  * loop and tail waits where it is.
  *
- *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐
- *   ambience ─┼─► mix ─► muffle low-pass ─► master (volume) ◄─────────┘ ─► high-pass ─► compressor ─► limiter ─► clipper ─► out
- *   reverb ───┘
+ * The engine outlives a match (client/session): what a match sounds through
+ * is its **mix** — the buses below up to the master — and when the match ends
+ * the whole mix is taken off the output at once (`cut`: nothing made into it,
+ * sounding or scheduled, is heard again) and a fresh one stands in its place.
+ * The master chain, the noise and reverb buffers and the UI's bus stay.
+ *
+ *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐          ui (menu sounds) ─┐
+ *   ambience ─┼─► mix ─► muffle low-pass ─────────────────────────────┴─► out ─► master (volume) ◄┘ ─► high-pass ─► compressor ─► limiter ─► clipper ─► destination
+ *   reverb ───┘                                                         (the match's mix ends here)
  */
 import { clamp } from "../core/math";
 import { makeImpulse, makeNoise, softClipCurve } from "./buffers";
@@ -82,10 +88,19 @@ export class AudioCore {
   post!: GainNode;
   noise!: AudioBuffer;
   brown!: AudioBuffer;
+  /**
+   * The UI's own bus (ui/kit/sounds.ts: the menus' ticks and signals): straight into the master, beside the match's
+   * mix — it is the engine's, so a click is heard while one match is cut and the next is made.
+   */
+  ui!: GainNode;
   readonly budget = new VoiceBudget<Voice>();
   /** Oscillators and noise sources started so far (debug stats). */
   sources = 0;
   private master!: GainNode;
+  /** The match's mix: where its buses leave for the master (`cut` takes it off, `fade` turns it down). */
+  private mixOut!: GainNode;
+  /** The reverb's impulse, made once (every mix has its own convolver over it: a tail ends with its match). */
+  private impulse!: AudioBuffer;
   private muffleLp!: BiquadFilterNode;
   private offline = false;
   private volumes: Volumes = { master: 0.8, sfx: 1, ambience: 0.7 };
@@ -168,11 +183,32 @@ export class AudioCore {
     this.build(ctx);
   }
 
-  /** Release the live context (the system's dispose). */
+  /** Release the live context (the end of an engine that was one match's own; the page's is never closed). */
   close(): void {
     const ctx = this.ctx;
     this.ctx = null;
     if (ctx && !this.offline) void (ctx as AudioContext).close().catch(() => {});
+  }
+
+  /**
+   * The world's sound ends (a match is over: client/session): the mix every voice, loop and tail of it was made into
+   * is taken off the output — whatever was scheduled into it is never heard —, its voices are forgotten, and a fresh
+   * mix stands in its place, at the same volumes, the ears open. The engine itself goes on.
+   */
+  cut(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.budget.drain(() => {});
+    this.mixOut.disconnect();
+    this.openMix(ctx);
+  }
+
+  /** Turn the world's sound down over about `seconds` (a match going under the curtain), ahead of `cut`; the UI's bus stays up. */
+  fade(seconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.mixOut.gain.cancelScheduledValues(ctx.currentTime);
+    this.mixOut.gain.setTargetAtTime(0, ctx.currentTime, Math.max(0.005, seconds / 4));
   }
 
   setVolumes(v: Volumes): void {
@@ -360,7 +396,6 @@ export class AudioCore {
 
   private build(ctx: BaseAudioContext): void {
     this.ctx = ctx;
-    this.muffle = 0;
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -2;
     limiter.knee.value = 0;
@@ -383,20 +418,34 @@ export class AudioCore {
     clipper.curve = softClipCurve(CLIP_KNEE, CLIP_CEILING);
     clipper.oversample = "2x";
     this.master.connect(subsonic).connect(comp).connect(limiter).connect(clipper).connect(ctx.destination);
+    this.ui = ctx.createGain();
+    this.ui.connect(this.master);
+
+    this.noise = makeNoise(ctx, false);
+    this.brown = makeNoise(ctx, true);
+    this.impulse = makeImpulse(ctx, REVERB_SECONDS);
+    this.openMix(ctx);
+  }
+
+  /** A mix for the world's sound (see the header): its buses, its muffle and hush, its reverb — into the master. */
+  private openMix(ctx: BaseAudioContext): void {
+    this.muffle = 0;
+    this.hush = 0;
+    this.mixOut = ctx.createGain();
+    this.mixOut.connect(this.master);
 
     this.muffleLp = ctx.createBiquadFilter();
     this.muffleLp.type = "lowpass";
     this.muffleLp.frequency.value = MUFFLE_OPEN;
     this.muffleLp.Q.value = 0.4;
-    this.muffleLp.connect(this.master);
+    this.muffleLp.connect(this.mixOut);
     const mix = ctx.createGain();
     mix.connect(this.muffleLp);
     this.post = ctx.createGain();
-    this.post.connect(this.master);
+    this.post.connect(this.mixOut);
 
     this.sfx = ctx.createGain();
     this.sfx.gain.value = this.volumes.sfx;
-    this.hush = 0;
     this.hushShelf = ctx.createBiquadFilter();
     this.hushShelf.type = "highshelf";
     this.hushShelf.frequency.value = HUSH_FREQ;
@@ -406,10 +455,8 @@ export class AudioCore {
     this.ambience.gain.value = this.volumes.ambience;
     this.ambience.connect(mix);
 
-    this.noise = makeNoise(ctx, false);
-    this.brown = makeNoise(ctx, true);
     const reverb = ctx.createConvolver();
-    reverb.buffer = makeImpulse(ctx, REVERB_SECONDS);
+    reverb.buffer = this.impulse;
     this.reverbIn = ctx.createGain();
     this.reverbIn.gain.value = 0.8;
     const wet = ctx.createGain();
