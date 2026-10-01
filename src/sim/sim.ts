@@ -30,6 +30,7 @@ import { cleanAction, refused, type ActionResult, type JoinInit, type LoggedActi
 import { runDebugOp } from "./debug-ops";
 import { applyEnvRules, createEnv, setTimeOfDay, setWeatherTarget, settleWeather, stepEnv, withoutEnvRules, type EnvSetup } from "./environment";
 import { hearEvent } from "./bot-senses";
+import { recordHistories } from "./history";
 import { botCommands } from "./bots";
 import { sanitizeCommand, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -646,6 +647,8 @@ export class Sim implements SimContext {
       stepTeamSight(this);
       // The teams' pings (sim/pings.ts): those up follow what they ride, this tick's are placed.
       stepPings(this, asks, this.log);
+      // Each soldier's recent past, for those that keep one (sim/history.ts): where the tick left it.
+      recordHistories(this);
     } finally {
       world.endStep();
     }
