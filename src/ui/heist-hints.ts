@@ -1,8 +1,8 @@
 /**
  * The HUD's hint line for the heist's things (docs/plan M14): by a shut safe with a lockpick, that E must be held and
  * for how long; without the tool, what it needs; by the loot, how to take it; with it on the back and standing still,
- * how to put it down (on the move the line stays clear). Nothing once a heist is over. The rest of the heist's HUD is
- * its own track's.
+ * how to put it down (on the move the line stays clear). Nothing while his hands are busy (the dial says, as by a
+ * door: ui/fixture-hints.ts), nor once a heist is over. The rest of the heist's HUD is its own track's.
  */
 import { ITEMS, SAFES } from "../sim/content";
 import { carried } from "../sim/doors/door";
@@ -23,7 +23,7 @@ const STANDING = 0.5;
 /** The hint for `s` (near: what E acts on, if anything), or "" when the heist has nothing to say. */
 export function heistHint(sim: Sim, s: Readonly<Soldier>, near: Entity | null): string {
   const heist = heistOf(sim.state);
-  if (heist && !heistOn(heist)) return "";
+  if (s.busy || (heist && !heistOn(heist))) return "";
   if (near?.kind === LOOT.id) return "[E] Take the loot";
   if (near?.kind === SAFE.id) return `Hold [E] Pick the lock · ${SAFES.get((near as SafeEntity).def).time} s`;
   if (carriedBy(sim, s.id)) return Math.hypot(s.vx, s.vy) < STANDING ? "[G] Put the loot down" : "";

@@ -4,9 +4,9 @@
  *  - Lying on the floor, it is its look's model where it was put, a little
  *    larger than life so it reads from the camera's height, a soft contact
  *    shadow under it.
- *  - On its safe's shelf (the sim's `inSafe`), it lies along the safe's
- *    depth at the shelf's height, drawn before the safe: the safe's body
- *    covers what is inside it, and the end in its open mouth shows.
+ *  - In its safe's mouth (the sim's `inSafe`), it lies along the safe's
+ *    depth, its open end outward, drawn before the safe: the safe's body
+ *    covers the end inside it, and the rest shows in the door's opening.
  *  - Carried, it rides across its carrier's back: slung behind the chest of
  *    the rig's live pose, turned with the shoulders, drawn just after the
  *    body (it covers the shoulders from above) — and lower as he crouches,
@@ -33,7 +33,7 @@ import type { EntityRenderer } from "./types";
 export const SLUNG = { back: -0.2, down: -0.16 } as const;
 /** Drawn just after its carrier. */
 const AFTER = 0.03;
-/** On its safe's shelf it is drawn this much before the safe (the safe's body lays over what is inside it). */
+/** In its safe's mouth it is drawn this much before the safe (the safe's body lays over the end inside it). */
 const BEFORE_SAFE = 0.05;
 
 const place = placeOf();
@@ -77,17 +77,17 @@ export function lootRenderer(): EntityRenderer<LootEntity> {
         return;
       }
       if (s) return;
-      const shelved = inSafe(e);
+      const held = inSafe(e);
       place.x = pose.x;
       place.y = pose.y;
       place.z = pose.z;
-      place.yaw = pose.angle + (shelved ? 0 : look.lie);
+      place.yaw = pose.angle + (held ? 0 : look.lie);
       place.scale = look.scale;
       place.baseX = pose.x;
       place.baseY = pose.y;
       place.floor = pose.z;
-      place.shadow = shelved ? 0 : look.shadow;
-      drawModel(out, cam, row, place, shelved ? SAFE_ORDER - BEFORE_SAFE : ORDER.drop);
+      place.shadow = look.shadow;
+      drawModel(out, cam, row, place, held ? SAFE_ORDER - BEFORE_SAFE : ORDER.drop);
     },
   };
 }

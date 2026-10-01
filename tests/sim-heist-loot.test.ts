@@ -14,6 +14,7 @@ import { applyStatus, statusOf } from "../src/sim/damage/status";
 import { carriedBy, LOOT, LOOT_REACH, spawnLoot } from "../src/sim/heist/loot";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
+import { TICK_DT } from "../src/sim/types";
 import { interactable } from "../src/sim/world/interact";
 import { blow } from "./damage-fixtures";
 import { addAt, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
@@ -122,18 +123,22 @@ describe("the loot", () => {
     expect(statusOf(thief, "laden")).toBeUndefined();
   });
 
-  test("its carrier's running steps are heard further: a noise of the bag's at each, 1.6 times a step's reach; walking, none", () => {
+  test("running under it is heard further than a step: the bag's noise at a running step, 1.6 times a step's reach, now and then; walking, none", () => {
     const { sim, thief, bag } = setup();
     press(sim, thief, BUTTON.Use);
-    const run = hold(sim, thief.id, cmd({ moveX: 1 }), 2);
+    const run = hold(sim, thief.id, cmd({ moveX: 1 }), 4);
     const steps = of(run, "step").filter((e) => e.loud);
     const heard = of(run, "noise");
-    expect(steps.length).toBeGreaterThan(3);
-    expect(heard.length).toBe(steps.length);
+    expect(steps.length).toBeGreaterThan(6);
     expect(heard.every((e) => e.source === "loot-bag" && e.sourceId === bag.id && e.by === thief.id)).toBe(true);
     expect(heard[0]!.reach).toBe(LOOT_BAG.noise);
     expect(LOOT_BAG.noise).toBeCloseTo(SENSES.hearStep * 1.6, 9);
-    expect(heard.map((e) => e.at)).toEqual(steps.map((e) => e.at));
+    // At the first running step, then at a step once its gap has passed: three or four in four seconds, not one a step.
+    expect(heard[0]!.at).toBe(steps[0]!.at);
+    expect(heard.every((e) => steps.some((s) => s.at === e.at))).toBe(true);
+    expect(heard.length).toBeGreaterThanOrEqual(3);
+    expect(heard.length).toBeLessThan(steps.length);
+    for (let i = 1; i < heard.length; i++) expect((heard[i]!.at - heard[i - 1]!.at) * TICK_DT).toBeGreaterThanOrEqual(LOOT_BAG.noiseGap - 1e-9);
     const walk = hold(sim, thief.id, cmd({ moveX: -1, buttons: BUTTON.Walk }), 2);
     expect(of(walk, "step").length).toBeGreaterThan(1);
     expect(of(walk, "noise")).toEqual([]);

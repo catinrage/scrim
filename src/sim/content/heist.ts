@@ -10,9 +10,9 @@
  * - **The cuffs** are a tool with an action of their own (`restrain`, sim/items/restrain.ts): E held on a stunned
  *   enemy leaves him `cuffed` — held for good.
  * - **The safe** (SAFES; the `safe` entity kind, sim/heist/safe.ts): its lock gives to a held E with the tool it asks
- *   for, and what it holds slumps out in front of it.
+ *   for, and what it holds lies in its open mouth.
  * - **The loot** (LOOTS; the `loot` entity kind, sim/heist/loot.ts): a bag, heavy with what was in the safe. Whoever
- *   carries it is `laden` (content/statuses.ts: slower) and its running footsteps are heard further.
+ *   carries it is `laden` (content/statuses.ts: slower) and, running, is heard further than a step is.
  *
  * APPEND-ONLY, like every content list.
  */
@@ -70,10 +70,11 @@ export const CUFFS: ItemDef = {
 export const HEIST_ITEMS: readonly ItemDef[] = [LOCKPICK, KEYS, CUFFS];
 
 /**
- * The loot bag: its carrier runs at 72 % of its speed (the `laden` status), its running steps are heard 14.4 m off (a
- * step alone 9 m: 1.6 times as far), and cuffs make it let go. One bag, one point.
+ * The loot bag: its carrier runs at 72 % of its speed (the `laden` status) and, running, is heard 14.4 m off (a step
+ * alone 9 m: 1.6 times as far) every 1.2 s — a ring of noise at a time on the HUD, not one at every step —, and cuffs
+ * make it let go. One bag, one point.
  */
-export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, dropsOn: ["cuffed"], value: 1 };
+export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, noiseGap: 1.2, dropsOn: ["cuffed"], value: 1 };
 
 /** Every kind of loot, in the registry's order. */
 export const LOOT_DEFS: readonly LootDef[] = [LOOT_BAG];

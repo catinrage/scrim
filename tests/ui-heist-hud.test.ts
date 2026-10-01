@@ -162,7 +162,11 @@ describe("the heist's HUD model", () => {
     put(guard, { x: HEIST_SPOTS.atSafe.x + 0.2, y: HEIST_SPOTS.atSafe.y + 0.85 });
     expect(interactable(sim, guard)).toBeNull();
     expect(heistHint(sim, guard, null)).toBe("The safe needs a lockpick");
-    use(sim, thief, 8.1);
+    // At work on it the dial says so: the line is clear.
+    use(sim, thief, 1);
+    expect(thief.busy).not.toBeNull();
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("");
+    use(sim, thief, 7.1);
     expect(safe.open).toBe(true);
     runTicks(sim, 1);
     expect(heistHint(sim, thief, interactable(sim, thief))).toBe("[E] Take the loot");
@@ -266,7 +270,7 @@ describe("the heist's things are drawn", () => {
     const lights = renderer.frames.at(-1)!.lights;
     expect(lights.some((l) => Math.abs(l.x - HEIST_SPOTS.wayOut.x) < 1e-6 && l.color[1] > l.color[0] * 3)).toBe(true);
     expect(drawsOf(drawn, "loot-bag")).toEqual([]);
-    // The lock worked: the door swings, the bag shows on its shelf (drawn before the safe, which lays over it).
+    // The lock worked: the door swings, the bag shows in its mouth (drawn before the safe, which lays over its end).
     game.teleport(HEIST_SPOTS.atSafe.x, HEIST_SPOTS.atSafe.y);
     game.forced = { buttons: BUTTON.Use };
     for (let i = 0; i < 60 * 8.3; i++) game.advance(1 / 60, false);
@@ -277,9 +281,9 @@ describe("the heist's things are drawn", () => {
     // The door's turn about its hinge (the draw's second animation vector: the turret's yaw): swung out by now.
     expect(drawsOf(drawn, "safe")[0]!.extra![1]).toBeCloseTo(-SAFE_LOOKS.safe!.swing, 4);
     const bag = sim.world.all(LOOT)[0]!;
-    const shelved = drawsOf(drawn, "loot-bag");
-    expect(shelved.map((d) => [d.params[0], d.params[1], d.params[2]])).toEqual([[Math.fround(bag.x), Math.fround(bag.y), Math.fround(bag.z)]]);
-    expect(shelved[0]!.order).toBeLessThan(drawsOf(drawn, "safe")[0]!.order);
+    const inMouth = drawsOf(drawn, "loot-bag");
+    expect(inMouth.map((d) => [d.params[0], d.params[1], d.params[2]])).toEqual([[Math.fround(bag.x), Math.fround(bag.y), Math.fround(bag.z)]]);
+    expect(inMouth[0]!.order).toBeLessThan(drawsOf(drawn, "safe")[0]!.order);
     // Taken up: it rides behind the chest, drawn after the body.
     game.forced = { buttons: BUTTON.Use };
     game.advance(1 / 60, false);
