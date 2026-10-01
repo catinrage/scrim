@@ -35,28 +35,28 @@ function check(ok: boolean, label: string): void {
 async function stance(page: Page, id: number, crouched: boolean, aim?: number): Promise<void> {
   await run(
     page,
-    `(() => { const g = __echo.game; const c = { buttons: ${crouched ? CROUCH : 0}${aim === undefined ? "" : `, aimAngle: ${aim}`} };
+    `(() => { const g = __scrim.game; const c = { buttons: ${crouched ? CROUCH : 0}${aim === undefined ? "" : `, aimAngle: ${aim}`} };
       if (${id} === g.localId) g.forced = c; else g.puppets.set(${id}, c); })()`,
   );
 }
 
 /** Soldiers of each team, `n` a side (the player and Viper first), bots added as needed. */
 async function squads(page: Page, n: number): Promise<{ raiders: number[]; force: number[] }> {
-  const ids = (await run(page, `__echo.game.sim.state.soldiers.map((s) => [s.id, s.team])`)) as [number, number][];
+  const ids = (await run(page, `__scrim.game.sim.state.soldiers.map((s) => [s.id, s.team])`)) as [number, number][];
   const raiders = ids.filter(([, t]) => t === 0).map(([id]) => id);
   const force = ids.filter(([, t]) => t === 1).map(([id]) => id);
-  while (raiders.length < n) raiders.push((await run(page, `__echo.game.sim.addSoldier({ name: "R${raiders.length}", team: 0, isBot: true }).id`)) as number);
-  while (force.length < n) force.push((await run(page, `__echo.game.sim.addSoldier({ name: "F${force.length}", team: 1, isBot: true }).id`)) as number);
+  while (raiders.length < n) raiders.push((await run(page, `__scrim.game.sim.addSoldier({ name: "R${raiders.length}", team: 0, isBot: true }).id`)) as number);
+  while (force.length < n) force.push((await run(page, `__scrim.game.sim.addSoldier({ name: "F${force.length}", team: 1, isBot: true }).id`)) as number);
   return { raiders, force };
 }
 
-const wear = (page: Page, id: number, skin: number): Promise<unknown> => run(page, `__echo.game.sim.setSkin(${id}, ${skin})`);
+const wear = (page: Page, id: number, skin: number): Promise<unknown> => run(page, `__scrim.game.sim.setSkin(${id}, ${skin})`);
 
 /** Count sim events of these types by who they concern, from now on (window.__crouchLog). */
 async function listen(page: Page): Promise<void> {
   await run(
     page,
-    `(() => { const ev = __echo.game.sim.events; const log = (window.__crouchLog = { hits: [], impacts: [], shots: [] });
+    `(() => { const ev = __scrim.game.sim.events; const log = (window.__crouchLog = { hits: [], impacts: [], shots: [] });
       ev.on("hit", (e) => log.hits.push({ target: e.targetId, by: e.attackerId, z: e.z }));
       ev.on("impact", (e) => log.impacts.push({ by: e.soldierId, x: e.x, y: e.y, z: e.z, nz: e.nz }));
       ev.on("shot", (e) => log.shots.push({ by: e.soldierId, z: e.z })); })()`,
@@ -90,7 +90,7 @@ async function eyeToEye(page: Page, id: number): Promise<{ mine: boolean; theirs
   return JSON.parse(
     (await run(
       page,
-      `(() => { const g = __echo.game; const me = g.sim.soldier(g.localId); const o = g.sim.soldier(${id});
+      `(() => { const g = __scrim.game; const me = g.sim.soldier(g.localId); const o = g.sim.soldier(${id});
         const eye = (s) => 1.6 - 0.5 * s.crouch;
         const mine = g.visibility.canSeeSoldier(o.x, o.y, eye(o));
         return JSON.stringify({ mine, theirs: mine }); })()`,
@@ -100,7 +100,7 @@ async function eyeToEye(page: Page, id: number): Promise<{ mine: boolean; theirs
 
 /** The fog's verdict on floor points straight north of x, from y0 down to y1 every 0.5 m (1 seen, 0 not). */
 async function floorLine(page: Page, x: number, y0: number, y1: number): Promise<string> {
-  return (await run(page, `(() => { const v = __echo.game.visibility; let s = ""; for (let y = ${y0}; y >= ${y1}; y -= 0.5) s += v.canSee(${x}, y) ? "1" : "0"; return s; })()`)) as string;
+  return (await run(page, `(() => { const v = __scrim.game.visibility; let s = ""; for (let y = ${y0}; y >= ${y1}; y -= 0.5) s += v.canSee(${x}, y) ? "1" : "0"; return s; })()`)) as string;
 }
 
 /** Where the line-up stands on the courtyard's paving: x of each soldier, y of each team's row. */
@@ -122,28 +122,28 @@ export const CROUCH_SCENARIOS: Scenarios = {
         await stance(page, id, crouched, aim);
       }
     }
-    await run(page, `__echo.setAim(${ROW.x0 + 4}, 18)`);
+    await run(page, `__scrim.setAim(${ROW.x0 + 4}, 18)`);
     await hold(page, 0.6);
     await warmUp(page);
-    const down = (await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => +s.crouch.toFixed(2)))`)) as string;
+    const down = (await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => +s.crouch.toFixed(2)))`)) as string;
     console.log(`[crouch] crouch amounts: ${down}`);
     const mid: [number, number] = [ROW.x0 + 3.5 * ROW.dx, 18];
     for (const time of ["noon", "golden", "night"]) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       await hold(page, 0.05);
       await frameAt(page, snap, `play-zoom-${time}`, [mid[0], mid[1], 15]);
     }
-    await run(page, `__echo.timeOfDay("noon")`);
+    await run(page, `__scrim.timeOfDay("noon")`);
     for (const team of [0, 1]) {
       for (const half of [0, 1]) {
         const x = ROW.x0 + (half * 4 + 1.5) * ROW.dx;
         await frameAt(page, snap, `close-${team === 0 ? "raiders" : "taskforce"}-${half}`, [x, ROW.y[team]!, 5]);
       }
     }
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
     const poses = (await run(
       page,
-      `JSON.stringify(__echo.game.sim.state.soldiers.slice(0, 4).map((s) => { const p = __echo.ext.soldier.pose(s.id); return { id: s.id, crouch: +s.crouch.toFixed(2), head: +p.head.z.toFixed(2), pelvis: +p.pelvis.z.toFixed(2), knee: +p.kneeL.z.toFixed(2) }; }))`,
+      `JSON.stringify(__scrim.game.sim.state.soldiers.slice(0, 4).map((s) => { const p = __scrim.ext.soldier.pose(s.id); return { id: s.id, crouch: +s.crouch.toFixed(2), head: +p.head.z.toFixed(2), pelvis: +p.pelvis.z.toFixed(2), knee: +p.kneeL.z.toFixed(2) }; }))`,
     )) as string;
     console.log(`[crouch] poses: ${poses}`);
   },
@@ -155,8 +155,8 @@ export const CROUCH_SCENARIOS: Scenarios = {
     const north = -Math.PI / 2;
     await put(page, me!, 19.5, 19.35, north);
     await put(page, viper!, 19.5, 14.5, -north);
-    await run(page, `__echo.game.sim.soldier(${viper}).hp = 100000`);
-    await run(page, "__echo.setAim(19.5, 14.5)");
+    await run(page, `__scrim.game.sim.soldier(${viper}).hp = 100000`);
+    await run(page, "__scrim.setAim(19.5, 14.5)");
     await stance(page, me!, true, north);
     await stance(page, viper!, false, -north);
     await hold(page, 0.5);
@@ -167,11 +167,11 @@ export const CROUCH_SCENARIOS: Scenarios = {
     const seen = await eyeToEye(page, viper!);
     check(seen.mine, `crouched, the player peeks over the wall and sees Viper (eye 1.1 m over 0.95 m), and is seen: ${js(seen)}`);
     // Viper fires at the crouched player: every round comes down into the wall.
-    await run(page, `__echo.game.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${FIRE} })`);
+    await run(page, `__scrim.game.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${FIRE} })`);
     await hold(page, 0.12);
     await frameAt(page, snap, "viper-fires-into-the-wall", view);
     await hold(page, 0.5);
-    await run(page, `__echo.game.puppets.set(${viper}, { aimAngle: ${-north}, buttons: 0 })`);
+    await run(page, `__scrim.game.puppets.set(${viper}, { aimAngle: ${-north}, buttons: 0 })`);
     await hold(page, 0.4);
     const v = await tally(page, viper!, me!);
     // A round aimed at him comes down into the wall; one the spread carries past him flies level over it (a miss).
@@ -191,9 +191,9 @@ export const CROUCH_SCENARIOS: Scenarios = {
     const high = await tally(page, me!, viper!);
     check(high.shots > 2 && high.hits > 0 && high.onWall === 0, `standing, the player's rounds fly over the wall into Viper: ${js(high)}`);
     // And now Viper hits him back over the wall.
-    await run(page, `__echo.game.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${FIRE} })`);
+    await run(page, `__scrim.game.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${FIRE} })`);
     await hold(page, 0.4);
-    await run(page, `__echo.game.puppets.delete(${viper})`);
+    await run(page, `__scrim.game.puppets.delete(${viper})`);
     const back = await tally(page, viper!, me!);
     check(back.hits > 0, `standing up, the player is hit over the wall: ${js(back)}`);
     await stance(page, me!, true, north);
@@ -206,23 +206,23 @@ export const CROUCH_SCENARIOS: Scenarios = {
     // Viper crouches out in the open north of the wall (far behind it from the player: exposed); standing, the player
     // drops him, and he falls from his kneel.
     await stance(page, me!, false, north);
-    await run(page, `(() => { const g = __echo.game; const v = g.sim.soldier(${viper}); v.hp = 30; g.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${CROUCH} }); })()`);
+    await run(page, `(() => { const g = __scrim.game; const v = g.sim.soldier(${viper}); v.hp = 30; g.puppets.set(${viper}, { aimAngle: ${-north}, buttons: ${CROUCH} }); })()`);
     await hold(page, 0.5);
     await frameAt(page, snap, "viper-kneels-in-the-open", [19.5, 15.5, 5]);
     await hold(page, 0.1, { buttons: FIRE });
-    const down = (await run(page, `!__echo.game.sim.soldier(${viper}).alive`)) as boolean;
+    const down = (await run(page, `!__scrim.game.sim.soldier(${viper}).alive`)) as boolean;
     check(down, "a crouched soldier in the open, far behind the wall from the shooter, is hit and falls");
     for (let i = 0; i < 4; i++) {
       await hold(page, 0.15);
       await frameAt(page, snap, `viper-falls-from-a-kneel-${i}`, [19.5, 15.5, 5]);
     }
-    await run(page, `(() => { const g = __echo.game; g.forced = null; g.puppets.clear(); })(); __echo.camera(null)`);
+    await run(page, `(() => { const g = __scrim.game; g.forced = null; g.puppets.clear(); })(); __scrim.camera(null)`);
   },
 
   async "crouch-settings"(page, snap) {
     await onDustYard(page);
     await stage(page, { time: "golden", ai: false, keepBots: 0, god: true });
-    await run(page, `(() => { const g = __echo.game; g.settings.crouch = "hold"; g.applySettings(); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.crouch = "hold"; g.applySettings(); })()`);
     await hold(page, 0.1);
     await page.keyboard.press("Escape");
     await hold(page, 0.05);
@@ -232,7 +232,7 @@ export const CROUCH_SCENARIOS: Scenarios = {
     await snap("settings-crouch-hold");
     await page.click('[data-ui="settings"] [data-control="toggle-crouch"]');
     await hold(page, 0.05);
-    const mode = JSON.parse((await run(page, `JSON.stringify({ setting: __echo.game.settings.crouch, toggle: __echo.game.controls.crouchToggle })`)) as string) as { setting: string; toggle: boolean };
+    const mode = JSON.parse((await run(page, `JSON.stringify({ setting: __scrim.game.settings.crouch, toggle: __scrim.game.controls.crouchToggle })`)) as string) as { setting: string; toggle: boolean };
     check(mode.setting === "toggle" && mode.toggle, `Settings › Controls › Toggle crouch sets the mode and the controls follow it (${js(mode)})`);
     await page.waitForTimeout(600);
     await snap("settings-crouch-toggle");
@@ -249,8 +249,8 @@ export const CROUCH_SCENARIOS: Scenarios = {
     // The heights round's spot: just south of the low wall at (18–20, 18), facing north over it.
     const north = -Math.PI / 2;
     await put(page, me!, 19.4, 19.75, north);
-    await run(page, `__echo.game.sim.soldier(${me}).flashlight = true`);
-    await run(page, "__echo.setAim(19.6, 13)");
+    await run(page, `__scrim.game.sim.soldier(${me}).flashlight = true`);
+    await run(page, "__scrim.setAim(19.6, 13)");
     await hold(page, 0.4);
     await warmUp(page);
     const view: [number, number, number] = [19.6, 16.4, 11];
@@ -262,13 +262,13 @@ export const CROUCH_SCENARIOS: Scenarios = {
       await frameAt(page, snap, `${label}-behind-the-low-wall`, view);
       const line = await floorLine(page, 19.4, 17.75, 13.25);
       lines[label] = line;
-      const eyeZ = (await run(page, "__echo.game.visibility.eyeZ")) as number;
+      const eyeZ = (await run(page, "__scrim.game.visibility.eyeZ")) as number;
       console.log(`[crouch] ${label}: eye ${eyeZ.toFixed(2)} m, floor north of the wall y 17.75 → 13.25 (1 seen): ${line}`);
       // The GPU's eye row is the CPU's, from this eye height.
       const rows = JSON.parse(
         (await run(
           page,
-          `(() => { const g = __echo.game; g.render(); const gpu = g.renderer.occlusion.readRows(); const cpu = __echo.ext.world.cpuRows([]);
+          `(() => { const g = __scrim.game; g.render(); const gpu = g.renderer.occlusion.readRows(); const cpu = __scrim.ext.world.cpuRows([]);
             let bad = 0, worst = 0;
             for (let i = 0; i < 512; i++) for (let c = 0; c < 4; c++) { const d = Math.abs(gpu[i * 4 + c] - cpu[i * 4 + c]); worst = Math.max(worst, d); if (d > 0.06 + Math.abs(cpu[i * 4 + c]) * 0.004) bad++; }
             return JSON.stringify({ bad, worst: +worst.toFixed(3) }); })()`,
@@ -279,7 +279,7 @@ export const CROUCH_SCENARIOS: Scenarios = {
     const seen = (l: string): number => [...l].filter((c) => c === "1").length;
     check(/^0+1+$/.test(lines.standing!), `standing, the floor behind the wall is hidden only in its dead zone, then seen (${lines.standing})`);
     check(seen(lines.crouched!) < seen(lines.standing!), `crouched, the eye is lower and less floor behind the wall is seen (${lines.crouched} vs ${lines.standing})`);
-    await run(page, `(() => { __echo.game.forced = null; })(); __echo.camera(null)`);
+    await run(page, `(() => { __scrim.game.forced = null; })(); __scrim.camera(null)`);
   },
 
   async "crouch-walk"(page, snap) {
@@ -287,12 +287,12 @@ export const CROUCH_SCENARIOS: Scenarios = {
     const [me] = await stage(page, { time: "golden", ai: false, keepBots: 0, god: true, fog: false });
     // Open sand east of the L wall; the player faces east, the camera close over it, time at a quarter.
     await put(page, me!, 40.5, 15.5, 0);
-    await run(page, `__echo.setAim(47, 15.5)`);
+    await run(page, `__scrim.setAim(47, 15.5)`);
     await hold(page, 0.3);
     await warmUp(page);
     const shot = async (label: string): Promise<void> => {
-      const p = (await run(page, `__echo.soldier()`)) as { x: number; y: number };
-      await run(page, `__echo.camera(${js({ x: p.x, y: p.y, viewHeight: 3.4 })}); __echo.game.render()`);
+      const p = (await run(page, `__scrim.soldier()`)) as { x: number; y: number };
+      await run(page, `__scrim.camera(${js({ x: p.x, y: p.y, viewHeight: 3.4 })}); __scrim.game.render()`);
       await snap(label);
     };
     await shot("standing");
@@ -308,7 +308,7 @@ export const CROUCH_SCENARIOS: Scenarios = {
       await hold(page, 0.07, { buttons: CROUCH, moveX: i < 6 ? 1 : 0.7, moveY: i < 6 ? 0 : -0.7 });
       await shot(`crouch-walk-${String(i).padStart(2, "0")}`);
     }
-    const walked = (await run(page, `JSON.stringify((({ vx, vy, crouch }) => ({ speed: +Math.hypot(vx, vy).toFixed(2), crouch }))(__echo.soldier()))`)) as string;
+    const walked = (await run(page, `JSON.stringify((({ vx, vy, crouch }) => ({ speed: +Math.hypot(vx, vy).toFixed(2), crouch }))(__scrim.soldier()))`)) as string;
     console.log(`[crouch] crouch-walking: ${walked}`);
     check((JSON.parse(walked) as { speed: number }).speed < 1.8, `crouch-walking is slow (${walked})`);
     // Stop, and back up.
@@ -320,6 +320,6 @@ export const CROUCH_SCENARIOS: Scenarios = {
     }
     await hold(page, 0.4);
     await shot("standing-again");
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   },
 };

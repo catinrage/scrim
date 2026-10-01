@@ -13,7 +13,9 @@ import { kitChoices } from "../client/looks/team-looks";
 import { CROUCH_MODES, type SandboxSettings } from "../client/settings";
 import { MAX_WIND, WEATHER_KINDS } from "../client/weather";
 
-export const PREFS_KEY = "echo-strike:settings:v1";
+export const PREFS_KEY = "scrim:settings:v1";
+/** Where the settings were kept before the project was renamed from Echo Strike: read once, moved to PREFS_KEY. */
+export const LEGACY_PREFS_KEY = "echo-strike:settings:v1";
 
 type NumberKey = "volumeMaster" | "volumeSfx" | "volumeAmbience" | "viewHeight" | "cameraHeight" | "weatherIntensity" | "windStrength" | "windFrom" | "moonlight";
 type BoolKey = "screenShake" | "damageNumbers" | "hitFlash" | "fogOfWar" | "soundPings" | "noReloads";
@@ -48,6 +50,7 @@ export type Prefs = Partial<Pick<SandboxSettings, NumberKey | BoolKey | ChoiceKe
 export interface PrefStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 /** localStorage if the page may use it, else null. */
@@ -94,13 +97,26 @@ export function loadPrefs(store: PrefStore | null, settings: SandboxSettings): P
   if (!store) return {};
   let prefs: Prefs = {};
   try {
-    const text = store.getItem(PREFS_KEY);
+    const text = store.getItem(PREFS_KEY) ?? moveLegacyPrefs(store);
     prefs = text ? sanitizePrefs(JSON.parse(text)) : {};
   } catch {
     return {};
   }
   Object.assign(settings, prefs);
   return prefs;
+}
+
+/** Settings stored under the pre-rename key, moved to PREFS_KEY (once): their text, or null when there are none. */
+function moveLegacyPrefs(store: PrefStore): string | null {
+  const text = store.getItem(LEGACY_PREFS_KEY);
+  if (text === null) return null;
+  try {
+    store.setItem(PREFS_KEY, text);
+    store.removeItem?.(LEGACY_PREFS_KEY);
+  } catch {
+    // Storage refused the move: the old settings still apply this time.
+  }
+  return text;
 }
 
 /** Store the preferences in `settings`; false when storage refused. */

@@ -31,11 +31,11 @@ function check(ok: boolean, label: string): void {
 const get = async <T>(page: Page, expr: string): Promise<T> => JSON.parse((await run(page, `JSON.stringify(${expr})`)) as string) as T;
 
 /** Every soldier: id, name, team, alive, kills. */
-const roster = (page: Page) => get<{ id: number; name: string; team: number; alive: boolean; kills: number }[]>(page, "__echo.game.sim.state.soldiers.map((s) => ({ id: s.id, name: s.name, team: s.team, alive: s.alive, kills: s.kills }))");
+const roster = (page: Page) => get<{ id: number; name: string; team: number; alive: boolean; kills: number }[]>(page, "__scrim.game.sim.state.soldiers.map((s) => ({ id: s.id, name: s.name, team: s.team, alive: s.alive, kills: s.kills }))");
 
 /** Each team's HUD colour (its look's), by index. */
 const teamColors = async (page: Page): Promise<string[]> => {
-  const n = await get<number>(page, "__echo.game.sim.state.teams.length");
+  const n = await get<number>(page, "__scrim.game.sim.state.teams.length");
   const out: string[] = [];
   for (let t = 0; t < n; t++) out.push(await get<string>(page, `getComputedStyle(document.querySelector('[data-ui="scoreboard"] .score-team:nth-child(${t + 1})')).getPropertyValue("--team").trim()`));
   return out;
@@ -78,21 +78,21 @@ export const TEAMS_SCENARIOS: Scenarios = {
     for (const [team, squad] of byTeam.entries()) {
       for (const [i, id] of squad.entries()) {
         await put(page, id, 33.2 + i * 1.6, 16.2 + team * 1.7, 0.6, ["carbine", "scattergun"][i]);
-        await run(page, `__echo.game.sim.setSkin(${id}, ${i + team})`);
+        await run(page, `__scrim.game.sim.setSkin(${id}, ${i + team})`);
       }
     }
-    await run(page, `__echo.setAim(40, 20)`);
+    await run(page, `__scrim.setAim(40, 20)`);
     await hold(page, 0.4);
     const tags = await get<{ id: string; color: string }[]>(page, `[...document.querySelectorAll(".nametag")].map((n) => ({ id: n.dataset.id, color: n.style.getPropertyValue("--team") }))`);
     const tagColors = new Set(tags.map((t) => t.color));
     check(tags.length === 5 && tagColors.size === 3, `a name tag each (not the player's), in three colours (${js(tags)})`);
     await frameAt(page, snap, "lineup-play", [34.0, 17.9, 15]);
     await frameAt(page, snap, "lineup-near", [34.0, 17.9, 6.5]);
-    await run(page, `__echo.timeOfDay("golden")`);
+    await run(page, `__scrim.timeOfDay("golden")`);
     await frameAt(page, snap, "lineup-golden", [34.0, 17.9, 6.5]);
-    await run(page, `__echo.timeOfDay("night")`);
+    await run(page, `__scrim.timeOfDay("night")`);
     await frameAt(page, snap, "lineup-night", [34.0, 17.9, 6.5]);
-    await run(page, `__echo.timeOfDay("noon")`);
+    await run(page, `__scrim.timeOfDay("noon")`);
 
     // The fight: a triangle round the courtyard, the bots thinking and firing, the fog of war on, the player spared.
     const spots = [
@@ -104,13 +104,13 @@ export const TEAMS_SCENARIOS: Scenarios = {
       const [x, y, aim] = spots[team]!;
       for (const [i, id] of squad.entries()) await put(page, id, x + (team === 2 ? i * 2.5 : 0), y + (team === 2 ? 0 : i * 2.5), aim);
     }
-    await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { botsAi: true, fogOfWar: true }); g.applySettings(); })()`);
-    const killed = `(() => { const s = __echo.game.sim.state.soldiers; return [0, 1, 2].every((t) => s.some((x) => x.team === t && x.deaths > 0)); })()`;
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { botsAi: true, fogOfWar: true }); g.applySettings(); })()`);
+    const killed = `(() => { const s = __scrim.game.sim.state.soldiers; return [0, 1, 2].every((t) => s.some((x) => x.team === t && x.deaths > 0)); })()`;
     const took = await stepUntil(page, killed, 40);
     // The feed shows a kill when its round lands (client/tracer.ts): let the last ones land.
     await hold(page, 0.5);
     const after = await roster(page);
-    const feed = await get<{ killer: string; victim: string; killerTeam: number; victimTeam: number }[]>(page, "__echo.ext.ui.feed()");
+    const feed = await get<{ killer: string; victim: string; killerTeam: number; victimTeam: number }[]>(page, "__scrim.ext.ui.feed()");
     console.log(`[teams] after ${took.toFixed(1)} s: ${js(after.map((s) => [s.name, s.team, s.kills]))}; feed ${js(feed)}`);
     check([0, 1, 2].every((t) => after.some((s) => s.team === t) && feed.some((f) => f.victimTeam === t)), "every team has lost a soldier: the kill feed shows all three");
     check(feed.every((f) => f.killerTeam !== f.victimTeam || f.killer === ""), "nobody killed a teammate");
@@ -129,8 +129,8 @@ export const TEAMS_SCENARIOS: Scenarios = {
 
     // The radar: Hawk always (a friend), the others only as seen — each in its team's colour.
     const me = ids[0]!;
-    await run(page, `__echo.game.sim.state.soldiers.forEach((s) => { if (s.id !== ${me} && !s.alive) { s.alive = true; s.hp = 100; } })`);
-    await run(page, `(() => { const g = __echo.game; g.settings.botsAi = false; g.applySettings(); })()`);
+    await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { if (s.id !== ${me} && !s.alive) { s.alive = true; s.hp = 100; } })`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.botsAi = false; g.applySettings(); })()`);
     const [hawk] = byTeam[0]!.filter((id) => id !== me);
     const [viper] = byTeam[1]!;
     const [boar, lynx] = byTeam[2]!;
@@ -139,9 +139,9 @@ export const TEAMS_SCENARIOS: Scenarios = {
     await put(page, viper!, 29.5, 16.5, Math.PI);
     await put(page, boar!, 27.5, 14.5, Math.PI / 2);
     await put(page, lynx!, 45.5, 25.5, Math.PI);
-    await run(page, `__echo.setAim(28, 16.5)`);
+    await run(page, `__scrim.setAim(28, 16.5)`);
     await hold(page, 0.3);
-    const c = await get<{ enemies: { x: number; team: number }[]; friends: number; friendTeams: number[] }>(page, "__echo.ext.ui.radarContacts()");
+    const c = await get<{ enemies: { x: number; team: number }[]; friends: number; friendTeams: number[] }>(page, "__scrim.ext.ui.radarContacts()");
     check(c.friends === 1 && c.friendTeams[0] === 0, `the teammate on the radar (${js(c)})`);
     const seen = new Set(c.enemies.map((e) => e.team));
     check(seen.has(1) && seen.has(2) && !c.enemies.some((e) => e.x === 45.5), `enemies of both other teams in sight on it, the one out of sight not (${js(c.enemies)})`);
@@ -160,9 +160,9 @@ export const TEAMS_SCENARIOS: Scenarios = {
     await put(page, b!, 30.5, 19.5, Math.PI);
     // Out of sight: south of the courtyard's southern wall row.
     await put(page, c!, 25.5, 29.5, 0);
-    await run(page, `__echo.setAim(28, 17)`);
+    await run(page, `__scrim.setAim(28, 17)`);
     await hold(page, 0.3);
-    const radar = await get<{ enemies: { x: number }[]; friends: number }>(page, "__echo.ext.ui.radarContacts()");
+    const radar = await get<{ enemies: { x: number }[]; friends: number }>(page, "__scrim.ext.ui.radarContacts()");
     const tags = await get<string[]>(page, `[...document.querySelectorAll(".nametag")].map((n) => n.dataset.id)`);
     check(radar.friends === 0, `no friends on the radar in a free-for-all (${js(radar)})`);
     check(!tags.includes(String(c)) && tags.length >= 1, `tags only for those in sight — not the raider behind the wall (${js(tags)})`);
@@ -170,8 +170,8 @@ export const TEAMS_SCENARIOS: Scenarios = {
     await radarClip(page, "radar");
 
     // They fight it out.
-    await run(page, `(() => { const g = __echo.game; g.settings.botsAi = true; g.applySettings(); })()`);
-    const took = await stepUntil(page, `__echo.game.sim.state.soldiers.filter((s) => s.isBot).reduce((n, s) => n + s.kills, 0) >= 2`, 40);
+    await run(page, `(() => { const g = __scrim.game; g.settings.botsAi = true; g.applySettings(); })()`);
+    const took = await stepUntil(page, `__scrim.game.sim.state.soldiers.filter((s) => s.isBot).reduce((n, s) => n + s.kills, 0) >= 2`, 40);
     await hold(page, 0.5);
     const after = await roster(page);
     console.log(`[teams] after ${took.toFixed(1)} s: ${js(after.map((s) => [s.name, s.kills, s.alive]))}`);

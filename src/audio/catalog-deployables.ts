@@ -1,5 +1,5 @@
 /**
- * Phase 5's deployables in the catalog (`__echo.ext.audio.play(name)`, tools/render-sounds.ts): a mine planted and
+ * Phase 5's deployables in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts): a mine planted and
  * armed, a bounding mine's pop and burst, a tripwire's click and blast, a round pinging off a mine, a satchel's switch,
  * its detonator and its blast, a flare struck and sputtering.
  */

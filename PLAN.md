@@ -1,5 +1,8 @@
 # Echo Strike — plan
 
+> **Historical.** Written when the project was called Echo Strike (now **Scrim**); the sandbox it plans is finished.
+> Names here are the old ones: `window.__echo` is now `window.__scrim`.
+
 A top-down tactical shooter in the spirit of **CS2D**: teams, guns, grenades, tight rooms and long sightlines. It is
 drawn the way **Sonic Sense** is drawn: the same overhead perspective camera, the same walls that rise out of the floor in
 3D, the same hand-built procedural materials and characters, and the same lighting and post-processing, now tuned for a

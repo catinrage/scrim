@@ -13,25 +13,25 @@ import { fail, run } from "./common";
 import { arm, eventCount, js, pin, still, stepUntil } from "./effects-kit";
 
 const FIRE = 1;
-const VIPER = `__echo.game.sim.state.soldiers.find((s) => s.isBot)`;
+const VIPER = `__scrim.game.sim.state.soldiers.find((s) => s.isBot)`;
 type Snap = (name: string) => Promise<void>;
 
 /** Viper at (x, y) with 100 hp; the player at (sx, sy) with the Longshot aimed at it. */
 async function setUp(page: Page, x: number, y: number, sx: number, sy: number): Promise<void> {
-  await run(page, `(() => { const b = ${VIPER}; b.x = ${x}; b.y = ${y}; b.vx = 0; b.vy = 0; b.hp = 100; b.armour = 0; __echo.game.interp.reset(); })()`);
-  await run(page, `__echo.teleport(${sx}, ${sy})`);
-  await run(page, `__echo.setAim(${x}, ${y})`);
+  await run(page, `(() => { const b = ${VIPER}; b.x = ${x}; b.y = ${y}; b.vx = 0; b.vy = 0; b.hp = 100; b.armour = 0; __scrim.game.interp.reset(); })()`);
+  await run(page, `__scrim.teleport(${sx}, ${sy})`);
+  await run(page, `__scrim.setAim(${x}, ${y})`);
   await arm(page, "longshot");
-  await run(page, "__echo.debugStep(0.3)");
+  await run(page, "__scrim.debugStep(0.3)");
 }
 
-const spreading = async (page: Page): Promise<number> => (await run(page, "__echo.ext.effects.stats().bleeding.spreading")) as number;
+const spreading = async (page: Page): Promise<number> => (await run(page, "__scrim.ext.effects.stats().bleeding.spreading")) as number;
 
 /**
  * Render and read the middle of the screen (w × h px), no film grain; returns a handle on the page. Two grabs
  * compared: the share of pixels that changed by more than `tol` levels, and the largest change.
  */
-const GRAB = `window.__grab = (w, h) => { const g = __echo.game; g.post.grain = 0; g.render(); const gl = g.renderer.gl;
+const GRAB = `window.__grab = (w, h) => { const g = __scrim.game; g.post.grain = 0; g.render(); const gl = g.renderer.gl;
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; const buf = new Uint8Array(w * h * 4);
   gl.readPixels((W - w) >> 1, (H - h) >> 1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); return buf; };
   window.__diff = (a, b, tol) => { let n = 0, max = 0; for (let i = 0; i < a.length; i += 4) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(a[i + c] - b[i + c])); if (d > tol) n++; if (d > max) max = d; } return { changed: n / (a.length / 4), max }; };`;
@@ -54,8 +54,8 @@ export async function bloodPools(page: Page, snap: Snap): Promise<void> {
   await run(page, "window.__before = null");
   const before = (await run(
     page,
-    `(() => { const g = __echo.game; let t = 0; while (t < 6) { const a = window.__grab(420, 420); g.advance(1 / 64, false); t += 1 / 64;
-      if (__echo.ext.effects.stats().bleeding.spreading === 0) { window.__before = a; return t; } } return -1; })()`,
+    `(() => { const g = __scrim.game; let t = 0; while (t < 6) { const a = window.__grab(420, 420); g.advance(1 / 64, false); t += 1 / 64;
+      if (__scrim.ext.effects.stats().bleeding.spreading === 0) { window.__before = a; return t; } } return -1; })()`,
   )) as number;
   const diff = (await run(page, `JSON.stringify(window.__before ? window.__diff(window.__before, window.__grab(420, 420), 6) : null)`)) as string;
   console.log(`[pools] baked ${before.toFixed(2)} s later; across the bake: ${diff}`);
@@ -72,7 +72,7 @@ export async function bloodPools(page: Page, snap: Snap): Promise<void> {
   await pin(page, 23, 19.5, 8);
   await stepUntil(page, "false", 0.01);
   await snap("corpse-before-blast");
-  await run(page, `(() => { const me = __echo.game.localId; __echo.game.sim.events.emit("explode", { grenadeId: 9999, ownerId: me, x: 22.3, y: 21.4, z: 0, radius: 4.5 }); })()`);
+  await run(page, `(() => { const me = __scrim.game.localId; __scrim.game.sim.events.emit("explode", { grenadeId: 9999, ownerId: me, x: 22.3, y: 21.4, z: 0, radius: 4.5 }); })()`);
   for (let i = 0; i < 12; i++) {
     await stepUntil(page, "false", 0.1);
     await snap(`blast-${((i + 1) * 0.1).toFixed(1)}s`);
@@ -81,8 +81,8 @@ export async function bloodPools(page: Page, snap: Snap): Promise<void> {
     await stepUntil(page, "false", 0.5);
     await snap(`regrow-${t.toFixed(1)}s`);
   }
-  const s = (await run(page, "JSON.stringify(__echo.ext.effects.stats().bleeding)")) as string;
-  console.log(`[pools] after the blast: ${s}; decals ${js(await run(page, "__echo.ext.effects.stats().decals"))}`);
+  const s = (await run(page, "JSON.stringify(__scrim.ext.effects.stats().bleeding)")) as string;
+  console.log(`[pools] after the blast: ${s}; decals ${js(await run(page, "__scrim.ext.effects.stats().decals"))}`);
   // Once the smoke has cleared: the old pool where it was, the smear, the new pool under the body.
   const bleeding = JSON.parse(s) as { pools: { x: number; y: number }[] };
   const fresh = bleeding.pools[0];

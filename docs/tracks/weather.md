@@ -44,7 +44,7 @@ the share of their range at which bots hear running steps.
 | `client/weather-sky.ts` | `overcastSky` (the deck: sun to 2 %, softer shadows, the sky's light becomes the cloud's), `overcastExposure`, `gustOf`, `lightningSky` (a flash overrides the sun's direction, colour and softness) |
 | `client/lightning.ts` | When strikes come, how far (280 m – 7 km) and from where, their strokes (`strikeFlash`), `SOUND_SPEED` |
 | `client/weather-roofs.ts`, `weather-cover.ts` | Where roofs drip (roof edges, awning valances); where snow may lie and the lee of walls (the CPU twins of the shader's rules, tested on Dust Yard) |
-| `client/systems/weather.ts` (+ `weather-drips.ts`) | World registry, after the sky: the frame's wind and gust, the overcast, the flash, the drips (lit droplets that splash), the `WeatherView` and the precipitation counts; `__echo.ext.weather` |
+| `client/systems/weather.ts` (+ `weather-drips.ts`) | World registry, after the sky: the frame's wind and gust, the overcast, the flash, the drips (lit droplets that splash), the `WeatherView` and the precipitation counts; `__scrim.ext.weather` |
 | `client/systems/ambience.ts`, `effects-blasts.ts`, `effects-impacts.ts` | Dust motes on the wind (thicker in a strong wind over dry sand, washed out of the air by rain and snow); wisps and blast smoke drift on the one wind; footprints in snow (`SNOW_PRINT_*`) |
 | `render/weather.ts`, `glsl/weather-precip.ts`, `glsl/weather-snow.ts` | The weather pass: rain, splashes and snow as instanced quads with no per-drop data (each instance hashes its drop from its index and cycle), depth-tested, premultiplied, after the lit particles; `weatherOnScene` |
 | `glsl/weather-surface.ts` | In the scene: `applySnow` (before the decals, so blood and prints lie on it), `applyBlowing` and `applyWeatherSurface` (wet, puddles, ripples; after the decals); `wetness` per material |
@@ -78,7 +78,7 @@ the share of their range at which bots hear running steps.
 
 ## Performance
 
-GPU time per pass (`__echo.ext.perf` timer queries, `weather-perf`: 1920 × 1080, golden hour, the courtyard, medians of
+GPU time per pass (`__scrim.ext.perf` timer queries, `weather-perf`: 1920 × 1080, golden hour, the courtyard, medians of
 5 rounds; RTX 3070 Laptop under WSL). Ground as the scenarios set it (rain: wet, puddles 0.75; storm 0.95; snow cover
 0.8; blizzard 1).
 

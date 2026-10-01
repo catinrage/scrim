@@ -163,7 +163,7 @@ motes).
 
 ## Debug and verification
 
-- `__echo.ext.world`: `stats()` (props drawn, casters, lamps requested, exposure, motes, moths, the fog eye),
+- `__scrim.ext.world`: `stats()` (props drawn, casters, lamps requested, exposure, motes, moths, the fog eye),
   `props()`, `cpuRows(lights)` (the CPU occlusion texture for the last frame's eye and these lights).
 - Scenarios (`tools/scenarios/world.ts`): `noon`, `golden` (courtyard, long shadows east, west yard, spawn A and its
   racks), `night` (arcade lanterns, floodlight yard, tunnel), `arcade` (into the shade: blazing sand → under an awning

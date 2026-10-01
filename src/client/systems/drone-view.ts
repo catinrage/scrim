@@ -15,7 +15,7 @@
  * - its thermal camera (N again: the drone's `thermal`): the thermal goggles' view (glsl/post.ts thermalView — heat,
  *   not light, smoke all but gone: client/systems/thermal.ts) inside the feed's, its calibration's flash as it comes on.
  *
- * `feedOf(ctx)` is what the HUD reads (ui/drone-feed.ts). Registers `__echo.ext.drone` (see client/drone-debug.ts).
+ * `feedOf(ctx)` is what the HUD reads (ui/drone-feed.ts). Registers `__scrim.ext.drone` (see client/drone-debug.ts).
  */
 import { DRONE } from "../../sim/drone/drone";
 import { CLEAR_HEIGHT } from "../../sim/drone/flight";

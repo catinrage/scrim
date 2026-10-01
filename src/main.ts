@@ -1,5 +1,5 @@
 /**
- * Entry point: create the renderer, input and game, expose window.__echo,
+ * Entry point: create the renderer, input and game, expose window.__scrim,
  * and start the loop (unless the page was opened with ?manual).
  *
  * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`).
@@ -7,7 +7,7 @@
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
 import { Input } from "./core/input";
-import { createDebugApi, type EchoDebug } from "./client/debug";
+import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { Game } from "./client/game";
 import { registerPerfDebug } from "./client/perf-debug";
 import { optionsFromQuery } from "./client/url-options";
@@ -21,7 +21,7 @@ BOOT.end("modules");
 
 declare global {
   interface Window {
-    __echo?: EchoDebug;
+    __scrim?: ScrimDebug;
   }
 }
 
@@ -104,7 +104,7 @@ async function boot(): Promise<void> {
     requestAnimationFrame(track);
   };
   track();
-  window.__echo = createDebugApi(game, report);
+  window.__scrim = createDebugApi(game, report);
   // `?bootpost=<run>` (dev): the boot report to the dev server at the first frame and when every program is built;
   // `&bootreload=first-frame|all`: then the page reloads itself once and reports again (the shader cache warm).
   const bootPost = params.get("bootpost");

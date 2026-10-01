@@ -25,7 +25,7 @@ import { Sheet } from "./looks-sheet";
 import { js, stats, tickTime, warmUp } from "./soldier-kit";
 
 type Snap = (name: string) => Promise<void>;
-const OUT = (): string => process.argv[3] ?? "/tmp/echo-strike-shots";
+const OUT = (): string => process.argv[3] ?? "/tmp/scrim-shots";
 
 /** Each pistol lying on the sand and on the paving (the USP-S beside it without its can, on both). */
 function floorDisplays(items: readonly string[]): Display[] {
@@ -41,7 +41,7 @@ function floorDisplays(items: readonly string[]): Display[] {
 /** In hand and on the floor, at each hour: stills and contact sheets. */
 async function models(page: Page, snap: Snap, items: readonly string[], times: readonly string[]): Promise<void> {
   for (const time of times) {
-    await run(page, `__echo.timeOfDay(${js(time)})`);
+    await run(page, `__scrim.timeOfDay(${js(time)})`);
     await look(page, colX("p250") + 0.6, 21, 8.5);
     await snap(`${time}-play`);
     const hand = new Sheet(480, 300, 3);
@@ -89,9 +89,9 @@ async function volley(page: Page, raiders: readonly number[], items: readonly st
 /** The raiders fire at each hour: the volley (rippled by day), each muzzle close up, the brass and smoke after. */
 async function fire(page: Page, snap: Snap, rows: readonly (readonly number[])[], items: readonly string[], times: readonly string[]): Promise<void> {
   const raiders = rows[0]!;
-  await run(page, `__echo.slowMotion(0.25)`);
+  await run(page, `__scrim.slowMotion(0.25)`);
   for (const time of times) {
-    await run(page, `__echo.timeOfDay(${js(time)})`);
+    await run(page, `__scrim.timeOfDay(${js(time)})`);
     await rearm(page, rows, items, FIRE_AIM);
     await look(page, colX("p250") + 1.0, HAND[0] - 0.8, 6.5);
     await step(page, 0.6);
@@ -111,7 +111,7 @@ async function fire(page: Page, snap: Snap, rows: readonly (readonly number[])[]
     await look(page, colX("p250") + 0.8, (HAND[0] + HAND[1]) / 2, 5);
     await snap(`${time}-after`);
   }
-  await run(page, `__echo.slowMotion(1)`);
+  await run(page, `__scrim.slowMotion(1)`);
 }
 
 /** The R8: the hammer back, the fan in frames, then the cylinder reload in frames (slow motion). */
@@ -119,8 +119,8 @@ async function revolver(page: Page, snap: Snap, raiders: readonly number[], item
   const i = items.indexOf("r8-revolver");
   if (i < 0) return;
   const id = raiders[i]!;
-  await run(page, `__echo.timeOfDay("golden")`);
-  await run(page, `__echo.slowMotion(0.25)`);
+  await run(page, `__scrim.timeOfDay("golden")`);
+  await run(page, `__scrim.slowMotion(0.25)`);
   await over(page, "r8-revolver", HAND[0], 1.3, 0.3);
   await puppet(page, { [id]: { aimAngle: 0, buttons: BUTTON.Fire } });
   await step(page, 0.9);
@@ -135,7 +135,7 @@ async function revolver(page: Page, snap: Snap, raiders: readonly number[], item
   }
   await puppet(page, null);
   await step(page, 1);
-  await run(page, `(() => { const it = __echo.held(${id}).instance; it.mag = 0; })()`);
+  await run(page, `(() => { const it = __scrim.held(${id}).instance; it.mag = 0; })()`);
   await over(page, "r8-revolver", HAND[0] + 0.1, 1.4, 0.25);
   await tap(page, { [id]: BUTTON.Reload });
   // 2.3 s of reload in eleven frames (0.21 s of sim each).
@@ -143,7 +143,7 @@ async function revolver(page: Page, snap: Snap, raiders: readonly number[], item
     await step(page, 0.84);
     await snap(`r8-reload-${String(f).padStart(2, "0")}`);
   }
-  await run(page, `__echo.slowMotion(1)`);
+  await run(page, `__scrim.slowMotion(1)`);
 }
 
 /** The USP-S: its can screwed off (frames of the hands), then fired bare beside the task force's, still suppressed. */
@@ -152,7 +152,7 @@ async function suppressor(page: Page, snap: Snap, rows: readonly (readonly numbe
   if (i < 0) return;
   const bare = rows[0]![i]!;
   const kept = rows[1]![i]!;
-  await run(page, `__echo.timeOfDay("night")`);
+  await run(page, `__scrim.timeOfDay("night")`);
   await over(page, "usp-s", HAND[0], 1.4, 0.3);
   await tap(page, { [bare]: BUTTON.Alt });
   for (let f = 0; f < 7; f++) {
@@ -160,13 +160,13 @@ async function suppressor(page: Page, snap: Snap, rows: readonly (readonly numbe
     await snap(`usp-off-${f}`);
   }
   await step(page, 0.4);
-  const mode = (await run(page, `__echo.held(${bare}).instance.mode`)) as number;
+  const mode = (await run(page, `__scrim.held(${bare}).instance.mode`)) as number;
   if (mode !== 1) fail(`the USP-S's can should be off (mode 1), is ${mode}`);
-  await run(page, `__echo.slowMotion(0.25)`);
+  await run(page, `__scrim.slowMotion(0.25)`);
   await over(page, "usp-s", (HAND[0] + HAND[1]) / 2, 2.4, 0.9);
   await tap(page, { [bare]: BUTTON.Fire, [kept]: BUTTON.Fire });
   await snap("usp-bare-and-suppressed");
-  await run(page, `__echo.slowMotion(1)`);
+  await run(page, `__scrim.slowMotion(1)`);
 }
 
 const pistols: Scenario = async (page, snap) => {
@@ -175,11 +175,11 @@ const pistols: Scenario = async (page, snap) => {
   const phases = list(process.env.PISTOLS_PHASES, ["models", "fire", "revolver", "suppressor"]);
   const ids = await studio(page, "noon");
   // The player stands off to the side (its commands are the controls'); the rows are bots, their commands forced.
-  const me = (await run(page, `__echo.game.localId`)) as number;
+  const me = (await run(page, `__scrim.game.localId`)) as number;
   const rows = await lineUp(page, ids.filter((id) => id !== me), items);
-  await run(page, `__echo.teleport(44, 6, ${me})`);
+  await run(page, `__scrim.teleport(44, 6, ${me})`);
   await show(page, floorDisplays(items));
-  await run(page, `__echo.setAim(60, 6)`);
+  await run(page, `__scrim.setAim(60, 6)`);
   await step(page, 0.8);
   await warmUp(page);
   if (phases.includes("models")) await models(page, snap, items, times);
@@ -194,7 +194,7 @@ const pistols: Scenario = async (page, snap) => {
   }
   if ((await drawn(page, "floor")) !== floorDisplays(items).length) fail("every pistol on the floor should be drawn");
   await stats(page, "arsenal-pistols", items.length * 2);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
 };
 
 export const PISTOLS_SCENARIOS: Scenarios = { "arsenal-pistols": pistols };

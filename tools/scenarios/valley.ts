@@ -60,23 +60,23 @@ export const STOPS: readonly Stop[] = [
 const js = (v: unknown) => JSON.stringify(v);
 
 async function onValley(page: Page): Promise<void> {
-  const id = await run(page, `__echo.game.sim.map.data.def.id`);
+  const id = await run(page, `__scrim.game.sim.map.data.def.id`);
   if (id !== "dust-valley") await reopen(page, "map=dust-valley");
   // A still world: no bots, the player alone.
-  await run(page, `(() => { const g = __echo.game; for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); g.settings.fogOfWar = true; g.applySettings(); })()`);
+  await run(page, `(() => { const g = __scrim.game; for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); g.settings.fogOfWar = true; g.applySettings(); })()`);
 }
 
 async function goTo(page: Page, s: Stop, settle = 1.0): Promise<void> {
-  await run(page, `__echo.teleport(${s.x}, ${s.y})`);
-  await run(page, `__echo.setAim(${s.aimX}, ${s.aimY})`);
+  await run(page, `__scrim.teleport(${s.x}, ${s.y})`);
+  await run(page, `__scrim.setAim(${s.aimX}, ${s.aimY})`);
   if (s.view) {
     const cx = s.x + (s.aimX - s.x) * 0.3;
     const cy = s.y + (s.aimY - s.y) * 0.3;
-    await run(page, `__echo.camera(${js({ x: cx, y: cy, viewHeight: s.view })})`);
+    await run(page, `__scrim.camera(${js({ x: cx, y: cy, viewHeight: s.view })})`);
   } else {
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   }
-  await run(page, `__echo.debugStep(${settle})`);
+  await run(page, `__scrim.debugStep(${settle})`);
 }
 
 const wanted = (name: string) => {
@@ -85,7 +85,7 @@ const wanted = (name: string) => {
 };
 
 async function tour(page: Page, snap: (name: string) => Promise<void>, hour: "golden" | "night"): Promise<void> {
-  await run(page, `__echo.timeOfDay(${js(hour)})`);
+  await run(page, `__scrim.timeOfDay(${js(hour)})`);
   let warmed = false;
   for (const s of STOPS) {
     if (!wanted(s.name)) continue;
@@ -95,39 +95,39 @@ async function tour(page: Page, snap: (name: string) => Promise<void>, hour: "go
       warmed = true;
     }
     await snap(`${hour}-${s.name}`);
-    const drawn = (await run(page, `__echo.game.stats.entities`)) as number;
+    const drawn = (await run(page, `__scrim.game.stats.entities`)) as number;
     if (!(drawn >= 0)) fail(`${s.name}: no frame stats`);
   }
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
 }
 
 /** The whole valley from high above, fog of war off. */
 async function overview(page: Page, snap: (name: string) => Promise<void>, hours: readonly string[]): Promise<void> {
-  await run(page, `(__echo.game.settings.fogOfWar = false)`);
-  await run(page, `__echo.teleport(96.5, 66.5)`);
+  await run(page, `(__scrim.game.settings.fogOfWar = false)`);
+  await run(page, `__scrim.teleport(96.5, 66.5)`);
   for (const h of hours) {
-    await run(page, `__echo.timeOfDay(${js(h)})`);
-    await run(page, `__echo.camera(${js({ x: 96, y: 64, viewHeight: 132, height: 170 })})`);
-    await run(page, `__echo.debugStep(0.3)`);
+    await run(page, `__scrim.timeOfDay(${js(h)})`);
+    await run(page, `__scrim.camera(${js({ x: 96, y: 64, viewHeight: 132, height: 170 })})`);
+    await run(page, `__scrim.debugStep(0.3)`);
     await warmUp(page);
     await snap(`overview-${h}`);
   }
-  await run(page, `__echo.camera(null)`);
-  await run(page, `(__echo.game.settings.fogOfWar = true)`);
+  await run(page, `__scrim.camera(null)`);
+  await run(page, `(__scrim.game.settings.fogOfWar = true)`);
 }
 
 /** The radar at each zoom (M cycles it), standing on the highway: near, far, the whole map. */
 async function radarZooms(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await run(page, `__echo.timeOfDay("golden")`);
+  await run(page, `__scrim.timeOfDay("golden")`);
   await goTo(page, { name: "radar", x: 96.5, y: 64.5, aimX: 104, aimY: 58 });
   await warmUp(page);
   for (const zoom of ["near", "far", "map"]) {
-    const now = (await run(page, `__echo.ext.ui.radarZoom()`)) as string;
+    const now = (await run(page, `__scrim.ext.ui.radarZoom()`)) as string;
     if (now !== zoom) fail(`radar: expected the ${zoom} zoom, got ${now}`);
-    await run(page, `__echo.debugStep(0.25)`);
+    await run(page, `__scrim.debugStep(0.25)`);
     await snap(`radar-${zoom}`);
     await page.keyboard.press("KeyM");
-    await run(page, `__echo.debugStep(0.05)`);
+    await run(page, `__scrim.debugStep(0.05)`);
   }
 }
 
@@ -167,22 +167,22 @@ interface PerfRow {
  * render: building and submitting it).
  */
 async function perfMeasure(page: Page): Promise<void> {
-  const map = (await run(page, `__echo.game.sim.map.data.def.id`)) as string;
+  const map = (await run(page, `__scrim.game.sim.map.data.def.id`)) as string;
   const spots = PERF_SPOTS[map];
   if (!spots) {
     fail(`valley-perf: no spots for ${map}`);
     return;
   }
-  await run(page, `(() => { const g = __echo.game; g.settings.botsAi = true; g.applySettings(); })()`);
-  await run(page, `__echo.ext.perf.settle(8000)`);
+  await run(page, `(() => { const g = __scrim.game; g.settings.botsAi = true; g.applySettings(); })()`);
+  await run(page, `__scrim.ext.perf.settle(8000)`);
   const rows: PerfRow[] = [];
   for (const hour of ["golden", "night"]) {
-    await run(page, `__echo.timeOfDay(${js(hour)})`);
+    await run(page, `__scrim.timeOfDay(${js(hour)})`);
     for (const s of spots) {
       await goTo(page, s, 1.0);
-      const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120).then((r) => JSON.stringify(r))`)) as string) as { gpu: { medians: Record<string, number>; median: number } | null };
-      const cpu = JSON.parse((await run(page, `JSON.stringify(__echo.ext.perf.cpu(120, 1 / 60))`)) as string) as { advance: { median: number }; render: { median: number } };
-      const stats = JSON.parse((await run(page, `JSON.stringify(__echo.game.stats)`)) as string) as { lights: number; entities: number };
+      const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(120).then((r) => JSON.stringify(r))`)) as string) as { gpu: { medians: Record<string, number>; median: number } | null };
+      const cpu = JSON.parse((await run(page, `JSON.stringify(__scrim.ext.perf.cpu(120, 1 / 60))`)) as string) as { advance: { median: number }; render: { median: number } };
+      const stats = JSON.parse((await run(page, `JSON.stringify(__scrim.game.stats)`)) as string) as { lights: number; entities: number };
       const row: PerfRow = { map, spot: s.name, hour, gpu: b.gpu?.medians ?? {}, gpuTotal: b.gpu?.median ?? -1, cpuAdvance: cpu.advance.median, cpuRender: cpu.render.median, lights: stats.lights, entities: stats.entities };
       rows.push(row);
       console.log(`[valley-perf] ${JSON.stringify(row)}`);

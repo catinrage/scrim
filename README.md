@@ -1,8 +1,8 @@
-# Echo Strike
+# Scrim
 
-A top-down tactical shooter in the spirit of CS2D, drawn the way Sonic Sense is drawn: the same overhead perspective
-camera, walls rising in 3D, procedural materials and characters, real-time light and shadow, and cinematic
-post-processing.
+*Formerly Echo Strike.* A top-down tactical shooter in the spirit of CS2D, drawn the way Sonic Sense is drawn: the same
+overhead perspective camera, walls rising in 3D, procedural materials and characters, real-time light and shadow, and
+cinematic post-processing.
 
 This is the **sandbox prototype** described in [PLAN.md](PLAN.md), growing into a combined-arms sandbox
 ([docs/ROADMAP.md](docs/ROADMAP.md)): guns, grenades, bots, and the effects that make it feel good, on **Dust Valley**
@@ -200,7 +200,7 @@ The shot harness renders on the real GPU under WSL (Mesa d3d12); `SHOT_GPU=0` fo
 `tools/scenarios/` (signature moments are `sig-burst`, `sig-bank`, `sig-shade`, `sig-night`, `sig-body`). Useful
 environment variables: `SHOT_W` / `SHOT_H` (viewport), `SHOT_QUERY` (extra URL query, e.g. `ai=1&bots=3v3`),
 `SHOT_LIVE=1` (real-time loop), `SHOT_VIDEO=1` (record a clip), and `SHOT_SCRIPT` for the `custom` scenario, which
-drives `window.__echo` (`debugStep`, `teleport`, `setAim`, `camera`, `restart`, `timeOfDay`, `dump`, `ext.<track>`…).
+drives `window.__scrim` (`debugStep`, `teleport`, `setAim`, `camera`, `restart`, `timeOfDay`, `dump`, `ext.<track>`…).
 A scenario starts once the shaders are built and a first frame is drawn (about half a minute on d3d12); a run fails
 (exit 1) on a browser error, a fatal page error, a failed check, or a shader build that does not finish in 3 minutes.
 Run one browser at a time.

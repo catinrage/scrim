@@ -12,7 +12,7 @@
  *    drops, splashes and flakes the weather pass draws (PRECIP_BUDGET by
  *    graphics quality).
  * The Game steps the weather itself (ctx.weather) and pushes its rules into
- * the sim. Debug: `__echo.ext.weather` — set(fields), settle(ground?),
+ * the sim. Debug: `__scrim.ext.weather` — set(fields), settle(ground?),
  * strike(distance?, angle?), lightning(auto), state().
  */
 import { Rng } from "../../core/rng";

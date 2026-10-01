@@ -28,7 +28,7 @@ export const get = <T>(page: Page, expr: string): Promise<T> => run(page, expr) 
 
 /** Advance the game (manual mode) by `seconds` at 30 fps. */
 export const step = (page: Page, seconds: number, command?: object): Promise<unknown> =>
-  run(page, `__echo.debugStep(${seconds}, 30${command ? `, ${js(command)}` : ""})`);
+  run(page, `__scrim.debugStep(${seconds}, 30${command ? `, ${js(command)}` : ""})`);
 
 /**
  * Finish CSS entry animations and transitions before a snap. In ?manual the
@@ -50,7 +50,7 @@ export async function shot(page: Page, snap: (name: string) => Promise<void>, na
 let clips = 0;
 /** A close-up (1:1 pixels) of part of the page, next to the harness's frames. */
 export async function clip(page: Page, name: string, x: number, y: number, w: number, h: number): Promise<void> {
-  const dir = process.argv[3] ?? "/tmp/echo-strike-shots";
+  const dir = process.argv[3] ?? "/tmp/scrim-shots";
   const file = `${dir}/${process.argv[2] ?? "ui"}-zoom-${String(clips++).padStart(2, "0")}-${name}.png`;
   await page.screenshot({ path: file, clip: { x: Math.max(0, x), y: Math.max(0, y), width: w, height: h } });
   console.log(`saved ${file}`);
@@ -64,15 +64,15 @@ export async function press(page: Page, key: string): Promise<void> {
 
 /** A still world: bots idle (AI off), fog of war on, golden hour unless asked. */
 export async function stage(page: Page, opts: { time?: string; fog?: boolean } = {}): Promise<void> {
-  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { botsAi: false, fogOfWar: ${opts.fog ?? true} }); g.applySettings(); __echo.timeOfDay(${js(opts.time ?? "golden")}); })()`);
+  await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { botsAi: false, fogOfWar: ${opts.fog ?? true} }); g.applySettings(); __scrim.timeOfDay(${js(opts.time ?? "golden")}); })()`);
 }
 
 /** Ids of the local player and the first enemy. */
 export async function ids(page: Page): Promise<{ me: number; enemy: number }> {
-  return get(page, `(() => { const g = __echo.game; const me = g.localId; const e = g.sim.state.soldiers.find((s) => s.team !== g.sim.soldier(me).team); return { me, enemy: e ? e.id : -1 }; })()`);
+  return get(page, `(() => { const g = __scrim.game; const me = g.localId; const e = g.sim.state.soldiers.find((s) => s.team !== g.sim.soldier(me).team); return { me, enemy: e ? e.id : -1 }; })()`);
 }
 
-export const layer = (page: Page): Promise<string> => get(page, "__echo.ext.ui.layer()");
+export const layer = (page: Page): Promise<string> => get(page, "__scrim.ext.ui.layer()");
 /** The focused control's data-control name (or its tag). */
 export const focused = (page: Page): Promise<string> => get(page, `(() => { const a = document.activeElement; return a?.dataset?.control ?? a?.tagName ?? ""; })()`);
 export const text = (page: Page, sel: string): Promise<string> => get(page, `document.querySelector(${js(sel)})?.textContent ?? ""`);
@@ -86,8 +86,8 @@ export function check(ok: boolean, what: string): void {
 /** Viper stands in plain sight east of the spawn; the player aims near (or, with `onTarget`, at) him. */
 export async function faceViper(page: Page, onTarget = false): Promise<{ me: number; enemy: number }> {
   const who = await ids(page);
-  await run(page, `__echo.teleport(9.5, 16.5, ${who.enemy})`);
-  await run(page, onTarget ? `__echo.setAim(9.5, 16.5)` : `__echo.setAim(8.2, 17.2)`);
+  await run(page, `__scrim.teleport(9.5, 16.5, ${who.enemy})`);
+  await run(page, onTarget ? `__scrim.setAim(9.5, 16.5)` : `__scrim.setAim(8.2, 17.2)`);
   return who;
 }
 
@@ -155,13 +155,13 @@ export async function fillScene(page: Page): Promise<void> {
   const { me, enemy } = await faceViper(page, true);
   await run(
     page,
-    `(() => { const g = __echo.game; const mate = g.sim.state.soldiers.find((s) => s.team === g.sim.soldier(${me}).team && s.id !== ${me}); if (mate) g.teleport(6.5, 19.5, mate.id); g.settings.infiniteAmmo = false; g.applySettings(); __echo.carried(0, ${me}).mag = 6; })()`,
+    `(() => { const g = __scrim.game; const mate = g.sim.state.soldiers.find((s) => s.team === g.sim.soldier(${me}).team && s.id !== ${me}); if (mate) g.teleport(6.5, 19.5, mate.id); g.settings.infiniteAmmo = false; g.applySettings(); __scrim.carried(0, ${me}).mag = 6; })()`,
   );
   await step(page, 0.3);
   await step(page, 0.1, { buttons: 1 });
   await run(
     page,
-    `(() => { const g = __echo.game; const s = g.sim.state.soldiers; const d = g.sim.state.entities.filter((e) => e.kind === "dummy"); const kill = (k, v, source) => g.sim.events.emit("death", { victimId: d[v].id, victimKind: "dummy", killerId: k, source, x: -50, y: -50, angle: 0, headshot: false });
+    `(() => { const g = __scrim.game; const s = g.sim.state.soldiers; const d = g.sim.state.entities.filter((e) => e.kind === "dummy"); const kill = (k, v, source) => g.sim.events.emit("death", { victimId: d[v].id, victimKind: "dummy", killerId: k, source, x: -50, y: -50, angle: 0, headshot: false });
       kill(s[s.length - 1].id, 0, "longshot"); kill(s[1].id, 1, "scattergun"); kill(${me}, 2, "knife"); kill(${enemy}, 3, "he"); })()`,
   );
   await step(page, 1 / 30);

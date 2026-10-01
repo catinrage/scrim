@@ -1,9 +1,12 @@
-# Echo Strike — start here
+# Scrim — start here
+
+> The project was renamed from **Echo Strike** to **Scrim**. Older commits, branches and historical docs (PLAN.md,
+> docs/plan-status.md) use the old name; the debug API is now `window.__scrim`.
 
 - **The plan is [PLAN.md](PLAN.md).** Read it first; it defines the sandbox prototype, the milestones (M0–M6) and the
   open questions. Work milestone by milestone.
-- **Sister project: Sonic Sense**, at `/home/catinrage/projects/game/sonic-sense` (Bun + TypeScript + WebGL2). Echo
-  Strike must look like it: same overhead perspective camera, walls ray-cast through a tile height field, procedural
+- **Sister project: Sonic Sense**, at `/home/catinrage/projects/game/sonic-sense` (Bun + TypeScript + WebGL2). Scrim
+  must look like it: same overhead perspective camera, walls ray-cast through a tile height field, procedural
   materials, SDF-drawn characters, particles, bloom/ACES/grain/shock post-processing.
   - **Look at it before building visuals.** Read its code, and see it running: `cd ../sonic-sense && bun run dev`, or
     take screenshots with its Playwright harness: `bun tools/shot.ts <scenario> <outDir>` (see `tools/shot.ts`;
@@ -19,7 +22,7 @@
     - `game/camera.ts`, `game/collision.ts`, `game/pathfinding.ts`, `game/particles.ts`, `game/effects.ts`
     - `core/` (events, rng, math, input), `audio/engine.ts`, `audio/director.ts` (`echoTaps`)
     - `tools/build.ts`, `tools/shot.ts`, `index.ts`, `src/styles.css` (menu/HUD design language)
-  - Sonic Sense's lighting is sound-only (`glsl/sonar.ts`); Echo Strike replaces it with sun + sky + shadowed point
+  - Sonic Sense's lighting is sound-only (`glsl/sonar.ts`); Scrim replaces it with sun + sky + shadowed point
     lights, as described in PLAN.md §3.
 - Conventions carried over: Bun for everything (below), small modules (200–400 lines), `bun test` + `bunx tsc --noEmit`
   + `bun run build` green at the end of each milestone, screenshots to check visuals, no `console.log` in game code.

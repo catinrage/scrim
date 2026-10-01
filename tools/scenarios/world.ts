@@ -26,20 +26,20 @@ const js = (v: unknown) => JSON.stringify(v);
 
 /** Render once and wait for the GPU, so the next snapshot does not time out on shader builds. */
 async function warmUp(page: Page): Promise<void> {
-  const ms = await run(page, `(() => { const g = __echo.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()`);
+  const ms = await run(page, `(() => { const g = __scrim.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()`);
   console.log(`[world] warm-up frame: ${ms} ms (software GL)`);
 }
 
 async function goTo(page: Page, s: Spot): Promise<void> {
-  if (s.time !== undefined) await run(page, `__echo.timeOfDay(${js(s.time)})`);
-  await run(page, `__echo.teleport(${s.x}, ${s.y})`);
-  await run(page, `__echo.setAim(${s.aimX}, ${s.aimY})`);
-  await run(page, `__echo.debugStep(${s.settle ?? 1.2})`);
+  if (s.time !== undefined) await run(page, `__scrim.timeOfDay(${js(s.time)})`);
+  await run(page, `__scrim.teleport(${s.x}, ${s.y})`);
+  await run(page, `__scrim.setAim(${s.aimX}, ${s.aimY})`);
+  await run(page, `__scrim.debugStep(${s.settle ?? 1.2})`);
 }
 
 /** Log what the frame drew; fail if the world is missing. */
 async function stats(page: Page, label: string): Promise<void> {
-  const s = (await run(page, `JSON.stringify({ world: __echo.ext.world.stats(), frame: __echo.game.stats })`)) as string;
+  const s = (await run(page, `JSON.stringify({ world: __scrim.ext.world.stats(), frame: __scrim.game.stats })`)) as string;
   console.log(`[world] ${label}: ${s}`);
   const { world } = JSON.parse(s) as { world: { props: number } };
   if (world.props <= 0) fail(`${label}: no props drawn`);
@@ -50,11 +50,11 @@ async function compareRows(page: Page, label: string, minRows: number): Promise<
   const report = (await run(
     page,
     `(() => {
-      const g = __echo.game;
+      const g = __scrim.game;
       g.render();
       const gpu = g.renderer.occlusion.readRows();
       const lights = g.builder.lightViews.map((l) => ({ x: l.x, y: l.y, z: l.z, radius: l.radius, shadowRow: l.shadowRow }));
-      const cpu = __echo.ext.world.cpuRows(lights);
+      const cpu = __scrim.ext.world.cpuRows(lights);
       const rows = [0, ...lights.map((l) => l.shadowRow).filter((r) => r > 0)];
       const out = [];
       for (const r of rows) {
@@ -80,7 +80,7 @@ async function compareRows(page: Page, label: string, minRows: number): Promise<
   for (const r of rows) if (r.bad > r.n * 0.01) fail(`${label}: occlusion row ${r.row}: ${r.bad} of ${r.n} texels disagree with the CPU`);
 }
 
-const pin = (x: number, y: number, viewHeight: number, height?: number) => `__echo.camera(${js({ x, y, viewHeight, ...(height ? { height } : {}) })})`;
+const pin = (x: number, y: number, viewHeight: number, height?: number) => `__scrim.camera(${js({ x, y, viewHeight, ...(height ? { height } : {}) })})`;
 
 export const WORLD_SCENARIOS: Scenarios = {
   /** Noon: white-gold light, short hard shadows, bleached sand, heat haze. */
@@ -122,13 +122,13 @@ export const WORLD_SCENARIOS: Scenarios = {
     await warmUp(page);
     await snap("blazing-sand");
     for (let i = 1; i <= 4; i++) {
-      await run(page, `__echo.debugStep(0.36, 60, { moveX: 0, moveY: -1 })`);
+      await run(page, `__scrim.debugStep(0.36, 60, { moveX: 0, moveY: -1 })`);
       await snap(`walk-${i}`);
     }
-    await run(page, `__echo.debugStep(1.2)`);
+    await run(page, `__scrim.debugStep(1.2)`);
     await snap("inside-adapted");
     await stats(page, "arcade inside");
-    const e = (await run(page, `__echo.ext.world.stats().exposure`)) as number;
+    const e = (await run(page, `__scrim.ext.world.stats().exposure`)) as number;
     console.log(`[world] exposure inside the arcade: ${e.toFixed(2)}`);
     if (!(e > 1.2)) fail(`the eye did not adapt to the shade (exposure ${e})`);
   },
@@ -142,43 +142,43 @@ export const WORLD_SCENARIOS: Scenarios = {
     await warmUp(page);
     await snap("firing-line");
     for (const [label, x, y] of [["aim-20m", 24.5, 38.5], ["aim-35m", 39.5, 40.5]] as const) {
-      await run(page, `__echo.setAim(${x}, ${y})`);
-      await run(page, `__echo.debugStep(2)`);
+      await run(page, `__scrim.setAim(${x}, ${y})`);
+      await run(page, `__scrim.debugStep(2)`);
       await snap(label);
-      const at = (await run(page, `(() => { const g = __echo.game; return g.camera.worldToScreen(${x}, ${y}, g.aspect(), 1.2); })()`)) as { x: number; y: number };
+      const at = (await run(page, `(() => { const g = __scrim.game; return g.camera.worldToScreen(${x}, ${y}, g.aspect(), 1.2); })()`)) as { x: number; y: number };
       console.log(`[world] ${label}: dummy on screen at ${at.x.toFixed(2)}, ${at.y.toFixed(2)}`);
       if (!(at.x > 0.02 && at.x < 0.98 && at.y > 0.02 && at.y < 0.98)) fail(`${label}: the dummy is off screen from the platform`);
     }
     await run(page, pin(25, 39.2, 24));
-    await run(page, `__echo.debugStep(0.2)`);
+    await run(page, `__scrim.debugStep(0.2)`);
     await snap("lane-5-to-35m");
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   },
   /** The grenade yard: wall-height corners, crate stacks and low walls to bank grenades off. */
   async "grenade-yard"(page, snap) {
     await goTo(page, { x: 49.5, y: 40.5, aimX: 55, aimY: 38, time: "golden" });
     await warmUp(page);
     await snap("golden");
-    await run(page, `__echo.timeOfDay("noon")`);
-    await run(page, `__echo.debugStep(0.3)`);
+    await run(page, `__scrim.timeOfDay("noon")`);
+    await run(page, `__scrim.debugStep(0.3)`);
     await snap("noon");
   },
   /** The whole map from high above, at golden hour and at night (fog of war off, to see it all). */
   async overview(page, snap) {
-    await run(page, `(__echo.game.settings.fogOfWar = false)`);
+    await run(page, `(__scrim.game.settings.fogOfWar = false)`);
     await goTo(page, { x: 30.5, y: 16.5, aimX: 34, aimY: 16, time: "golden" });
     await run(page, pin(32, 24, 50, 68));
-    await run(page, `__echo.debugStep(0.2)`);
+    await run(page, `__scrim.debugStep(0.2)`);
     await warmUp(page);
     await snap("golden");
-    await run(page, `__echo.timeOfDay("noon")`);
-    await run(page, `__echo.debugStep(0.2)`);
+    await run(page, `__scrim.timeOfDay("noon")`);
+    await run(page, `__scrim.debugStep(0.2)`);
     await snap("noon");
-    await run(page, `__echo.timeOfDay("night")`);
-    await run(page, `__echo.debugStep(0.2)`);
+    await run(page, `__scrim.timeOfDay("night")`);
+    await run(page, `__scrim.debugStep(0.2)`);
     await snap("night");
-    await run(page, `__echo.camera(null)`);
-    await run(page, `(__echo.game.settings.fogOfWar = true)`);
+    await run(page, `__scrim.camera(null)`);
+    await run(page, `(__scrim.game.settings.fogOfWar = true)`);
   },
   /** GPU occlusion rows vs the CPU reference (eye + every shadowed lamp), plus frame stats. */
   async occlusion(page, snap) {
@@ -194,9 +194,9 @@ export const WORLD_SCENARIOS: Scenarios = {
     const timing = (await run(
       page,
       `(() => {
-        const g = __echo.game; const gl = g.renderer.gl; const px = new Uint8Array(4); const t = [];
+        const g = __scrim.game; const gl = g.renderer.gl; const px = new Uint8Array(4); const t = [];
         for (let i = 0; i < 3; i++) { const t0 = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(Math.round(performance.now() - t0)); }
-        return JSON.stringify({ ms: t, size: [g.renderer.width, g.renderer.height], stats: g.stats, world: __echo.ext.world.stats() });
+        return JSON.stringify({ ms: t, size: [g.renderer.width, g.renderer.height], stats: g.stats, world: __scrim.ext.world.stats() });
       })()`,
     )) as string;
     console.log(`[world] frame stats (software GL): ${timing}`);

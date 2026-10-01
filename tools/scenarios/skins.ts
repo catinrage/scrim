@@ -22,11 +22,11 @@ const AT = { x: 30.5, y: 21.3 };
 
 /** Give soldier `id` its team's skin `skin` (a build without skins ignores it). */
 export const wear = (page: Page, id: number, skin: number): Promise<unknown> =>
-  run(page, `(() => { const sim = __echo.game.sim; if (sim.setSkin) sim.setSkin(${id}, ${skin}); else sim.soldier(${id}).skin = ${skin}; })()`);
+  run(page, `(() => { const sim = __scrim.game.sim; if (sim.setSkin) sim.setSkin(${id}, ${skin}); else sim.soldier(${id}).skin = ${skin}; })()`);
 
 /** Soldiers [raiders..., force...] of each team (the player and Viper first), `n` a side. */
 export async function squads(page: Page, n: number): Promise<{ raiders: number[]; force: number[] }> {
-  const ids = (await run(page, `__echo.game.sim.state.soldiers.map((s) => s.id)`)) as number[];
+  const ids = (await run(page, `__scrim.game.sim.state.soldiers.map((s) => s.id)`)) as number[];
   const raiders = [ids[0]!];
   const force = [ids[1]!];
   while (raiders.length < n) raiders.push(await recruit(page, 0, `R${raiders.length}`));
@@ -36,7 +36,7 @@ export async function squads(page: Page, n: number): Promise<{ raiders: number[]
 
 async function resize(page: Page, w: number, h: number): Promise<void> {
   await page.setViewportSize({ width: w, height: h });
-  await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); return [r.width, r.height]; })()`);
+  await run(page, `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); return [r.width, r.height]; })()`);
 }
 
 interface Bench {
@@ -60,7 +60,7 @@ async function quiet(page: Page, maxMs = Number(process.env.SKINS_QUIET_MS ?? 20
     waited = true;
     await Bun.sleep(2000);
   }
-  if (waited) await run(page, `__echo.ext.perf.settle(3000)`);
+  if (waited) await run(page, `__scrim.ext.perf.settle(3000)`);
 }
 
 /** Where the eight stand for skins-look: x of each skin, y of each team's row (open sand east of the L wall). */
@@ -89,8 +89,8 @@ async function lab(page: Page, raiders: number[], force: number[]): Promise<void
     const t0 = Date.now();
     await page.evaluate(
       ({ vs, fs }) => {
-        const w = window as unknown as { __echo: { game: { renderer: Record<string, unknown> } }; __skinLab: unknown[] };
-        const r = w.__echo.game.renderer as { gl: WebGL2RenderingContext; entityPrograms: Map<string, { constructor: new (...a: unknown[]) => unknown }> };
+        const w = window as unknown as { __scrim: { game: { renderer: Record<string, unknown> } }; __skinLab: unknown[] };
+        const r = w.__scrim.game.renderer as { gl: WebGL2RenderingContext; entityPrograms: Map<string, { constructor: new (...a: unknown[]) => unknown }> };
         const Prog = r.entityPrograms.get("soldier")!.constructor;
         const p = new Prog(r.gl, vs, fs, "soldier-lab") as { finalize(): void; use(): { i(n: string, v: number): unknown } };
         p.finalize();
@@ -102,14 +102,14 @@ async function lab(page: Page, raiders: number[], force: number[]): Promise<void
     );
     const built = Date.now() - t0;
     // First draw with it (the driver may finish the program only then), waited for.
-    await run(page, `__echo.game.renderer.entityPrograms.set("soldier", window.__skinLab[window.__skinLab.length - 1])`);
-    const drawn = (await run(page, `(() => { const g = __echo.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()`)) as number;
+    await run(page, `__scrim.game.renderer.entityPrograms.set("soldier", window.__skinLab[window.__skinLab.length - 1])`);
+    const drawn = (await run(page, `(() => { const g = __scrim.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()`)) as number;
     console.log(`[skins-lab] ${v.name}: built in ${built} ms, first frame ${drawn} ms`);
   }
-  const use = (i: number) => run(page, `__echo.game.renderer.entityPrograms.set("soldier", window.__skinLab[${i}])`);
+  const use = (i: number) => run(page, `__scrim.game.renderer.entityPrograms.set("soldier", window.__skinLab[${i}])`);
   for (let i = 0; i < variants.length; i++) {
     await use(i);
-    await run(page, `__echo.ext.perf.settle(${Number(process.env.SKINS_LAB_SETTLE ?? 6000)})`);
+    await run(page, `__scrim.ext.perf.settle(${Number(process.env.SKINS_LAB_SETTLE ?? 6000)})`);
   }
   const rounds = Number(process.env.SKINS_ROUNDS ?? 4);
   const out = variants.map(() => [] as number[]);
@@ -118,7 +118,7 @@ async function lab(page: Page, raiders: number[], force: number[]): Promise<void
       const i = r % 2 ? variants.length - 1 - j : j;
       await use(i);
       await quiet(page);
-      const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120, { detailed: true }).then(JSON.stringify)`)) as string) as Bench;
+      const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(120, { detailed: true }).then(JSON.stringify)`)) as string) as Bench;
       out[i]!.push(b.gpu.details["ent:soldier"] ?? 0);
     }
   }
@@ -138,28 +138,28 @@ export const SKINS_SCENARIOS: Scenarios = {
       await wear(page, raiders[k]!, k);
       await wear(page, force[k]!, k);
     }
-    const worn = (await run(page, `__echo.game.sim.state.soldiers.map((s) => [s.team, s.skin])`)) as [number, number][];
+    const worn = (await run(page, `__scrim.game.sim.state.soldiers.map((s) => [s.team, s.skin])`)) as [number, number][];
     console.log(`[skins] worn (team, skin): ${JSON.stringify(worn)}`);
     if (new Set(worn.map(([t, k]) => `${t}${k}`)).size !== 8) fail("every skin should be worn once");
-    await run(page, `__echo.setAim(52, 15)`);
-    await run(page, `__echo.debugStep(0.6)`);
+    await run(page, `__scrim.setAim(52, 15)`);
+    await run(page, `__scrim.debugStep(0.6)`);
     await warmUp(page);
     const mid = (LINE.x[0] + LINE.x[3]) / 2;
     for (const time of ["noon", "golden", "night"]) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       await run(page, pin(mid, 15.4, 15));
-      await run(page, `__echo.debugStep(0.3)`);
+      await run(page, `__scrim.debugStep(0.3)`);
       await snap(`${time}-play`);
       for (const [team, y] of [
         ["raiders", LINE.y[0]],
         ["force", LINE.y[1]],
       ] as const) {
         await run(page, pin(mid, y, 3.9));
-        await run(page, `__echo.debugStep(0.05)`);
+        await run(page, `__scrim.debugStep(0.05)`);
         await snap(`${time}-${team}`);
       }
     }
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
     await stats(page, "skins", 8);
   },
 
@@ -167,7 +167,7 @@ export const SKINS_SCENARIOS: Scenarios = {
   async "skins-mix"(page, snap) {
     await stage(page, "golden", false);
     const { raiders, force } = await squads(page, 4);
-    const worn = (await run(page, `__echo.game.sim.state.soldiers.map((s) => [s.name, s.team, s.skin])`)) as [string, number, number][];
+    const worn = (await run(page, `__scrim.game.sim.state.soldiers.map((s) => [s.name, s.team, s.skin])`)) as [string, number, number][];
     console.log(`[skins] dealt (name, team, skin): ${JSON.stringify(worn)}`);
     const spots: [number, number, number, Weapon][] = [
       [24.5, 15.5, 0.2, "carbine"],
@@ -181,18 +181,18 @@ export const SKINS_SCENARIOS: Scenarios = {
     ];
     const ids = [...raiders, ...force];
     for (let i = 0; i < ids.length; i++) await place(page, ids[i]!, spots[i]![0], spots[i]![1], spots[i]![2], spots[i]![3]);
-    await run(page, `__echo.setAim(36, 15)`);
-    await run(page, `__echo.debugStep(0.6)`);
+    await run(page, `__scrim.setAim(36, 15)`);
+    await run(page, `__scrim.debugStep(0.6)`);
     await warmUp(page);
     for (const time of ["noon", "golden", "night"]) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       await run(page, pin(30.5, 15.5, 15));
-      await run(page, `__echo.debugStep(0.3)`);
+      await run(page, `__scrim.debugStep(0.3)`);
       await snap(`${time}-4v4`);
     }
-    await run(page, `__echo.timeOfDay("golden")`);
-    await run(page, `__echo.camera(null)`);
-    await run(page, `__echo.debugStep(0.6)`);
+    await run(page, `__scrim.timeOfDay("golden")`);
+    await run(page, `__scrim.camera(null)`);
+    await run(page, `__scrim.debugStep(0.6)`);
     await snap("golden-follow");
     await stats(page, "mix", 8);
   },
@@ -207,15 +207,15 @@ export const SKINS_SCENARIOS: Scenarios = {
       await wear(page, raiders[i]!, i + 1);
       await wear(page, force[i]!, (i + 1) % 4);
     }
-    await run(page, `__echo.setAim(${AT.x + 8}, ${AT.y})`);
-    await run(page, `__echo.debugStep(0.5)`);
+    await run(page, `__scrim.setAim(${AT.x + 8}, ${AT.y})`);
+    await run(page, `__scrim.debugStep(0.5)`);
     await warmUp(page);
     await resize(page, 1920, 1080);
     await run(page, `document.getElementById("ui").style.visibility = "hidden"`);
-    await run(page, `__echo.ext.perf.settle(${Number(process.env.SKINS_SETTLE ?? 8000)})`);
+    await run(page, `__scrim.ext.perf.settle(${Number(process.env.SKINS_SETTLE ?? 8000)})`);
     if (process.env.SKINS_LAB) {
       if (process.env.SKINS_DRESS === "classic") for (const id of [...raiders, ...force]) await wear(page, id, 0);
-      await run(page, `__echo.camera(${js({ x: AT.x, y: AT.y, viewHeight: Number(process.env.SKINS_VIEW ?? 5) })}); __echo.game.render()`);
+      await run(page, `__scrim.camera(${js({ x: AT.x, y: AT.y, viewHeight: Number(process.env.SKINS_VIEW ?? 5) })}); __scrim.game.render()`);
       await lab(page, raiders, force);
       return;
     }
@@ -232,7 +232,7 @@ export const SKINS_SCENARIOS: Scenarios = {
       ["close", 5],
       ["play", 15],
     ] as const) {
-      await run(page, `__echo.camera(${js({ x: AT.x, y: AT.y, viewHeight: view })}); __echo.game.render()`);
+      await run(page, `__scrim.camera(${js({ x: AT.x, y: AT.y, viewHeight: view })}); __scrim.game.render()`);
       await snap(`perf-${label}`);
       const res: Record<string, { soldier: number[]; shadow: number[]; entities: number[]; total: number[] }> = {};
       for (let r = 0; r < rounds * (ab ? 2 : 1); r++) {
@@ -240,7 +240,7 @@ export const SKINS_SCENARIOS: Scenarios = {
         if (ab) await dress(mixed);
         const acc = (res[mixed ? "mixed" : "classic"] ??= { soldier: [], shadow: [], entities: [], total: [] });
         await quiet(page);
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120, { detailed: true }).then(JSON.stringify)`)) as string) as Bench;
+        const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(120, { detailed: true }).then(JSON.stringify)`)) as string) as Bench;
         acc.soldier.push(b.gpu.details["ent:soldier"] ?? 0);
         acc.shadow.push(b.gpu.details["ent:soldier-shadow"] ?? 0);
         acc.entities.push(b.gpu.medians.entities ?? 0);
@@ -253,6 +253,6 @@ export const SKINS_SCENARIOS: Scenarios = {
     }
     await dress(true);
     await run(page, `document.getElementById("ui").style.visibility = ""`);
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   },
 };

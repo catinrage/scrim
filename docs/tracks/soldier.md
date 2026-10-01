@@ -184,7 +184,7 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
 | `client/rig/pack.ts` | `packPose` (the uExtra layout), `packShadow` (capsules), `QuadCover` / `coverPose` (the quad a body covers), `WEAPON_KIND` |
 | `client/rig/draw.ts` | `drawSoldier`, `drawShadow`, `drawDummy`, `drawDrop`, `addFlashlight`, `RING`, `ORDER`, `FLASHLIGHT`, `BodyBuffers` |
 | `client/rig/anchors.ts` | `muzzleAnchor`, `ejectAnchor`, `magAnchor` (below), the live-pose table |
-| `client/systems/soldiers.ts` | The system: one rig per soldier fed by the sim's events, falls laid out (`layFall`), fog of war (the fallen where they lie), corpses (with their skins), dummies, drops, flashlights; `__echo.ext.soldier` (`stats()`, `pose(id?)`, `shown(id?)`, `corpses()`, `fallen(id)`) |
+| `client/systems/soldiers.ts` | The system: one rig per soldier fed by the sim's events, falls laid out (`layFall`), fog of war (the fallen where they lie), corpses (with their skins), dummies, drops, flashlights; `__scrim.ext.soldier` (`stats()`, `pose(id?)`, `shown(id?)`, `corpses()`, `fallen(id)`) |
 | `render/glsl/entity-soldier-common.ts` | `SOLDIER_PRELUDE`: the ray, body space (`setupBody`), analytic parts (`tube`, `ellipsoid`, `sphere`), `lay()` layering, the silhouette edge, `bodyOut()`, `darkness()` |
 | `render/glsl/entity-soldier.ts`, `-parts.ts`, `-heads.ts` | The soldier: boots, limbs (rolled loops), what is worn over the torso, the pack, the headgear per skin, the weapon in hand, rim |
 | `render/glsl/entity-soldier-skins.ts` | `SKIN_GLSL`: the palette generated from the team looks' kits (a row per kit, with its team's colour and sleeve shade: `SK_TEAM`, `SK_SLEEVE`, `PALETTE_ROWS`), `palette(row, night)` (`SKIN_K`; the palette read where used), `camo()` / `CAMO_SHAPE` |
@@ -200,7 +200,7 @@ khaki vanished on sand), the arctic whites aside, which read as cool grey agains
 - **Body space** (`client/rig/space.ts`). The rig works where a soldier has its true proportions and the world is
   shrunk by `DRAW_SCALE` (xy 1.18, z 1.06) **about the world's origin**, not about the soldier, so a boot planted in
   body space stays planted in the world however far the body moves. The system feeds the rig `toBody(x)`; a
-  `RigPose` (and `__echo.ext.soldier.pose()`, and `livePose()`) is in body space. The soldier and weapon shaders map
+  `RigPose` (and `__scrim.ext.soldier.pose()`, and `livePose()`) is in body space. The soldier and weapon shaders map
   the camera ray into body space (`setupBody()`: `rO.xy /= s.xy`, `rD.xy *= s.z / s.xy`; heights are body heights,
   `rD.z` stays 1) and take the lit surface back (normals by the inverse scale, depth at `h · s.z`). The CPU maps to
   the world only what the world sees: shadow capsules, the body's quad, the anchors, the flashlight. Dummies are

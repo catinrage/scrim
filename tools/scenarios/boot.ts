@@ -14,14 +14,14 @@ import { run, type Scenarios } from "./common";
 const secs = (ms: number | null): string => (ms === null ? "—" : `${(ms / 1000).toFixed(2)} s`);
 
 async function report(page: Parameters<Scenarios[string]>[0]): Promise<BootReport> {
-  return JSON.parse((await run(page, "JSON.stringify(__echo.boot)")) as string) as BootReport;
+  return JSON.parse((await run(page, "JSON.stringify(__scrim.boot)")) as string) as BootReport;
 }
 
 export const BOOT_SCENARIOS: Scenarios = {
   async boot(page, snap) {
-    const outDir = process.argv[3] ?? "/tmp/echo-strike-shots";
+    const outDir = process.argv[3] ?? "/tmp/scrim-shots";
     // Every program built, the background ones too (at most two minutes more).
-    await page.waitForFunction("__echo.boot && __echo.boot.programs.allDoneMs !== null", null, { timeout: 120_000, polling: 100 }).catch(() => console.log("[boot] not every program was built in time"));
+    await page.waitForFunction("__scrim.boot && __scrim.boot.programs.allDoneMs !== null", null, { timeout: 120_000, polling: 100 }).catch(() => console.log("[boot] not every program was built in time"));
     const r = await report(page);
     await Bun.write(`${outDir}/boot-report.json`, JSON.stringify(r, null, 2));
     const p = r.programs;

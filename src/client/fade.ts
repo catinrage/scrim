@@ -1,6 +1,6 @@
 /**
  * The post chain's fade to black (PLAN §3 post-processing: "flash and fade",
- * kept from Sonic Sense, which fades in on every chapter change). Echo Strike
+ * kept from Sonic Sense, which fades in on every chapter change). Scrim
  * cuts to black and fades back in when the scene jumps: a sandbox restart, and
  * the local player's respawn (the camera snaps to the spawn under the black
  * instead of gliding across the map). It runs on real time, so a restart from

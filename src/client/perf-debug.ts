@@ -1,5 +1,5 @@
 /**
- * `__echo.ext.perf` (M6 performance pass): per-pass GPU timings, benchmarks
+ * `__scrim.ext.perf` (M6 performance pass): per-pass GPU timings, benchmarks
  * of the current frame and of the client's CPU work, and the stress top-up.
  *
  *   gpu(on, detailed)  start / stop the per-pass GPU timer queries (render/gpu-timer.ts); detailed:

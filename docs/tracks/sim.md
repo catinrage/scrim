@@ -337,8 +337,8 @@ Part 1:
   `removeSoldier(id)`; `rules.botsAi` / `rules.botsFire` are the panel's toggles. `s.bot` (read only) shows the mode,
   target, path and aim error for a debug overlay.
 - **Heads-up for every track's scenarios**: with the AI on (the default setting), the test yard's "Viper" bot now
-  patrols and shoots the player. A scenario that wants it still sets `__echo.game.settings.botsAi = false` and calls
-  `__echo.game.applySettings()` (the sim scenarios do), or the lead may default bots off in `?manual`.
+  patrols and shoots the player. A scenario that wants it still sets `__scrim.game.settings.botsAi = false` and calls
+  `__scrim.game.applySettings()` (the sim scenarios do), or the lead may default bots off in `?manual`.
 
 ## Tuning knobs
 

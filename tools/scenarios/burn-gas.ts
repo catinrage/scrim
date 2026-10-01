@@ -27,7 +27,7 @@ const parts = (): Set<string> => new Set((process.env.BURN_GAS_PARTS ?? "burn,me
 async function logState(page: Page, label: string): Promise<void> {
   const s = await run(
     page,
-    `JSON.stringify({ decals: __echo.game.renderer.decals.stamped, faces: __echo.game.renderer.decals.faces.stamped, beams: __echo.ext.beams.stats(), areas: __echo.ext.areas.stats() })`,
+    `JSON.stringify({ decals: __scrim.game.renderer.decals.stamped, faces: __scrim.game.renderer.decals.faces.stamped, beams: __scrim.ext.beams.stats(), areas: __scrim.ext.areas.stats() })`,
   );
   console.log(`[burn-gas] ${label}: ${s}`);
 }
@@ -36,7 +36,7 @@ async function logState(page: Page, label: string): Promise<void> {
 async function sweep(page: Page, x0: number, y0: number, x1: number, y1: number, s: number, extra: Record<string, unknown> = {}): Promise<void> {
   await run(
     page,
-    `(() => { const g = __echo.game; const before = g.forced; g.forced = { ...before, buttons: ${FIRE}, ...${js(extra)} }; const n = ${Math.round(s * 64)};
+    `(() => { const g = __scrim.game; const before = g.forced; g.forced = { ...before, buttons: ${FIRE}, ...${js(extra)} }; const n = ${Math.round(s * 64)};
       try { for (let i = 0; i < n; i++) { const k = i / Math.max(1, n - 1); const e = k * k * (3 - 2 * k);
         g.aimOverride = { x: ${x0} + (${x1 - x0}) * e, y: ${y0} + (${y1 - y0}) * e }; g.advance(1 / 64, false); } }
       finally { g.forced = before; g.aimOverride = null; }
@@ -47,13 +47,13 @@ async function sweep(page: Page, x0: number, y0: number, x1: number, y1: number,
 /** Put `item` in soldier `id`'s hands at (x, y), aiming at (ax, ay), cool and full; let it come up. */
 async function wield(page: Page, id: number, item: string, x: number, y: number, ax: number, ay: number): Promise<void> {
   await put(page, id, x, y, Math.atan2(ay - y, ax - x), item);
-  await run(page, `(() => { const it = __echo.held(); if (it?.instance) { it.instance.heat = 0; it.instance.locked = false; } __echo.setAim(${ax}, ${ay}); })()`);
+  await run(page, `(() => { const it = __scrim.held(); if (it?.instance) { it.instance.heat = 0; it.instance.locked = false; } __scrim.setAim(${ax}, ${ay}); })()`);
   await hold(page, 0.4);
 }
 
 /** The flamethrower over the floor by the south wall, then the laser along the wall's face and across the floor. */
 async function burnPart(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("night")`);
+  await run(page, `__scrim.timeOfDay("night")`);
   await wield(page, me, "flamethrower", 26.2, 23.9, 29.4, 24.9);
   await sweep(page, 29.2, 24.6, 29.8, 26.2, 1.3);
   await wield(page, me, "laser-rifle", 21.2, 23.7, 19.6, 27);
@@ -67,7 +67,7 @@ async function burnPart(page: Page, snap: Snap, me: number): Promise<void> {
 
 /** Snow on the courtyard: the laser fired level east, then on a diagonal. */
 async function meltPart(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay("noon")`);
+  await run(page, `__scrim.timeOfDay("noon")`);
   await weatherNow(page, "snow", { intensity: 0.5, ground: { snowCover: 1 } });
   await wield(page, me, "laser-rifle", 24.2, 13.5, 38, 13.5);
   await sweep(page, 38, 13.5, 38, 13.9, 0.7);
@@ -81,15 +81,15 @@ async function meltPart(page: Page, snap: Snap, me: number): Promise<void> {
 
 /** A gas cloud on a breeze across the courtyard, a soldier standing in it. */
 async function gasPart(page: Page, snap: Snap, me: number): Promise<void> {
-  await run(page, `(() => { __echo.timeOfDay("golden"); __echo.ext.areas.clear(); const r = __echo.game.sim.rules; r.windX = 1.6; r.windY = 0.4; })()`);
+  await run(page, `(() => { __scrim.timeOfDay("golden"); __scrim.ext.areas.clear(); const r = __scrim.game.sim.rules; r.windX = 1.6; r.windY = 0.4; })()`);
   await put(page, me, 36.8, 17.2, 0.3);
   const foe = await recruit(page, 1, "Viper");
   await put(page, foe, 42.6, 20.4, Math.PI * 0.9);
-  await run(page, `__echo.ext.areas.start("gas", 41.8, 20.3)`);
+  await run(page, `__scrim.ext.areas.start("gas", 41.8, 20.3)`);
   await hold(page, 3.2);
   await logState(page, "gas");
   await frameAt(page, snap, "gas-golden", [42.4, 20.2, 10]);
-  await run(page, `(() => { const r = __echo.game.sim.rules; r.windX = 0; r.windY = 0; __echo.ext.areas.clear(); })()`);
+  await run(page, `(() => { const r = __scrim.game.sim.rules; r.windX = 0; r.windY = 0; __scrim.ext.areas.clear(); })()`);
 }
 
 export const BURN_GAS_SCENARIOS: Scenarios = {

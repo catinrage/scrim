@@ -4,7 +4,7 @@
  * render/glsl/entity-props*.ts), culled to the view. Also the props' sun
  * shadows: every frame the casters that can reach the view (palms with their
  * current sway) go into out.sky.casters for LIGHTING's casterShadow().
- * Registers the track's debug helpers (__echo.ext.world).
+ * Registers the track's debug helpers (__scrim.ext.world).
  */
 import { eyeHeight } from "../../sim/stance";
 import { damp } from "../../core/math";

@@ -16,7 +16,7 @@ import { printProfile, type CpuProfile } from "./perf-profile";
  * particles, frame building and GL submission) and the GPU passes.
  */
 const SAMPLE_LIVE = (ms: number): string => `(async () => {
-  const g = __echo.game; const perf = __echo.ext.perf;
+  const g = __scrim.game; const perf = __scrim.ext.perf;
   const js = []; const gaps = [];
   const advance = g.advance;
   // Hitches: frames over 50 ms, with the entity shaders drawn for the first time just before them.
@@ -55,20 +55,20 @@ async function setupLive(page: Page): Promise<[string, number][]> {
   // The live loop, on the page's map (PLACES and VIEW are Dust Yard's).
   await reopenLive(page, PERF_QUERY);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await run(page, `(() => { const g = __echo.game; Object.assign(g.settings, { fogOfWar: true, godMode: true }); g.applySettings(); ${process.env.PERF_ADAPT ? "" : "g.perf.cooldown = 1e9;"} g.renderer.renderScale = 1; })()`);
-  return JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
+  await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { fogOfWar: true, godMode: true }); g.applySettings(); ${process.env.PERF_ADAPT ? "" : "g.perf.cooldown = 1e9;"} g.renderer.renderScale = 1; })()`);
+  return JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.name, s.id]))`)) as string) as [string, number][];
 }
 
 /** Restart at `time`, place the teams, top up the lights and particles (unless PERF_STRESS=0), let it run a moment. */
 async function stageLive(page: Page, ids: [string, number][], time: "golden" | "night"): Promise<void> {
-  await run(page, `(() => { __echo.game.restart(); __echo.timeOfDay(${js(time)}); })()`);
+  await run(page, `(() => { __scrim.game.restart(); __scrim.timeOfDay(${js(time)}); })()`);
   for (const [name, id] of ids) {
     const at = PLACES[name];
-    if (at) await run(page, `__echo.teleport(${at[0]}, ${at[1]}, ${id})`);
+    if (at) await run(page, `__scrim.teleport(${at[0]}, ${at[1]}, ${id})`);
   }
   const stress = process.env.PERF_STRESS !== "0";
-  await run(page, stress ? `__echo.ext.perf.stress({ lights: 16, particles: 3000, x: ${VIEW.x}, y: ${VIEW.y} })` : "__echo.ext.perf.stress(null)");
-  await run(page, `__echo.ext.perf.settle(${Number(process.env.PERF_SETTLE ?? 3000)})`);
+  await run(page, stress ? `__scrim.ext.perf.stress({ lights: 16, particles: 3000, x: ${VIEW.x}, y: ${VIEW.y} })` : "__scrim.ext.perf.stress(null)");
+  await run(page, `__scrim.ext.perf.settle(${Number(process.env.PERF_SETTLE ?? 3000)})`);
 }
 
 export const PERF_LIVE_SCENARIOS: Scenarios = {

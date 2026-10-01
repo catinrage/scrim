@@ -66,16 +66,16 @@ export const LOOKS_SCENARIOS: Scenarios = {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).
     await place(page, ids[0]!, GRID.x - 0.9, GRID.y + 1.2, 0);
-    await run(page, `__echo.setAim(${GRID.x + 3}, ${GRID.y + 1.2})`);
+    await run(page, `__scrim.setAim(${GRID.x + 3}, ${GRID.y + 1.2})`);
     await place(page, ids[1]!, 30, 6, 0);
     await show(page, gallery());
-    await run(page, `__echo.debugStep(0.3)`);
+    await run(page, `__scrim.debugStep(0.3)`);
     await warmUp(page);
     const cx = GRID.x + WIDTH / 2;
     const thirds = [0, 1, 2].map((k) => GRID.y + ((k + 0.5) * ROWS * GRID.row) / 3);
     for (const time of ["noon", "golden", "night"]) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
-      if (time === "night") await run(page, `(() => { const s = __echo.soldier(); if (!s.flashlight) __echo.debugStep(0.05, 60, { buttons: __echo.BUTTON.Flashlight }); })()`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
+      if (time === "night") await run(page, `(() => { const s = __scrim.soldier(); if (!s.flashlight) __scrim.debugStep(0.05, 60, { buttons: __scrim.BUTTON.Flashlight }); })()`);
       await look(page, cx + 1.2, GRID.y + (ROWS * GRID.row) / 2, 5.5);
       await snap(`${time}-all`);
       for (let k = 0; k < 3; k++) {
@@ -91,6 +91,6 @@ export const LOOKS_SCENARIOS: Scenarios = {
     }
     if ((await drawn(page, "gallery")) !== ROWS + 1) fail("every showcase model should be drawn");
     await show(page, null);
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   },
 };

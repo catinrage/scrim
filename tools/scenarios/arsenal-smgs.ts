@@ -44,12 +44,12 @@ function middle(view: number, wm: number, hm: number): { x: number; y: number; w
 
 /** Soldier `id` at (x, y) facing east with a fresh `gun` in hand, drawn. */
 async function hand(page: Page, id: number, x: number, y: number, gun: string): Promise<void> {
-  await run(page, `(() => { __echo.arm(${js(gun)}, { reserve: 90 }, ${id}); const s = __echo.game.sim.soldier(${id}); s.drawTimer = 0; s.aim = 0; __echo.teleport(${x}, ${y}, ${id}); })()`);
+  await run(page, `(() => { __scrim.arm(${js(gun)}, { reserve: 90 }, ${id}); const s = __scrim.game.sim.soldier(${id}); s.drawTimer = 0; s.aim = 0; __scrim.teleport(${x}, ${y}, ${id}); })()`);
 }
 
 /** Seven raiders and seven of the task force, a column per gun; returns their ids by row. */
 async function lineUp(page: Page, ids: number[]): Promise<number[][]> {
-  const teams = new Map((await run(page, `__echo.game.sim.state.soldiers.map((s) => [s.id, s.team])`)) as [number, number][]);
+  const teams = new Map((await run(page, `__scrim.game.sim.state.soldiers.map((s) => [s.id, s.team])`)) as [number, number][]);
   const rows: number[][] = [[ids[0]!], ids.filter((id) => teams.get(id) === 1).slice(0, 1)];
   while (rows[0]!.length < GUNS.length) rows[0]!.push(await recruit(page, 0, `R${rows[0]!.length}`));
   while (rows[1]!.length < GUNS.length) rows[1]!.push(await recruit(page, 1, `T${rows[1]!.length}`));
@@ -60,7 +60,7 @@ async function lineUp(page: Page, ids: number[]): Promise<number[][]> {
 const floorDisplays = (): Display[] => GUNS.map((model, i) => ({ model, x: colX(i) + 0.05, y: FLOOR, yaw: 0, lying: true }));
 
 async function lineupStills(page: Page, snap: (n: string) => Promise<void>, out: string, time: string): Promise<void> {
-  await run(page, `__echo.timeOfDay(${js(time)})`);
+  await run(page, `__scrim.timeOfDay(${js(time)})`);
   await look(page, colX(3), 21.2, 15);
   await snap(`${time}-play`);
   const handSheet = new Sheet(330, 540, 7);
@@ -85,9 +85,9 @@ async function lineupStills(page: Page, snap: (n: string) => Promise<void>, out:
 async function press(page: Page, id: number, button: string): Promise<void> {
   await run(
     page,
-    `(() => { const g = __echo.game; const b = __echo.BUTTON[${js(button)}]; const tick = 1.5 / 64;
-      if (${id} === g.localId) { __echo.debugStep(tick, 64, { buttons: b }); return; }
-      g.puppets.set(${id}, { buttons: b }); __echo.debugStep(tick); g.puppets.delete(${id}); })()`,
+    `(() => { const g = __scrim.game; const b = __scrim.BUTTON[${js(button)}]; const tick = 1.5 / 64;
+      if (${id} === g.localId) { __scrim.debugStep(tick, 64, { buttons: b }); return; }
+      g.puppets.set(${id}, { buttons: b }); __scrim.debugStep(tick); g.puppets.delete(${id}); })()`,
   );
 }
 
@@ -99,26 +99,26 @@ async function reloadStills(page: Page, snap: (n: string) => Promise<void>, out:
     const reload = SMGS[i]!.ammo!.reload;
     const time = reload.kind === "mag" ? reload.time : 2;
     // Two rounds short, then R: the pose at 60 % of the reload (the old magazine gone, the new one going in).
-    await run(page, `(() => { const it = __echo.held(${id}).instance; it.mag = Math.max(0, it.mag - 2); })()`);
+    await run(page, `(() => { const it = __scrim.held(${id}).instance; it.mag = Math.max(0, it.mag - 2); })()`);
     await press(page, id, "Reload");
-    await run(page, `__echo.debugStep(${(time * 0.6).toFixed(3)})`);
+    await run(page, `__scrim.debugStep(${(time * 0.6).toFixed(3)})`);
     await look(page, colX(i) + 0.3, HAND[0], 1.9);
     await snap(`reload-${gun}`);
     const c = middle(1.9, 1.9, 1.9 * 0.86);
     await sheet.cut(page, c.x, c.y, c.w, c.h);
-    await run(page, `__echo.debugStep(${(time * 0.5).toFixed(3)})`);
+    await run(page, `__scrim.debugStep(${(time * 0.5).toFixed(3)})`);
   }
   await sheet.write(`${out}/smgs-reload.png`);
 }
 
 /** The player fires a burst of each gun across the courtyard: the flash and the tracers mid-burst, then the brass. */
 async function firingStills(page: Page, snap: (n: string) => Promise<void>, out: string, time: string, me: number): Promise<void> {
-  await run(page, `__echo.timeOfDay(${js(time)})`);
+  await run(page, `__scrim.timeOfDay(${js(time)})`);
   const sheet = new Sheet(480, 270, 4);
   for (const [i, gun] of GUNS.entries()) {
     const x = SHOOT.x + i * SHOOT.dx;
-    await run(page, `(() => { __echo.arm(${js(gun)}, { reserve: 90 }, ${me}); const s = __echo.game.sim.soldier(${me}); s.drawTimer = 0; __echo.teleport(${x}, ${SHOOT.y}, ${me}); })()`);
-    await run(page, `__echo.setAim(${SHOOT.aimX}, ${SHOOT.aimY})`);
+    await run(page, `(() => { __scrim.arm(${js(gun)}, { reserve: 90 }, ${me}); const s = __scrim.game.sim.soldier(${me}); s.drawTimer = 0; __scrim.teleport(${x}, ${SHOOT.y}, ${me}); })()`);
+    await run(page, `__scrim.setAim(${SHOOT.aimX}, ${SHOOT.aimY})`);
     await hold(page, 0.4);
     await look(page, x + 1.9, SHOOT.y + 0.25, 4.2);
     await fireShots(page, 4);
@@ -137,20 +137,20 @@ async function firingStills(page: Page, snap: (n: string) => Promise<void>, out:
 
 export const arsenalSmgs: Scenario = async (page, snap) => {
   const ids = await studio(page, "noon");
-  await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true }); __echo.game.applySettings(); })()`);
+  await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true }); __scrim.game.applySettings(); })()`);
   const rows = await lineUp(page, ids);
   await show(page, floorDisplays());
-  await run(page, `__echo.setAim(${colX(GUNS.length) + 20}, ${(HAND[0] + HAND[1]) / 2})`);
-  await run(page, `__echo.debugStep(0.8)`);
+  await run(page, `__scrim.setAim(${colX(GUNS.length) + 20}, ${(HAND[0] + HAND[1]) / 2})`);
+  await run(page, `__scrim.debugStep(0.8)`);
   await warmUp(page);
-  const out = process.argv[3] ?? "/tmp/echo-strike-shots";
+  const out = process.argv[3] ?? "/tmp/scrim-shots";
   for (const time of (process.env.SMG_TIMES ?? "noon,golden,night").split(",").filter(Boolean)) await lineupStills(page, snap, out, time);
   if ((await drawn(page, "floor")) !== GUNS.length) fail("every SMG on the floor should be drawn");
   await stats(page, "smgs", GUNS.length * 2);
   if (process.env.SMG_RELOAD !== "0") {
-    await run(page, `__echo.timeOfDay("noon")`);
+    await run(page, `__scrim.timeOfDay("noon")`);
     await reloadStills(page, snap, out, rows[0]!);
   }
   for (const time of (process.env.SMG_FIRE ?? "golden,night").split(",").filter(Boolean)) await firingStills(page, snap, out, time, ids[0]!);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
 };

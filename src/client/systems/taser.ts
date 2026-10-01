@@ -13,7 +13,7 @@
  * - the spent cartridge dropped at the bay on a reload;
  * - tased yourself, the view shaking with the current.
  *
- * An enemy's wires show where the local eye sees them (the fog of war). `__echo.ext.taser.stats()`: wires flying,
+ * An enemy's wires show where the local eye sees them (the fog of war). `__scrim.ext.taser.stats()`: wires flying,
  * stuck and lying, the pieces drawn.
  */
 import { Rng } from "../../core/rng";

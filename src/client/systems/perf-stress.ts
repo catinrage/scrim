@@ -4,7 +4,7 @@
  * to a light and particle count so a benchmark always measures the worst case
  * the budgets allow, whatever the fight happens to produce that frame.
  *
- * Off unless `__echo.ext.perf.stress({ lights, particles })` turns it on (the
+ * Off unless `__scrim.ext.perf.stress({ lights, particles })` turns it on (the
  * perf scenario does). Lights are shadowed flickering fires scattered round
  * the point the stress was started at, below every real light in priority
  * (the FrameBuilder keeps MAX_LIGHTS, real ones first). Particles are drawn
@@ -29,7 +29,7 @@ export interface StressConfig {
   spreadY: number;
 }
 
-/** The live stress settings (`__echo.ext.perf.stress`). */
+/** The live stress settings (`__scrim.ext.perf.stress`). */
 export const STRESS: StressConfig = { lights: 0, particles: 0, x: 0, y: 0, spreadX: 12, spreadY: 7 };
 
 /** Below every real light (lamps are 0, flashes 2+). */

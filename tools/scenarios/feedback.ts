@@ -49,25 +49,25 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await put(page, me!, 22.5, 13.5, 0);
     await put(page, viper!, 36.5, 13.6, Math.PI);
     // Viper must live through the burst (the rounds pass just north of him).
-    await run(page, `__echo.game.sim.soldier(${viper}).hp = 1e5`);
-    await run(page, "__echo.setAim(36.5, 13.1)");
+    await run(page, `__scrim.game.sim.soldier(${viper}).hp = 1e5`);
+    await run(page, "__scrim.setAim(36.5, 13.1)");
     await smokeAt(page, 29.5, 13.5);
     await hold(page, 0.3);
     await warmUp(page);
     const wide: [number, number, number] = [29.5, 14.5, 15];
     const close: [number, number, number] = [30, 13.8, 8];
     await report(page, "before a shot");
-    if ((await run(page, "__echo.game.visibility.canSee(36.5, 13.6)")) as boolean) fail("Viper shows through the smoke before any shot");
+    if ((await run(page, "__scrim.game.visibility.canSee(36.5, 13.6)")) as boolean) fail("Viper shows through the smoke before any shot");
     await frameAt(page, snap, "00-smoke-hides-viper", wide);
     await arm(page, "carbine");
     await stepUntil(page, "(fx().events.shot || 0) >= 1", 0.5, { buttons: FIRE });
     await hold(page, 0.05);
     await report(page, "one shot");
-    if (!((await run(page, "__echo.game.visibility.canSee(36.5, 13.6)")) as boolean)) fail("the tunnel does not show Viper");
+    if (!((await run(page, "__scrim.game.visibility.canSee(36.5, 13.6)")) as boolean)) fail("the tunnel does not show Viper");
     await gpuSightCheck(page, "one tunnel");
     await frameAt(page, snap, "01-one-tunnel", wide);
     await frameAt(page, snap, "02-one-tunnel-close", close);
-    await run(page, "__echo.setAim(36.5, 12.4)");
+    await run(page, "__scrim.setAim(36.5, 12.4)");
     await stepUntil(page, "(fx().events.shot || 0) >= 5", 1, { buttons: FIRE });
     await hold(page, 0.05);
     await report(page, "a burst");
@@ -81,7 +81,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "06-refilling-close", close);
     await hold(page, 1.3);
     await report(page, "closed");
-    if ((await run(page, "__echo.game.visibility.canSee(36.5, 13.6)")) as boolean) fail("the tunnel never closed");
+    if ((await run(page, "__scrim.game.visibility.canSee(36.5, 13.6)")) as boolean) fail("the tunnel never closed");
     await frameAt(page, snap, "07-closed", wide);
   },
 
@@ -90,8 +90,8 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await put(page, me!, 24.5, 13.5, 0);
     await put(page, viper!, 28.5, 13.5, Math.PI);
     // Viper falls to the first round and stays down for the scene.
-    await run(page, `(() => { __echo.game.sim.soldier(${viper}).hp = 1; __echo.game.sim.state.rules.botRespawnDelay = 60; })()`);
-    await run(page, "__echo.setAim(28.5, 13.5)");
+    await run(page, `(() => { __scrim.game.sim.soldier(${viper}).hp = 1; __scrim.game.sim.state.rules.botRespawnDelay = 60; })()`);
+    await run(page, "__scrim.setAim(28.5, 13.5)");
     await hold(page, 0.3);
     await warmUp(page);
     await countEvents(page, ["death", "push", "explode"]);
@@ -102,7 +102,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "00-before", view);
     const before = await bodyAndDrop(page, viper!);
     await grenadeInHand(page, "he");
-    await run(page, "__echo.setAim(27.4, 14.3)");
+    await run(page, "__scrim.setAim(27.4, 14.3)");
     await hold(page, 0.2, { buttons: FIRE });
     await stepUntil(page, "(fx().events.explode || 0) >= 1", 4);
     await frameAt(page, snap, "01-blast", view);
@@ -139,20 +139,20 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
   async "fb-arc"(page, snap) {
     const [me] = await stage(page, { time: "golden", keepBots: 0, ai: false, god: true });
     for (const time of ["golden", "noon", "night"] as const) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       // Open ground, east: a near and a far throw, the pin out.
       await put(page, me!, 14.5, 17.5, 0);
       await grenadeInHand(page, "he");
-      await run(page, "__echo.setAim(23.5, 17.2)");
+      await run(page, "__scrim.setAim(23.5, 17.2)");
       await hold(page, 0.3, { buttons: FIRE });
       await warmUp(page);
       await frameAt(page, snap, `${time}-09m`, [19.5, 17.5, 10]);
-      await run(page, "__echo.setAim(29.5, 18.2)");
+      await run(page, "__scrim.setAim(29.5, 18.2)");
       await frameAt(page, snap, `${time}-15m`, [22, 17.5, 14]);
       // Over the low wall (18–21, 18–19), north: the shadow climbs onto its top and drops off it.
       await put(page, me!, 19.4, 20.5, -Math.PI / 2);
       await grenadeInHand(page, "flash");
-      await run(page, "__echo.setAim(19.6, 13.5)");
+      await run(page, "__scrim.setAim(19.6, 13.5)");
       await hold(page, 0.3, { buttons: FIRE });
       await frameAt(page, snap, `${time}-over-a-low-wall`, [19.5, 16.5, 10]);
       // The pin back in (nothing thrown): the arc is faint, its shadows fainter.
@@ -169,22 +169,22 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     // Viper faces the flash's spot head on; the second bot has it square off his right shoulder.
     await put(page, a!, 32.5, 13.5, Math.PI);
     await put(page, b, 29.5, 17.5, Math.PI);
-    await run(page, `(() => { const g = __echo.game; g.puppets.set(${a}, { aimAngle: Math.PI }); g.puppets.set(${b}, { aimAngle: Math.PI }); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.puppets.set(${a}, { aimAngle: Math.PI }); g.puppets.set(${b}, { aimAngle: Math.PI }); })()`);
     await hold(page, 0.3);
     await warmUp(page);
     const view: [number, number, number] = [27.5, 15, 11];
     await grenadeInHand(page, "flash");
-    await run(page, "__echo.setAim(29.5, 13.5)");
+    await run(page, "__scrim.setAim(29.5, 13.5)");
     await hold(page, 0.2, { buttons: FIRE });
     // Thrown: the player turns his back on it (as in CS) — at 8 m in the open its reflected glare leaves him only a
     // faint whiteout (sim/projectiles/flash.ts) —, while the bots facing it are blinded.
     await hold(page, 0.05);
-    await run(page, "__echo.setAim(12, 13.5)");
+    await run(page, "__scrim.setAim(12, 13.5)");
     await stepUntil(page, "(fx().events.flash || 0) >= 1", 3);
     // The pop: the bots think for themselves from here; the player turns back to watch.
-    await run(page, `(() => { const g = __echo.game; g.puppets.delete(${a}); g.puppets.delete(${b}); })()`);
-    await run(page, "__echo.setAim(31, 15)");
-    const mine = (await run(page, `__echo.game.sim.soldier(${me}).status.find((i) => i.id === "blinded")?.amount ?? 0`)) as number;
+    await run(page, `(() => { const g = __scrim.game; g.puppets.delete(${a}); g.puppets.delete(${b}); })()`);
+    await run(page, "__scrim.setAim(31, 15)");
+    const mine = (await run(page, `__scrim.game.sim.soldier(${me}).status.find((i) => i.id === "blinded")?.amount ?? 0`)) as number;
     console.log(`[fb] the player's own blindness: ${mine.toFixed(2)}`);
     await botState(page, [a!, b], "pop");
     await hold(page, 0.12);
@@ -208,7 +208,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await put(page, me!, 14.5, 17.5, 0);
     await put(page, near!, 25.5, 17.5, Math.PI);
     await put(page, second, 35.5, 16.8, Math.PI);
-    await run(page, "__echo.setAim(25.5, 17.5)");
+    await run(page, "__scrim.setAim(25.5, 17.5)");
     await hold(page, 0.1);
     await warmUp(page);
     await countShots(page);
@@ -226,9 +226,9 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true });
     await put(page, me!, 21.5, 13.5, 0);
     await put(page, viper!, 34.5, 14.5, Math.PI);
-    await run(page, `__echo.game.sim.soldier(${viper}).hp = 1e5`);
+    await run(page, `__scrim.game.sim.soldier(${viper}).hp = 1e5`);
     await smokeAt(page, 29.5, 13.5);
-    await run(page, "__echo.setAim(29.8, 13.2)");
+    await run(page, "__scrim.setAim(29.8, 13.2)");
     await grenadeInHand(page, "he");
     await hold(page, 0.3);
     await warmUp(page);
@@ -238,7 +238,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await hold(page, 0.2, { buttons: FIRE });
     await stepUntil(page, "(fx().events.explode || 0) >= 1", 4);
     await report(page, "blast");
-    const clear = (await run(page, "__echo.game.visibility.canSee(29.5, 13.5)")) as boolean;
+    const clear = (await run(page, "__scrim.game.visibility.canSee(29.5, 13.5)")) as boolean;
     if (!clear) fail("the blast did not clear the cloud's heart");
     await frameAt(page, snap, "01-blast", view);
     await hold(page, 0.25);
@@ -251,7 +251,7 @@ export const FEEDBACK_SCENARIOS: Scenarios = {
     await frameAt(page, snap, "04-closing", view);
     await hold(page, 1.0);
     await report(page, "closed");
-    if ((await run(page, "__echo.game.visibility.canSee(33, 13.5)")) as boolean) fail("the blast's hole never closed");
+    if ((await run(page, "__scrim.game.visibility.canSee(33, 13.5)")) as boolean) fail("the blast's hole never closed");
     await frameAt(page, snap, "05-closed", view);
   },
 };

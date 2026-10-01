@@ -28,7 +28,7 @@ director. Every sound is synthesized at runtime; nothing is sampled.
 Client: `client/systems/audio.ts` (`audioSystem`, one line in `registry-audio.ts`) wraps the director: attaches it,
 unlocks the context on the first event that grants user activation (`pointerdown` / `pointerup` / `mousedown` /
 `keydown` / `touchend` / `click`: a touch *start* does not), listens again whenever the browser suspends a running
-context, calls `update()` each frame, and registers `__echo.ext.audio`. A failing `new AudioContext()` leaves the game
+context, calls `update()` each frame, and registers `__scrim.ext.audio`. A failing `new AudioContext()` leaves the game
 silent instead of throwing.
 
 ## Signal chain
@@ -97,7 +97,7 @@ sfx + ambience + reverb ─► mix ─► muffle low-pass (flashbang) ─► mas
 | `spawn`, `bullet`, `rest`, `smokeEnd` | silent |
 | `leave`, `reset` | forget the soldier's last shot; `reset` also fades every voice, stops the ringing and opens the muffle |
 
-## Debug (`__echo.ext.audio`)
+## Debug (`__scrim.ext.audio`)
 
 `unlock()` (the shot harness may start audio without a gesture) → context state; `list()` → sound names;
 `play(name, x?, y?)` → plays a catalogued sound near the listener or at a world point (a priority voice);

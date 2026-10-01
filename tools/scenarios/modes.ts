@@ -40,7 +40,7 @@ interface Match {
   startedAt: number;
   timeLimit: number;
 }
-const match = (page: Page) => get<Match>(page, "__echo.game.sim.state.mode.state");
+const match = (page: Page) => get<Match>(page, "__scrim.game.sim.state.mode.state");
 
 /** The bar and the banner as the page shows them. */
 async function overlay(page: Page): Promise<{ bar: boolean; tiles: string[]; clock: string; board: string[]; banner: boolean; title: string; next: string; podium: string[] }> {
@@ -62,7 +62,7 @@ async function clipOf(page: Page, selector: string, label: string, pad = 18): Pr
 
 /** A still: the CSS settled, the world rendered, then a frame. */
 async function still(page: Page, snap: (n: string) => Promise<void>, label: string): Promise<void> {
-  await run(page, "__echo.game.render()");
+  await run(page, "__scrim.game.render()");
   await settle(page);
   await frameAt(page, snap, label, null);
 }
@@ -87,13 +87,13 @@ async function scoreboard(page: Page, snap: (n: string) => Promise<void>, label:
 }
 
 /** Everyone's position (to see play frozen). */
-const positions = (page: Page) => get<number[][]>(page, "__echo.game.sim.state.soldiers.map((s) => [s.id, Math.round(s.x * 1000), Math.round(s.y * 1000)])");
+const positions = (page: Page) => get<number[][]>(page, "__scrim.game.sim.state.soldiers.map((s) => [s.id, Math.round(s.x * 1000), Math.round(s.y * 1000)])");
 
 /** The fight's roster: name, team, kills, assists, deaths. */
-const roster = (page: Page) => get<[string, number, number, number, number][]>(page, "__echo.game.sim.state.soldiers.map((s) => [s.name, s.team, s.kills, s.assists, s.deaths])");
+const roster = (page: Page) => get<[string, number, number, number, number][]>(page, "__scrim.game.sim.state.soldiers.map((s) => [s.name, s.team, s.kills, s.assists, s.deaths])");
 
 /** The last kill-feed row: killer + assister, victim, and whether a flash did it. */
-const lastFeed = (page: Page) => get<{ killer: string; assister: string; flashAssist: boolean; victim: string } | null>(page, "__echo.ext.ui.feed().at(-1) ?? null");
+const lastFeed = (page: Page) => get<{ killer: string; assister: string; flashAssist: boolean; victim: string } | null>(page, "__scrim.ext.ui.feed().at(-1) ?? null");
 
 export const MODES_SCENARIOS: Scenarios = {
   async "modes-tdm"(page, snap) {
@@ -105,8 +105,8 @@ export const MODES_SCENARIOS: Scenarios = {
     check(o.bar && !o.banner && o.tiles.length === 2 && o.clock === "4:00", `the bar: two tiles and the clock at 4:00 (${js(o)})`);
 
     // The fight, until the teams have scored a few between them.
-    const took = await stepUntil(page, "__echo.game.sim.state.teams.reduce((n, t) => n + t.score, 0) >= 3", 90);
-    const scores = await get<number[]>(page, "__echo.game.sim.state.teams.map((t) => t.score)");
+    const took = await stepUntil(page, "__scrim.game.sim.state.teams.reduce((n, t) => n + t.score, 0) >= 3", 90);
+    const scores = await get<number[]>(page, "__scrim.game.sim.state.teams.map((t) => t.score)");
     o = await overlay(page);
     console.log(`[modes] after ${took.toFixed(1)} s: ${js(scores)}, ${js(o)}`);
     // A tile's text is its name, then its score (the tile after the clock only reads the other way round).
@@ -121,9 +121,9 @@ export const MODES_SCENARIOS: Scenarios = {
     check(board.sections.length === 2, `two sections (${js(board.sections)})`);
 
     // To the end: a team reaches 6.
-    await stepUntil(page, `__echo.game.sim.state.mode.state.phase === "over"`, 150);
+    await stepUntil(page, `__scrim.game.sim.state.mode.state.phase === "over"`, 150);
     let m = await match(page);
-    const final = await get<number[]>(page, "__echo.game.sim.state.teams.map((t) => t.score)");
+    const final = await get<number[]>(page, "__scrim.game.sim.state.teams.map((t) => t.score)");
     o = await overlay(page);
     const winner = m.winner === 0 ? "Raiders" : "Task Force";
     check(m.endedBy === "score" && Math.max(...final) === 6, `the match ended by the score limit (${js(m)}, ${js(final)})`);
@@ -135,7 +135,7 @@ export const MODES_SCENARIOS: Scenarios = {
     check(js(await positions(page)) === js(before), "play is frozen: nobody moves for a second");
 
     // The intermission, then the next match: every score at 0, everyone back at a spawn point.
-    await stepUntil(page, `__echo.game.sim.state.mode.state.match === 2`, 15);
+    await stepUntil(page, `__scrim.game.sim.state.mode.state.match === 2`, 15);
     await hold(page, 0.3);
     m = await match(page);
     o = await overlay(page);
@@ -144,14 +144,14 @@ export const MODES_SCENARIOS: Scenarios = {
     await still(page, snap, "4-next-match");
 
     // The clock's last seconds (the match moved to 20 s left), then time's up.
-    await run(page, `(() => { const s = __echo.game.sim.state; s.mode.state.startedAt = s.time - (s.mode.state.timeLimit - 20); })()`);
+    await run(page, `(() => { const s = __scrim.game.sim.state; s.mode.state.startedAt = s.time - (s.mode.state.timeLimit - 20); })()`);
     await hold(page, 0.2);
     o = await overlay(page);
     const urgent = await get<boolean>(page, `document.querySelector(".mode-clock").classList.contains("is-urgent")`);
     check(o.clock === "0:20" && urgent, `the clock at 0:20, urgent (${o.clock})`);
     await still(page, snap, "5-last-seconds");
     await clipOf(page, '[data-ui="mode-bar"]', "bar-urgent");
-    await stepUntil(page, `__echo.game.sim.state.mode.state.phase === "over"`, 25);
+    await stepUntil(page, `__scrim.game.sim.state.mode.state.phase === "over"`, 25);
     m = await match(page);
     o = await overlay(page);
     check(m.endedBy === "time" && o.banner && o.clock === "0:00", `time's up: the banner (${o.title}), the clock at 0:00 (${js(m)})`);
@@ -163,10 +163,10 @@ export const MODES_SCENARIOS: Scenarios = {
     await stage(page, { time: "noon", ai: true, keepBots: 5, fog: true, god: true });
     const all = await roster(page);
     check(all.length === 6 && all.every((r) => r[1] === 0), `six on the one team, everyone for himself (${js(all.map((r) => r[0]))})`);
-    const teams = await get<string[]>(page, "__echo.game.sim.state.teams.map((t) => t.def)");
+    const teams = await get<string[]>(page, "__scrim.game.sim.state.teams.map((t) => t.def)");
     check(js(teams) === js(["everyone"]), `the team is everyone (${js(teams)})`);
 
-    const took = await stepUntil(page, "Math.max(...__echo.game.sim.state.soldiers.map((s) => s.kills)) >= 2", 90);
+    const took = await stepUntil(page, "Math.max(...__scrim.game.sim.state.soldiers.map((s) => s.kills)) >= 2", 90);
     let o = await overlay(page);
     console.log(`[modes] after ${took.toFixed(1)} s: ${js(await roster(page))}; ${js(o)}`);
     check(o.bar && o.tiles.length === 2 && /^You\d+(st|nd|rd|th)\d+$/.test(o.tiles[0]!), `the bar: the player's place and kills beside the leader's (${js(o.tiles)})`);
@@ -178,17 +178,17 @@ export const MODES_SCENARIOS: Scenarios = {
     check(board.sections.length === 1 && board.sections[0] === "Free-for-all", `one section (${js(board.sections)})`);
     check(board.foot === "Deathmatch · First to 5 kills", `the foot (${board.foot})`);
 
-    await stepUntil(page, `__echo.game.sim.state.mode.state.phase === "over"`, 150);
+    await stepUntil(page, `__scrim.game.sim.state.mode.state.phase === "over"`, 150);
     const m = await match(page);
     o = await overlay(page);
-    const top = await get<{ name: string; kills: number }>(page, `(() => { const s = __echo.game.sim.state; const w = s.soldiers.find((x) => x.id === s.mode.state.winner); return { name: w.name, kills: w.kills }; })()`);
+    const top = await get<{ name: string; kills: number }>(page, `(() => { const s = __scrim.game.sim.state; const w = s.soldiers.find((x) => x.id === s.mode.state.winner); return { name: w.name, kills: w.kills }; })()`);
     check(m.endedBy === "score" && top.kills === 5 && o.title.toLowerCase() === `${top.name} wins`.toLowerCase(), `the banner names the winner, first to 5 (${o.title}; ${js(top)})`);
     check(o.podium.length === 3 && o.podium[0]!.includes(top.name), `the podium, the winner first (${js(o.podium)})`);
     await still(page, snap, "3-match-over");
     await clipOf(page, '[data-ui="mode-banner"] .mode-banner-body', "banner", 30);
 
     // The next match, as it begins (a deathmatch's first kill comes within a second).
-    await stepUntil(page, `__echo.game.sim.state.mode.state.match === 2`, 15);
+    await stepUntil(page, `__scrim.game.sim.state.mode.state.match === 2`, 15);
     o = await overlay(page);
     check(!o.banner && o.tiles.every((t) => /\D0$/.test(t)), `the next match: everyone at 0 (${js(o.tiles)})`);
     await still(page, snap, "4-next-match");
@@ -203,17 +203,17 @@ export const MODES_SCENARIOS: Scenarios = {
     await put(page, hawk, 21.5, 18.4, 0);
     await put(page, viper!, 29.5, 19.5, Math.PI);
     await put(page, cobra, 36.5, 22.5, Math.PI);
-    await run(page, `__echo.setAim(29.5, 19.5)`);
+    await run(page, `__scrim.setAim(29.5, 19.5)`);
     await hold(page, 0.2);
 
     // Hawk wounds Viper — 41 or more, not a kill — and the player finishes him.
     const aimHawk = Math.atan2(19.5 - 18.4, 29.5 - 21.5);
-    await run(page, `__echo.game.puppets.set(${hawk}, { aimAngle: ${aimHawk}, aimDist: 8, buttons: ${FIRE} })`);
-    await stepUntil(page, `__echo.game.sim.soldier(${viper}).hp <= 55`, 2);
-    await run(page, `__echo.game.puppets.delete(${hawk})`);
-    const wounded = await get<{ hp: number; ledger: { by: number; damage: number }[] }>(page, `(() => { const v = __echo.game.sim.soldier(${viper}); return { hp: v.hp, ledger: v.ledger }; })()`);
+    await run(page, `__scrim.game.puppets.set(${hawk}, { aimAngle: ${aimHawk}, aimDist: 8, buttons: ${FIRE} })`);
+    await stepUntil(page, `__scrim.game.sim.soldier(${viper}).hp <= 55`, 2);
+    await run(page, `__scrim.game.puppets.delete(${hawk})`);
+    const wounded = await get<{ hp: number; ledger: { by: number; damage: number }[] }>(page, `(() => { const v = __scrim.game.sim.soldier(${viper}); return { hp: v.hp, ledger: v.ledger }; })()`);
     check(wounded.hp > 0 && wounded.ledger[0]?.by === hawk && wounded.ledger[0]!.damage >= 41, `Hawk took 41+ off Viper, who lives (${js(wounded)})`);
-    await stepUntil(page, `!__echo.game.sim.soldier(${viper}).alive`, 2, { buttons: FIRE });
+    await stepUntil(page, `!__scrim.game.sim.soldier(${viper}).alive`, 2, { buttons: FIRE });
     await hold(page, 0.4);
     const first = await lastFeed(page);
     check(first?.killer === "Player" && first.assister === "Hawk" && !first.flashAssist && first.victim === "Viper", `the feed: Player + Hawk, Viper (${js(first)})`);
@@ -223,23 +223,23 @@ export const MODES_SCENARIOS: Scenarios = {
     // The player's flash whites Cobra out (the player facing away); Hawk kills him while he is blind.
     await put(page, hawk, 30.5, 21.5, 0);
     await grenadeInHand(page, "flash");
-    await run(page, `__echo.setAim(33.5, 22.5)`);
+    await run(page, `__scrim.setAim(33.5, 22.5)`);
     await hold(page, 0.25, { buttons: FIRE });
     await hold(page, 0.05);
-    await run(page, `__echo.setAim(12.5, 19.5)`);
+    await run(page, `__scrim.setAim(12.5, 19.5)`);
     await stepUntil(page, `(fx().events.flash || 0) > 0`, 3);
-    const blind = await get<number>(page, `(() => { const c = __echo.game.sim.soldier(${cobra}); const b = c.status.find((x) => x.id === "blinded"); return b ? b.amount : 0; })()`);
+    const blind = await get<number>(page, `(() => { const c = __scrim.game.sim.soldier(${cobra}); const b = c.status.find((x) => x.id === "blinded"); return b ? b.amount : 0; })()`);
     check(blind >= 0.5, `Cobra is whited out (${blind.toFixed(2)})`);
     const aim = Math.atan2(22.5 - 21.5, 36.5 - 30.5);
-    await run(page, `__echo.game.puppets.set(${hawk}, { aimAngle: ${aim}, aimDist: 6, buttons: ${FIRE} })`);
-    await stepUntil(page, `!__echo.game.sim.soldier(${cobra}).alive`, 2);
-    await run(page, `__echo.game.puppets.delete(${hawk})`);
+    await run(page, `__scrim.game.puppets.set(${hawk}, { aimAngle: ${aim}, aimDist: 6, buttons: ${FIRE} })`);
+    await stepUntil(page, `!__scrim.game.sim.soldier(${cobra}).alive`, 2);
+    await run(page, `__scrim.game.puppets.delete(${hawk})`);
     await hold(page, 0.4);
     const second = await lastFeed(page);
     check(second?.killer === "Hawk" && second.assister === "Player" && second.flashAssist && second.victim === "Cobra", `the feed: Hawk + [flash] Player, Cobra (${js(second)})`);
     const flashIcon = await get<boolean>(page, `!!document.querySelector(".killfeed .feed-row:last-child .glyph--flash")`);
     check(flashIcon, "a small flash icon beside the flash assister");
-    await run(page, `__echo.setAim(28.5, 20.5)`);
+    await run(page, `__scrim.setAim(28.5, 20.5)`);
     await still(page, snap, "2-flash-assist");
     await clipOf(page, ".killfeed", "feed-flash-assist", 10);
 

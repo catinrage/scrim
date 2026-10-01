@@ -13,7 +13,7 @@
  *   afterimage of what the radar showed at the pop — and a partial one (at
  *   his back): partly washed. Stills of the page and close-ups of the radar.
  * - `radar-he`: an HE 2.5 m from the player (god mode): the `deafened`
- *   status and the audio's muffle and ringing (`__echo.ext.audio.stats()`),
+ *   status and the audio's muffle and ringing (`__scrim.ext.audio.stats()`),
  *   logged at the blast and as they recover; a bot 3 m off deafened too.
  *
  * Every check logs `[radar] ok: …` and fails the run otherwise.
@@ -35,7 +35,7 @@ interface Contacts {
   friends: number;
 }
 
-const contacts = async (page: Page): Promise<Contacts> => JSON.parse((await run(page, "JSON.stringify(__echo.ext.ui.radarContacts())")) as string) as Contacts;
+const contacts = async (page: Page): Promise<Contacts> => JSON.parse((await run(page, "JSON.stringify(__scrim.ext.ui.radarContacts())")) as string) as Contacts;
 
 /** A still of the page and a close-up of the radar (its bloom included). */
 async function radarShot(page: Page, snap: (n: string) => Promise<void>, label: string): Promise<void> {
@@ -48,7 +48,7 @@ async function radarShot(page: Page, snap: (n: string) => Promise<void>, label: 
 /** The radar's zoom, cycled with M until it is `zoom`. */
 async function zoomTo(page: Page, zoom: string): Promise<void> {
   for (let i = 0; i < 3; i++) {
-    if ((await run(page, "__echo.ext.ui.radarZoom()")) === zoom) return;
+    if ((await run(page, "__scrim.ext.ui.radarZoom()")) === zoom) return;
     await page.keyboard.press("KeyM");
     await hold(page, 1 / 64);
   }
@@ -57,17 +57,17 @@ async function zoomTo(page: Page, zoom: string): Promise<void> {
 
 /** Team 0's record of soldier `id` (sim/team-sight.ts), or null. */
 const sighting = async (page: Page, id: number): Promise<{ seen: boolean; by: number; x: number; y: number } | null> =>
-  JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.sightings.find((r) => r.team === 0 && r.id === ${id}) ?? null)`)) as string);
+  JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.sightings.find((r) => r.team === 0 && r.id === ${id}) ?? null)`)) as string);
 
 /** Throw a grenade of `kind` from where the player stands onto `at`, turn to face `face` while it flies; step to its pop. */
 async function throwOnto(page: Page, kind: "flash" | "he", at: { x: number; y: number }, face: { x: number; y: number }): Promise<void> {
   const event = kind === "flash" ? "flash" : "explode";
-  await run(page, `window.__pops = __echo.ext.effects.stats().events.${event} || 0`);
+  await run(page, `window.__pops = __scrim.ext.effects.stats().events.${event} || 0`);
   await grenadeInHand(page, kind);
-  await run(page, `__echo.setAim(${at.x}, ${at.y})`);
+  await run(page, `__scrim.setAim(${at.x}, ${at.y})`);
   await hold(page, 0.25, { buttons: FIRE });
   await hold(page, 0.05);
-  await run(page, `__echo.setAim(${face.x}, ${face.y})`);
+  await run(page, `__scrim.setAim(${face.x}, ${face.y})`);
   await stepUntil(page, `(fx().events.${event} || 0) > window.__pops`, 3);
 }
 
@@ -77,11 +77,11 @@ export const RADAR_SCENARIOS: Scenarios = {
     // Row 19 of Dust Yard is open from wall to wall: 24 m of clear line between them.
     await put(page, me!, 20.5, 19.5, 0);
     await put(page, viper!, 44.5, 19.5, Math.PI);
-    await run(page, `__echo.setAim(24.5, 19.5)`);
+    await run(page, `__scrim.setAim(24.5, 19.5)`);
     await zoomTo(page, "far");
     await hold(page, 0.3);
     await warmUp(page);
-    const los = (await run(page, `__echo.game.visibility.canSeeSoldier(44.5, 19.5)`)) as boolean;
+    const los = (await run(page, `__scrim.game.visibility.canSeeSoldier(44.5, 19.5)`)) as boolean;
     let c = await contacts(page);
     await radarShot(page, snap, "0-in-sight-off-screen");
     check(los, "Viper is in the player's line of sight (the fog of war's rule), 24 m off");
@@ -158,7 +158,7 @@ export const RADAR_SCENARIOS: Scenarios = {
       await throwOnto(page, "flash", flash, face);
       await hold(page, 0.05);
       const pop = await postState(page);
-      const glare = JSON.parse((await run(page, "JSON.stringify(__echo.ext.ui.radarGlare())")) as string) as { afterimage: boolean; glare: number };
+      const glare = JSON.parse((await run(page, "JSON.stringify(__scrim.ext.ui.radarGlare())")) as string) as { afterimage: boolean; glare: number };
       console.log(`[radar] ${label} at the pop: whiteout ${pop.whiteout?.toFixed(3)}, radar ${js(glare)}`);
       await radarShot(page, snap, `${label}-1-pop`);
       check(pop.whiteout! >= want[0] && pop.whiteout! <= want[1], `${label}: whiteout ${pop.whiteout?.toFixed(2)} in [${want[0]}, ${want[1]}]`);
@@ -166,7 +166,7 @@ export const RADAR_SCENARIOS: Scenarios = {
       for (const [t, name, walk] of steps) {
         await hold(page, t, walk ? WALK : null);
         const now = await postState(page);
-        const g = JSON.parse((await run(page, "JSON.stringify(__echo.ext.ui.radarGlare())")) as string) as { afterimage: boolean; glare: number };
+        const g = JSON.parse((await run(page, "JSON.stringify(__scrim.ext.ui.radarGlare())")) as string) as { afterimage: boolean; glare: number };
         console.log(`[radar] ${label} ${name}: whiteout ${(now.whiteout ?? 0).toFixed(3)}, radar ${js(g)}`);
         await radarShot(page, snap, `${label}-${name}`);
         check(Math.abs(g.glare - (now.whiteout ?? 0)) < 0.01, `${label} ${name}: the radar follows the whiteout`);
@@ -180,15 +180,15 @@ export const RADAR_SCENARIOS: Scenarios = {
     const at = { x: 23.5, y: 13.5 };
     await put(page, me!, at.x, at.y, 0);
     await put(page, kite, at.x + 5.5, at.y, Math.PI);
-    await run(page, `__echo.game.sim.soldier(${kite}).hp = 1e5`);
-    const state = await run(page, "__echo.ext.audio.unlock()");
+    await run(page, `__scrim.game.sim.soldier(${kite}).hp = 1e5`);
+    const state = await run(page, "__scrim.ext.audio.unlock()");
     await hold(page, 0.4);
     await warmUp(page);
     const audio = async (label: string) => {
       const a = JSON.parse(
         (await run(
           page,
-          `JSON.stringify((() => { const s = __echo.ext.audio.stats(); const g = __echo.game.sim; const deaf = (id) => +(g.soldier(id).status.find((i) => i.id === "deafened")?.amount ?? 0).toFixed(3);
+          `JSON.stringify((() => { const s = __scrim.ext.audio.stats(); const g = __scrim.game.sim; const deaf = (id) => +(g.soldier(id).status.find((i) => i.id === "deafened")?.amount ?? 0).toFixed(3);
             return { state: s.state, muffle: +s.muffle.toFixed(3), ringing: s.ringing, tinnitus: s.played.tinnitus || 0, explode: s.played.explode || 0, meDeaf: deaf(${me}), kiteDeaf: deaf(${kite}) }; })())`,
         )) as string,
       ) as { state: string; muffle: number; ringing: boolean; tinnitus: number; explode: number; meDeaf: number; kiteDeaf: number };

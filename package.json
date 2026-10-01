@@ -1,5 +1,5 @@
 {
-  "name": "echo-strike",
+  "name": "scrim",
   "module": "index.ts",
   "type": "module",
   "private": true,

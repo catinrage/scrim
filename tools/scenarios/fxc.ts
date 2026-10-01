@@ -24,19 +24,19 @@ const SEED_RANDOM = `(() => { let s = 12345; Math.random = () => { s = (s * 1103
  * Full resolution, whatever the frame times (the adaptive resolution stays out of the comparison), and the HUD
  * hidden (the radar's sweep runs on the wall clock: the only thing that differs between two runs).
  */
-const FULL_RES = `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); document.getElementById("ui").style.visibility = "hidden"; })()`;
+const FULL_RES = `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); document.getElementById("ui").style.visibility = "hidden"; })()`;
 
 async function weather(page: Page, kind: string, ground: Record<string, number>, wind: number): Promise<void> {
   await run(
     page,
-    `(() => { const w = __echo.ext.weather; w.lightning(false); w.set({ weather: ${js(kind)}, weatherIntensity: 0.75, windStrength: ${wind} });
+    `(() => { const w = __scrim.ext.weather; w.lightning(false); w.set({ weather: ${js(kind)}, weatherIntensity: 0.75, windStrength: ${wind} });
       w.settle(${js(ground)}); })()`,
   );
 }
 
 async function wield(page: Page, id: number, item: string, model: string | null, x: number, y: number, aim: number): Promise<void> {
   await put(page, id, x, y, aim, item);
-  await run(page, `__echo.ext.looks.wield(${id}, ${js(model)})`);
+  await run(page, `__scrim.ext.looks.wield(${id}, ${js(model)})`);
 }
 
 async function yard(page: Page, snap: (n: string) => Promise<void>): Promise<void> {
@@ -50,31 +50,31 @@ async function yard(page: Page, snap: (n: string) => Promise<void>): Promise<voi
   await wield(page, viper!, "longshot", "legacy-longshot", 31.5, 13.5, Math.PI);
   await wield(page, a, "carbine", "legacy-carbine", 28.8, 13.2, -0.6);
   await wield(page, b, "scattergun", null, 30.2, 16.4, 2.4);
-  await run(page, `__echo.game.sim.soldier(${me}).flashlight = true`);
+  await run(page, `__scrim.game.sim.soldier(${me}).flashlight = true`);
   await run(
     page,
-    `__echo.ext.looks.show(${js([
+    `__scrim.ext.looks.show(${js([
       { model: "legacy-scattergun", x: 26.4, y: 13.8, yaw: 0.4, lying: true },
       { model: "carbine", x: 26.6, y: 17.2, yaw: -0.3, lying: true },
       { grenade: "he", x: 32.4, y: 15.6, yaw: 0.0 },
     ])})`,
   );
   // A smoke cloud east of the player, the flashlight shining into it.
-  await run(page, `(() => { const a = __echo.ext.areas; a.clear(); a.add({ x: 34.5, y: 14.5, originX: 34.5, originY: 14.5, age: 5, duration: 600, radius: 2.6 }); })()`);
+  await run(page, `(() => { const a = __scrim.ext.areas; a.clear(); a.add({ x: 34.5, y: 14.5, originX: 34.5, originY: 14.5, age: 5, duration: 600, radius: 2.6 }); })()`);
   await hold(page, 0.5);
   await frameAt(page, snap, "yard-night", [29, 14.5, 15]);
   await frameAt(page, snap, "yard-night-arcade", [26.5, 9.8, 7]);
   await frameAt(page, snap, "yard-night-close", [29.5, 14.6, 6]);
 
   // Golden hour in the rain and mist, a burst fired.
-  await run(page, `__echo.ext.areas.clear(); __echo.ext.looks.show(null); __echo.timeOfDay("golden")`);
+  await run(page, `__scrim.ext.areas.clear(); __scrim.ext.looks.show(null); __scrim.timeOfDay("golden")`);
   await weather(page, "rain", { wet: 1, puddles: 0.75, snowCover: 0 }, 3.5);
   await hold(page, 1);
-  await run(page, "__echo.setAim(33, 14.5)");
+  await run(page, "__scrim.setAim(33, 14.5)");
   await fireShots(page, 3);
   await frameAt(page, snap, "yard-rain", [30.5, 15.2, 8]);
   await frameAt(page, snap, "yard-rain-flood", [39.5, 14.5, 13]);
-  await run(page, "__echo.setAim(null)");
+  await run(page, "__scrim.setAim(null)");
 }
 
 async function valley(page: Page, snap: (n: string) => Promise<void>): Promise<void> {

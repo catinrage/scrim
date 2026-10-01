@@ -29,7 +29,7 @@ const HOOK = `(() => {
   window.__simLog = [];
   const types = ["shot", "bullet", "impact", "hit", "death", "drop", "pickup", "reload", "switch", "whizz", "dryfire", "scope", "dummyReset", "spawn",
     "pin", "throw", "bounce", "rest", "explode", "flash", "blind", "smoke", "smokeEnd"];
-  for (const t of types) __echo.game.sim.events.on(t, (e) => window.__simLog.push({ type: t, ...e }));
+  for (const t of types) __scrim.game.sim.events.on(t, (e) => window.__simLog.push({ type: t, ...e }));
   return true;
 })()`;
 
@@ -48,33 +48,33 @@ const me = async (page: Page): Promise<{ primary: { def: string; mag: number } |
   JSON.parse(
     (await run(
       page,
-      `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); return JSON.stringify({ primary: __echo.carried(0), category: __echo.held()?.category ?? -1, scope: s.scope, alive: s.alive }); })()`,
+      `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); return JSON.stringify({ primary: __scrim.carried(0), category: __scrim.held()?.category ?? -1, scope: s.scope, alive: s.alive }); })()`,
     )) as string,
   );
 
 const press = (page: Page, button: string, extra = ""): Promise<unknown> =>
-  run(page, `__echo.debugStep(0.05, 60, { buttons: __echo.BUTTON.${button}${extra} })`);
+  run(page, `__scrim.debugStep(0.05, 60, { buttons: __scrim.BUTTON.${button}${extra} })`);
 
 /** Sandbox settings (pushed into the sim rules, as the panel does). */
 const settings = (page: Page, fields: Record<string, unknown>): Promise<unknown> =>
-  run(page, `(() => { Object.assign(__echo.game.settings, ${JSON.stringify(fields)}); __echo.game.applySettings(); })()`);
+  run(page, `(() => { Object.assign(__scrim.game.settings, ${JSON.stringify(fields)}); __scrim.game.applySettings(); })()`);
 
 /** Put a grenade of `kind` in the local player's hand, drawn and ready. */
 const grenadeInHand = (page: Page, kind: string): Promise<unknown> =>
-  run(page, `void __echo.arm("${kind}")`);
+  run(page, `void __scrim.arm("${kind}")`);
 
 /** Pin, hold to aim, release: a full throw at the aim point. */
 async function throwAt(page: Page, x: number, y: number): Promise<void> {
-  await run(page, `__echo.setAim(${x}, ${y})`);
-  await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Fire })");
-  await run(page, "__echo.debugStep(1 / 60)");
+  await run(page, `__scrim.setAim(${x}, ${y})`);
+  await run(page, "__scrim.debugStep(0.35, 60, { buttons: __scrim.BUTTON.Fire })");
+  await run(page, "__scrim.debugStep(1 / 60)");
 }
 
 /** Every number in the sim state is finite. */
 const finiteState = async (page: Page): Promise<boolean> =>
   (await run(
     page,
-    `(() => { const ok = (v) => typeof v === "number" ? Number.isFinite(v) : Array.isArray(v) ? v.every(ok) : v && typeof v === "object" ? Object.values(v).every(ok) : true; return ok(__echo.game.sim.state); })()`,
+    `(() => { const ok = (v) => typeof v === "number" ? Number.isFinite(v) : Array.isArray(v) ? v.every(ok) : v && typeof v === "object" ? Object.values(v).every(ok) : true; return ok(__scrim.game.sim.state); })()`,
   )) as boolean;
 
 export const SIM_SCENARIOS: Scenarios = {
@@ -85,13 +85,13 @@ export const SIM_SCENARIOS: Scenarios = {
     await settings(page, { botsAi: false });
 
     // 1. A carbine burst into the range dummy at 7 m, until it falls.
-    await run(page, "__echo.teleport(29.5, 14.5)");
-    await run(page, "__echo.setAim(36.5, 14.5)");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.teleport(29.5, 14.5)");
+    await run(page, "__scrim.setAim(36.5, 14.5)");
+    await run(page, "__scrim.debugStep(0.3)");
     await snap("aim-at-dummy");
     for (let i = 0; i < 8; i++) {
-      await run(page, "__echo.debugStep(0.12, 60, { buttons: __echo.BUTTON.Fire })");
-      await run(page, "__echo.debugStep(0.3)");
+      await run(page, "__scrim.debugStep(0.12, 60, { buttons: __scrim.BUTTON.Fire })");
+      await run(page, "__scrim.debugStep(0.3)");
     }
     await snap("dummy-down");
     const dummyHits = (await events(page, "hit")).filter((e) => e.targetKind === "dummy");
@@ -101,30 +101,30 @@ export const SIM_SCENARIOS: Scenarios = {
 
     // 2. Give the bot a Longshot, shoot it down, pick its gun up.
     await clearLog(page);
-    await run(page, `(() => { const b = __echo.game.sim.state.soldiers.find((s) => s.isBot); __echo.stow("longshot", { mag: 4, reserve: 20 }, b.id); __echo.pick("longshot", b.id); })()`);
-    const bot = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.find((s) => s.isBot))`)) as string) as { x: number; y: number };
-    await run(page, `__echo.teleport(${bot.x - 6}, ${bot.y})`);
-    await run(page, `__echo.setAim(${bot.x}, ${bot.y})`);
+    await run(page, `(() => { const b = __scrim.game.sim.state.soldiers.find((s) => s.isBot); __scrim.stow("longshot", { mag: 4, reserve: 20 }, b.id); __scrim.pick("longshot", b.id); })()`);
+    const bot = JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.find((s) => s.isBot))`)) as string) as { x: number; y: number };
+    await run(page, `__scrim.teleport(${bot.x - 6}, ${bot.y})`);
+    await run(page, `__scrim.setAim(${bot.x}, ${bot.y})`);
     for (let i = 0; i < 10; i++) {
-      const alive = await run(page, "__echo.game.sim.state.soldiers.find((s) => s.isBot).alive");
+      const alive = await run(page, "__scrim.game.sim.state.soldiers.find((s) => s.isBot).alive");
       if (!alive) break;
       await press(page, "Fire");
-      await run(page, "__echo.debugStep(0.3)");
+      await run(page, "__scrim.debugStep(0.3)");
     }
-    await run(page, "__echo.debugStep(1.2)");
+    await run(page, "__scrim.debugStep(1.2)");
     await snap("bot-down");
     const death = (await events(page, "death")).find((e) => e.victimKind === "soldier");
     if (!death) fail("the bot did not die");
     console.log(`kill: ${JSON.stringify(death)}; drop: ${JSON.stringify((await events(page, "drop"))[0] ?? null)}`);
-    const drop = JSON.parse((await run(page, `JSON.stringify(__echo.game.sim.state.entities.find((d) => d.kind === "pickup" && d.rack < 0) ?? null)`)) as string) as {
+    const drop = JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.entities.find((d) => d.kind === "pickup" && d.rack < 0) ?? null)`)) as string) as {
       x: number;
       y: number;
     } | null;
     if (!drop) fail("no weapon on the floor");
     else {
-      await run(page, `__echo.teleport(${drop.x - 0.6}, ${drop.y})`);
+      await run(page, `__scrim.teleport(${drop.x - 0.6}, ${drop.y})`);
       await press(page, "Use");
-      await run(page, "__echo.debugStep(1.3)");
+      await run(page, "__scrim.debugStep(1.3)");
       const held = await me(page);
       console.log(`after E: primary = ${JSON.stringify(held.primary)}, in hand: category ${held.category}`);
       if (held.primary?.def !== "longshot") fail("E did not pick up the Longshot");
@@ -136,19 +136,19 @@ export const SIM_SCENARIOS: Scenarios = {
     if ((await me(page)).scope !== 1) fail("Alt did not scope the Longshot");
     await snap("scoped");
     await press(page, "Fire");
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await press(page, "Reload");
-    await run(page, "__echo.debugStep(3.5)");
+    await run(page, "__scrim.debugStep(3.5)");
     const stages = (await events(page, "reload")).map((e) => e.stage).join(" ");
     console.log(`reload: ${stages}`);
     if (!stages.includes("done")) fail("the reload did not finish");
 
     // 4. The bot is back after its respawn delay.
-    await run(page, "__echo.debugStep(1.5)");
+    await run(page, "__scrim.debugStep(1.5)");
     const spawns = await events(page, "spawn");
     if (spawns.length !== 1) fail(`expected the bot to respawn once, saw ${spawns.length}`);
-    await run(page, `__echo.setAim(${bot.x}, ${bot.y})`);
-    await run(page, "__echo.debugStep(0.2)");
+    await run(page, `__scrim.setAim(${bot.x}, ${bot.y})`);
+    await run(page, "__scrim.debugStep(0.2)");
     await snap("bot-respawned");
     console.log(`totals: ${JSON.stringify(await counts(page))}`);
   },
@@ -159,12 +159,12 @@ export const SIM_SCENARIOS: Scenarios = {
     await settings(page, { botsAi: false, godMode: true });
 
     // 1. HE bank shot: off the west wall of the dummy's room, then it rolls and goes off.
-    await run(page, "__echo.teleport(21.5, 3.5)");
+    await run(page, "__scrim.teleport(21.5, 3.5)");
     await grenadeInHand(page, "he");
     await throwAt(page, 27, 4.5);
-    await run(page, "__echo.debugStep(0.35)");
+    await run(page, "__scrim.debugStep(0.35)");
     await snap("he-in-flight");
-    await run(page, "__echo.debugStep(1.4)");
+    await run(page, "__scrim.debugStep(1.4)");
     await snap("he-after-blast");
     const bounces = await events(page, "bounce");
     const blast = (await events(page, "explode"))[0];
@@ -176,27 +176,27 @@ export const SIM_SCENARIOS: Scenarios = {
     // 2. Flashbang thrown a few metres ahead, looking at it.
     await clearLog(page);
     await grenadeInHand(page, "flash");
-    await run(page, "__echo.setAim(25.5, 3.5)");
-    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Fire })");
-    await run(page, "__echo.debugStep(1.6)");
+    await run(page, "__scrim.setAim(25.5, 3.5)");
+    await run(page, "__scrim.debugStep(0.35, 60, { buttons: __scrim.BUTTON.Fire })");
+    await run(page, "__scrim.debugStep(1.6)");
     const blind = (await events(page, "blind"))[0];
     console.log(`flash: ${JSON.stringify((await events(page, "flash"))[0] ?? null)}; blind ${JSON.stringify(blind ?? null)}`);
     if (!blind || Number(blind.amount) < 0.5) fail("the flashbang did not blind the player facing it");
 
     // 3. Smoke thrown into the open yard: it swells, blocks sight for about 15 s, then ends.
     await clearLog(page);
-    await run(page, "__echo.teleport(12.5, 6.5)");
+    await run(page, "__scrim.teleport(12.5, 6.5)");
     await grenadeInHand(page, "smoke");
-    await run(page, "__echo.setAim(16, 6.5)");
-    await run(page, "__echo.debugStep(0.35, 60, { buttons: __echo.BUTTON.Fire })");
-    await run(page, "__echo.debugStep(3)");
+    await run(page, "__scrim.setAim(16, 6.5)");
+    await run(page, "__scrim.debugStep(0.35, 60, { buttons: __scrim.BUTTON.Fire })");
+    await run(page, "__scrim.debugStep(3)");
     const smoke = (await events(page, "smoke"))[0];
-    if (smoke) await run(page, `__echo.camera({ x: ${smoke.x}, y: ${smoke.y}, viewHeight: 12 })`);
+    if (smoke) await run(page, `__scrim.camera({ x: ${smoke.x}, y: ${smoke.y}, viewHeight: 12 })`);
     await snap("smoke-up");
-    console.log(`smoke: ${JSON.stringify(smoke ?? null)}; clouds ${await run(page, "JSON.stringify(__echo.game.sim.world.sightBlockers())")}`);
+    console.log(`smoke: ${JSON.stringify(smoke ?? null)}; clouds ${await run(page, "JSON.stringify(__scrim.game.sim.world.sightBlockers())")}`);
     if (!smoke) fail("the smoke did not start");
-    await run(page, "__echo.debugStep(15)");
-    await run(page, "__echo.camera(null)");
+    await run(page, "__scrim.debugStep(15)");
+    await run(page, "__scrim.camera(null)");
     if ((await events(page, "smokeEnd")).length !== 1) fail("the smoke did not end");
     if (!(await finiteState(page))) fail("a NaN in the sim state");
     console.log(`totals: ${JSON.stringify(await counts(page))}`);
@@ -211,22 +211,22 @@ export const SIM_SCENARIOS: Scenarios = {
     await run(
       page,
       `(() => {
-        const sim = __echo.game.sim;
+        const sim = __scrim.game.sim;
         sim.rules = { ...sim.rules, respawnDelay: 1e6 };
-        const me = sim.soldier(__echo.game.localId);
+        const me = sim.soldier(__scrim.game.localId);
         me.alive = false;
         me.respawnTimer = 1e6;
         for (let i = 0; i < 3; i++) sim.addSoldier({ name: "Raider " + i, team: 0, isBot: true, primary: ["carbine", "scattergun", "longshot"][i] });
         for (let i = 0; i < 2; i++) sim.addSoldier({ name: "Task " + i, team: 1, isBot: true, primary: ["longshot", "scattergun"][i] });
       })()`,
     );
-    await run(page, "__echo.camera({ x: 20.5, y: 10.5, viewHeight: 23 })");
+    await run(page, "__scrim.camera({ x: 20.5, y: 10.5, viewHeight: 23 })");
     const bots = async () =>
       JSON.parse(
-        (await run(page, `JSON.stringify(__echo.game.sim.state.soldiers.filter((s) => s.isBot).map((s) => ({ n: s.name, a: s.alive, m: s.bot.mode, k: s.kills, d: s.deaths })))`)) as string,
+        (await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.filter((s) => s.isBot).map((s) => ({ n: s.name, a: s.alive, m: s.bot.mode, k: s.kills, d: s.deaths })))`)) as string,
       ) as { n: string; a: boolean; m: string; k: number; d: number }[];
     for (let i = 0; i < 6; i++) {
-      await run(page, "__echo.debugStep(5)");
+      await run(page, "__scrim.debugStep(5)");
       if (i % 2 === 1) await snap(`t${(i + 1) * 5}s`);
       console.log(`${(i + 1) * 5} s: ${(await bots()).map((b) => `${b.n}:${b.a ? b.m : "dead"} ${b.k}/${b.d}`).join(", ")}`);
     }
@@ -241,43 +241,43 @@ export const SIM_SCENARIOS: Scenarios = {
     // Dust Yard (the default page), the grenade yard's sandbag line: x 49–52, y 43, 0.95 m tall.
     await run(page, HOOK);
     await settings(page, { botsAi: false, godMode: true });
-    const meId = (await run(page, "__echo.game.localId")) as number;
-    const viper = (await run(page, "__echo.game.sim.state.soldiers.find((s) => s.isBot).id")) as number;
+    const meId = (await run(page, "__scrim.game.localId")) as number;
+    const viper = (await run(page, "__scrim.game.sim.state.soldiers.find((s) => s.isBot).id")) as number;
     const face = async () => {
-      await run(page, "__echo.teleport(50.5, 41.5)");
-      await run(page, `__echo.teleport(50.5, 45.5, ${viper})`);
-      await run(page, "__echo.setAim(50.5, 45.5)");
+      await run(page, "__scrim.teleport(50.5, 41.5)");
+      await run(page, `__scrim.teleport(50.5, 45.5, ${viper})`);
+      await run(page, "__scrim.setAim(50.5, 45.5)");
     };
     await face();
-    await run(page, "__echo.camera({ x: 50.5, y: 43.5, viewHeight: 11 })");
-    await run(page, "__echo.debugStep(0.5)");
+    await run(page, "__scrim.camera({ x: 50.5, y: 43.5, viewHeight: 11 })");
+    await run(page, "__scrim.debugStep(0.5)");
     await snap("across-the-sandbags");
 
     // 1. Viper sees the player over the sandbags and opens fire (the player is spared: god mode).
     await clearLog(page);
     await settings(page, { botsAi: true });
-    await run(page, "__echo.debugStep(1.5)");
+    await run(page, "__scrim.debugStep(1.5)");
     await snap("viper-fires-over");
     const botHits = (await events(page, "hit")).filter((e) => e.attackerId === viper && e.targetId === meId);
     console.log(`Viper: ${(await events(page, "shot")).filter((e) => e.soldierId === viper).length} shots, ${botHits.length} hits on the player`);
     if (botHits.length === 0) fail("Viper did not hit the player over the sandbags");
-    const seen = await run(page, `(() => { const v = __echo.game.sim.soldier(${viper}); return __echo.game.visibility.canSeeSoldier(v.x, v.y); })()`);
+    const seen = await run(page, `(() => { const v = __scrim.game.sim.soldier(${viper}); return __scrim.game.visibility.canSeeSoldier(v.x, v.y); })()`);
     console.log(`fog of war: the player ${seen ? "sees" : "does not see"} Viper over the sandbags (eye to eye)`);
     if (!seen) fail("the player does not see Viper, who fires at him over the sandbags");
     await settings(page, { fogOfWar: false });
-    await run(page, "__echo.debugStep(1 / 60)");
+    await run(page, "__scrim.debugStep(1 / 60)");
     await snap("viper-fires-over-no-fog");
     await settings(page, { fogOfWar: true, botsAi: false });
 
     // 2. The player fires back over the sandbags.
     await face();
-    await run(page, "__echo.debugStep(0.3)");
+    await run(page, "__scrim.debugStep(0.3)");
     await clearLog(page);
     for (let i = 0; i < 3; i++) {
-      await run(page, "__echo.debugStep(1 / 60, 60, { buttons: __echo.BUTTON.Fire })");
-      await run(page, "__echo.debugStep(0.03)");
+      await run(page, "__scrim.debugStep(1 / 60, 60, { buttons: __scrim.BUTTON.Fire })");
+      await run(page, "__scrim.debugStep(0.03)");
       if (i === 0) await snap("player-fires-over");
-      await run(page, "__echo.debugStep(0.2)");
+      await run(page, "__scrim.debugStep(0.2)");
     }
     const bullets = (await events(page, "bullet")).filter((e) => e.soldierId === meId);
     const over = bullets.filter((e) => Math.min(Number(e.y0), Number(e.y1)) < 43 && Math.max(Number(e.y0), Number(e.y1)) > 44);
@@ -286,7 +286,7 @@ export const SIM_SCENARIOS: Scenarios = {
     console.log(`player: ${bullets.length} bullets, ${over.length} over the sandbags, ${hits.length} hits on Viper, ${onBags.length} impacts on the sandbags`);
     if (hits.length === 0 || over.length === 0) fail("the player's bullets did not fly over the sandbags into Viper");
     if (onBags.length > 0) fail("a level bullet struck the sandbags");
-    await run(page, "__echo.camera(null)");
+    await run(page, "__scrim.camera(null)");
     if (!(await finiteState(page))) fail("a NaN in the sim state");
   },
 };

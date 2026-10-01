@@ -11,7 +11,7 @@ import { run, type Scenarios } from "./common";
 import { check, control, faceViper, focused, get, layer, press, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 /** Evaluate `expr` with `g` bound to the game. */
-const game = <T>(page: Page, expr: string): Promise<T> => get<T>(page, `(() => { const g = __echo.game; return ${expr}; })()`);
+const game = <T>(page: Page, expr: string): Promise<T> => get<T>(page, `(() => { const g = __scrim.game; return ${expr}; })()`);
 const ME = "g.sim.soldier(g.localId)";
 const VIPER = "g.sim.state.soldiers.find((s) => s.isBot)";
 
@@ -68,8 +68,8 @@ async function lightAndWorld(page: Page, snap: (name: string) => Promise<void>):
   // Sound pings: an unseen shot rings out, and after the switch it does not.
   const spot = await game<{ x: number; y: number } | null>(page, `(() => { for (const [x, y] of [[8.5, 11.5], [6.5, 11.5], [12.5, 11.5], [24.5, 13.5]]) if (!g.visibility.canSee(x, y)) return { x, y }; return null; })()`);
   const unseenShot = (id: number) =>
-    run(page, `__echo.game.sim.events.emit("shot", { soldierId: ${id}, weapon: "carbine", x: ${spot?.x}, y: ${spot?.y}, z: 1.2, angle: 0, burst: 0, mag: 29 })`);
-  const pings = () => get<{ pings: number; rings: number }>(page, "__echo.ext.ui.stats()");
+    run(page, `__scrim.game.sim.events.emit("shot", { soldierId: ${id}, weapon: "carbine", x: ${spot?.x}, y: ${spot?.y}, z: 1.2, angle: 0, burst: 0, mag: 29 })`);
+  const pings = () => get<{ pings: number; rings: number }>(page, "__scrim.ext.ui.stats()");
   check(spot !== null, "a spot out of sight for the pings");
   const p0 = await pings();
   await unseenShot(990);
@@ -88,7 +88,7 @@ async function lightAndWorld(page: Page, snap: (name: string) => Promise<void>):
 async function rulesAndBots(page: Page): Promise<void> {
   // Viper four metres east of the player, in plain sight, thinking; bots hold fire first.
   const me = await game<{ x: number; y: number }>(page, `({ x: ${ME}.x, y: ${ME}.y })`);
-  await run(page, `(() => { const g = __echo.game; g.teleport(${me.x + 4}, ${me.y}, ${VIPER}.id); __echo.setAim(${me.x + 4}, ${me.y}); })()`);
+  await run(page, `(() => { const g = __scrim.game; g.teleport(${me.x + 4}, ${me.y}, ${VIPER}.id); __scrim.setAim(${me.x + 4}, ${me.y}); })()`);
   await control(page, "sandbox", "god-mode");
   check((await text(page, '[data-ui="status"]')).includes("God mode"), "the HUD shows a God mode chip");
   await control(page, "sandbox", "bots-fire");
@@ -106,11 +106,11 @@ async function rulesAndBots(page: Page): Promise<void> {
   check(bleeds, `god mode off: the next hits hurt (${await game<number>(page, `${ME}.hp`)} HP)`);
   await control(page, "sandbox", "bots-think");
   await control(page, "sandbox", "god-mode"); // on again: the HE thrown below bounces back off the west wall
-  await run(page, `(() => { const g = __echo.game; const m = ${ME}; if (m.alive) m.hp = 100; })()`);
+  await run(page, `(() => { const g = __scrim.game; const m = ${ME}; if (m.alive) m.hp = 100; })()`);
 
   // Bots think: Viper walks off; off: he stands.
   const where = async () => game<[number, number]>(page, `[${VIPER}.x, ${VIPER}.y]`);
-  await run(page, `(() => { const g = __echo.game; g.teleport(9.5, 16.5, ${VIPER}.id); })()`);
+  await run(page, `(() => { const g = __scrim.game; g.teleport(9.5, 16.5, ${VIPER}.id); })()`);
   await control(page, "sandbox", "bots-fire");
   await control(page, "sandbox", "bots-think");
   const a0 = await where();
@@ -127,16 +127,16 @@ async function rulesAndBots(page: Page): Promise<void> {
 
   // Infinite ammo and grenades off: a reload takes from the reserve, a thrown HE is gone; on: neither.
   const reload = async () => {
-    await run(page, `(() => { const g = __echo.game; const m = ${ME}; const p = __echo.carried(0); __echo.pick(p.def); m.drawTimer = 0; p.mag = 10; p.reserve = 90; })()`);
+    await run(page, `(() => { const g = __scrim.game; const m = ${ME}; const p = __scrim.carried(0); __scrim.pick(p.def); m.drawTimer = 0; p.mag = 10; p.reserve = 90; })()`);
     await step(page, 0.1, { buttons: 4 });
     await step(page, 3);
-    return game<[number, number]>(page, `[__echo.carried(0).mag, __echo.carried(0).reserve]`);
+    return game<[number, number]>(page, `[__scrim.carried(0).mag, __scrim.carried(0).reserve]`);
   };
   // How many HEs the player threw (the sim's `throw` events), and how many are left, after a pin pulled and let go.
   const throwHe = async () => {
     await run(
       page,
-      `(() => { const g = __echo.game; const m = ${ME}; __echo.pick("he").count = 1; m.drawTimer = 0; m.grenadeHold = 0;
+      `(() => { const g = __scrim.game; const m = ${ME}; __scrim.pick("he").count = 1; m.drawTimer = 0; m.grenadeHold = 0;
         window.__heThrows = 0; window.__heOff?.(); window.__heOff = g.sim.events.on("throw", (e) => { if (e.soldierId === g.localId && e.kind === "he") window.__heThrows++; }); })()`,
     );
     await step(page, 0.2, { buttons: 1 });
@@ -145,14 +145,14 @@ async function rulesAndBots(page: Page): Promise<void> {
     await step(page, 0.4, { buttons: 0 });
     return game<[number, number]>(page, `(() => { window.__heOff(); return [window.__heThrows, ${ME}.items.find((i) => i.def === "he").count]; })()`);
   };
-  await run(page, `__echo.setAim(${me.x - 6}, ${me.y})`);
+  await run(page, `__scrim.setAim(${me.x - 6}, ${me.y})`);
   const infinite = [await reload(), await throwHe()] as const;
   check(infinite[0][0] === 30 && infinite[0][1] === 90 && infinite[1][0] === 1 && infinite[1][1] === 1, `infinite ammo: a reload leaves the reserve (${infinite[0]}), a thrown HE (${infinite[1][0]} thrown) is not used up (${infinite[1][1]} left)`);
   await control(page, "sandbox", "infinite-ammo");
   check((await text(page, '[data-ui="status"]')).includes("Counted ammo"), "the HUD shows a Counted ammo chip");
   const counted = [await reload(), await throwHe()] as const;
   check(counted[0][0] === 30 && counted[0][1] === 70 && counted[1][0] === 1 && counted[1][1] === 0, `counted ammo: the reload takes 20 from the reserve (${counted[0]}), the thrown HE (${counted[1][0]} thrown) is used up (${counted[1][1]} left)`);
-  await run(page, `(() => { const g = __echo.game; __echo.pick(__echo.carried(0).def); })()`);
+  await run(page, `(() => { const g = __scrim.game; __scrim.pick(__scrim.carried(0).def); })()`);
 
   await control(page, "sandbox", "armour");
   check((await game(page, "g.sim.rules.armour")) === true, "armour on reaches the sim rules (checked on the next spawn, after Restart)");
@@ -198,7 +198,7 @@ async function rosterTimeRestart(page: Page, snap: (name: string) => Promise<voi
   await press(page, "Backquote");
   check((await layer(page)) === "panel", "` opens it too");
   await press(page, "Escape");
-  check((await layer(page)) === "none" && (await get<boolean>(page, "__echo.game.controls.enabled")), "Esc closes it and hands the controls back");
+  check((await layer(page)) === "none" && (await get<boolean>(page, "__scrim.game.controls.enabled")), "Esc closes it and hands the controls back");
 }
 
 export const UI_SANDBOX_SCENARIOS: Scenarios = {
@@ -207,8 +207,8 @@ export const UI_SANDBOX_SCENARIOS: Scenarios = {
     await stage(page);
     await press(page, "F1");
     check((await layer(page)) === "panel", "F1 opens the sandbox panel");
-    check(!(await get<boolean>(page, "__echo.game.controls.enabled")), "the player's input is held while it is open");
-    check(!(await get<boolean>(page, "__echo.game.paused")), "the world keeps running");
+    check(!(await get<boolean>(page, "__scrim.game.controls.enabled")), "the player's input is held while it is open");
+    check(!(await get<boolean>(page, "__scrim.game.paused")), "the world keeps running");
     await lightAndWorld(page, snap);
     await rulesAndBots(page);
     await rosterTimeRestart(page, snap);
@@ -218,7 +218,7 @@ export const UI_SANDBOX_SCENARIOS: Scenarios = {
   async "ui-debug"(page, snap) {
     await stage(page, { time: "night" });
     await faceViper(page, true);
-    await run(page, `(() => { const g = __echo.game; g.settings.godMode = true; g.applySettings(); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.settings.godMode = true; g.applySettings(); })()`);
     const views = ["hitboxes", "bullet-rays", "occlusion-rows", "frame-stats"] as const;
     let on: string | null = null;
     for (const name of views) {
@@ -229,7 +229,7 @@ export const UI_SANDBOX_SCENARIOS: Scenarios = {
       await press(page, "Escape");
       await step(page, 0.15, { buttons: 1 });
       await step(page, 0.15);
-      const d = await get<{ bodies: number; rays: number; rows: number; lights: number }>(page, "__echo.ext.ui.debug()");
+      const d = await get<{ bodies: number; rays: number; rows: number; lights: number }>(page, "__scrim.ext.ui.debug()");
       if (name === "hitboxes") check(d.bodies >= 2 && d.rays === 0, `hitboxes: ${d.bodies} bodies drawn`);
       if (name === "bullet-rays") check(d.rays > 0 && d.bodies === 0, `bullet rays: ${d.rays} drawn`);
       if (name === "occlusion-rows") check(d.rows >= 2 && d.lights >= 1 && d.rays === 0, `occlusion rows: the eye and ${d.lights} shadowed lights`);
@@ -249,7 +249,7 @@ export const UI_SANDBOX_SCENARIOS: Scenarios = {
     await control(page, "sandbox", "frame-stats");
     await press(page, "Escape");
     await step(page, 1 / 30);
-    const off = await get<{ bodies: number; rays: number; rows: number }>(page, "__echo.ext.ui.debug()");
+    const off = await get<{ bodies: number; rays: number; rows: number }>(page, "__scrim.ext.ui.debug()");
     check(off.bodies + off.rays + off.rows === 0 && !(await shown(page, ".debug-card")), "all views off: nothing drawn");
   },
 };

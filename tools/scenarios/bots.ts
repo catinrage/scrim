@@ -35,13 +35,13 @@ const GOALS = [
 
 /** The squad on the page, their goals set, and a watch on the closest two of them after every tick (window.__squadClosest). */
 const SETUP = `(() => {
-  const g = __echo.game;
+  const g = __scrim.game;
   const sim = g.sim;
   Object.assign(g.settings, { fogOfWar: false });
   g.applySettings();
-  __echo.timeOfDay("noon");
+  __scrim.timeOfDay("noon");
   // The player out of the way, in the yard's east.
-  __echo.teleport(38.5, 14.5);
+  __scrim.teleport(38.5, 14.5);
   const starts = ${JSON.stringify(STARTS)};
   const goals = ${JSON.stringify(GOALS)};
   const squad = starts.map(([x, y], i) => sim.addSoldier({ name: "Squad " + (i + 1), team: 0, isBot: true, x, y, aim: 0 }));
@@ -64,7 +64,7 @@ const SETUP = `(() => {
     // Each keeps its spot (there, a bot would head for a patrol point).
     squad.forEach((s, i) => { s.bot.goalX = goals[i][0]; s.bot.goalY = goals[i][1]; });
   };
-  __echo.camera({ x: 26.5, y: 5.5, viewHeight: 11 });
+  __scrim.camera({ x: 26.5, y: 5.5, viewHeight: 11 });
   return squad.map((s) => s.id);
 })()`;
 
@@ -97,19 +97,19 @@ export const BOTS_SCENARIOS: Scenarios = {
     await run(
       page,
       `(() => {
-        const g = __echo.game;
+        const g = __scrim.game;
         Object.assign(g.settings, { fogOfWar: false });
         g.applySettings();
-        __echo.timeOfDay("noon");
+        __scrim.timeOfDay("noon");
         const sim = g.sim;
         // Two teammates facing north on open sand; the player stands off to the east, out of the frame.
-        __echo.teleport(38.5, 14.5);
+        __scrim.teleport(38.5, 14.5);
         const a = sim.addSoldier({ name: "Alpha", team: 0, isBot: true, x: 12.5, y: 12.5, aim: -Math.PI / 2 });
         const b = sim.addSoldier({ name: "Bravo", team: 0, isBot: true, x: 14.5, y: 12.5, aim: -Math.PI / 2 });
         window.__pair = [a, b];
         g.puppets.set(a.id, { aimAngle: -Math.PI / 2 });
-        g.puppets.set(b.id, { moveX: -1, aimAngle: -Math.PI / 2, buttons: __echo.BUTTON.Walk });
-        __echo.camera({ x: 13.2, y: 13, viewHeight: 5.5 });
+        g.puppets.set(b.id, { moveX: -1, aimAngle: -Math.PI / 2, buttons: __scrim.BUTTON.Walk });
+        __scrim.camera({ x: 13.2, y: 13, viewHeight: 5.5 });
       })()`,
     );
     await step(page, 1.2);
@@ -127,7 +127,7 @@ export const BOTS_SCENARIOS: Scenarios = {
     await run(page, `document.querySelector('[data-control="difficulty-expert"]').scrollIntoView({ block: "center" })`);
     await step(page, 0.1);
     await shot(page, snap, "drawer");
-    const rules = await get<{ botDifficulty: string; solidSoldiers: boolean }>(page, "__echo.game.sim.rules");
+    const rules = await get<{ botDifficulty: string; solidSoldiers: boolean }>(page, "__scrim.game.sim.rules");
     const badges = await get<string>(page, `document.querySelector('[data-ui="status"]').textContent`);
     console.log(`[bots-panel] rules: difficulty ${rules.botDifficulty}, solid ${rules.solidSoldiers}; badges: ${badges}`);
     if (rules.botDifficulty !== "expert") fail("the drawer's Expert did not reach the sim's rules");

@@ -19,7 +19,7 @@ const ROAD = { x: 84, y: 66.5 } as const;
 
 /** Step `seconds` tick by tick with the local player's command forced (null: none), then render. */
 const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
-  run(page, `(() => { const g = __echo.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) g.advance(1 / 64, false); } finally { g.forced = before; } g.render(); })()`);
+  run(page, `(() => { const g = __scrim.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) g.advance(1 / 64, false); } finally { g.forced = before; } g.render(); })()`);
 
 const USE = 8;
 const FIRE = 1;
@@ -33,16 +33,16 @@ async function pressUse(page: Page): Promise<void> {
 
 /** A still world on Dust Valley: no bots, the player unhurt; the hour; the map's vehicles (else none). */
 async function onValley(page: Page, time: string, mapVehicles = false): Promise<void> {
-  const id = await run(page, `__echo.game.sim.map.data.def.id`);
+  const id = await run(page, `__scrim.game.sim.map.data.def.id`);
   if (id !== "dust-valley") await reopen(page, "map=dust-valley");
-  await run(page, `(() => { const g = __echo.game; g.restart(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: false }); g.applySettings(); ${mapVehicles ? "" : "g.sim.removeVehicles();"} __echo.timeOfDay(${js(time)}); })()`);
+  await run(page, `(() => { const g = __scrim.game; g.restart(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: false }); g.applySettings(); ${mapVehicles ? "" : "g.sim.removeVehicles();"} __scrim.timeOfDay(${js(time)}); })()`);
 }
 
 /** Put a vehicle of `def` down at (x, y) facing `angle`: its id. */
-const spawn = (page: Page, def: string, x: number, y: number, angle: number): Promise<unknown> => run(page, `__echo.game.sim.spawnVehicle(${js(def)}, ${x}, ${y}, ${angle}).id`);
+const spawn = (page: Page, def: string, x: number, y: number, angle: number): Promise<unknown> => run(page, `__scrim.game.sim.spawnVehicle(${js(def)}, ${x}, ${y}, ${angle}).id`);
 
 /** The local player's seat: [entity, index] (-1s: none). */
-const seat = (page: Page): Promise<unknown> => run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); return [s.seat, s.seatIndex]; })()`);
+const seat = (page: Page): Promise<unknown> => run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); return [s.seat, s.seatIndex]; })()`);
 
 /** Drive: throttle (+1 forward), steering (+1 right), the handbrake. */
 const driveCmd = (throttle: number, steer = 0, handbrake = false): Record<string, unknown> => ({ moveX: steer, moveY: -throttle, buttons: handbrake ? HANDBRAKE : 0 });
@@ -51,19 +51,19 @@ async function look(page: Page, snap: (name: string) => Promise<void>): Promise<
   await onValley(page, "noon");
   await spawn(page, "pickup", ROAD.x - 3.5, ROAD.y - 1.5, 0.15);
   await spawn(page, "humvee", ROAD.x + 3.5, ROAD.y + 1.6, Math.PI - 0.1);
-  await run(page, `__echo.teleport(${ROAD.x}, ${ROAD.y + 4.5})`);
-  await run(page, `__echo.setAim(${ROAD.x + 3}, ${ROAD.y})`);
+  await run(page, `__scrim.teleport(${ROAD.x}, ${ROAD.y + 4.5})`);
+  await run(page, `__scrim.setAim(${ROAD.x + 3}, ${ROAD.y})`);
   await hold(page, 0.5);
   await warmUp(page);
   await snap("look-noon-play");
-  await run(page, `__echo.camera(${js({ x: ROAD.x - 3.5, y: ROAD.y - 1.5, viewHeight: 7.5 })})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x - 3.5, y: ROAD.y - 1.5, viewHeight: 7.5 })})`);
   await hold(page, 0.05);
   await snap("look-pickup-close");
-  await run(page, `__echo.camera(${js({ x: ROAD.x + 3.5, y: ROAD.y + 1.6, viewHeight: 7.5 })})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x + 3.5, y: ROAD.y + 1.6, viewHeight: 7.5 })})`);
   await hold(page, 0.05);
   await snap("look-humvee-close");
-  await run(page, "__echo.camera(null)");
-  await run(page, `__echo.timeOfDay("golden")`);
+  await run(page, "__scrim.camera(null)");
+  await run(page, `__scrim.timeOfDay("golden")`);
   await hold(page, 0.3);
   await snap("look-golden-play");
 }
@@ -75,7 +75,7 @@ async function drive(page: Page, snap: (name: string) => Promise<void>): Promise
   await onValley(page, "noon");
   // Down the highway: pulling away, at speed.
   await spawn(page, "pickup", ROAD.x - 20, ROAD.y - 1, 0);
-  await run(page, `__echo.teleport(${ROAD.x - 20}, ${ROAD.y - 2.6})`);
+  await run(page, `__scrim.teleport(${ROAD.x - 20}, ${ROAD.y - 2.6})`);
   await hold(page, 0.2);
   await pressUse(page);
   const at = await seat(page);
@@ -85,13 +85,13 @@ async function drive(page: Page, snap: (name: string) => Promise<void>): Promise
   await snap("drive-pulling-away");
   await hold(page, 1.2, driveCmd(1));
   await snap("drive-speed");
-  const speed = (await run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); const e = __echo.game.sim.world.get(s.seat); return Math.hypot(e.vx, e.vy); })()`)) as number;
+  const speed = (await run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); const e = __scrim.game.sim.world.get(s.seat); return Math.hypot(e.vx, e.vy); })()`)) as number;
   console.log(`[vehicles] speed after 2.7 s: ${speed.toFixed(1)} m/s`);
   if (speed < 10) fail("the pickup is not up to speed");
   await pressUse(page);
   // On the sand: the dust plume, the tracks, a slide.
   await spawn(page, "pickup", SAND.x, SAND.y, 0);
-  await run(page, `__echo.teleport(${SAND.x}, ${SAND.y - 1.6})`);
+  await run(page, `__scrim.teleport(${SAND.x}, ${SAND.y - 1.6})`);
   await hold(page, 0.2);
   await pressUse(page);
   await hold(page, 2.2, driveCmd(1));
@@ -106,41 +106,41 @@ async function drive(page: Page, snap: (name: string) => Promise<void>): Promise
 /** Dust Valley's motor pool: the task force's Humvees and pickup in their bay, the tanks' apron. */
 async function pool(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await onValley(page, "golden", true);
-  await run(page, `__echo.teleport(15.5, 50.5)`);
-  await run(page, `__echo.setAim(15.5, 44)`);
+  await run(page, `__scrim.teleport(15.5, 50.5)`);
+  await run(page, `__scrim.setAim(15.5, 44)`);
   await hold(page, 0.4);
   await warmUp(page);
   await snap("pool-golden");
-  await run(page, `__echo.camera(${js({ x: 15.5, y: 44, viewHeight: 13 })})`);
+  await run(page, `__scrim.camera(${js({ x: 15.5, y: 44, viewHeight: 13 })})`);
   await hold(page, 0.05);
   await snap("pool-bay");
-  await run(page, "__echo.camera(null)");
+  await run(page, "__scrim.camera(null)");
 }
 
 /** Add a bot of team `team` at (x, y) facing `aim`: its id. */
 const bot = (page: Page, name: string, team: number, x: number, y: number, aim: number): Promise<unknown> =>
-  run(page, `__echo.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, x: ${x}, y: ${y}, aim: ${aim} }).id`);
+  run(page, `__scrim.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, x: ${x}, y: ${y}, aim: ${aim} }).id`);
 
 /** Soldier `id` presses E for a tick (a puppet: the bots' AI is off), then lets go. */
 async function puppetUse(page: Page, id: number): Promise<void> {
-  await run(page, `__echo.game.puppets.set(${id}, { buttons: ${USE} })`);
+  await run(page, `__scrim.game.puppets.set(${id}, { buttons: ${USE} })`);
   await hold(page, 1 / 64);
-  await run(page, `__echo.game.puppets.set(${id}, { buttons: 0 })`);
+  await run(page, `__scrim.game.puppets.set(${id}, { buttons: 0 })`);
   await hold(page, 1 / 64);
 }
 
 /** Soldier `id`'s seat: [entity, index]. */
-const seatOf = (page: Page, id: number): Promise<unknown> => run(page, `(() => { const s = __echo.game.sim.soldier(${id}); return [s.seat, s.seatIndex]; })()`);
+const seatOf = (page: Page, id: number): Promise<unknown> => run(page, `(() => { const s = __scrim.game.sim.soldier(${id}); return [s.seat, s.seatIndex]; })()`);
 
 /** The Humvee's gunner firing the M2 from its ring at raiders down the road, a bot at the wheel. */
 async function gunner(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await onValley(page, "golden");
   const hv = (await spawn(page, "humvee", ROAD.x, ROAD.y, 0)) as number;
   // A task force driver: the player gets in behind it and climbs up into the ring (key 2).
-  await run(page, `(() => { const s = __echo.game.sim.soldier(__echo.game.localId); s.team = 1; })()`);
+  await run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); s.team = 1; })()`);
   const driver = (await bot(page, "Hawk", 1, ROAD.x + 0.35, ROAD.y - 1.7, 0)) as number;
   await puppetUse(page, driver);
-  await run(page, `__echo.teleport(${ROAD.x - 0.85}, ${ROAD.y + 1.8})`);
+  await run(page, `__scrim.teleport(${ROAD.x - 0.85}, ${ROAD.y + 1.8})`);
   await hold(page, 0.1);
   await pressUse(page);
   await hold(page, 1 / 64, { slot: 1 });
@@ -150,20 +150,20 @@ async function gunner(page: Page, snap: (name: string) => Promise<void>): Promis
   if (!Array.isArray(at) || at[1] !== 1) fail("the player is not in the Humvee's ring");
   // Raiders up the road to the east.
   for (const [i, dy] of [-2.5, 1, 3.5].entries()) await bot(page, `R${i}`, 0, ROAD.x + 22 + i * 2, ROAD.y + dy, Math.PI);
-  await run(page, `__echo.setAim(${ROAD.x + 23}, ${ROAD.y})`);
+  await run(page, `__scrim.setAim(${ROAD.x + 23}, ${ROAD.y})`);
   await hold(page, 1.2);
   await snap("gunner-ring");
   await hold(page, 0.45, { buttons: FIRE });
   await snap("gunner-firing");
-  await run(page, `__echo.camera(${js({ x: ROAD.x - 0.3, y: ROAD.y, viewHeight: 7 })})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x - 0.3, y: ROAD.y, viewHeight: 7 })})`);
   await hold(page, 0.3, { buttons: FIRE });
   await snap("gunner-close");
-  await run(page, "__echo.camera(null)");
+  await run(page, "__scrim.camera(null)");
   // Driving off with the gun held on the target (the driver's puppet at the throttle).
-  await run(page, `__echo.game.puppets.set(${driver}, { moveY: -0.6, moveX: -0.35 })`);
+  await run(page, `__scrim.game.puppets.set(${driver}, { moveY: -0.6, moveX: -0.35 })`);
   await hold(page, 1.6, { buttons: FIRE });
   await snap("gunner-moving");
-  await run(page, `__echo.game.puppets.delete(${driver})`);
+  await run(page, `__scrim.game.puppets.delete(${driver})`);
 }
 
 /** Night: a pickup and a Humvee with their headlamps' beams down the highway, a tail lamp braking. */
@@ -174,19 +174,19 @@ async function night(page: Page, snap: (name: string) => Promise<void>): Promise
   const other = (await bot(page, "Kite", 0, ROAD.x + 4.35, ROAD.y + 2.2 + 1.7, Math.PI)) as number;
   await puppetUse(page, other);
   console.log(`[vehicles] the Humvee's driver: ${js(await seatOf(page, other))} (humvee ${hv})`);
-  await run(page, `__echo.teleport(${ROAD.x - 5.75}, ${ROAD.y - 3.8})`);
+  await run(page, `__scrim.teleport(${ROAD.x - 5.75}, ${ROAD.y - 3.8})`);
   await hold(page, 0.1);
   await pressUse(page);
-  await run(page, `__echo.setAim(${ROAD.x + 10}, ${ROAD.y - 2})`);
+  await run(page, `__scrim.setAim(${ROAD.x + 10}, ${ROAD.y - 2})`);
   await hold(page, 0.4, driveCmd(0.35));
   await hold(page, 0.4, driveCmd(-1));
   await warmUp(page);
   await snap("night-lights");
-  await run(page, `__echo.camera(${js({ x: ROAD.x - 1, y: ROAD.y, viewHeight: 13 })})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x - 1, y: ROAD.y, viewHeight: 13 })})`);
   await hold(page, 0.05, driveCmd(-1));
   await snap("night-close");
   // Pulling away down the road, then braking hard: the tail lamps blaze, their red glow on the road behind.
-  await run(page, "__echo.camera(null)");
+  await run(page, "__scrim.camera(null)");
   await hold(page, 1.6, driveCmd(0.7));
   await hold(page, 0.25, driveCmd(-1));
   await snap("night-braking");
@@ -197,20 +197,20 @@ async function damage(page: Page, snap: (name: string) => Promise<void>): Promis
   await onValley(page, "noon");
   const hv = (await spawn(page, "humvee", ROAD.x, ROAD.y, 0.2)) as number;
   const pk = (await spawn(page, "pickup", ROAD.x - 9, ROAD.y - 1, -0.1)) as number;
-  await run(page, `__echo.teleport(${ROAD.x - 3}, ${ROAD.y + 5})`);
-  await run(page, `__echo.setAim(${ROAD.x}, ${ROAD.y})`);
-  // Hurt them (a blow straight onto each hull: __echo.ext.vehicles.hurt): the Humvee to 40 %, smoking; the pickup to
+  await run(page, `__scrim.teleport(${ROAD.x - 3}, ${ROAD.y + 5})`);
+  await run(page, `__scrim.setAim(${ROAD.x}, ${ROAD.y})`);
+  // Hurt them (a blow straight onto each hull: __scrim.ext.vehicles.hurt): the Humvee to 40 %, smoking; the pickup to
   // 20 %, burning.
-  await run(page, `__echo.ext.vehicles.hurt(${hv}, 600)`);
-  await run(page, `__echo.ext.vehicles.hurt(${pk}, 360)`);
+  await run(page, `__scrim.ext.vehicles.hurt(${hv}, 600)`);
+  await run(page, `__scrim.ext.vehicles.hurt(${pk}, 360)`);
   await hold(page, 2.5);
   await snap("damage-smoke-fire");
-  await run(page, `__echo.camera(${js({ x: ROAD.x - 9, y: ROAD.y - 1, viewHeight: 8 })})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x - 9, y: ROAD.y - 1, viewHeight: 8 })})`);
   await hold(page, 0.05);
   await snap("damage-burning-close");
-  await run(page, "__echo.camera(null)");
+  await run(page, "__scrim.camera(null)");
   // The pickup burns down and goes up.
-  const t = (await run(page, `(() => { const g = __echo.game; let t = 0; while (t < 20 && g.sim.world.get(${pk})) { g.advance(1 / 64, false); t += 1 / 64; } g.render(); return t; })()`)) as number;
+  const t = (await run(page, `(() => { const g = __scrim.game; let t = 0; while (t < 20 && g.sim.world.get(${pk})) { g.advance(1 / 64, false); t += 1 / 64; } g.render(); return t; })()`)) as number;
   console.log(`[vehicles] the pickup burnt down in ${t.toFixed(1)} s`);
   await hold(page, 0.08);
   await snap("wreck-explosion");
@@ -218,13 +218,13 @@ async function damage(page: Page, snap: (name: string) => Promise<void>): Promis
   await snap("wreck-fireball");
   await hold(page, 4);
   await snap("wreck-burning");
-  await run(page, `__echo.camera(${js({ x: ROAD.x - 9, y: ROAD.y - 1, viewHeight: 9 })})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x - 9, y: ROAD.y - 1, viewHeight: 9 })})`);
   await hold(page, 0.05);
   await snap("wreck-close");
-  await run(page, `__echo.timeOfDay("night")`);
+  await run(page, `__scrim.timeOfDay("night")`);
   await hold(page, 0.2);
   await snap("wreck-night");
-  await run(page, "__echo.camera(null)");
+  await run(page, "__scrim.camera(null)");
 }
 
 /** Which parts to shoot (VEHICLES_ONLY), all by default. */

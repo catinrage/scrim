@@ -1,5 +1,5 @@
 /**
- * window.__echo — the debug API the shot harness and the console drive.
+ * window.__scrim — the debug API the shot harness and the console drive.
  * `?manual` pages never start the real-time loop: time only moves through
  * debugStep(), so screenshots are deterministic. `?live` runs the loop.
  */
@@ -12,9 +12,9 @@ import type { Game } from "./game";
 import { TIME_PRESETS, type TimePreset } from "./sky";
 import type { BootReport } from "./boot/timeline";
 
-export interface EchoDebug {
+export interface ScrimDebug {
   readonly game: Game;
-  /** Button bits for `hold` / `debugStep` commands, e.g. { buttons: __echo.BUTTON.Fire }. */
+  /** Button bits for `hold` / `debugStep` commands, e.g. { buttons: __scrim.BUTTON.Fire }. */
   readonly BUTTON: typeof BUTTON;
   /** Per-track helpers registered with registerDebug() (client/debug-ext.ts). */
   readonly ext: Readonly<Record<string, DebugHelpers>>;
@@ -58,7 +58,7 @@ export interface EchoDebug {
 /** An item instance's fields a kit may set. */
 export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
 
-export function createDebugApi(game: Game, boot?: () => BootReport): EchoDebug {
+export function createDebugApi(game: Game, boot?: () => BootReport): ScrimDebug {
   return {
     game,
     BUTTON,

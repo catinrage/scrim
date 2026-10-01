@@ -1,5 +1,5 @@
 /**
- * Fire and gas in the catalog (`__echo.ext.audio.play(name)`, tools/render-sounds.ts): a Molotov lit, thrown and
+ * Fire and gas in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts): a Molotov lit, thrown and
  * bursting into flame; a gas grenade venting; a flamethrower's burst catching and let go. (A fire's roar and a
  * flamethrower's pilot and roar are loops: audio/fire-loops.ts.)
  */

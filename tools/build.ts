@@ -1,6 +1,6 @@
 /**
  * Production build: bundle the page into dist/ (ported from Sonic Sense,
- * without the audio sample copying — Echo Strike synthesizes its sound).
+ * without the audio sample copying — Scrim synthesizes its sound).
  */
 import { rm } from "node:fs/promises";
 

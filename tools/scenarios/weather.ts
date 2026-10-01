@@ -66,11 +66,11 @@ async function extras(page: Page, snap: (n: string) => Promise<void>, time: stri
   if (time === "night" && wet) {
     // A burst in the wet: every flash lights the rain and streaks across the puddles.
     await arm(page, "carbine");
-    await run(page, "__echo.setAim(33, 14.5)");
+    await run(page, "__scrim.setAim(33, 14.5)");
     await fireShots(page, 1);
     await frameAt(page, snap, `${time}-${preset}-fire`, CLOSE);
     await hold(page, 0.6);
-    await run(page, "__echo.setAim(31, 14.8)");
+    await run(page, "__scrim.setAim(31, 14.8)");
   }
   if (white) {
     // Tracks in the snow: a walk across the square.
@@ -87,7 +87,7 @@ export async function weatherNow(page: Page, preset: Preset, o: { intensity?: nu
   const g = { ...GROUND[preset], ...o.ground };
   await run(
     page,
-    `(() => { const w = __echo.ext.weather; const k = ${js(preset)};
+    `(() => { const w = __scrim.ext.weather; const k = ${js(preset)};
       w.set({ weather: k, weatherIntensity: ${o.intensity ?? 0.75}, windStrength: { clear: 2, windy: 9, mist: 0.8, rain: 3.5, storm: 11, snow: 2.5, blizzard: 14 }[k] });
       w.settle(${js(g)}); })()`,
   );
@@ -99,7 +99,7 @@ export async function weatherNow(page: Page, preset: Preset, o: { intensity?: nu
 
 /** Log the weather's state (mix, ground, the sim's rules). */
 export async function logWeather(page: Page, label: string): Promise<void> {
-  const s = (await run(page, "JSON.stringify(__echo.ext.weather.state())")) as string;
+  const s = (await run(page, "JSON.stringify(__scrim.ext.weather.state())")) as string;
   console.log(`[weather] ${label}: ${s}`);
 }
 
@@ -108,9 +108,9 @@ async function eyeRowCheck(page: Page, label: string): Promise<void> {
   const r = JSON.parse(
     (await run(
       page,
-      `(() => { const g = __echo.game; g.render();
+      `(() => { const g = __scrim.game; g.render();
         const gpu = g.renderer.occlusion.readRows();
-        const cpu = __echo.ext.world.cpuRows([]);
+        const cpu = __scrim.ext.world.cpuRows([]);
         const sight = Math.min(48, g.sim.rules.visibility);
         let bad = 0, worst = 0, limited = 0;
         for (let i = 0; i < 512; i++) {
@@ -135,13 +135,13 @@ export const WEATHER_SCENARIOS: Scenarios = {
   async weather(page, snap) {
     const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
     // Lightning only by hand, so the stills are the same every run.
-    await run(page, "__echo.ext.weather.lightning(false)");
+    await run(page, "__scrim.ext.weather.lightning(false)");
     await put(page, me!, 27.5, 15.5, 0.2);
     await put(page, viper!, 33.5, 13.2, Math.PI);
-    await run(page, "__echo.setAim(31, 14.8)");
+    await run(page, "__scrim.setAim(31, 14.8)");
     await warmUp(page);
     for (const time of pick(process.env.WEATHER_TIMES, ["golden", "night"] as const)) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       for (const preset of pick(process.env.WEATHER_ONLY, PRESETS)) {
         await weatherNow(page, preset);
         await logWeather(page, `${time} ${preset}`);
@@ -156,23 +156,23 @@ export const WEATHER_SCENARIOS: Scenarios = {
     const [me, viper] = await stage(page, { time: (process.env.WEATHER_PERF_TIME as "golden" | "night") ?? "golden", keepBots: 1, ai: false, god: true, fog: true });
     await put(page, me!, 27.5, 15.5, 0.2);
     await put(page, viper!, 33.5, 13.2, Math.PI);
-    await run(page, "__echo.setAim(31, 14.8)");
+    await run(page, "__scrim.setAim(31, 14.8)");
     await hold(page, 0.3);
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
+    await run(page, `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); __scrim.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
     await warmUp(page);
     // WEATHER_PERF_DETAIL=1: each entity look timed on its own too.
     const detail = process.env.WEATHER_PERF_DETAIL === "1";
-    await run(page, "__echo.ext.perf.settle(6000)");
+    await run(page, "__scrim.ext.perf.settle(6000)");
     const presets = pick(process.env.WEATHER_ONLY, PRESETS);
     const rounds = Number(process.env.WEATHER_PERF_ROUNDS ?? 3);
     const results: Record<string, Record<string, number[]>> = {};
     for (let r = 0; r < rounds; r++) {
       for (const preset of presets) {
         await weatherNow(page, preset);
-        await run(page, "__echo.game.render()");
+        await run(page, "__scrim.game.render()");
         if (r === 0) await snap(`perf-${preset}`);
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(120, { detailed: ${detail} }).then(JSON.stringify)`)) as string) as {
+        const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(120, { detailed: ${detail} }).then(JSON.stringify)`)) as string) as {
           gpu: { median: number; medians: Record<string, number>; details: Record<string, number> } | null;
         };
         if (!b.gpu) {
@@ -195,15 +195,15 @@ export const WEATHER_SCENARIOS: Scenarios = {
     const [me, viper] = await stage(page, { time: "golden", keepBots: 1, ai: false, god: true, fog: true });
     await put(page, me!, 27.5, 15.5, 0.2);
     await put(page, viper!, 33.5, 13.2, Math.PI);
-    await run(page, "__echo.ext.weather.lightning(false)");
-    await run(page, "__echo.setAim(31, 14.8)");
+    await run(page, "__scrim.ext.weather.lightning(false)");
+    await run(page, "__scrim.setAim(31, 14.8)");
     await warmUp(page);
     for (const time of pick(process.env.WEATHER_TIMES, ["golden", "night"] as const)) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       await weatherNow(page, "storm");
       await frameAt(page, snap, `${time}-storm-before`, YARD);
       // A strike 600 m off to the north-west: its light comes from there, the shadows fall to the south-east.
-      await run(page, "__echo.ext.weather.strike(600, -2.4)");
+      await run(page, "__scrim.ext.weather.strike(600, -2.4)");
       await hold(page, 1 / 64);
       await frameAt(page, snap, `${time}-storm-flash`, YARD);
       await frameAt(page, snap, `${time}-storm-flash-close`, CLOSE);
@@ -212,7 +212,7 @@ export const WEATHER_SCENARIOS: Scenarios = {
       await hold(page, 0.5);
       await frameAt(page, snap, `${time}-storm-after`, YARD);
       // A far strike: a dimmer flash, low from the east.
-      await run(page, "__echo.ext.weather.strike(4200, 0.3)");
+      await run(page, "__scrim.ext.weather.strike(4200, 0.3)");
       await hold(page, 1 / 64);
       await frameAt(page, snap, `${time}-storm-far-flash`, YARD);
       await hold(page, 1);
@@ -225,28 +225,28 @@ export const WEATHER_SCENARIOS: Scenarios = {
     await put(page, viper!, 33.5, 13.2, Math.PI);
     await hold(page, 0.3);
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await run(page, `(() => { const r = __echo.game.renderer; r.renderScale = 1; r.resize(true); __echo.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
+    await run(page, `(() => { const r = __scrim.game.renderer; r.renderScale = 1; r.resize(true); __scrim.camera({ x: 29, y: 14.5, viewHeight: 15 }); })()`);
     await warmUp(page);
     await weatherNow(page, "clear");
-    console.log(`[weather] weather-free copies: ${await run(page, "__echo.game.renderer.weatherFree.count")}`);
+    console.log(`[weather] weather-free copies: ${await run(page, "__scrim.game.renderer.weatherFree.count")}`);
     const variants = [
       ["the weather-free copies (as drawn)", "true"],
       ["the full programs", "false"],
     ] as const;
-    await run(page, "__echo.ext.perf.settle(6000)");
+    await run(page, "__scrim.ext.perf.settle(6000)");
     const passes = ["scene", "entities", "lit", "glow"] as const;
     const rounds = Number(process.env.WEATHER_PERF_ROUNDS ?? 5);
     const out: Record<string, Record<string, number[]>> = {};
     for (let r = 0; r < rounds; r++) {
       for (const [name, v] of variants) {
-        await run(page, `(__echo.game.renderer.weatherFree.enabled = ${v})`);
-        const b = JSON.parse((await run(page, `__echo.ext.perf.bench(160).then(JSON.stringify)`)) as string) as { gpu: { medians: Record<string, number> } | null };
+        await run(page, `(__scrim.game.renderer.weatherFree.enabled = ${v})`);
+        const b = JSON.parse((await run(page, `__scrim.ext.perf.bench(160).then(JSON.stringify)`)) as string) as { gpu: { medians: Record<string, number> } | null };
         if (!b.gpu) return fail("no GPU timer queries");
         const into = (out[name] ??= {});
         for (const p of passes) (into[p] ??= []).push(b.gpu.medians[p] ?? 0);
       }
     }
-    await run(page, "(__echo.game.renderer.weatherFree.enabled = true)");
+    await run(page, "(__scrim.game.renderer.weatherFree.enabled = true)");
     const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
     for (const [name, byPass] of Object.entries(out)) {
       console.log(`[weather] clear weather, ${name}: ${passes.map((p) => `${p} ${median(byPass[p]!).toFixed(3)} (${byPass[p]!.map((x) => x.toFixed(3)).join("/")})`).join(" · ")}`);

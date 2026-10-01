@@ -57,7 +57,7 @@ function middle(view: number, wm: number, hm: number): { x: number; y: number; w
 
 /** `item` in soldier `id`'s hands, loaded, spares on it, at (x, y) aiming `aim`. */
 async function wieldAt(page: Page, id: number, item: string, x: number, y: number, aim: number): Promise<void> {
-  await run(page, `(() => { __echo.arm(${js(item)}, { reserve: 12 }, ${id}); const s = __echo.game.sim.soldier(${id}); s.aim = ${aim}; __echo.teleport(${x}, ${y}, ${id}); })()`);
+  await run(page, `(() => { __scrim.arm(${js(item)}, { reserve: 12 }, ${id}); const s = __scrim.game.sim.soldier(${id}); s.aim = ${aim}; __scrim.teleport(${x}, ${y}, ${id}); })()`);
 }
 
 /** How many of an event the effects have seen. */
@@ -67,8 +67,8 @@ const events = async (page: Page, name: string): Promise<number> => (await fxSta
 async function handAndFloor(page: Page, snap: (n: string) => Promise<void>, row: readonly number[], time: string, out: string): Promise<void> {
   const want = parts();
   for (const [i, gun] of GUNS.entries()) await wieldAt(page, row[i]!, gun, colX(i), HAND_Y, 0);
-  await run(page, `__echo.setAim(${colX(GUNS.length) + 20}, ${HAND_Y})`);
-  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `__scrim.setAim(${colX(GUNS.length) + 20}, ${HAND_Y})`);
+  await run(page, `__scrim.debugStep(0.3)`);
   await look(page, colX(0.5), (HAND_Y + FLOOR_Y) / 2, 7);
   await snap(`${time}-row`);
   const hand = new Sheet(560, 336, 2);
@@ -96,7 +96,7 @@ async function handAndFloor(page: Page, snap: (n: string) => Promise<void>, row:
 /** The player fires the RPG east across the courtyard: the launch, the rocket in flight, the blast, the smoke after. */
 async function rpgShot(page: Page, snap: (n: string) => Promise<void>, me: number, time: string): Promise<void> {
   await wieldAt(page, me, "rpg7", RPG_AT.x, RPG_AT.y, 0);
-  await run(page, `__echo.setAim(${RPG_AT.aimX}, ${RPG_AT.aimY})`);
+  await run(page, `__scrim.setAim(${RPG_AT.aimX}, ${RPG_AT.aimY})`);
   await hold(page, 0.5);
   await pin(page, (RPG_AT.x + RPG_AT.aimX) / 2 - 1, RPG_AT.y + 0.5, 13);
   const booms = await events(page, "explode");
@@ -119,13 +119,13 @@ async function rpgShot(page: Page, snap: (n: string) => Promise<void>, me: numbe
 /** A volley of four 40 mm rounds lobbed onto the sand: the arcs mid-flight, the bursts. */
 async function volley(page: Page, snap: (n: string) => Promise<void>, me: number, time: string): Promise<void> {
   await wieldAt(page, me, "m32", GL_AT.x, GL_AT.y, 0);
-  await run(page, `__echo.setAim(${GL_AT.aimX}, ${GL_AT.aimY})`);
+  await run(page, `__scrim.setAim(${GL_AT.aimX}, ${GL_AT.aimY})`);
   await hold(page, 0.4);
   await pin(page, (GL_AT.x + GL_AT.aimX) / 2, GL_AT.y - 1, 13);
   const booms = await events(page, "explode");
   // Four presses, a round each (its cycle is 0.375 s), aim nudged between them; the arcs caught after the third.
   for (let k = 0; k < 4; k++) {
-    await run(page, `__echo.setAim(${GL_AT.aimX + (k % 2) * 1.6 - 0.8}, ${GL_AT.aimY + (k - 1.5) * 1.2})`);
+    await run(page, `__scrim.setAim(${GL_AT.aimX + (k % 2) * 1.6 - 0.8}, ${GL_AT.aimY + (k - 1.5) * 1.2})`);
     const shots = await events(page, "shot");
     await stepUntil(page, `(fx().events.shot || 0) > ${shots}`, 1, { buttons: FIRE });
     if (k === 2) {
@@ -145,9 +145,9 @@ async function volley(page: Page, snap: (n: string) => Promise<void>, me: number
 
 /** Fired with the back to a wall (the blast thrown back at the shooter); a teammate behind the tube blown back. */
 async function backblast(page: Page, snap: (n: string) => Promise<void>, me: number, mate: number): Promise<void> {
-  await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true }); __echo.game.applySettings(); })()`);
+  await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true }); __scrim.game.applySettings(); })()`);
   await wieldAt(page, me, "rpg7", WALL_AT.x, WALL_AT.y, 0);
-  await run(page, `__echo.setAim(${WALL_AT.x + 20}, ${WALL_AT.y})`);
+  await run(page, `__scrim.setAim(${WALL_AT.x + 20}, ${WALL_AT.y})`);
   await hold(page, 0.5);
   await pin(page, WALL_AT.x + 2.5, WALL_AT.y, 7);
   const shots = await events(page, "shot");
@@ -160,8 +160,8 @@ async function backblast(page: Page, snap: (n: string) => Promise<void>, me: num
   await hold(page, 2);
   // In the open, a teammate a step behind the tube.
   await wieldAt(page, me, "rpg7", RPG_AT.x + 1, RPG_AT.y + 4, 0);
-  await run(page, `__echo.teleport(${RPG_AT.x - 1}, ${RPG_AT.y + 4.1}, ${mate})`);
-  await run(page, `__echo.setAim(${RPG_AT.aimX + 5}, ${RPG_AT.y + 4})`);
+  await run(page, `__scrim.teleport(${RPG_AT.x - 1}, ${RPG_AT.y + 4.1}, ${mate})`);
+  await run(page, `__scrim.setAim(${RPG_AT.aimX + 5}, ${RPG_AT.y + 4})`);
   await hold(page, 0.5);
   await pin(page, RPG_AT.x + 0.5, RPG_AT.y + 4, 7);
   const again = await events(page, "shot");
@@ -178,7 +178,7 @@ async function backblast(page: Page, snap: (n: string) => Promise<void>, me: num
 async function impact(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   // The low walls' corner at x 39, 8 m east.
   await wieldAt(page, me, "rpg7", 31, 13.5, 0);
-  await run(page, `__echo.setAim(39, 13.5)`);
+  await run(page, `__scrim.setAim(39, 13.5)`);
   await hold(page, 0.4);
   await pin(page, 35, 13.5, 9);
   const booms = await events(page, "explode");
@@ -191,7 +191,7 @@ async function impact(page: Page, snap: (n: string) => Promise<void>, me: number
   await hold(page, 0.4);
   await snap("impact-8m-fire");
   await pin(page, 31.3, 13.5, 2.4);
-  await run(page, `__echo.debugStep(0.05)`);
+  await run(page, `__scrim.debugStep(0.05)`);
   await snap("impact-empty-tube");
   await hold(page, 1 / 64, { buttons: 4 });
   await hold(page, 3.3);
@@ -201,19 +201,19 @@ async function impact(page: Page, snap: (n: string) => Promise<void>, me: number
 /** The sandbox panel's Give group lists them (the Heavy family); the RPG given from it, in hand, on the HUD. */
 async function givePanel(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await hud(page, true);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
   await wieldAt(page, me, "carbine", RPG_AT.x, RPG_AT.y, 0);
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `__scrim.debugStep(0.3)`);
   await run(page, `document.querySelector('[data-control="give-rpg7"]')?.scrollIntoView({ block: "center" })`);
   await run(page, `document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} })`);
-  await run(page, `__echo.debugStep(0.05)`);
+  await run(page, `__scrim.debugStep(0.05)`);
   await snap("give-panel");
   await page.click(`[data-control="give-rpg7"]`);
-  await stepUntil(page, `__echo.held()?.item === "rpg7" && __echo.game.sim.soldier(${me}).drawTimer <= 0`, 3);
-  if ((await run(page, `__echo.held()?.item`)) !== "rpg7") fail("Give: the RPG-7 should be in hand");
+  await stepUntil(page, `__scrim.held()?.item === "rpg7" && __scrim.game.sim.soldier(${me}).drawTimer <= 0`, 3);
+  if ((await run(page, `__scrim.held()?.item`)) !== "rpg7") fail("Give: the RPG-7 should be in hand");
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `__scrim.debugStep(0.3)`);
   await snap("give-rpg7-hud");
   await hud(page, false);
 }
@@ -221,8 +221,8 @@ async function givePanel(page: Page, snap: (n: string) => Promise<void>, me: num
 /** The RPG's reload (a third, two thirds, the end) and the M32's (the cylinder open, a round going in, shut). */
 async function reloads(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await wieldAt(page, me, "rpg7", RPG_AT.x, RPG_AT.y, 0);
-  await run(page, `__echo.game.sim.soldier(${me}).items.find((i) => i.def === "rpg7").mag = 0`);
-  await run(page, `__echo.setAim(${RPG_AT.aimX}, ${RPG_AT.aimY})`);
+  await run(page, `__scrim.game.sim.soldier(${me}).items.find((i) => i.def === "rpg7").mag = 0`);
+  await run(page, `__scrim.setAim(${RPG_AT.aimX}, ${RPG_AT.aimY})`);
   await pin(page, RPG_AT.x + 0.3, RPG_AT.y, 2.6);
   await hold(page, 0.3);
   await snap("reload-rpg-empty");
@@ -232,7 +232,7 @@ async function reloads(page: Page, snap: (n: string) => Promise<void>, me: numbe
     await snap(`reload-rpg-${k}`);
   }
   await wieldAt(page, me, "m32", RPG_AT.x, RPG_AT.y, 0);
-  await run(page, `__echo.game.sim.soldier(${me}).items.find((i) => i.def === "m32").mag = 0`);
+  await run(page, `__scrim.game.sim.soldier(${me}).items.find((i) => i.def === "m32").mag = 0`);
   await hold(page, 0.3);
   await hold(page, 1 / 64, { buttons: 4 });
   for (const [k, t] of [[1, 0.5], [2, 0.8], [3, 2.6]] as const) {
@@ -244,58 +244,58 @@ async function reloads(page: Page, snap: (n: string) => Promise<void>, me: numbe
 /** The rocket and a 40 mm round close up in flight (the camera following them). */
 async function closeUps(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await wieldAt(page, me, "rpg7", RPG_AT.x, RPG_AT.y, 0);
-  await run(page, `__echo.setAim(${RPG_AT.aimX}, ${RPG_AT.aimY})`);
+  await run(page, `__scrim.setAim(${RPG_AT.aimX}, ${RPG_AT.aimY})`);
   await hold(page, 0.5);
   await pin(page, RPG_AT.x + 1.2, RPG_AT.y, 3);
   const shots = await events(page, "shot");
   await stepUntil(page, `(fx().events.shot || 0) > ${shots}`, 1, { buttons: FIRE });
   await hold(page, 1 / 64);
-  const at = (await run(page, `(() => { const p = __echo.ext.projectiles.flying()[0]; return p ? [p.x, p.y] : null; })()`)) as [number, number] | null;
+  const at = (await run(page, `(() => { const p = __scrim.ext.projectiles.flying()[0]; return p ? [p.x, p.y] : null; })()`)) as [number, number] | null;
   if (at) await pin(page, at[0] + 0.3, at[1], 2.6);
-  await run(page, `__echo.game.render()`);
+  await run(page, `__scrim.game.render()`);
   await snap("close-rocket-folded");
   await hold(page, 3 / 64);
-  const at2 = (await run(page, `(() => { const p = __echo.ext.projectiles.flying()[0]; return p ? [p.x, p.y] : null; })()`)) as [number, number] | null;
+  const at2 = (await run(page, `(() => { const p = __scrim.ext.projectiles.flying()[0]; return p ? [p.x, p.y] : null; })()`)) as [number, number] | null;
   if (at2) await pin(page, at2[0] - 0.4, at2[1], 3.2);
-  await run(page, `__echo.game.render()`);
+  await run(page, `__scrim.game.render()`);
   await snap("close-rocket");
   await hold(page, 2);
   await wieldAt(page, me, "m32", GL_AT.x, GL_AT.y, 0);
-  await run(page, `__echo.setAim(${GL_AT.aimX}, ${GL_AT.aimY})`);
+  await run(page, `__scrim.setAim(${GL_AT.aimX}, ${GL_AT.aimY})`);
   await hold(page, 0.4);
   const gl = await events(page, "shot");
   await stepUntil(page, `(fx().events.shot || 0) > ${gl}`, 1, { buttons: FIRE });
   await hold(page, 0.2);
-  const r = (await run(page, `(() => { const p = __echo.ext.projectiles.flying()[0]; return p ? [p.x, p.y] : null; })()`)) as [number, number] | null;
+  const r = (await run(page, `(() => { const p = __scrim.ext.projectiles.flying()[0]; return p ? [p.x, p.y] : null; })()`)) as [number, number] | null;
   if (r) await pin(page, r[0], r[1], 1.6);
-  await run(page, `__echo.game.render()`);
+  await run(page, `__scrim.game.render()`);
   await snap("close-40mm");
   await hold(page, 2);
 }
 
 export const LAUNCHERS_SCENARIOS: Scenarios = {
   async "arsenal-launchers"(page, snap) {
-    const out = process.argv[3] ?? "/tmp/echo-strike-shots";
+    const out = process.argv[3] ?? "/tmp/scrim-shots";
     const want = parts();
     const ids = await studio(page, "noon");
-    await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true, friendlyFire: false }); __echo.game.applySettings(); })()`);
+    await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true, friendlyFire: false }); __scrim.game.applySettings(); })()`);
     const me = ids[0]!;
     // The player and a raider hold the two; a raider stands by as the teammate behind the tube.
     const row = [me, await recruit(page, 0, "Loader")];
     const mate = await recruit(page, 0, "Mate");
-    await run(page, `__echo.teleport(44, 6, ${ids[1]!})`);
-    await run(page, `__echo.teleport(46, 6, ${mate})`);
+    await run(page, `__scrim.teleport(44, 6, ${ids[1]!})`);
+    await run(page, `__scrim.teleport(46, 6, ${mate})`);
     await show(page, GUNS.map((gun, i): Display => ({ model: gun, x: colX(i) + 0.15, y: FLOOR_Y, yaw: 0, lying: true })));
-    await run(page, `__echo.debugStep(0.5)`);
+    await run(page, `__scrim.debugStep(0.5)`);
     await warmUp(page);
     for (const time of (process.env.LAUNCH_TIMES ?? "noon,golden,night").split(",")) {
-      await run(page, `__echo.timeOfDay(${js(time)})`);
+      await run(page, `__scrim.timeOfDay(${js(time)})`);
       if (want.has("hand") || want.has("floor")) await handAndFloor(page, snap, row, time, out);
       if (want.has("rpg")) await rpgShot(page, snap, me, time);
       if (want.has("gl")) await volley(page, snap, me, time);
-      await run(page, `__echo.teleport(46, 7, ${row[1]!})`);
+      await run(page, `__scrim.teleport(46, 7, ${row[1]!})`);
     }
-    await run(page, `__echo.timeOfDay("golden")`);
+    await run(page, `__scrim.timeOfDay("golden")`);
     if (want.has("backblast")) await backblast(page, snap, me, mate);
     if (want.has("impact")) await impact(page, snap, me);
     if (want.has("give")) await givePanel(page, snap, me);
@@ -303,6 +303,6 @@ export const LAUNCHERS_SCENARIOS: Scenarios = {
     if (want.has("close")) await closeUps(page, snap, me);
     await hud(page, true);
     await show(page, null);
-    await run(page, `__echo.camera(null)`);
+    await run(page, `__scrim.camera(null)`);
   },
 };

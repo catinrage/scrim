@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { registerDebug } from "../src/client/debug-ext";
 import { GPU_READ_EVERY, GpuReadout, gpuLines } from "../src/ui/gpu-readout";
 
-/** A stand-in for the perf track's __echo.ext.perf helpers. */
+/** A stand-in for the perf track's __scrim.ext.perf helpers. */
 function fakePerf(supported = true) {
   const calls: string[] = [];
   const t = { frames: 0, total: 0, passes: {} as Record<string, number> };

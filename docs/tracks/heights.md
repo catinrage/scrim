@@ -113,7 +113,7 @@ always; entities, props and lit particles at their own height (`applyFogAt`); so
 (`bodyOutAt`), so a body drawn by `canSeeSoldier` is never greyed. `LOW_TOP_PASS` and the low-top reach are gone.
 CPU: `sightAlong` returns the texel (`Reach`); `rowSees(r, dist, z, pz)` is `rowShadow` without its soft edges;
 `rowSeesAt(row, angle, …)` reads an RGBA row as the shader does; `shadowEnd(r, z)`; `canSeePoint(…, z)`; `eyeRow`
-returns RGBA texels. Debug: `__echo.ext.world.eyeSees(rows, x, y, z)` judges the GPU's row (the `fight`, `fb-*` and
+returns RGBA texels. Debug: `__scrim.ext.world.eyeSees(rows, x, y, z)` judges the GPU's row (the `fight`, `fb-*` and
 `ui-pings` checks use it).
 
 **2. The radar** (`ui/radar.ts`): each of its 120 rays keeps the reach and the unseen stretch [near, shadow end); it
@@ -217,7 +217,7 @@ Client half:
 - GLSL: `rowLight(row, origin, height, pos)` (lighting.ts; `lightShadow` uses it), `rowShadow(…, eye)`; the fog's
   `visibilityAt(p, z)`, `seenAtZ(p, z)`, `applyFogAt(col, p, z)` (`visibilityOf` is gone); `EYE_H`; `bodyOutAt(s, base,
   fogZ, …)` beside `bodyOut`.
-- `__echo.ext.world.eyeSees(rows, x, y, z?)`; the radar's `lastSight` gained `from`, `to`.
+- `__scrim.ext.world.eyeSees(rows, x, y, z?)`; the radar's `lastSight` gained `from`, `to`.
 - `rig/draw.ts`: new `keepLightOut(map, x, y, light)`; `addFlashlight(out, muzzle, light, map?, x?, y?)` uses it
   with the map and the soldier's centre (a light inside a solid at least as tall as itself is pulled back to its
   face).

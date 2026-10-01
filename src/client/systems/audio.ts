@@ -2,7 +2,7 @@
  * Audio (audio track): the AudioDirector as a client system. It subscribes to
  * the sim's events, unlocks the audio context on the first user gesture
  * (browsers refuse sound before one), and every frame moves the listener and
- * the ambience. Debug helpers: `__echo.ext.audio` (unlock, play, list, stats,
+ * the ambience. Debug helpers: `__scrim.ext.audio` (unlock, play, list, stats,
  * room).
  */
 import { SOUNDS } from "../../audio/catalog";

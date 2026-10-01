@@ -51,7 +51,7 @@ decal queue until it sees the spot, so a pool in the fog does not give a kill aw
 
 | File | What |
 | --- | --- |
-| `client/systems/effects.ts` | `effectsSystem()`: subscribes to the sim events, runs the handlers, draws lights, shocks, decals, grenades, clouds, the arc and the post layers; `__echo.ext.effects` |
+| `client/systems/effects.ts` | `effectsSystem()`: subscribes to the sim events, runs the handlers, draws lights, shocks, decals, grenades, clouds, the arc and the post layers; `__scrim.ext.effects` |
 | `client/systems/effects-core.ts` | `FxEnv` (context, cosmetic RNG, decal queue, delayed jobs, stats, the fog-of-war rule `hidden()`, `budget()`), `TimedLights` (flash lights with a life, capped at `MAX_FX_LIGHTS`, explosions win), `TimedShocks` (rings, haze; `MAX_FX_SHOCKS`), `budgeted()` and `TIER` |
 | `client/systems/effects-guns.ts` | Shots, casings, tracers, whizz, magazines. `TRACER_SPEED`, `FLASH_LIFE`, `DAY_LIGHT` |
 | `client/systems/effects-impacts.ts` | Wall and floor impacts, bodies, dummies (shown when the tracer arrives: `tracerDelay`), droplet landings → decals, deaths, footsteps. `MAX_WALL_MARKS`, `WALL_MARK_LIFE` |
@@ -179,7 +179,7 @@ debris, embers counts), the ring and haze, `SMOKE_PUFFS`, `PUFF_ALPHA`, `PUFF_RE
 
 ## Debug and verification
 
-- `__echo.ext.effects.stats()`: pool counts, live effect lights and shocks, decal queue counts, events seen, hidden,
+- `__scrim.ext.effects.stats()`: pool counts, live effect lights and shocks, decal queue counts, events seen, hidden,
   dropped, wall marks, arc dots and smoke puffs drawn last frame. `arc(x, y, lob?)`: where the local player's grenade
   would end up thrown at (x, y) (end, bounces, rested).
 - Scenarios (`tools/scenarios/effects.ts`, helpers in `effects-kit.ts`; frames are taken right after the event they

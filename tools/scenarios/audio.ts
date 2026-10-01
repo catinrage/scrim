@@ -8,7 +8,7 @@
  * the audio clock, sources started, the voice budget and how long the page
  * takes to produce its next frame. The harness
  * fails it too on any console error. Headless Chrome plays into a muted sink;
- * `__echo.ext.audio.stats()` tells what was played.
+ * `__scrim.ext.audio.stats()` tells what was played.
  */
 import type { Page } from "playwright-core";
 import { fail, reopen, run, type Scenarios } from "./common";
@@ -26,12 +26,12 @@ interface Stats {
   ambience: boolean;
 }
 
-const stats = async (page: Page): Promise<Stats> => JSON.parse((await run(page, "JSON.stringify(__echo.ext.audio.stats())")) as string) as Stats;
-const step = (page: Page, seconds: number, command = ""): Promise<unknown> => run(page, `__echo.debugStep(${seconds}, 60${command ? `, ${command}` : ""})`);
-const press = (page: Page, button: string): Promise<unknown> => step(page, 0.05, `{ buttons: __echo.BUTTON.${button} }`);
+const stats = async (page: Page): Promise<Stats> => JSON.parse((await run(page, "JSON.stringify(__scrim.ext.audio.stats())")) as string) as Stats;
+const step = (page: Page, seconds: number, command = ""): Promise<unknown> => run(page, `__scrim.debugStep(${seconds}, 60${command ? `, ${command}` : ""})`);
+const press = (page: Page, button: string): Promise<unknown> => step(page, 0.05, `{ buttons: __scrim.BUTTON.${button} }`);
 const settings = (page: Page, fields: Record<string, unknown>): Promise<unknown> =>
-  run(page, `(() => { Object.assign(__echo.game.settings, ${JSON.stringify(fields)}); __echo.game.applySettings(); })()`);
-const me = "__echo.game.sim.soldier(__echo.game.localId)";
+  run(page, `(() => { Object.assign(__scrim.game.settings, ${JSON.stringify(fields)}); __scrim.game.applySettings(); })()`);
+const me = "__scrim.game.sim.soldier(__scrim.game.localId)";
 
 /**
  * Let the audio clock catch up. `?manual` steps seconds of sim in a few
@@ -70,36 +70,36 @@ const GUNS = [
 async function equip(page: Page, id: string, slot: number, mag: number): Promise<void> {
   await step(page, 0.05, "{ slot: 2 }");
   await step(page, 0.5);
-  await run(page, `void __echo.stow("${id}", { mag: ${mag}, reserve: 90 })`);
+  await run(page, `void __scrim.stow("${id}", { mag: ${mag}, reserve: 90 })`);
   await step(page, 0.05, `{ slot: ${slot} }`);
   await step(page, 1.2);
 }
 
 /** Pin, hold, release: a throw to (x, y) with a grenade of `kind` drawn. */
 async function throwGrenade(page: Page, kind: string, x: number, y: number): Promise<void> {
-  await run(page, `void __echo.arm("${kind}")`);
-  await run(page, `__echo.setAim(${x}, ${y})`);
-  await step(page, 0.35, "{ buttons: __echo.BUTTON.Fire }");
+  await run(page, `void __scrim.arm("${kind}")`);
+  await run(page, `__scrim.setAim(${x}, ${y})`);
+  await step(page, 0.35, "{ buttons: __scrim.BUTTON.Fire }");
   await step(page, 1 / 60);
 }
 
 /** Run (or walk) from a tile centre for `seconds` along (dx, dy). */
 async function move(page: Page, x: number, y: number, dx: number, dy: number, seconds: number, walk = false): Promise<void> {
-  await run(page, `__echo.teleport(${x}, ${y})`);
-  await step(page, seconds, `{ moveX: ${dx}, moveY: ${dy}${walk ? ", buttons: __echo.BUTTON.Walk" : ""} }`);
+  await run(page, `__scrim.teleport(${x}, ${y})`);
+  await step(page, seconds, `{ moveX: ${dx}, moveY: ${dy}${walk ? ", buttons: __scrim.BUTTON.Walk" : ""} }`);
   await step(page, 0.3);
 }
 
 /** A tile of wood floor, if the map has planks (the test yard has none). */
-const PLANKS = `(() => { const d = __echo.game.sim.map.data; for (let i = 0; i < d.floor.length; i++) if (d.floor[i] === 4 && d.solid[i] === 0) return [i % d.w, Math.floor(i / d.w)]; return null; })()`;
+const PLANKS = `(() => { const d = __scrim.game.sim.map.data; for (let i = 0; i < d.floor.length; i++) if (d.floor[i] === 4 && d.solid[i] === 0) return [i % d.w, Math.floor(i / d.w)]; return null; })()`;
 
 async function guns(page: Page): Promise<void> {
-  await run(page, "__echo.teleport(29.5, 14.5)");
-  await run(page, "__echo.setAim(36.5, 14.5)");
+  await run(page, "__scrim.teleport(29.5, 14.5)");
+  await run(page, "__scrim.setAim(36.5, 14.5)");
   for (const g of GUNS) {
     await equip(page, g.id, g.slot, g.mag);
     for (let i = 0; i < g.presses; i++) {
-      await step(page, g.hold, "{ buttons: __echo.BUTTON.Fire }");
+      await step(page, g.hold, "{ buttons: __scrim.BUTTON.Fire }");
       await step(page, g.gap);
     }
     await press(page, "Reload");
@@ -107,7 +107,7 @@ async function guns(page: Page): Promise<void> {
   }
   // Dry fire: an empty sidearm clicks (then reloads itself).
   await settle(page);
-  await run(page, `__echo.carried(1).mag = 0`);
+  await run(page, `__scrim.carried(1).mag = 0`);
   await press(page, "Fire");
   await step(page, 2.2);
   // The knife: a slash, then a stab.
@@ -123,9 +123,9 @@ async function guns(page: Page): Promise<void> {
   await settle(page);
   await press(page, "Drop");
   await step(page, 1.3);
-  const drop = JSON.parse((await run(page, "JSON.stringify(__echo.game.sim.state.entities.find((d) => d.kind === 'pickup' && d.rack < 0) ?? null)")) as string) as { x: number; y: number } | null;
+  const drop = JSON.parse((await run(page, "JSON.stringify(__scrim.game.sim.state.entities.find((d) => d.kind === 'pickup' && d.rack < 0) ?? null)")) as string) as { x: number; y: number } | null;
   if (drop) {
-    await run(page, `__echo.teleport(${drop.x - 0.6}, ${drop.y})`);
+    await run(page, `__scrim.teleport(${drop.x - 0.6}, ${drop.y})`);
     await settle(page);
     await press(page, "Use");
     await step(page, 1.2);
@@ -133,19 +133,19 @@ async function guns(page: Page): Promise<void> {
 }
 
 async function grenades(page: Page): Promise<void> {
-  await run(page, "__echo.teleport(21.5, 3.5)");
+  await run(page, "__scrim.teleport(21.5, 3.5)");
   await throwGrenade(page, "he", 27, 4.5);
   await step(page, 2.2);
   await throwGrenade(page, "flash", 25.5, 3.5);
   await step(page, 1.8);
   const s = await stats(page);
-  console.log(`after the flashbang: muffle ${JSON.stringify(await run(page, "__echo.ext.audio.stats().muffle"))}, ringing ${JSON.stringify(await run(page, "__echo.ext.audio.stats().ringing"))}, played ${s.played.tinnitus ?? 0} ringing cue(s)`);
-  await run(page, "__echo.teleport(12.5, 6.5)");
+  console.log(`after the flashbang: muffle ${JSON.stringify(await run(page, "__scrim.ext.audio.stats().muffle"))}, ringing ${JSON.stringify(await run(page, "__scrim.ext.audio.stats().ringing"))}, played ${s.played.tinnitus ?? 0} ringing cue(s)`);
+  await run(page, "__scrim.teleport(12.5, 6.5)");
   await throwGrenade(page, "smoke", 16, 6.5);
   await step(page, 3);
-  await run(page, "__echo.setAim(null)");
+  await run(page, "__scrim.setAim(null)");
   // Let the cloud run out before anything else (rendering from inside smoke is slow under SwiftShader).
-  await run(page, "__echo.teleport(30.5, 17.5)");
+  await run(page, "__scrim.teleport(30.5, 17.5)");
   await step(page, 14);
 }
 
@@ -158,7 +158,7 @@ async function surfaces(page: Page): Promise<void> {
   else {
     // The sim runs far faster than real time here: let the footsteps just played ring out before this one.
     await page.waitForTimeout(400);
-    console.log(`no wood floor on this map: step-wood played directly (${await run(page, "__echo.ext.audio.play('step-wood')")})`);
+    console.log(`no wood floor on this map: step-wood played directly (${await run(page, "__scrim.ext.audio.play('step-wood')")})`);
   }
   // Walking is silent.
   const before = (await stats(page)).played["step@sand"] ?? 0;
@@ -174,12 +174,12 @@ export const AUDIO_SCENARIOS: Scenarios = {
     // Sound needs no pixels: a tiny viewport keeps SwiftShader from queueing a backlog of full-size frames
     // (every debugStep renders one; at 1280 × 720 a screenshot after ~50 of them timed out).
     await page.setViewportSize({ width: 320, height: 180 });
-    await run(page, "__echo.debugStep(0.05)");
+    await run(page, "__scrim.debugStep(0.05)");
     // AUDIO_SCENARIO_SILENT=1: never unlock (compare frame times with the audio idle).
-    const state = process.env.AUDIO_SCENARIO_SILENT ? "left locked" : await run(page, "__echo.ext.audio.unlock()");
-    await page.waitForFunction("__echo.ext.audio.stats().state === 'running'", null, { timeout: 10_000, polling: 100 }).catch(() => {});
+    const state = process.env.AUDIO_SCENARIO_SILENT ? "left locked" : await run(page, "__scrim.ext.audio.unlock()");
+    await page.waitForFunction("__scrim.ext.audio.stats().state === 'running'", null, { timeout: 10_000, polling: 100 }).catch(() => {});
     const s0 = await stats(page);
-    console.log(`audio context: ${state} → ${s0.state}; sounds: ${(await run(page, "__echo.ext.audio.list().length")) as number}`);
+    console.log(`audio context: ${state} → ${s0.state}; sounds: ${(await run(page, "__scrim.ext.audio.list().length")) as number}`);
     if (s0.state !== "running") fail("the audio context did not start");
     await settings(page, { botsAi: false, godMode: true });
 
@@ -194,7 +194,7 @@ export const AUDIO_SCENARIOS: Scenarios = {
     await phase(page, "grenades", t0);
 
     // A short 2v2 firefight round the player, bots fighting.
-    await run(page, `(() => { const sim = __echo.game.sim; for (let i = 0; i < 2; i++) { sim.addSoldier({ name: "R" + i, team: 0, isBot: true, primary: ["carbine", "scattergun"][i] }); sim.addSoldier({ name: "T" + i, team: 1, isBot: true, primary: ["carbine", "longshot"][i] }); } })()`);
+    await run(page, `(() => { const sim = __scrim.game.sim; for (let i = 0; i < 2; i++) { sim.addSoldier({ name: "R" + i, team: 0, isBot: true, primary: ["carbine", "scattergun"][i] }); sim.addSoldier({ name: "T" + i, team: 1, isBot: true, primary: ["carbine", "longshot"][i] }); } })()`);
     await settings(page, { botsAi: true, godMode: true });
     let peakVoices = 0;
     for (let i = 0; i < 8; i++) {

@@ -120,7 +120,7 @@ export class Renderer {
   bloomLevels = BLOOM_LEVELS;
   /** The bloom's bright pass this frame (PostParams.bloomThreshold: 1, lower under night vision). */
   private bloomThreshold = 1;
-  /** Per-pass GPU timings (debug; off by default and free when off): `__echo.ext.perf`. */
+  /** Per-pass GPU timings (debug; off by default and free when off): `__scrim.ext.perf`. */
   readonly timer: GpuTimer;
   /** Debug (perf experiments): entity shaders not to draw. */
   skipEntities: ReadonlySet<string> | null = null;

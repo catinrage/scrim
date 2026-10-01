@@ -28,8 +28,8 @@ What was measured, what changed, the numbers, and what is left.
 
 | Scenario / tool | What |
 | --- | --- |
-| `perf` | PLAN §9: the staged 3 v 3 (smoke, an HE, the player firing), fog on, topped up to 16 shadowed lights and ~3,000 particles (`__echo.ext.perf.stress`), golden hour and night, 720p and 1080p, render scale 1. It also measures the calm courtyard. Reports GPU per pass (medians), frames back to back, one at a time, and CPU per frame. Options: `PERF_QUICK`, `PERF_DETAIL` (every entity draw timed), `PERF_NOCULL`, `PERF_REPORT=<file>` |
-| `perf-lab` | A/B experiments in one GPU session, alternating rounds, medians: `PERF_LAB='[{name,a,b}]'` (page-JS snippets, e.g. `__echo.ext.perf.sceneVariant([[find, replace]])` or `renderer.skipEntities`) |
+| `perf` | PLAN §9: the staged 3 v 3 (smoke, an HE, the player firing), fog on, topped up to 16 shadowed lights and ~3,000 particles (`__scrim.ext.perf.stress`), golden hour and night, 720p and 1080p, render scale 1. It also measures the calm courtyard. Reports GPU per pass (medians), frames back to back, one at a time, and CPU per frame. Options: `PERF_QUICK`, `PERF_DETAIL` (every entity draw timed), `PERF_NOCULL`, `PERF_REPORT=<file>` |
+| `perf-lab` | A/B experiments in one GPU session, alternating rounds, medians: `PERF_LAB='[{name,a,b}]'` (page-JS snippets, e.g. `__scrim.ext.perf.sceneVariant([[find, replace]])` or `renderer.skipEntities`) |
 | `perf-live` | The real-time loop at 1080p: frame intervals, JS per frame, GPU passes, stalls and the slow WebGL calls behind them. Options: `SHOT_LIVE=1`, `SHOT_UNCAPPED=1`, `PERF_ADAPT=1` (adaptive resolution left running), `PERF_SETTLE`, `PERF_TIMES` |
 | `perf-profile` | A CPU profile of the live loop (Chrome DevTools protocol), top functions by self and total time, named by source module |
 | `perf-cpu` | The staged fight stepped at 60 fps with each frame waited for (JS alone, no GL blocking): ms per frame, CPU profile, allocation profile (KB per frame by function) |
@@ -117,7 +117,7 @@ frame, after the JS.
 - **Instrumentation** (`render/gpu-timer.ts`, `client/perf-debug.ts`, `client/systems/perf-stress.ts`):
   - per-pass `EXT_disjoint_timer_query_webgl2`, off and free unless asked;
   - means, medians and min, and a detailed per-entity mode;
-  - `__echo.ext.perf`: `gpu`, `timings`, `reset`, `settle`, `bench`, `latency`, `throughput`, `cpu`, `stress`,
+  - `__scrim.ext.perf`: `gpu`, `timings`, `reset`, `settle`, `bench`, `latency`, `throughput`, `cpu`, `stress`,
     `sceneVariant`, `info`.
   - The ui track's stats card reads `gpu` / `timings` / `reset` (`ui/gpu-readout.ts`); keep those stable.
 - **Entity culling** (`render/entity-list.ts`): quads whose projected bounding circle misses the view are not

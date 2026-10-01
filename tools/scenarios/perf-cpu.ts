@@ -16,13 +16,13 @@ import { printAllocations, printProfile, type AllocNode, type CpuProfile } from 
 
 async function stage(page: Page): Promise<void> {
   await openPerf(page);
-  await run(page, `(() => { Object.assign(__echo.game.settings, { fogOfWar: true, godMode: true }); __echo.game.applySettings(); __echo.timeOfDay(${JSON.stringify(process.env.PERF_TIME ?? "golden")}); })()`);
-  await run(page, `__echo.debugStep(0.3, 64)`);
+  await run(page, `(() => { Object.assign(__scrim.game.settings, { fogOfWar: true, godMode: true }); __scrim.game.applySettings(); __scrim.timeOfDay(${JSON.stringify(process.env.PERF_TIME ?? "golden")}); })()`);
+  await run(page, `__scrim.debugStep(0.3, 64)`);
   await stageFight(page);
-  if (process.env.PERF_STRESS === "1") await run(page, `__echo.ext.perf.stress({ lights: 16, particles: 3000, x: ${VIEW.x}, y: ${VIEW.y} })`);
-  await run(page, `(() => { __echo.game.renderer.renderScale = 1; __echo.game.renderer.resize(true); __echo.hold({ buttons: ${FIRE} }); })()`);
+  if (process.env.PERF_STRESS === "1") await run(page, `__scrim.ext.perf.stress({ lights: 16, particles: 3000, x: ${VIEW.x}, y: ${VIEW.y} })`);
+  await run(page, `(() => { __scrim.game.renderer.renderScale = 1; __scrim.game.renderer.resize(true); __scrim.hold({ buttons: ${FIRE} }); })()`);
   // Warm the JIT up on the same work.
-  await run(page, `__echo.ext.perf.cpu(120, 1 / 60)`);
+  await run(page, `__scrim.ext.perf.cpu(120, 1 / 60)`);
 }
 
 export const PERF_CPU_SCENARIOS: Scenarios = {
@@ -30,20 +30,20 @@ export const PERF_CPU_SCENARIOS: Scenarios = {
     await stage(page);
     const frames = Number(process.env.PERF_FRAMES ?? 240);
     const top = Number(process.env.PERF_TOP ?? 30);
-    const plain = (await run(page, `JSON.stringify(__echo.ext.perf.cpu(${frames}, 1 / 60))`)) as string;
+    const plain = (await run(page, `JSON.stringify(__scrim.ext.perf.cpu(${frames}, 1 / 60))`)) as string;
     console.log(`[perf-cpu] per frame (ms): ${plain}`);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Profiler.enable");
     await cdp.send("Profiler.setSamplingInterval", { interval: 100 });
     await cdp.send("Profiler.start");
-    await run(page, `__echo.ext.perf.cpu(${frames}, 1 / 60)`);
+    await run(page, `__scrim.ext.perf.cpu(${frames}, 1 / 60)`);
     const { profile } = await cdp.send("Profiler.stop");
     await printProfile(page, profile as unknown as CpuProfile, frames, top);
     await cdp.send("HeapProfiler.enable");
     await cdp.send("HeapProfiler.startSampling", { samplingInterval: 256, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-    await run(page, `__echo.ext.perf.cpu(${frames}, 1 / 60)`);
+    await run(page, `__scrim.ext.perf.cpu(${frames}, 1 / 60)`);
     const { profile: heap } = await cdp.send("HeapProfiler.stopSampling");
     await printAllocations(page, (heap as unknown as { head: AllocNode }).head, frames, top);
-    await run(page, "__echo.hold(null)");
+    await run(page, "__scrim.hold(null)");
   },
 };

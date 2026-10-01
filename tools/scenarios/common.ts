@@ -1,6 +1,6 @@
 /**
  * Shared pieces of the shot-harness scenarios (tools/shot.ts). A scenario
- * drives the page through the debug API (window.__echo) and calls `snap(name)`
+ * drives the page through the debug API (window.__scrim) and calls `snap(name)`
  * for each frame it wants saved.
  */
 import type { Page } from "playwright-core";
@@ -13,7 +13,7 @@ export const run = (page: Page, js: string): Promise<unknown> => page.evaluate(j
 
 /** Print the local soldier's summary. */
 export const log = async (page: Page, label: string): Promise<void> =>
-  console.log(`${label}: ${await run(page, "JSON.stringify(__echo.soldier())")}`);
+  console.log(`${label}: ${await run(page, "JSON.stringify(__scrim.soldier())")}`);
 
 /** Viewport size the harness uses (SHOT_W / SHOT_H). */
 export const viewport = (): { w: number; h: number } => ({
@@ -27,7 +27,7 @@ export async function holdUntil(page: Page, key: string, condition: string, time
   await page.waitForFunction(condition, null, { timeout, polling: 50 }).catch(() => console.log(`[shot] "${condition}" not reached`));
   await page.keyboard.up(key);
   await page
-    .waitForFunction("Math.hypot(__echo.soldier().vx, __echo.soldier().vy) === 0", null, { timeout, polling: 50 })
+    .waitForFunction("Math.hypot(__scrim.soldier().vx, __scrim.soldier().vy) === 0", null, { timeout, polling: 50 })
     .catch(() => {});
 }
 
@@ -44,10 +44,10 @@ export async function holdUntil(page: Page, key: string, condition: string, time
  */
 /** Default for every page wait (a screenshot, a click, a waitForFunction without its own timeout): tools/shot.ts. */
 export const PAGE_TIMEOUT = 120_000;
-/** A navigation's commit, then the page's shader build until `__echo.ready`: each may take this long. */
+/** A navigation's commit, then the page's shader build until `__scrim.ready`: each may take this long. */
 export const LOAD_TIMEOUT = 180_000;
 
-const READY = "(window.__echo && window.__echo.ready) || document.getElementById('fatal')?.hidden === false";
+const READY = "(window.__scrim && window.__scrim.ready) || document.getElementById('fatal')?.hidden === false";
 const FATAL = "document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''";
 
 /**
@@ -113,7 +113,7 @@ export async function reopenLive(page: Page, query = ""): Promise<void> {
  */
 export async function warmUp(page: Page): Promise<void> {
   const ms = await page.evaluate(
-    "(() => { const g = __echo.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()",
+    "(() => { const g = __scrim.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); })()",
   );
   console.log(`[shot] warm-up frame: ${ms} ms`);
 }

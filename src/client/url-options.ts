@@ -3,7 +3,7 @@
  * API"). The shot harness adds its own with SHOT_QUERY.
  *
  *  - `?manual` — the shot harness: the clock never runs (time moves only
- *    through __echo.debugStep) and bots stand still, AI off, unless `?ai=1`:
+ *    through __scrim.debugStep) and bots stand still, AI off, unless `?ai=1`:
  *    scenarios get a still, controllable world by default and switch the AI
  *    on (`?ai=1`, or settings.botsAi + applySettings()) when they want a fight;
  *  - `?live` (or nothing) — the real-time loop; bots think;

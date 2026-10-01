@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
-import { browserStore, loadPrefs, pickPrefs, PREFS_KEY, savePrefs, sanitizePrefs, type PrefStore } from "../src/ui/prefs";
+import { browserStore, LEGACY_PREFS_KEY, loadPrefs, pickPrefs, PREFS_KEY, savePrefs, sanitizePrefs, type PrefStore } from "../src/ui/prefs";
 
 class MemoryStore implements PrefStore {
   readonly data = new Map<string, string>();
@@ -9,6 +9,9 @@ class MemoryStore implements PrefStore {
   }
   setItem(key: string, value: string): void {
     this.data.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.data.delete(key);
   }
 }
 
@@ -59,6 +62,29 @@ describe("settings persistence", () => {
     const s = { ...DEFAULT_SETTINGS };
     expect(loadPrefs(store, s)).toEqual({});
     expect(s).toEqual(DEFAULT_SETTINGS);
+  });
+
+  test("settings saved before the rename (Echo Strike's key) carry over to Scrim's, once", () => {
+    const store = new MemoryStore();
+    store.setItem(LEGACY_PREFS_KEY, JSON.stringify({ volumeMaster: 0.4, fogOfWar: false }));
+    const s = { ...DEFAULT_SETTINGS };
+    expect(loadPrefs(store, s)).toEqual({ volumeMaster: 0.4, fogOfWar: false });
+    expect(s).toMatchObject({ volumeMaster: 0.4, fogOfWar: false });
+    expect(store.getItem(LEGACY_PREFS_KEY)).toBeNull();
+    expect(JSON.parse(store.getItem(PREFS_KEY)!)).toEqual({ volumeMaster: 0.4, fogOfWar: false });
+    // Once moved, Scrim's own key wins over anything left under the old one.
+    store.setItem(LEGACY_PREFS_KEY, JSON.stringify({ volumeMaster: 0.9 }));
+    const again = { ...DEFAULT_SETTINGS };
+    loadPrefs(store, again);
+    expect(again.volumeMaster).toBe(0.4);
+  });
+
+  test("a store without removeItem still moves the old settings over", () => {
+    const data = new Map<string, string>([[LEGACY_PREFS_KEY, JSON.stringify({ hitFlash: false })]]);
+    const store: PrefStore = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const s = { ...DEFAULT_SETTINGS };
+    expect(loadPrefs(store, s)).toEqual({ hitFlash: false });
+    expect(data.get(PREFS_KEY)).toBe(JSON.stringify({ hitFlash: false }));
   });
 
   test("storage that throws or is missing means 'not remembered', not a crash", () => {

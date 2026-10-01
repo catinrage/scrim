@@ -36,7 +36,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 
 | File | What |
 | --- | --- |
-| `client/systems/hud.ts` | `hudSystem()`: attaches `UiEvents` (always) and `GameUi` (when `#ui` exists); spawns the ping rings; `__echo.ext.ui` |
+| `client/systems/hud.ts` | `hudSystem()`: attaches `UiEvents` (always) and `GameUi` (when `#ui` exists); spawns the ping rings; `__scrim.ext.ui` |
 | `client/systems/hud-pings.ts` | `spawnPingRings(glow, pings)`, `PING_LOOK` (ring sizes, lives, colours per kind) |
 | `client/systems/registry-ui.ts` | `[hudSystem]` |
 | `ui/game-ui.ts` | `GameUi`: builds every view in `#ui`; `update()` reads Esc, F1 / `, Tab and a gamepad in menus; `draw()` places the crosshair, tags, numbers, radar and debug canvas after the camera moved; the menu layer (`setLayer`: pause, cursor, controls) |
@@ -50,7 +50,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
 | `ui/roster.ts` | `addBot` / `removeBot` / `botCount` (a team's roster: its definition's names and guns, `MAX_BOTS_PER_TEAM`) |
 | `ui/prefs.ts` | Settings that outlive the page (localStorage, every access in try/catch; sanitised and clamped on load) |
 | `ui/debug-overlay.ts` | The debug canvas and stats card |
-| `ui/gpu-readout.ts` | The stats card's GPU lines: the perf track's timer queries through `__echo.ext.perf` (`gpu`, `timings`, `reset`), on only while the card shows, a reading every 0.5 s |
+| `ui/gpu-readout.ts` | The stats card's GPU lines: the perf track's timer queries through `__scrim.ext.perf` (`gpu`, `timings`, `reset`), on only while the card shows, a reading every 0.5 s |
 | `ui/glyphs.ts`, `dom.ts` | Weapon silhouettes (64 × 20 SVG, CS2D side view), DOM helpers (`Writer` skips unchanged writes) |
 | `styles.css`, `ui/css/{hud,menus,radar}.css` | Tokens and base, the HUD, menus / panel / scoreboard / form, radar and debug |
 | `ui/fonts/` | Cinzel 400 / 600 copied from Sonic Sense's `@fontsource/cinzel` and Jost 300 / 400 / 500 from `@fontsource/jost` (SIL OFL, licences alongside): woff2 only, the weights the CSS uses — the bundler inlines each face into the stylesheet, so no WOFF fallbacks (`tests/ui-fonts.test.ts`) |
@@ -76,7 +76,7 @@ and go through `sim.addSoldier` / `removeSoldier`, and the ui's own systems read
   there) and adds nothing to the frame; ping rings go into `ctx.glow`.
 - `src/index.html`: `#ui` is now empty (the views build themselves); the placeholder key line moved into the HUD.
 
-## Debug (`__echo.ext.ui`)
+## Debug (`__scrim.ext.ui`)
 
 `stats()` (kills, hits, markers, pings, rings spawned, list sizes), `feed()`, `crosshairGap()` and
 `crosshairTarget()` (px: drawn, and the spread's gap it eases toward), `layer()`, `key("pause" | "panel" | "back")`,

@@ -80,7 +80,7 @@ Sim cost: ≈ 8 µs a tick per driven vehicle (a parked, empty one sleeps: nearl
   `wreck.ts`; `sim/world/obb.ts` and `blockers.ts` (oriented boxes); `sim/projectiles/hull-posts.ts` (grenades off
   hulls); `sim/bot-vehicles.ts` (bots); content in `sim/content/vehicles.ts`.
 - Client: `client/looks/vehicles/` (models, looks), `client/renderers/vehicle.ts` and `wreck.ts`,
-  `client/systems/vehicle-view.ts` (camera, HUD, `__echo.ext.vehicles`) and `vehicle-fx.ts` (dust, tyre marks, exhaust,
+  `client/systems/vehicle-view.ts` (camera, HUD, `__scrim.ext.vehicles`) and `vehicle-fx.ts` (dust, tyre marks, exhaust,
   smoke and fire, the explosion, the wreck), `client/rig/lift.ts` (a gunner standing up in the ring),
   `ui/vehicle-hud.ts`, `ui/vehicles-picker.ts`, `audio/vehicle-loops.ts` (engine by revs and gears, skids, horn) and
   `audio/synth-vehicles.ts` (a round off a hull, a crash, fire catching, the wreck going up).

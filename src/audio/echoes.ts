@@ -6,7 +6,7 @@
  * from both sides and the roof; one in the open yard as soft, late returns
  * off the far walls, left and right.
  *
- * Echo Strike adds: physical delays (the extra path out and back at 343 m/s,
+ * Scrim adds: physical delays (the extra path out and back at 343 m/s,
  * plus a small offset that keeps close walls out of comb-filter range), low
  * blocks (crates, sandbags) that reflect only a little, the covered roof of an
  * arcade or tunnel as a reflector of its own, and an `enclosure` measure that

@@ -12,4 +12,4 @@ const server = Bun.serve({
   development: isProduction ? false : { hmr: false, console: true },
 });
 
-console.log(`\n  Echo Strike is running at ${server.url}\n`);
+console.log(`\n  Scrim is running at ${server.url}\n`);

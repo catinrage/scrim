@@ -48,7 +48,7 @@ async function mine(page: Page): Promise<{ blind: number; deaf: number; dazed: n
   const s = JSON.parse(
     (await run(
       page,
-      `JSON.stringify((() => { const s = __echo.game.sim.soldier(__echo.game.localId); const a = (id) => s.status.find((i) => i.id === id)?.amount ?? 0;
+      `JSON.stringify((() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); const a = (id) => s.status.find((i) => i.id === id)?.amount ?? 0;
         return { blind: a("blinded"), deaf: a("deafened"), dazed: a("dazed") }; })())`,
     )) as string,
   ) as { blind: number; deaf: number; dazed: number };
@@ -58,18 +58,18 @@ async function mine(page: Page): Promise<{ blind: number; deaf: number; dazed: n
 /** Throw a flashbang from where the player stands onto `at`, then turn to face `face` while it flies; step to the pop. */
 async function flashOn(page: Page, at: Spot, face: Spot): Promise<void> {
   await grenadeInHand(page, "flash");
-  await run(page, `__echo.setAim(${at.x}, ${at.y})`);
+  await run(page, `__scrim.setAim(${at.x}, ${at.y})`);
   await hold(page, 0.25, { buttons: FIRE });
   await hold(page, 0.05);
-  await run(page, `__echo.setAim(${face.x}, ${face.y})`);
+  await run(page, `__scrim.setAim(${face.x}, ${face.y})`);
   await stepUntil(page, "(fx().events.flash || 0) > window.__flashes", 3);
-  await run(page, "window.__flashes = __echo.ext.effects.stats().events.flash || 0");
+  await run(page, "window.__flashes = __scrim.ext.effects.stats().events.flash || 0");
 }
 
 /** One case of `flash-light`: the pop, and the whiteout as it fades. */
 async function whiteoutCase(page: Page, snap: (n: string) => Promise<void>, label: string, where: { readonly flash: Spot; readonly me: Spot }, face: Spot, want: [number, number]): Promise<number> {
   await stage(page, { time: "noon", ai: false, keepBots: 0, god: true });
-  const me = (await run(page, "__echo.game.localId")) as number;
+  const me = (await run(page, "__scrim.game.localId")) as number;
   await put(page, me, where.me.x, where.me.y, 0);
   await hold(page, 0.4);
   await flashOn(page, where.flash, face);
@@ -116,20 +116,20 @@ export const DAMAGE_SCENARIOS: Scenarios = {
       const [me, viper] = await stage(page, { time: "noon", ai: false, keepBots: 1, god: true });
       await put(page, me!, 23.5, 13.5, Math.PI);
       await put(page, viper!, 18.5, 13.5, 0);
-      await run(page, `__echo.game.sim.soldier(${viper}).hp = 1e5`);
+      await run(page, `__scrim.game.sim.soldier(${viper}).hp = 1e5`);
       await hold(page, 0.3);
       await warmUp(page);
       // The flash: thrown east (at his back once he turns) or just short of Viper (in his face), then Viper shot at.
       await grenadeInHand(page, "flash");
-      await run(page, `__echo.setAim(${flash.x}, ${flash.y})`);
+      await run(page, `__scrim.setAim(${flash.x}, ${flash.y})`);
       await hold(page, 0.25, { buttons: FIRE });
       await hold(page, 0.05);
-      await run(page, `(() => { const s = __echo.game.sim.soldier(${me}); __echo.stow("carbine", { mag: 30, reserve: 90 }, ${me}); __echo.pick("carbine", ${me}); s.drawTimer = 0; s.grenadeHold = 0; __echo.setAim(18.5, 13.5); })()`);
+      await run(page, `(() => { const s = __scrim.game.sim.soldier(${me}); __scrim.stow("carbine", { mag: 30, reserve: 90 }, ${me}); __scrim.pick("carbine", ${me}); s.drawTimer = 0; s.grenadeHold = 0; __scrim.setAim(18.5, 13.5); })()`);
       await hold(page, 0.6, { buttons: FIRE });
       await hold(page, 0.35);
       await frameAt(page, snap, `hud-${label}-0-before`, null);
       await stepUntil(page, "(fx().events.flash || 0) > window.__flashes", 2);
-      await run(page, "window.__flashes = __echo.ext.effects.stats().events.flash || 0");
+      await run(page, "window.__flashes = __scrim.ext.effects.stats().events.flash || 0");
       await hold(page, 0.05);
       const tag = (await run(page, `(() => { const t = document.querySelector('.nametag[data-id="${viper}"]'); return t ? Number(getComputedStyle(t).opacity) : 0; })()`)) as number;
       const numbers = (await run(page, `[...document.querySelectorAll(".dmg")].map((n) => Number(n.style.opacity || 1)).filter((o) => o > 0)`)) as number[];
@@ -152,7 +152,7 @@ export const DAMAGE_SCENARIOS: Scenarios = {
       ["graze", 0.26, "graze"],
       ["centre", 0, "centre"],
     ] as const) {
-      await run(page, `(() => { window.__hits = []; __echo.game.sim.events.on("hit", (e) => window.__hits.push(e)); __echo.setAim(${dummy.x}, ${dummy.y + dy}); })()`);
+      await run(page, `(() => { window.__hits = []; __scrim.game.sim.events.on("hit", (e) => window.__hits.push(e)); __scrim.setAim(${dummy.x}, ${dummy.y + dy}); })()`);
       await hold(page, 0.3);
       await hold(page, 1 / 64, { buttons: FIRE });
       await hold(page, 0.06);
@@ -177,22 +177,22 @@ export const DAMAGE_SCENARIOS: Scenarios = {
     await put(page, viper!, f.x + 3, f.y, Math.PI);
     await put(page, kestrel, f.x - 3, f.y, Math.PI);
     await put(page, me!, f.x, f.y + 4, -Math.PI / 2);
-    await run(page, `(() => { const g = __echo.game; g.puppets.set(${viper}, { aimAngle: Math.PI }); g.puppets.set(${kestrel}, { aimAngle: Math.PI }); window.__flashes = 0; })()`);
+    await run(page, `(() => { const g = __scrim.game; g.puppets.set(${viper}, { aimAngle: Math.PI }); g.puppets.set(${kestrel}, { aimAngle: Math.PI }); window.__flashes = 0; })()`);
     await hold(page, 0.3);
     await warmUp(page);
     await grenadeInHand(page, "flash");
-    await run(page, `__echo.setAim(${f.x}, ${f.y})`);
+    await run(page, `__scrim.setAim(${f.x}, ${f.y})`);
     await hold(page, 0.25, { buttons: FIRE });
     await hold(page, 0.05);
     // The player walks off the stage (far west, facing away): the bots are what we watch.
-    await run(page, `(() => { __echo.teleport(4.5, 17.5); __echo.setAim(0.5, 17.5); })()`);
+    await run(page, `(() => { __scrim.teleport(4.5, 17.5); __scrim.setAim(0.5, 17.5); })()`);
     await stepUntil(page, "(fx().events.flash || 0) >= 1", 3);
-    await run(page, `(() => { const g = __echo.game; g.puppets.delete(${viper}); g.puppets.delete(${kestrel}); })()`);
+    await run(page, `(() => { const g = __scrim.game; g.puppets.delete(${viper}); g.puppets.delete(${kestrel}); })()`);
     const state = async (label: string): Promise<{ n: string; mode: string; blind: number; deaf: number }[]> => {
       const r = JSON.parse(
         (await run(
           page,
-          `JSON.stringify(${js([viper, kestrel])}.map((id) => { const s = __echo.game.sim.soldier(id); const a = (k) => +(s.status.find((i) => i.id === k)?.amount ?? 0).toFixed(2);
+          `JSON.stringify(${js([viper, kestrel])}.map((id) => { const s = __scrim.game.sim.soldier(id); const a = (k) => +(s.status.find((i) => i.id === k)?.amount ?? 0).toFixed(2);
             return { n: s.name, mode: s.bot.mode, blind: a("blinded"), deaf: a("deafened"), x: +s.x.toFixed(2), aim: +s.aim.toFixed(2) }; }))`,
         )) as string,
       ) as { n: string; mode: string; blind: number; deaf: number }[];
@@ -219,15 +219,15 @@ export const DAMAGE_SCENARIOS: Scenarios = {
     // Under the arcade's roof, the same flash at a bot's back blinds it past the limit.
     await put(page, kestrel, ROOF.me.x, ROOF.me.y, Math.PI);
     await put(page, me!, ROOF.flash.x + 4, ROOF.flash.y, Math.PI);
-    await run(page, `__echo.game.puppets.set(${kestrel}, { aimAngle: Math.PI })`);
+    await run(page, `__scrim.game.puppets.set(${kestrel}, { aimAngle: Math.PI })`);
     await hold(page, 3);
     await grenadeInHand(page, "flash");
-    await run(page, `__echo.setAim(${ROOF.flash.x}, ${ROOF.flash.y})`);
+    await run(page, `__scrim.setAim(${ROOF.flash.x}, ${ROOF.flash.y})`);
     await hold(page, 0.25, { buttons: FIRE });
     await hold(page, 0.05);
-    await run(page, `(() => { __echo.teleport(4.5, 17.5); __echo.setAim(0.5, 17.5); })()`);
+    await run(page, `(() => { __scrim.teleport(4.5, 17.5); __scrim.setAim(0.5, 17.5); })()`);
     await stepUntil(page, "(fx().events.flash || 0) >= 2", 3);
-    await run(page, `__echo.game.puppets.delete(${kestrel})`);
+    await run(page, `__scrim.game.puppets.delete(${kestrel})`);
     await hold(page, 0.3);
     const [, k1] = await state("under the roof");
     await frameAt(page, snap, "bots-5-roof", [ROOF.me.x + 1, ROOF.me.y + 1, 10]);

@@ -54,8 +54,8 @@ function middle(view: number, wm: number, hm: number): { x: number; y: number; w
 async function wieldAt(page: Page, id: number, item: string, x: number, y: number, aim: number): Promise<void> {
   await run(
     page,
-    `(() => { const s = __echo.game.sim.soldier(${id}); s.items = s.items.filter((it) => !${js(GUNS)}.includes(it.def) || it.def === ${js(item)});
-      __echo.arm(${js(item)}, { reserve: 600 }, ${id}); s.aim = ${aim}; __echo.teleport(${x}, ${y}, ${id}); })()`,
+    `(() => { const s = __scrim.game.sim.soldier(${id}); s.items = s.items.filter((it) => !${js(GUNS)}.includes(it.def) || it.def === ${js(item)});
+      __scrim.arm(${js(item)}, { reserve: 600 }, ${id}); s.aim = ${aim}; __scrim.teleport(${x}, ${y}, ${id}); })()`,
   );
 }
 
@@ -63,7 +63,7 @@ async function wieldAt(page: Page, id: number, item: string, x: number, y: numbe
 async function lineUp(page: Page, ids: number[]): Promise<number[]> {
   const row = [ids[0]!];
   while (row.length < GUNS.length) row.push(await recruit(page, 0, `R${row.length}`));
-  await run(page, `__echo.teleport(44, 6, ${ids[1]!})`);
+  await run(page, `__scrim.teleport(44, 6, ${ids[1]!})`);
   for (const [i, id] of row.entries()) await wieldAt(page, id, GUNS[i]!, colX(i), HAND_Y, 0);
   return row;
 }
@@ -113,7 +113,7 @@ async function details(page: Page, snap: (n: string) => Promise<void>, time: str
   }
   await sheet.write(`${out}/arsenal-heavy-${time}-detail.png`);
   await show(page, floorDisplays());
-  await run(page, `__echo.debugStep(0.05)`);
+  await run(page, `__scrim.debugStep(0.05)`);
 }
 
 const floorDisplays = (): Display[] => GUNS.map((model, i): Display => ({ model, x: colX(i) + 0.2, y: FLOOR_Y, yaw: 0, lying: true }));
@@ -121,7 +121,7 @@ const floorDisplays = (): Display[] => GUNS.map((model, i): Display => ({ model,
 /** The player fires each across the courtyard: mid-burst (flash, tracers, brass, links), then the brass on the paving. */
 async function firing(page: Page, snap: (n: string) => Promise<void>, time: string, out: string, me: number): Promise<void> {
   const sheet = new Sheet(480, 336, 3);
-  await run(page, `__echo.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
+  await run(page, `__scrim.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
   for (const gun of GUNS) {
     await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
     await hold(page, 0.4);
@@ -155,7 +155,7 @@ async function minigun(page: Page, snap: (n: string) => Promise<void>, out: stri
     await sheet.cut(page, c.x, c.y, c.w, c.h);
   };
   await wieldAt(page, me, "m134", RANGE.x, RANGE.y, 0);
-  await run(page, `__echo.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
+  await run(page, `__scrim.setAim(${RANGE.aimX}, ${RANGE.aimY})`);
   await hold(page, 0.5);
   await pin(page, RANGE.x + 0.45, RANGE.y + 0.1, 2.4);
   // Spinning up on Alt: the barrels turn (two frames, a tick apart).
@@ -168,14 +168,14 @@ async function minigun(page: Page, snap: (n: string) => Promise<void>, out: stri
   await snap("spin-full-tick");
   // Five seconds of fire: the barrels glow.
   await hold(page, 5, { buttons: FIRE | ALT });
-  const heat = (await run(page, `__echo.held().instance.heat`)) as number;
+  const heat = (await run(page, `__scrim.held().instance.heat`)) as number;
   console.log(`[heavy] minigun heat after 5 s of fire: ${heat.toFixed(2)}`);
   if (heat < 0.6) fail(`the minigun should be hot after 5 s of fire (heat ${heat})`);
   await snap("hot-firing");
   await cut();
   // On until it locks: overheated, the steam and smoke, the barrels still turning.
-  const locked = await stepUntil(page, `__echo.held().instance.locked`, 4, { buttons: FIRE | ALT });
-  if (!((await run(page, `__echo.held().instance.locked`)) as boolean)) fail(`the minigun should overheat (${locked.toFixed(2)} s more)`);
+  const locked = await stepUntil(page, `__scrim.held().instance.locked`, 4, { buttons: FIRE | ALT });
+  if (!((await run(page, `__scrim.held().instance.locked`)) as boolean)) fail(`the minigun should overheat (${locked.toFixed(2)} s more)`);
   await hold(page, 0.3, { buttons: FIRE | ALT });
   await snap("hot-overheated");
   await cut();
@@ -192,12 +192,12 @@ async function minigun(page: Page, snap: (n: string) => Promise<void>, out: stri
 /** Each gun's belt reload (at noon, close): the cover up and the box off, then a fresh box on. */
 async function reloads(page: Page, snap: (n: string) => Promise<void>, out: string, me: number): Promise<void> {
   const sheet = new Sheet(420, 360, 3);
-  await run(page, `__echo.timeOfDay("noon")`);
+  await run(page, `__scrim.timeOfDay("noon")`);
   for (const gun of GUNS) {
     const def = HEAVY.find((d) => d.id === gun)!;
     const time = def.ammo!.reload.kind === "mag" ? def.ammo!.reload.time : 5;
     await wieldAt(page, me, gun, RANGE.x, RANGE.y, 0);
-    await run(page, `(() => { const it = __echo.held().instance; it.mag = Math.max(0, it.mag - 20); })()`);
+    await run(page, `(() => { const it = __scrim.held().instance; it.mag = Math.max(0, it.mag - 20); })()`);
     await hold(page, 0.3);
     await pin(page, RANGE.x + 0.3, RANGE.y + 0.05, 1.5);
     await hold(page, 1 / 64, { buttons: RELOAD });
@@ -215,42 +215,42 @@ async function reloads(page: Page, snap: (n: string) => Promise<void>, out: stri
 /** The sandbox panel's Give group lists the heavies; the minigun given from it, in hand. */
 async function givePanel(page: Page, snap: (n: string) => Promise<void>, me: number): Promise<void> {
   await hud(page, true);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
   await wieldAt(page, me, "carbine", RANGE.x, RANGE.y, 0);
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.3)`);
+  await run(page, `__scrim.debugStep(0.3)`);
   await run(page, `document.querySelector('[data-ui="give"]')?.scrollIntoView({ block: "end" })`);
   await run(page, `document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} })`);
-  await run(page, `__echo.debugStep(0.05)`);
+  await run(page, `__scrim.debugStep(0.05)`);
   await snap("give-panel");
   await page.click(`[data-ui="give"] [data-control="give-m134"]`);
-  await stepUntil(page, `__echo.held()?.item === "m134" && __echo.game.sim.soldier(${me}).drawTimer <= 0`, 3);
-  await run(page, `__echo.debugStep(0.3)`);
-  if ((await run(page, `__echo.held()?.item`)) !== "m134") fail("Give: the M134 should be in hand");
+  await stepUntil(page, `__scrim.held()?.item === "m134" && __scrim.game.sim.soldier(${me}).drawTimer <= 0`, 3);
+  await run(page, `__scrim.debugStep(0.3)`);
+  if ((await run(page, `__scrim.held()?.item`)) !== "m134") fail("Give: the M134 should be in hand");
   await snap("give-m134");
   await page.keyboard.press("F1");
-  await run(page, `__echo.debugStep(0.2)`);
+  await run(page, `__scrim.debugStep(0.2)`);
   await hud(page, false);
 }
 
 export const arsenalHeavy: Scenario = async (page, snap) => {
-  const out = process.argv[3] ?? "/tmp/echo-strike-shots";
+  const out = process.argv[3] ?? "/tmp/scrim-shots";
   const want = parts();
   const ids = await studio(page, "noon");
-  await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true }); __echo.game.applySettings(); })()`);
+  await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true }); __scrim.game.applySettings(); })()`);
   const row = await lineUp(page, ids);
   await show(page, floorDisplays());
-  await run(page, `__echo.setAim(${colX(GUNS.length) + 20}, ${HAND_Y})`);
-  await run(page, `__echo.debugStep(0.8)`);
+  await run(page, `__scrim.setAim(${colX(GUNS.length) + 20}, ${HAND_Y})`);
+  await run(page, `__scrim.debugStep(0.8)`);
   await warmUp(page);
   const me = ids[0]!;
   for (const time of (process.env.HEAVY_TIMES ?? "noon,golden,night").split(",")) {
-    await run(page, `__echo.timeOfDay(${js(time)})`);
+    await run(page, `__scrim.timeOfDay(${js(time)})`);
     if (want.has("hand") || want.has("floor")) {
       await wieldAt(page, me, GUNS[0]!, colX(0), HAND_Y, 0);
       for (const [i, id] of row.entries()) await wieldAt(page, id, GUNS[i]!, colX(i), HAND_Y, 0);
-      await run(page, `__echo.setAim(${colX(GUNS.length) + 20}, ${HAND_Y})`);
-      await run(page, `__echo.debugStep(0.3)`);
+      await run(page, `__scrim.setAim(${colX(GUNS.length) + 20}, ${HAND_Y})`);
+      await run(page, `__scrim.debugStep(0.3)`);
       await handAndFloor(page, snap, time, out);
     }
     if (want.has("detail")) await details(page, snap, time, out);
@@ -261,5 +261,5 @@ export const arsenalHeavy: Scenario = async (page, snap) => {
   if (want.has("give")) await givePanel(page, snap, me);
   if ((await drawn(page, "floor")) !== GUNS.length) fail("every heavy gun on the floor should be drawn");
   await stats(page, "arsenal-heavy", GUNS.length);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
 };

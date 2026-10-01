@@ -33,10 +33,10 @@ async function step(page: Page, seconds: number): Promise<Sample> {
   return JSON.parse(
     (await run(
       page,
-      `(() => { const g = __echo.game; let worst = 0; const n = Math.round(${seconds} * 64);
+      `(() => { const g = __scrim.game; let worst = 0; const n = Math.round(${seconds} * 64);
         for (let i = 0; i < n; i++) { const t0 = performance.now(); g.advance(1 / 64, false); worst = Math.max(worst, performance.now() - t0); }
         g.render();
-        const fx = __echo.ext.effects.stats();
+        const fx = __scrim.ext.effects.stats();
         let bad = 0; let fire = 0;
         for (const pool of [g.glow, g.lit]) { const b = pool.batch(); for (let i = 0; i < b.count * 12; i++) if (!Number.isFinite(b.data[i])) bad++; }
         for (let i = 0; i < g.lit.count; i++) if (Math.floor(g.lit.peek(i).kind) === 11) fire++;
@@ -58,7 +58,7 @@ async function fightCentre(page: Page): Promise<{ x: number; y: number }> {
   return JSON.parse(
     (await run(
       page,
-      `(() => { const alive = __echo.game.sim.state.soldiers.filter((s) => s.alive); const n = Math.max(1, alive.length);
+      `(() => { const alive = __scrim.game.sim.state.soldiers.filter((s) => s.alive); const n = Math.max(1, alive.length);
         return JSON.stringify({ x: alive.reduce((m, s) => m + s.x, 0) / n, y: alive.reduce((m, s) => m + s.y, 0) / n }); })()`,
     )) as string,
   ) as { x: number; y: number };
@@ -66,11 +66,11 @@ async function fightCentre(page: Page): Promise<{ x: number; y: number }> {
 
 /** An HE goes off at (x, y) (the effects only: the sim does not know). */
 const blast = (page: Page, x: number, y: number, id: number): Promise<unknown> =>
-  run(page, `(() => { const g = __echo.game; g.sim.events.emit("explode", { grenadeId: ${id}, ownerId: g.localId, x: ${x}, y: ${y}, z: g.sim.map.groundAt(${x}, ${y}), radius: 4.5 }); })()`);
+  run(page, `(() => { const g = __scrim.game; g.sim.events.emit("explode", { grenadeId: ${id}, ownerId: g.localId, x: ${x}, y: ${y}, z: g.sim.map.groundAt(${x}, ${y}), radius: 4.5 }); })()`);
 
 export async function soak(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await reopen(page, "ai=1&bots=3v3");
-  await run(page, `(() => { Object.assign(__echo.game.settings, { godMode: true }); __echo.game.applySettings(); __echo.timeOfDay("golden"); })()`);
+  await run(page, `(() => { Object.assign(__scrim.game.settings, { godMode: true }); __scrim.game.applySettings(); __scrim.timeOfDay("golden"); })()`);
   await warmUp(page);
   const samples: Sample[] = [];
   let worstMs = 0;

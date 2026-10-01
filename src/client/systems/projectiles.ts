@@ -18,7 +18,7 @@
  * none of it (the fog of war). High in its flight all of it is laid at the
  * height its body is shown at, under the lens (client/altitude.ts).
  *
- * Debug (`__echo.ext.projectiles`, for scenarios): `define(def)` registers a
+ * Debug (`__scrim.ext.projectiles`, for scenarios): `define(def)` registers a
  * test-only projectile definition (plain JSON under a `test-` id: content is
  * data), `launch(l)` launches one (a sandbox action, as a debug teleport is),
  * `flying()` lists what is in the world.

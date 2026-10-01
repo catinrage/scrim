@@ -5,7 +5,7 @@
  * courtyard at noon, golden hour and night.
  *
  *   in hand:   two rows of raiders in the same kit and pose, aiming east — the upper row holds the originals, the
- *              lower row the ports (__echo.ext.looks.wield)
+ *              lower row the ports (__scrim.ext.looks.wield)
  *   on floor:  the upper row the originals as the game draws them today (a dropped weapon; a grenade at rest, the
  *              effects track's), the lower row the ports lying on their side (their rest pose)
  *
@@ -55,8 +55,8 @@ async function lineUp(page: Page, ids: number[]): Promise<number[][]> {
   for (const [r, row] of rows.entries()) {
     for (const [i, id] of row.entries()) {
       await place(page, id, colX(i), HAND[r]!, 0, ITEMS[i]);
-      await run(page, `(() => { const sim = __echo.game.sim; if (sim.setSkin) sim.setSkin(${id}, 0); })()`);
-      await run(page, `__echo.ext.looks.wield(${id}, ${js(r === 0 ? `legacy-${ITEMS[i]}` : ITEMS[i])})`);
+      await run(page, `(() => { const sim = __scrim.game.sim; if (sim.setSkin) sim.setSkin(${id}, 0); })()`);
+      await run(page, `__scrim.ext.looks.wield(${id}, ${js(r === 0 ? `legacy-${ITEMS[i]}` : ITEMS[i])})`);
     }
   }
   return rows;
@@ -75,13 +75,13 @@ export const arsenal: Scenario = async (page, snap) => {
   const ids = await studio(page, "noon");
   await lineUp(page, ids);
   await show(page, floorDisplays());
-  await run(page, `__echo.setAim(${colX(ITEMS.length) + 20}, ${(HAND[0] + HAND[1]) / 2})`);
-  await run(page, `__echo.debugStep(0.8)`);
+  await run(page, `__scrim.setAim(${colX(ITEMS.length) + 20}, ${(HAND[0] + HAND[1]) / 2})`);
+  await run(page, `__scrim.debugStep(0.8)`);
   await warmUp(page);
-  const out = process.argv[3] ?? "/tmp/echo-strike-shots";
+  const out = process.argv[3] ?? "/tmp/scrim-shots";
   const times = (process.env.ARSENAL_TIMES ?? "noon,golden,night").split(",");
   for (const time of times) {
-    await run(page, `__echo.timeOfDay(${js(time)})`);
+    await run(page, `__scrim.timeOfDay(${js(time)})`);
     await look(page, colX(3.5), 21.2, 15);
     await snap(`${time}-play`);
     const hand = new Sheet(480, 336, 4);
@@ -104,5 +104,5 @@ export const arsenal: Scenario = async (page, snap) => {
   }
   if ((await drawn(page, "floor")) !== ITEMS.length * 2) fail("every weapon on the floor should be drawn");
   await stats(page, "arsenal", ITEMS.length * 2);
-  await run(page, `__echo.camera(null)`);
+  await run(page, `__scrim.camera(null)`);
 };

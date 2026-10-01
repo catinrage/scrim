@@ -6,7 +6,7 @@
  * Scenarios live in tools/scenarios/ (one file per track, merged in index.ts).
  *
  * Serves the game on a random port, drives it through a scenario via the
- * debug API (window.__echo) and writes PNG frames. Browser console errors are
+ * debug API (window.__scrim) and writes PNG frames. Browser console errors are
  * echoed and make the run fail (exit code 1), as do a fatal error on the page
  * and a shader build that does not finish (common.ts LOAD_TIMEOUT). The
  * scenario starts once the shaders are built and a first frame is drawn
@@ -30,7 +30,7 @@ import { pageMapFor, SCENARIOS } from "./scenarios";
 import { openGame, PAGE_TIMEOUT } from "./scenarios/common";
 
 const name = process.argv[2] ?? "basic";
-const outDir = process.argv[3] ?? "/tmp/echo-strike-shots";
+const outDir = process.argv[3] ?? "/tmp/scrim-shots";
 const scenario = SCENARIOS[name];
 if (!scenario) throw new Error(`Unknown scenario "${name}". Known: ${Object.keys(SCENARIOS).join(", ")}`);
 

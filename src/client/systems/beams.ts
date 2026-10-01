@@ -16,7 +16,7 @@
  * - once off, it collapses over OFF_FADE.
  *
  * The fog of war hides an enemy's beam where the local eye cannot see it, stretch by stretch.
- * `__echo.ext.beams.stats()`: beams on, particles and lights drawn, spots.
+ * `__scrim.ext.beams.stats()`: beams on, particles and lights drawn, spots.
  */
 import type { RGB } from "../../core/math";
 import type { SmokeView } from "../../render/frame";
