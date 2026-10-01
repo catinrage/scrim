@@ -26,6 +26,8 @@ import { taser } from "./synth-taser";
 import { ping } from "./synth-ping";
 import { frost } from "./synth-frost";
 import { door, rattle, switchSound } from "./synth-fixtures";
+import { cuffs, lamp, lock, loot, power, radio, safe } from "./synth-heist";
+import { sting, suspicion } from "./synth-stings";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -121,6 +123,16 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   door,
   switch: switchSound,
   rattle,
+  // appended (Heist's sound and stings)
+  lock,
+  safe,
+  loot,
+  cuffs,
+  lamp,
+  power,
+  radio,
+  suspicion,
+  sting,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */
