@@ -17,6 +17,7 @@ import type { SimRules, Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, of, runTicks, slotItem, SLOT, type Logged } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
+import { withTestDefs } from "./test-defs";
 
 const carbine = ITEMS.get("carbine");
 /** A heavy gun bots fight with from up to 40 m, liking 20 m. */
@@ -38,7 +39,7 @@ const PAIRS: ItemDef = {
   fire: { ...(carbine.fire as HitscanAction), trigger: { press: "press", rpm: 600 } },
   bot: { range: 12, fireRange: 60, burst: [2, 2], role: "fight" },
 };
-for (const d of [HEAVY, PAIRS, MYSTERY]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, HEAVY, PAIRS, MYSTERY);
 
 /** The arena with a bot's screen wide enough to see across it; humans spared. */
 const sim = (rules: Partial<SimRules> = {}, seed = 5): Sim =>

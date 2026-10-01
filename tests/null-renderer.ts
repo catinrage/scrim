@@ -18,10 +18,10 @@ function nullGl(rendererString: string): object {
   return new Proxy({}, { get: (_t, k) => (typeof k === "string" && /^[A-Z_0-9]+$/.test(k) ? 1 : typeof k === "string" && k in special ? special[k] : () => ({})) });
 }
 
-/** Every program a renderer on that GPU registers: label and sources. */
-export function rendererPrograms(rendererString: string, options: RendererOptions = {}): { label: string; vs: string; fs: string }[] {
+/** Every program a renderer on that GPU registers: label, sources, and whether the game can draw without it. */
+export function rendererPrograms(rendererString: string, options: RendererOptions = {}): { label: string; vs: string; fs: string; required: boolean }[] {
   const g = globalThis as Record<string, unknown>;
-  const stub = !("window" in g);
+  const stub = g.window === undefined;
   if (stub) g.window = { devicePixelRatio: 1, addEventListener() {} };
   try {
     const gl = nullGl(rendererString);

@@ -19,11 +19,13 @@ import type { ProjectileDef } from "../src/sim/projectiles/types";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
 import { throwArc } from "../src/sim/projectiles/throw";
-import { BOTTLE, BOTTLE_ITEM, PROX, ROCKET, ROUND_40MM, SHELL, SKIPPER, SLUG } from "./projectile-fixtures";
+import { BOTTLE, BOTTLE_ITEM, PROX, ROCKET, ROUND_40MM, SHELL, SKIPPER, SLUG, useProjectileFixtures } from "./projectile-fixtures";
 import { addAt, arm, cmd, hold, of, runTicks, type Logged } from "./sim-fixtures";
 import { FIELD, PHYS } from "./sim-yards";
 import { addGrenade, grenades } from "./world-fixtures";
 import { BUTTON, type Command } from "../src/sim/command";
+
+useProjectileFixtures();
 
 const DEG = Math.PI / 180;
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);

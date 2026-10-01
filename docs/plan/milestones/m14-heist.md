@@ -4,9 +4,60 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** The next game after Strike, and the proof that Scrim is not only a shooter. Built on
-today's code, single player first (D17); co-op once networked play exists. A short design note goes to the owner before
-any building.
+**Lead's notes (2026-10-01).** The next game, ahead of Strike: the proof that Scrim is not only a shooter. Built on
+today's code, single player first (D17); co-op once networked play exists. The owner confirmed the name and raised no
+change to the design note below (2026-10-01); building starts when `track/smath` has landed, because that track rewrites
+every sim file. The three choices at the end of the note stay open to change.
+
+## Design note (lead, 2026-10-01)
+
+**The game in one line:** you are a thief with no weapon, at night, in a guarded compound: get in, take the loot, get
+out — unseen if you can.
+
+**What the engine already gives** (no new rule needed):
+- *Darkness hides.* On a dark night a body beyond a few metres is seen only while it is lit (`src/sim/dark-sight.ts`):
+  by a lamp's pool, a guard's flashlight beam, a fire or a flare, or its own flashlight. The same rule serves the
+  guards' eyes and the player's fog of war.
+- *Noise travels.* Running is heard at 9 m; walking and crouching are quiet. Sound is already drawn as rings.
+- Guards have a field of view and a near sense; bots find paths; channels (the progress dial) and the Use key exist;
+  so do smoke, flares, flashlights, the taser and the stunned status.
+
+**The loop:** watch the patrols → move through shadow → make your own darkness (switch a lamp off, cut the power) or
+pull a guard away (throw something noisy) → pick the lock → crack the safe → carry the loot to the way out.
+
+**The thief:** no guns, no melee, no takedowns in the first version. Tools: a lockpick (a channel), a noise maker
+(thrown; the sound pulls guards to where it lands), smoke, a flashlight. Carrying the loot bag slows you and makes you
+louder.
+
+**The guards** (bots, on the seen-versus-heard memory of M2.3):
+- patrol routes drawn on the map; a flashlight at night;
+- **suspicion:** a glimpse, a noise, or a lamp that went dark raises it, shown as "?" over the guard; he walks over,
+  sweeps his light, then goes back;
+- a clear sight raises the **alarm** ("!"): beacons and a siren; guards run to where you were last seen and search for
+  about a minute, then settle into a warier patrol;
+- guards do not kill: within a few metres they stun you with a taser, then cuff you (a 2 s channel). Cuffed is caught.
+
+**World pieces** (new entity kinds, each a definition plus a look): doors (open, closed, locked; they block sight and
+muffle sound); lamps with switches, and one fuse box (lamps become sim state, read by the dark rule and by the
+renderer); safes and loot; alarm beacons; the extraction zone.
+
+**Winning and losing:** win by reaching the extraction with the loot; lose when caught. Score: time, loot taken, alarms
+raised, times seen; three stars for a clean job.
+
+**HUD:** a light gem (how lit you are), your own noise ring, a suspicion arc pointing at each guard who is noticing
+you, objective markers, the alarm clock.
+
+**First level:** a walled depot at night, about the size of Dust Yard: a yard with lamp posts, a warehouse, an office
+with the safe, a guard hut, a fuse box, two ways in.
+
+**Looks and sound** (first-class, as always): a thief and a guard, the sneaking gait, lockpicking and carrying
+animations, doors that swing, lamps that flicker on, red beacons sweeping the walls, lock clicks, the siren.
+
+**Tracks, once approved:** (1) sim: the world pieces, the `heist` mode, the thief and guard actors; (2) the guard
+brain; (3) the level; (4) looks and animations; (5) HUD and sound. Track 1 goes first, the others in parallel.
+
+**Choices made, for the owner to confirm or change:** guards arrest rather than shoot; no takedowns in the first
+version; one thief, single player, until networked play exists.
 
 ---
 

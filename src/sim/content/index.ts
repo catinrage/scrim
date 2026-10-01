@@ -6,7 +6,8 @@
  * definition's `kind` names is code (sim/items/behaviours.ts).
  *
  * Tests may add definitions of their own under ids starting with "test-"
- * (TEST_PREFIX): they stay out of the content hash.
+ * (TEST_PREFIX): they stay out of the content hash, and a test takes its own
+ * out again when it is done (tests/test-defs.ts). None is registered here.
  *
  * APPEND-ONLY: a new registry goes at the end of CONTENT_REGISTRIES, a new
  * definition at the end of its list.
@@ -44,7 +45,7 @@ import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
 import { DEPLOYABLE_ITEMS, DEPLOYABLE_PROFILES, DEPLOYABLE_PROJECTILES, MINE_DEFS } from "./deployables";
 import type { MineDef } from "../deployables/types";
 import { STATUS_DEFS } from "./statuses";
-import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
+import { TEAM_DEFS } from "./teams";
 import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
 import { PING_DEFS } from "./pings";
@@ -68,8 +69,8 @@ export const STATUSES = new Registry<StatusDef>("status").add(...STATUS_DEFS);
 export const MATERIALS = new Registry<TileMaterial>("tile material").add(...MATERIAL_DEFS);
 
 // appended (foundation P6a: teams, sim/teams/)
-/** The teams: raiders, task force (and the N-team proofs' `test-` third team, outside the content hash). */
-export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS).add(...TEST_TEAM_DEFS);
+/** The teams: raiders, task force, the deathmatch's everyone (the N-team proofs' `test-` third team is not one: content/teams.ts TEST_TEAM_DEFS). */
+export const TEAMS = new Registry<TeamDef>("team").add(...TEAM_DEFS);
 
 // appended (foundation P4: the projectile framework, sim/projectiles/)
 /** Everything that flies: today's three grenades, the launchers' rockets and 40 mm rounds (later shells …). */

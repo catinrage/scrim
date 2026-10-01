@@ -20,9 +20,11 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
 import { arm, handSlot, slotItem } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 /** A heavy weapon that is only data (category "heavy": key 5). */
 const HEAVY: ItemDef = { ...ITEMS.get("carbine"), id: "test-controls-heavy", name: "Test heavy gun", category: "heavy" };
+withTestDefs(ITEMS, HEAVY);
 
 /** Actions the mouse gives: its buttons (fire, alt) and the wheel (next, prev). */
 const MOUSE_ACTIONS: readonly Action[] = ["fire", "alt", "next", "prev"];
@@ -145,7 +147,6 @@ describe("the local player's input reaches the sim", () => {
     for (const key of ["slot5", "slot6", "slot7"] as const) p.tap(key, 0.2);
     expect(p.of("switch", n)).toHaveLength(0);
     expect(handSlot(p.me)).toBe(0);
-    if (!ITEMS.has(HEAVY.id)) ITEMS.add(HEAVY);
     // A sandbox action: it raises the gun at once (its events reach handlers then, outside any step's log).
     p.sim.give(p.id, HEAVY.id);
     expect(handSlot(p.me)).toBe(4);

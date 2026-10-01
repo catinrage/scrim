@@ -19,6 +19,7 @@ import { DEFAULT_RULES, type SimRules, type Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, cmd, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA } from "./sim-yards";
+import { shipped, withTestDefs } from "./test-defs";
 
 // Seconds of simulation per test: a machine under heavy load (other agents building) needs far longer than 5 s.
 setDefaultTimeout(60_000);
@@ -26,6 +27,10 @@ setDefaultTimeout(60_000);
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 const LEVELS = ["easy", "normal", "hard", "expert"] as const;
 type Level = (typeof LEVELS)[number];
+
+/** Expert, but it never pulls against the kick (the spray-control test's other side). */
+const NO_PULL = { ...EXPERT, id: "test-expert-no-pull", recoilControl: 0 };
+withTestDefs(BOT_DIFFICULTIES, NO_PULL);
 
 function sim(difficulty: string, rules: Partial<SimRules> = {}, seed = 3, map = ARENA): Sim {
   return new Sim(map, { seed, rules: { botDifficulty: difficulty, ...rules } });
@@ -74,8 +79,8 @@ function duel(level: string, dist: number, o: { moving?: boolean; seed?: number;
 
 describe("the table", () => {
   test("Easy, Normal, Hard, Expert: a content registry, hashed with the rest", () => {
-    expect(BOT_DIFFICULTIES.all.map((d) => d.id)).toEqual([...LEVELS]);
-    expect(BOT_DIFFICULTIES.all.map((d) => d.name)).toEqual(["Easy", "Normal", "Hard", "Expert"]);
+    expect(shipped(BOT_DIFFICULTIES.all).map((d) => d.id)).toEqual([...LEVELS]);
+    expect(shipped(BOT_DIFFICULTIES.all).map((d) => d.name)).toEqual(["Easy", "Normal", "Hard", "Expert"]);
     expect(CONTENT_REGISTRIES).toContain(BOT_DIFFICULTIES);
     for (const d of BOT_DIFFICULTIES.all) expect(Object.isFrozen(d)).toBe(true);
     expect(DEFAULT_RULES.botDifficulty).toBe(DEFAULT_DIFFICULTY);
@@ -225,7 +230,6 @@ describe("reaction and aim", () => {
   });
 
   test("spray control: pulling against the kick keeps a long burst on the target", () => {
-    BOT_DIFFICULTIES.find("test-expert-no-pull") ?? BOT_DIFFICULTIES.add({ ...EXPERT, id: "test-expert-no-pull", recoilControl: 0 });
     // How far the shots' centres (after the kick) land from the target (at 13.5, 2.5, still), late in bursts.
     const drift = (level: string) => {
       const offs: number[] = [];
@@ -236,7 +240,7 @@ describe("reaction and aim", () => {
       expect(offs.length).toBeGreaterThan(5);
       return mean(offs);
     };
-    expect(drift("expert")).toBeLessThan(drift("test-expert-no-pull") * 0.6);
+    expect(drift("expert")).toBeLessThan(drift(NO_PULL.id) * 0.6);
   });
 
   test("trigger discipline: past its share of the gun's range Expert taps single rounds; Normal still sprays", () => {

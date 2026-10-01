@@ -18,6 +18,7 @@ import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT, TICK_DT } from "../src/sim/types";
 import { zoned } from "./damage-fixtures";
 import { addAt, arm, cmd, DUMMY_RANGE, hold, holdSlot, of, rangeSim, slotItem } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 /** A gun that exists only as data: 900 rpm, 20 a round, ten in the magazine, 20 m, dead straight. */
 const SMG: ItemDef = {
@@ -71,7 +72,7 @@ const NO_BOLT: ItemDef = {
   ammo: { types: ["9mm"], magazine: 10, reserve: 30, reload: { kind: "mag", time: 2, stages: [["start", 0.5], ["magOut", 0.25], ["magIn", 0.25]] } },
 };
 
-for (const d of [SMG, MACHETE, NO_BOLT]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, SMG, MACHETE, NO_BOLT);
 
 /** Put an item that is not one of today's weapons in its category and raise it (an item instance: no cast since P3b). */
 function holdItem(sim: Sim, s: Soldier, id: string, mag: number): ItemInstance {

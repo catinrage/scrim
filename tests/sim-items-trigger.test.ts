@@ -16,6 +16,7 @@ import type { HandState, Wielder } from "../src/sim/items/wielder";
 import { newItem } from "../src/sim/items/inventory";
 import { DEFAULT_RULES } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
+import { withTestDefs } from "./test-defs";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -192,7 +193,7 @@ const CHARGE_RELEASE: ItemDef = {
   name: "Test railgun",
   fire: { ...carbineFire, trigger: { press: "charge", rpm: 120, charge: { time: 0.5, fire: "release" } } },
 };
-for (const d of [BURST, CHARGE_FULL, CHARGE_RELEASE]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, BURST, CHARGE_FULL, CHARGE_RELEASE);
 
 describe("burst triggers", () => {
   test("a tap fires the whole burst at the burst's rate, and nothing more until the next press", () => {

@@ -12,7 +12,7 @@
  * shock → bloom → (the thermal view's heat) → composite.
  */
 import { Program, RenderTarget, type GL } from "./gl";
-import type { CameraView, EntityDraw, FrameView, ParticleBatch } from "./frame";
+import type { CameraView, EntityDraw, FrameView } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS } from "./glsl/scene";
@@ -22,7 +22,7 @@ import { DecalMap } from "./decals";
 import { WeatherPass, weatherOnScene } from "./weather";
 import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import { RendererPrograms, type ProgramRegistry, type RendererOptions } from "./renderer-programs";
-import type { ProgramBuild } from "./program-builds";
+import type { BuildFailure, ProgramBuild } from "./program-builds";
 import { GpuTimer, type GpuPass } from "./gpu-timer";
 import { ModelAtlas, packAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
@@ -37,6 +37,7 @@ import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
 import { partDepth, SceneTrace } from "./scene-trace";
+import { createParticleStream, drawParticles, uploadParticles, type ParticleStream } from "./particle-streams";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
@@ -52,14 +53,6 @@ const GROUP_PASS = ["entities", "glow", "overhead", "overhead"] as const;
 const GROUP_TAG = ["ent", "add", "top", "air"] as const;
 /** Internal resolution cap: the scene shader is heavy, so never shade more than ~1080p. */
 const MAX_RENDER_PIXELS = 1920 * 1080;
-const PARTICLE_FLOATS = 12;
-
-/** A dynamic instance buffer + VAO for one particle batch. */
-interface ParticleStream {
-  vao: WebGLVertexArrayObject;
-  buffer: WebGLBuffer;
-  capacity: number;
-}
 
 export class Renderer {
   readonly gl: GL;
@@ -182,11 +175,14 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.quadVao = this.createQuadVao();
-    this.glowStream = this.createParticleStream();
-    this.litStream = this.createParticleStream();
+    this.glowStream = createParticleStream(gl, () => this.bindQuadCorners());
+    this.litStream = createParticleStream(gl, () => this.bindQuadCorners());
 
     // The program set by the compiler that builds it (render/backend.ts): small programs for FXC, whole ones elsewhere.
-    this.programs = new RendererPrograms(gl, this.parallel, options, (p) => this.bindWorldSamplers(p), options.fxc ?? compilesWithFxc(this.info.renderer));
+    this.programs = new RendererPrograms(
+      { gl, parallel: this.parallel, backend: this.info.renderer, fxc: options.fxc ?? compilesWithFxc(this.info.renderer), bindWorldSamplers: (p) => this.bindWorldSamplers(p) },
+      options,
+    );
     // Hooks register their own programs here.
     const registry: ProgramRegistry = this.programs;
     this.occlusion = new OcclusionMap(gl, registry);
@@ -252,17 +248,22 @@ export class Renderer {
     this.melt.resize(level.w, level.h);
   }
 
-  /**
-   * True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every
-   * program is built. Throws (from the builds) if a program failed to compile.
-   */
+  /** True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every program is built. */
   get ready(): boolean {
     return this.programs.ready;
   }
 
-  /** Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. */
+  /**
+   * Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. Throws a
+   * ProgramFailedError (render/program-builds.ts) when a program the game cannot draw without failed to build or to draw.
+   */
   pump(): void {
     this.programs.pump();
+  }
+
+  /** The programs that failed to build or to draw (the boot report's): the required ones stopped the game, the others' features are skipped. */
+  programFailures(): BuildFailure[] {
+    return this.programs.failures();
   }
 
   /**
@@ -298,8 +299,8 @@ export class Renderer {
     return this.info;
   }
 
-  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts). */
-  programSpecs(): { label: string; vs: string; fs: string }[] {
+  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts) and whether it is required. */
+  programSpecs(): { label: string; vs: string; fs: string; required: boolean }[] {
     return this.programs.specs();
   }
 
@@ -330,9 +331,10 @@ export class Renderer {
       if (p) scenes.push(p);
     }
     const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length);
-    const shock = programs.shock.handle;
-    const composite = programs.composite.handle;
-    if (!core || !scene || !shock || !composite) {
+    // (The composite is required. The shock pass and the bloom are optional: null when they failed, and skipped.)
+    const shock = programs.shock.program;
+    const composite = programs.composite.program;
+    if (!core || !scene || !composite) {
       // Ask for what the frame shows, so it builds meanwhile.
       const halfH = view.camera.viewHeight / 2;
       programs.discover(view, halfH * (this.width / Math.max(1, this.height)), halfH, this.weatherShows);
@@ -365,8 +367,8 @@ export class Renderer {
     // 3–6. The world, with the weather-free copies of its programs while the weather does not show and no
     // light crosses smoke (render/weather-free.ts; this.weatherShows, above).
     // The particle batches, once a frame: the windows' views and the frame's world all draw from them.
-    this.uploadParticles(view.lit, this.litStream);
-    this.uploadParticles(view.glow, this.glowStream);
+    uploadParticles(gl, view.lit, this.litStream);
+    uploadParticles(gl, view.glow, this.glowStream);
     // Portals' windows (the portal gun): each one's view first, into its own target — then the frame's own block
     // and rows again — and each laid on the floor once the frame's scene is drawn (render/portal-views.ts). They wait,
     // whole, until their program is built.
@@ -392,9 +394,11 @@ export class Renderer {
     this.bloomThreshold = view.post.bloomThreshold ?? 1;
     timer.begin("shock");
     gl.bindVertexArray(this.emptyVao);
-    this.shockTarget.bind();
-    shock.use();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (shock) {
+      this.shockTarget.bind();
+      shock.use();
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     timer.begin("bloom");
     this.renderBloom();
 
@@ -464,8 +468,8 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
-    const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.handle : null;
-    const sceneDepth = this.programs.sceneDepth?.handle;
+    const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.program : null;
+    const sceneDepth = this.programs.sceneDepth?.program;
     if (trace && sceneDepth) this.drawSceneParts(target, trace, sceneDepth);
     else {
       // The whole scene in one program (every backend but FXC's; or perf-debug's variant): it writes its depth.
@@ -507,19 +511,19 @@ export class Renderer {
     pass("lit");
     // Toxic clouds over the bodies in them (hazed where the gas is over them), under the particles.
     this.gas.draw(view.gases);
-    this.drawParticles(this.litStream, lit, 0, litLow);
+    drawParticles(gl, this.litStream, lit, 0, litLow);
     add();
     pass("glow");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, target, main, view.hide);
-    this.drawParticles(this.glowStream, glow, 0, glowLow);
+    drawParticles(gl, this.glowStream, glow, 0, glowLow);
     alpha();
     pass("overhead");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, target, main, view.hide);
     // (A detailed timing gave each entity its own query: what flies above is the pass's own again.)
     if (timer.detailed) pass("overhead");
-    this.drawParticles(this.litStream, lit, litLow, view.lit.count - litLow);
+    drawParticles(gl, this.litStream, lit, litLow, view.lit.count - litLow);
     add();
-    this.drawParticles(this.glowStream, glow, glowLow, view.glow.count - glowLow);
+    drawParticles(gl, this.glowStream, glow, glowLow, view.glow.count - glowLow);
     alpha();
     // What flies over all of it (a drone in the air: EntityDraw.aloft), at its own height: no wall, roof, canopy or
     // particle under it covers it.
@@ -625,10 +629,12 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  /** The bloom's levels, down then up. Without both its programs (optional: one failed) nothing is drawn: the levels stay empty. */
   private renderBloom(): void {
     const { gl } = this;
-    const bloomDown = this.programs.bloomDown.handle!;
-    const bloomUp = this.programs.bloomUp.handle!;
+    const bloomDown = this.programs.bloomDown.program;
+    const bloomUp = this.programs.bloomUp.program;
+    if (!bloomDown || !bloomUp) return;
     let src = this.hdr;
     const levels = Math.max(1, Math.min(this.bloom.length, Math.floor(this.bloomLevels)));
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
@@ -716,7 +722,7 @@ export class Renderer {
     for (let k = 0; k < passes.length; k++) {
       scratch.begin(k & 1, box, target.width, target.height);
       if (k > 0) this.bindScratch(scratch.texture((k - 1) & 1));
-      const p = passes[k]!.handle!;
+      const p = passes[k]!.program!;
       p.use();
       p.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
       if (e.extra) p.f4v("uExtra[0]", e.extra);
@@ -736,30 +742,6 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
   }
 
-  /** Copy a particle batch into its stream's buffer (once a frame: both of its draws read it). */
-  private uploadParticles(batch: ParticleBatch, stream: ParticleStream): void {
-    if (batch.count === 0) return;
-    const { gl } = this;
-    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
-    const floats = batch.count * PARTICLE_FLOATS;
-    if (floats > stream.capacity) {
-      stream.capacity = Math.max(floats, stream.capacity * 2);
-      gl.bufferData(gl.ARRAY_BUFFER, stream.capacity * 4, gl.DYNAMIC_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.data, 0, floats);
-  }
-
-  /** Draw `count` particles of the uploaded batch from `first` on (its instances read from there). */
-  private drawParticles(stream: ParticleStream, program: Program | null, first: number, count: number): void {
-    if (count <= 0 || !program) return;
-    const { gl } = this;
-    gl.bindVertexArray(stream.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
-    for (let i = 0; i < 3; i++) gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PARTICLE_FLOATS * 4, (first * PARTICLE_FLOATS + i * 4) * 4);
-    program.use();
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-  }
-
   private bindQuadCorners(): void {
     const { gl } = this;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
@@ -774,21 +756,5 @@ export class Renderer {
     this.bindQuadCorners();
     gl.bindVertexArray(null);
     return vao;
-  }
-
-  private createParticleStream(): ParticleStream {
-    const { gl } = this;
-    const buffer = gl.createBuffer()!;
-    const vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    this.bindQuadCorners();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i = 0; i < 3; i++) {
-      gl.enableVertexAttribArray(1 + i);
-      gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PARTICLE_FLOATS * 4, i * 16);
-      gl.vertexAttribDivisor(1 + i, 1);
-    }
-    gl.bindVertexArray(null);
-    return { vao, buffer, capacity: 0 };
   }
 }
