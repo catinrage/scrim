@@ -1,7 +1,7 @@
 /**
  * The UI kit's option row (controls.css `.k-option`): a value to step
- * through — a map, a count, an hour — with its label in small print and an
- * arrow either side. Like the list, it shows what it is told and reports the
+ * through — a map, a count, an hour — with its label in small print and its
+ * two arrows at the row's end. Like the list, it shows what it is told and reports the
  * pointer: over it, a click on an arrow (a step back or on), a click on the
  * value (a step on). A new value slides in from the side it was stepped to.
  */
@@ -48,7 +48,7 @@ export class KitOption {
     const box = el("span", "k-option-value");
     this.value = el("span");
     box.append(this.value);
-    this.root.append(head, this.less, box, this.more);
+    this.root.append(head, box, this.less, this.more);
     this.root.addEventListener("pointermove", () => handlers.point());
     this.root.addEventListener("click", (e) => {
       const arrow = e.target instanceof Element ? e.target.closest<HTMLButtonElement>(".k-chev") : null;

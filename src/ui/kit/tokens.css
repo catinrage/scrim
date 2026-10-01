@@ -10,8 +10,9 @@
  * tall and at least 80 wide, and nothing reflows between them.
  */
 .kit {
-  --k-ink: #0a0907;
-  --k-ink-rgb: 10, 9, 7;
+  /* Ink: near-black, a shade to the cold side, so the gold and the scene's warm light stand off it. */
+  --k-ink: #08090b;
+  --k-ink-rgb: 8, 9, 11;
   --k-bone: #ebe4d3;
   --k-bone-soft: rgba(235, 228, 211, 0.68);
   --k-bone-dim: rgba(235, 228, 211, 0.42);
@@ -21,7 +22,7 @@
   --k-gold: #fcc137;
   --k-gold-hot: #ffdf85;
   --k-gold-deep: #a97a16;
-  --k-gold-wash: rgba(252, 193, 55, 0.13);
+  --k-gold-wash: rgba(252, 193, 55, 0.1);
   --k-gold-glow: rgba(252, 193, 55, 0.3);
 
   --k-display: "Tektur", "Jost", "Arial Narrow", sans-serif;
@@ -32,6 +33,8 @@
   --k-hair: 1px;
   /* The chamfer of a cut corner, as on the logo's strokes. */
   --k-cut: 0.34em;
+  /* Print over the scene itself: a tight dark edge and a soft dark halo. */
+  --k-legible: 0 0.06em 0.14em rgba(var(--k-ink-rgb), 0.9), 0 0 0.9em rgba(var(--k-ink-rgb), 0.75);
 
   --k-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --k-fast: 130ms;

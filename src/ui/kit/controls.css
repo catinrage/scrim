@@ -37,11 +37,11 @@
 .k-list::after {
   content: "";
   position: absolute;
-  left: -1.2em;
-  top: -0.25em;
-  width: 9em;
-  height: 1.5em;
-  background: radial-gradient(60% 60% at 30% 50%, var(--k-gold-wash), rgba(252, 193, 55, 0) 70%);
+  left: 0;
+  top: -0.1em;
+  width: 6.4em;
+  height: 1.24em;
+  background: radial-gradient(64% 60% at 24% 50%, var(--k-gold-wash), rgba(252, 193, 55, 0) 72%);
   transform: translateY(calc(var(--k-at, 0) * var(--k-row)));
   transition: transform var(--k-mid) var(--k-ease);
   pointer-events: none;
@@ -124,7 +124,7 @@
 .k-option {
   position: relative;
   display: grid;
-  grid-template-columns: 9.4em 1.5em minmax(0, 1fr) 1.5em;
+  grid-template-columns: 9.4em minmax(0, 1fr) 1.6em 1.6em;
   align-items: center;
   height: 2.34em;
   border-bottom: var(--k-hair) solid var(--k-rule);
@@ -159,7 +159,7 @@
 
 .k-option-value {
   overflow: hidden;
-  padding: 0 0.3em;
+  padding: 0 0.3em 0 0;
   font-family: var(--k-display);
   font-stretch: 75%;
   font-size: 1.62em;
@@ -171,7 +171,7 @@
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
   color: var(--k-bone);
-  opacity: 0.6;
+  opacity: 0.84;
   transition:
     opacity var(--k-fast) ease,
     color var(--k-fast) ease;
@@ -190,7 +190,7 @@
   border: 0;
   background: none;
   cursor: pointer;
-  opacity: 0.18;
+  opacity: 0.3;
   outline: none;
   transition:
     opacity var(--k-fast) ease,
@@ -226,7 +226,7 @@
 }
 
 .k-option.is-focus .k-chev {
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .k-option.is-focus .k-chev:hover::before {
@@ -398,11 +398,11 @@
 }
 
 .k-option::after {
-  right: 0;
-  top: 0.3em;
-  width: 0.5em;
-  height: 0.5em;
-  border-width: var(--k-hair) var(--k-hair) 0 0;
+  left: -0.75em;
+  top: 0.5em;
+  width: 0.45em;
+  height: 0.45em;
+  border-width: var(--k-hair) 0 0 var(--k-hair);
 }
 
 .kit:not([data-nav="pointer"]) .k-entry.is-focus .k-entry-label::before,

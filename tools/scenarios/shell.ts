@@ -12,8 +12,13 @@
  * run. Stills: `main` (the main menu) and `setup` (a game's setup);
  * SHELL_STILLS=main limits them, SHELL_STILLS=none takes none (the checks
  * alone, at any SHOT_W × SHOT_H).
+ *
+ * The page is opened as the desktop app's (the primary client: its main list
+ * has Quit) by naming Electron in the browser's user agent; SHELL_AS=web
+ * leaves the browser as it is.
  */
 import type { Page } from "playwright-core";
+import { MENU_STAGE } from "../../src/client/looks/backdrops";
 import { fail, reopen, run, viewport, warmUp, type Scenarios } from "./common";
 
 interface ShellState {
@@ -85,8 +90,15 @@ export const SHELL_SCENARIOS: Scenarios = {
     const stills = (process.env.SHELL_STILLS ?? "main,setup").split(",");
     const { w, h } = viewport();
     const size = `${w}x${h}`;
+    const desktop = process.env.SHELL_AS !== "web";
     // The page as a player's address asks for it (the harness's own keeps `?manual`: the clock is the scenario's).
-    if (!(await run(page, "!!(window.__scrim && __scrim.ext.shell)"))) await reopen(page, "menu=1");
+    if (!(await run(page, "!!(window.__scrim && __scrim.ext.shell)"))) {
+      if (desktop) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Emulation.setUserAgentOverride", { userAgent: `${(await run(page, "navigator.userAgent")) as string} Electron/44.0.0` });
+      }
+      await reopen(page, "menu=1");
+    }
     check((await run(page, "__scrim.game.backdrop && __scrim.game.localId")) === -1, "the game behind the menu has no local player");
     check((await run(page, "document.getElementById('shell')?.dataset.state")) === "in", "the menu came in as the loading screen went");
     check((await run(page, "getComputedStyle(document.getElementById('ui')).display")) === "none", "the game's own overlay is not shown");
@@ -98,8 +110,10 @@ export const SHELL_SCENARIOS: Scenarios = {
     await warmUp(page);
     const scene = JSON.parse((await run(page, "JSON.stringify({ hour: __scrim.game.settings.timeOfDay, weather: __scrim.game.settings.weather, wet: __scrim.game.weather.ground.wet, lit: __scrim.game.sim.state.soldiers.filter((s) => s.flashlight).length, guards: __scrim.game.sim.state.soldiers.length, cam: __scrim.game.camera.view() })")) as string) as { hour: number; weather: string; wet: number; lit: number; guards: number; cam: { x: number; y: number; viewHeight: number } };
     console.log(`[shell] scene: ${JSON.stringify(scene)}`);
-    check(scene.guards > 0 && scene.lit === scene.guards, `the ${scene.guards} guards have their lights on`);
-    check(scene.weather === "rain" && scene.wet > 0.8, "it rains on wet ground");
+    check(scene.guards === MENU_STAGE.guards.length && scene.lit === scene.guards, `the ${scene.guards} guards are on watch, their lights on`);
+    check(scene.weather === MENU_STAGE.weather && Math.abs(scene.hour - MENU_STAGE.hour) < 0.01, `the scene is the stage's: ${scene.weather} at ${scene.hour}`);
+    const entries = (await run(page, `[...document.querySelectorAll('.shell-list--main .k-entry-label')].map((n) => n.textContent)`)) as string[];
+    check(entries.join() === (desktop ? "Play,Settings,Quit" : "Play,Settings"), `the main list: ${entries.join(", ")}`);
 
     let s = await state(page);
     check(s.level === "main" && s.focus === 0, "the menu opens on its main list, Play in focus");

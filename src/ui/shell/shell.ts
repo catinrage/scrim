@@ -19,6 +19,7 @@ import type { Game } from "../../client/game";
 import { BACKDROPS, type StageDef } from "../../client/looks/backdrops";
 import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../client/system";
+import type { WeatherKind } from "../../client/weather";
 import { audioCore } from "../../client/systems/audio";
 import { contentHash } from "../../sim/content";
 import { keyAction, leftStick, padActions, repeats, StickRepeat, type NavAction, type NavDevice } from "../kit/nav";
@@ -100,6 +101,8 @@ export class Shell implements ClientSystem {
       act: (action: NavAction) => this.act(action),
       /** The address Start would open now (null before a game is picked). */
       startUrl: () => this.startUrl(),
+      /** Show a scene behind the menu, as a setup's rows do: an hour, a weather, how much of it. No hour: the stage's own again. */
+      scene: (hour?: number, weather: WeatherKind = "clear", intensity = 0.8) => this.director.preview(hour === undefined ? null : { hour, weather, weatherIntensity: intensity }),
     });
   }
 
