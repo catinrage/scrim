@@ -13,6 +13,7 @@ import { PRESET_WIND } from "../src/client/weather";
 import { DEFAULT_MAP_ID, MAPS } from "../src/maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../src/sim/content";
 import { modeById, modes } from "../src/sim/teams/modes";
+import { FEED_REST, FeedSwitch } from "../src/ui/shell/feed";
 import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
 import { menuRequested } from "../src/ui/shell/gate";
 import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
@@ -312,5 +313,36 @@ describe("the menu's navigation", () => {
   test("with no game to play, Play knocks", () => {
     const empty: ShellData = { ...data, games: [] };
     expect(run(initialState(), [nav("accept")], empty)).toEqual({ state: initialState(), effects: [{ type: "sound", sound: "deny" }] });
+  });
+});
+
+describe("the feed's camera", () => {
+  test("a level entered cuts at once; running down the games waits for the focus to rest, and only the last one is cut to", () => {
+    const feed = new FeedSwitch("court");
+    // Into the games: the first game's camera, now.
+    expect(feed.want("square", "court", true)).toBe("square");
+    // Down the list, quickly: nothing yet.
+    expect(feed.want("east", "square", false)).toBeNull();
+    expect(feed.tick(FEED_REST / 2, "square")).toBeNull();
+    expect(feed.want("arcade", "square", false)).toBeNull();
+    expect(feed.tick(FEED_REST / 2, "square")).toBeNull();
+    // Rested: the cut, once.
+    expect(feed.tick(FEED_REST / 2 + 0.01, "square")).toBe("arcade");
+    expect(feed.tick(1, "arcade")).toBeNull();
+  });
+
+  test("back on the camera already shown, nothing waits; into a level whose camera still waited, the cut is at once", () => {
+    const feed = new FeedSwitch("court");
+    expect(feed.want("east", "court", false)).toBeNull();
+    expect(feed.want("court", "court", false)).toBeNull();
+    expect(feed.tick(1, "court")).toBeNull();
+    // The focus moved to a game and Enter came before it had rested: its setup shows its camera at once.
+    expect(feed.want("east", "court", false)).toBeNull();
+    expect(feed.want("east", "court", true)).toBe("east");
+    expect(feed.tick(1, "east")).toBeNull();
+    // A frame slower than the rest still cuts, once.
+    expect(feed.want("arcade", "east", false)).toBeNull();
+    expect(feed.tick(0.25, "east")).toBeNull();
+    expect(feed.tick(0.25, "east")).toBe("arcade");
   });
 });
