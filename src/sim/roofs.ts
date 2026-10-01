@@ -8,12 +8,47 @@
  * (its blow and its push: sim/projectiles/blast-reach.ts), a bang's share through a wall (sim/projectiles/bang.ts),
  * the client's shake. An area that would start on a roof (a smoke shell's cloud) pours off the roof's nearest open
  * edge instead (`pourOff`), or is lost up there when none is near.
+ *
+ * **The one roof query** (`roofAt`, `overRoof`, `groundUnder`: plan M2.5) is what everything that flies or falls asks —
+ * the projectile sweep (sim/projectiles/sweep.ts), the bounce motion (sim/projectiles/motion-bounce.ts) and a drone
+ * falling out of the sky (sim/drone/flight.ts). A roof is a surface, not a solid block from its height up: what is at
+ * its height or over it flies on over it, comes down ON it, rolls and rests there; what is lower is under it, and meets
+ * its ceiling going up.
  */
-import { COVERED_ROOF_HEIGHT } from "./map-types";
+import { COVERED_ROOF_HEIGHT, type Surface } from "./map-types";
 
 /** What the roof rules need of a map (GameMap has it all; without `isCovered` there are no roofs). */
 export interface RoofQuery {
   isCovered?(tx: number, ty: number): boolean;
+}
+
+/** What the roof query needs of a map: which tiles are covered, and how tall each tile's own solid stands. */
+export interface RoofMap {
+  isCovered(tx: number, ty: number): boolean;
+  heightAt(tx: number, ty: number): number;
+}
+
+/** `roofAt` where there is no roof: lower than any height. */
+export const NO_ROOF = -1;
+/** What a roof is made of, where something strikes it, lands on it or rolls over it (and its ceiling, from below). */
+export const ROOF_SURFACE: Surface = "stone";
+/** How near under a roof's plane (m) something still counts as over it (rounding: what lands on it lies exactly at its height). */
+const ROOF_EPS = 1e-9;
+
+/** The roof over tile (tx, ty): the height of its plane (m), or NO_ROOF (the tile is not covered). */
+export const roofAt = (map: RoofMap, tx: number, ty: number): number => (map.isCovered(tx, ty) ? COVERED_ROOF_HEIGHT : NO_ROOF);
+
+/** Something `z` up is over the roof whose plane is at `roof` (`roofAt`): at its height or above. Lower — or with no roof there — it is not. */
+export const overRoof = (roof: number, z: number): boolean => roof !== NO_ROOF && z >= roof - ROOF_EPS;
+
+/**
+ * What something over tile (tx, ty), `z` up, comes down on (m): the roof when it is over one — else, and where the
+ * tile's own solid stands taller than the roof, the tile's ground (a solid's top, or the floor).
+ */
+export function groundUnder(map: RoofMap, tx: number, ty: number, z: number): number {
+  const top = map.heightAt(tx, ty);
+  const roof = roofAt(map, tx, ty);
+  return roof > top && overRoof(roof, z) ? roof : top;
 }
 
 /** A map the pour can walk: its tiles, open or not. */
