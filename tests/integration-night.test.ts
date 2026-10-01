@@ -37,7 +37,7 @@ describe("bots' flashlights follow the night rule", () => {
       for (const id of bots) expect(sim.soldier(id)!.flashlight).toBe(true);
       expect(sim.soldier(player)!.flashlight).toBe(false);
       expect(toggles.filter((t) => t.on).map((t) => t.id).sort()).toEqual([...bots].sort());
-      sim.rules = { ...sim.rules, botFlashlights: false };
+      sim.dispatch({ type: "setRules", rules: { botFlashlights: false } });
       step(sim, 3);
       for (const id of bots) expect(sim.soldier(id)!.flashlight).toBe(false);
       // Each light switched once each way: no flicker from a held button.
@@ -51,7 +51,7 @@ describe("bots' flashlights follow the night rule", () => {
     step(sim, 1, new Map([[player, f]]));
     expect(sim.soldier(player)!.flashlight).toBe(true);
     step(sim, 1, new Map([[player, idleCommand(0)]]));
-    sim.rules = { ...sim.rules, botFlashlights: false };
+    sim.dispatch({ type: "setRules", rules: { botFlashlights: false } });
     step(sim, 4);
     expect(sim.soldier(player)!.flashlight).toBe(true);
     step(sim, 1, new Map([[player, f]]));

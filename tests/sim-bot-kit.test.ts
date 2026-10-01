@@ -124,7 +124,7 @@ describe("bots wear their kit", () => {
     const other = addAt(sim, 30.5, 2.5, { team: 1, isBot: true, name: "lamp" });
     runTicks(sim, ticks(0.5));
     expect(other.flashlight).toBe(true);
-    sim.rules = { ...sim.rules, botFlashlights: false };
+    sim.dispatch({ type: "setRules", rules: { botFlashlights: false } });
     runTicks(sim, ticks(1));
     expect(wornIn(bot, 1)!.on).toBe(false);
     expect(bot.flashlight).toBe(false);

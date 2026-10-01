@@ -100,7 +100,7 @@ describe("bots keep out of gas", () => {
     expect(hazardAt(sim, bare, bare.x, bare.y)?.id).toBe(cloud.id);
     expect(hazardAt(sim, masked, masked.x, masked.y)).toBeNull();
     // The bots think again: the bare one leaves, the masked one stays unhurt (its mask stays on while it is in gas).
-    sim.rules.botsAi = true;
+    sim.dispatch({ type: "setRules", rules: { botsAi: true } });
     runTicks(sim, ticks(2.5));
     const a = sim.world.all(AREA).find((x) => x.id === cloud.id)!;
     expect(Math.hypot(bare.x - a.x, bare.y - a.y)).toBeGreaterThan(a.radius - 0.5);

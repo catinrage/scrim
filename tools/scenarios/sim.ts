@@ -212,7 +212,7 @@ export const SIM_SCENARIOS: Scenarios = {
       page,
       `(() => {
         const sim = __scrim.game.sim;
-        sim.rules = { ...sim.rules, respawnDelay: 1e6 };
+        sim.dispatch({ type: "setRules", rules: { respawnDelay: 1e6 } });
         const me = sim.soldier(__scrim.game.localId);
         me.alive = false;
         me.respawnTimer = 1e6;

@@ -95,7 +95,7 @@ describe("three teams", () => {
 
   test("rounds pass a teammate and strike both other teams (friendly fire off)", () => {
     const sim = three(2);
-    sim.rules = { ...sim.rules, infiniteAmmo: true, botsAi: false };
+    sim.dispatch({ type: "setRules", rules: { infiniteAmmo: true, botsAi: false } });
     const a = addAt(sim, 3.5, 12.5);
     const mate = addAt(sim, 7.5, 12.5, { name: "mate" });
     const foe = addAt(sim, 11.5, 12.5, { team: 1, name: "foe" });

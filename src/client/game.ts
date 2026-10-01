@@ -310,7 +310,7 @@ export class Game implements ClientContext {
   /** Push settings into the sim rules, the loop and the camera. */
   applySettings(): void {
     const s = this.settings;
-    this.sim.rules = { ...this.sim.rules, ...rulesFrom(s) };
+    this.sim.dispatch({ type: "setRules", rules: rulesFrom(s) });
     this.loop.timeScale = this.pausedFlag ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
@@ -513,7 +513,8 @@ export class Game implements ClientContext {
     const dark = darkness(hours);
     const gloom = gloomAt(hours, moon);
     const r = this.sim.rules;
-    if (r.botFlashlights !== on || Math.abs(r.dark - dark) > 0.01 || Math.abs(r.gloom - gloom) > 0.01) this.sim.rules = { ...r, botFlashlights: on, dark, gloom };
+    // Written straight into the state until the hour is the sim's own (sim/environment.ts: the next step of M3.2).
+    if (r.botFlashlights !== on || Math.abs(r.dark - dark) > 0.01 || Math.abs(r.gloom - gloom) > 0.01) Object.assign(this.sim.state.rules, { botFlashlights: on, dark, gloom });
   }
 
   /**
@@ -523,7 +524,8 @@ export class Game implements ClientContext {
   private followWeather(dt: number): void {
     const w = this.weather;
     w.update(this.settings, dt, 1 - darkness(this.settings.timeOfDay));
-    if (weatherRulesDiffer(this.sim.rules, w.rules, w.settled)) this.sim.rules = { ...this.sim.rules, ...w.rules };
+    // As the hour: straight into the state until the weather is the sim's own.
+    if (weatherRulesDiffer(this.sim.rules, w.rules, w.settled)) Object.assign(this.sim.state.rules, w.rules);
   }
 
   /**
@@ -661,12 +663,8 @@ export class Game implements ClientContext {
 
   /** Move a soldier instantly (debug): no interpolation smear, camera follows at once. */
   teleport(x: number, y: number, id = this.localId): void {
-    const s = this.sim.soldier(id);
-    if (!s) throw new Error(`No soldier ${id}`);
-    s.x = x;
-    s.y = y;
-    s.vx = 0;
-    s.vy = 0;
+    if (!this.sim.soldier(id)) throw new Error(`No soldier ${id}`);
+    this.sim.dispatch({ type: "teleport", id, x, y });
     this.interp.reset();
     if (id === this.localId) this.camera.snap(x, y);
   }

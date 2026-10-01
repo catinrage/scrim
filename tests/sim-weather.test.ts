@@ -105,7 +105,7 @@ describe("visibility", () => {
   });
 
   const face = (sim: Sim, dist: number, rules: Partial<SimRules>): { bot: Soldier; target: Soldier } => {
-    sim.rules = { ...sim.rules, ...rules };
+    sim.dispatch({ type: "setRules", rules });
     const b = addAt(sim, 10.5, 10.5, { team: 1 as Team, isBot: true, aim: 0, name: "bot" });
     const t = addAt(sim, 10.5 + dist, 10.5, { team: 0 as Team, aim: Math.PI });
     return { bot: b, target: t };

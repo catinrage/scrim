@@ -99,7 +99,7 @@ describe("soldiers are seen eye to eye, as they see the player", () => {
     // The floor at his feet is in the wall's shadow from the eye; his eyes are not.
     expect(v.canSee(viper.x, viper.y)).toBe(false);
     expect(v.canSee(viper.x, viper.y, EYE_HEIGHT)).toBe(true);
-    sim.rules.botsAi = true;
+    sim.dispatch({ type: "setRules", rules: { botsAi: true } });
     let engaged = false;
     for (let i = 0; i < 64 && !engaged; i++) {
       sim.step(new Map());

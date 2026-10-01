@@ -99,10 +99,10 @@ describe("who a team sees", () => {
     const sim = yard();
     const mate = addAt(sim, 12.5, 2.5, { team: 0 });
     const enemy = addAt(sim, 19.5, 2.5, { team: 1, aim: Math.PI });
-    sim.rules = { ...sim.rules, visibility: 6 };
+    sim.dispatch({ type: "setRules", rules: { visibility: 6 } });
     step(sim);
     expect(teamSees(sim.state, 0, enemy.id)).toBe(false);
-    sim.rules = { ...sim.rules, visibility: 1000 };
+    sim.dispatch({ type: "setRules", rules: { visibility: 1000 } });
     applyStatus(sim, mate, BLINDED, 0.6, { source: "flash", by: -1, hold: 1 });
     step(sim);
     expect(teamSees(sim.state, 0, enemy.id)).toBe(false);

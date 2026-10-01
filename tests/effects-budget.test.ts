@@ -48,7 +48,7 @@ describe("budgets", () => {
   test("a 3 v 3 firefight with two HEs stays within every budget and still draws the blasts", () => {
     const h = harness({ players: false, glow: 1500, lit: 900 });
     const sim = h.ctx.sim;
-    sim.rules = { ...sim.rules, botsAi: true };
+    sim.dispatch({ type: "setRules", rules: { botsAi: true } });
     for (let i = 0; i < 3; i++) {
       sim.addSoldier({ name: `a${i}`, team: 0, isBot: true, primary: i === 1 ? "scattergun" : "carbine" });
       sim.addSoldier({ name: `b${i}`, team: 1, isBot: true, primary: i === 1 ? "scattergun" : "carbine" });
