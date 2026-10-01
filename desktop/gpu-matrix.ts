@@ -51,12 +51,12 @@ export const CONFIGS: readonly Config[] = [
   { name: "vulkan-features-only", args: ["--gpu=bare", "--ignore-gpu-blocklist", "--force_high_performance_gpu", `--enable-features=${VULKAN_FEATURES}`] },
   { name: "vulkan-graphite", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--enable-features=SkiaGraphite"] },
   { name: "vulkan-graphite-off", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--disable-features=SkiaGraphite"] },
+  { name: "vulkan-no-app-container", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--disable-features=GpuAppContainer,GpuLPAC"] },
   { name: "vulkan-no-gpu-sandbox", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--disable-gpu-sandbox"] },
   { name: "vulkan-in-process-gpu", args: ["--gpu=bare", "--use-angle=vulkan", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--in-process-gpu"] },
   { name: "gl", args: ["--gpu=bare", "--use-angle=gl", "--ignore-gpu-blocklist", "--force_high_performance_gpu"] },
   { name: "gl-high-performance", args: ["--gpu=bare", "--use-angle=gl", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], highPerformance: true },
   { name: "d3d11", args: ["--gpu=bare", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], timeoutS: FXC_TIMEOUT_S },
-  { name: "d3d11on12", args: ["--gpu=bare", "--use-angle=d3d11on12", "--ignore-gpu-blocklist", "--force_high_performance_gpu"], timeoutS: FXC_TIMEOUT_S },
   { name: "chromium-default", args: ["--gpu=bare"], timeoutS: FXC_TIMEOUT_S },
 ];
 

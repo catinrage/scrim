@@ -25,11 +25,12 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 
 ## Desktop app (Windows)
 
-In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: the first load
-takes a minute or two. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan backend, on the
-discrete GPU: the first frame in 2–3 s, every shader built by about 4 s (only the app's very first launch took 18 s,
-while Windows and the driver met a new exe; reinstalling did not bring that back), presented at the display's
-refresh rate (165 fps on the owner's 165 Hz laptop, the menus over the game too). Build and install it from WSL:
+In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: a load takes a
+minute or two to the first frame. The desktop app (Electron, `desktop/`) runs the same game on ANGLE's Vulkan
+backend, on the discrete GPU: the first frame in 2–3 s, every shader built by about 4 s (only the app's very first
+launch took 18 s, while Windows and the driver met a new exe; reinstalling did not bring that back), presented at
+the display's refresh rate (165 fps on the owner's 165 Hz laptop, the menus over the game too). Build and install
+it from WSL:
 
 ```bash
 bun run desktop:build     # bundles the game and packages release/Scrim-win32-x64/ (Electron for Windows x64)
@@ -48,8 +49,8 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   the game shows 24–37 fps with the GPU idle and the menus a handful. The app loads only its own bundle (or the dev
   server), so the sandbox it gives up guards code that is ours. Where Vulkan still does not composite on the GPU, the
   app sees it as it starts (`desktop/gpu-watch.ts`), writes `gpu-fallback.json` in its profile and starts again on
-  Chromium's own backend (D3D11: the slow first load, then cached); the next build of the app tries Vulkan again.
-  `--gpu=vulkan` or `--gpu=default` insists on one.
+  Chromium's own backend (D3D11: composited on the GPU, with FXC's slow load at every start); the next build of the
+  app tries Vulkan again. `--gpu=vulkan` or `--gpu=default` insists on one.
 - Files: the app lives in `%USERPROFILE%\Scrim\`; its data in `%APPDATA%\Scrim\` (the dev build's in
   `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and fullscreen state
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.

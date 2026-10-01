@@ -13,15 +13,20 @@
  *    there, the menus too), and the first frame still comes in 2–3 s.
  *    The sandbox guards the GPU process against hostile web content; the app loads its own bundle (or the dev server),
  *    in a sandboxed page, so what it gives up is a second fence around code that is ours.
- *  - Chromium's default (D3D11): the safe choice where Vulkan does not work — slow to build the shaders the first
- *    time, and the path Chrome itself presents the game on. The app falls back to it by itself: when Chromium reports
- *    that it composites in software or draws WebGL without the GPU (gpuTrouble), main.ts writes that down in the
- *    profile (GPU_FALLBACK_FILE) and starts the app again; a later build of the app tries Vulkan again.
+ *  - Chromium's default (D3D11, on the discrete GPU with `force_high_performance_gpu`: Chromium by itself takes the
+ *    Intel one): the safe choice where Vulkan does not work — the path Chrome itself presents the game on, composited
+ *    on the GPU through DirectComposition, in the sandbox. Its price is FXC: 50–110 s to a first frame there, the
+ *    rest of the shaders for minutes more, and little saved by Chromium's shader cache on the next start (72 s); 95
+ *    fps once built. The app falls back to it by itself: when Chromium reports that it composites in software or
+ *    draws WebGL without the GPU (gpuTrouble), main.ts writes that down in the profile (GPU_FALLBACK_FILE) and starts
+ *    the app again; a later build of the app tries Vulkan again.
  *
  * Not chosen: `in-process-gpu` (it gets Vulkan its swapchain too, with the GPU's work inside the main process);
  * OpenGL (`use-angle=gl`: the Intel GPU unless Windows is told otherwise, 40 s to a first frame even then, 75–88 fps);
- * `enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan`, Skia Graphite, `disable-gpu-vsync` and
- * `disable-frame-rate-limit` (each left the window composited in software).
+ * a smaller opening in the sandbox (`disable-features=GpuAppContainer,GpuLPAC`), Chromium's Vulkan compositor
+ * (`enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan`), Skia Graphite, `disable-gpu-vsync` and
+ * `disable-frame-rate-limit` (each left the window composited in software); `use-angle=d3d11on12` (not a backend of
+ * this Chromium: the GPU process exits).
  */
 
 /** A Chromium switch: its name, and its value when it has one. */
