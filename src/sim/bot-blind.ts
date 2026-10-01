@@ -139,7 +139,7 @@ function enterPanic(ctx: SimContext, s: Soldier, b: BotBrain): void {
   b.stuckCount = 0;
   if (!fighting) {
     // Not fighting: it will go and look where the flash came from — its bang, heard as any sound is.
-    heardBy(ctx, s, b.flashX, b.flashY, smath.hypot(b.flashX - s.x, b.flashY - s.y), "flash");
+    heardBy(ctx, s, b.flashX, b.flashY, smath.hypot(b.flashX - s.x, b.flashY - s.y), "bang");
     b.sprayTimer = 0;
     return;
   }

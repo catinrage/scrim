@@ -38,10 +38,10 @@ export interface SeenFact {
 
 /**
  * What a sound was (never who made it): gunfire, a running step, a blast, a blade screaming (a chainsaw), a beam's
- * hum, a noise something made (a noise maker, a door, a switch: sim/noise.ts), a drone's buzz, the flash that
- * blinded it — or `hit`: no sound at all, a blow it felt, which tells only which way it came from.
+ * hum, a noise something made (a noise maker, a door, a switch: sim/noise.ts), a drone's buzz, the bang of the
+ * flash that blinded it — or `hit`: no sound at all, a blow it felt, which tells only which way it came from.
  */
-export type HeardKind = "shot" | "step" | "blast" | "melee" | "beam" | "noise" | "drone" | "flash" | "hit";
+export type HeardKind = "shot" | "step" | "blast" | "melee" | "beam" | "noise" | "drone" | "bang" | "hit";
 
 /** A sound as a bot heard it: where it seemed to come from, when (sim time, s), what kind, and how unsure the place is (m: it was within about `r` of it). */
 export interface HeardFact {
