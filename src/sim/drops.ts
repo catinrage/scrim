@@ -20,6 +20,7 @@
  * P3b), the very one a soldier let go of — its magazine, reserve and uid —
  * or a fresh one a rack hands out.
  */
+import * as smath from "../core/smath";
 import { moveCircle } from "./collision";
 import { RACK_DEFAULTS } from "./content/kits";
 import type { SimContext } from "./context";
@@ -169,8 +170,8 @@ function fillRack(ctx: SimContext, rack: RackEntity, mapId = false): void {
  * `at`, put it down there (a swap: where the one taken lay).
  */
 export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle: number, fling: { speed: number; up: number }, at?: { x: number; y: number; z: number }): void {
-  const vx = Math.cos(angle) * fling.speed;
-  const vy = Math.sin(angle) * fling.speed;
+  const vx = smath.cos(angle) * fling.speed;
+  const vy = smath.sin(angle) * fling.speed;
   const spin = (nextRandom(ctx.state) * 2 - 1) * MAX_SPIN;
   const d = ctx.world.spawn(PICKUP, { x: at?.x ?? s.x, y: at?.y ?? s.y, z: at?.z ?? HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.def, x: d.x, y: d.y, vx, vy });
@@ -209,7 +210,7 @@ function moveDrop(map: GameMap, d: PickupEntity, dt: number): void {
       }
     }
   } else {
-    const speed = Math.hypot(d.vx, d.vy);
+    const speed = smath.hypot(d.vx, d.vy);
     const next = Math.max(0, speed - SLIDE_FRICTION * dt);
     if (next === 0) {
       d.vx = 0;

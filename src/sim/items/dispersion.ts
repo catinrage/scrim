@@ -3,6 +3,7 @@
  * round its aim point, wider the farther it is aimed — the circle the targeting view draws. Where in it is seeded by
  * who fired and how many rounds it had fired (`shotJitter`, as a gun's spread is): uniform over the disc.
  */
+import * as smath from "../../core/smath";
 import { shotJitter } from "../random";
 import type { DispersionDef } from "./types";
 
@@ -19,7 +20,7 @@ export const dispersionAt = (d: DispersionDef, range: number): number => d.base 
 export function dispersionOffset(d: DispersionDef, range: number, jitterId: number, shotIndex: number, out = { x: 0, y: 0 }): { x: number; y: number } {
   const r = dispersionAt(d, range) * Math.sqrt((shotJitter(jitterId, shotIndex, DISPERSION_SALT.radius) + 1) / 2);
   const a = Math.PI * shotJitter(jitterId, shotIndex, DISPERSION_SALT.turn);
-  out.x = Math.cos(a) * r;
-  out.y = Math.sin(a) * r;
+  out.x = smath.cos(a) * r;
+  out.y = smath.sin(a) * r;
   return out;
 }

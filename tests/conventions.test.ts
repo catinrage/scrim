@@ -80,7 +80,11 @@ describe("project conventions", () => {
 
   test("nothing imports across projects (Sonic Sense code is copied in, never imported)", async () => {
     for (const { path, text } of await sources("{src,tools,tests}/**/*.ts")) {
-      for (const spec of importsOf(text)) expect({ path, spec, outside: spec.includes("sonic-sense") || spec.startsWith("../../../") }).toEqual({ path, spec, outside: false });
+      // Outside: a path that climbs out of the project's root (resolved: a deep module may climb three folders inside it).
+      for (const spec of importsOf(text)) {
+        const outside = spec.includes("sonic-sense") || (resolveImport(path, spec) ?? "").startsWith("..");
+        expect({ path, spec, outside }).toEqual({ path, spec, outside: false });
+      }
     }
   });
 });

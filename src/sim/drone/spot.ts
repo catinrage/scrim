@@ -8,6 +8,7 @@
  *
  * What it sees now is `droneSees` (the pilot's HUD boxes the same enemies).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyStatus } from "../damage/status";
 import type { SmokeCloud, Soldier } from "../state";
@@ -43,7 +44,7 @@ export function spotStep(ctx: SimContext, e: DroneEntity, def: DroneDef, pilot: 
 }
 
 /** How far out (m) a drone of `def` at height `z` sees: its cone's rim on the floor, `spot.reach` at most. */
-export const viewReach = (def: DroneDef, z: number): number => Math.min(def.spot.reach, Math.max(0, z) * Math.tan(def.spot.halfAngle));
+export const viewReach = (def: DroneDef, z: number): number => Math.min(def.spot.reach, Math.max(0, z) * smath.tan(def.spot.halfAngle));
 
 /** Drone `e` sees soldier `s` now: in its cone, within the weather's visibility, its head clear from the sky. */
 export function droneSees(map: GameMap, clouds: readonly SmokeCloud[], rules: Readonly<Pick<SimRules, "visibility">>, def: DroneDef, e: Readonly<DroneEntity>, s: Readonly<Soldier>): boolean {
@@ -52,6 +53,6 @@ export function droneSees(map: GameMap, clouds: readonly SmokeCloud[], rules: Re
   const reach = viewReach(def, e.z);
   if (dx * dx + dy * dy > reach * reach) return false;
   const head = bodyTop(s) - HEAD;
-  if (!withinVisibility(rules, Math.hypot(dx, dy), e.z - head)) return false;
+  if (!withinVisibility(rules, smath.hypot(dx, dy), e.z - head)) return false;
   return skyClear(map, clouds, e.x, e.y, e.z - def.band, s.x, s.y, head);
 }

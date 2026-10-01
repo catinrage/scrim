@@ -100,3 +100,23 @@ export function smathDigests(n = 4000): Record<string, string> {
   out.hypot3 = fold([...inputs2("hypot", n).map(([a, b]) => smath.hypot3(a, b, a - b)), ...anyBits.map(([x, y, z]) => smath.hypot3(x, y, z))]);
   return out;
 }
+
+/**
+ * smathDigests(), as recorded under Bun (JavaScriptCore): smath.test.ts holds Bun to them, tests/golden/v8.test.ts
+ * Node (V8).
+ */
+export const SMATH_DIGESTS: Readonly<Record<string, string>> = {
+  sin: "4c653690",
+  cos: "f0e21048",
+  tan: "00dd7ec0",
+  atan: "25a2c8fb",
+  asin: "b765dffc",
+  acos: "3f7b04f4",
+  exp: "29f8918d",
+  log: "aa77a35d",
+  cbrt: "dd5a69f6",
+  atan2: "42384b21",
+  pow: "d340385d",
+  hypot: "c3844d57",
+  hypot3: "986311d3",
+};

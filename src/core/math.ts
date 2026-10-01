@@ -1,3 +1,5 @@
+import * as smath from "./smath";
+
 export const TAU = Math.PI * 2;
 
 export interface Vec2 {
@@ -22,7 +24,7 @@ export function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /** Frame-rate independent exponential approach of `a` towards `b`. */
 export const damp = (a: number, b: number, lambda: number, dt: number): number =>
-  lerp(a, b, 1 - Math.exp(-lambda * dt));
+  lerp(a, b, 1 - smath.exp(-lambda * dt));
 
 export function wrapAngle(a: number): number {
   let r = a % TAU;
@@ -34,9 +36,9 @@ export function wrapAngle(a: number): number {
 export const angleDiff = (from: number, to: number): number => wrapAngle(to - from);
 
 export const dampAngle = (a: number, b: number, lambda: number, dt: number): number =>
-  a + angleDiff(a, b) * (1 - Math.exp(-lambda * dt));
+  a + angleDiff(a, b) * (1 - smath.exp(-lambda * dt));
 
-export const dist = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(bx - ax, by - ay);
+export const dist = (ax: number, ay: number, bx: number, by: number): number => smath.hypot(bx - ax, by - ay);
 
 export const dist2 = (ax: number, ay: number, bx: number, by: number): number => {
   const dx = bx - ax;
@@ -44,9 +46,12 @@ export const dist2 = (ax: number, ay: number, bx: number, by: number): number =>
   return dx * dx + dy * dy;
 };
 
-export const easeOutCubic = (t: number): number => 1 - Math.pow(1 - clamp01(t), 3);
+export const easeOutCubic = (t: number): number => {
+  const u = 1 - clamp01(t);
+  return 1 - u * u * u;
+};
 
-export const easeInOutSine = (t: number): number => -(Math.cos(Math.PI * clamp01(t)) - 1) / 2;
+export const easeInOutSine = (t: number): number => -(smath.cos(Math.PI * clamp01(t)) - 1) / 2;
 
 export const easeOutBack = (t: number): number => {
   const c1 = 1.70158;

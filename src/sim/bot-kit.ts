@@ -22,6 +22,7 @@
  * a bot carrying none of it thinks exactly as before.
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import { AREA } from "./areas/area";
 import type { BotBrain } from "./state";
 import { BUTTON } from "./command";
@@ -101,7 +102,7 @@ const ammoBoxOf = (def: ItemDef): number => {
 /** Someone on `s`'s side within KIT.friendNear (itself too) is short of rounds (a crate's `need` of a full load). */
 function friendShort(ctx: SimContext, s: Soldier, need: number): boolean {
   for (const o of ctx.state.soldiers) {
-    if (!o.alive || !friendly(ctx.state, s, o) || Math.hypot(o.x - s.x, o.y - s.y) > KIT.friendNear) continue;
+    if (!o.alive || !friendly(ctx.state, s, o) || smath.hypot(o.x - s.x, o.y - s.y) > KIT.friendNear) continue;
     const { short, full } = roundsShort(o);
     if (full > 0 && short >= need * full) return true;
   }
@@ -142,7 +143,7 @@ function threatNear(ctx: SimContext, s: Soldier, def: ItemDef): boolean {
   for (const a of ctx.world.all(AREA)) {
     const apply = AREAS.get(a.def).apply;
     if (!apply || !STATUSES.get(apply.status).blockedBy.some((t) => tags.includes(t))) continue;
-    if (Math.hypot(a.x - s.x, a.y - s.y) <= a.radius + KIT.gasMargin) return true;
+    if (smath.hypot(a.x - s.x, a.y - s.y) <= a.radius + KIT.gasMargin) return true;
   }
   return false;
 }
@@ -162,7 +163,7 @@ function wantOn(ctx: SimContext, s: Soldier, slot: WornSlot, def: ItemDef): bool
 
 /** A smoke cloud (what hides sight: the world's sight blockers) within KIT.smokeNear of its edge. */
 function smokeAbout(ctx: SimContext, s: Soldier): boolean {
-  for (const c of ctx.world.sightBlockers()) if (Math.hypot(c.x - s.x, c.y - s.y) <= c.radius + KIT.smokeNear) return true;
+  for (const c of ctx.world.sightBlockers()) if (smath.hypot(c.x - s.x, c.y - s.y) <= c.radius + KIT.smokeNear) return true;
   return false;
 }
 

@@ -17,6 +17,7 @@
  * hearing mod, sim/bot-senses.ts).
  */
 import { smoothstep } from "../../core/math";
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyStatus, DEAFENED, type Dose } from "../damage/status";
 import { TILES_ONLY } from "../hitscan";
@@ -36,7 +37,7 @@ export function bangAt(def: BangDef, distance: number, walled: boolean): number 
  * that is at least `def.min`. The amount dosed (0: none).
  */
 export function deafen(ctx: SimContext, s: Soldier, x: number, y: number, z: number, def: BangDef, dose: Dose): number {
-  const distance = Math.hypot(x - s.x, y - s.y);
+  const distance = smath.hypot(x - s.x, y - s.y);
   if (distance >= def.far) return 0;
   const bz = Math.max(z, def.z);
   const ear = eyeHeight(s);

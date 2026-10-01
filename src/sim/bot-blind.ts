@@ -28,6 +28,7 @@
  * randomness only from the state's RNG.
  */
 import type { Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import type { Intent } from "./bots";
 import { BUTTON } from "./command";
 import type { SimContext } from "./context";
@@ -92,21 +93,21 @@ export function panic(ctx: SimContext, s: Soldier, b: BotBrain): Intent {
   if (b.mode !== "blind") enterPanic(ctx, s, b);
   if (b.sprayTimer > 0) {
     b.sprayTimer = Math.max(0, b.sprayTimer - TICK_DT);
-    const toward = Math.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x);
-    const aim = toward + BLIND.sprayError * Math.sin(ctx.state.time * BLIND.spraySway + s.id * 1.3);
-    const aimDist = Math.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y);
+    const toward = smath.atan2(b.lastKnownY - s.y, b.lastKnownX - s.x);
+    const aim = toward + BLIND.sprayError * smath.sin(ctx.state.time * BLIND.spraySway + s.id * 1.3);
+    const aimDist = smath.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y);
     return { move: ZERO, aim, aimDist, fire: ctx.state.rules.botsFire && loaded(s), exact: aim, tolerance: Math.PI, buttons: 0 };
   }
   const dx = s.x - b.flashX;
   const dy = s.y - b.flashY;
-  const away = Math.hypot(dx, dy) > 1e-6 ? Math.atan2(dy, dx) : s.aim + Math.PI;
+  const away = smath.hypot(dx, dy) > 1e-6 ? smath.atan2(dy, dx) : s.aim + Math.PI;
   // While the whiteout holds it staggers back, weaving; as it fades it stands, still turned away.
   if (blindHold(s) <= 0) return { move: ZERO, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: 0 };
-  const weave = BLIND.stagger * Math.sin(ctx.state.time * BLIND.staggerRate + s.id * 2.1);
-  const mx = Math.cos(away) - Math.sin(away) * weave;
-  const my = Math.sin(away) + Math.cos(away) * weave;
+  const weave = BLIND.stagger * smath.sin(ctx.state.time * BLIND.staggerRate + s.id * 2.1);
+  const mx = smath.cos(away) - smath.sin(away) * weave;
+  const my = smath.sin(away) + smath.cos(away) * weave;
   // Whiter, it backs off harder (a shuffle just past the limit).
-  const step = panicOf(blindness(s)) / Math.hypot(mx, my);
+  const step = panicOf(blindness(s)) / smath.hypot(mx, my);
   return { move: { x: mx * step, y: my * step }, aim: away, aimDist: 2, fire: false, exact: s.aim, tolerance: 0, buttons: BUTTON.Walk };
 }
 

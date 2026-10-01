@@ -22,6 +22,7 @@
  * - **Weather** (`wetness`): rain in the open and a wet ground shorten and
  *   lower what `damp`s (sim/areas/area.ts).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyStatus } from "../damage/status";
 import { clearLine } from "../los";
@@ -65,10 +66,10 @@ export function inArea(ctx: SimContext, a: Readonly<AreaEntity>, x: number, y: n
   if (feet >= z1 || feet + top <= z0) return false;
   if (ap?.reach !== undefined) {
     const mid = Math.min(z1, Math.max(z0, feet + top * 0.66));
-    return Math.hypot(x - a.x, y - a.y) <= ap.reach && clearLine(ctx.map, a.x, a.y, (z0 + z1) / 2, x, y, mid, TILES_ONLY);
+    return smath.hypot(x - a.x, y - a.y) <= ap.reach && clearLine(ctx.map, a.x, a.y, (z0 + z1) / 2, x, y, mid, TILES_ONLY);
   }
   areaExtent(a, extent);
-  return extent.radius > 0 && Math.hypot(x - a.x, y - a.y) <= extent.radius && floodHas(a.flood, Math.floor(x), Math.floor(y));
+  return extent.radius > 0 && smath.hypot(x - a.x, y - a.y) <= extent.radius && floodHas(a.flood, Math.floor(x), Math.floor(y));
 }
 
 /** The soldiers in area `a` now (living, in roster order): what a mode asks of its zones. */
@@ -148,7 +149,7 @@ export function thawBlast(ctx: SimContext, x: number, y: number, radius: number,
     const thaw = areaDef(a).thaw;
     if (!thaw || a.dead) continue;
     areaExtent(a, extent);
-    if (extent.radius <= 0 || Math.hypot(x - a.x, y - a.y) >= extent.radius + radius) continue;
+    if (extent.radius <= 0 || smath.hypot(x - a.x, y - a.y) >= extent.radius + radius) continue;
     if (!floodsPoint(a.flood, x, y) && !blastReaches(ctx.map, x, y, z, a.x, a.y, THAW_HEART)) continue;
     a.strength = Math.max(0, a.strength - thaw.blast * discCover(a.x, a.y, extent.radius, x, y, radius));
     if (a.strength <= 0) endArea(ctx, a, "melted");
@@ -157,12 +158,12 @@ export function thawBlast(ctx: SimContext, x: number, y: number, radius: number,
 
 /** The share (0..1) of the disc round (ax, ay) of radius ra that the disc round (bx, by) of radius rb covers. */
 export function discCover(ax: number, ay: number, ra: number, bx: number, by: number, rb: number): number {
-  const d = Math.hypot(bx - ax, by - ay);
+  const d = smath.hypot(bx - ax, by - ay);
   if (d >= ra + rb) return 0;
   if (d <= rb - ra) return 1;
   if (d <= ra - rb) return (rb * rb) / (ra * ra);
-  const a = ra * ra * Math.acos(Math.min(1, Math.max(-1, (d * d + ra * ra - rb * rb) / (2 * d * ra))));
-  const b = rb * rb * Math.acos(Math.min(1, Math.max(-1, (d * d + rb * rb - ra * ra) / (2 * d * rb))));
+  const a = ra * ra * smath.acos(Math.min(1, Math.max(-1, (d * d + ra * ra - rb * rb) / (2 * d * ra))));
+  const b = rb * rb * smath.acos(Math.min(1, Math.max(-1, (d * d + rb * rb - ra * ra) / (2 * d * rb))));
   const c = 0.5 * Math.sqrt(Math.max(0, (-d + ra + rb) * (d + ra - rb) * (d - ra + rb) * (d + ra + rb)));
   return Math.min(1, (a + b - c) / (Math.PI * ra * ra));
 }

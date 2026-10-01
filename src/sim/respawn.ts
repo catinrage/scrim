@@ -10,6 +10,7 @@
  * mind. A mode whose delay is null keeps it down until it brings it back
  * itself (NO_RESPAWN: the next round).
  */
+import * as smath from "../core/smath";
 import { tileRange } from "./collision";
 import { BUTTON, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -73,8 +74,8 @@ export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId =
       const p = spawns[at(k)]!;
       for (let d = 0; d < SPARE_DIRECTIONS; d++) {
         const a = p.angle + (d * 2 * Math.PI) / SPARE_DIRECTIONS;
-        const x = p.x + Math.cos(a) * ring;
-        const y = p.y + Math.sin(a) * ring;
+        const x = p.x + smath.cos(a) * ring;
+        const y = p.y + smath.sin(a) * ring;
         if (roomFor(ctx, x, y, selfId, self)) return { index: at(k), spawn: { ...p, x, y } };
       }
     }
@@ -114,12 +115,12 @@ export function roomFor(ctx: SimContext, x: number, y: number, selfId: number, s
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.max(tx, Math.min(x, tx + 1));
       const cy = Math.max(ty, Math.min(y, ty + 1));
-      if (Math.hypot(x - cx, y - cy) < r) return false;
+      if (smath.hypot(x - cx, y - cy) < r) return false;
     }
   }
-  for (const o of map.obstacles) if (Math.hypot(x - o.x, y - o.y) < r + o.r) return false;
+  for (const o of map.obstacles) if (smath.hypot(x - o.x, y - o.y) < r + o.r) return false;
   for (const o of ctx.state.soldiers) {
-    if (o.alive && o.id !== selfId && Math.hypot(x - o.x, y - o.y) < spacing(self, o) + SPAWN_GAP) return false;
+    if (o.alive && o.id !== selfId && smath.hypot(x - o.x, y - o.y) < spacing(self, o) + SPAWN_GAP) return false;
   }
   return true;
 }

@@ -28,6 +28,7 @@
  *   only ever sends a bot to look: it fires at what it sees.
  */
 import { angleDiff } from "../core/math";
+import * as smath from "../core/smath";
 import { BLIND, sightScale } from "./bot-blind";
 import { difficultyOf } from "./bot-difficulty";
 import { ITEMS } from "./content";
@@ -89,8 +90,8 @@ export interface BotView {
  */
 export function botView(s: Readonly<Soldier>, rules: Readonly<SimRules>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
   const lean = Math.min(SENSES.lookAhead * Math.max(0, s.aimDist), SENSES.lookAheadMax);
-  out.x = s.x + Math.cos(s.aim) * lean;
-  out.y = s.y + Math.sin(s.aim) * lean;
+  out.x = s.x + smath.cos(s.aim) * lean;
+  out.y = s.y + smath.sin(s.aim) * lean;
   out.halfWidth = rules.botViewHalfWidth;
   out.halfHeight = rules.botViewHalfHeight;
   return out;
@@ -118,11 +119,11 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (!o.alive || guarded(o) || !hostile(st, s, o) || !inBotView(s, st.rules, o.x, o.y, sight)) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
-    const d = Math.hypot(dx, dy);
+    const d = smath.hypot(dx, dy);
     if (d > SENSES.sightRange || !withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
-    if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    if (o.id !== current && d > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen).
     // Smoke hides nothing from eyes that see heat (thermal goggles: sim/thermal-sight.ts).
     if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
@@ -159,9 +160,9 @@ function throughPortals(ctx: SimContext, s: Soldier, sight: number, current: num
     const dx = spotX(l.from) - s.x;
     const dy = spotY(l.from) - s.y;
     if (!withinVisibility(st.rules, dx, dy) || !seenInDark(st.rules, s, o, dx, dy)) continue;
-    if (o.id !== current && Math.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, Math.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    if (o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * sight && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     apparent(l, o.x, o.y, seen);
-    const d = Math.hypot(seen.x - s.x, seen.y - s.y);
+    const d = smath.hypot(seen.x - s.x, seen.y - s.y);
     if (d >= bestD) continue;
     best = o;
     bestD = d;
@@ -234,7 +235,7 @@ function noise(ctx: SimContext, sourceId: number, x: number, y: number, range: n
   for (const b of st.soldiers) {
     if (!b.bot || !b.alive || !hostile(st, b, src) || b.bot.mode === "engage") continue;
     // Deafened, it hears less far (sim/damage/status.ts: 1 with no status); its difficulty hears less or further.
-    if (Math.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
+    if (smath.hypot(b.x - x, b.y - y) <= range * statusMod(b, "hearing") * difficultyOf(st.rules, b).hearing) investigate(b.bot, x, y);
   }
 }
 
@@ -254,5 +255,5 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   const attacker = st.soldiers.find((o) => o.id === e.attackerId);
   if (!attacker || !hostile(st, b, attacker)) return;
   const back = e.distance ?? SENSES.hitGuess;
-  investigate(b.bot, e.x - Math.cos(e.angle) * back, e.y - Math.sin(e.angle) * back);
+  investigate(b.bot, e.x - smath.cos(e.angle) * back, e.y - smath.sin(e.angle) * back);
 }

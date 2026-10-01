@@ -17,6 +17,7 @@
  *
  * It is stopped by walls and bends round nothing: a ray never goes on past what it met.
  */
+import * as smath from "../../core/smath";
 import { AREAS } from "../content";
 import type { SimContext } from "../context";
 import { AREA, startArea } from "../areas/area";
@@ -68,8 +69,8 @@ export function pour(ctx: SimContext, w: Wielder, def: ItemDef, action: StreamAc
   h.sinceShot = 0;
   item.mag = Math.max(0, item.mag - fuelPerPulse(action));
   const aim = w.aim;
-  const cx = Math.cos(aim);
-  const cy = Math.sin(aim);
+  const cx = smath.cos(aim);
+  const cy = smath.sin(aim);
   const z0 = w.muzzleZ;
   // The nozzle, pulled in by a wall in front of it.
   const wall = traceLine(ctx.map, w.x, w.y, z0, cx, cy, 0, w.reach);
@@ -124,7 +125,7 @@ function note(ray: StreamRay): void {
 
 /** A body the stream reached burns: the fuel's blow, then its dose (a soldier's: a dummy has no statuses). */
 function burn(ctx: SimContext, w: Wielder, def: ItemDef, action: StreamAction, r: Reached, nx: number, ny: number): void {
-  const angle = Math.atan2(r.y - ny, r.x - nx);
+  const angle = smath.atan2(r.y - ny, r.x - nx);
   applyDamage(ctx, r.id, {
     attackerId: w.id,
     source: def.id,
@@ -161,7 +162,7 @@ function middleRay(n: number): StreamRay | null {
 /** Where a ray that came down starts its patch: where it landed, or at the foot of what it ran down. */
 function patchSpot(ray: StreamRay): { x: number; y: number } {
   const side = ray.end === "wall" || ray.end === "post";
-  const len = Math.hypot(ray.nx, ray.ny);
+  const len = smath.hypot(ray.nx, ray.ny);
   spot.x = side && len > 1e-6 ? ray.x + (ray.nx / len) * PATCH_OFF_WALL : ray.x;
   spot.y = side && len > 1e-6 ? ray.y + (ray.ny / len) * PATCH_OFF_WALL : ray.y;
   return spot;
@@ -177,7 +178,7 @@ function patch(ctx: SimContext, w: Wielder, def: ItemDef, action: StreamAction, 
   // Not inside a wall (a face met at a corner): the fuel runs down to open floor or a block's top.
   if (!map.inBounds(tx, ty) || map.heightAt(tx, ty) > ray.z + 0.05) return false;
   for (const a of ctx.world.all(AREA)) {
-    if (a.def === area.id && a.owner === w.id && Math.hypot(a.originX - at.x, a.originY - at.y) < area.radius) return false;
+    if (a.def === area.id && a.owner === w.id && smath.hypot(a.originX - at.x, a.originY - at.y) < area.radius) return false;
   }
   startArea(ctx, area.id, { x: at.x, y: at.y, owner: w.id, team: w.team, item: def.id, source: -1 });
   return true;

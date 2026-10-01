@@ -8,6 +8,7 @@
  * resists the status (frozen already, or thawed after a freeze: its `blocks`) is not taken. Deterministic: soldiers
  * in id order, no randomness drawn. The area it leaves is the payload's (sim/projectiles/payloads.ts).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyStatus } from "../damage/status";
 import { friendly, type Side } from "../teams/teams";
@@ -32,7 +33,7 @@ export function burstStatus(ctx: SimContext, at: PayloadSource, p: BurstPayload)
     const s = ctx.world.soldier(id);
     if (!s || !s.alive || s.hidden) continue;
     if (!ff && s.id !== at.owner && friendly(st, thrower, s)) continue;
-    if (Math.hypot(s.x - at.x, s.y - at.y) - s.radius > p.radius) continue;
+    if (smath.hypot(s.x - at.x, s.y - at.y) - s.radius > p.radius) continue;
     if (!blastReaches(ctx.map, at.x, at.y, oz, s.x, s.y, p.bodyZ + s.lift)) continue;
     if (applyStatus(ctx, s, p.status, 1, { source: at.item, by: at.owner, hold: p.hold, fromX: at.x, fromY: at.y })) took++;
   }

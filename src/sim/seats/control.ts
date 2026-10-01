@@ -17,6 +17,7 @@
  * (`stowHand`), to come up as it leaves.
  */
 import { angleDiff } from "../../core/math";
+import * as smath from "../../core/smath";
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
@@ -101,15 +102,15 @@ const pivot = { x: 0, y: 0 };
 /** The "aim" control: the seat's mounts turn toward the aim point inside their arcs; the first one's rounds and hands. */
 function aimControl(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: CrewDef, seat: SeatDef, cmd: Command, prev: number): void {
   // Where the command aims (from where the soldier stands): each mount turns toward it from its own pivot.
-  aimAt.x = s.x + Math.cos(cmd.aimAngle) * cmd.aimDist;
-  aimAt.y = s.y + Math.sin(cmd.aimAngle) * cmd.aimDist;
+  aimAt.x = s.x + smath.cos(cmd.aimAngle) * cmd.aimDist;
+  aimAt.y = s.y + smath.sin(cmd.aimAngle) * cmd.aimDist;
   for (const index of seat.mounts) {
     const def = crew.mounts[index]!;
     const m = e.mounts[index]!;
     pivotOf(e, def, pivot);
-    const want = Math.atan2(aimAt.y - pivot.y, aimAt.x - pivot.x);
+    const want = smath.atan2(aimAt.y - pivot.y, aimAt.x - pivot.x);
     m.yaw = traverse(m.yaw, aimInArc(want, e.angle, def.arc), def.turn * TICK_DT);
-    m.aimDist = Math.hypot(aimAt.x - pivot.x, aimAt.y - pivot.y);
+    m.aimDist = smath.hypot(aimAt.x - pivot.x, aimAt.y - pivot.y);
   }
   const first = seat.mounts[0];
   if (first === undefined) return;
@@ -151,6 +152,6 @@ function stepMountHands(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: Crew
 export function bears(e: Readonly<CrewedEntity>, crew: CrewDef, index: number, x: number, y: number): boolean {
   const def = crew.mounts[index]!;
   pivotOf(e, def, pivot);
-  const want = Math.atan2(y - pivot.y, x - pivot.x);
+  const want = smath.atan2(y - pivot.y, x - pivot.x);
   return def.arc >= Math.PI || Math.abs(angleDiff(e.angle, want)) <= def.arc;
 }

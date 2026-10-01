@@ -1,3 +1,5 @@
+import * as smath from "./smath";
+
 /** Small, fast, seedable PRNG (mulberry32). */
 export class Rng {
   private state: number;
@@ -39,7 +41,7 @@ export class Rng {
   disc(radius: number): { x: number; y: number } {
     const a = this.next() * Math.PI * 2;
     const r = Math.sqrt(this.next()) * radius;
-    return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    return { x: smath.cos(a) * r, y: smath.sin(a) * r };
   }
 }
 

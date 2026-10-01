@@ -20,6 +20,7 @@
  * out: the tick's flight is cut short where the wire runs out, and there the
  * wire stops it dead — a dud, dropping to the floor (`wireOut`).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { armedBy, flightStop, predictFlight, sweptTick, type FlightSkip, type FlightStop, type Integrate } from "./flight";
@@ -57,7 +58,7 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
         if (k.speed >= quiet.quietImpact) ctx.emit("bounce", { grenadeId: p.id, kind: p.item, x: k.x, y: k.y, z: k.z, nx: k.nx, ny: k.ny, nz: k.nz, surface: k.surface, speed: k.speed });
       }
       // It points along its flight.
-      if (p.vx !== 0 || p.vy !== 0) p.angle = Math.atan2(p.vy, p.vx);
+      if (p.vx !== 0 || p.vy !== 0) p.angle = smath.atan2(p.vy, p.vx);
       if (!struck) {
         if (def.tether !== undefined && dt < TICK_DT) wireOut(p, def);
         return;
@@ -92,7 +93,7 @@ const WIRE_KEEP = -0.015;
 function wireLeft(tether: number, p: Readonly<ProjectileEntity>): number {
   const left = tether - p.travelled;
   if (left <= 0) return 0;
-  const speed = Math.hypot(p.vx, p.vy, p.vz);
+  const speed = smath.hypot3(p.vx, p.vy, p.vz);
   return speed * TICK_DT <= left ? TICK_DT : left / speed;
 }
 
@@ -117,7 +118,7 @@ function becomeDud(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): vo
     p.vy = 0;
     return;
   }
-  const speed = Math.hypot(p.vx, p.vy, p.vz);
+  const speed = smath.hypot3(p.vx, p.vy, p.vz);
   if (speed > 0) {
     p.x -= (p.vx / speed) * DUD_BACK;
     p.y -= (p.vy / speed) * DUD_BACK;

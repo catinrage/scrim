@@ -21,12 +21,24 @@ const AT_ONCE = 1 / 240;
 
 /**
  * Light priorities: above the lamps (0), so a flash is never the one dropped. A blast's burning bits (`embers`) burn
- * for seconds, many at once: they rank under a muzzle flash, so they are the first to give way — a slot here
- * (`TimedLights`), a place in the frame's light budget (client/frame-builder.ts) — and never keep a flash dark.
+ * for seconds, many at once: they rank under a muzzle flash, so in the frame's light budget
+ * (client/frame-builder.ts) they are the first to go, and never keep a flash dark.
  */
 export const PRIORITY = { embers: 1, muzzle: 2, flash: 4, explosion: 6 } as const;
-/** Effect lights alive at once (the weakest gives way: `TimedLights.add`). */
+/** Effect lights alive at once (`TimedLights`). */
 export const MAX_FX_LIGHTS = 10;
+/**
+ * The lights that linger (a fire's glow, a blast's burning bits: longer than LINGER s) hold at most this many of the
+ * slots: the others are always a flash's. Of these, the lights that rank under a flash (the burning bits) leave
+ * GLOW_SLOTS to the ones that do not: a blast landing right after another still gets its fire's glow.
+ */
+export const MAX_LINGERING = 8;
+const GLOW_SLOTS = 1;
+/**
+ * A light that lives longer than this (s) lingers. Every flash is shorter (a muzzle's 0.06 s, a blast's 0.34–0.52 s,
+ * a mine's 0.7 s), every fire's glow longer (1 s and more).
+ */
+const LINGER = 0.75;
 /** Screen warps (rings, heat haze) at once; the world's noon haze uses up to 2 of the 8 slots. */
 export const MAX_FX_SHOCKS = 6;
 
@@ -79,25 +91,39 @@ function rank(a: TimedLight, b: TimedLight): number {
   return p !== 0 ? p : brightness(a) - brightness(b);
 }
 
+/** Does it linger (a fire's glow, a burning bit), or is it a flash? */
+const lingers = (l: TimedLight): boolean => l.life > LINGER;
+
 /**
- * Flash lights with a life: full for a moment, then a quick fall-off; MAX_FX_LIGHTS at once. With every slot taken, a
- * new light takes the weakest one's — the lowest priority, then the dimmest now (of two as bright, the further
- * spent). A flash (a muzzle flash's priority or more) always gets its slot; a lesser light (a burning bit's glow)
- * only that of a light weaker than itself. So a blast's lingering lights never keep a muzzle flash dark, and give
- * way one at a time, the dimmest first.
+ * Flash lights with a life: full for a moment, then a quick fall-off; MAX_FX_LIGHTS at once.
+ *
+ * No light is put out before its time for another to linger, and no flash goes without a slot:
+ *  - a light that lingers is given its slot as it is spawned, or never: the lingering lights hold MAX_LINGERING slots
+ *    at most (the burning bits GLOW_SLOTS fewer), so the surplus bits of a big blast simply burn without a light;
+ *  - a flash takes a free slot — there are two at least — and with every slot taken, the weakest flash's (the lowest
+ *    priority, then the dimmest now; of two as bright, the further spent): a muzzle flash always gets its light.
+ *    Anything under a muzzle flash's priority takes only the slot of a flash weaker than itself.
  */
 export class TimedLights {
   private readonly list: TimedLight[] = [];
 
   add(l: Omit<LightInput, "color"> & { color: RGB; life: number; hold?: number }): void {
     const light: TimedLight = { ...l, color: [l.color[0], l.color[1], l.color[2]], base: l.color, age: 0, hold: l.hold ?? 0.25 };
+    const flash = !lingers(light) && (light.priority ?? 0) >= PRIORITY.muzzle;
+    if (lingers(light)) {
+      let held = 0;
+      for (const t of this.list) if (lingers(t)) held++;
+      if (held >= MAX_LINGERING - ((light.priority ?? 0) < PRIORITY.muzzle ? GLOW_SLOTS : 0)) return;
+    }
     if (this.list.length >= MAX_FX_LIGHTS) {
-      let worst = this.list[0]!;
+      // Every slot taken: a flash gives way (there are two at least), never a lingering light.
+      let worst: TimedLight | null = null;
       for (const t of this.list) {
-        const r = rank(t, worst);
-        if (r < 0 || (r === 0 && t.age / t.life > worst.age / worst.life)) worst = t;
+        if (lingers(t)) continue;
+        const r = worst ? rank(t, worst) : -1;
+        if (r < 0 || (r === 0 && t.age / t.life > worst!.age / worst!.life)) worst = t;
       }
-      if ((light.priority ?? 0) < PRIORITY.muzzle && rank(worst, light) >= 0) return;
+      if (!worst || (!flash && rank(worst, light) >= 0)) return;
       this.list.splice(this.list.indexOf(worst), 1);
     }
     this.list.push(light);

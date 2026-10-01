@@ -48,6 +48,7 @@
  * `z` is the height of the body's lowest point: 0 on the floor, the tile's
  * top on a crate.
  */
+import * as smath from "../../core/smath";
 import type { Surface } from "../map-types";
 import { groundUnder, NO_ROOF, overRoof, roofAt, ROOF_SURFACE } from "../roofs";
 import { TICK_DT } from "../types";
@@ -308,7 +309,7 @@ function subStep(sc: Scene, b: GrenadeBody, dt: number, out?: Contact[]): void {
   const ground = groundOf(sc, b, cellOf(b.x, b.vx), cellOf(b.y, b.vy));
   if (b.vz === 0 && b.z <= ground.h + Z_EPS) {
     // Rolling: slow down by the surface's friction; rest when it runs out.
-    const speed = Math.hypot(b.vx, b.vy);
+    const speed = smath.hypot(b.vx, b.vy);
     const next = speed - ROLL_FRICTION[ground.surface] * dt;
     if (next <= 0) {
       b.vx = 0;
@@ -418,7 +419,7 @@ function bounceFloor(b: GrenadeBody, bounce: BounceDef, ground: Ground, out?: Co
   const vin = Math.max(0, -b.vz);
   b.z = ground.h;
   out?.push({ kind: "floor", x: b.x, y: b.y, z: ground.h, nx: 0, ny: 0, nz: 1, speed: vin, surface: ground.surface });
-  const slide = Math.hypot(b.vx, b.vy);
+  const slide = smath.hypot(b.vx, b.vy);
   if (slide > 0) {
     const k = Math.max(0, slide - bounce.floorFriction * (1 + bounce.floorRestitution) * vin) / slide;
     b.vx *= k;
@@ -467,7 +468,7 @@ function cross(sc: Scene, b: GrenadeBody, cx: number, cy: number, onX: boolean, 
 /** The first rim of a prop or body the body reaches sooner than `limit` s (see projectiles/posts.ts). */
 function nextPost(sc: Scene, b: GrenadeBody, limit: number): { post: Post; t: number } | null {
   const found: { post: Post | null; t: number } = { post: null, t: limit };
-  const reach = Math.hypot(b.vx, b.vy) * limit + 1e-6;
+  const reach = smath.hypot(b.vx, b.vy) * limit + 1e-6;
   firstRim(sc, sc.props, b, reach, found);
   firstRim(sc, sc.bodies, b, reach, found);
   return found.post ? { post: found.post, t: found.t } : null;
@@ -485,7 +486,7 @@ function firstRim(sc: Scene, posts: readonly Post[], b: GrenadeBody, reach: numb
   for (const p of posts) {
     const rim = p.r + sc.body.radius;
     // Too far to reach its rim this segment (the common case): skip the quadratic.
-    if (Math.hypot(b.x - p.x, b.y - p.y) - rim > reach) continue;
+    if (smath.hypot(b.x - p.x, b.y - p.y) - rim > reach) continue;
     rimState(p.x, p.y, rim, b.x, b.y, b.vx, b.vy, RIM);
     let at = RIM.t;
     if (RIM.inside && sideInWay(sc.map, p, b.z)) {
@@ -555,7 +556,7 @@ function touchWalls(sc: Scene, b: GrenadeBody, out?: Contact[]): void {
         const py = Math.min(ty + 1, Math.max(ty, b.y));
         let nx = b.x - px;
         let ny = b.y - py;
-        const d = Math.hypot(nx, ny);
+        const d = smath.hypot(nx, ny);
         if (d >= r) continue;
         if (d > 1e-12) {
           nx /= d;
@@ -593,7 +594,7 @@ function touchPosts(sc: Scene, posts: readonly Post[], b: GrenadeBody, out?: Con
   for (const p of posts) {
     if (p.yields) continue;
     const rim = p.r + sc.body.radius;
-    if (Math.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9 || !sideInWay(sc.map, p, b.z)) continue;
+    if (smath.hypot(b.x - p.x, b.y - p.y) >= rim - 1e-9 || !sideInWay(sc.map, p, b.z)) continue;
     const [nx, ny] = sideNormal(p, b.x, b.y);
     b.x = p.x + nx * (rim + PULL_BACK);
     b.y = p.y + ny * (rim + PULL_BACK);

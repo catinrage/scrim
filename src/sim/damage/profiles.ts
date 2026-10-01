@@ -11,6 +11,7 @@
  * same numbers.
  */
 import { angleDiff } from "../../core/math";
+import * as smath from "../../core/smath";
 import { PROFILES } from "../content";
 import type { DamageInfo, DamageTypeId, Face, HitZone, ResistanceProfile } from "./types";
 
@@ -37,7 +38,7 @@ export const profileOf = (id: string): ResistanceProfile => PROFILES.get(id);
 export function throughArmour(pen: number, armour: number, chip: number): number {
   if (pen >= armour) return 1;
   const k = pen / Math.max(armour, 1e-6);
-  return chip + (1 - chip) * Math.pow(k, ARMOUR_EDGE);
+  return chip + (1 - chip) * smath.pow(k, ARMOUR_EDGE);
 }
 
 /**

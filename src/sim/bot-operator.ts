@@ -16,6 +16,7 @@
  * Leaving is E (a press); it then leaves emplacements alone for a while (`manCooldown`).
  */
 import { angleDiff, type Vec2 } from "../core/math";
+import * as smath from "../core/smath";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { visibleEnemy } from "./bot-senses";
 import { BUTTON, type Command } from "./command";
@@ -104,10 +105,10 @@ export function mortarTargets(ctx: SimContext, s: Soldier, e: CrewedEntity, inde
     if (!o.alive || !hostile(st, s, o)) continue;
     const seen = sightingOf(st, s.team, o.id);
     if (!seen || (!seen.seen && st.time - seen.at > OPERATOR.memory)) continue;
-    const d = Math.hypot(seen.x - pivot.x, seen.y - pivot.y);
+    const d = smath.hypot(seen.x - pivot.x, seen.y - pivot.y);
     if (d < reach.min + 2 || d > reach.max - 2 || underRoof(ctx.map, seen.x, seen.y)) continue;
     const safe = blast + (fire?.kind === "projectile" && fire.dispersion ? dispersionAt(fire.dispersion, d) : 0);
-    if (st.soldiers.some((f) => f.alive && f.id !== o.id && friendly(st, s, f) && Math.hypot(f.x - seen.x, f.y - seen.y) < safe)) continue;
+    if (st.soldiers.some((f) => f.alive && f.id !== o.id && friendly(st, s, f) && smath.hypot(f.x - seen.x, f.y - seen.y) < safe)) continue;
     out.push({ x: seen.x, y: seen.y, d });
   }
   return out.sort((a, b) => a.d - b.d);
@@ -118,7 +119,7 @@ const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 :
 
 /** Aim `s` at (x, y) from where it stands. */
 function aimAt(s: Soldier, x: number, y: number, buttons: number, error = 0): Command {
-  return { moveX: 0, moveY: 0, aimAngle: Math.atan2(y - s.y, x - s.x) + error, aimDist: Math.max(1, Math.hypot(x - s.x, y - s.y)), buttons, slot: -1 };
+  return { moveX: 0, moveY: 0, aimAngle: smath.atan2(y - s.y, x - s.x) + error, aimDist: Math.max(1, smath.hypot(x - s.x, y - s.y)), buttons, slot: -1 };
 }
 
 /** Get up and leave the gun (E), and leave emplacements alone for a while. */
@@ -147,7 +148,7 @@ function gunnerTarget(ctx: SimContext, s: Soldier, e: CrewedEntity, def: Emplace
   let bestD = Infinity;
   for (const o of st.soldiers) {
     if (!o.alive || !hostile(st, s, o) || !sightingOf(st, s.team, o.id)?.seen) continue;
-    const dist = Math.hypot(o.x - s.x, o.y - s.y);
+    const dist = smath.hypot(o.x - s.x, o.y - s.y);
     if (dist > OPERATOR.teamReach || dist >= bestD || !bears(e, def, index, o.x, o.y)) continue;
     if (!soldiersSee(ctx.map, smokeFor(ctx, s), s.x, s.y, o.x, o.y, eyeHeight(s), eyeHeight(o))) continue;
     best = o;
@@ -159,9 +160,9 @@ function gunnerTarget(ctx: SimContext, s: Soldier, e: CrewedEntity, def: Emplace
 /** Flanked: an enemy it knows of (sees, or heard of lately) close by, outside its gun's arc. */
 function flanked(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: EmplacementDef, index: number): boolean {
   const seen = visibleEnemy(ctx, s);
-  if (seen && Math.hypot(seen.x - s.x, seen.y - s.y) < OPERATOR.flank && !bears(e, def, index, seen.x, seen.y)) return true;
+  if (seen && smath.hypot(seen.x - s.x, seen.y - s.y) < OPERATOR.flank && !bears(e, def, index, seen.x, seen.y)) return true;
   const heard = b.mode === "search" && b.lostTimer < 3;
-  return heard && Math.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y) < OPERATOR.flank && !bears(e, def, index, b.lastKnownX, b.lastKnownY);
+  return heard && smath.hypot(b.lastKnownX - s.x, b.lastKnownY - s.y) < OPERATOR.flank && !bears(e, def, index, b.lastKnownX, b.lastKnownY);
 }
 
 /** A machine gun's gunner. */
@@ -175,7 +176,7 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
     b.targetId = -1;
     if (b.manIdle > OPERATOR.idle) return leave(s, b);
     // Watching its sector: a slow sweep across the arc.
-    const sweep = e.angle + Math.sin(ctx.state.time * 0.35 + s.id) * def.mounts[index]!.arc * 0.6;
+    const sweep = e.angle + smath.sin(ctx.state.time * 0.35 + s.id) * def.mounts[index]!.arc * 0.6;
     return { moveX: 0, moveY: 0, aimAngle: sweep, aimDist: 20, buttons: 0, slot: -1 };
   }
   b.manIdle = 0;
@@ -191,8 +192,8 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
   b.lastKnownY = target.y;
   const reacted = b.reactTimer <= 0;
   b.reactTimer = Math.max(0, b.reactTimer - TICK_DT);
-  b.aimError = Math.max(d.aimErrorMin, b.aimError * Math.exp(-d.aimSettle * TICK_DT));
-  const error = (b.aimError + blindness(s) * 0.3) * Math.sin(ctx.state.time * d.aimSway + s.id * 1.7);
+  b.aimError = Math.max(d.aimErrorMin, b.aimError * smath.exp(-d.aimSettle * TICK_DT));
+  const error = (b.aimError + blindness(s) * 0.3) * smath.sin(ctx.state.time * d.aimSway + s.id * 1.7);
   // Locked hot or its box off: down behind the bags until it is ready again.
   const item = m.item;
   if (item.locked || m.reloadStage !== "idle") {
@@ -211,7 +212,7 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
     b.burstTimer = Math.max(b.burstTimer, (item.heat - OPERATOR.coolTo) / heat.coolPerSecond);
   }
   if (b.burstLeft === 0 && b.burstTimer > 1.2) return aimAt(s, target.x, target.y, BUTTON.Crouch, error);
-  const on = Math.abs(angleDiff(m.yaw, bearing(e, def, index, target.x, target.y))) <= Math.atan2(target.radius, Math.max(1, Math.hypot(target.x - s.x, target.y - s.y))) + b.aimError + 0.01;
+  const on = Math.abs(angleDiff(m.yaw, bearing(e, def, index, target.x, target.y))) <= smath.atan2(target.radius, Math.max(1, smath.hypot(target.x - s.x, target.y - s.y))) + b.aimError + 0.01;
   if (ctx.state.rules.botsFire && reacted && on && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = Math.round(randomRange(ctx.state, OPERATOR.burst[0], OPERATOR.burst[1]));
   const fire = ctx.state.rules.botsFire && reacted && on && b.burstLeft > 0 ? BUTTON.Fire : 0;
   return aimAt(s, target.x, target.y, fire, error);
@@ -220,13 +221,13 @@ function gunner(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, def: 
 /** Where (x, y) lies from mount `index`'s pivot (rad). */
 function bearing(e: CrewedEntity, def: EmplacementDef, index: number, x: number, y: number): number {
   pivotOf(e, def.mounts[index]!, pivot);
-  return Math.atan2(y - pivot.y, x - pivot.x);
+  return smath.atan2(y - pivot.y, x - pivot.x);
 }
 
 /** A mortar's crew. */
 function crew(ctx: SimContext, s: Soldier, b: BotBrain, e: CrewedEntity, index: number): Command {
   const near = visibleEnemy(ctx, s);
-  if (near && Math.hypot(near.x - s.x, near.y - s.y) < OPERATOR.danger) return leave(s, b);
+  if (near && smath.hypot(near.x - s.x, near.y - s.y) < OPERATOR.danger) return leave(s, b);
   const targets = mortarTargets(ctx, s, e, index);
   const def = crewOf(e) as EmplacementDef | null;
   const target = targets[0];

@@ -3,6 +3,7 @@
  * bodies the hitscan and melee behaviours test (sim/items/hitscan.ts,
  * sim/items/melee.ts), found through the world's hash (sim/world/).
  */
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
@@ -75,7 +76,7 @@ const found: number[] = [];
  */
 export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: number; readonly y: number }, center: number, spread: number, range: number): Target[] {
   const { x, y } = shooter;
-  const ids = spread >= Math.PI / 2 ? ctx.world.near(x, y, range, LAYER.Body, found) : ctx.world.along(x, y, x + Math.cos(center) * range, y + Math.sin(center) * range, range * Math.sin(spread), LAYER.Body, found);
+  const ids = spread >= Math.PI / 2 ? ctx.world.near(x, y, range, LAYER.Body, found) : ctx.world.along(x, y, x + smath.cos(center) * range, y + smath.sin(center) * range, range * smath.sin(spread), LAYER.Body, found);
   const out = targetsFor(ctx, shooter, ids, true);
   hullsAmong(ctx, shooter, ids, out);
   return out;

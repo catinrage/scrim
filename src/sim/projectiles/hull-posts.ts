@@ -4,6 +4,7 @@
  * each as wide as it is — its sides straight, its ends rounded. A grenade bounces off its flank, lands on its roof and
  * rolls off it. Made fresh each call from where the hull is now (a handful of records, only near a grenade in flight).
  */
+import * as smath from "../../core/smath";
 import { kindOf } from "../world/kinds";
 import type { Entity } from "../world/entity";
 import type { Post } from "./posts";
@@ -19,8 +20,8 @@ export function hullPosts(e: Entity): Post[] | null {
   // Centres from one end's to the other's, the end ones a radius in from the ends.
   const run = Math.max(0, shape.r - r);
   const n = Math.max(1, Math.ceil((2 * run) / (r * 2 * SPACING)) + 1);
-  const c = Math.cos(e.angle);
-  const s = Math.sin(e.angle);
+  const c = smath.cos(e.angle);
+  const s = smath.sin(e.angle);
   const out: Post[] = [];
   for (let i = 0; i < n; i++) {
     const u = n === 1 ? 0 : -run + (2 * run * i) / (n - 1);

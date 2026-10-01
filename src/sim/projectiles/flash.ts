@@ -26,6 +26,7 @@
  * the flashbang's are FLASHBANG_POP, content/projectiles.ts).
  */
 import { smoothstep } from "../../core/math";
+import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { applyStatus, BLINDED, DAZED } from "../damage/status";
 import type { GameMap } from "../game-map";
@@ -38,7 +39,7 @@ import type { EncloseDef, FlashBangDef, FlashLightDef, FlashPayload } from "./ty
 
 /** Direct glare's share by facing (`c`: the cosine between the aim and the way to the flash): 1 at it, ~0.45 side-on, 0 from ~120° off. */
 export function flashFacing(c: number): number {
-  return Math.pow(smoothstep(-0.5, 1, c), 0.6);
+  return smath.pow(smoothstep(-0.5, 1, c), 0.6);
 }
 
 /** Direct glare, 0..1: facing the flash at `c` from `distance` m. */
@@ -82,7 +83,7 @@ export function enclosureAt(map: GameMap, def: EncloseDef, x: number, y: number)
   let walls = 0;
   for (let i = 0; i < def.rays; i++) {
     const a = ((i + 0.5) / def.rays) * Math.PI * 2;
-    const hit = traceLine(map, x, y, def.z, Math.cos(a), Math.sin(a), 0, def.reach, TILES_ONLY);
+    const hit = traceLine(map, x, y, def.z, smath.cos(a), smath.sin(a), 0, def.reach, TILES_ONLY);
     if (hit) walls += 1 - smoothstep(def.near, def.reach, hit.t);
   }
   const closed = smoothstep(def.from, def.full, walls / def.rays);
@@ -100,11 +101,11 @@ export function popFlash(ctx: SimContext, at: PayloadSource, def: FlashPayload):
     if (!s.alive) continue;
     const dx = at.x - s.x;
     const dy = at.y - s.y;
-    const distance = Math.hypot(dx, dy);
+    const distance = smath.hypot(dx, dy);
     const eye = eyeHeight(s);
     // Light: only to eyes that see the flash (where its stance holds them: a crouched soldier behind a low wall may be shielded).
     if (lineOfSight(ctx.map, ctx.world.sightBlockers(), at.x, at.y, s.x, s.y, oz, eye)) {
-      const c = distance > 1e-6 ? (dx * Math.cos(s.aim) + dy * Math.sin(s.aim)) / distance : 1;
+      const c = distance > 1e-6 ? (dx * smath.cos(s.aim) + dy * smath.sin(s.aim)) / distance : 1;
       const light = flashLight(def.light, c, distance, enclosure);
       if (light >= def.light.min) {
         applyStatus(ctx, s, BLINDED, light, { ...dose, hold: blindHoldFor(def.light, light) });

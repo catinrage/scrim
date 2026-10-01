@@ -18,6 +18,7 @@
  * - **ballistic**, **rocket** — swept flight (sim/projectiles/motion-swept.ts,
  *   flight.ts): gravity and drag, a rocket's motor first.
  */
+import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { DUMMY } from "../dummies";
@@ -104,7 +105,7 @@ const hullPostsOf = (ctx: SimContext, id: number): readonly Post[] | null => {
  */
 function bodiesNear(ctx: SimContext, p: ProjectileEntity, body: BounceBody): readonly Post[] {
   nearBodies.length = 0;
-  const flight = (Math.hypot(p.vx, p.vy, p.vz) + body.gravity * TICK_DT) * TICK_DT;
+  const flight = (smath.hypot3(p.vx, p.vy, p.vz) + body.gravity * TICK_DT) * TICK_DT;
   const ids = ctx.world.near(p.x, p.y, flight + (body.radius + 0.3 + 0.25), LAYER.Body, nearIds);
   for (const id of ids) {
     const post = bodyPosts.get(id);
@@ -149,7 +150,7 @@ const bounce: Motion = {
     stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate);
     gate?.announce(ctx);
     // Through a portal its displacement is a jump: the tick's flight is its speed's.
-    p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : Math.hypot(p.x - x, p.y - y, p.z - z);
+    p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : smath.hypot3(p.x - x, p.y - y, p.z - z);
     const first = contacts[0];
     if (first && def.trigger === "impact" && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
       // It goes off at its first contact (a bottle breaking), a hair off the surface.
@@ -168,7 +169,7 @@ const bounce: Motion = {
     }
     // Tumbling in the air; rolling on the ground spins it by its speed.
     if (p.resting) p.spinRate = 0;
-    else if (p.vz === 0) p.spinRate = Math.hypot(p.vx, p.vy) / body.radius;
+    else if (p.vz === 0) p.spinRate = smath.hypot(p.vx, p.vy) / body.radius;
     p.angle = (p.angle + p.spinRate * TICK_DT) % TAU;
     if (p.resting) ctx.emit("rest", { grenadeId: p.id, kind: p.item, x: p.x, y: p.y, z: p.z });
   },
@@ -182,7 +183,7 @@ const bounce: Motion = {
 };
 
 /** How fast it flies now (m/s): what a tick through a portal counts toward its arming, the jump aside. */
-const speedOf = (p: ProjectileEntity): number => Math.hypot(p.vx, p.vy, p.vz);
+const speedOf = (p: ProjectileEntity): number => smath.hypot3(p.vx, p.vy, p.vz);
 
 // ------------------------------------------------------------------ the registry
 

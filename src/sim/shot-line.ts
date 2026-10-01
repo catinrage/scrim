@@ -32,6 +32,7 @@
  * A line only ever ends at the first body (no penetration), so a body behind
  * the first one never changes where the round goes.
  */
+import * as smath from "../core/smath";
 import type { Target } from "./hitscan";
 import { rayTarget, traceLine, traceRay, type HeightQuery, type RayResult } from "./hitscan";
 import { BODY_TOP, chestAt, topAt } from "./stance";
@@ -82,8 +83,8 @@ export function traceShot(
   range: number,
   aim: AimPoint | null = null,
 ): ShotLine {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
+  const dx = smath.cos(angle);
+  const dy = smath.sin(angle);
   // The aim point: the one given, else the chest of the first body along the aim in plan where the round enters it.
   let first: Target | null = null;
   let dist = aim ? Math.max(MIN_AIM_DIST, aim.dist) : range;
@@ -142,7 +143,7 @@ export function traceAlong(map: HeightQuery, targets: readonly Target[], x0: num
     r.rise = 0;
     return r;
   }
-  return traceSloped(map, targets, x0, y0, z0, Math.cos(angle), Math.sin(angle), rise, range);
+  return traceSloped(map, targets, x0, y0, z0, smath.cos(angle), smath.sin(angle), rise, range);
 }
 
 /**
@@ -215,7 +216,7 @@ const bandSpan: Span = { enter: 0, exit: 0 };
 export function reaches(map: HeightQuery, x0: number, y0: number, z0: number, x: number, y: number, r: number, z: number): boolean {
   const dx = x - x0;
   const dy = y - y0;
-  const d = Math.hypot(dx, dy);
+  const d = smath.hypot(dx, dy);
   const enter = d - r;
   if (enter <= 1e-9) return true;
   return traceLine(map, x0, y0, z0, dx / d, dy / d, (z - z0) / enter, enter) === null;
