@@ -1,0 +1,76 @@
+/* ---------------------------------------- the notice of what is off */
+
+/*
+ * Effects that are off because their shaders failed on this GPU (ui/skipped-notice.ts): a quiet card under the
+ * radar for about 8 s as the game starts. The error screen's rule down its left edge, in amber: a warning, the game
+ * goes on. The HUD's words over a pool of shade (noon sand is nearly white).
+ */
+.notice {
+  position: absolute;
+  top: calc(var(--gutter) + 12.2rem);
+  left: var(--gutter);
+  max-width: min(24rem, 46vw);
+  padding: 0.5rem 2.2rem 0.6rem 1.1rem;
+  background: linear-gradient(90deg, rgba(14, 8, 3, 0.66), rgba(14, 8, 3, 0.46) 68%, rgba(14, 8, 3, 0));
+  text-shadow: var(--legible);
+  transition: opacity 0.7s ease;
+}
+
+.notice::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, var(--amber-hot), var(--amber) 55%, transparent);
+  box-shadow: 0 0 10px var(--amber-glow);
+}
+
+.notice.is-shown {
+  animation: notice-in 0.5s var(--ease-out) both;
+}
+
+.notice.is-leaving {
+  opacity: 0;
+}
+
+.notice-title,
+.notice-effects,
+.notice-hint {
+  margin: 0;
+}
+
+.notice-title {
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.notice-effects {
+  margin-top: 0.4rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.notice-hint {
+  margin-top: 0.45rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: var(--text-soft);
+}
+
+.notice-hint kbd {
+  font-size: 0.62rem;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateX(-0.6rem);
+  }
+}

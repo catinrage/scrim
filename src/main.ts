@@ -16,6 +16,7 @@ import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
 import { fatalView, showFatalScreen } from "./ui/fatal-screen";
+import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 
@@ -53,6 +54,9 @@ async function boot(): Promise<void> {
   const bootMode = params.get("boot");
   const bootReport = bootMode === "1" || bootMode === "serial";
   let renderer: Renderer | null = null;
+  // An optional program that failed is skipped, and the player told once which effects are off (ui/skipped-notice.ts):
+  // as the game starts, and again if one built later in the background fails.
+  let announceSkipped: () => void = () => {};
   // (Reading the report reads the GL errors raised since the last read: Renderer.glErrors.)
   const report = (): BootReport =>
     BOOT.report(
@@ -88,7 +92,10 @@ async function boot(): Promise<void> {
     // boot report (render/gl-errors.ts). `?glprobe=0`: no first draw of each program as it is built
     // (render/program-probe.ts): a link that reports success is trusted, as before (the shot harness's default).
     const guard = { glDebug: params.get("gldebug") === "1", probe: params.get("glprobe") !== "0" };
-    renderer = BOOT.run("renderer", () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), ...programSet, ...guard }));
+    renderer = BOOT.run(
+      "renderer",
+      () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
+    );
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err), err);
     return;
@@ -113,6 +120,12 @@ async function boot(): Promise<void> {
   registerTestDefs(params);
   const game = BOOT.run("game", () => new Game(r, input, { ...optionsFromQuery(params), timeline: BOOT, deferLevel: !manual }));
   let loaded = false;
+  // (In the HUD's layer, which the game's UI has just built.)
+  const ui = document.getElementById("ui");
+  const notice = ui ? new SkippedNotice(ui) : null;
+  announceSkipped = () => {
+    if (loaded) notice?.show(r.skippedEffects());
+  };
   game.onFatal = showFatal;
   game.onReady = () => {
     loaded = true;
@@ -121,6 +134,7 @@ async function boot(): Promise<void> {
     BOOT.sampleHeap(heapBytes());
     overlay?.refresh();
     loading.hide();
+    announceSkipped();
   };
   // The shaders' progress on the loading screen, until the first frame is drawn.
   const track = (): void => {

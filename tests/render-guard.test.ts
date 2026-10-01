@@ -74,23 +74,71 @@ function frame(renderer: Renderer, fake: FakeGl, v = view()): string[] {
   return drawn;
 }
 
-describe("which programs the game cannot draw a frame without (E2)", () => {
+describe("which programs the game cannot go on without (E2)", () => {
   const required = (renderer: string): string[] => rendererPrograms(renderer).filter((s) => s.required).map((s) => s.label);
+  const optional = (renderer: string): string[] => rendererPrograms(renderer).filter((s) => !s.required).map((s) => s.label);
+  const both = (label: string): string[] => [label, `${label}:clear`];
 
-  test("the composite, the scene, the occlusion rows and the soldier; everything else is optional", () => {
-    expect(required(VULKAN)).toEqual(["composite", "scene", "scene:clear", "entity:soldier", "entity:soldier:clear", "occlusion"]);
-    const optional = rendererPrograms(VULKAN).filter((s) => !s.required).map((s) => s.label);
-    for (const label of ["bloomDown", "bloomUp", "shock", "decals", "faceDecals", "melt", "melt-shift", "weather-rain", "weather-splash", "weather-snow", "portal-window", "gas", "frost", "heat"]) {
-      expect(optional).toContain(label);
-    }
-    for (const label of ["glowParticles", "litParticles:clear", "entity:grenade", "entity:model", "entity:soldier-shadow", "entity:roof-layer:clear", "entity:soldier-custom"]) expect(optional).toContain(label);
+  /** Everything whose absence would hide gameplay information from the player. */
+  const INFORMATION = [
+    ...both("glowParticles"), // tracers, muzzle flashes, blasts
+    ...both("litParticles"), // smoke, dust, debris
+    ...both("entity:palm"), // a trunk blocks the way, bullets and sight
+    ...both("entity:lamp"), // the floodlight's pole does too
+    ...both("entity:prop"), // drums, the well, weapon racks
+    ...both("entity:streetlight"),
+    ...both("entity:soldier"),
+    ...both("entity:dummy"),
+    ...both("entity:grenade"), // grenades and shells in flight
+    ...both("entity:ice"), // a frozen body
+    ...both("entity:fire"), // fire as a volume
+    ...both("entity:model"), // weapons, vehicles, mines, deployables, drones
+    ...both("entity:portal"),
+    ...both("entity:drone"),
+    "occlusion",
+    "gas",
+  ];
+  /** What is cosmetic: the game goes on without it, and says so once (the notice). */
+  const COSMETIC = [
+    "bloomDown",
+    "bloomUp",
+    "shock",
+    ...both("entity:roof-prop"),
+    ...both("entity:awning"),
+    ...both("entity:roof-layer"),
+    ...both("entity:soldier-custom"), // the legacy looks
+    ...both("entity:soldier-shadow"),
+    ...both("entity:pool"),
+    ...both("entity:model-custom"),
+    "faceDecals",
+    "decals",
+    "weather-rain",
+    "weather-splash",
+    "weather-snow",
+    "portal-window",
+    "melt",
+    "melt-shift",
+    "frost",
+    "heat",
+  ];
+
+  test("required: the composite, the scene, the occlusion rows, and every look that shows gameplay information", () => {
+    expect(required(VULKAN)).toEqual(["composite", ...both("scene"), ...INFORMATION]);
   });
 
-  test("on FXC's backend: the scene's trace, depth and every part, the soldier's passes and the bodies' lighting", () => {
-    const parts = SCENE_PART_NAMES.flatMap((name) => [`scene-${name}`, `scene-${name}:clear`]);
-    expect(required(D3D11_RENDERER)).toEqual(["composite", "scene-trace", "scene-depth", ...parts, "entity:body-light", "entity:body-light:clear", "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "occlusion"]);
-    // (The model's own pass is optional though it shares the bodies' lighting with the soldier.)
-    expect(rendererPrograms(D3D11_RENDERER).find((s) => s.label === "entity:model#0")?.required).toBe(false);
+  test("optional: what is cosmetic — bloom, shock, marks, melt, the weather's own, frost, the thermal view, a portal's window, roof details, shadows, the legacy looks", () => {
+    expect(optional(VULKAN)).toEqual(COSMETIC);
+    // Every program is one or the other.
+    expect(required(VULKAN).length + optional(VULKAN).length).toBe(rendererPrograms(VULKAN).length);
+  });
+
+  test("on FXC's backend: the scene's trace, depth and every part, the soldier's and the model's passes, the bodies' lighting", () => {
+    const parts = SCENE_PART_NAMES.flatMap((name) => both(`scene-${name}`));
+    const labels = required(D3D11_RENDERER);
+    for (const label of ["composite", "scene-trace", "scene-depth", ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
+      expect({ label, required: labels.includes(label) }).toEqual({ label, required: true });
+    }
+    expect(optional(D3D11_RENDERER)).toEqual(COSMETIC);
   });
 });
 

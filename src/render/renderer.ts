@@ -283,6 +283,14 @@ export class Renderer {
     return this.programs.failures();
   }
 
+  /**
+   * The effects that are off because their (optional) programs failed, in the player's words: what the page's notice
+   * names (ui/skipped-notice.ts; render/renderer-programs.ts `skippedEffects`).
+   */
+  skippedEffects(): string[] {
+    return this.programs.skippedEffects();
+  }
+
   /** Programs that have drawn once as they were built (render/program-probe.ts); 0 with the probe off. */
   get probed(): number {
     return this.probe?.drawn ?? 0;
@@ -336,8 +344,8 @@ export class Renderer {
     return this.info;
   }
 
-  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts) and whether it is required. */
-  programSpecs(): { label: string; vs: string; fs: string; required: boolean }[] {
+  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts), whether it is required, and its name for the player. */
+  programSpecs(): { label: string; vs: string; fs: string; required: boolean; effect: string }[] {
     return this.programs.specs();
   }
 

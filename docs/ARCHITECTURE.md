@@ -951,14 +951,21 @@ program draws once into a scratch texel as it is built and `getError` is read (o
 link that reported success does not mean the program draws (ANGLE's D3D11 backend compiles a pixel shader for good at
 its first draw). Programs built before the first frame are probed on every backend; one built in play only on FXC's
 backend, where a first draw compiles nothing (elsewhere it is where the driver compiles for good, and would block the
-frame). A program that fails to compile, to link or to draw is a state, `failed`: a **required** one (the
-composite, the scene, the occlusion rows, the soldier: `ProgramRegistry.request(…, need)`, `REQUIRED_ENTITY_SHADERS`;
-of a program and its weather-free copy one is enough) stops the game with an error naming the program and the backend;
-an **optional** one is skipped, with one line in the console and the boot report. The occlusion rows fail closed: they
+frame). A program that fails to compile, to link or to draw is a state, `failed`. A **required** one stops the game
+with an error naming the program and the backend: required is everything whose absence would hide gameplay
+information from the player — the composite, the scene, the occlusion rows, both particle batches, the gas, and every
+entity look not listed as cosmetic (`ProgramRegistry.request(…, need, effect)`, `COSMETIC_ENTITY_SHADERS`; of a
+program and its weather-free copy one is enough). An **optional** one — what is cosmetic: bloom, shock and heat haze,
+marks, melted snow, the weather's own programs and variants, frost, the thermal view, a portal's window, roof details,
+shadows, the legacy looks — is skipped, and that is said three times: a line in the console, the boot report, and a
+notice on screen for about 8 s that names the effects that are off in the player's words (`Renderer.skippedEffects`,
+`ui/skipped-notice.ts`). The occlusion rows fail closed: they
 read "everything blocked" (`OCC_BLOCKED`) until their pass has drawn them, so no light passes a wall and the fog hides
 whenever it cannot. Without `KHR_parallel_shader_compile` (ANGLE's Vulkan backend: the desktop app) a build blocks,
-so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play; with
-it the rest is pre-warmed in the background after the first frame. `__scrim.boot` (the boot report)
+so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play (a
+cold driver cache makes that a load of about 50 s once, then about 7 s); with it the rest is pre-warmed in the
+background after the first frame. Later, when the main menu is the front door, the optional programs will be built
+while the menu is up instead of behind the loading bar (the shell track's). `__scrim.boot` (the boot report)
 lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
 `tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
 
