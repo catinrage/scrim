@@ -69,10 +69,11 @@ export interface AreaApply {
 }
 
 /**
- * What puts it out (CS2: a smoke grenade puts a Molotov out): where a dense
- * area of `area` that reaches its heart (floods its centre's tile) overlaps
- * it, its strength falls at `rate` a second × the share of its disc the
- * other covers × the other's density; at 0 it is out ("smothered").
+ * What puts it out (CS2: a smoke grenade puts a Molotov out; frost puts out
+ * fire, and fire melts frost): where a dense area of `area` that reaches its
+ * heart (floods its centre's tile) overlaps it, its strength falls at `rate`
+ * a second × the share of its disc the other covers × the other's density
+ * and strength; at 0 it is out ("smothered"). Several smother it together.
  */
 export interface AreaSmother {
   readonly area: AreaId;
@@ -123,7 +124,7 @@ export interface AreaDef {
   readonly sight?: AreaSight;
   readonly carve?: AreaCarve;
   readonly apply?: AreaApply;
-  readonly smotheredBy?: AreaSmother;
+  readonly smotheredBy?: readonly AreaSmother[];
   readonly spread?: AreaSpread;
   readonly damp?: AreaDamp;
   /** At once, of this definition; the oldest ends first (smoke: MAX_SMOKES, the GPU's budget). */
@@ -134,6 +135,13 @@ export interface AreaDef {
   // appended (the fix round: heat melts the snow, client/snow-melt.ts)
   /** It is hot: it melts the lying snow round itself out to this share of its radius as it is (× its strength). */
   readonly heat?: number;
+  // appended (the freeze grenade: heat melts frost)
+  /**
+   * Heat melts it (frost): a blast that goes off in it or reaches its heart takes up to `blast` of its strength — all
+   * of it when the blast's disc covers its own, less as it covers less (sim/areas/apply.ts `thawBlast`); at none left
+   * it ends ("melted"). (A fire melts it through `smotheredBy`.)
+   */
+  readonly thaw?: { readonly blast: number };
 }
 
 /**

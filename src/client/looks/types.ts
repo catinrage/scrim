@@ -175,6 +175,35 @@ export interface GrenadeLook {
   readonly shatter?: ShatterLook;
   /** It vents its cloud (a gas canister): a hissing jet out of its top while the cloud swells, the canister lying under it. */
   readonly vent?: VentLook;
+  // appended (the freeze grenade, client/systems/cryo-fx.ts)
+  /** It bursts with cold (its `burst` event): a white-blue flash, ice shards and crystals, a ring of vapour rolling out low. */
+  readonly burst?: BurstLook;
+}
+
+/**
+ * A burst of cold (a freeze grenade's, client/systems/cryo-fx.ts): a sharp white-blue flash and its light, shards of
+ * ice flung out glinting and skittering, crystals twinkling in the air, and a ring of cold vapour rolling out low
+ * over the ground from where it went off.
+ */
+export interface BurstLook {
+  /** The flash: its light (HDR) and reach (m), how long it lasts (s); its glow for the bloom (HDR) and size (m). */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly time: number;
+  readonly glow: RGB;
+  readonly size: number;
+  /** Shards of ice flung out: how many, their colour (albedo), how hard they fly (m/s). */
+  readonly shards: number;
+  readonly ice: RGB;
+  readonly speed: number;
+  /** Crystals glinting in the air round it: how many, their glint (HDR). */
+  readonly crystals: number;
+  readonly glint: RGB;
+  /** The ring of cold vapour: puffs, their colour (lit albedo), how far it rolls out (m) and how long a puff lives (s). */
+  readonly puffs: number;
+  readonly vapour: RGB;
+  readonly roll: number;
+  readonly life: number;
 }
 
 /** A burning rag (a Molotov's wick): where its tip is on the model (its frame), its flame's size and colour, its light. */

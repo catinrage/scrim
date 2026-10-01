@@ -46,6 +46,7 @@ import { STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "./teams";
 import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
+import { CRYO_ITEMS, CRYO_PROJECTILES } from "./cryo";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -135,6 +136,9 @@ PROJECTILES.add(...FIRE_GAS_PROJECTILES);
 AMMO.add(...TASER_AMMO);
 ITEMS.add(...TASER_ITEMS);
 PROJECTILES.add(...TASER_PROJECTILES);
+// appended (Phase 5: the freeze grenade, content/cryo.ts): the grenade, its canister in flight (its frost is AREAS')
+ITEMS.add(...CRYO_ITEMS);
+PROJECTILES.add(...CRYO_PROJECTILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES] as const;

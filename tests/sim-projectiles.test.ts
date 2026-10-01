@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
-import { AREAS, CONTENT_REGISTRIES, ITEMS, PROJECTILES } from "../src/sim/content";
+import { AREAS, CONTENT_REGISTRIES, ITEMS, PROJECTILES, STATUSES } from "../src/sim/content";
 import { changeTile } from "../src/sim/damage/tiles";
 import { deafness } from "../src/sim/damage/status";
 import type { ItemDef } from "../src/sim/items/types";
@@ -121,8 +121,10 @@ describe("today's grenades as projectile definitions", () => {
   test("every definition resolves: a motion moves it, a payload handles it, its area exists", () => {
     for (const d of PROJECTILES.all) {
       expect({ id: d.id, motion: MOTIONS[d.motion] !== undefined }).toEqual({ id: d.id, motion: true });
-      expect(["blast", "flashbang", "area", "none", "portal", "stun"]).toContain(d.payload.kind);
+      expect(["blast", "flashbang", "area", "none", "portal", "stun", "burst"]).toContain(d.payload.kind);
       if (d.payload.kind === "area") expect({ id: d.id, area: AREAS.has(d.payload.area) }).toEqual({ id: d.id, area: true });
+      // A burst (the freeze grenade's): its status and the area it leaves exist.
+      if (d.payload.kind === "burst") expect({ id: d.id, status: STATUSES.has(d.payload.status), area: d.payload.area === undefined || AREAS.has(d.payload.area) }).toEqual({ id: d.id, status: true, area: true });
       expect(Number.isFinite(d.fuse) && (d.fuse >= 0 || d.fuse === -1)).toBe(true);
       expect(d.radius > 0 && d.gravity >= 0 && d.drag >= 0).toBe(true);
     }

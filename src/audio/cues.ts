@@ -511,6 +511,8 @@ const HANDLERS: Handlers = {
     const local = e.soldierId === w.localId || e.attackerId === w.localId;
     out.push(cue("ricochet", e.x, e.y, { z: e.z, weapon: e.source, local, delay: flight(w, e.attackerId, e.source, e.x, e.y) }));
   },
+  // (the freeze grenade) A burst of cold: heard with its look (to come).
+  burst: silent,
   stance(e, w, out) {
     // A soft rustle of cloth and kit as a soldier goes down or stands up (the crouch round). Its steps crouched are silent.
     const local = e.soldierId === w.localId;
