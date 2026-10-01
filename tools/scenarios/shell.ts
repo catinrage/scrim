@@ -101,7 +101,7 @@ export const SHELL_SCENARIOS: Scenarios = {
     }
     check((await run(page, "__scrim.game.backdrop && __scrim.game.localId")) === -1, "the game behind the menu has no local player");
     check((await run(page, "document.getElementById('shell')?.dataset.state")) === "in", "the menu came in as the loading screen went");
-    check((await run(page, "getComputedStyle(document.getElementById('ui')).display")) === "none", "the game's own overlay is not shown");
+    check((await run(page, "!document.querySelector('#ui .crosshair, #ui .hud, #ui .radar, #ui [data-ui=pause]') && __scrim.game.controlsLive === false")) === true, "the match behind has no HUD and no controls");
     await run(page, "document.fonts.ready.then(() => true)");
     check((await run(page, 'document.fonts.check(\'700 40px "Tektur"\')')) === true, "the display face is loaded");
 

@@ -26,7 +26,8 @@ import { keyAction, leftStick, padActions, repeats, StickRepeat, type NavAction,
 import { UiSounds } from "../kit/sounds";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { PrefStore } from "../prefs";
-import { gameOf, initialState, reduce, shellData, focusOf, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
+import { FeedSwitch } from "./feed";
+import { focusOf, gameOf, initialState, reduce, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
 import { SettingsPage } from "./settings-page";
 import { baselineOf, matchUrl } from "./setup";
 import { ShellView } from "./view";
@@ -48,8 +49,6 @@ export interface ShellOptions {
   readonly quit?: () => void;
 }
 
-/** A game rests in focus this long (s) before the feed cuts to its camera: running down the list does not flicker it. */
-const FEED_REST = 0.28;
 /** Start: the ink comes down this long (ms) before the page goes. */
 const LEAVE_MS = 340;
 
@@ -67,12 +66,13 @@ export class Shell implements ClientSystem {
   private readonly stick = new StickRepeat();
   private readonly actions: NavAction[] = [];
   private readonly cameras: readonly string[];
-  /** The backdrop the feed is to cut to once the focus has rested, and how long it still has to. */
-  private wanted: string;
-  private rest = 0;
+  /** Which camera the feed shows as the menu moves. */
+  private readonly feed: FeedSwitch;
   private entered = false;
   private leaving = false;
   private disposed = false;
+  /** What the feed last printed, in short. */
+  private readonly fed = { id: "", x: Number.NaN, y: Number.NaN, hour: Number.NaN, weather: "", amount: Number.NaN };
 
   constructor(
     private readonly game: Game,
@@ -81,7 +81,7 @@ export class Shell implements ClientSystem {
     const reduced = prefersReducedMotion();
     this.data = shellData(opts.desktop, baselineOf(opts.user));
     this.director = new BackdropDirector(game, opts.stage, !reduced);
-    this.wanted = opts.stage.backdrop;
+    this.feed = new FeedSwitch(opts.stage.backdrop);
     // The stage's cameras, numbered in the registry's order.
     this.cameras = Object.values(BACKDROPS)
       .filter((b) => b.map === opts.stage.map)
@@ -89,6 +89,8 @@ export class Shell implements ClientSystem {
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     this.settings = new SettingsPage(this.view.legacy, opts.user, opts.store, { changed: () => this.userChanged(), close: () => this.closeSettings() });
     document.body.classList.add("shell-on");
+    // Nobody plays the match behind: its controls stay off (no ping wheel under a held key).
+    game.setControlsEnabled(false);
     this.view.render(this.state);
     this.printFeed();
     window.addEventListener("keydown", this.onKey);
@@ -134,10 +136,8 @@ export class Shell implements ClientSystem {
       this.view.setDevice("pad");
       for (const a of actions) this.act(a);
     }
-    if (this.rest > 0) {
-      this.rest -= frame.realDt;
-      if (this.rest <= 0) this.director.show(this.wanted);
-    }
+    const cut = this.feed.tick(frame.realDt, this.director.shown);
+    if (cut) this.director.show(cut);
     this.director.update(frame.realDt, frame.dt);
     this.printFeed();
   }
@@ -198,14 +198,9 @@ export class Shell implements ClientSystem {
     const s = this.state;
     const game = s.level === "games" ? this.data.games[focusOf(s)] : gameOf(s, this.data);
     const want = s.level === "main" ? this.opts.stage.backdrop : (game?.backdrop ?? this.opts.stage.backdrop);
-    if (want !== this.wanted) {
-      this.wanted = want;
-      // A level entered cuts at once; running down the list of games waits for the focus to rest.
-      if (s.level !== before.level) {
-        this.rest = 0;
-        this.director.show(want);
-      } else this.rest = FEED_REST;
-    }
+    // A level entered cuts at once; running down the list of games waits for the focus to rest (feed.ts).
+    const cut = this.feed.want(want, this.director.shown, s.level !== before.level);
+    if (cut) this.director.show(cut);
     if (s.level === "setup" && s.setup) this.director.preview({ hour: s.setup.hour, weather: s.setup.weather, weatherIntensity: this.opts.user.weatherIntensity });
     else if (before.level === "setup") this.director.preview(null);
   }
@@ -251,8 +246,25 @@ export class Shell implements ClientSystem {
     this.game.applySettings();
   }
 
+  /**
+   * The feed's print, when what it says has changed: the camera, its spot to a decimetre, the hour to five minutes,
+   * the sky. (Numbers compared, nothing built: most frames change none of them.)
+   */
   private printFeed(): void {
     const id = this.director.shown;
-    this.view.printFeed({ number: this.cameras.indexOf(id) + 1, name: BACKDROPS[id]?.name ?? id }, this.director.readout());
+    const r = this.director.readout();
+    const f = this.fed;
+    const x = Math.round(r.x * 10);
+    const y = Math.round(r.y * 10);
+    const hour = Math.round(r.hour * 12);
+    const amount = Math.round(r.weatherIntensity * 20);
+    if (f.id === id && f.x === x && f.y === y && f.hour === hour && f.weather === r.weather && f.amount === amount) return;
+    f.id = id;
+    f.x = x;
+    f.y = y;
+    f.hour = hour;
+    f.weather = r.weather;
+    f.amount = amount;
+    this.view.printFeed({ number: this.cameras.indexOf(id) + 1, name: BACKDROPS[id]?.name ?? id }, r);
   }
 }

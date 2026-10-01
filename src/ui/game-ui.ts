@@ -45,6 +45,7 @@ import { AirLockView } from "./air-lock";
 import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
+import { fixtureHint } from "./fixture-hints";
 import { heistHint } from "./heist-hints";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { shownPings } from "../client/systems/pings";
@@ -52,7 +53,7 @@ import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
 import { Menus, moveFocus, nudge } from "./menus";
-import { browserStore, loadPrefs, savePrefs } from "./prefs";
+import { browserStore, savePrefs } from "./prefs";
 import { Radar } from "./radar";
 import { RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
@@ -123,7 +124,7 @@ export class GameUi {
   ) {
     // The shot harness (?manual) gets the defaults and a game that never pauses by itself.
     const manual = new URLSearchParams(location.search).has("manual");
-    if (!manual) loadPrefs(this.store, ctx.settings);
+    // (What the page remembers is in the settings already: the game read it before it made its match — ui/prefs.ts savedPrefs.)
     root.replaceChildren();
     root.classList.add("is-live");
     const mapName = ctx.sim.map.data.def.name;
@@ -410,7 +411,7 @@ export class GameUi {
       friends: contacts.friends,
       enemies: contacts.enemies,
       ghosts: contacts.ghosts,
-      pings: ctx.settings.soundPings ? this.events.pings : [],
+      pings: ctx.sim.rules.soundPings ? this.events.pings : [],
       smokes: ctx.visibility.heat ? [] : ctx.sim.world.sightBlockers(),
       fog: ctx.visibility.enabled,
       sight: eyeSight(ctx.sim.rules),
@@ -503,6 +504,9 @@ export class GameUi {
     if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
+    // A door or a switch in reach (ui/fixture-hints.ts).
+    const fixture = fixtureHint(ctx.sim, me, e);
+    if (fixture) return fixture;
     // The heist's safe and loot (ui/heist-hints.ts).
     const heist = heistHint(ctx.sim, me, e);
     if (heist) return heist;

@@ -20,6 +20,7 @@ import type { InputSource } from "../src/core/input";
 import type { FrameView, HeatStamp } from "../src/render/frame";
 import { wornIn } from "../src/sim/items/toggle";
 import { Sim } from "../src/sim/sim";
+import type { SimAction } from "../src/sim/actions";
 import { EYE_HEIGHT } from "../src/sim/types";
 import { addAt, RANGE } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
@@ -92,6 +93,7 @@ function scene(): { ctx: ClientContext & { sim: Sim; visibility: Visibility }; e
     setControlsEnabled: () => {},
     applySettings: () => {},
     restart: () => sim.reset(),
+    dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
   };
   return { ctx, enemy: enemy.id };
 }
@@ -104,7 +106,7 @@ function frames(ctx: ClientContext & { sim: Sim; visibility: Visibility }): Fram
   const info: FrameInfo = { dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 1, ticks: 1, interp: new Interpolator(), aim: { x: 16.5, y: 4.5 } };
   let view: FrameView | null = null;
   for (let i = 0; i < 60; i++) {
-    ctx.visibility.update(ctx.sim, ctx.localId, ctx.settings);
+    ctx.visibility.update(ctx.sim, ctx.localId);
     for (const s of systems) s.update?.(ctx, info);
     view = builder.build(ctx, info, systems);
   }

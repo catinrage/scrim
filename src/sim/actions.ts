@@ -1,0 +1,231 @@
+/**
+ * Actions: every input of the sim besides the soldiers' commands (docs/plan
+ * principle 2: the sim's only inputs are tick-stamped, logged inputs). A rule
+ * changed, the hour or the weather set, an item given, a soldier or a vehicle
+ * put in or taken out, a body handed over, a restart, the debug harness's
+ * pokes: each is a plain-JSON `SimAction` handed to `Sim.dispatch` (or to
+ * `Sim.step` with that tick's commands), which
+ *
+ *  1. checks it (`cleanAction`: the sim never trusts its input — a malformed
+ *     one is dropped, its numbers are held to their ranges);
+ *  2. logs it with the tick it takes effect on (`Sim.actionLog`: with each
+ *     tick's commands, the whole of a session's input — a replay);
+ *  3. applies it as that tick starts, before anyone moves. Dispatched between
+ *     two ticks, it is applied at once: the same thing, since nothing happens
+ *     in between; dispatched while a tick runs (an event handler), it waits
+ *     for the next one.
+ *
+ * Nothing else writes the sim from outside: the client, the UI and the debug
+ * API dispatch (`ClientContext.dispatch`), and a server will take the same
+ * actions off the wire.
+ *
+ * APPEND-ONLY: a new action is a new member of the union and a new case in
+ * `cleanAction` and `Sim.apply`; a scenario's poke that is not worth one is a
+ * `debug` operation (sim/debug-ops.ts).
+ */
+import { ACTORS, ITEMS, VEHICLES } from "./content";
+import type { SimRules, SoldierInit } from "./state";
+import { cleanGround, cleanMix, type GroundState, type WeatherMix } from "./weather-mix";
+import { cleanRules } from "./rules-check";
+import type { JsonValue } from "./teams/modes";
+
+/** A soldier joining: `Sim.addSoldier`'s (where it stands is its mode's unless given). */
+export type JoinInit = Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number };
+
+export type SimAction =
+  /** Change rules: the keys given, each checked and held to its range (sim/rules-check.ts). */
+  | { readonly type: "setRules"; readonly rules: Partial<SimRules> }
+  /** The hour (0..24, wrapped) and, when given, the moon's light (0..1): sim/environment.ts. */
+  | { readonly type: "setTimeOfDay"; readonly hour: number; readonly moonlight?: number }
+  /** The weather to head for: the mix eases toward it tick by tick (sim/environment.ts). */
+  | { readonly type: "setWeatherTarget"; readonly target: WeatherMix }
+  /** Debug: the weather is at its target now, and the ground as given. */
+  | { readonly type: "settleWeather"; readonly ground?: Partial<GroundState> }
+  /** A soldier joins a team in play. Result: its id (-1: refused). */
+  | { readonly type: "addSoldier"; readonly init: JoinInit }
+  | { readonly type: "removeSoldier"; readonly id: number }
+  /** The player in body `from` takes body `to`; the one left is its team's bot. */
+  | { readonly type: "takeControl"; readonly from: number; readonly to: number }
+  | { readonly type: "setSkin"; readonly id: number; readonly skin: number }
+  /** A fresh item into living soldier `id`'s hands. */
+  | { readonly type: "give"; readonly id: number; readonly item: string }
+  /** Living soldier `id`'s magazines, reserves and belts full again. */
+  | { readonly type: "refill"; readonly id: number }
+  /** A vehicle put down (`roomy`: only where there is room for its hull). Result: its id (-1: refused). */
+  | { readonly type: "spawnVehicle"; readonly def: string; readonly x: number; readonly y: number; readonly angle: number; readonly roomy?: boolean }
+  /** Every vehicle and wreck off the map. Result: how many went. */
+  | { readonly type: "removeVehicles" }
+  /** Back to the first tick: same seed, rules, roster and environment. */
+  | { readonly type: "reset" }
+  /** Debug: soldier `id` stands at (x, y), at rest. */
+  | { readonly type: "teleport"; readonly id: number; readonly x: number; readonly y: number }
+  /** Debug: an operation of DEBUG_OPS (sim/debug-ops.ts) with plain-JSON arguments. Result: what it returns. */
+  | { readonly type: "debug"; readonly op: string; readonly args: readonly JsonValue[] };
+
+export type ActionType = SimAction["type"];
+
+/** What each action answers once applied. */
+export interface ActionResults {
+  setRules: boolean;
+  setTimeOfDay: boolean;
+  setWeatherTarget: boolean;
+  settleWeather: boolean;
+  addSoldier: number;
+  removeSoldier: boolean;
+  takeControl: boolean;
+  setSkin: boolean;
+  give: boolean;
+  refill: boolean;
+  spawnVehicle: number;
+  removeVehicles: number;
+  reset: boolean;
+  teleport: boolean;
+  debug: JsonValue | undefined;
+}
+
+/** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
+export type ActionResult<A extends SimAction = SimAction> = ActionResults[A["type"]];
+
+/** An action in the log: the tick it took effect on (it was applied as that tick started). */
+export interface LoggedAction {
+  readonly tick: number;
+  readonly action: SimAction;
+}
+
+/** What a refused action answers: nothing joined, nothing done. */
+const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
+  setRules: false,
+  setTimeOfDay: false,
+  setWeatherTarget: false,
+  settleWeather: false,
+  addSoldier: -1,
+  removeSoldier: false,
+  takeControl: false,
+  setSkin: false,
+  give: false,
+  refill: false,
+  spawnVehicle: -1,
+  removeVehicles: 0,
+  reset: false,
+  teleport: false,
+  debug: undefined,
+};
+
+/** The answer of an action that was refused (malformed, or naming what is not there). */
+export const refused = <A extends SimAction>(action: A): ActionResult<A> | undefined => (REFUSED as Record<string, unknown>)[(action as { type?: unknown })?.type as string] as ActionResult<A> | undefined;
+
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+/** The longest name a soldier joins under. */
+export const NAME_MAX = 48;
+
+/** A joining soldier's fields, checked (null: not a soldier that can join). */
+function cleanJoin(raw: unknown): JoinInit | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.name !== "string" || !id(r.team)) return null;
+  if (r.x !== undefined && !finite(r.x)) return null;
+  if (r.y !== undefined && !finite(r.y)) return null;
+  if (r.aim !== undefined && !finite(r.aim)) return null;
+  if (r.primary !== undefined && r.primary !== null && (typeof r.primary !== "string" || !ITEMS.has(r.primary))) return null;
+  if (r.actor !== undefined && (typeof r.actor !== "string" || !ACTORS.has(r.actor))) return null;
+  if (r.skin !== undefined && !finite(r.skin)) return null;
+  return {
+    name: r.name.slice(0, NAME_MAX),
+    team: r.team,
+    ...(r.isBot === true ? { isBot: true } : {}),
+    ...(r.x !== undefined ? { x: r.x } : {}),
+    ...(r.y !== undefined ? { y: r.y } : {}),
+    ...(r.aim !== undefined ? { aim: r.aim } : {}),
+    ...(r.primary !== undefined ? { primary: r.primary } : {}),
+    ...(r.skin !== undefined ? { skin: r.skin } : {}),
+    ...(r.actor !== undefined ? { actor: r.actor } : {}),
+  };
+}
+
+/** Plain JSON, copied (the log keeps its own; what is not JSON — a function, NaN, undefined — goes or becomes null). */
+function jsonCopy(v: unknown): JsonValue {
+  const text = JSON.stringify(v);
+  return text === undefined ? null : (JSON.parse(text) as JsonValue);
+}
+
+/**
+ * An action checked and copied: the sim's own, in its ranges, sharing nothing with what was handed in (so the log
+ * cannot be changed from outside). Null for one that is malformed — an unknown type, a field that is not what it must
+ * be, a definition the content does not have. What depends on the state (a soldier that is there, a team in play, room
+ * for a hull) is checked as it is applied.
+ */
+export function cleanAction(raw: SimAction): SimAction | null {
+  const a = raw as SimAction | null | undefined;
+  if (!a || typeof a !== "object") return null;
+  switch (a.type) {
+    case "setRules":
+      return a.rules && typeof a.rules === "object" ? { type: a.type, rules: cleanRules(a.rules) } : null;
+    case "setTimeOfDay": {
+      if (!finite(a.hour) || (a.moonlight !== undefined && !finite(a.moonlight))) return null;
+      return { type: a.type, hour: a.hour, ...(a.moonlight !== undefined ? { moonlight: a.moonlight } : {}) };
+    }
+    case "setWeatherTarget": {
+      const target = cleanMix(a.target);
+      return target ? { type: a.type, target } : null;
+    }
+    case "settleWeather": {
+      if (a.ground === undefined) return { type: a.type };
+      const ground = cleanGround(a.ground);
+      return ground ? { type: a.type, ground } : null;
+    }
+    case "addSoldier": {
+      const init = cleanJoin(a.init);
+      return init ? { type: a.type, init } : null;
+    }
+    case "removeSoldier":
+    case "refill":
+      return id(a.id) ? { type: a.type, id: a.id } : null;
+    case "takeControl":
+      return id(a.from) && id(a.to) ? { type: a.type, from: a.from, to: a.to } : null;
+    case "setSkin":
+      return id(a.id) && finite(a.skin) ? { type: a.type, id: a.id, skin: a.skin } : null;
+    case "give":
+      return id(a.id) && typeof a.item === "string" && ITEMS.has(a.item) ? { type: a.type, id: a.id, item: a.item } : null;
+    case "spawnVehicle":
+      if (typeof a.def !== "string" || !VEHICLES.has(a.def) || !finite(a.x) || !finite(a.y) || !finite(a.angle)) return null;
+      return { type: a.type, def: a.def, x: a.x, y: a.y, angle: a.angle, ...(a.roomy === true ? { roomy: true } : {}) };
+    case "removeVehicles":
+    case "reset":
+      return { type: a.type };
+    case "teleport":
+      return id(a.id) && finite(a.x) && finite(a.y) ? { type: a.type, id: a.id, x: a.x, y: a.y } : null;
+    case "debug":
+      return typeof a.op === "string" && Array.isArray(a.args) ? { type: a.type, op: a.op, args: jsonCopy(a.args) as JsonValue[] } : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * An action log played back: before each step, `due(sim.state.tick + 1)` gives the actions that took effect on that
+ * tick, in the order they were taken — hand them to `Sim.step` with the tick's commands. A `reset` starts the ticks
+ * again, so what was taken after it and before the next step comes with it.
+ */
+export class ActionPlayback {
+  private at = 0;
+
+  constructor(private readonly log: readonly LoggedAction[]) {}
+
+  due(nextTick: number): SimAction[] {
+    const out: SimAction[] = [];
+    let tick = nextTick;
+    while (this.at < this.log.length && this.log[this.at]!.tick === tick) {
+      const action = this.log[this.at++]!.action;
+      out.push(action);
+      if (action.type === "reset") tick = 1;
+    }
+    return out;
+  }
+
+  /** Every action has been handed out. */
+  get done(): boolean {
+    return this.at >= this.log.length;
+  }
+}

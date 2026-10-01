@@ -36,7 +36,7 @@ function misty(visibility: number, at: { x: number; y: number } = SPOTS.courtyar
   me.x = at.x;
   me.y = at.y;
   const v = new Visibility();
-  v.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+  v.update(sim, me.id);
   return { sim, v };
 }
 
@@ -88,7 +88,7 @@ describe("one sight limit for everyone", () => {
       bot.aim = Math.atan2(me.y - bot.y, me.x - bot.x);
       bot.aimDist = 0;
       const v = new Visibility();
-      v.update(sim, me.id, { ...DEFAULT_SETTINGS, fogOfWar: true });
+      v.update(sim, me.id);
       const player = v.canSeeSoldier(bot.x, bot.y);
       const botSees = visibleEnemy(sim, bot) !== null;
       expect({ d: d.toFixed(2), botSees }).toEqual({ d: d.toFixed(2), botSees: player && inBotView(bot, sim.rules, me.x, me.y) });

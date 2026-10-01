@@ -1,18 +1,19 @@
 /**
  * Integration (lead, M6 "Night"): bots switch their flashlights on at night.
- * The sim holds the rule (`rules.botFlashlights`, a pure flag); the client
- * sets it from the time of day (`flashlightsAt`, client/game.ts), so the sim
- * never reads a clock or a sky.
+ * The sim holds the rule (`rules.botFlashlights`); with an environment it
+ * follows the sim's own hour (`flashlightsAt`, sim/daylight.ts; M3.2) — the
+ * client asks for an hour, it pushes no rule.
  */
 import { describe, expect, test } from "bun:test";
-import { flashlightsAt, rulesFrom } from "../src/client/game";
-import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { flashlightsAt } from "../src/client/game";
 import { TIME_PRESETS } from "../src/client/sky";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import { parseMap } from "../src/sim/map-parser";
+import { headlessGame } from "./game-fixtures";
 import { Sim } from "../src/sim/sim";
 import type { SimRules } from "../src/sim/state";
+import { setRules } from "./sim-fixtures";
 
 const MAP = parseMap(DUST_YARD);
 
@@ -37,7 +38,7 @@ describe("bots' flashlights follow the night rule", () => {
       for (const id of bots) expect(sim.soldier(id)!.flashlight).toBe(true);
       expect(sim.soldier(player)!.flashlight).toBe(false);
       expect(toggles.filter((t) => t.on).map((t) => t.id).sort()).toEqual([...bots].sort());
-      sim.rules = { ...sim.rules, botFlashlights: false };
+      setRules(sim, { botFlashlights: false });
       step(sim, 3);
       for (const id of bots) expect(sim.soldier(id)!.flashlight).toBe(false);
       // Each light switched once each way: no flicker from a held button.
@@ -51,7 +52,7 @@ describe("bots' flashlights follow the night rule", () => {
     step(sim, 1, new Map([[player, f]]));
     expect(sim.soldier(player)!.flashlight).toBe(true);
     step(sim, 1, new Map([[player, idleCommand(0)]]));
-    sim.rules = { ...sim.rules, botFlashlights: false };
+    setRules(sim, { botFlashlights: false });
     step(sim, 4);
     expect(sim.soldier(player)!.flashlight).toBe(true);
     step(sim, 1, new Map([[player, f]]));
@@ -73,7 +74,7 @@ describe("bots' flashlights follow the night rule", () => {
   });
 });
 
-describe("the client sets the rule from the time of day", () => {
+describe("the rule follows the time of day", () => {
   test("night and dusk light them; noon and golden hour do not", () => {
     expect(flashlightsAt(TIME_PRESETS.night)).toBe(true);
     expect(flashlightsAt(19.5)).toBe(true);
@@ -83,8 +84,18 @@ describe("the client sets the rule from the time of day", () => {
     expect(flashlightsAt(8)).toBe(false);
   });
 
-  test("rulesFrom carries it with the other sandbox rules", () => {
-    expect(rulesFrom({ ...DEFAULT_SETTINGS, timeOfDay: 0 }).botFlashlights).toBe(true);
-    expect(rulesFrom({ ...DEFAULT_SETTINGS, timeOfDay: 18 }).botFlashlights).toBe(false);
+  test("in the game it is the sim's own: the panel's hour is asked for, and the sim derives the rule", () => {
+    const { game } = headlessGame({ map: DUST_YARD, settings: { timeOfDay: 0 } });
+    expect(game.sim.state.env!.hour).toBe(0);
+    expect(game.sim.rules.botFlashlights).toBe(true);
+    game.settings.timeOfDay = 18;
+    game.applySettings();
+    expect(game.sim.state.env!.hour).toBe(18);
+    expect(game.sim.rules.botFlashlights).toBe(false);
+    // The hour written without a word (a scenario, the console) is asked for at the next frame.
+    game.settings.timeOfDay = 1;
+    expect(game.sim.rules.botFlashlights).toBe(false);
+    game.advance(1 / 60, false);
+    expect(game.sim.rules.botFlashlights).toBe(true);
   });
 });

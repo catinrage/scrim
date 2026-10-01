@@ -120,7 +120,7 @@
 
 /* ------------------------------------------------------------ option row */
 
-/* A value to step through: its label in small print, the value in the display face, an arrow either side. */
+/* A value to step through: its label in small print, the value in the display face, its two arrows at the row's end. */
 .k-option {
   position: relative;
   display: grid;
@@ -148,12 +148,12 @@
 .k-option-label {
   display: flex;
   flex-direction: column;
-  gap: 0.28em;
+  gap: 0.22em;
 }
 
 .k-option-note {
-  font-size: 0.82em;
-  letter-spacing: 0.22em;
+  font-size: 0.88em;
+  letter-spacing: 0.2em;
   color: var(--k-bone-dim);
 }
 
@@ -321,9 +321,9 @@
   background: none;
   cursor: pointer;
   font-family: var(--k-text);
-  font-size: 0.66em;
+  font-size: 0.72em;
   font-weight: 500;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--k-bone-soft);
   outline: none;

@@ -193,9 +193,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   ping: ["ping"],
   pingRefused: ["ping"],
   burst: ["frost"],
-  noise: [],
-  lamp: [],
-  door: [],
+  // A noise maker's rattle where it lies; a switch's click; a door's latch.
+  noise: ["rattle"],
+  lamp: ["switch"],
+  door: ["door"],
 };
 
 describe("sim events → sound cues", () => {

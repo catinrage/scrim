@@ -9,6 +9,27 @@ today's code, single player first (D17); co-op once networked play exists. The o
 change to the design note below (2026-10-01); building starts when `track/smath` has landed, because that track rewrites
 every sim file. The three choices at the end of the note stay open to change.
 
+**Progress and contracts.**
+- ☑ **World pieces** (`track/heist-world`, landed 2026-10-01): doors, switchable lamps with a fuse box, the noise payload
+  and the `noise-maker` throwable. Try them on `?map=test-annex`; stills with `bun tools/shot.ts heist-world <outDir>`.
+  - *Door:* `DOORS` in `src/sim/content/doors.ts` (`wooden-door`; `steel-door` starts locked); looks in `DOOR_LOOKS`.
+    Placed as `{ kind: "door", x, y, angle, params: { def?, locked?, open? } }` at the centre of a floor tile in a wall
+    line. An item tagged `lockpick` picks a locked one with a held Use (3–4 s); one tagged `keys` opens it at once; a
+    bot without keys treats it as wall.
+  - *Lamp:* any light prop with `circuit: "name"`; state in `state.lamps` (`lampLit`, `lampsOn`, `setLamps` in
+    `src/sim/lamps/lamps.ts`). *Switch and fuse box:* `SWITCHES` (`light-switch`, `fuse-box`), placed as
+    `{ kind: "switch", x, y, angle, params: { def?, circuit?: "a,b" } }`; each throw emits a `lamp` event.
+  - *Noise:* `makeNoise(ctx, { x, y, reach, by, source, sourceId })` in `src/sim/noise.ts`; the payload
+    `{ kind: "noise", reach }`.
+- ◐ **The mode** (`track/heist-mode`): teams, loadouts, the safe, loot, extraction, cuffs, phases and score.
+- ☐ **Hearing through walls, then the guards' brain.** Decided by the lead: a sound's reach is cut by walls and closed
+  doors between source and listener (the hearing service, M2.2; today hearing is range only); guards close doors behind
+  them and treat a door found open, like a lamp found dark, as suspicious; other bots leave doors as they are.
+- ☐ The level, the characters and animations, the HUD and sound.
+- *Left for the client/server split (M7):* a door opened or a lamp switched out of the player's sight shows at once;
+  the fix is a memory of last-seen tiles and lamps, which the interest filter needs anyway. Bullet marks do not show
+  on door faces.
+
 ## Design note (lead, 2026-10-01)
 
 **The game in one line:** you are a thief with no weapon, at night, in a guarded compound: get in, take the loot, get

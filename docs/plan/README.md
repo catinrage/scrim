@@ -83,7 +83,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Bots act on what they saw, not what they heard (B1–B6); the perception service | `track/bots-seen` | [M2](milestones/m02-one-rule.md) | ◐ |
 | | The shell, first step: the UI kit and the main menu over a live backdrop (behind `?menu=1` until the owner approves the look) | `track/shell-menu` | [Shell](milestones/shell.md) | ◐ |
 | | Deterministic sim maths (`smath`): done. Every golden script reproduces byte for byte under V8; the cost in Bun is 0–5 % | `track/smath` | [M3](milestones/m03-sim-inputs.md) | ☑ |
-| | Heist, first piece: doors, switchable lamps, the noise payload | `track/heist-world` | [M14](milestones/m14-heist.md) | ◐ |
+| | Heist, first piece: doors, switchable lamps and a fuse box, the noise payload and its throwable (`?map=test-annex`) | `track/heist-world` | [M14](milestones/m14-heist.md) | ☑ |
 | | High-severity sim defects (A1, A2, A3, A4, A10, A12): all six fixed; one more found and under way (A25) | `track/sim-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | High-severity client defects (C1–C3, D1, D2, F1, F2, G1): all eight fixed; a small follow-up on F2 | `track/client-reds` | [M1](milestones/m01-defects.md) | ☑ |
 | | Renderer guard (E1–E3, a context-loss screen): done and probed clean on three backends; a small follow-up (what counts as required; a notice for skipped effects) | `track/render-guard` | [M1](milestones/m01-defects.md) | ☑ |
@@ -112,9 +112,10 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 2. **The merge gate lands your work.** A loop merges every `track/*` branch into `main` when the merge is clean and the
    type check and the full suite pass. Commit in small green steps; before you finish, merge `main` into your branch and
    re-run your tests. Branches with another prefix (`spike/`, `review/`, `codex/`) are never merged automatically.
-3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. At most 2–3
-   screenshots, each looked at once. No performance measurements, sound renders or before/after series unless that is
-   the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
+3. **Checks are cheap.** Run your own test files and `bunx tsc --noEmit`; the gate runs the full suite. Screenshots:
+   for work that is seen (looks, UI, effects) up to 5–6, each looked at once and judged honestly against the look the
+   game already has, because good visuals need the iteration (*owner, 2026-10-01; it was 2–3*); for work that is not
+   seen, none. No performance measurements, sound renders or before/after series unless that is the task. Tests for core logic; a bug fix gets one failing-then-passing test. A test's own definitions, kinds and
    modes are registered through the helpers in `tests/test-defs.ts` and `tests/test-kinds.ts`, never added to a
    registry directly (a lint test enforces it), and stubbed browser globals are put back exactly.
 4. **Golden master** (`tests/golden/`): never re-record inside a feature commit. If behaviour changed on purpose,
