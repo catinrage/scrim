@@ -27,11 +27,11 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Sighting, TeamSetup, TeamState } from "./state-parts";
+import type { HitInfo, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, TeamSetup, TeamState } from "./state-parts";
+export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 
 /**
  * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
@@ -679,23 +679,6 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     rngBots: streamSeed(seed, STREAM.Bots),
     rngCosmetic: streamSeed(seed, STREAM.Cosmetic),
   };
-}
-
-export interface SoldierInit {
-  name: string;
-  /** A team in play (an index into `SimState.teams`). */
-  team: TeamId;
-  isBot?: boolean;
-  x: number;
-  y: number;
-  aim?: number;
-  /** Its primary (an item id; null: none; absent: the kit's, content/kits.ts). */
-  primary?: ItemId | null;
-  /** Which of its team's skins it wears (sim/skins.ts; held to the team's count by the sim); absent: the classic look, or a dealt one for a bot. */
-  skin?: number;
-  // appended (foundation P6b)
-  /** The body it fights in (ACTORS); absent: a soldier (the sim gives it its team's). */
-  actor?: string;
 }
 
 /**
