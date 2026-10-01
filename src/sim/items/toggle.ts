@@ -13,7 +13,8 @@
  * eyes, arm), over its `worn.toggle` time — the same channel, the same
  * `toggle` event. While it is on its passive works (sim/items/passives.ts;
  * a battery drains: sim/items/regen.ts). One whose battery is flat will not
- * switch on.
+ * switch on. Equipment with a use of its own (`WornDef.use`: an hourglass)
+ * is used by its slot's key instead (sim/items/worn-use.ts).
  */
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
@@ -22,6 +23,7 @@ import type { ActionBehaviour } from "./behaviours";
 import { startChannel } from "./channel";
 import type { ItemInstance } from "./inventory";
 import { canSwitchOn } from "./regen";
+import { useWorn } from "./worn-use";
 import { WORN_SLOTS, type ItemDef, type ToggleAction } from "./types";
 
 /** An item's toggle, if Fire or Alt is one. */
@@ -68,15 +70,22 @@ export function wornIn(s: Pick<Soldier, "items">, slot: number): ItemInstance | 
 
 /**
  * `Command.equip`: toggle what `s` wears in slot `slot`, over its toggle time
- * (the hands busy meanwhile), unless its hands are busy already or nothing is
- * worn there (or it would not change: a flat battery).
+ * (the hands busy meanwhile), unless its hands are busy already (`busy`: a
+ * channel ran this tick) or nothing is worn there (or it would not change: a
+ * flat battery). Equipment that is used instead (`WornDef.use`) is used at
+ * once, busy hands or not.
  */
-export function toggleWorn(ctx: SimContext, s: Soldier, slot: number): void {
-  if (slot < 0 || s.busy) return;
+export function toggleWorn(ctx: SimContext, s: Soldier, slot: number, busy = false): void {
+  if (slot < 0) return;
   const it = wornIn(s, slot);
   if (!it) return;
   const def = ITEMS.get(it.def);
-  if (!changes(it, def, "worn")) return;
+  // Used, not switched (an hourglass): its use, at once, whatever the hands are doing.
+  if (def.worn?.use) {
+    useWorn(ctx, s, it, def, def.worn.use);
+    return;
+  }
+  if (busy || s.busy || !changes(it, def, "worn")) return;
   const time = def.worn?.toggle ?? 0;
   if (time > 0) startChannel(ctx, s, "toggle", it, time, 0);
   else toggleNow(ctx, s.id, it, def, "worn");

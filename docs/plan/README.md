@@ -96,7 +96,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Heist: the thief and the guard as characters, with their animations (sneaking, lockpicking, carrying, cuffing); the noise maker in the thief's kit | `track/heist-looks` | [M14](milestones/m14-heist.md) | ◐ |
 | | Heist: the HUD (light gem, noise ring, suspicion marks, objectives) and sound (alarm, locks, guards) | `track/heist-hud` | [M14](milestones/m14-heist.md) | ◐ |
 | | Build hygiene: shader comments stripped, a third-party notices file (fdlibm, the fonts), a licence line, a build number, the last `__echo` scenario | | [M0](milestones/m00-guardrails.md) | ☐ |
-| | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step, replays | `track/sim-state` | [M3](milestones/m03-sim-inputs.md) | ◐ |
+| | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step, replays. Done: M3 is complete | `track/sim-state` | [M3](milestones/m03-sim-inputs.md) | ☑ |
+| | The model atlas widened (M4.7): more than 64 materials, so new models stop reusing old ones | `track/atlas-v2` | [M4](milestones/m04-packages.md) | ◐ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3) | `track/shell-session` | [Shell](milestones/shell.md) | ◐ |
 | | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ◐ |
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ◐ |
@@ -104,8 +105,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Next** | The shell, the rest, after the owner's yes on the menu's look: settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
 | | Arcana, batches 3–5 as agents free up: nature and death; light and shadow; sound | | [Arcana](milestones/arcana.md) | ☐ |
 | | Buildings, batches 2–5 once the system has landed: sentries; walls and ground (the tile buildings, which Thornseed also needs); eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
-| | The model atlas widened (M4.7): more than 64 materials, so new models stop reusing old ones | | [M4](milestones/m04-packages.md) | ☐ |
-| **Later** | Client/server split, networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
+| | The client/server split in one process (M7): starts when `track/shell-session` has landed | | [M7](milestones/m07-client-server.md) | ☐ |
+| **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |

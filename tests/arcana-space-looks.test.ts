@@ -14,19 +14,24 @@ import { itemModelRow } from "../src/client/looks/model-items";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { createPost } from "../src/client/post";
 import { boltSystem } from "../src/client/systems/arcana/bolt-fx";
+import { DISSOLVE, rewindSystem } from "../src/client/systems/arcana/rewind-fx";
 import { warpSystem } from "../src/client/systems/arcana/warp-fx";
 import type { ParticleBatch } from "../src/render/frame";
-import { CHANGELING_BOLT, CHANGELING_BOLT_PROJECTILE, CHANGELING_SPEED, RIFT_DAGGER, RIFT_DAGGER_PROJECTILE, RIFT_WINDOW } from "../src/sim/content/arcana/space";
+import { BACKSTEP, BACKSTEP_HOURGLASS, BACKSTEP_RECHARGE, CHANGELING_BOLT, CHANGELING_BOLT_PROJECTILE, CHANGELING_SPEED, RIFT_DAGGER, RIFT_DAGGER_PROJECTILE, RIFT_WINDOW } from "../src/sim/content/arcana/space";
+import { applyStatus } from "../src/sim/damage/status";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import type { MapDef } from "../src/sim/map-types";
+import { wornIn } from "../src/sim/items/toggle";
 import { launchProjectile } from "../src/sim/projectiles/launch";
 import { spawnProjectile } from "../src/sim/projectiles/projectile";
 import { TICK_DT } from "../src/sim/types";
 import { refusedCalloutOf } from "../src/ui/mode-callout";
+import { WORN_KEYS, wornChips } from "../src/ui/status-row";
 import { harness, kinds } from "./effects-fixtures";
 
 const DAGGER = RIFT_DAGGER.id;
 const BOLT_GUN = CHANGELING_BOLT.id;
+const GLASS = BACKSTEP_HOURGLASS.id;
 
 /** How many particles of `kind` a frame's batch holds (the pool's and the frame's own). */
 function drawn(b: ParticleBatch, kind: number): number {
@@ -52,7 +57,7 @@ const ROOMS: MapDef = {
 
 function setup(fog = false) {
   const h = harness({ map: ROOMS, fog, glow: 4000, lit: 4000 });
-  const systems = [warpSystem(), boltSystem()];
+  const systems = [warpSystem(), boltSystem(), rewindSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(0), systems);
@@ -275,5 +280,150 @@ describe("the Changeling Bolt's look", () => {
     expect(cues({ type: "warp", ...warp(1, 2.5, 2.5, 8.5, 3.5, { how: "swap", item: BOLT_GUN, otherId: 2 }) }).map((c) => [c.variant, c.x, c.y])).toEqual([["swap-in", 8.5, 3.5]]);
     expect(cues({ type: "warpFail", soldierId: 1, how: "swap", item: BOLT_GUN, reason: "miss", x: 9, y: 3, z: 1.2, nx: -1, ny: 0, nz: 0 }).map((c) => [c.variant, c.z])).toEqual([["swap-fail", 1.2]]);
     soundsRight("swap", ["fire", "in", "fail"]);
+  });
+});
+
+/** A rewind of `soldierId` from (x, y) back west along y to (x2, y): its way a point every 0.3 m, oldest first. */
+function rewound(soldierId: number, x: number, x2: number, y: number): SimEventMap["warp"] {
+  const path: number[] = [];
+  for (let px = x2; px < x - 0.05; px += 0.3) path.push(px, y);
+  return warp(soldierId, x, y, x2, y, { how: "rewind", item: GLASS, sourceId: -1, back: BACKSTEP.back, hp: 100, armour: 0, path });
+}
+
+describe("the Backstep Hourglass's look", () => {
+  test("worn on the back (a model in the atlas), an icon, a rewind's jump with its ghosts and its dissolve, its sounds", () => {
+    const look = lookOf(GLASS)!;
+    expect(look).toMatchObject({ model: "backstep-hourglass", pack: "backstep-hourglass", fire: "none", reload: "none", icon: "backstep-hourglass", sound: { warp: "rewind" } });
+    expect(itemModelRow(GLASS)).toBeGreaterThan(0);
+    expect(ICONS.get("backstep-hourglass").path.length).toBeGreaterThan(40);
+    expect(look.warp).toMatchObject({ style: "rewind" });
+    expect(look.warp!.ghosts!.count).toBeGreaterThan(3);
+    expect(look.warp!.dissolve).toBeGreaterThan(0);
+    // Gone before the next can be turned: the trail and the dissolve are over well inside its recharge.
+    expect(look.warp!.ghosts!.sweep + look.warp!.ghosts!.fade).toBeLessThan(BACKSTEP_RECHARGE);
+  });
+
+  test("a rewind: sand falls where it left, a thread and motes run back along the way, rings close where it stands again", () => {
+    const { h, build, run, me } = setup();
+    const L = lookOf(GLASS)!.warp!;
+    h.emit("warp", rewound(me.id, 9.5, 2.5, 3.5));
+    // Grains where it left, the way's motes, the sand rising where it stands; two rings closing there.
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBe(16 + L.motes + L.sparks);
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Ring)).toBe(2);
+    // The thread along the way, whole at first: a hot line in its glow, stretch by stretch from where it left.
+    const whole = build();
+    const stretches = drawn(whole.lit, LIT_KIND.Beam);
+    expect(stretches).toBeGreaterThan(8);
+    expect(drawn(whole.glow, GLOW_KIND.Beam)).toBe(stretches);
+    const reach = (b: ParticleBatch): number => {
+      let east = -Infinity;
+      for (let i = 0; i < b.count; i++) if (Math.floor(b.data[i * 12 + 11]! + 0.001) === LIT_KIND.Beam) east = Math.max(east, b.data[i * 12]!);
+      return east;
+    };
+    // (A stretch is placed by its nearer end: the first one's is half a metre in from where it left.)
+    const far = reach(whole.lit);
+    expect(far).toBeGreaterThan(8.9);
+    run(TICK_DT * 4);
+    const view = build();
+    // ... drawn back toward the soldier: its far end is nearer than it was.
+    expect(reach(view.lit)).toBeLessThan(far);
+    expect(reach(view.lit)).toBeGreaterThan(5);
+    const light = view.lights.find((l) => Math.hypot(l.x - 2.5, l.y - 3.5) < 1e-9)!;
+    expect(light.color[0]).toBeGreaterThan(light.color[2]);
+    // The picture drawn in where it stands (a closing ring: its strength the other way), nothing bursting out.
+    const shock = view.shocks.find((s) => s.x === 2.5 && s.y === 3.5)!;
+    expect(shock.strength).toBeLessThan(0);
+    expect(view.shocks.every((s) => s.strength <= 0)).toBe(true);
+    // The rings close: smaller than they began.
+    const g = view.glow;
+    const rings: number[] = [];
+    for (let i = 0; i < g.count; i++) if (Math.floor(g.data[i * 12 + 11]! + 0.001) === GLOW_KIND.Ring) rings.push(g.data[i * 12 + 3]!);
+    expect(Math.min(...rings)).toBeLessThan(L.ring);
+    // Its own: a shudder.
+    expect(h.ctx.camera.shakes.length).toBe(1);
+    // The thread is gone with the ghosts.
+    run(L.ghosts!.sweep + L.ghosts!.fade);
+    expect(drawn(build().lit, LIT_KIND.Beam)).toBe(0);
+  });
+
+  test("whoever went back sees what it saw before fade over what it sees now: the frame kept while it could go, not while it fades", () => {
+    const { h, build, run, me, them } = setup();
+    const L = lookOf(GLASS)!.warp!;
+    // Nothing to go back with: no frame kept.
+    expect(build().post.captureAfterimage).toBe(false);
+    h.ctx.sim.give(me.id, GLASS);
+    const kept = build().post;
+    expect([kept.captureAfterimage, kept.afterimage]).toEqual([true, 0]);
+    // Someone else's rewind is nothing to its view.
+    h.emit("warp", rewound(them.id, 20.5, 14.5, 3.5));
+    expect(build().post.afterimage).toBe(0);
+    // Its own: the last frame kept shows, strongest at once, and no new one is kept over it.
+    h.emit("warp", rewound(me.id, 9.5, 2.5, 3.5));
+    const first = build().post;
+    expect(first.afterimage).toBeCloseTo(DISSOLVE, 9);
+    expect(first.captureAfterimage).toBe(false);
+    expect(first.flash[3]).toBeGreaterThan(0);
+    run(L.dissolve! / 2);
+    const mid = build().post;
+    expect(mid.afterimage).toBeGreaterThan(0.05);
+    expect(mid.afterimage).toBeLessThan(DISSOLVE * 0.6);
+    expect(mid.captureAfterimage).toBe(false);
+    run(L.dissolve! / 2 + TICK_DT * 2);
+    expect(build().post.afterimage).toBe(0);
+    // Its sand run out, nothing is kept until it is back; a flashbang's frozen frame has the pass first.
+    const glass = wornIn(me, 2)!;
+    glass.mag = 0;
+    expect(build().post.captureAfterimage).toBe(false);
+    glass.mag = BACKSTEP_RECHARGE;
+    expect(build().post.captureAfterimage).toBe(true);
+    applyStatus(h.ctx.sim, me, "blinded", 0.8, { source: "world", by: -1 });
+    expect(build().post.captureAfterimage).toBe(false);
+  });
+
+  test("an enemy's rewind the eye cannot see shows nothing of itself; its light spills", () => {
+    const { h, build, run, them } = setup(true);
+    run(0.1);
+    h.emit("warp", rewound(them.id, 21.5, 14.5, 3.5));
+    expect(h.ctx.glow.count).toBe(0);
+    const view = build();
+    expect(view.lights.some((l) => Math.hypot(l.x - 14.5, l.y - 3.5) < 1e-9)).toBe(true);
+    expect(view.post.afterimage).toBe(0);
+    expect(h.ctx.camera.shakes).toEqual([]);
+  });
+
+  test("one that cannot be: a fizzle where it would have stood when there is no room; nothing to see when it never began", () => {
+    const { h, me } = setup();
+    const fail: SimEventMap["warpFail"] = { soldierId: me.id, how: "rewind", item: GLASS, reason: "charging", x: 4.5, y: 3.5, z: 0, nx: 0, ny: 0, nz: 0 };
+    h.emit("warpFail", fail);
+    h.emit("warpFail", { ...fail, reason: "empty" });
+    expect(h.ctx.glow.count + h.ctx.lit.count).toBe(0);
+    h.emit("warpFail", { ...fail, reason: "no-room" });
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBeGreaterThan(5);
+    expect(refusedCalloutOf(fail, me.id)).toEqual({ label: "Not ready yet", icon: "backstep-hourglass" });
+    expect(refusedCalloutOf({ ...fail, reason: "empty" }, me.id)?.label).toBe("Nothing to go back to");
+    expect(refusedCalloutOf({ ...fail, reason: "no-room" }, me.id)?.label).toBe("No room there");
+  });
+
+  test("its chip on the HUD: its slot's key, lit while its sand is in, flat with its share while it runs back", () => {
+    const { h, me } = setup();
+    h.ctx.sim.give(me.id, GLASS);
+    expect(wornChips(me)).toEqual([{ slot: 2, key: "T", item: GLASS, icon: "backstep-hourglass", label: "Backstep", on: true, battery: 1, flat: false }]);
+    expect(WORN_KEYS[2]).toBe("T");
+    wornIn(me, 2)!.mag = BACKSTEP_RECHARGE / 4;
+    expect(wornChips(me)[0]).toMatchObject({ on: false, battery: 0.25, flat: true });
+  });
+
+  test("it is heard: where it left and where it stands again; a jump that never began only by whoever asked", () => {
+    const made = cues({ type: "warp", ...rewound(1, 9.5, 2.5, 3.5) });
+    expect(made.map((c) => [c.name, c.variant, c.x, c.y, c.local])).toEqual([
+      ["warp", "rewind-out", 9.5, 3.5, true],
+      ["warp", "rewind-in", 2.5, 3.5, true],
+    ]);
+    const fail: SimEvent = { type: "warpFail", soldierId: 1, how: "rewind", item: GLASS, reason: "charging", x: 4.5, y: 3.5, z: 0, nx: 0, ny: 0, nz: 0 };
+    expect(cues(fail).map((c) => [c.variant, c.local])).toEqual([["rewind-fail", true]]);
+    expect(cues({ ...fail, soldierId: 2 })).toEqual([]);
+    expect(cues({ ...fail, soldierId: 2, reason: "empty" })).toEqual([]);
+    expect(cues({ ...fail, soldierId: 2, reason: "no-room" }).map((c) => c.variant)).toEqual(["rewind-fail"]);
+    soundsRight("rewind", ["out", "in", "fail"]);
   });
 });

@@ -21,7 +21,7 @@
  */
 import { angleDiff } from "../../core/math";
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import { mayWrite, type SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { applyStatus } from "../damage/status";
 import { tase } from "../damage/stun";
@@ -132,7 +132,7 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
   const s = ctx.world.soldier(t.id);
   if (!s || !s.alive) return;
   // A shove moves a shield and its bearer all the same; a daze does not get through the plate.
-  if (action.push !== undefined) {
+  if (action.push !== undefined && mayWrite(ctx, s.id)) {
     s.vx += smath.cos(angle) * action.push;
     s.vy += smath.sin(angle) * action.push;
   }

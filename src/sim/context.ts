@@ -49,3 +49,10 @@ export interface SimContext {
 
 /** Is `ctx` a prediction's: one that must leave everything but its own soldier as it is (`SimContext.predicting`)? */
 export const isPrediction = (ctx: Pick<SimContext, "predicting">): boolean => ctx.predicting !== undefined;
+
+/**
+ * May `ctx` write the body `id` — shove it, hold it, wear its plate down, dose it? Any body, unless it is a
+ * prediction's context, which writes its own soldier alone. What writes a body it was not handed as its own (another
+ * soldier in a blast's cone, the bearer of a plate a round stopped on) asks first.
+ */
+export const mayWrite = (ctx: Pick<SimContext, "predicting">, id: number): boolean => ctx.predicting === undefined || ctx.predicting === id;

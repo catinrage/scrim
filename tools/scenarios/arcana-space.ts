@@ -1,6 +1,6 @@
 /**
  * Arcana, batch 1 — space and time, on Dust Yard (fog of war off, bots still): two stills an item, the item in the
- * hand and its effect at its best moment.
+ * hand (or worn) and its effect at its best moment.
  *
  *   rift-hand:  the Rift Dagger in the hand, close: the ring, the wrapped grip, the leaf and the rift's light down it
  *   rift-jump:  the jump — the seam torn open where the dagger lay, its flash on the wall, the ring racing out and
@@ -8,6 +8,9 @@
  *   changeling-hand: the Changeling Bolt in the hands, close: the ceramic barrel, the fork's two lit prongs, the twist
  *   changeling-swap: the change of places — the two seams in blue and orange, the thread between them — and a
  *               second bolt in flight across the yard, its two strands trailing their twist
+ *   backstep-worn:   the Backstep Hourglass across its wearer's back, close: the two bulbs, the sand alight, the brass
+ *   backstep-rewind: the rewind, a moment after — the ghosts along the way it ran, the motes running back, the rings
+ *               closing where it stands again, and what was seen before still fading over it (the camera held still)
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  */
@@ -79,6 +82,22 @@ async function changelingBolt(page: Page, snap: Snap, me: number): Promise<void>
   await frameAt(page, snap, "changeling-swap", [34.4, 23.7, 8]);
 }
 
+async function backstepHourglass(page: Page, snap: Snap, me: number): Promise<void> {
+  await put(page, me, 30.8, 22.2, 0);
+  await run(page, `__scrim.game.sim.give(${me}, "backstep-hourglass")`);
+  await hold(page, 0.3, { aimAngle: 0 });
+  await frameAt(page, snap, "backstep-worn", [30.7, 22.2, 2.2]);
+  // A run east and round to the south-east with the camera held where the whole way shows; then the hourglass turned.
+  await run(page, `__scrim.camera(${JSON.stringify({ x: 34.3, y: 23.5, viewHeight: 8 })})`);
+  await hold(page, 0.9, { moveX: 1, moveY: 0, aimAngle: 0 });
+  await hold(page, 0.7, { moveX: 0.7071, moveY: 0.7071, aimAngle: Math.PI / 4 });
+  await logState(page, "before the rewind");
+  await hold(page, 1 / 64, { equip: 2, moveX: 0.7071, moveY: 0.7071, aimAngle: Math.PI / 4 });
+  await hold(page, 6 / 64, { aimAngle: 0 });
+  await logState(page, "rewind");
+  await frameAt(page, snap, "backstep-rewind", [34.3, 23.5, 8]);
+}
+
 export const ARCANA_SPACE_SCENARIOS: Scenarios = {
   "arcana-space": async (page, shoot) => {
     const snap: Snap = process.env.ARCANA_DRY ? async () => {} : shoot;
@@ -89,5 +108,6 @@ export const ARCANA_SPACE_SCENARIOS: Scenarios = {
     const only = process.env.ARCANA_ITEM;
     if (!only || only === "rift") await riftDagger(page, snap, me!);
     if (!only || only === "changeling") await changelingBolt(page, snap, me!);
+    if (!only || only === "backstep") await backstepHourglass(page, snap, me!);
   },
 };

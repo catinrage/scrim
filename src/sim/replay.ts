@@ -14,11 +14,14 @@
  * - `recipe`: the match (sim/recipe.ts `MatchRecipe`, its map by id) and
  *   its seed;
  * - `commands`: who was given which command from which step on — a soldier
- *   holding a key is one entry, not one a tick;
+ *   holding a key is one entry, not one a tick. A command is kept as it was
+ *   given (the sim makes it safe as it takes it, once, live and replayed);
  * - `actions`: every action, with the step it was taken before (the sim's own
- *   log is trimmed by a local game: a recorder keeps its own);
- * - `hashes`: the state's canonical hash every `hashEvery` steps and after the
- *   last: what a playback is checked against.
+ *   log is trimmed by a local game: a recorder keeps its own); those taken
+ *   after the last step come under step `steps + 1`;
+ * - `hashes`: the state's canonical hash every `hashEvery` steps, and `final`
+ *   after the last step and the actions after it: what a playback is checked
+ *   against.
  *
  * Steps count from the first step recorded (1), not the sim's ticks: a
  * `reset` action starts those again.
@@ -29,7 +32,7 @@
  * (`encodeReplay`, `parseReplay`): the sim opens none.
  */
 import { cleanAction, type LoggedAction, type SimAction } from "./actions";
-import { sanitizeCommand, type Command } from "./command";
+import type { Command } from "./command";
 import { contentHash } from "./content";
 import type { MapDef } from "./map-types";
 import { createMatch, type Match, type MatchRecipe } from "./recipe";
@@ -39,6 +42,10 @@ import type { CommandSet, Sim } from "./sim";
 export const REPLAY_FORMAT = 1;
 /** Steps between two recorded hashes: a second. */
 export const REPLAY_HASH_EVERY = 64;
+/** The longest match a replay file may hold: eight hours of steps (a file that claims more is no replay). */
+export const REPLAY_MAX_STEPS = 64 * 60 * 60 * 8;
+/** The most players and teams a replay's recipe may name. */
+const RECIPE_MAX = 64;
 
 /** A match's recipe as a replay holds it: the map by its id. */
 export type ReplayRecipe = Omit<MatchRecipe, "map"> & { readonly map: string };
@@ -54,12 +61,12 @@ export interface Replay {
   readonly steps: number;
   /** [step, soldier, command]: from that step on the soldier is given this command, until its next entry (null: none). In step order. */
   readonly commands: readonly (readonly [number, number, Command | null])[];
-  /** [step, action]: taken as that step started, in the order they were. */
+  /** [step, action]: taken as that step started, in the order they were (`steps + 1`: after the last step). */
   readonly actions: readonly (readonly [number, SimAction])[];
   readonly hashEvery: number;
   /** The state's hash after steps hashEvery, 2 × hashEvery, … */
   readonly hashes: readonly number[];
-  /** The state's hash after the last step. */
+  /** The state's hash after the last step and the actions taken after it. */
   readonly final: number;
 }
 
@@ -110,15 +117,21 @@ export class ReplayRecorder {
     this.last = sim.actionLog.at(-1);
   }
 
-  /** The sim has just taken a step with `commands`: record it, with the actions taken since the step before. */
-  record(commands: CommandSet): void {
-    const step = ++this.steps;
+  /** The actions logged since the last look: they belong to step `step` (taken as it started). */
+  private drain(step: number): void {
     const log = this.sim.actionLog;
     const from = this.last === undefined ? 0 : log.lastIndexOf(this.last) + 1;
     for (let i = from; i < log.length; i++) this.actions.push([step, log[i]!.action]);
     this.last = log.at(-1) ?? this.last;
+  }
+
+  /** The sim has just taken a step with `commands`: record it, with the actions taken since the step before. */
+  record(commands: CommandSet): void {
+    const step = ++this.steps;
+    this.drain(step);
     for (const [id, command] of commands) {
-      const text = JSON.stringify(sanitizeCommand(command));
+      // As it was given (JSON's image of it): the sim cleans it as it takes it, here and in the replay alike.
+      const text = JSON.stringify(command);
       if (this.given.get(id) === text) continue;
       this.given.set(id, text);
       this.commands.push([step, id, JSON.parse(text) as Command]);
@@ -131,8 +144,9 @@ export class ReplayRecorder {
     if (step % REPLAY_HASH_EVERY === 0) this.hashes.push(this.sim.stateHash());
   }
 
-  /** The replay so far (a copy: recording may go on). */
+  /** The replay so far (a copy: recording may go on). Actions taken since the last step are in it, as the next step's. */
   replay(): Replay {
+    this.drain(this.steps + 1);
     return {
       format: REPLAY_FORMAT,
       engine: engineFingerprint(),
@@ -176,6 +190,15 @@ export class ReplayPlayback {
     while (this.atAction < actions.length && actions[this.atAction]![0] <= step) taken.push(actions[this.atAction++]![1]);
     return { commands: this.held, actions: taken };
   }
+
+  /** The actions taken after the last step (handed out once, when the steps are over): dispatch them, and the state is the recorded last one. */
+  trailing(): SimAction[] {
+    const taken: SimAction[] = [];
+    if (!this.done) return taken;
+    const { actions } = this.replay;
+    while (this.atAction < actions.length) taken.push(actions[this.atAction++]![1]);
+    return taken;
+  }
 }
 
 /** Why a replay may not play as it was recorded here (another build's, other content), or cannot be played at all; [] when nothing is in the way. */
@@ -214,6 +237,7 @@ export function playReplay(replay: Replay, maps: (id: string) => MapDef, afterSt
     afterStep?.(sim, step);
     if (differsAt < 0 && step % replay.hashEvery === 0 && sim.stateHash() !== replay.hashes[step / replay.hashEvery - 1]) differsAt = step;
   }
+  for (const action of playback.trailing()) sim.dispatch(action);
   const final = sim.stateHash();
   if (differsAt < 0 && final !== replay.final) differsAt = replay.steps;
   return { ok: differsAt < 0, differsAt, steps: playback.step, final };
@@ -224,22 +248,42 @@ export const encodeReplay = (replay: Replay): string => JSON.stringify(replay);
 
 const isList = (v: unknown): v is unknown[] => Array.isArray(v);
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** What is wrong with a replay's recipe (the match itself is checked as it is made: an unknown mode, team or item throws there), or null. */
+function recipeProblem(recipe: unknown): string | null {
+  if (!record(recipe) || typeof recipe.map !== "string") return "no match recipe with a map's id";
+  if (recipe.mode !== undefined && typeof recipe.mode !== "string") return "its mode is no id";
+  if (recipe.difficulty !== undefined && typeof recipe.difficulty !== "string") return "its difficulty is no id";
+  if (recipe.seed !== undefined && !(typeof recipe.seed === "number" && Number.isFinite(recipe.seed))) return "its seed is no number";
+  if (recipe.bots !== undefined && !(isList(recipe.bots) && recipe.bots.length <= RECIPE_MAX && recipe.bots.every((n) => typeof n === "number" && Number.isFinite(n)))) return "its bots are not a count a team";
+  const options = recipe.options;
+  if (options === undefined) return null;
+  if (!record(options)) return "its options are no record";
+  if (options.players !== undefined && !(isList(options.players) && options.players.length <= RECIPE_MAX && options.players.every(record))) return "its players are not a list of players";
+  if (options.teams !== undefined && !(isList(options.teams) && options.teams.length <= RECIPE_MAX && options.teams.every((t) => typeof t === "string"))) return "its teams are not a list of ids";
+  return null;
+}
 
 /**
- * A replay from the text of its file, checked: its shape, its steps in order, every action one the sim would take
- * (`cleanAction`), every command made safe (`sanitizeCommand`). Throws, saying what is wrong, for anything else.
+ * A replay from the text of its file, checked: its shape and its size (a file cannot claim more steps than
+ * REPLAY_MAX_STEPS), its steps in order, its recipe's parts, every action one the sim would take (`cleanAction`).
+ * A command is kept as it is written: the sim makes it safe as it takes it. Throws, saying what is wrong, for
+ * anything else.
  */
 export function parseReplay(text: string): Replay {
   const raw = JSON.parse(text) as Partial<Replay> | null;
   const bad = (what: string): never => {
     throw new Error(`Not a replay: ${what}`);
   };
-  if (!raw || typeof raw !== "object") return bad("no record in it");
+  if (!record(raw)) return bad("no record in it");
   if (raw.format !== REPLAY_FORMAT) return bad(`its format is ${String(raw.format)}, not ${REPLAY_FORMAT}`);
   if (typeof raw.engine !== "string" || typeof raw.content !== "string") return bad("no engine or content version");
-  const recipe = raw.recipe;
-  if (!recipe || typeof recipe !== "object" || typeof recipe.map !== "string") return bad("no match recipe with a map's id");
+  const wrong = recipeProblem(raw.recipe);
+  if (wrong) return bad(wrong);
+  const recipe = raw.recipe as ReplayRecipe;
   if (!whole(raw.steps) || !whole(raw.hashEvery) || raw.hashEvery < 1 || !whole(raw.final)) return bad("no step count, hash interval or final hash");
+  if (raw.steps > REPLAY_MAX_STEPS) return bad(`it claims ${raw.steps} steps (the most a replay holds is ${REPLAY_MAX_STEPS})`);
   if (!isList(raw.hashes) || !raw.hashes.every(whole) || raw.hashes.length !== Math.floor(raw.steps / raw.hashEvery)) return bad("its hashes are not one for every interval");
   if (!isList(raw.commands) || !isList(raw.actions)) return bad("no commands or actions");
   let step = 1;
@@ -247,14 +291,15 @@ export function parseReplay(text: string): Replay {
   for (const entry of raw.commands as unknown[]) {
     if (!isList(entry) || !whole(entry[0]) || !whole(entry[1]) || entry[0] < step || entry[0] > raw.steps) return bad("a command out of step");
     step = entry[0];
-    const command = entry[2];
-    if (command !== null && (typeof command !== "object" || command === undefined)) return bad("a command that is none");
-    commands.push([entry[0], entry[1], command === null ? null : sanitizeCommand(command as Command)]);
+    const command: unknown = entry[2];
+    if (command !== null && !record(command)) return bad("a command that is none");
+    commands.push([entry[0], entry[1], command as Command | null]);
   }
   step = 1;
   const actions: [number, SimAction][] = [];
   for (const entry of raw.actions as unknown[]) {
-    if (!isList(entry) || !whole(entry[0]) || entry[0] < step || entry[0] > raw.steps) return bad("an action out of step");
+    // (Step `steps + 1`: an action taken after the last step.)
+    if (!isList(entry) || !whole(entry[0]) || entry[0] < step || entry[0] > raw.steps + 1) return bad("an action out of step");
     step = entry[0];
     const action = cleanAction(entry[1] as SimAction);
     if (!action) return bad(`an action the sim does not take (${JSON.stringify(entry[1])})`);
