@@ -20,6 +20,8 @@ import { FakeAudioContext, withFakeAudio } from "./fake-audio";
 import { headlessGame } from "./game-fixtures";
 
 const YARD = { map: mapById("dust-yard"), bots: [1, 2] as const, settings: { botsAi: true, weather: "storm" as const, weatherIntensity: 1 } };
+/** A small map for the tests that make many matches. */
+const SMALL = { ...YARD, map: mapById("test-yard") };
 
 /** The match's audio, running: a few seconds of a fight in a storm — voices, the ambience, the rain, thunder on its way. */
 function play(game: Game, ctx: () => FakeAudioContext, seconds = 3): void {
@@ -71,8 +73,8 @@ describe("the audio engine and the matches that sound through it", () => {
       const idle = ctx.census().live;
       const lives: number[] = [];
       for (let i = 0; i < 20; i++) {
-        const { game } = headlessGame({ ...YARD, audio: core, settings: { ...YARD.settings, volumeSfx: 0.4, volumeAmbience: 0.25 } });
-        play(game, () => ctx, 1);
+        const { game } = headlessGame({ ...SMALL, audio: core, settings: { ...SMALL.settings, volumeSfx: 0.4, volumeAmbience: 0.25 } });
+        play(game, () => ctx, 0.3);
         expect((core.sfx as unknown as { gain: { value: number } }).gain.value).toBe(0.4);
         expect((core.ambience as unknown as { gain: { value: number } }).gain.value).toBe(0.25);
         expect((DEBUG_EXT.audio!.stats as () => { ambience: boolean }).call(null).ambience).toBe(true);
