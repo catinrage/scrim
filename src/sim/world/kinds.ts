@@ -24,6 +24,7 @@ import { DRONE_STATION } from "../drone/station";
 import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
 import { SWITCH } from "../lamps/switch";
+import { DOOR } from "../doors/door";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -59,6 +60,8 @@ function fill(): void {
   add(WRECK);
   // appended (Heist's world pieces: what turns the lamps off and on; it never steps)
   add(SWITCH);
+  // appended (Heist's world pieces: doors, their leaves swinging in the static phase)
+  add(DOOR);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */
