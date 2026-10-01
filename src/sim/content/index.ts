@@ -57,6 +57,7 @@ import { DOOR_DEFS } from "./doors";
 import { HEIST_ITEMS, LOOT_DEFS, SAFE_DEFS } from "./heist";
 import type { LootDef, SafeDef } from "../heist/types";
 import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
+import { ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -170,6 +171,14 @@ export const SAFES = new Registry<SafeDef>("safe").add(...SAFE_DEFS);
 // appended (Heist's world pieces: the noise maker, content/noise.ts): the clacker, and what it flies as
 ITEMS.add(...NOISE_ITEMS);
 PROJECTILES.add(...NOISE_PROJECTILES);
+// appended (Arcana, content/arcana/): twenty unusual items for the sandbox, batch by batch — whatever each brings
+AMMO.add(...ARCANA_AMMO);
+ITEMS.add(...ARCANA_ITEMS);
+DAMAGE_TYPES.add(...ARCANA_DAMAGE_TYPES);
+PROFILES.add(...ARCANA_PROFILES);
+STATUSES.add(...ARCANA_STATUSES);
+PROJECTILES.add(...ARCANA_PROJECTILES);
+AREAS.add(...ARCANA_AREAS);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES] as const;
