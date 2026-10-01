@@ -12,12 +12,13 @@ import { carriedWeight, load, LOAD } from "../src/sim/items/weight";
 import { maxSpeed, MOVE } from "../src/sim/soldiers";
 import { BUTTON } from "../src/sim/command";
 import { addAt, arm, cmd, hold, rangeSim, setBelt, slotItem, SLOT } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 /** A heavy weapon of 18 kg (the M134's weight): only data. */
 const MINIGUN: ItemDef = { ...ITEMS.get("carbine"), id: "test-weight-minigun", name: "Test minigun", category: "heavy", weight: 18, runSpeed: 4.4 };
 /** Heavier still: the load's floor. */
 const ANVIL: ItemDef = { ...MINIGUN, id: "test-weight-anvil", name: "Test anvil", weight: 40 };
-for (const d of [MINIGUN, ANVIL]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, MINIGUN, ANVIL);
 
 describe("weight", () => {
   test("today's loadouts weigh 5.7–6.9 kg: their load is exactly 1, and every speed is the item's run speed to the bit", () => {

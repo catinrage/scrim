@@ -14,7 +14,9 @@ const realRaf = g.requestAnimationFrame;
 const realDispose = AudioDirector.prototype.dispose;
 
 afterEach(() => {
-  g.requestAnimationFrame = realRaf;
+  // As it was: gone again when it was not there (never left as `undefined` for the next file in the same process).
+  if (realRaf === undefined) delete g.requestAnimationFrame;
+  else g.requestAnimationFrame = realRaf;
   AudioDirector.prototype.dispose = realDispose;
 });
 

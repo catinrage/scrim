@@ -6,8 +6,10 @@
  * view comes up on a world already warm where it should be.
  *
  * What the local eye could not see is not sent: an enemy's body, barrel and footprints only where the fog of war shows
- * them (client/visibility.ts; smoke hides nothing from eyes that see heat), and from a drone's camera nothing under a
- * roof or a crown (sim/drone/sky.ts: walls and roofs stop heat as they stop light).
+ * them (client/visibility.ts; smoke hides nothing from eyes that see heat), its vehicle's engine, exhaust and burning
+ * hull only while its hull is drawn (renderers/fog.ts), its beam or stream only along the stretch of it in sight, and
+ * from a drone's camera nothing under a roof or a crown (sim/drone/sky.ts: walls and roofs stop heat as they stop
+ * light).
  */
 import { AREA, areaExtent } from "../../sim/areas/area";
 import { AREAS, ITEMS, STATUSES, VEHICLES } from "../../sim/content";
@@ -22,6 +24,7 @@ import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { WRECK } from "../../sim/vehicles/wreck";
 import { barrelOf } from "../barrels";
 import type { Pose } from "../interpolate";
+import { hullSeenByEye } from "../renderers/fog";
 import { areaLookOf } from "../looks/area-looks";
 import { VEHICLE_LOOKS } from "../looks/vehicle-looks";
 import { FULL_FALL_ROOM } from "../rig/fall-room";
@@ -38,10 +41,21 @@ interface Moment {
   x2: number;
   y2: number;
   z2: number;
-  /** A blast's radius; a beam's or a stream's: 1 if it struck something; a footprint's: who left it. */
+  /** A blast's radius; a beam's or a stream's: 1 if it struck something. */
   size: number;
+  /** Whose it is (a beam's or a stream's shooter, who left a footprint: a soldier's id; -1: nobody's in particular). */
+  by: number;
+  /**
+   * An enemy's beam or stream: the pieces of it the local eye saw when it first showed (bit j: its j-th piece;
+   * UNJUDGED until then). Judged once: it is gone in a moment, and the same line is sent again every tick.
+   */
+  seen: number;
   age: number;
 }
+
+/** A line not judged for the fog of war yet (`Moment.seen`), and the most pieces one is judged in (a mask's bits). */
+const UNJUDGED = -1;
+const MAX_PIECES = 30;
 
 /** Where a soldier fell and when (sim time), and which way. */
 interface Fallen {
@@ -65,9 +79,9 @@ export function thermalSystem(): ClientSystem {
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const at: Anchor = { x: 0, y: 0, z: 0, dirX: 1, dirY: 0, dirZ: 0 };
 
-  const moment = (list: Moment[], x: number, y: number, z: number, x2: number, y2: number, z2: number, size: number, max = 256): void => {
+  const moment = (list: Moment[], x: number, y: number, z: number, x2: number, y2: number, z2: number, size: number, by = -1, max = 256): void => {
     if (list.length >= max) list.shift();
-    list.push({ x, y, z, x2, y2, z2, size, age: 0 });
+    list.push({ x, y, z, x2, y2, z2, size, by, seen: UNJUDGED, age: 0 });
   };
   const age = (list: Moment[], dt: number, life: number): void => {
     let n = 0;
@@ -85,15 +99,15 @@ export function thermalSystem(): ClientSystem {
       offs.push(
         ev.on("explode", (e) => moment(blasts, e.x, e.y, e.z, e.x, e.y, e.z, e.radius)),
         ev.on("flash", (e) => moment(pops, e.x, e.y, e.z, e.x, e.y, e.z, 0)),
-        ev.on("beam", (e) => moment(beams, e.x0, e.y0, e.z0, e.x1, e.y1, e.z1, e.end === "range" || e.end === "portal" ? 0 : 1)),
-        ev.on("stream", (e) => moment(beams, e.x, e.y, e.z, e.ex, e.ey, e.ez, 1)),
+        ev.on("beam", (e) => moment(beams, e.x0, e.y0, e.z0, e.x1, e.y1, e.z1, e.end === "range" || e.end === "portal" ? 0 : 1, e.soldierId)),
+        ev.on("stream", (e) => moment(beams, e.x, e.y, e.z, e.ex, e.ey, e.ez, 1, e.soldierId)),
         ev.on("step", (e) => {
           const s = ctx.sim.soldier(e.soldierId);
           const speed = s ? Math.hypot(s.vx, s.vy) : 0;
           const heading = s && speed > 0.2 ? Math.atan2(s.vy, s.vx) : (s?.aim ?? 0);
           // Left foot to the left of the heading (y down: left is (sin, −cos)), as the effects' prints.
           const side = (e.foot === 0 ? 1 : -1) * THERMAL.step.side;
-          moment(steps, e.x + Math.sin(heading) * side, e.y - Math.cos(heading) * side, 0, 0, 0, 0, e.soldierId, THERMAL.step.max);
+          moment(steps, e.x + Math.sin(heading) * side, e.y - Math.cos(heading) * side, 0, 0, 0, 0, 0, e.soldierId, THERMAL.step.max);
         }),
         ev.on("shot", (e) => shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot))),
         ev.on("death", (e) => {
@@ -158,7 +172,7 @@ export function thermalSystem(): ClientSystem {
       }
       // Footprints: an enemy's only where the local eye sees the floor.
       for (const m of steps) {
-        const who = ctx.sim.soldier(m.size);
+        const who = ctx.sim.soldier(m.by);
         if (who && !ours(who) && !vis.canSee(m.x, m.y, 0)) continue;
         if (open(m.x, m.y, 0)) writer.disc(m.x, m.y, 0, THERMAL.step.r, THERMAL.step.heat * (1 - m.age / THERMAL.step.life), false);
       }
@@ -174,8 +188,43 @@ export function thermalSystem(): ClientSystem {
       const B = THERMAL.beam;
       for (const m of beams) {
         const k = 1 - m.age / B.fade;
-        writer.capsule(m.x, m.y, m.x2, m.y2, (m.z + m.z2) / 2, B.r, B.heat * k, false);
-        if (m.size > 0 && open(m.x2, m.y2, m.z2)) writer.disc(m.x2, m.y2, m.z2, B.strikeR, B.strike * k, false);
+        // A friend's shows whole; anyone else's only where the local eye sees it — its line, and where it strikes.
+        const who = ctx.sim.soldier(m.by);
+        const whole = !vis.enabled || (who !== undefined && ours(who));
+        if (whole) writer.capsule(m.x, m.y, m.x2, m.y2, (m.z + m.z2) / 2, B.r, B.heat * k, false);
+        else line(m, B.heat * k);
+        if (m.size > 0 && open(m.x2, m.y2, m.z2) && (whole || vis.canSee(m.x2, m.y2, m.z2))) writer.disc(m.x2, m.y2, m.z2, B.strikeR, B.strike * k, false);
+      }
+
+      /**
+       * An enemy's beam or stream, `heat` hot: the stretches of it the local eye sees — judged in pieces of at most
+       * THERMAL.beam.piece m, each at its middle (as the beam itself is drawn: systems/beams.ts), each run of pieces in
+       * sight one capsule.
+       */
+      function line(m: Moment, heat: number): void {
+        const dx = m.x2 - m.x;
+        const dy = m.y2 - m.y;
+        const dz = m.z2 - m.z;
+        const n = Math.min(MAX_PIECES, Math.max(1, Math.ceil(Math.hypot(dx, dy) / B.piece)));
+        if (m.seen === UNJUDGED) {
+          m.seen = 0;
+          for (let j = 0; j < n; j++) {
+            const t = (j + 0.5) / n;
+            if (vis.canSee(m.x + dx * t, m.y + dy * t, m.z + dz * t)) m.seen |= 1 << j;
+          }
+        }
+        let from = -1;
+        for (let j = 0; j <= n; j++) {
+          if (j < n && (m.seen & (1 << j)) !== 0) {
+            if (from < 0) from = j;
+            continue;
+          }
+          if (from < 0) continue;
+          const t0 = from / n;
+          const t1 = j / n;
+          writer.capsule(m.x + dx * t0, m.y + dy * t0, j === n ? m.x2 : m.x + dx * t1, j === n ? m.y2 : m.y + dy * t1, m.z + dz * (t0 + t1) * 0.5, B.r, heat, false);
+          from = -1;
+        }
       }
 
       /** A fallen soldier's body, cooling along its fall — where the local eye sees it. */
@@ -226,6 +275,8 @@ export function thermalSystem(): ClientSystem {
           const def = VEHICLES.find(v.def);
           if (!def) continue;
           frame.interp.pose(v.id, v.x, v.y, 0, v.angle, frame.alpha, pose);
+          // An enemy's hull the local eye does not see is not drawn, and sends no heat (the renderer's own rule).
+          if (!hullSeenByEye(ctx, v.owner, v.team, pose.x, pose.y, pose.angle, def.hull)) continue;
           if (!open(pose.x, pose.y, def.hull.height)) continue;
           const c = Math.cos(pose.angle);
           const sn = Math.sin(pose.angle);

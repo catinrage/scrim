@@ -29,13 +29,15 @@ import { blow } from "./damage-fixtures";
 import { addAt, cmd, of, RANGE, rangeSim, runTicks } from "./sim-fixtures";
 import { BUTTON } from "../src/sim/command";
 import { loose } from "./world-fixtures";
+import { withTestDefs } from "./test-defs";
+import { withTestMode } from "./test-kinds";
 
 // ------------------------------------------------------------------ a toy mode
 
 type ToyState = { ticks: number; kills: number; deaths: number; frozen: boolean; limit: number; setups: number };
 
 /** Everyone knifes it out from the east end, 1.5 s respawns for all, kills scored in the mode's own state, no guns flung. */
-const TOY: GameModeDef<ToyState> = addTestMode<ToyState>({
+const TOY: GameModeDef<ToyState> = withTestMode<ToyState>({
   id: "test-toy",
   name: "Toy",
   teams: ["raiders", "taskforce"],
@@ -201,8 +203,8 @@ const TALL: ActorDef = {
   speed: 1.25,
   stance: { eye: 1.9, chest: 1.4, top: 2.1, crouch: { ...SOLDIER_ACTOR.stance.crouch, eyeDrop: 0.8, spread: 0.5, stride: 0.7 } },
 };
-if (!ACTORS.find(TALL.id)) ACTORS.add(TALL);
-if (!TEAMS.find("test-giants")) TEAMS.add({ ...TEAMS.get("raiders"), id: "test-giants", name: "Giants", actor: TALL.id });
+withTestDefs(ACTORS, TALL);
+withTestDefs(TEAMS, { ...TEAMS.get("raiders"), id: "test-giants", name: "Giants", actor: TALL.id });
 
 describe("actors", () => {
   test("the soldier: the crouch round's numbers, the body's size, hit points and profile", () => {

@@ -9,7 +9,10 @@
  *  - **Other hulls**: pushed apart by their masses (the lighter gives more), their speeds along the push shared as
  *    two bodies of those masses do; a wreck does not move.
  *  - **Soldiers**: shoved out of its way; hit faster than `runOver.speed` they are run over (crush damage by the
- *    speed; friendly fire decides for friends); one pinned against a wall stops it.
+ *    speed; friendly fire decides for friends); one pinned against a wall stops it. Running one over is ONE blow per
+ *    contact: judged by how fast the hull gains on the soldier (its speed at the contact, less what the soldier
+ *    already moves away from it at), and not again until the two have come apart (`VehicleEntity.struck`, APART) — a
+ *    hull pushing a soldier along does not strike it every tick.
  *
  * A crash harder than `crash.speed` hurts the hull (a `crush` blow of the speed past it), and those inside past
  * theirs; each is a `vehicleCrash` event (the client's bang, sparks and dust).
@@ -23,7 +26,7 @@ import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
-import { circleOut, FACE, obb, obbNearest, obbOverlap, tileOut, type Obb, type Push } from "../world/obb";
+import { circleOut, FACE, obb, obbDistance, obbNearest, obbOverlap, tileOut, type Obb, type Push } from "../world/obb";
 import type { VehicleDef, VehicleEntity } from "./types";
 
 /** Passes over the solids each tick: a hull in a corner meets two faces. */
@@ -37,6 +40,8 @@ const PINNED = 0.01;
 const SCRAPE = 0.5;
 /** How much of a hit's turning push the hull takes (a hull is no billiard ball: its tyres hold it). */
 const TWIST = 0.45;
+/** How far clear of the hull (m) a soldier it ran over must get before it can be run over again: they have come apart. */
+const APART = 0.5;
 
 const box = obb();
 const other = obb();
@@ -239,10 +244,21 @@ export function crewOrOwner(e: Readonly<VehicleEntity>): number {
   return -1;
 }
 
-/** Soldiers in its way: shoved out; run over when hit hard enough; one pinned against a wall stops it. */
+/** The soldiers it ran over that have come apart from it since (APART clear of its hull), or are dead, gone or aboard: forgotten. */
+function comeApart(ctx: SimContext, e: VehicleEntity): void {
+  let kept = 0;
+  for (const id of e.struck) {
+    const s = ctx.world.soldier(id);
+    if (s && s.alive && s.seat !== e.id && obbDistance(box, s.x, s.y) - s.radius <= APART) e.struck[kept++] = id;
+  }
+  e.struck.length = kept;
+}
+
+/** Soldiers in its way: shoved out; run over when hit hard enough (once a contact); one pinned against a wall stops it. */
 function soldiers(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
   const reach = Math.hypot(box.hl, box.hw);
   const map = ctx.map;
+  if (e.struck.length > 0) comeApart(ctx, e);
   for (const id of ctx.world.near(box.x, box.y, reach, LAYER.Body, near)) {
     const s = ctx.world.soldier(id);
     if (!s || !s.alive || s.seat === e.id) continue;
@@ -251,6 +267,9 @@ function soldiers(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     const cx = s.x - p.nx * s.radius;
     const cy = s.y - p.ny * s.radius;
     const closing = (e.vx - e.spin * (cy - e.y)) * p.nx + (e.vy + e.spin * (cx - e.x)) * p.ny;
+    // How fast it gains on the soldier: less what the soldier already moves away from it at (carried along by the
+    // hull, or running from it). The soldier's own speed toward the hull adds nothing: it is the hull that runs it over.
+    const gaining = closing - Math.max(0, s.vx * p.nx + s.vy * p.ny);
     // Shoved out, carried along at the hull's speed; then out of any wall it was shoved into.
     s.x += p.nx * (p.depth + CLEAR);
     s.y += p.ny * (p.depth + CLEAR);
@@ -262,17 +281,18 @@ function soldiers(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     s.x = out.x;
     s.y = out.y;
     ctx.world.touch(s);
-    if (closing > def.crash.runOver.speed && !(friendOf(ctx, e, s) && !ctx.state.rules.friendlyFire)) runOver(ctx, e, def, s, closing, cx, cy);
+    // Run over: one blow a contact (not again until they have come apart), by how fast the hull gained on it.
+    if (gaining > def.crash.runOver.speed && !e.struck.includes(s.id) && !(friendOf(ctx, e, s) && !ctx.state.rules.friendlyFire) && runOver(ctx, e, def, s, gaining, cx, cy)) e.struck.push(s.id);
     // Pinned against a wall (still inside the hull): the hull stops against it.
     if (s.alive && circleOut(box, s.x, s.y, s.radius, p) && p.depth > PINNED) note(bounceOff(e, def, -p.nx, -p.ny, p.depth, cx, cy), cx, cy, "soldier", s.id);
     else if (closing > 0.5) note(closing * 0.3, cx, cy, "soldier", s.id);
   }
 }
 
-/** Soldier `s` run over at `speed` m/s: a crush blow by the speed past the threshold, the driver credited. */
-function runOver(ctx: SimContext, e: VehicleEntity, def: VehicleDef, s: Soldier, speed: number, x: number, y: number): void {
+/** Soldier `s` run over at `speed` m/s: a crush blow by the speed past the threshold, the driver credited. True when a blow was struck (whatever came of it). */
+function runOver(ctx: SimContext, e: VehicleEntity, def: VehicleDef, s: Soldier, speed: number, x: number, y: number): boolean {
   const damage = Math.round((speed - def.crash.runOver.speed) * def.crash.runOver.perSpeed);
-  if (damage <= 0) return;
+  if (damage <= 0) return false;
   applyDamage(ctx, s.id, {
     attackerId: crewOrOwner(e),
     source: def.id,
@@ -287,4 +307,5 @@ function runOver(ctx: SimContext, e: VehicleEntity, def: VehicleDef, s: Soldier,
     byId: e.id,
     fromAbove: false,
   });
+  return true;
 }

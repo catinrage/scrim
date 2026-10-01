@@ -38,7 +38,9 @@ beforeAll(() => {
   (globalThis as { document?: unknown }).document = { createElement: () => fakeCanvas(`copy${n++}`, made) };
 });
 afterAll(() => {
-  (globalThis as { document?: unknown }).document = savedDocument;
+  // As it was: gone again when it was not there (never left as `undefined` for the next file in the same process).
+  if (savedDocument === undefined) delete (globalThis as { document?: unknown }).document;
+  else (globalThis as { document?: unknown }).document = savedDocument;
 });
 
 /** A radar root whose --glare writes are kept. */

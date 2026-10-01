@@ -29,6 +29,7 @@ import { LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entit
 import { circleOut, obb, obbDistance, obbOverlap, tileOut } from "../world/obb";
 import { solidBox } from "../world/blockers";
 import { collide, hullOf } from "./collide";
+import { releaseDrive } from "./drive-control";
 import { DRIVES } from "./drive";
 import { burn, crashHarm, damageVehicle } from "./harm";
 import { VEHICLE_STATE, type VehicleDef, type VehicleEntity } from "./types";
@@ -116,12 +117,7 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
   for (let i = 0; i < def.seats.length; i++) if (seatHeld(ctx, e, i) && crewed < 0) crewed = e.seats[i]!;
   // Nobody at the wheel: it rolls to a stop on its handbrake.
   const driver = driverOf(e, def);
-  if (driver < 0) {
-    e.throttle = 0;
-    e.steerIn = 0;
-    e.handbrake = true;
-    e.horn = false;
-  }
+  if (driver < 0) releaseDrive(e);
   // Whose it is: its crew's, else its placement's.
   const crew = crewed >= 0 ? ctx.world.soldier(crewed) : undefined;
   e.team = crew ? crew.team : e.home;
@@ -204,6 +200,7 @@ function fields(def: VehicleDef, x: number, y: number, angle: number, home: numb
     lastBy: -1,
     lastSource: "",
     crash: 0,
+    struck: [] as number[],
   };
 }
 

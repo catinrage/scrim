@@ -8,9 +8,11 @@
  * first. A definition is plain JSON-shaped data (finite numbers, strings,
  * booleans, null, arrays and plain objects: no functions, classes, Maps or
  * undefined), so a content pack could be JSON: `add` checks that, deep-freezes
- * it and refuses a duplicate id. Nothing is ever removed. Behaviour lives in
- * code registries (behaviours, entity kinds, motions …), plain Records keyed
- * by the `kind` string a definition names — not these.
+ * it and refuses a duplicate id. Content is never removed; a test takes its
+ * own definitions (TEST_PREFIX) out again when it is done (`remove`, through
+ * tests/test-defs.ts), so they never reach another test file. Behaviour lives
+ * in code registries (behaviours, entity kinds, motions …), plain Records
+ * keyed by the `kind` string a definition names — not these.
  *
  * `contentHash` hashes every definition of the registries it is given, in
  * their order: what a server and a client compare before they play (content
@@ -70,7 +72,7 @@ export function deepFreeze<T>(value: T, seen: Set<object> = new Set()): T {
   return Object.freeze(value);
 }
 
-/** An ordered, append-only set of definitions by id. Order = registration order (content/index.ts fixes it). */
+/** An ordered, append-only set of definitions by id (a test's own aside: `remove`). Order = registration order (content/index.ts fixes it). */
 export class Registry<T extends Def> {
   private readonly byId = new Map<string, T>();
   private readonly order = new Map<string, number>();
@@ -100,6 +102,21 @@ export class Registry<T extends Def> {
       this.list.push(frozen);
     }
     return this;
+  }
+
+  /**
+   * Take a test's own definition out again (tests/test-defs.ts, when the test
+   * file that added it is done): as if it was never added. For tests only —
+   * an id that does not start with TEST_PREFIX throws, so content stays
+   * append-only and its indices never move.
+   */
+  remove(id: string): void {
+    if (!id.startsWith(TEST_PREFIX)) throw new Error(`Only test definitions (ids starting with "${TEST_PREFIX}") are removed, not ${this.what} "${id}"`);
+    const at = this.index(id);
+    this.byId.delete(id);
+    this.order.delete(id);
+    this.list.splice(at, 1);
+    for (let i = at; i < this.list.length; i++) this.order.set(this.list[i]!.id, i);
   }
 
   /** The definition of `id`; throws, listing what is known, when there is none. */

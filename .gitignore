@@ -6,14 +6,22 @@ out
 dist
 *.tgz
 
+# screenshots and rendered sounds, when the shot harness or tools/render-sounds.ts is pointed inside the repo
+# (their defaults are /tmp/scrim-shots and /tmp/scrim-sounds)
+/shots/
+/sounds/
+/scrim-shots/
+/scrim-sounds/
+
 # code coverage
 coverage
 *.lcov
 
-# logs
+# logs (the golden master's recordings are logs too, and tracked)
 logs
-_.log
-report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+*.log
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+!/tests/golden/recorded/*.log
 
 # dotenv environment variable files
 .env

@@ -4,7 +4,8 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** Later, after networked play. Unchanged.
+**Lead's notes (2026-10-01).** Later, after networked play. The language is decided by the owner: TypeScript/JavaScript
+(D4). The spike in M10.1 only picks the runtime.
 
 ---
 

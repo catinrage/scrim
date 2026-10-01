@@ -13,6 +13,7 @@ import { CATEGORIES, ITEMS } from "../src/sim/content";
 import type { HitscanAction, ItemDef } from "../src/sim/items/types";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, SLOT, slotItem } from "./sim-fixtures";
+import { withTestDefs } from "./test-defs";
 
 const HEAVY = CATEGORIES.get("heavy").index;
 const carbineFire = ITEMS.get("carbine").fire as HitscanAction;
@@ -33,7 +34,7 @@ const MINIGUN: ItemDef = {
 /** The same gun that never overheats, and spins only on Alt. */
 const { heat: _heat, ...unheated } = MINIGUN;
 const COOL_MINIGUN: ItemDef = { ...unheated, id: "test-spin-cool", name: "Test cool minigun", spin: { up: 0.9, down: 1.4, by: "alt" } };
-for (const d of [MINIGUN, COOL_MINIGUN]) if (!ITEMS.has(d.id)) ITEMS.add(d);
+withTestDefs(ITEMS, MINIGUN, COOL_MINIGUN);
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
