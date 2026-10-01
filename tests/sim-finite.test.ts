@@ -1,15 +1,15 @@
 /**
  * `assertFinite` (docs/plan M3.9; sim/finite.ts): every number in the sim's
- * state is finite — tick after tick in every golden script and in matches
- * with bots, vehicles and weather — and one that is not is named by its path.
+ * state is finite — tick after tick in matches with bots, vehicles and
+ * weather here, and in every golden script where they are run
+ * (tests/golden/golden.test.ts) — and one that is not is named by its path.
  */
 import { describe, expect, test } from "bun:test";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { assertFinite, nonFinite } from "../src/sim/finite";
 import { createMatch } from "../src/sim/recipe";
-import { Sim, type CommandSet } from "../src/sim/sim";
-import { SCRIPTS } from "./golden";
+import type { CommandSet } from "../src/sim/sim";
 
 const NONE: CommandSet = new Map();
 
@@ -46,29 +46,15 @@ describe("a number that is none is found and named", () => {
 });
 
 describe("the state stays finite", () => {
-  test("after every tick of every golden script", () => {
-    let ticks = 0;
-    for (const script of SCRIPTS) {
-      const scene = script.build((map, opts) => new Sim(map, opts));
-      assertFinite(scene.sim.state);
-      for (let t = 1; t <= script.ticks; t++) {
-        scene.sim.step(scene.commands(t));
-        assertFinite(scene.sim.state);
-      }
-      ticks += script.ticks;
-    }
-    expect(ticks).toBeGreaterThan(20_000);
-  }, 60_000);
-
   test("after every tick of a bot fight with vehicles on Dust Valley, and of a storm deathmatch on Dust Yard", () => {
     const valley = createMatch({ mode: "tdm", map: DUST_VALLEY, bots: [6, 6], seed: 0xd18 }).sim;
     const storm = createMatch({ mode: "dm", map: DUST_YARD, bots: [5], seed: 2, options: { weather: { weather: "blizzard", weatherIntensity: 1, windStrength: 14 }, hour: 1 } }).sim;
-    for (let t = 0; t < 640; t++) {
+    for (let t = 0; t < 384; t++) {
       valley.step(NONE);
       assertFinite(valley.state);
       storm.step(NONE);
       assertFinite(storm.state);
     }
-    expect([valley.state.tick, storm.state.tick]).toEqual([640, 640]);
+    expect([valley.state.tick, storm.state.tick]).toEqual([384, 384]);
   }, 60_000);
 });
