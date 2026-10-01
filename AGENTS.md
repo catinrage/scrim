@@ -23,6 +23,7 @@ bun run gate           # the merge gate, one round: every track/* branch whose m
 bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
+SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what was built, without installing it
 ```
 
 ## The rules, in short (full text: docs/plan/README.md §5)
@@ -34,6 +35,8 @@ bun run desktop:build && bun run desktop:install    # the desktop app; bun run d
 - Golden master: re-record only in its own commit, with the reason.
 - The sim is pure and deterministic: no `Math.random`, `Date`, `performance.now`; `state.ts`, `events.ts`, `command.ts`
   are append-only.
+- The sim's maths is `smath` (`src/core/smath.ts`), never the transcendental `Math.*`, `Math.pow` or `**`: the same bits
+  in Bun and in V8 (`tests/smath-lint.test.ts` names what to write instead).
 - A new thing is a definition in a registry plus its look, never a special case by id.
 - A test's own definitions, entity kinds and modes (`test-` ids) go through `withTestDefs`, `withTestKind` and
   `withTestMode` (`tests/test-defs.ts`, `tests/test-kinds.ts`), which take them out again: the suite must pass in one

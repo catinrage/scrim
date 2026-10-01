@@ -171,8 +171,10 @@ sim: `sim.ts` (one call), `soldiers.ts` (speed, stride, reset), `spread.ts`, `hi
 
 ## Open issues
 
-- Grenades bounce off a crouched soldier as off a standing one (a body is a post taller than any throw): a finite top
-  would let a grenade come to rest on a head that then walks away.
+- (Closed, defect A25.) To a grenade a body is as tall as its stance (`bodyTop`: 1.8 m standing, 1.2 m crouched): a
+  throw arcing over a head passes, a crouched soldier is flown over where a standing one is hit. What comes down on a
+  body bounces on its top and then drops or rolls off — nothing rests on a head (`Post.yields`,
+  sim/projectiles/posts.ts; tests/sim-body-tops.test.ts).
 - There are no headshots or body zones: a round aims at the chest; a crouched body's band (0–1.2 m) only matters for
   what later aims above it (drones, `Command.aimZ` in P3c). When P3c's `aimZ` lands, the chest-to-chest aim should
   stay its default.

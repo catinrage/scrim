@@ -8,6 +8,10 @@
  * The layout of a texel is documented in occlusion-layout.ts; LIGHTING reads
  * the rows through occRow() / lightShadow() / visibility().
  *
+ * The rows fail closed (defect E1): they hold "everything blocked" (OCC_BLOCKED) from the start, and every update
+ * clears them to it before the pass draws them. So when the pass cannot draw — its program unusable, its draw
+ * failing on the GPU — no light shines through a wall and the fog of war hides everything, instead of the reverse.
+ *
  * Owned by the world+light track.
  */
 import { Program, RenderTarget, type GL } from "./gl";
@@ -19,9 +23,9 @@ import { TEX_UNIT } from "./glsl/common";
 import { OCCLUSION_FS } from "./glsl/occlusion";
 import { FULLSCREEN_VS } from "./glsl/scene";
 import { lightsCrossSmoke } from "./weather-free";
-import { OCC_ANGLES, OCC_FAR, OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "./occlusion-layout";
+import { OCC_ANGLES, OCC_BLOCKED, OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "./occlusion-layout";
 
-export { OCC_ANGLES, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
+export { OCC_ANGLES, OCC_BLOCKED, OCC_FAR, OCC_ROWS } from "./occlusion-layout";
 
 export class OcclusionMap {
   readonly target: RenderTarget;
@@ -38,9 +42,7 @@ export class OcclusionMap {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.bindTexture(gl.TEXTURE_2D, null);
     this.target.bind();
-    gl.clearColor(OCC_FAR, OCC_FAR, OCC_FAR, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.clearColor(0, 0, 0, 1);
+    this.clearBlocked();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.build = programs.request("occlusion", FULLSCREEN_VS, OCCLUSION_FS, () => {}, "boot", "required");
   }
@@ -52,22 +54,33 @@ export class OcclusionMap {
   /**
    * Rebuild every row for this frame's eye and lights. Called by the renderer
    * after the frame block is uploaded, with the empty VAO bound and blending
-   * and depth off.
+   * and depth off (no scissor, every colour channel written).
    */
   update(view: FrameView, level: LevelTextures): void {
     const { gl } = this;
     const program = this.build.program;
-    if (!program) return;
     // Never sample the texture being drawn; the pass reads the tiles.
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.occlusion);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.tiles);
     gl.bindTexture(gl.TEXTURE_2D, level.tiles);
     this.target.bind();
+    // Fail closed: blocked first, so rows the pass does not draw (no program, a draw the GPU refused) never read as
+    // the last frame's, or as open.
+    this.clearBlocked();
+    if (!program) return;
     // The smoke rows only while a light crosses smoke (nothing reads them otherwise).
     if (!lightsCrossSmoke(view.lights)) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);
     program.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Every texel of the bound target to "everything blocked" (the rows, and the smoke rows to none). */
+  private clearBlocked(): void {
+    const { gl } = this;
+    gl.clearColor(OCC_BLOCKED, OCC_BLOCKED, OCC_BLOCKED, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 1);
   }
 
   /**

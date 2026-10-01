@@ -164,6 +164,30 @@ describe("a program's first draw (the probe)", () => {
     expect(() => pumped(builds)).toThrow(/"occlusion" failed on ANGLE[^\n]*Direct3D11[^\n]*\n[^\n]*first draw raised INVALID_OPERATION/);
   });
 
+  test("in play it is made only where the options say a first draw costs nothing (probeInPlay)", () => {
+    const d = fakeDriver();
+    const builds = new ProgramBuilds(d.compiler, { ...OPTIONS, probeInPlay: false });
+    const first = builds.add(spec("first"));
+    const later = builds.add(spec("later"));
+    first.get();
+    pumped(builds);
+    builds.markBooted();
+    builds.prewarmAll();
+    pumped(builds);
+    expect([first.ready, later.ready]).toEqual([true, true]);
+    expect(d.log.filter((l) => l.startsWith("probe"))).toEqual(["probe first"]);
+    // (By default a probe is made whenever a program is built.)
+    const e = fakeDriver();
+    const always = new ProgramBuilds(e.compiler, OPTIONS);
+    always.add(spec("first")).get();
+    always.add(spec("later"));
+    pumped(always);
+    always.markBooted();
+    always.prewarmAll();
+    pumped(always);
+    expect(e.log.filter((l) => l.startsWith("probe"))).toEqual(["probe first", "probe later"]);
+  });
+
   test("a lost context is not a failed program: the error passes through and nothing is given up", () => {
     const d = fakeDriver({ lost: ["scene"] });
     const failed: string[] = [];

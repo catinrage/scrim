@@ -16,18 +16,24 @@
  * untouched and dusk and dawn blend into the darker night.
  * The ground term is the sunlit sand bouncing light back up: it is what makes
  * a wall face in shadow glow warm (floors facing the sky do not see it).
+ *
+ * Where the sun stands at each hour, how bright it is and how much of the
+ * light is the moon's are the sim's (sim/daylight.ts DAY_KEYS: the darkness
+ * and the gloom are its rules); this file adds each key's look and draws with
+ * the sim's own blend, and passes the sim's `darkness`, `gloomAt` and
+ * `moonShare` on to the systems that light by them.
  */
 import type { RGB } from "../core/math";
 import { lerp } from "../core/math";
 import type { SkyView } from "../render/frame";
+import { DAY_KEYS, darknessAt, daySpan, FULL_MOON, gloomAt, moonShareAt, wrapHours, type DayKey, type DaySpan } from "../sim/daylight";
 
-interface SkyKey {
-  hour: number;
-  /** Sun elevation and azimuth (radians; azimuth is the world angle the light comes FROM, y down). */
-  elevation: number;
+export { FULL_MOON, gloomAt, wrapHours };
+
+/** A key of the day as the sky draws it: the sim's (its hour, the sun's elevation and radiance, the moon's share) and its look. */
+interface SkyKey extends DayKey {
+  /** Sun azimuth (radians): the world angle the light comes FROM, y down. */
   azimuth: number;
-  /** Sun (or moon) radiance, HDR. */
-  sun: RGB;
   /** Hemisphere ambient: from the sky above, and bounced off the ground below. */
   sky: RGB;
   ground: RGB;
@@ -39,75 +45,70 @@ interface SkyKey {
   heat: number;
   /** Eye adaptation: the exposure the eye settles on out in the open. */
   exposure: number;
-  /** How much of this key's light is the moon's (1 at night, 0 by day): what the moonlight setting scales. */
-  moon: number;
 }
 
 const DEG = Math.PI / 180;
 /** Evening light from the upper left of the screen (north-west), so shadows fall toward the lower right. */
 const AZ = -135 * DEG;
 
-type Key = Omit<SkyKey, "hour">;
+/** A key's look: what the sky adds to the sim's key. */
+type Look = Omit<SkyKey, keyof DayKey>;
 
-const NIGHT: Key = {
-  elevation: 50 * DEG,
+const NIGHT: Look = {
   azimuth: -70 * DEG,
-  sun: [0.042, 0.064, 0.13],
   sky: [0.018, 0.026, 0.055],
   ground: [0.006, 0.007, 0.011],
   covered: 0.6,
   softness: 0.05,
   heat: 0,
   exposure: 1.35,
-  moon: 1,
 };
-const GOLDEN: Key = {
-  elevation: 22 * DEG,
+const GOLDEN: Look = {
   azimuth: AZ,
-  sun: [2.1, 1.0, 0.22],
   sky: [0.15, 0.125, 0.235],
   ground: [0.26, 0.14, 0.05],
   covered: 0.42,
   softness: 0.035,
   heat: 0,
   exposure: 1.0,
-  moon: 0,
 };
-const DUSK: Key = {
+const DUSK: Look = {
   ...GOLDEN,
-  elevation: 9 * DEG,
-  sun: [0.55, 0.16, 0.07],
   sky: [0.06, 0.045, 0.13],
   ground: [0.06, 0.03, 0.015],
   softness: 0.045,
   exposure: 1.2,
 };
-const NOON: Key = {
-  elevation: 72 * DEG,
+const NOON: Look = {
   azimuth: AZ + 10 * DEG,
-  sun: [0.74, 0.63, 0.42],
   sky: [0.12, 0.135, 0.18],
   ground: [0.2, 0.155, 0.095],
   covered: 0.38,
   softness: 0.022,
   heat: 1,
   exposure: 0.88,
-  moon: 0,
 };
 
-const KEYS: readonly SkyKey[] = [
+/** The looks of the day's keys, in the sim's order (each names its key's hour: checked as the keys are joined). */
+const LOOKS: readonly (Look & { readonly hour: number })[] = [
   { hour: 0, ...NIGHT },
   { hour: 4.8, ...NIGHT },
   { hour: 5.8, ...DUSK, azimuth: AZ + 180 * DEG },
   { hour: 7, ...GOLDEN, azimuth: AZ + 180 * DEG },
-  { hour: 9.5, ...NOON, elevation: 50 * DEG, azimuth: AZ + 110 * DEG, heat: 0.3 },
+  { hour: 9.5, ...NOON, azimuth: AZ + 110 * DEG, heat: 0.3 },
   { hour: 12, ...NOON },
-  { hour: 15.5, ...NOON, elevation: 45 * DEG, azimuth: AZ + 20 * DEG, heat: 0.5 },
+  { hour: 15.5, ...NOON, azimuth: AZ + 20 * DEG, heat: 0.5 },
   { hour: 18, ...GOLDEN },
   { hour: 19.2, ...DUSK },
   { hour: 20.2, ...NIGHT },
   { hour: 24, ...NIGHT },
 ];
+
+const KEYS: readonly SkyKey[] = DAY_KEYS.map((day, i) => {
+  const look = LOOKS[i];
+  if (!look || look.hour !== day.hour || LOOKS.length !== DAY_KEYS.length) throw new Error(`The sky has no look for the day's key at ${day.hour} h (client/sky.ts LOOKS follows sim/daylight.ts DAY_KEYS)`);
+  return { ...look, ...day };
+});
 
 export const TIME_PRESETS = { noon: 12, golden: 18, night: 0 } as const;
 export type TimePreset = keyof typeof TIME_PRESETS;
@@ -120,8 +121,6 @@ function mix3(out: [number, number, number], a: RGB, b: RGB, t: number, ka = 1, 
   return out;
 }
 
-/** The sandbox's moonlight when nobody moves the slider: the night as it always was. */
-export const FULL_MOON = 1;
 /** What is left of the night's light with no moon at all: a faint starlight, so the world is not pure black. */
 export const STARLIGHT = 0.07;
 
@@ -136,24 +135,16 @@ export const nightLight = (moonlight: number): number => STARLIGHT + (1 - STARLI
 /** The factor a key's light takes at `moonlight`: its moonlit share scaled, the rest (the sun's) untouched. */
 const keyScale = (k: SkyKey, moonlight: number): number => 1 - k.moon * (1 - nightLight(moonlight));
 
-/** Wrap hours into [0, 24). */
-export const wrapHours = (h: number): number => ((h % 24) + 24) % 24;
-
-/** The two keys around an hour and how far between them (one reused object: read it before the next call). */
+/** The two keys around an hour and how far between them (one reused object: read it before the next call): the sim's blend. */
+const at: DaySpan = { i: 0, t: 0, h: 0 };
 const span: { a: SkyKey; b: SkyKey; t: number; h: number } = { a: KEYS[0]!, b: KEYS[1]!, t: 0, h: 0 };
 
 function keysAt(hours: number): { a: SkyKey; b: SkyKey; t: number; h: number } {
-  const h = wrapHours(hours);
-  let i = 0;
-  while (i < KEYS.length - 2 && KEYS[i + 1]!.hour <= h) i++;
-  const a = KEYS[i]!;
-  const b = KEYS[i + 1]!;
-  const t = b.hour > a.hour ? (h - a.hour) / (b.hour - a.hour) : 0;
-  span.a = a;
-  span.b = b;
-  // Ease between keys so the light never changes speed abruptly at a key.
-  span.t = t * t * (3 - 2 * t);
-  span.h = h;
+  daySpan(hours, at);
+  span.a = KEYS[at.i]!;
+  span.b = KEYS[at.i + 1]!;
+  span.t = at.t;
+  span.h = at.h;
   return span;
 }
 
@@ -202,11 +193,8 @@ export function skyExposure(hours: number): number {
   return lerp(a.exposure, b.exposure, t);
 }
 
-/** How much of the light at this hour is the moon's (0 by day .. 1 at night; dusk and dawn between). */
-export function moonShare(hours: number): number {
-  const { a, b, t } = keysAt(hours);
-  return lerp(a.moon, b.moon, t);
-}
+/** How much of the light at this hour is the moon's (0 by day .. 1 at night; dusk and dawn between): the sim's. */
+export const moonShare = moonShareAt;
 
 /** The share of the full moon's light the scene has at this hour and moonlight (1 by day, or under a full moon). */
 export function moonScale(hours: number, moonlight: number): number {
@@ -214,30 +202,15 @@ export function moonScale(hours: number, moonlight: number): number {
 }
 
 /**
- * How dark the night is beyond what the lamps show (0 by day or under a full moon .. 1 on a moonless night): the
- * sim's `rules.gloom` (sim/dark-sight.ts: past a short range an unlit soldier is seen only when lit). Linear in the
- * slider, gentler than the light's curve: a half moon still shows a soldier 10 m off, the darkest night 5 m.
+ * 0 in daylight .. 1 at night: lamps glow, moths come out, floodlights switch on before it. The sim's rule
+ * (sim/daylight.ts: `rules.dark` is it at the match's hour), so what is drawn and what the sim judges agree.
  */
-export function gloomAt(hours: number, moonlight: number): number {
-  return moonShare(hours) * (1 - clamp01(moonlight));
-}
+export const darkness = darknessAt;
 
-/** Scratch sky for darkness() and the last hour it was asked for (several systems ask every frame, for the same hour). */
-const darkSky = skyAt(0);
-let darkHours = Number.NaN;
-let darkValue = 0;
-
-/** 0 in daylight .. 1 at night: lamps glow, moths come out, floodlights switch on before it. */
-export function darkness(hours: number): number {
-  if (hours === darkHours) return darkValue;
-  const s = skyAt(hours, darkSky);
-  const lum = s.sunColor[0] * 0.3 + s.sunColor[1] * 0.59 + s.sunColor[2] * 0.11;
-  darkHours = hours;
-  darkValue = Math.min(1, Math.max(0, 1 - (lum * Math.max(s.sunDir[2], 0) - 0.06) / 0.3));
-  return darkValue;
-}
+/** Scratch sky for sunElevation(). */
+const scratchSky = skyAt(0);
 
 /** Sun elevation (degrees) at an hour, without a new sky per call. */
 export function sunElevation(hours: number): number {
-  return (Math.asin(skyAt(hours, darkSky).sunDir[2]) * 180) / Math.PI;
+  return (Math.asin(skyAt(hours, scratchSky).sunDir[2]) * 180) / Math.PI;
 }

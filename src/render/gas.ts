@@ -24,7 +24,8 @@ export class GasPass {
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    this.build = programs.request("gas", GAS_VS, GAS_FS, () => {}, "use");
+    // Required: a cloud nobody can see still poisons whoever walks into it.
+    this.build = programs.request("gas", GAS_VS, GAS_FS, () => {}, "use", "required");
     const n = GAS_GRID + 1;
     const corners = new Float32Array(n * n * 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) corners.set([i / GAS_GRID, j / GAS_GRID], (j * n + i) * 2);

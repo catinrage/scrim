@@ -37,13 +37,15 @@ import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
 import { partDepth, SceneTrace } from "./scene-trace";
+import { ContextLostError, GlErrorLog, PassErrors, type GlErrorEntry } from "./gl-errors";
+import { ProgramProbe } from "./program-probe";
+import { BLOOM_LEVELS, BloomChain } from "./bloom";
 import { createParticleStream, drawParticles, uploadParticles, type ParticleStream } from "./particle-streams";
 import type { ProgramTiming } from "../client/boot/timeline";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 export type { ProgramRegistry, RendererOptions } from "./renderer-programs";
 
-const BLOOM_LEVELS = 6;
 /** Nothing hot this frame. */
 const NO_HEAT: readonly import("./frame").HeatStamp[] = [];
 /** No portal windows this frame. */
@@ -75,13 +77,21 @@ export class Renderer {
   /** Does the weather show this frame (render/weather.ts weatherOnScene) — and are its programs all built? */
   private weatherShows = false;
   private readonly parallel: KHR_parallel_shader_compile | null;
-  /** Did the last frame draw with every program it needed (none still building)? */
+  /** The GL errors read so far (render/gl-errors.ts): at each program's first draw, when asked (glErrors), after every pass under `?gldebug=1`. */
+  private readonly errors: GlErrorLog;
+  private readonly passErrors: PassErrors;
+  /** Each program's first draw, as it is built (render/program-probe.ts); null when switched off (`?glprobe=0`). */
+  private readonly probe: ProgramProbe | null;
+  /**
+   * Did the last frame draw with every program it needed (none still building) — and is every program built that
+   * must be before the page plays (all of them where a build would block a frame of play: render/renderer-programs.ts)?
+   */
   frameWhole = false;
 
   private readonly hdr: RenderTarget;
   private readonly shockTarget: RenderTarget;
   private readonly afterimage: RenderTarget;
-  private bloom: RenderTarget[] = [];
+  private readonly bloom: BloomChain;
   private readonly occlusion: OcclusionMap;
   private readonly decals: DecalMap;
   /** Every model's parts and every material (P7b), on TEX_UNIT.models: the soldiers' guns, weapons on the floor. */
@@ -162,6 +172,8 @@ export class Renderer {
     };
     this.gl = gl;
     this.timer = new GpuTimer(gl);
+    this.errors = new GlErrorLog(gl, (e) => console.error(`[render] GL error ${e.error} at ${e.where} on ${this.info.renderer}`));
+    this.passErrors = new PassErrors(this.errors, options.glDebug === true);
 
     const ubo = gl.createBuffer();
     if (!ubo) throw new Error("Could not create uniform buffer");
@@ -179,8 +191,17 @@ export class Renderer {
     this.litStream = createParticleStream(gl, () => this.bindQuadCorners());
 
     // The program set by the compiler that builds it (render/backend.ts): small programs for FXC, whole ones elsewhere.
+    const probe = options.probe === false ? null : new ProgramProbe(gl, this.errors, this.quadVao, ubo);
+    this.probe = probe;
     this.programs = new RendererPrograms(
-      { gl, parallel: this.parallel, backend: this.info.renderer, fxc: options.fxc ?? compilesWithFxc(this.info.renderer), bindWorldSamplers: (p) => this.bindWorldSamplers(p) },
+      {
+        gl,
+        parallel: this.parallel,
+        backend: this.info.renderer,
+        fxc: options.fxc ?? compilesWithFxc(this.info.renderer),
+        bindWorldSamplers: (p) => this.bindWorldSamplers(p),
+        probe: probe ? (p) => probe.draw(p.handle, p.label) : null,
+      },
       options,
     );
     // Hooks register their own programs here.
@@ -202,6 +223,7 @@ export class Renderer {
     // The rings' offset (rg) and the heat haze's (ba): the composite applies them apart (glsl/post.ts).
     this.shockTarget = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     this.afterimage = new RenderTarget(gl, 1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+    this.bloom = new BloomChain(gl);
     this.resize();
   }
 
@@ -226,19 +248,10 @@ export class Renderer {
     this.canvas.width = w;
     this.canvas.height = h;
     this.gpuMemory.setDrawingBuffer(w, h);
-    const { gl } = this;
     this.hdr.resize(w, h);
     this.afterimage.resize(w, h);
     this.shockTarget.resize(Math.max(1, w >> 2), Math.max(1, h >> 2));
-    for (const t of this.bloom) t.dispose();
-    this.bloom = [];
-    let bw = w;
-    let bh = h;
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
-      bw = Math.max(1, bw >> 1);
-      bh = Math.max(1, bh >> 1);
-      this.bloom.push(new RenderTarget(gl, bw, bh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT));
-    }
+    this.bloom.resize(w, h);
   }
 
   /** Bind the map's textures and size its decal map. */
@@ -248,22 +261,54 @@ export class Renderer {
     this.melt.resize(level.w, level.h);
   }
 
-  /** True once the page plays: the first whole frame is drawn (markBooted) — and, eager (the shot harness), every program is built. */
+  /** True once the page plays: the first whole frame is drawn (markBooted) — and, where everything is built up front, every program is built. */
   get ready(): boolean {
     return this.programs.ready;
   }
 
   /**
    * Advance the program builds (once a frame, before render). Non-blocking with KHR_parallel_shader_compile. Throws a
-   * ProgramFailedError (render/program-builds.ts) when a program the game cannot draw without failed to build or to draw.
+   * ProgramFailedError (render/program-builds.ts) when a program the game cannot draw without failed to build or to
+   * draw, and a ContextLostError (render/gl-errors.ts) once the context is lost.
    */
   pump(): void {
+    // A lost context answers nothing from now on: the game stops on the loss itself (client/game.ts haltOn), not on
+    // whatever fails next. (Asked of the context's own state: no round trip.)
+    if (this.gl.isContextLost()) throw new ContextLostError();
     this.programs.pump();
   }
 
   /** The programs that failed to build or to draw (the boot report's): the required ones stopped the game, the others' features are skipped. */
   programFailures(): BuildFailure[] {
     return this.programs.failures();
+  }
+
+  /**
+   * The effects that are off because their (optional) programs failed, in the player's words: what the page's notice
+   * names (ui/skipped-notice.ts; render/renderer-programs.ts `skippedEffects`).
+   */
+  skippedEffects(): string[] {
+    return this.programs.skippedEffects();
+  }
+
+  /** Programs that have drawn once as they were built (render/program-probe.ts); 0 with the probe off. */
+  get probed(): number {
+    return this.probe?.drawn ?? 0;
+  }
+
+  /**
+   * The GL errors raised so far (the boot report's; the tools fail on any): reads what any call raised since the last
+   * read — a round trip to the GPU process, so for the report and the tools, never per frame — and returns the log.
+   * `?gldebug=1` names the pass that raised each. (On a lost context there is nothing more to read: what was logged
+   * before it stands.)
+   */
+  glErrors(): readonly GlErrorEntry[] {
+    try {
+      this.errors.check(this.passErrors.enabled ? "outside the frame's passes" : "a frame (?gldebug=1 names the pass)");
+    } catch (err) {
+      if (!(err instanceof ContextLostError)) throw err;
+    }
+    return this.errors.list();
   }
 
   /**
@@ -299,8 +344,8 @@ export class Renderer {
     return this.info;
   }
 
-  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts) and whether it is required. */
-  programSpecs(): { label: string; vs: string; fs: string; required: boolean }[] {
+  /** Every registered program's sources (the shader bench, `?shaderbench=1`: client/boot/shader-bench.ts), whether it is required, and its name for the player. */
+  programSpecs(): { label: string; vs: string; fs: string; required: boolean; effect: string }[] {
     return this.programs.specs();
   }
 
@@ -355,9 +400,9 @@ export class Renderer {
     timer.beginFrame();
 
     // 1–2. Hooks: occlusion rows (M1/M6) and decal stamps (M3).
-    timer.begin("occlusion");
+    this.pass("occlusion");
     this.occlusion.update(view, level);
-    timer.begin("decals");
+    this.pass("decals");
     if (view.clearDecals) decals.clear();
     decals.stamp(view.decals, level);
     // Heat on the snow (the fix round): this frame's melt, wiped with the decals after a restart.
@@ -375,7 +420,7 @@ export class Renderer {
     const asked = view.windows ?? NO_WINDOWS;
     const windows = asked.length > 0 && !this.portals.program() ? NO_WINDOWS : asked;
     if (windows.some((w) => w.view)) {
-      timer.begin("portals");
+      this.pass("portals");
       let live = 0;
       for (const w of windows) if (w.view) this.drawSubView(w.view, this.portals.target(live++), level);
       this.uploadFrame(view, level, this.width, this.height);
@@ -386,31 +431,31 @@ export class Renderer {
     this.drawWorld(view, this.hdr, windows.length > 0 ? () => this.portals.composite(windows, this.quadVao) : null, true);
 
     if (view.post.captureAfterimage) {
-      timer.begin("afterimage");
+      this.pass("afterimage");
       this.captureAfterimage();
     }
 
     // 7. Shock distortion + bloom (night vision lowers the bright pass: lights bloom hard through the tube).
     this.bloomThreshold = view.post.bloomThreshold ?? 1;
-    timer.begin("shock");
+    this.pass("shock");
     gl.bindVertexArray(this.emptyVao);
     if (shock) {
       this.shockTarget.bind();
       shock.use();
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    timer.begin("bloom");
-    this.renderBloom();
+    this.pass("bloom");
+    this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, this.bloomLevels, this.bloomThreshold);
 
     // 8. Composite to screen — with the thermal view, its heat first (render/heat.ts; it waits, whole, until built).
-    timer.begin("composite");
+    this.pass("composite");
     const p = view.post;
     const thermal = (p.thermal ?? 0) > 0.001 && this.heat.draw(view.heat ?? NO_HEAT, this.width, this.height) ? p.thermal! : 0;
     gl.bindVertexArray(this.emptyVao);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     this.bindTex(TEX_UNIT.scene, this.hdr.texture);
-    this.bindTex(TEX_UNIT.bloom, this.bloom[0]!.texture);
+    this.bindTex(TEX_UNIT.bloom, this.bloom.texture);
     this.bindTex(TEX_UNIT.shock, this.shockTarget.texture);
     this.bindTex(TEX_UNIT.afterimage, this.afterimage.texture);
     this.bindTex(TEX_UNIT.heat, this.heat.texture);
@@ -429,8 +474,10 @@ export class Renderer {
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();
-    // Whole: nothing it needed was still building (an entity or a feature waiting for its program leaves it out).
-    this.frameWhole = programs.misses === misses;
+    this.passErrors.end();
+    // Whole: nothing it needed was still building (an entity or a feature waiting for its program leaves it out) —
+    // and, where everything is built before the page plays (E3), nothing at all is.
+    this.frameWhole = programs.misses === misses && programs.loaded;
   }
 
   /** Upload the frame block for `view`, drawn at width × height pixels. */
@@ -463,7 +510,7 @@ export class Renderer {
   private drawWorld(view: FrameView, target: RenderTarget, afterScene: (() => void) | null, weather: boolean): void {
     const { gl, timer } = this;
     const main = target === this.hdr;
-    if (main) timer.begin("scene");
+    if (main) this.pass("scene");
     gl.bindVertexArray(this.emptyVao);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.ALWAYS);
@@ -495,7 +542,7 @@ export class Renderer {
     const glowLow = Math.min(view.glow.low ?? view.glow.count, view.glow.count);
     // A window's view is timed as the "portals" pass as a whole: only the frame's own passes begin their queries.
     const pass = (name: GpuPass): void => {
-      if (main) timer.begin(name);
+      if (main) this.pass(name);
     };
     alpha();
     if (afterScene) {
@@ -531,7 +578,7 @@ export class Renderer {
     alpha();
     // The precipitation waits, whole, with the rest of the weather (render: weatherShows) while its programs build.
     if (weather && (this.weatherShows || !weatherOnScene(view.weather))) {
-      timer.begin("weather");
+      this.pass("weather");
       this.weather.draw(view.weather, view.camera.viewHeight * aspect, view.camera.viewHeight, this.quadVao);
     }
     gl.disable(gl.BLEND);
@@ -589,6 +636,15 @@ export class Renderer {
     this.sceneOverride = p;
   }
 
+  /**
+   * A pass begins: its GPU timing (render/gpu-timer.ts) — and, under `?gldebug=1`, the GL errors of the pass before it
+   * are read and logged under its name (render/gl-errors.ts).
+   */
+  private pass(name: GpuPass): void {
+    this.passErrors.begin(name);
+    this.timer.begin(name);
+  }
+
   private bindTex(unit: number, tex: WebGLTexture): void {
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -627,43 +683,6 @@ export class Renderer {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.afterimage.fbo);
     gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  }
-
-  /** The bloom's levels, down then up. Without both its programs (optional: one failed) nothing is drawn: the levels stay empty. */
-  private renderBloom(): void {
-    const { gl } = this;
-    const bloomDown = this.programs.bloomDown.program;
-    const bloomUp = this.programs.bloomUp.program;
-    if (!bloomDown || !bloomUp) return;
-    let src = this.hdr;
-    const levels = Math.max(1, Math.min(this.bloom.length, Math.floor(this.bloomLevels)));
-    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
-    for (let i = 0; i < levels; i++) {
-      const dst = this.bloom[i]!;
-      dst.bind();
-      gl.bindTexture(gl.TEXTURE_2D, src.texture);
-      bloomDown
-        .use()
-        .f2("uTexel", 1 / src.width, 1 / src.height)
-        .f("uThreshold", this.bloomThreshold)
-        .i("uPrefilter", i === 0 ? 1 : 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      src = dst;
-    }
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = levels - 1; i > 0; i--) {
-      const s = this.bloom[i]!;
-      const dst = this.bloom[i - 1]!;
-      dst.bind();
-      gl.bindTexture(gl.TEXTURE_2D, s.texture);
-      bloomUp
-        .use()
-        .f2("uTexel", 0.5 / s.width, 0.5 / s.height)
-        .f("uWeight", 1.0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    gl.disable(gl.BLEND);
   }
 
   /** The entities of one group on screen, in order; `hide`: an entity left out (FrameView.hide). */

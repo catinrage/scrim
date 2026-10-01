@@ -7,8 +7,18 @@
 **Lead's notes (2026-10-01).** M3.11 is no longer optional (D18): the sim's maths goes through `smath`, so results are
 bit-identical in Bun (JavaScriptCore) and in V8 (Chrome, the desktop app, Node). Reason: single player runs its server
 inside the client (V8) while tests and dedicated servers run in Bun, and a replay must play on both. Doing now:
-`track/smath`. Next: M3.1–M3.4 (inputs as actions; weather and time in the sim; a read-only sim for client systems).
-Then M3.5–M3.10 as the netcode needs them. Replays (M3.10) are in scope for the first servers (D23): a file of inputs,
+`track/smath` (landed). **What M3 must deliver before the client/server split, from the network spike**
+([../spikes/net.md](../spikes/net.md)), in two tracks:
+- *The boundary:* actions and the read-only view (M3.1, M3.4); weather, time of day and the bot view in the sim (M3.2,
+  M3.3); the missing-command policy with a time limit (M3.5); rules apart from preferences (M3.12); the match recipe
+  (`rulesFrom`, `addBots`, the mode's setup) out of `src/client/`, so a server builds a match without client code; a
+  driver seam in `Game` (local today, loopback and remote later: M4.9's `SimDriver`).
+- *The state:* `snapshot()`/`loadState()` and a canonical hash (M3.6); events after the step, each with its tick and a
+  sequence number (M3.7); RNG streams (M3.8); the finite guards left over (M3.9); every `Soldier` and entity field
+  marked public, presence, owner-only or server-only; the soldier's step exported with a context whose emit, spawn,
+  damage and RNG can be made inert.
+- Later, with the codec (M8a): timers as deadline ticks.
+Then M3.10 (replays). Replays (M3.10) are in scope for the first servers (D23): a file of inputs,
 seed and content hash that plays on any machine, which D18 makes possible.
 
 ---

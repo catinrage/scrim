@@ -209,6 +209,11 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
     hud: true,
     body: { kind: "ice", shell: 0.22, spikes: 0, tint: [0.7, 0.85, 0.97], breath: 1.1, mist: [0.85, 0.9, 0.95], still: false, crack: 0, shards: 0, thermal: -0.4 },
   },
+  // appended (Heist) Laden: a bag of loot on the back (its renderer draws it: client/renderers/loot.ts) — a chip that
+  // lasts as long as it is carried.
+  { id: "laden", icon: "status-laden", label: "Carrying loot", color: "#e8c56a", hud: true },
+  // Cuffed: caught — the cuffs are drawn on the body (client/renderers/cuffs.ts), down on its knees.
+  { id: "cuffed", icon: "status-cuffed", label: "Cuffed", color: "#ffb648", hud: true },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */
@@ -281,4 +286,11 @@ export const STATUS_ICONS: readonly IconDef[] = [
       snowflake(26.4, 6.2, 3.6),
     ].join(""),
   },
+  // appended (Heist) A sack tied at its neck, a band cut round it.
+  {
+    id: "status-laden",
+    path: ["M28.4 1.6H35.6L34.3 5.2Q40.6 8.6 40.6 13.8Q40.6 18.8 32 18.8Q23.4 18.8 23.4 13.8Q23.4 8.6 29.7 5.2Z", "M29.6 5.3H34.4V6.7H29.6Z", "M27.2 12.6H36.8V14.2H27.2Z"].join(""),
+  },
+  // Two bracelets and the link between them.
+  { id: "status-cuffed", path: [circle(27.2, 10, 4.9), circle(27.2, 10, 3.1), circle(36.8, 10, 4.9), circle(36.8, 10, 3.1), "M30.6 9.1H33.4V10.9H30.6Z"].join("") },
 ];

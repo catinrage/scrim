@@ -4,10 +4,20 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** The shape of M7–M9 is decided after the network spike ([../spikes/net.md](../spikes/net.md),
-branch `spike/net`): a real server and two clients on today's code, to measure what the split needs before committing to
-this design. The desktop app is the primary client (D16): a listen server for friends is hosted from the app, because a
-browser tab cannot accept connections.
+**Lead's notes (2026-10-01, after the network spike: [../spikes/net.md](../spikes/net.md)).** Size **L**, not XL. What
+the spike changed:
+- **No port of the client systems.** The client keeps a `Sim` as a never-stepped *replica*, loaded from the server's
+  states, with the server's events re-emitted through its emitter: all 39 systems, the HUD and the audio ran unchanged.
+  The replica behind M3.4's read-only type *is* the `ClientWorld` (M7.2 and M7.3 fall away).
+- **M7's real work:** `snapshot`/`loadState` and the field groups (public, presence, owner-only, server-only); an
+  in-process server with a loopback link and actions; the interest filter, a public roster apart from presence, and
+  the classification of the 77 event types (the largest part); the debug API and the shot harness through the server.
+- **Single player must not get slower (D2):** the in-process link either steps the server inside the client's frame
+  with no play-out delay, or predicts the local soldier; decide by measurement in the first work package.
+- **Before it:** the M3 items listed in the spike ("M3 must deliver first"), then the perception service (M2.1) for a
+  *player's* view, which the filter needs.
+- The desktop app is the primary client (D16): a game for friends is hosted from the app, because a browser tab cannot
+  accept connections.
 
 ---
 

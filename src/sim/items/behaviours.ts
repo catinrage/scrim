@@ -21,6 +21,7 @@ import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { projectileBehaviour } from "./projectile";
+import { restrainBehaviour } from "./restrain";
 import { streamBehaviour } from "./stream";
 import { throwBehaviour } from "./throw";
 import { toggleBehaviour } from "./toggle";
@@ -81,6 +82,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   beam: beamBehaviour,
   // appended (Phase 4: the flamethrower)
   stream: streamBehaviour,
+  // appended (Heist: handcuffs)
+  restrain: restrainBehaviour,
 };
 
 /** The behaviour that runs `action`. */

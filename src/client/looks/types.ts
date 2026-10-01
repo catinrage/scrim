@@ -52,9 +52,10 @@ export type CycleStyleId = "pump" | "bolt";
  * (an ammo box put down), `none` (worn equipment: nothing fires). Phase 4: `saw` a blade that runs (a chainsaw: it
  * cuts, it does not swing); `shield` worn equipment whose blow is a shove (a riot shield's bash); `beam` a continuous
  * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own); `taser` a
- * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs).
+ * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs). Heist:
+ * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */

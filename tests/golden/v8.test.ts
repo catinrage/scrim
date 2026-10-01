@@ -7,7 +7,8 @@
  * The golden runner (engine-runner.ts) is bundled for Node and run under
  * `node` and under Bun. Under V8 every script must write its recorded log
  * byte for byte; the state's hashes along each run (finer than the logs,
- * which round to 12 digits) and smath's digests must be the same in both.
+ * which round to 12 digits), smath's digests, the maps as built and a bot
+ * fight on Dust Valley must be the same in both.
  *
  * Without `node` on the PATH the proof is skipped, and says so.
  */
@@ -43,7 +44,7 @@ describe("the sim is the same in every engine: the golden master under Node (V8)
   }
 
   test(
-    "every golden script writes its recorded log byte for byte under V8, with the state hashes and smath digests Bun has",
+    "every golden script writes its recorded log byte for byte under V8; state hashes, smath, the maps and a Dust Valley fight are Bun's",
     async () => {
       const dir = `${tmpdir()}/scrim-golden-v8-${process.pid}`;
       try {
@@ -66,6 +67,11 @@ describe("the sim is the same in every engine: the golden master under Node (V8)
         // smath itself: the recorded digests in both.
         expect(v8.smath).toEqual(SMATH_DIGESTS);
         expect(jsc.smath).toEqual(SMATH_DIGESTS);
+        // What the golden scripts leave out (they play on frozen maps): every map as each engine builds it, and a bot
+        // fight on Dust Valley.
+        expect(Object.keys(v8.maps).length).toBeGreaterThanOrEqual(3);
+        expect(v8.maps).toEqual(jsc.maps);
+        expect(v8.valley).toBe(jsc.valley);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

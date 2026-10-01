@@ -1,6 +1,6 @@
 /**
  * The bundled game (`bun run build`'s dist/, packaged in the app as game/) served on the app's own scheme,
- * app://echo-strike/ (desktop/main.ts registers it): a stable origin, so the game's settings (localStorage) persist.
+ * app://scrim/ (desktop/main.ts registers it): a stable origin, so the game's settings (localStorage) persist.
  * Only files under the bundle are served, only by GET.
  */
 import { readFile } from "node:fs/promises";

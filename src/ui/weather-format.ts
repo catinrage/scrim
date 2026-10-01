@@ -5,6 +5,17 @@
  */
 import type { WeatherKind } from "../client/weather";
 
+/** What each weather preset is called (the sandbox panel's Weather group, the main menu's setup). */
+export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = {
+  clear: "Clear",
+  windy: "Windy",
+  mist: "Mist",
+  rain: "Rain",
+  storm: "Storm",
+  snow: "Snow",
+  blizzard: "Blizzard",
+};
+
 /** Beaufort scale: the upper bound of each force (m/s) and its name. */
 const BEAUFORT: readonly (readonly [number, string])[] = [
   [0.5, "calm"],
@@ -44,4 +55,11 @@ export function intensityText(kind: WeatherKind, k: number): string {
   if (kind === "clear" || kind === "windy") return pct;
   const words = kind === "mist" ? (["thin", "patchy", "thick"] as const) : (["light", "moderate", "heavy"] as const);
   return `${pct} · ${k < 0.35 ? words[0] : k < 0.7 ? words[1] : words[2]}`;
+}
+
+/** The sky in two words, for print: "Light rain", "Thick mist", "Heavy snow"; a preset with no measure is its name ("Clear", "Storm"). */
+export function skyText(kind: WeatherKind, k: number): string {
+  if (kind !== "mist" && kind !== "rain" && kind !== "snow") return WEATHER_NAME[kind];
+  const words = kind === "mist" ? (["Thin", "Patchy", "Thick"] as const) : (["Light", "Moderate", "Heavy"] as const);
+  return `${k < 0.35 ? words[0] : k < 0.7 ? words[1] : words[2]} ${WEATHER_NAME[kind].toLowerCase()}`;
 }

@@ -1,0 +1,275 @@
+/**
+ * The main menu's model (ui/shell: gate.ts, games.ts, setup.ts, model.ts):
+ * the gate, the list of games read from the mode registry, a match's setup
+ * and the address it starts by, and the navigation between the levels. No
+ * DOM: the view only prints a state.
+ */
+import { describe, expect, test } from "bun:test";
+import { MODE_HUDS, modeChoices, modeHudOf, type ModeHud } from "../src/client/looks/mode-huds";
+import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { optionsFromQuery } from "../src/client/url-options";
+import { PRESET_WIND } from "../src/client/weather";
+import { DEFAULT_MAP_ID, MAPS } from "../src/maps";
+import { BOT_DIFFICULTIES, TEAMS } from "../src/sim/content";
+import { modeById, modes } from "../src/sim/teams/modes";
+import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
+import { menuRequested } from "../src/ui/shell/gate";
+import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
+import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupRows, type MatchSetup } from "../src/ui/shell/setup";
+import { withTestDefs } from "./test-defs";
+import { withTestMode } from "./test-kinds";
+
+const params = (q: string): URLSearchParams => new URLSearchParams(q);
+
+describe("the gate", () => {
+  test("the menu opens only when the address asks for it", () => {
+    expect(["menu=1", "menu", "menu=true", "map=dust-yard&menu=1"].map((q) => menuRequested(params(q)))).toEqual([true, true, true, true]);
+    expect(["", "manual", "map=dust-yard&bots=2v3", "mode=tdm", "menu=0", "menu=off", "menu=false", "live&ai=1"].map((q) => menuRequested(params(q)))).toEqual([false, false, false, false, false, false, false, false]);
+  });
+
+  test("the menu's option changes nothing of a match's options: an address without it reads as before", () => {
+    const plain = optionsFromQuery(params("map=dust-yard&bots=2v3&difficulty=hard&mode=tdm&limit=10"));
+    expect(optionsFromQuery(params("map=dust-yard&bots=2v3&difficulty=hard&mode=tdm&limit=10&menu=0"))).toEqual(plain);
+    expect(plain.backdrop).toBeUndefined();
+    expect(optionsFromQuery(params("")).settings).toEqual({ botsAi: true });
+  });
+});
+
+describe("the games", () => {
+  test("the list is the mode registry's: every mode a page can play, in its order, with its own title, blurb and backdrop", () => {
+    const games = menuGames();
+    expect(games.map((g) => g.id)).toEqual(modeChoices().map((m) => m.id));
+    for (const g of games) {
+      const menu = MODE_HUDS[g.id]!.menu!;
+      expect([g.title, g.blurb, g.backdrop]).toEqual([menu.title, menu.blurb, menu.backdrop]);
+      expect(g.blurb.length).toBeGreaterThan(20);
+      expect(g.blurb.length).toBeLessThan(110);
+      // Read off the mode, not written here: its teams, its map, its bots.
+      expect(g.teams.map((t) => t.id)).toEqual([...modeById(g.id).teams]);
+      expect(g.map).toBe(modeHudOf(g.id).map ?? DEFAULT_MAP_ID);
+      expect(g.bots).toHaveLength(g.teams.length);
+    }
+    const limit = (id: string): string => `First to ${modeById(id).options!.scoreLimit}`;
+    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
+    expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "Dust Yard"], bots: [5] });
+    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
+  });
+
+  describe("a new mode", () => {
+    const mode = withTestMode({ ...modeById("tdm"), id: "test-shell-raid", name: "Raid", teams: ["raiders", "taskforce", "test-shell-third"], options: { timeLimit: 300 } });
+    withTestDefs(TEAMS, { ...TEAMS.get("raiders"), id: "test-shell-third", name: "Thirds" });
+    const hud: ModeHud = { id: mode.id, bots: [1, 2], menu: { title: "Raid", blurb: "A test's own game, listed because it says how.", backdrop: "yard-court" }, model: () => null };
+
+    test("is listed as soon as its presentation data says how, after the game's own; one that does not say is not", () => {
+      const src: GameSources = { ...gameSources(), huds: { ...MODE_HUDS, [mode.id]: hud, "test-shell-silent": { id: "test-shell-silent", bots: [], model: () => null }, "test-shell-unknown": { ...hud, id: "test-shell-unknown" } } };
+      const games = menuGames(src);
+      expect(games.map((g) => g.id)).toEqual([...modeChoices().map((m) => m.id), mode.id]);
+      expect(games.at(-1)).toMatchObject({ title: "Raid", facts: ["3 teams", "5 min", "Dust Valley"], bots: [1, 2, 0], teams: [{ name: "Raiders" }, { name: "Task Force" }, { name: "Thirds" }] });
+      // The game's own list does not have it: it is in the registry only for this block.
+      expect(menuGames().some((g) => g.id === mode.id)).toBe(false);
+      expect(modes()[mode.id]).toBe(mode);
+    });
+  });
+
+  test("what a mode plays to is read from its own knobs", () => {
+    expect(goalFacts({ options: { scoreLimit: 25, timeLimit: 600 } })).toEqual(["First to 25", "10 min"]);
+    expect(goalFacts({ options: { scoreLimit: 0, timeLimit: 90 } })).toEqual(["2 min"]);
+    expect(goalFacts({})).toEqual(["Open-ended"]);
+  });
+});
+
+const tdm = () => menuGames().find((g) => g.id === "tdm")!;
+const sandbox = () => menuGames().find((g) => g.id === "sandbox")!;
+
+describe("a match's setup", () => {
+  test("starts as the page would open the game by itself; its rows come from the registries", () => {
+    const setup = defaultSetup(tdm());
+    expect(setup).toEqual({ mode: "tdm", map: "dust-yard", bots: [2, 3], difficulty: "normal", hour: 18, weather: "clear" });
+    const c = setupChoices();
+    expect(c.maps.map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
+    expect(c.maps.some((m) => m.id === "test-yard")).toBe(false);
+    expect(c.difficulties.map((d) => d.id)).toEqual(BOT_DIFFICULTIES.all.map((d) => d.id));
+    expect(c.weathers.map((w) => w.name)).toEqual(["Clear", "Windy", "Mist", "Rain", "Storm", "Snow", "Blizzard"]);
+    expect(setupRows(setup, tdm()).map((r) => [r.field, r.label, r.note, r.value])).toEqual([
+      ["map", "Map", "", "Dust Yard"],
+      ["bots:0", "Raiders", "your side", "2 bots"],
+      ["bots:1", "Task Force", "against you", "3 bots"],
+      ["difficulty", "Difficulty", "", "Normal"],
+      ["hour", "Time", "", "18:00 · Golden hour"],
+      ["weather", "Weather", "", "Clear"],
+    ]);
+    // A free-for-all has one row of bots, plainly named.
+    const dm = menuGames().find((g) => g.id === "dm")!;
+    expect(setupRows(defaultSetup(dm), dm).filter((r) => r.field.startsWith("bots")).map((r) => [r.label, r.note, r.value])).toEqual([["Bots", "", "5 bots"]]);
+    // The player's own remembered weather is where a setup starts.
+    expect(defaultSetup(tdm(), baselineOf({ ...DEFAULT_SETTINGS, weather: "snow" })).weather).toBe("snow");
+  });
+
+  test("a row steps: lists go round, counts and the difficulty stop at their ends, the hour goes round the clock by half hours", () => {
+    const s = defaultSetup(tdm());
+    expect(adjustSetup(s, "map", 1).map).toBe("dust-valley");
+    expect(adjustSetup(adjustSetup(s, "map", 1), "map", 1).map).toBe("dust-yard");
+    expect(adjustSetup(s, "weather", -1).weather).toBe("blizzard");
+    expect(adjustSetup(s, "difficulty", -1).difficulty).toBe("easy");
+    const easy = adjustSetup(s, "difficulty", -1);
+    expect(adjustSetup(easy, "difficulty", -1)).toBe(easy);
+    expect(setupRows(easy, tdm()).find((r) => r.field === "difficulty")).toMatchObject({ less: false, more: true });
+    expect(adjustSetup(s, "bots:1", 1).bots).toEqual([2, 4]);
+    let none: MatchSetup = s;
+    for (let i = 0; i < 5; i++) none = adjustSetup(none, "bots:0", -1);
+    expect(none.bots).toEqual([0, 3]);
+    expect(setupRows(none, tdm()).find((r) => r.field === "bots:0")).toMatchObject({ value: "No bots", less: false, more: true });
+    let full: MatchSetup = s;
+    for (let i = 0; i < 20; i++) full = adjustSetup(full, "bots:1", 1);
+    expect(full.bots).toEqual([2, setupChoices().maxBots]);
+    expect(adjustSetup(full, "bots:1", 1)).toBe(full);
+    expect(adjustSetup(s, "bots:7", 1)).toBe(s);
+    expect(adjustSetup(s, "hour", 1).hour).toBe(18.5);
+    expect(adjustSetup({ ...s, hour: 23.5 }, "hour", 1).hour).toBe(0);
+    expect(adjustSetup({ ...s, hour: 0 }, "hour", -1).hour).toBe(23.5);
+    // Nothing is changed in place.
+    expect(s).toEqual(defaultSetup(tdm()));
+  });
+
+  test("the address that starts it: always the mode, and only what differs from what the page opens by itself", () => {
+    const here = "http://localhost:4433/?menu=1";
+    expect(matchUrl(here, defaultSetup(tdm()), tdm())).toBe("http://localhost:4433/?mode=tdm");
+    expect(matchUrl(here, defaultSetup(sandbox()), sandbox())).toBe("http://localhost:4433/?mode=sandbox");
+    const custom: MatchSetup = { mode: "tdm", map: "dust-valley", bots: [4, 6], difficulty: "expert", hour: 21.5, weather: "storm" };
+    expect(matchUrl(here, custom, tdm())).toBe("http://localhost:4433/?mode=tdm&map=dust-valley&bots=4v6&difficulty=expert&time=21.5&weather=storm");
+    // The page's other options stay; a match's left over from before go.
+    expect(matchUrl("app://scrim/?live&menu=1&map=test-yard&bots=1v1&teams=a,b&ffa&limit=3&minutes=2&boot=1", defaultSetup(tdm()), tdm())).toBe("app://scrim/?live=&boot=1&mode=tdm");
+    // The remembered weather is the page's own: only another one is written.
+    const snowy = baselineOf({ ...DEFAULT_SETTINGS, weather: "snow" });
+    expect(matchUrl(here, defaultSetup(tdm(), snowy), tdm(), snowy)).toBe("http://localhost:4433/?mode=tdm");
+    expect(matchUrl(here, { ...defaultSetup(tdm(), snowy), weather: "clear" }, tdm(), snowy)).toBe("http://localhost:4433/?mode=tdm&weather=clear");
+  });
+
+  test("the page opens what the address says: the mode, the map, the bots, the difficulty, the hour and the weather with its wind", () => {
+    const custom: MatchSetup = { mode: "tdm", map: "dust-valley", bots: [4, 6], difficulty: "expert", hour: 21.5, weather: "storm" };
+    const o = optionsFromQuery(new URL(matchUrl("http://localhost/?menu=1", custom, tdm())).searchParams);
+    expect(o.mode).toBe("tdm");
+    expect(o.map?.id).toBe("dust-valley");
+    expect(o.bots).toEqual([4, 6]);
+    expect(o.settings).toEqual({ botsAi: true, botDifficulty: "expert", timeOfDay: 21.5, weather: "storm", windStrength: PRESET_WIND.storm });
+    expect(optionsFromQuery(params("mode=sandbox")).mode).toBe("sandbox");
+    // Bad values are ignored, as every option's are.
+    expect(optionsFromQuery(params("time=25&weather=sunny")).settings).toEqual({ botsAi: true });
+    expect(optionsFromQuery(params("time=&weather=")).settings).toEqual({ botsAi: true });
+    expect(optionsFromQuery(params("time=0&weather=MIST")).settings).toEqual({ botsAi: true, timeOfDay: 0, weather: "mist", windStrength: PRESET_WIND.mist });
+  });
+});
+
+describe("the menu's navigation", () => {
+  const data: ShellData = shellData(true);
+  const nav = (action: "up" | "down" | "left" | "right" | "accept" | "back"): ShellAction => ({ type: "nav", action });
+  /** Run actions in turn; the last state and every effect. */
+  function run(state: ShellState, actions: readonly ShellAction[], d: ShellData = data): { state: ShellState; effects: ShellEffect[] } {
+    const effects: ShellEffect[] = [];
+    for (const a of actions) {
+      const step = reduce(state, a, d);
+      state = step.state;
+      effects.push(...step.effects);
+    }
+    return { state, effects };
+  }
+  const sounds = (effects: readonly ShellEffect[]): string[] => effects.flatMap((e) => (e.type === "sound" ? [e.sound] : []));
+
+  test("the main list: Play, Settings, and Quit only inside the desktop app", () => {
+    expect(mainEntries(true).map((e) => e.label)).toEqual(["Play", "Settings", "Quit"]);
+    expect(mainEntries(false).map((e) => e.label)).toEqual(["Play", "Settings"]);
+    expect(rowCount(initialState(), shellData(false))).toBe(2);
+    expect(rowCount(initialState(), data)).toBe(3);
+    expect(sectionOf(initialState(), data)).toEqual({ mark: "00", title: "Main", trail: [] });
+    expect(blurbOf(initialState(), data)).toBe(data.main[0]!.blurb);
+  });
+
+  test("up and down move the focus round the list with a tick; left and right do nothing there", () => {
+    const s0 = initialState();
+    const down = run(s0, [nav("down")]);
+    expect(focusOf(down.state)).toBe(1);
+    expect(sounds(down.effects)).toEqual(["move"]);
+    expect(focusOf(run(s0, [nav("up")]).state)).toBe(2);
+    expect(focusOf(run(s0, [nav("down"), nav("down"), nav("down")]).state)).toBe(0);
+    expect(run(s0, [nav("left"), nav("right"), nav("back")])).toEqual({ state: s0, effects: [] });
+    expect(s0).toEqual(initialState());
+  });
+
+  test("Settings and Quit are effects for the shell to carry out", () => {
+    expect(run(initialState(), [nav("down"), nav("accept")]).effects.slice(1)).toEqual([{ type: "sound", sound: "confirm" }, { type: "settings" }]);
+    expect(run(initialState(), [nav("up"), nav("accept")]).effects.slice(1)).toEqual([{ type: "sound", sound: "confirm" }, { type: "quit" }]);
+  });
+
+  test("Play → the games → a game's setup with Start in focus → Start; back goes the way it came and keeps each level's focus", () => {
+    const games = run(initialState(), [nav("accept")]);
+    expect(games.state.level).toBe("games");
+    expect(sounds(games.effects)).toEqual(["confirm"]);
+    expect(sectionOf(games.state, data)).toEqual({ mark: "01", title: "Play", trail: ["Main"] });
+    expect(rowCount(games.state, data)).toBe(data.games.length);
+    const at = data.games.findIndex((g) => g.id === "tdm");
+    const picked = run(games.state, [...Array.from({ length: at }, () => nav("down")), nav("accept")]);
+    expect(picked.state.level).toBe("setup");
+    expect(picked.state.setup).toEqual(defaultSetup(tdm()));
+    expect(gameOf(picked.state, data)?.id).toBe("tdm");
+    expect(sectionOf(picked.state, data)).toEqual({ mark: "02", title: "Team Deathmatch", trail: ["Main", "Play"] });
+    const rows = rowsOf(picked.state, data);
+    expect(rowCount(picked.state, data)).toBe(rows.length + 1);
+    // Start has the focus: Enter again plays.
+    expect(focusOf(picked.state)).toBe(rows.length);
+    const started = run(picked.state, [nav("accept")]);
+    expect(started.effects).toEqual([{ type: "sound", sound: "start" }, { type: "start", setup: defaultSetup(tdm()), game: tdm() }]);
+    // Back, twice: the games with Team Deathmatch still in focus, then the main list with Play.
+    const back = run(picked.state, [nav("back")]);
+    expect([back.state.level, focusOf(back.state), sounds(back.effects)]).toEqual(["games", at, ["back"]]);
+    const home = run(back.state, [nav("back")]);
+    expect([home.state.level, focusOf(home.state)]).toEqual(["main", 0]);
+    expect(run(home.state, [nav("back")]).effects).toEqual([]);
+  });
+
+  test("in a setup, left and right step the row in focus; Enter steps it on; at an end there is a knock, not a change", () => {
+    const at = data.games.findIndex((g) => g.id === "tdm");
+    const setup = run(initialState(), [nav("accept"), ...Array.from({ length: at }, () => nav("down")), nav("accept")]).state;
+    const rows = rowsOf(setup, data);
+    const row = (field: string): number => rows.findIndex((r) => r.field === field);
+    // Up from Start: the weather; round the top: Start again.
+    const weather = run(setup, [nav("up")]);
+    expect(focusOf(weather.state)).toBe(row("weather"));
+    const rain = run(weather.state, [nav("right"), nav("right"), nav("right")]);
+    expect(rain.state.setup?.weather).toBe("rain");
+    expect(sounds(rain.effects)).toEqual(["adjust", "adjust", "adjust"]);
+    expect(run(rain.state, [nav("accept")]).state.setup?.weather).toBe("storm");
+    const easy = run(setup, [{ type: "point", row: row("difficulty") }, nav("left"), nav("left")]);
+    expect(easy.state.setup?.difficulty).toBe("easy");
+    expect(sounds(easy.effects)).toEqual(["move", "adjust", "deny"]);
+    // Left and right on Start change nothing.
+    expect(run(setup, [nav("left"), nav("right")])).toEqual({ state: setup, effects: [] });
+    // Leaving and coming back to the same game keeps what was set; another game starts from its own.
+    const again = run(rain.state, [nav("back"), nav("accept")]);
+    expect(again.state.setup?.weather).toBe("rain");
+    expect(focusOf(again.state)).toBe(row("weather"));
+    const other = run(rain.state, [nav("back"), nav("up"), nav("accept")]);
+    expect(other.state.setup).toEqual(defaultSetup(data.games[(at - 1 + data.games.length) % data.games.length]!));
+  });
+
+  test("the pointer: a row under it takes the focus, a click acts on it, a click on a row's arrow steps it", () => {
+    const s0 = initialState();
+    const pointed = run(s0, [{ type: "point", row: 1 }]);
+    expect([focusOf(pointed.state), sounds(pointed.effects)]).toEqual([1, ["move"]]);
+    // The row already in focus, or one that is not there: nothing.
+    expect(run(pointed.state, [{ type: "point", row: 1 }, { type: "point", row: 9 }, { type: "point", row: -1 }, { type: "press", row: 9 }]).effects).toEqual([]);
+    const games = run(s0, [{ type: "press", row: 0 }]);
+    expect(games.state.level).toBe("games");
+    const setup = run(games.state, [{ type: "press", row: data.games.findIndex((g) => g.id === "tdm") }]).state;
+    const map = rowsOf(setup, data).findIndex((r) => r.field === "map");
+    const stepped = run(setup, [{ type: "step", row: map, dir: 1 }]);
+    expect([focusOf(stepped.state), stepped.state.setup?.map, sounds(stepped.effects)]).toEqual([map, "dust-valley", ["adjust"]]);
+    expect(run(stepped.state, [{ type: "step", row: map, dir: -1 }]).state.setup?.map).toBe("dust-yard");
+    const start = run(setup, [{ type: "press", row: rowsOf(setup, data).length }]);
+    expect(start.effects.at(-1)).toMatchObject({ type: "start" });
+  });
+
+  test("with no game to play, Play knocks", () => {
+    const empty: ShellData = { ...data, games: [] };
+    expect(run(initialState(), [nav("accept")], empty)).toEqual({ state: initialState(), effects: [{ type: "sound", sound: "deny" }] });
+  });
+});
