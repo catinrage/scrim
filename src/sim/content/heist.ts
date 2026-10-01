@@ -7,6 +7,8 @@
  *   (a carried item's `tags`, sim/doors/door.ts `carried`) — a `lockpick`
  *   picks a lock over a held E (a safe's, a locked door's), `keys` open a
  *   locked door at once. Code names a tag, never an item.
+ * - **The cuffs** are a tool with an action of their own (`restrain`, sim/items/restrain.ts): E held on a stunned
+ *   enemy leaves him `cuffed` — held for good.
  * - **The safe** (SAFES; the `safe` entity kind, sim/heist/safe.ts): its lock gives to a held E with the tool it asks
  *   for, and what it holds slumps out in front of it.
  * - **The loot** (LOOTS; the `loot` entity kind, sim/heist/loot.ts): a bag, heavy with what was in the safe. Whoever
@@ -45,8 +47,26 @@ export const KEYS: ItemDef = {
   aim: "chest",
 };
 
+/**
+ * A guard's handcuffs: E held two seconds within 1.3 m of an enemy a taser has stunned — standing over him, unhurt —
+ * and he is `cuffed` (content/statuses.ts): held where he kneels for the rest of the match.
+ */
+export const CUFFS: ItemDef = {
+  id: "cuffs",
+  name: "Handcuffs",
+  category: "equipment",
+  tags: ["tool", "cuffs"],
+  weight: 0.3,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+  fire: { kind: "restrain", time: 2, reach: 1.3, needs: "stunned", status: "cuffed", breaks: { speed: 0.9, hurt: true } },
+};
+
 /** Heist's items, in the registry's order. */
-export const HEIST_ITEMS: readonly ItemDef[] = [LOCKPICK, KEYS];
+export const HEIST_ITEMS: readonly ItemDef[] = [LOCKPICK, KEYS, CUFFS];
 
 /**
  * The loot bag: its carrier runs at 72 % of its speed (the `laden` status), its running steps are heard 14.4 m off (a

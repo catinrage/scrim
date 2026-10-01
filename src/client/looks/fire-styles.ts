@@ -71,4 +71,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // (Phase 4) A taser: its probes and their wires (client/systems/taser.ts draws them, the current's arcs, the confetti);
   // its jolt is heard as the taser's own clacks (audio/synth-taser.ts), no round's slap.
   taser: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Heist) Handcuffs put on over a channel: nothing out of a muzzle, nobody struck.
+  restrain: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

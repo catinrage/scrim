@@ -68,6 +68,20 @@ const KEYS: ModelDef = {
   ],
 };
 
+/** A bracelet of a pair of handcuffs: its steel ring and, on the chain's side, its lock's housing. */
+function bracelet(side: number): PartDef[] {
+  const y = side * 0.062;
+  return [ring(P(0, y, 0.005), { mat: "steel", r: 0.036, tube: 0.0046 }), box(-0.013, 0.013, { mat: "steel", w: 0.009, h: 0.006, y: y - side * 0.036, z: 0.006, round: 0.003, bevel: 0.002 })];
+}
+
+/** A pair of handcuffs lying open-side up: two steel bracelets a hand apart, their lock housings, two links of chain between them. */
+const CUFFS: ModelDef = {
+  id: "cuffs",
+  anchors: handGeometry(-0.04, 0.04, 0.012),
+  rest: { roll: 0 },
+  parts: [...bracelet(-1), ...bracelet(1), ring(P(0, -0.009, 0.005), { mat: "gunmetal", r: 0.009, tube: 0.0022 }), ring(P(0, 0.009, 0.005), { mat: "gunmetal", r: 0.009, tube: 0.0022 })],
+};
+
 /** The loot bag's size (m): half its length along x (its body, without its round ends), its radius, how high its middle lies. */
 export const BAG = { half: 0.17, r: 0.125, z: 0.125 } as const;
 
@@ -172,4 +186,4 @@ const SAFE: ModelDef = {
 };
 
 /** Heist's models, in the registry's order. */
-export const HEIST_MODELS: readonly ModelDef[] = [LOCKPICK, KEYS, LOOT_BAG, EXIT_MARK, SAFE];
+export const HEIST_MODELS: readonly ModelDef[] = [LOCKPICK, KEYS, LOOT_BAG, EXIT_MARK, SAFE, CUFFS];
