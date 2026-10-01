@@ -16,6 +16,8 @@
 import type { SimState } from "../../sim/state";
 import { DEFAULT_MODE, modes } from "../../sim/teams/modes";
 import type { BotRoster } from "../game";
+import type { SandboxSettings } from "../settings";
+import { heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 
 /** What a mode HUD reads: the sim's state. */
@@ -54,6 +56,19 @@ export interface ModeBanner {
   readonly next: number | null;
   /** The match's best (up to three), first first. */
   readonly podium: readonly ModeScore[];
+  // appended (Heist: a result that is a rating and its facts, not a podium)
+  /** Its stars: `earned` of `of` (a heist's three for a clean job). Absent: none. */
+  readonly rating?: { readonly earned: number; readonly of: number };
+  /** What it was worth, line by line under the rating: "Time" "1:52", "Alarms" "none" … Absent: none. */
+  readonly facts?: readonly ModeFact[];
+  /** What to do now, where no next match comes by itself ("Esc · Restart"). Absent: nothing. */
+  readonly hint?: string;
+}
+
+/** One line of a result: what was counted, and what it came to (as it is printed). */
+export interface ModeFact {
+  readonly label: string;
+  readonly value: string;
 }
 
 /** The HUD of a mode now (generic: every mode's HUD fills one). */
@@ -93,6 +108,12 @@ export interface ModeHud {
   // appended (the shell: the main menu's list of games, ui/shell/games.ts)
   /** Its entry in the main menu; absent: the menu does not offer it. */
   readonly menu?: ModeMenu;
+  // appended (Heist: a mode played at night)
+  /**
+   * The settings a page opens with in this mode, under the page's own (client/url-options.ts): the hour and the moon
+   * of a heist's night, its smoke that is one smoke. Absent: the defaults.
+   */
+  readonly settings?: Partial<SandboxSettings>;
   model(view: ModeView, localId: number): ModeHudModel | null;
 }
 
@@ -120,6 +141,16 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     map: "dust-yard",
     menu: { title: "Deathmatch", blurb: "Everyone for themselves. No friends, no shared sight, and a spawn far from the guns.", backdrop: "yard-arcade" },
     model: dmHud,
+  },
+  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against two guards at their posts, on its test
+  // map, at one in the morning under a sliver of moon (the sim's rules for the mode say the same night: `gloom` 0.85).
+  // Not in the main menu until its level and its guards' brain are in.
+  heist: {
+    id: "heist",
+    bots: [0, 2],
+    map: "test-heist",
+    settings: { timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false, godMode: false },
+    model: heistHud,
   },
 };
 

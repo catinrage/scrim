@@ -45,6 +45,7 @@ import { AirLockView } from "./air-lock";
 import { airAimOf } from "../client/air-aim";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
+import { heistHint } from "./heist-hints";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
@@ -502,6 +503,9 @@ export class GameUi {
     if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
+    // The heist's safe and loot (ui/heist-hints.ts).
+    const heist = heistHint(ctx.sim, me, e);
+    if (heist) return heist;
     return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 

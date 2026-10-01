@@ -1,0 +1,299 @@
+/**
+ * Heist on the client (docs/plan M14): its HUD model (client/looks/
+ * mode-hud-heist.ts) read from a real sim — the objective line as the job
+ * goes, the alarm's clock, the result with its stars and its score —, the
+ * banner's markup for a rating and its facts (ui/mode-hud.ts), the page
+ * `?mode=heist` opens (its map, its guards, its night), and the heist's
+ * things drawn: the safe, the loot on the floor and on a back, the way out's
+ * mark, the cuffs.
+ */
+import { describe, expect, test } from "bun:test";
+import { areaLookOf } from "../src/client/looks/area-looks";
+import { LOOT_LOOKS, SAFE_LOOKS } from "../src/client/looks/heist/looks";
+import { heistFacts, heistHud, HEIST_STARS, objectiveLine, stopwatch } from "../src/client/looks/mode-hud-heist";
+import { MODE_HUDS, modeChoices } from "../src/client/looks/mode-huds";
+import { modelRow, MODELS } from "../src/client/looks/models";
+import { teamCss } from "../src/client/looks/team-looks";
+import { swingEase } from "../src/client/renderers/safe";
+import { optionsFromQuery } from "../src/client/url-options";
+import { HEIST_SPOTS } from "../src/maps/heist-test";
+import { mapById } from "../src/maps";
+import type { EntityDraw } from "../src/render/frame";
+import { BUTTON } from "../src/sim/command";
+import { LOOTS, SAFES } from "../src/sim/content";
+import { applyDamage } from "../src/sim/damage/damage";
+import { applyStatus } from "../src/sim/damage/status";
+import { reportSight } from "../src/sim/heist/alarm";
+import { CUFFS } from "../src/sim/heist/cuffs";
+import { LOOT } from "../src/sim/heist/loot";
+import { SAFE } from "../src/sim/heist/safe";
+import { heistOf } from "../src/sim/heist/state";
+import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE } from "../src/sim/heist/types";
+import { parseMap } from "../src/sim/map-parser";
+import { Sim } from "../src/sim/sim";
+import type { Soldier } from "../src/sim/state";
+import { TICK_DT } from "../src/sim/types";
+import { interactable } from "../src/sim/world/interact";
+import { heistHint } from "../src/ui/heist-hints";
+import { barHtml, bannerHtml, ratingHtml } from "../src/ui/mode-hud";
+import { LASTING, statusChips } from "../src/ui/status-row";
+import { blow } from "./damage-fixtures";
+import { headlessGame } from "./game-fixtures";
+import { cmd, runTicks } from "./sim-fixtures";
+
+const MAP = parseMap(mapById("test-heist"));
+const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
+
+function heist(): { sim: Sim; thief: Soldier; guard: Soldier } {
+  const sim = new Sim(MAP, { seed: 4, mode: "heist" });
+  const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
+  const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
+  return { sim, thief, guard };
+}
+
+const put = (s: Soldier, at: { x: number; y: number }): void => {
+  s.x = at.x;
+  s.y = at.y;
+  s.vx = 0;
+  s.vy = 0;
+};
+const use = (sim: Sim, s: Soldier, seconds: number): void => void runTicks(sim, ticks(seconds), () => new Map([[s.id, cmd({ buttons: BUTTON.Use })]]));
+const press = (sim: Sim, s: Soldier): void => void runTicks(sim, 3, (i) => new Map([[s.id, cmd({ buttons: i === 1 ? BUTTON.Use : 0 })]]));
+
+describe("the heist's HUD model", () => {
+  test("the objective line follows the job: the safe, the loot, the way out; the tiles count what the guards saw", () => {
+    const { sim, thief } = heist();
+    runTicks(sim, 1);
+    let m = heistHud(sim.state, thief.id)!;
+    expect(m).toMatchObject({ title: "Heist", goal: "Crack the safe", clock: null, board: [], banner: null });
+    expect(m.scores.map((t) => [t.label, t.value, t.color, t.lead])).toEqual([["Seen", 0, null, false], ["Alarms", 0, null, false]]);
+    put(thief, HEIST_SPOTS.atSafe);
+    use(sim, thief, 8.1);
+    expect(heistHud(sim.state, thief.id)!.goal).toBe("Take the loot");
+    press(sim, thief);
+    m = heistHud(sim.state, thief.id)!;
+    expect(m.goal).toBe("Get to the way out");
+    expect(heistOf(sim.state)!.objective).toBe(HEIST_OBJECTIVE.Out);
+  });
+
+  test("the alarm: its clock counts down between the tiles, urgent; then the guards are wary", () => {
+    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20 } });
+    const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
+    const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
+    runTicks(sim, 1);
+    reportSight(sim, guard.id, thief.id);
+    runTicks(sim, ticks(5));
+    const m = heistHud(sim.state, thief.id)!;
+    expect(m.goal).toBe("Crack the safe · The alarm is up");
+    expect(m.clock!.urgent).toBe(true);
+    expect(m.clock!.seconds).toBeCloseTo(15, 6);
+    expect(m.scores.map((t) => [t.label, t.value, t.lead])).toEqual([["Seen", 1, false], ["Alarms", 1, true]]);
+    expect(m.scores[1]!.color).not.toBeNull();
+    const html = barHtml(m);
+    expect(html).toContain("0:15");
+    expect(html).toContain("is-urgent");
+    runTicks(sim, ticks(16));
+    const wary = heistHud(sim.state, thief.id)!;
+    expect(heistOf(sim.state)!.phase).toBe(HEIST_PHASE.Caution);
+    expect(wary.goal).toBe("Crack the safe · The guards are wary");
+    expect(wary.clock).toBeNull();
+    expect(wary.scores[1]).toMatchObject({ value: 1, lead: false, color: null });
+    // A guard reads his own line.
+    expect(objectiveLine(heistOf(sim.state)!, HEIST_SIDE.Guards, false)).toBe("Guard the safe");
+    reportSight(sim, guard.id, thief.id);
+    expect(heistHud(sim.state, guard.id)!.goal).toBe("Find the thieves");
+  });
+
+  test("won clean: the banner says so in the thieves' colour, three stars, the score line by line, and what to do next", () => {
+    const { sim, thief } = heist();
+    put(thief, HEIST_SPOTS.atSafe);
+    use(sim, thief, 8.1);
+    press(sim, thief);
+    put(thief, HEIST_SPOTS.wayOut);
+    runTicks(sim, ticks(3));
+    const st = heistOf(sim.state)!;
+    expect(st.result).toBe(HEIST_RESULT.Won);
+    const b = heistHud(sim.state, thief.id)!.banner!;
+    expect(b).toMatchObject({ eyebrow: "The heist is done", title: "A clean job", outcome: "win", next: null, podium: [], color: teamCss(sim.state, HEIST_SIDE.Thieves), hint: "Esc · Restart" });
+    // The bar's line stops asking for the way out.
+    expect(heistHud(sim.state, thief.id)!.goal).toBe("Out with the loot");
+    expect(objectiveLine(st, HEIST_SIDE.Guards, false)).toBe("The thieves got away");
+    expect(b.rating).toEqual({ earned: 3, of: HEIST_STARS });
+    expect(b.facts).toEqual([
+      { label: "Time", value: stopwatch(st.endedAt) },
+      { label: "Loot", value: "1 bag" },
+      { label: "Alarms", value: "none" },
+      { label: "Seen", value: "never" },
+    ]);
+    // The clock stopped with the heist: later frames print the same time.
+    expect(heistFacts(sim.state.time + 30, st)[0]).toEqual(b.facts![0]!);
+    const html = bannerHtml(b);
+    expect(html.match(/mode-star is-earned/g)?.length).toBe(3);
+    expect(html).toContain('aria-label="3 of 3 stars"');
+    expect(html).toContain("<dt>Alarms</dt><dd>none</dd>");
+    expect(html).toContain("Esc · Restart");
+    expect(html).not.toContain("Next match");
+  });
+
+  test("lost: caught, no star, in the guards' colour — and a getaway under alarms earns fewer stars", () => {
+    const { sim, thief, guard } = heist();
+    reportSight(sim, guard.id, thief.id);
+    applyDamage(sim, thief.id, blow({ damage: 500 }));
+    runTicks(sim, 2);
+    const b = heistHud(sim.state, thief.id)!.banner!;
+    expect(b).toMatchObject({ title: "Caught", outcome: "loss", color: teamCss(sim.state, HEIST_SIDE.Guards), rating: { earned: 0, of: 3 } });
+    expect(b.facts!.map((f) => f.value).slice(1)).toEqual(["none", "1 alarm", "1 time"]);
+    expect(bannerHtml(b)).not.toContain("is-earned");
+    // The guard's side won it.
+    expect(heistHud(sim.state, guard.id)!.banner!.outcome).toBe("win");
+    expect([heistHud(sim.state, thief.id)!.goal, heistHud(sim.state, guard.id)!.goal]).toEqual(["Caught", "Every thief is in cuffs"]);
+    expect(ratingHtml({ earned: 2, of: 3 }).match(/is-earned/g)?.length).toBe(2);
+    expect(ratingHtml({ earned: 9, of: 3 }).match(/mode-star/g)?.length).toBe(3);
+  });
+
+  test("the hint line: the lock to hold E on, the loot to take, the bag to put down; a safe without the tool says what it needs", () => {
+    const { sim, thief, guard } = heist();
+    const safe = sim.world.all(SAFE)[0]!;
+    expect(heistHint(sim, thief, null)).toBe("");
+    put(thief, HEIST_SPOTS.atSafe);
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("Hold [E] Pick the lock · 8 s");
+    put(guard, { x: HEIST_SPOTS.atSafe.x + 0.2, y: HEIST_SPOTS.atSafe.y + 0.85 });
+    expect(interactable(sim, guard)).toBeNull();
+    expect(heistHint(sim, guard, null)).toBe("The safe needs a lockpick");
+    use(sim, thief, 8.1);
+    expect(safe.open).toBe(true);
+    runTicks(sim, 1);
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("[E] Take the loot");
+    expect(heistHint(sim, guard, null)).toBe("");
+    press(sim, thief);
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("[G] Put the loot down");
+    // On the move the line is clear; and once the heist is over there is nothing left to say.
+    runTicks(sim, ticks(0.5), () => new Map([[thief.id, cmd({ moveX: -1 })]]));
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("");
+    put(thief, HEIST_SPOTS.wayOut);
+    runTicks(sim, 2);
+    expect(heistOf(sim.state)!.result).toBe(HEIST_RESULT.Won);
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("");
+  });
+
+  test("a stopwatch reads whole seconds", () => {
+    expect([stopwatch(0), stopwatch(59.99), stopwatch(60), stopwatch(125.4)]).toEqual(["0:00", "0:59", "1:00", "2:05"]);
+  });
+
+  test("a bag on the back and cuffs on the wrists show as chips that count nothing down", () => {
+    const { sim, thief, guard } = heist();
+    put(thief, HEIST_SPOTS.atSafe);
+    use(sim, thief, 8.1);
+    press(sim, thief);
+    const laden = statusChips(thief);
+    expect(laden.map((c) => [c.id, c.label])).toEqual([["laden", "Carrying loot"]]);
+    expect(laden[0]!.left).toBeGreaterThan(LASTING);
+    applyStatus(sim, thief, "cuffed", 1, { source: "cuffs", by: guard.id, hold: 1e6 });
+    runTicks(sim, 1);
+    expect(statusChips(thief).map((c) => c.id)).toEqual(["cuffed"]);
+  });
+});
+
+describe("the page ?mode=heist opens", () => {
+  test("the mode is offered where modes are picked, on its test map, with two guards, at night", () => {
+    expect(modeChoices().map((m) => m.id)).toContain("heist");
+    const hud = MODE_HUDS.heist!;
+    expect(hud).toMatchObject({ id: "heist", bots: [0, 2], map: "test-heist" });
+    expect(hud.menu).toBeUndefined();
+    const opts = optionsFromQuery(new URLSearchParams("mode=heist"));
+    expect(opts.mode).toBe("heist");
+    expect(opts.settings).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false, godMode: false, botsAi: true });
+    // The page's own hour still wins.
+    expect(optionsFromQuery(new URLSearchParams("mode=heist&time=3")).settings).toMatchObject({ timeOfDay: 3, moonlight: 0.15 });
+    // Other modes are untouched.
+    expect(optionsFromQuery(new URLSearchParams("mode=tdm")).settings).toEqual({ botsAi: true });
+  });
+
+  test("a Game made from it: the thief and the guards at their posts, the night's rules, the HUD's first line", () => {
+    const { game } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist")));
+    const sim = game.sim;
+    expect(sim.map.data.def.id).toBe("test-heist");
+    expect(sim.state.soldiers.map((s) => [s.name, s.team, s.isBot])).toEqual([
+      ["Player", HEIST_SIDE.Thieves, false],
+      ["Mason", HEIST_SIDE.Guards, true],
+      ["Ortiz", HEIST_SIDE.Guards, true],
+    ]);
+    const [me, yard, hall] = sim.state.soldiers;
+    expect([yard!.x, yard!.y]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y]);
+    expect([hall!.x, hall!.y]).toEqual([HEIST_SPOTS.hallPost.x, HEIST_SPOTS.hallPost.y]);
+    expect(sim.rules).toMatchObject({ dark: 1, infiniteAmmo: false, godMode: false, botFlashlights: true, spawnProtection: 0 });
+    expect(sim.rules.gloom).toBeCloseTo(0.85, 9);
+    for (let i = 0; i < 90; i++) game.advance(1 / 60, false);
+    // The guards have no brain yet: they keep their posts, their lights on.
+    expect([yard!.x, yard!.y, yard!.flashlight]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, true]);
+    expect(heistHud(sim.state, me!.id)!.goal).toBe("Crack the safe");
+  });
+});
+
+describe("the heist's things are drawn", () => {
+  const drawsOf = (list: readonly EntityDraw[], model: string): EntityDraw[] => list.filter((d) => d.params[4] === modelRow(model));
+
+  test("every safe and every kind of loot has a look whose model is in the atlas; the way out has its mark", () => {
+    for (const d of SAFES.all) expect(MODELS.has(SAFE_LOOKS[d.id]!.model)).toBe(true);
+    for (const d of LOOTS.all) expect(MODELS.has(LOOT_LOOKS[d.id]!.model)).toBe(true);
+    const mark = areaLookOf("extraction");
+    expect(mark.style).toBe("mark");
+    expect(MODELS.has(mark.mark!.model)).toBe(true);
+    expect([swingEase(0), swingEase(1)]).toEqual([0, 1]);
+    expect(swingEase(0.5)).toBeGreaterThan(0.5);
+  });
+
+  test("a frame of the game: the safe in its room, the way out's mark and its light, the bag in the open safe, then on the back", () => {
+    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist")));
+    const sim = game.sim;
+    const me = sim.soldier(game.localId)!;
+    const frame = (): EntityDraw[] => {
+      game.advance(1 / 60);
+      return [...renderer.frames.at(-1)!.entities];
+    };
+    let drawn = frame();
+    const safe = sim.world.all(SAFE)[0]!;
+    expect(drawsOf(drawn, "safe").map((d) => [d.params[0], d.params[1]])).toEqual([[safe.x, safe.y]]);
+    const marks = drawsOf(drawn, "exit-mark");
+    expect(marks.map((d) => [d.params[0], d.params[1], d.params[7]])).toEqual([[HEIST_SPOTS.wayOut.x, HEIST_SPOTS.wayOut.y, HEIST_SPOTS.wayOut.radius].map((n) => Math.fround(n))]);
+    const lights = renderer.frames.at(-1)!.lights;
+    expect(lights.some((l) => Math.abs(l.x - HEIST_SPOTS.wayOut.x) < 1e-6 && l.color[1] > l.color[0] * 3)).toBe(true);
+    expect(drawsOf(drawn, "loot-bag")).toEqual([]);
+    // The lock worked: the door swings, the bag shows on its shelf (drawn before the safe, which lays over it).
+    game.teleport(HEIST_SPOTS.atSafe.x, HEIST_SPOTS.atSafe.y);
+    game.forced = { buttons: BUTTON.Use };
+    for (let i = 0; i < 60 * 8.3; i++) game.advance(1 / 60, false);
+    game.forced = null;
+    expect(safe.open).toBe(true);
+    for (let i = 0; i < 90; i++) game.advance(1 / 60, false);
+    drawn = frame();
+    // The door's turn about its hinge (the draw's second animation vector: the turret's yaw): swung out by now.
+    expect(drawsOf(drawn, "safe")[0]!.extra![1]).toBeCloseTo(-SAFE_LOOKS.safe!.swing, 4);
+    const bag = sim.world.all(LOOT)[0]!;
+    const shelved = drawsOf(drawn, "loot-bag");
+    expect(shelved.map((d) => [d.params[0], d.params[1], d.params[2]])).toEqual([[Math.fround(bag.x), Math.fround(bag.y), Math.fround(bag.z)]]);
+    expect(shelved[0]!.order).toBeLessThan(drawsOf(drawn, "safe")[0]!.order);
+    // Taken up: it rides behind the chest, drawn after the body.
+    game.forced = { buttons: BUTTON.Use };
+    game.advance(1 / 60, false);
+    game.forced = null;
+    for (let i = 0; i < 6; i++) game.advance(1 / 60, false);
+    expect(bag.carrier).toBe(me.id);
+    drawn = frame();
+    const [onBack] = drawsOf(drawn, "loot-bag");
+    expect(onBack!.params[2]).toBeGreaterThan(0.9);
+    expect(Math.hypot(onBack!.params[0]! - me.x, onBack!.params[1]! - me.y)).toBeLessThan(0.5);
+    // Cuffed, the cuffs are drawn on him and the bag lies on the floor again.
+    const guard = sim.state.soldiers.find((s) => s.team === HEIST_SIDE.Guards)!;
+    applyStatus(sim, me, "stunned", 1, { source: "taser", by: guard.id, hold: 3 });
+    guard.x = me.x - 1;
+    guard.y = me.y;
+    game.puppets.set(guard.id, { buttons: BUTTON.Use });
+    for (let i = 0; i < 60 * 2.3; i++) game.advance(1 / 60, false);
+    expect(sim.world.all(CUFFS).length).toBe(1);
+    drawn = frame();
+    expect(drawsOf(drawn, "cuffs").length).toBe(1);
+    expect(drawsOf(drawn, "loot-bag")[0]!.params[2]).toBe(0);
+    // Some twelve seconds of the whole game: the suite's own time limit, also when run alone on a busy machine.
+  }, 20_000);
+});

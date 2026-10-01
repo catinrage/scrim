@@ -4,7 +4,8 @@
  * the bar at the top centre (the mode and its goal over score tiles in their
  * sides' colours with the clock in their middle, and a short leaderboard
  * under them) and the banner at the centre when a match ends (who won, how,
- * the podium, the next match's countdown). The sandbox has no model: both
+ * the podium, the next match's countdown — or, a heist's, its stars and its
+ * score line by line). The sandbox has no model: both
  * stay hidden, and the overlay is as it was. Markup comes from pure
  * functions (tested); the DOM is written only when it changes.
  */
@@ -41,11 +42,30 @@ export function barHtml(m: ModeHudModel): string {
   return `<p class="mode-caption">${escapeHtml(m.title)}<span class="mode-goal">${escapeHtml(m.goal)}</span></p><div class="mode-scores">${tiles}</div>${board}`;
 }
 
-/** The banner's markup: eyebrow, the winner in its colour, how, the podium, the countdown. */
+/** A five-pointed star in a 24 × 24 box (the rating's: filled when earned, an outline when not). */
+const STAR = "M12 2.6l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6l-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.9z";
+
+/** A rating's markup: `of` stars in a row, the first `earned` of them filled (said in words for a reader). */
+export function ratingHtml(r: NonNullable<ModeBanner["rating"]>): string {
+  const of = Math.max(0, Math.floor(r.of));
+  const earned = Math.min(of, Math.max(0, Math.floor(r.earned)));
+  const star = (i: number): string => `<svg class="mode-star${i < earned ? " is-earned" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg>`;
+  return `<p class="mode-rating" role="img" aria-label="${earned} of ${of} stars">${Array.from({ length: of }, (_, i) => star(i)).join("")}</p>`;
+}
+
+/** A result's facts, line by line: what was counted, what it came to. */
+function factsHtml(facts: NonNullable<ModeBanner["facts"]>): string {
+  return `<dl class="mode-facts">${facts.map((f) => `<div class="mode-fact"><dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd></div>`).join("")}</dl>`;
+}
+
+/** The banner's markup: eyebrow, the winner in its colour, its rating, how, its facts or the podium, the countdown or what to do now. */
 export function bannerHtml(b: ModeBanner): string {
   const podium = b.podium.length > 0 ? `<ol class="mode-podium">${b.podium.map(place).join("")}</ol>` : "";
   const next = b.next !== null ? `<p class="mode-next">Next match in <span class="mode-next-count">${Math.ceil(b.next)}</span></p>` : "";
-  return `<p class="eyebrow mode-eyebrow">${escapeHtml(b.eyebrow)}</p><h2 class="mode-title"${team(b.color)}>${escapeHtml(b.title)}</h2><p class="mode-detail">${escapeHtml(b.detail)}</p>${podium}${next}`;
+  const rating = b.rating ? ratingHtml(b.rating) : "";
+  const facts = b.facts && b.facts.length > 0 ? factsHtml(b.facts) : "";
+  const hint = b.hint ? `<p class="mode-next mode-hint">${escapeHtml(b.hint)}</p>` : "";
+  return `<p class="eyebrow mode-eyebrow">${escapeHtml(b.eyebrow)}</p><h2 class="mode-title"${team(b.color)}>${escapeHtml(b.title)}</h2>${rating}<p class="mode-detail">${escapeHtml(b.detail)}</p>${facts}${podium}${next}${hint}`;
 }
 
 export class ModeHudView {

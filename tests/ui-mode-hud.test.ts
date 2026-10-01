@@ -36,6 +36,7 @@ describe("the mode HUDs' model", () => {
       { id: "sandbox", name: "Sandbox" },
       { id: "tdm", name: "Team Deathmatch" },
       { id: "dm", name: "Deathmatch" },
+      { id: "heist", name: "Heist" },
     ]);
     expect(MODE_HUDS.tdm!.bots).toEqual([2, 3]);
     expect(MODE_HUDS.dm!.bots).toEqual([5]);
