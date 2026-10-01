@@ -17,6 +17,7 @@
 import { Program, RenderTarget, type GL } from "./gl";
 import type { DecalStamp } from "./frame";
 import type { LevelTextures } from "./level-textures";
+import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
 import { DECAL_KIND, DECAL_RES } from "./decal-layout";
 import { TEX_UNIT } from "./glsl/common";
@@ -73,7 +74,8 @@ export class DecalMap {
   readonly target: RenderTarget;
   /** The marks that stay (no footprints). */
   private readonly permanent: RenderTarget;
-  private program: Program | null = null;
+  /** Optional: if it failed to build, the floor keeps no marks (the wall faces' are their own program). */
+  private readonly build: ProgramBuild<Program>;
   private readonly vao: WebGLVertexArrayObject;
   private readonly buffer: WebGLBuffer;
   private readonly packed = new Float32Array(MAX_STAMPS * STAMP_FLOATS);
@@ -94,7 +96,7 @@ export class DecalMap {
     this.vao = this.createVao();
     this.faces = new FaceDecals(gl, programs);
     this.clear();
-    programs.request("decals", DECAL_VS, DECAL_FS, (p) => (this.program = p));
+    this.build = programs.request("decals", DECAL_VS, DECAL_FS, () => {});
   }
 
   /** Size the map for a level (clears it). */
@@ -128,8 +130,15 @@ export class DecalMap {
    * block is uploaded, with blending and depth off; leaves blending off.
    */
   stamp(stamps: readonly DecalStamp[], level: LevelTextures): void {
+    if (stamps.length === 0) return;
+    const program = this.build.program;
+    if (program) this.stampFloor(program, stamps, level);
+    this.faces.stamp(stamps);
+  }
+
+  /** The stamps on floors and roofs, into both layers (the wall faces' are `faces.stamp`'s). */
+  private stampFloor(program: Program, stamps: readonly DecalStamp[], level: LevelTextures): void {
     const { gl } = this;
-    if (!this.program || stamps.length === 0) return;
     const refade = stamps.some((s) => s.kind === DECAL_KIND.FadeLayer);
     // Never sample the map while drawing into it; the tiles tell each texel its ground height.
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.decals);
@@ -138,7 +147,7 @@ export class DecalMap {
     gl.bindTexture(gl.TEXTURE_2D, level.tiles);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.program.use();
+    program.use();
     gl.bindVertexArray(this.vao);
     const marks = this.upload(stamps, isMark);
     if (marks > 0) this.draw(this.permanent, marks);
@@ -149,7 +158,6 @@ export class DecalMap {
     this.stamped += marks + prints;
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.faces.stamp(stamps);
   }
 
   dispose(): void {
