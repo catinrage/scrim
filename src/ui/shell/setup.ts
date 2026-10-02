@@ -40,6 +40,8 @@ export interface MatchSetup {
   /** The hour it opens at (0..24). */
   readonly hour: number;
   readonly weather: WeatherKind;
+  /** The form of the game it is played in (a `GameEntry.variants` id); absent: the game's own (its first, where it has several). */
+  readonly variant?: string;
 }
 
 /** What a page opens with when its address names nothing: where a setup starts, and what its address may leave out. */
@@ -83,8 +85,8 @@ export const setupChoices = (): SetupChoices => ({
 /** The maps game mode `mode` is offered: those that suit it, in the choices' order. */
 export const mapsOf = (c: Pick<SetupChoices, "maps">, mode: string): readonly MapChoice[] => c.maps.filter((m) => mapSuits(m, mode));
 
-/** A row of the setup: `map`, `difficulty`, `hour`, `weather`, or `bots:<team index>`. */
-export type SetupField = "map" | "difficulty" | "hour" | "weather" | `bots:${number}`;
+/** A row of the setup: `variant` (the form of a game that has several), `map`, `difficulty`, `hour`, `weather`, or `bots:<team index>`. */
+export type SetupField = "variant" | "map" | "difficulty" | "hour" | "weather" | `bots:${number}`;
 
 export interface SetupRow {
   readonly field: SetupField;
@@ -110,7 +112,14 @@ export const ownHour = (game: Pick<GameEntry, "hour">, base: SetupBaseline): num
  * the hour — the game's own when it has one, else the baseline's.
  */
 export function defaultSetup(game: GameEntry, base: SetupBaseline = baselineOf()): MatchSetup {
-  return { mode: game.id, map: game.map, bots: [...game.bots], difficulty: base.difficulty, hour: ownHour(game, base), weather: base.weather };
+  const first = game.variants?.[0];
+  return { mode: game.id, map: game.map, bots: [...game.bots], difficulty: base.difficulty, hour: ownHour(game, base), weather: base.weather, ...(first ? { variant: first.id } : {}) };
+}
+
+/** The form `setup` is played in: the one it names among the game's, else the game's first (none: a game of one form). */
+export function variantOf(setup: Pick<MatchSetup, "variant">, game: Pick<GameEntry, "variants">): NonNullable<GameEntry["variants"]>[number] | undefined {
+  const forms = game.variants ?? [];
+  return forms.find((f) => f.id === setup.variant) ?? forms[0];
 }
 
 const botsText = (n: number): string => (n === 0 ? "No bots" : `${n} bot${n === 1 ? "" : "s"}`);
@@ -122,7 +131,11 @@ export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = 
   const difficulty = c.difficulties.findIndex((d) => d.id === setup.difficulty);
   // The maps this game is played on: one alone has nothing to step to.
   const maps = mapsOf(c, game.id);
+  // The game's forms, where it has several (a match, a short one, practice): the first row.
+  const forms = game.variants ?? [];
+  const form: SetupRow[] = forms.length > 1 ? [{ field: "variant", label: "Match", note: "", value: variantOf(setup, game)?.name ?? "", less: true, more: true }] : [];
   return [
+    ...form,
     { field: "map", label: "Map", note: "", value: nameOf(c.maps, setup.map), less: maps.length > 1, more: maps.length > 1 },
     ...teams.map((team, t): SetupRow => {
       const n = setup.bots[t] ?? 0;
@@ -145,8 +158,17 @@ function stepIn<T extends string>(list: readonly Named<T>[], id: string, dir: 1 
   return list[next]!.id;
 }
 
-/** `setup` with row `field` stepped by `dir` (back or on). The same object when the step changes nothing (a count at its end). */
-export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c: SetupChoices = setupChoices()): MatchSetup {
+/**
+ * `setup` with row `field` stepped by `dir` (back or on). The same object when the step changes nothing (a count at its
+ * end). `game`: the game being set up — its forms are what the `variant` row steps through (without it, that row stays).
+ */
+export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants">): MatchSetup {
+  if (field === "variant") {
+    // Round the game's forms.
+    const forms = (game?.variants ?? []).map((f) => ({ id: f.id, name: f.name }));
+    const variant = stepIn(forms, variantOf(setup, game ?? {})?.id ?? "", dir, true);
+    return variant === null || variant === setup.variant ? setup : { ...setup, variant };
+  }
   if (field === "map") {
     // Round the maps the setup's game is played on.
     const map = stepIn(mapsOf(c, setup.mode), setup.map, dir, true);
@@ -188,7 +210,10 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   const url = new URL(href);
   const q = url.searchParams;
   for (const key of SETUP_OPTIONS) q.delete(key);
-  q.set("mode", setup.mode);
+  // The form it is played in: another mode of the registry in the game's place, or the game's own with other knobs.
+  const form = variantOf(setup, game);
+  q.set("mode", form?.mode ?? setup.mode);
+  if (form?.options?.scoreLimit !== undefined) q.set("limit", String(form.options.scoreLimit));
   if (setup.map !== game.map) q.set("map", setup.map);
   if (!sameRoster(setup.bots, game.bots)) q.set("bots", setup.bots.join("v"));
   if (setup.difficulty !== base.difficulty) q.set("difficulty", setup.difficulty);
@@ -220,9 +245,11 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
     settings.weather = setup.weather;
     settings.windStrength = PRESET_WIND[setup.weather];
   }
+  const form = variantOf(setup, game);
   return {
     ...page,
-    mode: setup.mode,
+    mode: form?.mode ?? setup.mode,
+    ...(form?.options ? { modeOptions: { ...form.options } } : {}),
     ...(setup.map !== game.map ? { map: mapById(setup.map) } : {}),
     ...(!sameRoster(setup.bots, game.bots) ? { bots: setup.bots.map((n) => Math.min(MAX_BOTS_PER_TEAM, Math.max(0, Math.floor(n)))) } : {}),
     settings,
