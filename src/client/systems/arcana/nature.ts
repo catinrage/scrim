@@ -6,9 +6,12 @@
  *   (call-fx.ts).
  * - `falls`: what comes down out of the sky burning — its heart and tail of fire, its light, the shadow and the glow
  *   where it will land, its crater (fall-fx.ts).
+ * - `leeches`: a blade that drinks — the motes of life from the wound to its wielder, the pulse as they arrive
+ *   (leech-fx.ts).
  */
 import type { SystemFactory } from "../../system";
 import { callSystem } from "./call-fx";
 import { fallSystem } from "./fall-fx";
+import { leechSystem } from "./leech-fx";
 
-export const NATURE_SYSTEMS: readonly SystemFactory[] = [callSystem, fallSystem];
+export const NATURE_SYSTEMS: readonly SystemFactory[] = [callSystem, fallSystem, leechSystem];

@@ -11,6 +11,10 @@
  *   walls it reaches and deafens far off; and it leaves seven patches of fire round where it struck (`leaves`:
  *   sim/projectiles/blast-leaves.ts), each 1.2 m wide and burning 9 s. The scroll is used up; a blow breaks the
  *   reading.
+ * - **Bloodthirst Blade** (melee, key 3): a slash every 0.55 s — 50, 1.25 m past the body's edge, and the wound
+ *   bleeds —, or with Alt a thrust: 80, narrower, one every 1.1 s. Every blow gives its wielder back half of the
+ *   health it took (a melee blow's `leech`: sim/melee/leech.ts — what the damage path let through, no more than
+ *   the body had, through the heal path: never over full).
  *
  * APPEND-ONLY, like every content list.
  */
@@ -104,9 +108,34 @@ export const STARFALL_SCROLL: ItemDef = {
   fire: { kind: "call", projectile: STARFALL_METEOR.id, time: 0.8, range: 45, fall: STARFALL_FALL, height: 60, slant: 16, breaks: { hurt: true } },
 };
 
+// ------------------------------------------------------------------ the Bloodthirst Blade
+
+/** The share of the health its blows take that its wielder gets back. */
+export const BLOODTHIRST_LEECH = 0.5;
+
+/** Its edge: a blade's wound (it bleeds), 1.25 m past the body's edge, swung at 1.1 m; half of what it takes comes back. */
+const BLOODTHIRST_EDGE = { damageType: "blade", reach: 1.25, height: 1.1, leech: BLOODTHIRST_LEECH } as const;
+
+export const BLOODTHIRST_BLADE: ItemDef = {
+  id: "bloodthirst-blade",
+  name: "Bloodthirst Blade",
+  category: "melee",
+  tags: ["blade", ARCANA],
+  weight: 0.9,
+  runSpeed: 5.0,
+  drawTime: 0.4,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  // A slash: 50 (25 back to the hand that swung it), a wide arc, one every 0.55 s.
+  fire: { kind: "melee", trigger: { press: "hold", rpm: 110 }, damage: 50, ...BLOODTHIRST_EDGE, arc: 0.8, heavy: false },
+  // A thrust: 80 (40 back), straight ahead, one every 1.1 s.
+  alt: { kind: "melee", trigger: { press: "hold", rpm: 55 }, damage: 80, ...BLOODTHIRST_EDGE, arc: 0.5, heavy: true },
+};
+
 export const NATURE: ArcanaBatch = {
   id: "nature",
-  items: [STARFALL_SCROLL],
+  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE],
   projectiles: [STARFALL_METEOR],
   areas: [STARFALL_FIRE],
 };

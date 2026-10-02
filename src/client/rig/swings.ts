@@ -1,6 +1,7 @@
 /**
  * How the rig swings a blade (its look's `swing`, client/looks): the knife's
- * quick slash and its stab, and a machete's wide sweep and its overhead chop
+ * quick slash and its stab, a machete's wide sweep and its overhead chop, and
+ * a sword's sweep and lunge
  * (rig/actions.ts plays them on the sim's `melee` event; a wind-up before a
  * chop is the sim's channel, its `busy` event). Keys are the right hand's in
  * the aim frame (forward, right, up: body space) and the blade's turn off
@@ -88,6 +89,27 @@ const MACHETE = {
   },
 };
 
+/**
+ * A sword: the machete's wide sweep, and for its heavy blow a lunge — the hilt drawn back to the hip, the whole arm
+ * driven out along the aim, held there a moment at full stretch, and back.
+ */
+const SWORD = {
+  slash: MACHETE.slash,
+  heavy: {
+    end: 0.72,
+    right: [
+      [0, READY_MACHETE],
+      [0.16, onBody(-0.04, 0.27, 1.2)],
+      [0.27, onBody(0.84, 0.05, 1.24)],
+      [0.42, onBody(0.78, 0.06, 1.22)],
+      [0.72, READY_MACHETE],
+    ] as HandKeys,
+    twist: [[0, 0], [0.16, 0.5], [0.27, -0.5], [0.42, -0.42], [0.72, 0]] as NumKeys,
+    yaw: [[0, 0], [0.16, 0.28], [0.27, 0.45], [0.42, 0.42], [0.72, 0]] as NumKeys,
+    pitch: [] as NumKeys,
+  },
+};
+
 type SwingKeys = (typeof KNIFE)["slash"];
 
 const pose = (k: SwingKeys, t: number): SwingPose | null =>
@@ -95,7 +117,7 @@ const pose = (k: SwingKeys, t: number): SwingPose | null =>
 
 /** A swing of style `style` (heavy: the stab, the chop) `t` s after its `melee` event, or null once it is over. */
 export function swingPose(style: SwingStyleId | undefined, heavy: boolean, t: number): SwingPose | null {
-  const set = style === "machete" ? MACHETE : KNIFE;
+  const set = style === "machete" ? MACHETE : style === "sword" ? SWORD : KNIFE;
   return pose(heavy ? set.heavy : set.slash, t);
 }
 
