@@ -23,6 +23,7 @@
  * Definitions are added in one fixed order by client/config/index.ts; a
  * test adds its own through tests/test-defs.ts.
  */
+import type { PreviewBus } from "../../audio/ui-bus";
 import { cleanBinding, slotsOf, tokenLabel } from "../../core/bindings";
 import { Registry, TEST_PREFIX } from "../../sim/registry";
 
@@ -89,6 +90,8 @@ export interface SettingDef {
   readonly presets?: Readonly<Record<string, Readonly<Record<string, SettingValue>>>>;
   /** Only where the page runs inside the desktop app (its window's mode). */
   readonly desktop?: boolean;
+  /** An audio level: the bus whose level it is — a change is heard as a short sound at that level (audio/previews.ts). */
+  readonly preview?: PreviewBus;
 }
 
 export const SETTINGS = new Registry<SettingDef>("setting");

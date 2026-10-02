@@ -47,11 +47,14 @@ function eyeOf(sim: Sim, me: Readonly<Soldier>): Eye {
   return { x: me.x, y: me.y, z: me.alive ? eyeHeight(me) : eyeAt(0), sky: false, heat: me.alive && seesHeat(me), dark: me.alive && seesInDark(me) ? Infinity : darkSightRange(sim.rules) };
 }
 
+/** A flash has the player's screen white (the `blinded` status at 0.95 or more: the client draws that share of white): it sees nothing. */
+export const whitedOut = (me: Readonly<Soldier>): boolean => me.status.some((st) => st.id === "blinded" && st.amount >= 0.95);
+
 const onScreen = (s: { x: number; y: number; halfWidth: number; halfHeight: number }, x: number, y: number, pad = 0): boolean => Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad;
 
 /** The player who is `me` sees soldier `s` with its own eyes (the fog of war lifted for nobody: ask `lifted` first). */
 export function eyesSee(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
-  if (s.hidden) return false;
+  if (s.hidden || whitedOut(me)) return false;
   const eye = eyeOf(sim, me);
   // A veil: a living body past its veil's reach of the eye is not made out, straight or through a window.
   if (s.alive && veiledFrom(s, s.x - eye.x, s.y - eye.y)) return false;
@@ -82,6 +85,7 @@ export function eyesSee(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): 
 
 /** The player who is `me` sees the point (x, y), `z` up, with its own eyes: on its screen, within sight, the line clear — or through a pair of portals. */
 export function pointSeen(sim: Sim, me: Readonly<Soldier>, x: number, y: number, z: number): boolean {
+  if (whitedOut(me)) return false;
   const eye = eyeOf(sim, me);
   const screen = playerScreen(sim, me);
   const sight = sightReach(sim.rules);
@@ -165,6 +169,7 @@ const HEIGHTS = [0.1, 1, 1.6, 2] as const;
  */
 export function maySee(sim: Sim, me: Readonly<Soldier> | undefined, x: number, y: number, r = 0): boolean {
   if (!me || lifted(sim, me)) return true;
+  if (whitedOut(me)) return false;
   const eye = eyeOf(sim, me);
   const screen = playerScreen(sim, me);
   const reach = Math.max(r, 0.5);

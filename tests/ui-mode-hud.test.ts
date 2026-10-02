@@ -197,13 +197,22 @@ describe("the page and the Game in a mode", () => {
     expect(mapUrl("http://x/?map=dust-yard&manual", "dust-valley")).toBe("http://x/?map=dust-valley&manual=");
   });
 
-  test("the way on from a match's end: a row of the overlay's buttons, each named for what it does, escaped", () => {
+  test("the way on from a match's end: a row of the kit's plates, each named for what it does, escaped", () => {
     expect(actionsHtml([])).toBe("");
     const html = actionsHtml([
       { id: "again", label: "Play again" },
       { id: "leave", label: "Main <menu>" },
     ]);
-    expect(html).toBe('<button class="text-button mode-action" type="button" data-action="again">Play again</button><button class="text-button mode-action" type="button" data-action="leave">Main &lt;menu&gt;</button>');
+    expect(html).toBe('<button class="k-plate mode-action" type="button" tabindex="-1" data-action="again">Play again</button><button class="k-plate mode-action" type="button" tabindex="-1" data-action="leave">Main &lt;menu&gt;</button>');
+  });
+
+  test("a match's result is in the kit's print, as a heist's is", () => {
+    const sim = new Sim(RANGE, { mode: "tdm", modeOptions: { scoreLimit: 1 } });
+    const me = addAt(sim, 5.5, 3.5, { name: "Player" });
+    const viper = addAt(sim, 20.5, 3.5, { team: 1, name: "Viper" });
+    kill(sim, viper, me);
+    runTicks(sim, 1);
+    expect(tdmHud(sim.state, me.id)!.banner!.look).toBe("kit");
   });
 
   test("the way on takes the focus as soon as it can: asked for before the banner is up, its first action is focused as the banner comes up", () => {
@@ -211,10 +220,11 @@ describe("the page and the Game in a mode", () => {
     try {
       const view = new ModeHudView(dom.document.getElementById("ui") as unknown as HTMLElement);
       const acted: string[] = [];
-      view.offer([
-        { id: "again", label: "Play again", act: () => void acted.push("again") },
-        { id: "leave", label: "Main menu", act: () => void acted.push("leave") },
-      ]);
+      const options = [
+        { id: "again", label: "Play again" },
+        { id: "leave", label: "Main menu" },
+      ];
+      view.offer(options, { point: () => {}, press: (i) => void acted.push(options[i]!.id) });
       const active = (): string => dom.document.activeElement.dataset.action ?? dom.document.activeElement.tagName.toLowerCase();
       // A match over: the layer changes in the frame's update, the banner is drawn after it — nothing hidden takes the focus.
       const sim = new Sim(RANGE, { mode: "tdm", modeOptions: { scoreLimit: 1 } });
@@ -222,22 +232,28 @@ describe("the page and the Game in a mode", () => {
       const viper = addAt(sim, 20.5, 3.5, { team: 1, name: "Viper" });
       view.render(tdmHud(sim.state, me.id));
       view.showActions(true);
+      view.setActionFocus(0);
       expect([view.bannerShown, view.actions.hidden, active()]).toEqual([false, false, "body"]);
       kill(sim, viper, me);
       runTicks(sim, 2);
       view.render(tdmHud(sim.state, me.id));
-      expect([view.bannerShown, active()]).toEqual([true, "again"]);
-      // Focused once: a player who moved on to "Main menu" is not pulled back by the next frame.
-      dom.document.querySelector('[data-action="leave"]')!.focus();
+      expect([view.bannerShown, view.caption, active()]).toEqual([true, false, "again"]);
+      expect(dom.document.querySelector('[data-action="again"]')!.classList.contains("is-focus")).toBe(true);
+      // Focused once: the focus moved on to "Main menu" (the model's: ui/results.ts) is not pulled back by the next frame.
+      view.setActionFocus(1);
       view.render(tdmHud(sim.state, me.id));
       view.showActions(true);
-      expect(active()).toBe("leave");
+      expect([active(), dom.document.querySelector('[data-action="again"]')!.classList.contains("is-focus")]).toEqual(["leave", false]);
       dom.document.querySelector('[data-action="leave"]')!.click();
       expect(acted).toEqual(["leave"]);
-      // Taken away and shown again (the pause menu was up in between): the first action has it again.
+      // The pointer leads: the mark follows it, the keyboard's focus stays where it is.
+      view.setActionFocus(0, false);
+      expect([active(), dom.document.querySelector('[data-action="again"]')!.classList.contains("is-focus")]).toEqual(["leave", true]);
+      // Taken away and shown again (the pause menu was up in between): the action in focus has it again.
       view.showActions(false);
       dom.document.body.focus();
       view.showActions(true);
+      view.setActionFocus(0);
       expect(active()).toBe("again");
     } finally {
       dom.restore();

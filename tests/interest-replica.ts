@@ -51,6 +51,7 @@ export function filteredDriver(replica: Sim): FilteredDriver {
   const pending: TickEvent[] = [];
   const sent = new Map<string, number>();
   server.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
+  // What the client was last sent, as the delta keeps it (net/delta.ts `shadowOf`).
   let shadow: Shadow | null = null;
   const publish = replica.events.publish.bind(replica.events) as (type: SimEventType, payload: SimEventMap[SimEventType], stamp: TickEvent) => void;
 

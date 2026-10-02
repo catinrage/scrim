@@ -91,6 +91,34 @@ export async function faceViper(page: Page, onTarget = false): Promise<{ me: num
   return who;
 }
 
+/** The settings page's state (ui/settings/screen.ts: its tab, the row in focus, a key waited for, a question asked). */
+export const settingsState = (page: Page): Promise<{ open: boolean; tab: string; focus: number; slot: number; capturing: boolean; asking: string | null }> =>
+  get<string>(page, "JSON.stringify(__scrim.ext.settings.state())").then((s) => JSON.parse(s));
+
+/** From the pause menu (opened first, in play): its Settings, by a click. */
+export async function openSettings(page: Page): Promise<void> {
+  if ((await layer(page)) === "none") await press(page, "Escape");
+  await page.click('[data-ui="pause"] [data-action="settings"]');
+  await step(page, 1 / 30);
+}
+
+/** A setting's value on the settings page (it must have been opened once: the page is built then). */
+export const settingOf = <T>(page: Page, id: string): Promise<T> => get<T>(page, `__scrim.ext.settings.get(${js(id)})`);
+
+/** Set a setting as a row of the settings page would — applied at once, kept —, then let a frame see it. */
+export async function setting(page: Page, id: string, value: string | number | boolean): Promise<void> {
+  await run(page, `__scrim.ext.settings.set(${js(id)}, ${js(value)})`);
+  await step(page, 1 / 30);
+}
+
+/** On the settings page: tab `tab` with the focus on the row of setting `id`. */
+export async function settingsRow(page: Page, tab: string, id: string): Promise<void> {
+  // (A tab's rows are on the page once the tab is open.)
+  const at = await get<number>(page, `(() => { __scrim.ext.settings.go(${js(tab)}, 0); return [...document.querySelectorAll('.settings-rows > [data-setting], .settings-rows > .settings-reset')].findIndex((n) => n.dataset.setting === ${js(id)}); })()`);
+  await run(page, `__scrim.ext.settings.go(${js(tab)}, ${at})`);
+  await step(page, 1 / 30);
+}
+
 /** Click a sandbox or settings control by its data-control name, then let a frame see it. */
 export async function control(page: Page, root: string, name: string): Promise<void> {
   await page.click(`[data-ui="${root}"] [data-control="${name}"]`);

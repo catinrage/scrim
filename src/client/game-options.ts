@@ -57,7 +57,7 @@ export interface GameOptions {
   backdrop?: boolean;
   // appended (the sim boundary, M3.12: rules apart from preferences)
   /**
-   * What the page remembers of the player's settings (ui/prefs.ts), under `settings`: the match is created with them.
+   * What the page remembers of the player's settings (client/config/store.ts), under `settings`: the match is created with them.
    * Absent: read from the page's storage (none for a backdrop, the shot harness or a test).
    */
   prefs?: Partial<SandboxSettings>;

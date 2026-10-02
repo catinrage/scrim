@@ -10,6 +10,12 @@
  * or map (the sandbox panel's pickers), the way back to the main menu (the
  * pause menu, and the results' way on while the session says the match is
  * over). A game on its own (no host) restarts in place and offers no way out.
+ *
+ * The pause menu, the settings page and the results' way on are the kit's
+ * screens (ui/match-screens.ts): they keep their own focus and hear their own
+ * devices, and say how far the frame behind them is held (`PostParams.hold`).
+ * The sandbox panel and the take-control picker still walk the DOM's own
+ * focus (ui/focus.ts).
  */
 import { cursorAimHeight } from "../client/aim";
 import { aimedItem, ownItemUp } from "../client/mounts";
@@ -41,7 +47,7 @@ import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { modeById, respawnDelayOf } from "../sim/teams/modes";
+import { respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -63,8 +69,9 @@ import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
-import { Menus, moveFocus, nudge, type MenuHandlers } from "./menus";
+import { moveFocus, nudge } from "./focus";
 import { standaloneHost, type SettingsHost } from "../client/config/host";
+import { MatchScreens } from "./match-screens";
 import { Radar } from "./radar";
 import { absentRows, RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
@@ -107,7 +114,8 @@ export class GameUi {
   private readonly watchFrames = new WatchFrames();
   /** What the local eye sees and has seen: what a mode's HUD may show of the world (client/seen-things.ts). */
   readonly seen = new SeenThings();
-  readonly menus: Menus;
+  /** The kit's screens over the match: the pause menu, its settings, the way on from the match's end (ui/match-screens.ts). */
+  private readonly screens: MatchScreens;
   readonly panel: SandboxPanel;
   /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
   readonly picker: ControlPicker;
@@ -186,24 +194,8 @@ export class GameUi {
       ...(ctx.host ? { change: (to) => ctx.host?.change(to) } : {}),
     });
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
-    const host = ctx.host;
-    const handlers: MenuHandlers = {
-      resume: () => this.setLayer("none"),
-      restart: () => this.restartMatch(),
-      openSettings: () => this.setLayer("settings"),
-      openSandbox: () => this.setLayer("panel"),
-      back: () => this.key("back"),
-      changed: () => this.settingsChanged(),
-      ...(host?.menu ? { leave: () => host.leave() } : {}),
-    };
-    this.menus = new Menus(root, ctx.settings, mapName, handlers, modeById(ctx.sim.state.mode.id).name);
-    // The way on from a match's end, where the page has a main menu to go back to.
-    if (host?.menu) {
-      this.mode.offer([
-        { id: "again", label: "Play again", act: () => this.restartMatch() },
-        { id: "leave", label: "Main menu", act: () => host.leave() },
-      ]);
-    }
+    // (The shot harness's page: nothing of the menus animates.)
+    this.screens = new MatchScreens(root, ctx, { profile: this.profile, mode: this.mode, still: manual }, { layer: () => this.layer, setLayer: (layer) => this.setLayer(layer), restartMatch: () => this.restartMatch() });
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
   }
@@ -215,28 +207,26 @@ export class GameUi {
 
   /** Esc / F1 / B as the layer machine sees them. */
   key(k: LayerKey): void {
-    this.setLayer(nextLayer(this.layer, k));
+    const next = nextLayer(this.layer, k);
+    this.screens.opening(next);
+    this.setLayer(next);
   }
 
   setLayer(layer: Layer): void {
     const ctx = this.ctx;
     const before = this.layer;
     this.layer = layer;
-    this.menus.pause.hidden = layer !== "pause";
-    this.menus.settingsScreen.hidden = layer !== "settings";
+    this.screens.show(layer, before);
     this.panel.show(layer === "panel");
     this.picker.show(layer === "pick");
-    this.mode.showActions(layer === "results");
     this.root.classList.toggle("has-panel", layer === "panel");
+    // Under the pause menu and its settings the HUD steps back: the frame is the world's alone (css/pause.css).
+    this.root.classList.toggle("has-screen", layer === "pause" || layer === "settings");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
     ctx.setControlsEnabled(false);
     this.controlsDue = controlsOn(layer);
-    if (layer === "settings") this.menus.sync();
-    if (layer === "pause" || layer === "settings") {
-      const screen = layer === "pause" ? this.menus.pause : this.menus.settingsScreen;
-      screen.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
-    } else if (before !== "none" && layer === "none") {
+    if (before !== "none" && layer === "none") {
       (document.activeElement as HTMLElement | null)?.blur();
       document.getElementById("view")?.focus({ preventScroll: true });
     }
@@ -251,7 +241,9 @@ export class GameUi {
     if (over && this.layer === "none") this.setLayer("results");
     else if (!over && this.layer === "results") this.setLayer("none");
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
-    if (this.layer !== "none") this.padMenu(ctx);
+    // The kit's screens hear their devices, and ease the hold of the frame behind them (real time: a pause stops the clock).
+    this.screens.update(input, frame.realDt);
+    if (this.layer === "panel" || this.layer === "pick") this.padMenu(ctx);
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;
     this.channel.update(dt);
@@ -284,6 +276,8 @@ export class GameUi {
 
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
     const me = ctx.sim.soldier(ctx.localId);
+    const hold = this.screens.hold;
+    if (hold > 0) out.post.hold = Math.max(out.post.hold ?? 0, hold);
     // Measure the view before this frame's writes: a size read after them forces a style recalc.
     const w = ctx.input.viewWidth;
     const h = ctx.input.viewHeight;
@@ -401,13 +395,14 @@ export class GameUi {
     this.stealth.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
+    this.screens.dispose();
     this.gpu.dispose();
     this.targeting.dispose();
     this.droneFeed.dispose();
     this.airLock.dispose();
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
-    this.root.classList.remove("is-live", "has-panel");
+    this.root.classList.remove("is-live", "has-panel", "has-screen");
   }
 
   /** World → CSS px on a w × h view (null well off screen). */
@@ -607,10 +602,8 @@ export class GameUi {
     }
     const screen = this.layerRoot();
     if (!screen) return;
-    // (The results' actions stand in a row: left and right move between them too.)
-    const row = this.layer === "results";
-    if (input.pressed("menuUp") || (row && input.pressed("menuLeft"))) moveFocus(screen, -1);
-    if (input.pressed("menuDown") || (row && input.pressed("menuRight"))) moveFocus(screen, 1);
+    if (input.pressed("menuUp")) moveFocus(screen, -1);
+    if (input.pressed("menuDown")) moveFocus(screen, 1);
     const active = document.activeElement as HTMLElement | null;
     if (!active || !screen.contains(active)) return;
     if (input.pressed("menuLeft")) nudge(active, -1);
@@ -618,12 +611,10 @@ export class GameUi {
     if (input.pressed("menuAccept")) active.click();
   }
 
+  /** The layer's root, for the two that walk the DOM's own focus (the kit's screens keep theirs in a model). */
   private layerRoot(): HTMLElement | null {
-    if (this.layer === "pause") return this.menus.pause;
-    if (this.layer === "settings") return this.menus.settingsScreen;
     if (this.layer === "panel") return this.panel.root;
     if (this.layer === "pick") return this.picker.root;
-    if (this.layer === "results") return this.mode.actions;
     return null;
   }
 
@@ -633,9 +624,9 @@ export class GameUi {
   };
 
   /**
-   * Keyboard in menus (Input cancels the browser's own handling of these keys):
-   * ↑ ↓ move through the items (W S too in the pause menus; in the drawer they
-   * stay the player's), ← → move a slider or a choice, Space presses.
+   * Keyboard in the sandbox panel and the picker (Input cancels the browser's own handling of these keys): ↑ ↓ move
+   * through the items (W S stay the player's: the world runs on behind the drawer), ← → move a slider or a choice,
+   * Space presses. (The kit's screens hear their own keys: ui/kit/nav.ts.)
    */
   private onKey = (e: KeyboardEvent): void => {
     const screen = this.layerRoot();
@@ -648,19 +639,12 @@ export class GameUi {
       return;
     }
     const side = e.code === "ArrowLeft" ? -1 : e.code === "ArrowRight" ? 1 : 0;
-    if (side !== 0 && this.layer === "results") {
-      // The results' actions stand in a row: ← → move between them.
-      e.preventDefault();
-      moveFocus(screen, side);
-      return;
-    }
     if (side !== 0 && inside) {
       if (nudge(active!, side)) e.preventDefault();
       return;
     }
-    const letters = this.layer !== "panel" && this.layer !== "results";
-    const up = e.code === "ArrowUp" || (letters && e.code === "KeyW");
-    const down = e.code === "ArrowDown" || (letters && e.code === "KeyS");
+    const up = e.code === "ArrowUp";
+    const down = e.code === "ArrowDown";
     if (!up && !down) return;
     e.preventDefault();
     moveFocus(screen, up ? -1 : 1);

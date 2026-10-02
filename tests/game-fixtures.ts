@@ -44,6 +44,11 @@ export interface FakeRenderer {
   required: number;
   requireAll(): void;
   buildProgress(): { ready: number; wanted: number; total: number; building: string; pending: number };
+  /** What the match made last said it can show (render/shader-features.ts), and what it showed that it had not said. */
+  features: ReadonlySet<string> | null;
+  undeclared: string[];
+  setFeatures(has: ReadonlySet<string> | null): void;
+  needFeature(id: string): void;
 }
 
 export class ScriptedInput implements GameInput {
@@ -96,6 +101,14 @@ export function fakeGameRenderer(): FakeRenderer {
       this.required++;
     },
     buildProgress: () => ({ ready: 0, wanted: 0, total: 0, building: "", pending: 0 }),
+    features: null,
+    undeclared: [],
+    setFeatures(has) {
+      this.features = has;
+    },
+    needFeature(id) {
+      this.undeclared.push(id);
+    },
   };
 }
 

@@ -111,6 +111,11 @@ export class ProgramBuild<P> {
    * render/weather-free.ts): a required build is fatal only once its alternative has failed too.
    */
   alternative: ProgramBuild<P> | null = null;
+  /**
+   * Set aside (`ProgramBuilds.retire`): a variant of a program the match in play does not draw with
+   * (render/shader-features.ts). It is built only if something asks for it, and its failure stops nothing.
+   */
+  retired = false;
 
   constructor(
     private readonly owner: ProgramBuilds<P>,
@@ -224,9 +229,25 @@ export class ProgramBuilds<P> {
     }
   }
 
-  /** Every program not asked for yet, built in the background (registration order; not the on-demand ones). */
+  /** Every program not asked for yet, built in the background (registration order; not the on-demand ones, nor a retired one). */
   prewarmAll(): void {
-    for (const b of this.builds) if (b.state === "idle" && b.prewarm) this.enqueue(b, PREWARM);
+    for (const b of this.builds) if (b.state === "idle" && b.prewarm && !b.retired) this.enqueue(b, PREWARM);
+  }
+
+  /**
+   * Set `build` aside (`on`), or take it back: a retired build is not pre-warmed, not wanted with the rest
+   * (`wantAll`, `wantRequired`) and never fatal; one still waiting in the queue leaves it (one the driver already has
+   * is finished: its program is kept for the day it is drawn with again).
+   */
+  retire(build: ProgramBuild<P>, on: boolean): void {
+    build.retired = on;
+    // (Back in use, and it had failed while it was set aside: what that means is decided now.)
+    if (!on && build.state === "failed" && this.failureOf(build).fatal) this.fatal ??= build;
+    if (!on || build.state !== "queued") return;
+    const at = this.queue.indexOf(build);
+    if (at >= 0) this.queue.splice(at, 1);
+    build.state = "idle";
+    build.urgency = PREWARM;
   }
 
   /**
@@ -235,12 +256,12 @@ export class ProgramBuilds<P> {
    * the first frame instead).
    */
   wantAll(onDemand = true): void {
-    for (const b of this.builds) if (onDemand || b.prewarm) this.want(b);
+    for (const b of this.builds) if ((onDemand || b.prewarm) && !b.retired) this.want(b);
   }
 
   /** Every program the game cannot draw a frame without (and its alternative), now: the least a first screen needs. */
   wantRequired(): void {
-    for (const b of this.builds) if (b.required) this.want(b);
+    for (const b of this.builds) if (b.required && !b.retired) this.want(b);
   }
 
   /** The first frame is drawn: later wants are the background's in the report. */
@@ -402,7 +423,8 @@ export class ProgramBuilds<P> {
   }
 
   private failureOf(b: ProgramBuild<P>): BuildFailure {
-    const fatal = b.required && (b.alternative === null || b.alternative.state === "failed");
+    // (A retired build is no program of the match in play: the variant it draws with stops the game, or does not.)
+    const fatal = b.required && !b.retired && (b.alternative === null || b.alternative.state === "failed");
     return { label: b.label, error: b.error, required: b.required, fatal };
   }
 }

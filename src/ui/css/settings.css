@@ -1,0 +1,310 @@
+/*
+ * The settings page (ui/settings/view.ts; docs/plan/milestones/shell.md SH.4), over the live scene: a page of the
+ * same field manual as the main menu — the way back and the section on a rule, the tabs as words in the display
+ * face, each setting on a line under a hairline, one line of help, the keys at the foot. The scene stays clear at
+ * the right, so a change is seen as it is made.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u) on the menu's own margins. The column runs from the head
+ * to above the foot and its rows take what is left of it, so the page fits at every interface scale; rows that do
+ * not fit scroll (by transform), the row in focus kept in view.
+ */
+.settings {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Inside a match (ui/game-ui.ts mounts it in the HUD's layer): over the HUD, under the page's curtain. */
+#ui .settings {
+  position: absolute;
+  z-index: 22;
+}
+
+.settings > * {
+  position: absolute;
+}
+
+.settings button,
+.settings .k-field,
+.settings .k-slider,
+.settings-body,
+.settings .k-modal {
+  pointer-events: auto;
+}
+
+/* The page's side: ink from the left edge, thinning past the column; a little darker at the head and the foot. */
+.settings-scrim {
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.95) 0%, rgba(var(--k-ink-rgb), 0.94) 40%, rgba(var(--k-ink-rgb), 0.9) 57%, rgba(var(--k-ink-rgb), 0.62) 68%, rgba(var(--k-ink-rgb), 0.18) 80%, rgba(var(--k-ink-rgb), 0) 92%),
+    linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.36) 0%, rgba(var(--k-ink-rgb), 0) 16%, rgba(var(--k-ink-rgb), 0) 80%, rgba(var(--k-ink-rgb), 0.52) 100%);
+}
+
+.settings-marks {
+  inset: 2.3em;
+}
+
+/* ---------------------------------------------------------------- column */
+
+.settings-col {
+  left: 5.6em;
+  top: 4.2em;
+  bottom: 6.3em;
+  width: 47em;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+/* Where the player is, on a rule: the way back, the section's number, its name. */
+.settings-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  height: 2.1em;
+}
+
+.settings-back {
+  margin-right: 0.5em;
+}
+
+.settings-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--k-hair);
+  background: linear-gradient(90deg, var(--k-gold) 0, var(--k-gold) 2.6em, var(--k-rule) 2.6em, var(--k-rule) 100%);
+  transform-origin: left center;
+}
+
+.settings-tabs {
+  margin-top: 1.3em;
+}
+
+/* The rows' viewport: what does not fit is clipped, and fades at the edge there is more beyond. */
+.settings-body {
+  position: relative;
+  margin-top: 0.5em;
+  overflow: hidden;
+}
+
+.settings-body.is-over:not(.is-top) {
+  mask-image: linear-gradient(180deg, transparent 0, #000 1.6em);
+}
+
+.settings-body.is-over:not(.is-end) {
+  mask-image: linear-gradient(0deg, transparent 0, #000 1.6em);
+}
+
+.settings-body.is-over:not(.is-top):not(.is-end) {
+  mask-image: linear-gradient(180deg, transparent 0, #000 1.6em, #000 calc(100% - 1.6em), transparent 100%);
+}
+
+.settings-rows {
+  padding: 0 1.9em 0.4em 0;
+  transform: translateY(var(--scroll, 0px));
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+/* Where the page is, when it is longer than its viewport: a hairline at the edge, gold along what shows. */
+.settings-bar {
+  position: absolute;
+  right: 0.3em;
+  top: 0;
+  bottom: 0;
+  width: var(--k-hair);
+  background: var(--k-rule);
+  opacity: 0;
+  transition: opacity var(--k-fast) ease;
+}
+
+.settings-bar::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--k-hair) * -1);
+  right: calc(var(--k-hair) * -1);
+  top: calc(var(--bar-at, 0) * 100%);
+  height: calc(var(--bar-size, 1) * 100%);
+  background: var(--k-gold);
+}
+
+.settings-body.is-over .settings-bar {
+  opacity: 1;
+}
+
+/* A heading over the rows it names: small print in gold, as a manual heads a list. */
+.settings-group {
+  margin: 0;
+  padding: 1.25em 0 0.42em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.settings-group:first-child {
+  padding-top: 0.45em;
+}
+
+.settings .k-field {
+  --k-field-h: 1.96em;
+}
+
+/* The tab's reset: a line of print under the rows (the kit's text button, its chevron pointing on). */
+.settings-reset {
+  margin: 0.9em 0 0.2em;
+}
+
+.settings-reset::before {
+  transform: none;
+}
+
+.settings-reset:hover::before,
+.settings-reset.is-focus::before {
+  transform: translateX(0.3em);
+}
+
+.settings-reset.is-focus {
+  color: var(--k-gold);
+}
+
+/* --------------------------------------------------------- help and foot */
+
+.settings-help {
+  max-width: 34em;
+  min-height: 2.8em;
+  margin: 0;
+  padding-top: 1em;
+  font-size: 1em;
+  font-weight: 300;
+  line-height: 1.4;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+/* What draws the picture, at the foot of the Video tab, as a line of print: each fact after a small gold tick. */
+.settings-facts {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0 1.1em;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: opacity var(--k-fast) ease;
+}
+
+.settings-facts > span {
+  flex: none;
+}
+
+/* The GPU's name gives way where the foot is short of room (a long name, a large interface scale). */
+.settings-facts > span:first-child {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-facts > span:first-child::before {
+  display: inline-block;
+  margin-right: 0.75em;
+}
+
+.settings-facts.is-off {
+  opacity: 0;
+}
+
+.settings-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+  letter-spacing: 0.14em;
+  color: var(--k-bone-dim);
+}
+
+.settings-facts > span::before {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  background: var(--k-gold);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+.settings-foot {
+  left: 5.6em;
+  right: 5.6em;
+  bottom: 3.5em;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  text-shadow: var(--k-legible);
+}
+
+.settings-hints {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0;
+}
+
+/* A hint with no key of its own ("Press a key …") stands as plain print. */
+.settings-hints .k-hint:first-child {
+  margin-left: 0;
+}
+
+/* A question is up: the page behind it rests. */
+.settings.is-asking .settings-col,
+.settings.is-asking .settings-foot {
+  opacity: 0.22;
+  transition: opacity var(--k-mid) ease;
+}
+
+/* -------------------------------------------------------------- entrance */
+
+.settings[data-state="in"] .settings-scrim,
+.settings[data-state="in"] .settings-marks {
+  animation: shell-fade 420ms ease both;
+}
+
+.settings[data-state="in"] .settings-rise {
+  animation: settings-rise 520ms var(--k-ease) both;
+}
+
+.settings[data-state="in"] .settings-tabs {
+  animation-delay: 60ms;
+}
+
+.settings[data-state="in"] .settings-body {
+  animation-delay: 120ms;
+}
+
+.settings[data-state="in"] .settings-help {
+  animation-delay: 180ms;
+}
+
+.settings[data-state="in"] .settings-foot {
+  animation-delay: 220ms;
+}
+
+.settings[data-state="in"] .settings-rule {
+  animation: shell-draw 700ms 80ms var(--k-ease) both;
+}
+
+@keyframes settings-rise {
+  from {
+    opacity: 0;
+    transform: translateX(-1.2em);
+  }
+}
+
+/* The shot harness's page: the picture as it settles, nothing in motion. */
+.settings.is-still,
+.settings.is-still *,
+.settings.is-still *::before,
+.settings.is-still *::after {
+  animation: none !important;
+  transition: none !important;
+}

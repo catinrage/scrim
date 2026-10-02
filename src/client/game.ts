@@ -46,6 +46,7 @@ import { SubViews } from "./sub-views";
 import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
 import type { GameInput, GameOptions, StepTimer } from "./game-options";
+import { ShaderNeeds } from "./shader-needs";
 import { Interpolator, type Pose } from "./interpolate";
 import type { SimDriver } from "./driver";
 import { openMatch } from "./listen";
@@ -261,13 +262,21 @@ export class Game implements ClientContext {
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them
     // back. The textures are the renderer's: the last match's when its map was this one, untouched (Renderer.useLevel).
     this.textures = timed.run("level-textures", () => renderer.useLevel(this.sim.map.tiles, { deferDistances: opts.deferLevel }));
+    // What the match can show, for the shaders (client/shader-needs.ts): where FXC compiles, a page opened on a match
+    // builds its programs without the rest — said now, so they are built behind its loading state. Every match has
+    // the sandbox's tools today (the panel gives any item): a mode without them says so here. The menu's backdrop
+    // asks for whole programs: whatever match the menu then starts finds its own built.
+    const needs = new ShaderNeeds(renderer, this.sim, { tools: true, whole: opts.backdrop === true });
+    this.sim.events.on("spawn", (e) => needs.soldier(e.soldierId));
     let tiles = this.sim.map.version;
     this.sim.events.on("tile", (e) => {
       this.textures.markTile(e.tx, e.ty);
+      needs.tile(e.tx, e.ty);
       tiles = this.sim.map.version;
     });
     this.sim.events.on("reset", () => {
       if (this.sim.map.version !== tiles) this.textures.markDirty();
+      needs.tiles();
       tiles = this.sim.map.version;
     });
     this.builder = new FrameBuilder(this.post);

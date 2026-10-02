@@ -20,6 +20,8 @@ export interface Row {
   /** Default: remembered when it is the player's own, not when it is the match's. */
   readonly remembered?: boolean;
   readonly desktop?: boolean;
+  /** An audio level: the bus it is (registry.ts `preview`). */
+  readonly preview?: SettingDef["preview"];
 }
 
 type FieldOf<T> = { [K in keyof SandboxSettings]: SandboxSettings[K] extends T ? K : never }[keyof SandboxSettings];
@@ -35,6 +37,7 @@ function base(row: Row, more: Partial<SettingDef> & Pick<SettingDef, "type" | "a
     scope,
     remembered: row.remembered ?? scope === "player",
     desktop: row.desktop,
+    preview: row.preview,
     ...more,
   }) as SettingDef;
 }
