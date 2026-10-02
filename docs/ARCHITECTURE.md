@@ -1095,6 +1095,35 @@ prints the count): still none during play. `__scrim.boot` (the boot report)
 lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
 `tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
 
+**Shader features and the FXC budget** (`tests/shader-budget.test.ts`, `tools/shader-budgets.ts`). Chrome on Windows
+compiles every program with FXC, in a time that grows with the square of the program's size; each program has a budget
+in estimated seconds, and a budget is never raised to let a feature in. Before writing a shader feature:
+
+1. **See what it will cost.** `bun tools/shader-cost.ts` lists every program against its budget (`room`: the weighted
+   tokens left); `bun tools/shader-cost.ts <label>` breaks one down by feature and by function, `--plus=N` says what
+   N more weighted tokens would make it (count a function of the size you plan; a token inside a loop counts twice,
+   and every call site of a helper is a copy of it), `--without=fn,…` what it would be without some.
+2. **What only some matches, maps or looks show is a variant** (`render/shader-features.ts`): wrap its code in
+   `#ifndef NO_<ID> … #endif`. A kit's headgear, torso and pack and a floor or wall material have their ids already
+   (`HEAD_<NAME>`, `TORSO_<NAME>`, `PACK_<NAME>`, `FLOOR_<NAME>`, `WALL_<NAME>`: a new row of those tables is a new
+   feature); anything else gets a line in `OTHER_FEATURES`, and a line in `client/shader-needs.ts` that says which
+   content shows it — from what the match *can* produce (its teams' looks, its map's tiles, its definitions and their
+   looks), never from what is on screen. Where FXC compiles, a page opened on a match then builds the program without
+   it unless that match can show it; the whole program (every other backend, a page that went through the menu or
+   played a second kind of match, the budget test) still has it, so it must fit there too.
+   `tests/shader-features.test.ts` checks that every switch is a known one and wraps the code of its own name.
+3. **What does not fit gets a program of its own**, as the scene and the bodies have: a material family a scene part
+   (`glsl/scene-parts.ts`: the trace sends each pixel to its part's program), a body's stretch a pass
+   (`glsl/entity-soldier.ts`, the body scratch), what lies over the lit scene the air pass (`glsl/scene.ts`
+   `sceneAirFs`: the fog of war, the mist, the smoke's glow, built once for every part), a look its own entity shader.
+4. **Spend less on the same picture**: one call site for a heavy function (two cases through one call, a loop the
+   compiler keeps rolled with `LOOP_ZERO` for a few copies); a tile's height through `heightAt`, its open floor
+   through `openFloorAt`, never the whole `tileAt` for one field; work that does not change per light or per sample
+   outside the loop.
+
+A page opened on a match builds its variants behind its loading state; nothing is built for a feature in the middle of
+play unless the content failed to declare it (`Renderer.needFeature`: built then, and said in the console).
+
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 
 | Option | Effect |
