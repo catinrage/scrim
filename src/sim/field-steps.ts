@@ -85,10 +85,11 @@ export const SOLDIER_STEPS: Steps<Soldier> = {
 /** Every entity's header: a thing in flight moves on at its speed. */
 export const ENTITY_STEPS: Steps<Entity> = { x: by("vx"), y: by("vy"), z: by("vz") };
 
-/** Each entity kind's own, by the kind's id: how long a thing has been there. */
+/** Each entity kind's own, by the kind's id (over the header's): how long a thing has been there, how it turns. */
 export const KIND_STEPS: Readonly<Record<string, Readonly<Record<string, FieldStep>>>> = {
-  pickup: { age: UP },
-  projectile: { age: UP },
+  // (A loose weapon turns by its spin as it tumbles: sim/drops.ts `moveDrop`; a grenade by its own, until it has gone round: sim/projectiles/motions.ts.)
+  pickup: { age: UP, angle: by("spin") },
+  projectile: { age: UP, angle: by("spinRate") },
   area: { age: UP },
   supply: { age: UP },
   wreck: { age: UP },

@@ -318,6 +318,8 @@ export class MatchServer {
    */
   advance(realSeconds: number, beforeTick?: () => void): number {
     if (this.closed) return 0;
+    // (The host's clock as the time passed is counted — before the ticks' own work, which takes a moment of it.)
+    if (this.now) this.advancedAt = this.now();
     const due = this.clock.advance(realSeconds);
     let made = 0;
     for (; made < due && !this.over; made++) {
@@ -330,7 +332,6 @@ export class MatchServer {
     // up to it, and has yet to see what was dispatched since.
     const log = this.sim.actionLog;
     if (log.length > LOG_CAP && (made > 0 || !this.recorder)) log.splice(0, log.length - LOG_CAP / 2);
-    if (this.now) this.advancedAt = this.now();
     this.span = (Math.max(0, realSeconds) * this.clock.timeScale) / this.clock.dt;
     return made;
   }

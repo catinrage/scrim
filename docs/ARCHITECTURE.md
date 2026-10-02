@@ -131,8 +131,10 @@ one picture, all counted in the server's ticks:
   server says how early the latest command came (`lead`); the client runs its command clock ahead by the most the
   link needed in the last 6 s (384 commands) and ½ tick — the round trip, the frame a command waited for, a repeat
   that made up for a loss — stalls left out as above. It starts 10 ticks ahead and settles on the server's first
-  words. A server whose host has no clock (`ServerOptions.now`) says the latest a command may have arrived, so the
-  client errs toward a tick more lead, never less.
+  words; ahead of its aim by more than a stall's length (the server's own clock fell behind: its host froze, and
+  the ticks it dropped are gone) it stands until the aim has caught up. A server whose host has no clock
+  (`ServerOptions.now`) says the latest a command may have arrived, so the client errs toward a tick more lead,
+  never less.
 - **The player's own soldier, now** (`prediction.ts`, on `sim/predict.ts`). The soldier's own step — aim, stance,
   movement — is taken on a copy for every command as it is sampled; every state shown, the copy is made afresh from
   the server's soldier and stepped through the commands sampled since (eight or nine at ping 100). The copy's body
@@ -142,18 +144,21 @@ one picture, all counted in the server's ticks:
   1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. What the body says of itself —
   a footstep, a change of stance, the torch — is heard as it is predicted (stamped `seq` −1), and the server's own
   copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
-  late: the hands and the player's own shots, being hit, death and respawn, seats.
+  late: the hands and the player's own shots, being hit, death and respawn, seats — and a portal's transit: the
+  body waits at the mouth for the server's word (`LEAP`; `tests/net-portal.test.ts`), and its held keys turn then.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
-  server on its own clock; `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the
-  predicted body is the server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks;
-  corrections under 10 mm at the 99th percentile), no command late, a remote body drawn on the server's path at its
-  own speed, never standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message
-  stalls what follows: a sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th
-  percentile (eased), the picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing
-  (D6), not mended by a bigger buffer, which would delay the player's own shots by as much. Input to picture for
-  the player's own soldier: as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms
-  more than alone (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net
-  graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
+  server on its own clock; `tests/net-join-game.test.ts`: the real `Game`, a guest of a dedicated server;
+  `tests/net-socket-timing.test.ts`: through a real socket — all on clocks the tests hand in, none the machine's;
+  `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the predicted body is the
+  server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks; corrections under 10 mm
+  at the 99th percentile), no command late, a remote body drawn on the server's path at its own speed, never
+  standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message stalls what follows: a
+  sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th percentile (eased), the
+  picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing (D6), not mended by a
+  bigger buffer, which would delay the player's own shots by as much. Input to picture for the player's own soldier:
+  as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms more than alone
+  (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net graph
+  (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
 
 **A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
 process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
@@ -216,11 +221,14 @@ Seams left for what is not built yet:
 - **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
   as deadline ticks would halve them (M8a).
 - **The hands and the player's own shots, predicted** (M8b): `predictSoldier(…, hands)` already steps them on the
-  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read),
-  predicted events heard at once and the server's own copies of them swallowed (matched by type and tick: a predicted
-  event carries no stamp today), and something to draw for what a prediction would put into the world (a grenade
-  thrown). **Lag compensation**: a command already says what its player saw of the others (`CommandsMessage.seen`);
-  the server needs a short history of bodies to rewind to it.
+  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read), as
+  its body is; their events heard at once and the server's own copies not again, as the body's are (`BODY_EVENTS`,
+  told apart by soldier and tick) — with a shot the server never made let be, and one the client never predicted
+  heard late; and something to draw for what a shot puts into the world. The spread's dice are the server's alone
+  (`shotCount`), so a predicted tracer is the aim's, for show: where it struck, the hit and the harm stay the
+  server's, and a thrown grenade needs a stand-in until the server's own is shown. **Lag compensation**: a command
+  already says what its player saw of the others (`CommandsMessage.seen`); the server needs a short history of
+  bodies to rewind to it.
 - **Permissions**: what the operator may do (`Seat.operator`) is whole today — every action, the clock, the debug
   operations; a set of them (a moderator's kick without the sandbox's tools) would be named in the server's
   configuration.

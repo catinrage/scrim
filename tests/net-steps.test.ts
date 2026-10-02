@@ -106,11 +106,42 @@ describe("a field that moves by itself", () => {
     step(live);
     expect(f.tick()).toBeNull();
     expect(f.copy.seenAt).toBe(live.seenAt);
-    // A counter that stood still while its step says it moves: sent, every tick it stands.
-    const beat = live.beat;
+    expect(hashValue(f.copy)).toBe(hashValue(live));
+  });
+
+  test("held where it was, it rests: said once, and it takes no step until it is next sent", () => {
+    const live = make();
+    const f = follow(live, body);
     step(live);
-    live.beat = beat;
-    expect(f.tick()).toEqual({ o: { beat: beat as number } });
+    expect(f.tick()).toBeNull();
+    // The record stands still, its speed and all (a body remembered as it was last seen): each field that would have
+    // moved is sent once, as the very value the client has — and then nothing, however long it stands.
+    const frozen = { ...live };
+    const held = f.tick() as { o: Rec };
+    // (What it walked follows its place by itself: no path, no step.)
+    expect(held.o).toEqual({ x: frozen.x, y: frozen.y, age: frozen.age, rest: frozen.rest, fuse: frozen.fuse, beat: frozen.beat, seenAt: frozen.seenAt } as Rec);
+    for (let t = 0; t < 50; t++) expect(f.tick()).toBeNull();
+    expect(f.copy).toEqual(frozen);
+    // It moves again: what moved is sent once more, and from there it steps by itself as before.
+    step(live);
+    const moved = f.tick() as { o: Rec };
+    expect(Object.keys(moved.o).sort()).toEqual(["age", "beat", "fuse", "rest", "seenAt", "x", "y"]);
+    for (let t = 0; t < 50; t++) {
+      step(live);
+      expect(f.tick()).toBeNull();
+    }
+    expect(hashValue(f.copy)).toBe(hashValue(live));
+    // One field alone may rest (a timer that stopped while the rest runs on).
+    const beat = live.beat;
+    for (let t = 0; t < 5; t++) {
+      step(live);
+      live.beat = beat;
+      expect(f.tick()).toEqual(t === 0 ? { o: { beat: beat as number } } : null);
+    }
+    step(live);
+    expect(f.tick()).toEqual({ o: { beat: (beat as number) + 1 } });
+    step(live);
+    expect(f.tick()).toBeNull();
     expect(hashValue(f.copy)).toBe(hashValue(live));
   });
 

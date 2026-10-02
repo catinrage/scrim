@@ -33,6 +33,7 @@ import type { MatchServer } from "../src/server/match-server";
 import { addBot, removeBot } from "../src/ui/roster";
 import { FakeAudioContext, withFakeAudio } from "./fake-audio";
 import { gamesToEnd, type ScriptedInput } from "./game-fixtures";
+import { knownState } from "../src/net/state-plan";
 
 const games = gamesToEnd();
 afterEach(() => games.end());
@@ -164,8 +165,12 @@ function asking(game: Game, f: number, sandbox: boolean): void {
   if (f === 420) game.teleport(game.sim.soldier(game.localId)!.x + 2, game.sim.soldier(game.localId)!.y);
 }
 
-/** One run of the session: `frames` frames at 60 a second, each drawn. */
-function run(options: GameOptions, frames: number, sandbox: boolean, audio: () => FakeAudioContext | undefined): Frame[] {
+/**
+ * One run of the session: `frames` frames at 60 a second, each drawn. The audio's clocks move with them — the world's
+ * and the interface's alike (`advanceAll`): with the world's standing still no voice ever ends, and its budget is
+ * full after some forty frames.
+ */
+function run(options: GameOptions, frames: number, sandbox: boolean): Frame[] {
   const random = Math.random;
   Math.random = sameThrows();
   try {
@@ -179,17 +184,17 @@ function run(options: GameOptions, frames: number, sandbox: boolean, audio: () =
     for (let f = 0; f < frames; f++) {
       playing(input, f);
       asking(game, f, sandbox);
-      audio()?.advance(1 / 60);
+      FakeAudioContext.advanceAll(1 / 60);
       game.advance(1 / 60);
       const view = renderer.frames.at(-1)!;
       renderer.frames.length = 0;
       const stats = (DEBUG_EXT.audio?.stats as (() => { cues: number }) | undefined)?.();
-      out.push({ parts: frameParts(view), state: game.sim.stateHash(), tick: game.sim.state.tick, localId: game.localId, events: heard, sounds: JSON.stringify(stats ?? null), cues: stats?.cues ?? -1 });
+      out.push({ parts: frameParts(view), state: hashValue(knownState(game.sim.state)), tick: game.sim.state.tick, localId: game.localId, events: heard, sounds: JSON.stringify(stats ?? null), cues: stats?.cues ?? -1 });
       // Through a server, the game's sim is a replica: the server's equal after every frame, and never the same sim.
       if (game.driver instanceof ReplicaDriver) {
         const server = game.driver.server as MatchServer;
         if (server.sim === game.sim) throw new Error("the game reads the server's own sim");
-        if (server.sim.stateHash() !== game.sim.stateHash()) throw new Error(`frame ${f}: the replica differs from the server`);
+        if (hashValue(knownState(server.sim.state)) !== game.sim.stateHash()) throw new Error(`frame ${f}: the replica differs from the server`);
       }
     }
     // One world at a time, as on the page: this match ends before the next one is made.
@@ -237,10 +242,9 @@ describe("single player through the page's server: what a player sees and hears 
       `${c.name}: frame for frame the same picture, the same state and the same sounds as on a sim stepped in the page`,
       async () => {
         await withFakeAudio(async () => {
-          const audio = (): FakeAudioContext | undefined => FakeAudioContext.made.at(-1);
-          const local = run({ ...c.options, local: true }, c.frames, c.sandbox, audio);
-          const served = run(c.options, c.frames, c.sandbox, audio);
-          const wired = run({ ...c.options, wire: "json" }, c.frames, c.sandbox, audio);
+          const local = run({ ...c.options, local: true }, c.frames, c.sandbox);
+          const served = run(c.options, c.frames, c.sandbox);
+          const wired = run({ ...c.options, wire: "json" }, c.frames, c.sandbox);
           // The session was a session: ticks were made, things were drawn and heard, and the picture changed on the way.
           expect(local.filter((f, i) => i > 0 && f.tick !== local[i - 1]!.tick).length).toBeGreaterThan(c.frames * 0.6);
           expect(new Set(local.map((f) => f.parts.entities)).size).toBeGreaterThan(c.frames * 0.5);
@@ -255,12 +259,11 @@ describe("single player through the page's server: what a player sees and hears 
 
   test("the same run twice is the same run (what is compared is not left to chance)", async () => {
     await withFakeAudio(async () => {
-      const audio = (): FakeAudioContext | undefined => FakeAudioContext.made.at(-1);
       const c = CASES[1]!;
-      const a = run(c.options, 420, false, audio);
-      expect(difference(a, run(c.options, 420, false, audio))).toBeNull();
+      const a = run(c.options, 420, false);
+      expect(difference(a, run(c.options, 420, false))).toBeNull();
       // … and another match is another picture: the digest tells them apart.
-      const other = run({ ...c.options, seed: 78 }, 420, false, audio);
+      const other = run({ ...c.options, seed: 78 }, 420, false);
       expect(difference(a, other)).not.toBeNull();
     });
   }, 120_000);

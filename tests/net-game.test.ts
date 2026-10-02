@@ -22,6 +22,8 @@ import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { blow } from "./damage-fixtures";
 import { gamesToEnd, type ScriptedInput } from "./game-fixtures";
+import { knownState } from "../src/net/state-plan";
+import { hashValue } from "../src/sim/hash";
 
 const games = gamesToEnd();
 afterEach(() => games.end());
@@ -70,7 +72,7 @@ describe("alone, nothing changes", () => {
     expect(game.netGraph).toBeUndefined();
     // The replica is the server's state of this very frame.
     expect(game.sim.state.tick).toBe(game.authority.state.tick);
-    expect(game.sim.stateHash()).toBe(game.authority.stateHash());
+    expect(game.sim.stateHash()).toBe(hashValue(knownState(game.authority.state)));
   }, 60_000);
 });
 

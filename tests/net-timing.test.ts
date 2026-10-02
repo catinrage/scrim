@@ -23,10 +23,12 @@ import { BODY_EVENTS } from "../src/client/net/prediction";
 import { PLAY_FASTER, PLAY_KEEP, SNAP } from "../src/client/net/tuning";
 import { PREDICTED } from "../src/client/replica-driver";
 import { Rng } from "../src/core/rng";
+import { applyDamage } from "../src/sim/damage/damage";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
+import { blow } from "./damage-fixtures";
 import { NetWorld, type NetClient } from "./lag-fixtures";
 import type { Heard } from "./server-fixtures";
 
@@ -195,6 +197,50 @@ describe("the player's own soldier, predicted, against the server's", () => {
     expect(p99(guest.corrections)).toBeLessThan(0.02);
   }, 60_000);
 
+  test("the server's host freezes a second (its dropped ticks are gone for good): the commands' clock stands until the server's has caught up, and the player's keys answer again about as much later", () => {
+    const world = new NetWorld(FIGHT);
+    const script = twitchy(5);
+    const client = world.join({ lag: { ping: 100, jitter: 10 }, play: (tick) => script(tick) });
+    const timing = client.driver.timing!;
+    const commands = (): { held: number; late: number; refused: number; ack: number } => world.server.commandsOf(client.seat)!;
+    world.run(4000);
+    const ahead = (): number => timing.commands.time - timing.clock.time(world.ms);
+    const usual = ahead();
+    world.stalled = true;
+    world.run(1000);
+    world.stalled = false;
+    // A second of the server's ticks is gone but for eight: the client is 56 ticks ahead of it now.
+    world.run(400);
+    expect(ahead()).toBeGreaterThan(usual + 20);
+    // It stood: within a second and a half it is where it should be again (ten times that, were it only slowed) …
+    world.run(1200);
+    expect(ahead()).toBeLessThan(usual + 5);
+    // … and from then on every tick takes its own commands again.
+    const before = commands();
+    const [held, ack] = [before.held, before.ack];
+    world.run(3000);
+    expect(commands().held - held).toBeLessThanOrEqual(2);
+    expect(commands().ack - ack).toBeGreaterThan(180);
+    expect(commands().late).toBeLessThanOrEqual(2);
+    expect(timing.prediction!.remembered).toBeLessThan(200);
+    expect(ahead()).toBeLessThan(usual + 1.5);
+    world.close();
+  }, 60_000);
+
+  test("down, nothing is predicted — and nothing piles up: the commands kept for a replay stay few", () => {
+    const world = new NetWorld({ ...FIGHT, options: { ...FIGHT.options, rules: { botsAi: true, godMode: false, respawnDelay: 60 } } });
+    const script = twitchy(5);
+    const client = world.join({ lag: { ping: 100, jitter: 10 }, play: (tick) => script(tick) });
+    const prediction = client.driver.timing!.prediction!;
+    world.run(1000);
+    applyDamage(world.server.sim, client.you, blow({ damage: 500 }));
+    world.run(20_000);
+    expect(client.replica.soldier(client.you)!.alive).toBe(false);
+    expect(prediction.body).toBeNull();
+    expect(prediction.remembered).toBeLessThan(200);
+    world.close();
+  }, 60_000);
+
   test("at 165 frames a second as at 60: the same exactness, with less lead (a command waits less for its frame)", () => {
     const slow = play({ ping: 100, jitter: 10 }, 20, 60);
     const fast = play({ ping: 100, jitter: 10 }, 20, 165);
@@ -340,6 +386,37 @@ describe("the others, in the past", () => {
     expect(steps(w.heard).length).toBeGreaterThan(40);
     expect(w.early).toBe(0);
     w.world.close();
+  }, 60_000);
+
+  test("a body taken over: its footsteps are heard without a gap — the server's until the prediction is its own, then the prediction's", () => {
+    const world = new NetWorld({ ...FIGHT, bots: [1, 0] });
+    const script = twitchy(9, false);
+    const me = world.server.players[0]!;
+    const client = world.join({ lag: { ping: 100, jitter: 10 }, seat: { soldier: me, operator: true }, play: (tick) => ({ ...script(tick), moveX: 1, moveY: 0.2 }) });
+    const mate = world.server.sim.state.soldiers.find((s) => s.isBot)!.id;
+    /** The ticks the mate's foot fell on: as the server made them, and as the client heard them (whoever said them). */
+    const made: number[] = [];
+    const heard: number[] = [];
+    world.server.sim.events.on("step", (e, at) => {
+      if (e.soldierId === mate) made.push(at.tick);
+    });
+    client.replica.events.on("step", (e, at) => {
+      if (e.soldierId === mate) heard.push(at.tick);
+    });
+    world.run(3000);
+    client.driver.dispatch({ type: "takeControl", from: me, to: mate });
+    world.run(6000);
+    expect(client.you).toBe(mate);
+    world.server.pace(0);
+    world.run(1500);
+    expect(made.length).toBeGreaterThan(20);
+    // Every footfall heard once: none lost between the server's telling and the prediction's, none told twice.
+    expect(new Set(heard).size).toBe(heard.length);
+    const missing = made.filter((tick) => !heard.includes(tick));
+    // (But the last, which the prediction is still ahead of the server with — or the server of it.)
+    expect(missing.filter((tick) => tick < made.at(-1)! - 20)).toEqual([]);
+    expect(heard.length).toBeGreaterThanOrEqual(made.length - 1);
+    world.close();
   }, 60_000);
 
   test("a client whose frames stop (a hidden tab) still hears its server: no more than two seconds wait to be shown, and it is back in a moment", () => {

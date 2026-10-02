@@ -29,6 +29,7 @@ import { ENTITY_PRECISION, KIND_PRECISION, SIGHTING_PRECISION, SOLDIER_PRECISION
 import { ENTITY_STEPS, KIND_STEPS, SIGHTING_STEPS, SOLDIER_STEPS, STATE_STEPS, type FieldStep } from "../sim/field-steps";
 import { clonePlain } from "../sim/snapshot";
 import { createSoldier } from "../sim/state";
+import { plainOf, shadowOf } from "./delta";
 import { Plan, type FieldRule, type PlanPick } from "./delta-plan";
 
 export interface PlanWay {
@@ -120,6 +121,12 @@ export function statePlan(way: PlanWay = {}): Plan {
   if (!plan) made.set(key, (plan = build({ known: way.known === true, precise: way.precise === true })));
   return plan;
 }
+
+/**
+ * `state` as a client that is sent the known state holds it (a copy): the server's own fields at rest, or not there.
+ * What the page's own client has of its match (client/listen.ts) — and what a test holds its replica against.
+ */
+export const knownState = <S extends object>(state: S): S => plainOf(shadowOf(state, statePlan({ known: true }))) as S;
 
 /** The state's plan as the client's side needs it: the fields that move by themselves, whatever the way it is sent. */
 export const stepsPlan = (): Plan => statePlan();

@@ -33,7 +33,7 @@ for (const [name, recipe] of [
   ["team deathmatch, 5 v 5 on Dust Yard", TDM_5V5],
   ["a heist on the depot (five guards)", HEIST_DEPOT],
 ] as const) {
-  const exact = measure(recipe, { seconds, whole, detail });
+  const exact = measure(recipe, { seconds, whole, detail, before: true });
   const precise = measure(recipe, { seconds, whole, detail, server: { precise: true } });
   console.log(`\n${name}, ${exact.clients} clients, ${seconds} s${whole ? ", every client sent everything" : ""}: a client is sent, a second —`);
   console.log(`  ${"as JSON, plain patches (before)".padEnd(46)} ${kb(exact.json)} KB/s`);

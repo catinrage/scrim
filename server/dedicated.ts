@@ -47,6 +47,12 @@ export interface DedicatedOptions {
   readonly seed?: number;
   /** The host's timer (a hello is waited for with it: src/server/door.ts): returns the way to call a wait off. Absent: no wait is timed. */
   readonly later?: (fn: () => void, ms: number) => () => void;
+  /**
+   * The host's clock, ms (`MatchServer`'s `now`): a command that arrives between two wakes of the loop is then known
+   * to have arrived when it did, and its client stamps its commands no further ahead than its link needs (absent:
+   * the server says the latest it may have come, and a client keeps up to a tick more lead).
+   */
+  readonly now?: () => number;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -98,12 +104,16 @@ export class Dedicated {
       },
       {
         filter,
+        // Nobody is sent the server's own; what a client only watches travels at its precision unless told otherwise.
+        known: true,
+        precise: !config.exact,
         seated: (seat) => this.seat(seat),
         left: (seat) => {
           filter.left(seat);
           this.leave(seat);
         },
         info: () => this.info(),
+        ...(o.now ? { now: o.now } : {}),
       },
     );
     this.match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));

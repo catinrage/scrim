@@ -13,8 +13,9 @@
  *   commands, an action): the socket closes on a larger one;
  * - **how many messages** (`rate`: a bucket of `burst` messages, refilled
  *   `perSecond`): a client that floods is closed (`CLOSE.Flood`);
- * - **what a message is**: one that is no frame (not text, no lane's letter,
- *   no JSON) closes the link (`CLOSE.Malformed`);
+ * - **what a message is**: one that is no frame (not bytes, no lane's byte,
+ *   nothing the wire can read: net/wire/) closes the link (`CLOSE.Malformed`);
+ *   one of another build is told so first, in words its player can read;
  * - **a client that does not read**: what waits to be sent to it is bounded
  *   (`backlog`), and past that the socket closes — a slow client does not
  *   grow the server.
@@ -26,7 +27,9 @@
  */
 import type { Server, ServerWebSocket } from "bun";
 import { GOODBYE, type Closing, type Lane, type LinkEnd } from "../src/net/link";
-import { CLOSE, closeReason, decodeFrame, encodeFrame, type WsStats } from "../src/net/ws-link";
+import type { RefusedMessage } from "../src/net/protocol";
+import { newSession, type BadWhy, type Session } from "../src/net/wire";
+import { CLOSE, closeReason, closingFor, decodeFrame, encodeFrame, type WsStats } from "../src/net/ws-link";
 import { originAllowed } from "../src/server/door";
 
 export interface RateLimit {
@@ -93,7 +96,10 @@ type Handler = (message: unknown, lane: Lane) => void;
 
 /** The server's end of a link over a WebSocket. */
 export class WsServerEnd implements LinkEnd<unknown, unknown> {
-  readonly stats: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
+  readonly stats: WsStats = { sent: 0, received: 0, sentBytes: 0, receivedBytes: 0 };
+  /** What the states it sends, and those it is sent, stand to (net/wire/messages.ts). */
+  private readonly sentTo: Session = newSession();
+  private readonly readFrom: Session = newSession();
   private handler: Handler | null = null;
   private readonly early: [unknown, Lane][] = [];
   private readonly closers: ((why: Closing) => void)[] = [];
@@ -109,6 +115,8 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     private readonly compress: boolean,
     /** The host's count of everything, over every link. */
     private readonly total: WsStats,
+    /** The largest message taken (bytes). */
+    private readonly maxMessage: number,
   ) {
     this.tokens = rate.burst;
     this.counted = now();
@@ -120,11 +128,11 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
 
   send(message: unknown, lane: Lane = "reliable"): void {
     if (this.ended) return;
-    const frame = encodeFrame(message, lane);
+    const frame = encodeFrame(message, lane, this.sentTo);
     this.stats.sent++;
-    this.stats.sentChars += frame.length;
+    this.stats.sentBytes += frame.length;
     this.total.sent++;
-    this.total.sentChars += frame.length;
+    this.total.sentBytes += frame.length;
     // (What does not go out at once waits in the socket's own buffer; past its bound the socket closes itself.)
     this.socket.send(frame, this.compress);
   }
@@ -156,15 +164,27 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     this.counted = now;
     if (this.tokens < 1) return this.close({ code: CLOSE.Flood, reason: "Too many messages" });
     this.tokens -= 1;
-    const frame = typeof data === "string" ? decodeFrame(data) : null;
-    if (!frame) return this.close({ code: CLOSE.Malformed, reason: "Not a message" });
-    const size = (data as string).length;
+    const frame = decodeFrame(data, this.readFrom, this.maxMessage);
+    if (frame.bad !== undefined) return this.refuse(frame);
+    const size = (data as Buffer).length;
     this.stats.received++;
-    this.stats.receivedChars += size;
+    this.stats.receivedBytes += size;
     this.total.received++;
-    this.total.receivedChars += size;
+    this.total.receivedBytes += size;
     if (this.handler) this.handler(frame.message, frame.lane);
     else this.early.push([frame.message, frame.lane]);
+  }
+
+  /**
+   * What the client sent is no message: the link closes. Bytes of another build (its hello tells: net/wire/) are
+   * answered first, in words its player can read and that any build can (a refusal travels with no dictionary).
+   */
+  private refuse(frame: { readonly bad: string; readonly why: BadWhy }): void {
+    if (frame.why === "build") {
+      const refused: RefusedMessage = { t: "refused", reason: "protocol", message: frame.bad };
+      this.socket.send(encodeFrame(refused, "reliable"), this.compress);
+    }
+    this.close(closingFor(frame));
   }
 
   /** The link is closed, once: whoever asked is told why. */
@@ -184,7 +204,7 @@ export function listenWs(o: WsHostOptions): WsHost {
   const rate = o.rate ?? DEFAULT_RATE;
   const now = o.now ?? (() => performance.now());
   const ends = new Set<WsServerEnd>();
-  const traffic: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
+  const traffic: WsStats = { sent: 0, received: 0, sentBytes: 0, receivedBytes: 0 };
   const server: Server<SocketData> = Bun.serve<SocketData>({
     port: o.port,
     hostname: o.hostname ?? "0.0.0.0",
@@ -205,7 +225,7 @@ export function listenWs(o: WsHostOptions): WsHost {
       sendPings: true,
       perMessageDeflate: o.compress === true,
       open(ws) {
-        const end = new WsServerEnd(ws, rate, now, o.compress === true, traffic);
+        const end = new WsServerEnd(ws, rate, now, o.compress === true, traffic, o.maxMessage ?? MAX_FROM_CLIENT);
         ws.data.end = end;
         ends.add(end);
         end.onClose(() => void ends.delete(end));

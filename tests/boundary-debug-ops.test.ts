@@ -21,6 +21,8 @@ import { Sim } from "../src/sim/sim";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
 import type { ReplicaDriver } from "../src/client/replica-driver";
 import { headlessGame } from "./game-fixtures";
+import { knownState } from "../src/net/state-plan";
+import { hashValue } from "../src/sim/hash";
 
 type Helper = (...args: unknown[]) => unknown;
 const ext = (track: string, name: string): Helper => DEBUG_EXT[track]![name] as unknown as Helper;
@@ -45,7 +47,7 @@ describe("the debug API and the systems' helpers dispatch the sim's debug operat
     api.teleport(20.5, 20.5);
     expect(api.soldier()).toMatchObject({ x: 20.5, y: 20.5, vx: 0, vy: 0 });
     expect(truth.actionLog.slice(logged).map((l) => l.action.type)).toEqual(["debug", "debug", "debug", "debug", "teleport"]);
-    expect(game.sim.stateHash()).toBe(truth.stateHash());
+    expect(game.sim.stateHash()).toBe(hashValue(knownState(truth.state)));
   });
 
   test("the API's own reads do not take hold of the stepped sim; a scenario that does (`game.sim`) is followed from then on, field by field", () => {

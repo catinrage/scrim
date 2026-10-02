@@ -17,6 +17,8 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim, type CommandSet } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
 import { headlessGame } from "./game-fixtures";
+import { knownState } from "../src/net/state-plan";
+import { hashValue } from "../src/sim/hash";
 
 const NONE: CommandSet = new Map();
 
@@ -153,7 +155,8 @@ describe("the game goes through its driver", () => {
     expect(() => served.sim.step(NONE)).toThrow("never stepped");
     for (let i = 0; i < 30; i++) served.advance(1 / 60, false);
     expect([served.sim.state.tick, served.authority.state.tick]).toEqual([32, 32]);
-    expect(served.sim.stateHash()).toBe(served.authority.stateHash());
+    // (The server's state as a client may know it: nothing of the server's own is sent, to this page's client either.)
+    expect(served.sim.stateHash()).toBe(hashValue(knownState(served.authority.state)));
     const local = headlessGame({ map: DUST_YARD, bots: [1, 1], local: true }).game;
     expect(local.driver).toBeInstanceOf(LocalDriver);
     expect(local.authority).toBe(local.sim);
@@ -192,7 +195,7 @@ describe("the game goes through its driver", () => {
     // What the server's sim logged since the match was made is exactly what the driver was handed.
     expect(game.authority.actionLog.slice(logged).map((l) => l.action)).toEqual(d.actions);
     expect(d.actions.map((a) => a.type)).toEqual(["setRules", "setTimeOfDay", "setWeatherTarget", "setSkin", "teleport", "takeControl", "reset", "setWeatherTarget", "settleWeather"]);
-    expect(game.sim.stateHash()).toBe(game.authority.stateHash());
+    expect(game.sim.stateHash()).toBe(hashValue(knownState(game.authority.state)));
   });
 
   test("the seam changes nothing: a game on a pass-through driver plays tick for tick as one on the default", () => {
@@ -201,7 +204,8 @@ describe("the game goes through its driver", () => {
       const { game } = headlessGame({ map: DUST_YARD, bots: [1, 2], seed: 3, ...(through ? { driver: (sim: Sim) => spy(sim) } : {}) });
       const hashes: number[] = [];
       game.onTick = (t) => {
-        hashes.push(game.sim.stateHash());
+        // (As a client may know it: the replica holds no more, the local sim is cut the same way.)
+        hashes.push(hashValue(knownState(game.sim.state)));
         game.forced = { moveX: t % 100 < 50 ? 1 : -1, aimAngle: t / 40, aimDist: 6, buttons: t % 60 < 20 ? BUTTON.Fire : 0 };
       };
       for (let i = 0; i < 200; i++) game.advance(1 / 60, false);

@@ -13,7 +13,9 @@
  * patch moves on that many ticks — a clock, a timer, a place at its speed —
  * read from the record as the patch left it, as the server's walk read it. A
  * record the patch brought whole is as the server has it already, and takes
- * none.
+ * none. A field the patch sets to the very value it had is one that did not
+ * move though its step says it would: it **rests** from then on, as it does
+ * in the server's shadow, and takes no step until a patch next names it.
  */
 import { pathOf, planOf, stepped, NO_VIEW, type Plan, type PlanPick, type View } from "./delta-plan";
 import type { ArrayPatch, KeyedPatch, ObjectPatch, PatchNode, Plain, SetNode, StatePatch, WholePatch } from "./delta";
@@ -27,6 +29,17 @@ type Fields = { [key: string]: PatchNode };
  */
 let touched: Map<object, Fields | null> | null = null;
 const marks = new Map<object, Fields | null>();
+/**
+ * The fields a patch set to the value they had already, by record: no patch says that of a field but one that moves
+ * by itself and did not move (net/delta.ts) — it rests from then on.
+ */
+const same = new Map<object, string[]>();
+/**
+ * Of each record's fields that move by themselves, those that rest (a bit each, by their order in its plan's
+ * `steps`): held still by the server once, they take no step until a patch next names them. Kept from tick to tick,
+ * for as long as the record is the object it was.
+ */
+const resting = new WeakMap<object, number>();
 /** What some step reads as it was before the patch (`Plan.olds`: a path's axes), of each record that has such a step: where its values start in `before`. */
 const kept = new Map<object, number>();
 const before: Plain[] = [];
@@ -60,8 +73,20 @@ function applySlot(current: Plain | undefined, node: PatchNode): Plain {
 
 function applyObject(target: Rec, patch: ObjectPatch): void {
   const o = patch.o;
-  if (touched !== null) touched.set(target, o);
-  for (const k in o) target[k] = applySlot(target[k], o[k]!);
+  if (touched === null) for (const k in o) target[k] = applySlot(target[k], o[k]!);
+  else {
+    touched.set(target, o);
+    for (const k in o) {
+      const node = o[k]!;
+      const was = target[k];
+      // (Set to what it was: see `same`.)
+      if (node === was && typeof node === "number") {
+        const held = same.get(target);
+        if (held) held.push(k);
+        else same.set(target, [k]);
+      } else target[k] = applySlot(was, node);
+    }
+  }
   if (patch.d) for (const k of patch.d) delete target[k];
 }
 
@@ -125,15 +150,28 @@ function advance(record: Rec, plan: Plan, ticks: number, view: View, seen: Map<o
   if (named === null) return;
   const steps = plan.steps;
   const was = plan.olds.length > 0 ? kept.get(record) : undefined;
+  const held = named === undefined ? undefined : same.get(record);
+  const rested = resting.get(record) ?? 0;
+  let rest = rested;
   for (let i = 0; i < steps.length; i++) {
     const { key, step, of } = steps[i]!;
-    if (named !== undefined && named[key] !== undefined) continue;
+    const bit = 1 << i;
+    if (named !== undefined && named[key] !== undefined) {
+      // Named by the patch: it is where the server has it — and rests from now on if that is where it was already.
+      rest = held !== undefined && held.includes(key) ? rest | bit : rest & ~bit;
+      continue;
+    }
+    if ((rest & bit) !== 0) continue;
     const a = record[key];
     if (typeof a !== "number") continue;
     // (Along a path: its axes as they were before the patch, and as they are now — they have stepped already.)
     const olds = plan.olds;
     const moves = of ? (was === undefined ? undefined : pathOf(before[was + of[0]], before[was + of[1]], record[olds[of[0]]!], record[olds[of[1]]!])) : step.by === undefined ? undefined : record[step.by];
     record[key] = stepped(step, a, moves, step.while === undefined ? true : record[step.while], ticks) as number;
+  }
+  if (rest !== rested) {
+    if (rest === 0) resting.delete(record);
+    else resting.set(record, rest);
   }
   const nests = plan.nests;
   for (let i = 0; i < nests.length; i++) {
@@ -172,6 +210,7 @@ export function applyPatch(target: object, patch: StatePatch | null, plan?: Plan
   } finally {
     touched = null;
     marks.clear();
+    same.clear();
     kept.clear();
     before.length = 0;
   }
