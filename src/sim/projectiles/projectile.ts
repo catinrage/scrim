@@ -68,6 +68,9 @@ export interface ProjectileEntity extends Entity {
   dudAt: number;
   /** When it is predicted to strike (its `age` then) until it announces it (`incoming`); -1: not predicted, or announced. */
   strike: number;
+  // appended (plates that reflect: sim/melee/reflect.ts)
+  /** Times a plate that reflects has thrown it back (each such plate has its limit: `PlateReflect.bounces`). */
+  mirrored: number;
 }
 
 /** s a dud stays once it rests, after it went dud (a spent round lying there), before it is gone. */
@@ -147,6 +150,7 @@ export function spawnProjectile(ctx: SimContext, l: ProjectileLaunch): Projectil
     age: 0,
     dudAt: -1,
     strike: -1,
+    mirrored: 0,
   });
   // One that announces itself: when it will strike (bodies aside).
   if (def.incoming !== undefined) p.strike = predictStrike(ctx, p, def)?.t ?? -1;

@@ -171,6 +171,17 @@ export interface HeadlessSessionOptions {
   fence?: FencePort;
 }
 
+/** The sessions made and not ended yet (`endSessions`). */
+const running: HeadlessSession[] = [];
+
+/**
+ * End the worlds of every session made since the last call (a test file's `afterEach`): nothing of a test's sessions
+ * stays in the process for the next file — its games' systems, the debug helpers registered for them.
+ */
+export function endSessions(): void {
+  for (const h of running.splice(0)) for (const game of h.games) game.dispose();
+}
+
 /** A session, not booted yet. Its matches fight at once (no spawn protection), as a headless game's do. */
 export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSession {
   const renderer = fakeGameRenderer();
@@ -194,5 +205,7 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     onReady: (first) => void ready.push(first),
     onMatch: (game) => void games.push(game),
   };
-  return { session: new Session(options), renderer, input, curtain, menu, audio, fatal, ready, games };
+  const made: HeadlessSession = { session: new Session(options), renderer, input, curtain, menu, audio, fatal, ready, games };
+  running.push(made);
+  return made;
 }

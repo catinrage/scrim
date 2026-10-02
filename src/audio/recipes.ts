@@ -35,6 +35,8 @@ import { thunder } from "./synth-thunder";
 import { gust } from "./synth-gust";
 import { build } from "./synth-build";
 import { call, meteor } from "./synth-call";
+import { leech } from "./synth-leech";
+import { reflect } from "./synth-reflect";
 import { bell } from "./synth-bell";
 import { whisper } from "./synth-whisper";
 import { scream } from "./synth-scream";
@@ -155,6 +157,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (what is called down out of the sky)
   call,
   meteor,
+  // appended (a blade that drinks)
+  leech,
+  // appended (plates that reflect)
+  reflect,
   // appended (sound made visible: a bell's toll and its echoes)
   bell,
   // appended (sound: a decoy's whisper)

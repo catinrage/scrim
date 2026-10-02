@@ -6,7 +6,8 @@
  *   the tiles a body could not stand on beside it out of the walk grid A* plans over, and stops the straight lines
  *   a path is cut short along (sim/bot-nav.ts). A tile building is the map's own tiles, which the grid reads as it
  *   is; a tent is walked through. A path that a building has since gone up across is planned again
- *   (`pathBlocked`). With nothing built, the grid and the lines are the ones given: bots exactly as they were.
+ *   (`pathBlocked`; a raised tile: `tilesBlock`). With nothing built, the grid and the lines are the ones given:
+ *   bots exactly as they were.
  * - **Shoot back** (`struckBy`, `structureThreat`, `structureIntent`): a bot hurt by a blow a hostile thing of a
  *   kind that fights on its own dealt (`EntityKindDef.foe`: a building — a sentry's round carries its entity as the
  *   blow's `byId`) holds it against it for GRUDGE.time s. With no enemy soldier in sight, and while it sees the
@@ -18,11 +19,14 @@ import { hintsOf, weaponChoice, type Armoury } from "./bot-arms";
 import type { BotDifficultyDef } from "./bot-difficulty";
 import { see } from "./bot-memory";
 import { BUILDING, buildings } from "./build/building";
-import { boxOf } from "./build/geometry";
-import type { BuildingEntity } from "./build/types";
+import { boxOf, tilesIn } from "./build/geometry";
+import { workOf } from "./build/works";
+import { ownerOf } from "./damage/owned-tiles";
+import type { BuildingDef, BuildingEntity } from "./build/types";
 import { BUTTON } from "./command";
 import { BUILDINGS } from "./content";
 import type { SimContext, SimRead } from "./context";
+import { traceTiles } from "./hitscan";
 import { heldDef } from "./items/inventory";
 import { isReloading } from "./items/reload";
 import { heldItem } from "./loadout";
@@ -57,14 +61,52 @@ function solid(e: Readonly<BuildingEntity>): boolean {
   return g.kind === "object" && g.open !== true;
 }
 
-/** The walk grid `base` less the tiles a body cannot stand on for a solid building or site; `base` itself when none stands. */
-export function buildingGrid(ctx: SimRead, base: WalkGrid): WalkGrid {
+/**
+ * Does tile building `e` let soldier `s` through its tiles (a gate of its side: true), stop it whether they stand or
+ * not (another side's gate: false) — or neither (null: sandbags, a wall — the map's tiles say)?
+ */
+function wayThrough(ctx: SimRead, e: Readonly<BuildingEntity>, s: Readonly<Soldier>): boolean | null {
+  if (e.progress < 1) return null;
+  const def = BUILDINGS.get(e.def);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    const passes = workOf(work).passes;
+    if (passes) return passes(ctx, e, def, work, e.work[i]!, s);
+  }
+  return null;
+}
+
+/** What walking through a gate of its side costs a path (tiles): a way round about as short is taken instead. */
+const GATE_COST = 1.5;
+
+/**
+ * The walk grid `base` less the tiles a body cannot stand on for a solid building or site; `base` itself when none
+ * stands. For soldier `s` (a bot planning): a gate of its side is a tile it walks, shut or open, at a small price —
+ * another side's is none, open or shut. What hurts whoever walks into it (wire) is walked at a price by everyone.
+ */
+export function buildingGrid(ctx: SimRead, base: WalkGrid, s?: Readonly<Soldier>): WalkGrid {
   const all = buildings(ctx);
   if (all.length === 0) return base;
   let taken: Set<number> | null = null;
+  let through: Set<number> | null = null;
+  let costly: Map<number, number> | null = null;
   for (const e of all) {
+    const def = BUILDINGS.get(e.def);
+    if (def.geometry.kind === "tile") {
+      const way = s ? wayThrough(ctx, e, s) : null;
+      if (way === null) continue;
+      const into = way ? (through ??= new Set()) : (taken ??= new Set());
+      tilesIn(boxOf(def, e, box), (tx, ty) => void into.add(ty * base.w + tx));
+      continue;
+    }
+    // What hurts whoever walks into it (wire): its tiles cost a path more, for everyone.
+    const price = e.progress >= 1 ? hazardOf(def) : 0;
+    if (price > 0) {
+      const prices = (costly ??= new Map());
+      tilesIn(boxOf(def, e, box), (tx, ty) => void prices.set(ty * base.w + tx, Math.max(price, prices.get(ty * base.w + tx) ?? 0)));
+    }
     if (!solid(e)) continue;
-    boxOf(BUILDINGS.get(e.def), e, box);
+    boxOf(def, e, box);
     const reach = smath.hypot(box.hl, box.hw) + SOLDIER_RADIUS;
     for (let ty = Math.floor(e.y - reach); ty <= Math.floor(e.y + reach); ty++) {
       for (let tx = Math.floor(e.x - reach); tx <= Math.floor(e.x + reach); tx++) {
@@ -72,9 +114,31 @@ export function buildingGrid(ctx: SimRead, base: WalkGrid): WalkGrid {
       }
     }
   }
-  if (!taken) return base;
+  if (!taken && !through && !costly) return base;
   const blocked = taken;
-  return { w: base.w, h: base.h, isWalkable: (tx, ty) => base.isWalkable(tx, ty) && !blocked.has(ty * base.w + tx), ...(base.cost ? { cost: base.cost } : {}) };
+  const open = through;
+  const prices = costly;
+  if (!open && !prices) return { w: base.w, h: base.h, isWalkable: (tx, ty) => base.isWalkable(tx, ty) && !blocked!.has(ty * base.w + tx), ...(base.cost ? { cost: base.cost } : {}) };
+  return {
+    w: base.w,
+    h: base.h,
+    isWalkable: (tx, ty) => open?.has(ty * base.w + tx) === true || (base.isWalkable(tx, ty) && blocked?.has(ty * base.w + tx) !== true),
+    cost: (tx, ty) => (base.cost ? base.cost(tx, ty) : 0) + (open?.has(ty * base.w + tx) ? GATE_COST : 0) + (prices?.get(ty * base.w + tx) ?? 0),
+  };
+}
+
+/** What a tile of a building of `def` costs a bot's path beyond the step (its works' `hazard`: the most of them). */
+function hazardOf(def: BuildingDef): number {
+  let most = 0;
+  for (const work of def.works) most = Math.max(most, workOf(work).hazard?.(work) ?? 0);
+  return most;
+}
+
+/** Is tile (tx, ty) one that opens for soldier `s` (a gate of its side: sim/build/work-gate.ts)? */
+export function opensFor(ctx: SimRead, s: Readonly<Soldier>, tx: number, ty: number): boolean {
+  const owner = ownerOf(ctx, tx, ty);
+  const e = owner >= 0 ? ctx.world.get(owner) : undefined;
+  return e !== undefined && e.kind === BUILDING.id && wayThrough(ctx, e as BuildingEntity, s) === true;
 }
 
 /**
@@ -101,6 +165,23 @@ export function buildingsClear(ctx: SimRead, ax: number, ay: number, bx: number,
 
 /** The way from `s` to its path's next point runs into a building that was not there when the path was planned. */
 export const pathBlocked = (ctx: SimRead, s: Readonly<Pick<Soldier, "x" | "y">>, px: number, py: number): boolean => !buildingsClear(ctx, s.x, s.y, px, py);
+
+/**
+ * A tile somebody raised (sim/damage/owned-tiles.ts: sandbags, a wall, a hedge) stands in the way from `s` to its
+ * path's next point — on the point itself, or across the line to it: it went up after the path was planned. Asked
+ * only while there are such tiles: a map nobody has built on is never asked.
+ */
+export function tilesBlock(ctx: SimRead, s: Readonly<Soldier>, px: number, py: number): boolean {
+  if (ctx.state.owned.length === 0) return false;
+  const map = ctx.map;
+  const tx = Math.floor(px);
+  const ty = Math.floor(py);
+  // (A gate of its own side is no obstacle: it opens as the bot comes to it.)
+  if (map.isSolid(tx, ty)) return !opensFor(ctx, s, tx, ty);
+  const len = smath.hypot(px - s.x, py - s.y);
+  const hit = len > 1e-6 ? traceTiles(map, s.x, s.y, (px - s.x) / len, (py - s.y) / len, len) : null;
+  return hit !== null && !opensFor(ctx, s, hit.tx, hit.ty);
+}
 
 // ------------------------------------------------------------------ shooting back
 

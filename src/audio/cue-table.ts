@@ -119,6 +119,10 @@ export type CueName =
   // appended (what is called down out of the sky — audio/synth-call.ts): the call itself, and what comes down
   | "call"
   | "meteor"
+  // appended (a blade that drinks — audio/synth-leech.ts): the life torn out of a wound, and its wielder filled
+  | "leech"
+  // appended (plates that reflect — audio/synth-reflect.ts): a mirror's note as it throws something back; it breaking
+  | "reflect"
   // appended (sound made visible — audio/synth-bell.ts): a bell's toll as its wave leaves, the note of each echo it leaves
   | "bell"
   // appended (sound: a decoy that speaks — audio/synth-whisper.ts): a stone's whisper as it wakes and as it falls silent
@@ -294,6 +298,10 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // heard by everyone it could reach and more, for as long as it falls.
   call: { kind: "foley", reach: r(4, 34), dur: 1.7, reverb: 0.3 },
   meteor: { kind: "blast", reach: r(16, 120), dur: 3.4, reverb: 0.35 },
+  // (a blade that drinks) A wet draw at the wound, a heartbeat at the wielder: heard about as far as a blow on a body.
+  leech: { kind: "body", reach: r(3.5, 28), dur: 0.6, reverb: 0.14 },
+  // (plates that reflect) A mirror's bright note: it carries as a blow on a shield does; a shell's pellets make one.
+  reflect: { kind: "impact", reach: r(4.5, 44), dur: 1.3, reverb: 0.3, gap: 0.012 },
   // (sound made visible) A bell's toll: made to carry — it is heard as far as the noise it makes is (30 m) and well
   // beyond — and never muffled by a wall, as that noise is cut by none. Its echoes ride the same voice, quieter.
   bell: { kind: "grenade", reach: r(13, 90), dur: 4.4, reverb: 0.45, open: true },

@@ -17,12 +17,14 @@ import { optionsFromQuery } from "../src/client/url-options";
 import { DEFAULT_MAP_ID, mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { blow } from "./damage-fixtures";
-import { fakeFence, headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
+import { endSessions, fakeFence, headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
 
 const YARD: MatchPlan = { map: mapById("dust-yard"), mode: "tdm", spawnProtection: 0 };
 let raf: ManualRaf | null = null;
 
 afterEach(() => {
+  // The worlds a test left running end with it: nothing of them is there for the next test file.
+  endSessions();
   raf?.restore();
   raf = null;
 });
@@ -253,6 +255,11 @@ describe("the match again, and another in its place", () => {
     // The same mode is no change of mode: its roster stays.
     expect(changedSpec(plan, { mode: "tdm" }).plan).toEqual(plan);
     expect(changedSpec(plan, { map: "dust-valley" }).plan).toEqual({ ...plan, map: mapById("dust-valley") });
+    // A map the new mode is not played on goes with the roster (MapDef.modes): a heist opens on its own level, and a
+    // fight after it on its own ground; a map that names no modes (a test's) stays.
+    expect(changedSpec(plan, { mode: "heist" }).plan).toEqual({ mode: "heist", settings: { botsAi: false } });
+    expect(changedSpec({ mode: "heist", map: mapById("depot") }, { mode: "tdm" }).plan).toEqual({ mode: "tdm" });
+    expect(changedSpec({ mode: "tdm", map: mapById("test-yard") }, { mode: "heist" }).plan).toEqual({ mode: "heist", map: mapById("test-yard") });
     expect(() => changedSpec(plan, { mode: "no-such-mode" })).toThrow();
     expect(specOf(plan)).toEqual({ options: plan, plan });
     // What the curtain says: the plan's map, else its mode's own; the mode's name.

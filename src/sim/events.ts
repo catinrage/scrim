@@ -90,6 +90,13 @@ export interface SimEventMap extends SonicEvents {
     portal?: number;
     from?: number;
     after?: number;
+    // appended (plates that reflect, sim/melee/reflect.ts)
+    /**
+     * It ended on soldier `mirror`'s plate, which threw it back: the round flies on from there — the next `bullet`
+     * of the same round, `off` that soldier, `after` the metres it had flown before it (its tracer follows on then).
+     */
+    mirror?: number;
+    off?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
@@ -735,6 +742,21 @@ export interface SimEventMap extends SonicEvents {
    * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
    */
   callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // --- appended (a blade that drinks: sim/melee/leech.ts)
+  /**
+   * A blow of soldier `soldierId`'s `item` took `taken` of body `targetId`'s health (`targetKind`: "soldier",
+   * "dummy" …) where it landed, at (x, y, z), and its wielder got `healed` of it back (0: it was at full health, or
+   * the heal was cancelled). Its `hit` and its `heal` came before it.
+   */
+  leech: { soldierId: number; targetId: number; targetKind: string; item: string; taken: number; healed: number; x: number; y: number; z: number };
+  // --- appended (plates that reflect: sim/melee/reflect.ts)
+  /**
+   * Soldier `soldierId`'s plate (shield `item`) threw back what met its face at (x, y, z): `what` "round" (a
+   * hitscan round of `source`, fired by `attackerId`) or "projectile" (one launched by `attackerId` from `source`).
+   * It came along `angle` and left along `out`, mirrored about (nx, ny); its `bounce`-th reflection (1: the first).
+   * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
+   */
+  reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
 }
 
 export type SimEventType = keyof SimEventMap;

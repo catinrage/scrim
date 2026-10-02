@@ -2,7 +2,7 @@
  * Rules apart from preferences (docs/plan M3.12, defect G11), and the bots'
  * view as a rule (M3.3). The fog of war, the sound pings and friendly fire
  * are rules of the match, held by the sim: what the page remembers of them
- * (localStorage, ui/prefs.ts) is only the value its local match is created
+ * (localStorage, client/config/store.ts) is only the value its local match is created
  * with; a change in the panel is an action; and the client reads the rule,
  * never its own setting.
  */
@@ -16,12 +16,12 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { DEFAULT_RULES } from "../src/sim/state";
 import { SANDBOX } from "../src/sim/teams/mode-sandbox";
-import { PREFS_KEY, savedPrefs, type PrefStore } from "../src/ui/prefs";
+import { savedFields, SETTINGS_KEY, type SettingStorage } from "../src/client/config/store";
 import { headlessGame } from "./game-fixtures";
 import { withTestMode } from "./test-kinds";
 
-const store = (prefs: object): PrefStore => {
-  const data = new Map<string, string>([[PREFS_KEY, JSON.stringify(prefs)]]);
+const store = (prefs: object): SettingStorage => {
+  const data = new Map<string, string>([[SETTINGS_KEY, JSON.stringify(prefs)]]);
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 };
 
@@ -50,8 +50,9 @@ describe("fog of war, sound pings and friendly fire are rules of the match", () 
     const { game } = headlessGame({ map: DUST_YARD, prefs: { fogOfWar: false, noReloads: true }, settings: { noReloads: false } });
     expect(game.sim.rules).toMatchObject({ fogOfWar: false, noReloads: false });
     expect(startingSettings("sandbox", { soundPings: false, viewHeight: 20 }, { viewHeight: 12 })).toMatchObject({ soundPings: false, viewHeight: 12, fogOfWar: true });
-    expect(savedPrefs(null)).toEqual({});
-    expect(savedPrefs(store({ fogOfWar: false, volumeMaster: 7, godMode: true }))).toEqual({ fogOfWar: false, volumeMaster: 1 });
+    expect(savedFields(null)).toEqual({});
+    // (What is not remembered — a sandbox rule — is not read back even when storage holds it.)
+    expect(savedFields(store({ "rules.fog": false, "audio.master": 7, "rules.god": true }))).toEqual({ fogOfWar: false, volumeMaster: 1 });
   });
 
   test("the shot harness's ?manual page reads no preferences", () => {
@@ -60,9 +61,9 @@ describe("fog of war, sound pings and friendly fire are rules of the match", () 
     const before = g.location;
     g.location = { search: "?manual&map=dust-yard" };
     try {
-      expect(savedPrefs(store({ fogOfWar: false }))).toEqual({});
+      expect(savedFields(store({ "rules.fog": false }))).toEqual({});
       g.location = { search: "?map=dust-yard" };
-      expect(savedPrefs(store({ fogOfWar: false }))).toEqual({ fogOfWar: false });
+      expect(savedFields(store({ "rules.fog": false }))).toEqual({ fogOfWar: false });
     } finally {
       if (had) g.location = before;
       else delete g.location;

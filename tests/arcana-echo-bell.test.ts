@@ -30,6 +30,7 @@ import type { SimRules, Soldier } from "../src/sim/state";
 import { teamSees } from "../src/sim/team-sight";
 import { TICK_DT } from "../src/sim/types";
 import { projectEntity, GROUPS } from "../src/sim/field-groups";
+import { reachOutline } from "../src/client/noise-reach";
 import { UiEvents, type Listener } from "../src/ui/ui-events";
 import { heard, soundProblems } from "./arcana-audio-kit";
 import { harness } from "./effects-fixtures";
@@ -238,6 +239,23 @@ describe("the catch: everyone within 30 m hears the bell", () => {
     expect(far.pings).toEqual([]);
     // The ringer's own: how far he has just been heard.
     expect(own.pings).toEqual([expect.objectContaining({ kind: "noise", reach: 30 })]);
+  });
+
+  test("where the HUD draws the player's own noise by the hearing rule (Heist's), the toll's ring is one no wall holds back", () => {
+    const sim = make();
+    const s = ringer(sim);
+    const own = new UiEvents(sim, { localId: s.id, soundPings: true, ownNoise: true, ear: () => ({ x: s.x, y: s.y }), canSee: () => true, canSeeSoldier: () => true });
+    ring(sim, s);
+    // Its own noise goes to the ring the hearing rule shapes (client/systems/own-noise.ts), with the toll's loudness.
+    expect(own.pings).toEqual([]);
+    expect(own.newOwn).toEqual([expect.objectContaining({ reach: 30, loud: 1 })]);
+    // That rule's own answer east of the ringer, through both walls (x 7, x 20–21): as far as in the open — and a
+    // noise of the same reach without the loudness falls short there.
+    const out = new Float32Array(8);
+    reachOutline(sim, own.newOwn[0]!, out);
+    expect(out[0]!).toBeGreaterThan(29);
+    reachOutline(sim, { ...own.newOwn[0]!, loud: 0 }, out);
+    expect(out[0]!).toBeLessThan(29);
   });
 
   test("one toll: rung again at once it only clacks; eight seconds after its ring is over it rings again", () => {

@@ -10,6 +10,7 @@ import { FrameBuilder } from "../src/client/frame-builder";
 import { fadeOff, flickerOn, LAMP_OFF, LAMP_ON, LampPower, lampPower } from "../src/client/lamp-power";
 import { ICONS, ITEM_LOOKS, lookOf } from "../src/client/looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../src/client/looks/fixture-looks";
+import { BULKHEAD_LOOK } from "../src/client/looks/fixtures/bulkhead-model";
 import { FRAME, LEAF } from "../src/client/looks/fixtures/door-models";
 import { MODELS, modelRow } from "../src/client/looks/models";
 import { GLOW_KIND, Particles } from "../src/client/particles";
@@ -109,7 +110,8 @@ describe("the fixtures' models", () => {
   test("they are fixtures of the building: the atlas flags them, and the shader gives a fixture no rim light by night", () => {
     const atlas = packAtlas(MODELS.all, MATERIALS.all);
     const flags = (id: string): number => atlas.data[modelRow(id) * atlas.width * 4 + 2]!;
-    const fixtures = [...DOOR_LOOKS.all.flatMap((l) => [l.leaf, l.frame, l.top]), ...SWITCH_LOOKS.all.flatMap((l) => [l.on, l.off])];
+    // (And the bulkhead light on its wall: a map prop's model, client/looks/fixtures/bulkhead-model.ts.)
+    const fixtures: string[] = [...DOOR_LOOKS.all.flatMap((l) => [l.leaf, l.frame, l.top]), ...SWITCH_LOOKS.all.flatMap((l) => [l.on, l.off]), BULKHEAD_LOOK.model];
     for (const id of fixtures) expect({ id, fixture: (flags(id) & 4) !== 0 }).toEqual({ id, fixture: true });
     // Nothing else is: a weapon on the floor, a grenade, the noise maker keep the rim that finds them in the dark.
     for (const m of MODELS.all) if (!fixtures.includes(m.id)) expect({ id: m.id, fixture: (flags(m.id) & 4) !== 0 }).toEqual({ id: m.id, fixture: false });

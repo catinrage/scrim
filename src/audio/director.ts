@@ -217,7 +217,8 @@ export class AudioDirector implements CueWorld {
     this.clock.reset();
     this.gate.reset();
     const map = game.sim.map;
-    this.lamps = map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y, lamp: lampOfProp(map, p.id) }));
+    // The lamps heard humming up close: a lantern, a floodlight, a wall's caged bulkhead (a street lamp hangs too high).
+    this.lamps = map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight" || p.kind === "bulkhead").map((p) => ({ x: p.x, y: p.y, lamp: lampOfProp(map, p.id) }));
     this.awnings = awningSpots(game.sim.map);
     this.edges = dripSources(game.sim.map);
     // Every event the sim emits (the cue handlers list them all): a hand-kept list fell behind once, and the
@@ -364,7 +365,10 @@ export class AudioDirector implements CueWorld {
       const e = payload as SimEventMap["beam"];
       this.beams.onBeam(e.soldierId, this.game?.sim.state.time ?? 0, e.item, e.hop, e.x0, e.y0, e.x1, e.y1, e.end);
     }
-    if (type === "stream") this.fires.onStream((payload as SimEventMap["stream"]).soldierId, this.game?.sim.state.time ?? 0);
+    if (type === "stream") {
+      const e = payload as SimEventMap["stream"];
+      this.fires.onStream(e.soldierId, this.game?.sim.state.time ?? 0, e.mountId === undefined ? undefined : { id: e.mountId, item: e.item, x: e.x, y: e.y });
+    }
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
     this.cues.length = 0;

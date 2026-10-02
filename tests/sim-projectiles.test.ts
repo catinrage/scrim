@@ -96,7 +96,8 @@ describe("today's grenades as projectile definitions", () => {
       penetration: 0.5,
       push: true,
       carve: true,
-      tiles: 0,
+      // (Buildings, batch 3: what is built of tiles — sandbags, a wall — takes a grenade; the map's own walls are unbreakable.)
+      tiles: 1,
       bang: { near: 3, far: 14, throughWall: 0.5, min: 0.05, z: 1 },
     });
     expect(PROJECTILES.get("flash").payload).toEqual({

@@ -280,3 +280,18 @@ export interface TileChange {
   wall: number;
   flags: number;
 }
+
+/**
+ * A tile somebody raised and owns (`state.owned`, sorted by `i`; sim/damage/owned-tiles.ts): who answers for it, how
+ * it resists blows, and what it was before — so that it can be put back exactly.
+ */
+export interface OwnedTile {
+  /** ty × width + tx. */
+  i: number;
+  /** The entity that raised it (a building, a timed effect's): gone, the tile is the map's again. */
+  owner: number;
+  /** The change the state kept for the tile before it was raised, or null: none — the map's own tile. */
+  was: Omit<TileChange, "i"> | null;
+  /** Its resistance profile (a PROFILES id; "": every point counts). */
+  profile: string;
+}

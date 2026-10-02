@@ -9,11 +9,11 @@ import { describe, expect, test } from "bun:test";
 import { pickedSkin, TEAM_LOOKS } from "../src/client/looks/team-looks";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { kitFigure, kitSwatches, swatch } from "../src/ui/kit-figure";
-import { loadPrefs, PREFS_KEY, sanitizePrefs, savePrefs, type PrefStore } from "../src/ui/prefs";
+import { keptFields, SETTINGS_KEY, SettingsStore, type SettingStorage } from "../src/client/config/store";
 import { addBot } from "../src/ui/roster";
 import { headlessGame } from "./game-fixtures";
 
-class MemoryStore implements PrefStore {
+class MemoryStore implements SettingStorage {
   readonly data = new Map<string, string>();
   getItem(key: string): string | null {
     return this.data.get(key) ?? null;
@@ -62,15 +62,14 @@ describe("the settings menu's kit", () => {
 
   test("the picks are remembered with the preferences; garbage in storage is dropped", () => {
     const store = new MemoryStore();
-    expect(savePrefs(store, { ...DEFAULT_SETTINGS, skinRaiders: "guerrilla", skinTaskForce: "recon" })).toBe(true);
-    const after = { ...DEFAULT_SETTINGS };
-    loadPrefs(store, after);
+    const kept = new SettingsStore(store);
+    expect([kept.set("game.kit_raiders", "guerrilla"), kept.set("game.kit_taskforce", "recon")]).toEqual(["guerrilla", "recon"]);
+    const after = { ...DEFAULT_SETTINGS, ...new SettingsStore(store).fields() };
     expect([after.skinRaiders, after.skinTaskForce]).toEqual(["guerrilla", "recon"]);
-    expect(sanitizePrefs({ skinRaiders: "recon", skinTaskForce: "swat" })).toEqual({ skinTaskForce: "swat" });
-    expect(sanitizePrefs({ skinRaiders: 2, skinTaskForce: null })).toEqual({});
-    store.setItem(PREFS_KEY, JSON.stringify({ skinRaiders: "clown" }));
-    const fresh = { ...DEFAULT_SETTINGS };
-    loadPrefs(store, fresh);
+    expect(keptFields({ skinRaiders: "recon", skinTaskForce: "swat" })).toEqual({ skinTaskForce: "swat" });
+    expect(keptFields({ skinRaiders: 2, skinTaskForce: null })).toEqual({});
+    store.setItem(SETTINGS_KEY, JSON.stringify({ "game.kit_raiders": "clown" }));
+    const fresh = { ...DEFAULT_SETTINGS, ...new SettingsStore(store).fields() };
     expect(fresh.skinRaiders).toBe("desert");
   });
 });

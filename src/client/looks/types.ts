@@ -23,7 +23,7 @@ import type { FallLook, NatureLooks } from "./types-nature";
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
-export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature";
+export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
 import type { SonicLooks } from "./types-sonic";
 
 // Sound made visible (types-sonic.ts), under its names here.
@@ -90,8 +90,8 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder" | "cover";
  * off, a riot shield brought up off the back.
  */
 export type ToggleStyleId = "selector" | "suppressor" | "shield";
-/** How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead chop, a shield's shove. */
-export type SwingStyleId = "knife" | "machete" | "bash";
+/** How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead chop, a shield's shove, a sword's sweep and lunge. */
+export type SwingStyleId = "knife" | "machete" | "bash" | "sword";
 /**
  * What a swing sounds like (audio/synth-melee.ts): a knife's whoosh, a machete's heavier sweep, a shield's shove; a
  * taser's arc across its electrodes (a drive stun: audio/synth-taser.ts).

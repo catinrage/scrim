@@ -29,7 +29,7 @@ import {
 } from "../sim/weather-mix";
 import type { SimAction } from "../sim/actions";
 import { Lightning } from "./lightning";
-import type { GraphicsQuality } from "./quality";
+import type { Detail } from "./settings";
 
 export {
   BLEND,
@@ -64,10 +64,10 @@ export {
 } from "../sim/weather-mix";
 
 /**
- * Raindrops, splashes and snowflakes drawn at full rain / snow, by graphics
- * quality (the renderer's weather pass: render/weather.ts); fewer as it eases.
+ * Raindrops, splashes and snowflakes drawn at full rain / snow, by the weather's
+ * detail (the settings' Video tab; the renderer's weather pass: render/weather.ts); fewer as it eases.
  */
-export const PRECIP_BUDGET: Readonly<Record<GraphicsQuality, { drops: number; splashes: number; flakes: number }>> = {
+export const PRECIP_BUDGET: Readonly<Record<Detail, { drops: number; splashes: number; flakes: number }>> = {
   low: { drops: 1600, splashes: 420, flakes: 1800 },
   medium: { drops: 3200, splashes: 820, flakes: 3500 },
   high: { drops: 5200, splashes: 1300, flakes: 6000 },
