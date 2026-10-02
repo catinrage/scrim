@@ -187,7 +187,9 @@ describe("a state projected to what a set of groups may know", () => {
 
   test("public alone: the roster — names, teams, scores — the rules and the clock; nobody's place, no entity, no dice", () => {
     const pub = projectState(state, PUBLIC);
-    expect(sorted(Object.keys(pub))).toEqual(of(STATE_GROUPS, "public"));
+    // (Every public field the state has: a sim's own has no `roster` — its soldiers are it.)
+    expect(sorted(Object.keys(pub))).toEqual(of(STATE_GROUPS, "public").filter((k) => k in state));
+    expect(of(STATE_GROUPS, "public").filter((k) => !(k in state))).toEqual(["roster"]);
     expect(pub.soldiers).toHaveLength(state.soldiers.length);
     for (const s of pub.soldiers!) expect(sorted(Object.keys(s))).toEqual(of(SOLDIER_GROUPS, "public"));
     expect(pub.soldiers!.map((s) => [s.id, s.name, s.team, s.kills])).toEqual(state.soldiers.map((s) => [s.id, s.name, s.team, s.kills]));
