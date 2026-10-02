@@ -87,8 +87,8 @@ export interface ShellOptions {
   readonly named?: (name: string) => void;
 }
 
-/** The version line: the name and the build's number (core/build-info.ts: "dev" on the dev server), the stage of the work, the content the build holds, where it runs. */
-export const versionLine = (desktop: boolean): string => `Scrim ${buildLabel(BUILD)} · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
+/** The version line: the name and the build's number (core/build-info.ts), the stage of the work, where it runs — and on the dev server, which has no number, the content it holds. One line beside the widest row of key hints: 58 characters at most. */
+export const versionLine = (desktop: boolean, build = BUILD): string => `Scrim ${buildLabel(build)} · Pre-alpha${build ? "" : ` · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")}`} · ${desktop ? "Desktop" : "Web"}`;
 
 export class Shell implements MenuHandle {
   private state: ShellState;

@@ -82,6 +82,10 @@ export class Seat implements SeatView {
   told: number;
   /** The state as the client last had it (net/delta.ts: what the next patch is made against); null: it is sent whole next. */
   shadow: Shadow | null = null;
+  /** The sim's tick of that state: what moves by itself has taken its steps in the client's copy for every tick since (net/delta-plan.ts). */
+  tick = 0;
+  /** The soldier that state was made for (net/delta-plan.ts `View`: a player's own soldier is kept to the bit). */
+  viewed = -1;
   /** Its commands that wait for their ticks, and how they have been arriving (server/command-buffer.ts). */
   readonly commands = new CommandBuffer();
   /** Answers to its actions, not sent yet. */
@@ -101,5 +105,10 @@ export class Seat implements SeatView {
     this.waiting = init.waiting === true;
     this.name = init.name ?? "";
     this.told = this.soldier;
+  }
+
+  /** Whose state it is sent (net/delta-plan.ts `View`). */
+  get you(): number {
+    return this.soldier;
   }
 }

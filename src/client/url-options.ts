@@ -109,7 +109,7 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (params.get("local") === "1") opts.local = true;
   if (params.get("filtered") === "1") opts.filtered = true;
   const wire = params.get("wire");
-  if (wire === "json" || wire === "clone") opts.wire = wire;
+  if (wire === "json" || wire === "clone" || wire === "wire") opts.wire = wire;
   // A link that takes time (client/net/lag.ts): `ping` names it; its jitter and losses come with it.
   const ping = count(params, "ping");
   if (ping !== null) {

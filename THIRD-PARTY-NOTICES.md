@@ -1,7 +1,7 @@
 # Third-party notices
 
-<!-- The line below is written in by the build: the game's own copyright line (tools/copyright.ts; the name is package.json's "author"). -->
-{{copyright}}
+<!-- The game's own copyright line is written in at the mark below by the build (tools/copyright.ts; the name is package.json's "author"). -->
+Scrim — {{copyright}}
 
 Scrim is built with the work of others. This file lists what a build of the game carries of it, with the notices
 their licences ask to be kept. It ships with the web build (beside `index.html`) and with the desktop app (in its
