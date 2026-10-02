@@ -20,6 +20,7 @@
 import { Registry } from "../../sim/registry";
 import type { TeamsView } from "../../sim/teams/teams";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
+import type { BearingId, WornLook } from "./manner-types";
 
 /** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
 export type KitPick = "skinRaiders" | "skinTaskForce";
@@ -45,6 +46,16 @@ export interface TeamLook {
    * orange, sky blue, bluish green, yellow, reddish purple). Absent: its own colours in every palette.
    */
   readonly safe?: { readonly css: string; readonly ring: Rgb };
+  // appended (Heist: the thief and the guard as characters)
+  /** How its members carry themselves (client/rig/bearing.ts BEARINGS); absent: as soldiers do. */
+  readonly bearing?: BearingId;
+  /** What they wear and carry that their hands do not hold (client/systems/worn-kit.ts), in draw order. */
+  readonly wears?: readonly WornLook[];
+  /**
+   * Their rim light, as a share of a soldier's (absent: 1): dark clothes on dark ground at night are an outline or
+   * nothing, so a side dressed in black takes a stronger one.
+   */
+  readonly rim?: number;
 }
 
 const LOOKS: readonly TeamLook[] = [
@@ -63,11 +74,50 @@ const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color
 
 /**
  * The heist's sides (sim/content/teams.ts `thieves`, `guards`; appended after the deathmatch's, so no palette row
- * moves): the thieves in teal, a cool colour that keeps to the dark, and the guards in a night watch's amber.
+ * moves): the thieves in teal, a cool colour that keeps to the dark — on their bodies only the harness of a head torch
+ * and a sling's stitching (client/rig/skins.ts THIEVES) —, and the guards in a night watch's amber.
  */
 const HEIST_LOOKS: readonly TeamLook[] = [
-  { id: "thieves", css: "#5fe0d0", color: THIEVES_COLOR, ring: [0.04, 0.6, 0.55], sleeve: 0.92, skins: THIEVES, safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] } },
-  { id: "guards", css: "#ffb648", color: GUARDS_COLOR, ring: [0.95, 0.5, 0.04], sleeve: 1.06, skins: GUARDS, safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] } },
+  {
+    id: "thieves",
+    css: "#5fe0d0",
+    color: THIEVES_COLOR,
+    ring: [0.04, 0.6, 0.55],
+    sleeve: 0.92,
+    skins: THIEVES,
+    safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] },
+    bearing: "prowler",
+    rim: 1.6,
+    wears: [
+      // The head torch (the body's shader draws it at the brow of the balaclava): the light shines from its lamp.
+      { on: "head", at: { x: 0.13, y: 0, z: 0.036 }, light: true },
+      // The noise makers, in a row across the back of the belt, each on its end with its bell up (from above: three
+      // small brass rings, not three red sticks): one tin fewer for each one thrown.
+      { on: "belt", at: { x: -0.15, y: -0.075, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 1, scale: 0.85 },
+      { on: "belt", at: { x: -0.162, y: 0, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 2, scale: 0.85 },
+      { on: "belt", at: { x: -0.15, y: 0.075, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 3, scale: 0.85 },
+    ],
+  },
+  {
+    id: "guards",
+    css: "#ffb648",
+    color: GUARDS_COLOR,
+    ring: [0.95, 0.5, 0.04],
+    sleeve: 1.06,
+    skins: GUARDS,
+    safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] },
+    bearing: "watchman",
+    wears: [
+      // The torch: in the off hand while its light is on (the light shines from its lens), on its belt ring while off.
+      { on: "handL", at: { x: 0.02, y: 0, z: 0.012 }, model: "torch", lit: true, light: true, scale: 1.15 },
+      { on: "belt", at: { x: -0.06, y: -0.215, z: -0.1 }, pitch: -1.45, model: "torch", lit: false, scale: 1.15 },
+      // The duty belt: the sidearm in its holster on the right hip, muzzle down; the keys hanging at the left; the
+      // cuffs in their case at the back.
+      { on: "belt", at: { x: 0.02, y: 0.225, z: 0.0 }, pitch: -1.3, tag: "pistol", scale: 1.1 },
+      { on: "belt", at: { x: 0.07, y: -0.2, z: -0.06 }, yaw: 0.5, pitch: -1.2, tag: "keys", scale: 1.5 },
+      { on: "belt", at: { x: -0.185, y: 0.07, z: 0.02 }, yaw: Math.PI / 2, pitch: -0.5, tag: "cuffs", scale: 0.9 },
+    ],
+  },
 ];
 
 export const TEAM_LOOKS = new Registry<TeamLook>("team look").add(...LOOKS).add(...TEST_LOOKS).add(...FREE_LOOKS).add(...HEIST_LOOKS);

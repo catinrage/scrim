@@ -21,7 +21,7 @@ import type { DoorEntity } from "../../sim/doors/types";
 import { TICK_DT } from "../../sim/types";
 import type { DrawLists } from "../frame-builder";
 import { DOOR_LOOKS } from "../looks/fixture-looks";
-import { FRAME, LEAF } from "../looks/fixtures/door-models";
+import { FRAME, HANDLE, LEAF } from "../looks/fixtures/door-models";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import type { ClientContext } from "../system";
@@ -54,6 +54,22 @@ export function hingeOf(e: Readonly<Pick<DoorEntity, "x" | "y" | "angle">>, side
 }
 
 const hinge = { x: 0, y: 0 };
+
+/**
+ * Where a shut door's handle is (world, into `out`; its lock is under it), on the side `side` of its tile (1: its
+ * front, -1: its back): along the leaf from that side's hinge, standing off the leaf's face.
+ */
+export function handleOf(e: Readonly<Pick<DoorEntity, "x" | "y" | "angle">>, side: number, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+  hingeOf(e, side, hinge);
+  const nx = Math.cos(e.angle);
+  const ny = Math.sin(e.angle);
+  const off = side * (LEAF.rail + HANDLE.proud);
+  // The leaf runs along the wall from its hinge (the model's +x at yaw + 90°: (−ny, nx)).
+  out.x = hinge.x - ny * HANDLE.along + nx * off;
+  out.y = hinge.y + nx * HANDLE.along + ny * off;
+  out.z = HANDLE.z;
+  return out;
+}
 
 export function doorRenderer(): EntityRenderer<DoorEntity> {
   /** How far each door's leaf is shown swung (the sim's `swing`, followed between ticks). */

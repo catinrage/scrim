@@ -17,7 +17,12 @@
  *  - tased: down on its knees, rigid and arched, the fists clenched in, shaking (shock.ts);
  *  - standing still with idle hands, it breathes: millimetres of chest, a
  *    slight sway of the gun, now and then a weight shift or a glance
- *    (breath.ts).
+ *    (breath.ts);
+ *  - with a bearing (a thief's, a guard's: bearing.ts, rig-manner.ts): empty
+ *    hands that swing with the stride, a torch in the off hand, a sidearm
+ *    drawn from its holster; at work on a spot in the world (a lock, a pair
+ *    of wrists: work.ts) it turns to it, kneels and brings both hands to it;
+ *    bound, it is on its knees, its wrists behind its back (bound.ts).
  *
  * Time comes from the frame (slow-motion scaled dt and the interpolated sim
  * time), so the rig is smooth at any frame rate and in slow motion.
@@ -26,7 +31,7 @@
  * kept scratch (the arms: rig-arms.ts); a flashed body's layer and a fall's
  * frames are poses of their own while they play.
  */
-import { clamp, damp, dampAngle, smoothstep } from "../../core/math";
+import { angleDiff, clamp, damp, dampAngle, smoothstep } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { ReloadStage } from "../../sim/state";
 import { itemAnchors, lookOf } from "../looks";
@@ -36,6 +41,8 @@ import { blindLayer, easeBlind } from "./blind";
 import { easeShock, shockLayer } from "./shock";
 import { breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
 import { BODY, clonePose, restPose, type LivePose, type RigInput, type RigPose } from "./body";
+import { boundLayer, easeBound } from "./bound";
+import { bendSpine, manner, mannerArms, mannerHands, mannerInto, mannerState, noManner, offYawOf, resetManner, stepManner } from "./rig-manner";
 import { deathPose, FALL_TIME, type DeathInfo, type FallLay } from "./death";
 import { carryGait, createGait, gaitPhase, snapGait, stepGait, type Gait, type GaitInput, type GaitPhase } from "./gait";
 import { holdOf } from "./holds";
@@ -61,6 +68,7 @@ const LEAN: MutV3 = { x: 0, y: 0, z: 0 };
 const FLINCH: MutV3 = { x: 0, y: 0, z: 0 };
 const HEAD_BASE: MutV3 = { x: 0, y: 0, z: 0 };
 const SHAKE: MutV3 = { x: 0, y: 0, z: 0 };
+const SPINE = { forward: 0, rise: 0 };
 
 export class SoldierRig {
   readonly actions: ActionState = createActions();
@@ -108,6 +116,11 @@ export class SoldierRig {
     [0, 0],
     [0, 0],
   ];
+  /** Its bearing, the work its hands are at and a cued reach, as they stand (rig-manner.ts), and what they ask this frame. */
+  private readonly manner = mannerState();
+  private readonly now = manner();
+  /** How far it is bound, eased (bound.ts). */
+  private bound = 0;
 
   constructor(
     readonly id: number,
@@ -156,6 +169,8 @@ export class SoldierRig {
     this.shieldUp = -1;
     this.shake = 0;
     this.breath.still = this.breath.weight = this.breath.exertion = 0;
+    resetManner(this.manner);
+    this.bound = 0;
   }
 
   // ------------------------------------------------------------------ events
@@ -290,23 +305,31 @@ export class SoldierRig {
     if (this.death) return this.fall(inp.time);
     if (Math.hypot(inp.x - this.lastX, inp.y - this.lastY) > Math.max(1, dt * 12)) this.snap(inp.x, inp.y, inp.aim);
     this.trackVelocity(inp.x, inp.y, dt);
-    const layer = actionLayer(this.actions, inp.time, inp.inHand, inp.grenadeHold, this.layer);
+    // Its bearing, the work its hands are at, a cued reach (rig-manner.ts): which way the body faces, whether a
+    // sidearm is out of its holster, how far down it kneels. Without any of them: the aim, what is in hand, nothing.
+    // (How far it is bound, eased: bound.ts — the layer below, and its turn away from whoever binds it.)
+    this.bound = easeBound(this.bound, inp.bound ?? 0, dt);
+    const m = stepManner(this.manner, inp, this.actions, dt, this.seed, this.bound, this.now);
+    const aim = m.aim;
+    const layer = actionLayer(this.actions, inp.time, m.inHand, inp.grenadeHold, this.layer);
+    if (m.on) mannerHands(this.manner, m, layer, this.hands, inp, dt);
     const shown = layer.shown;
-    // How what is shown is held (its look's hold style and offset; empty hands as a grenade's, the left hand free).
+    // How what is shown is held (its look's hold style and offset; empty hands as a grenade's, the left hand free —
+    // a bearing's own way with empty hands).
     const look = lookOf(shown);
-    const hold = holdOf(look);
+    const hold = shown === null && m.bearing ? m.bearing.empty : holdOf(look);
     const speed = Math.hypot(this.vx, this.vy);
     const moving = smoothstep(0.25, 0.9, speed);
     const run = smoothstep(2.6, 4.4, speed);
     // Crouched: everything below bends toward CROUCH_POSE by this much (crouch.ts).
     // Down on one knee for a kit action (a crate set down) as much as the stance says.
-    const c = crouchEase(Math.max(inp.crouch ?? 0, layer.kneel));
-    const bobShare = 1 - (1 - CROUCH_POSE.bob) * c;
+    const c = crouchEase(Math.max(inp.crouch ?? 0, layer.kneel, m.kneel));
+    const bobShare = (1 - (1 - CROUCH_POSE.bob) * c) * m.bob;
     // Standing still with idle hands, it breathes (breath.ts): millimetres, out of step with the others.
     const bi = this.breathIn;
     bi.dt = dt;
     bi.time = inp.time;
-    bi.idle = moving < 0.02 && !handsBusy(this.actions, inp.time, inp.grenadeHold) && (inp.blind ?? 0) < 0.05;
+    bi.idle = moving < 0.02 && !handsBusy(this.actions, inp.time, inp.grenadeHold) && (inp.blind ?? 0) < 0.05 && !m.busy;
     bi.run = run;
     bi.crouch = c;
     bi.seed = this.seed;
@@ -329,9 +352,13 @@ export class SoldierRig {
 
     // Shoulders to the aim, hips to the movement, the spine twisting between.
     // A blow twists the shoulders away from it (the flinch's sideways part, across the aim).
-    const flinchTwist = clamp((Math.cos(inp.aim) * this.flinch.y - Math.sin(inp.aim) * this.flinch.x) * 3.5, -0.5, 0.5);
-    const shoulderYaw = inp.aim + hold.shoulderYaw + layer.twist + kick * 2.5 + flinchTwist;
-    const hip = hipTarget(inp.aim + hold.shoulderYaw, hold.stanceYaw - hold.shoulderYaw, Math.atan2(this.vy, this.vx), speed, this.backward, this.hip);
+    const flinchTwist = clamp((Math.cos(aim) * this.flinch.y - Math.sin(aim) * this.flinch.x) * 3.5, -0.5, 0.5);
+    // (A bearing eases the shoulders' and hips' turn between what it holds and empty hands, and counter-turns the
+    // shoulders with the arms' swing: rig-manner.ts.)
+    const holdYaw = m.bearing ? m.turn : hold.shoulderYaw;
+    const stanceYaw = m.bearing ? m.stance : hold.stanceYaw;
+    const shoulderYaw = aim + holdYaw + layer.twist + kick * 2.5 + flinchTwist + m.twist;
+    const hip = hipTarget(aim + holdYaw, stanceYaw - holdYaw, Math.atan2(this.vy, this.vx), speed, this.backward, this.hip);
     this.backward = hip.backward;
     this.hipYaw = limitTwist(shoulderYaw, dampAngle(this.hipYaw, hip.yaw, 9, dt));
 
@@ -352,11 +379,13 @@ export class SoldierRig {
     stepGait(this.gait, gi);
     const phase = gaitPhase(this.gait, this.phase);
     const swing = phase.foot >= 0 ? Math.sin(Math.PI * phase.t) : 0;
+    if (m.bearing) mannerArms(this.manner, m.bearing, this.gait.feet[0].t, speed, gi.stride ?? 1, moving, run, c, angleDiff(aim, this.hipYaw), inp.lit ?? false, dt);
     this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving * bobShare, 14, dt);
 
     // Pelvis: sways over the standing foot, bobs with the stride, sinks at a run, never out of the legs' reach.
     const p = this.live;
-    const base = set3(BASE, inp.x, inp.y, 0);
+    // (Reaching for a far spot its hands work at, the hips go forward over the front foot: m.shift.)
+    const base = set3(BASE, inp.x + Math.cos(aim) * m.shift, inp.y + Math.sin(aim) * m.shift, 0);
     const lean = set3(LEAN, this.lean.x, this.lean.y, 0);
     const height = BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare - drop;
     // The legs (rig-legs.ts): the pelvis within their reach of the planted boots, the hips, knees and ankles.
@@ -367,10 +396,18 @@ export class SoldierRig {
 
     // Torso and head ride the pelvis, lean, flinch and recoil.
     const flinch = set3(FLINCH, this.flinch.x, this.flinch.y, 0);
-    const kickBack = set3(this.arms.kickBack, -Math.cos(inp.aim) * kick, -Math.sin(inp.aim) * kick, 0);
-    // Crouched, the torso hunches and leans in over the gun, the head low and forward.
-    const hunch = CROUCH_POSE.lean * c + br.swell;
-    const chestRise = BODY.chestRise + (CROUCH_POSE.chestRise - BODY.chestRise) * c + br.lift;
+    const kickBack = set3(this.arms.kickBack, -Math.cos(aim) * kick, -Math.sin(aim) * kick, 0);
+    // Crouched, the torso hunches and leans in over the gun, the head low and forward (a bearing's run, a load on
+    // the back and a spot the hands work at lean it further: m.hunch).
+    const upright = CROUCH_POSE.lean * c + br.swell;
+    const bent = m.hunch * run + m.lean;
+    const rise = BODY.chestRise + (CROUCH_POSE.chestRise - BODY.chestRise) * c + br.lift;
+    // The spine keeps its length as the manner bends it further (rig-manner.ts `bendSpine`): the chest comes down as
+    // it goes forward, and no further than a back bends.
+    const spine = bent > 0 ? bendSpine(upright, rise, bent, SPINE) : null;
+    const hunch = spine ? spine.forward : upright;
+    const chestRise = spine ? spine.rise : rise;
+    const sink = rise - chestRise;
     // A weight shift moves the hips more than the chest: half of it comes back above them.
     const settle = br.hipShift * 0.5;
     const chest = set3(
@@ -381,7 +418,7 @@ export class SoldierRig {
     );
     const headUp = BODY.headHeight - BODY.pelvisHeight;
     set3(HEAD_BASE, pelvis.x + lean.x, pelvis.y + lean.y, pelvis.z);
-    inFrameTo(p.head, HEAD_BASE, shoulderYaw, 0.01 + CROUCH_POSE.headLean * c, 0, headUp + (CROUCH_POSE.headAbove - headUp) * c + br.lift + br.shoulders);
+    inFrameTo(p.head, HEAD_BASE, shoulderYaw, 0.01 + CROUCH_POSE.headLean * c + (hunch - upright) * 1.15 + m.headDown, 0, headUp + (CROUCH_POSE.headAbove - headUp) * c + br.lift + br.shoulders - sink - m.headDown);
     offsetTo(p.head, p.head, this.headFlinch.x + flinch.x * 0.5 + kickBack.x * 0.5, this.headFlinch.y + flinch.y * 0.5 + kickBack.y * 0.5, 0);
     const roll = kick * 1.2;
     const top = BODY.shoulderHeight - BODY.pelvisHeight - BODY.chestRise;
@@ -394,16 +431,17 @@ export class SoldierRig {
     // the torso (down with it crouched).
     const a = this.arms;
     const handsForward = CROUCH_POSE.handsForward;
-    const dx = Math.cos(inp.aim) * handsForward * c;
-    const dy = Math.sin(inp.aim) * handsForward * c;
+    const dx = Math.cos(aim) * handsForward * c;
+    const dy = Math.sin(aim) * handsForward * c;
     const dz = -drop - CROUCH_POSE.handsHunch * c;
     // A running chainsaw buzzes the hands and the saw (rig/shield-arm.ts).
     this.shake = easeShake(this.shake, inp.shake ?? 0, dt);
     const buzz = shakeAt(this.shake, inp.time, this.seed, SHAKE);
     set3(a.frame, base.x + dx + (lean.x * 0.8 + flinch.x * 0.8) + buzz.x, base.y + dy + (lean.y * 0.8 + flinch.y * 0.8) + buzz.y, base.z + dz + buzz.z);
-    a.aim = inp.aim;
-    a.aimX = inp.aimX;
-    a.aimY = inp.aimY;
+    a.aim = aim;
+    // (At work the gun in hand is the tool, pointed where the body faces — not at the player's own aim point.)
+    a.aimX = m.working > 0 ? inp.x + Math.cos(aim) * 4 : inp.aimX;
+    a.aimY = m.working > 0 ? inp.y + Math.sin(aim) * 4 : inp.aimY;
     a.dt = dt;
     a.kick = kick;
     // The gun rides the step, and the chest's breath.
@@ -424,19 +462,23 @@ export class SoldierRig {
     a.shield = this.shieldUp;
     a.thrust = thrust;
     a.turn = inp.shieldTurn ?? 0;
+    // A bearing's free hands, a torch under the gun, the hands at a spot in the world (rig-manner.ts).
+    if (m.on) mannerInto(this.manner, m, a, pelvis, this.hipYaw, inp, this.seed);
+    else noManner(a);
     poseArms(p, this.hands, a);
+    p.offYaw = offYawOf(this.manner, m, p.handL, inp);
     p.shield = this.shieldUp >= 0 ? this.shieldUp : undefined;
     p.shieldThrust = thrust;
     p.shieldTurn = a.turn;
 
     p.x = inp.x;
     p.y = inp.y;
-    p.aim = inp.aim;
+    p.aim = aim;
     p.hipYaw = this.hipYaw;
     if (c > 0) normTo(p.chestForward, Math.cos(shoulderYaw), Math.sin(shoulderYaw), -CROUCH_POSE.chestDip * c);
     else set3(p.chestForward, Math.cos(shoulderYaw), Math.sin(shoulderYaw), 0);
     p.shoulderRoll = roll;
-    p.headYaw = inp.aim + (shoulderYaw - inp.aim) * 0.3 + br.glance + (sway > 0 ? Math.sin(inp.time * 2.9 + this.seed * 3.7) * sway * 2.5 : 0);
+    p.headYaw = aim + (shoulderYaw - aim) * 0.3 + br.glance + (sway > 0 ? Math.sin(inp.time * 2.9 + this.seed * 3.7) * sway * 2.5 : 0) + m.look;
     p.bob = (swing - 0.5) * 0.03 * moving;
     p.footYawL = fl.yaw;
     p.footYawR = fr.yaw;
@@ -449,6 +491,8 @@ export class SoldierRig {
     // Tased: rigid, arched back, the fists clenched in, shaking (a layer of its own while it lasts: shock.ts).
     this.shock = easeShock(this.shock, inp.shock ?? 0, dt);
     if (this.shock > 1e-3) this.pose = shockLayer(this.pose, { amount: this.shock, time: inp.time, seed: this.seed });
+    // Bound (cuffed, or the cuffs going on): on its knees, the wrists drawn behind its back (bound.ts).
+    if (this.bound > 1e-3) this.pose = boundLayer(this.pose, this.bound);
     return this.pose;
   }
 

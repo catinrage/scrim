@@ -208,14 +208,18 @@ export function keepLightOut(map: HeightQuery, x: number, y: number, light: { x:
   light.y = y + (light.y - y) * t;
 }
 
+/** A weapon's light sits this far behind its muzzle (m). */
+const LIGHT_BACK = 0.25;
+
 /**
- * A flashlight's cone from `muzzle` (the weapon's light) along the barrel, into the body's own light; with `map`
- * and the body's centre (x, y), kept out of the walls the barrel pokes into (keepLightOut).
+ * A flashlight's cone from `muzzle` (the weapon's light, `back` m behind its muzzle; 0: the lens of a torch itself)
+ * along the barrel, into the body's own light; with `map` and the body's centre (x, y), kept out of the walls the
+ * barrel pokes into (keepLightOut).
  */
-export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight, map?: HeightQuery, x = 0, y = 0): void {
+export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight, map?: HeightQuery, x = 0, y = 0, back = LIGHT_BACK): void {
   const d = Math.hypot(muzzle.dirX, muzzle.dirY) || 1;
-  light.x = muzzle.x - (muzzle.dirX / d) * 0.25;
-  light.y = muzzle.y - (muzzle.dirY / d) * 0.25;
+  light.x = muzzle.x - (muzzle.dirX / d) * back;
+  light.y = muzzle.y - (muzzle.dirY / d) * back;
   light.z = muzzle.z;
   light.cone.x = muzzle.dirX / d;
   light.cone.y = muzzle.dirY / d;

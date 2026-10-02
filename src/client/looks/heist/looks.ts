@@ -7,6 +7,7 @@
  * and cuffs locked on someone are drawn (their renderers').
  */
 import type { IconDef, ItemLook, ModelId } from "../types";
+import { SAFE_DIAL } from "./models";
 
 /** A circle as a path (clockwise, or the other way to cut a hole: the glyphs fill even-odd). */
 const circle = (cx: number, cy: number, r: number, cw = true): string =>
@@ -22,7 +23,8 @@ export const HEIST_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", clatter: 0.15 },
     icon: "lockpick",
     short: "Pick",
-    channel: { label: "Picking the lock" },
+    // Down on a knee at the lock, the pick raked in it, the wrench held under it (client/rig/work.ts).
+    channel: { label: "Picking the lock", work: "pick" },
   },
   {
     id: "keys",
@@ -42,7 +44,8 @@ export const HEIST_LOOKS: readonly ItemLook[] = [
     sound: { draw: "grenade", clatter: 0.4 },
     icon: "cuffs",
     short: "Cuffs",
-    channel: { label: "Cuffing" },
+    // Down beside him, the cuffs ratcheted shut on the wrists behind his back (client/rig/work.ts).
+    channel: { label: "Cuffing", work: "cuff" },
   },
 ];
 
@@ -73,10 +76,12 @@ export interface SafeLook {
   /** How far its door swings open (rad) and how long it takes (s). */
   readonly swing: number;
   readonly time: number;
+  /** Where the hands work its lock (its model's frame, m): the face of its dial. */
+  readonly dial: { readonly x: number; readonly y: number; readonly z: number };
 }
 
 export const SAFE_LOOKS: Readonly<Record<string, SafeLook>> = {
-  safe: { model: "safe", scale: 1.25, shadow: 0.6, swing: 1.95, time: 0.9 },
+  safe: { model: "safe", scale: 1.25, shadow: 0.6, swing: 1.95, time: 0.9, dial: SAFE_DIAL },
 };
 
 export const HEIST_ICONS: readonly IconDef[] = [

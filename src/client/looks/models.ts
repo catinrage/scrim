@@ -35,6 +35,7 @@ import { SWITCH_MODELS } from "./fixtures/switch-models";
 import { NOISE_MODELS } from "./noise/models";
 import { ARCANA_MATERIALS, ARCANA_MODELS } from "./arcana";
 import { BUILDING_MODELS } from "./buildings";
+import { HEIST_KIT_MODELS } from "./heist/kit-models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -77,6 +78,8 @@ MODELS.add(...ARCANA_MODELS);
 MODELS.add(...BUILDING_MODELS);
 // appended (the Depot's bulkhead lights, client/looks/fixtures/bulkhead-model.ts)
 MODELS.add(...BULKHEAD_MODELS);
+// appended (Heist: what the characters carry besides their items — the guard's torch, client/looks/heist/kit-models.ts)
+MODELS.add(...HEIST_KIT_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

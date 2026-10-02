@@ -16,6 +16,7 @@
 import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
+import type { WorkStyleId } from "./manner-types";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
@@ -682,7 +683,11 @@ export interface ChannelLook {
   readonly off?: string;
   /** How the hands work it (absent: they hold still). */
   readonly hands?: ChannelHandsId;
+  // appended (Heist: the thief and the guard)
+  /** How the body works it at a spot in the world — a lock, a pair of wrists (absent: it works on itself, or holds still). */
+  readonly work?: WorkStyleId;
 }
+
 
 /**
  * How an item looks in one of its modes (`ItemDef.modes`: a USP-S or an M4A1-S with the can on or off): what
