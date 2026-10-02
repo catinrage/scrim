@@ -14,6 +14,7 @@ import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { SettingsHost } from "../../client/config/host";
 import { browserStorage, SettingsStore } from "../../client/config/store";
+import { RecentServers } from "../../client/join/recent";
 import type { ShellState } from "./model";
 import { withoutSetup } from "./setup";
 import { Shell } from "./shell";
@@ -28,15 +29,17 @@ const pageLogo = (): string | null => document.querySelector<HTMLImageElement>("
 
 /**
  * `profile`: the page's settings, live (src/main.ts makes them); absent, one over the page's storage — none on the
- * shot harness's page (`?manual`), which remembers nothing.
+ * shot harness's page (`?manual`), which remembers nothing. `servers`: what the page remembers of joining servers
+ * (the menu's Join lists it); absent, the page's storage is asked.
  */
-export function prepareShell(params: URLSearchParams, profile?: SettingsHost): MenuPort {
+export function prepareShell(params: URLSearchParams, profile?: SettingsHost, servers?: RecentServers): MenuPort {
   // The shot harness's page (`?manual`) remembers nothing and animates nothing, as its HUD does.
   const manual = params.has("manual");
   const host = profile ?? new SettingsHost(new SettingsStore(manual ? null : browserStorage()));
   const user = userSettings(host);
   // What of the page's own address a match started from the menu keeps: everything that is not a setup's to say.
   const page = optionsFromQuery(withoutSetup(params));
+  const recent = servers ?? new RecentServers(manual ? null : browserStorage());
   // Where the menu was left, for the next time it opens (the player comes back from a match).
   let state: ShellState | undefined;
   return {
@@ -47,7 +50,22 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost): M
     },
     open(game, play) {
       // Inside the desktop app (its bridge is there: client/desktop-bridge.ts) the menu has Quit, the settings the window's row.
-      const shell = new Shell(game, { stage: MENU_STAGE, user, profile: host, desktop: canQuit(), quit: quitApp, still: manual, logo: pageLogo(), play, page, state, keep: (s) => (state = s) });
+      const shell = new Shell(game, {
+        stage: MENU_STAGE,
+        user,
+        profile: host,
+        desktop: canQuit(),
+        quit: quitApp,
+        still: manual,
+        logo: pageLogo(),
+        play,
+        page,
+        state,
+        keep: (s) => (state = s),
+        // (Read as the menu opens: a server joined since is on the list when the player comes back.)
+        join: { recent: recent.list(), name: recent.name },
+        named: (name) => (recent.name = name),
+      });
       game.addSystem(shell);
       return shell;
     },

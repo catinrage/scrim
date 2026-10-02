@@ -76,6 +76,8 @@ export interface SimDriver {
   readonly operator?: boolean;
   /** The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing to do otherwise). */
   enter?(): void;
+  /** The match's server is elsewhere (at the other end of a socket): nothing of it is stepped in this page. Absent or false: it is here. */
+  readonly remote?: boolean;
   // appended (the client's timing on a link that takes time: client/net/timeline.ts)
   /**
    * The driver shows its states on a timeline of its own, apart from the ticks it asks commands for (a link that takes

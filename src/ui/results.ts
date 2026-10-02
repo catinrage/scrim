@@ -22,6 +22,9 @@ export const RESULT_OPTIONS: readonly ResultOption[] = [
   { id: "leave", label: "Main menu" },
 ];
 
+/** … and on a server elsewhere: the next match is the server's to begin, so the way out alone. */
+export const REMOTE_RESULT_OPTIONS: readonly ResultOption[] = RESULT_OPTIONS.filter((o) => o.id === "leave");
+
 export interface ResultsState {
   /** The option in focus. */
   readonly focus: number;

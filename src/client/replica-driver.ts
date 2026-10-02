@@ -268,6 +268,11 @@ export class ReplicaDriver implements SimDriver {
     return this.o.server;
   }
 
+  /** The match's server is elsewhere (`SimDriver.remote`). */
+  get remote(): boolean {
+    return this.o.server === undefined;
+  }
+
   advance(realSeconds: number, commands: () => CommandSet): number {
     if (this.ended) return 0;
     const server = this.o.server;

@@ -132,6 +132,8 @@ export class SettingsHost {
   private put(def: SettingDef, raw: unknown): SettingValue | undefined {
     const value = settingValue(def, raw);
     if (value === undefined) return undefined;
+    // A rule of a match the player does not run (a server's elsewhere) is not the page's to change: nothing is set, nothing kept.
+    if (def.scope === "match" && this.world?.guest) return undefined;
     const before = this.get(def.id);
     if (def.remembered) this.store.set(def.id, value);
     applySetting(def, value, this.targets);
