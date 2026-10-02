@@ -83,6 +83,8 @@ export interface Layout {
   readonly stepOf: readonly (readonly [number, number] | null)[];
   /** Each stepping place's bit among those of a record that rest: by the step's order in the plan, whatever the record's keys. */
   readonly stepBit: readonly number[];
+  /** The bits of the steps that read each stepping place as an axis of their path: what its moving sets moving too. */
+  readonly stepDeps: readonly number[];
   /** Each place's order among the stepping ones (`stepAt`); -1: it does not step. */
   readonly slot: Int32Array;
 }
@@ -195,6 +197,7 @@ export class Plan {
     const stepWhile: number[] = [];
     const stepOf: (readonly [number, number] | null)[] = [];
     const stepBit: number[] = [];
+    const stepDeps: number[] = [];
     const slot = new Int32Array(n).fill(-1);
     const place = (key: string | undefined): number => (key === undefined ? -1 : keys.includes(key) ? keys.indexOf(key) : -2);
     this.steps.forEach(({ key, step }, u) => {
@@ -208,9 +211,12 @@ export class Plan {
       stepWhile.push(place(step.while));
       // (Its axes, among the places that have stepped already.)
       const axes = step.of ? step.of.map((axis) => stepAt.findIndex((q) => keys[q] === axis)) : null;
-      stepOf.push(axes && axes[0]! >= 0 && axes[1]! >= 0 ? [axes[0]!, axes[1]!] : null);
+      const pair = axes && axes[0]! >= 0 && axes[1]! >= 0 ? ([axes[0]!, axes[1]!] as const) : null;
+      stepOf.push(pair);
+      stepDeps.push(0);
+      if (pair) for (const axis of pair) stepDeps[axis]! |= 1 << u;
     });
-    made = { plan: this, keys: keys.slice(), ops, rules, nests, slack, scale, stepAt, stepBy, stepWhile, stepOf, stepBit, slot };
+    made = { plan: this, keys: keys.slice(), ops, rules, nests, slack, scale, stepAt, stepBy, stepWhile, stepOf, stepBit, stepDeps, slot };
     this.layouts.set(id, made);
     return made;
   }
