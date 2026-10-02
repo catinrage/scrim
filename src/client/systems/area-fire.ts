@@ -33,6 +33,7 @@ import { sootStamps } from "./effects-wall-marks";
 import type { AreaEnv } from "./area-env";
 import { drawPlume, type PlumeExtras } from "./area-plume";
 import { spawnEmber } from "./fire-embers";
+import type { Known } from "../../sim/known";
 
 const TAU = Math.PI * 2;
 /** How far the flames lean at most (m per m of height), however hard the wind. */
@@ -71,7 +72,7 @@ export function fireFlicker(t: number, id: number): number {
 }
 
 /** Where a pool point lies this frame: a point on the pool (radius r round the centre) picked by (a, b), or null off its flood. */
-function onPool(a: AreaEntity, r: number, ha: number, hr: number, out: { x: number; y: number; w: number }): boolean {
+function onPool(a: Known<AreaEntity>, r: number, ha: number, hr: number, out: { x: number; y: number; w: number }): boolean {
   const ang = ha * TAU;
   const rr = r * 0.95 * Math.sqrt(hr);
   out.x = a.x + Math.cos(ang) * rr;
@@ -83,7 +84,7 @@ function onPool(a: AreaEntity, r: number, ha: number, hr: number, out: { x: numb
 const spot = { x: 0, y: 0, w: 0 };
 
 /** Its flames, smoke, glow, light and haze this frame. How many particles and volumes it drew. */
-export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawLists): number {
+export function drawFire(env: AreaEnv, a: Known<AreaEntity>, L: FireLook, out: DrawLists): number {
   const { ctx, time } = env;
   areaExtent(a, ext);
   const s = a.strength * ext.density;
@@ -155,7 +156,7 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
 }
 
 /** Its embers this frame (pool particles): spiralling up off the flames and drifting downwind. */
-export function stepFire(env: AreaEnv, a: AreaEntity, L: FireLook, dt: number): void {
+export function stepFire(env: AreaEnv, a: Known<AreaEntity>, L: FireLook, dt: number): void {
   const { ctx, rng } = env;
   areaExtent(a, ext);
   const s = a.strength * ext.density;
@@ -178,7 +179,7 @@ export function stepFire(env: AreaEnv, a: AreaEntity, L: FireLook, dt: number): 
  * The scorch it leaves, once, when it has spread (drawn into the floor at its level, cut at walls: glsl/decals.ts):
  * soot raying out, or (its look's `mark`) burnt fuel, a lobed oily splat that is never a circle.
  */
-export function scorchFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawLists): void {
+export function scorchFire(env: AreaEnv, a: Known<AreaEntity>, L: FireLook, out: DrawLists): void {
   if (L.scorch <= 0 || a.age < 0.9) return;
   areaExtent(a, ext);
   if (ext.radius <= 0.05 || !env.mark(a.id)) return;

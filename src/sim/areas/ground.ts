@@ -22,6 +22,7 @@ import type { SmokeExtent } from "../smoke";
 import { AREA, areaDef, areaExtent } from "./area";
 import { floodHas } from "./flood";
 import type { AreaEntity } from "./types";
+import type { Known } from "../known";
 
 const extent: SmokeExtent = { radius: 0, density: 0 };
 /** A surface within this of a pool's ground is at its level (m). */
@@ -31,7 +32,7 @@ const LEVEL = 1e-6;
  * How much of area `a` lies on the ground at (x, y), 0..1: its strength × its density there, none outside its disc or
  * its flood — nor, with `z` given (the height of the surface asked about), off its own ground's level.
  */
-export function onGround(ctx: SimRead, a: Readonly<AreaEntity>, x: number, y: number, z?: number): number {
+export function onGround(ctx: SimRead, a: Readonly<Known<AreaEntity>>, x: number, y: number, z?: number): number {
   areaExtent(a, extent);
   if (extent.radius <= 0 || extent.density <= 0 || !(a.strength > 0)) return 0;
   if (smath.hypot(x - a.x, y - a.y) > extent.radius || !floodHas(a.flood, Math.floor(x), Math.floor(y))) return 0;

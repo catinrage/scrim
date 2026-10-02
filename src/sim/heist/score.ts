@@ -18,11 +18,11 @@ import { inArea } from "../areas/apply";
 import type { AreaEntity } from "../areas/types";
 import type { SimContext } from "../context";
 import { bodyTop } from "../stance";
-import type { Soldier } from "../state";
 import { CUFFS } from "./cuffs";
 import { carriedBy, LOOT, lootDef } from "./loot";
 import { announce, heistOn, thiefInPlay } from "./state";
 import { HEIST_OBJECTIVE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** The stars of a heist that ended as `st` says: 0 lost; won, 3 with no alarm, 2 with one, 1 with more. */
 export function starsOf(st: Readonly<Pick<HeistState, "result" | "alarms">>): number {
@@ -41,7 +41,7 @@ function zonesOf(ctx: SimContext, st: Readonly<HeistState>): AreaEntity[] {
 }
 
 /** The way out soldier `s` stands in now, or null. */
-export function wayOutOf(ctx: SimContext, st: Readonly<HeistState>, s: Readonly<Soldier>): AreaEntity | null {
+export function wayOutOf(ctx: SimContext, st: Readonly<HeistState>, s: Readonly<KnownSoldier>): AreaEntity | null {
   for (const zone of zonesOf(ctx, st)) if (inArea(ctx, zone, s.x, s.y, bodyTop(s))) return zone;
   return null;
 }

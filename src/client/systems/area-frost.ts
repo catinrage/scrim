@@ -23,6 +23,7 @@ import type { FrostLook } from "../looks/area-looks";
 import { GLOW_KIND } from "../particles";
 import type { AreaEnv } from "./area-env";
 import { budgeted, TIER } from "./effects-core";
+import type { Known } from "../../sim/known";
 
 /** Seconds the frost takes to melt away once its vapour is gone. */
 const MELT = 1.6;
@@ -49,7 +50,7 @@ export class FrostField {
   private readonly frosts = new Map<number, FrostRecord>();
 
   /** One frame of frost area `a`: its vapour (out.gases), glints in it, its ground kept up to date. How many it drew. */
-  drawArea(env: AreaEnv, a: AreaEntity, L: FrostLook, out: DrawLists): number {
+  drawArea(env: AreaEnv, a: Known<AreaEntity>, L: FrostLook, out: DrawLists): number {
     areaExtent(a, ext);
     const rec = this.frosts.get(a.id) ?? this.make(env, a, L);
     const strength = Math.min(1, Math.max(0, a.strength));
@@ -80,7 +81,7 @@ export class FrostField {
   }
 
   /** `dt` s of frost area `a`: ice crystals glinting in its vapour. */
-  stepArea(env: AreaEnv, a: AreaEntity, L: FrostLook, dt: number): void {
+  stepArea(env: AreaEnv, a: Known<AreaEntity>, L: FrostLook, dt: number): void {
     areaExtent(a, ext);
     const rec = this.frosts.get(a.id) ?? this.make(env, a, L);
     const density = ext.density * Math.min(1, Math.max(0, a.strength));
@@ -122,7 +123,7 @@ export class FrostField {
   }
 
   /** The record of a frost that just appeared: where it burst, its ground's tiles and the wall faces at its edge. */
-  private make(env: AreaEnv, a: AreaEntity, L: FrostLook): FrostRecord {
+  private make(env: AreaEnv, a: Known<AreaEntity>, L: FrostLook): FrostRecord {
     const map = env.ctx.sim.map;
     const ground = map.groundAt(a.originX, a.originY);
     const reach = a.radius * L.reach;

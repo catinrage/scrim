@@ -6,10 +6,10 @@
  */
 import type { Point } from "./camera";
 import type { SimView } from "../sim/view";
-import type { Soldier } from "../sim/state";
 import { hostile } from "../sim/teams/teams";
 import { LAYER } from "../sim/world/entity";
 import { kindOf } from "../sim/world/kinds";
+import type { KnownSoldier } from "../sim/known";
 
 /** How near the pointer's chest-height point a body counts as under it (m). */
 export const BODY_PICK = 0.9;
@@ -30,9 +30,9 @@ const near: number[] = [];
  * The spot for a ping by `me` at the screen point that falls on `floor` (z 0) and `chest` (a body's chest height):
  * the nearest enemy `sees` says the player sees, the nearest thing E acts on, or the floor point.
  */
-export function pingSpot(sim: SimView, me: Soldier, floor: Point, chest: Point, sees: (s: Soldier) => boolean): PingSpot {
+export function pingSpot(sim: SimView, me: KnownSoldier, floor: Point, chest: Point, sees: (s: KnownSoldier) => boolean): PingSpot {
   const st = sim.state;
-  let body: Soldier | null = null;
+  let body: KnownSoldier | null = null;
   let best = BODY_PICK;
   for (const s of st.soldiers) {
     if (!s.alive || s.hidden || !hostile(st, me, s)) continue;

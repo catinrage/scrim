@@ -37,6 +37,7 @@ import { hullPosts } from "./hull-posts";
 import type { ProjectileEntity } from "./projectile";
 import type { SweepMap } from "./sweep";
 import type { MotionKind, ProjectileDef } from "./types";
+import type { Known } from "../known";
 
 /** What a tick's flight struck, when the projectile goes off on impact: the surface's outward normal, the body (-1: the world). */
 export interface Strike {
@@ -58,7 +59,7 @@ export interface Motion {
   /** One tick of flight of `p` (not at rest), a projectile of `def`; `strike` set when it struck and goes off on impact. */
   fly(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef, strike: Strike): void;
   /** Where and when its flight will end, `seconds` ahead at most, the map alone (bodies, which move, aside): `incoming`. */
-  predict?(map: SweepMap, p: Readonly<ProjectileEntity>, def: ProjectileDef, seconds: number): FlightPrediction;
+  predict?(map: SweepMap, p: Readonly<Known<ProjectileEntity>>, def: ProjectileDef, seconds: number): FlightPrediction;
 }
 
 const TAU = Math.PI * 2;
@@ -197,7 +198,7 @@ export const MOTIONS: { readonly [K in MotionKind]: Motion } = {
 };
 
 /** How `p`, a projectile of `def`, moves now: its definition's motion, or — a dud — the bounce motion. */
-export const motionOf = (p: Readonly<ProjectileEntity>, def: ProjectileDef): Motion => (p.dudAt >= 0 ? bounce : MOTIONS[def.motion]);
+export const motionOf = (p: Readonly<Known<ProjectileEntity>>, def: ProjectileDef): Motion => (p.dudAt >= 0 ? bounce : MOTIONS[def.motion]);
 
 /** Blasts shove it (a grenade, whatever rests or rolls, a dud; not a rocket or a shell in flight). */
-export const pushable = (p: Readonly<ProjectileEntity>): boolean => motionOf(p, PROJECTILES.get(p.def)).pushable;
+export const pushable = (p: Readonly<Known<ProjectileEntity>>): boolean => motionOf(p, PROJECTILES.get(p.def)).pushable;

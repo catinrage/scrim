@@ -16,6 +16,7 @@ import type { PingOrderDef, TeamPing } from "./ping-types";
 import type { BotBrain, SimState, Soldier } from "./state";
 import { friendly } from "./teams/teams";
 import { TICK_DT } from "./types";
+import type { KnownSoldier } from "./known";
 
 /** A bot's order (plain data, in its brain). */
 export interface BotOrder {
@@ -55,7 +56,7 @@ export const ORDER = {
  * `def.reach` m of the spot or of the pinger (nearest to the spot first, then by id), each given its place round it. A
  * newer order replaces an older one.
  */
-export function orderBots(ctx: SimContext, p: Readonly<TeamPing>, def: PingOrderDef, pinger: Readonly<Soldier>): void {
+export function orderBots(ctx: SimContext, p: Readonly<TeamPing>, def: PingOrderDef, pinger: Readonly<KnownSoldier>): void {
   const st = ctx.state;
   const toSpot = (s: Soldier): number => smath.hypot(s.x - p.x, s.y - p.y);
   const near = (s: Soldier): boolean => toSpot(s) <= def.reach || smath.hypot(s.x - pinger.x, s.y - pinger.y) <= def.reach;

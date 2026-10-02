@@ -4,21 +4,20 @@
  * the arms block (ui/seat-hud.ts `seatHint` asks here first).
  */
 import { VEHICLES } from "../sim/content";
-import type { SimView } from "../sim/view";
-import type { Soldier } from "../sim/state";
+import { ownThing, type SimView } from "../sim/view";
 import type { VehicleEntity } from "../sim/vehicles/types";
 import { boardingSeat, VEHICLE } from "../sim/vehicles/vehicle";
-import type { Entity } from "../sim/world/entity";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { iconOf } from "../client/looks";
 import { forwardSpeed } from "../sim/vehicles/drive";
 import { VEHICLE_STATE } from "../sim/vehicles/types";
 import type { HudModel } from "./format";
+import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 
 /** The hint for a vehicle `s` rides in or could get into (`e`: what it sits in, else what E would act on); "" none. */
-export function vehicleHint(_sim: SimView, s: Readonly<Soldier>, e: Entity | null): string {
+export function vehicleHint(_sim: SimView, s: Readonly<OwnSoldier>, e: KnownEntity | null): string {
   if (e?.kind !== VEHICLE.id) return "";
-  const v = e as VehicleEntity;
+  const v = e as Known<VehicleEntity>;
   const def = VEHICLES.get(v.def);
   const seats = def.seats.length > 1 ? ` · [1]–[${def.seats.length}] Seat` : "";
   if (s.seat === v.id) {
@@ -37,10 +36,11 @@ export function vehicleHint(_sim: SimView, s: Readonly<Soldier>, e: Entity | nul
  * name, its speed (km/h) where a gun's mode goes, and its hull's damage as the heat bar (burning red once it is on
  * fire). Null when `s` rides nothing.
  */
-export function vehicleHud(sim: SimView, s: Readonly<Soldier>, m: HudModel): HudModel | null {
+export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): HudModel | null {
   const e = s.seat >= 0 ? sim.world.get(s.seat) : undefined;
-  if (e?.kind !== VEHICLE.id) return null;
-  const v = e as VehicleEntity;
+  // (The hull it sits in: its crew knows its hit points.)
+  const v = e?.kind === VEHICLE.id ? ownThing<VehicleEntity>(e as Known<VehicleEntity>, s) : undefined;
+  if (!v) return null;
   const def = VEHICLES.get(v.def);
   const kmh = Math.round(Math.abs(forwardSpeed(v)) * 3.6);
   return {

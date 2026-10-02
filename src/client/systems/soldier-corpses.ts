@@ -11,10 +11,10 @@
  */
 import { REMAINS_MOST } from "../../sim/interest/remains";
 import { rosterRow } from "../../sim/interest/roster";
-import type { SimState, Soldier } from "../../sim/state";
 import { REMAINS_TIME } from "../../sim/summons/remains";
 import type { Side } from "../../sim/teams/teams";
 import type { Rgb } from "../rig/skins";
+import type { KnownSoldier, KnownState } from "../../sim/known";
 
 /**
  * How many bodies are kept, and for how long after their soldier is up again (s) — the sim's own numbers for how a
@@ -44,7 +44,7 @@ export interface Corpse<B> {
   /** When it was kept (frame time): it lies CORPSE_TIME s from then. */
   at: number;
   /** Kept while its soldier still lay dead — that soldier, as it was last held —, until the roster says it is up (see the file's comment); else null. */
-  down: Soldier | null;
+  down: KnownSoldier | null;
 }
 
 /** Corpse `c` is kept; past MAX_CORPSES the oldest goes. */
@@ -76,7 +76,7 @@ export function takeCorpse<B>(corpses: Corpse<B>[], key: string): B | undefined 
 export const corpseFade = (c: Readonly<Corpse<unknown>>, now: number): number => Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
 
 /** A frame: the corpses that have lain their time go; one whose soldier lies dead still, by `state`'s roster, has not begun to. */
-export function ageCorpses<B>(corpses: Corpse<B>[], now: number, state: Readonly<Pick<SimState, "roster" | "soldiers">>): void {
+export function ageCorpses<B>(corpses: Corpse<B>[], now: number, state: Readonly<Pick<KnownState, "roster" | "soldiers">>): void {
   let up = false;
   for (let i = corpses.length - 1; i >= 0; i--) {
     const c = corpses[i]!;

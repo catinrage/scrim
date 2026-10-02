@@ -8,7 +8,8 @@
  * The names keep "bot" (`botView`, `inBotView`: they began as the bots' fair vision); the screen is every soldier's.
  */
 import * as smath from "../../core/smath";
-import type { SimRules, Soldier } from "../state";
+import type { SimRules } from "../state";
+import type { KnownSoldier } from "../known";
 
 export const VIEW = {
   /**
@@ -34,7 +35,7 @@ export interface BotView {
  * What a player standing where `s` stands would see: the rules' view rectangle centred on it, leaned along its aim
  * like the camera leans toward the cursor (a share of the aim distance, capped).
  */
-export function botView(s: Readonly<Soldier>, rules: Readonly<SimRules>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
+export function botView(s: Readonly<KnownSoldier>, rules: Readonly<SimRules>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
   const lean = Math.min(VIEW.lookAhead * Math.max(0, s.aimDist), VIEW.lookAheadMax);
   out.x = s.x + smath.cos(s.aim) * lean;
   out.y = s.y + smath.sin(s.aim) * lean;
@@ -46,7 +47,7 @@ export function botView(s: Readonly<Soldier>, rules: Readonly<SimRules>, out: Bo
 const view: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 };
 
 /** (x, y) is on `s`'s screen (`scale` < 1: a screen shrunk by a whiteout, round the same centre). */
-export function inBotView(s: Readonly<Soldier>, rules: Readonly<SimRules>, x: number, y: number, scale = 1): boolean {
+export function inBotView(s: Readonly<KnownSoldier>, rules: Readonly<SimRules>, x: number, y: number, scale = 1): boolean {
   botView(s, rules, view);
   return Math.abs(x - view.x) <= view.halfWidth * scale && Math.abs(y - view.y) <= view.halfHeight * scale;
 }

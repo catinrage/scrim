@@ -12,7 +12,6 @@
 import type { RGB } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { TICK_DT } from "../../sim/types";
 import type { Pose } from "../interpolate";
@@ -20,6 +19,8 @@ import { teamRing } from "../looks/team-looks";
 import { GLOW_KIND } from "../particles";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { TracerClock } from "../tracer";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** The halo's look. */
 export const GUARD_LOOK = {
@@ -87,13 +88,13 @@ export function spawnGuardFxSystem(): ClientSystem {
   };
 
   /** Seen by the local eye as the soldiers system shows it: the local player and friends always, else eye to eye. */
-  function seen(ctx: ClientContext, s: Soldier): boolean {
+  function seen(ctx: ClientContext, s: KnownSoldier): boolean {
     if (s.id === ctx.localId) return true;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
   }
 
-  const tint = (ctx: ClientContext, s: Soldier): RGB => teamRing(ctx.sim.state, s.team) ?? NO_TEAM;
+  const tint = (ctx: ClientContext, s: KnownSoldier): RGB => teamRing(ctx.sim.state, s.team) ?? NO_TEAM;
 
   /** A blow the halo turned away, as its tracer gets there: sparks glancing back off it, and a flare of the halo. */
   function deflected(ctx: ClientContext, e: SimEventMap["deflect"]): void {
@@ -130,7 +131,7 @@ export function spawnGuardFxSystem(): ClientSystem {
   }
 
   /** The halo round soldier `s` this frame, at strength `k`. */
-  function halo(ctx: ClientContext, frame: FrameInfo, s: Soldier, k: number): void {
+  function halo(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier, k: number): void {
     const L = GUARD_LOOK;
     const c = tint(ctx, s);
     frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);

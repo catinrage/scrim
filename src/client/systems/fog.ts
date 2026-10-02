@@ -11,6 +11,7 @@ import { EYE_HEIGHT } from "../../sim/types";
 import type { Pose } from "../interpolate";
 import type { ClientSystem } from "../system";
 import { worldStats } from "./world-debug";
+import { ownSoldier } from "../../sim/view";
 
 /** The look of the unseen world, and of the focus cone. */
 export const FOG_LOOK = {
@@ -42,7 +43,7 @@ export function fogSystem(): ClientSystem {
   return {
     name: "fog",
     draw(ctx, frame, out) {
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       if (!me) {
         // Nobody plays (the shell's backdrop): no fog of war, and the eye is where the camera looks — the air's haze
         // (mist, rain, snow: glsl/weather-mist.ts) thickens with the distance from it, not from the map's corner.

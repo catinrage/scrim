@@ -37,6 +37,7 @@ import type { Soldier } from "./state";
 import { SOLDIER_STANCE, stanceOf, type HasActor } from "./teams/actors";
 import type { StanceDef } from "./teams/types";
 import { TICK_DT } from "./types";
+import type { KnownSoldier } from "./known";
 
 /**
  * The soldier's crouch (its actor's `stance.crouch`): seconds to go all the way down or up (0.18); how far each
@@ -54,13 +55,13 @@ export const BODY_TOP = SOLDIER_STANCE.top;
  * Anything with a stance: how far down it is, the actor it stands as (absent: a soldier) — and how high its feet are
  * (`Soldier.lift`: on a platform's deck, up in a hull's ring; absent: on the floor).
  */
-export type Stanced = Readonly<Pick<Soldier, "crouch">> & HasActor & { readonly lift?: number };
+export type Stanced = Readonly<Pick<KnownSoldier, "crouch">> & HasActor & { readonly lift?: number };
 
 /** How far down a soldier is: 0 standing .. 1 crouched. */
-export const crouchOf = (s: Readonly<Pick<Soldier, "crouch">>): number => s.crouch;
+export const crouchOf = (s: Readonly<Pick<KnownSoldier, "crouch">>): number => s.crouch;
 
 /** Is it (on its way) down: past half way? What the HUD and the bots call crouched. */
-export const isCrouched = (s: Readonly<Pick<Soldier, "crouch">>): boolean => s.crouch >= 0.5;
+export const isCrouched = (s: Readonly<Pick<KnownSoldier, "crouch">>): boolean => s.crouch >= 0.5;
 
 /** The eye height at crouch amount `c` (m): EYE_HEIGHT standing, exactly (`st`: a stance; the soldier's by default). */
 export const eyeAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.eye - st.crouch.eyeDrop * c;
@@ -101,7 +102,7 @@ export function stepStance(ctx: SimContext, s: Soldier, cmd: Command, down = fal
 const KNEELING: ReadonlySet<string> = new Set(["deploy", "build", "repair", "dismantle"]);
 
 /** It kneels whatever its button says: its hands are at one of the channels done on a knee. */
-const kneels = (s: Readonly<Pick<Soldier, "busy">>): boolean => s.busy !== null && KNEELING.has(s.busy.what);
+const kneels = (s: Readonly<Pick<KnownSoldier, "busy">>): boolean => s.busy !== null && KNEELING.has(s.busy.what);
 
 /** Top speed `top` (m/s: running or walking with the item in hand) as the stance allows: down to its crouch's `speed` of `run`. */
 export function stanceSpeed(s: Stanced, top: number, run: number): number {

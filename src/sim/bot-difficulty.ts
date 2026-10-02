@@ -20,7 +20,8 @@
  * bot's difficulty is read, so a per-bot one later is one more line there.
  */
 import { BOT_DIFFICULTIES } from "./content";
-import type { SimRules, Soldier } from "./state";
+import type { SimRules } from "./state";
+import type { KnownSoldier } from "./known";
 
 type Span = readonly [number, number];
 
@@ -88,7 +89,7 @@ export const DEFAULT_DIFFICULTY = "normal";
 export const difficultyById = (id: string): BotDifficultyDef => BOT_DIFFICULTIES.find(id) ?? BOT_DIFFICULTIES.get(DEFAULT_DIFFICULTY);
 
 /** The difficulty bot `s` plays at: its team's (`rules.teamBotDifficulty`), else every bot's (`rules.botDifficulty`). */
-export function difficultyOf(rules: Pick<SimRules, "botDifficulty" | "teamBotDifficulty">, s: Pick<Soldier, "team">): BotDifficultyDef {
+export function difficultyOf(rules: Pick<SimRules, "botDifficulty" | "teamBotDifficulty">, s: Pick<KnownSoldier, "team">): BotDifficultyDef {
   // (A rules object from before the per-team entry, a snapshot say, has none: every bot's then.)
   const own = rules.teamBotDifficulty?.[s.team];
   return difficultyById(own !== undefined && own !== "" ? own : rules.botDifficulty);

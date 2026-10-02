@@ -9,9 +9,10 @@ import type { SimContext } from "../context";
 import type { Entity } from "../world/entity";
 import { crewOf } from "./seats";
 import type { CrewedEntity } from "./types";
+import type { Known } from "../known";
 
 /** Rounds short of a full load, and the full load, over `e`'s mounts (an item with a magazine that does not regrow). */
-export function mountsShort(e: Readonly<CrewedEntity>): { short: number; full: number } {
+export function mountsShort(e: Readonly<Known<CrewedEntity>>): { short: number; full: number } {
   let short = 0;
   let full = 0;
   for (const m of e.mounts) {

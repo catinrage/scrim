@@ -7,12 +7,12 @@
  * smoke off the barrels, which keep smoking hard while it cools.
  */
 import type { SimEventMap } from "../../sim/events";
-import type { Soldier } from "../../sim/state";
 import { barrelOf } from "../barrels";
 import { LIT_KIND } from "../particles";
 import { muzzleAnchor, type Anchor } from "../rig/anchors";
 import { TIER, type FxEnv } from "./effects-core";
 import { GUN_SMOKE, scale } from "./effects-palette";
+import type { KnownSoldier } from "../../sim/known";
 
 /** From this heat a barrel smokes (a dull red glow comes on a little later). */
 const SMOKE_FROM = 0.3;
@@ -49,13 +49,14 @@ export function barrelSmoke(fx: FxEnv, dt: number): void {
 }
 
 /** Is what `s` holds locked by its heat (overheated)? */
-function heldLocked(s: Soldier): boolean {
-  for (const it of s.items) if (it.uid === s.hand) return it.locked;
+function heldLocked(s: KnownSoldier): boolean {
+  // (Its bearer's to know: of anyone else's a client is told none — its heat shows, and smokes by itself.)
+  for (const it of s.items) if (it.uid === s.hand) return it.locked === true;
   return false;
 }
 
 /** `n` wisps off `s`'s barrel, `k` how hot (0..1); steam too while it is locked. */
-function wisps(fx: FxEnv, s: Soldier, n: number, k: number, locked: boolean): void {
+function wisps(fx: FxEnv, s: KnownSoldier, n: number, k: number, locked: boolean): void {
   const { ctx, rng } = fx;
   muzzleAnchor(s, undefined, s.aim, undefined, at);
   if (fx.hidden(s, at.x, at.y, at.z)) return;

@@ -34,6 +34,7 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { eyeSight } from "../visibility";
 import { TimedLights, TimedShocks } from "./effects-core";
 import { boltTrail, drawBolt, onFire, onFizzle, onOpen, onTransit, type PortalFx } from "./portal-effects";
+import type { Known } from "../../sim/known";
 
 /** The end a projectile opens when it is a portal bolt (its `portal` payload), else null. */
 export function boltEnd(def: string): number | null {
@@ -49,7 +50,7 @@ const SHOW_RATE = 6;
 const WASH = { amount: 0.28, fade: 4.5 } as const;
 
 /** Window `w`: a lone portal's (or one past the budget): no view, only its swirl. */
-function lone(w: WindowRequest, a: PortalEntity, look: PortalEndLook, open: number): void {
+function lone(w: WindowRequest, a: Known<PortalEntity>, look: PortalEndLook, open: number): void {
   w.live = false;
   w.x = w.fromX = a.x;
   w.y = w.fromY = a.y;
@@ -65,7 +66,7 @@ function lone(w: WindowRequest, a: PortalEntity, look: PortalEndLook, open: numb
 }
 
 /** How far a portal has opened by `time` (0..1). */
-const openOf = (p: PortalEntity, time: number): number => {
+const openOf = (p: Known<PortalEntity>, time: number): number => {
   const t = Math.min(1, Math.max(0, (time - p.since) / OPEN));
   return t * t * (3 - 2 * t);
 };
@@ -78,7 +79,7 @@ export function portalSystem(): ClientSystem {
   const trails = new Map<number, { x: number; y: number; z: number }>();
   /** Each window's view, eased in and out (by its near end's id). */
   const shows = new Map<number, number>();
-  const candidates: { a: PortalEntity; l: Link | null; d: number }[] = [];
+  const candidates: { a: Known<PortalEntity>; l: Link | null; d: number }[] = [];
   /** The live windows asked for this frame (by near end's id): one not asked for last frame starts afresh. */
   const asked = new Set<number>();
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
@@ -173,7 +174,7 @@ export function portalSystem(): ClientSystem {
       const env: PortalFx = { ctx, lights, shocks };
       fx = env;
       const ev = ctx.sim.events;
-      const endOf = (id: number): number => (ctx.sim.world.get(id) as PortalEntity | undefined)?.end ?? 0;
+      const endOf = (id: number): number => (ctx.sim.world.get(id) as Known<PortalEntity> | undefined)?.end ?? 0;
       offs.push(
         ev.on("launch", (e) => {
           const end = boltEnd(e.def);
@@ -187,7 +188,7 @@ export function portalSystem(): ClientSystem {
           onTransit(env, e, endOf(e.from), to, local);
           // A bolt through a portal: its trail runs on to the face it went into and starts again at the other.
           const last = trails.get(e.id);
-          const bolt = last ? boltEnd((ctx.sim.world.get(e.id) as ProjectileEntity | undefined)?.def ?? "") : null;
+          const bolt = last ? boltEnd((ctx.sim.world.get(e.id) as Known<ProjectileEntity> | undefined)?.def ?? "") : null;
           if (last && bolt !== null) {
             boltTrail(env, { x: e.x, y: e.y, z: e.z }, bolt, last);
             trails.set(e.id, { x: e.x2, y: e.y2, z: e.z2 });
@@ -239,7 +240,7 @@ export function portalSystem(): ClientSystem {
           const end = boltEnd(p.def);
           if (end === null) continue;
           frame.interp.pose(p.id, p.x, p.y, p.z, p.angle, frame.alpha, pose);
-          drawBolt(fx, out, p as ProjectileEntity, pose, end);
+          drawBolt(fx, out, p as Known<ProjectileEntity>, pose, end);
           bolts++;
         }
       }

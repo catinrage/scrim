@@ -39,6 +39,7 @@ import { blastReaches } from "../projectiles/blast-reach";
 import { underRoof } from "../roofs";
 import type { AreaApply, AreaDef, AreaEntity, AreaSmother } from "./types";
 import type { SmokeExtent } from "../smoke";
+import type { Known } from "../known";
 
 const near: number[] = [];
 const extent: SmokeExtent = { radius: 0, density: 0 };
@@ -49,7 +50,7 @@ const other: SmokeExtent = { radius: 0, density: 0 };
  * it and what soaked in, none under a roof (covered floors stay dry), or the water an area lying there left. Where it
  * is now: a fire fanned onto wet ground (sim/areas/push.ts) is damped there.
  */
-export function wetness(ctx: SimRead, a: Readonly<AreaEntity>): number {
+export function wetness(ctx: SimRead, a: Readonly<Known<AreaEntity>>): number {
   return wetAt(ctx, a.x, a.y);
 }
 
@@ -58,7 +59,7 @@ export function wetness(ctx: SimRead, a: Readonly<AreaEntity>): number {
  * within its radius now, overlapping its height band (the definition's
  * `apply` band; none: any height); a light's: within reach and in its line.
  */
-export function inArea(ctx: SimContext, a: Readonly<AreaEntity>, x: number, y: number, top: number, def: AreaDef = areaDef(a)): boolean {
+export function inArea(ctx: SimContext, a: Readonly<Known<AreaEntity>>, x: number, y: number, top: number, def: AreaDef = areaDef(a)): boolean {
   const ap = def.apply;
   const feet = ctx.map.groundAt(x, y);
   // What comes down from the sky (a column of light: `sky`) lands on whatever is there: its band is over the body's own
@@ -80,7 +81,7 @@ export function inArea(ctx: SimContext, a: Readonly<AreaEntity>, x: number, y: n
 }
 
 /** The soldiers in area `a` now (living, in roster order): what a mode asks of its zones. */
-export function soldiersIn(ctx: SimContext, a: Readonly<AreaEntity>, out: Soldier[] = []): Soldier[] {
+export function soldiersIn(ctx: SimContext, a: Readonly<Known<AreaEntity>>, out: Soldier[] = []): Soldier[] {
   out.length = 0;
   const def = areaDef(a);
   for (const s of ctx.state.soldiers) if (s.alive && inArea(ctx, a, s.x, s.y, bodyTop(s), def)) out.push(s);

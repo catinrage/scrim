@@ -26,11 +26,11 @@ import { SAFE } from "../../sim/heist/safe";
 import { alarmLeft, alarmOn, heistOf, heistOn, heistTime, thiefInPlay } from "../../sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type CuffsEntity, type HeistState, type LootEntity, type SafeEntity } from "../../sim/heist/types";
 import { rosterRow } from "../../sim/interest/roster";
-import type { Soldier } from "../../sim/state";
-import type { Entity } from "../../sim/world/entity";
+import { isOwn } from "../../sim/view";
 import type { ModeBanner, ModeFact, ModeHudModel, ModeView } from "./mode-huds";
 import { BLIND_EYE, type ModeAlert, type ModeCarry, type ModeEye, type ModeGem, type ModeMarker, type ModeObjective, type ModeStep, type ModeWatcher } from "./mode-stealth";
 import { teamCss } from "./team-looks";
+import type { Known, KnownEntity, KnownSoldier, OwnSoldier } from "../../sim/known";
 
 /** The most stars a heist earns. */
 export const HEIST_STARS = 3;
@@ -123,7 +123,7 @@ const nearest = <T extends { readonly x: number; readonly y: number }>(list: rea
 };
 
 /** Where the things of `kind` the local eye has seen were when it last saw them (those `keep` lets through). */
-function seenPlaces<T extends Entity>(v: ModeView, eye: ModeEye, kind: string, keep: (e: T) => boolean): { x: number; y: number }[] {
+function seenPlaces<T extends KnownEntity>(v: ModeView, eye: ModeEye, kind: string, keep: (e: T) => boolean): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   for (const e of v.entities) {
     if (e.kind !== kind || !keep(e as unknown as T)) continue;
@@ -145,10 +145,10 @@ export function thiefJob(v: ModeView, st: Readonly<HeistState>, me: { readonly x
     return { step: 3, marker: marker("exit", "Way out", nearest(zones, me)) };
   }
   if (st.objective === HEIST_OBJECTIVE.Loot) {
-    const bags = seenPlaces<LootEntity>(v, eye, LOOT.id, (e) => e.carrier < 0);
+    const bags = seenPlaces<Known<LootEntity>>(v, eye, LOOT.id, (e) => e.carrier < 0);
     return { step: 2, marker: marker("loot", "Loot", nearest(bags, me)) };
   }
-  const safes = seenPlaces<SafeEntity>(v, eye, SAFE.id, (e) => !e.open);
+  const safes = seenPlaces<Known<SafeEntity>>(v, eye, SAFE.id, (e) => !e.open);
   return safes.length === 0 ? { step: 0, marker: null } : { step: 1, marker: marker("safe", "Safe", nearest(safes, me)) };
 }
 
@@ -156,7 +156,7 @@ export function thiefJob(v: ModeView, st: Readonly<HeistState>, me: { readonly x
 const stepsAt = (now: number): ModeStep[] => HEIST_STEPS.map((label, i) => ({ label, state: i < now ? "done" : i === now ? "now" : "todo" }));
 
 /** The job in hand for the local player: a thief's steps and marker, a guard's watch; over, how it went. */
-function objectiveOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Soldier> | undefined, team: number, caught: boolean, eye: ModeEye): ModeObjective {
+function objectiveOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<KnownSoldier> | undefined, team: number, caught: boolean, eye: ModeEye): ModeObjective {
   const thief = team === HEIST_SIDE.Thieves;
   if (!heistOn(st)) {
     const line = ENDED[st.result]?.[thief ? 0 : 1] ?? "";
@@ -180,14 +180,14 @@ function alertOf(now: number, st: Readonly<HeistState>, team: number): ModeAlert
 /** The loot on soldier `id`'s back: how many bags' worth; nothing when it carries none. */
 function carryOf(v: ModeView, id: number): ModeCarry | undefined {
   let bags = 0;
-  for (const e of v.entities) if (e.kind === LOOT.id && (e as LootEntity).carrier === id) bags += lootDef(e as LootEntity).value;
+  for (const e of v.entities) if (e.kind === LOOT.id && (e as Known<LootEntity>).carrier === id) bags += lootDef(e as Known<LootEntity>).value;
   return bags > 0 ? { label: "Loot", count: bags } : undefined;
 }
 
 // ------------------------------------------------------------------ the guards' attention
 
 /** How far guard `id`'s notice of soldier `me` has filled, 0..1 — `me`'s own to know (`Soldier.noticedBy`: sim/guards/noticed.ts); 0: it is not noticing him. */
-function noticeOf(me: Pick<Soldier, "noticedBy">, id: number): number {
+function noticeOf(me: Pick<OwnSoldier, "noticedBy">, id: number): number {
   for (const n of me.noticedBy) if (n.by === id) return Math.min(1, Math.max(0, n.notice));
   return 0;
 }
@@ -197,7 +197,7 @@ function noticeOf(me: Pick<Soldier, "noticedBy">, id: number): number {
  * alarmed, or noticing him. A guard out of sight has none — whatever it is doing. Whose notice is of him is his own
  * soldier's to say (`noticedBy`): no guard's mind is read.
  */
-export function watchOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Soldier>, eye: ModeEye): ModeWatcher[] {
+export function watchOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<OwnSoldier>, eye: ModeEye): ModeWatcher[] {
   const out: ModeWatcher[] = [];
   if (!thiefInPlay(st, me)) return out;
   for (const g of v.soldiers) {
@@ -213,7 +213,7 @@ export function watchOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Sold
 
 /** Who locked the cuffs on soldier `id`: his name, or "" (none hold him, or the guard is gone). */
 function cuffedBy(v: ModeView, id: number): string {
-  const cuffs = v.entities.find((e) => e.kind === CUFFS.id && (e as CuffsEntity).on === id);
+  const cuffs = v.entities.find((e) => e.kind === CUFFS.id && (e as Known<CuffsEntity>).on === id);
   return (cuffs ? rosterRow(v, cuffs.owner)?.name : undefined) ?? "";
 }
 
@@ -249,7 +249,9 @@ function banner(v: ModeView, st: Readonly<HeistState>, team: number, id: number)
 export function heistHud(v: ModeView, localId: number, eye: ModeEye = BLIND_EYE): ModeHudModel | null {
   const st = heistOf(v);
   if (!st) return null;
-  const me = v.soldiers.find((s) => s.id === localId);
+  // (`localId` is the local player's: its own soldier, known as its own player knows it — who is noticing it too.)
+  const found = v.soldiers.find((s) => s.id === localId);
+  const me = found && isOwn(found, localId) ? found : undefined;
   const team = me?.team ?? HEIST_SIDE.Thieves;
   const caught = st.caught.includes(localId);
   const on = heistOn(st);

@@ -13,6 +13,7 @@ import { SAFE_LOOKS } from "../looks/heist/looks";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Its draw order: among the props on the floor, under the dropped weapons and the bodies. */
 export const SAFE_ORDER = 2.4;
@@ -24,7 +25,7 @@ const place = placeOf();
 const anim2 = new Float32Array(4);
 place.anim2 = anim2;
 
-export function safeRenderer(): EntityRenderer<SafeEntity> {
+export function safeRenderer(): EntityRenderer<Known<SafeEntity>> {
   return {
     kind: SAFE.id,
     visible: () => true,

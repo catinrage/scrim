@@ -21,12 +21,13 @@ import { placeRuin } from "./ruin";
 import { clearTiles, syncTiles } from "./tiles";
 import type { BuildingDef, BuildingEntity } from "./types";
 import { workOf } from "./works";
+import type { Known } from "../known";
 
 /** How high over the floor a wrecked building's explosion goes off (m). */
 const BLAST_Z = 0.4;
 
 /** Did a friend of building `e`'s side deal this blow (its owner too)? */
-function fromFriend(ctx: SimContext, e: Readonly<BuildingEntity>, attackerId: number): boolean {
+function fromFriend(ctx: SimContext, e: Readonly<Known<BuildingEntity>>, attackerId: number): boolean {
   const by = attackerId >= 0 ? ctx.world.soldier(attackerId) : undefined;
   return by !== undefined && friendly(ctx.state, { id: e.owner, team: e.team }, by);
 }
@@ -81,7 +82,7 @@ export const BUILDING_TILES: TileOwner<BuildingEntity> = {
   },
 };
 
-function hit(ctx: SimContext, e: Readonly<BuildingEntity>, info: DamageInfo, dealt: number): void {
+function hit(ctx: SimContext, e: Readonly<Known<BuildingEntity>>, info: DamageInfo, dealt: number): void {
   ctx.emit("buildingHit", { entityId: e.id, def: e.def, attackerId: info.attackerId, source: info.source, damage: dealt, hpLeft: e.hp, x: info.x, y: info.y, z: info.z, angle: info.angle, damageType: info.type, head: false });
 }
 

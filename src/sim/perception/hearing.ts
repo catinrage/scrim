@@ -32,7 +32,8 @@ import { MATERIALS } from "../content";
 import { statusMod } from "../damage/status";
 import type { GameMap } from "../game-map";
 import { WALL, type WallName } from "../map-types";
-import type { SimRules, Soldier } from "../state";
+import type { SimRules } from "../state";
+import type { KnownSoldier } from "../known";
 
 export const HEARING = {
   /** A solid at least this tall (m) stands between a sound and an ear: a wall, a shut door, a tall block. Lower, a sound goes over it. */
@@ -164,6 +165,6 @@ export function hearsAt(ctx: HearingContext, ex: number, ey: number, sound: Soun
  * How well soldier `listener` hears `sound` (see the file's comment), 0 for not at all: where it stands, with its
  * ears as they are (deafened, it hears less far), `keen` times as far as a plain ear (a bot's difficulty).
  */
-export function hears(ctx: HearingContext, listener: Readonly<Pick<Soldier, "id" | "x" | "y" | "status">>, sound: Sound, keen = 1): number {
+export function hears(ctx: HearingContext, listener: Readonly<Pick<KnownSoldier, "id" | "x" | "y" | "status">>, sound: Sound, keen = 1): number {
   return hearsAt(ctx, listener.x, listener.y, sound, statusMod(listener, "hearing"), keen);
 }

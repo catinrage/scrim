@@ -14,7 +14,7 @@ import { PROJECTILES, STATUSES } from "./content";
 import type { SimContext } from "./context";
 import { PROJECTILE } from "./projectiles/projectile";
 import { bodyTop, eyeHeight } from "./stance";
-import type { Soldier } from "./state";
+import type { KnownSoldier } from "./known";
 
 /** A carried light fades out from its reach to this share of it. */
 const EDGE = 1.3;
@@ -30,14 +30,14 @@ export function carriedReach(): number {
 }
 
 /** The light soldier `o` carries by its statuses (m; 0: none). */
-function statusLight(o: Readonly<Soldier>): number {
+function statusLight(o: Readonly<KnownSoldier>): number {
   let r = 0;
   for (const inst of o.status) if (inst.amount > 0) r = Math.max(r, STATUSES.get(inst.id).light ?? 0);
   return r;
 }
 
 /** How much the light of reach `r` at (x, y, z) shows of `s`: 1 within its reach, fading to 0 at EDGE of it; 0 where no line reaches. */
-function shown(ctx: SimContext, s: Readonly<Soldier>, x: number, y: number, z: number, r: number, least: number): number {
+function shown(ctx: SimContext, s: Readonly<KnownSoldier>, x: number, y: number, z: number, r: number, least: number): number {
   const dx = s.x - x;
   const dy = s.y - y;
   const d2 = dx * dx + dy * dy;
@@ -48,7 +48,7 @@ function shown(ctx: SimContext, s: Readonly<Soldier>, x: number, y: number, z: n
 }
 
 /** The most any carried light shows of `s` (over `least`): 1 where it is lit by one. `reach`: carriedReach(). */
-export function carriedEdge(ctx: SimContext, s: Readonly<Soldier>, reach: number, least: number): number {
+export function carriedEdge(ctx: SimContext, s: Readonly<KnownSoldier>, reach: number, least: number): number {
   if (reach <= 0) return least;
   let best = least;
   for (const p of ctx.world.all(PROJECTILE)) {
@@ -64,4 +64,4 @@ export function carriedEdge(ctx: SimContext, s: Readonly<Soldier>, reach: number
 }
 
 /** `s` stands in a carried light: within its reach, a line from it reaching its eyes. */
-export const carriedLit = (ctx: SimContext, s: Readonly<Soldier>, reach: number): boolean => reach > 0 && carriedEdge(ctx, s, reach, 0) >= 1;
+export const carriedLit = (ctx: SimContext, s: Readonly<KnownSoldier>, reach: number): boolean => reach > 0 && carriedEdge(ctx, s, reach, 0) >= 1;

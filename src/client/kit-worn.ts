@@ -23,8 +23,8 @@ import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
 import { wornIn } from "../sim/items/toggle";
 import { itemOf } from "../sim/items/inventory";
-import type { Soldier } from "../sim/state";
 import { lookOf } from "./looks";
+import type { KnownSoldier } from "../sim/known";
 
 /** The worn slots whose equipment the shader draws (WORN_SLOTS' indices): the face (a mask), the eyes (goggles). */
 const FACE = 0;
@@ -37,7 +37,7 @@ type On = <K extends "use" | "spawn" | "reset">(type: K, fn: (e: SimEventMap[K])
 const wraps = (item: string): boolean => lookOf(item)?.channel?.hands === "wrap";
 
 /** How far a toggle under way on item `uid` has gone (0..1), or -1 when none is. */
-function toggling(s: Soldier, uid: number): number {
+function toggling(s: KnownSoldier, uid: number): number {
   const b = s.busy;
   if (!b || b.ref !== uid || b.what !== "toggle" || b.total <= 0) return -1;
   return clamp01(1 - b.left / b.total);
@@ -64,7 +64,7 @@ export class KitWorn {
   }
 
   /** How much of a mask, goggles and a wrap `s` shows now, into `out` (uP[3]). */
-  pack(s: Soldier, out: number[]): number[] {
+  pack(s: KnownSoldier, out: number[]): number[] {
     wornKit(s, out);
     out[3] = this.wrapped.has(s.id) ? 1 : 0;
     // A bandage being wound on: the wrap grows with its channel.
@@ -101,7 +101,7 @@ export function packKit(kit: readonly number[], out: number[]): number[] {
  * is done, fading as they go up), and whether those goggles see heat (thermal: 1). The local player's view reads the
  * same (client/systems/kit-view.ts).
  */
-export function wornKit(s: Soldier, out: number[]): number[] {
+export function wornKit(s: KnownSoldier, out: number[]): number[] {
   out[0] = 0;
   out[1] = 0;
   out[2] = 0;

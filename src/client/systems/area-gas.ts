@@ -12,11 +12,12 @@ import type { SmokeExtent } from "../../sim/smoke";
 import type { DrawLists } from "../frame-builder";
 import type { GasLook } from "../looks/area-looks";
 import type { AreaEnv } from "./area-env";
+import type { Known } from "../../sim/known";
 
 const ext: SmokeExtent = { radius: 0, density: 0 };
 
 /** Its volume this frame (into `out.gases`). How many it drew (1, or 0 when it is gone). */
-export function drawGas(env: AreaEnv, a: AreaEntity, L: GasLook, out: DrawLists): number {
+export function drawGas(env: AreaEnv, a: Known<AreaEntity>, L: GasLook, out: DrawLists): number {
   areaExtent(a, ext);
   const density = ext.density * Math.min(1, Math.max(0, a.strength));
   if (ext.radius <= 0.05 || density <= 0.01) return 0;

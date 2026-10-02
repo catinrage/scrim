@@ -21,7 +21,7 @@
  *   same and keeps the record (a gate open: the doorway is still its own). An owner that leaves the world without
  *   letting go is swept up as the tick ends (`sweepOwners`).
  */
-import { isPrediction, type SimContext, type SimRead } from "../context";
+import { isPrediction, type SimContext, type SimRead, type SimWhole } from "../context";
 import { DOOR } from "../doors/door";
 import { SOLID, SOLID_HEIGHT, WALL, type SolidKind, type WallName } from "../map-types";
 import { LAYER, type Entity } from "../world/entity";
@@ -75,8 +75,8 @@ function slot(list: readonly OwnedTile[], i: number): number {
   return lo;
 }
 
-/** The record of tile index `i`, if somebody owns it. */
-export function ownedAt(ctx: Pick<SimRead, "state">, i: number): OwnedTile | undefined {
+/** The record of tile index `i`, if somebody owns it. (Whose a raised tile is is the server's to know: sim/field-groups.ts `owned`.) */
+export function ownedAt(ctx: Pick<SimWhole, "state">, i: number): OwnedTile | undefined {
   const list = ctx.state.owned;
   if (list.length === 0) return undefined;
   const o = list[slot(list, i)];
@@ -84,12 +84,12 @@ export function ownedAt(ctx: Pick<SimRead, "state">, i: number): OwnedTile | und
 }
 
 /** The entity that owns tile (tx, ty), or -1: nobody (the map's own, or off it). */
-export function ownerOf(ctx: SimRead, tx: number, ty: number): number {
+export function ownerOf(ctx: Pick<SimWhole, "state" | "map">, tx: number, ty: number): number {
   return ctx.map.inBounds(tx, ty) ? (ownedAt(ctx, ctx.map.index(tx, ty))?.owner ?? -1) : -1;
 }
 
 /** The tiles `owner` owns, in tile order. */
-export function tilesOf(ctx: Pick<SimRead, "state">, owner: number): OwnedTile[] {
+export function tilesOf(ctx: Pick<SimWhole, "state">, owner: number): OwnedTile[] {
   return ctx.state.owned.filter((o) => o.owner === owner);
 }
 
@@ -144,7 +144,7 @@ export function tileTaken(ctx: SimRead, owner: number, tx: number, ty: number): 
 }
 
 /** Why `owner` cannot raise tile (tx, ty) now, or null: it can. See the file's comment. */
-export function raiseRefusal(ctx: SimRead, owner: number, tx: number, ty: number): RaiseRefusal | null {
+export function raiseRefusal(ctx: SimWhole, owner: number, tx: number, ty: number): RaiseRefusal | null {
   const map = ctx.map;
   if (!map.inBounds(tx, ty)) return "off";
   const own = ownedAt(ctx, map.index(tx, ty));

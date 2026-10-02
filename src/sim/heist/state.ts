@@ -4,9 +4,9 @@
  * modules say what happened (`announce`: the `heist` event).
  */
 import type { SimContext } from "../context";
-import type { Soldier } from "../state";
 import type { ModeState } from "../teams/modes";
 import { HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** What reads a heist: a sim's state. */
 export type HeistView = { readonly mode: { readonly state: ModeState } };
@@ -30,7 +30,7 @@ export const alarmLeft = (now: number, st: Readonly<HeistState>): number => (ala
 export const heistTime = (now: number, st: Readonly<HeistState>): number => (st.endedAt >= 0 ? st.endedAt : now) - st.startedAt;
 
 /** Soldier `s` is a thief still in play: on the thieves' side, alive, not caught. */
-export const thiefInPlay = (st: Readonly<HeistState>, s: Readonly<Soldier>): boolean => s.team === HEIST_SIDE.Thieves && s.alive && !st.caught.includes(s.id);
+export const thiefInPlay = (st: Readonly<HeistState>, s: Readonly<KnownSoldier>): boolean => s.team === HEIST_SIDE.Thieves && s.alive && !st.caught.includes(s.id);
 
 /** What a `heist` event says besides what happened: every part of it optional (nobody: -1; nowhere: 0, 0). */
 export interface Announcement {

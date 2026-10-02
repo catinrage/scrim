@@ -16,9 +16,8 @@ import { ownedOf, planRefusal, planSpot } from "../sim/build/place";
 import { WORK, type BuildRefusal, type BuildingEntity } from "../sim/build/types";
 import { BUILDINGS } from "../sim/content";
 import { heldDef } from "../sim/items/inventory";
-import type { Soldier } from "../sim/state";
 import type { SimView } from "../sim/view";
-import type { Entity } from "../sim/world/entity";
+import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 
 /** What each refusal says. */
 const REFUSED: Readonly<Record<BuildRefusal, string>> = {
@@ -41,14 +40,14 @@ const E_DOES: Readonly<Record<string, string>> = {
 };
 
 /** The refusal of `why` for a plan of the building at BUILDINGS index `def`, in words (the cap with its numbers). */
-export function refusalText(sim: Pick<SimView, "world">, s: Readonly<Pick<Soldier, "id">>, def: number, why: BuildRefusal): string {
+export function refusalText(sim: Pick<SimView, "world">, s: Readonly<Pick<OwnSoldier, "id">>, def: number, why: BuildRefusal): string {
   const d = BUILDINGS.all[def];
   if (why !== "cap" || !d) return REFUSED[why];
   return `${REFUSED.cap}: ${ownedOf(sim, s.id, d.id)} of ${d.cap} standing`;
 }
 
 /** The hint for `s`'s kit while it has something to say of a plan or of work under its aim ("": nothing). */
-export function planHint(sim: SimView, s: Readonly<Soldier>): string {
+export function planHint(sim: SimView, s: Readonly<OwnSoldier>): string {
   if (!s.alive || s.busy) return "";
   const action = heldDef(s).fire;
   if (action?.kind !== "build") return "";
@@ -71,9 +70,9 @@ export function planHint(sim: SimView, s: Readonly<Soldier>): string {
 }
 
 /** The hint for `s` by the building E would act on (`near`), or "": no building, an enemy's, its hands busy. */
-export function buildingHint(sim: SimView, s: Readonly<Soldier>, near: Entity | null): string {
+export function buildingHint(sim: SimView, s: Readonly<OwnSoldier>, near: KnownEntity | null): string {
   if (!near || near.kind !== BUILDING.id || s.busy) return "";
-  const e = near as BuildingEntity;
+  const e = near as Known<BuildingEntity>;
   const would = eWould(sim, s, e);
   if (would === null) return "";
   if (would === "dismantle" && e.progress < 1) return "Hold [E] Cancel the site";
@@ -83,7 +82,7 @@ export function buildingHint(sim: SimView, s: Readonly<Soldier>, near: Entity | 
 }
 
 /** The kit up, nothing held up: how to open the menu ("": not a kit, or building is off). */
-export function kitHint(sim: SimView, s: Readonly<Soldier>): string {
+export function kitHint(sim: SimView, s: Readonly<OwnSoldier>): string {
   if (!s.alive || s.busy || heldDef(s).fire?.kind !== "build" || !sim.rules.building || s.plan) return "";
   return "[RMB] Build menu";
 }

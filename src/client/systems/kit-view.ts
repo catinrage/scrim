@@ -23,6 +23,7 @@ import { wornKit } from "../kit-worn";
 import { statusLookOf } from "../looks/status-looks";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { registerDebug } from "../debug-ext";
+import { ownSoldier } from "../../sim/view";
 
 /** The bloom's bright pass under night vision (1 without): what glows through the tube. */
 export const NV_BLOOM_THRESHOLD = 0.14;
@@ -55,7 +56,7 @@ export function kitViewSystem(): ClientSystem {
       // Night vision switching on: the tube flares green as it warms up; thermal: its shutter's flat grey as it calibrates.
       off = ctx.sim.events.on("toggle", (e: SimEventMap["toggle"]) => {
         if (e.soldierId === ctx.localId && e.what === "worn" && e.on) {
-          const me = ctx.sim.soldier(ctx.localId);
+          const me = ownSoldier(ctx.sim, ctx.localId);
           if (me && wornKit(me, kit)[1]! > 1) {
             if (kit[4]! > 0.5) shutter = SHUTTER;
             else flare = FLARE;
@@ -71,7 +72,7 @@ export function kitViewSystem(): ClientSystem {
       const dt = frame.realDt;
       flare = Math.max(0, flare - dt);
       shutter = Math.max(0, shutter - dt);
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const up = !!me && me.alive;
       if (up) wornKit(me, kit);
       // The eyes' goggles: night vision's look, or thermal's for goggles that see heat.

@@ -19,16 +19,17 @@
  * and light is never hidden.
  */
 import type { RGB } from "../../../core/math";
-import { BUILDING } from "../../../sim/build/building";
+import { BUILDING, buildings } from "../../../sim/build/building";
+import { inBox } from "../../../sim/build/geometry";
 import type { BuildingDef, BuildingEntity, PadWork } from "../../../sim/build/types";
 import { BUILDINGS } from "../../../sim/content";
-import { ownedAt } from "../../../sim/damage/owned-tiles";
 import type { SimEventMap } from "../../../sim/events";
 import { BUILDING_LOOKS } from "../../looks/buildings";
 import { GLOW_KIND, LIT_KIND } from "../../particles";
 import type { ClientContext, ClientSystem } from "../../system";
 import { FxEnv, PRIORITY, TIER } from "../effects-core";
 import { BLOOD, CHIPS, DUST, SPARK, scale } from "../effects-palette";
+import type { Known } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 /** What each look's surface sheds as dust and chips (the effects' surfaces). */
@@ -108,7 +109,7 @@ export function groundFxSystem(): ClientSystem {
   }
 
   /** The motes a counting entrance draws in and up over itself: `rate` a second. */
-  function motes(ctx: ClientContext, e: Readonly<BuildingEntity>, color: RGB, dt: number, full: number): void {
+  function motes(ctx: ClientContext, e: Readonly<Known<BuildingEntity>>, color: RGB, dt: number, full: number): void {
     const t = (owed.get(e.id) ?? 0) + (14 + 30 * full) * dt;
     const n = fx!.budget(ctx.glow, Math.floor(t), TIER.Cosmetic);
     owed.set(e.id, t - Math.floor(t));
@@ -187,20 +188,26 @@ export function groundFxSystem(): ClientSystem {
     }
   }
 
+  /** The site going up whose box holds tile (tx, ty)'s middle: whose tile it is. */
+  function siteOver(ctx: ClientContext, tx: number, ty: number): Known<BuildingEntity> | undefined {
+    for (const b of buildings(ctx.sim)) if (b.progress < 1 && inBox(BUILDINGS.get(b.def), b, tx + 0.5, ty + 0.5)) return b;
+    return undefined;
+  }
+
   /** A tile of a building's went up a course: dust off its top, of what it is made of. */
   function onTile(ctx: ClientContext, e: SimEventMap["tile"]): void {
     if (e.height <= 0 || e.broke) return;
-    const own = ownedAt(ctx.sim, ctx.sim.map.index(e.tx, e.ty));
-    const b = own ? (ctx.sim.world.get(own.owner) as BuildingEntity | undefined) : undefined;
-    if (!b || b.kind !== BUILDING.id || b.progress >= 1) return;
+    // (Whose a raised tile is is the server's bookkeeping: a client reads it off the site whose box holds the tile.)
+    const b = siteOver(ctx, e.tx, e.ty);
+    if (!b) return;
     const look = BUILDING_LOOKS.find(b.def);
     if (!look || fx!.hidden(fx!.ownerOf(b), b.x, b.y, e.height)) return;
     dust(ctx, e.tx + 0.5, e.ty + 0.5, e.height, DUST[SHED[look.surface]], 2, 0.5, 0.45);
   }
 
   /** The pads that count: are they counting still (the sim's state says), and for whom? */
-  function stillCounting(ctx: ClientContext, id: number, rider: number): { e: BuildingEntity; def: BuildingDef; pad: PadWork; full: number } | null {
-    const e = ctx.sim.world.get(id) as BuildingEntity | undefined;
+  function stillCounting(ctx: ClientContext, id: number, rider: number): { e: Known<BuildingEntity>; def: BuildingDef; pad: PadWork; full: number } | null {
+    const e = ctx.sim.world.get(id) as Known<BuildingEntity> | undefined;
     if (!e || e.kind !== BUILDING.id) return null;
     const def = BUILDINGS.get(e.def);
     const i = def.works.findIndex((w) => w.kind === "pad");

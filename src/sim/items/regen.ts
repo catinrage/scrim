@@ -21,7 +21,7 @@ import type { AmmoUse, ItemDef } from "./types";
 export const BATTERY_ON = 0.1;
 
 /** Worn equipment `it` has the charge to switch on (anything without a battery always has). */
-export function canSwitchOn(it: ItemInstance, def: ItemDef): boolean {
+export function canSwitchOn(it: Readonly<Pick<ItemInstance, "mag">>, def: ItemDef): boolean {
   const capacity = def.worn?.passive.battery;
   return capacity === undefined || it.mag >= capacity * BATTERY_ON;
 }

@@ -13,19 +13,19 @@
 import type { AreaEntity } from "./areas/types";
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
-import type { Soldier } from "./state";
+import type { KnownSoldier } from "./known";
 
 /** No smoke at all: what a thermal wearer's lines of sight are asked through. */
 export const NO_SMOKE: readonly AreaEntity[] = Object.freeze([]);
 
 /** Something `s` wears on sees heat (`Passive.thermal`: thermal goggles). */
-export function seesHeat(s: Readonly<Pick<Soldier, "items">>): boolean {
+export function seesHeat(s: Readonly<Pick<KnownSoldier, "items">>): boolean {
   for (const it of s.items) if (it.on && ITEMS.get(it.def).worn?.passive?.thermal) return true;
   return false;
 }
 
 /** The smoke `s`'s own lines of sight cross: the world's sight blockers — none for eyes that see heat. */
-export function smokeFor(ctx: SimContext, s: Readonly<Pick<Soldier, "items">>): readonly AreaEntity[] {
+export function smokeFor(ctx: SimContext, s: Readonly<Pick<KnownSoldier, "items">>): readonly AreaEntity[] {
   const smokes = ctx.world.sightBlockers();
   return smokes.length > 0 && seesHeat(s) ? NO_SMOKE : smokes;
 }

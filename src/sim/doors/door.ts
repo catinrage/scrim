@@ -21,7 +21,7 @@
 import { DOORS, ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { changeTile } from "../damage/tiles";
-import type { ItemInstance } from "../items/inventory";
+import type { Carrying, CountedItem } from "../items/inventory";
 import type { EntityPlacement } from "../map-placements";
 import { SOLID, SOLID_HEIGHT, WALL } from "../map-types";
 import { makeNoise, movesLoudly } from "../noise";
@@ -30,6 +30,7 @@ import { TICK_DT } from "../types";
 import { LAYER, PHASE, type EntityKindDef, type HoldDef } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import type { DoorDef, DoorEntity } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** How near a soldier's centre must be to a door's (m) to work it: about a metre from its face. */
 export const DOOR_REACH = 1.7;
@@ -63,18 +64,18 @@ export const DOOR: EntityKindDef<DoorEntity> = {
 };
 
 /** The item `s` carries that is tagged `tag` (the first, in its inventory's order), if any. */
-export function carried(s: Readonly<Pick<Soldier, "items">>, tag: string): ItemInstance | undefined {
+export function carried<I extends CountedItem>(s: Carrying<I>, tag: string): I | undefined {
   return s.items.find((it) => it.count > 0 && ITEMS.find(it.def)?.tags.includes(tag) === true);
 }
 
 /** Is it shut: its leaf home, its tile wall? */
-export const isShut = (e: Readonly<DoorEntity>): boolean => !e.open && e.swing <= 0;
+export const isShut = (e: Readonly<Known<DoorEntity>>): boolean => !e.open && e.swing <= 0;
 
 /** Could `s` open it now without picking it: it is not locked, or `s` carries keys. */
-export const opensFor = (s: Readonly<Pick<Soldier, "items">>, e: Readonly<DoorEntity>): boolean => !e.locked || carried(s, DOOR_TAGS.keys) !== undefined;
+export const opensFor = (s: Carrying<CountedItem>, e: Readonly<Known<DoorEntity>>): boolean => !e.locked || carried(s, DOOR_TAGS.keys) !== undefined;
 
 /** Where the hand reaches for it: the point of its tile's edge nearest the soldier, a little outside (in the doorway: where it stands). */
-function handAt(s: Soldier, e: DoorEntity, out: { x: number; y: number }): void {
+function handAt(s: Pick<KnownSoldier, "x" | "y">, e: Pick<DoorEntity, "tx" | "ty">, out: { x: number; y: number }): void {
   const x = Math.min(e.tx + 1, Math.max(e.tx, s.x));
   const y = Math.min(e.ty + 1, Math.max(e.ty, s.y));
   const dx = s.x - x;
@@ -177,7 +178,7 @@ function setTile(ctx: SimContext, e: DoorEntity, def: DoorDef, shut: boolean): v
 }
 
 /** Does a circle at (x, y) of radius `r` reach into its tile? */
-function reaches(e: Readonly<DoorEntity>, x: number, y: number, r: number): boolean {
+function reaches(e: Readonly<Known<DoorEntity>>, x: number, y: number, r: number): boolean {
   const dx = x - Math.min(e.tx + 1, Math.max(e.tx, x));
   const dy = y - Math.min(e.ty + 1, Math.max(e.ty, y));
   const reach = Math.max(0, r - CLEAR);
@@ -188,7 +189,7 @@ function reaches(e: Readonly<DoorEntity>, x: number, y: number, r: number): bool
  * Is anything in its doorway that it must not shut on: a living soldier whose body reaches into its tile, a body
  * entity there (a dummy, a mine, a hull), or a loose thing lying or flying in it (a weapon on the floor, a grenade)?
  */
-export function occupied(ctx: SimContext, e: Readonly<DoorEntity>): boolean {
+export function occupied(ctx: SimContext, e: Readonly<Known<DoorEntity>>): boolean {
   for (const s of ctx.state.soldiers) if (s.alive && !s.hidden && reaches(e, s.x, s.y, s.radius)) return true;
   for (const o of ctx.state.entities) {
     if (o.dead || o.id === e.id) continue;

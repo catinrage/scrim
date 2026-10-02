@@ -5,10 +5,10 @@
  * barrels smoke and steam off the heat sink too: effects-barrels.ts.)
  */
 import { Rng } from "../../core/rng";
-import type { Soldier } from "../../sim/state";
 import { GLOW_KIND, LIT_KIND, type Particles } from "../particles";
 import { ejectAnchor, type Anchor } from "../rig/anchors";
 import { budgeted, TIER } from "./effects-core";
+import type { KnownSoldier } from "../../sim/known";
 
 /** Seconds the jet blasts, and puffs a second at its start (easing off over it). */
 export const VENT_TIME = 1.2;
@@ -35,7 +35,7 @@ export class BeamVents {
   }
 
   /** One frame (`dt` s of game time): each jet blasts its steam; `soldier(id)` finds its soldier, `hidden` the fog of war. */
-  update(lit: Particles, glow: Particles, dt: number, soldier: (id: number) => Soldier | undefined, hidden: (s: Soldier, x: number, y: number, z: number) => boolean): void {
+  update(lit: Particles, glow: Particles, dt: number, soldier: (id: number) => KnownSoldier | undefined, hidden: (s: KnownSoldier, x: number, y: number, z: number) => boolean): void {
     for (let i = this.jets.length - 1; i >= 0; i--) {
       const j = this.jets[i]!;
       j.age += dt;
@@ -55,7 +55,7 @@ export class BeamVents {
     }
   }
 
-  private blast(lit: Particles, glow: Particles, s: Soldier, a: Anchor, k: number, n: number, first: boolean): void {
+  private blast(lit: Particles, glow: Particles, s: KnownSoldier, a: Anchor, k: number, n: number, first: boolean): void {
     const rng = this.rng;
     // Out to the right of the gun, level: the jet's way (the anchor's own leans back and up for brass).
     const dx = a.dirX;

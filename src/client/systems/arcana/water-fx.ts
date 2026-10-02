@@ -28,6 +28,7 @@ import { seenByEye } from "../../renderers/fog";
 import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem } from "../../system";
 import { budgeted, TIER, TimedShocks } from "../effects-core";
+import type { Known } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 /** Whoever moves faster than this through a pool throws water up (m/s); a ring at its feet every this many metres. */
@@ -113,7 +114,7 @@ export function waterFxSystem(): ClientSystem {
   };
 
   /** `dt` s of pool `a` (look `W`): its ripples, what wades through it, its steam where it reaches a fire. */
-  const pool = (ctx: ClientContext, a: AreaEntity, W: WaterLook, dt: number): void => {
+  const pool = (ctx: ClientContext, a: Known<AreaEntity>, W: WaterLook, dt: number): void => {
     areaExtent(a, extent);
     const R = extent.radius * W.reach;
     const whole = Math.min(1, Math.max(0, a.strength)) * extent.density;

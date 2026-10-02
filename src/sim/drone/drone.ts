@@ -17,13 +17,14 @@
 import { DRONES, ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
-import { newItem, stow } from "../items/inventory";
+import { newItem, stow, type Carrying, type CountedItem } from "../items/inventory";
 import { leaveSeat } from "../seats/seats";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
 import { LAYER, PHASE, type BodyShape, type DeploySpot, type EntityKindDef } from "../world/entity";
 import { stepDrone } from "./flight";
 import type { DroneDef, DroneEntity, DroneMode } from "./types";
+import type { Known } from "../known";
 
 /** How high the airframe sits over what it stands on (m): its skids (client/looks/drone/models.ts, at its drawn scale). */
 export const LEG = 0.1;
@@ -34,7 +35,7 @@ const PICK_REACH = 1.4;
 
 /** The crews: a kit's pilot kneels over its controller; at a station's table it stands. */
 const standing = new Map<string, CrewDef>();
-function crewFor(e: DroneEntity): CrewDef {
+function crewFor(e: Known<DroneEntity>): CrewDef {
   const def = DRONES.get(e.def);
   if (e.station < 0) return def;
   let crew = standing.get(def.id);
@@ -46,7 +47,7 @@ function crewFor(e: DroneEntity): CrewDef {
 }
 
 /** What a round, a rocket or a shell meets of it: its disc, `band` either side of its airframe (none: a wreck). */
-function droneBody(e: DroneEntity): BodyShape | null {
+function droneBody(e: Known<DroneEntity>): BodyShape | null {
   if (e.mode === "wreck") return null;
   const def = DRONES.get(e.def);
   return { shape: "circle", r: def.radius, hw: 0, z0: e.z - def.band, z1: e.z + def.band, profile: def.profile };
@@ -191,7 +192,7 @@ export function lostToStation(ctx: SimContext, e: DroneEntity): void {
  * Soldier `s` has room for the kit: it carries one used up (or none), or ammo is infinite — a kit is never used up
  * then, and the drone packs into the one it still carries.
  */
-function roomForKit(s: Readonly<Soldier>, infinite: boolean): boolean {
+function roomForKit(s: Carrying<CountedItem>, infinite: boolean): boolean {
   const kit = s.items.find((it) => it.def === KIT);
   return !kit || infinite || kit.count < ITEMS.get(KIT).stack;
 }

@@ -11,6 +11,7 @@ import type { LightInput } from "../frame-builder";
 import { teamLook } from "../looks/team-looks";
 import { darkness } from "../sky";
 import type { WorkDrawer } from "./view";
+import type { Known } from "../../sim/known";
 
 /** The lamps: how fast they flash while the leaves move (Hz), their height (m), their light's reach (m) and strength by night. */
 const LAMP = { flash: 7, z: 2.35, reach: 2.6, power: 0.9, off: 0.52 } as const;
@@ -33,7 +34,7 @@ export function gateDrawer(): WorkDrawer<GateWork> {
     kind: "gate",
     pose(_ctx, frame, v, work, state, anim) {
       const st = state as GateState;
-      const e = v.e as BuildingEntity;
+      const e = v.e as Known<BuildingEntity>;
       const was = shown.get(e.id) ?? st.open;
       // Toward where the sim has them, at the gate's own pace, never more than a tick behind — and where the sim has
       // them, in a frame no time has passed for (a game stepped tick by tick, or stopped).

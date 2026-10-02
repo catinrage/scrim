@@ -15,10 +15,10 @@
  * In a match whose state is whole (the sim in the page) nobody is ever gone and nobody comes in but by `spawn`:
  * nothing here changes what is drawn.
  */
-import type { Soldier } from "../../sim/state";
+import type { KnownSoldier } from "../../sim/known";
 
 export class Presence {
-  private readonly held = new Map<number, Soldier>();
+  private readonly held = new Map<number, KnownSoldier>();
   private readonly now = new Set<number>();
   /** The first frame is past (the system says so once it has made that frame's bodies): a soldier met from now on came into the state mid-match. */
   started = false;
@@ -27,7 +27,7 @@ export class Presence {
    * The soldiers that were in the state at the last frame and are not among `soldiers`, each as it last was, into
    * `out` (cleared first); `soldiers` are the ones held from now.
    */
-  gone(soldiers: readonly Soldier[], out: Soldier[]): Soldier[] {
+  gone(soldiers: readonly KnownSoldier[], out: KnownSoldier[]): KnownSoldier[] {
     out.length = 0;
     const now = this.now;
     now.clear();

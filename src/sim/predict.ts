@@ -47,7 +47,7 @@
  * heard twice) is the hands' prediction's work (M8b).
  */
 import { sanitizeCommand, type Command } from "./command";
-import type { SimContext, SimRead } from "./context";
+import type { SimContext, SimWhole } from "./context";
 import { tickBearer } from "./damage/status-phase";
 import type { SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
@@ -72,7 +72,7 @@ export class InertContext implements SimContext {
   /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
   predicting = -1;
 
-  constructor(private readonly replica: SimRead) {
+  constructor(private readonly replica: SimWhole) {
     this.state = { ...replica.state };
     this.map = replica.map;
     this.world = new World(this, true);

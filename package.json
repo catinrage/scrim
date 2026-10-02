@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "bun --hot index.ts",
     "start": "NODE_ENV=production bun index.ts",
+    "server": "bun server/main.ts",
     "build": "bun tools/build.ts",
     "test": "bun test --parallel=8 --timeout 20000",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",

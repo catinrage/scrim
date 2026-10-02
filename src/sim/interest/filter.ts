@@ -20,7 +20,9 @@
  * (The seam hands the filter the server's sim with every call: the `Interest` is made of it at the first — as the
  * match opens, before anything has happened in it — unless one is handed in.) A server may leave some seats their
  * whole (`exempt`: say, the one that runs the match in its own page, whose sandbox tools read everything):
- * `interestFilter(undefined, (seat) => seat.operator)`. Nobody is exempt unless it says so.
+ * `interestFilter(undefined, (seat) => seat.operator)`. Nobody is exempt unless it says so. A seat whose player is not
+ * in the match yet (`waiting`: a client still loading) is sent what anyone may know of it, and no more
+ * (sim/interest/lobby.ts): it is nobody's eyes, and no spectator.
  *
  * What a share holds is to be read, never written, and read now: what is everyone's is the sim's own state (the next
  * tick writes it), and what is cut for the player is the filter's — copies that every client sent the same shares
@@ -29,12 +31,13 @@
  *
  * Not sim state: a filter writes nothing into the sim it reads.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { newPlayerView, playerView, type PlayerView } from "../perception/player";
 import type { SimState } from "../state";
 import type { TickEvent } from "./events-for";
 import { clientFrame } from "./frame";
 import { copyKnowledge, createKnowledge, type Knowledge } from "./knowledge";
+import { lobbyState } from "./lobby";
 import { beginPass, newPass } from "./pass";
 
 /** What a player is sent: the state it may have (everyone's public row in it), and what it may be told happened. */
@@ -57,7 +60,7 @@ export class Interest {
   private tick = -1;
   private last = Number.POSITIVE_INFINITY;
 
-  constructor(private readonly ctx: SimRead) {
+  constructor(private readonly ctx: SimWhole) {
     this.base = createKnowledge(ctx);
   }
 
@@ -85,6 +88,11 @@ export class Interest {
     return { state: frame.state, events: frame.events };
   }
 
+  /** What anyone may know of the match now, in it or not (sim/interest/lobby.ts): what a client is sent before its player is in it. */
+  lobby(): SimState {
+    return lobbyState(this.ctx, this.base);
+  }
+
   /** Client `client` has left: what it knew is dropped. */
   forget(client: number): void {
     this.players.delete(client);
@@ -102,6 +110,8 @@ export class Interest {
 export interface SeatOf {
   readonly id: number;
   readonly soldier: number;
+  /** Its player is not in the match yet: it is sent what anyone may know, and nothing a player's eyes would. Absent: it is in it (or watches it). */
+  readonly waiting?: boolean;
 }
 
 /** The whole a server's seam hands its filter: the sim's own state and the events since the seat was last sent anything. */
@@ -112,7 +122,7 @@ export interface WholeOf {
 
 /** A match's interest filter in the shape of a server's seam: the filter itself, what to call when a client has left, and the `Interest` behind both. */
 export interface InterestFilter<S extends SeatOf = SeatOf> {
-  (seat: S, whole: WholeOf, sim?: SimRead): Share;
+  (seat: S, whole: WholeOf, sim?: SimWhole): Share;
   /** Client `seat` has left (a server's `left`): what it knew is dropped. */
   readonly left: (seat: SeatOf) => void;
   /** The `Interest` behind it (null until the first share is asked for, when no sim was handed in). */
@@ -125,14 +135,16 @@ export interface InterestFilter<S extends SeatOf = SeatOf> {
  * seam hands it at its first call (see the file's comment for how a server is made with it). `exempt`: the seats that
  * are sent the whole as it is (none by default).
  */
-export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimRead, exempt?: (seat: S) => boolean): InterestFilter<S> {
+export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimWhole, exempt?: (seat: S) => boolean): InterestFilter<S> {
   let interest: Interest | null = ctx ? new Interest(ctx) : null;
-  const filter = (seat: S, whole: WholeOf, sim?: SimRead): Share => {
+  const filter = (seat: S, whole: WholeOf, sim?: SimWhole): Share => {
     const from = interest ? null : (sim ?? null);
     if (!interest) {
       if (!from) throw new Error("interestFilter: no sim to filter — hand one in, or call it as a server's seam does (seat, whole, sim)");
       interest = new Interest(from);
     }
+    // Not in the match yet: nobody's eyes, whoever it is.
+    if (seat.waiting) return { state: interest.lobby(), events: [] };
     if (exempt?.(seat)) {
       const state = whole.state ?? sim?.state ?? ctx?.state;
       if (!state) throw new Error("interestFilter: an exempt seat is sent the whole, and none was handed in");

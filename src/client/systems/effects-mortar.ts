@@ -30,6 +30,7 @@ import { budgeted, TIER } from "./effects-core";
 import { CHIPS, DUST, FLASH_LIGHT, FLASH_SPRITE, GUN_SMOKE, SCORCH, scale } from "./effects-palette";
 import { DECAL_KIND } from "../../render/decal-layout";
 import type { DecalStamp } from "../../render/frame";
+import { ownSoldier } from "../../sim/view";
 
 /** A tube's muzzle without an anchor (its frame, the mounts' units), and how far past its muzzle the flash and the smoke start. */
 const MUZZLE = 1.28;
@@ -70,7 +71,7 @@ export function mortarEffectsSystem(): ClientSystem {
     const mount = eventMount(ctx.sim, e.mountId, e.item);
     const fx = mount ? launchLook(mount.e.def, mount.index) : undefined;
     if (!mount || !fx) return;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     const shooter = ctx.sim.soldier(e.soldierId);
     const own = me && shooter && friendly(ctx.sim.state, me, shooter);
     if (!own && ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1)) return;

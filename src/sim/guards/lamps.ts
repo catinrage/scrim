@@ -39,6 +39,7 @@ import type { Finding } from "./house";
 import { know, unknow } from "./mind";
 import { routeStops } from "./route";
 import { TASK, type GuardDef, type GuardMind } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 const NONE: readonly number[] = [];
 
@@ -47,7 +48,7 @@ const NONE: readonly number[] = [];
  * power) while that bit keeps the lamp dark — the nearest to `s`, the first made on a tie; never one of `left` (those
  * it found no way to). Null: none does.
  */
-export function switchFor(ctx: SimContext, s: Readonly<Soldier>, i: number, left: readonly number[] = NONE): SwitchEntity | null {
+export function switchFor(ctx: SimContext, s: Readonly<KnownSoldier>, i: number, left: readonly number[] = NONE): SwitchEntity | null {
   const bits = ctx.state.lamps[i] ?? 0;
   let best: SwitchEntity | null = null;
   let bestD = Number.POSITIVE_INFINITY;
@@ -64,7 +65,7 @@ export function switchFor(ctx: SimContext, s: Readonly<Soldier>, i: number, left
 }
 
 /** A fellow guard of `s` (alive, thinking) knows lamp `i` dark. */
-function told(ctx: SimContext, s: Readonly<Soldier>, i: number): boolean {
+function told(ctx: SimContext, s: Readonly<KnownSoldier>, i: number): boolean {
   for (const o of ctx.state.soldiers) if (o.id !== s.id && o.alive && o.bot?.guard?.dark.includes(i) && friendly(ctx.state, s, o)) return true;
   return false;
 }
@@ -120,7 +121,7 @@ export function darkened(g: Readonly<GuardMind>): boolean {
 const keepsPost = (ctx: SimContext, m: Readonly<GuardMind>): boolean => !walked(routeStops(ctx.map, m.route, m.postX, m.postY));
 
 /** A lamp that switch `e` works is dark on the beat of the guard with mind `m`, to its knowledge. */
-function onBeat(ctx: SimContext, m: Readonly<GuardMind>, e: Readonly<SwitchEntity>): boolean {
+function onBeat(ctx: SimContext, m: Readonly<GuardMind>, e: Readonly<Known<SwitchEntity>>): boolean {
   const works = lampsOn(ctx.map, e.circuit);
   for (const i of m.dark) if (m.beat.includes(i) && works.includes(i)) return true;
   return false;
@@ -137,7 +138,7 @@ function seeingTo(ctx: SimContext, m: Readonly<GuardMind>, i: number): boolean {
  * before it: the fellows already on their way to a switch for that lamp, and the free ones nearer `fix` than it is
  * (calm, walking a route they know the dark falls on, with a way to it; on a tie, the one made first).
  */
-function mine(ctx: SimContext, s: Readonly<Soldier>, def: GuardDef, fix: Readonly<SwitchEntity>, i: number): boolean {
+function mine(ctx: SimContext, s: Readonly<KnownSoldier>, def: GuardDef, fix: Readonly<Known<SwitchEntity>>, i: number): boolean {
   const own = smath.hypot(fix.x - s.x, fix.y - s.y);
   let before = 0;
   for (const o of ctx.state.soldiers) {
@@ -181,6 +182,6 @@ export function lampFound(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardD
 }
 
 /** Guard with mind `g` found no way to switch `e`: it leaves it to the others while it stays off. */
-export function leaveSwitch(g: GuardMind, e: Readonly<SwitchEntity>): void {
+export function leaveSwitch(g: GuardMind, e: Readonly<Known<SwitchEntity>>): void {
   know(g.left, e.id);
 }

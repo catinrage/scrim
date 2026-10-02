@@ -24,6 +24,7 @@
 import type { EngineVoice } from "../client/looks";
 import type { AudioCore } from "./engine";
 import { place, type Placement } from "./spatial";
+import { spent } from "../sim/items/inventory";
 
 /** The most engines heard at once (the nearest). */
 export const MAX_ENGINES = 3;
@@ -210,7 +211,7 @@ export interface EngineHolder {
   readonly x: number;
   readonly y: number;
   readonly alive: boolean;
-  readonly items: readonly { readonly uid: number; readonly def: string; readonly spin: number; readonly mag: number }[];
+  readonly items: readonly { readonly uid: number; readonly def: string; readonly spin: number; readonly mag?: number }[];
   readonly hand: number;
 }
 
@@ -247,7 +248,7 @@ export class EngineLoops {
       if (!s.alive) continue;
       const it = s.items.find((i) => i.uid === s.hand);
       const voice = it ? voiceOf(it.def) : undefined;
-      if (!it || !voice || it.mag <= 0) continue;
+      if (!it || !voice || spent(it)) continue;
       near.push({ id: s.id, d: Math.hypot(s.x - lx, s.y - ly), voice, revs: it.spin, x: s.x, y: s.y });
     }
     near.sort((a, b) => a.d - b.d);

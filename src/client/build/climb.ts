@@ -8,8 +8,8 @@ import { BUILDING } from "../../sim/build/building";
 import type { BuildingEntity, PlatformWork } from "../../sim/build/types";
 import { CLIMB, ladderFoot, ladderHead } from "../../sim/build/work-platform";
 import { BUILDINGS } from "../../sim/content";
-import type { Soldier } from "../../sim/state";
 import type { SimView } from "../../sim/view";
+import type { Known, KnownSoldier } from "../../sim/known";
 
 /** How far soldier `s` is drawn from where the sim has it: across the floor (m) and up (m). */
 export interface Climb {
@@ -25,10 +25,10 @@ const spot = { x: 0, y: 0 };
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
 /** Where soldier `s` is on a ladder now, as an offset from where the sim has it; null: it is climbing none. */
-export function climbOf(sim: SimView, s: Readonly<Soldier>): Climb | null {
+export function climbOf(sim: SimView, s: Readonly<KnownSoldier>): Climb | null {
   const b = s.busy;
   if (!b || b.entity === undefined || (b.what !== CLIMB.up && b.what !== CLIMB.down) || b.total <= 0) return null;
-  const e = sim.world.get(b.entity) as BuildingEntity | undefined;
+  const e = sim.world.get(b.entity) as Known<BuildingEntity> | undefined;
   if (!e || e.kind !== BUILDING.id) return null;
   const def = BUILDINGS.get(e.def);
   const work = def.works.find((w): w is PlatformWork => w.kind === "platform");

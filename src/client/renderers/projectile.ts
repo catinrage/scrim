@@ -34,7 +34,6 @@ import { kindOf } from "../../sim/world/kinds";
 import type { ProjectileEntity } from "../../sim/projectiles/projectile";
 import { altitudeBlur, fallHeight, shownHeight } from "../altitude";
 import type { Pose } from "../interpolate";
-import type { Entity } from "../../sim/world/entity";
 import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
 import { itemModelRow } from "../looks/model-items";
 import { LIT_KIND, type FrameParticle } from "../particles";
@@ -45,6 +44,7 @@ import { drawFlying, flyingRow, flyingTail } from "./flying";
 import { drawShell, shellSize } from "./shell";
 import { drawThrown, ThrownPose, type ThrownState } from "./thrown";
 import type { EntityRenderer } from "./types";
+import type { Known, KnownEntity } from "../../sim/known";
 
 /** How much larger than life a thrown item is drawn (its look's), or life size. */
 const scaleOf = (item: string): number => lookOf(item)?.grenade?.scale ?? 1;
@@ -70,7 +70,7 @@ function blurred(ctx: ClientContext, at: Pose, length: number, blur: number): vo
   ctx.lit.emit(haze);
 }
 
-export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
+export function projectileRenderer(): EntityRenderer<Known<ProjectileEntity>> {
   const poses = new Map<number, ThrownPose>();
   /** Poses of projectiles that left the world this frame (what went off may leave something turned as it was). */
   const ended = new Map<number, ThrownPose>();
@@ -172,7 +172,7 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
         drawThrown(out, cam, row, still, scaleOf(item), x, y, ground, ground);
       }
       for (const [id, can] of vented) {
-        const a = ctx.sim.world.get(id) as (Entity & { originX: number; originY: number }) | undefined;
+        const a = ctx.sim.world.get(id) as (KnownEntity & { originX: number; originY: number }) | undefined;
         const row = itemModelRow(can.item);
         if (!a || row === 0) continue;
         const ground = map.groundAt(a.originX, a.originY);

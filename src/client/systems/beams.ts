@@ -21,7 +21,6 @@
 import type { RGB } from "../../core/math";
 import type { SmokeView } from "../../render/frame";
 import { friendly } from "../../sim/teams/teams";
-import type { Soldier } from "../../sim/state";
 import { airGlow, MAX_SAMPLES, smokeAlong } from "../beam-medium";
 import { BeamViews, drawnEnd, shownShare, type ShownBeam } from "../beam-view";
 import { registerDebug } from "../debug-ext";
@@ -36,6 +35,8 @@ import type { ClientContext, ClientSystem } from "../system";
 import { BeamBurns } from "./beam-burns";
 import { BeamVents } from "./beam-vent";
 import { lookOf } from "../looks";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Longest stretch of a beam drawn as one particle (m): smoke veils each where it is. */
 const PIECE = 2;
@@ -86,10 +87,10 @@ export function beamsSystem(): ClientSystem {
   const stats: BeamStats = { beams: 0, pieces: 0, smokeGlows: 0, lights: 0, spots: 0 };
 
   /** Can the local eye see (x, y, z) of `s`'s beam? A friend's always shows. */
-  const seen = (ctx: ClientContext, s: Soldier | undefined, x: number, y: number, z: number): boolean => {
+  const seen = (ctx: ClientContext, s: KnownSoldier | undefined, x: number, y: number, z: number): boolean => {
     const vis = ctx.visibility;
     if (!vis.enabled || !s) return true;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (!me || friendly(ctx.sim.state, me, s)) return true;
     return vis.canSee(x, y, z);
   };
@@ -215,13 +216,13 @@ export function beamsSystem(): ClientSystem {
   };
 }
 
-type Seen = (ctx: ClientContext, s: Soldier | undefined, x: number, y: number, z: number) => boolean;
+type Seen = (ctx: ClientContext, s: KnownSoldier | undefined, x: number, y: number, z: number) => boolean;
 
 /**
  * A stretch of beam from a to e: its core and its glow in pieces of at most PIECE m (the fog of war judges each at its
  * middle), thicker in mist and dust (`air`). `k`: how much of it shows (collapsing). Returns the pieces drawn.
  */
-function drawStretch(ctx: ClientContext, s: Soldier | undefined, look: BeamLook, a: Point3, e: Point3, k: number, air: number, t: number, seen: Seen): number {
+function drawStretch(ctx: ClientContext, s: KnownSoldier | undefined, look: BeamLook, a: Point3, e: Point3, k: number, air: number, t: number, seen: Seen): number {
   const dx = e.x - a.x;
   const dy = e.y - a.y;
   const len = Math.hypot(dx, dy);

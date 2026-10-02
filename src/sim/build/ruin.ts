@@ -10,6 +10,7 @@ import { TICK_DT } from "../types";
 import { PHASE, type EntityKindDef } from "../world/entity";
 import { reachOf } from "./geometry";
 import type { BuildingDef, BuildingEntity, RuinEntity } from "./types";
+import type { Known } from "../known";
 
 export const RUIN: EntityKindDef<RuinEntity> = {
   id: "ruin",
@@ -28,6 +29,6 @@ function stepRuin(ctx: SimContext, e: RuinEntity): void {
 }
 
 /** The ruin building `e` (of `def`) leaves where it stood. */
-export function placeRuin(ctx: SimContext, e: Readonly<BuildingEntity>, def: BuildingDef): RuinEntity {
+export function placeRuin(ctx: SimContext, e: Readonly<Known<BuildingEntity>>, def: BuildingDef): RuinEntity {
   return ctx.world.spawn(RUIN, { x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, angle: e.angle, owner: -1, team: -1, def: def.id, progress: e.progress, age: 0 });
 }
