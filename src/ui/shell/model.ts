@@ -279,7 +279,7 @@ function adjust(state: ShellState, dir: 1 | -1, data: ShellData): Step {
   const row = rowsOf(state, data)[focusOf(state)];
   // On Start there is nothing to step.
   if (!row) return same(state);
-  const setup = adjustSetup(state.setup, row.field, dir, data.choices);
+  const setup = adjustSetup(state.setup, row.field, dir, data.choices, gameOf(state, data));
   return setup === state.setup ? same(state, sound("deny")) : { state: { ...state, setup }, effects: [sound("adjust")] };
 }
 

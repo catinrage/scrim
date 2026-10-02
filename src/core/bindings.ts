@@ -47,6 +47,7 @@ export const BINDABLE = [
   "mask",
   "nightVision",
   "armGear",
+  "buy",
   "ping",
   "pingWheel",
   "scoreboard",
@@ -93,6 +94,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   mask: "KeyX",
   nightVision: "KeyN",
   armGear: "KeyT",
+  // (A gamepad's buttons are all taken: the buy list's own are the menu's.)
+  buy: "KeyB",
   // The middle button, or the left one pressed with Alt held (Dota 2's); the d-pad's left on a gamepad.
   ping: "Mouse3 Alt+Mouse1 Pad14",
   pingWheel: "KeyZ",

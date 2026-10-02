@@ -91,8 +91,11 @@ describe("the games", () => {
   test("the list is the mode registry's: every mode a page can play that says how the menu lists it, in its order, with its own title, blurb and backdrop", () => {
     const games = menuGames();
     expect(games.map((g) => g.id)).toEqual(listed());
-    // Every mode a page can play is in the menu now (Heist joined once it had its level and its guards' brain).
-    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id))).toEqual([]);
+    // Every mode a page can play is in the menu now (Heist joined once it had its level and its guards' brain): as a
+    // game of its own, or as a form of one (Strike's practice is offered in Strike's setup, not as a second card).
+    const forms = games.flatMap((g) => (g.variants ?? []).map((f) => f.mode ?? g.id));
+    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id) && !forms.includes(id))).toEqual([]);
+    expect(forms.filter((id) => !listed().includes(id))).toEqual(["strike-practice"]);
     for (const g of games) {
       const menu = MODE_HUDS[g.id]!.menu!;
       expect([g.title, g.blurb, g.backdrop]).toEqual([menu.title, menu.blurb, menu.backdrop]);

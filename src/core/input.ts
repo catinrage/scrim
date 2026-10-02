@@ -63,7 +63,9 @@ export type Action =
   | "ping"
   | "pingWheel"
   // appended (Arcana: equipment worn on the arm that is used, not switched — an hourglass): the arm slot's key
-  | "armGear";
+  | "armGear"
+  // appended (Strike: client/systems/strike/): the buy list, opened and shut, where a game has a shop
+  | "buy";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse

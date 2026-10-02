@@ -13,12 +13,15 @@
  * mode ids; the sandbox shows nothing (its HUD is null). Each mode HUD also
  * says how many bots a page opens with in it (`?bots=` overrides).
  */
-import { DEFAULT_MODE, modes } from "../../sim/teams/modes";
+import { STRIKE_SHORT } from "../../sim/content/strike";
+import { STRIKE_MODE, STRIKE_PRACTICE_MODE } from "../../sim/strike/types";
+import { DEFAULT_MODE, modes, type ModeOptions } from "../../sim/teams/modes";
 import type { BotRoster } from "../game";
 import type { NightEye } from "../night-eye";
 import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
+import { strikeHud } from "./mode-hud-strike";
 import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
 import type { KnownState } from "../../sim/known";
 
@@ -123,6 +126,20 @@ export interface ModeMenu {
   // appended (Heist: not two sides playing to a score)
   /** Its short facts in the list, in place of those read off the mode (its teams, what wins it): "Stealth", "No weapons". The map is added after them. */
   readonly facts?: readonly string[];
+  // appended (Strike: a game played in more than one form)
+  /** The forms its setup offers, the first its own (ui/shell/setup.ts: the "Match" row); absent: it has one form. */
+  readonly variants?: readonly ModeVariant[];
+}
+
+/** A form a game is played in, as its setup offers it: the same game with other knobs, or another mode of the registry in its place. */
+export interface ModeVariant {
+  /** Its id among the game's forms, and what the setup's row prints. */
+  readonly id: string;
+  readonly name: string;
+  /** The mode it is played as, when that is another (a practice mode: its own id in MODES); absent: the game's own. */
+  readonly mode?: string;
+  /** The mode's knobs it is played with, over the mode's own (`modeOptions`); absent: none. */
+  readonly options?: ModeOptions;
 }
 
 /** A mode's HUD: its model now, for local soldier `localId` (null: nothing to show), and the bots a page opens with. */
@@ -199,6 +216,27 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     ownNoise: true,
     model: heistHud,
   },
+  // appended (Strike, sim/teams/mode-strike.ts): five against five in rounds, on the yard until its own map lands.
+  // Its setup offers the match, the short match and practice — practice is a mode of its own in the registry (the
+  // sandbox's tools are its alone: docs/plan D22), listed here so a page can open it, and not in the menu's games.
+  [STRIKE_MODE]: {
+    id: STRIKE_MODE,
+    bots: [4, 5],
+    map: "dust-yard",
+    menu: {
+      title: "Strike",
+      blurb: "Five against five, in rounds. No coming back until the next one: buy well, hold your side, take the half.",
+      backdrop: "yard-east",
+      facts: ["5 v 5", "First to 13", "Rounds · money"],
+      variants: [
+        { id: "match", name: "Competitive · first to 13" },
+        { id: "short", name: "Short · first to 7", options: STRIKE_SHORT },
+        { id: "practice", name: "Practice · tools, free money, no clock", mode: STRIKE_PRACTICE_MODE },
+      ],
+    },
+    model: strikeHud,
+  },
+  [STRIKE_PRACTICE_MODE]: { id: STRIKE_PRACTICE_MODE, bots: [4, 5], map: "dust-yard", model: strikeHud },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

@@ -45,6 +45,7 @@ const ROWS: Readonly<Record<BindableAction, BindRow>> = {
   mask: { group: "Kit", label: "Gas mask", help: "On and off." },
   nightVision: { group: "Kit", label: "Goggles", help: "Night vision or thermal goggles, down and up." },
   armGear: { group: "Kit", label: "Arm gear", help: "What is worn on the arm, used." },
+  buy: { group: "Kit", label: "Buy", help: "The buy list, in a game with money: opened and shut." },
   ping: { group: "Team", label: "Ping", help: "A mark for your side where the pointer is. Held: the ping wheel." },
   pingWheel: { group: "Team", label: "Ping wheel", help: "The wheel at once: enemy, go, defend, help, danger." },
   scoreboard: { group: "Team", label: "Scoreboard", help: "While held." },
