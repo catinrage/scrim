@@ -184,6 +184,8 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     await warmUp(page);
 
     // ---------------------------------------------------------------- from the main menu
+    // (Play, Join a server, Settings: two down.)
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     let s = await state(page);
