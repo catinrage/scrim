@@ -5,7 +5,10 @@
  * body units) lands in the world as the drawn gun has it, and the gunner's hands (body space) meet its grips.
  * The emplacement renderer, the soldier system's seated pose and the effects (a mounted gun's muzzle, its brass) read it.
  */
-import { AMMO, ITEMS, PROJECTILES } from "../sim/content";
+import { SENTRY } from "../sim/build/sentry-types";
+import type { BuildingEntity } from "../sim/build/types";
+import { sentryOf } from "../sim/build/work-sentry";
+import { AMMO, BUILDINGS, ITEMS, PROJECTILES } from "../sim/content";
 import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
 import { inFrame, pivotOf } from "../sim/seats/mount";
 import { held, heldDef, type ItemInstance } from "../sim/items/inventory";
@@ -14,11 +17,12 @@ import { crewOf, seatedIn, seatWeapon } from "../sim/seats/seats";
 import { chestAt } from "../sim/stance";
 import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
-import type { CrewedEntity, EmplacementEntity, MountDef } from "../sim/seats/types";
+import type { CrewedEntity, EmplacementEntity, MountDef, MountState } from "../sim/seats/types";
 import type { WPoint } from "./rig/holds";
 import { DRAW_SCALE } from "./rig/space";
 import { mountKey, type Interpolator, type Pose } from "./interpolate";
 import { BUILDING_LOOKS } from "./looks/buildings";
+import type { HeadLook } from "./looks/buildings/types";
 import { EMPLACEMENT_LOOKS, type EmplacementLook, type MountLook } from "./looks/emplacement-looks";
 import { VEHICLE_LOOKS } from "./looks/vehicle-looks";
 
@@ -70,23 +74,37 @@ export function mountArc(e: Crewed, index: number): ArcTable | null {
  */
 function lookOn(e: Crewed, index: number, out: MountFrame): MountFrame {
   const look = mountLookOf(e.def, index);
-  // A building's tube (its head stands at its arc: client/looks/buildings/): drawn on its trunnions, as a pit's on its baseplate.
-  const tube = look ? undefined : tubeHead(e.def, index);
+  // A building's head that pitches (client/looks/buildings/: a tube at its arc, a gun laid up at what flies): drawn
+  // on its trunnions, as a pit's tube on its baseplate.
+  const head = look ? undefined : pitchedHead(e.def, index);
   if (look?.z !== undefined) out.z = look.z;
-  else if (tube) out.z = tube.z;
+  else if (head) out.z = head.z;
   if (look?.ahead) {
     out.x += Math.cos(out.yaw) * look.ahead;
     out.y += Math.sin(out.yaw) * look.ahead;
   }
-  const arc = look?.arc || tube ? mountArc(e, index) : null;
-  out.pitch = arc ? arcAt(arc, out.aimDist).pitch : 0;
+  const arc = look?.arc || head?.arc ? mountArc(e, index) : null;
+  out.pitch = arc ? arcAt(arc, out.aimDist).pitch : head?.elevates ? elevationOf(e, index, head, out.aimDist) : 0;
   return out;
 }
 
-/** The head of a building's first gun when it stands at its arc (a tube), else undefined. */
-function tubeHead(def: string, index: number): { readonly z: number } | undefined {
+/** The head of a building's first gun when it pitches (a tube at its arc, a gun laid up at its aim point), else undefined. */
+function pitchedHead(def: string, index: number): HeadLook | undefined {
   const head = index === 0 ? BUILDING_LOOKS.find(def)?.head : undefined;
-  return head?.arc ? head : undefined;
+  return head?.arc || head?.elevates ? head : undefined;
+}
+
+/**
+ * How far up a building's gun that is laid at what it fires at points now (rad): from its trunnions to its aim
+ * point's height while its sentry is on something (sim/build/sentry-brain.ts: its state's `tz`), its look's rest
+ * pitch while it is not.
+ */
+function elevationOf(e: Crewed, index: number, head: HeadLook, aimDist: number): number {
+  const rest = head.elevates?.rest ?? 0;
+  const def = BUILDINGS.find(e.def);
+  const st = def ? sentryOf(e as unknown as BuildingEntity, def, index)?.state : undefined;
+  if (!st || st.mode === SENTRY.rest || st.tz < 0) return rest;
+  return Math.atan2(st.tz - head.z, Math.max(0.3, aimDist));
 }
 
 /**
@@ -120,6 +138,12 @@ export function mountAt(e: Crewed, index: number, interp: Interpolator, alpha: n
   out.yaw = blend.angle;
   out.aimDist = blend.z;
   return lookOn(e, index, out);
+}
+
+/** How full the magazine of a mount's gun that refills by itself is (a coil's charge), with what it has put back of its next round: 0..1. */
+export function chargeOf(m: Readonly<MountState>): number {
+  const ammo = ITEMS.get(m.item.def).ammo;
+  return ammo ? Math.max(0, Math.min(1, (m.item.mag + m.item.regen) / Math.max(1, ammo.magazine))) : 0;
 }
 
 /** A point `p` on a gun at `f` pitched `pitch` (its frame, body units: x along the barrel, y right, z up) in the world. */

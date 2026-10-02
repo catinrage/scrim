@@ -71,21 +71,34 @@ one way only; no build cue has been listened to; tiles that take blows and drag-
 
 ## Batch 2 — guns that think for themselves (`track/build-sentries`; after batch 1)
 
-- [ ] **Sentry Turret** (M). Covers a 120° arc, turns at a limited speed and fires short bursts at enemies it can see.
+*Done 2026-10-02* (the golden master unchanged). Sentry Turret: a 120° arc, sees 18 m, turns 2.2 rad/s, reacts in
+0.55 s, bursts of 4 from a 160-round belt, 200 hp; the wrench fits the twin gun, the thermal optic and the spotlight,
+in that order. Flame Sentry: 100°, 6 m, a 240-unit tank; rain takes up to 40 % of its reach. Spotter Mortar: shells
+what its team has spotted at 6.5–62 m, one 110-damage shell every 5 s with a whistle and a ground ring 1.8 s ahead;
+never near friends, under a roof or at the unspotted. Interceptor: within 8 m, bursts of six flak rounds; explosives
+go off in the air, canisters are knocked down, drones take the rounds; satchels, flares and noise makers are not
+interceptable. Tesla Coil: a bolt at the nearest enemy within 6 m (16 shock, a 1.2 s stun), three chain arcs of 4 m,
+one bolt per 2.5 s; wet ground carries it to 10.5 m. Mechanics: the sentry brain and gun
+(`src/sim/build/sentry-*.ts`, senses `eye`, `radar`, `sky`), `ProjectileDef.intercept` and `HitscanAction.flak`
+(`src/sim/projectiles/intercept.ts`). Every sentry needs power, waived while no building gives it. *Left:* bots
+neither run from the whistle nor hunt the mortar; the mortar never fires in a free-for-all (no shared sightings);
+only the turret and the coil have a bot-shoots-back test; no cue was heard.
+
+- [x] **Sentry Turret** (M). Covers a 120° arc, turns at a limited speed and fires short bursts at enemies it can see.
   A thin red aim laser shows where it's pointing. Its ammo runs out, so it needs a Supply Depot or an ammo box. Upgrade
   modules: a twin gun, a thermal optic (sees through smoke), a spotlight (sees at night). *Counter:* smoke, darkness,
   approaching from its blind side, or simply killing it. *Built on:* the MG nest (mount, arc, turn rate, heat, belt)
   and the bot logic that already mans nests. *New:* a built-in brain instead of a seated gunner.
-- [ ] **Flame Sentry** (S once the Sentry exists). A short-range flamethrower turret for doorways that leaves burning
+- [x] **Flame Sentry** (S once the Sentry exists). A short-range flamethrower turret for doorways that leaves burning
   patches. Rain weakens it, and a smoke grenade puts its fires out. *Built on:* the flamethrower's stream, mounted on
   the Sentry.
-- [ ] **Spotter Mortar** (S/M). An automated mortar that shells whatever your team has spotted on the radar. Its
+- [x] **Spotter Mortar** (S/M). An automated mortar that shells whatever your team has spotted on the radar. Its
   whistle warns targets 1.8 s before impact. *Counter:* stay unspotted; smoke and darkness protect you. *Built on:* the
   mortar pit, team sightings, and the bot mortar logic that already never fires onto friends.
-- [ ] **Interceptor** (M). Shoots grenades, rockets and drones out of the air within 8 m, with tracer streams upward
+- [x] **Interceptor** (M). Shoots grenades, rockets and drones out of the air within 8 m, with tracer streams upward
   and mid-air bursts. It's the answer to grenade spam. *Built on:* projectiles already have flight positions, and
   drones can already be shot down. *New:* "projectile hit by a round" sets it off in mid-air.
-- [ ] **Tesla Coil** (M). Zaps the nearest enemy within 6 m and chains to others; arcs jump further on wet ground.
+- [x] **Tesla Coil** (M). Zaps the nearest enemy within 6 m and chains to others; arcs jump further on wet ground.
   *Built on:* the taser's shock damage and stun, the storm's lightning flash, the Stormcaller's chain arcs (Arcana).
 
 ## Batch 3 — walls and ground (`track/build-ground`; after batch 1)

@@ -57,6 +57,7 @@ export const SPOTTER_SHELL: ProjectileDef = {
   tumble: 0,
   payload: SPOTTER_BLAST,
   incoming: 1.8,
+  intercept: "detonate",
 };
 
 /** The Spotter Mortar's tube: mounted only. A shell every 5 s at 50 m/s on the high arc solved to its aim point. */

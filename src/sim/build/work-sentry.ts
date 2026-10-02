@@ -18,13 +18,22 @@ import { pivotOf } from "../seats/mount";
 import { newSentry, stepSentry, type SentryState } from "./sentry-brain";
 import { releaseGun } from "./sentry-gun";
 import type { SentryModule, SentryWork, SpotDef } from "./sentry-types";
-import type { BuildingDef } from "./types";
+import type { BuildingDef, BuildingEntity } from "./types";
 import { mountIndexOf, type WorkBehaviour } from "./works";
 
 const at = { x: 0, y: 0 };
 
 /** Which of its building's mounts sentry `work` of `def` fires. */
 const gunOf = (def: BuildingDef, work: SentryWork): number => mountIndexOf(def, def.works.indexOf(work));
+
+/** The sentry of building `e` (of definition `def`) whose gun is its mount `index`: the work and its state, or null. */
+export function sentryOf(e: Readonly<BuildingEntity>, def: BuildingDef, index: number): { work: SentryWork; state: Readonly<SentryState> } | null {
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    if (work.kind === "sentry" && mountIndexOf(def, i) === index) return { work, state: e.work[i] as SentryState };
+  }
+  return null;
+}
 
 /** The modules fitted to a sentry so far (`mods` of them, in their order). */
 export function fitted(work: SentryWork, mods: number): readonly SentryModule[] {

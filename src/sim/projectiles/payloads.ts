@@ -73,6 +73,12 @@ export interface PayloadSource {
   // appended (Phase 4: the taser)
   /** The body it struck (a soldier's or a body entity's id), when it went off striking one (absent: none). */
   readonly body?: number;
+  // appended (Buildings: what is shot out of the air — sim/projectiles/intercept.ts)
+  /**
+   * It went off in the air, shot out of it: a blast then reaches a body under it only as far as that body's top is
+   * below it (sim/projectiles/blast.ts) — a shell burst high overhead hurts nobody.
+   */
+  readonly air?: boolean;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;

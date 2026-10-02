@@ -10,6 +10,8 @@
  *  - **Its pilot light** (a gun whose item look pours a stream: a flame sentry's nozzle): a small flame at the
  *    nozzle's mouth while it has fuel and is not pouring, a faint warm light by night — the stream itself is the
  *    stream system's (client/systems/stream-fx.ts), from the same nozzle.
+ *  - **Its charge** (a gun whose magazine refills by itself: a coil's): a glow over its top that swells as the charge
+ *    gathers, its light by night, and — nearly full — streamers spitting off its rim.
  *  - **Hurt**, sparks now and then out of the head.
  *
  * Cosmetic: its own dice, nothing of the sim's.
@@ -49,23 +51,37 @@ const SPOT = { day: 0.16, priority: 3, falloff: 0.006, core: 0.34, coreAlpha: 0.
 const PILOT_AFTER = 0.12;
 /** Hurt: sparks a second at its end, and from what hurt. */
 const HURT = { sparks: 2.6, from: 0.3 } as const;
+/** A charge's corona: from this much charge streamers spit off the rim, up to `rate` a second at full; each lives `life` s; at most `most` at once. */
+const CORONA = { from: 0.55, rate: 16, life: [0.05, 0.11], most: 5, width: 0.011, halo: 0.05 } as const;
 
 type Rgb = [number, number, number];
 type ConeLight = LightInput & { color: Rgb; cone: { x: number; y: number; inner: number; outer: number } };
 
-/** What is kept for one sentry: the sparks it is owed, its lights (made once). */
+/** A streamer off a charged rim: which way it leaves (rad), how it kinks, how long it is (m), how old (s) and how long it lives. */
+interface Streamer {
+  a: number;
+  bend: number;
+  len: number;
+  age: number;
+  life: number;
+}
+
+/** What is kept for one sentry: the sparks it is owed, its lights (made once), its charge's streamers. */
 interface Lit {
   owed: number;
   spot: ConeLight | null;
   pilot: (LightInput & { color: Rgb }) | null;
+  glow: (LightInput & { color: Rgb }) | null;
+  spit: number;
+  streamers: Streamer[];
 }
 
 export interface SentryLights {
   /**
    * What burns on the head of building `v` this frame: its gun `m` at `mf`, working (`live`) or dead, the spotlight
-   * it carries (`spot`, null: none), how hard its lamp flares (`alert`, 0..1).
+   * it carries (`spot`, null: none), how hard its lamp flares (`alert`, 0..1), how full its charge is (`charge`, 0..1).
    */
-  draw(ctx: ClientContext, frame: FrameInfo, v: Readonly<BuildingView>, work: SentryWork, st: Readonly<SentryState>, look: HeadLook, m: Readonly<MountState>, mf: Readonly<MountFrame>, live: boolean, spot: SpotDef | null, alert: number, out: DrawLists): void;
+  draw(ctx: ClientContext, frame: FrameInfo, v: Readonly<BuildingView>, work: SentryWork, st: Readonly<SentryState>, look: HeadLook, m: Readonly<MountState>, mf: Readonly<MountFrame>, live: boolean, spot: SpotDef | null, alert: number, charge: number, out: DrawLists): void;
   forget(id: number): void;
   reset(): void;
 }
@@ -89,16 +105,47 @@ function light(ctx: ClientContext, x: number, y: number, z: number, size: number
   ctx.glow.emit(glow);
 }
 
+const core: FrameParticle & { color: Rgb } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: LIT_KIND.Beam, dirX: 1, dirY: 0, stretch: 1, seed: 0 };
+const halo: FrameParticle & { color: Rgb } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: GLOW_KIND.Beam, dirX: 1, dirY: 0, stretch: 1, seed: 0 };
+
+/** A streak of a corona from (ax, ay) to (bx, by) at height `z`: white-hot at its heart, `color` round it, `k` bright. */
+function streak(ctx: ClientContext, ax: number, ay: number, bx: number, by: number, z: number, color: readonly number[], k: number): void {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1e-4) return;
+  for (const p of [core, halo]) {
+    p.x = bx;
+    p.y = by;
+    p.z = z;
+    p.dirX = (bx - ax) / len;
+    p.dirY = (by - ay) / len;
+    p.stretch = len;
+  }
+  // Its heart whiter than its glow.
+  const top = Math.max(color[0]!, color[1]!, color[2]!, 1e-6);
+  core.color[0] = 0.6 * top + 0.4 * color[0]!;
+  core.color[1] = 0.6 * top + 0.4 * color[1]!;
+  core.color[2] = 0.6 * top + 0.4 * color[2]!;
+  core.size = CORONA.width;
+  core.alpha = Math.min(1, k * 1.4);
+  ctx.lit.emit(core);
+  halo.color[0] = color[0]! * 0.5;
+  halo.color[1] = color[1]! * 0.5;
+  halo.color[2] = color[2]! * 0.5;
+  halo.size = CORONA.halo;
+  halo.alpha = k;
+  ctx.glow.emit(halo);
+}
+
 export function sentryLights(): SentryLights {
   const kept = new Map<number, Lit>();
   const rng = new Rng(0x5e17a9);
   const litOf = (id: number): Lit => {
     let s = kept.get(id);
-    if (!s) kept.set(id, (s = { owed: 0, spot: null, pilot: null }));
+    if (!s) kept.set(id, (s = { owed: 0, spot: null, pilot: null, glow: null, spit: 0, streamers: [] }));
     return s;
   };
   return {
-    draw(ctx, frame, v, work, st, look, m, mf, live, spot, alert, out) {
+    draw(ctx, frame, v, work, st, look, m, mf, live, spot, alert, charge, out) {
       const s = litOf(v.e.id);
       const c = Math.cos(mf.yaw);
       const n = Math.sin(mf.yaw);
@@ -175,6 +222,53 @@ export function sentryLights(): SentryLights {
           out.lights.add(l);
         }
       }
+      // Its charge gathering: a glow over its top, its light by night, and — nearly full — streamers off its rim.
+      const C = look.charge;
+      if (C && live && charge > 0.02) {
+        const x = wx(C.at);
+        const y = wy(C.at);
+        const z = look.z + C.at.z;
+        const fl = 0.86 + 0.14 * Math.sin(frame.time * 53 + v.e.id) * Math.sin(frame.time * 31.7);
+        const k = charge * charge * fl;
+        light(ctx, x, y, z, C.size * (0.3 + 0.7 * charge), C.color, k * (0.3 + 0.7 * dark));
+        light(ctx, x, y, z, C.size * 0.28, C.color, k * 1.5);
+        if (dark > 0.15) {
+          const l = (s.glow ??= { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: C.reach, shadows: false, priority: 1 });
+          l.x = x;
+          l.y = y;
+          l.z = z + 0.1;
+          l.color[0] = C.color[0] * k * dark * 0.5;
+          l.color[1] = C.color[1] * k * dark * 0.5;
+          l.color[2] = C.color[2] * k * dark * 0.5;
+          out.lights.add(l);
+        }
+        const dt = Math.min(frame.dt, 0.1);
+        if (charge > CORONA.from) {
+          s.spit += dt * CORONA.rate * ((charge - CORONA.from) / (1 - CORONA.from));
+          for (; s.spit >= 1; s.spit--) {
+            if (s.streamers.length >= CORONA.most) continue;
+            s.streamers.push({ a: rng.range(0, Math.PI * 2), bend: rng.range(-0.9, 0.9), len: C.corona * rng.range(0.5, 1), age: 0, life: rng.range(CORONA.life[0], CORONA.life[1]) });
+          }
+        }
+        for (let i = s.streamers.length - 1; i >= 0; i--) {
+          const t = s.streamers[i]!;
+          t.age += dt;
+          if (t.age >= t.life) {
+            s.streamers.splice(i, 1);
+            continue;
+          }
+          // From the rim out, kinked once.
+          const a0 = t.a + t.bend * 0.5;
+          const a1 = t.a - t.bend;
+          const x0 = mf.x + Math.cos(t.a) * C.rim;
+          const y0 = mf.y + Math.sin(t.a) * C.rim;
+          const x1 = x0 + Math.cos(a0) * t.len * 0.55;
+          const y1 = y0 + Math.sin(a0) * t.len * 0.55;
+          const fade = 1 - t.age / t.life;
+          streak(ctx, x0, y0, x1, y1, look.z, C.color, fade);
+          streak(ctx, x1, y1, x1 + Math.cos(a1) * t.len * 0.45, y1 + Math.sin(a1) * t.len * 0.45, look.z - 0.03, C.color, fade * 0.8);
+        }
+      } else if (s.streamers.length > 0) s.streamers.length = 0;
       // Hurt: sparks out of the head, now and then.
       if (live && v.hurt > HURT.from) {
         s.owed += Math.min(frame.dt, 0.1) * HURT.sparks * v.hurt;

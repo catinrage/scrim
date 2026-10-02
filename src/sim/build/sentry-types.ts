@@ -46,8 +46,27 @@ export interface RadarSense {
   readonly memory: number;
 }
 
+/**
+ * The sky: what flies near it, an enemy's — a projectile in the air that a round can shoot out of it (its
+ * definition's `intercept`: sim/projectiles/intercept.ts), a body in the air that takes blows (a drone) —, in a
+ * clear line from its gun (no wall, no roof between), all round. It makes one out `watch` m off over the floor and
+ * up to twice its `ceiling`, and lays its gun on it; it fires at it only inside `range` m and under its `ceiling`.
+ * What is in its reach before what is not; of those the one it is on, else the nearest. Nothing on the ground is its
+ * business.
+ */
+export interface SkySense {
+  readonly kind: "sky";
+  /** It fires at what flies within this far of it over the floor (m), no higher than `ceiling` (m). */
+  readonly range: number;
+  readonly ceiling: number;
+  /** It makes out what flies from this far (m): its gun is laid before the thing is in reach. */
+  readonly watch: number;
+  /** A body is in the air when its bottom is this high (m): a drone flying, not one on the floor. */
+  readonly floor: number;
+}
+
 /** What a sentry looks with. APPEND ONLY: a new sense, a new member (and its line in SENSES). */
-export type SenseDef = EyeSense | RadarSense;
+export type SenseDef = EyeSense | RadarSense | SkySense;
 export type SenseKind = SenseDef["kind"];
 
 /** A lamp along a sentry's gun (a spotlight): a cone from its pivot, read by the dark rule as a built lamp is. */

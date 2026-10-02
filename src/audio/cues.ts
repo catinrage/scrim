@@ -610,6 +610,11 @@ const HANDLERS: Handlers = {
   // A spirit's orb settled over someone (audio/cues-light.ts).
   mark: markCues,
   raise: raiseCues,
+  // appended (Buildings: what is shot out of the air) — the round's hard, hollow crack on its casing, up where it
+  // flew; one that goes off there sounds through its own `explode`.
+  intercepted(e, _w, out) {
+    out.push(cue("impact", e.x, e.y, { z: e.z, surface: "metal", weapon: e.source, gain: 0.9 }));
+  },
 };
 
 /**

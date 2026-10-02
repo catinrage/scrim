@@ -8,8 +8,12 @@
  *   and by day, close: as it is built, at rest with its pilot lit, hurt, and its wreck burning.
  *   The Spotter Mortar in the courtyard: its shell coming down on an enemy the player has spotted, the warning
  *   ring closing under it, the tube still laid on it; and close, as it fires — beside one going up, one hurt, a wreck.
- *   `SENTRIES_ONLY` (comma-separated: sentry-night, sentry-day, flame-door, flame-day, mortar-shell, mortar-day) runs
- *   a part of it.
+ *   The Interceptor at dusk, three grenades thrown at it: its tracers going up, the bursts in the air short of it;
+ *   and close by day: one going up, one at work on a grenade, one hurt, a wreck.
+ *   The Tesla Coil by night, a file of enemies walking into it: its bolt and the arcs chaining on down the file;
+ *   and close by day: one going up, one charged and spitting, one hurt, a wreck.
+ *   `SENTRIES_ONLY` (comma-separated: sentry-night, sentry-day, flame-door, flame-day, mortar-shell, mortar-day,
+ *   interceptor-burst, interceptor-day, coil-arcs, coil-day) runs a part of it.
  *
  * The page is Dust Yard's: the player is a raider (team 0), and the sentries are its own.
  */
@@ -213,6 +217,129 @@ async function mortarDay(page: Page, snap: (name: string) => Promise<void>): Pro
   await snap("mortar-day-close");
 }
 
+/** Something of projectile `def` sent flying, soldier `owner`'s (the `projectiles.launch` debug operation). */
+const fling = (page: Page, def: string, owner: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): Promise<unknown> =>
+  run(page, `(() => { const s = __scrim.game.sim.soldier(${owner}); return __scrim.ext.projectiles.launch({ soldierId: ${owner}, def: ${js(def)}, item: ${js(def)}, owner: ${owner}, team: s.team, x: ${x}, y: ${y}, z: ${z}, vx: ${vx}, vy: ${vy}, vz: ${vz}, spinRate: 9 }); })()`);
+/** Count what is shot out of the air from now on (`window.__shotDown`). */
+const countShotDown = (page: Page): Promise<unknown> => run(page, `(() => { window.__shotDown = 0; __scrim.game.sim.events.on("intercepted", () => window.__shotDown++); })()`);
+const shotDown = (page: Page): Promise<number> => run(page, "window.__shotDown") as Promise<number>;
+
+async function interceptorBurst(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, 19.7, { infiniteAmmo: true });
+  const x = 33.5;
+  const y = 16.5;
+  await run(page, `__scrim.teleport(${x - 3.5}, ${y + 3.8})`);
+  await run(page, `__scrim.setAim(${x + 6}, ${y})`);
+  await run(page, `__scrim.camera(${js({ x: x + 4.6, y: y - 0.2, viewHeight: 11 })})`);
+  await hold(page, 0.3);
+  await warmUp(page);
+  const id = await place(page, "interceptor", x, y, 0);
+  const thrower = (await stand(page, "Trooper", 1, x + 16.5, y + 0.5, Math.PI)) as number;
+  await hold(page, 0.5);
+  await countShotDown(page);
+  // Three grenades, one after another, from three places: it takes them in turn, each short of it.
+  const throws: readonly (readonly [number, number, number])[] = [
+    [0, -1.6, 0.9],
+    [0.16, 1.9, -1.1],
+    [0.34, 0.2, 0.1],
+  ];
+  let thrown = 0;
+  let hits = 0;
+  for (let t = 0; t < 3 && hits < 2; t += 1 / 64) {
+    while (thrown < throws.length && throws[thrown]![0] <= t) {
+      const [, dy, vy] = throws[thrown]!;
+      await fling(page, "he", thrower, x + 15, y + dy, 1.4, -13.5, vy, 5);
+      thrown++;
+    }
+    await hold(page, 1 / 64);
+    hits = await shotDown(page);
+  }
+  // A tick on: the second struck, the first rolling into smoke, the rest of its burst going on through.
+  await hold(page, 2 / 64);
+  const b = await one(page, id);
+  console.log(`[build-sentries] the interceptor at dusk: shot down ${await shotDown(page)} of ${thrown}; ${js(b?.work[0])}, its belt ${b?.mounts[0]?.mag}; lights ${await run(page, "__scrim.game.stats.lights")}`);
+  if (hits < 2) fail("the interceptor should have shot two grenades out of the air");
+  await snap("interceptor-burst");
+}
+
+async function interceptorDay(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, AFTERNOON, { infiniteAmmo: true });
+  const x = 34;
+  const y = 14.5;
+  await run(page, `__scrim.teleport(${x - 4.4}, ${y + 3.6})`);
+  await run(page, `__scrim.setAim(${x + 6}, ${y})`);
+  // As it is built; whole, at work; hurt; wrecked.
+  await place(page, "interceptor", x - 2.8, y - 1, 0, 0.8);
+  const whole = await place(page, "interceptor", x, y - 1, 0);
+  const worn = await place(page, "interceptor", x + 2.8, y - 1, 1);
+  await hurt(page, worn, 130);
+  const dead = await place(page, "interceptor", x - 0.6, y + 2.4, 2);
+  await run(page, `__scrim.camera(${js({ x: x - 0.1, y: y + 0.5, viewHeight: 7.4 })})`);
+  await hold(page, 0.2);
+  await warmUp(page);
+  await hurt(page, dead, 100000);
+  await hold(page, 9);
+  // A grenade lobbed high at them from the south: the whole one's gun goes up at it first.
+  const thrower = (await stand(page, "Trooper", 1, x - 1.5, y + 11, -Math.PI / 2)) as number;
+  await fling(page, "he", thrower, x - 1.5, y + 10.5, 1.4, 0, -9.5, 7.5);
+  const fired = await untilFiring(page, whole, 1, 3);
+  // Two ticks into its burst.
+  await hold(page, 2 / 64);
+  const all = await listed(page);
+  console.log(`[build-sentries] interceptors by day: ${all.length} standing; the whole one ${js(all.find((b) => b.id === whole)?.work[0])}`);
+  if (!fired) fail("the interceptor should be firing at the grenade lobbed at it");
+  await snap("interceptor-day-close");
+}
+
+async function coilArcs(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, "night", { moonlight: 0.55 });
+  const x = 34.5;
+  const y = 16.5;
+  await run(page, `__scrim.teleport(${x - 3.4}, ${y + 3.2})`);
+  await run(page, `__scrim.setAim(${x + 5}, ${y})`);
+  await run(page, `__scrim.camera(${js({ x: x + 5.2, y: y - 0.1, viewHeight: 10.5 })})`);
+  await hold(page, 0.3);
+  await warmUp(page);
+  const id = await place(page, "tesla-coil", x, y, 0);
+  // Its charge full, its top spitting.
+  await hold(page, 0.6);
+  await run(page, `(() => { window.__bolts = 0; __scrim.game.sim.events.on("beam", (e) => { if (e.mountId === ${id}) window.__bolts++; }); })()`);
+  // A file of four: the first inside its reach, each of the rest within an arc of the one before.
+  for (const [dx, dy] of [[3.6, 0.1], [6.2, -1.5], [8.4, 0.5], [11, -0.5]] as const) await stand(page, "Trooper", 1, x + dx, y + dy, Math.PI);
+  let bolts = 0;
+  for (let t = 0; t < 2 && bolts === 0; t += 1 / 64) {
+    await hold(page, 1 / 64);
+    bolts = (await run(page, "window.__bolts")) as number;
+  }
+  // (The frame after it leaves: its first stroke.)
+  await hold(page, 1 / 64);
+  const b = await one(page, id);
+  console.log(`[build-sentries] the coil by night: bolts ${bolts}; ${js(b?.work[0])}; lights ${await run(page, "__scrim.game.stats.lights")}`);
+  if (bolts === 0) fail("the coil should have let go at the first of the file within 2 s");
+  await snap("coil-arcs");
+}
+
+async function coilDay(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, AFTERNOON);
+  const x = 34;
+  const y = 14.5;
+  await run(page, `__scrim.teleport(${x - 4.4}, ${y + 3.6})`);
+  await run(page, `__scrim.setAim(${x + 6}, ${y})`);
+  // As it is built; whole, charged; hurt; wrecked.
+  await place(page, "tesla-coil", x - 2.8, y - 1, 0, 0.8);
+  await place(page, "tesla-coil", x, y - 1, 0);
+  const worn = await place(page, "tesla-coil", x + 2.8, y - 1, 1);
+  await hurt(page, worn, 120);
+  const dead = await place(page, "tesla-coil", x - 0.6, y + 2.4, 2);
+  await run(page, `__scrim.camera(${js({ x: x - 0.1, y: y + 0.5, viewHeight: 7.4 })})`);
+  await hold(page, 0.2);
+  await warmUp(page);
+  await hurt(page, dead, 100000);
+  await hold(page, 9);
+  console.log(`[build-sentries] coils by day: ${(await listed(page)).length} standing`);
+  await snap("coil-day-close");
+}
+
 const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = {
   "sentry-night": sentryNight,
   "sentry-day": sentryDay,
@@ -220,6 +347,10 @@ const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promis
   "flame-day": flameDay,
   "mortar-shell": mortarShell,
   "mortar-day": mortarDay,
+  "interceptor-burst": interceptorBurst,
+  "interceptor-day": interceptorDay,
+  "coil-arcs": coilArcs,
+  "coil-day": coilDay,
 };
 
 export const BUILD_SENTRIES_SCENARIOS: Scenarios = {

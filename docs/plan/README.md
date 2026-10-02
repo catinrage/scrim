@@ -105,20 +105,21 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Shader diet: the scene and soldier programs are at their Windows compile budgets (8.63 of 9 s; 51.4 of 52 s). Features only some content needs become variants; a quarter of each limit free again, the picture unchanged | `track/shader-diet` | [tracks](milestones/tracks.md) | ◐ |
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
 | | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
-| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ◐ |
-| | Buildings, batch 3: walls and ground (owned tile changes; Sandbag Line, Blast Wall, Team Gate, Barbed Wire, Watchtower, Teleporter Pads) | `track/build-ground` | [Buildings](milestones/buildings.md) | ◐ |
+| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ☑ |
 | | The shell: one registry of settings, the settings page (Video, Audio, Controls with rebinding, Game, Accessibility), pause and results in the look, the desktop bridge (SH.4, SH.6, SH.7) | `track/shell-settings` | [Shell](milestones/shell.md) | ◐ |
 | **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
-| | Heist's art pass: furniture, fences, containers and vehicles as props, windows that spill light, alarm beacons, the cuffs seen | | [M14](milestones/m14-heist.md) | ☐ |
-| | Arcana, batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp) | `track/arcana-light` | [Arcana](milestones/arcana.md) | ◐ |
 | | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
-| | Buildings, batches 4–5 once the items they name have landed: eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
 | | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
 | | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ◐ |
 | **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |
+| **Paused by the owner** (2026-10-02: "pause new item and buildings agents, and focus on the main fundamental tasks") | Buildings, batch 3: walls and ground — wrapped up at a green point; what is left is in its report | `track/build-ground` | [Buildings](milestones/buildings.md) | ⏸ |
+| | Buildings, batch 4: eyes, ears, light and support (Generator, Listening Post, Camera Post, Smoke Stack, Decoy Projector, Respawn Beacon) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
+| | Buildings, batch 5: fantasy (Rune Ward, Sun Mirror, Bone Obelisk) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
+| | Arcana, batch 4: light and shadow — wrapped up at a green point; the Will-o'-Wisp may be unfinished | `track/arcana-light` | [Arcana](milestones/arcana.md) | ⏸ |
+| | The Arcana polish list; Heist's art pass (props, windows, beacons) | | [Arcana](milestones/arcana.md), [M14](milestones/m14-heist.md) | ⏸ |
 | **Parked** | Lanes, battle royale, big worlds, the tank | | [parked](milestones/parked.md) | ⏸ |
 
 ## 5. Rules for every agent
