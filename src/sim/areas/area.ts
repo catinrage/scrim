@@ -13,7 +13,9 @@
  *   rain in the open, a wet ground); spent, it ends ("expired"); else its
  *   filled-in holes are forgotten, it drifts on the one wind (its
  *   definition's share and cap, sim/areas/drift.ts) and on with what a
- *   push left it (a gust: sim/areas/push.ts), a pool creeps over
+ *   push left it (a gust: sim/areas/push.ts), one that follows its owner's
+ *   aim goes after it (sim/areas/follow.ts) and one whose light sears burns
+ *   the darkness it stands in (sim/areas/swallow.ts), a pool creeps over
  *   flammable floor, the weather lowers it, what smothers it puts it out
  *   ("smothered": its own `smotheredBy`, and the areas whose `smothers` names
  *   it), and it doses its status on the bodies in it (sim/areas/apply.ts).
@@ -41,6 +43,8 @@ import type { World } from "../world/world";
 import { doseArea, smotherArea, wetness } from "./apply";
 import { driftArea } from "./drift";
 import { carryArea } from "./push";
+import { followAim } from "./follow";
+import { searFrom } from "./swallow";
 import { emptyFlood, floodFrom, floodReach } from "./flood";
 import type { AreaDef, AreaEntity, AreaSpread } from "./types";
 
@@ -194,6 +198,10 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   if (def.drift) driftArea(ctx, a, def.drift);
   // What a push left it with (sim/areas/push.ts: a gust): carried on, on top of the wind.
   if (a.vx !== 0 || a.vy !== 0) carryArea(ctx, a);
+  // One that follows its owner's aim (sim/areas/follow.ts: a column dragged across the ground).
+  if (def.follow) followAim(ctx, a, def.follow);
+  // One whose light sears burns away the darkness it stands in (sim/areas/swallow.ts).
+  if (def.sears) searFrom(ctx, a);
   if (def.spread && wet < DAMP_SPREAD) creep(ctx, a, def, def.spread);
   if (def.damp && wet > 0) a.strength = Math.min(a.strength, 1 - def.damp.strength * wet);
   if ((def.smotheredBy || smotherers.length > 0) && smotherArea(ctx, a, def.smotheredBy, smotherers)) return;

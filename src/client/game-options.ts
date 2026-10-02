@@ -15,6 +15,7 @@ import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
 import type { MatchOpener } from "./listen";
 import type { SandboxSettings } from "./settings";
+import type { SettingsHost } from "./config/host";
 import type { MatchHost } from "./system";
 
 /** What the game needs from the input devices. */
@@ -99,4 +100,11 @@ export interface GameOptions {
    * Default: the page's own server, behind a loopback link.
    */
   open?: MatchOpener;
+  // appended (the registry of settings, shell.md SH.4: client/config)
+  /**
+   * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless
+   * `prefs` says), and the match's own UI changes a setting through it. Absent: a game on its own, which reads the
+   * page's storage itself.
+   */
+  profile?: SettingsHost;
 }

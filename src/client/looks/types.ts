@@ -19,11 +19,14 @@ import type { SplashLook } from "../wall-splash";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
+import type { WarnLook } from "./types-shell";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
 export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
+export type { WarnLook } from "./types-shell";
+import type { LightLooks } from "./light-looks";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -66,7 +69,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `call` something called down out of the sky over a channel (a scroll: its look's `call`,
  * client/systems/arcana/call-fx.ts — nothing leaves the hand).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -347,8 +350,12 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph; (appended) a flask's glass and the ground freezing over (`ice`). */
-  readonly shatter?: "bottle" | "ice";
+  /**
+   * It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph;
+   * (appended) a flask's glass and the ground freezing over (`ice`); a lantern's glass and the dark pouring out of it,
+   * the air going with the light (`dark`: audio/synth-light.ts).
+   */
+  readonly shatter?: "bottle" | "ice" | "dark";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
@@ -506,6 +513,9 @@ export interface ProjectileLook {
   // appended (what is called down out of the sky: a meteor)
   /** It comes down burning (client/systems/arcana/fall-fx.ts): its head and tail of fire, its light, where it will land, its crater. */
   readonly fall?: FallLook;
+  // appended (Buildings: a shell whose coming is shown — the Spotter Mortar's: looks/types-shell.ts)
+  /** Where it will land is marked on the ground from its `incoming` until it does (client/systems/build/shell-warning.ts). */
+  readonly warn?: WarnLook;
 }
 
 /** A rocket motor's flame, light and smoke trail. */
@@ -674,6 +684,9 @@ export interface ItemLook {
   // appended (nature and death — a call down out of the sky …: looks/types-nature.ts)
   /** What nature and death show and sound for it: a call's mark, reading and cast (the `call` fire style). */
   readonly nature?: NatureLooks;
+  // appended (light and shadow — a veil worn, a column of sunlight, a spirit's orb: looks/light-looks.ts)
+  /** What light and shadow show for it. */
+  readonly light?: LightLooks;
 }
 
 /**

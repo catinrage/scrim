@@ -11,7 +11,9 @@ import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
 import { MENU_STAGE } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
-import { browserStore, loadPrefs } from "../prefs";
+import { DEFAULT_SETTINGS } from "../../client/settings";
+import { SettingsHost } from "../../client/config/host";
+import { browserStorage, SettingsStore } from "../../client/config/store";
 import { menuRequested } from "./gate";
 import type { ShellState } from "./model";
 import { userSettings } from "./settings-page";
@@ -24,12 +26,16 @@ export const isDesktopApp = (userAgent: string = typeof navigator === "undefined
 /** The S logo the loading screen already shows (src/index.html): the page's own copy of the artwork, loaded once. */
 const pageLogo = (): string | null => document.querySelector<HTMLImageElement>("#loading .loading-logo")?.src || null;
 
-export function prepareShell(params: URLSearchParams): MenuPort | null {
+/**
+ * `profile`: the page's settings, live (src/main.ts makes them); absent, one over the page's storage — none on the
+ * shot harness's page (`?manual`), which remembers nothing.
+ */
+export function prepareShell(params: URLSearchParams, profile?: SettingsHost): MenuPort | null {
   if (!menuRequested(params)) return null;
   // The shot harness's page (`?manual`) remembers nothing and animates nothing, as its HUD does.
   const manual = params.has("manual");
-  const store = browserStore();
-  const user = userSettings(store, !manual);
+  const host = profile ?? new SettingsHost(new SettingsStore(manual ? null : browserStorage()));
+  const user = userSettings(host);
   // What of the page's own address a match started from the menu keeps: everything that is not a setup's to say.
   const page = optionsFromQuery(withoutSetup(params));
   // Where the menu was left, for the next time it opens (the player comes back from a match).
@@ -37,11 +43,11 @@ export function prepareShell(params: URLSearchParams): MenuPort | null {
   return {
     backdrop: () => {
       // What the player changed in a match's settings page since (the volumes, the quality) is theirs here too.
-      if (!manual) loadPrefs(store, user);
+      Object.assign(user, DEFAULT_SETTINGS, host.fields());
       return backdropOptions(MENU_STAGE, user);
     },
     open(game, play) {
-      const shell = new Shell(game, { stage: MENU_STAGE, user, store, desktop: isDesktopApp(), still: manual, logo: pageLogo(), play, page, state, keep: (s) => (state = s) });
+      const shell = new Shell(game, { stage: MENU_STAGE, user, profile: host, desktop: isDesktopApp(), still: manual, logo: pageLogo(), play, page, state, keep: (s) => (state = s) });
       game.addSystem(shell);
       return shell;
     },

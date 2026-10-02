@@ -30,6 +30,9 @@ import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game } from "../src/client/game";
 import { ReplicaDriver } from "../src/client/replica-driver";
 import type { MatchServer } from "../src/server/match-server";
+import type { PageRoot } from "../src/client/config/apply";
+import { SettingsHost } from "../src/client/config/host";
+import { SettingsStore } from "../src/client/config/store";
 import { Session, type MenuPort } from "../src/client/session/session";
 import type { MatchPlan } from "../src/client/session/spec";
 import { Input } from "../src/core/input";
@@ -96,7 +99,10 @@ function page() {
   /** The games built since they were last looked at, each with its driver and its server (`running`: emptied there, so nothing is held). */
   const hosted: { game: Game; driver: ReplicaDriver; server: MatchServer }[] = [];
   const track = (kind: string, object: object): void => void made.push({ kind, ref: new WeakRef(object) });
-  const shell = prepareShell(new URLSearchParams("menu=1&manual"))!;
+  // The page's settings, live, as main.ts makes them (nothing remembered: the harness's page).
+  const profile = new SettingsHost(new SettingsStore(null), { input, root: d.document.documentElement as unknown as PageRoot });
+  profile.start();
+  const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile)!;
   const menu: MenuPort = {
     backdrop: () => shell.backdrop(),
     open(game, play) {
@@ -115,6 +121,7 @@ function page() {
     first: {},
     curtain: new Curtain(d.document.body as unknown as HTMLElement, { progress: () => session.progress(), still: true }),
     manual: true,
+    profile,
     onFatal: (message) => void fatal.push(message),
     onMatch: (game) => {
       built.games++;

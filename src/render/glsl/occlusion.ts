@@ -98,14 +98,16 @@ vec4 marchRow(vec2 o, vec2 d, float maxD, float hardH) {
  * unless its chord through the cloud is no longer than that. Holes carved
  * through a cloud are not dense, nor is its disc past a wall (its flood,
  * glsl/smoke-flood.ts): only the smoke between them counts (carvedReach,
- * glsl/smoke-carve.ts).
+ * glsl/smoke-carve.ts). \`clouds\`: the ones that count (bits of uSmoke) —
+ * all of them for the eye; for a light, those that swallow light (darkness:
+ * sim/areas/swallow.ts \`lightLine\`, client/sight.ts lightCut).
  */
-float smokeCut(vec2 o, vec2 d, float reach) {
+float smokeCut(vec2 o, vec2 d, float reach, uint clouds) {
   int n = min(SMOKE_COUNT, MAX_SMOKES);
   bool carved = CARVE_COUNT > 0;
   for (int i = 0; i < n; i++) {
     vec4 c = uSmoke[i];
-    if (c.w < SMOKE_BLOCKS || c.z <= 0.0) continue;
+    if ((clouds & (1u << uint(i))) == 0u || c.w < SMOKE_BLOCKS || c.z <= 0.0) continue;
     vec2 f = o - c.xy;
     float b = dot(f, d);
     float k = dot(f, f) - c.z * c.z;
@@ -192,7 +194,7 @@ void main() {
     // by thin posts and dense smoke, and no farther than the weather lets anyone see (uWeather2.w: the sim's
     // rules.visibility, as the bots).
     vec4 m = marchRow(uEye.xy, d, eyeSightMax(), uEye.z);
-    float hard = smokeCut(uEye.xy, d, stemCut(uEye.xy, d, STEM_H, m.x));
+    float hard = smokeCut(uEye.xy, d, stemCut(uEye.xy, d, STEM_H, m.x), 0xffffffffu);
     outColor = m.w <= 0.0 || m.y >= hard ? vec4(hard, hard, hard, 0.0) : vec4(hard, m.y, min(m.z, hard), m.w);
     return;
   }
@@ -202,6 +204,14 @@ void main() {
     return;
   }
   vec4 L = uLightA[i];
-  outColor = casterCut(L.xy, d, L.z, marchRow(L.xy, d, max(L.w, 0.1), L.z));
+  vec4 m = casterCut(L.xy, d, L.z, marchRow(L.xy, d, max(L.w, 0.1), L.z));
+  // A light's row ends where a darkness swallows it (uSmokeLit.y: the clouds that swallow light; the sim's
+  // \`lightLine\`): the eye's own cut, over those clouds alone.
+  uint dark = uint(uSmokeLit.y + 0.5);
+  if (dark != 0u) {
+    float hard = smokeCut(L.xy, d, m.x, dark);
+    m = m.w <= 0.0 || m.y >= hard ? vec4(hard, hard, hard, 0.0) : vec4(hard, m.y, min(m.z, hard), m.w);
+  }
+  outColor = m;
 }
 `;

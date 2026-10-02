@@ -7,10 +7,11 @@
 import { SENTRIES } from "../../../sim/content/buildings/sentries";
 import type { SplashLook } from "../../wall-splash";
 import { FIRE_GAS_LOOKS } from "../fire-gas/looks";
-import type { IconDef, ItemLook, ShotVoice } from "../types";
+import type { IconDef, ItemLook, ProjectileLook, ShotVoice } from "../types";
 import { FLAME_BASE, FLAME_BORE, FLAME_HEAD, FLAME_HEAD_Z, FLAME_MODELS, FLAME_WRECK } from "./flame-models";
 import type { BuildingLooksBatch } from "./index";
 import { siteModel } from "./model-kit";
+import { MORTAR_BASE, MORTAR_CRADLE, MORTAR_MODELS, MORTAR_ROUND, MORTAR_TUBE, MORTAR_WRECK, ROUND_SPOTS, TUBE_Z } from "./mortar-models";
 import { BORE, HEAD_Z, KICK, SENTRY_BASE, SENTRY_HEAD, SENTRY_HEAD_TWIN, SENTRY_MODELS, SENTRY_OPTIC, SENTRY_SPOT, SENTRY_WRECK, SPOT_AT } from "./sentry-models";
 import type { BuildingLook } from "./types";
 
@@ -60,6 +61,36 @@ const FLAME_NOZZLE_LOOK: ItemLook = {
   stream: { ...FLAMER.stream!, speed: 15, size: [0.1, 0.62], lightRadius: 8.5, pilot: { size: 0.055, color: [1.7, 0.85, 0.5], light: [1, 0.5, 0.22], reach: 2.2 } },
 };
 
+/**
+ * The Spotter Mortar's tube as an item: a launcher's (the `projectile` style) — the shell's clank down the tube and
+ * the thoomp are its launch's sound (audio/synth-mortar.ts), the puff out of its muzzle and the dust round its foot
+ * its head's (`launch`: client/systems/effects-mortar.ts).
+ */
+const SPOTTER_TUBE_LOOK: ItemLook = {
+  id: "spotter-tube",
+  model: MORTAR_TUBE.id,
+  hold: "rifle",
+  reload: "none",
+  fire: "projectile",
+  sound: { draw: "rifle", clatter: 1.6, launch: "mortar" },
+  icon: "spotter-mortar",
+};
+
+/**
+ * Its shell in flight: the finned bomb larger than life (it reads from the camera's height), turning slowly; a
+ * burst a third bigger than a grenade's; its whistle; and where it will land marked on the ground while it
+ * whistles — a red ring as wide as most of its burst, closing.
+ */
+const SPOTTER_SHELL_LOOK: ProjectileLook = {
+  id: "spotter-shell",
+  model: MORTAR_ROUND.id,
+  scale: 2.6,
+  spin: 4,
+  blast: { size: 1.35, light: 1.6, burning: 6 },
+  incoming: "whistle",
+  warn: { color: [2.4, 0.13, 0.05], share: 0.72 },
+};
+
 const ICONS: readonly IconDef[] = [
   {
     // A sentry turret side on, its gun to the right: the tripod's legs and column, the can at the receiver's back, the
@@ -89,6 +120,21 @@ const ICONS: readonly IconDef[] = [
       "M33.6 2.4H36V12.6H33.6Z",
       "M36 6.2H41.4L44.4 5V10L41.4 8.8H36Z",
       "M45.4 7.6Q50.4 3.2 56.4 6Q61 8 60 8.4Q54.8 9.6 51 12Q47.4 13 45.4 10.2Z",
+    ].join(""),
+  },
+  {
+    // A spotter mortar side on: the deck on its outriggers, the cradle, the tube leaning up to the right with its
+    // flared muzzle, the link's mast and its scanner at the back, and a shell on its way down ahead of it.
+    id: "spotter-mortar",
+    path: [
+      "M7 16.6H39L41.6 19.4H4.4Z",
+      "M17.6 14.4H30.4V16.6H17.6Z",
+      "M20.4 8.6H27.6V14.4H20.4Z",
+      "M20.6 11.6L23 14.8L40.6 4.4L38.6 1.4Z",
+      "M37.6 0.8L42.6 3.4L41.2 5.6L36.4 2.8Z",
+      "M9.6 4.2H11.4V16.6H9.6Z",
+      "M6 2.4H15V4.2H6Z",
+      "M52.2 6.6L54.4 4.2L57.6 7.4L59.4 11.4L55.4 9.8L52.2 9.4L50 11L49.4 8.2Z",
     ].join(""),
   },
 ];
@@ -165,13 +211,50 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
       ],
     },
   },
+  {
+    id: "spotter-mortar",
+    icon: "spotter-mortar",
+    model: MORTAR_BASE.id,
+    site: "spotter-mortar-site",
+    wreck: MORTAR_WRECK.id,
+    // The deck and its outriggers, the mast; the tube throws its own.
+    shadow: [
+      { a: P(-0.05, 0, 0.09), b: P(0.05, 0, 0.09), r: 0.45 },
+      { a: P(-0.5, -0.5, 0.04), b: P(0.5, 0.5, 0.04), r: 0.05 },
+      { a: P(-0.5, 0.5, 0.04), b: P(0.5, -0.5, 0.04), r: 0.05 },
+      { a: P(-0.43, -0.43, 0.2), b: P(-0.43, -0.43, 1.18), r: 0.035 },
+      { a: P(-0.46, 0.45, 0.1), b: P(-0.46, 0.45, 0.18), r: 0.15 },
+    ],
+    contact: 0.6,
+    surface: "metal",
+    char: 0.9,
+    flames: 0.7,
+    head: {
+      z: TUBE_Z,
+      from: 0.7,
+      modules: [],
+      arc: true,
+      cradle: MORTAR_CRADLE.id,
+      launch: { smoke: 11, dust: 16, light: 1.8 },
+      rounds: { model: MORTAR_ROUND.id, spots: ROUND_SPOTS },
+      lamp: P(-0.02, -0.185, 0.05),
+      kick: 0,
+      droop: 0.5,
+      // The tube as it stands at a middling arc, and the cradle under it.
+      shadow: [
+        { a: P(-0.06, 0, -0.18), b: P(0.28, 0, 0.84), r: 0.065 },
+        { a: P(0, -0.12, -0.18), b: P(0, 0.12, -0.18), r: 0.17 },
+      ],
+    },
+  },
 ];
 
-/** Batch 2: the sentries' guns, and the sentries. */
+/** Batch 2: the sentries' guns and what they launch, and the sentries. */
 export const SENTRY_LOOKS: BuildingLooksBatch = {
   id: "sentries",
   icons: ICONS,
-  looks: [SENTRY_GUN_LOOK, FLAME_NOZZLE_LOOK],
-  models: [...SENTRY_MODELS, ...FLAME_MODELS, ...SITES],
+  looks: [SENTRY_GUN_LOOK, FLAME_NOZZLE_LOOK, SPOTTER_TUBE_LOOK],
+  models: [...SENTRY_MODELS, ...FLAME_MODELS, ...MORTAR_MODELS, ...SITES],
   buildings: BUILDING_LOOKS,
+  projectiles: [SPOTTER_SHELL_LOOK],
 };

@@ -11,6 +11,7 @@ import type {
   FrameView,
   LightView,
   PostParams,
+  ColumnView,
   ShockView,
   SkyView,
   SmokeView,
@@ -21,13 +22,16 @@ import type {
   GasView,
   FrostView,
   HeatStamp,
+  DarkView,
 } from "../render/frame";
 import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
 import type { SmokeCloud } from "../sim/state";
 import { limitCarves, smokeDisc } from "./sight-carve";
-import { markSmokeLights } from "./smoke-light";
+import { markSmokeLights, type SmokeGround } from "./smoke-light";
+import { areaLookOf } from "./looks/area-looks";
+import { hash2 } from "../core/rng";
 import { resetTransientPost } from "./post";
 import { skyAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "./system";
@@ -153,6 +157,9 @@ export interface DrawLists {
   // appended (the freeze grenade)
   /** Frost on the ground this frame (client/systems/area-frost.ts fills it; render/frost.ts draws it). */
   frosts: FrostView[];
+  // appended (light and shadow)
+  /** Columns of light drawn as volumes this frame (client/systems/arcana/column-fx.ts fills it; render/column.ts draws it). */
+  columns: ColumnView[];
 }
 
 /**
@@ -233,6 +240,7 @@ export class FrameBuilder {
       gases: [],
       heat: [],
       frosts: [],
+      columns: [],
     };
   }
 
@@ -248,6 +256,7 @@ export class FrameBuilder {
     L.gases.length = 0;
     L.heat.length = 0;
     L.frosts.length = 0;
+    L.columns.length = 0;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -256,7 +265,7 @@ export class FrameBuilder {
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
     const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
     // Through the thermal view the smoke is thin: its veil all but gone, the eye's row not stopped by it.
-    const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y, 1 - (1 - THERMAL_SMOKE) * Math.min(1, L.post.thermal ?? 0));
+    const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y, 1 - (1 - THERMAL_SMOKE) * Math.min(1, L.post.thermal ?? 0), ctx.sim.map);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
     if (this.smokeLights) markSmokeLights(lights, smokes, ctx.sim.map);
     const view: FrameView = {
@@ -280,6 +289,7 @@ export class FrameBuilder {
       gases: L.gases,
       heat: L.heat,
       frosts: L.frosts,
+      columns: L.columns,
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;
@@ -323,12 +333,17 @@ export class FrameBuilder {
    * carved through them (the least filled in, MAX_CARVES over all); `density`
    * the share of theirs the frame shows (the thermal view's thin smoke).
    */
-  private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number, density = 1): SmokeView[] {
+  private smokesNear(clouds: readonly SmokeCloud[], cx: number, cy: number, density = 1, map?: SmokeGround): SmokeView[] {
     const out = this.smokeViews;
     out.length = 0;
     for (const c of clouds) {
       const d = smokeDisc(c);
-      if (d) out.push(density < 1 ? { ...d, density: d.density * density } : d);
+      if (!d) continue;
+      const view: SmokeView & { carves: CarveView[] } = density < 1 ? { ...d, density: d.density * density } : d;
+      // A darkness (its area's look: client/looks/area-looks.ts `dark`) is drawn as a volume of its own (render/dark.ts).
+      const dark = darkViewOf(c, map);
+      if (dark) view.dark = dark;
+      out.push(view);
     }
     if (out.length > MAX_SMOKES) {
       out.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
@@ -373,6 +388,25 @@ export class FrameBuilder {
     });
     return out;
   }
+}
+
+/** A cloud's darkness as the renderer draws it (its area's `dark` look), or null: it is no darkness. */
+function darkViewOf(c: Readonly<SmokeCloud>, map?: SmokeGround): DarkView | null {
+  const def = (c as { readonly def?: string }).def;
+  const look = def === undefined ? undefined : areaLookOf(def).dark;
+  if (!look) return null;
+  return {
+    ground: map ? map.groundAt(c.originX ?? c.x, c.originY ?? c.y) : 0,
+    seed: hash2(c.id, 3, 7),
+    age: c.age,
+    tint: look.tint,
+    ember: look.ember,
+    tendrils: look.tendrils,
+    crawl: look.crawl,
+    halo: look.halo,
+    dim: look.dim,
+    veins: look.veins,
+  };
 }
 
 /** How far a light reaches from its position (a line light: its radius round the line, plus its half length). */

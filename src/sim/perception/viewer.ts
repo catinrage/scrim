@@ -9,7 +9,7 @@
  * - inside its **arc and range** — a device's screen: what a soldier's view rectangle is to a soldier;
  * - within the **weather's visibility** (sim/weather.ts: mist, rain and snow shorten it for everyone alike);
  * - made out in the **dark** (sim/dark-sight.ts): on a dark night, past the dark-sight range, only a `lit` soldier
- *   — unless it sees in the dark (`night`);
+ *   — unless it sees in the dark (`night`); and never through a **veil** past its reach (sim/veil.ts);
  * - the **line** from its eye to the target's eyes is clear (sim/los.ts: the 2.5D line rule — over low cover, never
  *   through walls, tall blocks or thin posts) and no **dense smoke** hides one from the other — smoke hides nothing
  *   from one that sees **heat** (`thermal`).
@@ -26,6 +26,7 @@ import { clearLine, smokeClear } from "../los";
 import { eyeHeight } from "../stance";
 import type { Soldier } from "../state";
 import { hostile } from "../teams/teams";
+import { veiledFrom } from "../veil";
 import { withinVisibility } from "../weather";
 
 export interface Viewer {
@@ -65,6 +66,8 @@ export function viewerMakesOut(ctx: Pick<SimRead, "state">, v: Readonly<Viewer>,
   const dx = target.x - v.x;
   const dy = target.y - v.y;
   if (!withinVisibility(rules, dx, dy)) return false;
+  // A veil (sim/veil.ts): a veiled body is made out only close by — by a device's eye as by a soldier's.
+  if (veiledFrom(target, dx, dy)) return false;
   const dark = darkSightRange(rules);
   return dark === Number.POSITIVE_INFINITY || target.lit || v.night === true || dx * dx + dy * dy <= dark * dark;
 }

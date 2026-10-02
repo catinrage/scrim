@@ -86,7 +86,8 @@ export function smokeMask(l: SmokeLitLight, smokes: readonly SmokeView[]): numbe
   const cone = l.coneOuter > -1 ? Math.acos(Math.min(1, Math.max(-1, l.coneOuter))) : Math.PI;
   for (let k = 0; k < smokes.length && k < 31; k++) {
     const c = smokes[k]!;
-    if (c.density <= 0 || c.radius <= 0) continue;
+    // (Darkness takes no light: a light's row is cut at it instead, glsl/occlusion.ts — no smoke rows, no glow.)
+    if (c.density <= 0 || c.radius <= 0 || c.swallows) continue;
     const R = c.radius * VEIL.outer;
     const dx = c.x - l.x;
     const dy = c.y - l.y;

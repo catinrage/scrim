@@ -30,6 +30,11 @@
  *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye.
  * Explosions are not counted (a moment's light); nor are the mounts' guns.
  *
+ * **Darkness that swallows light** (an area whose definition `swallows`: sim/areas/swallow.ts) comes before all of
+ * it: whoever stands in it is unlit whatever shines on it — its own light too —, with an exposure of 0, by day as by
+ * night; and every light above reaches a body only by a line that crosses none of it (`lightLine`). A light that
+ * sears burns its own hole through it, and what stands in the hole is in no darkness.
+ *
  * **Exposure** (`Soldier.exposure`, judged with `lit`: Heist's light gem, and
  * what a guard notices a thief by — sim/guards/): how visible a body is to an
  * eye a few metres away, 0..1. It agrees with the rule: 1 for a lit soldier
@@ -47,15 +52,16 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { AREA } from "./areas/area";
-import type { AreaEntity } from "./areas/types";
+import { anyDark, inDark, lightLine } from "./areas/swallow";
+import type { AreaDef, AreaEntity } from "./areas/types";
 import { AREAS, ITEMS, STATUSES } from "./content";
 import type { SimContext } from "./context";
 import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
 import { FLOOD_HEAD, lampLit, mapLamps } from "./lamps/lamps";
 import { builtLamps } from "./build/work-light";
-import { clearLine } from "./los";
 import { eyeLine } from "./perception/look";
+import { groundUnder, roofBetween } from "./roofs";
 import { eyeHeight } from "./stance";
 import type { SimRules, Soldier } from "./state";
 import { LAYER } from "./world/entity";
@@ -126,9 +132,12 @@ export function stepLight(ctx: SimContext): void {
   const on = darkSightRange(ctx.state.rules) !== Number.POSITIVE_INFINITY;
   const reach = on ? areaLightReach() : 0;
   const moon = on ? moonlit(ctx.state.rules) : 1;
+  // Darkness that swallows light (sim/areas/swallow.ts): whoever stands in it is unlit, by day too.
+  const dark = anyDark(ctx);
   for (const s of ctx.state.soldiers) {
-    s.lit = on && s.alive && litNow(ctx, s, reach);
-    s.exposure = !s.alive ? 0 : !on || s.lit ? 1 : dimExposure(ctx, s, reach, moon);
+    const swallowed = dark && s.alive && inDark(ctx, s.x, s.y);
+    s.lit = on && s.alive && !swallowed && litNow(ctx, s, reach);
+    s.exposure = !s.alive || swallowed ? 0 : !on || s.lit ? 1 : dimExposure(ctx, s, reach, moon);
   }
 }
 
@@ -189,9 +198,24 @@ function inAreaLight(ctx: SimContext, s: Readonly<Soldier>, reach: number): bool
     const dx = s.x - a.x;
     const dy = s.y - a.y;
     if (light <= 0 || dx * dx + dy * dy > light * light) continue;
-    if (clearLine(ctx.map, a.x, a.y, DARK_SIGHT.areaZ, s.x, s.y, eyeHeight(s))) return true;
+    if (areaLightReaches(ctx, a as AreaEntity, AREAS.get((a as AreaEntity).def), s)) return true;
   }
   return false;
+}
+
+/** How far over the ground a light from the sky may come down (m): over any block and any roof. */
+const SKY = 100;
+
+/**
+ * A line from area `a`'s light reaches `s`'s eyes: from DARK_SIGHT.areaZ over its ground — a light that comes down from
+ * the sky (its definition's `sky`) from that far over where it lands (the floor, a block's top, the roof), and never
+ * through a roof (sim/roofs.ts).
+ */
+function areaLightReaches(ctx: SimContext, a: Readonly<AreaEntity>, def: AreaDef, s: Readonly<Soldier>): boolean {
+  const eye = eyeHeight(s);
+  if (!def.sky) return lightLine(ctx, a.x, a.y, DARK_SIGHT.areaZ, s.x, s.y, eye);
+  const z = groundUnder(ctx.map, Math.floor(a.x), Math.floor(a.y), SKY) + DARK_SIGHT.areaZ;
+  return !roofBetween(ctx.map, a.x, a.y, z, s.x, s.y, eye) && lightLine(ctx, a.x, a.y, z, s.x, s.y, eye);
 }
 
 /** A lamp as the dark rule reads one: where it hangs, how far it shines, its aim when it is a cone (the map's: sim/lamps/lamps.ts; a built one: sim/build/work-light.ts). */
@@ -211,7 +235,7 @@ function inPool(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number): bo
   const reach = l.radius * DARK_SIGHT.lamp;
   if (d2 > reach * reach) return false;
   if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < cos) return false;
-  return clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s));
+  return lightLine(ctx, l.x, l.y, l.z, s.x, s.y, eyeHeight(s));
 }
 
 /**
@@ -235,7 +259,7 @@ function edgeOf(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number, lea
   if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < cos) return least;
   const full = l.radius * DARK_SIGHT.lamp;
   const e = Math.min(1, (outer - Math.sqrt(d2)) / (outer - full));
-  return e > least && clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s)) ? e : least;
+  return e > least && lightLine(ctx, l.x, l.y, l.z, s.x, s.y, eyeHeight(s)) ? e : least;
 }
 
 /** The most a lamp's fading edge shows of `s` (over `least`: what it has already): the map's lamps that burn, and the built ones. */
@@ -278,7 +302,7 @@ function areaEdge(ctx: SimContext, s: Readonly<Soldier>, reach: number, least: n
     const d = smath.hypot(s.x - a.x, s.y - a.y);
     if (d >= outer) continue;
     const e = Math.min(1, (outer - d) / (outer - light));
-    if (e > best && clearLine(ctx.map, a.x, a.y, DARK_SIGHT.areaZ, s.x, s.y, eyeHeight(s))) best = e;
+    if (e > best && areaLightReaches(ctx, a as AreaEntity, AREAS.get((a as AreaEntity).def), s)) best = e;
   }
   return best;
 }
