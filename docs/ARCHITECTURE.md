@@ -179,10 +179,10 @@ one picture, all counted in the server's ticks:
 - **What it says, at once** (`prediction-events.ts`). What the predicted step says of the soldier's own body and
   hands — a footstep, a change of stance, the torch; a shot (its flash, its sound, the casing, the kick) and its
   rounds' lines, a dry click, a reload's stages, a switch, a pin and a throw, a swing, the scope, a charge, a
-  channel — is handed to the replica's listeners the first time its tick is stepped (stamped `seq` −1: `PREDICTED`),
-  and the server's own copies, a round trip later, are not heard again (`Timeline.unsaid`): the body's by their
-  tick; the hands' each paired with the oldest of its kind the prediction said within a few ticks of it
-  (`HANDS_EVENTS`: up to 6 ticks after or 2 before for a round, 16 either way for what comes once in a while), a
+  channel — is handed to the replica's listeners the first time its tick is stepped (stamped `PREDICTED`: a `seq` no
+  server's event has), and the server's own copies, a round trip later, are not heard again (`Timeline.unsaid`): the
+  body's by their tick; the hands' each paired with the oldest of its kind the prediction said within a few ticks of
+  it (`HANDS_EVENTS`: up to 6 ticks after or 2 before for a round, 16 either way for what comes once in a while), a
   round's line with its shot. So a shot the server never made passes — nothing answers it, no hit comes — and one
   the client never predicted (the server fired a held command) is heard from the server's word, as before. Where a
   round went — its impact, the hit, the harm, the kill — and everything else a step does to the world or to another
@@ -191,9 +191,9 @@ one picture, all counted in the server's ticks:
   scatter is drawn by (`shotCount`) is the server's field, never sent, and the prediction counts its own — the same
   number from a fresh soldier's first round until one side makes a round the other did not, and from then the
   tracer's scatter is its own, within the cone. What its round struck comes in a later frame than its shot, one that
-  shows no shot of its: the tracer clocks know a predicted shot by its stamp (`HeardShots.onShot(…, ahead)`:
-  `client/tracer.ts`, the effects' and the audio's) and time such a blow from the player's own muzzle — never from
-  where an unseen shooter's shot rang out in that frame (`tests/tracer-own-shot.test.ts`).
+  shows no shot of its: the tracer clocks know a predicted shot by its stamp (`HeardShots`: `client/tracer.ts`, the
+  effects' and the audio's) and time such a blow from the player's own muzzle — never from where an unseen shooter's
+  shot rang out in that frame (`tests/tracer-own-shot.test.ts`).
 - **What it throws** (`prediction-stand-ins.ts`). The predicted step makes the grenade and keeps it out of the world
   (`InertContext.spawned`); what flies as a thrown thing does gets a stand-in: a projectile record of the client's
   own, under an id no server gives (`STAND_IN_IDS`), flown by the sim's bounce physics against the map at three
@@ -217,11 +217,12 @@ one picture, all counted in the server's ticks:
   crouch and aim as each of the last 16 ticks ended; the server's group, and in the state — the hash, a snapshot and
   a replay carry it, so a recorded match judges the same shots the same way). The shooter's own body is where the
   server has it; what is hit is hurt now, and the blow lands on the body as it stands now (`Target.dx`, `dy`);
-  hearing, sight and everything that flies are the present's. Never further back than 200 ms (`REWIND_MOST`, the
-  command's own check: a client that claims an older picture gets the cap), than the trail holds, than the body's
-  present life or across a jump of it; never for a bot, nor where the picture is under a tick old — alone, with the
-  server in the frame, no command says what it saw. No trail is kept until a command first asks
-  (`SimState.trailsFrom`), so a match without delay is the same bits as before: single player, and every golden
+  hearing, sight and everything that flies are the present's — and so is every thing that is not a soldier's body: a
+  dummy, a drone, a vehicle's hull have no trail, and are judged where they are. Never further back than 200 ms
+  (`REWIND_MOST`, the command's own check: a client that claims an older picture gets the cap), than the trail
+  holds, than the body's present life or across a jump of it; never for a bot, nor where the picture is under a tick
+  old — alone, with the server in the frame, no command says what it saw. No trail is kept until a command first
+  asks (`SimState.trailsFrom`), so a match without delay is the same bits as before: single player, and every golden
   script. `ServerOptions.compensate: false` turns it off.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
   server on its own clock; `tests/net-hands.test.ts`, `tests/net-throw.test.ts`, `tests/net-rewind.test.ts`: the
@@ -350,12 +351,13 @@ Seams left for what is not built yet:
   what is launched (stand-ins fly only what is thrown); its first shots after a respawn; seats and portals. An
   impulse — a switch, a reload's key — whose command arrives after its tick is lost with it (`CommandBuffer`: on
   time or not at all): a stalling stream does that to a press now and then (2 of 15 switches in a minute at 2 %
-  loss), and the unreliable lane for commands and states (D6) ends the stalls. **Lag compensation's cap is flat**:
-  200 ms for every client — exact up to about ping 150, and what a client may claim whatever its link; a cap from
-  each link's measured delay would take a liar's reach down to its honest one. **The spread is no secret**: a
-  round's scatter is a hash of its soldier's id and the count of its rounds (`shotJitter`), and whoever fires can
-  count — the prediction does. Hiding it takes a number only the server has in that hash, which changes every
-  recorded shot (the golden master re-recorded).
+  loss), and the unreliable lane for commands and states (D6) ends the stalls. **Lag compensation rewinds soldiers'
+  bodies alone** — a drone or a vehicle crossing the picture is still led by the ping — and **its cap is flat**: 200
+  ms for every client — exact up to about ping 150, and what a client may claim whatever its link; a cap from each
+  link's measured delay would take a liar's reach down to its honest one. **The spread is no secret**: a round's
+  scatter is a hash of its soldier's id and the count of its rounds (`shotJitter`), and whoever fires can count —
+  the prediction does. Hiding it takes a number only the server has in that hash, which changes every recorded shot
+  (the golden master re-recorded).
 - **Permissions**: what the operator may do (`Seat.operator`) is whole today — every action, the clock, the debug
   operations; a set of them (a moderator's kick without the sandbox's tools) would be named in the server's
   configuration.

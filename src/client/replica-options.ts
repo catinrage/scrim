@@ -51,5 +51,4 @@ export interface ReplicaOptions {
   readonly pass?: (realSeconds: number) => void;
 }
 
-/** The number within its tick of an event the client's own prediction said (`EventStamp.seq`): the server's count from 0. */
-export const PREDICTED = -1;
+export { PREDICTED } from "./net/prediction-events";

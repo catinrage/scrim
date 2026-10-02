@@ -23,6 +23,7 @@
  *   grenades or none.
  */
 import type { Page } from "playwright-core";
+import { PREDICTED } from "../../src/client/net/prediction-events";
 import { fail, reopen, run, type Scenarios } from "./common";
 import { check, get, shot, step } from "./ui-kit";
 
@@ -137,7 +138,7 @@ const PROBE = `(() => {
   const w = (window.__hands = { frame: 0, heard: [], made: [], truth: g.debug.sim(false) });
   for (const type of ["shot", "bullet", "impact", "pin", "throw"]) {
     g.driver.view.events.on(type, (e, at) => {
-      if (e.soldierId === me) w.heard.push({ type, frame: w.frame, predicted: at.seq === -1, x: e.x1 ?? e.x ?? 0, y: e.y1 ?? e.y ?? 0 });
+      if (e.soldierId === me) w.heard.push({ type, frame: w.frame, predicted: at.seq === ${PREDICTED}, x: e.x1 ?? e.x ?? 0, y: e.y1 ?? e.y ?? 0 });
     });
   }
   for (const type of ["shot", "throw"]) w.truth.events.on(type, (e) => { if (e.soldierId === me) w.made.push({ type, frame: w.frame }); });

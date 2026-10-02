@@ -26,22 +26,23 @@ const shotOf = (soldierId: number, x: number, y: number): SimEventMap["shot"] =>
 const HEARD: SimEventMap["sound"] = { of: "shot", x: 76, y: 10, z: 1.2, by: -1, item: "carbine" };
 const FROM_MUZZLE = 6 / TRACER_SPEED;
 const FROM_HEARD = 60 / TRACER_SPEED;
-/** A stamp of the server's, and the prediction's own. */
+/** A stamp of the server's, one of its filter's own news (said ahead of the tick's events: under 0 too), and the prediction's. */
 const SERVERS: EventStamp = { tick: 100, seq: 0 };
+const FILTERS: EventStamp = { tick: 100, seq: -1 };
 const OWN: EventStamp = { tick: 100, seq: PREDICTED };
 
 describe("what a round of the player's own struck, in a frame where an unseen shooter's shot is heard", () => {
   test("the heard-shots book: a shooter whose shot was said ahead of the server's word is never one heard and not seen", () => {
     const heard = new HeardShots();
-    heard.onShot(ME, true);
+    heard.onShot(ME, OWN);
     // The frame of the click ends; a round trip passes.
     for (let i = 0; i < 12; i++) heard.turn();
     heard.onSound(HEARD);
     expect(heard.from(ME)).toBeNull();
     // Anybody else's blow in that frame flew from where the shot rang out.
     expect(heard.from(OTHER)).toEqual({ x: HEARD.x, y: HEARD.y });
-    // One shown by the server's word is its own muzzle's this frame only, as ever.
-    heard.onShot(OTHER);
+    // One shown by the server's word — whatever its stamp's number — is its own muzzle's this frame only, as ever.
+    heard.onShot(OTHER, FILTERS);
     expect(heard.from(OTHER)).toBeNull();
     heard.turn();
     heard.onSound(HEARD);
@@ -67,10 +68,13 @@ describe("what a round of the player's own struck, in a frame where an unseen sh
     const ev = new Emitter<SimEventMap>();
     const clock = new TracerClock();
     clock.follow(ev);
-    ev.publish("shot", shotOf(OTHER, MUZZLE.x, MUZZLE.y), SERVERS);
-    for (let i = 0; i < 12; i++) clock.advance(1 / 60);
-    ev.publish("sound", HEARD, SERVERS);
-    expect(clock.delay(OTHER, "carbine", WALL.x, WALL.y)).toBeCloseTo(FROM_HEARD, 9);
+    for (const stamp of [SERVERS, FILTERS]) {
+      ev.publish("shot", shotOf(OTHER, MUZZLE.x, MUZZLE.y), stamp);
+      for (let i = 0; i < 12; i++) clock.advance(1 / 60);
+      ev.publish("sound", HEARD, SERVERS);
+      expect(clock.delay(OTHER, "carbine", WALL.x, WALL.y)).toBeCloseTo(FROM_HEARD, 9);
+      clock.advance(1 / 60);
+    }
   });
 
   test("the audio's clock: the blow's sound is timed from the player's own muzzle too", () => {

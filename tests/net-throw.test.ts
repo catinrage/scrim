@@ -12,6 +12,7 @@
  * - a throw the server never made is taken back: its stand-in is gone when no word of the server's comes.
  */
 import { describe, expect, test } from "bun:test";
+import { shares } from "../src/client/listen";
 import { STAND_IN_IDS } from "../src/client/net/prediction-stand-ins";
 import { STAND_IN_PACE, STAND_IN_WAIT } from "../src/client/net/tuning";
 import { PREDICTED } from "../src/client/replica-driver";
@@ -51,9 +52,13 @@ interface Thrown {
   real: number;
 }
 
-/** A player on the range with its belt, who pulls a pin and throws nine metres east — on a link of ping 100 ± 10, drawing `fps` frames a second. */
-function thrower(fps = 60): Thrown {
-  const world = new NetWorld(RECIPE);
+/**
+ * A player on the range with its belt, who pulls a pin and throws nine metres east — on a link of ping 100 ± 10,
+ * drawing `fps` frames a second. `guest`: it is sent what a dedicated server sends a client — its player's share
+ * alone, the others' and the world's things at their precision.
+ */
+function thrower(fps = 60, guest = false): Thrown {
+  const world = new NetWorld(RECIPE, guest ? { ...shares(true), known: true, precise: true } : {});
   const sim = world.server.sim;
   const id = world.server.players[0]!;
   sim.dispatch({ type: "teleport", id, x: 10.5, y: 4.5 });
@@ -88,9 +93,13 @@ function watch(t: Thrown, ms: number): void {
 const belt = (s: Readonly<Soldier>): number => s.items.find((it) => it.def === "he")?.count ?? 0;
 
 describe("a grenade thrown at ping 100 ± 10", () => {
-  for (const fps of [60, 165]) {
-    test(`at ${fps} frames a second: it leaves the hand on the frame of the throw, and the picture goes over to the server's own with no jump`, () => {
-      const t = thrower(fps);
+  for (const [fps, guest] of [
+    [60, false],
+    [165, false],
+    [60, true],
+  ] as const) {
+    test(`at ${fps} frames a second${guest ? ", a dedicated server's guest" : ""}: it leaves the hand on the frame of the throw, and the picture goes over to the server's own with no jump`, () => {
+      const t = thrower(fps, guest);
       t.world.run(3000);
       const had = belt(t.me());
       watch(t, 4000);

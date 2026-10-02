@@ -28,8 +28,9 @@
  * Then, link by link, the player's own **hands** (tests/hands-fixtures.ts: a
  * busy player — bursts, a reload, the sidearm, a grenade): the share of ticks
  * on which what the prediction had in hand, its rounds and its reload's stage
- * were the server's; the most the shown count was off; and of the server's
- * own shots, reloads, switches and throws, how many were heard at once, late
+ * were the server's; the most the shown count was off, the furthest the
+ * reload's ring went back in a frame and how often it started again; and of
+ * the server's own shots, reloads, switches and throws, how many were heard at once, late
  * (from the server's word) or twice, and how many the prediction said that
  * the server never made.
  *
@@ -146,7 +147,7 @@ for (const [name, lag] of LINKS) {
 
 const share = (n: number, of: number): string => `${((n / Math.max(1, of)) * 100).toFixed(of > 0 && n !== of ? 2 : 0)} %`;
 console.log(`\nthe player's own hands: a busy player among fighting bots, ${seconds} s a link\n`);
-console.log(`${"link".padEnd(32)} ${"item".padStart(8)} ${"rounds".padStart(8)} ${"reload".padStart(8)} ${"worst".padStart(6)} ${"held".padStart(6)} | ${"shots: at once / late / twice / never".padEnd(40)} | reloads, switches, throws at once`);
+console.log(`${"link".padEnd(32)} ${"item".padStart(8)} ${"rounds".padStart(8)} ${"reload".padStart(8)} ${"worst".padStart(6)} ${"ring back".padStart(10)} ${"held".padStart(6)} | ${"shots: at once / late / twice / never".padEnd(40)} | reloads, switches, throws at once`);
 for (const [name, lag] of LINKS) {
   const r = playHands(lag, seconds, { fps, guest });
   const of = (kind: string): string => {
@@ -155,7 +156,7 @@ for (const [name, lag] of LINKS) {
   };
   const shots = r.heard.shot!;
   console.log(
-    `${name.padEnd(32)} ${share(r.item, r.ticks).padStart(8)} ${share(r.rounds, r.ticks).padStart(8)} ${share(r.reload, r.ticks).padStart(8)} ${String(r.worst).padStart(6)} ${share(r.held, r.ticks).padStart(6)} | ${`${shots.atOnce} / ${shots.late} / ${shots.twice} / ${shots.never} of ${shots.made}`.padEnd(40)} | ${of("reload")}, ${of("switch")}, ${of("throw")}`,
+    `${name.padEnd(32)} ${share(r.item, r.ticks).padStart(8)} ${share(r.rounds, r.ticks).padStart(8)} ${share(r.reload, r.ticks).padStart(8)} ${String(r.worst).padStart(6)} ${`${(r.ringBack * 100).toFixed(1)} %${r.ringRestarts > 0 ? ` ×${r.ringRestarts}` : ""}`.padStart(10)} ${share(r.held, r.ticks).padStart(6)} | ${`${shots.atOnce} / ${shots.late} / ${shots.twice} / ${shots.never} of ${shots.made}`.padEnd(40)} | ${of("reload")}, ${of("switch")}, ${of("throw")}`,
   );
 }
 

@@ -58,9 +58,11 @@ import { Prediction, type OwnPose, type Said } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 import { Asks } from "./replica-asks";
-import { PREDICTED, type ListenServer, type ReplicaOptions } from "./replica-options";
+import { PREDICTED } from "./net/prediction-events";
+import type { ListenServer, ReplicaOptions } from "./replica-options";
 
-export { PREDICTED, type ListenServer, type ReplicaOptions } from "./replica-options";
+export { PREDICTED } from "./net/prediction-events";
+export type { ListenServer, ReplicaOptions } from "./replica-options";
 
 /** With `watch`: every one of the first states is checked, then one in this many. */
 const WATCH_ALL = 48;

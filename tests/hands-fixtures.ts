@@ -6,7 +6,9 @@
  *
  * - **agreement**: for every tick the prediction stood at, what it had in hand — the item, its rounds, its reload's
  *   stage — against what the server had on that tick;
- * - **what the player saw corrected**: the most rounds the shown count was ever off by;
+ * - **what the player saw corrected**: the most rounds the shown count was ever off by; and the reload's ring as the
+ *   HUD draws it (ui/format.ts `reloadProgress`), frame to frame: the furthest it ever went back, and how often it
+ *   started again (gone unfinished, and back within a quarter of a second);
  * - **what the player heard**: of the server's shots, reload stages, switches and throws of its own, how many were
  *   heard at once (as the prediction said them), how many late (from the server's word: the prediction had not said
  *   them), and how many twice (there must be none); and what it heard that the server never made.
@@ -21,6 +23,7 @@ import type { SimEventType } from "../src/sim/events";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
+import { reloadProgress } from "../src/ui/format";
 import { NetWorld } from "./lag-fixtures";
 
 /** Team Deathmatch on Dust Yard, the player among bots that fight (nobody dies of it: what is measured is its hands). */
@@ -83,6 +86,10 @@ export interface HandsResult {
   readonly reload: number;
   /** The most the shown count was ever off the server's for the same tick (rounds). */
   readonly worst: number;
+  /** The reload's ring as the HUD draws it: the furthest it went back from one frame to the next (a share of the whole ring, 0: never). */
+  readonly ringBack: number;
+  /** Reloads the player saw start again: the ring gone before it was full, and back within a quarter of a second. */
+  readonly ringRestarts: number;
   /** Its own events, by kind (`shot`, `reload`, `switch`, `throw`). */
   readonly heard: Readonly<Record<string, HeardOf>>;
   /** Ticks the server made on a held command (none of the player's had come). */
@@ -127,6 +134,12 @@ export function playHands(lag: LagOptions, seconds: number, o: { guest?: boolean
   });
   const predicted = new Map<number, Hand>();
   const shown = new Map<number, number>();
+  // The ring, frame by frame: where it stood last frame (-1: none), in whose hand, and when one last went unfinished.
+  let ring = -1;
+  let ringOf = -1;
+  let ringBack = 0;
+  let ringRestarts = 0;
+  let cutAt = Number.NEGATIVE_INFINITY;
   world.run(2000);
   const heldEarly = world.server.commandsOf(client.seat)!.held;
   world.run(seconds * 1000 - 2000, (c) => {
@@ -134,7 +147,16 @@ export function playHands(lag: LagOptions, seconds: number, o: { guest?: boolean
     if (!body) return;
     predicted.set(prediction.tick, handOf(body));
     // What the HUD reads: the replica's record, which shows the copy.
-    shown.set(prediction.tick, handOf(c.replica.soldier(me)!).mag);
+    const record = c.replica.soldier(me)!;
+    shown.set(prediction.tick, handOf(record).mag);
+    const now = reloadProgress(record);
+    const same = record.hand === ringOf;
+    if (now >= 0 && ring >= 0 && same) ringBack = Math.max(ringBack, ring - now);
+    // (Gone before it was full with the item still in hand: taken back. Back at once: the player saw it start again.)
+    if (now < 0 && ring >= 0 && ring < 0.9 && same) cutAt = world.ms;
+    if (now >= 0 && ring < 0 && world.ms - cutAt <= 250) ringRestarts++;
+    ring = now;
+    ringOf = record.hand;
   });
   let ticks = 0;
   let item = 0;
@@ -176,5 +198,5 @@ export function playHands(lag: LagOptions, seconds: number, o: { guest?: boolean
   const held = world.server.commandsOf(client.seat)!.held - heldEarly;
   const net = client.driver.net();
   world.close();
-  return { ticks, item, rounds, reload, worst, heard, held, net };
+  return { ticks, item, rounds, reload, worst, ringBack, ringRestarts, heard, held, net };
 }
