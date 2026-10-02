@@ -125,4 +125,27 @@ export interface BuildingLook {
   // appended (batch 2: guns that think for themselves)
   /** Its head (a building with a `sentry` work): what turns on its pivot, and what is seen of what it does. */
   readonly head?: HeadLook;
+  // appended (batch 3: walls and ground)
+  /**
+   * What a tile building's `model` is to its tiles: "top" — it lies on them and rises with them (bags on a berm, a
+   * wall's capping: written with its tiles whole, drawn that much lower while they are lower); "frame" — it stands
+   * on the floor round them, part by part as it goes up (a gate's posts and leaves). Absent: an object's own body.
+   */
+  readonly dress?: "top" | "frame";
+  /** Other models it may be dressed in instead of `model`, one by where it stands: a line of them does not repeat. */
+  readonly variants?: readonly ModelId[];
+  /**
+   * What shows on it as it is hurt, drawn over it: as many of its parts as it is hurt (a bag torn, then sand spilled
+   * from it, then another — written in the order they come). A model of its own, lying as `model` does.
+   */
+  readonly damage?: ModelId;
+  /** What its plan's ghost is drawn with when it has no `model` to show whole (a tile building: its bulk, in light). */
+  readonly ghost?: ModelId;
+  /**
+   * A work that slides part of its model draws it turned this much from the building's facing (rad): a part's
+   * `action` slides it along the model's own x, and a gate's leaves slide along its wall, across its facing.
+   */
+  readonly yaw?: number;
+  /** Its steel is plate, not sheet (appended): a round on it clangs, low and long, where sheet pings (audio/cues-build.ts). */
+  readonly plate?: boolean;
 }

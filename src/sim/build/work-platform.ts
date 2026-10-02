@@ -71,12 +71,25 @@ export function stepOff(s: Soldier): void {
   s.lift = 0;
 }
 
-/** Where a soldier coming down the ladder is set: its foot, behind the back of the box, level with where it stood. */
-function footOf(ctx: SimContext, e: Readonly<BuildingEntity>, def: BuildingDef, s: Readonly<Soldier>, out: { x: number; y: number }): boolean {
+/** The ladder's foot for soldier `s`: behind the back of the box, level with where it stands (into `out`). */
+export function ladderFoot(e: Readonly<BuildingEntity>, def: BuildingDef, s: Readonly<Pick<Soldier, "x" | "y" | "radius">>, out: { x: number; y: number }): { x: number; y: number } {
   const g = def.geometry;
   const p = inFrame(e, def, s);
   const v = Math.max(-g.width / 2 + s.radius, Math.min(g.width / 2 - s.radius, p.v));
-  toWorld(e, -g.length / 2 - s.radius - FOOT.gap, v, out);
+  return toWorld(e, -g.length / 2 - s.radius - FOOT.gap, v, out);
+}
+
+/** The ladder's head for soldier `s`: on the deck at its back rail, level with where it stands (into `out`). */
+export function ladderHead(e: Readonly<BuildingEntity>, def: BuildingDef, work: PlatformWork, s: Readonly<Pick<Soldier, "x" | "y">>, out: { x: number; y: number }): { x: number; y: number } {
+  const g = def.geometry;
+  const p = inFrame(e, def, s);
+  const v = Math.max(-g.width / 2 + work.margin, Math.min(g.width / 2 - work.margin, p.v));
+  return toWorld(e, -g.length / 2 + work.margin, v, out);
+}
+
+/** Where a soldier coming down the ladder is set: its foot, where there is room for it (or near enough). */
+function footOf(ctx: SimContext, e: Readonly<BuildingEntity>, def: BuildingDef, s: Readonly<Soldier>, out: { x: number; y: number }): boolean {
+  ladderFoot(e, def, s, out);
   return roomNear(ctx, out.x, out.y, s.radius, FOOT.nudge, out);
 }
 
@@ -137,10 +150,7 @@ export const PLATFORM: WorkBehaviour<PlatformWork, WorkState> = {
     if (what === CLIMB.up) {
       if (s.perch >= 0 || onDeck(ctx, e).length >= work.room) return;
       // Onto the deck at the head of the ladder, level with where it stood.
-      const g = def.geometry;
-      const p = inFrame(e, def, s);
-      const v = Math.max(-g.width / 2 + work.margin, Math.min(g.width / 2 - work.margin, p.v));
-      toWorld(e, -g.length / 2 + work.margin, v, spot);
+      ladderHead(e, def, work, s, spot);
       s.x = spot.x;
       s.y = spot.y;
       s.vx = 0;

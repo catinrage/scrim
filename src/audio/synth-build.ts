@@ -1,29 +1,35 @@
 /**
  * The sounds of building (Buildings: sim/build/; the cues: audio/cues-build.ts, audio/build-sounds.ts), by `variant`
  * and by what the building is made of (`surface`: metal — a mast, a housing; wood — crates and pallets; cloth — a
- * tent on its poles):
+ * tent on its poles; sand — bags of it; stone — cast concrete: audio/synth-masonry.ts):
  *
  * - **blow** — a builder's wrench coming down on the work: a ring off steel, a knock on timber, a mallet on a peg
- *   and the cloth's slap;
- * - **site** — the first of it set down; **built** — the last bolts run home with a ratchet, and a knock to say so;
+ *   and the cloth's slap, a bag thumped down, a block knocked true;
+ * - **staked** — a plan staked out and not begun: a stake pushed in, the tape run out and pulled taut;
+ * - **site** — the first of it set down; **built** — the last bolts run home with a ratchet, and a knock to say so
+ *   (sand shovelled and the last bag dropped and patted, a trowel's strokes and the last block set);
  *   **repaired** — the same, shorter; **fitted** — a module bolted on; **dismantled** — the ratchet the other way,
  *   and its pieces dropped;
- * - **hit** — a round off it: a ping, a thock, a snap through canvas (`amount`: how hard, 0..1);
+ * - **hit** — a round off it: a ping, a thock, a snap through canvas, a thud in sand, a crack off concrete
+ *   (`amount`: how hard, 0..1);
  * - **glass** — a lamp's head shot out: the tube's pop, its glass, the fizz of what was burning in it;
  * - **wreck** — it coming down: a mast and its housings on the ground, crates split, a tent's poles and its cloth
- *   falling in (`amount`: how much of it was built);
+ *   falling in, bags bursting, a wall coming down block on block (`amount`: how much of it was built);
  * - **refused** — a plan that cannot stand there: a dull knock in the builder's own head.
  */
 import type { AudioCore } from "./engine";
+import { GROUND_SOUNDS } from "./synth-ground";
 import type { Recipe } from "./synth-kit";
 import { between, wobble } from "./synth-kit";
+import { MASONRY } from "./synth-masonry";
 import { SENTRY_SOUNDS } from "./synth-sentry";
 
-type Made = "metal" | "wood" | "cloth";
-const madeOf = (surface: string | null): Made => (surface === "metal" ? "metal" : surface === "cloth" ? "cloth" : "wood");
+type Made = "metal" | "wood" | "cloth" | "sand" | "stone";
+const madeOf = (surface: string | null): Made => (surface === "metal" || surface === "cloth" || surface === "sand" || surface === "stone" ? surface : "wood");
 
 /** One knock on what it is made of; `hard` 0..1. */
 function knock(c: AudioCore, out: AudioNode, t: number, g: number, made: Made, hard: number): void {
+  if (made === "sand" || made === "stone") return MASONRY[made].knock(c, out, t, g, hard);
   const k = 0.5 + 0.5 * hard;
   if (made === "metal") {
     c.click(out, t, 2300 * wobble(0.06), 0.42 * k * g, 0.01, 4);
@@ -51,16 +57,38 @@ function ratchet(c: AudioCore, out: AudioNode, t: number, g: number, n: number, 
   }
 }
 
+/**
+ * The tool at work before the knock, on what it is made of: a ratchet on its bolts (`n` clicks `gap` s apart) — or,
+ * over the same time, a shovel in sand, a trowel along concrete —, putting it up (`up`) or taking it down.
+ */
+function tool(c: AudioCore, out: AudioNode, t: number, g: number, made: Made, n: number, gap: number, up: boolean): void {
+  if (made === "sand" || made === "stone") MASONRY[made].tool(c, out, t, g, n * gap, up);
+  else ratchet(c, out, t, g, n, gap, up);
+}
+
 export const build: Recipe = (c, out, t, cue) => {
-  // What a sentry says of itself (appended, batch 2: audio/synth-sentry.ts).
-  const sentry = SENTRY_SOUNDS[cue.variant];
-  if (sentry) return sentry(c, out, t, cue);
+  // What a sentry says of itself (appended, batch 2: audio/synth-sentry.ts), and what a gate, wire, a ladder and a
+  // pad do (batch 3: audio/synth-ground.ts).
+  const said = SENTRY_SOUNDS[cue.variant] ?? GROUND_SOUNDS[cue.variant];
+  if (said) return said(c, out, t, cue);
   const g = cue.gain;
   const made = madeOf(cue.surface);
   switch (cue.variant) {
     case "blow":
       knock(c, out, t, g, made, 0.7);
       return;
+    case "staked": {
+      // A plan staked out: a stake pushed into the ground, the tape run out from it and pulled taut, the far stake
+      // tapped in. The same whatever is to stand there.
+      const w = wobble(0.07);
+      c.burst(out, t, { type: "lowpass", freq: 420 * w, q: 0.8, attack: 0.003, decay: 0.045, gain: 0.3 * g });
+      c.tone(out, t, { f0: 190 * w, f1: 120, decay: 0.04, gain: 0.14 * g });
+      c.burst(out, t + 0.05, { freq: 2400 * w, freq1: 4200 * w, q: 5, attack: 0.09, decay: 0.03, gain: 0.05 * g });
+      c.tone(out, t + 0.16, { type: "triangle", f0: 620 * w, f1: 700 * w, glide: 0.03, attack: 0.002, decay: 0.07, gain: 0.05 * g });
+      c.click(out, t + 0.2, 1700 * w, 0.2 * g, 0.012, 3);
+      c.tone(out, t + 0.2, { f0: 240 * w, f1: 150, decay: 0.035, gain: 0.1 * g });
+      return;
+    }
     case "site":
       // The first of it set down: two things put on the ground, a strap let go.
       knock(c, out, t, g * 0.7, made, 0.3);
@@ -68,27 +96,29 @@ export const build: Recipe = (c, out, t, cue) => {
       c.burst(out, t + 0.05, { freq: 1500, freq1: 700, q: 1.2, attack: 0.02, decay: 0.12, gain: 0.04 * g });
       return;
     case "built":
-      ratchet(c, out, t, g, 5, 0.045, true);
+      tool(c, out, t, g, made, 5, 0.045, true);
       knock(c, out, t + 0.3, g, made, 1);
       knock(c, out, t + 0.42, g * 0.6, made, 0.5);
       return;
     case "repaired":
-      ratchet(c, out, t, g, 3, 0.045, true);
+      tool(c, out, t, g, made, 3, 0.045, true);
       knock(c, out, t + 0.2, g * 0.8, made, 0.7);
       return;
     case "fitted":
       // A module bolted on: the ratchet, a firm knock, the catch snapping shut.
-      ratchet(c, out, t, g, 4, 0.05, true);
+      tool(c, out, t, g, made, 4, 0.05, true);
       knock(c, out, t + 0.26, g * 0.8, made, 0.6);
       c.click(out, t + 0.38, 3600, 0.22 * g, 0.008, 6);
       return;
     case "dismantled":
-      ratchet(c, out, t, g, 5, 0.04, false);
+      tool(c, out, t, g, made, 5, 0.04, false);
       for (let i = 0; i < 4; i++) knock(c, out, t + 0.26 + i * between(0.07, 0.11), (g * 0.75) / (1 + i * 0.3), made, 0.4);
       return;
     case "hit": {
       const hard = Math.min(1, Math.max(0, cue.amount));
-      if (made === "metal") {
+      if (made === "sand" || made === "stone") {
+        MASONRY[made].hit(c, out, t, g, hard);
+      } else if (made === "metal") {
         c.click(out, t, 3400 * wobble(0.08), 0.5 * g, 0.006, 5);
         c.ring(out, t + 0.001, between(1300, 1750), [1, 2.4, 4.1], 0.12 + 0.14 * hard, 0.1 * g);
       } else if (made === "wood") {
@@ -111,6 +141,8 @@ export const build: Recipe = (c, out, t, cue) => {
       return;
     case "wreck": {
       const much = 0.5 + 0.5 * Math.min(1, Math.max(0, cue.amount));
+      // Sandbags and concrete come down in their own way, with their own weight.
+      if (made === "sand" || made === "stone") return MASONRY[made].wreck(c, out, t, g, much);
       // The weight of it coming down.
       c.tone(out, t, { f0: 95, f1: 42, decay: 0.28, gain: 0.6 * much * g });
       c.burst(out, t, { type: "lowpass", freq: 380, freq1: 140, q: 0.7, attack: 0.004, decay: 0.34, gain: 0.5 * much * g });
