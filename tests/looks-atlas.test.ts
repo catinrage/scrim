@@ -12,8 +12,6 @@ import {
   modelPages,
   partBox,
   ITEM_PARTS,
-  MAT_PER_ROW,
-  MAT_ROW_SHIFT,
   MAT_TEXELS,
   MAT_X,
   MAX_PARTS,
@@ -38,18 +36,18 @@ import { SHOWCASE_MODELS } from "../tools/scenarios/looks-showcase";
 const atlas = packAtlas(MODELS.all, MATERIALS.all);
 const texel = (row: number, i: number): number[] => [...atlas.data.subarray((row * atlas.width + i) * 4, (row * atlas.width + i) * 4 + 4)];
 /** Texel k of material m, where the shader reads it (render/glsl/model-materials.ts mMaterial). */
-const matTexel = (m: number, k: number): number[] => texel(m >> MAT_ROW_SHIFT, MAT_X + (m & (MAT_PER_ROW - 1)) * MAT_TEXELS + k);
+const matTexel = (m: number, k: number): number[] => texel(m, MAT_X + k);
 const close = (a: readonly number[], b: readonly number[], eps = 1e-9) => a.forEach((v, i) => expect(Math.abs(v - b[i]!)).toBeLessThan(eps));
 
 describe("the model atlas", () => {
   test("a row per model — more for one of more than PAGE_PARTS parts — and the materials in the last columns", () => {
     expect(atlas.width).toBe(ATLAS_WIDTH);
-    expect(ATLAS_WIDTH).toBe(MODEL_HEADER + PART_TEXELS * PAGE_PARTS + MAT_PER_ROW * MAT_TEXELS);
+    expect(ATLAS_WIDTH).toBe(MODEL_HEADER + PART_TEXELS * PAGE_PARTS + MAT_TEXELS);
     expect(MAT_X).toBe(MODEL_HEADER + PART_TEXELS * PAGE_PARTS);
-    expect([PAGE_PARTS, MAT_PER_ROW]).toEqual([1 << PAGE_SHIFT, 1 << MAT_ROW_SHIFT]);
+    expect(PAGE_PARTS).toBe(1 << PAGE_SHIFT);
     const { rows } = atlasRows(MODELS.all);
     expect(rows).toBe(1 + MODELS.all.reduce((sum, m) => sum + modelPages(m), 0));
-    expect(atlas.height).toBe(Math.max(rows, Math.ceil(MATERIALS.size / MAT_PER_ROW)));
+    expect(atlas.height).toBe(Math.max(rows, MATERIALS.size));
     expect(atlas.data.length).toBe(atlas.width * atlas.height * 4);
   });
 
@@ -89,7 +87,7 @@ describe("the model atlas", () => {
     for (const id of ["carbine", "scattergun", "longshot", "sidearm", "knife", "he"] as const) expect(MODELS.get(`legacy-${id}`).anchors).toEqual(WEAPON_GEOMETRY[id]);
   });
 
-  test("materials sit in the atlas's last columns, four texels each, MAT_PER_ROW a row", () => {
+  test("materials sit in the atlas's last columns, four texels each, a material a row", () => {
     MATERIALS.all.forEach((m, i) => {
       const [r, g, b, spec] = matTexel(i, 0);
       close([r!, g!, b!, spec!], [...m.albedo, m.spec].map(Math.fround));
@@ -221,7 +219,7 @@ describe("the model atlas", () => {
     expect(MODEL_DEFS).toContain(`#define PART_TEXELS ${PART_TEXELS}\n`);
     expect(MODEL_DEFS).toContain(`#define MODEL_BINS ${MODEL_BINS}\n`);
     expect(MODEL_DEFS).toContain(`#define BIN_TEXEL ${BIN_TEXEL}\n`);
-    for (const [name, v] of Object.entries({ PAGE_PARTS, PAGE_SHIFT, MAT_TEXELS, MAT_X, MAT_PER_ROW, MAT_ROW_SHIFT })) expect(MODEL_DEFS).toContain(`#define ${name} ${v}\n`);
+    for (const [name, v] of Object.entries({ PAGE_PARTS, PAGE_SHIFT, MAT_TEXELS, MAT_X })) expect(MODEL_DEFS).toContain(`#define ${name} ${v}\n`);
     expect(MODEL_DEFS).toContain(CODE_GLSL);
   });
 

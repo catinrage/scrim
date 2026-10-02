@@ -1,7 +1,8 @@
 /**
  * atlas-pages (the model atlas, M4.7): a model of more than PAGE_PARTS parts continues in pages of its own — rows
- * after the last model's, which the shader follows part by part. No shipped model is that large yet, so this scenario
- * brings one (looks-pages-models.ts): a field of 150 parts, and the same parts as three models of one page each.
+ * after the last model's, which the `model-paged` program's loop follows part by part (the other model programs read
+ * one page). No shipped model is that large yet, so this scenario brings one (looks-pages-models.ts): a field of 150
+ * parts, drawn by `model-paged`, and the same parts as three models of one page each, drawn by `model`.
  * Shown at the same place at the same instant, the whole and its three slices must be the same picture, pixel for
  * pixel: close up, at a middle zoom and at play zoom, still and with its animation under way. The scenario compares
  * them itself and fails on a difference.
