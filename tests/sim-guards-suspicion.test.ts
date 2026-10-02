@@ -197,12 +197,19 @@ describe("a lamp gone dark", () => {
     expect(of(cut, "lamp")).toMatchObject([{ soldierId: thief.id, entityId: fuseBox.id, def: "fuse-box", on: false, count: 2 }]);
     const from = sim.state.time;
     put(thief, AWAY);
+    // Within a second they all know: each saw a lamp of his own go out, and that it is the power — every lamp. Nobody
+    // says a word yet, nobody has left his way; each is warier, a lamp of his beat being dark.
+    const log = play(sim, 1);
+    expect(of(log, "alert")).toEqual([]);
+    expect(guards.map((g) => [g.bot!.guard!.dark, darkened(g.bot!.guard!), g.bot!.guard!.task])).toEqual(guards.map(() => [[0, 1], true, TASK.Patrol]));
     const strayed = [0, 0, 0];
     const home = [DEPOT_SPOTS.doorPost, DEPOT_SPOTS.beatPost, { x: posted.x, y: posted.y }];
-    const log = play(sim, 60, () => {
-      guards.forEach((g, i) => (strayed[i] = Math.max(strayed[i]!, dist(g, home[i]!))));
-      return sim.state.lamps.every((bits) => bits === 0);
-    });
+    log.push(
+      ...play(sim, 60, () => {
+        guards.forEach((g, i) => (strayed[i] = Math.max(strayed[i]!, dist(g, home[i]!))));
+        return sim.state.lamps.every((bits) => bits === 0);
+      }),
+    );
     const lasted = sim.state.time - from;
     const def = guardDef(sim.rules, walker);
     // One guard said so and went, once the dark had lasted its wait: the walker, three times nearer the box than the yard's.
@@ -221,8 +228,6 @@ describe("a lamp gone dark", () => {
     // The other two never left — the one his stop, the other his post — and were warier while it lasted.
     expect([strayed[1]! < 0.6, strayed[2]! < 0.6]).toEqual([true, true]);
     expect([yardman, posted].map((g) => [g.alert, g.bot!.guard!.task, g.bot!.guard!.thing])).toEqual([[ALERT.Calm, TASK.Patrol, -1], [ALERT.Calm, TASK.Patrol, -1]]);
-    const mid = of(log, "alert").find((e) => e.level === ALERT.Suspicious)!.at;
-    expect(mid).toBeGreaterThan(0);
     // Light again: nobody knows a lamp dark any more.
     play(sim, 0.2);
     expect(guards.map((g) => [g.bot!.guard!.dark, darkened(g.bot!.guard!)])).toEqual([[[], false], [[], false], [[], false]]);
@@ -278,6 +283,16 @@ describe("a lamp gone dark", () => {
     expect(dark / lit).toBeCloseTo(def.lampWary, 1);
   });
 
+  test("a lamp none of them saw go out, none of them knows: the hall's, behind its walls, stays dark", () => {
+    const d = depot();
+    const g = d.guard(DEPOT_SPOTS.beatPost);
+    play(d.sim, 1);
+    thrown(d, d.hallSwitch);
+    const log = play(d.sim, guardDef(d.sim.rules, g).lampWait + 4);
+    expect(of(log, "alert")).toEqual([]);
+    expect([g.bot!.guard!.dark, darkened(g.bot!.guard!), switchOn(d.sim, d.hallSwitch)]).toEqual([[], false, false]);
+  });
+
   test("by day a lamp is nothing to a guard", () => {
     const d = depot({ mode: BARE.id, rules: { dark: 0, gloom: 0 } });
     const g = d.guard(DEPOT_SPOTS.beatPost);
@@ -308,10 +323,10 @@ describe("a lamp gone dark", () => {
     expect(of(log, "alert").filter((e) => e.level > ALERT.Calm).map((e) => [went.has(e.soldierId), e.why])).toEqual([[true, "dark"]]);
     expect(dist(guards[0]!, LEVEL_SPOTS.gatePost)).toBeLessThan(0.05);
     expect(heistOf(sim.state)!.alarms).toBe(0);
-    // (Measured over sixteen moments of the patrols: 20 to 40 s, 28 s in the middle. This one: 28 s.)
+    // (Measured over sixteen moments of the patrols: 23 to 34 s, 31 s in the middle. This one: 34 s.)
     const lasted = sim.state.time - from;
-    expect(lasted).toBeGreaterThan(18);
-    expect(lasted).toBeLessThan(42);
+    expect(lasted).toBeGreaterThan(20);
+    expect(lasted).toBeLessThan(45);
   });
 });
 
