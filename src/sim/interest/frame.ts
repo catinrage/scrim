@@ -7,7 +7,8 @@ import type { SimRead } from "../context";
 import type { PlayerView } from "../perception/player";
 import { eventsFor, type Held, type TickEvent } from "./events-for";
 import { createKnowledge, type Knowledge } from "./knowledge";
-import { earOf, stateFor, type ClientState } from "./state-for";
+import { earOf } from "./ear";
+import { stateFor, type ClientState } from "./state-for";
 
 /** What a server sends one player for one tick: the state it may have (the roster in it), and what it may be told happened. */
 export interface ClientFrame extends ClientState {

@@ -24,7 +24,7 @@ import { addCloud } from "./world-fixtures";
 const ANNEX_MAP = parseMap(TEST_ANNEX);
 /** In the yard south of the porch: both doors and the porch's lamps are in plain sight. */
 const YARD = ANNEX.yard;
-/** North-east of the annex: its walls hide the doors, the porch and everything inside, and a door's latch is out of earshot. */
+/** North-east of the annex: its walls hide the doors, the porch and everything inside (what is done there is heard). */
 const NORTH = { x: 25.5, y: 2.5 } as const;
 
 /** A watcher in the yard and one away to the north, each for itself; a hand inside the annex, nobody's friend, to work the door and the switch. */
@@ -60,7 +60,8 @@ describe("a door opened out of sight", () => {
     expect(doorIn(unseen, door.id)).toMatchObject({ open: false, swing: 0 });
     expect(got(unseen, "tile")).toEqual([]);
     expect(got(unseen, "door")).toEqual([]);
-    expect(got(unseen, "sound").map((e) => e.of)).not.toContain("door");
+    // It hears the door go — a door's sound comes through walls, as the audio plays it — and that is all it learns of it.
+    expect(got(unseen, "heard").filter((e) => e.of === "door")).toMatchObject([{ of: "door", event: { soldierId: -1, what: "open" } }]);
   });
 
   test("walking into sight of it, a player learns it as it is — a tile marked late, no door event: what made it so is gone", () => {

@@ -85,6 +85,12 @@ describe("frame uniform block", () => {
     packFrame(v, d, { width: 1600, height: 900, mapW: 41, mapH: 21 });
     expect(at("uLightD", 0)[0]).toBeCloseTo(0.05, 6);
     expect(at("uShockA", 0)).toEqual([7, 8, 2, Math.fround(0.3)]);
+    // A whole ring names no fan; one cut down to a fan: the way it points, over the cosine of its half angle.
+    expect(at("uShockB", 0)).toEqual([Math.fround(0.4), 0, 0, 0]);
+    v.shocks = [{ ...v.shocks[0]!, angle: Math.PI / 2, arc: Math.PI / 3 }];
+    packFrame(v, d, { width: 1600, height: 900, mapW: 41, mapH: 21 });
+    expect(at("uShockB", 0)[2]).toBeCloseTo(0, 5);
+    expect(at("uShockB", 0)[3]).toBeCloseTo(2, 5);
     expect(at("uEye")).toEqual([1, 2, Math.fround(1.6), 1]);
     expect(at("uFog2")[2]).toBe(1); // smoke count
     expect(at("uSmoke", 0)).toEqual([9, 3, 3.5, 0.75]);

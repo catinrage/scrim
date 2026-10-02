@@ -9,23 +9,28 @@
  * - **seen**: whoever perceives its place gets it — the place it names (`at`), a line (`line`), the body it happens
  *   on (`body`), the thing it happens to (`thing`) — and always whose it is (`of`) and their friends, as the fog of
  *   war always showed a friend's doings. A bright one (`glow`) is seen on a player's screen whatever stands between:
- *   a blast's light and its shake were never the fog's to hide;
- * - **heard**: seen, as above — and whoever does not see it but whom its sound reaches (`sound`: how far it carries
- *   in the open, by the hearing rule — walls and shut doors between cut it) gets a `sound` event in its place: the
- *   sound from where it was made, the event's own fields as the ear knows them (`hush`: who did it is nobody, what
- *   only eyes tell is at rest);
+ *   a blast's light and its shake were never the fog's to hide; one that spreads (`wide`: a wave, a scream's cone)
+ *   where its spread comes onto the screen;
+ * - **heard**: seen, as above — and whoever does not see it but is in earshot of it (`sound`: how far the audio
+ *   carries it, sim/interest/ear.ts) gets its sound in its place, from where it was made:
+ *   - a shot, a loud step or a reload's stage as a **`sound`** (`as`: sim/sounds.ts `heardOf` — the record an ear gets
+ *     of an event it can put no body to, and the very record a decoy makes of nothing: its `by` is nobody for whoever
+ *     is not of its maker's side, so on the wire a false one and a real one are one record);
+ *   - anything else as a **`heard`**: the event's own fields as the ear knows them (`hush`: who did it is nobody,
+ *     what only eyes tell is at rest).
+ *   A sound that is nobody's doing to see (`bodiless`: a decoy's `sound`) is never seen: it is heard, or nothing;
  * - **team**: the side it is for (`side`), and nobody else;
  * - **owner**: whose it is (`of`), alone;
  * - **server**: nobody (the filter makes its own in its place: sim/interest/events-for.ts).
  *
- * How far each is heard is the audio's own reach for its loudest cue (src/audio/cue-table.ts), a shot's, a step's and
- * a blast's the hearing service's (sim/perception/hearing.ts SOUNDS).
+ * How far each is heard is the audio's own reach for its loudest cue (src/audio/cue-table.ts); a shot's, a step's and
+ * a blast's the hearing service's `audible` (sim/perception/hearing.ts SOUNDS: where the audio still makes them out).
  */
-import { silencedShot } from "../bot-senses";
 import type { SimRead } from "../context";
 import type { SimEventMap, SimEventType } from "../events";
 import { HEIST_SIDE } from "../heist/types";
 import { SOUNDS } from "../perception/hearing";
+import { heardOf, soundRow, type HeardSound } from "../sounds";
 import { EYE_HEIGHT } from "../types";
 
 export type EventClass = "public" | "seen" | "heard" | "team" | "owner" | "server";
@@ -35,13 +40,6 @@ export interface Spot {
   x: number;
   y: number;
   z: number;
-}
-
-/** A sound as the hearing rule takes it, less its place: how far it carries in the open, and what it makes of walls and weather. */
-export interface Loudness {
-  readonly reach: number;
-  readonly loud?: number;
-  readonly masked?: boolean;
 }
 
 export interface EventRule<K extends SimEventType> {
@@ -63,8 +61,17 @@ export interface EventRule<K extends SimEventType> {
   readonly thing?: (e: SimEventMap[K]) => number;
   /** Its light reaches this far (m): on a player's screen within it, it is seen whatever stands between. */
   readonly glow?: number;
-  /** How far it is heard in the open (m), or the sound whole; 0 (or absent): it makes none. */
-  readonly sound?: number | ((ctx: SimRead, e: SimEventMap[K]) => number | Loudness);
+  /** It spreads this far from its place (m: a wave's reach, a cone's length): seen where its spread comes onto a player's screen, whatever stands between. */
+  readonly wide?: (e: SimEventMap[K]) => number;
+  /** Nobody sees it happen: it is a sound and nothing else (a decoy's). */
+  readonly bodiless?: boolean;
+  /** How far it is heard (m: the audio's reach for it); 0 (or absent): it makes no sound. */
+  readonly sound?: number | ((ctx: SimRead, e: SimEventMap[K]) => number);
+  /**
+   * Heard and not seen, it is a `sound` (sim/sounds.ts): the record of it an ear gets, made where it was heard (`at`)
+   * — null: it makes none (a walking step, a reload's end). Its reach is the record's own (`soundReach`).
+   */
+  readonly as?: (e: SimEventMap[K], at: Readonly<Spot>) => HeardSound | null;
   /** What a player who only hears it does not learn, as fields written over the event's own. */
   readonly hush?: Partial<SimEventMap[K]> | ((e: SimEventMap[K]) => Partial<SimEventMap[K]>);
   /** What a player who gets it whole but is not on its side does not learn (`side`: for whom it is whole). */
@@ -78,8 +85,20 @@ const OFF = 0.1;
 const PUBLIC = { to: "public" } as const;
 const SERVER = { to: "server" } as const;
 const NOBODY = -1;
-const SHOT: Loudness = { reach: SOUNDS.shot.audible, loud: SOUNDS.shot.loud };
-const BLAST: Loudness = { reach: SOUNDS.blast.audible, loud: SOUNDS.blast.loud };
+const BLAST = SOUNDS.blast.audible;
+/** How far a reload's foley carries (m: the audio's `reload` cue). */
+const RELOAD = 16;
+/** How far past its own reach a noise is still heard (m: the HUD's rings ask as much — ui/ui-events.ts PING_REACH.noise), and the least any is (a bag's jangle: the audio's `loot` cue). */
+const NOISE = { past: 8, least: 22 } as const;
+
+/**
+ * How far a `sound` (sim/sounds.ts) is heard (m): its row of the hearing rule's one table — a shot's, a shot through
+ * a suppressor's, a running step's — as far as it is made out; a reload, which has no row, as far as its foley
+ * carries. One rule for a real sound and a false one: which is which cannot be told by who gets it.
+ */
+export function soundReach(e: Readonly<HeardSound>): number {
+  return soundRow(e)?.audible ?? RELOAD;
+}
 
 /** A heist's `heist` event by what it says: who may know. */
 function heistClass(e: SimEventMap["heist"]): EventClass {
@@ -102,20 +121,9 @@ const HEIST_SOUND: Readonly<Record<string, number>> = { safe: 34, loot: 22, loot
 
 export const EVENT_RULES: Rules = {
   spawn: { to: "seen", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, EYE_HEIGHT) },
-  step: {
-    to: "heard",
-    of: (e) => [e.soldierId],
-    at: (e, o) => put(o, e.x, e.y, OFF),
-    sound: (_ctx, e) => (e.loud ? { reach: SOUNDS.step.audible, masked: true } : 0),
-    hush: { soldierId: NOBODY, foot: 0, speed: 0 },
-  },
-  shot: {
-    to: "heard",
-    of: (e) => [e.soldierId],
-    at: (e, o) => put(o, e.x, e.y, e.z),
-    sound: (_ctx, e) => (silencedShot(e) ? SOUNDS.silenced.audible : SHOT),
-    hush: { soldierId: NOBODY, angle: 0, burst: 0, mag: 0, tracer: undefined, spread: undefined, mountId: undefined },
-  },
+  // A shot, a loud step, a reload heard and not seen: the `sound` of it (sim/sounds.ts), as a decoy makes them.
+  step: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, OFF), as: (e) => heardOf({ type: "step", ...e }), hush: { soldierId: NOBODY } },
+  shot: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, e.z), as: (e) => heardOf({ type: "shot", ...e }), hush: { soldierId: NOBODY, mountId: undefined } },
   bullet: { to: "seen", of: (e) => [e.soldierId], line: (e, a, b) => (put(a, e.x0, e.y0, e.z), put(b, e.x1, e.y1, e.z1 ?? e.z)) },
   impact: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x + e.nx * OFF, e.y + e.ny * OFF, e.z), sound: 50, hush: { soldierId: NOBODY } },
   hit: {
@@ -130,7 +138,7 @@ export const EVENT_RULES: Rules = {
   dummyReset: { to: "heard", thing: (e) => e.dummyId, sound: 20, hush: { dummyId: NOBODY } },
   whizz: { to: "owner", of: (e) => [e.soldierId] },
   dryfire: { to: "heard", body: (e) => e.soldierId, sound: 12, hush: { soldierId: NOBODY, mountId: undefined } },
-  reload: { to: "heard", body: (e) => e.soldierId, sound: 16, hush: { soldierId: NOBODY, mountId: undefined } },
+  reload: { to: "heard", body: (e) => e.soldierId, as: (e, at) => heardOf({ type: "reload", ...e }, at), hush: { soldierId: NOBODY, mountId: undefined } },
   switch: { to: "heard", body: (e) => e.soldierId, sound: 16, hush: { soldierId: NOBODY, slot: 0, from: null, drawTime: 0 } },
   melee: { to: "heard", body: (e) => e.soldierId, sound: 20, hush: { soldierId: NOBODY, angle: 0, mountId: undefined } },
   scope: { to: "seen", body: (e) => e.soldierId },
@@ -150,10 +158,10 @@ export const EVENT_RULES: Rules = {
     of: (e) => [e.ownerId],
     at: (e, o) => put(o, e.x, e.y, e.z + OFF),
     glow: 12,
-    sound: () => BLAST,
+    sound: BLAST,
     hush: { grenadeId: NOBODY, ownerId: NOBODY },
   },
-  flash: { to: "heard", of: (e) => [e.ownerId], at: (e, o) => put(o, e.x, e.y, e.z + OFF), glow: 12, sound: () => BLAST, hush: { grenadeId: NOBODY, ownerId: NOBODY } },
+  flash: { to: "heard", of: (e) => [e.ownerId], at: (e, o) => put(o, e.x, e.y, e.z + OFF), glow: 12, sound: BLAST, hush: { grenadeId: NOBODY, ownerId: NOBODY } },
   blind: { to: "seen", body: (e) => e.soldierId },
   smoke: { to: "heard", at: (e, o) => put(o, e.x, e.y, 0.5), sound: 40, hush: { grenadeId: NOBODY, smokeId: NOBODY } },
   // The end of a cloud the player knows of: by what its replica holds (sim/interest/events-for.ts).
@@ -187,7 +195,7 @@ export const EVENT_RULES: Rules = {
     of: (e) => [e.soldierId],
     at: (e, o) => put(o, e.x, e.y, e.z),
     glow: 6,
-    sound: () => ({ reach: 150, loud: SOUNDS.shot.loud }),
+    sound: 150,
     hush: { soldierId: NOBODY, projectileId: NOBODY, vx: 0, vy: 0, vz: 0, mountId: undefined },
   },
   incoming: { to: "heard", of: (e) => [e.ownerId], at: (e, o) => put(o, e.x, e.y, e.z + OFF), sound: 120, hush: { projectileId: NOBODY, ownerId: NOBODY } },
@@ -238,18 +246,33 @@ export const EVENT_RULES: Rules = {
     of: (e) => [e.by],
     at: (e, o) => put(o, e.x, e.y, 1.5),
     glow: 12,
-    sound: () => ({ reach: 180, loud: SOUNDS.blast.loud }),
+    sound: 180,
     hush: { entityId: NOBODY, by: NOBODY },
   },
-  // Drawn from its shooter's hands (the client casts it again): seen with that body; its roar is the body's own (bodies.ts `bodyHum`).
-  stream: { to: "seen", of: (e) => [e.soldierId], body: (e) => e.soldierId },
+  // Drawn from its shooter's hands (the client casts it again): seen with that body — or the mount it pours from.
+  // Its roar is heard as far as a flamethrower's loop carries (audio/fire-loops.ts): each pulse keeps it going.
+  stream: {
+    to: "heard",
+    of: (e) => [e.soldierId],
+    body: (e) => e.soldierId,
+    at: (e, o) => put(o, e.x, e.y, e.z),
+    sound: 80,
+    hush: { soldierId: NOBODY, angle: 0, land: 0, reach: 0, ex: 0, ey: 0, ez: 0, fuel: 0, patch: false },
+  },
   tase: { to: "heard", of: (e) => [e.soldierId, e.targetId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 32, hush: { soldierId: NOBODY, targetId: NOBODY, hold: 0 } },
   deflect: { to: "heard", of: (e) => [e.soldierId, e.attackerId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 50, hush: { soldierId: NOBODY, attackerId: NOBODY } },
   ping: { to: "team", side: (e) => ({ id: e.soldierId, team: e.team }) },
   pingRefused: { to: "owner", of: (e) => [e.soldierId] },
   burst: { to: "heard", of: (e) => [e.ownerId], at: (e, o) => put(o, e.x, e.y, e.z + OFF), glow: 8, sound: 60, hush: { grenadeId: NOBODY, ownerId: NOBODY, took: 0 } },
-  // A noise is a sound and nothing else: it carries as far as it says.
-  noise: { to: "heard", of: (e) => [e.by], at: (e, o) => put(o, e.x, e.y, e.z + OFF), sound: (_ctx, e) => e.reach, hush: { by: NOBODY, sourceId: NOBODY } },
+  // A noise is a sound and nothing else: it carries as far as it says and a little past it (the HUD rings it so far),
+  // or as far as it says it is made out (`audible`: a noise maker's rattle).
+  noise: {
+    to: "heard",
+    of: (e) => [e.by],
+    at: (e, o) => put(o, e.x, e.y, e.z + OFF),
+    sound: (_ctx, e) => Math.max(NOISE.least, e.reach + NOISE.past, e.audible ?? 0),
+    hush: { by: NOBODY, sourceId: NOBODY },
+  },
   lamp: {
     to: "heard",
     of: (e) => [e.soldierId],
@@ -312,8 +335,38 @@ export const EVENT_RULES: Rules = {
     sound: 44,
     hush: { soldierId: NOBODY, attackerId: NOBODY, damage: 0, hpLeft: 0 },
   },
+  // Darkness burnt by a searing light: seen with the darkness, its hiss heard as far as the dark's own sounds carry.
+  sear: { to: "heard", of: (e) => [e.owner], thing: (e) => e.areaId, at: (e, o) => put(o, e.x, e.y, 1), sound: 60, hush: { areaId: NOBODY, owner: NOBODY, radius: 0 } },
+  // A veil settling whole is its wearer's to hear; breaking, it is heard close by (and seen on the body it was on).
+  veil: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, at: (e, o) => put(o, e.x, e.y, 0.8), sound: (_ctx, e) => (e.on || e.why === "gone" ? 0 : 8), hush: { soldierId: NOBODY } },
+  // A wave runs out through whatever stands in its way: seen where its front may come onto a screen; its toll no wall muffles.
+  pulse: {
+    to: "heard",
+    of: (e) => [e.soldierId],
+    at: (e, o) => put(o, e.x, e.y, e.z),
+    wide: (e) => e.reach,
+    sound: 90,
+    hush: { sourceId: NOBODY, soldierId: NOBODY, speed: 0, reach: 0, mountId: undefined },
+  },
+  // Whom a wave found is its maker's side's to know, as a ping is.
+  echo: { to: "team", side: (e) => ({ id: e.soldierId, team: e.team }) },
+  // A sound with no body to it (a decoy's): its maker's side gets it whole — it knows whose it is —; anyone else
+  // hears it or does not, and it is nobody's (`by`): what a real shot, step or reload out of sight is, field for field.
+  sound: { to: "heard", of: (e) => [e.by], at: (e, o) => put(o, e.x, e.y, e.z), bodiless: true, as: (e) => e },
+  // Which sounds are a decoy's own is its owner's side's to know, as a ping is: nobody else is told anything.
+  decoy: { to: "team", side: (e) => ({ id: e.ownerId, team: e.team }) },
+  // A horn's scream: its cone seen where it may come onto a screen, heard as a blast is.
+  scream: {
+    to: "heard",
+    of: (e) => [e.soldierId],
+    at: (e, o) => put(o, e.x, e.y, e.z),
+    wide: (e) => e.length,
+    sound: 130,
+    hush: { soldierId: NOBODY, angle: 0, arc: 0, length: 0, time: 0, soldiers: 0, mountId: undefined },
+  },
+  bat: { to: "heard", of: (e) => [e.by], at: (e, o) => put(o, e.x, e.y, e.z), sound: 130, hush: { by: NOBODY, targetId: NOBODY, vx: 0, vy: 0, vz: 0, taken: false } },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
-  sound: SERVER,
+  heard: SERVER,
   kill: SERVER,
 };
 

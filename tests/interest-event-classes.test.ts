@@ -9,15 +9,31 @@ import { EVENT_FIELDS } from "./golden/format";
 import type { SimEventType } from "../src/sim/events";
 import { classOf, EVENT_RULES, ruleOf, type EventClass, type EventRule } from "../src/sim/interest/event-classes";
 
-/** The event types as src/sim/events.ts declares them: the keys of `SimEventMap`, read off the source. */
+/** The members of interface `name` in source file `file`: two spaces, a name, a colon (their own fields are indented further). */
+async function membersOf(file: string, name: string): Promise<string[]> {
+  const src = await Bun.file(new URL(file, import.meta.url)).text();
+  const from = src.indexOf(`export interface ${name} `);
+  const to = src.indexOf("\n}\n", from);
+  expect({ name, found: from > 0 && to > from }).toEqual({ name, found: true });
+  return [...src.slice(from, to).matchAll(/^ {2}([A-Za-z]\w*): /gm)].map((m) => m[1]!);
+}
+
+/**
+ * The event types as the sim declares them: the keys of `SimEventMap` (src/sim/events.ts) and of every interface it
+ * extends (a batch's events live in a file of their own beside it: src/sim/events-sonic.ts), read off the source.
+ */
 async function declaredTypes(): Promise<string[]> {
   const src = await Bun.file(new URL("../src/sim/events.ts", import.meta.url)).text();
-  const from = src.indexOf("export interface SimEventMap {");
-  const to = src.indexOf("\nexport type SimEventType", from);
-  expect(from).toBeGreaterThan(0);
-  expect(to).toBeGreaterThan(from);
-  // A member of the interface: two spaces, its name, a colon (its own fields are indented further).
-  return [...src.slice(from, to).matchAll(/^ {2}([A-Za-z]\w*): /gm)].map((m) => m[1]!);
+  const head = /export interface SimEventMap(?: extends ([\w, ]+))? \{/.exec(src);
+  expect(head).not.toBeNull();
+  const out = await membersOf("../src/sim/events.ts", "SimEventMap");
+  for (const base of (head![1] ?? "").split(",").map((n) => n.trim()).filter((n) => n !== "")) {
+    // Where it is imported from, as events.ts says.
+    const from = new RegExp(`import type \\{[^}]*\\b${base}\\b[^}]*\\} from "(\\./[\\w-]+)"`).exec(src);
+    expect({ base, imported: from !== null }).toEqual({ base, imported: true });
+    out.push(...(await membersOf(`../src/sim/${from![1]!.slice(2)}.ts`, base)));
+  }
+  return out;
 }
 
 const CLASSES: readonly EventClass[] = ["public", "seen", "heard", "team", "owner", "server"];
@@ -52,7 +68,9 @@ describe("every event type has a class", () => {
       expect(CLASSES).toContain(to);
       const placed = !!(rule.at || rule.line || rule.body || rule.thing);
       if (to === "seen" || to === "heard") expect({ type, placed }).toEqual({ type, placed: true });
-      if (to === "heard") expect({ type, sound: rule.sound !== undefined }).toEqual({ type, sound: true });
+      // Heard how far: its own reach, or — a shot's, a step's, a reload's, a decoy's — its `sound` record's.
+      if (to === "heard") expect({ type, sound: (rule.sound !== undefined) !== (rule.as !== undefined) }).toEqual({ type, sound: true });
+      if (rule.bodiless) expect({ type, as: rule.as !== undefined }).toEqual({ type, as: true });
       if (to === "owner") expect({ type, of: !!rule.of }).toEqual({ type, of: true });
       if (to === "team") expect({ type, side: !!rule.side }).toEqual({ type, side: true });
       if (to === "public" || to === "server") expect({ type, bare: !rule.at && !rule.sound && !rule.hush }).toEqual({ type, bare: true });
@@ -65,9 +83,11 @@ describe("every event type has a class", () => {
     const by = (c: EventClass): string[] => Object.keys(rules).filter((type) => rules[type]!.to === c).sort();
     expect(by("public")).toEqual(["control", "leave", "mode", "reset"]);
     expect(by("owner")).toEqual(["buildRefused", "callRefused", "deployRefused", "give", "pingRefused", "whizz"]);
-    expect(by("team")).toEqual(["mineSpotted", "ping", "sighting"]);
+    expect(by("team")).toEqual(["decoy", "echo", "mineSpotted", "ping", "sighting"]);
     // The world's own word of a thing or a tile, which the filter says itself, and the filter's own two.
-    expect(by("server")).toEqual(["areaEnd", "entity", "entityEnd", "kill", "smokeEnd", "sound", "tile"]);
+    expect(by("server")).toEqual(["areaEnd", "entity", "entityEnd", "heard", "kill", "smokeEnd", "tile"]);
+    // What is heard as a `sound` (sim/sounds.ts): the three a decoy can make, and a decoy's own.
+    expect(Object.keys(rules).filter((type) => rules[type]!.as !== undefined).sort()).toEqual(["reload", "shot", "sound", "step"]);
     expect(by("seen").length + by("heard").length).toBeGreaterThan(70);
     // A heist's is classed by what it says.
     const heist = (what: string): EventClass => classOf("heist", { what, phase: "", by: -1, target: -1, entityId: -1, x: 0, y: 0, value: 0, note: "" });
@@ -79,8 +99,9 @@ describe("every event type has a class", () => {
     const told: string[] = [];
     for (const [type, rule] of Object.entries(rules)) {
       if (rule.to !== "heard" || typeof rule.hush === "function") continue;
-      // A death's names are the kill feed's, and everyone's.
-      if (type === "death") continue;
+      // A death's names are the kill feed's, and everyone's; a sound with no body is nobody's by the filter's own hand
+      // (sim/interest/events-for.ts: tests/interest-decoy.test.ts holds it).
+      if (type === "death" || rule.bodiless) continue;
       const hush = (rule.hush ?? {}) as Record<string, unknown>;
       const sample = rule.of ? naming.filter((k) => new RegExp(`\\be\\.${k}\\b`).test(String(rule.of))) : [];
       for (const key of sample) if (hush[key] !== -1) told.push(`${type}.${key}`);

@@ -4,7 +4,8 @@
  * shows in the row (client/looks/status-looks.ts) — its icon in its colour, a
  * ring that empties as it runs out, the seconds left, bleeding's stacks —;
  * over the key strip, a chip for each piece of equipment worn — its icon, its
- * key, lit while it is on, night vision's battery under it.
+ * key, lit while it is on, night vision's battery under it (a veil: lit once
+ * it has settled whole, its bar how far it has gathered).
  *
  * `statusChips` and `wornChips` are the pure half (tests), `StatusRow` and
  * `WornRow` their DOM; both write only what moved.
@@ -82,7 +83,7 @@ export interface WornChip {
 export const WORN_KEYS: readonly string[] = ["X", "N", "T"];
 
 /** The chips of what `s` wears, by slot. */
-export function wornChips(s: Pick<Soldier, "items">): WornChip[] {
+export function wornChips(s: Pick<Soldier, "items"> & Partial<Pick<Soldier, "veil">>): WornChip[] {
   const out: WornChip[] = [];
   for (let slot = 0; slot < WORN_SLOTS.length; slot++) {
     const it = wornIn(s, slot);
@@ -92,15 +93,17 @@ export function wornChips(s: Pick<Soldier, "items">): WornChip[] {
     const capacity = def.worn?.passive.battery;
     // Equipment that is used, not switched (an hourglass): lit while it is charged, flat while its charge comes back.
     const ready = def.worn?.use ? useReady(it, def) : null;
+    // (appended) A veil (sim/veil.ts) is neither switched nor used: lit once it has settled whole, its bar how far it has gathered.
+    const veil = def.worn?.passive.veil ? clamp01(s.veil ?? 0) : null;
     out.push({
       slot,
       key: WORN_KEYS[slot] ?? "",
       item: it.def,
       icon: look?.icon ?? null,
       label: look?.short ?? def.name,
-      on: ready ?? it.on,
-      battery: capacity === undefined ? -1 : clamp01(it.mag / capacity),
-      flat: ready === null ? !it.on && !canSwitchOn(it, def) : !ready,
+      on: veil !== null ? veil >= 1 : (ready ?? it.on),
+      battery: veil ?? (capacity === undefined ? -1 : clamp01(it.mag / capacity)),
+      flat: veil !== null ? false : ready === null ? !it.on && !canSwitchOn(it, def) : !ready,
     });
   }
   return out;

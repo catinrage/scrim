@@ -1,7 +1,7 @@
 /**
  * Who sees what, by the rule's statement (not a test file itself): what a player may know, worked out from the
- * line primitives alone — `lineOfSight`, `skyClear`, the portals' windows, the hearing rule — beside the filter that
- * a server uses (sim/interest/), so a test can hold the one against the other tick by tick.
+ * line primitives alone — `lineOfSight`, `skyClear`, the portals' windows, a veil's reach, a sound's — beside the
+ * filter that a server uses (sim/interest/), so a test can hold the one against the other tick by tick.
  *
  * - `eyesSee(sim, me, s)`: the player who is `me` sees soldier `s` with its own eyes — the exact rule.
  * - `knows(sim, me, ear, s)`: it knows `s`'s body: its own, a friend's, its eyes', its team's, its ears'.
@@ -13,19 +13,19 @@ import { darkSightRange, seesInDark } from "../src/sim/dark-sight";
 import { skyClear } from "../src/sim/drone/sky";
 import { bodyHum } from "../src/sim/interest";
 import { lineOfSight } from "../src/sim/los";
-import { hearsAt } from "../src/sim/perception/hearing";
 import { sightReach } from "../src/sim/perception/player";
 import { flownBy, playerScreen } from "../src/sim/perception/screen";
+import { heardThrough } from "../src/sim/portals/hearing";
 import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../src/sim/portals/sight";
 import { links } from "../src/sim/portals/transit";
 import type { Sim } from "../src/sim/sim";
 import { eyeAt, eyeHeight } from "../src/sim/stance";
 import type { SmokeCloud, Soldier } from "../src/sim/state";
-import { statusMod } from "../src/sim/damage/status";
 import { sightingOf } from "../src/sim/team-sight";
 import { friendly, sharesSight } from "../src/sim/teams/teams";
 import { seesHeat } from "../src/sim/thermal-sight";
 import { EYE_HEIGHT } from "../src/sim/types";
+import { veiledFrom } from "../src/sim/veil";
 
 const NO_SMOKE: readonly SmokeCloud[] = [];
 
@@ -51,6 +51,8 @@ const onScreen = (s: { x: number; y: number; halfWidth: number; halfHeight: numb
 export function eyesSee(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
   if (s.hidden) return false;
   const eye = eyeOf(sim, me);
+  // A veil: a living body past its veil's reach of the eye is not made out, straight or through a window.
+  if (s.alive && veiledFrom(s, s.x - eye.x, s.y - eye.y)) return false;
   const screen = playerScreen(sim, me);
   const sight = sightReach(sim.rules);
   const smokes = eye.heat ? NO_SMOKE : sim.world.sightBlockers();
@@ -79,14 +81,19 @@ export function eyesSee(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): 
 /** Nothing is hidden from the player who is `me` (undefined: a spectator): the match's rule is off. */
 export const lifted = (sim: Sim, me: Readonly<Soldier> | undefined): boolean => !me || !sim.rules.fogOfWar;
 
-/** Where the player hears from, and how well. */
-export const earOf = (me: Readonly<Soldier>): { x: number; y: number; share: number } => ({ x: me.x, y: me.y, share: me.alive ? statusMod(me, "hearing") : 1 });
+/** The player who is `me` is in earshot of a thing at (x, y) that sounds `reach` m far all along (a loop: straight, walls or not). */
+export const hums = (me: Readonly<Soldier>, x: number, y: number, reach: number): boolean => reach > 0 && Math.hypot(x - me.x, y - me.y) <= reach;
 
-/** The player who is `me` hears a sound of `reach` m at (x, y), by the hearing rule. */
-export const hears = (sim: Sim, me: Readonly<Soldier>, x: number, y: number, reach: number, loud?: number, masked?: boolean): boolean => {
-  const ear = earOf(me);
-  return reach > 0 && hearsAt(sim, ear.x, ear.y, { x, y, reach, loud, masked }, ear.share) > 0;
-};
+const through = { x: 0, y: 0 };
+
+/**
+ * The player who is `me` is in earshot of a sound at (x, y), `z` up, that carries `reach` m: straight — the audio
+ * muffles through walls, it loses no sound to them — or by the way through a linked pair of portals.
+ */
+export function hears(sim: Sim, me: Readonly<Soldier>, x: number, y: number, z: number, reach: number): boolean {
+  if (hums(me, x, y, reach)) return true;
+  return reach > 0 && heardThrough(sim.map, links(sim.world), me.x, me.y, x, y, Math.max(0.5, z), through) && Math.hypot(through.x - me.x, through.y - me.y) <= reach;
+}
 
 /** How the player who is `me` knows soldier `s`'s body: "" for not at all. */
 export function knows(sim: Sim, me: Readonly<Soldier> | undefined, s: Readonly<Soldier>): "" | "own" | "friend" | "open" | "team" | "eyes" | "ears" {
@@ -96,7 +103,7 @@ export function knows(sim: Sim, me: Readonly<Soldier> | undefined, s: Readonly<S
   if (lifted(sim, me)) return "open";
   if (sharesSight(sim.state, me.team) && sightingOf(sim.state, me.team, s.id)?.seen === true) return "team";
   if (eyesSee(sim, me, s)) return "eyes";
-  return !s.hidden && hears(sim, me, s.x, s.y, bodyHum(s)) ? "ears" : "";
+  return !s.hidden && hums(me, s.x, s.y, bodyHum(s)) ? "ears" : "";
 }
 
 const HEIGHTS = [0.1, 1, 1.6, 2] as const;

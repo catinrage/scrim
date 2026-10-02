@@ -24,7 +24,6 @@
  * The copy shares nothing with the state.
  */
 import type { SimRead } from "../context";
-import { statusMod } from "../damage/status";
 import { STATE_GROUPS, type FieldGroup } from "../field-groups";
 import type { PlayerView } from "../perception/player";
 import { pingSeenBy } from "../pings";
@@ -33,8 +32,9 @@ import type { SimState, Soldier } from "../state";
 import { modeById, type ModeState } from "../teams/modes";
 import type { Entity } from "../world/entity";
 import { BY_EAR, bodyCopy, bodyGroups } from "./bodies";
+import { earOf } from "./ear";
 import type { Looking } from "./kinds";
-import { learnLamps, learnThings, learnTiles, type Ear, type Knowledge } from "./knowledge";
+import { learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
 import { rosterFor } from "./roster";
 
 /** What a server sends a player of the state: the state it may have, everyone's public row in it. */
@@ -42,13 +42,6 @@ export interface ClientState {
   readonly state: SimState;
   /** How the player knows what is in it: what its event filter asks with (sim/interest/events-for.ts). */
   readonly looking: Looking;
-}
-
-/** Where the player with view `view` hears from: its soldier's place — alive, or where it fell — as its ears are (null: it has none). */
-export function earOf(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): Ear | null {
-  if (view.id < 0) return null;
-  for (const s of ctx.state.soldiers) if (s.id === view.id) return { x: s.x, y: s.y, share: s.alive ? statusMod(s, "hearing") : 1 };
-  return null;
 }
 
 /** The mode's state as the view's side may know it. */

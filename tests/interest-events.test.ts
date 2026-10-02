@@ -9,7 +9,9 @@ import type { SimEventMap } from "../src/sim/events";
 import { HEIST_SIDE } from "../src/sim/heist/types";
 import { createMatch } from "../src/sim/recipe";
 import { Sim } from "../src/sim/sim";
-import { EAST, got, NEAR, serve, VIEW_YARD, WEST } from "./interest-fixtures";
+import { heardOf } from "../src/sim/sounds";
+import { DUMMY } from "../src/sim/dummies";
+import { EAST, got, inFrame, NEAR, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { addAt, arm, cmd } from "./sim-fixtures";
 
 /** Me west of the wall; an enemy beside me in plain sight; an enemy behind the wall; a friend far off (who sees neither enemy). */
@@ -100,62 +102,121 @@ describe("seen", () => {
     const f = served.frame(me.id);
     // (Seen — whose it was is not: its owner is nobody I know.)
     expect(got(f, "explode")).toMatchObject([{ grenadeId: -1, ownerId: -1, x: 30.5, radius: 6 }]);
-    const heard = got(f, "sound");
+    const heard = got(f, "heard");
     expect(heard).toHaveLength(1);
     expect(heard[0]).toMatchObject({ of: "explode", x: 58.5, y: 16.5, event: { grenadeId: -1, ownerId: -1, radius: 6 } });
   });
 });
 
 describe("heard", () => {
-  test("a shot behind a wall comes as its sound, from where it rang out: no shooter, nothing only eyes would tell", () => {
+  test("a shot behind a wall comes as its sound, from where it rang out: the record an ear gets, and nobody's", () => {
     const { sim, served, me, hidden } = scene();
-    sim.emit("shot", shot(hidden.id, hidden.x + 0.6, hidden.y));
+    const fired = shot(hidden.id, hidden.x + 0.6, hidden.y);
+    sim.emit("shot", fired);
     served.step();
     const f = served.frame(me.id);
     expect(got(f, "shot")).toEqual([]);
     const heard = got(f, "sound");
     expect(heard).toHaveLength(1);
-    expect(heard[0]).toMatchObject({ of: "shot", x: hidden.x + 0.6, y: hidden.y, z: 1.2 });
-    expect(heard[0]!.event).toEqual({ soldierId: -1, weapon: "carbine", x: hidden.x + 0.6, y: hidden.y, z: 1.2, angle: 0, burst: 0, mag: 0, tracer: undefined, spread: undefined, mountId: undefined });
+    // What `heardOf` makes of the shot (sim/sounds.ts) — its gun and its aim, nothing of its magazine or its burst — less whose it is.
+    const { tick, seq, ...rec } = heard[0]!;
+    expect(rec).toEqual({ ...heardOf({ type: "shot", ...fired })!, by: -1 });
+    expect(rec).toEqual({ of: "shot", x: hidden.x + 0.6, y: hidden.y, z: 1.2, by: -1, item: "carbine", angle: 0 });
     // Its stamp is the shot's: the tick it happened in, its number in that tick.
     const real = served.events.find((e) => e.type === "shot")!;
-    expect([heard[0]!.tick, heard[0]!.seq]).toEqual([real.tick, real.seq]);
+    expect([tick, seq]).toEqual([real.tick, real.seq]);
     // The shot itself is as it was: what a hearer gets is a copy.
     expect(real.payload).toMatchObject({ soldierId: hidden.id, mag: 17 });
   });
 
-  test("what names no place is heard from its maker's: a reload round the corner — within its reach, as the wall leaves it", () => {
+  test("what names no place is heard from its maker's: a reload round the corner — within its reach, walls or not", () => {
     const { sim, served, me, hidden } = scene();
-    // Four metres off, the wall between: heard.
+    // Four metres off, the wall between: heard, as the audio plays it muffled.
     Object.assign(me, { x: 22.5, y: 16.5 });
     Object.assign(hidden, { x: 26.5, y: 16.5 });
     sim.emit("reload", { soldierId: hidden.id, weapon: "carbine", stage: "magOut" });
+    // (Its end makes no sound: nothing comes of it.)
+    sim.emit("reload", { soldierId: hidden.id, weapon: "carbine", stage: "done" });
     served.step();
-    const heard = got(served.frame(me.id), "sound");
-    expect(heard).toMatchObject([{ of: "reload", x: 26.5, y: 16.5, event: { soldierId: -1, weapon: "carbine", stage: "magOut" } }]);
+    expect(got(served.frame(me.id), "sound")).toMatchObject([{ of: "reload", x: 26.5, y: 16.5, z: 0, by: -1, item: "carbine", stage: "magOut" }]);
     expect(got(served.frame(me.id), "reload")).toEqual([]);
-    // Fourteen metres off, the wall between: a reload does not carry that far through it — in the open it would.
+    // Fourteen metres off, the wall between: still in a reload's reach — a wall muffles a sound, it does not lose it.
     Object.assign(me, { x: 12.5, y: 16.5 });
     sim.emit("reload", { soldierId: hidden.id, weapon: "carbine", stage: "magOut" });
     served.step();
-    expect(served.frame(me.id).events.filter((e) => e.type === "sound" || e.type === "reload")).toEqual([]);
+    expect(types(served.frame(me.id)).filter((t) => t === "sound" || t === "reload")).toEqual(["sound"]);
     Object.assign(hidden, { x: 12.5, y: 30.5 });
     served.step();
     sim.emit("reload", { soldierId: hidden.id, weapon: "carbine", stage: "magOut" });
     Object.assign(me, { x: 12.5, y: 2.5, aim: -Math.PI / 2 });
     // (28 m apart in the open: past a reload's reach, and off my screen.)
     served.step();
-    expect(served.frame(me.id).events.filter((e) => e.type === "sound" || e.type === "reload")).toEqual([]);
+    expect(types(served.frame(me.id)).filter((t) => t === "sound" || t === "reload")).toEqual([]);
   });
 
-  test("a deafened player hears less far", () => {
+  test("a step out of sight is heard when it is a running one; a deafened player is sent what its audio will muffle", () => {
     const { sim, served, me, hidden } = scene();
     Object.assign(me, { x: 22.5, y: 16.5 });
     Object.assign(hidden, { x: 26.5, y: 16.5 });
-    me.status.push({ id: "deafened", amount: 1, hold: 5, left: 5, by: -1, source: "flash" } as never);
-    sim.emit("reload", { soldierId: hidden.id, weapon: "carbine", stage: "magOut" });
+    me.status.push({ id: "deafened", amount: 1, hold: 5, source: "flash", by: -1, pulse: 0, carry: 0 });
+    sim.emit("step", { soldierId: hidden.id, x: 26.5, y: 16.5, foot: 1, surface: "sand", speed: 5, loud: true });
+    sim.emit("step", { soldierId: hidden.id, x: 26.5, y: 16.5, foot: 0, surface: "sand", speed: 2, loud: false });
     served.step();
-    expect(got(served.frame(me.id), "sound")).toEqual([]);
+    expect(got(served.frame(me.id), "sound")).toMatchObject([{ of: "step", x: 26.5, y: 16.5, z: 0, by: -1, foot: 1, surface: "sand", speed: 5 }]);
+    expect(got(served.frame(me.id), "step")).toEqual([]);
+  });
+
+  test("a sound is put to the body that made it only where the player knows that body: one its team sees", () => {
+    const { sim, served, me, mate, hidden } = scene();
+    // My friend stands where it sees the one behind the wall; I do not.
+    Object.assign(mate, { x: hidden.x + 6, y: hidden.y, aim: Math.PI });
+    served.run(3);
+    expect(inFrame(served.frame(me.id), hidden.id)).toBeDefined();
+    expect(served.view(me.id).count).toBe(1);
+    sim.emit("shot", shot(hidden.id, hidden.x + 0.6, hidden.y));
+    sim.emit("dryfire", { soldierId: hidden.id, weapon: "carbine" });
+    served.step();
+    const f = served.frame(me.id);
+    // (Where it rang out I do not see: its sound — and the body my team shows me is where it came from.)
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: hidden.id }]);
+    // What happens on a body my team sees is seen with it.
+    expect(got(f, "dryfire")).toMatchObject([{ soldierId: hidden.id }]);
+  });
+
+  test("…or one it hears all along: what that body does out of sight is that body's sound", () => {
+    const { sim, served, me, mate, hidden } = scene();
+    sim.removeSoldier(mate.id);
+    // A barrel spinning behind the wall: I know the body by ear, and nothing sees it.
+    const gun = arm(sim, hidden, "m134");
+    const spin = (): void => {
+      gun.spin = 1;
+    };
+    spin();
+    served.step();
+    spin();
+    expect(inFrame(served.frame(me.id), hidden.id)).toBeDefined();
+    sim.emit("shot", { ...shot(hidden.id, hidden.x + 0.6, hidden.y), weapon: "m134" });
+    sim.emit("dryfire", { soldierId: hidden.id, weapon: "m134" });
+    served.step();
+    const f = served.frame(me.id);
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", item: "m134", by: hidden.id }]);
+    expect(got(f, "dryfire")).toEqual([]);
+    expect(got(f, "heard")).toMatchObject([{ of: "dryfire", x: hidden.x, y: hidden.y, event: { soldierId: hidden.id, weapon: "m134" } }]);
+  });
+
+  test("what a mount does is seen and heard at the mount, and out of sight it is nobody's", () => {
+    const { sim, served, me, seen, hidden } = scene();
+    // A sentry of the hidden one's, behind the wall: its events name its owner — whom I see, standing beside me.
+    const sentry = sim.world.spawn(DUMMY, { x: EAST.x, y: EAST.y + 2, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: seen.id, team: 1, hp: 100, down: 0 } as never);
+    served.step();
+    sim.emit("dryfire", { soldierId: seen.id, weapon: "carbine", mountId: sentry.id });
+    sim.emit("shot", { ...shot(seen.id, sentry.x + 0.5, sentry.y), mountId: sentry.id });
+    served.step();
+    const f = served.frame(me.id);
+    expect(got(f, "dryfire")).toEqual([]);
+    expect(got(f, "heard")).toMatchObject([{ of: "dryfire", x: sentry.x, y: sentry.y, event: { soldierId: -1, mountId: undefined } }]);
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: -1 }]);
+    void hidden;
   });
 
   test("a death out of sight is the kill feed's row and no place; in sight, the death itself", () => {
@@ -171,6 +232,40 @@ describe("heard", () => {
     // The victim and the killer get their own whole.
     expect(got(served.frame(hidden.id), "death")).toHaveLength(2);
     expect(got(served.frame(hidden.id), "kill")).toEqual([]);
+  });
+});
+
+describe("what spreads through walls", () => {
+  test("a wave is seen where its front may come onto my screen, heard further off; whom it found is its maker's side's to know", () => {
+    const { sim, served, me, hidden, seen } = scene();
+    const wave = (x: number, y: number): SimEventMap["pulse"] => ({ sourceId: 900, soldierId: hidden.id, item: "echo-bell", x, y, z: 1.2, speed: 12, reach: 15 });
+    // Rung behind the wall, ten metres off: its front will cross my screen — the event comes whole, its maker nobody I know.
+    sim.emit("pulse", wave(hidden.x, hidden.y));
+    sim.emit("echo", { sourceId: 900, soldierId: hidden.id, team: 1, item: "echo-bell", targetId: me.id, x: me.x, y: me.y, hold: 2 });
+    served.step();
+    const f = served.frame(me.id);
+    expect(got(f, "pulse")).toMatchObject([{ soldierId: -1, sourceId: -1, x: hidden.x, y: hidden.y, speed: 12, reach: 15 }]);
+    expect(got(f, "echo")).toEqual([]);
+    // Its maker's side gets both, whole.
+    expect(got(served.frame(hidden.id), "pulse")).toMatchObject([{ soldierId: hidden.id, sourceId: 900 }]);
+    expect(got(served.frame(hidden.id), "echo")).toMatchObject([{ targetId: me.id }]);
+    void seen;
+    // Rung at the yard's far end: its front never reaches my screen — its toll does reach my ear.
+    sim.emit("pulse", wave(60.5, 30.5));
+    served.step();
+    expect(got(served.frame(me.id), "pulse")).toEqual([]);
+    expect(got(served.frame(me.id), "heard")).toMatchObject([{ of: "pulse", x: 60.5, y: 30.5, event: { soldierId: -1, sourceId: -1, item: "echo-bell", reach: 0 } }]);
+  });
+
+  test("a scream's cone is seen where it may come onto my screen; out of that, it is heard", () => {
+    const { sim, served, me, hidden } = scene();
+    const scream = (x: number, y: number): SimEventMap["scream"] => ({ soldierId: hidden.id, item: "banshee-horn", x, y, z: 1.2, angle: Math.PI, arc: 0.52, length: 10, time: 0.4, soldiers: 0 });
+    sim.emit("scream", scream(hidden.x, hidden.y));
+    sim.emit("scream", scream(60.5, 30.5));
+    served.step();
+    const f = served.frame(me.id);
+    expect(got(f, "scream")).toMatchObject([{ soldierId: -1, x: hidden.x, angle: Math.PI, length: 10 }]);
+    expect(got(f, "heard")).toMatchObject([{ of: "scream", x: 60.5, event: { soldierId: -1, angle: 0, arc: 0, length: 0, item: "banshee-horn" } }]);
   });
 });
 
@@ -191,11 +286,11 @@ describe("a side's, an owner's, everyone's, nobody's", () => {
 
   test("the filter's own types are never passed on, and a type no rule knows goes to nobody", () => {
     const { sim, served, me } = scene();
-    sim.emit("sound", { of: "shot", x: me.x, y: me.y, z: 1, event: {} });
+    sim.emit("heard", { of: "shot", x: me.x, y: me.y, z: 1, event: {} });
     sim.emit("kill", { victimId: me.id, victimKind: "soldier", killerId: me.id, source: "x", headshot: false });
     (sim.emit as (type: string, payload: object) => void)("test-unclassed", { soldierId: me.id, x: me.x, y: me.y });
     served.step();
-    for (const id of [me.id, -1]) expect(types(served.frame(id)).filter((t) => t === "sound" || t === "kill" || t === "test-unclassed")).toEqual([]);
+    for (const id of [me.id, -1]) expect(types(served.frame(id)).filter((t) => t === "heard" || t === "kill" || t === "test-unclassed")).toEqual([]);
   });
 });
 

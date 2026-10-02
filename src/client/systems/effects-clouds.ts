@@ -15,6 +15,7 @@ import { hash2 } from "../../core/rng";
 import { floodsPoint, type Flood } from "../../sim/areas/flood";
 import { smokeExtent, type SmokeExtent } from "../../sim/smoke";
 import type { SmokeCloud } from "../../sim/state";
+import { areaLookOf } from "../looks/area-looks";
 import { LIT_KIND, type FrameParticle } from "../particles";
 import { smokeDisc } from "../sight-carve";
 import { floodSoft } from "../smoke-flood";
@@ -77,6 +78,12 @@ export function smokeReach(puffs: readonly SmokePuff[]): number {
   return r;
 }
 
+/** Is sight blocker `c` drawn as a cloud of smoke: its area's look is the `cloud` style (one made by hand, with no definition, is smoke). */
+export function isSmoke(c: Readonly<SmokeCloud>): boolean {
+  const def = (c as { readonly def?: string }).def;
+  return def === undefined || areaLookOf(def).style === "cloud";
+}
+
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const puffs: SmokePuff[] = [];
 /** The puffs' drawing order: lowest first, so the camera above sees the cloud's top over its depths. */
@@ -113,6 +120,8 @@ export function drawSmokes(fx: FxEnv): number {
   let drawn = 0;
   const q = puff;
   for (const c of ctx.sim.world.sightBlockers()) {
+    // (What hides is not always smoke: a darkness is drawn as its own look says — render/dark.ts.)
+    if (!isSmoke(c)) continue;
     smokeExtent(c, extent);
     // The cloud drifts downwind of its canister (sim/blast.ts smokeDrift, on the one wind), over the same ground.
     const ground = map.groundAt(c.x, c.y);
@@ -168,6 +177,7 @@ export function smokeWisps(fx: FxEnv, dt: number): void {
   const { ctx, rng } = fx;
   const map = ctx.sim.map;
   for (const c of ctx.sim.world.sightBlockers() as readonly SmokeCloud[]) {
+    if (!isSmoke(c)) continue;
     smokeExtent(c, extent);
     const ground = map.groundAt(c.x, c.y);
     if (c.age < 4 && rng.chance(dt * 14) && fx.budget(ctx.lit, 1, TIER.Cosmetic) > 0) {

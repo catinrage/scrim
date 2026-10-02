@@ -31,7 +31,7 @@ describe("smoke", () => {
     const f = served.frame(me.id);
     expect(inFrame(f, foe.id)).toBeUndefined();
     expect(got(f, "shot")).toEqual([]);
-    expect(got(f, "sound")).toMatchObject([{ of: "shot", event: { soldierId: -1 } }]);
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: -1, item: "carbine" }]);
     // The cloud itself is in sight, and in its state: its own fog needs it.
     expect(f.state.entities.some((e) => e.kind === "area")).toBe(true);
     const uid = sim.dispatch(debugAction("kit.stow", me.id, "thermal")) as number;

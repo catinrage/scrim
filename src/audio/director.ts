@@ -306,6 +306,13 @@ export class AudioDirector implements CueWorld {
     return !!st && !!me && pingSeenBy(st, me, { by: e.soldierId, team: e.team });
   }
 
+  /** The local player is soldier `id`, or of its side (`team`, its team then): what is its side's to hear (the pings' rule). */
+  onSide(id: number, team: number): boolean {
+    const st = this.game?.sim.state;
+    const me = st ? this.game!.sim.soldier(this.localId) : undefined;
+    return !!st && !!me && pingSeenBy(st, me, { by: id, team });
+  }
+
   /** The local eye sees soldier `id` now: the fog of war's rule (client/visibility.ts). */
   seesSoldier(id: number): boolean {
     const game = this.game;
@@ -343,9 +350,9 @@ export class AudioDirector implements CueWorld {
     }
     // Heard and not seen (a server's filter: sim/interest/): the event it is the sound of is followed like any other —
     // a beam's hum, a saw's bite —; its cues come from where it was heard (audio/cues.ts).
-    if (type === "sound") {
-      const heard = payload as SimEventMap["sound"];
-      if (heard.of !== "sound") this.follow(heard.of as SimEventType, heard.event as SimEventMap[SimEventType]);
+    if (type === "heard") {
+      const heard = payload as SimEventMap["heard"];
+      if (heard.of !== "heard") this.follow(heard.of as SimEventType, heard.event as SimEventMap[SimEventType]);
     } else this.follow(type, payload);
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;

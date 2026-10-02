@@ -176,12 +176,10 @@ describe("a body that is heard", () => {
     served.step();
     const sim = served.sim;
     const view = playerView(sim, me.id);
-    const ear = { x: me.x, y: me.y, share: 1 };
+    const ear = { x: me.x, y: me.y };
     expect(bodyGroups(sim, view, ear, hidden) & BY_EAR).toBe(BY_EAR);
     expect(bodyGroups(sim, view, null, hidden)).toBe(0);
-    expect(bodyGroups(sim, view, { x: me.x - 200, y: me.y, share: 1 }, hidden)).toBe(0);
-    // Deafened to nothing, it hears nothing.
-    expect(bodyGroups(sim, view, { ...ear, share: 0 }, hidden)).toBe(0);
+    expect(bodyGroups(sim, view, { x: me.x - 200, y: me.y }, hidden)).toBe(0);
     expect(bodyGroups(sim, view, ear, hidden) & (GROUPS.owner | GROUPS.team | GROUPS.server)).toBe(0);
   });
 });

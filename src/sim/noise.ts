@@ -7,6 +7,8 @@
  *   whoever made it — go and look where it came from. A heard place, never a sighting: nothing is written to their
  *   target or their team's sight.
  * - The client draws it as a ring out to its reach (ui/ui-events.ts), and plays its sound by its source's look.
+ * - Walls and shut doors cut how far it is heard, as they cut every sound (sim/perception/hearing.ts) — less of one
+ *   that says it is `loud`, nothing of one that is wholly so (a bell's toll).
  *
  * Anything may make one: a payload (sim/projectiles/payloads.ts `noise`), a door opened or shut (sim/doors/), a
  * switch thrown (sim/lamps/). Gunfire, footsteps and blasts keep their own events and ranges (SENSES).
@@ -30,12 +32,36 @@ export interface Noise {
   readonly source: string;
   /** The entity that made it (-1 when absent: none). */
   readonly sourceId?: number;
+  // appended (a sound that walls do not cut: a bell's toll)
+  /**
+   * The share of what stands between that it defies (0..1; absent: none — the hearing rule's `loud`,
+   * sim/perception/hearing.ts): 1 is heard through any wall as far as in the open.
+   */
+  readonly loud?: number;
+  // appended (what each client may know: sim/interest/event-classes.ts)
+  /**
+   * How far its sound is still made out by an ear (m), where that is further than it carries to a bot: a thing made
+   * to be heard (a noise maker's rattle) is played far past where a bot goes to look — as a shot's `audible` is past
+   * its `reach` (sim/perception/hearing.ts SOUNDS). A server sends the noise to the players that near. Absent: as far
+   * as it carries, and a little.
+   */
+  readonly audible?: number;
 }
 
 /** Make `n` heard (`noise`); a reach of nothing makes no sound. */
 export function makeNoise(ctx: SimContext, n: Noise): void {
   if (!(n.reach > 0)) return;
-  ctx.emit("noise", { x: n.x, y: n.y, z: n.z ?? 0, reach: n.reach, by: n.by, source: n.source, sourceId: n.sourceId ?? -1 });
+  ctx.emit("noise", {
+    x: n.x,
+    y: n.y,
+    z: n.z ?? 0,
+    reach: n.reach,
+    by: n.by,
+    source: n.source,
+    sourceId: n.sourceId ?? -1,
+    ...(n.loud !== undefined ? { loud: n.loud } : {}),
+    ...(n.audible !== undefined ? { audible: n.audible } : {}),
+  });
 }
 
 /** Is `s` moving loudly — running, not walking nor creeping: the rule a footstep is loud by (sim/sim.ts `step`)? */

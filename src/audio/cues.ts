@@ -16,6 +16,7 @@ import { legTime, TRACER_SOURCES } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
+import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { bounceGain } from "./surfaces";
@@ -25,11 +26,13 @@ import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
+import { batCues, decoyCues, echoCues, pulseCues, screamCues, soundCues } from "./cues-sonic";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
 import { leechCues } from "./cues-leech";
 import { reflectCues } from "./cues-reflect";
+import { columnCues, columnEndCues, darkEndCues, darkOpenCues, searCues, veilCues } from "./cues-light";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -105,12 +108,30 @@ function heardWorld(w: CueWorld, from: Point): CueWorld {
   return Object.assign(Object.create(w) as CueWorld, { soldierAt: (id: number): Point | null => w.soldierAt(id) ?? from, dummyAt: (id: number): Point | null => w.dummyAt(id) ?? from });
 }
 
+/**
+ * A reload's stage of `weapon` heard at `p` (its end and its being cut short are silent): the stage's own foley — and,
+ * as a revolver's cylinder swings open, its empties spilling (its look's dump): a patter of brass. Where a soldier
+ * reloads (`reload`), and where a sound of one rings out with nobody to it (`sound`: audio/cues-sonic.ts).
+ */
+export function reloadCues(weapon: string, stage: string, p: Point, local: boolean, w: CueWorld, out: Cue[]): void {
+  if (stage === "done" || stage === "cancel" || stage === "idle") return;
+  out.push(cue("reload", p.x, p.y, { local, weapon, variant: stage }));
+  const dump = stage === "magOut" ? lookOf(weapon)?.gun?.dump : undefined;
+  if (!dump) return;
+  for (let i = 0; i < dump.count; i++) {
+    const x = p.x + (w.random() - 0.5) * 0.5;
+    const y = p.y + (w.random() - 0.5) * 0.5;
+    out.push(cue("casing", x, y, { weapon, surface: w.floorSurface(x, y), delay: DUMP_FALL + i * DUMP_SPREAD + w.random() * DUMP_SPREAD, gain: 0.75 }));
+  }
+}
+
 const HANDLERS: Handlers = {
-  // What a server's filter makes for a player who does not see a thing happen (sim/interest/): a `sound` is that
+  // What a server's filter makes for a player who does not see a thing happen (sim/interest/): a `heard` is that
   // event heard — its own cues, whoever made it placed where the sound came from; a `kill` is the kill feed's alone.
-  sound: (e, w, out) => {
+  // (A shot, a step or a reload heard so is a `sound`: audio/cues-sonic.ts.)
+  heard: (e, w, out) => {
     const type = e.of as SimEventType;
-    if (type === "sound" || !Object.hasOwn(HANDLERS, type)) return;
+    if (type === "heard" || !Object.hasOwn(HANDLERS, type)) return;
     cuesOf(type, e.event as SimEventMap[typeof type], heardWorld(w, e), out);
   },
   kill: silent,
@@ -247,13 +268,22 @@ const HANDLERS: Handlers = {
     const look = lookOf(e.item);
     const local = e.owner === w.localId;
     // (A flask of rime — its shatter "ice" — is the frost's to sound: its glass, then the ground freezing over.)
+    // (A lantern of darkness — its shatter "dark" — is the dark's: its glass, then the air going in after the light.)
     if (look?.sound.shatter === "ice") out.push(cue("frost", e.x, e.y, { z: 0.2, weapon: e.item, variant: "freeze", echo: true, local }));
+    else if (look?.sound.shatter === "dark") darkOpenCues(e, w, out);
     else if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
     if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
+    // (light and shadow) A column of light coming down (its area's look: audio/cues-light.ts).
+    columnCues(e, w, out);
   },
   // (surfaces) A fire put out — water, frost or smoke over it — hisses as it goes; an area ending any other way is silent.
-  areaEnd(e, _w, out) {
+  // (light and shadow) A darkness burnt away goes up with a rush; a column of light lets go (audio/cues-light.ts).
+  areaEnd(e, w, out) {
+    // (One that only left this player's sight, or ended out of it — a server's filter says so: sim/interest/ — ended unheard.)
+    if (leftUnseen(e.reason)) return;
     if (e.reason === "smothered" && areaLookOf(e.def).fire) out.push(cue("water", e.x, e.y, { z: 0.2, variant: "quench" }));
+    darkEndCues(e, w, out);
+    columnEndCues(e, w, out);
   },
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
@@ -455,17 +485,8 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "dryfire", { weapon: e.weapon });
   },
   reload(e, w, out) {
-    if (e.stage === "done" || e.stage === "cancel" || e.stage === "idle") return;
-    atSoldier(w, e.soldierId, out, "reload", { weapon: e.weapon, variant: e.stage });
-    // A revolver's empties spill out of its cylinder as it swings open (its look's dump): a patter of brass.
-    const dump = e.stage === "magOut" ? lookOf(e.weapon)?.gun?.dump : undefined;
-    const p = dump ? w.soldierAt(e.soldierId) : null;
-    if (!dump || !p) return;
-    for (let i = 0; i < dump.count; i++) {
-      const x = p.x + (w.random() - 0.5) * 0.5;
-      const y = p.y + (w.random() - 0.5) * 0.5;
-      out.push(cue("casing", x, y, { weapon: e.weapon, surface: w.floorSurface(x, y), delay: DUMP_FALL + i * DUMP_SPREAD + w.random() * DUMP_SPREAD, gain: 0.75 }));
-    }
+    const p = w.soldierAt(e.soldierId);
+    if (p) reloadCues(e.weapon, e.stage, p, e.soldierId === w.localId, w, out);
   },
   switch(e, w, out) {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });
@@ -575,6 +596,21 @@ const HANDLERS: Handlers = {
   leech: leechCues,
   // appended (plates that reflect, sim/melee/reflect.ts) — a mirror's note as it throws a round or a rocket back (audio/cues-reflect.ts).
   reflect: reflectCues,
+  // (light and shadow) Darkness burnt by a searing light: its hiss where the hole opens (audio/cues-light.ts).
+  sear: searCues,
+  // A veil gathered whole, or broken (audio/cues-light.ts): a whisper for whoever is near enough to make it out.
+  veil: veilCues,
+  // appended (sound made visible, sim/pulse.ts) — a wave leaving, as its item sounds, and each echo it leaves (audio/cues-sonic.ts).
+  pulse: pulseCues,
+  echo: echoCues,
+  // appended (sound: sim/sounds.ts, sim/decoys/decoy.ts) — a sound with no body to it, as the event it sounds as; a
+  // decoy waking and falling silent, for its owner's side (audio/cues-sonic.ts).
+  sound: soundCues,
+  decoy: decoyCues,
+  // appended (sound: sim/items/scream.ts; forces: sim/forces/forces.ts) — a scream, as its item sounds, and the slap of
+  // what a push bats back (audio/cues-sonic.ts).
+  scream: screamCues,
+  bat: batCues,
 };
 
 /**

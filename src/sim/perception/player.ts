@@ -19,7 +19,8 @@
  * that sees heat), or through a linked pair of **portals** (sim/portals/sight.ts: the entry's window on its screen
  * and in its line, the point inside the exit's window and in the line of its peek point). It sees **a body** the same
  * way at the body's eyes, and a living one only if the dark shows it (sim/dark-sight.ts: lit, near enough, or the eye
- * sees in the dark — through a window, as near as the window is).
+ * sees in the dark — through a window, as near as the window is) and its **veil** does not hide it (sim/veil.ts: a
+ * veiled body is made out only within its veil's reach of the eye, as the crow flies — by any eye, a camera's too).
  *
  * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier), the dead where the
  * mode lets them watch everything. A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
@@ -43,6 +44,7 @@ import type { SmokeCloud, Soldier } from "../state";
 import { modeById } from "../teams/modes";
 import { friendly, sharesSight } from "../teams/teams";
 import { NO_SMOKE, seesHeat } from "../thermal-sight";
+import { veilReach } from "../veil";
 import { EYE_HEIGHT, NO_TEAM } from "../types";
 import { kindOf } from "../world/kinds";
 import { flownBy, playerScreen } from "./screen";
@@ -259,12 +261,15 @@ export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, 
 
 /**
  * The view `v` sees a body at (x, y), its eyes `eyeZ` up. `lit`: whether the dark shows it wherever it is (a living
- * soldier's `lit`); leave it out for a body the dark's rule does not judge (one lying dead).
+ * soldier's `lit`); leave it out for a body the dark's rule does not judge (one lying dead). `near`: how near an eye
+ * must be to make it out (m: a living soldier's veil — sim/veil.ts `veilReach`); leave it out for a body with none.
  */
-export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean): boolean {
+export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean, near: number = Number.POSITIVE_INFINITY): boolean {
   if (v.all) return true;
   for (let i = 0; i < v.count; i++) {
     const e = v.eyes[i]!;
+    // A veil: past its reach of this eye — straight or through a window, as the crow flies — the body is not made out.
+    if (near !== Number.POSITIVE_INFINITY && !within(e, x, y, near)) continue;
     const shown = lit !== false || e.dark === Number.POSITIVE_INFINITY;
     if (shown || within(e, x, y, e.dark)) {
       if (straight(ctx, v, e, x, y, eyeZ)) return true;
@@ -285,11 +290,12 @@ function within(e: Readonly<PlayerEye>, x: number, y: number, range: number): bo
 
 /**
  * The view `v` knows of soldier `s`'s body: itself and its friends always; anyone else while one of its eyes sees it —
- * a living one eye to eye and as the dark shows it, one lying dead where it fell — and nobody who rides inside a hull.
+ * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it fell — and nobody who
+ * rides inside a hull.
  */
 export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
   if (v.all || s.id === v.id) return true;
   if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
-  return s.alive ? viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit) : viewSeesBody(ctx, v, s.x, s.y);
+  return s.alive ? viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s)) : viewSeesBody(ctx, v, s.x, s.y);
 }

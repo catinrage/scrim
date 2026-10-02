@@ -29,21 +29,14 @@ import type { SimRead } from "../context";
 import type { TileChange } from "../damage/types";
 import { GROUPS, projectEntity } from "../field-groups";
 import { mapLamps } from "../lamps/lamps";
-import { hearsAt } from "../perception/hearing";
 import { viewReaches, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
 import { friendly } from "../teams/teams";
 import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
+import { hums, type Ear } from "./ear";
 import { entitySeen, interestOf, type Looking } from "./kinds";
 import { lampSeen, tileSeen } from "./tiles";
-
-/** Where a player's ear is (m), and the share of every reach it hears at (deafened: less). */
-export interface Ear {
-  readonly x: number;
-  readonly y: number;
-  readonly share: number;
-}
 
 export interface Knowledge {
   /** The tile changes as the player last saw each place, sorted by index (`state.tiles`' shape). */
@@ -242,8 +235,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
   if (ghosts) out.sort((a, b) => a.id - b.id);
 }
 
-/** The ear hears the sound entity `e` makes all along (its kind's `hum`), by the hearing rule. */
+/** The ear hears the sound entity `e` makes all along (its kind's `hum`): it is within its earshot. */
 function heard(ctx: SimRead, ear: Readonly<Ear>, e: Readonly<Entity>): boolean {
-  const reach = interestOf(e.kind).hum?.(ctx, e) ?? 0;
-  return reach > 0 && hearsAt(ctx, ear.x, ear.y, { x: e.x, y: e.y, reach }, ear.share) > 0;
+  return hums(ear, e.x, e.y, interestOf(e.kind).hum?.(ctx, e) ?? 0);
 }

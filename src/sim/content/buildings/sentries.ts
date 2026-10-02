@@ -18,28 +18,16 @@
  *   leaving patches of burning fuel where it comes down. A tank of 240 units: 15 s of fire, restocked as a belt is.
  *   Rain takes up to 40 % of its reach (none under a roof) and puts its patches out sooner; smoke blinds it and
  *   smothers its fires. Wrecked whole, its tank bursts. One a player. *Counter:* stand off, smoke, rain, its tank.
+ * - **Spotter Mortar** (sentry-mortar.ts beside this file): a tube that shells what its team's radar shows.
  *
  * APPEND ONLY: a new sentry at the end of each list.
  */
 import type { BuildingDef } from "../../build/types";
-import type { ResistanceProfile } from "../../damage/types";
 import type { ItemDef } from "../../items/types";
 import type { BlastPayload } from "../../projectiles/types";
 import type { BuildingBatch } from "./index";
-
-const DEG = Math.PI / 180;
-
-/**
- * What a gun on a tripod takes: thinner than a mast's steel — a rifle round takes a third of itself off it, a
- * blast wrecks it; gas, blood, a current and the cold do nothing.
- */
-const TURRET: ResistanceProfile = {
-  id: "turret",
-  scale: { bullet: 0.34, pellet: 0.3, explosive: 1.5, fire: 0.3, melee: 0.5, blade: 0.4, laser: 0.6, gas: 0, bleed: 0, shock: 0, cold: 0 },
-};
-
-/** A sentry's wreck: it lies a while, and burns briefly (its rounds cook off in the look, not in the sim). */
-const WRECK = { life: 75, burn: 7 } as const;
+import { DEG, TURRET, WRECK } from "./sentry-armour";
+import { SPOTTER_AMMO, SPOTTER_MORTAR, SPOTTER_SHELL, SPOTTER_TUBE } from "./sentry-mortar";
 
 // ------------------------------------------------------------------ the Sentry Turret
 
@@ -200,10 +188,12 @@ export const FLAME_SENTRY: BuildingDef = {
   explosion: TANK_BURST,
 };
 
-/** Batch 2: the sentries' guns, their armour, and the sentries. */
+/** Batch 2: the sentries' guns and what they fire, their armour, and the sentries. */
 export const SENTRIES: BuildingBatch = {
   id: "sentries",
-  items: [SENTRY_GUN, FLAME_NOZZLE],
+  items: [SENTRY_GUN, FLAME_NOZZLE, SPOTTER_TUBE],
+  ammo: [SPOTTER_AMMO],
+  projectiles: [SPOTTER_SHELL],
   profiles: [TURRET],
-  buildings: [SENTRY_TURRET, FLAME_SENTRY],
+  buildings: [SENTRY_TURRET, FLAME_SENTRY, SPOTTER_MORTAR],
 };

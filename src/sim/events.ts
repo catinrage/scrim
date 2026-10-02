@@ -15,7 +15,13 @@
  * emits — shot, bullet, impact, dryfire, reload, melee, scope, pin, throw:
  * the mount entity it came from (the flash goes on its barrel); absent for a
  * soldier's own hands, so `soldierId` alone says where.
+ *
+ * This file is as long as a module may be (800 lines): a batch's new events
+ * go in a file of their own beside it, as an interface the map extends —
+ * sim/events-sonic.ts is the first. They are events of the map like any
+ * other: `SimEventType` names them, every listener table must hold them.
  */
+import type { SonicEvents } from "./events-sonic";
 import type { Surface } from "./map-types";
 import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
@@ -23,7 +29,7 @@ import type { Team } from "./types";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap {
+export interface SimEventMap extends SonicEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */
@@ -619,7 +625,19 @@ export interface SimEventMap {
    * its entity (-1: none). Bots within its reach who are not fighting go and look there (heard, never seen:
    * sim/bot-senses.ts); the client draws its ring, out to its reach.
    */
-  noise: { x: number; y: number; z: number; reach: number; by: number; source: string; sourceId: number };
+  noise: {
+    x: number;
+    y: number;
+    z: number;
+    reach: number;
+    by: number;
+    source: string;
+    sourceId: number;
+    /** The share of what stands between that it defies (appended: sim/perception/hearing.ts `loud`; absent: none — walls cut it whole). */
+    loud?: number;
+    /** How far its sound is still made out by an ear, m (appended: sim/noise.ts `audible`; absent: as far as it carries, and a little). */
+    audible?: number;
+  };
   // appended (Heist's world pieces: lamps as state, sim/lamps/)
   /**
    * Soldier `soldierId` threw switch `entityId` (of definition `def`: a light switch, a fuse box) at (x, y, z): the
@@ -756,14 +774,29 @@ export interface SimEventMap {
    * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
    */
   reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
+  // appended (light and shadow: darkness and the light that burns it — sim/areas/swallow.ts)
+  /**
+   * A searing light burnt a hole through area `areaId` (of `def`: one that swallows light) at (x, y), `radius` m wide:
+   * `item`'s light (a column of sunlight, a spirit's glow), `owner`'s. One every beat it stands in it; the area
+   * shrinks as it is worn away, and its end ("burnt") is its `areaEnd`.
+   */
+  sear: { areaId: number; def: string; item: string; owner: number; x: number; y: number; radius: number };
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /**
+   * Soldier `soldierId`'s veil (worn `item`) gathered whole (`on`), or broke (not `on`) where it stands — `why`:
+   * "light" (light fell on it), "stand" (it got up), "move" (it went too fast), "shot" (it fired, swung or threw),
+   * "gone" (it no longer wears one, sits in something, or is dead).
+   */
+  veil: { soldierId: number; item: string; on: boolean; why: string; x: number; y: number };
   // --- appended (what each client may know: sim/interest/ — the two a server's filter makes; the sim never emits them)
   /**
    * Something happened where this player does not see it, and it hears it: the sound of event `of`, from (x, y, z) —
-   * a shot behind a wall, a reload round a corner, a blast out of sight. `event` is that event's own fields as the ear
-   * knows them: who did it is nobody (-1) where a sound does not say, and what only eyes would tell is left at rest.
-   * The audio plays it and the HUD rings it from there; nothing is drawn for it.
+   * a blast out of sight, a door round a corner, a grenade's bounce. `event` is that event's own fields as the ear
+   * knows them: who did it is nobody (-1), and what only eyes would tell is left at rest. The audio plays it and the
+   * HUD rings it from there; nothing is drawn for it. (A shot, a step or a reload heard so is a `sound` instead:
+   * sim/sounds.ts `heardOf` — the very record a decoy makes, so the two cannot be told apart.)
    */
-  sound: { of: string; x: number; y: number; z: number; event: object };
+  heard: { of: string; x: number; y: number; z: number; event: object };
   /**
    * A body died where this player neither saw nor owned it: what everyone is told of a death — who, by whom, with
    * what (the kill feed's row) — and nothing of where. A player who saw it gets the `death` itself instead.

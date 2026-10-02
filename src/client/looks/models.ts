@@ -33,7 +33,7 @@ import { DOOR_MODELS } from "./fixtures/door-models";
 import { BULKHEAD_MODELS } from "./fixtures/bulkhead-model";
 import { SWITCH_MODELS } from "./fixtures/switch-models";
 import { NOISE_MODELS } from "./noise/models";
-import { ARCANA_MODELS } from "./arcana";
+import { ARCANA_MATERIALS, ARCANA_MODELS } from "./arcana";
 import { BUILDING_MODELS } from "./buildings";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
@@ -69,7 +69,9 @@ MODELS.add(...HEIST_MODELS);
 MODELS.add(...DOOR_MODELS).add(...SWITCH_MODELS);
 // appended (Heist's world pieces: the noise maker, client/looks/noise/models.ts)
 MODELS.add(...NOISE_MODELS);
-// appended (Arcana: client/looks/arcana/, batch by batch)
+// appended (Arcana: client/looks/arcana/, batch by batch — and, since the atlas holds more than 64, the materials a
+// batch brings)
+MATERIALS.add(...ARCANA_MATERIALS);
 MODELS.add(...ARCANA_MODELS);
 // appended (Buildings: client/looks/buildings/, batch by batch — from the materials there are)
 MODELS.add(...BUILDING_MODELS);

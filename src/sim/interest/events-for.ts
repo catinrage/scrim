@@ -6,8 +6,11 @@
  * - **itself**, whole — it is everyone's, its side's, its own or a friend's, or the player perceives where it
  *   happened (a field its side alone may know veiled: a rule's `veil`; and, seen by its place alone, naming nobody
  *   the player does not know: a spark on a wall is seen, who fired the round is not);
- * - a **`sound`** — the player does not see it and its sound reaches the player's ear: the event's fields as the ear
- *   knows them, from where it was made;
+ * - its **sound** — the player does not see it and is in earshot of it (sim/interest/ear.ts): a **`sound`** for a
+ *   shot, a loud step or a reload's stage (sim/sounds.ts `heardOf`: what a decoy makes too, field for field), a
+ *   **`heard`** for anything else — the event's fields as the ear knows them, from where it was made. Who made it is
+ *   nobody, unless the player's replica holds that body (its team sees it, or it is heard all along): then the sound
+ *   is that body's, as the ear would put it. What a mount does out of sight is nobody's;
  * - a **`kill`** — a death it does not see: the kill feed's row and no place;
  * - **nothing**.
  * A round's line seen only in part is cut to the part seen (a `bullet` whose muzzle is out of sight starts where it
@@ -17,7 +20,8 @@
  * - **`entity`** for every thing that came into it — first, before anything is said of the thing — and
  *   **`entityEnd`** for every one that went out of it: the world's own `entityEnd`, with its reason, when the thing
  *   truly ended in the player's sight; else one saying "unseen" (it is still there, out of sight) or "gone" (it ended
- *   unseen, and the player sees the empty place only now) — with its `areaEnd` and `smokeEnd` when it was an area;
+ *   unseen, and the player sees the empty place only now: sim/interest/left.ts) — with its `areaEnd` and `smokeEnd`
+ *   when it was an area;
  * - **`tile`** for every tile learnt: the world's own when it changed in sight this tick, else one marked `late`.
  *
  * Judged once the tick is whole, by the state the tick left: a soldier that has left the game, or a thing that is no
@@ -31,14 +35,16 @@ import type { AreaEntity } from "../areas/types";
 import { AREAS } from "../content";
 import type { SimRead } from "../context";
 import type { SimEventMap, SimEventType } from "../events";
-import { hearsAt } from "../perception/hearing";
 import { viewReaches, viewSeesPoint } from "../perception/player";
+import type { HeardSound } from "../sounds";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import type { Entity } from "../world/entity";
-import { ruleOf, type EventClass, type EventRule, type Spot } from "./event-classes";
+import { inEarshot, type Ear } from "./ear";
+import { ruleOf, soundReach, type EventClass, type EventRule, type Spot } from "./event-classes";
 import { entityPerceived, type Looking } from "./kinds";
-import type { Ear, Knowledge } from "./knowledge";
+import type { Knowledge } from "./knowledge";
+import { LEFT } from "./left";
 
 /**
  * An event as a server holds it and a link carries it: its type, the tick it happened in and its number within that
@@ -57,8 +63,6 @@ export interface Held {
   readonly entities: ReadonlyMap<number, string>;
 }
 
-/** Why a thing left a player's replica without ending in its sight: it is still there, unseen; or it ended unseen. */
-export const LEFT = { unseen: "unseen", gone: "gone" } as const;
 
 /** How many points of a line are looked at, at most, and how far apart (m). */
 const LINE = { most: 12, every: 2 } as const;
@@ -87,10 +91,14 @@ function ours(at: Looking, ids: readonly number[] | undefined): boolean {
   return false;
 }
 
-/** The player sees the place: by the line to it, or — a bright thing — on its screen whatever stands between. */
-function placeSeen(at: Looking, p: Readonly<Spot>, glow: number | undefined): boolean {
+/**
+ * The player sees the place: by the line to it — or, whatever stands between, on its screen (`glow`: a bright thing)
+ * or within `wide` m of it (what spreads that far: a wave, a cone).
+ */
+function placeSeen(at: Looking, p: Readonly<Spot>, glow: number | undefined, wide: number): boolean {
   if (viewSeesPoint(at.ctx, at.view, p.x, p.y, p.z)) return true;
-  return glow !== undefined && viewReaches(at.ctx, at.view, p.x, p.y, 0);
+  if (glow !== undefined && viewReaches(at.ctx, at.view, p.x, p.y, 0)) return true;
+  return wide > 0 && viewReaches(at.ctx, at.view, p.x, p.y, wide);
 }
 
 /**
@@ -132,8 +140,15 @@ function perceives(at: Looking, rule: EventRule<SimEventType>, e: SimEventMap[Si
   let seen = false;
   let placed = false;
   if (rule.body) {
-    const s = soldierOf(ctx, rule.body(e));
-    if (s) {
+    // What a pair of hands on a mount did happened at the mount (a sentry's gun names its owner, who may be anywhere).
+    const mount = mountOf(e);
+    const thing = mount >= 0 ? ctx.world.get(mount) : undefined;
+    const s = thing ? undefined : soldierOf(ctx, rule.body(e));
+    if (thing) {
+      subject = true;
+      seen = thingSeen(at, thing);
+      placed = set(where, thing.x, thing.y, thing.z + 0.5);
+    } else if (s) {
       subject = true;
       seen = at.eyes.has(s.id);
       placed = set(where, s.x, s.y, 1);
@@ -152,10 +167,11 @@ function perceives(at: Looking, rule: EventRule<SimEventType>, e: SimEventMap[Si
     rule.at(e, spot);
     placed = set(where, spot.x, spot.y, spot.z);
     if (!subject) {
-      seen = placeSeen(at, spot, rule.glow);
+      const wide = rule.wide ? rule.wide(e) : 0;
+      seen = placeSeen(at, spot, rule.glow, wide);
       if (!seen && rule.at2) {
         rule.at2(e, spotB);
-        seen = placeSeen(at, spotB, rule.glow);
+        seen = placeSeen(at, spotB, rule.glow, wide);
       }
     }
   } else if (rule.line) {
@@ -163,7 +179,14 @@ function perceives(at: Looking, rule: EventRule<SimEventType>, e: SimEventMap[Si
     if (!placed) placed = set(where, spot.x, spot.y, spot.z);
     if (!subject) seen = lineSeen(at, spot, spotB) >= 0;
   }
-  return (seen ? SEEN : 0) | (placed ? PLACED : 0);
+  // (A sound and nothing else has nobody to be seen making it.)
+  return (seen && !rule.bodiless ? SEEN : 0) | (placed ? PLACED : 0);
+}
+
+/** The mount an event came from (its `mountId`: sim/events.ts), or -1 — a soldier's own hands, or an event that names none. */
+function mountOf(e: SimEventMap[SimEventType]): number {
+  const id = (e as { readonly mountId?: number }).mountId;
+  return id === undefined ? -1 : id;
 }
 
 function set(out: Spot, x: number, y: number, z: number): true {
@@ -173,10 +196,22 @@ function set(out: Spot, x: number, y: number, z: number): true {
   return true;
 }
 
-/** The event's own fields as a hearer gets them: what the ear cannot know at rest. */
-function hushed(rule: EventRule<SimEventType>, payload: Payload): Payload {
+/**
+ * The event's own fields as a hearer gets them: what the ear cannot know at rest, and who did it nobody — unless
+ * the player's replica holds that body (`at.soldiers`: its team sees it, or it is heard all along) and it did it
+ * with its own hands: then the ear puts the sound to it.
+ */
+function hushed(at: Looking, rule: EventRule<SimEventType>, payload: Payload): Payload {
   const hush = typeof rule.hush === "function" ? rule.hush(payload as never) : rule.hush;
-  return hush ? { ...payload, ...(hush as Payload) } : { ...payload };
+  const out: Payload = { ...payload };
+  if (!hush) return out;
+  const mounted = payload.mountId !== undefined;
+  for (const key in hush) {
+    const rest = (hush as Payload)[key];
+    if (rest === -1 && !mounted && at.soldiers.has(payload[key] as number)) continue;
+    out[key] = rest;
+  }
+  return out;
 }
 
 /** Event `ev` as the player gets it whole: itself — or, where it holds what its side alone may know, a copy with that veiled from anyone else. */
@@ -189,6 +224,23 @@ function whole(at: Looking, rule: EventRule<SimEventType>, ev: TickEvent): TickE
 }
 
 const make = <K extends SimEventType>(type: K, payload: SimEventMap[K], tick: number, seq: number): TickEvent => ({ type, tick, seq, payload });
+
+/**
+ * A `sound` as a hearer gets it: put down to `by`, its fields in one order whoever made it — a soldier's (`heardOf`
+ * writes them one way) or a decoy's (which writes them another): nothing of a record, not even how it is laid out,
+ * says which.
+ */
+function soundOf(e: Readonly<HeardSound>, by: number): HeardSound {
+  const out: HeardSound = { of: e.of, x: e.x, y: e.y, z: e.z, by };
+  if (e.item !== undefined) out.item = e.item;
+  if (e.mode !== undefined) out.mode = e.mode;
+  if (e.angle !== undefined) out.angle = e.angle;
+  if (e.stage !== undefined) out.stage = e.stage;
+  if (e.foot !== undefined) out.foot = e.foot;
+  if (e.surface !== undefined) out.surface = e.surface;
+  if (e.speed !== undefined) out.speed = e.speed;
+  return out;
+}
 
 /**
  * Event `ev`, seen where it happened by a player it is not about: whole, but whoever — and whatever — it names that
@@ -289,10 +341,17 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
       out.push(make("kill", { victimId: d.victimId, victimKind: d.victimKind, killerId: d.killerId, source: d.source, headshot: d.headshot, damageType: d.damageType, assisterId: d.assisterId, flashAssist: d.flashAssist }, ev.tick, ev.seq));
     }
     if (to !== "heard" || !ear || (got & PLACED) === 0) continue;
-    const loud = typeof rule.sound === "function" ? rule.sound(ctx, payload) : (rule.sound ?? 0);
-    const sound = typeof loud === "number" ? { reach: loud } : loud;
-    if (!(sound.reach > 0) || hearsAt(ctx, ear.x, ear.y, { x: where.x, y: where.y, ...sound }, ear.share) <= 0) continue;
-    out.push(make("sound", { of: ev.type, x: where.x, y: where.y, z: where.z, event: hushed(rule, ev.payload as unknown as Payload) }, ev.tick, ev.seq));
+    if (rule.as) {
+      // A shot, a step, a reload — or a decoy's — out of sight: the one record an ear gets of it, a false one's too.
+      const rec = rule.as(payload, where);
+      if (!rec || !inEarshot(ctx, ear, rec.x, rec.y, rec.z, soundReach(rec))) continue;
+      const known = !rule.bodiless && mountOf(payload) < 0 && at.soldiers.has(rec.by);
+      out.push(make("sound", soundOf(rec, known ? rec.by : -1), ev.tick, ev.seq));
+      continue;
+    }
+    const reach = typeof rule.sound === "function" ? rule.sound(ctx, payload) : (rule.sound ?? 0);
+    if (!inEarshot(ctx, ear, where.x, where.y, where.z, reach)) continue;
+    out.push(make("heard", { of: ev.type, x: where.x, y: where.y, z: where.z, event: hushed(at, rule, ev.payload as unknown as Payload) }, ev.tick, ev.seq));
   }
   // What went out of its replica without the world saying so in its sight.
   for (const [id, kind] of before.entities) {

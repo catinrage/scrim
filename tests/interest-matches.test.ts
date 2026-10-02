@@ -22,18 +22,20 @@ import { entityFieldGroup, GROUPS, ITEM_GROUPS, projectEntity, SOLDIER_GROUPS, S
 import { hashValue } from "../src/sim/hash";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_SIDE } from "../src/sim/heist/types";
-import { classOf, copyKnowledge, interestOf, rosterOf, ruleOf, stateFor, type ClientFrame, type Spot, type TickEvent } from "../src/sim/interest";
+import type { SimEvent, SimEventMap } from "../src/sim/events";
+import { classOf, copyKnowledge, interestOf, rosterOf, ruleOf, soundReach, stateFor, type ClientFrame, type Spot, type TickEvent } from "../src/sim/interest";
 import { newItem, type ItemInstance } from "../src/sim/items/inventory";
 import { playerView, viewReaches } from "../src/sim/perception/player";
 import { pingSeenBy } from "../src/sim/pings";
 import { createMatch, type MatchRecipe } from "../src/sim/recipe";
+import { heardOf } from "../src/sim/sounds";
 import { Sim } from "../src/sim/sim";
 import { createSoldier, type SimState, type Soldier } from "../src/sim/state";
 import { friendly } from "../src/sim/teams/teams";
 import type { Entity } from "../src/sim/world/entity";
 import { kindOf } from "../src/sim/world/kinds";
 import { serve, type Served } from "./interest-fixtures";
-import { earOf, hears, knows, lifted, maySee } from "./interest-oracle";
+import { hears, hums, knows, lifted, maySee } from "./interest-oracle";
 import { cmd } from "./sim-fixtures";
 
 const REST = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
@@ -147,7 +149,7 @@ function checkFrame(w: Watch, player: number): void {
       expect({ tick, id: got.id, gone: !truth && !spectator && !open }).toEqual({ tick, id: got.id, gone: false });
       continue;
     }
-    const seen = maySee(sim, me, truth.x, truth.y, sizeOf(truth)) || hears(sim, me!, truth.x, truth.y, interestOf(truth.kind).hum?.(sim, truth) ?? 0) || knownCarrier(f, truth);
+    const seen = maySee(sim, me, truth.x, truth.y, sizeOf(truth)) || hums(me!, truth.x, truth.y, interestOf(truth.kind).hum?.(sim, truth) ?? 0) || knownCarrier(f, truth);
     if (!seen) expect({ tick, player, changedUnseen: `${truth.kind} ${truth.id}`, at: [truth.x, truth.y] }).toEqual({ tick, player, changedUnseen: "", at: [] });
   }
   // What it kept and is no more goes from its state only when it sees the place.
@@ -182,16 +184,29 @@ function checkFrame(w: Watch, player: number): void {
       expect(Object.keys(ev.payload).sort()).toEqual(["assisterId", "damageType", "flashAssist", "headshot", "killerId", "source", "victimId", "victimKind"]);
       continue;
     }
-    if (ev.type === "sound") {
-      const heard = ev.payload as { of: string; x: number; y: number; event: Record<string, unknown> };
-      const src = real.get(ev.seq)!;
+    const src0 = real.get(ev.seq);
+    // A shot, a step, a reload out of sight — or a decoy's: the one record an ear gets (sim/sounds.ts), and nobody's
+    // unless the player knows that body. (Its own side's decoy's comes whole: below.)
+    if (ev.type === "sound" && !spectator && !open && src0 && !ownOrFriends(sim, me!, ruleOf(src0.type).of?.(src0.payload as never) ?? [])) {
+      const rec = ev.payload as SimEventMap["sound"];
+      expect(["shot", "step", "reload", "sound"]).toContain(src0.type);
+      const want = src0.type === "sound" ? (src0.payload as SimEventMap["sound"]) : heardOf({ type: src0.type, ...src0.payload } as SimEvent, sim.soldier((src0.payload as { soldierId: number }).soldierId));
+      expect({ tick, sound: { ...rec, by: 0 } }).toEqual({ tick, sound: { ...want!, by: 0 } });
+      expect({ tick, of: rec.of, heard: hears(sim, me!, rec.x, rec.y, rec.z, soundReach(rec)) }).toEqual({ tick, of: rec.of, heard: true });
+      // Whose it is: nobody's — or a body the player knows, and never a decoy's owner's.
+      if (rec.by !== -1) expect({ tick, of: rec.of, by: rec.by, known: known.has(rec.by) && src0.type !== "sound" && rec.by === want!.by }).toEqual({ tick, of: rec.of, by: rec.by, known: true });
+      continue;
+    }
+    if (ev.type === "heard") {
+      const heard = ev.payload as SimEventMap["heard"];
+      const src = src0!;
       expect({ tick, of: heard.of }).toEqual({ tick, of: src.type });
       const rule = ruleOf(src.type);
-      const loud = typeof rule.sound === "function" ? rule.sound(sim, src.payload as never) : (rule.sound ?? 0);
-      const sound = typeof loud === "number" ? { reach: loud } : loud;
-      expect({ tick, of: heard.of, heard: hears(sim, me!, heard.x, heard.y, sound.reach, sound.loud, sound.masked) }).toEqual({ tick, of: heard.of, heard: true });
+      expect(rule.as).toBeUndefined();
+      const reach = typeof rule.sound === "function" ? rule.sound(sim, src.payload as never) : (rule.sound ?? 0);
+      expect({ tick, of: heard.of, heard: hears(sim, me!, heard.x, heard.y, heard.z, reach) }).toEqual({ tick, of: heard.of, heard: true });
       // Nobody it does not know is named.
-      for (const id of idsOf(heard.event, ["soldierId", "attackerId", "ownerId", "owner", "pilotId", "by", "shooterId"])) if (src.type !== "death") expect({ tick, of: heard.of, named: id }).toEqual({ tick, of: heard.of, named: -1 });
+      for (const id of idsOf(heard.event, ["soldierId", "attackerId", "ownerId", "owner", "pilotId", "by", "shooterId"])) if (src.type !== "death") expect({ tick, of: heard.of, named: id, known: known.has(id) }).toEqual({ tick, of: heard.of, named: id, known: true });
       continue;
     }
     const src = real.get(ev.seq);
@@ -218,7 +233,11 @@ function checkFrame(w: Watch, player: number): void {
     if (open || ours) continue;
     // Seen: its place, the body it happens on, or the thing it happens to could be perceived.
     let seen = false;
-    if (rule.body && known.has(rule.body(src.payload as never))) seen = true;
+    // (What hands on a mount did is seen with the mount.)
+    const mount = (src.payload as { mountId?: number }).mountId;
+    const mounted = rule.body && mount !== undefined ? sim.world.get(mount) : undefined;
+    if (mounted && (maySee(sim, me, mounted.x, mounted.y, sizeOf(mounted)) || side(mounted))) seen = true;
+    if (rule.body && !mounted && known.has(rule.body(src.payload as never))) seen = true;
     if (rule.thing) {
       const thing = sim.world.get(rule.thing(src.payload as never));
       if (thing && (maySee(sim, me, thing.x, thing.y, sizeOf(thing)) || side(thing))) seen = true;
@@ -226,6 +245,7 @@ function checkFrame(w: Watch, player: number): void {
     if (rule.at) {
       rule.at(src.payload as never, spot);
       if (maySee(sim, me, spot.x, spot.y) || (rule.glow !== undefined && viewReaches(sim, playerView(sim, player), spot.x, spot.y))) seen = true;
+      if (rule.wide && viewReaches(sim, playerView(sim, player), spot.x, spot.y, rule.wide(src.payload as never))) seen = true;
     }
     if (rule.at2) {
       rule.at2(src.payload as never, spot);
@@ -241,7 +261,7 @@ function checkFrame(w: Watch, player: number): void {
   }
   // Everything that is its own reaches it: whole, or — a thing's coming and going — as the filter says it.
   if (!spectator) {
-    const delivered = new Set(f.events.filter((e) => e.type !== "sound" && e.type !== "kill").map((e) => e.seq));
+    const delivered = new Set(f.events.filter((e) => e.type !== "heard" && e.type !== "kill").map((e) => e.seq));
     for (const src of events) {
       const to = classOf(src.type, src.payload as never);
       if (to === "server" || to === "team") continue;
@@ -253,6 +273,9 @@ function checkFrame(w: Watch, player: number): void {
   }
   w.prev.set(player, f);
 }
+
+/** Is one of the soldiers `ids` the player `me`, or a friend of its? */
+const ownOrFriends = (sim: Sim, me: Readonly<Soldier>, ids: readonly number[]): boolean => ids.some((id) => id === me.id || (id >= 0 && !!sim.soldier(id) && friendly(sim.state, me, sim.soldier(id)!)));
 
 /** How far round its middle a thing's parts lie (m): what its kind's index buckets it by, and a little. */
 const sizeOf = (e: Entity): number => kindOf(e).extent(e) + 0.75;

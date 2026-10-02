@@ -40,8 +40,11 @@ import { CUFFS } from "../heist/cuffs";
 import { LOOT } from "../heist/loot";
 import { SAFE } from "../heist/safe";
 import type { CuffsEntity, LootEntity } from "../heist/types";
+import { DECOY_KIND } from "../decoys/decoy";
+import { FORCE_KIND, type ForceEntity } from "../forces/held";
 import { SWITCH } from "../lamps/switch";
-import { viewSeesPoint, type PlayerView } from "../perception/player";
+import { viewReaches, viewSeesPoint, type PlayerView } from "../perception/player";
+import { PULSE_KIND, type PulseEntity } from "../pulse";
 import { PORTAL } from "../portals/portal";
 import type { PortalEntity } from "../portals/types";
 import { PROJECTILE } from "../projectiles/projectile";
@@ -126,6 +129,19 @@ function discSeen(at: Looking, x: number, y: number, r: number): boolean {
 
 const hasCrew = (e: CrewedEntity): boolean => e.seats.some((id) => id >= 0);
 
+/** The player's own soldier stands within `r` m of (x, y): what holds there, it feels. */
+function standsWithin(at: Looking, x: number, y: number, r: number): boolean {
+  const id = at.view.id;
+  if (id < 0) return false;
+  for (const s of at.ctx.state.soldiers) {
+    if (s.id !== id) continue;
+    const dx = s.x - x;
+    const dy = s.y - y;
+    return s.alive && dx * dx + dy * dy <= r * r;
+  }
+  return false;
+}
+
 /** The other end of portal `p`'s pair (its owner's portal of the other end), if it is open. */
 function partnerOf(ctx: SimRead, p: PortalEntity): PortalEntity | undefined {
   for (const q of ctx.world.all(PORTAL)) if (q !== p && q.owner === p.owner && q.end !== p.end) return q;
@@ -200,6 +216,12 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
     },
   }),
   [RUIN.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.4) },
+  // A wave runs out through whatever stands in its way: known once its front may have come onto the player's screen.
+  [PULSE_KIND.id]: kind<PulseEntity>({ sees: (at, e) => viewReaches(at.ctx, at.view, e.x, e.y, e.radius) }),
+  // A decoy is what lies there and nothing more (its field groups keep what it plays): there until it is seen gone.
+  [DECOY_KIND.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z + MID) },
+  // A force left standing: seen where it was left, and felt by whoever stands in it.
+  [FORCE_KIND.id]: kind<ForceEntity>({ sees: (at, e) => point(at, e.x, e.y, e.z + MID) || standsWithin(at, e.x, e.y, e.force.radius) }),
 };
 
 const NO_RULE: KindInterest = {};

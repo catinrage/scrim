@@ -70,6 +70,7 @@ import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuff
 import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
+import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
@@ -286,6 +287,10 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     // A fan's beat (a gust) is swung as a blade is.
     on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A bell rung (a pulse) too: a flick of the wrist.
+    on("pulse", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A horn blown (a scream) kicks in the hands as a shot does.
+    on("scream", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.item));
     // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
     on("beam", (e) => {
       const fire = ITEMS.find(e.item)?.fire;
@@ -368,8 +373,10 @@ export function soldierSystem(): ClientSystem {
     look.ring = ringOf(s);
     look.local = local;
     look.seed = b.rig.seed;
-    look.alpha = b.seen;
-    look.rim = local ? RIM_LOCAL : RIM;
+    // A veil gathered over it (sim/veil.ts): what is left of it to see, and its edge (client/veil-body.ts).
+    const veil = veilLookOf(s);
+    look.alpha = veil ? b.seen * veiledAlpha(veil, s.veil) : b.seen;
+    look.rim = (local ? RIM_LOCAL : RIM) * (veil ? veiledRim(veil, s.veil) : 1);
     look.flashlight = s.alive && s.flashlight;
     look.lie = b.rig.dead ? b.lie : null;
     look.held = wieldedRow(s.id);

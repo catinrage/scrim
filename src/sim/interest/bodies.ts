@@ -7,24 +7,23 @@
  * - **seen** — by the player's own eyes (sim/perception/player.ts), or, where its team shares what its members see,
  *   by its team (sim/team-sight.ts: the radar's sightings): its presence;
  * - **heard**: one that makes a sound all along (`bodyHum`: a barrel spinning, an engine idling, fuel pouring, hands
- *   at work, a body burning) within the player's hearing — its presence, so that it can sound; the client's own fog
- *   keeps it undrawn.
+ *   at work, a body burning or coughing) within the player's earshot (sim/interest/ear.ts) — its presence, so that
+ *   it can sound; the client's own fog keeps it undrawn.
  * Anyone else is a row of the roster (sim/interest/roster.ts) and nothing more.
  *
  * A known soldier is sent whole (`bodyCopy`): every field of a `Soldier` there, those of its groups as they are and
  * the rest as a soldier at rest has them — never the truth —, so nothing on a client reads a hole.
  */
-import { ITEMS } from "../content";
+import { ITEMS, STATUSES } from "../content";
 import type { SimRead } from "../context";
 import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
-import { hearsAt } from "../perception/hearing";
 import { viewSeesSoldier, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
 import { createSoldier, type Soldier } from "../state";
 import { sightingOf } from "../team-sight";
 import { friendly } from "../teams/teams";
-import type { Ear } from "./knowledge";
+import { hums, type Ear } from "./ear";
 
 const ONLOOKER = GROUPS.public | GROUPS.presence;
 const SIDE = ONLOOKER | GROUPS.team;
@@ -32,8 +31,11 @@ const OWN = SIDE | GROUPS.owner;
 /** Beside the groups `bodyGroups` answers: the body is known by ear alone (no field group's bit). */
 export const BY_EAR = 1 << 16;
 
-/** How far the sounds a body makes all along carry (m): the audio's own reaches (src/audio/*-loops.ts, status-sounds, work-sounds). */
-export const BODY_HUM = { spin: 130, stream: 80, work: 34, status: 28 } as const;
+/**
+ * How far the sounds a body makes all along carry (m): the audio's own reaches (src/audio/*-loops.ts, work-sounds).
+ * A status that sounds on its bearer says how far itself (`StatusDef.heard`).
+ */
+export const BODY_HUM = { spin: 130, stream: 80, work: 34 } as const;
 /** A stream's sound holds this long after its last pulse (s). */
 const POURING = 0.25;
 
@@ -49,12 +51,7 @@ export function bodyHum(s: Readonly<Soldier>): number {
     if (def.fire?.kind === "stream" && s.sinceShot < POURING) reach = Math.max(reach, BODY_HUM.stream);
   }
   if (s.busy) reach = Math.max(reach, BODY_HUM.work);
-  for (const inst of s.status) {
-    if (inst.amount > 0) {
-      reach = Math.max(reach, BODY_HUM.status);
-      break;
-    }
-  }
+  for (const inst of s.status) if (inst.amount > 0) reach = Math.max(reach, STATUSES.find(inst.id)?.heard ?? 0);
   return reach;
 }
 
@@ -70,10 +67,7 @@ export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readon
   if (view.all) return ONLOOKER;
   if (view.shares && sightingOf(st, view.team, s.id)?.seen === true) return ONLOOKER;
   if (viewSeesSoldier(ctx, view, s)) return ONLOOKER;
-  if (ear && !s.hidden) {
-    const reach = bodyHum(s);
-    if (reach > 0 && hearsAt(ctx, ear.x, ear.y, { x: s.x, y: s.y, reach }, ear.share) > 0) return ONLOOKER | BY_EAR;
-  }
+  if (ear && !s.hidden && hums(ear, s.x, s.y, bodyHum(s))) return ONLOOKER | BY_EAR;
   return 0;
 }
 

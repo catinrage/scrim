@@ -32,7 +32,7 @@ import { CRYO_ICONS, CRYO_LOOKS } from "./cryo/looks";
 import { HEIST_ICONS, HEIST_LOOKS } from "./heist/looks";
 import { NOISE_ICONS, NOISE_LOOKS } from "./noise/looks";
 import { ARCANA_ICONS, ARCANA_ITEM_LOOKS, ARCANA_PROJECTILE_LOOKS } from "./arcana";
-import { BUILDING_ICONS, BUILDING_ITEM_LOOKS } from "./buildings";
+import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "./buildings";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -96,6 +96,7 @@ PROJECTILE_LOOKS.add(...ARCANA_PROJECTILE_LOOKS);
 // appended (Buildings: client/looks/buildings/, batch by batch): the kit's look, and the icons of what it builds
 ICONS.add(...BUILDING_ICONS);
 ITEM_LOOKS.add(...BUILDING_ITEM_LOOKS);
+PROJECTILE_LOOKS.add(...BUILDING_PROJECTILE_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

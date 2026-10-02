@@ -20,12 +20,16 @@
  * low wall is drawn — and, told which soldier it asks about (`id`), by the dark's rule: on a dark night a living
  * soldier past the dark-sight range shows only while it is lit (sim/dark-sight.ts), unless the eye sees in the dark.
  *
+ * A veil (sim/veil.ts) is the same rule's: a veiled soldier is made out only close by, when `canSeeSoldier` is told
+ * which soldier it asks about.
+ *
  * The soldier, effects and ui tracks ask before drawing anything that belongs to an enemy (bodies, their grenades,
  * muzzle flashes, tracers, radar blips). Explosion light and all sound are never hidden.
  */
 import type { BotView } from "../sim/bot-senses";
 import { newPlayerView, playerView, sightReach, viewSeesBody, viewSeesPoint, type PlayerView } from "../sim/perception/player";
 import { eyeAt } from "../sim/stance";
+import { veilReach } from "../sim/veil";
 import type { SimView } from "../sim/view";
 import type { SimRules } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
@@ -131,8 +135,9 @@ export class Visibility implements VisibilityQuery {
 
   canSeeSoldier(x: number, y: number, eyeZ = EYE_HEIGHT, id?: number): boolean {
     if (!this.enabled || !this.sim) return true;
-    // The dark's rule judges a living soldier it is told of; a fallen body, or one it is not told of, as before.
+    // The dark's rule and the veil's judge a living soldier it is told of; a fallen body, or one it is not told of, as before.
     const s = id !== undefined ? this.sim.soldier(id) : undefined;
-    return viewSeesBody(this.sim, this.rule, x, y, eyeZ, s?.alive ? s.lit : undefined);
+    const living = s?.alive ? s : undefined;
+    return viewSeesBody(this.sim, this.rule, x, y, eyeZ, living?.lit, living ? veilReach(living) : undefined);
   }
 }

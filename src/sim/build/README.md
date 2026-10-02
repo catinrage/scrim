@@ -69,13 +69,18 @@ No new mechanic: a `sentry` work is data (`sentry-types.ts`).
    (`BuildingEntity.mounts`: it is a crewed thing with no seats), so an ammo box and a depot restock it, and it
    fires through the hand code every gun fires through, credited to its owner, its events and blows naming the
    building (`mountId`, `byId`). Keep a launcher's muzzle over or outside the building's box: a shell meets it.
-2. **Its brain** is numbers: `sense` (what it looks with: SENSES, `sentry-senses.ts` — a new one is a member of
-   `SenseDef`, its `find` and one line), `react`, `linger`, `laid`, `scan`, `rain`.
+2. **Its brain** is numbers: `sense` (what it looks with: SENSES, `sentry-senses.ts` — `eye`: the perception
+   service's viewer over its arc; `radar`: what its team has spotted, that a tube may shell (`sim/seats/shelling.ts`,
+   the pit crews' rule); a new one is a member of `SenseDef`, its `find` and one line), `react`, `linger`, `laid`,
+   `scan`, `rain`.
 3. **Its modules** (`modules`): what a wrench's Fire fits to it once it stands whole, in order, each a parameter
    (`mode`: its item's mode; `thermal`; `spot`: a lamp along its gun, read by the dark rule).
 4. **Its look**: its `BuildingLook` with a `head` — what turns on the pivot is the gun's item look's model, life size
    and flagged `vehicle` (its anchors' `muzzle` in the mounts' units: ÷ `DRAW_SCALE.xy`); `client/build/draw-sentry.ts`
-   draws it, its laser, its spotlight and its lamps; its flash, tracers and brass are its item look's.
+   draws it (`sentry-lights.ts`: its laser, its spotlight, its lamps); its flash, tracers and brass are its item
+   look's. A tube (`head.arc`) is drawn at its arc's pitch on a `cradle`, its shells in their rack (`rounds`), its
+   launch (`launch`) through `client/systems/effects-mortar.ts`; a shell whose look has a `warn` is marked on the
+   ground where it will land (`client/systems/build/shell-warning.ts`).
 5. It declares `power: { needs: true }` (held against nothing until a definition gives power: `power.ts`).
 
 ## Adding a tile building (sandbags, a wall, a gate)

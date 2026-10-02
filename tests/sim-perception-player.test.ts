@@ -16,6 +16,7 @@ import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { modeById } from "../src/sim/teams/modes";
 import { EYE_HEIGHT } from "../src/sim/types";
+import { veilReach } from "../src/sim/veil";
 import type { Entity } from "../src/sim/world/entity";
 import { ARCADE, droneSim, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
 import { openPortal, PORTAL_YARD } from "./portal-fixtures";
@@ -232,7 +233,58 @@ describe("the dark", () => {
   });
 });
 
+describe("a veil", () => {
+  test("a veiled body is made out only within its veil's reach of the eye: by a soldier's eyes, and by a drone's camera", () => {
+    const s = sim();
+    const me = at(s, 18.5, 6.5, 0);
+    const wearer = at(s, 22.5, 6.5);
+    s.give(wearer.id, "nightveil");
+    expect(sees(s, me, wearer)).toBe(true);
+    // Its veil whole: two metres is as far as it is made out (the Nightveil's `within`).
+    wearer.veil = 1;
+    expect(veilReach(wearer)).toBe(2);
+    expect(sees(s, me, wearer)).toBe(false);
+    me.x = wearer.x - 1.9;
+    expect(sees(s, me, wearer)).toBe(true);
+    // Half gathered, it reaches twice as far.
+    me.x = wearer.x - 3.9;
+    wearer.veil = 0.5;
+    expect(sees(s, me, wearer)).toBe(true);
+    wearer.veil = 1;
+    expect(sees(s, me, wearer)).toBe(false);
+    // Its own eyes see as before; its friends know it; and lying dead, no veil hides it.
+    expect(sees(s, wearer, me)).toBe(true);
+    expect(sees(s, at(s, 40.5, 30.5), wearer)).toBe(true);
+    wearer.alive = false;
+    expect(sees(s, me, wearer)).toBe(true);
+  });
+
+  test("the client's question with the body's reach in hand is the same rule", () => {
+    const s = sim();
+    const me = at(s, 18.5, 6.5, 0);
+    const v = playerView(s, me.id);
+    expect(viewSeesBody(s, v, 22.5, 6.5, EYE_HEIGHT, true, 2)).toBe(false);
+    expect(viewSeesBody(s, v, 20.4, 6.5, EYE_HEIGHT, true, 2)).toBe(true);
+    expect(viewSeesBody(s, v, 22.5, 6.5, EYE_HEIGHT, true)).toBe(true);
+  });
+});
+
 describe("a drone it flies", () => {
+  test("a veil hides from its camera as from any eye: past the veil's reach of the drone, over the ground", () => {
+    const s = droneSim({ rules: { botsAi: false } });
+    const pilot = pilotAt(s, WALL_X - 4.5, 20.5);
+    const e = launchKit(s, pilot);
+    Object.assign(e, { x: 110.5, y: 20.5, z: 10, mode: "fly" });
+    const under = addAt(s, 113.5, 20.5, { team: 1 });
+    s.give(under.id, "nightveil");
+    expect(viewSeesSoldier(s, playerView(s, pilot.id), under)).toBe(true);
+    under.veil = 1;
+    expect(viewSeesSoldier(s, playerView(s, pilot.id), under)).toBe(false);
+    e.x = under.x - 1.5;
+    expect(viewSeesSoldier(s, playerView(s, pilot.id), under)).toBe(true);
+  });
+
+
   test("its eye is the drone's camera: what the sky shows round the drone, nothing under a roof, and not what stands by its own body", () => {
     const s = droneSim({ rules: { botsAi: false } });
     const pilot = pilotAt(s, WALL_X - 4.5, 20.5);
