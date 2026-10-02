@@ -196,8 +196,8 @@ async function rosterTimeRestart(page: Page, snap: (name: string) => Promise<voi
   check((await layer(page)) === "none", "Restart closes the panel");
   check((await game<number>(page, "g.sim.state.tick")) < 20, `the yard restarts (tick ${await game<number>(page, "g.sim.state.tick")})`);
   check((await game(page, `${ME}.armour`)) === 100, "after the restart the player spawns armoured");
-  await press(page, "Backquote");
-  check((await layer(page)) === "panel", "` opens it too");
+  await press(page, "F1");
+  check((await layer(page)) === "panel", "F1 opens it again");
   await press(page, "Escape");
   check((await layer(page)) === "none" && (await get<boolean>(page, "__scrim.game.controls.enabled")), "Esc closes it and hands the controls back");
 }

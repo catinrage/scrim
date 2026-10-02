@@ -1,7 +1,7 @@
 /**
  * The DOM overlay (PLAN §5: "The HUD and panels are a DOM overlay"): builds
  * every view inside #ui and drives them from the client system in
- * client/systems/hud.ts — update() reads the input (Esc, F1 / `, Tab, a
+ * client/systems/hud.ts — update() reads the input (Esc, F1, Tab, a
  * gamepad in menus) and moves timers; draw() places everything pinned to the
  * world after the camera has moved, and draws the radar and debug views.
  *

@@ -136,6 +136,13 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * state is public.
    */
   project?(st: S, viewer: { readonly team: number; readonly all: boolean }, teams: Readonly<Pick<SimState, "teams" | "relations">>): S;
+  // appended (the console and the sandbox panel: docs/plan D22)
+  /**
+   * The sandbox's tools — an item given, the rules, the hour and the weather changed, bots put in and taken out, a
+   * body taken over, the debug views — are part of it (absent: they are); false: they are not (a competitive mode),
+   * and the console and the sandbox panel offer none.
+   */
+  readonly tools?: boolean;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
