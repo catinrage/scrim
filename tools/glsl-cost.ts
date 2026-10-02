@@ -7,6 +7,9 @@
  *   glslCost(source) → { tokens, inlined, weighted, maxLoopDepth }
  *   fxcSeconds(cost) → the seconds FXC is estimated to take over it
  *
+ * Where a program's cost is, function by function: tools/glsl-profile.ts; the budgets and a table of every program
+ * against its own: tools/shader-budgets.ts and `bun tools/shader-cost.ts`.
+ *
  * The preprocessor handles what the game's shaders use: #define (object-like and function-like), #undef,
  * #if / #ifdef / #ifndef / #elif / #else / #endif with integer expressions and defined().
  */
@@ -215,21 +218,22 @@ export function preprocess(src: string): string {
   return out.join("\n");
 }
 
-interface Fn {
+/** A function definition of a shader: its body's tokens, each with its loop depth inside the function. */
+export interface GlslFn {
   readonly name: string;
-  /** Tokens of the body, each with its loop depth inside the function. */
   readonly tokens: readonly { t: string; depth: number }[];
 }
 
 const KEYWORDS = new Set(["if", "else", "for", "while", "do", "return", "break", "continue", "discard", "switch", "case", "default", "struct"]);
 
-function tokenize(code: string): string[] {
+/** The tokens of preprocessed GLSL. */
+export function tokenize(code: string): string[] {
   return code.match(/[A-Za-z_]\w*|\d+\.?\d*(?:[eE][+-]?\d+)?[uUfF]?|\.\d+(?:[eE][+-]?\d+)?|\|\||&&|==|!=|<=|>=|<<|>>|\+\+|--|[+\-*/%]=|\S/g) ?? [];
 }
 
-/** Every function definition, its body's tokens and their loop depth. */
-function functions(tokens: readonly string[]): Map<string, Fn[]> {
-  const fns = new Map<string, Fn[]>();
+/** Every function definition (by name: overloads share one), its body's tokens and their loop depth. */
+export function glslFunctions(tokens: readonly string[]): Map<string, GlslFn[]> {
+  const fns = new Map<string, GlslFn[]>();
   let i = 0;
   let depth = 0;
   while (i < tokens.length) {
@@ -305,7 +309,7 @@ function functions(tokens: readonly string[]): Map<string, Fn[]> {
 export function glslCost(src: string): GlslCost {
   const code = preprocess(src);
   const tokens = tokenize(code);
-  const fns = functions(tokens);
+  const fns = glslFunctions(tokens);
   const memo = new Map<string, { inlined: number; weighted: number; depth: number }>();
   const cost = (name: string, stack: readonly string[]): { inlined: number; weighted: number; depth: number } => {
     const known = memo.get(name);
