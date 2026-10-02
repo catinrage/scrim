@@ -282,6 +282,8 @@ export function soldierSystem(): ClientSystem {
     });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
+    // A fan's beat (a gust) is swung as a blade is.
+    on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {
       const s = soldier(e.soldierId);
