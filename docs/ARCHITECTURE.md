@@ -92,17 +92,20 @@ sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `Sim
 
 Seams left for what is not built yet:
 
-- **The per-client filter** (who may know what; `track/interest`): one function on the server's send side,
+- **The per-client filter** (who may know what: `sim/interest/`): one function on the server's send side,
   `ShareFilter` (`server/seat.ts`), reached through `MatchServer.stateFor(seat, events)`. Given the seat (whose eyes:
   `soldier`, which follows a take-over) and the whole (the sim's own state, the events since the last send) it
-  answers the share that client is sent — today everything (`SHARE_ALL`). A cut is a copy (`projectState`); the
-  share is diffed against that client's own shadow, so nothing else changes on either end. It is asked once a
-  client a send: after every tick, after anything else that changed the match (an action between two ticks), and
-  as the client joins (no events then) — a filter with a memory (what a player has seen) is moved on every tick,
-  keeps it under `seat.id`, and drops it when the server says the client has left (`ServerOptions.left`). A match's
-  filter is made of its sim before its server (`createMatch`, then `new MatchServer(match, { filter, left })`).
-  Still to decide there: what Heist's HUD reads of a guard's mind (`client/looks/mode-hud-heist.ts` reads
-  `bot.guard`, a server-only field), and the debug overlay's `bot.mode`.
+  answers the share that client is sent; the share is diffed against that client's own shadow, so nothing else
+  changes on either end. It is asked once a client a send: after every tick, after anything else that changed the
+  match (an action between two ticks), and as the client joins (no events then) — a filter with a memory (what a
+  player has seen) is moved on every tick, keeps it under `seat.id`, and drops it when the server says the client
+  has left (`ServerOptions.left`). The match's interest filter is that function: `new MatchServer(recipe, { filter,
+  left: filter.left })` with `filter = interestFilter()` (`tests/server-interest.test.ts`: three clients on
+  round-tripping links, each replica exactly its share; `tests/interest-wired.test.ts`: the real `Game` on it).
+  **Single player is not filtered yet**: `client/listen.ts` makes its server with the default, `SHARE_ALL`
+  (everything, to its one client, an operator). Turning the filter on there is a decision — the fog of war becomes
+  the server's, and what the page's own tools read of the server's own goes (Heist's HUD reads `bot.guard`, the debug
+  overlay `bot.mode`; `interestFilter`'s `exempt` leaves chosen seats their whole).
 - **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
   game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
   the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
