@@ -13,6 +13,7 @@ import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
+import type { JoinRequest } from "./join/join";
 import type { MatchOpener } from "./listen";
 import type { LagOptions } from "./net/lag";
 import type { SandboxSettings } from "./settings";
@@ -92,10 +93,11 @@ export interface GameOptions {
   /** A replay to play (client/replay-driver.ts `replayOptions`): its server's ticks take the recorded inputs, and the game only watches. */
   replay?: Replay;
   /**
-   * What every message between the game and its server goes through (`?wire=json|clone`, net/loopback.ts): nothing
-   * by default; a JSON round trip or a structured clone show that the two share nothing (tests, a debug page).
+   * What every message between the game and its server goes through (`?wire=json|clone|wire`, net/loopback.ts): nothing
+   * by default; a JSON round trip or a structured clone show that the two share nothing, and `wire` packs every
+   * message to the bytes a socket carries and back (tests, a debug page).
    */
-  wire?: "none" | "json" | "clone";
+  wire?: "none" | "json" | "clone" | "wire";
   /**
    * Another way to open the match (client/listen.ts `MatchOpener`): where a link to a server elsewhere plugs in.
    * Default: the page's own server, behind a loopback link.
@@ -113,6 +115,13 @@ export interface GameOptions {
    * (`rosterOf(state)`), and `game.authority` is the whole match. Default: it runs the match and is sent all of it.
    */
   filtered?: boolean;
+  // appended (M8a: a match on a server elsewhere, client/join)
+  /**
+   * The match is a server's elsewhere (`?join=ws://host:port`, the menu's Join): whom to join, and as whom. The page's
+   * session asks the server and opens the game on what it answers (client/session `join`: its map, its mode and the
+   * way to open it take the places of `map`, `mode` and `open`); a game is never built from this alone.
+   */
+  join?: JoinRequest;
   // appended (the registry of settings, shell.md SH.4: client/config)
   /**
    * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless

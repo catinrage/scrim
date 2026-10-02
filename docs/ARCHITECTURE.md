@@ -47,8 +47,9 @@ the debug `teleport` and `debug` operations …): `Sim.dispatch` checks one, log
 (`Sim.actionLog`) and applies it as that tick starts; `Sim.rules` has no setter, and tests change rules with
 `setRules(sim, rules)` (`tests/sim-fixtures.ts`). The hour, the moon and the weather are sim state (`state.env`), and
 the rules that follow from them are the sim's to write. Client systems, the UI and the audio read a `SimView`
-(`sim/view.ts`: frozen state, queries, events to subscribe to) and change the sim only by `ctx.dispatch(action)`; a
-sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
+(`sim/view.ts`: frozen state, queries, events to subscribe to — typed on what a client may know, below) and change
+the sim only by `ctx.dispatch(action)`; a sim function they call with the sim takes `SimRead` (`sim/context.ts`),
+not `SimContext`. A match is built by
 `createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
 `rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
 
@@ -93,6 +94,8 @@ sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `Sim
   each frame's start once the sim was handed out). A test that sets its scene by hand — a soldier armed or moved,
   `applyDamage(sim, …)` — does it in `game.authority`; a headless game's replica is watched
   (`tests/game-fixtures.ts`: `watchReplica`), and a frame after `game.sim` was written to throws, naming this.
+  The way to that sim is **the debug channel** (`client/debug-channel.ts`: `Game.debug`), which a game has only as
+  the operator of a match stepped in its page — below.
 
 **The client's timing** (docs/plan M8a; `src/client/net/`, kept by the replica's driver when whoever opens the
 match says its link takes time: a join over a socket does, and so does `?ping=…&jitter=…&loss=…`, where the server
@@ -136,18 +139,21 @@ one picture, all counted in the server's ticks:
   is written into the replica's record (and taken out before the next state is applied), so the camera, the
   crosshair, the fog's eye and every system read the predicted body unchanged; the picture blends it between its
   own two ticks (`Interpolator.own`). A correction is eased in (what is left falls to a third every 50 ms); one of
-  1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. **Not predicted yet**, and so
-  the server's, a round trip and the buffer late: the hands and the player's own shots, being hit, death and
-  respawn, seats.
+  1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. What the body says of itself —
+  a footstep, a change of stance, the torch — is heard as it is predicted (stamped `seq` −1), and the server's own
+  copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
+  late: the hands and the player's own shots, being hit, death and respawn, seats.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
-  server on its own clock; `bun tools/loopback-bench.ts`): at ping 50, 100 ± 10 and 150 the predicted body is the
-  server's to the bit but where another body is bumped (> 99 % of ticks; corrections 0 at the 99th percentile), no
-  command late, a remote body drawn on the server's path at its own speed, never standing. At 100 ± 10 with 2 %
-  loss *as datagrams* the same. *On one stream* a lost message stalls what follows: a sixth of the ticks are made on
-  a held command and the corrections reach 0.1 m at the 99th percentile (eased), the picture stands in an eighth to
-  a sixth of the frames and catches up at 1.5× — the transport's doing (D6), not mended by a bigger buffer, which
-  would delay the player's own shots by as much. Input to picture for the player's own soldier: as alone (0 frames
-  at 60 a second, 0.67 at 165); the net graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
+  server on its own clock; `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the
+  predicted body is the server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks;
+  corrections under 10 mm at the 99th percentile), no command late, a remote body drawn on the server's path at its
+  own speed, never standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message
+  stalls what follows: a sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th
+  percentile (eased), the picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing
+  (D6), not mended by a bigger buffer, which would delay the player's own shots by as much. Input to picture for
+  the player's own soldier: as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms
+  more than alone (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net
+  graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
 
 Seams left for what is not built yet:
 
@@ -164,9 +170,9 @@ Seams left for what is not built yet:
   which is sent the whole (`tests/server-interest.test.ts`: three clients on round-tripping links, each replica
   exactly its share; `tests/interest-wired.test.ts`: a guest beside the host, and the real `Game` filtered).
   **Single player is not filtered by default**: `GameOptions.filtered` (`?filtered=1`) sends the page's own client
-  what a guest gets, and `tests/interest-same.test.ts` holds that picture to the whole one's. Making it the default
-  is a decision — the fog of war becomes the server's, and what the page's own tools read of the server's own goes
-  (Heist's HUD reads `bot.guard`, the debug overlay `bot.mode`; they read `game.authority` or lose it).
+  what a guest gets, and `tests/interest-same.test.ts` holds that picture to the whole one's. No client code reads
+  what a filtered client is not sent any more ("What a client may read", below); what making it the default still
+  waits for is listed there.
 - **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
   game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
   the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
@@ -184,6 +190,82 @@ Seams left for what is not built yet:
   there.
 - **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
   operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
+
+**What a client may read** (docs/plan principle 6; M7's closing): only what a client is sent, and that is a fact
+of the types.
+
+- **The view's type** (`sim/known.ts`): what client systems, the UI and the audio are handed (`SimView`) is the
+  sim's records cut by the field-group tables themselves (`sim/field-groups.ts`, read as types: the type and the
+  wire cannot drift). A **server** field — a bot's mind, the dice, the shot counter that seeds a spread, the ledger
+  of who is owed a kill, a decoy's script, a grenade's fuse — is not on it: reading one from client code does not
+  compile. A **team** or **owner** field is there, perhaps absent (`KnownSoldier.armour?`): `ownSoldier(view,
+  localId)`, `isOwn` and `ownThing<E>(thing, mine)` narrow to the records that have them (`OwnSoldier`, `Own<E>`),
+  and what reads one of anybody else's says what it does without it. A rule a server and a client both ask
+  (`friendly`, `held`, `interactable`, `predictStrike`, a kind's `extent`, `body`, `interact.can`) is written
+  against `SimRead` and the known records (`sim/context.ts`), which the sim's whole records pass as; a question of
+  the whole — the filter, a bot, a blow, whose a raised tile is — takes `SimWhole` or `SimContext`, and a client
+  cannot call it.
+- **What a reader needed became state in the right group**, set by the sim: who is noticing a soldier
+  (`Soldier.noticedBy`, owner — `sim/guards/noticed.ts`: Heist's fan is drawn from the thief's own list, for the
+  guards it perceives; no guard's mind is read); a thrown thing's `armed` and `bounces` and a station's `restock`
+  are presence, a pickup's `age` and a drone's `dropIn` their owner's (`tests/interest-readers.test.ts` plays each
+  behind the filter).
+- **The debug channel** (`client/debug-channel.ts`): what only the server knows reaches the client side one way.
+  `Game.debug` — the sim that is stepped (`sim()`), and every living body with what its mind is at (`bodies()`) — is
+  made from `SimDriver.authority`, which a `ReplicaDriver` gives only to the operator of a match stepped in its
+  page (single player, filtered or not). A guest's game has none: `Game.authority` throws, and the debug API shows
+  the client's own sim. Client systems get its facts by type alone (`ClientContext.debug?`: the debug overlay's
+  bodies), never the sim; the scenarios that read a bot's mind read it through `__scrim.game.sim`, as before.
+- **Held by** `tests/boundary-known.test.ts` (the type: a block of `@ts-expect-error` lines; the tables; lints
+  over `src/client`, `src/ui`, `src/audio` — no whole record named, no function imported from the sim that takes
+  the whole (a server-group reader), "mine" asked of the local player only, the channel reached by type alone),
+  `tests/debug-channel.test.ts`, and `tests/interest-whole.test.ts`: every mode on the real HUD and audio, sent
+  the whole and filtered — nothing thrown, no ghost drawn, the HUD's print the same.
+
+**What is left before single player is filtered by default.** Then the fog of war is the server's — a client draws
+what it holds — and two things a client is handed whole today must be the server's to cut first:
+
+1. **The marks of a fight nobody saw are a client's memory, not world state.** Blood (pools, smears, on walls),
+   scorch and soot, craters, bullet holes and burns are stamped into the decal map by the effects *from events*
+   (`hit`, `death`, `impact`, `explode`, `beam`, `stream`): `client/systems/effects-pools.ts`,
+   `effects-wall-blood.ts`, `effects-impacts.ts`, `effects-blasts.ts`, `deployables-blasts.ts`,
+   `effects-launchers.ts`, `effects-mortar.ts`, `beams.ts`, `stream-fx.ts`, through `effects-decals.ts`
+   (`DecalQueue.add(stamp, hidden)`: a mark made where the eye cannot see waits until it does) into
+   `render/decals.ts` and `render/melt.ts`. A client sent the whole hears every event and finds a room as the fight
+   left it; a filtered one is not sent what it could not perceive, and finds it clean. The marks must be state:
+   appended to `sim/state.ts` where the sim deals the blow (`sim/items/hitscan.ts`, `sim/projectiles/blast.ts`,
+   `sim/damage/damage.ts`), grouped in `sim/field-groups.ts` as the world's presence, learnt on sight and then
+   remembered like a tile (`sim/interest/tiles.ts`, `knowledge.ts`, `state-for.ts`), and stamped by the client from
+   the state it holds (the `hidden` queue goes). They enter the hashed state: the golden master is re-recorded.
+2. **A body known only by ear, by its light or by its team's sight is sent as a body.** `sim/interest/bodies.ts`
+   (`bodyGroups`: `BY_EAR`, `BY_LIGHT`, a team's sighting; `bodyCopy`) sends it with its whole presence — where it
+   stands, how it aims, its hit points, its stance, what it carries — so that it can sound, or its light be drawn,
+   and the client's own fog keeps it undrawn (`client/visibility.ts`, `client/systems/soldier-presence.ts`). With
+   the fog the server's, that is a body to draw. Each needs a coarser record of its own: of one heard, where it
+   sounds and what (`audio/spin-loops.ts`, `engine-loops.ts`, `fire-loops.ts`, `status-sounds.ts`,
+   `work-sounds.ts` follow `state.soldiers`); of one known by its light, the lamp — where, which way
+   (`client/systems/soldiers.ts` lights every torch in the state); of one its team sees, the sighting the radar
+   draws already (`state.sightings`: `sim/team-sight.ts`, `ui/radar-contacts.ts`). The records and their groups in
+   `sim/state.ts` and `sim/field-groups.ts`, their types in `sim/known.ts` (no client may take one for a body), the
+   cut in `sim/interest/bodies.ts` and `ear.ts`; `tests/interest-oracle.ts` (`knows`: "team", "ears", "light") and
+   `tests/interest-matches.test.ts` hold it.
+
+Smaller, each a difference between the two pictures today (everything else is held the same by
+`tests/interest-same.test.ts` and `tests/interest-whole.test.ts`):
+
+3. **Owner fields that show on a body.** What is in a gun (`mag`), `drawTimer`, `charge`, `locked` and a belt's
+   `count` are their owner's; of a body another client perceives they come at rest, and what draws them draws
+   "loaded, cool, a full belt": a saw's idle and exhaust and a flamethrower's pilot flame and hiss on an empty tank
+   (`audio/engine-loops.ts`, `audio/fire-loops.ts`, `client/barrels.ts`, `client/systems/melee-fx.ts`,
+   `melee-rig.ts`, `stream-fx.ts`), a launcher's empty mouth (`client/systems/soldiers.ts`), a revolver's hammer
+   (`client/barrels.ts`), overheat steam (`client/systems/effects-barrels.ts`), the grenades on a belt
+   (`client/worn.ts`). Either what shows becomes presence (a coarse word: spent, locked, how many), or the
+   difference is taken.
+4. **Sounds unseen.** A step or a shot sent in an unseen event's place names nobody (`sim/sounds.ts`), so its rings
+   merge by place (`ui/ui-events.ts` `rangNear`): three walking together out of sight ring as one, where a client
+   that holds the whole rings each. A running step fainter than an ear makes out is not sent, and a whole client
+   lets it sound. A gun let go out of sight is heard where it left the hand, not where it lands
+   (`sim/interest/event-classes.ts` `drop`).
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -372,9 +454,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   aims, its hit points — the bar over its head —, what it carries by its kind and what is in hand as it is set; of the
   world, what whoever sees a place sees and then remembers), `team` (its side's: armour, a team's sightings and pings,
   which mines a team has found), `owner` (ammunition, timers, inventory) or `server` (a bot's mind, the dice, the shot
-  counter). The tables are typed by the records, so a new field needs its group to compile; `projectState(state,
-  groups)` copies a state down to a set of groups, `entityUnchanged(e, copy, groups)` asks whether a copy still
-  stands. Which set a player gets for a body is the interest filter's.
+  counter). The tables are typed by the records, so a new field needs its group to compile — and read as types by
+  `sim/known.ts`, so a field's group is also whether client code can read it ("What a client may read", above);
+  `projectState(state, groups)` copies a state down to a set of groups, `entityUnchanged(e, copy, groups)` asks
+  whether a copy still stands. Which set a player gets for a body is the interest filter's.
 - **What each client may know** (`sim/interest/`, plan principle 6): a server asks `interestFilter(sim)` — its
   `ShareFilter` — for every seat after every tick. The share's state is whole-shaped (a replica loads it; nothing reads
   a hole), with `state.roster` beside the bodies; a body or a thing out of the player's knowledge is simply not in it,
@@ -1241,7 +1324,9 @@ weapons puts the pin back, as any switch does).
 ### Debug API (`window.__scrim`, `client/debug.ts`)
 
 The API is the operator's hand on the match: `game.sim` is the sim that is stepped — the page's server's
-(`Game.authority`), not the replica the game shows — so a scenario reads the truth and what it writes there lands in
+(`Game.authority`, reached through the debug channel: `client/debug-channel.ts`; a game that is no operator of a
+match in its page has none, and the API shows its own sim), not the replica the game shows — so a scenario reads
+the truth and what it writes there lands in
 the match (a soldier added, a field set by hand, `sim.step` wrapped, an event emitted for the client's effects: it
 travels down the link like any other). The game's picture follows at the API's next call, at `ext`, and at the next
 step or frame (`Game.sync`).

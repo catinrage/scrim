@@ -146,7 +146,7 @@ function start(): void {
       .then(() => {
         const trace = opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null;
         const frames = opts.bootOffscreen === "always" ? false : opts.bootOffscreen === "boot" ? () => bringOnScreen(win) : true;
-        return runBootReport(win, reportTo, info, { trace, frames, timeoutMs: opts.bootTimeoutS * 1000 }, log);
+        return runBootReport(win, reportTo, info, { trace, frames, net: opts.bootNet, timeoutMs: opts.bootTimeoutS * 1000 }, log);
       })
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());

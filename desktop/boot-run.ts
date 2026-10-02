@@ -72,6 +72,9 @@ export interface Post extends Partial<FrameReport> {
   readonly info?: unknown;
   readonly features?: unknown;
   readonly page?: string;
+  /** The "net" stage (desktop/net-report.ts): what the page says of the server it joined, and when (the app's clock, epoch ms). */
+  readonly status?: Readonly<Record<string, unknown>> | null;
+  readonly at?: number;
 }
 
 /** The folders of a scratch name: the throwaway profile, and where an app from WSL's file system is copied to. */
@@ -148,8 +151,13 @@ export interface RunOptions {
   readonly args: readonly string[];
   /** Where the window opens (written to the profile as the window's saved state), or null: where the profile says. */
   readonly window: WindowState | null;
-  /** Hears each post as it arrives (its screenshot's bytes still in it). */
-  readonly onPost?: (post: Post) => void | Promise<void>;
+  /**
+   * Hears each post as it arrives (its screenshot's bytes still in it). What it gives back, when that is an object, is
+   * the post's answer, as JSON (a "net" post's: desktop/net-report.ts); anything else, a plain "ok".
+   */
+  readonly onPost?: (post: Post) => unknown;
+  /** Keep every post but the "net" ones (hundreds in a long run: whoever hears them keeps what it needs). */
+  readonly dropNet?: boolean;
 }
 
 export interface RunResult {
@@ -207,13 +215,13 @@ export async function runApp(o: RunOptions): Promise<RunResult> {
           } catch {
             return new Response("bad json", { status: 400 });
           }
-          posts.push({ ...body, png: undefined });
-          await o.onPost?.(body);
+          if (body.stage !== "net" || !o.dropNet) posts.push({ ...body, png: undefined });
+          const answer: unknown = await o.onPost?.(body);
           if (body.stage === "done" || body.stage === "timeout") {
             reported = true;
             finish();
           }
-          return new Response("ok");
+          return answer !== null && typeof answer === "object" ? Response.json(answer) : new Response("ok");
         },
       },
     },

@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { posix, win32 } from "node:path";
 import { APP_ORIGIN, BOOT_TIMEOUT_S, DEV_URL, parseArgs, profilePlan, startUrl, TRACE_CATEGORIES } from "../desktop/args";
+import { NET_SECONDS } from "../desktop/net-report";
 
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
     const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
-    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, gpu: null, errors: [] });
+    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, bootNet: null, gpu: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
     expect(APP_ORIGIN).toBe("app://scrim");
   });
@@ -47,6 +48,20 @@ describe("desktop app options (desktop/args.ts)", () => {
     expect(parseArgs(["--boot-trace="]).bootTrace).toEqual(TRACE_CATEGORIES);
     expect(parseArgs(["--boot-trace=gpu,viz, ,toplevel"]).bootTrace).toEqual(["gpu", "viz", "toplevel"]);
     expect(TRACE_CATEGORIES).toContain("gpu");
+  });
+
+  test("--boot-net asks a test run of a page that joins a server to say how that goes, for so many seconds", () => {
+    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootNet).toBeNull();
+    expect(parseArgs(["--boot-net"]).bootNet).toBe(NET_SECONDS);
+    expect(parseArgs(["--boot-net=45"])).toMatchObject({ bootNet: 45, errors: [] });
+    for (const bad of ["--boot-net=soon", "--boot-net=0", "--boot-net=-5"]) {
+      const o = parseArgs([bad]);
+      expect([o.bootNet, o.errors.length]).toEqual([null, 1]);
+      expect(o.errors[0]).toContain("--boot-net");
+    }
+    // The server's address goes through the query whole: the page reads it as its `join` option.
+    expect(startUrl(parseArgs(["--query=join=ws://localhost:4477&name=Ada"]))).toBe(`${APP_ORIGIN}/?join=ws://localhost:4477&name=Ada`);
+    expect(new URL(startUrl(parseArgs(["--query=join=ws://localhost:4477&name=Ada"]))).searchParams.get("join")).toBe("ws://localhost:4477");
   });
 
   test("--gpu names a backend the app knows; anything else is an error", () => {

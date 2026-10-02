@@ -14,7 +14,7 @@
  *   thing a server sends none of them, and of another's body it sends them at rest — never the truth — so that
  *   nothing reads a hole. Either way a client does not know them, and what reads one says what it does without it.
  *   `OwnSoldier`, `Own<E>` and the like are the same records with those fields there: one's own soldier, a thing one
- *   owns or sits in (`ownSoldier`, `ownEntity` narrow to them).
+ *   owns or sits in (sim/view.ts `ownSoldier`, `isOwn` and `ownThing` narrow to them).
  *
  * The whole records (`Soldier`, `SimState`, `ItemInstance`, an entity's) are assignable to these — the truth holds
  * all a client may know, and more — so a function written against a `Known…` takes the sim's own records too: a

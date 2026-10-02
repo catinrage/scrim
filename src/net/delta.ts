@@ -5,26 +5,34 @@
  * place, so every record the client holds stays the object it was.
  *
  * The server keeps, for each client, a **shadow** (`shadowOf`): the state as
- * that client last had it. `diffInto(shadow, live)` walks the live state
- * against it, writes every difference into the shadow (it is the live state's
- * equal again) and answers the patch that does the same to the client's copy,
- * or null when nothing changed. Nothing is allocated for what did not change,
- * and the patch shares nothing with the live state: what it carries is a copy.
+ * that client has it. `diffInto(shadow, live)` walks the live state against
+ * it, writes every difference into the shadow (it is the client's copy
+ * again) and answers the patch that does the same to the copy itself
+ * (net/delta-apply.ts `applyPatch`), or null when nothing changed. Nothing is
+ * allocated for what did not change, and the patch shares nothing with the
+ * live state: what it carries is a copy.
  *
  * A shadow is the server's own and never travels, so it is kept in a shape
  * that is quick to compare a live state with: each object as its keys and its
  * values side by side, in order (`Kept`). One walk of the live object's keys
  * then reads the shadow by place — no key is looked up in it. That walk is
- * what a tick costs. Against a shadow of plain objects, on Dust Valley: half
- * the time in V8 for a state mostly at rest (the sandbox: its eighty map
- * entities), the same with ten bots thinking, 0.7 with sixteen;
- * JavaScriptCore gains a third at rest and loses a quarter with ten bots.
+ * what a tick costs (about 10 ns a field: nothing generic is quicker —
+ * tools/loopback-bench.ts has the figures), so the first thing a **plan**
+ * (net/delta-plan.ts) does for it is to say which fields are not walked at
+ * all:
  *
- * `applyPatch(state, patch)` is the client's half. It writes into the records
- * it finds: a soldier, an entity or an item that is still there is the same
- * object afterwards (matched by its `id` or `uid` when the list's members or
- * their order changed, by its place when they did not), as it is in a sim
- * that is stepped — so what a client system keeps a hold of stays current.
+ * - a field the client is **not sent** (the server's own: a bot's mind) is
+ *   passed over, and the client's copy has it at rest, or not at all;
+ * - a field that **moves by itself** (a clock, a timer, a place at its speed:
+ *   sim/field-steps.ts) is held against where its step takes the client's
+ *   own, over the ticks gone by since the client's state (`ticks`): met
+ *   there, it is not in the patch — the client takes the step itself;
+ * - a field with a **precision** is sent when the client's has come more
+ *   than half a step from it, rounded: the shadow holds what the client
+ *   holds, not the truth.
+ *
+ * With no plan a state is plain data, and every field is compared and sent to
+ * the bit: what this module did before it knew of plans.
  *
  * A patch node is one of:
  *
@@ -44,12 +52,16 @@
  * same order (the hash walks them as they were written). An object is
  * changed in place while that keeps its keys in the live one's order: keys
  * gone, keys new at its end. One whose keys come in another order is another
- * object in the live state too (a record made afresh), and is sent whole.
- * A patch survives a JSON round trip.
+ * object in the live state too (a record made afresh), and is sent whole; so
+ * is a record with a plan whose keys changed at all. A patch survives a JSON
+ * round trip, and the wire (net/wire/).
  */
 import { clonePlain } from "../sim/snapshot";
+import { NO_VIEW, OP, pathOf, planOf, stepped, type Layout, type Nest, type Plan, type View } from "./delta-plan";
 
-type Plain = null | boolean | number | string | Plain[] | { [key: string]: Plain };
+export { applyPatch, rosterChanged } from "./delta-apply";
+
+export type Plain = null | boolean | number | string | Plain[] | { [key: string]: Plain };
 type Rec = { [key: string]: Plain };
 
 /** The value is now this object or array. */
@@ -89,58 +101,118 @@ export type StatePatch = ObjectPatch | WholePatch;
 /**
  * An object as a shadow keeps it: its keys and its values side by side, in the object's own order (a key whose value
  * is `undefined` is left out, as the hash leaves it out). A value is a primitive, a list of values, or another `Kept`.
+ * `l`: its plan laid over those keys (null: it has none — plain data).
  */
 class Kept {
   constructor(
-    public k: string[],
+    public k: readonly string[],
     public v: unknown[],
+    public l: Layout | null,
   ) {}
 }
 
-/** A state as a client last had it, in the server's keeping (see the header): made by `shadowOf`, changed by `diffInto` alone. */
+/** A state as a client has it, in the server's keeping (see the header): made by `shadowOf`, changed by `diffInto` alone. */
 export type Shadow = Kept;
 
-/** `value` as a shadow keeps it: a copy, sharing nothing with it. */
-function keep(value: Plain): unknown {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) {
-    const out = new Array<unknown>(value.length);
-    for (let i = 0; i < value.length; i++) out[i] = keep(value[i] ?? null);
-    return out;
-  }
+// What a walk is made for (set by `shadowOf` and `diffInto` for as long as they run: neither calls itself).
+/** Ticks gone by since the client's state: the steps taken for it. */
+let ticks = 0;
+/** Whose state it is. */
+let view: View = NO_VIEW;
+/** The live values of the fields that move by themselves, of every record the walk is in the middle of (a stack). */
+const stepping: Plain[] = [];
+let top = 0;
+
+/** `v` to `scale` steps to the unit (a power of two): the nearest of them. */
+const rounded = (v: number, scale: number): number => Math.round(v * scale) / scale;
+
+/** An object with no plan, as a shadow keeps it. */
+function keepPlain(value: Rec): Kept {
   const k: string[] = [];
   const v: unknown[] = [];
   for (const key in value) {
     const item = value[key];
     if (item === undefined) continue;
     k.push(key);
-    v.push(keep(item));
+    v.push(keep(item, undefined));
   }
-  return new Kept(k, v);
+  return new Kept(k, v, null);
 }
 
-/** A shadow of `state`: what a client that was just sent it whole has. */
-export function shadowOf(state: object): Shadow {
-  return keep(state as Rec) as Kept;
+/** A record with a plan, as a shadow keeps it: as the client holds it — what it is not sent at rest (or not there: kept as `undefined`), what has a precision rounded. */
+function keepRecord(value: Rec, plan: Plan): Kept {
+  const keys: string[] = [];
+  for (const key in value) if (value[key] !== undefined) keys.push(key);
+  const layout = plan.layout(keys);
+  const { ops, rules, nests, scale } = layout;
+  const v = new Array<unknown>(keys.length);
+  for (let i = 0; i < keys.length; i++) {
+    const item = value[keys[i]!]!;
+    const op = ops[i]!;
+    if (op === OP.Skip) v[i] = rules[i]!.rest?.(item);
+    else if (scale[i] !== 0 && typeof item === "number" && item === item) v[i] = rounded(item, scale[i]!);
+    else v[i] = keep(item, nests[i]);
+  }
+  return new Kept(layout.keys, v, layout);
 }
 
-/** What a shadow holds, as plain data (tests: it is the live state's equal after every `diffInto`). */
+/** `value` as a shadow keeps it: a copy, sharing nothing with it. `nest`: what is known of it (its plan, its members'). */
+function keep(value: Plain, nest: Nest | undefined): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const out = new Array<unknown>(value.length);
+    const member = nest?.member;
+    for (let i = 0; i < value.length; i++) out[i] = keep(value[i] ?? null, member);
+    return out;
+  }
+  const plan = nest?.one ? planOf(nest.one, value, view) : null;
+  return plan ? keepRecord(value, plan) : keepPlain(value);
+}
+
+/**
+ * A shadow of `state`: what a client that was just sent it whole has. `plan`: the state's plan (absent: it is plain
+ * data, kept and sent to the bit); `whose`: the client it is for.
+ */
+export function shadowOf(state: object, plan?: Plan, whose: View = NO_VIEW): Shadow {
+  view = whose;
+  try {
+    return keep(state as Rec, plan ? { one: plan } : undefined) as Kept;
+  } finally {
+    view = NO_VIEW;
+  }
+}
+
+/**
+ * What a shadow holds, as plain data: the state as its client has it — what `diffInto` keeps it equal to, what a
+ * client sent the state whole is sent (a field it is not sent at rest or not there, one with a precision rounded).
+ */
 export function plainOf(shadow: unknown): unknown {
   if (Array.isArray(shadow)) return shadow.map(plainOf);
   if (!(shadow instanceof Kept)) return shadow;
   const out: { [key: string]: unknown } = {};
-  for (let i = 0; i < shadow.k.length; i++) out[shadow.k[i]!] = plainOf(shadow.v[i]);
+  const { k, v } = shadow;
+  // (A field kept as `undefined` is one the client does not have at all.)
+  for (let i = 0; i < k.length; i++) if (v[i] !== undefined) out[k[i]!] = plainOf(v[i]);
   return out;
 }
 
-/** What `diffObject` answers for a live object whose keys come in an order the shadow cannot take in place: it goes whole. */
+/** What `diffObject` answers for a live object the shadow cannot take in place (its keys came in another order; a record with a plan whose keys changed): it goes whole. */
 const REORDERED = Symbol("reordered");
 
-/** `b` as a patch sets it where there was nothing, or something else altogether. */
-const setTo = (b: Plain): PatchNode => (b === null || typeof b !== "object" ? b : { s: clonePlain(b) });
+/** `b` kept anew at `holder[index]`, and the node that sets it in the client's copy. */
+function setAt(holder: unknown[], index: number, b: Plain, nest: Nest | undefined): PatchNode {
+  if (b === null || typeof b !== "object") {
+    holder[index] = b;
+    return b;
+  }
+  const kept = keep(b, nest);
+  holder[index] = kept;
+  // (Under a plan the copy is what the client may hold — the shadow says; with none, the value itself.)
+  return { s: nest ? (plainOf(kept) as Plain) : clonePlain(b) };
+}
 
 /** The difference between `a` (what the shadow holds at `holder[index]`) and `b` (the live value), written into the holder. */
-function diffSlot(holder: unknown[], index: number, a: unknown, b: Plain): PatchNode | undefined {
+function diffSlot(holder: unknown[], index: number, a: unknown, b: Plain, nest: Nest | undefined): PatchNode | undefined {
   if (b === null || typeof b !== "object") {
     // (NaN is NaN: the one value that is not itself.)
     if (a === b || (b !== b && a !== a)) return undefined;
@@ -148,15 +220,13 @@ function diffSlot(holder: unknown[], index: number, a: unknown, b: Plain): Patch
     return b;
   }
   if (Array.isArray(b)) {
-    if (Array.isArray(a)) return diffArray(a, b);
-  } else if (a !== null && typeof a === "object" && !Array.isArray(a)) {
-    // (In a shadow, an object that is no list is a `Kept`.)
-    const node = diffObject(a as Kept, b);
+    if (Array.isArray(a)) return diffArray(a, b, nest?.member);
+  } else if (a instanceof Kept) {
+    const node = a.l === null ? diffObject(a, b) : diffRecord(a, b);
     if (node !== REORDERED) return node;
   }
   // Another kind of thing than it was, or an object whose keys turned: whole.
-  holder[index] = keep(b);
-  return { s: clonePlain(b) };
+  return setAt(holder, index, b, nest);
 }
 
 /**
@@ -175,12 +245,93 @@ function diffObject(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | und
     if (i >= had || keys[i] !== k) return reshape(kept, live, o);
     const a = vals[i];
     if (a !== b) {
-      const node = diffSlot(vals, i, a, b);
+      const node = diffSlot(vals, i, a, b, undefined);
       if (node !== undefined) (o ??= {})[k] = node;
     }
     i++;
   }
   if (i !== had) return reshape(kept, live, o);
+  return o ? { o } : undefined;
+}
+
+/**
+ * `diffObject` for a record with a plan (see the header): one walk of its keys by place — a field not the client's
+ * passed over, one with a precision held to it —, then the fields that move by themselves, each against where its
+ * step takes the client's from the record as the walk left it. Its keys are its factory's: any other and it goes whole.
+ */
+function diffRecord(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | undefined {
+  const layout = kept.l!;
+  const keys = layout.keys;
+  const ops = layout.ops;
+  const vals = kept.v;
+  const had = keys.length;
+  const base = top;
+  let o: { [key: string]: PatchNode } | undefined;
+  let i = 0;
+  for (const k in live) {
+    const b = live[k];
+    if (b === undefined) continue;
+    if (i >= had || keys[i] !== k) {
+      top = base;
+      return REORDERED;
+    }
+    const op = ops[i]!;
+    if (op === OP.Step) stepping[top++] = b;
+    else if (op !== OP.Skip) {
+      const a = vals[i];
+      if (a !== b) {
+        let node: PatchNode | undefined;
+        if (op === OP.Round && typeof b === "number" && typeof a === "number") {
+          // Within half a step of what the client has: it keeps it. (NaN is no number to round.)
+          if (!(Math.abs(b - a) <= layout.slack[i]!)) {
+            const sent = b === b ? rounded(b, layout.scale[i]!) : b;
+            if (sent !== a && (sent === sent || a === a)) node = vals[i] = sent;
+          }
+        } else node = diffSlot(vals, i, a, b, layout.nests[i]);
+        if (node !== undefined) (o ??= {})[k] = node;
+      }
+    }
+    i++;
+  }
+  if (i !== had) {
+    top = base;
+    return REORDERED;
+  }
+  const at = layout.stepAt;
+  for (let j = 0; j < at.length; j++) {
+    const p = at[j]!;
+    const b = stepping[base + j]!;
+    const a = vals[p];
+    let want = a;
+    if (ticks > 0) {
+      const by = layout.stepBy[j]!;
+      const on = layout.stepWhile[j]!;
+      const of = layout.stepOf[j]!;
+      // (Along a path: its axes as they were — kept aside below as each took its own step — and as they are now.)
+      const moves = of ? pathOf(stepping[base + of[0]], stepping[base + of[1]], vals[at[of[0]]!], vals[at[of[1]]!]) : by < 0 ? undefined : vals[by];
+      want = stepped(layout.rules[p]!.step!, a, moves, on === -1 ? true : on < 0 ? false : vals[on], ticks);
+    }
+    // What the client had here before the tick, for a step that follows and reads it.
+    stepping[base + j] = a as Plain;
+    if (want === b || (want !== want && b !== b)) {
+      vals[p] = b;
+      continue;
+    }
+    const slack = layout.slack[p]!;
+    if (slack !== 0 && typeof b === "number" && typeof want === "number") {
+      // Where the client's own step takes it is near enough: it holds that.
+      if (Math.abs(b - want) <= slack) {
+        vals[p] = want;
+        continue;
+      }
+      if (b === b) {
+        (o ??= {})[keys[p]!] = vals[p] = rounded(b, layout.scale[p]!);
+        continue;
+      }
+    }
+    (o ??= {})[keys[p]!] = setAt(vals, p, b, undefined);
+  }
+  top = base;
   return o ? { o } : undefined;
 }
 
@@ -212,7 +363,7 @@ function reshape(kept: Kept, live: Rec, o: { [key: string]: PatchNode } | undefi
       at = j + 1;
       const a = vals[j];
       if (a !== b) {
-        const node = diffSlot(vals, j, a, b);
+        const node = diffSlot(vals, j, a, b, undefined);
         if (node !== undefined) (o ??= {})[k] = node;
       }
       k2.push(k);
@@ -222,8 +373,8 @@ function reshape(kept: Kept, live: Rec, o: { [key: string]: PatchNode } | undefi
       if (keys.indexOf(k) >= 0) return REORDERED;
       fresh = true;
       k2.push(k);
-      v2.push(keep(b));
-      (o ??= {})[k] = setTo(b);
+      v2.push(undefined);
+      (o ??= {})[k] = setAt(v2, v2.length - 1, b, undefined);
     }
   }
   let d: string[] | undefined;
@@ -235,8 +386,8 @@ function reshape(kept: Kept, live: Rec, o: { [key: string]: PatchNode } | undefi
 
 /** The number a kept record is told apart by (`key`: mostly its first), or undefined: no record, or it has none. */
 function idOf(kept: unknown, key: "id" | "uid"): unknown {
-  if (kept === null || typeof kept !== "object" || Array.isArray(kept)) return undefined;
-  const { k, v } = kept as Kept;
+  if (!(kept instanceof Kept)) return undefined;
+  const { k, v } = kept;
   const at = k[0] === key ? 0 : k.indexOf(key);
   return at < 0 ? undefined : v[at];
 }
@@ -264,7 +415,7 @@ function sameRoster(shadow: unknown[], live: Plain[], key: "id" | "uid"): boolea
 }
 
 /** A list whose members or order changed, record by record; undefined when its records cannot be told apart by `key`. */
-function diffKeyed(shadow: unknown[], live: Plain[], key: "id" | "uid"): KeyedPatch | undefined {
+function diffKeyed(shadow: unknown[], live: Plain[], key: "id" | "uid", member: Nest | undefined): KeyedPatch | undefined {
   const old = new Map<number, Kept>();
   for (const kept of shadow) {
     const id = idOf(kept, key);
@@ -287,27 +438,25 @@ function diffKeyed(shadow: unknown[], live: Plain[], key: "id" | "uid"): KeyedPa
   for (let i = 0; i < n; i++) {
     const b = live[i] as Rec;
     const was = old.get(l[i]!);
-    const node = was ? diffObject(was, b) : REORDERED;
+    const node = was ? (was.l === null ? diffObject(was, b) : diffRecord(was, b)) : REORDERED;
     if (node !== REORDERED) {
       if (node) u.push(l[i]!, node);
       next[i] = was;
-    } else {
-      next[i] = keep(b);
-      u.push(l[i]!, { s: clonePlain(b) });
-    }
+    } else u.push(l[i]!, setAt(next, i, b, member));
   }
   shadow.length = n;
   for (let i = 0; i < n; i++) shadow[i] = next[i];
   return { k: key, l, u };
 }
 
-function diffArray(shadow: unknown[], live: Plain[]): PatchNode | undefined {
+/** The difference between a live list and the shadow's, written into it; `member`: what is known of its members. */
+function diffArray(shadow: unknown[], live: Plain[], member: Nest | undefined): PatchNode | undefined {
   const n = live.length;
   const m = shadow.length;
   // Records that came, went or changed places are matched by their own number: each stays the object it was.
   const key = n > 0 && m > 0 ? keyOf(shadow[0]) : null;
   if (key !== null && !sameRoster(shadow, live, key)) {
-    const keyed = diffKeyed(shadow, live, key);
+    const keyed = diffKeyed(shadow, live, key, member);
     if (keyed) return keyed;
   }
   let a: (number | PatchNode)[] | undefined;
@@ -316,113 +465,37 @@ function diffArray(shadow: unknown[], live: Plain[]): PatchNode | undefined {
     const was = shadow[i];
     const b = live[i] ?? null;
     if (was === b) continue;
-    const node = diffSlot(shadow, i, was, b);
+    const node = diffSlot(shadow, i, was, b, member);
     if (node !== undefined) (a ??= []).push(i, node);
   }
-  for (let i = common; i < n; i++) {
-    const b = live[i] ?? null;
-    shadow[i] = keep(b);
-    (a ??= []).push(i, setTo(b));
-  }
+  for (let i = common; i < n; i++) (a ??= []).push(i, setAt(shadow, i, live[i] ?? null, member));
   if (m > n) shadow.length = n;
   if (m === n) return a ? { a } : undefined;
   return { a: a ?? [], n };
 }
 
 /**
- * Make `shadow` the equal of `live`, in place, and answer what changed: the patch that does the same to the copy a
- * client holds (`applyPatch`), or null when the two were equal already.
+ * Make `shadow` the client's copy of `live` again, in place, and answer what changed: the patch that does the same to
+ * the copy the client holds (`applyPatch`, told the same `gone`), or null when there is nothing to say. `gone`: the
+ * ticks gone by since the state the shadow holds — what moves by itself has taken that many steps in the client's
+ * copy (0: none — no tick was made, or the shadow has no plan); `whose`: the client it is for, as `shadowOf` was told.
  */
-export function diffInto(shadow: Shadow, live: object): StatePatch | null {
-  const node = diffObject(shadow, live as Rec);
-  if (node !== REORDERED) return node ?? null;
-  // The root's own keys turned: it cannot be replaced, so it is kept anew and sent whole.
-  const fresh = keep(live as Rec) as Kept;
-  shadow.k = fresh.k;
-  shadow.v = fresh.v;
-  return { w: clonePlain(live) as Rec };
-}
-
-/** `target` holds exactly what `whole` holds, key for key in its order, and is still the object it was. */
-function refill(target: Rec, whole: Rec): void {
-  for (const k in target) delete target[k];
-  for (const k in whole) if (whole[k] !== undefined) target[k] = whole[k]!;
-}
-
-const misfit = (what: string): Error => new Error(`A state patch that does not fit (${what}): the copy it is applied to is not the one it was made against`);
-
-function applySlot(current: Plain | undefined, node: PatchNode): Plain {
-  if (node === null || typeof node !== "object") return node;
-  const p = node as Partial<SetNode & ObjectPatch & ArrayPatch & KeyedPatch>;
-  if (p.s !== undefined) return p.s;
-  if (current === null || current === undefined || typeof current !== "object") throw misfit("a part to change that is not there");
-  if (p.o !== undefined) {
-    if (Array.isArray(current)) throw misfit("a list where a record was");
-    applyObject(current, node as ObjectPatch);
-    return current;
+export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = NO_VIEW): StatePatch | null {
+  ticks = gone;
+  view = whose;
+  top = 0;
+  try {
+    const node = shadow.l === null ? diffObject(shadow, live as Rec) : diffRecord(shadow, live as Rec);
+    if (node !== REORDERED) return node ?? null;
+    // The root's own keys turned: it cannot be replaced, so it is kept anew and sent whole.
+    const fresh = keep(live as Rec, shadow.l ? { one: shadow.l.plan } : undefined) as Kept;
+    shadow.k = fresh.k;
+    shadow.v = fresh.v;
+    shadow.l = fresh.l;
+    return { w: (fresh.l ? plainOf(fresh) : clonePlain(live)) as Rec };
+  } finally {
+    ticks = 0;
+    view = NO_VIEW;
+    top = 0;
   }
-  if (!Array.isArray(current)) throw misfit("a record where a list was");
-  if (p.a !== undefined) applyArray(current, node as ArrayPatch);
-  else applyKeyed(current, node as KeyedPatch);
-  return current;
-}
-
-function applyObject(target: Rec, patch: ObjectPatch): void {
-  const o = patch.o;
-  for (const k in o) target[k] = applySlot(target[k], o[k]!);
-  if (patch.d) for (const k of patch.d) delete target[k];
-}
-
-function applyArray(target: Plain[], patch: ArrayPatch): void {
-  const a = patch.a;
-  for (let j = 0; j < a.length; j += 2) {
-    const i = a[j] as number;
-    target[i] = applySlot(target[i], a[j + 1] as PatchNode);
-  }
-  if (patch.n !== undefined) target.length = patch.n;
-}
-
-function applyKeyed(target: Plain[], patch: KeyedPatch): void {
-  const key = patch.k;
-  const by = new Map<number, Plain>();
-  for (const r of target) if (r !== null && typeof r === "object" && !Array.isArray(r)) by.set(r[key] as number, r);
-  const u = patch.u;
-  for (let j = 0; j < u.length; j += 2) {
-    const id = u[j] as number;
-    by.set(id, applySlot(by.get(id), u[j + 1] as PatchNode));
-  }
-  const l = patch.l;
-  target.length = l.length;
-  for (let i = 0; i < l.length; i++) {
-    const r = by.get(l[i]!);
-    if (r === undefined) throw misfit(`no record ${l[i]}`);
-    target[i] = r;
-  }
-}
-
-/** Apply a patch made by `diffInto` to `target`, in place (see the header). Throws when it was made against another copy. */
-export function applyPatch(target: object, patch: StatePatch): void {
-  const whole = (patch as Partial<WholePatch>).w;
-  if (whole !== undefined) refill(target as Rec, whole);
-  else applyObject(target as Rec, patch as ObjectPatch);
-}
-
-/**
- * Did a list's patch change which records it holds — its members or their order, a record replaced whole, a record
- * that is another `kind` now — as opposed to changing fields of the records where they are? (What is derived from
- * the list — an index by id, lists by kind — is built again only then.)
- */
-export function rosterChanged(node: PatchNode | undefined): boolean {
-  if (node === undefined) return false;
-  if (node === null || typeof node !== "object") return true;
-  const p = node as Partial<SetNode & ObjectPatch & ArrayPatch & KeyedPatch>;
-  if (p.a === undefined || p.n !== undefined) return true;
-  const a = p.a;
-  for (let j = 1; j < a.length; j += 2) {
-    const item = a[j] as PatchNode;
-    if (item === null || typeof item !== "object") return true;
-    const o = (item as Partial<ObjectPatch>).o;
-    if (o === undefined || o.kind !== undefined || o.id !== undefined) return true;
-  }
-  return false;
 }
