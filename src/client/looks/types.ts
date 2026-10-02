@@ -19,11 +19,13 @@ import type { SplashLook } from "../wall-splash";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
+import type { WarnLook } from "./types-shell";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
 export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
+export type { WarnLook } from "./types-shell";
 import type { LightLooks } from "./light-looks";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
@@ -511,21 +513,9 @@ export interface ProjectileLook {
   // appended (what is called down out of the sky: a meteor)
   /** It comes down burning (client/systems/arcana/fall-fx.ts): its head and tail of fire, its light, where it will land, its crater. */
   readonly fall?: FallLook;
-  // appended (Buildings: a shell whose coming is shown — the Spotter Mortar's)
+  // appended (Buildings: a shell whose coming is shown — the Spotter Mortar's: looks/types-shell.ts)
   /** Where it will land is marked on the ground from its `incoming` until it does (client/systems/build/shell-warning.ts). */
   readonly warn?: WarnLook;
-}
-
-/**
- * A warning on the ground where a shell will land (its `incoming`'s point), for whoever sees that ground: a ring as
- * wide as its burst — its payload's radius × `share` —, a second closing from it to the middle as the shell comes
- * down, and a cross at the middle. Lines of light (they keep their colour by day), a little glow by night.
- */
-export interface WarnLook {
-  /** Its colour (HDR). */
-  readonly color: RGB;
-  /** The ring's radius as a share of its burst's (1: where the burst reaches nothing). */
-  readonly share: number;
 }
 
 /** A rocket motor's flame, light and smoke trail. */
