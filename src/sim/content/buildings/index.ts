@@ -12,6 +12,7 @@ import type { ResistanceProfile } from "../../damage/types";
 import type { AmmoDef, ItemDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
 import { BASE } from "./base";
+import { SENTRIES } from "./sentries";
 
 /** What a batch adds to the content registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface BuildingBatch {
@@ -27,6 +28,7 @@ export interface BuildingBatch {
 /** The batches, in the order they are registered: one line each. */
 export const BUILDING_BATCHES: readonly BuildingBatch[] = [
   BASE, // batch 1: the builder's kit, the structures' armour; the Floodlight Tower, the Supply Depot, the Med Tent
+  SENTRIES, // batch 2: guns that think for themselves — the Sentry Turret
 ];
 
 const all = <T>(pick: (b: BuildingBatch) => readonly T[] | undefined): readonly T[] => BUILDING_BATCHES.flatMap((b) => pick(b) ?? []);

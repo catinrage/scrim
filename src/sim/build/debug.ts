@@ -1,13 +1,14 @@
 /**
  * The buildings' debug operations (sim/debug-ops.ts spreads them in; `__scrim.ext.build` and the tests call them):
- * a building put up by hand — whole, or as far built as asked —, one hurt, all of them cleared.
+ * a building put up by hand — whole, or as far built as asked —, one hurt, one fitted with its next module, all of
+ * them cleared.
  */
 import { BUILDINGS } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { BUILDING, spawnBuilding } from "./building";
 import { snapSpot } from "./geometry";
-import { complete } from "./labour";
+import { complete, fit, fitting } from "./labour";
 import { endBuilding } from "./harm";
 import { RUIN } from "./ruin";
 import { say } from "./say";
@@ -34,6 +35,18 @@ export const BUILD_DEBUG_OPS = {
     const e = ctx.world.get(id);
     if (e?.kind !== BUILDING.id) return 0;
     return applyDamage(ctx, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: z ?? 1, type: "explosive", penetration: 1, byId: -1, fromAbove: false });
+  },
+  /**
+   * Building `id` fitted with what a wrench would fit to it next (a sentry's module), `times` over (1 when absent), by
+   * nobody's hands. How many were fitted (0: no such building, or nothing left to fit).
+   */
+  "build.fit"(ctx: SimContext, id: number, times?: number | null): number {
+    const e = ctx.world.get(id);
+    if (e?.kind !== BUILDING.id) return 0;
+    const b = e as BuildingEntity;
+    let n = 0;
+    for (; n < Math.max(1, Math.round(times ?? 1)) && fitting(b, BUILDINGS.get(b.def)); n++) fit(ctx, b, -1);
+    return n;
   },
   /** Every building, site and ruin out of the world (their tiles the map's again). How many. */
   "build.clear"(ctx: SimContext): number {

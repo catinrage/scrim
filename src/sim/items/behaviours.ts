@@ -67,34 +67,43 @@ export interface ActionBehaviour<A extends ActionDef = ActionDef> {
 
 type BehaviourFor<K extends ActionKind> = ActionBehaviour<Extract<ActionDef, { kind: K }>>;
 
-/** Every behaviour, by the action kind it runs. */
-const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
-  hitscan: hitscanBehaviour,
-  melee: meleeBehaviour,
-  throw: throwBehaviour,
-  zoom: zoomBehaviour,
-  // appended (foundation P3c)
-  toggle: toggleBehaviour,
-  consume: consumeBehaviour,
-  deploy: deployBehaviour,
-  detonate: detonateBehaviour,
-  // appended (foundation P4)
-  projectile: projectileBehaviour,
-  // appended (Phase 4: the laser rifle)
-  beam: beamBehaviour,
-  // appended (Phase 4: the flamethrower)
-  stream: streamBehaviour,
-  // appended (Heist: handcuffs)
-  restrain: restrainBehaviour,
-  // appended (the elements: a fan's beat)
-  gust: gustBehaviour,
-  // appended (Buildings: the builder's kit, sim/build/kit.ts)
-  build: buildBehaviour,
-};
+type Behaviours = { readonly [K in ActionKind]?: BehaviourFor<K> };
+
+/**
+ * Every behaviour, by the action kind it runs. Filled on first use, not as this module loads: a behaviour's module
+ * may lead back here before it has finished loading (the builder's kit → the buildings → a sentry's gun, which fires
+ * through this table: sim/build/sentry-gun.ts).
+ */
+let registry: Behaviours | null = null;
+
+const behaviours = (): Behaviours =>
+  (registry ??= {
+    hitscan: hitscanBehaviour,
+    melee: meleeBehaviour,
+    throw: throwBehaviour,
+    zoom: zoomBehaviour,
+    // appended (foundation P3c)
+    toggle: toggleBehaviour,
+    consume: consumeBehaviour,
+    deploy: deployBehaviour,
+    detonate: detonateBehaviour,
+    // appended (foundation P4)
+    projectile: projectileBehaviour,
+    // appended (Phase 4: the laser rifle)
+    beam: beamBehaviour,
+    // appended (Phase 4: the flamethrower)
+    stream: streamBehaviour,
+    // appended (Heist: handcuffs)
+    restrain: restrainBehaviour,
+    // appended (the elements: a fan's beat)
+    gust: gustBehaviour,
+    // appended (Buildings: the builder's kit, sim/build/kit.ts)
+    build: buildBehaviour,
+  });
 
 /** The behaviour that runs `action`. */
 export function behaviourOf<A extends ActionDef>(action: A): ActionBehaviour<A> {
-  const b = BEHAVIOURS[action.kind];
+  const b = behaviours()[action.kind];
   if (!b) throw new Error(`No behaviour runs a "${action.kind}" action yet`);
   // One entry per kind, each typed for its kind: the lookup by `action.kind` is that entry.
   return b as unknown as ActionBehaviour<A>;
@@ -102,7 +111,7 @@ export function behaviourOf<A extends ActionDef>(action: A): ActionBehaviour<A> 
 
 /** The behaviour that runs actions of kind `kind` (a channel's `what`), if any. */
 export const behaviourOfKind = (kind: string): ActionBehaviour | undefined =>
-  (BEHAVIOURS as Readonly<Record<string, ActionBehaviour | undefined>>)[kind];
+  (behaviours() as Readonly<Record<string, ActionBehaviour | undefined>>)[kind];
 
 /** Whether a kind of action has a behaviour (the content tests check every item's). */
-export const hasBehaviour = (kind: ActionKind): boolean => BEHAVIOURS[kind] !== undefined;
+export const hasBehaviour = (kind: ActionKind): boolean => behaviours()[kind] !== undefined;

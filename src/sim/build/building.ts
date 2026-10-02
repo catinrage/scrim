@@ -17,21 +17,26 @@
  *   dial); one without helps build a site (held); else E works it — whatever its works make of that (a lamp's
  *   switch). An enemy's E does nothing: it has its gun.
  * - **Hurt** (sim/build/harm.ts): its hit points, its works' weak spots, and at 0 its wreck.
+ * - **Its guns** (appended, batch 2): a building is a crewed thing with no seats (sim/seats/types.ts) — its mounts
+ *   are the guns of its works that have one (a sentry's: sim/build/work-sentry.ts), so what restocks a nest's belts
+ *   restocks them and a round's events name it as they name a nest's gun.
  */
 import * as smath from "../../core/smath";
 import { BUILDINGS } from "../content";
 import type { SimContext, SimRead } from "../context";
 import { heldDef, NO_ITEM, held } from "../items/inventory";
+import { newMount } from "../seats/mount";
+import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { LAYER, PHASE, type BodyShape, type EntityKindDef, type HoldDef } from "../world/entity";
 import { nearestOn, reachOf, toBox } from "./geometry";
 import { damageBuilding } from "./harm";
-import { dismantle, gatherCrews, isLabour, labouring, stepLabour, workLeft, workTime } from "./labour";
+import { dismantle, fit, gatherCrews, isLabour, labouring, stepLabour, workLeft, workTime } from "./labour";
 import { powered } from "./power";
 import { syncTiles } from "./tiles";
 import { SITE, WORK, type BuildingDef, type BuildingEntity, type BuildSpot } from "./types";
-import { initWorks, workOf } from "./works";
+import { initWorks, mountsOf, workOf } from "./works";
 
 /** The farthest any building is worked from, centre to soldier (m): each one's own reach is tested in `can`. */
 const KIND_REACH = 6;
@@ -62,6 +67,15 @@ function bodyOf(e: BuildingEntity): BodyShape | null {
   return shape;
 }
 
+/** Each definition's crew: nobody sits in it; its mounts are its works' guns. Made once each. */
+const crews = new WeakMap<BuildingDef, CrewDef>();
+
+function crewOfDef(def: BuildingDef): CrewDef {
+  let crew = crews.get(def);
+  if (!crew) crews.set(def, (crew = { seats: [], mounts: mountsOf(def) }));
+  return crew;
+}
+
 export const BUILDING: EntityKindDef<BuildingEntity> = {
   id: "building",
   phase: PHASE.Deployed,
@@ -73,6 +87,7 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
   step: stepBuilding,
   body: bodyOf,
   damage: damageBuilding,
+  crew: (e) => crewOfDef(BUILDINGS.get(e.def)),
   foe: true,
   interact: {
     reach: KIND_REACH,
@@ -84,6 +99,7 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
     channel: holdFor,
     done: (ctx, s, e, what) => {
       if (what === WORK.dismantle) dismantle(ctx, e, s.id);
+      else if (what === WORK.fit) fit(ctx, e, s.id);
     },
   },
 };
@@ -191,6 +207,8 @@ export function spawnBuilding(ctx: SimContext, def: BuildingDef, spot: BuildSpot
     lastBy: -1,
     lastSource: "",
     raised: 0,
+    seats: [],
+    mounts: mountsOf(def).map((m) => newMount(ctx.state, m, spot.angle)),
   });
   syncTiles(ctx, e, def);
   return e;
