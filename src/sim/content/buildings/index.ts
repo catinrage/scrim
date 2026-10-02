@@ -8,7 +8,7 @@
  * APPEND-ONLY: a new batch at the end of BUILDING_BATCHES, a new definition at the end of its batch's lists.
  */
 import type { BuildingDef } from "../../build/types";
-import type { ResistanceProfile } from "../../damage/types";
+import type { ResistanceProfile, StatusDef } from "../../damage/types";
 import type { AmmoDef, ItemDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
 import { BASE } from "./base";
@@ -23,6 +23,7 @@ export interface BuildingBatch {
   readonly ammo?: readonly AmmoDef[];
   readonly projectiles?: readonly ProjectileDef[];
   readonly profiles?: readonly ResistanceProfile[];
+  readonly statuses?: readonly StatusDef[];
 }
 
 /** The batches, in the order they are registered: one line each. */
@@ -38,3 +39,4 @@ export const BUILDING_ITEMS: readonly ItemDef[] = all((b) => b.items);
 export const BUILDING_AMMO: readonly AmmoDef[] = all((b) => b.ammo);
 export const BUILDING_PROJECTILES: readonly ProjectileDef[] = all((b) => b.projectiles);
 export const BUILDING_PROFILES: readonly ResistanceProfile[] = all((b) => b.profiles);
+export const BUILDING_STATUSES: readonly StatusDef[] = all((b) => b.statuses);

@@ -108,10 +108,10 @@ export function bodiesNear(ctx: SimRead, s: Soldier, soldiers = true): CircleObs
   return out;
 }
 
-/** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings: sim/world/blockers.ts); none in a world without. */
+/** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings — and what stops it alone, a gate not its side's: sim/world/blockers.ts); none in a world without. */
 function boxesNear(ctx: SimRead, s: Soldier): readonly BoxObstacle[] {
   if (!ctx.world.hasBlockers()) return NO_BOXES;
-  return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes);
+  return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes, -1, s);
 }
 
 const drift = { x: 0, y: 0 };

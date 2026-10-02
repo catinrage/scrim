@@ -110,8 +110,38 @@ export interface ShelterWork {
   readonly cleanse: readonly string[];
 }
 
+/**
+ * A gate (WORKS "gate": sim/build/work-gate.ts), of a tile building: its tile stands shut — a wall to everyone — and
+ * slides open over `slide` s for a living friend within `reach` m of it with the floor clear to it, passable from the
+ * moment it starts; `linger` s after the last has gone it slides shut, never on a body. Open, its doorway still stops
+ * whoever is not of its side. Its slide is heard `noise` m off.
+ */
+export interface GateWork {
+  readonly kind: "gate";
+  readonly reach: number;
+  readonly slide: number;
+  readonly linger: number;
+  readonly noise: number;
+}
+
+/**
+ * A snare (WORKS "snare": sim/build/work-snare.ts), of an object bodies walk into: every living body on the floor
+ * inside its box is held back — the `slow` status, kept up while it is in and `hold` s after — and cut as it pushes
+ * on: `dose` of the `wound` status as it steps in and every `pitch` m it moves inside. A bot's path counts each of
+ * its tiles `avoid` tiles longer: it goes round where a way round is about as short.
+ */
+export interface SnareWork {
+  readonly kind: "snare";
+  readonly slow: string;
+  readonly hold: number;
+  readonly wound: string;
+  readonly dose: number;
+  readonly pitch: number;
+  readonly avoid: number;
+}
+
 /** What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member. */
-export type WorkDef = LightWork | SupplyWork | ShelterWork;
+export type WorkDef = LightWork | SupplyWork | ShelterWork | GateWork | SnareWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */

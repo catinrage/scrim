@@ -26,7 +26,8 @@ import { heldDef, NO_ITEM, held } from "../items/inventory";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { LAYER, PHASE, type BodyShape, type EntityKindDef, type HoldDef } from "../world/entity";
-import { nearestOn, reachOf, toBox } from "./geometry";
+import type { Obb } from "../world/obb";
+import { boxOf, nearestOn, reachOf, toBox } from "./geometry";
 import { BUILDING_TILES, damageBuilding } from "./harm";
 import { dismantle, gatherCrews, isLabour, labouring, stepLabour, workLeft, workTime } from "./labour";
 import { powered } from "./power";
@@ -76,6 +77,7 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
   body: bodyOf,
   damage: damageBuilding,
   tiles: BUILDING_TILES,
+  bars: barsSoldier,
   foe: true,
   interact: {
     reach: KIND_REACH,
@@ -90,6 +92,19 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
     },
   },
 };
+
+/** Building `e`'s box stops soldier `s` alone (one of its works says so: a gate open to its own side), into `out`. */
+function barsSoldier(ctx: SimRead, e: BuildingEntity, s: Readonly<Soldier>, out: Obb): boolean {
+  if (e.dead || e.progress < 1) return false;
+  const def = BUILDINGS.get(e.def);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    if (!workOf(work).bars?.(ctx, e, def, work, e.work[i]!, s)) continue;
+    boxOf(def, e, out);
+    return true;
+  }
+  return false;
+}
 
 /** Every building in the world (sites too), in id order. */
 export const buildings = (ctx: Pick<SimRead, "world">): readonly BuildingEntity[] => ctx.world.all(BUILDING);

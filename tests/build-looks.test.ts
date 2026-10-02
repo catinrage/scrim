@@ -20,8 +20,9 @@ describe("the buildings' looks", () => {
     for (const l of shipped(BUILDING_LOOKS.all)) {
       const geo = BUILDINGS.get(l.id).geometry;
       for (const id of [l.model, l.wreck]) {
-        // An object building has both; a tile building neither (its tiles are the map's own).
-        expect({ id: l.id, has: id !== undefined }).toEqual({ id: l.id, has: geo.kind === "object" });
+        // An object building has both; a tile building's tiles are the map's own — it may dress them (a model drawn
+        // over them) and leave a heap (a wreck), or neither.
+        if (geo.kind === "object") expect({ id: l.id, has: id !== undefined }).toEqual({ id: l.id, has: true });
         if (id === undefined) continue;
         const m = MODELS.get(id);
         expect({ id, hull: m.vehicle === true, parts: m.parts.length <= MAX_PARTS }).toEqual({ id, hull: true, parts: true });

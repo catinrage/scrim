@@ -17,8 +17,10 @@ import type { SimContext, SimRead } from "../context";
 import type { DamageInfo } from "../damage/types";
 import type { Soldier } from "../state";
 import type { BuildingDef, BuildingEntity, WorkDef, WorkKind, WorkState } from "./types";
+import { GATE } from "./work-gate";
 import { LIGHT } from "./work-light";
 import { SHELTER } from "./work-shelter";
+import { SNARE } from "./work-snare";
 import { STORE } from "./work-supply";
 
 export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState = WorkState> {
@@ -44,6 +46,12 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   // appended (batch 3: walls and ground)
   /** It holds a tile building's tiles down now (a gate open: sim/build/tiles.ts): they stay its own, as the floor they were. */
   lowered?(work: W, state: Readonly<S>): boolean;
+  /** Its box stops soldier `s` now though it stops no one else (an open gate's doorway, to those not of its side). */
+  bars?(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<Soldier>): boolean;
+  /** Soldier `s` may count on walking through it though its tiles stand (a shut gate of its side: it opens for it) — a bot's path. */
+  passes?(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<Soldier>): boolean;
+  /** What walking through it costs a bot's path, in tiles a tile of it (wire: it goes round where that is about as short). Absent: nothing. */
+  hazard?(work: W): number;
 }
 
 type BehaviourFor<K extends WorkKind> = WorkBehaviour<Extract<WorkDef, { kind: K }>, never>;
@@ -56,6 +64,8 @@ function works(): { readonly [K in WorkKind]: BehaviourFor<K> } {
     light: LIGHT as unknown as BehaviourFor<"light">,
     supply: STORE as unknown as BehaviourFor<"supply">,
     shelter: SHELTER as unknown as BehaviourFor<"shelter">,
+    gate: GATE as unknown as BehaviourFor<"gate">,
+    snare: SNARE as unknown as BehaviourFor<"snare">,
   };
   return registry;
 }
