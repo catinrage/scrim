@@ -160,12 +160,13 @@ export class ReplicaDriver implements SimDriver {
   }
 
   /**
-   * The server's sim, when it is in this process (`SimDriver.authority`). Handed out to be written to (`writing`),
-   * every frame from here on looks for what was written.
+   * The server's sim, when it is in this process and this client runs its match (`SimDriver.authority`: an operator's
+   * — a guest of a server in its own process reads its replica, as a guest elsewhere does). Handed out to be written
+   * to (`writing`), every frame from here on looks for what was written.
    */
   authority(writing = true): Sim | undefined {
     const server = this.o.server;
-    if (!server) return undefined;
+    if (!server || !this.operator) return undefined;
     if (writing) this.touched = true;
     return server.sim;
   }

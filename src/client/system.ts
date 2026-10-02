@@ -40,6 +40,7 @@ import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
+import type { DebugFacts } from "./debug-channel";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -150,6 +151,12 @@ export interface ClientContext {
    * applied (a rule of the match as an action). Absent: a game on its own (the UI makes one over the page's storage).
    */
   readonly profile?: SettingsHost;
+  /**
+   * What the debug views are told that the client's own state does not hold (appended: client/debug-channel.ts) — the
+   * match's bodies as they are, a bot's with what its mind is at. Its operator's, in a match stepped in this page;
+   * absent otherwise (a guest's game; a server elsewhere), and the debug views then show what the client knows.
+   */
+  readonly debug?: DebugFacts;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
