@@ -62,8 +62,10 @@ describe("the interface's sound has a context of its own", () => {
       expect([core.uiSeparate, core.uiReady, core.ready]).toEqual([true, true, true]);
       expect([madeIn(core.ui, face), madeIn(core.ui, world)]).toEqual([true, false]);
       expect([madeIn(core.sfx, world), madeIn(core.sfx, face)]).toEqual([true, false]);
-      // The interface's bus and the three previews' feed one master, a limiter, the output — and nothing else is there.
-      expect(face.nodes.map((n) => n.kind).sort()).toEqual(["DynamicsCompressor", "Gain", "Gain", "Gain", "Gain", "Gain"]);
+      // The interface's bus and the three previews' feed one master, a limiter, the output — and nothing else is there
+      // but the guard's two taps, which listen to that chain's ends and give nothing out (audio/guard.ts).
+      expect(face.nodes.map((n) => n.kind).sort()).toEqual(["Analyser", "Analyser", "DynamicsCompressor", "Gain", "Gain", "Gain", "Gain", "Gain"]);
+      expect(face.nodes.filter((n) => n.kind === "Analyser").every((n) => n.outputs.size === 0)).toBe(true);
       const master = outputs(core.ui)[0]!;
       for (const bus of PREVIEW_BUSES) expect(outputs(core.preview(bus))).toEqual([master]);
       expect(reaches(core.ui as unknown as FakeNode, face.destination)).toBe(true);

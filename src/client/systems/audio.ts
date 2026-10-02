@@ -7,7 +7,9 @@
  * behind the pause menu or in a background tab), and lets it go on when the
  * game does; the interface's own sound goes on under a pause (audio/ui-bus.ts)
  * and rests only with a hidden tab. Debug helpers: `__scrim.ext.audio`
- * (unlock, play, list, stats, room).
+ * (unlock, play, list, stats, room; for test runs of the sound itself: a
+ * meter on the buses and the master chain, a fault to play into the mix, the
+ * guard's switch, the rain's first texture).
  *
  * The engine it plays through is the page's when the match is given one
  * (`ClientContext.audio`: it outlives the match, and the shell's UI sounds
@@ -15,6 +17,9 @@
  */
 import { SOUNDS } from "../../audio/catalog";
 import { AudioDirector } from "../../audio/director";
+import type { Bus } from "../../audio/guard";
+import { meterOf, playFault } from "../../audio/meter";
+import { RAIN_DEBUG } from "../../audio/weather-sound";
 import { registerDebug } from "../debug-ext";
 import type { ClientSystem } from "../system";
 
@@ -79,6 +84,17 @@ export function audioSystem(page: PageVisibility | null = typeof document === "u
         stats: () => d.stats(),
         /** Echo taps and enclosure heard at (x, y). */
         room: (x: number, y: number) => d.room(x, y),
+        /** Test runs: the meter on the buses and the master chain (audio/meter.ts): `meter().start()`, `.mark(name)`, `.report()`, `.stop()`. */
+        meter: () => meterOf(d.core),
+        /** Test runs: `seconds` of infinities into a bus of the mix — the fault the guard is there for (audio/guard.ts). */
+        fault: (bus: Bus = "effects", seconds?: number) => playFault(d.core, bus, seconds),
+        /** Test runs: the guard off (a chain that carries a fault stays as it is, to be looked at), or on again. */
+        guard: (on: boolean) => d.core.armGuard(on),
+        /** Test runs: the rain's texture at its first length, which does not loop whole at 48 kHz (audio/weather-sound.ts RAIN_DEBUG). */
+        oldRain: (on: boolean) => {
+          RAIN_DEBUG.unwhole = on;
+          d.weather.retexture();
+        },
       });
     },
     update() {

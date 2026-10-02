@@ -43,6 +43,7 @@ import { menuRequested } from "./ui/shell/gate";
 import { joinPort } from "./ui/shell/join-port";
 import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
+import { SoundNotice } from "./ui/sound-notice";
 
 BOOT.end("modules");
 
@@ -153,6 +154,8 @@ async function boot(): Promise<void> {
   const input = new Input(canvas);
   // The page's audio engine: every match plays through it, and the menu's own sounds (it outlives them all).
   const audio = new AudioCore();
+  // Its guard's word, the one time the sound had to be restarted (audio/guard.ts): a toast, and a line in the game's log.
+  audio.onFault = new SoundNotice().hear;
   // The page's settings (client/config): what the player keeps — nothing on the shot harness's page —, applied to the
   // page and to the devices' bindings now, and to every world the session builds.
   // Inside the desktop app its window is there too (client/desktop-bridge.ts): its mode is a setting the app keeps.

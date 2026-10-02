@@ -5,6 +5,10 @@
  * check: every one-cue sound rendered dry (no reverb, no room) must fall
  * silent within the seconds its cue claims from the voice budget
  * (`CUE_INFO[...].dur`), since the engine releases a voice's nodes then.
+ *
+ * And the guard's check (`--guard`): a few scenes rendered with the guard's
+ * taps on the master chain and without them, and compared sample for sample
+ * (src/audio/guard.ts: while all is well it changes nothing).
  */
 import { SOUNDS } from "../../src/audio/catalog";
 import { CUE_INFO } from "../../src/audio/cues";
@@ -62,14 +66,22 @@ function seedRandom(name: string): void {
   };
 }
 
+/** How a render is set up, beside the game's own way: the engine it plays through, the channels rendered, more wiring. */
+interface Setup {
+  readonly core?: () => AudioCore;
+  readonly channels?: number;
+  readonly wire?: (core: AudioCore, ctx: OfflineAudioContext) => void;
+}
+
 /** Render a job; returns its channels with the pre-roll trimmed off. */
-async function render(job: Job, dry = false): Promise<{ channels: Float32Array[]; core: AudioCore }> {
+async function render(job: Job, dry = false, setup: Setup = {}): Promise<{ channels: Float32Array[]; core: AudioCore }> {
   seedRandom(job.name);
   const lead = Math.round((PRE_ROLL * SR) / QUANTUM) * QUANTUM;
   const total = lead + Math.ceil(job.seconds * SR);
-  const ctx = new OfflineAudioContext(2, total, SR);
-  const core = new AudioCore();
+  const ctx = new OfflineAudioContext(setup.channels ?? 2, total, SR);
+  const core = setup.core?.() ?? new AudioCore();
   core.useContext(ctx);
+  setup.wire?.(core, ctx);
   core.setVolumes({ master: 1, sfx: 1, ambience: 1 });
   if (dry) core.reverbIn.gain.value = 0;
   const steps = new Map<number, ((now: number) => void)[]>();
@@ -87,7 +99,100 @@ async function render(job: Job, dry = false): Promise<{ channels: Float32Array[]
     });
   }
   const buffer = await ctx.startRendering();
-  return { channels: [buffer.getChannelData(0).slice(lead), buffer.getChannelData(1).slice(lead)], core };
+  return { channels: Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice(lead)), core };
+}
+
+/** What the guard's check found of one scene. */
+export interface GuardCheck {
+  name: string;
+  seconds: number;
+  /** Samples compared (both channels). */
+  samples: number;
+  /** How many differ between the render with the guard and the one without, and the largest difference. */
+  differing: number;
+  difference: number;
+  /**
+   * The control: how many differ between two renders with the guard, and the largest difference. Not zero: the
+   * browser itself renders the scene differently each time, and it proves nothing either way.
+   */
+  control: number;
+  controlDifference: number;
+  /** The loudest sample of the render, and the highest level the master chain was handed in it. */
+  peak: number;
+  handed: number;
+}
+
+/**
+ * The scenes the guard's check renders: ones this browser renders the same every time — the beds by day and by
+ * night, a minigun spinning, a step — and the day's beds once more thirty-two times as loud, which has the
+ * compressor, the limiter and the clipper at work. (Most scenes with voices in them do not render the same twice
+ * here, guard or no guard: a firefight is named on the command line to see it.)
+ */
+const GUARD_SCENES = ["ambience-day", "ambience-night", "m134-spin", "step-sand"];
+const LOUD = { of: "ambience-day", name: "ambience-day-loud", times: 32 };
+
+/** `job` with the ambience's bus `times` as loud (from the render's first moment). */
+function louder(job: Job, name: string, times: number): Job {
+  return {
+    name,
+    seconds: job.seconds,
+    schedule(core, when) {
+      job.schedule(core, when);
+      when(0, (now) => core.ambience.gain.setValueAtTime(times, now));
+    },
+  };
+}
+
+/** How many samples of two renders differ, bit for bit (two NaNs are the same sample), and by how much at most. */
+function compare(a: readonly Float32Array[], b: readonly Float32Array[]): { differing: number; difference: number } {
+  let differing = 0;
+  let difference = 0;
+  for (let c = 0; c < 2; c++) {
+    const [x, y] = [a[c]!, b[c]!];
+    for (let i = 0; i < x.length; i++) {
+      if (Object.is(x[i], y[i])) continue;
+      differing++;
+      difference = Math.max(difference, Math.abs(x[i]! - y[i]!));
+    }
+  }
+  return { differing, difference };
+}
+
+/**
+ * Each scene rendered through an engine with the guard's taps, through it again (the control), and through one
+ * without; a fourth render, on four channels, carries what the master chain was handed beside what it gave out.
+ */
+async function guardCheck(only?: string[]): Promise<GuardCheck[]> {
+  const named = only && only.length > 0;
+  const jobs = JOBS.filter((job) => (named ? only.includes(job.name) : GUARD_SCENES.includes(job.name)));
+  const loud = JOBS.find((job) => job.name === LOUD.of);
+  if (!named && loud) jobs.push(louder(loud, LOUD.name, LOUD.times));
+  const out: GuardCheck[] = [];
+  for (const job of jobs) {
+    const guarded = (await render(job)).channels;
+    const again = (await render(job)).channels;
+    const bare = (await render(job, false, { core: () => new AudioCore({ guard: false }) })).channels;
+    const wide = await render(job, false, {
+      channels: 4,
+      wire: (core, ctx) => {
+        // The chain's output is the front pair; what it is handed goes to the rear pair.
+        const split = ctx.createChannelSplitter(2);
+        const merge = ctx.createChannelMerger(4);
+        core.chain.input.connect(split);
+        split.connect(merge, 0, 2);
+        split.connect(merge, 1, 3);
+        merge.connect(ctx.destination);
+      },
+    });
+    let peak = 0;
+    let handed = 0;
+    for (const ch of guarded) for (const v of ch) peak = Math.max(peak, Math.abs(v));
+    for (const ch of wide.channels.slice(2)) for (const v of ch) handed = Math.max(handed, Math.abs(v));
+    const test = compare(guarded, bare);
+    const control = compare(guarded, again);
+    out.push({ name: job.name, seconds: job.seconds, samples: guarded[0]!.length * 2, ...test, control: control.differing, controlDifference: control.difference, peak, handed });
+  }
+  return out;
 }
 
 async function renderAll(only?: string[]): Promise<RenderResult[]> {
@@ -142,8 +247,10 @@ declare global {
   interface Window {
     __renderSounds?: (only?: string[]) => Promise<RenderResult[]>;
     __voiceLengths?: () => Promise<VoiceLength[]>;
+    __guardCheck?: (only?: string[]) => Promise<GuardCheck[]>;
   }
 }
 
 window.__renderSounds = renderAll;
 window.__voiceLengths = voiceLengths;
+window.__guardCheck = guardCheck;

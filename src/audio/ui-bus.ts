@@ -21,8 +21,14 @@
  * a browser that would not give a second — the chain is built into that one
  * and ends in the engine's own master: the interface then sounds, and is
  * held, with the world.
+ *
+ * Its own chain has the engine's guard on it too (audio/guard.ts; `watch`): a
+ * limiter that was handed a sample that is no number is silent for good, so
+ * what sounded is cut and the limiter made anew. (Where the chain ends in the
+ * engine's master, that chain's guard is the one.)
  */
 import type { Volumes } from "./engine";
+import type { FaultWord, SoundGuard } from "./guard";
 
 /** The levels a preview may be heard at: the bus it stands in for. */
 export type PreviewBus = "master" | "sfx" | "ambience" | "ui";
@@ -44,6 +50,9 @@ export class UiBus {
   private own = false;
   /** The page is out of sight: its own context rests too. */
   private away = false;
+  /** Its own chain's limiter, and the guard on that chain (null: none — or the chain ends in the engine's master). */
+  private limiter: AudioNode | null = null;
+  private guard: SoundGuard | null = null;
 
   /** Its context is its own: what it sounds is heard while the world's is held. */
   get separate(): boolean {
@@ -57,10 +66,10 @@ export class UiBus {
   }
 
   /**
-   * Make the chain in a live context of its own. False when the browser gives none (no device, too many contexts):
-   * the caller builds it into the world's instead (`share`).
+   * Make the chain in a live context of its own, `guard` listening to it (null: none). False when the browser gives
+   * no context (no device, too many contexts): the caller builds it into the world's instead (`share`).
    */
-  open(C: Ctor, v: Readonly<Volumes>, masterLevel: number): boolean {
+  open(C: Ctor, v: Readonly<Volumes>, masterLevel: number, guard: SoundGuard | null = null): boolean {
     let ctx: AudioContext;
     try {
       ctx = new C({ latencyHint: "interactive" });
@@ -68,14 +77,9 @@ export class UiBus {
       return false;
     }
     this.own = true;
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -2;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.001;
-    limiter.release.value = 0.08;
+    this.guard = guard;
     this.master = ctx.createGain();
-    this.master.connect(limiter).connect(ctx.destination);
+    this.limit(ctx, this.master);
     this.build(ctx, this.master);
     this.setVolumes(v, masterLevel);
     // (Opened while the page is out of sight — only a debug unlock can: it rests like the rest.)
@@ -83,10 +87,47 @@ export class UiBus {
     return true;
   }
 
+  /** Its own chain from the master on: the limiter, the output — and the guard's taps on its two ends. */
+  private limit(ctx: BaseAudioContext, master: GainNode): void {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -2;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.08;
+    master.connect(limiter).connect(ctx.destination);
+    this.limiter = limiter;
+    this.guard?.tap(ctx, master, limiter);
+  }
+
+  /**
+   * The guard's look at its own chain, once a frame (audio/guard.ts): a fault found is healed at once — what sounded
+   * is cut with its buses, and the limiter is made anew, at the levels `v`. What it answers is a fault healed a
+   * reading ago, for the engine to pass on.
+   */
+  watch(v: Readonly<Volumes>, masterLevel: number): FaultWord | null {
+    const ctx = this.live();
+    const guard = this.guard;
+    const master = this.master;
+    if (!ctx || !guard || !master || ctx.state !== "running") return null;
+    const word = guard.check(ctx.currentTime);
+    if (!word) return null;
+    if (!("fault" in word)) return word;
+    for (const bus of [this.ui, this.sfx, this.ambience, this.plain]) bus.disconnect();
+    master.disconnect();
+    this.limiter?.disconnect();
+    this.limit(ctx, master);
+    this.build(ctx, master);
+    this.setVolumes(v, masterLevel);
+    guard.healed(ctx, "interface");
+    return null;
+  }
+
   /** Make the chain in the world's own context, ending in its master (one context: offline, or no second to be had). */
   share(ctx: BaseAudioContext, master: AudioNode, v: Readonly<Volumes>): void {
     this.own = false;
     this.master = null;
+    this.guard = null;
     this.build(ctx, master);
     this.setVolumes(v, 1);
   }
