@@ -57,4 +57,5 @@ export const TDM: GameModeDef<MatchState> = {
   onDeath: (ctx, victim, info) => flingGun(ctx, victim, info),
   frozen: (_ctx, st) => matchOver(st),
   tick: (ctx, st) => tickMatch(ctx, st, TEAMS_SCORE),
+  link: true,
 };

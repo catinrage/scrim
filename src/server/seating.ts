@@ -1,13 +1,21 @@
 /**
- * Who plays as whom on a server (docs/plan M8a): a match's seats are its
+ * Who plays as whom on a server (docs/plan M8a, M9): a match's seats are its
  * roster — bots, as its recipe made them (sim/recipe.ts) — and a player who
- * comes in takes a bot's place on the smaller side; one who leaves gives it
- * back.
+ * comes in takes a bot's place on a side; one who leaves gives it back.
  *
- * - **Which side**: the one with the fewest players; among those, the one
- *   with the fewest soldiers; among those, the first. (A heist's first player
- *   is a thief — the guards are the bots —, a team deathmatch's sides take
- *   players in turn.)
+ * - **Which side**: the one its player asked for (the team pick: the ready
+ *   step, net/protocol.ts), when the match has sides and that one has room;
+ *   none asked for, the one with the fewest players; among those, the one
+ *   with the fewest soldiers; among those, the first. (Two friends ask for
+ *   the same side and play together; two who ask for none are dealt to
+ *   opposite ones. A heist's first player is a thief — the guards are the
+ *   bots.)
+ * - **How many a side takes** (`SeatRoom`): as many people as its recipe gave
+ *   it seats, and never fewer than an even share of the players the server
+ *   lets in — so whoever the door let in has a side to go to. A side asked
+ *   for that is full, a side that is none, or any side at all in a match
+ *   that has none to pick (a free-for-all), is refused in words the player
+ *   can read: nothing is done, and its client waits on.
  * - **Whose place**: that side's newest bot (the last of its bots in the
  *   roster) leaves, and the player joins as a new soldier — at the spawn its
  *   mode gives one who joins, protected as every spawn is: never in the body
@@ -19,13 +27,14 @@
  * sim/actions.ts), dispatched between two ticks, so a server's replay holds
  * who came and went. What is kept here — which bot each client's player
  * replaced — is the server's memory, not sim state; it holds through a
- * restart (the roster is re-added by name).
+ * restart (the roster is re-added by name, each on the side it was on).
  */
 import type { JoinInit } from "../sim/actions";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
 import { players } from "../sim/summons/bond";
-import { PLAYER_NAME_MAX } from "../net/protocol";
+import { teamDef } from "../sim/teams/teams";
+import { PLAYER_NAME_MAX, type SideCount, type SidesInfo } from "../net/protocol";
 
 /** A player's name as the roster takes it: trimmed, its spaces single, no longer than a name may be; "Player" for none. */
 export function cleanName(raw: unknown): string {
@@ -42,22 +51,50 @@ export function freeName(name: string, taken: ReadonlySet<string>): string {
   }
 }
 
-/** The side a player who comes in joins (see the header); -1: the match has no team. */
-export function sideFor(roster: readonly Pick<Soldier, "team" | "isBot">[], teams: number): number {
+/** How many people the sides of a match take (see the header). */
+export interface SeatRoom {
+  /** The seats its recipe gave each side, by team. */
+  readonly seats: readonly number[];
+  /** The most players the server lets in. */
+  readonly maxPlayers: number;
+}
+
+type Row = Pick<Soldier, "team" | "isBot">;
+
+/** The most people side `team` of `teams` takes; no room named: as many as come. */
+export function seatsOf(room: SeatRoom | undefined, team: number, teams: number): number {
+  if (!room) return Number.POSITIVE_INFINITY;
+  return Math.max(Math.floor(room.seats[team] ?? 0), Math.ceil(room.maxPlayers / Math.max(1, teams)));
+}
+
+/** How the `teams` sides of `roster` stand: the people and the bots on each, and the people it takes (a count that has no end is a large one: it travels). */
+export function sideCounts(roster: readonly Row[], teams: number, room?: SeatRoom): SideCount[] {
+  const out: SideCount[] = [];
+  for (let team = 0; team < teams; team++) {
+    let people = 0;
+    let bots = 0;
+    for (const s of roster) {
+      if (s.team !== team) continue;
+      if (s.isBot) bots++;
+      else people++;
+    }
+    const seats = seatsOf(room, team, teams);
+    out.push({ team, people, bots, seats: Number.isFinite(seats) ? seats : 0xffff });
+  }
+  return out;
+}
+
+/** The side a player who asks for none joins (see the header): of those with room; -1: the match has no team, or none has room. */
+export function sideFor(roster: readonly Row[], teams: number, room?: SeatRoom): number {
   let best = -1;
   let bestHumans = 0;
   let bestSize = 0;
-  for (let t = 0; t < teams; t++) {
-    let humans = 0;
-    let size = 0;
-    for (const s of roster) {
-      if (s.team !== t) continue;
-      size++;
-      if (!s.isBot) humans++;
-    }
-    if (best < 0 || humans < bestHumans || (humans === bestHumans && size < bestSize)) {
-      best = t;
-      bestHumans = humans;
+  for (const side of sideCounts(roster, teams, room)) {
+    if (side.people >= side.seats) continue;
+    const size = side.people + side.bots;
+    if (best < 0 || side.people < bestHumans || (side.people === bestHumans && size < bestSize)) {
+      best = side.team;
+      bestHumans = side.people;
       bestSize = size;
     }
   }
@@ -70,24 +107,61 @@ export interface Seated {
   readonly team: number;
   readonly name: string;
   readonly replaced: string | null;
+  readonly refused?: undefined;
+}
+
+/** Why a player was not given the side it asked for. */
+export type SeatRefusal =
+  /** The match has no sides to pick (a free-for-all). */
+  | "sides"
+  /** What it asked for is no side of this match. */
+  | "side"
+  /** The side is full. */
+  | "full";
+
+/** A side asked for and not given: why, and in words the player can read. Nothing was done. */
+export interface NotSeated {
+  readonly refused: SeatRefusal;
+  readonly message: string;
 }
 
 export class Seating {
   /** The bot each client's player took the place of, by the server's number for the client (null: nobody's). */
   private readonly places = new Map<number, JoinInit | null>();
 
+  /** `room`: how many people the sides take; absent: as many as come (a test's server). */
+  constructor(private readonly room?: SeatRoom) {}
+
   /** Players in the match. */
   get count(): number {
     return this.places.size;
   }
 
+  /** How the sides of `sim`'s match stand now, as a client that waits is told (net/protocol.ts `SidesInfo`). */
+  sides(sim: Sim): SidesInfo {
+    const teams = sim.state.teams.length;
+    return { pick: teams > 1, sides: sideCounts(players(sim.state), teams, this.room) };
+  }
+
   /**
-   * Client `client`'s player comes into the match under `name` (see the header). Call it between two ticks. Null when
-   * the match would not have it (it has no team).
+   * Client `client`'s player comes into the match under `name` (see the header) — on side `side` when it asks for one
+   * (`unknown`: a client's own word, checked here). Call it between two ticks. Null when the match would not have it
+   * (it has no team, or no side has room); a `NotSeated` when the side asked for was not given.
    */
-  join(sim: Sim, client: number, name: string): Seated | null {
+  join(sim: Sim, client: number, name: string): Seated | null;
+  join(sim: Sim, client: number, name: string, side: unknown): Seated | NotSeated | null;
+  join(sim: Sim, client: number, name: string, side?: unknown): Seated | NotSeated | null {
     const roster = players(sim.state);
-    const team = sideFor(roster, sim.state.teams.length);
+    const teams = sim.state.teams.length;
+    let team: number;
+    if (side === undefined) team = sideFor(roster, teams, this.room);
+    else {
+      if (teams <= 1) return { refused: "sides", message: "This game has no sides to pick: everyone plays for themselves." };
+      if (typeof side !== "number" || !Number.isInteger(side) || side < 0 || side >= teams) return { refused: "side", message: "There is no such side in this game." };
+      const asked = sideCounts(roster, teams, this.room)[side]!;
+      if (asked.people >= asked.seats) return { refused: "full", message: `${teamDef(sim.state, side).name} is full: ${asked.people} of ${asked.seats} are playing for it. Pick another side.` };
+      team = side;
+    }
     if (team < 0) return null;
     // That side's newest bot gives its place: it comes back as it was when the player leaves.
     let bot: Soldier | undefined;

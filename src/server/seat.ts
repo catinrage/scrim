@@ -94,6 +94,8 @@ export class Seat implements SeatView {
   scale = Number.NaN;
   /** Messages sent to it (each is numbered). */
   sent = 0;
+  /** While it waits: how the sides stood as it was last told (net/protocol.ts `SidesInfo`, as JSON); null: it was told nothing of them. */
+  sides: string | null = null;
 
   constructor(
     readonly id: number,
