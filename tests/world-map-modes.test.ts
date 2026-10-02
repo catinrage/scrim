@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
 import { optionsFromQuery } from "../src/client/url-options";
-import { DEFAULT_MAP_ID, FIGHT_MODES, mapById, mapForMode, MAPS, mapSuits } from "../src/maps";
+import { DEFAULT_MAP_ID, FIGHT_MODES, mapById, mapForMode, MAPS, mapSuits, STRIKE_MODES } from "../src/maps";
 import { DEPOT } from "../src/maps/depot";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
@@ -24,7 +24,8 @@ describe("the modes a map suits", () => {
 
   test("the Depot is a heist's; the yards are for the sandbox and the deathmatches; a test's map names none", () => {
     expect(DEPOT.modes).toEqual(["heist"]);
-    expect(DUST_YARD.modes).toEqual([...FIGHT_MODES]);
+    // (The yard is Strike's stand-in too, until its own map lands: it marks out what a round needs.)
+    expect(DUST_YARD.modes).toEqual([...FIGHT_MODES, ...STRIKE_MODES]);
     // (Written by the map builder: its meta's modes are the def's.)
     expect(DUST_VALLEY.modes).toEqual([...FIGHT_MODES]);
     expect(FIGHT_MODES).not.toContain("heist");
