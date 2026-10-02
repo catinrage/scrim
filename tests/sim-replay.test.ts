@@ -113,6 +113,37 @@ describe("a recorded match replays to the same hashes", () => {
     expect([steps, playback.done, playback.next()]).toEqual([640, true, null]);
   }, 60_000);
 
+  test("a command is kept as it was given: a move longer than 1, which the sim shortens as it takes it, replays to the same bits", () => {
+    // (Shortened twice it would differ in its last bit, and so would the soldier a second later.)
+    const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 0], seed: 3, options: { players: [{ name: "Player", team: 0 }] } };
+    const long: Command = { ...idleCommand(0.5), moveX: 0.99907, moveY: -0.21668 };
+    const odd: Command = { ...idleCommand(0.5), moveX: Number.NaN, moveY: 3, aimDist: Number.POSITIVE_INFINITY };
+    const { replay } = record(recipe, 192, (_sim, step, players) => new Map([[players[0]!, step <= 128 ? long : odd]]));
+    expect(replay.commands[0]![2]).toMatchObject({ moveX: 0.99907, moveY: -0.21668 });
+    expect(playReplay(parseReplay(encodeReplay(replay)), mapById)).toMatchObject({ ok: true, differsAt: -1 });
+  });
+
+  test("what was done after the last step is in the replay, as the step to come's: a rule changed while the match stood paused", () => {
+    const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [1, 1], seed: 8 };
+    const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
+    const recorder = new ReplayRecorder(sim, recipe);
+    for (let step = 1; step <= 96; step++) {
+      sim.step(NONE);
+      recorder.record(NONE);
+    }
+    sim.dispatch({ type: "setTimeOfDay", hour: 3 });
+    const paused = recorder.replay();
+    expect(paused.actions).toEqual([[97, { type: "setTimeOfDay", hour: 3 }]]);
+    expect(paused.final).toBe(sim.stateHash());
+    expect(playReplay(parseReplay(encodeReplay(paused)), mapById)).toMatchObject({ ok: true, steps: 96, final: paused.final });
+    // Recording goes on: the action is the next step's, once.
+    sim.step(NONE);
+    recorder.record(NONE);
+    const later = recorder.replay();
+    expect(later.actions).toEqual(paused.actions);
+    expect(playReplay(later, mapById).ok).toBe(true);
+  });
+
   test("the recorder keeps its own record of the actions: the sim's log may be trimmed under it", () => {
     const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 1], seed: 5, options: { players: [{ name: "Player", team: 0 }] } };
     const { replay } = record(recipe, 400, (sim, step, players) => {
@@ -136,6 +167,13 @@ describe("a recorded match replays to the same hashes", () => {
     expect(() => parseReplay(with_({ actions: [[1, { type: "no-such-action" }]] }))).toThrow("an action the sim does not take");
     expect(() => parseReplay(with_({ commands: [[5, 1, null], [2, 1, null]] }))).toThrow("a command out of step");
     expect(() => parseReplay(with_({ recipe: { mode: "tdm" } }))).toThrow("no match recipe with a map's id");
+    // A file cannot make its reader loop for ever, nor build a match of a hundred thousand players.
+    expect(() => parseReplay(with_({ steps: Number.MAX_SAFE_INTEGER, hashEvery: Number.MAX_SAFE_INTEGER, hashes: [0] }))).toThrow("the most a replay holds");
+    expect(() => parseReplay(with_({ recipe: { map: "dust-yard", options: { players: Array.from({ length: 1000 }, () => ({ name: "x", team: 0 })) } } }))).toThrow("its players are not a list of players");
+    expect(() => parseReplay(with_({ recipe: { map: "dust-yard", bots: ["many"] } }))).toThrow("its bots are not a count a team");
+    expect(() => parseReplay(with_({ recipe: { map: "dust-yard", seed: "x" } }))).toThrow("its seed is no number");
+    expect(() => parseReplay(with_({ actions: [[66, { type: "reset" }]] }))).toThrow("an action out of step");
+    expect(parseReplay(with_({ actions: [[65, { type: "reset" }]] })).actions).toEqual([[65, { type: "reset" }]]);
     expect(replayProblems(parseReplay(with_({ engine: "00000000", content: "ffffffff" })))).toEqual([
       `recorded by another build of the sim (00000000, this is ${engineFingerprint()})`,
       expect.stringContaining("recorded with other content (ffffffff"),

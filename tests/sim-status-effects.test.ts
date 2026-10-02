@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { DAMAGE_TYPES, STATUSES } from "../src/sim/content";
+import { ARCANA_STATUSES } from "../src/sim/content/arcana";
 import { applyDamage } from "../src/sim/damage/damage";
 import { heal } from "../src/sim/damage/heal";
 import { applyStatus, BLINDED, cleanse, DEAFENED, statusAmount, statusMod, statusOf } from "../src/sim/damage/status";
@@ -46,6 +47,8 @@ describe("the statuses as data", () => {
       "chilled",
       "laden",
       "cuffed",
+      // Arcana's (sim/content/arcana/: a batch's own tests say what they do).
+      ...ARCANA_STATUSES.map((d) => d.id),
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

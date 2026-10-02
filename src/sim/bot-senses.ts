@@ -38,7 +38,7 @@ import type { SimContext } from "./context";
 import type { SimEvent, SimEventMap } from "./events";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
-import { beamHeard, HEARD_EVERY } from "./items/beam";
+import { beamHeard, beamReport, HEARD_EVERY } from "./items/beam";
 import { hears, SOUNDS, type Sound, type SoundDef } from "./perception/hearing";
 import { eyeOf, type Eye } from "./perception/look";
 import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
@@ -200,6 +200,9 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     // appended (Phase 4: the laser rifle) A beam hums and crackles: heard within its action's `heard`, from its muzzle.
     case "beam":
       if (e.hop === 0 && ctx.state.tick % HEARD_EVERY === 0) noise(ctx, e.soldierId, e.x0, e.y0, beamHeard(e.item), "beam");
+      // (appended: the elements) One that goes off with a report — a storm's thunder — is heard every time, that far,
+      // and through what stands between as a blast is.
+      if (e.hop === 0 && beamReport(e.item) > 0) noise(ctx, e.soldierId, e.x0, e.y0, { ...SOUNDS.blast, reach: beamReport(e.item) }, "shot");
       return;
     // appended (Heist's world pieces: sim/noise.ts) A noise something made — a noise maker landing, a door, a switch:
     // heard within its own reach. A place to go and look at, like every sound: never a sighting.

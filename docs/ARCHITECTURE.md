@@ -63,7 +63,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | Path | What |
 | --- | --- |
 | `index.ts` | Bun dev server (HTML import of `src/index.html`) |
-| `src/main.ts` | Boot: renderer, input, `Game` (options from the URL, `client/url-options.ts`), `window.__scrim` |
+| `src/main.ts` | Boot: what outlives a match — the renderer and its programs, the input devices, the audio engine (`AudioCore`), the curtain — and the `Session` that runs one match at a time on them (`client/session/`; the first from the URL's options, `client/url-options.ts`, or the main menu's backdrop with `?menu=1`), `window.__scrim` |
 | `src/core/` | Ported from Sonic Sense: `events` (typed emitter), `rng`, `math`, `noise`, `input` (`KEY_BINDINGS`: PLAN §4 keys plus G = drop; mouse buttons, wheel, stick aim) |
 | `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random`. Track notes: [tracks/sim.md](tracks/sim.md) |
 | `src/sim/types.ts` | Tick rate (64 Hz), units, ids (`TeamId` — an index into `state.teams`, `NO_TEAM` −1; `Team` its old name — since P6a, `WeaponId`, `GrenadeKind`; the slots gave way to the inventory's categories in P3b), body constants |
@@ -106,7 +106,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/sim/weather.ts` | Weather as the sim sees it (weather round, [tracks/weather.md](tracks/weather.md)): `windAt(rules, time)` (the one wind: the rules' base with deterministic gusts and veer; smoke drifts on it, and every drawing of wind reads the same function), `withinVisibility`, `CLEAR_VISIBILITY`, `DEFAULT_WIND` |
 | `src/sim/los.ts` | **The** line of sight, on `traceLine`: `lineOfSight(map, smokes, a, b, az = 0, bz = 0)` (the line rule between two heights; `smokes` is `world.sightBlockers()`; dense smoke hides what is more than `SMOKE_SEE_DEPTH` = 0.75 m into it, carved holes and what lies outside its flood left out), `soldiersSee` (eye to eye: the bots, and the bodies the player sees), `clearLine` (no smoke: blasts and sound), `tilesClear` (along the floor: reach); `denseLength`, `smokeSeeReach` (the eye row's per-cloud rule) |
 | `src/sim/bot-memory.ts` | A bot's memory (plan M2.3), `BotBrain.memory`: what it SAW (`SeenFact` `{ id, x, y, at }`: the newest four enemies, the latest first) and the last thing it HEARD (`HeardFact` `{ x, y, at, kind, r }`: a place, off by up to `r` m, never who; `kind`: shot, step, blast, melee, beam, noise, drone, bang, or `hit` — a blow felt). The senses write (`see`, `hear`; `blurOf(d)`: 12 % of the distance); brains read: `seenOf(m, id)`, `lastSeen`, `foeSeen(brain)` (the soldier brain's target), `lastHeard`, `ageOf(fact, now)`, `doubtOf(fact, now)` (m it may be off by now), `leadOf(m)` (where to go and look: a sound leads only if it came after the last sight) and `isSight`. A bot fires only at what it saw |
-| `src/sim/brains.ts`, `src/sim/guards/` | The brains (`brains()`: "soldier" — `bots.ts` —, "guard"): `brainOf(ctx, s)` is the one its mode names for a bot (`GameModeDef.brain`: a heist's guards), else its actor's; a `BrainDef` is `think` (its command, inside the bots' look) and `heard` (a sound has gone into its memory). **The guard brain** (`guards/brain.ts`; its mind `BotBrain.guard`: `GuardMind`, plain state; how well it does it `GUARDS`, content/guards.ts, one definition per bot difficulty: notice speed, the suspicious mark, search time, how many answer an alarm): patrol (`route.ts`: its post's route — `guard-post` `params.route`; `waypoint` markers and placements of that route in ascending `params.order`, ties and none nearest next, `params.wait`, `params.look` — walked, its light on, doors opened and shut behind it: `house.ts` `doorBehind`); eyes (`eyes.ts`: `Soldier.notice` fills while a thief is in its view — the perception service's rule within its field of view — by the thief's `Soldier.exposure`, the distance and the angle, and drains otherwise); suspicion (`mind.ts` `suspect` → `reportSuspicion`, `Soldier.alert` 1: a glimpse past its mark, a sound from its memory, a lamp it sees dark — it walks to the switch that puts it back —, a door it believed shut found open — it shuts it; `tasks.ts` `look`); the alarm (a clear sight → `reportSight`; `alert` 2: the nearest `responders` run to where the thief was last seen and search `search.ts`'s spots while the mode's clock runs, then calm, wary, routes the other way round); the arrest (`arrest.ts`: only a thief in its clear sight this tick — chased, stunned by the item whose hints say it stuns, cuffed by the item with a restrain action). `alert.ts`: `ALERT`, `ALERT_WHY`, `setAlert` — every change of `Soldier.alert` is an `alert` event (who, level, was, where it looks, why, the thief). Off its rounds a guard's keys unlock nothing (`bot-doors.ts` `opensNow`) |
+| `src/sim/brains.ts`, `src/sim/guards/` | The brains (`brains()`: "soldier" — `bots.ts` —, "guard"): `brainOf(ctx, s)` is the one its mode names for a bot (`GameModeDef.brain`: a heist's guards), else its actor's; a `BrainDef` is `think` (its command, inside the bots' look) and `heard` (a sound has gone into its memory). **The guard brain** (`guards/brain.ts`; its mind `BotBrain.guard`: `GuardMind`, plain state; how well it does it `GUARDS`, content/guards.ts, one definition per bot difficulty: notice speed, the suspicious mark, search time, how many answer an alarm): patrol (`route.ts`: its post's route — `guard-post` `params.route`; `waypoint` markers and placements of that route in ascending `params.order`, ties and none nearest next, `params.wait`, `params.look` — walked, its light on, doors opened and shut behind it: `house.ts` `doorBehind`); eyes (`eyes.ts`: `Soldier.notice` fills while a thief is in its view — the perception service's rule within its field of view — by the thief's `Soldier.exposure`, the distance and the angle, and drains otherwise); suspicion (`mind.ts` `suspect` → `reportSuspicion`, `Soldier.alert` 1: a glimpse past its mark, a sound from its memory, a door it believed shut found open — it shuts it; `tasks.ts` `look`); the lamps (`beat.ts`: its beat — the lamps whose light falls on its way, in its mind from the start; `lamps.ts`: a lamp one of them has seen dark — and those that went out with it: its switch's, or every lamp when it is the fuse — they all know dark; while one of its beat is dark a guard is warier — torch on, `lampWary` times as quick to notice — and keeps its route; after `lampWait` s `lampHands` of them — the nearest to the switch or the fuse box of those that walk a route they know the dark falls on and are free — go and put it back, suspicious of the dark; a guard that keeps a post never leaves it for a lamp: a pulled fuse is half a minute of dark, not a lure); a door it left open in a hurry it goes back and shuts once calm (`GuardMind.ajar`: an errand, no suspicion); the alarm (a clear sight → `reportSight`; `alert` 2: the nearest `responders` run to where the thief was last seen and search `search.ts`'s spots while the mode's clock runs, then calm, wary, routes the other way round); the arrest (`arrest.ts`: only a thief in its clear sight this tick — chased, stunned by the item whose hints say it stuns, cuffed by the item with a restrain action). `alert.ts`: `ALERT`, `ALERT_WHY`, `setAlert` — every change of `Soldier.alert` is an `alert` event (who, level, was, where it looks, why, the thief). Off its rounds a guard's keys unlock nothing (`bot-doors.ts` `opensNow`) |
 | `src/sim/bots.ts`, `bot-senses.ts`, `bot-nav.ts`, `bot-traffic.ts`, `bot-blind.ts`, `bot-arms.ts`, `bot-difficulty.ts`, `bot-grenades.ts` | Bots think inside `step()` (patrol / engage / search / blind), see by the perception service (`visibleEnemy`: its rule, plus the bot's own field of view, spawn guard and nearest-first), hear sim events into their memory (`hearEvent` → `heardBy`: less far deafened; a place a little off, and a bot not fighting goes to look: `investigate`), A* with shortcuts (`bot-nav.ts`); round the soldiers in the way (`bot-traffic.ts`): steer round them (`avoid`), unstick, give way — the one nearer a passing place backs off to it; how well they do it is their difficulty (`BOT_DIFFICULTIES`, content/difficulties.ts, read by `difficultyOf`: reaction, aim, spray control, awareness, HE grenades — `bot-grenades.ts` — strafing, crouching; Normal the bots from before); flashbangs blind them (`sightScale`, `blindAimError`, `turnScale`, `panic` scaled by `panicOf`, `recover`; `BLIND`); what they fight with (`bot-arms.ts`, P3c: the items' hints `ItemDef.bot` — `hintsOf` —, and `weaponChoice` over everything carried, raised by `Command.item`) |
 | `src/sim/bot-man.ts`, `bot-operator.ts` | Bots on the emplacements: `manIntent` (a bot with no fight on walks to a free nest within `MAN.near` — a mortar pit within `nearPit` — of its path, now and then, and presses E there); `operate` (the seated bot's tick: a gunner traverses onto the enemies it sees inside its arc and fires bursts that let the barrel cool — `OPERATOR.hot`, `coolTo` —, leaves when flanked, idle or hit hard; a mortar crew lays on the team's sightings within its reach, never where the blast and the dispersion would reach a friend, walks its fire onto a remembered contact, and leaves when an enemy comes close) |
 | `src/sim/map-types.ts` | Map vocabulary: solid heights, floor/wall materials, flags, surfaces, props, markers, `MapDef`, `MapData` (Dust Valley appended: floors asphalt / concrete / gravel, walls rock / concrete, flags `Lane` / `Paint` / `Bay`, prop `streetlight` + `STREET_ARM`, `PropSpec`, `MapDef.props` / `entities` / `roads` / `radarRange`, `MapData.entities` / `roads`) |
@@ -149,12 +149,17 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/client/world-props.ts` | Palm sizes and sway, lamp flicker, awnings, prop sun-shadow casters (`casterFor`, `cullCasters`) |
 | `src/client/overhead.ts` | The overhead layer (overhead round, [tracks/overhead.md](tracks/overhead.md)): `OVERHEAD` (on / off: the perf A/B), `OVERHEAD_ORDER`, `overheadDraw` (marks an entity overhead, raises `DrawLists.overheadTop`); the roof layer's tiles — `roofTiles` (covered, no taller than the roof, no awning), `roofRects` (non-overlapping rectangles with their region's material `ROOF_OF_FLOOR` / `ROOF_MATERIAL`, beam direction and origin, outline `edges`), `roofsInView` |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
+| `src/core/scope.ts` | `Scope`: what a match must let go of when it ends, collected as it is attached (`add`, `listen`, `timeout`) and released last-in first-out by `dispose()`, which reports every failure instead of stopping at the first; `Releasable` (a function, a `{ dispose() }`, a list of them, or nothing) |
+| `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain) |
+| `src/render/frame-fence.ts` | `FrameFence`: has the GPU drawn what it was asked to? (`mark()` a sync object after the frame, `passed` read once a frame, never waited on) |
+| `src/ui/shell/curtain.ts`, `ui/css/curtain.css` | The curtain between two worlds (the session's `CurtainPort`): down while one match ends and the next is made, printing what is really waited for (`Session.progress`: the level, the programs a backend still builds, the first frame) |
+| `src/client/game-options.ts`, `local-aim.ts`, `match-layer.ts` | `GameOptions` (what a `Game` is built from); the local player's aim point and air target (a match's own: `Game.aiming`); the match's DOM layer `#ui` (`matchLayer()`, emptied by `Game.dispose`) |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |
 | `src/client/post.ts`, `sky.ts`, `settings.ts`, `perf.ts`, `debug.ts` | Post defaults, time of day, sandbox settings, adaptive resolution (M6: judged on trimmed one-second windows, backoff, undoes drops that do not pay; [tracks/perf.md](tracks/perf.md)), `window.__scrim` |
 | `src/client/quality.ts` | Graphics quality presets (low / medium / high): resolution ceiling, light budget, particle budgets, bloom levels; applied by `Game.applySettings` |
 | `src/client/perf-debug.ts`, `src/client/systems/perf-stress.ts` | `__scrim.ext.perf` (GPU timings, benches, CPU timing, A/B shader variants) and the stress top-up (16 lights, ~3,000 particles) |
 | `src/core/element-size.ts` | An element's CSS size, measured only after a ResizeObserver / window resize marks it stale (no forced layout per frame) |
-| `src/client/debug-ext.ts` | `registerDebug(track, helpers)`: per-track helpers under `__scrim.ext.<track>` |
+| `src/client/debug-ext.ts` | `registerDebug(track, helpers)`: per-track helpers under `__scrim.ext.<track>`; it returns their removal, and what a match's systems register is collected and taken out again as the match ends (`collectDebug`, the Game's) |
 | `src/render/frame.ts` | `FrameView` and everything in it — the renderer's only input |
 | `src/render/frame-uniforms.ts` | The std140 `Frame` block: layout table → GLSL + `packFrame` |
 | `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale`, `bloomLevels` (quality) |
@@ -917,12 +922,49 @@ out over the road, a shadowed point light under its head from dusk to dawn, `cli
 ```ts
 interface ClientSystem {
   name: string;
-  attach?(ctx: ClientContext): void;                       // subscribe to ctx.sim.events
+  attach?(ctx: ClientContext): Releasable;                 // subscribe to ctx.sim.events; return what must be let go
   update?(ctx: ClientContext, frame: FrameInfo): void;     // advance own state (dt is slow-mo scaled)
   draw?(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void;
   dispose?(): void;
 }
 ```
+
+**A match ends** (`Game.dispose()`, shell SH.3): the page runs many matches, one after another, on one renderer,
+one input and one audio engine, so everything a match takes it gives back — by construction, not from a list
+somebody keeps:
+
+- a system's `dispose()` is called, and whatever its `attach` **returned** is released (`Releasable`: a function, a
+  `{ dispose() }`, a list of either); both go on the Game's `Scope` (`ctx.scope`, `core/scope.ts`) as the system is
+  attached, and the scope undoes them last-in first-out. A system that takes something later (a listener on the
+  window, a timer) puts it on the scope itself: `ctx.scope.listen(window, "resize", …)`, `ctx.scope.timeout(…)`,
+  `ctx.scope.add(() => …)`. `tests/session-dispose.test.ts` reads the source: a file of `src/client/systems/`,
+  `src/client/renderers/` or `src/ui/` that adds more listeners to `window` or `document` than it takes off fails it;
+- **sim events need nothing**: the match's sim ends with it (`SimDriver.close()` clears its emitter), so a listener
+  on `ctx.sim.events` is never taken off by hand. Listeners must not depend on being called mid-step;
+- **DOM**: a match's elements go under `#ui` (`matchLayer()`), which the Game empties; an element put anywhere else
+  is removed in the system's `dispose`;
+- **debug helpers** registered while a system attaches are taken out with the match;
+- **audio**: the engine is the page's (`ctx.audio`); a match's voices and loops play into the per-match mix, which
+  `AudioCore.cut()` drops whole as the match ends (the UI's own sounds play on `core.ui`, which stays);
+- **GPU**: the renderer and its programs stay; the level's textures are replaced only when the next match's map
+  differs (`Renderer.useLevel`); a system that makes its own GL objects deletes them in `dispose`;
+- **module-level state is not a match's**: what a module keeps between frames lives on the Game or its systems.
+
+`dispose()` returns what failed (a system whose `dispose` threw does not stop the rest); a disposed Game draws and
+advances nothing. `tests/session-leaks.test.ts` starts and leaves twenty matches on the fake GL, DOM and audio
+context and holds the page's listeners, nodes, GL objects, audio nodes and live Games level from the second on: a
+system that leaks fails it.
+
+**The session** (`client/session/`): one place decides which screen shows, which world runs and who has the input.
+`machine.ts` is the table (`reduce(state, event)` → the next state and effects: open a world, show a screen);
+`Session` carries the effects out: the input is taken, the world's sound fades, the curtain comes down, the old
+Game is disposed and the next built on the same renderer, drawn under the curtain until a frame of it is whole
+(its clock held) and the GPU has really drawn it (`render/frame-fence.ts`: a sync object, read once a frame — a
+driver that finishes a program at its first draw does it under the curtain), then the curtain lifts and the match
+fades in. A match asks through `ctx.host` (`MatchHost`):
+`restart()` (the match again, a new one), `change({ mode?, map? })`, `leave()` (back to the menu; nothing on a page
+without one), and reads `host.screen` / `host.menu`. Without `?menu=1` the page boots straight into the match of its
+address under the page's own loading screen — no menu, no curtain — as it always did.
 
 `ClientContext` gives read-only access to the sim (`sim`: a `SimView`) and `dispatch(action)` to ask it for a change, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
 `weather` (the `WeatherState`: the sim's mix and ground, presented, with the picture's drain and lightning),
@@ -1003,7 +1045,11 @@ nothing drops; `id` defaults to the local player, `fields` sets `mag` / `reserve
 instance a category's key raises), `ext.<track>` (per-track helpers: `world` `stats()` /
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
 `audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()` / `radarContacts()` / `radarGlare()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
-`game` for anything else — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
+`ext.session` `screen()` / `play(query)` / `restart()` / `leave()` / `hold(on)` (a match by its address's options in
+the page, the way back to the menu, the curtain held down for a look), `screen` (the session's: `boot`, `menu`,
+`loading`, `playing`, `paused`, `results`, `halted`),
+`game` for anything else — the world that runs **now** (the API follows the session's current match; `ready` is
+false while one is being made) — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
 its other fields idle; scenarios drive bots exactly with it). An error thrown by a frame, a shader program the game
 cannot draw without that failed, and a lost GPU context halt the game for good (`Game.halt` / `haltOn`: the loop
 stops, every system is disposed, so the sim, the bots and the audio stop) on the error screen (`#fatal`,
@@ -1027,8 +1073,10 @@ read "everything blocked" (`OCC_BLOCKED`) until their pass has drawn them, so no
 whenever it cannot. Without `KHR_parallel_shader_compile` (ANGLE's Vulkan backend: the desktop app) a build blocks,
 so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play (a
 cold driver cache makes that a load of about 50 s once, then about 7 s); with it the rest is pre-warmed in the
-background after the first frame. Later, when the main menu is the front door, the optional programs will be built
-while the menu is up instead of behind the loading bar (the shell track's). `__scrim.boot` (the boot report)
+background after the first frame. With the main menu first (`?menu=1`) such a backend builds only the required
+programs behind the loading bar (`RendererOptions.staged`), the optional ones a few a second while the menu is up
+(each probed), and Start waits under the curtain for what is left (`Renderer.requireAll`, the session's; the curtain
+prints the count): still none during play. `__scrim.boot` (the boot report)
 lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
 `tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
 

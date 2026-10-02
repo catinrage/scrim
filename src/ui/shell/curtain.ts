@@ -56,6 +56,9 @@ export class Curtain implements CurtainPort {
   /** The rule never runs backwards while it is down. */
   private shown = 0;
   private polling = false;
+  /** Debug (`hold`): a closing waits, down, for the word to go on. */
+  private held = false;
+  private waiting: (() => void) | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -94,15 +97,20 @@ export class Curtain implements CurtainPort {
     this.writer.text(this.title, label.title);
     this.shown = 0;
     this.print();
+    const go = (): void => {
+      this.print();
+      if (this.held) this.waiting = done;
+      else done();
+    };
     const down = (): void => {
       this.closedAt = performance.now();
       this.set("closed");
-      done();
+      go();
     };
     if (this.instant) {
       this.set("closed");
       this.closedAt = performance.now() - CURTAIN.hold;
-      done();
+      go();
       return;
     }
     // Down already (a world asked for while the last was still under it): nothing to wait for.
@@ -123,6 +131,18 @@ export class Curtain implements CurtainPort {
     const left = this.instant ? 0 : CURTAIN.hold - (performance.now() - this.closedAt);
     if (left <= 0) lift();
     else this.timer = setTimeout(lift, left);
+  }
+
+  /**
+   * Debug (the shot harness's stills, the console): held, a curtain that comes down stays down — the world behind is
+   * not swapped — until it is let go; so the loading state can be looked at.
+   */
+  hold(on: boolean): void {
+    this.held = on;
+    if (on) return;
+    const go = this.waiting;
+    this.waiting = null;
+    go?.();
   }
 
   /** Nothing animates: the shot harness's page, or a player who asked for less motion. */

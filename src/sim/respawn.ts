@@ -23,6 +23,7 @@ import { actorOf, crowdOf, spacing, type HasActor } from "./teams/actors";
 import { loadoutFor, respawnDelayOf, spawnFor } from "./teams/modes";
 import { spawnGroupOf } from "./teams/teams";
 import { TICK_DT, type TeamId } from "./types";
+import { restartHistory } from "./history";
 
 /** Seconds a soldier stays down before Space can bring them back. */
 export const MIN_DEAD_TIME = 0.5;
@@ -141,6 +142,8 @@ export function respawn(ctx: SimContext, s: Soldier): void {
   if (!spot) return;
   s.spawnIndex = spot.index;
   placeAtSpawn(s, spot.spawn, ctx.state.rules.armour);
+  // A new life has no past to go back along (sim/history.ts) — one brought back alive by a new match neither.
+  if (s.history) restartHistory(s.history);
   guardAtSpawn(ctx, s);
   resetLoadout(ctx.state, s, loadoutFor(ctx, s));
   if (s.bot) Object.assign(s.bot, createBotBrain());

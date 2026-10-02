@@ -35,7 +35,7 @@ import type { SimEventMap } from "../../sim/events";
 import { windAt, type WindNow } from "../../sim/weather";
 import { DECAL_KIND } from "../../render/decals";
 import type { ClientContext } from "../system";
-import { projectileLookOf, type BlastLook } from "../looks";
+import { lookOf, projectileLookOf, type BlastLook } from "../looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { flashGlint } from "./effects-flashed";
@@ -76,8 +76,8 @@ const FIREBALL = { flash: [1.6, 0.85, 0.28] } as const;
 /** An HE's own look: what a blast without a look of its own is drawn as. */
 const HE_LOOK: BlastLook = { size: 1, light: 1, burning: BURNING.count };
 
-/** How a blast looks: its projectile's look's (by what went off), else an HE's. */
-export const blastLookOf = (e: SimEventMap["explode"]): BlastLook => projectileLookOf(e.def)?.blast ?? HE_LOOK;
+/** How a blast looks: its projectile's look's (by what went off), a thrown item's own (its `grenade.blast`), else an HE's. */
+export const blastLookOf = (e: SimEventMap["explode"]): BlastLook => projectileLookOf(e.def)?.blast ?? lookOf(e.item)?.grenade?.blast ?? HE_LOOK;
 
 /** `n` pieces of a blast of size `k`: more for a bigger one (as its volume goes, a little less). */
 const pieces = (n: number, k: number): number => (k === 1 ? n : Math.round(n * k ** 1.5));
@@ -123,16 +123,20 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   const look = blastLookOf(e);
   const k = look.size;
   const lk = look.light;
+  // One that is no fire (its look's `fire` false: a void's pop) has the shock, the dust and the debris alone.
+  const fire = look.fire !== false;
   // Never hidden: the light, the ring, the haze, the shake, the scorch.
-  fx.lights.add({ x: e.x, y: e.y, z: z + 1.3 * k, color: lk === 1 ? HE_LIGHT : scale(HE_LIGHT, lk), radius: 14 * lk, shadows: true, priority: PRIORITY.explosion, life: 0.4 * Math.sqrt(k), hold: 0.06 });
-  fx.lights.add({ x: e.x, y: e.y, z: z + 0.8 * k, color: lk === 1 ? FIRE_GLOW : scale(FIRE_GLOW, lk), radius: 6 * lk, shadows: true, priority: PRIORITY.explosion - 1, life: 1.4 * k, hold: 0.2 });
+  if (fire) {
+    fx.lights.add({ x: e.x, y: e.y, z: z + 1.3 * k, color: lk === 1 ? HE_LIGHT : scale(HE_LIGHT, lk), radius: 14 * lk, shadows: true, priority: PRIORITY.explosion, life: 0.4 * Math.sqrt(k), hold: 0.06 });
+    fx.lights.add({ x: e.x, y: e.y, z: z + 0.8 * k, color: lk === 1 ? FIRE_GLOW : scale(FIRE_GLOW, lk), radius: 6 * lk, shadows: true, priority: PRIORITY.explosion - 1, life: 1.4 * k, hold: 0.2 });
+  }
   fx.shocks.ring(e.x, e.y, 11 * k, 0.55 * Math.min(1.3, k), 0.6 * Math.sqrt(k));
-  fx.shocks.haze(e.x, e.y, 2.6 * k, 1, 3.4 * k);
+  if (fire) fx.shocks.haze(e.x, e.y, 2.6 * k, 1, 3.4 * k);
   // On a roof, nothing marks the floor under it: dust sifts down from the roof instead.
   const roof = onRoof(map, e.x, e.y, e.z);
-  if (!roof) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
+  if (!roof && fire) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
   // And on the wall faces round it that it reaches: soot climbing them.
-  for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
+  if (fire) for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
   const me = ctx.sim.soldier(ctx.localId);
   const cam = ctx.camera;
   const shake = blastShake(map, e, me, cam, k);
@@ -141,14 +145,16 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
     const d = Math.max(0.1, Math.hypot(me.x - e.x, me.y - e.y));
     cam.kick(((me.x - e.x) / d) * shake.kick, ((me.y - e.y) / d) * shake.kick);
   }
-  if (shake.flash > 0) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: shake.flash, age: 0, life: 0.18 });
+  if (shake.flash > 0 && fire) fx.screenFlashes.push({ color: [1, 0.72, 0.4], amount: shake.flash, age: 0, life: 0.18 });
   if (roof) siftDust(fx, e.x, e.y, k);
   if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
-  fireball(fx, e.x, e.y, z, k);
-  // Its smoke rolls up as the ball of fire cools into it (it would hide the fireball's bright moment).
-  fx.after(SMOKE_AFTER * Math.sqrt(k), () => blastSmoke(fx, e.x, e.y, z, k));
+  if (fire) {
+    fireball(fx, e.x, e.y, z, k);
+    // Its smoke rolls up as the ball of fire cools into it (it would hide the fireball's bright moment).
+    fx.after(SMOKE_AFTER * Math.sqrt(k), () => blastSmoke(fx, e.x, e.y, z, k));
+  }
   groundRing(fx, e.x, e.y, z, k);
-  burningDebris(fx, e.x, e.y, z, k, look.burning);
+  if (fire) burningDebris(fx, e.x, e.y, z, k, look.burning);
   // Debris: stones and clods thrown high, bouncing off walls; embers raining.
   const surf = map.floorSurface(Math.floor(e.x), Math.floor(e.y));
   const debris = fx.budget(ctx.lit, pieces(HE.debris, k), TIER.Vital);
@@ -157,7 +163,7 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
     const v = rng.range(2.5, 9) * Math.sqrt(k);
     ctx.lit.spawn({ x: e.x, y: e.y, z: z + 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(2.5, 8), life: rng.range(5, 9), size: rng.range(0.028, 0.06), color: scale(CHIPS[surf], rng.range(0.45, 0.8)), gravity: 9.8, drag: 0.2, kind: rng.chance(0.5) ? LIT_KIND.Slab : LIT_KIND.Brick, stretch: rng.range(0, 0.6), walls: true, restitution: 0.3, friction: 0.55, slide: 8, angle: a, spin: rng.range(-14, 14), fadeIn: 1e-4, fadeOut: 1 });
   }
-  const embers = fx.budget(ctx.glow, pieces(HE.embers, k), TIER.Vital);
+  const embers = fire ? fx.budget(ctx.glow, pieces(HE.embers, k), TIER.Vital) : 0;
   for (let i = 0; i < embers; i++) {
     const a = rng.range(0, Math.PI * 2);
     const v = rng.range(3, 13) * Math.sqrt(k);

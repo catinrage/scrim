@@ -29,8 +29,9 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     damage: { type: "fire", perSecond: 8, pulse: 0.25 },
     mods: { speed: 1.1 },
     keepOnDeath: false,
-    // A medkit puts it out; so does frost (a freeze grenade's vapour, its burst: `chilled` and `frozen` cleanse "frost").
-    cleansedBy: ["medkit", "frost"],
+    // A medkit puts it out; so does frost (a freeze grenade's vapour, its burst: `chilled` and `frozen` cleanse "frost")
+    // and so does water (whatever soaks its bearer cleanses "water").
+    cleansedBy: ["medkit", "frost", "water"],
     blockedBy: [],
     glows: true,
     heat: 0.9,

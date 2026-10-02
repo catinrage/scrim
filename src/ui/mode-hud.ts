@@ -91,6 +91,8 @@ export class ModeHudView {
   /** The way on from the match's end, under the banner (empty unless `offer` was given some). */
   readonly actions: HTMLElement;
   private offered: readonly ModeAction[] = [];
+  /** The first action waits for the focus (asked for before the banner was up: nothing hidden takes it). */
+  private focusDue = false;
   private readonly w = new Writer();
   private readonly root: HTMLElement;
 
@@ -119,7 +121,15 @@ export class ModeHudView {
     const shown = on && this.offered.length > 0;
     if (this.actions.hidden === !shown) return;
     this.actions.hidden = !shown;
-    if (shown) this.actions.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    this.focusDue = shown;
+    this.focusFirst();
+  }
+
+  /** The focus to the first action, once it can take it: the actions shown and the banner up. */
+  private focusFirst(): void {
+    if (!this.focusDue || this.banner.hidden) return;
+    this.focusDue = false;
+    this.actions.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   }
 
   /** Show the mode's HUD now (null: none — the sandbox). */
@@ -128,6 +138,7 @@ export class ModeHudView {
     this.root.classList.toggle("has-mode", !!m);
     const b = m?.banner ?? null;
     show(this.banner, !!b);
+    this.focusFirst();
     // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
     this.root.classList.toggle("has-mode-banner", !!b);
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);

@@ -25,16 +25,25 @@
 
 ## Batch 1 — space and time (`track/arcana-space`)
 
-- [ ] **Rift Dagger** (melee + throw, M). Throw the dagger and it bounces like a grenade. Press again within 4 s to
+*Done 2026-10-02.* Rift Dagger: Fire throws, Fire again or V within 4 s jumps (room within 0.9 m), Alt stabs for
+60. Changeling Bolt: an 18 m/s bolt, 45 m, one every 2.75 s, no damage. Backstep Hourglass: worn on the arm slot (key
+T), back to the oldest spot of the last 3 s with that health and armour, 12 s recharge, never from a seat. Void Pearl:
+opens 1.2 s after the throw, pulls within 6 m for 3 s, then a 45-damage blast. Mechanics: `src/sim/warp.ts` (jumps,
+one room rule; `teleport` and `swap` payloads), `src/sim/history.ts` (the per-soldier history buffer),
+`src/sim/forces/` (kind `pull`). *For a polish pass:* violet and gold glow materials once the atlas is widened; the
+hourglass copies the HDR frame every frame while charged (copy on use instead); the pull ignores areas (it should drag
+smoke and gas once areas obey forces); no gamepad button for T; no cue has been listened to.
+
+- [x] **Rift Dagger** (melee + throw, M). Throw the dagger and it bounces like a grenade. Press again within 4 s to
   teleport to where it lies. *Built on:* grenade bounce physics, the satchel's "set off on command" trigger, the portal
   gun's room checks. *New:* a payload that teleports the thrower.
-- [ ] **Changeling Bolt** (sidearm, M). Fires a slow bolt, and whoever it hits swaps places with you: pull a sniper out
+- [x] **Changeling Bolt** (sidearm, M). Fires a slow bolt, and whoever it hits swaps places with you: pull a sniper out
   of his nest into the open, or swap yourself behind their lines. *Built on:* projectiles and the portal transit code.
   *New:* a swap payload with room checks at both ends.
-- [ ] **Backstep Hourglass** (equipment, M). Rewinds you to where you were 3 s ago, with the health you had then,
+- [x] **Backstep Hourglass** (equipment, M). Rewinds you to where you were 3 s ago, with the health you had then,
   leaving a fading ghost trail. *Built on:* the flashbang afterimage pass for the trail. *New:* a 3-second history
   buffer of position and health (lag compensation will need the same buffer later).
-- [ ] **Void Pearl** (grenade, M). For 3 s it pulls soldiers, grenades, rockets, dropped guns, casings and bodies
+- [x] **Void Pearl** (grenade, M). For 3 s it pulls soldiers, grenades, rockets, dropped guns, casings and bodies
   toward it while the image bends around it, then pops with a small blast. *Built on:* the blast push that already
   shoves loose things and bodies (used in reverse), the shock distortion pass. *New:* a pull force inside the
   projectile motions.

@@ -35,7 +35,8 @@
  * registers __scrim.ext.soldier.
  *
  * A jump that says the way it came (a rewind) leaves the soldier's ghosts
- * along it, as its item's look has them (rig/ghosts.ts).
+ * along it, as its item's look has them (rig/ghosts.ts). The forces that
+ * hold (sim/forces/forces.ts: a pull) drag the fallen too (rig/corpse-pull.ts).
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
@@ -44,6 +45,7 @@ import { blindness, isHeld, statusMod } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
 import type { SimRead } from "../../sim/context";
+import { openFields, type Field } from "../../sim/forces/forces";
 import { held, wielded } from "../../sim/items/inventory";
 import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
@@ -58,6 +60,7 @@ import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
 import { liftPose } from "../rig/lift";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
+import { pullCorpse } from "../rig/corpse-pull";
 import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
 import { BLAST_FALL } from "../rig/death";
@@ -203,6 +206,8 @@ export function soldierSystem(): ClientSystem {
   const mountHands = seatedHands();
   /** The ghosts soldiers left along a way they came back (rig/ghosts.ts). */
   const ghosts = new Ghosts();
+  /** The forces that hold this frame (they drag the fallen). */
+  const fields: Field[] = [];
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -277,6 +282,8 @@ export function soldierSystem(): ClientSystem {
     });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
+    // A fan's beat (a gust) is swung as a blade is.
+    on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {
       const s = soldier(e.soldierId);
@@ -503,6 +510,11 @@ export function soldierSystem(): ClientSystem {
     }
     const map = ctx.sim.map;
     shoveBodies(map);
+    // The forces that hold drag the fallen (the sim's own rule: rig/corpse-pull.ts).
+    if (openFields(ctx.sim, fields).length > 0) {
+      for (const b of bodies.values()) if (b.rig.dead) pullCorpse(map, fields, b.rig.pose, b.motion, b.rig.seed, frame.dt);
+      for (const { body: b } of corpses) pullCorpse(map, fields, b.rig.pose, b.motion, b.rig.seed, frame.dt);
+    }
     for (const b of bodies.values()) if (b.rig.dead) b.shown = carry(b.rig.pose, b.motion, map, frame.dt);
     // Seen or not, judged on the pose as drawn (a fallen body where it lies now).
     for (const s of ctx.sim.state.soldiers) {
