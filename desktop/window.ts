@@ -7,9 +7,10 @@
  * The page is sandboxed, its context isolated, with no Node; its preload (preload.ts) gives it the bridge
  * (bridge.ts): quit, and the window's mode.
  */
-import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { APP_NAME } from "./args";
-import { CHANNEL, serveBridge, type BridgeIpc, type BridgeSender } from "./bridge";
+import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "./bridge";
+import { ORIGIN_ARG } from "./channels";
 import type { Log } from "./log";
 import { WindowModes } from "./window-mode";
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState, type WindowState } from "./window-state";
@@ -103,11 +104,16 @@ function keepOnSite(win: BrowserWindow, url: string): void {
     openOutside(target);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (event) => {
+  const stay = (event: { url: string; preventDefault(): void }): void => {
     if (sameSite(event.url, url)) return;
     event.preventDefault();
     openOutside(event.url);
-  });
+  };
+  win.webContents.on("will-navigate", stay);
+  // (A redirect off the site is a navigation off it too.)
+  win.webContents.on("will-redirect", stay);
+  // A page cannot keep the window from closing (the bridge's quit, the window's own close).
+  win.webContents.on("will-prevent-unload", (event) => event.preventDefault());
 }
 
 function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
@@ -131,27 +137,28 @@ function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
   win.webContents.on("responsive", () => o.log("page responsive again"));
 }
 
-/** Electron's `ipcMain` as the bridge reads it (bridge.ts): each event read down to who sent it, in this window. */
+/**
+ * The window's own IPC (its page's alone, gone with it) as the bridge reads it (bridge.ts): each event read down to
+ * who sent it — the page's main frame, or a frame inside it.
+ */
 function bridgeIpc(win: BrowserWindow): BridgeIpc {
-  const sender = (e: IpcMainEvent | IpcMainInvokeEvent): BridgeSender => {
-    const frame = e.senderFrame;
-    const mine = !win.isDestroyed() && e.sender === win.webContents;
-    return { url: frame?.url ?? "", main: mine && !!frame && frame === win.webContents.mainFrame };
-  };
+  const ipc = win.webContents.ipc;
+  const sender = (e: IpcMainEvent | IpcMainInvokeEvent): BridgeSender => senderOf(e, win);
   const heard = new Set<string>();
   const handled = new Set<string>();
   return {
     on(channel, listener) {
       heard.add(channel);
-      ipcMain.on(channel, (e, ...args: unknown[]) => listener(sender(e), ...args));
+      ipc.on(channel, (e, ...args: unknown[]) => listener(sender(e), ...args));
     },
     handle(channel, handler) {
       handled.add(channel);
-      ipcMain.handle(channel, (e, ...args: unknown[]) => handler(sender(e), ...args));
+      ipc.handle(channel, (e, ...args: unknown[]) => handler(sender(e), ...args));
     },
     remove(channel) {
-      if (heard.delete(channel)) ipcMain.removeAllListeners(channel);
-      if (handled.delete(channel)) ipcMain.removeHandler(channel);
+      if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+      if (heard.delete(channel)) ipc.removeAllListeners(channel);
+      if (handled.delete(channel)) ipc.removeHandler(channel);
     },
   };
 }
@@ -163,11 +170,13 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
     testRun: o.testRun !== false,
     changed: (mode) => {
       o.log(`window: ${mode}`);
-      if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(CHANNEL.changed, mode);
+      // (Told to the game's own page alone: another page shown meanwhile has no bridge to hear it.)
+      if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+      if (originOf(win.webContents.mainFrame.url) === originOf(o.url)) win.webContents.send(CHANNEL.changed, mode);
     },
   });
   const release = serveBridge(bridgeIpc(win), { origin: o.url, mode: () => modes.mode, setMode: (mode) => modes.set(mode), quit: () => app.quit(), log: o.log });
-  win.on("closed", release);
+  win.on("close", release);
   return modes;
 }
 
@@ -201,7 +210,18 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     show: false,
     focusable: o.testRun === false,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: o.preload, spellcheck: false, backgroundThrottling: o.testRun === false },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      sandbox: true,
+      webviewTag: false,
+      // The bridge (preload.ts), given to the game's own page alone: the preload is told that page's origin.
+      preload: o.preload,
+      additionalArguments: [`${ORIGIN_ARG}${originOf(o.url)}`],
+      spellcheck: false,
+      backgroundThrottling: o.testRun === false,
+    },
   });
   if (o.testRun === "offscreen") {
     offscreen.set(win, state);

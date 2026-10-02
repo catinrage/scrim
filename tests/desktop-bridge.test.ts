@@ -6,7 +6,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { WINDOW_MODES, type WindowMode } from "../src/client/desktop-api";
-import { CHANNEL, originOf, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
+import { CHANNEL, MODE_GAP_MS, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
+import { ORIGIN_ARG } from "../desktop/channels";
 import { WindowModes, type FilledMode, type ModeWindow } from "../desktop/window-mode";
 import { parseWindowState, restoreWindow, type Rect, type WindowState } from "../desktop/window-state";
 
@@ -173,7 +174,7 @@ class FakeIpc implements BridgeIpc {
 
 const PAGE: BridgeSender = { url: "app://scrim/?menu=0", main: true };
 
-function served(origin = "app://scrim/"): { ipc: FakeIpc; log: string[]; quits: number; mode: WindowMode; asked: WindowMode[]; release(): void } {
+function served(origin = "app://scrim/"): { ipc: FakeIpc; log: string[]; quits: number; mode: WindowMode; asked: WindowMode[]; clock: number; release(): void } {
   const ipc = new FakeIpc();
   const state = {
     ipc,
@@ -181,6 +182,8 @@ function served(origin = "app://scrim/"): { ipc: FakeIpc; log: string[]; quits: 
     quits: 0,
     mode: "windowed" as WindowMode,
     asked: [] as WindowMode[],
+    /** The bridge's clock (ms): a test moves it. */
+    clock: 0,
     release: (): void => {},
   };
   state.release = serveBridge(ipc, {
@@ -193,16 +196,25 @@ function served(origin = "app://scrim/"): { ipc: FakeIpc; log: string[]; quits: 
     },
     quit: () => void state.quits++,
     log: (line) => void state.log.push(line),
+    now: () => state.clock,
   });
   return state;
 }
 
 describe("the bridge, the app's side (desktop/bridge.ts)", () => {
-  test("the preload saying it is in the page is logged, once", () => {
+  test("the preload saying it is in the game's page is logged, once for each address", () => {
     const s = served();
     s.ipc.send(CHANNEL.hello, PAGE);
     s.ipc.send(CHANNEL.hello, PAGE);
     expect(s.log).toEqual(["bridge: the preload is in the page (app://scrim/?menu=0)"]);
+    // The page the settings are carried over on is the game's origin too: the game's own page is still said.
+    const t = served();
+    t.ipc.send(CHANNEL.hello, { url: "app://scrim/__settings", main: true });
+    t.ipc.send(CHANNEL.hello, PAGE);
+    expect(t.log).toEqual(["bridge: the preload is in the page (app://scrim/__settings)", "bridge: the preload is in the page (app://scrim/?menu=0)"]);
+    // Another page's preload has nothing to say, and is not worth a line.
+    t.ipc.send(CHANNEL.hello, { url: "data:text/html,No answer", main: true });
+    expect(t.log).toHaveLength(2);
   });
 
   test("the window's mode is read; the first read is logged", () => {
@@ -213,23 +225,65 @@ describe("the bridge, the app's side (desktop/bridge.ts)", () => {
     expect(s.log).toEqual(["bridge: the page read the window's mode: borderless"]);
   });
 
-  test("a mode asked for is set, and what the window is in after is the answer", () => {
+  test("a mode asked for is set, and what the window is in after is the answer; the mode it is in already is no change", () => {
     const s = served();
-    for (const mode of WINDOW_MODES) expect(s.ipc.invoke(CHANNEL.setMode, PAGE, mode)).toBe(mode);
-    expect(s.asked).toEqual([...WINDOW_MODES]);
-    expect(s.log.at(-1)).toBe("bridge: the page asked for the window fullscreen: it is fullscreen");
-  });
-
-  test("a mode that is none is refused: the window stays as it is", () => {
-    const s = served();
-    for (const bad of ["kiosk", "", 3, null, undefined, { mode: "fullscreen" }, ["fullscreen"]]) expect(s.ipc.invoke(CHANNEL.setMode, PAGE, bad)).toBe("windowed");
+    expect(s.ipc.invoke(CHANNEL.setMode, PAGE, "windowed")).toBe("windowed");
     expect(s.asked).toEqual([]);
-    expect(s.log.length).toBe(7);
-    expect(s.log[0]).toBe('bridge: the page asked for a window mode that is none: "kiosk"');
+    for (const mode of ["borderless", "fullscreen", "windowed"] as const) {
+      s.clock += MODE_GAP_MS;
+      expect(s.ipc.invoke(CHANNEL.setMode, PAGE, mode)).toBe(mode);
+    }
+    expect(s.asked).toEqual(["borderless", "fullscreen", "windowed"]);
+    expect(s.log).toEqual([
+      "bridge: the page asked for the window borderless: it is borderless",
+      "bridge: the page asked for the window fullscreen: it is fullscreen",
+      "bridge: the page asked for the window windowed: it is windowed",
+    ]);
   });
 
-  test("quit quits", () => {
+  test("the mode changes at most every quarter second: a page that asks faster is answered the mode as it is", () => {
     const s = served();
+    expect(s.ipc.invoke(CHANNEL.setMode, PAGE, "borderless")).toBe("borderless");
+    s.clock += MODE_GAP_MS - 1;
+    expect(s.ipc.invoke(CHANNEL.setMode, PAGE, "fullscreen")).toBe("borderless");
+    for (let i = 0; i < 1000; i++) s.ipc.invoke(CHANNEL.setMode, PAGE, i % 2 ? "windowed" : "fullscreen");
+    expect(s.asked).toEqual(["borderless"]);
+    s.clock += 1;
+    expect(s.ipc.invoke(CHANNEL.setMode, PAGE, "fullscreen")).toBe("fullscreen");
+    expect(s.asked).toEqual(["borderless", "fullscreen"]);
+  });
+
+  test("a mode that is none is refused: the window stays as it is, and the page's own words never reach the log", () => {
+    const s = served();
+    const huge = "x".repeat(100_000);
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    for (const bad of ["kiosk", "", 3, null, undefined, { mode: "fullscreen" }, ["fullscreen"], huge, circular, 10n]) expect(s.ipc.invoke(CHANNEL.setMode, PAGE, bad)).toBe("windowed");
+    expect(s.asked).toEqual([]);
+    expect(s.log[0]).toBe("bridge: the page asked for a window mode that is none (a string)");
+    expect(s.log.join("\n")).not.toContain("kiosk");
+    expect(Math.max(...s.log.map((l) => l.length))).toBeLessThan(120);
+    expect(s.log.map((l) => /\(an? (\w+)\)/.exec(l)?.[1])).toEqual(["string", "string", "number", "null", "undefined", "object", "object", "string", "object", "bigint"]);
+  });
+
+  test("a page that repeats itself fills no log: each kind of line a handful of times, and the last says so", () => {
+    const s = served();
+    for (let i = 0; i < 5000; i++) s.ipc.invoke(CHANNEL.setMode, PAGE, `mode-${i}`);
+    for (let i = 0; i < 5000; i++) {
+      s.clock += MODE_GAP_MS;
+      s.ipc.invoke(CHANNEL.setMode, PAGE, i % 2 ? "windowed" : "borderless");
+    }
+    for (let i = 0; i < 200; i++) s.ipc.send(CHANNEL.quit, { url: `https://host-${i}.example/`, main: true });
+    for (let i = 0; i < 200; i++) s.ipc.send(CHANNEL.hello, { url: `app://scrim/?n=${i}`, main: true });
+    expect(s.asked).toHaveLength(5000);
+    expect(s.log.length).toBeLessThan(70);
+    expect(s.log.filter((l) => l.endsWith("(no more of these are logged)"))).toHaveLength(3);
+    expect(s.quits).toBe(0);
+  });
+
+  test("quit quits, once", () => {
+    const s = served();
+    s.ipc.send(CHANNEL.quit, PAGE);
     s.ipc.send(CHANNEL.quit, PAGE);
     expect(s.quits).toBe(1);
     expect(s.log).toEqual(["bridge: the page asked to quit"]);
@@ -252,11 +306,14 @@ describe("the bridge, the app's side (desktop/bridge.ts)", () => {
     }
     expect(s.quits).toBe(0);
     expect(s.asked).toEqual([]);
-    expect(s.log.every((l) => l.endsWith("refused"))).toBe(true);
-    // (Said once for each channel and page, however often it asks.)
+    expect(s.log.length).toBeGreaterThan(5);
+    expect(s.log.every((l) => l.includes("refused"))).toBe(true);
+    // (Said once for each channel and origin, however often it asks — and by its origin, not its whole address.)
     const lines = s.log.length;
     s.ipc.send(CHANNEL.quit, strangers[0]!);
+    s.ipc.send(CHANNEL.quit, { url: "https://example.com/another/page?with=words", main: true });
     expect(s.log.length).toBe(lines);
+    expect(s.log.join("\n")).not.toContain("hello");
   });
 
   test("the dev build's page is the dev server's", () => {
@@ -273,11 +330,48 @@ describe("the bridge, the app's side (desktop/bridge.ts)", () => {
     expect(originOf("app://scrim/index.html?x=1")).toBe("app://scrim");
   });
 
-  test("released (the window closed), nothing listens", () => {
+  test("released (the window closing), nothing listens", () => {
     const s = served();
     s.release();
     expect(s.ipc.listeners.size).toBe(0);
     expect(s.ipc.handlers.size).toBe(0);
+  });
+});
+
+describe("who sent a message (desktop/bridge.ts senderOf)", () => {
+  const main = { url: "app://scrim/?menu=0" };
+  const contents = { mainFrame: main };
+  const win = (destroyed = false) => ({ isDestroyed: () => destroyed, webContents: contents });
+
+  test("the main frame of the window's own page is the page", () => {
+    expect(senderOf({ senderFrame: main, sender: contents }, win())).toEqual({ url: "app://scrim/?menu=0", main: true });
+  });
+
+  test("a frame inside the page, a frame that has gone, another page's frame and a window that is gone are not", () => {
+    const inner = { url: "app://scrim/frame.html" };
+    expect(senderOf({ senderFrame: inner, sender: contents }, win())).toEqual({ url: "app://scrim/frame.html", main: false });
+    // The frame navigated away or was destroyed before the message was read: nobody.
+    expect(senderOf({ senderFrame: null, sender: contents }, win())).toEqual({ url: "", main: false });
+    // Another page's main frame (another window's contents), even at the game's address.
+    const other = { mainFrame: { url: "app://scrim/?menu=0" } };
+    expect(senderOf({ senderFrame: other.mainFrame, sender: other }, win()).main).toBe(false);
+    expect(senderOf({ senderFrame: main, sender: other }, win()).main).toBe(false);
+    expect(senderOf({ senderFrame: main, sender: contents }, win(true)).main).toBe(false);
+  });
+
+  test("the preload's source gives the bridge to the game's own page alone, and hands the page nothing of Electron's", async () => {
+    const src = await Bun.file(new URL("../desktop/preload.ts", import.meta.url)).text();
+    // Exposed, and said hello, only under the check of the page's origin against the one the app named.
+    const gate = src.indexOf("if (gameOrigin !== \"\" && `${location.protocol}//${location.host}` === gameOrigin) {");
+    expect(gate).toBeGreaterThan(0);
+    expect(src.indexOf("contextBridge.exposeInMainWorld(BRIDGE_GLOBAL, bridge);")).toBeGreaterThan(gate);
+    expect(src.indexOf("ipcRenderer.send(CHANNEL.hello);")).toBeGreaterThan(gate);
+    // A mode that is none never crosses to the app; `send` and `removeListener` answer nothing to the page.
+    expect(src).toContain("isWindowMode(mode) ? ipcRenderer.invoke(CHANNEL.setMode, mode) : ipcRenderer.invoke(CHANNEL.mode)");
+    expect(src).not.toMatch(/=> ipcRenderer\.(send|removeListener|on)\(/);
+    // Its only imports: Electron, the page's contract and the channels' names.
+    expect([...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1])).toEqual(["electron", "../src/client/desktop-api", "./channels"]);
+    expect(ORIGIN_ARG).toBe("--scrim-origin=");
   });
 });
 
