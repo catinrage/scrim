@@ -21,8 +21,10 @@
  *   state is **the next one** (5): its step and its number as they stand to
  *   those of the state before it (`Session`), a byte each however long the
  *   match has run.
- * - **commands** (4): a `CommandsMessage`: each command's usual fields in
- *   their order with no key (a bit says which of the optional ones are there).
+ * - **commands** (4): a `CommandsMessage` (net/wire/commands.ts): each
+ *   command's usual fields in their order with no key, and of a command
+ *   sent again — the same soldier's of the tick before, in the same message —
+ *   only what differs from the one before it.
  *
  * A frame keeps a message's keys in their order — an object is the same
  * object on the other side, to the canonical hash (sim/hash.ts) — by holding
@@ -48,10 +50,10 @@ export interface Session {
 
 export const newSession = (): Session => ({ step: 0, n: 0 });
 
-type Rec = Record<string, unknown>;
+export type Rec = Record<string, unknown>;
 
-const plain = (v: unknown): v is Rec => v !== null && typeof v === "object" && !Array.isArray(v);
-const count = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER && (v !== 0 || 1 / v > 0);
+export const plain = (v: unknown): v is Rec => v !== null && typeof v === "object" && !Array.isArray(v);
+export const count = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER && (v !== 0 || 1 / v > 0);
 const whole = (v: unknown): v is number => typeof v === "number" && folds(v);
 
 /** How an object stands to a frame's list of keys: which of them it has (a bit each), and its other keys, each with its place (place, key, value …). */
@@ -61,7 +63,7 @@ interface Fit {
 }
 
 /** `o` held against `keys` (see the header); null: its keys stand in another order than the list's. */
-function fit(o: Rec, keys: readonly string[]): Fit | null {
+export function fit(o: Rec, keys: readonly string[]): Fit | null {
   let mask = 0;
   let at = 0;
   let place = 0;
@@ -82,7 +84,7 @@ function fit(o: Rec, keys: readonly string[]): Fit | null {
 }
 
 /** An object of `keys` (those of `mask`, their values in `values` by the key's index) with `extras` back in their places. */
-function unfit(keys: readonly string[], mask: number, values: readonly unknown[], extras: readonly unknown[] | null): Rec {
+export function unfit(keys: readonly string[], mask: number, values: readonly unknown[], extras: readonly unknown[] | null): Rec {
   const out: Rec = {};
   let e = 0;
   let place = 0;
@@ -101,7 +103,7 @@ function unfit(keys: readonly string[], mask: number, values: readonly unknown[]
   return out;
 }
 
-function packExtras(p: Packer, extras: readonly unknown[]): void {
+export function packExtras(p: Packer, extras: readonly unknown[]): void {
   p.w.varuint(extras.length / 3);
   for (let e = 0; e < extras.length; e += 3) {
     p.w.varuint(extras[e] as number);
@@ -110,7 +112,7 @@ function packExtras(p: Packer, extras: readonly unknown[]): void {
   }
 }
 
-function unpackExtras(u: Unpacker): unknown[] {
+export function unpackExtras(u: Unpacker): unknown[] {
   const n = u.r.count(3);
   const out = new Array<unknown>(n * 3);
   for (let e = 0; e < n; e++) {
@@ -298,103 +300,6 @@ export function unpackState(u: Unpacker, flags: number, session: Session | null)
     session.n = n;
   }
   return out;
-}
-
-// ---------------------------------------------------------------- commands
-
-const COMMANDS_KEYS = ["t", "tick", "commands", "back"] as const;
-const C = { t: 1, tick: 2, commands: 4, back: 8 } as const;
-const COMMANDS_NEEDS = C.t | C.tick | C.commands;
-/** A commands message's flags: it repeats earlier ticks' (`back`); it has keys of its own (extras). */
-const CF = { Back: 1, Extras: 2 } as const;
-
-/** A command's fields (sim/command.ts), in the order every maker of one writes them: the first six always, the rest when given. */
-const COMMAND_KEYS = ["moveX", "moveY", "aimAngle", "aimDist", "buttons", "slot", "aimZ", "item", "equip", "seat", "ping", "build"] as const;
-const COMMAND_NEEDS = 0b111111;
-/** A command's lead byte: a bit for each optional field it has, one for keys of its own — or `Other`: it is no such record, and follows as the value it is. */
-const CO = { Extras: 0x40, Other: 0x80 } as const;
-
-/** A tick's commands, as a message carries them: pairs of a soldier's id and a record. */
-function isCommands(v: unknown): v is readonly (readonly [number, Rec])[] {
-  if (!Array.isArray(v)) return false;
-  for (const pair of v) if (!Array.isArray(pair) || pair.length !== 2 || !count(pair[0]) || !plain(pair[1])) return false;
-  return true;
-}
-
-function packCommand(p: Packer, c: Rec): void {
-  const w = p.w;
-  const f = fit(c, COMMAND_KEYS);
-  if (!f || (f.mask & COMMAND_NEEDS) !== COMMAND_NEEDS) {
-    w.u8(CO.Other);
-    return p.value(c, 2);
-  }
-  w.u8((f.mask >> 6) | (f.extras ? CO.Extras : 0));
-  for (let i = 0; i < COMMAND_KEYS.length; i++) if ((f.mask & (1 << i)) !== 0) p.value(c[COMMAND_KEYS[i]!], 3);
-  if (f.extras) packExtras(p, f.extras);
-}
-
-function unpackCommand(u: Unpacker): unknown {
-  const lead = u.r.u8();
-  if ((lead & CO.Other) !== 0) return u.value(2);
-  const mask = COMMAND_NEEDS | ((lead & 0x3f) << 6);
-  const values = new Array<unknown>(COMMAND_KEYS.length);
-  for (let i = 0; i < COMMAND_KEYS.length; i++) if ((mask & (1 << i)) !== 0) values[i] = u.value(3);
-  return unfit(COMMAND_KEYS, mask, values, (lead & CO.Extras) !== 0 ? unpackExtras(u) : null);
-}
-
-function packTick(p: Packer, commands: readonly (readonly [number, Rec])[]): void {
-  p.w.varuint(commands.length);
-  for (const [id, command] of commands) {
-    p.w.varuint(id);
-    packCommand(p, command);
-  }
-}
-
-function unpackTick(u: Unpacker): unknown[] {
-  // (A soldier's commands are eight bytes at the least: its id, the lead byte, six fields.)
-  const n = u.r.count(8);
-  const out = new Array<unknown>(n);
-  for (let i = 0; i < n; i++) {
-    const id = u.r.varuint();
-    out[i] = [id, unpackCommand(u)];
-  }
-  return out;
-}
-
-/** A commands message's frame; false (nothing written): it does not fit one. */
-export function packCommands(p: Packer, m: Rec): boolean {
-  const f = fit(m, COMMANDS_KEYS);
-  if (!f || (f.mask & COMMANDS_NEEDS) !== COMMANDS_NEEDS || m.t !== "cmd" || !count(m.tick) || !isCommands(m.commands)) return false;
-  const back = m.back;
-  if ((f.mask & C.back) !== 0 && !(Array.isArray(back) && back.every(isCommands))) return false;
-  const w = p.w;
-  w.u8(FRAME.Commands | ((((f.mask & C.back) !== 0 ? CF.Back : 0) | (f.extras ? CF.Extras : 0)) << 4));
-  w.varuint(m.tick);
-  packTick(p, m.commands);
-  if ((f.mask & C.back) !== 0) {
-    const ticks = back as readonly (readonly (readonly [number, Rec])[])[];
-    w.varuint(ticks.length);
-    for (const tick of ticks) packTick(p, tick);
-  }
-  if (f.extras) packExtras(p, f.extras);
-  return true;
-}
-
-export function unpackCommands(u: Unpacker, flags: number): Rec {
-  const r = u.r;
-  const values = new Array<unknown>(COMMANDS_KEYS.length);
-  let mask = COMMANDS_NEEDS;
-  values[0] = "cmd";
-  values[1] = r.varuint();
-  values[2] = unpackTick(u);
-  if ((flags & CF.Back) !== 0) {
-    mask |= C.back;
-    const n = r.count();
-    const back = new Array<unknown>(n);
-    for (let i = 0; i < n; i++) back[i] = unpackTick(u);
-    values[3] = back;
-  }
-  return unfit(COMMANDS_KEYS, mask, values, (flags & CF.Extras) !== 0 ? unpackExtras(u) : null);
 }
 
 // ---------------------------------------------------------------- a hello

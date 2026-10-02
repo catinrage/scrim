@@ -31,6 +31,9 @@ function corpus(): Uint8Array[] {
     played.run(64 * 4);
   }
   out.push(pack({ t: "act", tick: 5, seq: 2, action: { type: "give", id: 3, item: "carbine" } }), pack({ t: "refused", reason: "full", message: "No room." }), pack({ t: "clock", n: 3, scale: 0.5 }));
+  // A tick's commands with those before it sent again, as a client's clock sends them.
+  const run = { moveX: 1, moveY: -0.5, aimAngle: 1.234, aimDist: 7.5, buttons: 17, slot: -1 };
+  out.push(pack({ t: "cmd", tick: 900, commands: [[3, run]], back: [[[3, run]], [[3, { ...run, aimAngle: 1.1, item: 2 }]]], seen: 897.25 }));
   // A state as a link sends it: the next one after the state before.
   out.push(pack({ t: "state", n: 12, tick: 40, step: 41, ack: 39, held: 2, of: 43, lead: 1.25, patch: { o: { soldiers: { a: [1, { o: { hp: 3 } }] } } }, events: [{ type: "step", tick: 40, seq: 1, payload: { foot: 1 } }] }, { step: 40, n: 11 }));
   return out;

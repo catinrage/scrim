@@ -324,6 +324,44 @@ describe("messages", () => {
     }
   });
 
+  test("a command sent again is what changed: the same soldier's of the tick before, in the same message, is three bytes when nothing did", () => {
+    const run = { moveX: 0.7071067811865476, moveY: -0.7071067811865476, aimAngle: 1.2345678901234567, aimDist: 7.123456789012345, buttons: 17, slot: -1 };
+    const one = { t: "cmd", tick: 70_000, commands: [[3, run]], seen: 69_997.5 };
+    const again = { t: "cmd", tick: 70_000, commands: [[3, run]], back: [[[3, run]], [[3, run]]], seen: 69_997.5 };
+    // Its own: four numbers that are no short ones. Each repeat: the soldier, what is there, what is the same.
+    const alone = pack(one).length;
+    expect(alone).toBe(1 + 3 + 1 + 1 + 1 + (9 + 9 + 9 + 9 + 1 + 1) + 2);
+    expect(pack(again).length - alone).toBe(1 + 2 * (1 + 1 + 1 + 1));
+    // The aim moved between two ticks, the keys did not: the aim is what the repeat costs.
+    const turned = { ...again, back: [[[3, { ...run, aimAngle: 1.2 }]], [[3, { ...run, aimAngle: 1.1, buttons: 1 }]]] };
+    expect(pack(turned).length - alone).toBe(1 + (4 + 9) + (4 + 9 + 1));
+    const cases: Record<string, unknown>[] = [
+      again,
+      turned,
+      // Other soldiers in between, a tick with nobody, one that is no such record, the numbers JSON has no word for.
+      { t: "cmd", tick: 9, commands: [[1, run], [2, { ...run, slot: 2 }]], back: [[], [[2, { ...run, slot: 2 }], [1, { ...run, moveX: -0 }]], [[1, { buttons: 1 }], [2, { ...run, aimZ: 1.5, item: 3 }]], [[1, { ...run, aimDist: Number.NaN }], [1, { ...run, aimDist: Number.NaN }]]] },
+      // What was seen: a whole number of 256ths from the tick, any other number, what is no number.
+      { t: "cmd", tick: 9, commands: [], seen: 9 - 513 / 256 },
+      { t: "cmd", tick: 9, commands: [], seen: 7.123456789 },
+      { t: "cmd", tick: 9, commands: [], seen: -0 },
+      { t: "cmd", tick: 9, commands: [], seen: "then" },
+      { t: "cmd", tick: 9, commands: [], seen: 1e300 },
+      { t: "cmd", tick: 9, commands: [], back: [], seen: 8.5, novel: [1] },
+    ];
+    for (const m of cases) {
+      expect(kind(m)).toBe(FRAME.Commands);
+      const { back } = trip(m);
+      if (hashValue(back) !== hashValue(m)) expect(back).toEqual(m);
+      expect(JSON.stringify(back)).toBe(JSON.stringify(m));
+      // (−0 and NaN come back as themselves: what is "the same as before" is the same to the bit.)
+      expect(Object.is((back as { seen?: unknown }).seen, m.seen)).toBe(true);
+    }
+    const zero = trip(cases[2]).back as { back: [number, { moveX: number; aimDist: number }][][] };
+    expect(Object.is(zero.back[1]![1]![1].moveX, -0)).toBe(true);
+    expect(zero.back[3]![1]![1].aimDist).toBeNaN();
+    expect(pack(cases[3]).length).toBe(1 + 1 + 1 + 2);
+  });
+
   test("every other message travels as the value it is", () => {
     const messages: unknown[] = [
       { t: "act", tick: 5, seq: 2, action: { type: "give", id: 3, item: "carbine" } },

@@ -198,8 +198,9 @@ export class Timeline {
     for (let i = 0; i < recent.length && recent[i]!.tick === tick - 1 - i; i++) back.push(recent[i]!.commands);
     recent.unshift({ tick, commands });
     if (recent.length > REPEATS) recent.length = REPEATS;
-    // (With what the picture showed of the others as they were sampled: lag compensation's to rewind to, M8b.)
-    const seen = this.playout.time;
+    // (With what the picture showed of the others as they were sampled: lag compensation's to rewind to, M8b — to a
+    // 256th of a tick, 61 µs: the wire carries that in two bytes, net/wire/commands.ts.)
+    const seen = Math.round(this.playout.time * 256) / 256;
     return back.length > 0 ? { t: "cmd", tick, commands, back, seen } : { t: "cmd", tick, commands, seen };
   }
 

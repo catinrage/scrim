@@ -43,7 +43,8 @@
  */
 import { Reader, WireFault, Writer } from "./bytes";
 import { dictionary, FORMAT, NO_WORDS, type Dictionary } from "./dictionary";
-import { FRAME, packCommands, packHello, packState, seed, unpackCommands, unpackHelloHead, unpackState, type Session } from "./messages";
+import { packCommands, unpackCommands } from "./commands";
+import { FRAME, packHello, packState, seed, unpackHelloHead, unpackState, type Session } from "./messages";
 import { Packer, Unpacker } from "./values";
 
 export { dictionary, dictionaryOf, FORMAT, NO_WORDS, type Dictionary } from "./dictionary";
