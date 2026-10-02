@@ -84,8 +84,8 @@ describe("every event type has a class", () => {
     expect(by("public")).toEqual(["control", "leave", "mode", "reset"]);
     expect(by("owner")).toEqual(["buildRefused", "callRefused", "deployRefused", "give", "pingRefused", "whizz"]);
     expect(by("team")).toEqual(["decoy", "echo", "mineSpotted", "ping", "sighting"]);
-    // The world's own word of a thing or a tile, which the filter says itself, and the filter's own two.
-    expect(by("server")).toEqual(["areaEnd", "entity", "entityEnd", "heard", "kill", "smokeEnd", "tile"]);
+    // The world's own word of a thing or a tile, which the filter says itself, and the filter's own three.
+    expect(by("server")).toEqual(["areaEnd", "entity", "entityEnd", "heard", "kill", "remains", "smokeEnd", "tile"]);
     // What is heard as a `sound` (sim/sounds.ts): the three a decoy can make, and a decoy's own.
     expect(Object.keys(rules).filter((type) => rules[type]!.as !== undefined).sort()).toEqual(["reload", "shot", "sound", "step"]);
     expect(by("seen").length + by("heard").length).toBeGreaterThan(70);

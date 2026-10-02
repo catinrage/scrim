@@ -36,6 +36,7 @@
  * Pure questions: nothing written but the view handed in, no randomness drawn. A view is made each time it is asked
  * for (nothing of it is state).
  */
+import * as smath from "../../core/smath";
 import type { SimRead } from "../context";
 import { blindness } from "../damage/status";
 import { DARK_SIGHT, darkSightRange, seesInDark } from "../dark-sight";
@@ -265,6 +266,22 @@ export function viewReaches(ctx: SimRead, v: Readonly<PlayerView>, x: number, y:
   return links(ctx.world).length > 0;
 }
 
+/**
+ * Is (x, y) on one of the view's screens — `pad` m beyond their edges counted in —, whatever stands between? What
+ * light is judged by: the fog of war dims the ground the eye does not see, it does not put the lights on it out
+ * (render/glsl/lighting-fog.ts), so what throws light on a player's screen is the player's to know. Exact: no
+ * portal's window is counted (`viewReaches` is the generous half of a sight question, and counts them).
+ */
+export function viewHolds(v: Readonly<PlayerView>, x: number, y: number, pad = 0): boolean {
+  if (v.all) return true;
+  if (v.blind) return false;
+  for (let i = 0; i < v.count; i++) {
+    const s = v.eyes[i]!.screen;
+    if (Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad) return true;
+  }
+  return false;
+}
+
 /** The view `v` sees the point (x, y), `z` above the floor (the floor itself by default). */
 export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, z = 0): boolean {
   if (v.all) return true;
@@ -306,14 +323,33 @@ function within(e: Readonly<PlayerEye>, x: number, y: number, range: number): bo
   return dx * dx + dy * dy <= range * range;
 }
 
+/** How far along the blow that felled it a body is looked for (m): it lies along it from where it stood, a body's length. */
+const LIES = [0, 1, 2] as const;
+
+/**
+ * The view `v` sees a body that fell at (x, y) to a blow along `angle`: where it stood, or the floor it lies on along
+ * the blow — a client lays it out so, and judges it where it lies (client/rig/fallen.ts `lyingPoint`: its pelvis, its
+ * chest, its head). Generous, as a server's rule must be where a client's own fog has the last word: the body may lie
+ * turned along a wall, short of where this looks.
+ */
+export function viewSeesFallen(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, angle: number): boolean {
+  if (v.all) return true;
+  const ux = smath.cos(angle);
+  const uy = smath.sin(angle);
+  for (const d of LIES) if (viewSeesBody(ctx, v, x + ux * d, y + uy * d)) return true;
+  return false;
+}
+
 /**
  * The view `v` knows of soldier `s`'s body: itself and its friends always; anyone else while one of its eyes sees it —
- * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it fell — and nobody who
+ * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it lies — and nobody who
  * rides inside a hull.
  */
 export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
   if (v.all || s.id === v.id) return true;
   if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
-  return s.alive ? viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s)) : viewSeesBody(ctx, v, s.x, s.y);
+  if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s));
+  const f = s.fell;
+  return f && f.life === s.deaths ? viewSeesFallen(ctx, v, s.x, s.y, f.angle) : viewSeesBody(ctx, v, s.x, s.y);
 }

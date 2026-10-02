@@ -10,7 +10,7 @@ import { doorAt, openDoor } from "../src/sim/doors/door";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { ARCADE, droneSim, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
-import { bodyGroups, BY_LIGHT, lightShows } from "../src/sim/interest";
+import { bodyGroups, BY_LIGHT, LIGHT, lightShows } from "../src/sim/interest";
 import { Visibility } from "../src/client/visibility";
 import { playerView, viewSeesSoldier, WHITEOUT } from "../src/sim/perception/player";
 import { EAST, got, inFrame, serve, VIEW_YARD, WEST } from "./interest-fixtures";
@@ -73,10 +73,10 @@ describe("the dark", () => {
 });
 
 describe("light", () => {
-  test("an enemy out of sight is known by its torch's beam where I see it fall — its light can be drawn, and nothing it does is seen", () => {
+  test("an enemy out of sight is known by its torch's light on my screen — the light can be drawn, and nothing it does is seen", () => {
     const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
     const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
-    // Behind the tall wall, its torch pointing south past the wall's end: the beam's far half lies in my sight.
+    // Behind the tall wall, ten metres off: on my screen, out of my sight.
     const foe = addAt(sim, EAST.x, EAST.y, { team: 0, aim: Math.PI / 2 });
     const served = serve(sim, [me.id]);
     served.step();
@@ -95,19 +95,37 @@ describe("light", () => {
     expect(got(served.frame(me.id), "dryfire")).toEqual([]);
     expect(got(served.frame(me.id), "scope")).toEqual([]);
     expect(got(served.frame(me.id), "heard")).toMatchObject([{ of: "dryfire", event: { soldierId: foe.id } }]);
-    // Turned east, away into ground I do not see: nothing of it reaches me.
-    foe.aim = 0;
-    served.step();
-    expect(lightShows(sim, served.view(me.id), foe)).toBe(false);
-    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
-    // Its torch off, pointing where I would see it: nothing either.
-    foe.aim = Math.PI / 2;
+    // Its torch off: nothing of it reaches me.
     foe.flashlight = false;
     served.step();
     expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
   });
 
-  test("a flare burning out of sight is known by the ground it lights where I see it; a thing that throws no light is not", () => {
+  test("off my screen it is known where its beam reaches onto it — and by nothing where it points away, or stops at a wall", () => {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
+    // In the open south of the walls; my screen ends some nineteen metres east of me.
+    const me = addAt(sim, 12.5, 28.5, { team: 0, aim: Math.PI });
+    const foe = addAt(sim, 40.5, 28.5, { team: 0, aim: Math.PI });
+    foe.flashlight = true;
+    const served = serve(sim, [me.id]);
+    served.step();
+    const screen = served.view(me.id).eyes[0]!.screen;
+    expect(foe.x - (screen.x + screen.halfWidth)).toBeGreaterThan(5);
+    // Pointing at me: the end of its beam lies on my screen.
+    expect(inFrame(served.frame(me.id), foe.id)).toBeDefined();
+    // Pointing away: nothing of its light is on my screen.
+    foe.aim = 0;
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    // A flash whole on my screen: no light is before me either.
+    foe.aim = Math.PI;
+    me.status.push({ id: "blinded", amount: 1, hold: 5, source: "flash", by: -1, pulse: 0, carry: 0 });
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    expect(LIGHT.through).toBe(true);
+  });
+
+  test("a flare burning out of sight is known by the light it throws on my screen; a thing that throws no light is not", () => {
     const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
     const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
     const served = serve(sim, [me.id]);

@@ -389,6 +389,7 @@ export const EVENT_RULES: Rules = {
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,
+  remains: SERVER,
 };
 
 function put(out: Spot, x: number, y: number, z: number): void {
