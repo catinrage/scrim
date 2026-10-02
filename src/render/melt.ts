@@ -6,6 +6,14 @@
  * instanced draw a frame; the scene's snow reads it (glsl/weather-surface.ts
  * `meltAt`, texture unit TEX_UNIT.melt) against the clock (`uMelt`). Nothing
  * is drawn and nothing read while no heat has touched the snow.
+ *
+ * Its second channel holds what an area left on the ground under any sky
+ * (appended, surfaces: FrameView.melt.frost and .water, client/frost-stamps.ts;
+ * the scene's `stampAt` reads it), against the frost's own clock: an ice
+ * pool's frost above zero — the same stamps, in the same instanced draw, the
+ * same max — and standing water below zero, drawn after it with a min blend
+ * (water lies over ice). That clock is the client's to restart (`frostWipe`:
+ * the channel is wiped with it): it is never rebased.
  */
 import { Program, RenderTarget, type GL } from "./gl";
 import type { MeltStamp, MeltView } from "./frame";
@@ -14,9 +22,14 @@ import type { ProgramRegistry } from "./renderer";
 import { TEX_UNIT } from "./glsl/common";
 import { MELT_FS, MELT_SHIFT_FS, MELT_VS } from "./glsl/melt";
 import { FULLSCREEN_VS } from "./glsl/scene";
-import { MELT_EMPTY, MELT_RES, meltBase } from "./melt-layout";
+import { GROUND_EMPTY, MELT_EMPTY, MELT_RES, meltBase } from "./melt-layout";
 
-/** Floats per packed stamp: the segment's ends, then r, melt, 0, 0. */
+/** A stamp's kind (its packed third value: glsl/melt.ts): heat on the snow, frost, standing water. */
+const HEAT = 0;
+const FROST = 1;
+const WATER = 2;
+
+/** Floats per packed stamp: the segment's ends, then r, melt (or how iced over, or how deep), its kind (0 heat, 1 frost, 2 water), 0. */
 const STAMP_FLOATS = 8;
 /** Stamps drawn per frame at most (a frame's heat is a few dozen). */
 const MAX_MELT_STAMPS = 512;
@@ -32,7 +45,7 @@ export class MeltMap {
   private readonly packed = new Float32Array(MAX_MELT_STAMPS * STAMP_FLOATS);
   /** The part of the clock already taken off every stored value (melt-layout.ts meltBase). */
   private base = 0;
-  /** Nothing stamped since the last clear (a rebase has nothing to lower). */
+  /** Nothing melted since the last clear (a rebase has nothing to lower). */
   private blank = true;
   mapW = 1;
   mapH = 1;
@@ -43,7 +56,7 @@ export class MeltMap {
     private readonly gl: GL,
     programs: ProgramRegistry,
   ) {
-    this.target = new RenderTarget(gl, 1, 1, gl.R16F, gl.RED, gl.HALF_FLOAT, false, gl.LINEAR);
+    this.target = new RenderTarget(gl, 1, 1, gl.RG16F, gl.RG, gl.HALF_FLOAT, false, gl.LINEAR);
     this.buffer = gl.createBuffer()!;
     this.vao = this.createVao();
     this.empty = gl.createVertexArray()!;
@@ -64,30 +77,40 @@ export class MeltMap {
     this.clear();
   }
 
-  /** Nothing melted anywhere. */
+  /** Nothing melted anywhere, nothing frozen, no water: both channels empty. */
   clear(): void {
+    this.wipe(true, true);
+  }
+
+  /** Empty the channels named (the melt's; the frost's and water's), the other left as it is. */
+  private wipe(heat: boolean, ground: boolean): void {
     const { gl } = this;
     this.target.bind();
-    gl.clearColor(MELT_EMPTY, 0, 0, 0);
+    gl.colorMask(heat, ground, false, false);
+    gl.clearColor(MELT_EMPTY, GROUND_EMPTY, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(true, true, true, true);
     gl.clearColor(0, 0, 0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.blank = true;
+    if (heat) this.blank = true;
   }
 
   /**
-   * This frame's heat (`wipe`: a restart's clear too). Called by the renderer with blending and depth off, before it
-   * binds the world's textures (the map is unbound while drawn into); leaves blending off.
+   * This frame's heat, frost and water (`wipe`: a restart's clear too). Called by the renderer with blending and depth
+   * off, before it binds the world's textures (the map is unbound while drawn into); leaves blending off.
    */
   update(melt: MeltView | undefined, wipe: boolean): void {
-    if (wipe || melt?.clear) this.clear();
+    if (wipe) this.clear();
+    else if (melt?.clear || melt?.frostWipe) this.wipe(melt.clear, melt.frostWipe === true);
     if (!melt) return;
     const { gl } = this;
     const stampProgram = this.stampBuild.program;
     const shiftProgram = this.shiftBuild.program;
     const base = meltBase(melt.clock);
     const shift = base !== this.base && !this.blank;
-    if (!shift && melt.stamps.length === 0) {
+    const frost = melt.frost?.length ?? 0;
+    const water = melt.water?.length ?? 0;
+    if (!shift && melt.stamps.length === 0 && frost === 0 && water === 0) {
       this.base = base;
       return;
     }
@@ -97,28 +120,38 @@ export class MeltMap {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     if (shift && shiftProgram) {
-      // The clock passed a rebase: every stored value drops with it (added: blend ONE, ONE).
+      // The clock passed a rebase: every stored value of the melt's channel drops with it (added: blend ONE, ONE).
       gl.blendEquation(gl.FUNC_ADD);
       shiftProgram.use().f("uShift", this.base - base);
       gl.bindVertexArray(this.empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     this.base = base;
-    const n = this.pack(melt.stamps);
-    if (n > 0 && stampProgram) {
-      gl.blendEquation(gl.MAX);
-      stampProgram.use().f2("uMapSize", this.mapW, this.mapH).f("uClock", melt.clock - base);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, this.packed.subarray(0, n * STAMP_FLOATS), gl.DYNAMIC_DRAW);
-      gl.bindVertexArray(this.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-      this.stamped += n;
-      this.blank = false;
+    if (stampProgram) {
+      stampProgram.use().f2("uMapSize", this.mapW, this.mapH).f2("uClock", melt.clock - base, melt.frostClock ?? 0);
+      // Heat and frost keep the larger of what was there and themselves; then water, below zero, the smaller.
+      const heat = this.pack(melt.stamps, HEAT, 0);
+      const n = melt.frost ? this.pack(melt.frost, FROST, heat) : heat;
+      this.stamp(n, gl.MAX);
+      if (heat > 0) this.blank = false;
+      if (melt.water) this.stamp(this.pack(melt.water, WATER, 0), gl.MIN);
     }
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** Draw the first `n` packed stamps under blend equation `equation` (the stamp program in use, the map bound). */
+  private stamp(n: number, equation: number): void {
+    if (n <= 0) return;
+    const { gl } = this;
+    gl.blendEquation(equation);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, this.packed.subarray(0, n * STAMP_FLOATS), gl.DYNAMIC_DRAW);
+    gl.bindVertexArray(this.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    this.stamped += n;
   }
 
   dispose(): void {
@@ -128,12 +161,12 @@ export class MeltMap {
     this.gl.deleteVertexArray(this.empty);
   }
 
-  private pack(stamps: readonly MeltStamp[]): number {
-    let n = 0;
+  /** Pack `stamps` of kind `channel` from slot `n` on; the slots filled so far. */
+  private pack(stamps: readonly MeltStamp[], channel: number, n: number): number {
     for (const s of stamps) {
       if (n >= MAX_MELT_STAMPS) break;
       if (!(s.r > 0) || !(s.melt > 0) || !Number.isFinite(s.x + s.y + s.x2 + s.y2)) continue;
-      this.packed.set([s.x, s.y, s.x2, s.y2, s.r, s.melt, 0, 0], n++ * STAMP_FLOATS);
+      this.packed.set([s.x, s.y, s.x2, s.y2, s.r, s.melt, channel, 0], n++ * STAMP_FLOATS);
     }
     return n;
   }

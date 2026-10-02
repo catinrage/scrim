@@ -199,6 +199,11 @@ describe("a snapshot is the whole sim as plain data", () => {
     const snap = yard.snapshot();
     expect(() => heist.loadState(snap)).toThrow('a snapshot of map "dust-yard" does not load onto');
     expect(() => yard.loadState({ ...snap, version: 99 })).toThrow("a snapshot of format 99");
+    // An entity of a kind this build does not have: refused before anything is replaced.
+    const before = yard.stateHash();
+    const alien = { ...snap, state: { ...snap.state, tick: 999, entities: [...snap.state.entities, { ...snap.state.entities[0]!, id: 5_000_000, kind: "no-such-kind" }] } };
+    expect(() => yard.loadState(alien)).toThrow('Unknown entity kind "no-such-kind"');
+    expect(yard.stateHash()).toBe(before);
     let error: unknown = null;
     yard.events.on("spawn", () => {
       try {

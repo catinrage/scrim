@@ -1,19 +1,19 @@
 /**
  * A guard and the house it guards (docs/plan M14: "guards close doors behind them and treat a door found open, like
- * a lamp found dark, as suspicious"): its doors and its lamps.
+ * a lamp found dark, as suspicious"): its doors, and what it sees to. (Its lamps: sim/guards/lamps.ts.)
  *
  * - **What it knows**: the doors it believes shut (`GuardMind.shut`: those shut as it began, those it has seen shut
- *   or shut itself since) and that every lamp burns (it knows the place).
- * - **What it finds** (`inspect`, a few times a second while it is calm): a door it believes shut standing open — not
- *   the one it opened itself, nor one a fellow guard did —, or a lamp that is dark. Only what it sees: the doorway,
- *   or the floor under the lamp, in its field of view and on its screen with a clear line (the perception service's
- *   `canSeePoint`). A dark lamp sends it to the switch or the fuse box that puts it back (`switchFor`: one on the
- *   lamp's circuit that is off by its own bit); one it can do nothing about it lets be from then on. What a fellow
- *   guard is already seeing to (`seenTo`) it leaves to him: one guard walks to the fuse box, not all of them.
- * - **What it does there** (`tend`): throws that switch (a fuse box: E held), shuts that door.
+ *   or shut itself since).
+ * - **What it finds** (`inspect`, a few times a second): calm, a door it believes shut standing open — not the one it
+ *   opened itself, nor one a fellow guard did (that one is his). Only what it sees: the doorway in its field of view
+ *   and on its screen with a clear line (the perception service's `canSeePoint`). What a fellow guard is already
+ *   seeing to (`seenTo`) it leaves to him. It goes on believing the door shut until it has shut it, or given it up
+ *   (`giveUpOn`): called away meanwhile, it finds it again. Then a door it left open itself in a hurry
+ *   (`GuardMind.ajar`): its to go back and shut, nothing to wonder at (a quiet finding). Then its lamps.
+ * - **What it does there** (`tend`): throws the switch (a fuse box: E held), shuts the door.
  * - **Behind it** (`doorBehind`): through a door it opened — or, calm, any door it finds open on its way — and clear
- *   of it, it turns and shuts it — unless it is in a hurry (an alarm), or something keeps the doorway (it gives up
- *   after HOUSE.patience s).
+ *   of it, it turns and shuts it — unless it is in a hurry (an alarm: it remembers it left it), or something keeps the
+ *   doorway (it gives up after HOUSE.patience s).
  *
  * Nothing here reads what a guard could not perceive: the state is asked only whether a thing it sees is as it knew it.
  */
@@ -22,11 +22,9 @@ import * as smath from "../../core/smath";
 import type { BotBrain } from "../bot-brain";
 import { doorAhead, DOORS_NAV } from "../bot-doors";
 import { BUTTON, hasButton } from "../command";
-import { SWITCHES } from "../content";
 import type { SimContext } from "../context";
 import { DOOR, DOOR_REACH, doorAt, isShut, occupied } from "../doors/door";
 import type { DoorEntity } from "../doors/types";
-import { LAMP, lampLit, lampsOn, mapLamps } from "../lamps/lamps";
 import { SWITCH, switchOn } from "../lamps/switch";
 import type { SwitchEntity } from "../lamps/types";
 import { canSeePoint } from "../perception/sight";
@@ -37,8 +35,9 @@ import type { Entity } from "../world/entity";
 import { HOLD, interactable } from "../world/interact";
 import { ALERT_WHY, type AlertWhy } from "./alert";
 import { facing } from "./eyes";
+import { lampFound, learn, leaveSwitch } from "./lamps";
 import { know, unknow } from "./mind";
-import type { GuardDef, GuardMind } from "./types";
+import { TASK, type GuardDef, type GuardMind } from "./types";
 
 export const HOUSE = {
   /** It looks the house over every this many ticks (each guard on its own tick). */
@@ -55,12 +54,16 @@ export const HOUSE = {
   turned: 1.1,
 } as const;
 
-/** Something in the house that is not as the guard knew it: where, what, and the thing to see to (-1: nothing). */
+/**
+ * Something in the house that is not as it should be: where, what, and the thing to see to (-1: nothing). `quiet`:
+ * nothing to wonder at (a door it left open itself) — it goes and sees to it, calm.
+ */
 export interface Finding {
   readonly x: number;
   readonly y: number;
   readonly why: AlertWhy;
   readonly thing: number;
+  readonly quiet: boolean;
 }
 
 /** The point of door `d`'s tile nearest guard `s`: its near face (open, the doorway's edge). */
@@ -91,7 +94,10 @@ function seenTo(ctx: SimContext, s: Readonly<Soldier>, id: number): boolean {
   return false;
 }
 
-/** A door it believes shut that it sees open (and nobody on its side opened): forgotten as shut, and found. A shut one it sees, it learns. */
+/**
+ * A door it believes shut that it sees open: one a fellow guard opened is his (it believes it open from now); any
+ * other is found — and believed shut until it has shut it, or given it up. A shut one it sees, it learns.
+ */
 function doorFound(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef): Finding | null {
   for (const d of ctx.world.all(DOOR)) {
     if (d.id === b.door) continue;
@@ -101,64 +107,56 @@ function doorFound(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: 
       continue;
     }
     if (!known || !d.open || seenTo(ctx, s, d.id) || !seesDoor(ctx, s, d, def)) continue;
-    unknow(g.shut, d.id);
     const by = ctx.world.soldier(d.by);
-    if (by && friendly(ctx.state, s, by)) continue;
-    return { x: d.x, y: d.y, why: ALERT_WHY.Door, thing: d.id };
+    if (by && friendly(ctx.state, s, by)) {
+      unknow(g.shut, d.id);
+      continue;
+    }
+    return { x: d.x, y: d.y, why: ALERT_WHY.Door, thing: d.id, quiet: false };
   }
   return null;
 }
 
 /**
- * The switch that puts lamp `i` back: one on its circuit that is off by its own bit (its lamps' switch, or their
- * power) while that bit keeps the lamp dark — the nearest to `s`, the first made on a tie. Null: none does.
+ * The nearest door it left open in a hurry that still stands open (and no fellow is seeing to): its to go back and
+ * shut, now that it is calm. One shut meanwhile, or gone, it forgets.
  */
-export function switchFor(ctx: SimContext, s: Readonly<Soldier>, i: number): SwitchEntity | null {
-  const bits = ctx.state.lamps[i] ?? 0;
-  let best: SwitchEntity | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const e of ctx.world.all(SWITCH)) {
-    const bit = SWITCHES.get(e.def).drives === "power" ? LAMP.Cut : LAMP.Off;
-    if ((bits & bit) === 0 || switchOn(ctx, e) || !lampsOn(ctx.map, e.circuit).includes(i)) continue;
-    const d = smath.hypot(e.x - s.x, e.y - s.y);
-    if (d < bestD) {
-      best = e;
-      bestD = d;
-    }
-  }
-  return best;
-}
-
-/** A lamp it sees dark (the floor under it in its view): with the switch that puts it back, or — none does — let be from now on. */
-function lampFound(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef): Finding | null {
-  const lamps = mapLamps(ctx.map);
-  for (let i = 0; i < lamps.length; i++) {
-    if (lampLit(ctx.state, i)) {
-      unknow(g.dark, i);
+function ajarFound(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): Finding | null {
+  let best: DoorEntity | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  for (let k = g.ajar.length - 1; k >= 0; k--) {
+    const d = ctx.world.get(g.ajar[k]!) as DoorEntity | undefined;
+    if (!d || d.kind !== DOOR.id || !d.open) {
+      g.ajar.splice(k, 1);
       continue;
     }
-    if (g.dark.includes(i)) continue;
-    const l = lamps[i]!;
-    if (!facing(s, def, l.x, l.y) || !canSeePoint(ctx, s, l.x, l.y, 0)) continue;
-    const fix = switchFor(ctx, s, i);
-    // A fellow guard is on his way to that switch already: his to put back.
-    if (fix && seenTo(ctx, s, fix.id)) continue;
-    if (!fix) know(g.dark, i);
-    return { x: l.x, y: l.y, why: ALERT_WHY.Dark, thing: fix ? fix.id : -1 };
+    if (d.id === b.door || seenTo(ctx, s, d.id)) continue;
+    const dist = smath.hypot(d.x - s.x, d.y - s.y);
+    if (dist < least) {
+      best = d;
+      least = dist;
+    }
   }
-  return null;
+  return best ? { x: best.x, y: best.y, why: ALERT_WHY.Door, thing: best.id, quiet: true } : null;
 }
 
-/** What calm guard `s` finds wrong with the house this tick (null: nothing, or not its tick to look). */
+/**
+ * Guard `s` looks the house over (on its own tick; null: not its tick, or nothing): what it knows of the lamps is
+ * brought up to now whatever it is doing; calm, it finds what is not as it should be — a door, then a lamp.
+ */
 export function inspect(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef): Finding | null {
   if ((ctx.state.tick + s.id * 3) % HOUSE.every !== 0) return null;
-  return doorFound(ctx, s, b, g, def) ?? lampFound(ctx, s, g, def);
+  learn(ctx, s, g, def);
+  if (g.task !== TASK.Patrol) return null;
+  return doorFound(ctx, s, b, g, def) ?? ajarFound(ctx, s, b, g) ?? lampFound(ctx, s, g, def);
 }
 
-/** The lamps switch `e` works that are dark are let be from now on (it could not get to it). */
-export function giveUpOn(ctx: SimContext, g: GuardMind, e: Readonly<Entity>): void {
-  if (e.kind !== SWITCH.id) return;
-  for (const i of lampsOn(ctx.map, (e as SwitchEntity).circuit)) if (!lampLit(ctx.state, i)) know(g.dark, i);
+/** It gives `e` up (it found no way to it, or its time ran out): a switch it leaves to the others, a door it lets be — open, as far as it knows. */
+export function giveUpOn(g: GuardMind, e: Readonly<Entity>): void {
+  if (e.kind === SWITCH.id) leaveSwitch(g, e as SwitchEntity);
+  if (e.kind !== DOOR.id) return;
+  unknow(g.shut, e.id);
+  unknow(g.ajar, e.id);
 }
 
 /** Where guard `s` stands to see to `e`: in front of a switch; a door's near side (the other one when that is no floor). */
@@ -199,6 +197,7 @@ export function tend(ctx: SimContext, s: Soldier, g: GuardMind, e: Readonly<Enti
   const d = e as DoorEntity;
   if (!d.open) {
     know(g.shut, d.id);
+    unknow(g.ajar, d.id);
     return -1;
   }
   return d.swing >= 1 && !occupied(ctx, d) && interactable(ctx, s) === d ? useButton(s) : 0;
@@ -234,6 +233,7 @@ export function doorBehind(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMin
     b.door = ahead.id;
     g.doorTime = NOT_THROUGH;
     unknow(g.shut, ahead.id);
+    unknow(g.ajar, ahead.id);
     step.hold = false;
     step.buttons = BUTTON.Use;
     return step;
@@ -249,8 +249,11 @@ export function doorBehind(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMin
   }
   const d = ctx.world.get(b.door) as DoorEntity | undefined;
   if (!d || d.kind !== DOOR.id || !d.open || hurry) {
-    // Gone, shut again (by it, or by someone else: it believes it shut), or left open in a hurry.
-    if (d && d.kind === DOOR.id && !d.open) know(g.shut, d.id);
+    // Gone, shut again (by it, or by someone else: it believes it shut), or left open in a hurry (it remembers).
+    if (d && d.kind === DOOR.id) {
+      know(d.open ? g.ajar : g.shut, d.id);
+      if (!d.open) unknow(g.ajar, d.id);
+    }
     b.door = -1;
     return NO_STEP;
   }

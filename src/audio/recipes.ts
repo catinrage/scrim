@@ -28,7 +28,11 @@ import { frost } from "./synth-frost";
 import { door, rattle, switchSound } from "./synth-fixtures";
 import { cuffs, lamp, lock, loot, power, radio, safe } from "./synth-heist";
 import { sting, suspicion } from "./synth-stings";
+import { field } from "./synth-field";
 import { warp } from "./synth-warp";
+import { water } from "./synth-water";
+import { thunder } from "./synth-thunder";
+import { gust } from "./synth-gust";
 import { build } from "./synth-build";
 import type { Recipe } from "./synth-kit";
 import {
@@ -137,6 +141,12 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   sting,
   // appended (jumps)
   warp,
+  field,
+  // appended (surfaces: an orb of water, a fire hissing out)
+  water,
+  // appended (the elements: a bolt of lightning, where it lands, its arcs; a fan's beat)
+  thunder,
+  gust,
   build,
 };
 

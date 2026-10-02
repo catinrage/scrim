@@ -20,7 +20,7 @@ import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
 import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
-import { doorGrid } from "./bot-doors";
+import { doorGrid, KEYS, keysOf } from "./bot-doors";
 import { buildingGrid, buildingsClear, pathBlocked } from "./bot-buildings";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
@@ -183,10 +183,17 @@ const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
-  const map = ctx.map;
-  // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors).
   // Round what is built, too (sim/bot-buildings.ts: the grid itself where nothing is).
-  const grid = doorGrid(ctx, s, buildingGrid(ctx, hazardGrid(ctx, s, botGrid(map))));
+  const base = buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)));
+  // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors). A guard
+  // on its rounds keeps its keys for where there is no other way: the way without unlocking anything first.
+  if (keysOf(s) === KEYS.LastResort && planOn(ctx, s, b, doorGrid(ctx, s, base, false))) return true;
+  return planOn(ctx, s, b, doorGrid(ctx, s, base));
+}
+
+/** Plan the brain's path over `grid` (false: no way). */
+function planOn(ctx: SimContext, s: Soldier, b: BotBrain, grid: WalkGrid): boolean {
+  const map = ctx.map;
   const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;

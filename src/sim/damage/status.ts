@@ -12,11 +12,12 @@
  * The readers ask for an amount (`statusAmount`; `blindness`, `blindHold`,
  * `deafness`) or a modifier (`statusMod`: speed for movement, accuracy for
  * the spread cone, turn and hearing for bots) — the product over every
- * status, each scaled by its amount, exactly 1 with none.
+ * status, each scaled by its amount, exactly 1 with none; the damage path
+ * asks how they scale a blow (`damageScale`: soaked and a current).
  */
 import { noteDose } from "../assists";
 import { STATUSES } from "../content";
-import type { SimContext } from "../context";
+import { mayWrite, type SimContext } from "../context";
 import { doseScale, statusBlocked } from "../items/passives";
 import type { Soldier } from "../state";
 import { guardRefuses } from "../spawn-guard";
@@ -103,6 +104,20 @@ export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods)
 }
 
 /**
+ * How the bearer's statuses scale a blow of `type` it takes (their `scale`: soaked doubles a current's): the product
+ * over its statuses of each one's scale for that type, by its amount (1 + (k − 1) × min(amount, 1)). Exactly 1 with
+ * no status that scales that type — so every blow lands as it did.
+ */
+export function damageScale(bearer: Readonly<StatusBearer>, type: string): number {
+  let m = 1;
+  for (const inst of bearer.status) {
+    const k = STATUSES.get(inst.id).scale?.[type];
+    if (k !== undefined) m *= 1 + (k - 1) * Math.min(1, inst.amount);
+  }
+  return m;
+}
+
+/**
  * Dose `bearer` with `amount` of status `id`, held `dose.hold` s (default:
  * the definition's hold × amount), met with a running one by the
  * definition's stack rule; it credits `dose.by` from now on. Emits `status`.
@@ -114,7 +129,7 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   const def = STATUSES.get(id);
   if (!(amount > 0)) return null;
   // A prediction doses its own soldier alone (sim/predict.ts): what it would do to anyone else is the server's to say.
-  if (ctx.predicting !== undefined && bearer.id !== ctx.predicting) return null;
+  if (!mayWrite(ctx, bearer.id)) return null;
   // What it wears on may keep the status off (a gas mask) or scale the dose (night vision): sim/items/passives.ts.
   if (statusBlocked(bearer, def)) return null;
   // A status it carries may keep it off (a stun while stunned, or numb after one: `blocks`).

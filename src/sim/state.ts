@@ -28,6 +28,7 @@ import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
 import type { HitInfo, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
+import type { History } from "./history";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
 export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
@@ -261,6 +262,9 @@ export interface Soldier {
   alert: number;
   /** How close a guard is to a clear sight of the thief it is noticing, 0..1 (the detection meter); 0 for anyone else. */
   notice: number;
+  // appended (sim/history.ts)
+  /** Its recent past — where it stood and the health it had, on a fixed beat — kept only while it carries something that needs it; else null. */
+  history: History | null;
 
   // ------------------------------------------------------------- appended (Buildings: the builder's kit, sim/build/kit.ts)
   /** The plan its last command held up (`Command.build`), or null: what Fire with a builder's kit in hand puts down. */
@@ -599,6 +603,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     exposure: 1,
     alert: 0,
     notice: 0,
+    history: null,
     plan: null,
   };
   if (loadout) fillLoadout(s, uids, loadout);

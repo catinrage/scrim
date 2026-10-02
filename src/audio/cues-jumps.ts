@@ -5,11 +5,16 @@
  *
  * A jump is heard where the soldier left (`<sound>-out`: the air closing) and where it comes out (`<sound>-in`); a
  * swap, which is two jumps crossing, only where each of the two comes out. One that could not be is heard where it
- * would have landed (`<sound>-fail`). A bolt that carries a jump is heard as it leaves the hand (`<sound>-fire`: its
+ * would have landed (`<sound>-fail`) — one that never began (sim/warp.ts `neverBegan`: still charging, no past yet)
+ * only by whoever asked for it. A bolt that carries a jump is heard as it leaves the hand (`<sound>-fire`: its
  * look's launch sound `bolt`).
+ *
+ * Forces heard too (the sim's `field` and `fieldEnd`, sim/forces/forces.ts; `SoundLook.field`, audio/synth-field.ts):
+ * where a field begins to hold (`<sound>-open`, for as long as it will: `amount`) and where it ends (`<sound>-pop`).
  */
 import { lookOf } from "../client/looks";
 import type { SimEventMap } from "../sim/events";
+import { neverBegan } from "../sim/warp";
 import { makeCue, type Cue, type CueWorld } from "./cue-table";
 
 /** The height a jump sounds at (m): a body's middle. */
@@ -31,5 +36,19 @@ export function boltCues(e: SimEventMap["launch"], w: CueWorld, out: Cue[]): voi
 
 export function warpFailCues(e: SimEventMap["warpFail"], w: CueWorld, out: Cue[]): void {
   const sound = lookOf(e.item)?.sound.warp;
-  if (sound) out.push(makeCue("warp", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-fail`, local: e.soldierId === w.localId, gain: 0.8 }));
+  const local = e.soldierId === w.localId;
+  if (!sound || (neverBegan(e.reason) && !local)) return;
+  out.push(makeCue("warp", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-fail`, local, gain: 0.8 }));
+}
+
+/** A field begins to hold (`field`): its `-open`, voiced for as long as it will hold. */
+export function fieldCues(e: SimEventMap["field"], w: CueWorld, out: Cue[]): void {
+  const sound = lookOf(e.item)?.sound.field;
+  if (sound) out.push(makeCue("field", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-open`, amount: e.time, local: e.ownerId === w.localId, source: e.ownerId }));
+}
+
+/** A field is over (`fieldEnd`): its `-pop`. */
+export function fieldEndCues(e: SimEventMap["fieldEnd"], w: CueWorld, out: Cue[]): void {
+  const sound = lookOf(e.item)?.sound.field;
+  if (sound) out.push(makeCue("field", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-pop`, local: e.ownerId === w.localId, echo: true, source: e.ownerId }));
 }

@@ -123,6 +123,12 @@ export function warpSoldier(ctx: SimContext, s: Soldier, x: number, y: number, i
   ctx.emit("warp", { soldierId: s.id, x: from.x, y: from.y, x2: x, y2: y, ...info });
 }
 
+/**
+ * A `warpFail` reason of a jump that never began — what would do it still charging, no past to go back to: nothing
+ * was tried, so there is nothing to see or hear where it would have gone; only whoever asked for it is told.
+ */
+export const neverBegan = (reason: string): boolean => reason === "charging" || reason === "empty";
+
 /** A jump that did not happen (`warpFail`), at (x, y, z); `n`: the normal of what a bolt struck (a miss). */
 export function warpFail(ctx: SimContext, soldierId: number, how: string, item: string, reason: string, x: number, y: number, z = 0, n?: { readonly nx?: number; readonly ny?: number; readonly nz?: number }): void {
   ctx.emit("warpFail", { soldierId, how, item, reason, x, y, z, nx: n?.nx ?? 0, ny: n?.ny ?? 0, nz: n?.nz ?? 0 });

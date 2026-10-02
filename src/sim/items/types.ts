@@ -251,6 +251,13 @@ export interface BeamAction {
   readonly wander?: number;
   /** How far bots hear it hum (m; absent: silent). */
   readonly heard?: number;
+  // appended (the elements: a storm's bolt — a beam of one tick a press; sim/damage/chain.ts)
+  /** s: a pulse on a soldier stuns it this long (a taser's stun: sim/damage/stun.ts `jolt`), unless it resists. Absent: none. */
+  readonly stun?: number;
+  /** A pulse on a body arcs on from it to the bodies near it (chain targeting: sim/damage/chain.ts). Absent: none. */
+  readonly chain?: ChainDef;
+  /** m: every discharge is a report bots hear this far, and through walls as they hear a blast (a storm's thunder). Absent: its hum only. */
+  readonly report?: number;
 }
 
 /** A beam kept on one body `after` s doses `status` (burning) at `dose` for `hold` s, every pulse it stays on. */
@@ -259,6 +266,20 @@ export interface BeamBurn {
   readonly status: StatusId;
   readonly dose: number;
   readonly hold: number;
+}
+
+/**
+ * Chain targeting (sim/damage/chain.ts): what has struck one body arcs on to the nearest body it has not struck yet
+ * within `range` m of the last (edge to edge) — up to `jumps` times, each arc needing a clear line from chest to
+ * chest. Each arc deals `keep` of what the one before dealt, and stuns a soldier `stun` s. Across wet ground an arc
+ * reaches `wet` × as far (× less on ground less wet: sim/areas/ground.ts `wetAt`, the least along the arc).
+ */
+export interface ChainDef {
+  readonly jumps: number;
+  readonly range: number;
+  readonly wet: number;
+  readonly keep: number;
+  readonly stun: number;
 }
 
 /**
@@ -454,6 +475,24 @@ export interface RestrainAction {
 }
 
 /**
+ * A gust of wind (appended, the elements — sim/items/gust.ts: a fan's beat): a cone from the wielder along its aim,
+ * `arc` rad either side and `length` m long, that walls stop as they stop a blast. What it reaches it pushes — harder
+ * the nearer it is and the nearer the cone's axis (sim/items/backblast.ts `coneShare`): a soldier by `push` m/s, away
+ * from the wielder (friend or foe: it hurts nobody); a loose projectile or a weapon on the floor by `loose` m/s, with
+ * a little lift; an area by `areas` m/s along the aim, as its definition takes a push (sim/areas/push.ts: a cloud is
+ * blown along, a burning pool fanned). One beat a trigger's cycle; nothing is spent.
+ */
+export interface GustAction {
+  readonly kind: "gust";
+  readonly trigger: TriggerDef;
+  readonly arc: number;
+  readonly length: number;
+  readonly push: number;
+  readonly loose: number;
+  readonly areas: number;
+}
+
+/**
  * A builder's kit (sim/build/kit.ts; docs/plan/milestones/buildings.md): Fire pressed puts the plan the command
  * holds up (`Command.build`) down as a site where it is held — its near edge within `hold` m of the builder's body —
  * and, held, builds it; pressed on a site or a damaged building of its side, it builds or mends that. Never used up.
@@ -478,6 +517,8 @@ export type ActionDef =
   | DetonateAction
   // appended (Heist: handcuffs)
   | RestrainAction
+  // appended (the elements: a fan's beat)
+  | GustAction
   // appended (Buildings: the builder's kit)
   | BuildAction;
 
@@ -567,7 +608,27 @@ export interface WornDef {
   readonly slot: WornSlot;
   readonly toggle: number;
   readonly passive: Passive;
+  // appended (worn equipment that is used, not switched: sim/items/worn-use.ts)
+  /**
+   * Its key works it at once instead of switching it on or off (an hourglass's rewind). A use spends its whole charge
+   * (`passive.battery`: its `mag`), which comes back by itself (`passive.recharge`); it works again once that is full.
+   */
+  readonly use?: WornUse;
 }
+
+/**
+ * The wearer goes back to where it stood `back` s ago with the health and armour it had then (sim/items/worn-use.ts,
+ * over its recent past: sim/history.ts — which it keeps for carrying this). A jump under the jumps' rules
+ * (sim/warp.ts): only where there is room for its body.
+ */
+export interface RewindUse {
+  readonly kind: "rewind";
+  /** s it goes back. */
+  readonly back: number;
+}
+
+/** What worn equipment does when it is used (WORN_USES, sim/items/worn-use.ts). */
+export type WornUse = RewindUse;
 
 export interface Passive {
   /** Blocks statuses by tag while on (a gas mask: "gassed"). */

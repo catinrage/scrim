@@ -14,11 +14,24 @@
  *   each keeping its own pace and facing (the `swap` payload; sim/warp.ts: only with room for a body at both ends,
  *   else nothing moves). It strikes the first body in its way, flies through linked portals like anything else, and
  *   fizzles on a wall. One bolt held; the next gathers by itself, 2.75 s after the last. It hurts nobody.
+ * - **Backstep Hourglass** (equipment, the arm slot: its own key, whatever is in hand): turned, its wearer is back
+ *   where it stood 3 s ago with the health and the armour it had then (a worn use, `rewind`, over the wearer's
+ *   recent past: sim/history.ts) — only where there is room for its body now; what is on it stays on it (statuses),
+ *   its rounds stay fired, and it never goes back into a seat (sim/items/worn-use.ts says it all). The sand takes
+ *   12 s to run back before it can be turned again.
+ * - **Void Pearl** (grenade, key 4): thrown as a grenade is; 1.2 s after the throw it opens, wherever it is, and for
+ *   3 s it draws in what is within 6 m and in its reach (a blast's rule: not through a wall) — soldiers carried at up
+ *   to 4.2 m/s (a runner gets away, a walker does not), grenades, rockets, bolts and the weapons on the floor at up to
+ *   28 m/s² (what lies at rest is taken up within about 4 m), and on the client the brass, the chips and the fallen
+ *   (a projectile's `field`: sim/forces/forces.ts, a `pull`). Then it pops: a small blast — 45 at the body, nothing
+ *   from 2.6 m — that throws what it gathered back out.
  *
  * APPEND-ONLY, like every content list.
  */
-import type { AmmoDef, ItemDef } from "../../items/types";
-import type { ProjectileDef, SwapPayload, TeleportPayload } from "../../projectiles/types";
+import type { AmmoDef, ItemDef, RewindUse } from "../../items/types";
+import type { PullForce } from "../../forces/types";
+import type { BlastPayload, ProjectileDef, SwapPayload, TeleportPayload } from "../../projectiles/types";
+import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
 import { GRENADE_BOUNCE } from "../projectiles";
 import type { ArcanaBatch } from "./index";
 
@@ -117,9 +130,93 @@ export const CHANGELING_BOLT: ItemDef = {
   },
 };
 
+// ------------------------------------------------------------------ the Backstep Hourglass
+
+/** Its turn: back to where its wearer stood 3 s ago. */
+export const BACKSTEP = { kind: "rewind", back: 3 } as const satisfies RewindUse;
+
+/** s its sand takes to run back after a turn (its charge: a battery of that many seconds, a second back a second). */
+export const BACKSTEP_RECHARGE = 12;
+
+export const BACKSTEP_HOURGLASS: ItemDef = {
+  id: "backstep-hourglass",
+  name: "Backstep Hourglass",
+  category: "equipment",
+  tags: ["gear", ARCANA],
+  weight: 0.5,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+  // Worn at the arm's slot (its own key); turned at once, never switched on.
+  worn: { slot: "arm", toggle: 0, passive: { battery: BACKSTEP_RECHARGE, recharge: 1 }, use: BACKSTEP },
+};
+
+// ------------------------------------------------------------------ the Void Pearl
+
+/**
+ * Its pull: everything within 6 m that it reaches — soldiers carried at up to 4.2 m/s, loose things drawn at up to
+ * 28 m/s² (taken up off the floor where that beats 8.5: within about 4.2 m) —, easing to nothing within 0.7 m of a
+ * point 15 cm over the pearl, where what arrives is slowed and lies.
+ */
+export const VOID_PULL = { kind: "pull", radius: 6, drift: 4.2, accel: 28, core: 0.7, hold: 5, wake: 8.5, rise: 0.15 } as const satisfies PullForce;
+
+/** s after the throw it opens, and s it holds then. */
+export const VOID_OPENS = 1.2;
+export const VOID_HOLDS = 3;
+
+/**
+ * Its pop: a small blast — up to 45 at the body, nothing from 2.6 m, a third of facing armour beaten —, which throws
+ * loose things back out and clears smoke; a bang that numbs the ears within a metre or so, nothing from 7 m.
+ */
+export const VOID_POP = {
+  kind: "blast",
+  damage: 45,
+  radius: 2.6,
+  lift: 0.2,
+  bodyZ: 1.0,
+  penetration: 0.3,
+  push: true,
+  carve: true,
+  tiles: 0,
+  bang: { near: 1.2, far: 7, throughWall: 0.5, min: 0.05, z: 1 },
+} as const satisfies BlastPayload;
+
+/** The pearl in flight: a grenade's body and bounce; armed — its field open — VOID_OPENS s after the throw, popping VOID_HOLDS s later. */
+export const VOID_PEARL_PROJECTILE: ProjectileDef = {
+  id: "void-pearl",
+  motion: "bounce",
+  radius: 0.06,
+  gravity: 9.8,
+  drag: 0,
+  bounce: GRENADE_BOUNCE,
+  hitsBodies: false,
+  tumble: 12,
+  arm: { distance: 0, time: VOID_OPENS },
+  fuse: VOID_OPENS + VOID_HOLDS,
+  trigger: "fuse",
+  field: VOID_PULL,
+  payload: VOID_POP,
+};
+
+export const VOID_PEARL: ItemDef = {
+  id: "void-pearl",
+  name: "Void Pearl",
+  category: "grenade",
+  tags: ["grenade", ARCANA],
+  weight: 0.4,
+  runSpeed: 4.9,
+  drawTime: 0.45,
+  stack: 1,
+  droppable: false,
+  aim: "floor",
+  fire: { kind: "throw", projectile: VOID_PEARL_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
+};
+
 export const SPACE: ArcanaBatch = {
   id: "space",
   ammo: [CHANGELING_CHARGE],
-  items: [RIFT_DAGGER, CHANGELING_BOLT],
-  projectiles: [RIFT_DAGGER_PROJECTILE, CHANGELING_BOLT_PROJECTILE],
+  items: [RIFT_DAGGER, CHANGELING_BOLT, BACKSTEP_HOURGLASS, VOID_PEARL],
+  projectiles: [RIFT_DAGGER_PROJECTILE, CHANGELING_BOLT_PROJECTILE, VOID_PEARL_PROJECTILE],
 };

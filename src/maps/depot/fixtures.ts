@@ -25,7 +25,7 @@
  * the dark lane up the drive.
  */
 import type { MapBuilder } from "../builder";
-import { DEPOT_SPOTS, DOORS, type Circuit, type DoorName } from "./layout";
+import { DEPOT_SPOTS, DOORS, type Circuit, type DoorName, type DoorPlan } from "./layout";
 
 const EAST = 0;
 const SOUTH = Math.PI / 2;
@@ -34,7 +34,7 @@ const NORTH = -Math.PI / 2;
 
 export function doors(b: MapBuilder): void {
   for (const name of Object.keys(DOORS) as DoorName[]) {
-    const d: { tx: number; ty: number; angle: number; def?: string; locked?: boolean } = DOORS[name];
+    const d: DoorPlan = DOORS[name];
     const params = { ...(d.def ? { def: d.def } : {}), ...(d.locked === undefined ? {} : { locked: d.locked }) };
     b.entity("door", d.tx + 0.5, d.ty + 0.5, d.angle, Object.keys(params).length > 0 ? params : undefined);
   }

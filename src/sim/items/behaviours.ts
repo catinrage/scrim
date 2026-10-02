@@ -17,6 +17,7 @@ import { beamBehaviour } from "./beam";
 import { consumeBehaviour } from "./consume";
 import { deployBehaviour } from "./deploy";
 import { detonateBehaviour } from "./detonate";
+import { gustBehaviour } from "./gust";
 import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
@@ -85,6 +86,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   stream: streamBehaviour,
   // appended (Heist: handcuffs)
   restrain: restrainBehaviour,
+  // appended (the elements: a fan's beat)
+  gust: gustBehaviour,
   // appended (Buildings: the builder's kit, sim/build/kit.ts)
   build: buildBehaviour,
 };

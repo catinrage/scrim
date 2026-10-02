@@ -13,4 +13,6 @@ export const CRYO_SOUNDS: readonly SoundSpec[] = [
     distance: 2,
   },
   { name: "ice-shatter", cues: [{ at: 0, cue: { name: "frost", variant: "shatter" } }], seconds: 1.4, distance: 2 },
+  // appended (surfaces: a flask of rime breaking, the ground freezing over)
+  { name: "ground-freeze", cues: [{ at: 0, cue: { name: "frost", variant: "freeze", echo: true } }], seconds: 2.2, distance: 5, room: "yard" },
 ];

@@ -2,13 +2,17 @@
  * The guards (sim/guards/; docs/plan M14): how well a guard watches, searches and arrests, one definition per bot
  * difficulty (the sandbox panel's Easy, Normal, Hard, Expert: `rules.botDifficulty`, or its team's).
  *
- * - **Normal**: a thief standing close in its light, in the middle of its view, is clearly seen in 0.7 s — in the
- *   dark close by, in about two, at the edge of its view or far off, twice as slowly again; a third of the way there
- *   it stops and turns ("?"). It looks into what it noticed for a quarter of a minute before it gives up. Every
- *   guard answers an alarm. A thief in its taser's reach has a third of a second.
- * - **Easy**: slower to notice (1.1 s), a narrower view, quicker to forget and to give up; two guards answer an
- *   alarm; a thief in its taser's reach has most of a second.
- * - **Hard**, **Expert**: quicker (0.5 s, 0.35 s), wider, more patient, and quicker on the trigger.
+ * - **Normal**: a thief standing close in its light, in the middle of its view, is clearly seen in 0.9 s — eight
+ *   metres off in 1.3 s, in the dark close by in about two and a half, at the edge of its view twice as slowly
+ *   again; a third of the way there it stops and turns ("?"). It looks into what it noticed for a quarter of a
+ *   minute before it gives up. Every guard answers an alarm. A thief in its taser's reach has a third of a second.
+ *   A lamp of its beat gone dark makes it a third quicker to notice, on its route; after a quarter of a minute of
+ *   dark one guard — never one that keeps a post — walks to the switch: with the walk and the fuse box's four
+ *   seconds, a pulled fuse is about half a minute of dark on the Depot (20 to 40 s; sim/guards/lamps.ts).
+ * - **Easy**: slower to notice (1.3 s), a narrower view, quicker to forget and to give up; two guards answer an
+ *   alarm; a thief in its taser's reach has most of a second; a dark lamp is left 20 s.
+ * - **Hard**, **Expert**: quicker (0.6 s, 0.4 s), wider, more patient, quicker on the trigger, and sooner on their
+ *   way to a dark lamp (10 s, 6 s).
  *
  * Every difficulty perceives by the same rules as everyone (sim/perception/): it sees only what is on its screen and
  * lit or near, hears only what reaches its ears, and tases only a thief it clearly sees.
@@ -24,7 +28,7 @@ export const GUARD_EASY: GuardDef = {
   centre: 0.35,
   edge: 0.35,
   near: 1.2,
-  time: 1.1,
+  time: 1.3,
   dark: 0.2,
   close: 3,
   reach: 13,
@@ -39,6 +43,9 @@ export const GUARD_EASY: GuardDef = {
   giveUp: 9,
   responders: 2,
   search: 1.6,
+  lampHands: 1,
+  lampWait: 20,
+  lampWary: 1.15,
   taseDelay: 0.7,
   turnRate: 3.5,
 };
@@ -50,7 +57,7 @@ export const GUARD_NORMAL: GuardDef = {
   centre: 0.4,
   edge: 0.45,
   near: 1.6,
-  time: 0.7,
+  time: 0.9,
   dark: 0.3,
   close: 3,
   reach: 14,
@@ -65,6 +72,9 @@ export const GUARD_NORMAL: GuardDef = {
   giveUp: 14,
   responders: 8,
   search: 1.2,
+  lampHands: 1,
+  lampWait: 14,
+  lampWary: 1.3,
   taseDelay: 0.35,
   turnRate: 6,
 };
@@ -76,7 +86,7 @@ export const GUARD_HARD: GuardDef = {
   centre: 0.45,
   edge: 0.5,
   near: 2,
-  time: 0.5,
+  time: 0.6,
   dark: 0.35,
   close: 3.5,
   reach: 15,
@@ -91,6 +101,9 @@ export const GUARD_HARD: GuardDef = {
   giveUp: 18,
   responders: 8,
   search: 1.1,
+  lampHands: 1,
+  lampWait: 10,
+  lampWary: 1.4,
   taseDelay: 0.25,
   turnRate: 7.5,
 };
@@ -102,7 +115,7 @@ export const GUARD_EXPERT: GuardDef = {
   centre: 0.5,
   edge: 0.55,
   near: 2.4,
-  time: 0.35,
+  time: 0.4,
   dark: 0.4,
   close: 4,
   reach: 16,
@@ -117,6 +130,9 @@ export const GUARD_EXPERT: GuardDef = {
   giveUp: 24,
   responders: 8,
   search: 1,
+  lampHands: 1,
+  lampWait: 6,
+  lampWary: 1.5,
   taseDelay: 0.15,
   turnRate: 9,
 };

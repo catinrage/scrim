@@ -18,12 +18,21 @@ inside the client (V8) while tests and dedicated servers run in Bun, and a repla
   pause and slow motion are the local driver's clock, not actions; debug operations are not gated (a server must);
   the local driver keeps only the newest 2048 actions, so M3.10 needs its own record; `ModeHud.bots/map` duplicate the
   mode's (a test keeps them equal).
-- *The state:* `snapshot()`/`loadState()` and a canonical hash (M3.6); events after the step, each with its tick and a
-  sequence number (M3.7); RNG streams (M3.8); the finite guards left over (M3.9); every `Soldier` and entity field
-  marked public, presence, owner-only or server-only; the soldier's step exported with a context whose emit, spawn,
-  damage and RNG can be made inert.
+- *The state* — **done** (`track/sim-state`, 2026-10-02): `sim.snapshot()` / `sim.loadState()` (every golden script
+  continues exactly when loaded; 0.03 ms each at 5v5) and a canonical hash that costs 0.07 ms (it was 0.54);
+  listeners run once the tick is whole, each isolated, with `{tick, seq}` as their second argument; three RNG streams
+  (`src/sim/random.ts`: gameplay, bots, cosmetic); finite guards and `assertFinite(state)`; every field in a group
+  (`src/sim/field-groups.ts`: a field without one does not compile; `projectState/Soldier/Entity`); `stepSoldier` with
+  an inert context and `predictSoldier` (`src/sim/predict.ts`: 99.7 % of a busy player's steps match the server on
+  every field); replays (`src/sim/replay.ts`, `bun tools/replay.ts record|check`, `?record=1`, `?replay=<file>`): a
+  bot match and a player's match replay to every hash in Bun and under V8. The tick's cost is unchanged. *Left:*
+  prediction of blows taken, death and respawn, statuses, separation and seats, and matching predicted events with
+  the server's (M8); a replay screen and save button, replay files in the desktop app, a server's recorder; `?replay=`
+  was never tried in a browser; debug actions in a replay run ungated; a snapshot is valid within one build only.
+  *Judgment calls to revisit in M7:* hp and armour as owner-only, mode state as public (Heist's holds the guards'
+  last sight), a door's `locked` and a mount's ammo as presence.
 - Later, with the codec (M8a): timers as deadline ticks.
-Then M3.10 (replays). Replays (M3.10) are in scope for the first servers (D23): a file of inputs,
+**M3 is complete.** Next on this line: M7, once `track/shell-session` has landed (both rework how `Game` holds a match). Replays (M3.10) are in scope for the first servers (D23): a file of inputs,
 seed and content hash that plays on any machine, which D18 makes possible.
 
 ---

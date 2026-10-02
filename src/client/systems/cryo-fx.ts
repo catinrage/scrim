@@ -3,8 +3,8 @@
  * client/looks/status-looks.ts) — what it shows besides its model (the projectile renderer's), its frost (the areas
  * system's) and the ice on the bodies (the status effects'):
  *
- * - **The burst** (its `burst` event): a sharp white-blue flash — a light that bleaches the walls round it for a
- *   moment, a glow over it for the bloom, a faint ring racing out over the ground and a ripple in the air —; shards of
+ * - **The burst** (its `burst` event; a flask that cracks open where it lands — its look's `elements.crack` — as its
+ *   `area` starts): a sharp white-blue flash — a light that bleaches the walls round it for a moment, a glow over it for the bloom, a faint ring racing out over the ground and a ripple in the air —; shards of
  *   ice flung out, tumbling and glinting, skittering over the floor; crystals hanging glittering in the air; and a
  *   ring of cold vapour rolling out low over the ground from it, slowing as it spreads.
  * - **The thaw** (a status whose look is ice ending, as it fades or as its bearer dies): its shell cracks off and
@@ -148,6 +148,13 @@ export function cryoSystem(): ClientSystem {
           if (!L) return;
           const owner = ctx.sim.soldier(e.ownerId);
           burst(ctx, L, e.x, e.y, ctx.sim.map.groundAt(e.x, e.y), e.ownerId, owner?.team ?? -1);
+        }),
+        // One that cracks open where it lands (a flask of rime: its look's `elements.crack`): the same burst, as its area starts.
+        ev.on("area", (e) => {
+          const L = lookOf(e.item)?.elements?.crack;
+          if (!L) return;
+          const owner = ctx.sim.soldier(e.owner);
+          burst(ctx, L, e.x, e.y, ctx.sim.map.groundAt(e.x, e.y), e.owner, owner?.team ?? -1);
         }),
         // Its ice falls away as it thaws (or as it dies in it): the shards.
         ev.on("statusEnd", (e) => {

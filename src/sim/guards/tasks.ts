@@ -48,6 +48,8 @@ export const GUARD = {
   exact: 0.15,
   /** Seconds more than a look's it gives itself to get to a thing it means to see to (a fuse box across the yard). */
   errand: 90,
+  /** Seconds before it tries again for a place it found no way to (its post, a stop of its route). */
+  retry: 1.5,
 } as const;
 
 /** One tick of a guard: where it moves (a unit direction, or nowhere), the way it looks and how far, what it presses, and whether it runs. */
@@ -72,11 +74,20 @@ const round = (s: Readonly<Soldier>, rate: number): number => s.aim + rate * TIC
 
 /** At its post (walking back to it first): facing as posted, with a look to one side, then the other, now and then. */
 function atPost(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): Step {
+  // No way back to it just now: it waits where it is, and tries again in a moment.
+  if (g.wait > 0) {
+    g.wait -= TICK_DT;
+    return stand(s.aim);
+  }
   const nav = navigate(ctx, s, b, g.postX, g.postY);
-  if (!nav.arrived && !nav.failed) return go(nav, heading(nav) + sweepOf(ctx, s, GUARD.sweep, GUARD.sweepRate), false);
+  if (nav.failed) {
+    g.wait = GUARD.retry;
+    return stand(s.aim);
+  }
+  if (!nav.arrived) return go(nav, heading(nav) + sweepOf(ctx, s, GUARD.sweep, GUARD.sweepRate), false);
   // The last step onto its post (its path ends within half a metre of it).
   const off = smath.hypot(g.postX - s.x, g.postY - s.y);
-  if (nav.arrived && off > GUARD.exact) return { mx: (g.postX - s.x) / off, my: (g.postY - s.y) / off, aim: g.postAim, aimDist: GUARD.ahead, buttons: 0, run: false };
+  if (off > GUARD.exact) return { mx: (g.postX - s.x) / off, my: (g.postY - s.y) / off, aim: g.postAim, aimDist: GUARD.ahead, buttons: 0, run: false };
   const t = ctx.state.time + s.id * 1.3;
   const turn = Math.floor(t / GUARD.every);
   const side = t - turn * GUARD.every < GUARD.hold ? (turn % 2 === 0 ? GUARD.side : -GUARD.side) : 0;
@@ -102,8 +113,9 @@ export function patrol(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): 
   }
   const nav = navigate(ctx, s, b, stop.x, stop.y);
   if (nav.arrived || nav.failed) {
+    // (A stop it found no way to: on to the next, after a moment.)
     g.waiting = true;
-    g.wait = nav.failed ? 0 : stop.wait;
+    g.wait = nav.failed ? GUARD.retry : stop.wait;
     return stand(s.aim);
   }
   return go(nav, heading(nav) + sweepOf(ctx, s, GUARD.sweep, GUARD.sweepRate), false);
@@ -114,17 +126,20 @@ const at = { x: 0, y: 0 };
 /** Suspicious: turned to it, on its way, seeing to it, looking round (see the file's comment). Null: it gives up — calm again. */
 export function look(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef): Step | null {
   b.mode = "search";
+  const thing = g.thing >= 0 ? ctx.world.get(g.thing) : undefined;
   // (With a thing to see to — a switch may be a long walk away — it has an errand's time, not a look's.)
-  if (ctx.state.time - g.since > def.giveUp + (g.thing >= 0 ? GUARD.errand : 0)) return null;
+  if (ctx.state.time - g.since > def.giveUp + (g.thing >= 0 ? GUARD.errand : 0)) {
+    if (thing) giveUpOn(g, thing);
+    return null;
+  }
   if (g.pause > 0) {
     g.pause -= TICK_DT;
     return stand(toward(s, g.x, g.y));
   }
-  const thing = g.thing >= 0 ? ctx.world.get(g.thing) : undefined;
   if (thing) standAt(ctx, s, thing, at);
   const nav = navigate(ctx, s, b, thing ? at.x : g.x, thing ? at.y : g.y);
   if (nav.failed) {
-    if (thing) giveUpOn(ctx, g, thing);
+    if (thing) giveUpOn(g, thing);
     return null;
   }
   if (!nav.arrived) {
@@ -137,8 +152,10 @@ export function look(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def
     if (thing && off > GUARD.exact) return { mx: (at.x - s.x) / off, my: (at.y - s.y) / off, aim: toward(s, thing.x, thing.y), aimDist: GUARD.ahead, buttons: 0, run: false };
     const buttons = tend(ctx, s, g, thing);
     if (buttons >= 0 && thing) return stand(toward(s, thing.x, thing.y), buttons);
-    // Seen to: a look round, and back.
+    // Seen to: a look round where it stands, and back.
     g.thing = -1;
+    g.x = s.x;
+    g.y = s.y;
     g.linger = Math.max(g.linger, def.look - GUARD.after);
   }
   g.linger += TICK_DT;
