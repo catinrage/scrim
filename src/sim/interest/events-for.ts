@@ -66,8 +66,8 @@ export interface Held {
 }
 
 
-/** How many points of a line are looked at, at most, and how far apart (m). */
-const LINE = { most: 12, every: 2 } as const;
+/** How many points of a line are looked at, at most, and how far apart (m); how close to where it comes into sight a cut line starts (m). */
+const LINE = { most: 12, every: 2, fine: 0.5 } as const;
 
 type Payload = Record<string, unknown>;
 
@@ -105,14 +105,26 @@ function placeSeen(at: Looking, p: Readonly<Spot>, glow: number | undefined, wid
 
 /**
  * How far along the line a → b (0..1) the player first sees it, looking at its ends and at points between; -1: it
- * sees none of it.
+ * sees none of it. Past its start, the answer is a point the player does not see yet, within LINE.fine m of the first
+ * it does: whoever draws the line from there lets its own fog say where it comes into sight (a client's does, step by
+ * step: client/systems/effects-guns.ts).
  */
 function lineSeen(at: Looking, a: Readonly<Spot>, b: Readonly<Spot>): number {
   const len = smath.hypot(b.x - a.x, b.y - a.y);
   const n = Math.max(1, Math.min(LINE.most, Math.ceil(len / LINE.every)));
+  const sees = (t: number): boolean => viewSeesPoint(at.ctx, at.view, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    if (viewSeesPoint(at.ctx, at.view, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)) return t;
+    if (!sees(i / n)) continue;
+    if (i === 0) return 0;
+    // Between the last point unseen and this one: halved until they are close.
+    let lo = (i - 1) / n;
+    let hi = i / n;
+    while ((hi - lo) * len > LINE.fine) {
+      const mid = (lo + hi) / 2;
+      if (sees(mid)) hi = mid;
+      else lo = mid;
+    }
+    return lo;
   }
   return -1;
 }

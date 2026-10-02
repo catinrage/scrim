@@ -11,6 +11,7 @@ import { createMatch } from "../src/sim/recipe";
 import { Sim } from "../src/sim/sim";
 import { heardOf } from "../src/sim/sounds";
 import { DUMMY } from "../src/sim/dummies";
+import { viewSeesPoint } from "../src/sim/perception/player";
 import { EAST, got, inFrame, NEAR, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { addAt, arm, cmd } from "./sim-fixtures";
 
@@ -67,8 +68,11 @@ describe("seen", () => {
     const [cut] = got(served.frame(me.id), "bullet");
     expect(cut).toBeDefined();
     expect(cut!.soldierId).toBe(-1);
-    // (Its muzzle, at y 14, is behind the wall: the line starts where it first shows.)
+    // (Its muzzle, at y 14, is behind the wall: the line starts where it first shows — at a point just short of my
+    // sight, half a metre at the most, so that my client's own fog says where it comes out of it.)
     expect(cut!.y0).toBeGreaterThan(16);
+    expect(viewSeesPoint(sim, served.view(me.id), 28.5, cut!.y0, 1.2)).toBe(false);
+    expect(viewSeesPoint(sim, served.view(me.id), 28.5, cut!.y0 + 0.5, 1.2)).toBe(true);
     expect(served.view(me.id).count).toBe(1);
     expect([cut!.x0, cut!.x1, cut!.y1, cut!.tracer]).toEqual([28.5, 28.5, 31, true]);
     // Its shooter gets it as it was.
