@@ -6,13 +6,16 @@
  * `SimDriver` is exactly that, and nothing above it knows where the sim's
  * ticks come from.
  *
- * Today there is one: `LocalDriver`. The sim lives in the page and is
- * stepped here, tick by tick, on the fixed-step loop — as it always was. A
- * loopback driver (single player through an in-process server) and a remote
- * one (a never-stepped replica fed by a server's states and events) plug in
- * here later (`GameOptions.driver`); they are not built.
+ * The game's own is the `ReplicaDriver` (client/replica-driver.ts): its sim
+ * is a never-stepped replica of a server's — single player's server runs in
+ * the page, behind a loopback link (client/listen.ts). `LocalDriver`, here,
+ * is the way it was: the sim lives in the page and is stepped by the driver
+ * itself, tick by tick, on the fixed-step loop. It stays for one release as a
+ * fallback (`GameOptions.local`, `?local=1`) and as what the tests compare
+ * the server's path with.
  */
 import type { Dispatch } from "../sim/actions";
+import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import { FixedStep } from "./loop";
@@ -38,9 +41,24 @@ export interface SimDriver {
   /**
    * The match is over for this client (it starts another, or goes back to its menu: client/session): nothing more
    * comes from the sim — every listener on its events is let go, whoever subscribed and whether or not it kept its
-   * way to unsubscribe. A driver that is closed is not advanced again.
+   * way to unsubscribe — and what the driver made for the match ends with it (its link, a server in the page). A
+   * driver that is closed is not advanced again.
    */
   close(): void;
+  // appended (single player through a server: client/replica-driver.ts)
+  /**
+   * The sim that is stepped, when it is in this page — the local driver's own, the server's behind a replica —:
+   * what a test or the debug API pokes (`Game.authority`). Absent: it is on a server elsewhere.
+   */
+  readonly authority?: Sim;
+  /**
+   * The view shows what `authority` holds now: for whoever wrote to it behind the driver's back (a test, the debug
+   * API). `deep` (the default): fields written by hand too, not only actions and events. Nothing to do for a sim
+   * the driver steps itself.
+   */
+  sync?(deep?: boolean): void;
+  /** The match so far as a replay (sim/replay.ts), when it is being recorded; else null. */
+  recording?(): Replay | null;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */
@@ -52,9 +70,11 @@ const LOG_CAP = 4096;
 /** What is told every step a driver makes, with the commands it gave the sim (a replay's recorder: sim/replay.ts). */
 export interface StepRecorder {
   record(commands: CommandSet): void;
+  /** What it has recorded so far, when that is a replay. */
+  replay?(): Replay;
 }
 
-/** The sim stepped in the page: today's game. */
+/** The sim stepped in the page, with no server: the fallback (see the header). */
 export class LocalDriver implements SimDriver {
   /** The fixed-step accumulator: the sim steps by exactly one tick at a time, rendering blends between two. */
   readonly loop = new FixedStep();
@@ -71,6 +91,11 @@ export class LocalDriver implements SimDriver {
     return this.sim.events;
   }
 
+  /** The sim it steps is the one it shows. */
+  get authority(): Sim {
+    return this.sim;
+  }
+
   get alpha(): number {
     return this.loop.alpha;
   }
@@ -81,6 +106,10 @@ export class LocalDriver implements SimDriver {
 
   set timeScale(scale: number) {
     this.loop.timeScale = scale;
+  }
+
+  recording(): Replay | null {
+    return this.recorder?.replay?.() ?? null;
   }
 
   advance(realSeconds: number, commands: () => CommandSet): number {
