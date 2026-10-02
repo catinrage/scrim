@@ -118,6 +118,14 @@
   white-space: pre;
 }
 
+/* The net graph (ui/net-graph.ts): the same card, on the right, under the kill feed. */
+.net-graph {
+  left: auto;
+  right: var(--gutter);
+  bottom: auto;
+  top: 12.5rem;
+}
+
 /* Frame times, newest on the right; the faint line is 60 fps. */
 .debug-trace {
   display: block;
