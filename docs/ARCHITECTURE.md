@@ -146,16 +146,18 @@ one picture, all counted in the server's ticks:
   copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
   late: the hands and the player's own shots, being hit, death and respawn, seats.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
-  server on its own clock; `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the
-  predicted body is the server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks;
-  corrections under 10 mm at the 99th percentile), no command late, a remote body drawn on the server's path at its
-  own speed, never standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message
-  stalls what follows: a sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th
-  percentile (eased), the picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing
-  (D6), not mended by a bigger buffer, which would delay the player's own shots by as much. Input to picture for
-  the player's own soldier: as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms
-  more than alone (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net
-  graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
+  server on its own clock; `tests/net-join-game.test.ts`: the real `Game`, a guest of a dedicated server;
+  `tests/net-socket-timing.test.ts`: through a real socket — all on clocks the tests hand in, none the machine's;
+  `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the predicted body is the
+  server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks; corrections under 10 mm
+  at the 99th percentile), no command late, a remote body drawn on the server's path at its own speed, never
+  standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message stalls what follows: a
+  sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th percentile (eased), the
+  picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing (D6), not mended by a
+  bigger buffer, which would delay the player's own shots by as much. Input to picture for the player's own soldier:
+  as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms more than alone
+  (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net graph
+  (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
 
 **A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
 process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
