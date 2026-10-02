@@ -72,6 +72,14 @@ export const DRONE: EntityKindDef<DroneEntity> = {
     use: pickUpDrone,
   },
   deploy: (ctx, by, def, at) => launchDrone(ctx, DRONES.get(def), by, at, -1),
+  // A round's end: its pilot is out of its seat, its station starts on a new one, and it is gone where it is.
+  clear: (ctx, e) => {
+    const pilot = pilotOf(ctx, e);
+    if (pilot) leaveSeat(ctx, pilot, "lost");
+    lostToStation(ctx, e);
+    droneEvent(ctx, e, "gone");
+    ctx.world.remove(e, "round");
+  },
 };
 
 /**

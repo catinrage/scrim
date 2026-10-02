@@ -30,6 +30,7 @@ export const PORTAL: EntityKindDef<PortalEntity> = {
   extent: (p) => p.half,
   interpolate: false,
   roundScoped: true,
+  clear: (ctx, p) => closePortal(ctx, p, "round"),
 };
 
 /** Portal `p`'s gun is still its owner's (true for one no gun holds open: a sandbox action's, a test's). */
@@ -92,7 +93,7 @@ export function portalOf(ctx: SimContext, owner: number, end: number): PortalEnt
   return undefined;
 }
 
-/** Close portal `p` (`reason`: "moved", "left", "dropped"): out of the world (`entityEnd`), announced (`portalClose`). */
+/** Close portal `p` (`reason`: "moved", "left", "dropped", "round"): out of the world (`entityEnd`), announced (`portalClose`). */
 export function closePortal(ctx: SimContext, p: PortalEntity, reason: string): void {
   if (p.dead) return;
   ctx.world.remove(p, reason);
