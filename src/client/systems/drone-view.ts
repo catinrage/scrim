@@ -71,7 +71,7 @@ export function pilotedDrone(ctx: Pick<ClientContext, "sim" | "localId">): Own<D
   const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me?.alive || me.seat < 0) return null;
   const e = ctx.sim.world.get(me.seat);
-  return e?.kind === DRONE.id ? (ownThing<DroneEntity>(e as Known<DroneEntity>, me.id) ?? null) : null;
+  return e?.kind === DRONE.id ? (ownThing<DroneEntity>(e as Known<DroneEntity>, me) ?? null) : null;
 }
 
 /** The drone is up where its feed shows (flying, or climbing clear of the blocks). */

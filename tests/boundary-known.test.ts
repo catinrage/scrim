@@ -9,6 +9,15 @@
  *    as no whole record, so nothing that reads the whole can be handed it.
  * 2. **The tables behind the type**: every server field of the tables is one the checks above name, or is checked
  *    here to be cut (a field added to the server's group is hidden by construction: the type reads the table).
+ * 3. **The lints** over src/client, src/ui and src/audio — the client's module graph —, but for the modules that
+ *    drive the sim (the game, its drivers, the debug channel and the debug API: `DRIVERS`):
+ *    - none names a whole record of the sim (`Soldier`, `SimState`, `ItemInstance`, a kind's record unwrapped): what
+ *      it cannot name it cannot cast to;
+ *    - none imports a **server-group reader**: a function of the sim written against the whole — one whose
+ *      parameters name a whole record, the sim's context or its store, and so may read what a client is not sent.
+ *      Every function it imports is written against what a client may know, which the compiler holds its body to;
+ *    - "mine" is said of the local player's soldier only (`ownSoldier(…, localId)`, `isOwn`);
+ *    - the debug channel is reached by type alone: nothing but the game and the debug API imports it.
  */
 import { describe, expect, test } from "bun:test";
 import type { ClientContext } from "../src/client/system";
@@ -28,6 +37,7 @@ import type { Sim } from "../src/sim/sim";
 import type { SimState, Soldier } from "../src/sim/state";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
 import { isOwn, ownSoldier, ownThing, type SimView } from "../src/sim/view";
+import { clientSide, code, DRIVERS, ROOT, simImports } from "./boundary-fixtures";
 
 // ------------------------------------------------------------------ 1. the type
 
@@ -153,7 +163,9 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
   // @ts-expect-error
   void me.shotCount;
   if (isOwn(s, ctx.localId)) void (s.reloadTimer + s.items[0]!.reserve);
-  const flown = ownThing<DroneEntity>(drone, ctx.localId)!;
+  const flown = ownThing<DroneEntity>(drone, me)!;
+  // @ts-expect-error — "mine" is said of one's own soldier: what `ownSoldier` and `isOwn` answer
+  void ownThing<DroneEntity>(drone, s);
   const battery: number = flown.battery + flown.signal + flown.dropIn;
   void battery;
   // @ts-expect-error
@@ -226,5 +238,191 @@ describe("what the client's view hides is the field groups' own word", () => {
     expect(SOLDIER_GROUPS.noticedBy).toBe("owner");
     // … and what stays the server's: when a grenade goes off, who set a mine off, a soldier's mind.
     expect([KIND_TABLES.projectile.fuse, KIND_TABLES.mine.by, SOLDIER_GROUPS.bot, SOLDIER_GROUPS.shotCount]).toEqual(["server", "server", "server", "server"]);
+  });
+});
+
+// ------------------------------------------------------------------ 3. the lints
+
+/** The sim's whole records and what reads them whole, by name: no client-side module names one. */
+const WHOLE_TYPES = ["Soldier", "SimState", "ItemInstance", "SimWhole", "WorldWhole", "BotBrain", "GuardMind"];
+/** … and what a function of the sim takes when it is written against the whole (the sim's context and store with them). */
+const WHOLE_PARAMS = [...WHOLE_TYPES, "SimContext", "World", "Sim", "Carrier"];
+
+/** The whole records `text` names: a name from `names`, or a kind's record that is not wrapped as what a client knows of it. */
+function wholeNamed(text: string, names: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const w of names) if (new RegExp(`(?<![\\w."'\`])${w}\\b(?!["'\`])`).test(text)) out.push(w);
+  for (const m of text.matchAll(/(?<![\w."'`])([A-Z]\w*Entity)\b/g)) {
+    if (m[1] === "KnownEntity" || /(?:Known|Own|Sided|ownThing)<$/.test(text.slice(Math.max(0, m.index - 9), m.index))) continue;
+    out.push(m[1]!);
+  }
+  return out;
+}
+
+/** The index of the `close` that matches the `open` at `i` (an arrow's `=>` is no close). */
+function matching(text: string, i: number, open: string, close: string): number {
+  let depth = 0;
+  for (let k = i; k < text.length; k++) {
+    if (text[k] === open) depth++;
+    else if (text[k] === close && text[k - 1] !== "=" && --depth === 0) return k;
+  }
+  return -1;
+}
+
+/**
+ * The signature — type parameters and parameters — of the implementation of function `name` in `text` (of several
+ * overloads: the last, the one the body is written against); where `name` is handed on from another module
+ * (`export { name } from "./x"`), where to; null: no function of that name here (a constant, a class, a registry).
+ */
+function signatureOf(text: string, name: string): string | { from: string; name: string } | null {
+  const handed = new RegExp(`export\\s*\\{[^}]*?\\b(?:(\\w+)\\s+as\\s+)?${name}\\b[^}]*\\}\\s*from\\s*"([^"]+)"`).exec(text);
+  if (handed) return { from: handed[2]!, name: handed[1] ?? name };
+  const declared = [...text.matchAll(new RegExp(`(?:export\\s+)?function\\s+${name}\\s*(?=[<(])`, "g"))];
+  const last = declared.at(-1);
+  const arrow = last ? null : new RegExp(`export\\s+const\\s+${name}\\s*(?::[^=]+)?=\\s*(?=[<(])`).exec(text);
+  if (!last && !arrow) return null;
+  let at = last ? last.index + last[0].length : arrow!.index + arrow![0].length;
+  let signature = "";
+  if (text[at] === "<") {
+    const end = matching(text, at, "<", ">");
+    if (end < 0) return null;
+    signature = text.slice(at, end + 1);
+    at = end + 1;
+    while (/\s/.test(text[at] ?? "")) at++;
+  }
+  const end = text[at] === "(" ? matching(text, at, "(", ")") : -1;
+  return end < 0 ? null : signature + text.slice(at, end + 1);
+}
+
+/** A sim module's code by its path from src ("sim/items/inventory"; a directory: its index), or null. */
+async function simModule(from: string): Promise<{ path: string; text: string } | null> {
+  for (const path of [`${from}.ts`, `${from}/index.ts`]) {
+    const file = Bun.file(`${ROOT}/src/${path}`);
+    if (await file.exists()) return { path, text: code(await file.text()) };
+  }
+  return null;
+}
+
+/** The whole records the parameters of sim function `name` (of module `from`) name, following where it is handed on from; [] for what is no function. */
+async function wholeTaken(from: string, name: string): Promise<{ checked: boolean; whole: string[] }> {
+  for (let hop = 0; hop < 4; hop++) {
+    const mod = await simModule(from);
+    if (!mod) return { checked: false, whole: [] };
+    const sig = signatureOf(mod.text, name);
+    if (sig === null) return { checked: false, whole: [] };
+    if (typeof sig === "string") {
+      // What a client may know of a record names it without taking the whole; so does a pick of a record's fields
+      // (the compiler holds the caller to them: a client has no server field to hand in). A pick of the sim's
+      // context or store is the whole still: its state is.
+      const bare = sig.replace(/\b(?:Known|Own|Sided)<[^<>]*>/g, "").replace(/\bPick<\s*(?!(?:SimWhole|SimContext|WorldWhole|World|Sim)\b)\w+\s*,[^<>]*>/g, "");
+      return { checked: true, whole: wholeNamed(bare, WHOLE_PARAMS) };
+    }
+    from = new URL(sig.from, `file:///${mod.path}`).pathname.slice(1).replace(/\.ts$/, "");
+    name = sig.name;
+  }
+  return { checked: false, whole: [] };
+}
+
+describe("the client's module graph holds no way to what a client is not sent", () => {
+  test("no client-side module names a whole record of the sim (but the modules that drive it)", async () => {
+    const files = await clientSide();
+    expect(files.length).toBeGreaterThan(300);
+    const offenders: string[] = [];
+    for (const { path, text } of files) {
+      if (DRIVERS.has(path)) continue;
+      // (An import may name a kind's record: what it is wrapped from. Nothing else may.)
+      const body = text.replace(/import\s+(?:type\s+)?\{[^}]*\}\s+from\s+"[^"]*";/g, "");
+      for (const w of wholeNamed(text, WHOLE_TYPES).filter((n) => !n.endsWith("Entity"))) offenders.push(`${path} names ${w}: a client knows a KnownSoldier, a KnownState, a KnownItem (sim/known.ts)`);
+      for (const w of wholeNamed(body, [])) offenders.push(`${path} names the record ${w} outside Known<…>: what a client knows of a thing is Known<${w}>`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  test("the lint finds a whole record where there is one (it is not blind)", async () => {
+    expect(wholeNamed("function f(s: Soldier, e: DecoyEntity): void {}", WHOLE_TYPES)).toEqual(["Soldier", "DecoyEntity"]);
+    expect(wholeNamed("function f(s: KnownSoldier, e: Known<DecoyEntity>, o: OwnSoldier, k: KnownEntity): void {}", WHOLE_TYPES)).toEqual([]);
+    expect(wholeNamed(`const label = "Soldier"; const x = ownThing<DroneEntity>(e, me);`, WHOLE_TYPES)).toEqual([]);
+    // The debug channel names the sim: it is the one module of the client side that reads the whole.
+    const channel = code(await Bun.file(`${ROOT}/src/client/debug-channel.ts`).text());
+    expect(/\bbot\b/.test(channel)).toBe(true);
+    expect(DRIVERS.has("src/client/debug-channel.ts")).toBe(true);
+  });
+
+  test("no client-side module imports a server-group reader: every function it takes from the sim is written against what a client may know", async () => {
+    const offenders: string[] = [];
+    let checked = 0;
+    const seen = new Map<string, string[]>();
+    for (const { path, text } of await clientSide()) {
+      if (DRIVERS.has(path)) continue;
+      for (const { from, values } of simImports(text)) {
+        for (const name of values) {
+          const key = `${from}#${name}`;
+          let whole = seen.get(key);
+          if (!whole) {
+            const found = await wholeTaken(from, name);
+            if (found.checked) checked++;
+            seen.set(key, (whole = found.whole));
+          }
+          if (whole.length > 0) offenders.push(`${path} imports ${name} from ${from}, which takes ${whole.join(", ")}: it may read what a client is not sent`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+    // (It read the functions' signatures: a couple of hundred of them.)
+    expect(checked).toBeGreaterThan(150);
+  });
+
+  test("the lint knows a reader when it sees one: the sim's functions that take the whole are found so", async () => {
+    // A bot's mind, whose a raised tile is, a blow dealt, the filter itself: each takes the whole.
+    for (const [from, name] of [
+      ["sim/bot-doors", "keysOf"],
+      ["sim/damage/owned-tiles", "ownedAt"],
+      ["sim/damage/damage", "applyDamage"],
+      ["sim/interest/state-for", "stateFor"],
+      ["sim/interest", "stateFor"],
+      ["sim/guards/noticed", "stepNoticed"],
+    ] as const) {
+      const found = await wholeTaken(from, name);
+      expect({ name, checked: found.checked, reads: found.whole.length > 0 }).toEqual({ name, checked: true, reads: true });
+    }
+    // What a client may ask: its overload for the whole is not the one its body is written against.
+    for (const [from, name] of [
+      ["sim/world/interact", "interactable"],
+      ["sim/build/building", "buildings"],
+      ["sim/items/inventory", "held"],
+      ["sim/perception/player", "playerView"],
+      ["sim/interest/roster", "rosterOf"],
+      ["sim/teams/teams", "friendly"],
+    ] as const) {
+      const found = await wholeTaken(from, name);
+      expect({ name, checked: found.checked, whole: found.whole }).toEqual({ name, checked: true, whole: [] });
+    }
+  });
+
+  test('"mine" is said of the local player\'s soldier: every `ownSoldier` and `isOwn` is asked with its id', async () => {
+    const offenders: string[] = [];
+    let calls = 0;
+    for (const { path, text } of await clientSide()) {
+      for (const m of text.matchAll(/\b(ownSoldier|isOwn)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) {
+        calls++;
+        const id = m[2]!.split(",").at(-1)!.trim();
+        if (!/^(?:[\w!]+\.)*localId$/.test(id)) offenders.push(`${path}: ${m[0]} — ask it with the local player's id (ClientContext.localId)`);
+      }
+    }
+    expect(offenders).toEqual([]);
+    expect(calls).toBeGreaterThan(60);
+  });
+
+  test("the debug channel is reached by type alone: only the game and the debug API import it", async () => {
+    const importers: string[] = [];
+    for (const { path, text } of await clientSide()) {
+      for (const m of text.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+"[^"]*debug-channel"/g)) {
+        const values = m[1] ? [] : m[2]!.split(",").map((n) => n.trim()).filter((n) => n !== "" && !n.startsWith("type "));
+        if (values.length > 0) importers.push(path);
+      }
+      // Nothing else calls for the sim that is stepped: the driver's `authority` is the channel's to ask.
+      if (!DRIVERS.has(path) && /\.authority\b/.test(text)) importers.push(`${path} (authority)`);
+    }
+    expect(importers.sort()).toEqual(["src/client/game.ts"]);
   });
 });

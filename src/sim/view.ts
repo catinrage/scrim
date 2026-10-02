@@ -158,13 +158,13 @@ export function isOwn(s: Frozen<KnownSoldier>, id: number): s is Frozen<OwnSoldi
 
 /**
  * Thing `e` (a record of kind `E`: name it) as its owner knows it — its owner's fields there (sim/known.ts `Own`: a
- * drone's battery and link, a hull's hit points) — when soldier `id`, the client's own, owns it or sits in it: whom a
- * server sends them to (sim/interest/knowledge.ts). Else undefined: a client knows it without them.
+ * drone's battery and link, a hull's hit points) — when `mine`, the client's own soldier, owns it or sits in it: whom
+ * a server sends them to (sim/interest/knowledge.ts). Else undefined: a client knows it without them.
  */
-export function ownThing<E extends Entity>(e: Frozen<Known<E>> | undefined | null, id: number): Frozen<Own<E>> | undefined {
-  if (!e || id < 0) return undefined;
+export function ownThing<E extends Entity>(e: Frozen<Known<E>> | undefined | null, mine: Readonly<OwnSoldier>): Frozen<Own<E>> | undefined {
+  if (!e) return undefined;
   const thing = e as unknown as { readonly owner: number; readonly seats?: readonly number[] };
-  return thing.owner === id || thing.seats?.includes(id) === true ? (e as unknown as Frozen<Own<E>>) : undefined;
+  return thing.owner === mine.id || thing.seats?.includes(mine.id) === true ? (e as unknown as Frozen<Own<E>>) : undefined;
 }
 
 export type { SimRead, WorldRead } from "./context";
