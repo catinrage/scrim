@@ -6,7 +6,7 @@
  * read from the server itself: its log's lines on its ticks, its status page
  * for its memory and its traffic.
  *
- *   bun tools/net-soak.ts [--minutes=10] [--clients=10] [--bots=5v5] [--port=4599] [--compress]
+ *   bun tools/net-soak.ts [--minutes=10] [--clients=10] [--bots=5v5] [--port=4599] [--compress] [--in-step]
  *
  * It prints a line every ten seconds and a verdict at the end, and exits 1
  * unless the server stayed within its tick budget (after its first ten
@@ -15,16 +15,19 @@
  * collection, late in the run against early in it. `SCRIM_SOAK=1 bun test
  * tests/net-soak.test.ts` runs the same as a test.
  *
- * **The budget is judged by the processor's time a tick took** (server/loop.ts
- * times a wake by that and by the clock): that is the server's own work. By
- * the clock a wake also waits for whatever else the machine is doing — on a
- * busy machine some take longer than a tick's period with the server's work
- * unchanged — so wakes over the budget by the clock are counted and said, and
- * fail the soak only when they are more than a few in a thousand
+ * **The budget is judged by the wakes that were over it by the clock and by
+ * the processor's time both** (server/loop.ts times a wake by each): those are
+ * the server's own. By the clock alone a wake also waits for whatever else
+ * the machine is doing — on a busy machine some take longer than a tick's
+ * period with the server's work unchanged — so those are counted and said,
+ * and fail the soak only when they are more than a few in a thousand
  * (`WALL_OVER_SHARE`).
  *
- * The clients share this process and one core between them: what is measured
- * is the server, a process of its own.
+ * The clients keep time as a game's client does (client/net/timeline.ts: each
+ * tick's commands stamped ahead and sent with the last ones repeated, their
+ * own soldier predicted) unless `--in-step` asks for one plain command a tick.
+ * They share this process and one core between them: what is measured is the
+ * server, a process of its own.
  */
 import { TICK_MS } from "../server/loop";
 import { HeadlessClient, wander } from "./net-client";
@@ -36,6 +39,8 @@ export interface SoakOptions {
   readonly bots: string;
   readonly port: number;
   readonly compress?: boolean;
+  /** The clients keep time as a game's client does (default); false: one plain command a tick, as each state arrives. */
+  readonly timed?: boolean;
   /** Hears each line the soak prints. */
   readonly log?: (line: string) => void;
 }
@@ -61,10 +66,11 @@ export interface SoakResult {
   readonly worstMs: number;
   readonly meanMs: number;
   readonly over: number;
-  /** By the processor's time, after the first ten seconds: the same. */
+  /** By the processor's time, after the first ten seconds: the worst and the mean. */
   readonly cpuWorstMs: number;
   readonly cpuMeanMs: number;
-  readonly cpuOver: number;
+  /** Wakes over a tick's period by the clock and by the processor's time both: the server's own. */
+  readonly ownOver: number;
   /** Wakes judged. */
   readonly wakes: number;
   /** The server's heap early in the run and late in it (bytes: the median of the readings of its second and of its last fifth). */
@@ -109,8 +115,8 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
     env: { ...process.env, SCRIM_SERVER_GC: "1" },
   });
   // The server's own lines on its ticks, a window of ten seconds each:
-  // "ticks: 0.4 ms mean, 1.2 p99, 3.1 max of 15.6, 2 OVER; cpu 0.4 ms mean, 2.9 max; …".
-  const windows: { mean: number; max: number; over: number; cpuMean: number; cpuMax: number; cpuOver: number }[] = [];
+  // "ticks: 0.4 ms mean, 1.2 p99, 23.1 max of 15.6, 2 OVER (0 the server's own); cpu 0.4 ms mean, 2.9 max; …".
+  const windows: { mean: number; max: number; over: number; own: number; cpuMean: number; cpuMax: number }[] = [];
   const reading = (async () => {
     const decoder = new TextDecoder();
     let rest = "";
@@ -119,8 +125,8 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
       const lines = rest.split("\n");
       rest = lines.pop() ?? "";
       for (const line of lines) {
-        const m = /ticks: ([\d.]+) ms mean, ([\d.]+) p99, ([\d.]+) max of [\d.]+(?:, (\d+) OVER)?; cpu ([\d.]+) ms mean, ([\d.]+) max(?:, (\d+) OVER)?/.exec(line);
-        if (m) windows.push({ mean: Number(m[1]), max: Number(m[3]), over: Number(m[4] ?? 0), cpuMean: Number(m[5]), cpuMax: Number(m[6]), cpuOver: Number(m[7] ?? 0) });
+        const m = /ticks: ([\d.]+) ms mean, ([\d.]+) p99, ([\d.]+) max of [\d.]+(?:, (\d+) OVER \((\d+) the server's own\))?; cpu ([\d.]+) ms mean, ([\d.]+) max/.exec(line);
+        if (m) windows.push({ mean: Number(m[1]), max: Number(m[3]), over: Number(m[4] ?? 0), own: Number(m[5] ?? 0), cpuMean: Number(m[6]), cpuMax: Number(m[7]) });
       }
     }
   })();
@@ -139,7 +145,7 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
       }
     }
     for (let i = 0; i < o.clients; i++) {
-      const c = await HeadlessClient.join(url, `Bot ${i + 1}`);
+      const c = await HeadlessClient.join(url, `Bot ${i + 1}`, { env: { timed: o.timed !== false } });
       c.enter();
       clients.push(c);
       // Each plays at its own 64 Hz, from the time that really passed.
@@ -179,7 +185,7 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
   const over = judged.reduce((n, w) => n + w.over, 0);
   const cpuWorstMs = Math.max(0, ...judged.map((w) => w.cpuMax));
   const cpuMeanMs = judged.length > 0 ? judged.reduce((n, w) => n + w.cpuMean, 0) / judged.length : 0;
-  const cpuOver = judged.reduce((n, w) => n + w.cpuOver, 0);
+  const ownOver = judged.reduce((n, w) => n + w.own, 0);
   // (Ten seconds of wakes a window.)
   const wakes = Math.round((judged.length * 10_000) / TICK_MS);
   const fifth = Math.max(1, Math.floor(samples.length / 5));
@@ -193,19 +199,19 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
   const lost = clients.filter((c) => c.lost !== null).length;
   const problems: string[] = [];
   if (judged.length === 0) problems.push("the server logged nothing of its ticks");
-  if (cpuOver > 0) problems.push(`${cpuOver} ticks took more of the processor than a tick's ${TICK_MS.toFixed(1)} ms (the worst: ${cpuWorstMs} ms)`);
+  if (ownOver > 0) problems.push(`${ownOver} ticks took longer than a tick's ${TICK_MS.toFixed(1)} ms by the clock and of the processor both: the server's own work (the worst: ${worstMs} ms by the clock, ${cpuWorstMs} ms of the processor)`);
   if (over > wakes * WALL_OVER_SHARE) problems.push(`${over} of ${wakes} wakes took longer than a tick's ${TICK_MS.toFixed(1)} ms by the clock (the worst: ${worstMs} ms)`);
   if (lost > 0) problems.push(`${lost} of ${o.clients} clients lost their link`);
   if (heapLate > heapEarly * HEAP_GROWTH + HEAP_SLACK) problems.push(`the heap grew: ${(heapEarly / 1048576).toFixed(1)} MB early in the run, ${(heapLate / 1048576).toFixed(1)} MB late in it`);
   if (last && last.ticks < seconds * 60) problems.push(`the server made ${last.ticks} ticks in ${seconds} s: it fell behind its clock`);
-  return { samples, worstMs, meanMs: Math.round(meanMs * 1000) / 1000, over, cpuWorstMs, cpuMeanMs: Math.round(cpuMeanMs * 1000) / 1000, cpuOver, wakes, heapEarly, heapLate, downKb, upKb, lost, problems };
+  return { samples, worstMs, meanMs: Math.round(meanMs * 1000) / 1000, over, cpuWorstMs, cpuMeanMs: Math.round(cpuMeanMs * 1000) / 1000, ownOver, wakes, heapEarly, heapLate, downKb, upKb, lost, problems };
 }
 
 if (import.meta.main) {
   const arg = (name: string, fallback: string): string => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-  const result = await soak({ minutes: Number(arg("minutes", "10")), clients: Number(arg("clients", "10")), bots: arg("bots", "5v5"), port: Number(arg("port", "4599")), compress: process.argv.includes("--compress") });
+  const result = await soak({ minutes: Number(arg("minutes", "10")), clients: Number(arg("clients", "10")), bots: arg("bots", "5v5"), port: Number(arg("port", "4599")), compress: process.argv.includes("--compress"), timed: !process.argv.includes("--in-step") });
   console.log(
-    `ticks, of the processor: ${result.cpuMeanMs} ms mean, ${result.cpuWorstMs} ms worst of ${TICK_MS.toFixed(1)}, ${result.cpuOver} over; by the clock: ${result.meanMs} ms mean, ${result.worstMs} ms worst, ${result.over} of ${result.wakes} over; ` +
+    `ticks by the clock: ${result.meanMs} ms mean, ${result.worstMs} ms worst of ${TICK_MS.toFixed(1)}, ${result.over} of ${result.wakes} over (${result.ownOver} the server's own); of the processor: ${result.cpuMeanMs} ms mean, ${result.cpuWorstMs} ms worst; ` +
       `heap ${(result.heapEarly / 1048576).toFixed(1)} → ${(result.heapLate / 1048576).toFixed(1)} MB; ` +
       `${result.downKb.toFixed(1)} KB/s down and ${result.upKb.toFixed(1)} KB/s up a client; ${result.lost} lost`,
   );

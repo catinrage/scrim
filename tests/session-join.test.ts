@@ -11,7 +11,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { configOf } from "../server/config";
 import { Dedicated } from "../server/dedicated";
+import { createDebugApi } from "../src/client/debug";
+import { registerDebug } from "../src/client/debug-ext";
 import { joinServer, type JoinLink } from "../src/client/join/join";
+import { netStatus, type NetStatus } from "../src/client/join/status";
 import type { JoinPort, JoinView } from "../src/client/session/session";
 import { loopback, type Loopback } from "../src/net/loopback";
 import { PROTOCOL, type ClientMessage, type JoinMessage, type RefusedMessage, type ServerMessage } from "../src/net/protocol";
@@ -201,6 +204,13 @@ describe("a page that opens with a server's address", () => {
     expect([h.session.screen, h.session.started, h.session.connecting, h.games.length]).toEqual(["connecting", false, SERVER, 0]);
     // (The page's loading screen says it: no join screen over it.)
     expect(w.views).toEqual([]);
+    // The page's debug API is there before any world is: what the page says of its server is read through it (a test
+    // run of the desktop app does: desktop/net-report.ts), and nothing in it asks for the game that is not there yet.
+    const api = createDebugApi(() => h.session.game, undefined, h.session);
+    const release = registerDebug("server", { status: () => netStatus(h.session) });
+    const status = (api.ext.server as unknown as { status(): NetStatus }).status();
+    release();
+    expect([api.ready, api.screen, status.screen, status.server, status.you, status.bodies, status.failure]).toEqual([false, "connecting", "connecting", SERVER, -1, [], null]);
     h.session.boot();
     w.flush();
     expect([h.session.screen, h.session.started, h.ready, h.curtain.labels.length]).toEqual(["playing", true, [true], 0]);

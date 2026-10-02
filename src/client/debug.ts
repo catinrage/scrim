@@ -118,6 +118,8 @@ function faceOf(game: Game): Game {
 /** What the API reads of the page's session: the screen it is on (a game on its own is always being played). */
 export interface DebugSession {
   readonly screen: Screen;
+  /** A world has been made (absent: there is one). False on a page that opened with a server's address, until that server's match is there. */
+  readonly started?: boolean;
 }
 
 /** `current`: the game, or how to find the one that runs now (the session's). */
@@ -136,8 +138,9 @@ export function createDebugApi(current: Game | (() => Game), boot?: () => BootRe
     },
     BUTTON,
     get ext() {
-      // A helper reads the game's own picture: it is the match's as it stands.
-      now().sync();
+      // A helper reads the game's own picture: it is the match's as it stands. (With no game yet, the page's own
+      // helpers are there all the same: `ext.server` says how the join goes.)
+      if (session?.started !== false) now().sync();
       return DEBUG_EXT;
     },
     get ready() {

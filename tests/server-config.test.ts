@@ -144,4 +144,41 @@ describe("a server's clock", () => {
     expect(times.take().took.n).toBe(0);
     expect([times.total, times.totalOver, times.worst]).toEqual([4, 1, 16]);
   });
+
+  test("a wake over its period by the clock and by the processor's time both is the server's own; by one of them alone it is not", () => {
+    const times = new TickTimes();
+    // A busy machine: long by the clock, the server's work as small as ever.
+    times.add(40, 0, 0.6);
+    // The engine's helper threads at work beside a quick tick.
+    times.add(0.8, 0, 22);
+    // The server's own: both.
+    times.add(21, 0, 19);
+    times.add(0.5, 0, 0.5);
+    const window = times.take();
+    expect([window.took.over, window.cpu.over, window.own, window.cpu.max]).toEqual([2, 2, 1, 22]);
+    expect([times.totalOver, times.cpuOver, times.ownOver, times.cpuWorst]).toEqual([2, 2, 1, 22]);
+    times.add(0.5, 0, 0.5);
+    expect([times.take().own, times.ownOver]).toEqual([0, 1]);
+  });
+
+  test("the loop times each wake by the processor too, with whatever counts it", () => {
+    let now = 0;
+    let used = 0;
+    let wake: (() => void) | null = null;
+    const timed: number[][] = [];
+    const l = startLoop({
+      advance: () => {
+        now += 2;
+        used += 1.5;
+      },
+      now: () => now,
+      cpu: () => used,
+      later: (fn) => void (wake = fn),
+      timed: (took, late, cpu) => void timed.push([took, late, cpu]),
+    });
+    now = TICK_MS;
+    (wake as (() => void) | null)?.();
+    l.stop();
+    expect(timed).toEqual([[2, 0, 1.5]]);
+  });
 });
