@@ -248,12 +248,13 @@ one picture, all counted in the server's ticks:
   cap: 12.8 ticks of running, and its radius); a client that lies about its picture gets what the cap allows (0.92 m
   on a link whose honest reach is 0.19 m). The fraction is worth its bytes: aimed 0.25 m off a running body's
   centre, whole ticks strike 91–97 % and the fraction 99 %. Input to picture for the player's own soldier and its
-  own shot: as alone (0 frames at 60 a second, 0.67 at 165). A frame's JavaScript: the prediction's own work — a
-  state's replay is most of it (the soldier copied, the world's index brought up to date, eight ticks stepped) — is
-  0.6 ms a frame at 60 a second and 0.25 at 165 under V8 on a busy machine, the hands 0.1 ms a state shown of it
-  (`bun tools/loopback-bench.ts [--node]`, the `lag` way against alone, is the whole frame's). The net graph
-  (`ui/net-graph.ts`, `?netgraph=1`) shows the link; `bun tools/shot.ts net-hands` is the hands seen, frame by frame
-  at ping 150.
+  own shot: as alone (0 frames at 60 a second, 0.67 at 165). A frame's JavaScript (V8, a machine shared with other
+  work): the prediction's own — a state's replay is most of it (the soldier copied, the world's index brought up to
+  date, eight ticks stepped) — is about 0.5 ms a frame at 60 a second and 0.2 at 165 (0.46–0.65 and 0.16–0.23 over
+  the runs), the hands about 0.1 ms a state shown of it (0.05–0.13); the whole frame against alone
+  (`bun tools/loopback-bench.ts [--node]`, the `lag` way) is within that bench's noise there, 0 to 0.5 ms more. The
+  net graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link; `bun tools/shot.ts net-hands` is the hands seen,
+  frame by frame at ping 150.
 
 **A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
 process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
