@@ -8,29 +8,38 @@
  *
  * | circuit   | lamps                                             | switch                                   |
  * | --------- | ------------------------------------------------- | ---------------------------------------- |
- * | gate      | two floodlights (inside, outside), the hut's lamp | in the hut                               |
+ * | gate      | the floodlight across the gateway, the hut's lamp | in the hut                               |
  * | yard      | the lamp post over the forecourt's parking bays   | on the hut's back wall, outside          |
  * | dock      | the floodlight over the apron                     | inside the dock door, west jamb          |
- * | warehouse | two lamps: the loading floor, the middle aisle    | inside the dock door, east jamb          |
+ * | warehouse | the loading floor's, the middle aisle's, and the  | inside the dock door, east jamb          |
+ * |           | bulkhead on its back wall, by the fuse box        |                                          |
  * | walkway   | the lamp under the canopy                         | in the warehouse, by its east door       |
- * | lobby     | the lobby's lamp                                  | in the lobby, by the front door          |
- * | corridor  | three lamps along it: no dark stretch             | at both of its ends                      |
+ * | lobby     | the lobby's lamp, the bulkhead by the front door  | in the lobby, by the front door          |
+ * | corridor  | two big lamps along it: no dark stretch           | at both of its ends                      |
  * | office    | the first office's lamp (the lit window)          | in that office, on the corridor's wall   |
  * | safe      | the lamp in the safe's room                       | in the room, on its west wall            |
- * | back      | the tired lamp over the back door                 | in the corridor, east of the back door   |
+ * | back      | the bulkhead by the back door                     | in the corridor, east of the back door   |
  *
  * The yard's big lights leave three pools — the apron (a fan south of the
- * dock), the gate (a fan east across the gateway and the hut's front, and one
- * across its front on the street), the forecourt (a disc) — and between them
- * the dark lane up the drive.
+ * dock), the gate (a fan east across the gateway and the hut's front), the
+ * forecourt (a disc) — and between them the dark lane up the drive. The
+ * bulkheads leave small ones where a hand has work to do in the open: the
+ * front door (the yard guard stops in it), the back door's lock, the fuse
+ * box — whoever pulls it stands in the light it kills.
+ *
+ * Fifteen lamps: with the way out's glow, one frame's sixteen lights
+ * (render/frame-uniforms.ts MAX_LIGHTS) show the whole depot; in play the
+ * view holds a handful, and the guards' flashlights have room.
  */
 import type { MapBuilder } from "../builder";
-import { DEPOT_SPOTS, DOORS, type Circuit, type DoorName, type DoorPlan } from "./layout";
+import { BLOCKS, DEPOT_SPOTS, DOORS, type Circuit, type DoorName, type DoorPlan } from "./layout";
 
 const EAST = 0;
 const SOUTH = Math.PI / 2;
 const WEST = Math.PI;
 const NORTH = -Math.PI / 2;
+/** How far off a wall's face a bulkhead is placed (m): on it, in the open tile before it. */
+const WALL_FACE = 0.02;
 
 export function doors(b: MapBuilder): void {
   for (const name of Object.keys(DOORS) as DoorName[]) {
@@ -43,11 +52,12 @@ export function doors(b: MapBuilder): void {
 /** A lantern hung under a roof (`scale` under 0.95: an old one that dips and stutters; over 1: a big one that reaches further). */
 const lantern = (b: MapBuilder, x: number, y: number, circuit: Circuit, scale = 1): void => void b.prop("lantern", x, y, { circuit, scale });
 
+/** A bulkhead on the wall's face at (x, y), looking `out` of it. */
+const bulkhead = (b: MapBuilder, x: number, y: number, out: number, circuit: Circuit): void => void b.prop("bulkhead", x, y, { rot: out, circuit });
+
 export function lamps(b: MapBuilder): void {
-  // The gate: a floodlight inside its west jamb, across the gateway and the hut's front; one outside on the sidewalk,
-  // across the gate's front and the street before it; the hut's own lamp.
+  // The gate: a floodlight inside its west jamb, across the gateway and the hut's front; the hut's own lamp.
   b.prop("floodlight", 29.5, 37.5, { rot: 0.17, circuit: "gate" });
-  b.prop("floodlight", 28.5, 41.5, { rot: 0.35, circuit: "gate" });
   lantern(b, 38.4, 38.1, "gate", 1.2);
   // The forecourt's lamp post, at the foot of the line between the first two parking bays: its arm reaches north over
   // them, near enough the office for its front — the window, the walk — to stand in its light, and a bay away from the
@@ -56,17 +66,21 @@ export function lamps(b: MapBuilder): void {
   // The dock: a floodlight on the warehouse's corner of the door, down across the apron.
   b.prop("floodlight", 20.5, 24.5, { rot: 1.75, circuit: "dock" });
   // The warehouse: one lamp over the loading floor — its light falls out of the dock door —, one over the middle aisle
-  // between the shelving's north runs (the cross aisle south of it stays in the dark).
+  // between the shelving's north runs (the cross aisle south of it stays in the dark); and outside, on its back wall,
+  // the bulkhead a step east of the fuse box.
   lantern(b, 17.5, 21.2, "warehouse");
   lantern(b, 17.5, 12.2, "warehouse");
+  bulkhead(b, 12.2, BLOCKS.warehouse.y0 - WALL_FACE, NORTH, "warehouse");
   lantern(b, DEPOT_SPOTS.walkway.x, DEPOT_SPOTS.walkway.y, "walkway");
-  // The office: the lobby, the corridor's three, the first office's by its window, the safe's room.
+  // The office: the lobby and the bulkhead outside its front door, the corridor's two, the first office's by its
+  // window, the safe's room.
   lantern(b, 37.5, 13.2, "lobby");
-  for (const x of [43.5, 49.5, 55.5]) lantern(b, x, 11, "corridor");
+  bulkhead(b, DOORS.front.tx + 1.7, BLOCKS.office.y1 + WALL_FACE, SOUTH, "lobby");
+  for (const x of [45.5, 54.5]) lantern(b, x, 11, "corridor", 1.35);
   lantern(b, 43.9, 16.2, "office", 1.5);
   lantern(b, 56.2, 14.2, "safe");
-  // Over the back door: an old lamp.
-  lantern(b, 44.5, 8.4, "back", 0.8);
+  // By the back door, under its porch: a bulkhead.
+  bulkhead(b, DOORS.back.tx + 1.5, BLOCKS.office.y0 - WALL_FACE, NORTH, "back");
 }
 
 /** A switch on the wall behind (x, y), facing `angle` out of it. */

@@ -8,7 +8,7 @@
  */
 import { Rng } from "../../core/rng";
 import type { GameMap } from "../../sim/game-map";
-import { PROP_INFO, type PropPlacement } from "../../sim/map-types";
+import { BULKHEAD_OUT, PROP_INFO, type PropPlacement } from "../../sim/map-types";
 import { windAt, type WindNow } from "../../sim/weather";
 import { LIT_KIND } from "../particles";
 import { darkness } from "../sky";
@@ -30,6 +30,8 @@ const MOTH_RATE = 14;
 /** Motes scatter sunlight toward the eye far more than a matte surface would: an albedo above 1. */
 const MOTE_COLOR = [2.3, 2.05, 1.7] as const;
 const MOTH_COLOR = [1.5, 1.4, 1.2] as const;
+/** A wall lamp's moths circle this far (m) past its light, out from the wall: their widest turn just clears it. */
+const MOTH_CLEAR = 0.45;
 /** How much fainter the motes are at full night. */
 const NIGHT_MOTE_FADE = 0.75;
 
@@ -147,9 +149,11 @@ export function ambienceSystem(): ClientSystem {
           const r = rng.range(0.22, 0.75);
           const speed = rng.range(1.2, 2.6);
           const turn = rng.chance(0.5) ? 1 : -1;
+          // Round a bulkhead's light out before its wall, never in the wall it hangs on.
+          const out = l.kind === "bulkhead" ? BULKHEAD_OUT + MOTH_CLEAR : 0;
           ctx.lit.spawn({
-            x: l.x + Math.cos(a) * r,
-            y: l.y + Math.sin(a) * r,
+            x: l.x + Math.cos(l.rot) * out + Math.cos(a) * r,
+            y: l.y + Math.sin(l.rot) * out + Math.sin(a) * r,
             z: h + rng.range(-0.3, 0.25),
             vx: -Math.sin(a) * speed * turn + rng.range(-0.5, 0.5),
             vy: Math.cos(a) * speed * turn + rng.range(-0.5, 0.5),

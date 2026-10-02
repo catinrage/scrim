@@ -170,6 +170,7 @@ export const STATE_GROUPS: Groups<SimState> = {
   mode: P,
   env: P,
   tiles: P,
+  owned: P, // whose a raised tile is, and what it was: as public as the tile
   lamps: P,
   soldiers: P, // the roster: each soldier by SOLDIER_GROUPS
   entities: B, // each entity by its kind's groups

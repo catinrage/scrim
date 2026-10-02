@@ -7,7 +7,7 @@
  * (`?mode=`, `?limit=`, `?minutes=`), the panel's mode links, and the Game
  * made in each mode with its roster.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { dmHud, goalText, ordinal, ranks, tdmHud } from "../src/client/looks/mode-hud-match";
 import { MODE_HUDS, modeChoices, modeHudOf } from "../src/client/looks/mode-huds";
 import { teamCss } from "../src/client/looks/team-looks";
@@ -22,8 +22,12 @@ import { mapChoices, mapUrl, modeUrl } from "../src/ui/mode-picker";
 import { SANDBOX_FOOT } from "../src/ui/scoreboard";
 import { blow } from "./damage-fixtures";
 import { installFakeDom } from "./fake-dom";
-import { headlessGame } from "./game-fixtures";
+import { gamesToEnd } from "./game-fixtures";
 import { addAt, RANGE, RANGE_DEF, runTicks } from "./sim-fixtures";
+
+/** The games a test makes end with it. */
+const games = gamesToEnd();
+afterEach(() => games.end());
 
 const kill = (sim: Sim, victim: Soldier, by: Soldier) => applyDamage(sim, victim.id, blow({ damage: 500, attackerId: by.id }));
 
@@ -175,11 +179,20 @@ describe("the page and the Game in a mode", () => {
     expect(modeUrl("http://x/?map=dust-yard&bots=2v3&ffa&teams=raiders", "dm")).toBe("http://x/?map=dust-yard&mode=dm");
     expect(modeUrl("http://x/?mode=dm&limit=5&manual", "sandbox")).toBe("http://x/?manual=");
     expect(modeUrl("http://x/?mode=dm", "tdm")).toBe("http://x/?mode=tdm");
+    // A map the mode is not played on goes too (MapDef.modes): the mode's own opens instead.
+    expect(modeUrl("http://x/?map=dust-yard&manual", "heist")).toBe("http://x/?manual=&mode=heist");
+    expect(modeUrl("http://x/?mode=heist&map=depot", "tdm")).toBe("http://x/?mode=tdm");
+    expect(modeUrl("http://x/?mode=heist&map=depot", "heist")).toBe("http://x/?mode=heist&map=depot");
+    expect(modeUrl("http://x/?map=test-yard", "heist")).toBe("http://x/?map=test-yard&mode=heist");
   });
 
   test("the panel's maps: the game's own in the registry's order, none of a test's; a page without a session reopens at the map's address", () => {
     expect(mapChoices().map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
     expect(mapChoices().find((m) => m.id === "dust-yard")?.name).toBe("Dust Yard");
+    // In a mode: the maps that suit it — the yards for a fight, the Depot for a heist.
+    expect(mapChoices("tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapChoices("sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapChoices("heist").map((m) => m.id)).toEqual(["depot"]);
     expect(mapUrl("http://x/?mode=dm&bots=4", "dust-valley")).toBe("http://x/?mode=dm&bots=4&map=dust-valley");
     expect(mapUrl("http://x/?map=dust-yard&manual", "dust-valley")).toBe("http://x/?map=dust-valley&manual=");
   });
@@ -232,7 +245,7 @@ describe("the page and the Game in a mode", () => {
   });
 
   test("a Game in each mode: its teams and roster (TDM 2 v 3 with the player, DM five bots on everyone), its knobs", () => {
-    const tdm = headlessGame({ map: RANGE_DEF, mode: "tdm", modeOptions: { scoreLimit: 7 }, settings: { botsAi: false } }).game;
+    const tdm = games.make({ map: RANGE_DEF, mode: "tdm", modeOptions: { scoreLimit: 7 }, settings: { botsAi: false } }).game;
     expect(tdm.sim.state.mode.id).toBe("tdm");
     expect(tdm.sim.state.soldiers.map((s) => [s.name, s.team])).toEqual([
       ["Player", 0],
@@ -243,13 +256,13 @@ describe("the page and the Game in a mode", () => {
       ["Jackal", 1],
     ]);
     expect((tdm.sim.state.mode.state as { scoreLimit: number }).scoreLimit).toBe(7);
-    const dm = headlessGame({ map: RANGE_DEF, mode: "dm", settings: { botsAi: false } }).game;
+    const dm = games.make({ map: RANGE_DEF, mode: "dm", settings: { botsAi: false } }).game;
     expect(dm.sim.state.teams.map((t) => t.def)).toEqual(["everyone"]);
     expect(dm.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper", "Hawk", "Cobra", "Falcon", "Jackal"]);
     // ?ffa in a mode of one team: its own count.
-    expect(headlessGame({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
+    expect(games.make({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
     // The sandbox is today's: Viper alone.
-    expect(headlessGame({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
+    expect(games.make({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
   });
 });
 
