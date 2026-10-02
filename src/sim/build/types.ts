@@ -169,6 +169,16 @@ export interface BuildingDef {
   readonly wreck: { readonly life: number; readonly burn: number };
   /** What goes off as it is wrecked (a store of ammunition cooking off). Absent: it just comes down. */
   readonly explosion?: BlastPayload;
+  // appended (batch 3: walls and ground)
+  /**
+   * It is laid in lines (sandbags, a wall, wire): Fire held and dragged stakes out a straight row of plans from where
+   * it went down — as many as this at once, each a plan not begun (`progress` 0: nothing raised, in nobody's way) —
+   * and a builder who finishes one piece goes on to the next in reach (sim/build/kit.ts, labour.ts). Absent: one
+   * press, one site.
+   */
+  readonly line?: number;
+  /** Anyone with a wrench in hand may take it down, not its side alone (wire is cut by whoever gets to it). */
+  readonly cut?: boolean;
 }
 
 // ------------------------------------------------------------------ the records
@@ -201,6 +211,12 @@ export interface RuinEntity extends Entity {
 
 /** Why a plan cannot be put up where it is held (`planRefusal`; the ghost turns red and the HUD says which). */
 export type BuildRefusal = "off" | "cap" | "ground" | "no-room" | "too-close";
+
+/** One piece of a line being staked out (sim/build/place.ts `planLine`): where it would stand, and why it may not (null: it may). */
+export interface LinePiece {
+  readonly spot: BuildSpot;
+  readonly why: BuildRefusal | null;
+}
 
 /** Where a plan would stand: its centre snapped to the tile grid, and the way it faces. */
 export interface BuildSpot {

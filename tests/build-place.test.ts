@@ -26,7 +26,8 @@ const HOLD = BUILDER_KIT.fire?.kind === "build" ? BUILDER_KIT.fire.hold : 0;
 describe("the buildings are content", () => {
   test("a registry of definitions: every number is data, every work has its mechanic, every profile is one", () => {
     expect(CONTENT_REGISTRIES).toContain(BUILDINGS);
-    expect(BUILDINGS.all.map((d) => d.id)).toEqual(["floodlight", "supply-depot", "med-tent"]);
+    // (The first batch's; the batches after it append theirs.)
+    expect(BUILDINGS.all.map((d) => d.id).slice(0, 3)).toEqual(["floodlight", "supply-depot", "med-tent"]);
     for (const d of BUILDINGS.all) {
       expect({ id: d.id, profile: PROFILES.has(d.profile) }).toEqual({ id: d.id, profile: true });
       expect({ id: d.id, hp: d.hp > 0, time: d.buildTime > 0 && d.dismantle > 0, cap: Number.isInteger(d.cap) && d.cap >= 0, price: d.price >= 0, turns: d.turns >= 4 && d.turns % 4 === 0 }).toEqual({ id: d.id, hp: true, time: true, cap: true, price: true, turns: true });

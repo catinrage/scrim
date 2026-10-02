@@ -3,13 +3,14 @@
  *
  *  - `planHint`: with a plan held up — exactly why it cannot stand where it is held (the sim's own rule, read live:
  *    `planRefusal` — no room, too close to another, the cap reached, not on this ground, building off in this mode),
- *    or how to put it down and turn it; with the wrench on a site or a hurt building of its side, what Fire does.
+ *    or how to put it down and turn it (what is laid in lines: how to stake a line out, and how many pieces letting
+ *    go lays); with the wrench on a site or a hurt building of its side, what Fire does.
  *  - `buildingHint`: by a building E would act on (`near`: the sim's own rule, sim/world/interact.ts) — help build a
  *    friend's site, take one down or cancel it with the kit in hand, throw its switch.
  *  - `kitHint`: the kit up with nothing held up: how to open the menu.
  */
 import { BUILDING, eWould } from "../sim/build/building";
-import { workUnderAim } from "../sim/build/kit";
+import { draggedLine, workUnderAim } from "../sim/build/kit";
 import { ownedOf, planRefusal, planSpot } from "../sim/build/place";
 import { WORK, type BuildRefusal, type BuildingEntity } from "../sim/build/types";
 import { BUILDINGS } from "../sim/content";
@@ -52,8 +53,16 @@ export function planHint(sim: SimView, s: Readonly<Soldier>): string {
   if (work) return work.what === WORK.repair ? "Hold [LMB] Repair" : "Hold [LMB] Build";
   const def = s.plan ? BUILDINGS.all[s.plan.def] : undefined;
   if (!def || !s.plan) return "";
+  // A line being staked out: how many pieces letting go lays (why not, when none may stand).
+  if (def.line && s.planFrom) {
+    const line = draggedLine(sim, s);
+    const may = line.filter((p) => p.why === null).length;
+    const first = line[0]?.why;
+    return may === 0 && first ? refusalText(sim, s, s.plan.def, first) : `Release to stake out ${may} · then hold [LMB] on it to build`;
+  }
   const why = planRefusal(sim, s, def, planSpot(s, def, s.plan.turn, action.hold));
-  return why ? refusalText(sim, s, s.plan.def, why) : `Hold [LMB] Build · [Wheel] Turn · [RMB] Menu`;
+  if (why) return refusalText(sim, s, s.plan.def, why);
+  return def.line ? `Drag [LMB] Stake out a line · [RMB] Menu` : `Hold [LMB] Build · [Wheel] Turn · [RMB] Menu`;
 }
 
 /** The hint for `s` by the building E would act on (`near`), or "": no building, an enemy's, its hands busy. */

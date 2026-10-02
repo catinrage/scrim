@@ -15,7 +15,8 @@
  *   it has the power it needs (sim/build/power.ts).
  * - **E** (its kind's InteractDef; `eWould` says which): a friend with the kit in hand takes it down (held: the
  *   dial); one without helps build a site (held); else E works it — whatever its works make of that (a lamp's
- *   switch). An enemy's E does nothing: it has its gun.
+ *   switch). An enemy's E does nothing: it has its gun — but with a wrench in hand it cuts what anyone may cut
+ *   (`BuildingDef.cut`: wire).
  * - **Hurt** (sim/build/harm.ts): its hit points, its works' weak spots, and at 0 its wreck.
  */
 import * as smath from "../../core/smath";
@@ -108,10 +109,11 @@ export const hasWrench = (s: Readonly<Pick<Soldier, "items" | "hand">>): boolean
  * its works makes of a press ("switch-off", "switch-on": WORKS `usable`).
  */
 export function eWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>): string | null {
-  if (!ofSide(ctx, e, s)) return null;
+  const def = BUILDINGS.get(e.def);
+  // Not of its side: nothing — but what anyone may cut (wire), with a wrench in hand.
+  if (!ofSide(ctx, e, s)) return def.cut && hasWrench(s) ? WORK.dismantle : null;
   if (hasWrench(s)) return WORK.dismantle;
   if (e.progress < 1) return WORK.build;
-  const def = BUILDINGS.get(e.def);
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
     const would = workOf(work).usable?.(ctx, s, e, def, work, e.work[i]!);
@@ -125,7 +127,7 @@ function holdFor(ctx: SimContext, s: Soldier, e: BuildingEntity): HoldDef | null
   const def = BUILDINGS.get(e.def);
   const b = s.busy;
   // At work on it already (a wrench's Fire, or this very hold): the same work, while there is any left of it.
-  if (b && labouring(s, e) && isLabour(b.what) && workLeft(e, def, b.what) && ofSide(ctx, e, s)) return { what: b.what, time: b.left, tool: b.ref };
+  if (b && labouring(s, e) && isLabour(b.what) && workLeft(e, def, b.what) && (ofSide(ctx, e, s) || (b.what === WORK.dismantle && def.cut === true))) return { what: b.what, time: b.left, tool: b.ref };
   const would = eWould(ctx, s, e);
   if (would === WORK.dismantle) return { what: WORK.dismantle, time: workTime(e, def, WORK.dismantle), tool: held(s)?.uid ?? NO_ITEM };
   if (would === WORK.build) return { what: WORK.build, time: workTime(e, def, WORK.build), tool: NO_ITEM };

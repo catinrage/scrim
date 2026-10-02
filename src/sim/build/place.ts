@@ -26,10 +26,10 @@ import { LAYER } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { circleOut, obb, obbOverlap, tileOut, type Push } from "../world/obb";
 import { BUILDING, buildings, spawnBuilding } from "./building";
-import { boxAt, boxOf, reachOf, snapSpot, SNUG } from "./geometry";
+import { boxAt, boxOf, reachOf, snapSpot, SNUG, tilesIn, turnAngle } from "./geometry";
 import { RUIN } from "./ruin";
 import { say } from "./say";
-import type { BuildingDef, BuildingEntity, BuildRefusal, BuildSpot } from "./types";
+import { SITE, type BuildingDef, type BuildingEntity, type BuildRefusal, type BuildSpot, type LinePiece } from "./types";
 
 /** How far clear of its builder's body a plan's near edge is held at least (m). */
 const CLEAR = 0.12;
@@ -154,15 +154,63 @@ function tooClose(ctx: SimRead, def: BuildingDef): boolean {
 
 /**
  * Soldier `by` lays the site of a building of `def` at `spot` (which `planRefusal` passed): a building SITE.start
- * built, its own and its team's, from this moment a thing in the world (`building` "site" follows its `entity`).
- * Rubble lying where it goes is cleared away.
+ * built — or, `staked`, a plan not begun: nothing built, nothing raised —, its own and its team's, from this moment a
+ * thing in the world (`building` "site", or "staked", follows its `entity`). Rubble lying where it goes is cleared away.
  */
-export function placeSite(ctx: SimContext, by: Readonly<Pick<Soldier, "id" | "team">>, def: BuildingDef, spot: BuildSpot): BuildingEntity {
+export function placeSite(ctx: SimContext, by: Readonly<Pick<Soldier, "id" | "team">>, def: BuildingDef, spot: BuildSpot, staked = false): BuildingEntity {
   boxAt(def, spot.x, spot.y, spot.angle, box);
   for (const r of [...ctx.world.all(RUIN)]) {
     if (smath.hypot(r.x - box.x, r.y - box.y) <= reachOf(def) + reachOf(BUILDINGS.get(r.def))) ctx.world.remove(r, "cleared");
   }
-  const e = spawnBuilding(ctx, def, spot, by);
-  say(ctx, e, "site", by.id);
+  const e = spawnBuilding(ctx, def, spot, by, staked ? 0 : SITE.start);
+  say(ctx, e, staked ? "staked" : "site", by.id);
   return e;
 }
+
+/**
+ * The line a builder stakes out by dragging (`BuildingDef.line`): from where Fire went down (`from`: the plan's spot
+ * then) straight along the row or the column the aim point (toX, toY) has moved furthest along, a piece a step, as
+ * many as the definition lays at once. Each piece faces along the line (a single one: as the plan is turned), and
+ * says why it may not stand (`planRefusal`; past the builder's cap: "cap"). The line ends at a wall or the map's
+ * edge: nothing is staked beyond what the builder could walk along. Into `out` (emptied first), from `from` on.
+ */
+export function planLine(ctx: SimRead, s: Readonly<Pick<Soldier, "id">>, def: BuildingDef, turn: number, from: Readonly<{ x: number; y: number }>, toX: number, toY: number, out: LinePiece[] = []): LinePiece[] {
+  out.length = 0;
+  const most = Math.max(1, Math.floor(def.line ?? 1));
+  const dx = toX - from.x;
+  const dy = toY - from.y;
+  const alongX = Math.abs(dx) >= Math.abs(dy);
+  const g = def.geometry;
+  // A piece's own length along the line: it lies along it.
+  const step = Math.max(g.length, 1e-3);
+  const reach = alongX ? dx : dy;
+  const n = Math.min(most, 1 + Math.floor(Math.abs(reach) / step + 0.5));
+  const sign = reach < 0 ? -1 : 1;
+  // The turn that lays a piece along the line (a quarter turn for a column), or the plan's own for a single piece.
+  const quarter = Math.round(def.turns / 4);
+  const along = n > 1 ? (alongX ? 0 : quarter) : turn;
+  const rules = ctx.state.rules;
+  let room = rules.buildCaps && def.cap > 0 ? def.cap - ownedOf(ctx, s.id, def.id) : Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = from.x + (alongX ? sign * i * step : 0);
+    const y = from.y + (alongX ? 0 : sign * i * step);
+    const spot = n > 1 ? { x, y, angle: turnAngle(def, along) } : snapSpot(def, turn, x, y);
+    let why = planRefusal(ctx, s, def, spot);
+    if (why === null && room <= 0) why = "cap";
+    // A wall in the way ends the line (the first piece says so itself).
+    if (why === "no-room" && i > 0 && blockedByMap(ctx, def, spot)) break;
+    if (why === null) room--;
+    out.push({ spot, why });
+  }
+  return out;
+}
+
+/** Does `def` at `spot` stand on a solid tile or off the map (what ends a line, not a body or a prop in the way)? */
+function blockedByMap(ctx: SimRead, def: BuildingDef, spot: BuildSpot): boolean {
+  let solid = false;
+  tilesIn(boxAt(def, spot.x, spot.y, spot.angle, other), (tx, ty) => {
+    if (!ctx.map.inBounds(tx, ty) || ctx.map.isSolid(tx, ty)) solid = true;
+  });
+  return solid;
+}
+

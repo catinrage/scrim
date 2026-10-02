@@ -133,6 +133,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   putAway: O,
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
+  planFrom: O, // the line it is staking out: its own until it is laid
   // The server's alone.
   bot: S,
   shotCount: S,
