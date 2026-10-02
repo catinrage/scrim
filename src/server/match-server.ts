@@ -42,7 +42,9 @@
  * for that to end (a loopback's client answers inside the server's own send):
  * nothing nests, and every client hears every event in the order it happened.
  */
-import { diffInto, shadowOf } from "../net/delta";
+import { diffInto, plainOf, shadowOf, type Shadow } from "../net/delta";
+import { eventsAtPrecision, LEAD_PLACES } from "../net/event-precision";
+import { ticksBetween, type Plan } from "../net/delta-plan";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
 import { PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerInfo, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
@@ -55,6 +57,7 @@ import type { Sim } from "../sim/sim";
 import { clonePlain, SNAPSHOT_VERSION, type SimSnapshot } from "../sim/snapshot";
 import type { SimState } from "../sim/state";
 import { players } from "../sim/summons/bond";
+import { statePlan } from "../net/state-plan";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 
 export interface ServerOptions {
@@ -77,6 +80,20 @@ export interface ServerOptions {
   readonly info?: () => ServerInfo;
   /** How a state travels after the first: a patch against the last one sent (the default), or whole every time. */
   readonly states?: "delta" | "full";
+  // appended (M8a: the wire)
+  /**
+   * What a client is sent is the state as a client may know it (sim/known.ts): the server's own fields — a bot's
+   * mind, the dice — are not walked and not sent, whatever the filter handed over, and are at rest in the client's
+   * copy (net/state-plan.ts). Default: the share as it is, to the last field (tests and tools that hold a replica
+   * against the server's own state).
+   */
+  readonly known?: boolean;
+  /**
+   * Fields that declare a precision (sim/field-precision.ts) travel at it — another's body, a thing in the world —
+   * while a client's own soldier stays to the bit. For a server elsewhere: it is what brings a client's share under
+   * its budget. Default: everything to the bit.
+   */
+  readonly precise?: boolean;
   /** Record the match as it is stepped (sim/replay.ts): the recipe it was made from, its map by id. `replay()` gives the replay so far. */
   readonly record?: ReplayRecipe;
   /** Play this replay: every tick takes its recorded inputs, and no client commands or acts. */
@@ -133,6 +150,10 @@ export class MatchServer {
   private readonly seated: ServerOptions["seated"];
   private readonly info: ServerOptions["info"];
   private readonly whole: boolean;
+  /** The state's plan as its clients are sent it (net/state-plan.ts), and whether that is anything but every field to the bit. */
+  private readonly plan: Plan;
+  private readonly known: boolean;
+  private readonly precise: boolean;
   /** Events handed out by the sim and not sent yet, in order. */
   private pending: WireEvent[] = [];
   /** Messages that arrived while a tick was made or a state sent: taken once that ends. */
@@ -166,6 +187,9 @@ export class MatchServer {
     this.seated = options.seated;
     this.info = options.info;
     this.whole = options.states === "full";
+    this.known = options.known === true;
+    this.precise = options.precise === true;
+    this.plan = statePlan({ known: this.known, precise: this.precise });
     this.now = options.now;
     this.advancedAt = this.now?.() ?? 0;
     // (Right after the match is made: what is logged from here on is recorded.)
@@ -200,11 +224,11 @@ export class MatchServer {
       end.receive((message) => this.receive(seat, message));
       const share = this.stateFor(seat);
       // (One that waits is sent the match whole again once its player is in it.)
-      seat.shadow = this.whole || seat.waiting ? null : shadowOf(share.state);
+      const kept = this.keep(seat, share.state, !this.whole && !seat.waiting);
       seat.scale = this.clock.timeScale;
       const info = this.info?.();
       const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}) };
-      end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state), step: this.made, ...more });
+      end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state, kept), step: this.made, ...more });
     } finally {
       this.busy = false;
     }
@@ -240,9 +264,29 @@ export class MatchServer {
    * the match's dice start from goes with the whole state alone: a client sent its share is sent none of the dice,
    * and not their start either.
    */
-  private snapshotOf(state: Readonly<SimState>): SimSnapshot {
-    const seed = state === this.sim.state ? this.sim.seed : 0;
-    return { version: SNAPSHOT_VERSION, map: this.sim.map.data.def.id, seed, modeOptions: { ...this.sim.modeOptions }, state: clonePlain(state) as SimState, queued: [], seq: 0 };
+  private snapshotOf(state: Readonly<SimState>, kept: Shadow | null): SimSnapshot {
+    const seed = !this.known && state === this.sim.state ? this.sim.seed : 0;
+    // (The state as the client is to hold it: what the shadow says, where the plan leaves anything out or rounds it.)
+    const held = kept ? (plainOf(kept) as SimState) : (clonePlain(state) as SimState);
+    return { version: SNAPSHOT_VERSION, map: this.sim.map.data.def.id, seed, modeOptions: { ...this.sim.modeOptions }, state: held, queued: [], seq: 0 };
+  }
+
+  /**
+   * `seat` is about to be sent `state` whole: the shadow of what it will hold (null where a copy of the state is that
+   * already — every field, to the bit — and no shadow is asked for), kept as the seat's own when `hold`.
+   */
+  private keep(seat: Seat, state: Readonly<SimState>, hold: boolean): Shadow | null {
+    const kept = hold || this.known || this.precise ? shadowOf(state, this.plan, seat) : null;
+    seat.shadow = hold ? kept : null;
+    seat.tick = state.tick;
+    seat.viewed = seat.soldier;
+    return kept;
+  }
+
+  /** The state as the server holds that client `seat` has it (tests: its replica is this, tick by tick); undefined: no such client, or none kept. */
+  heldBy(seat: SeatView): SimState | undefined {
+    const shadow = this.seats.has(seat as Seat) ? (seat as Seat).shadow : null;
+    return shadow ? (plainOf(shadow) as SimState) : undefined;
   }
 
   /** A client's link closed: it leaves once nothing is under way — between two ticks, where its soldier may be taken out. */
@@ -544,6 +588,8 @@ export class MatchServer {
     this.logged = this.sim.actionLog.at(-1);
     const tick = this.sim.state.tick;
     const step = this.made;
+    // (At precision, an event is rounded once however many clients are sent it.)
+    const rounded = this.precise ? new Map<WireEvent, WireEvent>() : null;
     for (const seat of this.seats) {
       if (this.closed) return;
       // (One that waits was sent what anyone may know, and hears no more until its player is in the match.)
@@ -554,19 +600,25 @@ export class MatchServer {
       // Who it is, when the server made it someone else (its player came in; a restart dealt the ids again).
       const you = seat.soldier === seat.told ? undefined : seat.soldier;
       seat.told = seat.soldier;
-      const patch = seat.shadow === null ? null : diffInto(seat.shadow, share.state);
-      if (seat.shadow !== null && patch === null && share.events.length === 0 && !answers && you === undefined) continue;
+      // (Its own soldier is another now: what was rounded for it is its own, to the bit — the state whole again.)
+      if (this.precise && seat.viewed !== seat.soldier) seat.shadow = null;
+      // What moves by itself has taken its steps in the client's copy for every tick since its last state.
+      const patch = seat.shadow === null ? null : diffInto(seat.shadow, share.state, ticksBetween(seat.tick, tick), seat);
+      if (seat.shadow !== null && patch === null && share.events.length === 0 && !answers && you === undefined && seat.tick === tick) continue;
+      seat.tick = tick;
       // How its commands have been arriving, with every state it is sent (what it steers its clock by).
       const buffer = seat.commands;
       const arrived = buffer.report();
-      const timing = { step, ack: buffer.ack, held: buffer.held, ...(arrived ? { of: arrived.of, lead: arrived.lead } : {}) };
+      const lead = arrived ? (rounded ? Math.round(arrived.lead * 2 ** LEAD_PLACES) / 2 ** LEAD_PLACES : arrived.lead) : 0;
+      const timing = { step, ack: buffer.ack, held: buffer.held, ...(arrived ? { of: arrived.of, lead } : {}) };
+      const told = rounded ? eventsAtPrecision(share.events, rounded) : share.events;
       const more = { ...(answers ? { answers } : {}), ...(you !== undefined ? { you } : {}) };
       if (seat.shadow === null) {
-        if (!this.whole) seat.shadow = shadowOf(share.state);
-        seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, snapshot: this.snapshotOf(share.state), events: share.events, ...more });
+        const kept = this.keep(seat, share.state, !this.whole);
+        seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, snapshot: this.snapshotOf(share.state, kept), events: told, ...more });
         continue;
       }
-      seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, patch, events: share.events, ...more });
+      seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, patch, events: told, ...more });
     }
   }
 

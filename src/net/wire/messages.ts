@@ -29,7 +29,7 @@
  */
 import { folds, WireFault } from "./bytes";
 import { FORMAT, type Dictionary } from "./dictionary";
-import type { Packer, Unpacker } from "./values";
+import { fieldsOf, type Packer, type Unpacker } from "./values";
 
 export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4 } as const;
 
@@ -110,24 +110,38 @@ function unpackExtras(u: Unpacker): unknown[] {
 
 // ---------------------------------------------------------------- a state
 
-const STATE_KEYS = ["t", "n", "tick", "step", "ack", "held", "of", "lead", "patch", "snapshot", "events", "answers"] as const;
-const S = { t: 1, n: 2, tick: 4, step: 8, ack: 16, held: 32, of: 64, lead: 128, patch: 256, snapshot: 512, events: 1024, answers: 2048 } as const;
+const STATE_KEYS = ["t", "n", "tick", "step", "ack", "held", "of", "lead", "patch", "snapshot", "events", "answers", "you"] as const;
+const S = { t: 1, n: 2, tick: 4, step: 8, ack: 16, held: 32, of: 64, lead: 128, patch: 256, snapshot: 512, events: 1024, answers: 2048, you: 4096 } as const;
 const STATE_NEEDS = S.t | S.n | S.tick | S.step | S.ack | S.held | S.events;
 /** A state's flags (the head's high bits), and which of its optional keys it has (a byte after the head). */
 const SF = { NoEvents: 1, TickIsStep: 2, AckIsStep: 4, NoneHeld: 8 } as const;
-const SO = { of: 1, lead: 2, patch: 4, snapshot: 8, answers: 16, extras: 32 } as const;
+/** (`fields`: its patch is the usual `{o}`, and travels as those fields with no tag.) */
+const SO = { of: 1, lead: 2, patch: 4, snapshot: 8, answers: 16, extras: 32, fields: 64, you: 128 } as const;
+/** The largest number an event may have within its tick (its low bit travels with it). */
+const SEQ_MOST = 2 ** 40;
 
 const EVENT_KEYS = "type,tick,seq,payload";
 
 /** Is every event of the list the record the protocol says — its type, its stamp, its fields, in that order? */
 function regular(events: readonly unknown[]): boolean {
   for (const e of events) {
-    if (!plain(e) || typeof e.type !== "string" || !whole(e.tick) || !count(e.seq) || !plain(e.payload)) return false;
+    if (!plain(e) || typeof e.type !== "string" || !whole(e.tick) || !count(e.seq) || e.seq > SEQ_MOST || !plain(e.payload)) return false;
     let keys = "";
     for (const k in e) if (e[k] !== undefined) keys += keys === "" ? k : `,${k}`;
     if (keys !== EVENT_KEYS) return false;
   }
   return true;
+}
+
+/** Has `payload` exactly the fields `shape` names, in their order? */
+function shaped(payload: Rec, shape: readonly string[]): boolean {
+  let i = 0;
+  for (const k in payload) {
+    if (payload[k] === undefined) continue;
+    if (shape[i] !== k) return false;
+    i++;
+  }
+  return i === shape.length;
 }
 
 /** A state's frame; false (nothing written): it does not fit one. */
@@ -139,9 +153,10 @@ export function packState(p: Packer, m: Rec): boolean {
   if (!count(step) || !whole(n) || !whole(tick) || !whole(ack) || !count(held) || !Array.isArray(events)) return false;
   if ((mask & S.of) !== 0 && !whole(m.of)) return false;
   const w = p.w;
+  const fields = (mask & S.patch) !== 0 ? fieldsOf(m.patch) : null;
   const flags = (events.length === 0 ? SF.NoEvents : 0) | (tick === step ? SF.TickIsStep : 0) | (ack === step ? SF.AckIsStep : 0) | (held === 0 ? SF.NoneHeld : 0);
   w.u8(FRAME.State | (flags << 4));
-  w.u8(((mask & S.of) !== 0 ? SO.of : 0) | ((mask & S.lead) !== 0 ? SO.lead : 0) | ((mask & S.patch) !== 0 ? SO.patch : 0) | ((mask & S.snapshot) !== 0 ? SO.snapshot : 0) | ((mask & S.answers) !== 0 ? SO.answers : 0) | (extras ? SO.extras : 0));
+  w.u8(((mask & S.of) !== 0 ? SO.of : 0) | ((mask & S.lead) !== 0 ? SO.lead : 0) | ((mask & S.patch) !== 0 ? SO.patch : 0) | ((mask & S.snapshot) !== 0 ? SO.snapshot : 0) | ((mask & S.answers) !== 0 ? SO.answers : 0) | (extras ? SO.extras : 0) | (fields ? SO.fields : 0) | ((mask & S.you) !== 0 ? SO.you : 0));
   w.varuint(step);
   w.fold(n - step);
   if (tick !== step) w.fold(tick - step);
@@ -149,17 +164,27 @@ export function packState(p: Packer, m: Rec): boolean {
   if (held !== 0) w.varuint(held);
   if ((mask & S.of) !== 0) w.fold((m.of as number) - step);
   if ((mask & S.lead) !== 0) p.value(m.lead, 1);
-  if ((mask & S.patch) !== 0) p.node(m.patch, 1);
+  if (fields) p.fields(fields, 1, true);
+  else if ((mask & S.patch) !== 0) p.node(m.patch, 1);
   if ((mask & S.snapshot) !== 0) p.value(m.snapshot, 1);
   if (events.length > 0) {
-    // Each event by its type's word, its tick as it stands to the state's, its number, its fields — or, a list that holds anything else, as the value it is.
+    // Each event by its type's word, its tick as it stands to the state's, its number, and its fields — their values
+    // alone when they are its type's usual ones (the number's low bit says so) — or, a list that holds anything else,
+    // as the value it is.
     if (regular(events)) {
       w.varuint(events.length * 2 + 1);
       for (const e of events as readonly Rec[]) {
+        const payload = e.payload as Rec;
+        const shape = p.shapes.get(e.type as string);
         p.key(e.type as string);
         w.fold((e.tick as number) - tick);
-        w.varuint(e.seq as number);
-        p.fields(e.payload as Rec, 2, false);
+        if (shape && shaped(payload, shape)) {
+          w.varuint((e.seq as number) * 2 + 1);
+          for (const k of shape) p.value(payload[k], 3);
+        } else {
+          w.varuint((e.seq as number) * 2);
+          p.fields(payload, 2, false);
+        }
       }
     } else {
       w.varuint(events.length * 2);
@@ -167,6 +192,7 @@ export function packState(p: Packer, m: Rec): boolean {
     }
   }
   if ((mask & S.answers) !== 0) p.value(m.answers, 1);
+  if ((mask & S.you) !== 0) p.value(m.you, 1);
   if (extras) packExtras(p, extras);
   return true;
 }
@@ -197,7 +223,7 @@ export function unpackState(u: Unpacker, flags: number): Rec {
   }
   if ((has & SO.patch) !== 0) {
     mask |= S.patch;
-    values[8] = u.value(1);
+    values[8] = (has & SO.fields) !== 0 ? { o: u.fields({}, 1) } : u.value(1);
   }
   if ((has & SO.snapshot) !== 0) {
     mask |= S.snapshot;
@@ -217,8 +243,15 @@ export function unpackState(u: Unpacker, flags: number): Rec {
         if (k === 0) throw new WireFault("a key that is none");
         const type = u.key(k);
         const at = r.fold() + tick;
-        const seq = r.varuint();
-        list[i] = { type, tick: at, seq, payload: u.fields({}, 2) };
+        const head = r.varuint();
+        let payload: Rec;
+        if (head % 2 === 1) {
+          const shape = u.shapes.get(type);
+          if (!shape) throw new WireFault("an event of a shape its type has none of");
+          payload = {};
+          for (const key of shape) payload[key] = u.value(3);
+        } else payload = u.fields({}, 2);
+        list[i] = { type, tick: at, seq: Math.floor(head / 2), payload };
       }
       events = list;
     }
@@ -227,6 +260,10 @@ export function unpackState(u: Unpacker, flags: number): Rec {
   if ((has & SO.answers) !== 0) {
     mask |= S.answers;
     values[11] = u.value(1);
+  }
+  if ((has & SO.you) !== 0) {
+    mask |= S.you;
+    values[12] = u.value(1);
   }
   return unfit(STATE_KEYS, mask, values, (has & SO.extras) !== 0 ? unpackExtras(u) : null);
 }

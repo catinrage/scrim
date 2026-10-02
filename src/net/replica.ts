@@ -17,6 +17,8 @@ import type { SimEventMap, SimEventType } from "../sim/events";
 import { Sim } from "../sim/sim";
 import type { SimSnapshot } from "../sim/snapshot";
 import { applyPatch, rosterChanged, type ObjectPatch, type StatePatch } from "./delta";
+import { ticksBetween } from "./delta-plan";
+import { stepsPlan } from "./state-plan";
 import type { WireEvent } from "./protocol";
 
 export class ReplicaSim extends Sim {
@@ -40,13 +42,18 @@ export function loadWhole(replica: Sim, snapshot: SimSnapshot): void {
 
 /**
  * What changed in the server's state, applied to the replica in place: every record that stays is the object it was.
- * What is derived from the state is built again only when its part of the state changed — the map's tiles, and the
- * world's indices when a soldier or an entity came or went (the spatial hash follows moves by itself, as it does in
- * a sim that is stepped: sim/world/world.ts).
+ * `tick`: the sim's tick the state is of — what moves by itself (sim/field-steps.ts) takes its steps for every tick
+ * since the replica's own, as the server reckoned when it left those fields out of the patch (null: nothing else
+ * changed). What is derived from the state is built again only when its part of the state changed — the map's tiles,
+ * and the world's indices when a soldier or an entity came or went (the spatial hash follows moves by itself, as it
+ * does in a sim that is stepped: sim/world/world.ts).
  */
-export function applyState(replica: Sim, patch: StatePatch): void {
+export function applyState(replica: Sim, patch: StatePatch | null, tick: number): void {
   const state = replica.state;
-  applyPatch(state, patch);
+  const gone = ticksBetween(state.tick, tick);
+  if (patch === null && gone === 0) return;
+  applyPatch(state, patch, stepsPlan(), gone);
+  if (patch === null) return;
   const o = (patch as Partial<ObjectPatch>).o;
   if (!o || o.tiles !== undefined) replica.map.applyTiles(state.tiles);
   if (!o || rosterChanged(o.entities) || rosterChanged(o.soldiers)) replica.world.rebuild();

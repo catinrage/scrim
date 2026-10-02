@@ -16,7 +16,12 @@
  * 4. the events' types (sim/interest/event-classes.ts names them all), the
  *    registries' ids (items, statuses, teams …: sim/content), the modes.
  *
- * Its **hash** covers the list, the format's version and whatever else both
+ * Beside the words it holds the **shapes** of the events: the fields an event
+ * of each type usually has, so that such an event travels as its values
+ * alone (`SHAPES`, made by the same tool; an event with other fields travels
+ * with its keys).
+ *
+ * Its **hash** covers the list, the shapes, the format's version and whatever else both
  * ends must agree on to read each other (`salt`: how the state's counters
  * step — net/delta-steps.ts). It travels in the handshake; two ends whose
  * hashes differ are two builds, and say so instead of reading each other's
@@ -34,7 +39,8 @@ import { TEST_PREFIX } from "../../sim/registry";
 import { createSoldier, DEFAULT_RULES } from "../../sim/state";
 import { modes } from "../../sim/teams/modes";
 import { entityKinds } from "../../sim/world/kinds";
-import { WORDS } from "./words";
+import { stepsSignature } from "../state-plan";
+import { SHAPES, WORDS } from "./words";
 
 /** The format's version: raised when the bytes of a value, a patch or a message change. */
 export const FORMAT = 1;
@@ -44,12 +50,14 @@ export interface Dictionary {
   readonly words: readonly string[];
   /** Each word's place. */
   readonly places: ReadonlyMap<string, number>;
+  /** The fields an event of each type usually has, in their order: one that has exactly those travels without their keys (net/wire/messages.ts). */
+  readonly shapes: ReadonlyMap<string, readonly string[]>;
   /** What both ends compare before they read each other (see the header). */
   readonly hash: number;
 }
 
-/** A dictionary of `words` (a word given twice keeps its first place); `salt`: what else its hash covers. */
-export function dictionaryOf(words: readonly string[], salt: unknown = null): Dictionary {
+/** A dictionary of `words` (a word given twice keeps its first place); `salt`: what else its hash covers; `shapes`: the events' usual fields, by type. */
+export function dictionaryOf(words: readonly string[], salt: unknown = null, shapes: Readonly<Record<string, readonly string[]>> = {}): Dictionary {
   const places = new Map<string, number>();
   const list: string[] = [];
   for (const word of words) {
@@ -58,7 +66,7 @@ export function dictionaryOf(words: readonly string[], salt: unknown = null): Di
     places.set(word, list.length);
     list.push(word);
   }
-  return { words: list, places, hash: hashValue({ format: FORMAT, words: list, salt }) };
+  return { words: list, places, shapes: new Map(Object.entries(shapes)), hash: hashValue({ format: FORMAT, words: list, salt, shapes }) };
 }
 
 /** A dictionary with no words: every string travels inline (what a message both builds must read is packed with: a refusal). */
@@ -99,5 +107,5 @@ let made: Dictionary | null = null;
 
 /** The game's dictionary (made at the first call: the registries are filled by then). */
 export function dictionary(): Dictionary {
-  return (made ??= dictionaryOf([...WORDS, ...tableWords()]));
+  return (made ??= dictionaryOf([...WORDS, ...tableWords()], stepsSignature(), SHAPES));
 }

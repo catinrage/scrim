@@ -31,8 +31,10 @@
  * the fields); `{a}` b3 and `{a, n}` b4 (each place as its distance from the
  * one before); `{k, l, u}` b5 for "id" and b6 for "uid" (the keys as steps
  * from one to the next, each changed record by its place in that list);
- * `{w}` b7. A node of another shape — one somebody adds tomorrow — is the
- * object it is. The reader gives back the same objects, whichever it was.
+ * `{w}` b7. In a list's patch a record's place carries one more bit: set,
+ * what follows is the usual `{o}` with no tag — its fields at once. A node
+ * of another shape — one somebody adds tomorrow — is the object it is. The
+ * reader gives back the same objects, whichever it was.
  *
  * The reader is fed by strangers (docs/plan track S.2): it holds every count
  * against the bytes left, stops at `DEPTH` levels, refuses a key named
@@ -52,6 +54,8 @@ const deep = (): never => {
 export class Packer {
   private readonly at: ReadonlyMap<string, number>;
   private readonly size: number;
+  /** The events' usual fields, by type (the dictionary's). */
+  readonly shapes: ReadonlyMap<string, readonly string[]>;
 
   constructor(
     readonly w: Writer,
@@ -59,6 +63,7 @@ export class Packer {
   ) {
     this.at = dictionary.places;
     this.size = dictionary.words.length;
+    this.shapes = dictionary.shapes;
   }
 
   number(v: number): void {
@@ -229,16 +234,25 @@ export class Packer {
     this.value(node, depth);
   }
 
+  /**
+   * A record of a list's patch, after `gap` (how far its place is from the one before): the usual one — fields that
+   * changed, `{o}` — as those fields with no tag (the gap's low bit says so); any other as the node it is.
+   */
+  private entry(gap: number, node: unknown, depth: number): void {
+    const o = fieldsOf(node);
+    this.w.varuint(gap * 2 + (o ? 1 : 0));
+    if (o) this.fields(o, depth + 1, true);
+    else this.node(node, depth + 1);
+  }
+
   /** A list patch's places (index, node …): each index as its distance from the one before. */
   private places(a: readonly unknown[], depth: number): void {
-    const w = this.w;
-    w.varuint(a.length / 2);
+    this.w.varuint(a.length / 2);
     let last = -1;
     for (let j = 0; j < a.length; j += 2) {
       const at = a[j] as number;
-      w.varuint(at - last - 1);
+      this.entry(at - last - 1, a[j + 1], depth);
       last = at;
-      this.node(a[j + 1], depth + 1);
     }
   }
 
@@ -257,10 +271,16 @@ export class Packer {
       const from = at;
       do at++;
       while (l[at] !== u[j]);
-      w.varuint(at - from - 1);
-      this.node(u[j + 1], depth + 1);
+      this.entry(at - from - 1, u[j + 1], depth);
     }
   }
+}
+
+/** The fields of a node that is `{o}` and nothing else (null: it is another node). */
+export function fieldsOf(node: unknown): Record<string, unknown> | null {
+  if (!plain(node) || !plain(node.o)) return null;
+  for (const k in node) if (k !== "o" && node[k] !== undefined) return null;
+  return node.o;
 }
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= SAFE;

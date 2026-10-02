@@ -10,6 +10,8 @@ import { DEPTH, PLACE_MOST, T } from "./tags";
 export class Unpacker {
   private readonly words: readonly string[];
   private readonly size: number;
+  /** The events' usual fields, by type (the dictionary's). */
+  readonly shapes: ReadonlyMap<string, readonly string[]>;
 
   constructor(
     readonly r: Reader,
@@ -17,6 +19,7 @@ export class Unpacker {
   ) {
     this.words = dictionary.words;
     this.size = dictionary.words.length;
+    this.shapes = dictionary.shapes;
   }
 
   private word(place: number): string {
@@ -125,10 +128,11 @@ export class Unpacker {
         const u = new Array<unknown>(changed * 2);
         let at = -1;
         for (let j = 0; j < changed; j++) {
-          at += r.varuint() + 1;
+          const head = r.varuint();
+          at += Math.floor(head / 2) + 1;
           if (at >= n) throw new WireFault("a record that is not in its list");
           u[j * 2] = l[at];
-          u[j * 2 + 1] = this.value(depth + 1);
+          u[j * 2 + 1] = head % 2 === 1 ? { o: this.fields({}, depth + 1) } : this.value(depth + 1);
         }
         return { k: tag === T.ById ? "id" : "uid", l, u };
       }
@@ -145,10 +149,12 @@ export class Unpacker {
     const a = new Array<unknown>(n * 2);
     let at = -1;
     for (let j = 0; j < n; j++) {
-      at += r.varuint() + 1;
+      // (The gap from the place before, and whether what follows is a record's fields or a node of any kind.)
+      const head = r.varuint();
+      at += Math.floor(head / 2) + 1;
       if (at > PLACE_MOST) throw new WireFault("a place no list has");
       a[j * 2] = at;
-      a[j * 2 + 1] = this.value(depth + 1);
+      a[j * 2 + 1] = head % 2 === 1 ? { o: this.fields({}, depth + 1) } : this.value(depth + 1);
     }
     return a;
   }

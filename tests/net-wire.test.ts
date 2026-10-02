@@ -162,9 +162,10 @@ describe("a patch's shapes", () => {
       // Smaller than the object it is would be.
       expect({ patch, smaller: size < sizeOf(patch) }).toEqual({ patch, smaller: true });
     }
-    // The usual tick: a record's two changed numbers are its list's key and tag, its place and tag, and a key and a value each
-    // (less the byte a patch that says nothing takes).
-    expect(patched({ o: { soldiers: { a: [1, { o: { x: 25.5, y: 3.25 } }] } } }).size).toBe(1 + 1 + 1 + 1 + 1 + 1 + (1 + 2) + (1 + 2) + 1 + 1 - 1);
+    // The usual tick: a record's two changed numbers are its list's key, tag and count, its place, a key and a value each,
+    // and the two ends — the state's own fields and the record's go without a tag (less the byte a patch that says
+    // nothing takes).
+    expect(patched({ o: { soldiers: { a: [1, { o: { x: 25.5, y: 3.25 } }] } } }).size).toBe(1 + 1 + 1 + 1 + (1 + 2) + (1 + 2) + 1 + 1 - 1);
   });
 
   test("a node of another shape — one somebody adds tomorrow — travels as the object it is", () => {
@@ -211,6 +212,8 @@ describe("messages", () => {
       { t: "state", n: 70000, tick: 12, step: 65536, ack: 65530, held: 300, of: 65537, lead: 1.37, patch: { o: {} }, events, answers: [{ seq: 1, result: true }, { seq: 2, error: "no" }] },
       { t: "state", n: 5, tick: 4, step: 4, ack: 4, held: 0, snapshot: { version: 1, map: "dust-yard", state: { tick: 4 } }, events: [] },
       { t: "state", n: 5, tick: 4, step: 4, ack: 4, held: 0, events: [] },
+      { t: "state", n: 5, tick: 4, step: 4, ack: 4, held: 0, patch: { o: { soldiers: { a: [0, { o: { hp: 3 } }, 2, { s: { id: 9 } }, 3, { o: {}, d: ["x"] }] } }, d: ["roster"] }, events: [], you: 12 },
+      { t: "state", n: 5, tick: 4, step: 4, ack: 4, held: 0, patch: { w: { tick: 1 } }, events: [], answers: [], you: -1 },
     ];
     for (const m of states) {
       expect(kind(m)).toBe(FRAME.State);
@@ -221,6 +224,26 @@ describe("messages", () => {
     // An event: its type, its tick, its number, then a key and a value for each field, and their end.
     const quiet = pack({ ...states[4], events: [] }).length;
     expect(pack({ ...states[4], events: [{ type: "step", tick: 4, seq: 0, payload: { foot: 1 } }] }).length - quiet).toBe(1 + 1 + 1 + 1 + 1 + 1 + 1);
+  });
+
+  test("an event with its type's usual fields travels as its values alone; with any others, with its keys", () => {
+    const base = { t: "state", n: 5, tick: 4, step: 4, ack: 4, held: 0 };
+    const usual = { type: "step", tick: 4, seq: 3, payload: { soldierId: 3, x: 1.5, y: 2.25, foot: 1, surface: "sand", speed: 4, loud: true } };
+    expect(dictionary().shapes.get("step")).toEqual(["soldierId", "x", "y", "foot", "surface", "speed", "loud"]);
+    const quiet = pack({ ...base, events: [] }).length;
+    // Its type, its tick, its number — and seven values.
+    expect(pack({ ...base, events: [usual] }).length - quiet).toBe(1 + 1 + 1 + 1 + (1 + 2 + 2 + 1 + 1 + 1 + 1));
+    for (const payload of [{ ...usual.payload, more: 1 }, { x: 1.5, soldierId: 3, y: 2.25, foot: 1, surface: "sand", speed: 4, loud: true }, { soldierId: 3 }, {}, { ...usual.payload, loud: undefined }]) {
+      const m = { ...base, events: [usual, { ...usual, payload }] };
+      expect(kind(m)).toBe(FRAME.State);
+      const { back } = trip(m);
+      expect(hashValue(back)).toBe(hashValue(m));
+      expect(JSON.stringify(back)).toBe(JSON.stringify(m));
+    }
+    // A wire with no shapes sends the same event with its keys, and reads its own.
+    const bare = new Wire(dictionaryOf(dictionary().words));
+    expect(bare.pack({ ...base, events: [usual] }).length).toBeGreaterThan(pack({ ...base, events: [usual] }).length);
+    expect(trip({ ...base, events: [usual] }, bare).back).toEqual({ ...base, events: [usual] });
   });
 
   test("a field added to a state tomorrow travels with it, in its place", () => {
@@ -309,7 +332,7 @@ describe("the dictionary", () => {
 
     test("it is the same list: what a test adds is never in it, and travels inline", () => {
       const again = dictionaryOf([...WORDS, ...tableWords()]);
-      expect(again.hash).toBe(dictionary().hash);
+      expect(again.words).toEqual([...dictionary().words]);
       expect(again.places.has("test-wire-gun")).toBe(false);
       expect(trip({ def: "test-wire-gun" }).back).toEqual({ def: "test-wire-gun" });
     });

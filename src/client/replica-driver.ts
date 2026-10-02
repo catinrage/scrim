@@ -339,7 +339,7 @@ export class ReplicaDriver implements SimDriver {
       throw new Error(WRITTEN);
     }
     if (message.snapshot) loadWhole(replica, message.snapshot);
-    else if (message.patch) applyState(replica, message.patch);
+    else applyState(replica, message.patch ?? null, message.tick);
     if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
     this.step = message.step;

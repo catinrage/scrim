@@ -22,7 +22,7 @@
 import { dictionaryOf, NO_WORDS, packInto, Packer, Writer } from "../src/net/wire";
 import { CONTENT_REGISTRIES } from "../src/sim/content";
 import { SHORT_WORDS } from "../src/net/wire/values";
-import { WORDS } from "../src/net/wire/words";
+import { SHAPES, WORDS } from "../src/net/wire/words";
 import { MATCHES, play, TDM_5V5 } from "../tests/wire-matches";
 
 const keys = new Map<string, number>();
@@ -42,6 +42,9 @@ class Counting extends Packer {
   }
 }
 
+/** Every event sent, by its type and the keys its fields came in. */
+const shapes = new Map<string, Map<string, number>>();
+
 const none = dictionaryOf([]);
 const writer = new Writer();
 const packer = new Counting(writer, none);
@@ -54,6 +57,12 @@ for (const match of [...MATCHES, { name: "a team deathmatch, 5 v 5", recipe: TDM
     // (Everything after the hello: what a match sends all along.)
     onDown: (_seat, m) => {
       if (m.t !== "hello") packInto(packer, bare, none, m);
+      if (m.t !== "state") return;
+      for (const e of m.events) {
+        let of = shapes.get(e.type);
+        if (!of) shapes.set(e.type, (of = new Map()));
+        bump(of, Object.keys(e.payload).join(","));
+      }
     },
     onUp: (_seat, m) => packInto(packer, bare, none, m),
   });
@@ -82,8 +91,16 @@ for (const [w, n] of values) total.set(w, (total.get(w) ?? 0) + n);
 const rest = byCount(total).filter((w) => !taken.has(w));
 const words = [...short, ...hot, ...rest];
 
-const same = words.length === WORDS.length && words.every((w, i) => w === WORDS[i]);
-console.log(`${words.length} words (${short.length} most sent as values, ${hot.length} as keys, ${rest.length} more); the list ${same ? "is as it stands" : "differs from src/net/wire/words.ts"}`);
+// An event's usual fields: the keys most of its type came with (a type sent seldom, or with no usual keys, has none).
+const usual: Record<string, string[]> = {};
+for (const [type, of] of [...shapes].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+  const total = [...of.values()].reduce((a, b) => a + b, 0);
+  const [keys, n] = [...of].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]!;
+  if (total >= LEAST && n * 2 > total && keys !== "") usual[type] = keys.split(",");
+}
+
+const same = words.length === WORDS.length && words.every((w, i) => w === WORDS[i]) && JSON.stringify(usual) === JSON.stringify(SHAPES);
+console.log(`${words.length} words (${short.length} most sent as values, ${hot.length} as keys, ${rest.length} more), ${Object.keys(usual).length} events' usual fields; the list ${same ? "is as it stands" : "differs from src/net/wire/words.ts"}`);
 if (process.argv.includes("--write") && !same) {
   const path = `${import.meta.dir}/../src/net/wire/words.ts`;
   const text = await Bun.file(path).text();
@@ -91,6 +108,7 @@ if (process.argv.includes("--write") && !same) {
   if (at < 0) throw new Error("src/net/wire/words.ts has no WORDS to replace");
   const lines: string[] = [];
   for (let i = 0; i < words.length; i += 12) lines.push(`  ${words.slice(i, i + 12).map((w) => JSON.stringify(w)).join(", ")},`);
-  await Bun.write(path, `${text.slice(0, at)}export const WORDS: readonly string[] = [\n${lines.join("\n")}\n];\n`);
+  const shaped = Object.entries(usual).map(([type, keys]) => `  ${/^[a-zA-Z_$][\w$]*$/.test(type) ? type : JSON.stringify(type)}: [${keys.map((k) => JSON.stringify(k)).join(", ")}],`);
+  await Bun.write(path, `${text.slice(0, at)}export const WORDS: readonly string[] = [\n${lines.join("\n")}\n];\n\nexport const SHAPES: Readonly<Record<string, readonly string[]>> = {\n${shaped.join("\n")}\n};\n`);
   console.log("written");
 }
