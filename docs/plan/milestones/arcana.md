@@ -111,20 +111,29 @@ exists by then.
 
 ## Batch 4 — light and shadow (`track/arcana-light`; after the guards' `exposure` field has landed)
 
-- [ ] **Dusk Lantern** (grenade, S). Shatters into a 5 m sphere of living darkness for 12 s. It blocks sight like smoke,
+*Done 2026-10-02: with this batch all twenty items exist.* The Dusk Lantern's sphere bites a lamp's pool and ends a
+torch's beam (an area property that the dark rule, `exposure` and the renderer's lights obey); the Sunlance lights a
+yard from one point with shadows thrown outward; the Nightveil's shimmer costs nothing in the soldier's program (body
+alpha and rim, the shock pass's haze); the Will-o'-Wisp is a real light over its target's head. Cost: the occlusion
+program went from 0.76 to 1.32 s of FXC estimate; 5.3 ms of GPU against 4.6 with the sphere and the lance on screen.
+*For the polish pass:* by day the lance's column is a white disc and its shaft does not read; at night the sphere is
+a flat black disc; a dark stain under one soldier in the wisp's stills (possibly the lance's scorch landing about
+1 m off); the lance's scorch was never seen; no cue was heard.
+
+- [x] **Dusk Lantern** (grenade, S). Shatters into a 5 m sphere of living darkness for 12 s. It blocks sight like smoke,
   but it's black and swallows light: lamps, flashlights and muzzle flashes don't shine through, and anyone inside
   counts as unlit. On a dark night it's an ambush pocket. *Counter:* thermal goggles, the Sunlance. *Built on:* the
   smoke area (sight blocking, flood fill, wind drift, light dimming through smoke). *New:* a black look, and a flag
   that marks everyone inside as unlit.
-- [ ] **Sunlance** (heavy, M). Calls a column of sunlight down from the sky, and you drag it across the ground at
+- [x] **Sunlance** (heavy, M). Calls a column of sunlight down from the sky, and you drag it across the ground at
   walking pace. It burns, melts snow, floods the area with light and spots anyone inside for your team. At night it's a
   searchlight that kills. *Built on:* the laser's beam (line light, burning), the snow-melt map, the `spotted` status.
   *New:* drawing the beam from above, and a burn area that follows the cursor.
-- [ ] **Nightveil** (equipment, M). While you're crouched in darkness (under a roof, or outdoors at night away from
+- [x] **Nightveil** (equipment, M). While you're crouched in darkness (under a roof, or outdoors at night away from
   lights), enemies only see you within 2 m. Running, firing, or being lit by a flashlight or flare breaks it. It's
   perfect for Heist. *Built on:* the dark-sight rule (gloom and `lit`) and crouch. *New:* a stealth modifier in the
   sight rules (through the perception service), and a shimmer shader.
-- [ ] **Will-o'-Wisp** (throwable, M). Releases a slow glowing orb that drifts to the nearest enemy it can see and
+- [x] **Will-o'-Wisp** (throwable, M). Releases a slow glowing orb that drifts to the nearest enemy it can see and
   hangs over his head for 10 s. He's lit (visible at night) and shown on your team's radar. *Built on:* the rocket
   motion's wobble, point lights, `lit` and `spotted`. *New:* homing steering.
 

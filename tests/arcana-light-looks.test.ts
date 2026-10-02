@@ -29,7 +29,7 @@ import { veiledAlpha, veiledRim, veilLookOf } from "../src/client/veil-body";
 import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import { DECAL_KIND } from "../src/render/decals";
 import { COLUMN_FS, COLUMN_SLICES, COLUMN_VS } from "../src/render/glsl/column";
-import { DARK_FS, DARK_SLICES, DARK_VS } from "../src/render/glsl/dark";
+import { DARK_BLOCK, DARK_FS, DARK_SLICES, DARK_SPAN, DARK_VS } from "../src/render/glsl/dark";
 import { LIGHT_SHADOW_FS, LIGHT_SHADOW_THROW, LIGHT_SHADOW_WIDE } from "../src/render/glsl/entity-light-shadow";
 import { OCC_ANGLES, SMOKE_SEE_INTO } from "../src/render/occlusion-layout";
 import { sear } from "../src/sim/areas/swallow";
@@ -40,7 +40,8 @@ import { PROJECTILE, spawnProjectile } from "../src/sim/projectiles/projectile";
 import { bodyTop } from "../src/sim/stance";
 import { statusLookOf } from "../src/client/looks/status-looks";
 import { statusChips } from "../src/ui/status-row";
-import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
+import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../src/sim/map-types";
+import { WALL_TOP } from "../src/sim/areas/flood";
 import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
 import { wornChips } from "../src/ui/status-row";
@@ -159,6 +160,12 @@ describe("the Dusk Lantern's look", () => {
     expect(DARK_SLICES).toBe(6);
     expect(DARK_VS).toContain("uSmoke[int(uDarkA.x + 0.5)]");
     for (const used of ["floodAt(", "uCarveA[k]", "uCarveB[k]", "uSunCol", "uSky"]) expect(DARK_FS).toContain(used);
+    // A wall or a block standing in it is under it: what a cloud never floods over (taller than low cover, a wall
+    // at the least), with its flood on both sides of it.
+    for (const used of ["darkBlock(i, t)", "darkBeside(i, t, ivec2(1, 0)) && darkBeside(i, t, ivec2(-1, 0))", "heightAt(u) <"]) expect(DARK_FS).toContain(used);
+    expect(DARK_BLOCK).toBeGreaterThan(SOLID_HEIGHT[SOLID.Low]!);
+    expect(DARK_BLOCK).toBeLessThanOrEqual(WALL_TOP);
+    expect(DARK_SPAN).toBe(3);
     // No light of the frame's is read: whatever shines on it, it stays black.
     expect(DARK_FS).not.toContain("uLightPos");
     expect(DARK_FS).not.toContain("lightAt(");
@@ -238,7 +245,7 @@ describe("the Sunlance's look", () => {
     expect(ICONS.get("sunlance").path.length).toBeGreaterThan(40);
     const area = areaLookOf(SUNBEAM.id);
     expect(area.style).toBe("column");
-    expect(area.column).toMatchObject({ height: 11, reach: 13, lightZ: 2.3, shadow: 0.92, motes: 46, sparks: 34, step: 0.55 });
+    expect(area.column).toMatchObject({ height: 11, reach: 13, lightZ: 2.3, shadow: 0.92, motes: 46, sparks: 34, step: 0.55, day: 0.3 });
     // Its light hangs over a standing body's head, barely: the shadows it throws are long.
     expect(area.column!.lightZ).toBeGreaterThan(1.9);
     expect(area.column!.lightZ).toBeLessThan(2.6);
@@ -253,13 +260,25 @@ describe("the Sunlance's look", () => {
     const { h, build } = setup();
     const L = areaLookOf(SUNBEAM.id).column!;
     const whole = addCloud(h.ctx.sim, { def: SUNBEAM.id, x: 12.5, y: 5.5, age: 0.82 });
+    // At night: all of its light and of its footprint.
+    h.ctx.sim.state.rules.dark = 1;
     const frame = build();
     expect(frame.columns!.length).toBe(1);
-    expect(frame.columns![0]).toMatchObject({ x: 12.5, y: 5.5, radius: 1.5, ground: 0, strength: 1, height: L.height, dust: L.dust, shaft: L.shaft, heart: L.heart });
+    expect(frame.columns![0]).toMatchObject({ x: 12.5, y: 5.5, radius: 1.5, ground: 0, strength: 1, height: L.height, dust: L.dust, shaft: L.shaft, heart: L.heart, foot: 1 });
     const light = frame.lights.find((l) => Math.abs(l.x - 12.5) < 0.01 && Math.abs(l.y - 5.5) < 0.01)!;
     expect(light).toMatchObject({ z: L.lightZ, radius: L.reach, falloff: L.falloff });
     expect(light.shadowRow).toBeGreaterThan(0);
     expect(light.color[0]).toBeCloseTo(L.light[0], 5);
+    // Under the sun, which is on the ground already: its look's `day` of both — the shaft as it was, as strong as it
+    // was — and half way between at dusk.
+    h.ctx.sim.state.rules.dark = 0;
+    const day = build();
+    expect(day.columns![0]).toMatchObject({ strength: 1, shaft: L.shaft, heart: L.heart });
+    expect(day.columns![0]!.foot).toBeCloseTo(L.day, 6);
+    expect(day.lights.find((l) => Math.abs(l.x - 12.5) < 0.01)!.color[0]).toBeCloseTo(L.light[0] * L.day, 5);
+    h.ctx.sim.state.rules.dark = 0.5;
+    expect(build().columns![0]!.foot).toBeCloseTo((1 + L.day) / 2, 6);
+    h.ctx.sim.state.rules.dark = 1;
     // The air shimmers over it.
     expect(frame.shocks.some((x) => x.kind === 1 && Math.abs(x.x - 12.5) < 0.01)).toBe(true);
     // Coming down — a quarter of a second old — it is smaller, and its light dimmer by its disc's share.
@@ -277,6 +296,8 @@ describe("the Sunlance's look", () => {
     expect(COLUMN_SLICES).toBeGreaterThan(16);
     expect(COLUMN_VS).toContain("gl_InstanceID");
     expect(COLUMN_FS).toContain("outColor = vec4(col * strength, 0.0)");
+    // (Its footprint alone is what the day takes from: the sheets of its shaft are as they were.)
+    expect(COLUMN_FS.match(/uColD\.z/g)!.length).toBe(1);
     expect(COLUMN_FS.slice(COLUMN_FS.indexOf("float turnNoise"))).not.toContain("uLight");
   });
 
