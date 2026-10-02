@@ -129,8 +129,9 @@ one picture, all counted in the server's ticks:
   link needed in the last 6 s (384 commands) and ½ tick — the round trip, the frame a command waited for, a repeat
   that made up for a loss — stalls left out as above. It starts 10 ticks ahead and settles on the server's first
   words; ahead of its aim by more than a stall's length (the server's own clock fell behind: its host froze, and
-  the ticks it dropped are gone) it stands until the aim has caught up. A server whose host has no clock (`ServerOptions.now`) says the latest a command may have arrived, so the
-  client errs toward a tick more lead, never less.
+  the ticks it dropped are gone) it stands until the aim has caught up. A server whose host has no clock
+  (`ServerOptions.now`) says the latest a command may have arrived, so the client errs toward a tick more lead,
+  never less.
 - **The player's own soldier, now** (`prediction.ts`, on `sim/predict.ts`). The soldier's own step — aim, stance,
   movement — is taken on a copy for every command as it is sampled; every state shown, the copy is made afresh from
   the server's soldier and stepped through the commands sampled since (eight or nine at ping 100). The copy's body
