@@ -11,8 +11,9 @@
  *   nothing a flick of the wrist would show waits for a server to hear of the flick — and by a small margin for the
  *   camera's shake;
  * - **through a scope**: pushed along the aim, by its level (SCREEN.scope);
- * - **on a lookout** (`MapDef.lookouts`: a firing range's platform): leaned far toward the aim point, up to the
- *   lookout's reach;
+ * - **on a lookout** (`MapDef.lookouts`: a firing range's platform) or **on a platform's deck** (a watchtower:
+ *   sim/build/work-platform.ts): leaned far toward the aim point, up to the lookout's reach — up there its eyes are
+ *   that much higher too (its `lift`: the line rule's, sim/stance.ts);
  * - **in a seat** whose definition says so (`CrewDef.screen`): taller (an MG nest's, a vehicle's), leading the way the
  *   vehicle goes, and for a remote seat round what is flown — a drone's feed, wider the higher it climbs;
  * - **dead**: round where it fell.
@@ -24,6 +25,9 @@
  * Pure: the state and the map; nothing written but `out`.
  */
 import * as smath from "../../core/smath";
+import type { BuildingDef } from "../build/types";
+import { perchOf } from "../build/work-platform";
+import { BUILDINGS } from "../content";
 import type { SimRead } from "../context";
 import type { Lookout } from "../map-types";
 import type { CrewDef, CrewedEntity } from "../seats/types";
@@ -47,6 +51,8 @@ export function lookoutAt(lookouts: readonly Lookout[] | undefined, x: number, y
   if (lookouts) for (const l of lookouts) if (x >= l.x0 && x < l.x1 && y >= l.y0 && y < l.y1) return l;
   return null;
 }
+
+const buildingDef = (id: string): BuildingDef => BUILDINGS.get(id);
 
 /** How far a scope at `level` pushes the view (m). */
 export const scopePush = (level: number): number => SCREEN.scope[Math.max(0, Math.min(SCREEN.scope.length - 1, Math.floor(level)))] ?? 0;
@@ -102,9 +108,9 @@ export function playerScreen(ctx: SimRead, s: Readonly<Soldier>, out: BotView = 
       }
     }
   } else if (s.alive) {
-    // A scope pushes the view along the aim; a lookout leans it far toward the aim point.
-    const l = lookoutAt(ctx.map.data.def.lookouts, s.x, s.y);
-    const push = scopePush(s.scope) + (l ? Math.min(SCREEN.lookout * Math.max(0, s.aimDist), l.reach) : 0);
+    // A scope pushes the view along the aim; a lookout — or a platform's deck — leans it far toward the aim point.
+    const reach = perchOf(ctx, s, buildingDef)?.work.reach ?? lookoutAt(ctx.map.data.def.lookouts, s.x, s.y)?.reach ?? 0;
+    const push = scopePush(s.scope) + (reach > 0 ? Math.min(SCREEN.lookout * Math.max(0, s.aimDist), reach) : 0);
     if (push > 0) {
       x += smath.cos(s.aim) * push;
       y += smath.sin(s.aim) * push;

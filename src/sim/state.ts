@@ -419,6 +419,9 @@ export const DEFAULT_RULES: SimRules = {
   buildCaps: true,
 };
 
+/** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */
+export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive" | "kills" | "deaths" | "assists" | "skin" | "actor" | "radius">;
+
 export interface SimState {
   tick: number;
   /** Seconds since the start (tick × TICK_DT). */
@@ -504,6 +507,13 @@ export interface SimState {
    * Empty where nothing is built.
    */
   owned: OwnedTile[];
+  // appended (what each client may know: sim/interest/roster.ts)
+  /**
+   * Everyone's public row, in a state a server made for one player (sim/interest/state-for.ts) — whose `soldiers`
+   * hold only the bodies that player knows, so the scoreboard's rows travel apart from them. A sim's own state has
+   * none: its soldiers are its roster (`rosterOf` answers for both).
+   */
+  roster?: RosterRow[];
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */

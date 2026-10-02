@@ -3,8 +3,8 @@
  * tick by tick with their stamps, and each player's knowledge — so a test steps the sim and reads what each player
  * was sent (`clientFrame`: the state it may have, the roster, the events), as a server's seam will give it.
  */
-import type { StampedEvent } from "../src/sim/events";
-import { clientFrame, copyKnowledge, createKnowledge, type ClientFrame, type Knowledge } from "../src/sim/interest";
+import type { SimEventMap, SimEventType } from "../src/sim/events";
+import { clientFrame, copyKnowledge, createKnowledge, type ClientFrame, type Knowledge, type TickEvent } from "../src/sim/interest";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { newPlayerView, playerView, type PlayerView } from "../src/sim/perception/player";
@@ -43,7 +43,7 @@ export const NEAR = { x: 21.5, y: 15.5 } as const;
 export interface Served {
   readonly sim: Sim;
   /** Every event of the last step, with its stamp: what the filter was given. */
-  readonly events: readonly StampedEvent[];
+  readonly events: readonly TickEvent[];
   /** Step once — bots think for themselves, `commands` drive the rest, anyone left out lets go — and make every player's frame. */
   step(commands?: CommandSet): void;
   /** `ticks` steps. */
@@ -65,9 +65,9 @@ const NONE: CommandSet = new Map();
 export function serve(sim: Sim, players: readonly number[]): Served {
   // What happened since the last frame: the tick's own events, and those of what was done to the sim between two ticks
   // (an action's, a test's hand: stamped with the tick to come).
-  const pending: StampedEvent[] = [];
-  const events: StampedEvent[] = [];
-  sim.events.onAny((type, payload, stamp) => pending.push({ type, ...(payload as object), tick: stamp.tick, seq: stamp.seq } as StampedEvent));
+  const pending: TickEvent[] = [];
+  const events: TickEvent[] = [];
+  sim.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
   const base = createKnowledge(sim);
   const knowledge = new Map<number, Knowledge>();
   const views = new Map<number, PlayerView>();
@@ -102,5 +102,6 @@ export function serve(sim: Sim, players: readonly number[]): Served {
 /** The soldier with id `id` in a frame's state, or undefined: the player does not know its body. */
 export const inFrame = (f: ClientFrame, id: number): Soldier | undefined => f.state.soldiers.find((s) => s.id === id);
 
-/** The events of type `type` in a frame. */
-export const got = <K extends StampedEvent["type"]>(f: ClientFrame, type: K): Extract<StampedEvent, { type: K }>[] => f.events.filter((e) => e.type === type) as Extract<StampedEvent, { type: K }>[];
+/** The events of type `type` in a frame: each one's fields, with its stamp. */
+export const got = <K extends SimEventType>(f: ClientFrame, type: K): (SimEventMap[K] & { tick: number; seq: number })[] =>
+  f.events.filter((e) => e.type === type).map((e) => ({ ...(e.payload as SimEventMap[K]), tick: e.tick, seq: e.seq }));

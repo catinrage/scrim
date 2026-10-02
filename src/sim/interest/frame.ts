@@ -1,0 +1,29 @@
+/**
+ * One player's tick (sim/interest/index.ts has the whole): the state it may have and the events it may get, made
+ * together because each needs the other — what came into the player's replica with this state is said by an event,
+ * and an event is judged by what the player knows now.
+ */
+import type { SimRead } from "../context";
+import type { PlayerView } from "../perception/player";
+import { eventsFor, type Held, type TickEvent } from "./events-for";
+import { createKnowledge, type Knowledge } from "./knowledge";
+import { earOf, stateFor, type ClientState } from "./state-for";
+
+/** What a server sends one player for one tick: the state it may have (the roster in it), and what it may be told happened. */
+export interface ClientFrame extends ClientState {
+  readonly events: TickEvent[];
+}
+
+/**
+ * The state the player with view `view` may have and the events it may get, `k` moved on to what its replica holds
+ * from now. `events`: everything the sim announced since the last call for this player, in order, each with its
+ * stamp. Call it every tick for every player — what is in sight for one tick is learnt in that tick — whether or not
+ * that tick's state is sent.
+ */
+export function clientFrame(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge, events: readonly TickEvent[]): ClientFrame {
+  // A restart: the world is as the map made it again, and so is what the player knows of it.
+  if (events.some((e) => e.type === "reset")) Object.assign(k, createKnowledge(ctx));
+  const before: Held = { soldiers: k.soldiers, entities: k.entities };
+  const made = stateFor(ctx, view, k);
+  return { ...made, events: eventsFor(made.looking, earOf(ctx, view), before, k, made.state.entities, events) };
+}

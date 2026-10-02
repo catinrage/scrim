@@ -10,7 +10,7 @@
  * - the **mode's state** as its side may know it (`GameModeDef.project`: a heist's guards keep what they know);
  * - the **soldiers** whose bodies it knows (sim/interest/bodies.ts) — its own, its friends', those it or its team
  *   sees, those it hears — each by its groups, whole; **nobody else is in the list**: they are rows of the roster
- *   beside the state (sim/interest/roster.ts);
+ *   in it (`state.roster`: sim/interest/roster.ts);
  * - the **entities** it knows (sim/interest/kinds.ts), and the **tiles** and **lamps**, as it last saw each
  *   (sim/interest/knowledge.ts: what changed out of its sight is still as it was, for it);
  * - its side's **sightings** and **pings**;
@@ -35,12 +35,11 @@ import type { Entity } from "../world/entity";
 import { BY_EAR, bodyCopy, bodyGroups } from "./bodies";
 import type { Looking } from "./kinds";
 import { learnLamps, learnThings, learnTiles, type Ear, type Knowledge } from "./knowledge";
-import { rosterFor, type RosterRow } from "./roster";
+import { rosterFor } from "./roster";
 
-/** What a server sends a player of the state: the state it may have, and everyone's public row. */
+/** What a server sends a player of the state: the state it may have, everyone's public row in it. */
 export interface ClientState {
   readonly state: SimState;
-  readonly roster: RosterRow[];
   /** How the player knows what is in it: what its event filter asks with (sim/interest/events-for.ts). */
   readonly looking: Looking;
 }
@@ -128,5 +127,7 @@ export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge)
         out[key] = groups[key] === "public" ? clonePlain(from[key]) : nothing(from[key]);
     }
   }
-  return { state: out as unknown as SimState, roster: rosterFor(ctx, view), looking: at };
+  // Everyone's row, beside the bodies it knows.
+  out.roster = rosterFor(ctx, view);
+  return { state: out as unknown as SimState, looking: at };
 }

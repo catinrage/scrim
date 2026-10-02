@@ -9,7 +9,7 @@ import { debugAction } from "../src/sim/debug-ops";
 import { GROUPS, SOLDIER_GROUPS, STATE_GROUPS, type FieldGroup } from "../src/sim/field-groups";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_SIDE } from "../src/sim/heist/types";
-import { bodyGroups, BY_EAR, rosterOf, setRoster, type RosterRow } from "../src/sim/interest";
+import { bodyGroups, BY_EAR, rosterOf, type RosterRow } from "../src/sim/interest";
 import { held } from "../src/sim/items/inventory";
 import { playerView } from "../src/sim/perception/player";
 import { createMatch } from "../src/sim/recipe";
@@ -63,18 +63,19 @@ describe("what a player's state holds", () => {
     expect([foe.armour, foe.fireCooldown]).toEqual([0, 0]);
     expect(inFrame(f, hidden.id)).toBeUndefined();
     // Its row is in the roster all the same: who it is and its score — no place.
-    const row = f.roster.find((r) => r.id === hidden.id)!;
+    const row = rosterOf(f.state).find((r) => r.id === hidden.id)!;
     expect(row).toEqual({ id: hidden.id, name: "hidden", team: 1, isBot: false, alive: true, kills: hidden.id, deaths: 0, assists: 0, skin: hidden.skin, actor: hidden.actor, radius: hidden.radius });
     expect(Object.keys(row).sort()).toEqual(keysOf(SOLDIER_GROUPS, "public").sort());
-    expect(f.roster.map((r) => r.name)).toEqual(["me", "mate", "seen", "hidden"]);
+    expect(rosterOf(f.state).map((r) => r.name)).toEqual(["me", "mate", "seen", "hidden"]);
   });
 
   test("it is a whole state: every field of a state and of a soldier is there, the server's own at nothing", () => {
     const { sim, served, me } = scene();
     served.step();
     const f = served.frame(me.id);
-    expect(Object.keys(f.state)).toEqual(Object.keys(sim.state));
-    expect(Object.keys(f.state)).toEqual(Object.keys(createState(1)));
+    // (And everyone's row, which a sim's own state has no need of: its soldiers are its roster.)
+    expect(Object.keys(f.state)).toEqual([...Object.keys(sim.state), "roster"]);
+    expect(Object.keys(sim.state)).toEqual(Object.keys(createState(1)));
     const whole = Object.keys(createSoldier(1, { name: "s", team: 0, x: 0, y: 0 }));
     for (const s of f.state.soldiers) expect(Object.keys(s)).toEqual(whole);
     // (A counter at 0, a list empty: whatever the truth holds.)
@@ -94,15 +95,13 @@ describe("what a player's state holds", () => {
     const f = served.frame(me.id);
     const replica = yard();
     replica.loadState({ version: SNAPSHOT_VERSION, map: sim.map.data.def.id, seed: 0, modeOptions: {}, state: f.state, queued: [], seq: 0 }, true);
-    setRoster(replica.state, f.roster);
     expect(replica.soldier(hidden.id)).toBeUndefined();
     expect(replica.soldier(seen.id)).toMatchObject({ x: seen.x, y: seen.y });
     expect(replica.state.entities.map((e) => e.id)).toEqual(f.state.entities.map((e) => e.id));
     // Whoever shows a row asks the roster: the replica's is what the server sent, a stepped sim's its own soldiers'.
     expect(rosterOf(replica.state).map((r) => r.name)).toEqual(["me", "mate", "seen", "hidden"]);
     expect(rosterOf(sim.state).map((r) => r.name)).toEqual(["me", "mate", "seen", "hidden"]);
-    setRoster(replica.state, null);
-    expect(rosterOf(replica.state).map((r) => r.name)).toEqual(["me", "mate", "seen"]);
+    expect(sim.state.roster).toBeUndefined();
   });
 
   test("what a body carries shows on it by its kind; how the one in hand is set; never what is in it", () => {
@@ -157,7 +156,7 @@ describe("its team's shared sight", () => {
     expect(inFrame(f, seen.id)!.armour).toBe(0);
     expect(f.state.sightings).toEqual([]);
     expect(inFrame(f, other.id)).toBeUndefined();
-    expect(f.roster).toHaveLength(3);
+    expect(rosterOf(f.state)).toHaveLength(3);
   });
 });
 
@@ -243,11 +242,11 @@ describe("the roster as the mode allows", () => {
     Object.assign(hidden, { alive: false, deaths: 2, respawnTimer: 5 });
     Object.assign(mate, { alive: false, respawnTimer: 5 });
     served.step();
-    const row = (id: number): RosterRow => served.frame(me.id).roster.find((r) => r.id === id)!;
+    const row = (id: number): RosterRow => rosterOf(served.frame(me.id).state).find((r) => r.id === id)!;
     expect([row(hidden.id).alive, row(hidden.id).kills, row(hidden.id).deaths]).toEqual([true, 0, 0]);
     expect([row(mate.id).alive, row(me.id).kills]).toEqual([false, me.id]);
     // A spectator is told.
-    expect(served.frame(-1).roster.find((r) => r.id === hidden.id)!.alive).toBe(false);
+    expect(rosterOf(served.frame(-1).state).find((r) => r.id === hidden.id)!.alive).toBe(false);
   });
 });
 

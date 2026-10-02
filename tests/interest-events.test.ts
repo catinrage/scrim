@@ -104,6 +104,8 @@ describe("heard", () => {
     // Its stamp is the shot's: the tick it happened in, its number in that tick.
     const real = served.events.find((e) => e.type === "shot")!;
     expect([heard[0]!.tick, heard[0]!.seq]).toEqual([real.tick, real.seq]);
+    // The shot itself is as it was: what a hearer gets is a copy.
+    expect(real.payload).toMatchObject({ soldierId: hidden.id, mag: 17 });
   });
 
   test("what names no place is heard from its maker's: a reload round the corner — within its reach, as the wall leaves it", () => {
@@ -148,7 +150,7 @@ describe("heard", () => {
     const f = served.frame(me.id);
     expect(got(f, "death")).toMatchObject([{ victimId: seen.id, x: seen.x }]);
     const [row] = got(f, "kill");
-    expect(row).toEqual({ type: "kill", victimId: hidden.id, victimKind: "soldier", killerId: seen.id, source: "carbine", headshot: true, damageType: undefined, assisterId: undefined, flashAssist: undefined, tick: row!.tick, seq: row!.seq });
+    expect(row).toEqual({ victimId: hidden.id, victimKind: "soldier", killerId: seen.id, source: "carbine", headshot: true, damageType: undefined, assisterId: undefined, flashAssist: undefined, tick: row!.tick, seq: row!.seq });
     expect(Object.keys(row!)).not.toContain("x");
     // The victim and the killer get their own whole.
     expect(got(served.frame(hidden.id), "death")).toHaveLength(2);
@@ -190,7 +192,7 @@ describe("from the sim's own play", () => {
     const theirs: string[] = [];
     for (let i = 0; i < 40; i++) {
       served.step(new Map([[hidden.id, cmd({ aimAngle: 0, aimDist: 10, buttons: BUTTON.Fire })]]));
-      mine.push(...served.frame(me.id).events.map((e) => (e.type === "sound" ? `sound:${e.of}` : e.type)));
+      mine.push(...served.frame(me.id).events.map((e) => (e.type === "sound" ? `sound:${(e.payload as SimEventMap["sound"]).of}` : e.type)));
       theirs.push(...types(served.frame(hidden.id)));
     }
     expect(theirs.filter((t) => t === "shot").length).toBeGreaterThan(3);

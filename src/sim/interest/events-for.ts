@@ -29,7 +29,7 @@ import { AREA } from "../areas/area";
 import type { AreaEntity } from "../areas/types";
 import { AREAS } from "../content";
 import type { SimRead } from "../context";
-import type { SimEvent, SimEventMap, SimEventType, StampedEvent } from "../events";
+import type { SimEventMap, SimEventType } from "../events";
 import { hearsAt } from "../perception/hearing";
 import { viewReaches, viewSeesPoint } from "../perception/player";
 import type { Soldier } from "../state";
@@ -38,6 +38,17 @@ import type { Entity } from "../world/entity";
 import { ruleOf, type EventClass, type EventRule, type Spot } from "./event-classes";
 import { entityPerceived, type Looking } from "./kinds";
 import type { Ear, Knowledge } from "./knowledge";
+
+/**
+ * An event as a server holds it and a link carries it: its type, the tick it happened in and its number within that
+ * tick (its stamp: core/events.ts `EventStamp`), and its fields as they were emitted.
+ */
+export interface TickEvent<K extends SimEventType = SimEventType> {
+  readonly type: K;
+  readonly tick: number;
+  readonly seq: number;
+  readonly payload: SimEventMap[K];
+}
 
 /** What the player's replica held before this tick's state: its soldiers, and its entities with their kinds. */
 export interface Held {
@@ -161,30 +172,29 @@ function set(out: Spot, x: number, y: number, z: number): true {
   return true;
 }
 
-/** The event's own fields as a hearer gets them: without its type and its stamp, and with what the ear cannot know at rest. */
-function hushed(rule: EventRule<SimEventType>, ev: StampedEvent): Payload {
-  const { type: _type, tick: _tick, seq: _seq, ...fields } = ev as unknown as Payload;
-  const hush = typeof rule.hush === "function" ? rule.hush(ev as never) : rule.hush;
-  return hush ? { ...fields, ...(hush as Payload) } : fields;
+/** The event's own fields as a hearer gets them: what the ear cannot know at rest. */
+function hushed(rule: EventRule<SimEventType>, payload: Payload): Payload {
+  const hush = typeof rule.hush === "function" ? rule.hush(payload as never) : rule.hush;
+  return hush ? { ...payload, ...(hush as Payload) } : { ...payload };
 }
 
 /** Event `ev` as the player gets it whole: itself — or, where it holds what its side alone may know, a copy with that veiled from anyone else. */
-function whole(at: Looking, rule: EventRule<SimEventType>, ev: StampedEvent): StampedEvent {
-  const veil = rule.veil?.(ev as never);
+function whole(at: Looking, rule: EventRule<SimEventType>, ev: TickEvent): TickEvent {
+  const veil = rule.veil?.(ev.payload as never);
   if (!veil) return ev;
   const { ctx, view } = at;
   if (view.id < 0 || friendly(ctx.state, view, { id: -1, team: veil.side })) return ev;
-  return { ...ev, ...(veil.fields as Payload) } as StampedEvent;
+  return { type: ev.type, tick: ev.tick, seq: ev.seq, payload: { ...ev.payload, ...veil.fields } as SimEventMap[SimEventType] };
 }
 
-const make = <K extends SimEventType>(type: K, fields: SimEventMap[K], tick: number, seq: number): StampedEvent => ({ type, ...fields, tick, seq }) as unknown as StampedEvent;
+const make = <K extends SimEventType>(type: K, payload: SimEventMap[K], tick: number, seq: number): TickEvent => ({ type, tick, seq, payload });
 
 /**
  * The events of this tick the player may get, in the order they happened, and the filter's own (see the file's
  * comment), into `out`. `before`: what its replica held; `k`: what it holds now (`stateFor` has run); `things`: the
- * entities of the state made for it.
+ * entities of the state made for it. An event that comes whole is the very one given (never written to).
  */
-export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, k: Readonly<Knowledge>, things: readonly Entity[], events: readonly StampedEvent[], out: StampedEvent[] = []): StampedEvent[] {
+export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, k: Readonly<Knowledge>, things: readonly Entity[], events: readonly TickEvent[], out: TickEvent[] = []): TickEvent[] {
   out.length = 0;
   const { ctx, view } = at;
   const tick = ctx.state.tick;
@@ -203,19 +213,19 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
   for (const ev of events) {
     if (ev.seq > last) last = ev.seq;
     const rule = ruleOf(ev.type);
-    // (A rule reads the event's own fields: its type and its stamp ride along unread.)
-    const payload = ev as never;
+    const payload = ev.payload as never;
     const to: EventClass = typeof rule.to === "function" ? rule.to(payload) : rule.to;
     if (to === "server") {
       // The world's own word of a thing leaving, or a tile changing, when the player's replica learnt it this tick.
-      if (ev.type === "entityEnd" || ev.type === "areaEnd" || ev.type === "smokeEnd") {
-        const id = ev.type === "entityEnd" ? ev.entityId : ev.type === "areaEnd" ? ev.areaId : ev.smokeId;
+      const id = leaver(ev);
+      if (id >= 0) {
         if (before.entities.has(id) && !now.has(id)) {
           out.push(ev);
           ended.add(id);
         }
       } else if (ev.type === "tile") {
-        const i = ev.ty * w + ev.tx;
+        const e = ev.payload as SimEventMap["tile"];
+        const i = e.ty * w + e.tx;
         if (k.news.includes(i)) {
           out.push(ev);
           told.add(i);
@@ -237,14 +247,13 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
       if ((side && friendly(ctx.state, view, side)) || of?.includes(view.id)) out.push(whole(at, rule, ev));
       continue;
     }
-    const mine = ours(at, of);
     // Seen, or heard.
-    if (view.all || mine) {
+    if (view.all || ours(at, of)) {
       out.push(whole(at, rule, ev));
       continue;
     }
     if (ev.type === "bullet") {
-      const cut = bulletFor(at, ev);
+      const cut = bulletFor(at, ev as TickEvent<"bullet">);
       if (cut) out.push(cut);
       continue;
     }
@@ -254,12 +263,15 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
       continue;
     }
     // A death it does not see: the kill feed's row.
-    if (ev.type === "death") out.push(make("kill", { victimId: ev.victimId, victimKind: ev.victimKind, killerId: ev.killerId, source: ev.source, headshot: ev.headshot, damageType: ev.damageType, assisterId: ev.assisterId, flashAssist: ev.flashAssist }, ev.tick, ev.seq));
+    if (ev.type === "death") {
+      const d = ev.payload as SimEventMap["death"];
+      out.push(make("kill", { victimId: d.victimId, victimKind: d.victimKind, killerId: d.killerId, source: d.source, headshot: d.headshot, damageType: d.damageType, assisterId: d.assisterId, flashAssist: d.flashAssist }, ev.tick, ev.seq));
+    }
     if (to !== "heard" || !ear || (got & PLACED) === 0) continue;
     const loud = typeof rule.sound === "function" ? rule.sound(ctx, payload) : (rule.sound ?? 0);
     const sound = typeof loud === "number" ? { reach: loud } : loud;
     if (!(sound.reach > 0) || hearsAt(ctx, ear.x, ear.y, { x: where.x, y: where.y, ...sound }, ear.share) <= 0) continue;
-    out.push(make("sound", { of: ev.type, x: where.x, y: where.y, z: where.z, event: hushed(rule, ev) }, ev.tick, ev.seq));
+    out.push(make("sound", { of: ev.type, x: where.x, y: where.y, z: where.z, event: hushed(rule, ev.payload as unknown as Payload) }, ev.tick, ev.seq));
   }
   // What went out of its replica without the world saying so in its sight.
   for (const [id, kind] of before.entities) {
@@ -283,19 +295,27 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
   return out;
 }
 
+/** The entity whose leaving the world event `ev` says (its `entityEnd`, an area's `areaEnd`, a cloud's `smokeEnd`), or -1. */
+function leaver(ev: TickEvent): number {
+  if (ev.type === "entityEnd") return (ev.payload as SimEventMap["entityEnd"]).entityId;
+  if (ev.type === "areaEnd") return (ev.payload as SimEventMap["areaEnd"]).areaId;
+  return ev.type === "smokeEnd" ? (ev.payload as SimEventMap["smokeEnd"]).smokeId : -1;
+}
+
 /**
  * A round's line as the player sees it: whole when its muzzle is in sight; cut to start where it comes into sight
  * otherwise, naming its shooter only if the player knows that body; null when none of it is seen.
  */
-function bulletFor(at: Looking, ev: Extract<SimEvent, { type: "bullet" }> & { tick: number; seq: number }): StampedEvent | null {
-  const z1 = ev.z1 ?? ev.z;
-  const a: Spot = { x: ev.x0, y: ev.y0, z: ev.z };
-  const b: Spot = { x: ev.x1, y: ev.y1, z: z1 };
+function bulletFor(at: Looking, ev: TickEvent<"bullet">): TickEvent | null {
+  const e = ev.payload;
+  const z1 = e.z1 ?? e.z;
+  const a: Spot = { x: e.x0, y: e.y0, z: e.z };
+  const b: Spot = { x: e.x1, y: e.y1, z: z1 };
   const t = lineSeen(at, a, b);
   if (t < 0) return null;
-  const known = at.eyes.has(ev.soldierId);
+  const known = at.eyes.has(e.soldierId);
   if (t === 0 && known) return ev;
-  const dx = ev.x1 - ev.x0;
-  const dy = ev.y1 - ev.y0;
-  return { ...ev, soldierId: known ? ev.soldierId : -1, x0: ev.x0 + dx * t, y0: ev.y0 + dy * t, z: ev.z + (z1 - ev.z) * t, z1, mountId: known ? ev.mountId : undefined };
+  const dx = e.x1 - e.x0;
+  const dy = e.y1 - e.y0;
+  return make("bullet", { ...e, soldierId: known ? e.soldierId : -1, x0: e.x0 + dx * t, y0: e.y0 + dy * t, z: e.z + (z1 - e.z) * t, z1, mountId: known ? e.mountId : undefined }, ev.tick, ev.seq);
 }

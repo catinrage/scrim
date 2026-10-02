@@ -216,6 +216,7 @@ export const STATE_GROUPS: Groups<SimState> = {
   nextMapId: S,
   nextItemUid: S,
   nextPingId: S,
+  roster: P, // in a state made for one player: everyone's row (sim/interest/roster.ts)
 };
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */
