@@ -14,6 +14,7 @@ import { dictionary, newSession, Packer, Wire, Writer, type Session } from "../s
 import type { ServerOptions } from "../src/server/match-server";
 import type { MatchRecipe } from "../src/sim/recipe";
 import { TICK_RATE } from "../src/sim/types";
+import { Rng } from "../src/core/rng";
 import { play, type WireMatch } from "./wire-matches";
 
 /** Bytes a second, a client. */
@@ -41,6 +42,9 @@ export interface Measured {
   readonly packedPlain: number;
   /** The hello, bytes (the mean over the clients). */
   readonly hello: number;
+  /** Of the states, the share that travelled as datagrams, and the largest of those (bytes, with its header). */
+  readonly loose: number;
+  readonly largest: number;
   /** The patches' bytes by field ("soldiers[].x"), when asked for: bytes a second, a client. */
   readonly fields: ReadonlyMap<string, number>;
   /** The events' bytes by type, when asked for. */
@@ -50,7 +54,7 @@ export interface Measured {
 export interface MeasureOptions {
   readonly seconds: number;
   /** The server's way of sending (net/state-plan.ts): what a server elsewhere sends by default here. */
-  readonly server?: Pick<ServerOptions, "known" | "precise">;
+  readonly server?: Pick<ServerOptions, "known" | "precise" | "bases">;
   /** Each client is sent everything (no interest filter). */
   readonly whole?: boolean;
   readonly drive?: WireMatch["drive"];
@@ -58,6 +62,12 @@ export interface MeasureOptions {
   readonly detail?: boolean;
   /** Count the older ways beside (`json`, `packedPlain`): slower — every client's state is copied every tick. */
   readonly before?: boolean;
+  /**
+   * The states travel as datagrams (net/protocol.ts), each client saying what it holds as that stood `acks` ticks ago
+   * (a round trip), and counted with `header` bytes more: what the lane puts before a datagram (net/lane.ts). `loss`:
+   * the share of them lost on the way down (what is counted is what was sent).
+   */
+  readonly lane?: { readonly acks: number; readonly header: number; readonly loss?: number };
 }
 
 const wire = new Wire(dictionary());
@@ -133,9 +143,21 @@ export function measure(recipe: MatchRecipe, o: MeasureOptions): Measured {
   const tallies: Tally[] = [];
   const of = (seat: number): Tally => (tallies[seat] ??= { down: 0, patch: 0, events: 0, hello: 0, json: 0, plain: 0, shadow: null, session: newSession() });
   const eventsSize = (events: readonly WireEvent[], tick: number): number => wire.pack({ t: "state", n: 0, tick, step: tick, ack: tick, held: 0, events }).length - wire.pack({ t: "state", n: 0, tick, step: tick, ack: tick, held: 0, events: [] }).length;
-  const onDown = (seat: number, m: ServerMessage): void => {
+  let states = 0;
+  let loose = 0;
+  let largest = 0;
+  const isDatagram = (m: unknown): m is ServerMessage => (m as ServerMessage).t === "state" && (m as { n: number }).n === 0;
+  /** A message is on its way down to client `seat`: counted as it is sent (a datagram may never arrive). */
+  const count = (seat: number, m: ServerMessage): void => {
     const t = of(seat);
-    const size = wire.pack(m, t.session).length;
+    // (A datagram stands by itself: no state before it to stand to, and the lane's own header before it.)
+    const datagram = isDatagram(m);
+    const size = datagram ? wire.pack(m, null).length + (o.lane?.header ?? 0) : wire.pack(m, t.session).length;
+    if (m.t === "state") states++;
+    if (datagram) {
+      loose++;
+      largest = Math.max(largest, size);
+    }
     if (m.t === "hello") {
       t.hello += size;
       return;
@@ -157,7 +179,21 @@ export function measure(recipe: MatchRecipe, o: MeasureOptions): Measured {
     }
     for (const e of m.events) types.set(e.type, (types.get(e.type) ?? 0) + eventsSize([e], m.tick));
   };
-  const played = play(recipe, { ...(o.whole ? { whole: true } : {}), ...(o.drive ? { drive: o.drive } : {}), talk: true, server: { known: true, ...o.server }, onDown });
+  // (What arrives is counted as it arrives; a datagram as it is sent, by the link's own question of whether it is lost.)
+  const onDown = (seat: number, m: ServerMessage): void => {
+    if (!o.lane || !isDatagram(m)) count(seat, m);
+  };
+  const dice = new Rng(0x1055);
+  const loss = o.lane?.loss ?? 0;
+  const link = (seat: number) => ({
+    datagrams: true,
+    lose: (m: unknown, toward: string): boolean => {
+      if (toward !== "client") return false;
+      if (isDatagram(m)) count(seat, m);
+      return loss > 0 && dice.chance(loss);
+    },
+  });
+  const played = play(recipe, { ...(o.whole ? { whole: true } : {}), ...(o.drive ? { drive: o.drive } : {}), ...(o.lane ? { link, acks: o.lane.acks } : {}), talk: true, server: { known: true, ...o.server }, onDown });
   // The same shares, the way they travelled before: each client's own plain shadow, patched tick by tick.
   const { server, seats } = played;
   const ticks = Math.round(o.seconds * TICK_RATE);
@@ -194,6 +230,8 @@ export function measure(recipe: MatchRecipe, o: MeasureOptions): Measured {
     json: per((t) => t.json),
     packedPlain: per((t) => t.plain) + events,
     hello: per((t) => t.hello) * o.seconds,
+    loose: states > 0 ? loose / states : 0,
+    largest,
     fields,
     types,
   };

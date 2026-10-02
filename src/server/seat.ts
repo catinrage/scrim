@@ -61,6 +61,13 @@ export type ShareFilter = (seat: SeatView, whole: ClientShare, sim: SimWhole) =>
 /** Everything: the whole state and every event. */
 export const SHARE_ALL: ShareFilter = (_seat, whole) => whole;
 
+/** An event a client was sent as a datagram: how often so far, and the state that last carried it. */
+export interface SentEvent {
+  readonly event: WireEvent;
+  sends: number;
+  last: number;
+}
+
 /** What a seat is made with. */
 export interface SeatInit {
   /** The soldier the client's player is (default -1: it watches). */
@@ -93,8 +100,32 @@ export class Seat implements SeatView {
   answers: ActionAnswer[] = [];
   /** The pace it was last told. */
   scale = Number.NaN;
-  /** Messages sent to it (each is numbered). */
+  /** Messages sent to it on the reliable lane (each is numbered). */
   sent = 0;
+  /** States sent to it (each has its number: net/protocol.ts `StateMessage.count`; its hello's is 0). */
+  states = 0;
+  /** The newest of them it said it holds (`CommandsMessage.have`), and the newest sent on the reliable lane: it holds that before anything sent after it. */
+  have = 0;
+  sure = 0;
+  /** Its own count of the states is the server's: every one so far went on the reliable lane, or the last one said its number. */
+  counted = true;
+  /**
+   * How its link has been losing its states (server/sending.ts): the states it said never came (`lost`) and the share
+   * of late that is (`loss`, of the `accounted` states it has told of); whether one waits there that it cannot take
+   * (`stuck`); how many states back a patch is made against so that one lost holds nothing up (`spare`), and the state
+   * after which that may be one fewer (`calm`).
+   */
+  lost = 0;
+  loss = 0;
+  accounted = 0;
+  stuck = false;
+  spare = 0;
+  calm = 0;
+  /** Events it has been sent (each has its number), and those it said it has heard. */
+  said = 0;
+  heard = 0;
+  /** The events sent as datagrams and not known to have arrived, the oldest first: the last of them is number `said` − 1 (server/sending.ts). */
+  readonly unheard: SentEvent[] = [];
   /** While it waits: how the sides stood as it was last told (net/protocol.ts `SidesInfo`, as JSON); null: it was told nothing of them. */
   sides: string | null = null;
   /** Its round trips, as the server measures them, and what it was told of everyone's (server/latency.ts). */
@@ -117,5 +148,19 @@ export class Seat implements SeatView {
   /** Whose state it is sent (net/delta-plan.ts `View`). */
   get you(): number {
     return this.soldier;
+  }
+
+  /**
+   * Its client counts its states and their events from the start again (a hello does that: whoever gives a seat a new
+   * link, and a new hello, calls this): it is sent the state whole next, and nothing of what was sent before waits.
+   */
+  renumber(): void {
+    this.shadow = null;
+    this.states = this.have = this.sure = 0;
+    this.counted = true;
+    this.said = this.heard = 0;
+    this.unheard.length = 0;
+    this.lost = this.accounted = 0;
+    this.stuck = false;
   }
 }

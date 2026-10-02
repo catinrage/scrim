@@ -216,6 +216,44 @@ function mutate(rng: Rng, v: Plain, depth: number): Plain {
   return out;
 }
 
+describe("a value brought whole that the copy has already", () => {
+  test("a record with the same number and the same keys stays the object it was, and so does every record under it", () => {
+    // Arrange
+    const copy = { tick: 1, soldiers: [{ id: 1, hp: 100, items: [{ uid: 5, ammo: 3 }, { uid: 6, ammo: 1 }], at: { x: 1, y: 2 } }, { id: 2, hp: 50, items: [], at: { x: 0, y: 0 } }] };
+    const [one, two] = copy.soldiers;
+    const [gun, knife] = one!.items;
+    const [list, at] = [one!.items, one!.at];
+
+    // Act: a patch against an older state says the list again, the first soldier whole and a third one new.
+    applyPatch(copy, { o: { soldiers: { k: "id", l: [1, 2, 3], u: [1, { s: { id: 1, hp: 80, items: [{ uid: 6, ammo: 0 }, { uid: 7, ammo: 9 }], at: { x: 3, y: 4 } } }, 3, { s: { id: 3, hp: 100, items: [], at: { x: 9, y: 9 } } }] } } });
+
+    // Assert: the same objects where the same things are, with the new values; what is new is new.
+    expect(copy.soldiers[0]).toBe(one!);
+    expect(copy.soldiers[1]).toBe(two!);
+    expect(one!.items).toBe(list);
+    expect(one!.at).toBe(at);
+    expect(one!.items[0]).toBe(knife!);
+    expect(one!.items[1]).not.toBe(gun!);
+    expect(copy.soldiers).toEqual([{ id: 1, hp: 80, items: [{ uid: 6, ammo: 0 }, { uid: 7, ammo: 9 }], at: { x: 3, y: 4 } }, { id: 2, hp: 50, items: [], at: { x: 0, y: 0 } }, { id: 3, hp: 100, items: [], at: { x: 9, y: 9 } }]);
+  });
+
+  test("a record with other keys, or with another number, is another record: it takes the old one's place", () => {
+    const copy = { held: { uid: 5, ammo: 3 } as Record<string, number>, list: [{ id: 1, hp: 100 } as Record<string, number>] };
+    const [held, first] = [copy.held, copy.list[0]];
+    applyPatch(copy, { o: { held: { s: { uid: 6, ammo: 3 } }, list: { a: [0, { s: { id: 1, hp: 100, armour: 2 } }] } } });
+    expect(copy.held).not.toBe(held);
+    expect(copy.list[0]).not.toBe(first!);
+    expect(copy).toEqual({ held: { uid: 6, ammo: 3 }, list: [{ id: 1, hp: 100, armour: 2 }] });
+    // A list of what has no number is settled by place; one grown or shrunk is still the list it was.
+    const points = { trail: [{ x: 1 }, { x: 2 }, { x: 3 }] };
+    const [trail, p0] = [points.trail, points.trail[0]];
+    applyPatch(points, { o: { trail: { s: [{ x: 5 }, { x: 6 }] } } });
+    expect(points.trail).toBe(trail);
+    expect(points.trail[0]).toBe(p0!);
+    expect(points).toEqual({ trail: [{ x: 5 }, { x: 6 }] });
+  });
+});
+
 describe("on random plain data", () => {
   test("a thousand changes carried one after another: the shadow and the copy are the live value's equal every time, through JSON", () => {
     const rng = new Rng(0x5eed);
