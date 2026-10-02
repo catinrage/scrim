@@ -35,6 +35,8 @@
  *   (single player's one client), and from nobody else.
  * - `ready` (reliable), from a client that was let in `waiting`: once, or
  *   again after the side it asked for was not given (`sides`, `refused`).
+ * - `echoed` (unreliable): the answer to the server's `echo`, at once, with
+ *   the key it brought — by which the server times the round trip.
  *
  * **Server → client**, all on the reliable lane, numbered per client from 1
  * (`n`: a client that is handed one out of turn knows its link is broken):
@@ -50,6 +52,11 @@
  * - `clock`: the match's pace changed.
  * - `sides`, to a client that waits: how the match's sides stand — when
  *   that changes, and when the side it asked for was not given, with why.
+ * - `echo`, a few times a second where the server has a clock: a key to send
+ *   back (`echoed`); and `latency`, about once a second: every player's round
+ *   trip as the server measured it, by soldier, what changed (the
+ *   scoreboard's PING column: server/latency.ts). Real time, beside the
+ *   roster: never in a state, a replay or a hash.
  *
  * **The team pick** (M9) is part of the ready step: the server's hello to a
  * client that waits says how the sides stand (`sides`: the people and the
@@ -68,10 +75,10 @@ import type { StatePatch } from "./delta";
 /**
  * Raised when a message's shape changes, or what a patch means. (2: ticks counted by the server, commands for a tick
  * and repeated, how they arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team
- * pick — a `ready` names a side, `sides`. 5: a patch says which of its fields rest, and several ticks are stepped one
- * by one — net/delta.ts.)
+ * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
+ * which of its fields rest, and several ticks are stepped one by one — net/delta.ts.)
  */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -132,7 +139,13 @@ export interface ReadyMessage {
   readonly side?: number;
 }
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage;
+/** The answer to the server's `echo` (see the header): the key it brought, sent back at once. */
+export interface EchoedMessage {
+  readonly t: "echoed";
+  readonly key: number;
+}
+
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage;
 
 /** The longest name a player joins under (characters). */
 export const PLAYER_NAME_MAX = 24;
@@ -283,4 +296,29 @@ export interface SidesMessage extends SidesInfo {
   readonly refused?: string;
 }
 
-export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage;
+/** The server times the client's round trip (server/latency.ts): `key` is sent back at once, as it came (`echoed`). */
+export interface EchoMessage {
+  readonly t: "echo";
+  readonly n: number;
+  /** A number the client could not foresee (0 .. 2³² − 1). */
+  readonly key: number;
+}
+
+/** The most a round trip is said to be (ms): slower reads as this. */
+export const LATENCY_MOST = 999;
+/** In place of a round trip: the player's link is down and its seat is held for it (server/match-server.ts). */
+export const LATENCY_AWAY = -1;
+/** In place of a round trip: there is none to say any more — its player has left, or is no longer measured. */
+export const LATENCY_NONE = -2;
+
+/**
+ * Every player's round trip as the server measured it (see the header): by soldier, in whole milliseconds
+ * (0 .. `LATENCY_MOST`; `LATENCY_AWAY`, `LATENCY_NONE`) — those that changed since this client was last told.
+ */
+export interface LatencyMessage {
+  readonly t: "latency";
+  readonly n: number;
+  readonly of: readonly (readonly [id: number, ms: number])[];
+}
+
+export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage;

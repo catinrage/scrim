@@ -2,8 +2,11 @@
  * What a replica's driver is made with (client/replica-driver.ts `ReplicaDriver`): the map registry, the server when
  * it runs in this process, and how the link keeps time.
  */
+import type { TapeStatus } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
 import type { MapData } from "../sim/map-types";
 import type { Replay } from "../sim/replay";
+import type { PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 
 /** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
@@ -19,6 +22,17 @@ export interface ListenServer {
   sync(): void;
   replay(): Replay | null;
   close(): void;
+  // appended (replays kept and watched: src/replay/, sim/replay-seek.ts)
+  /** The match's tape so far, when it is recorded and can be replayed (what a file is made of); else null. */
+  tape?(): Tape | null;
+  /** How the tape stands; null: the match is not recorded. */
+  readonly taping?: TapeStatus | null;
+  /** The match can no longer be replayed from its inputs: its state was written by hand. */
+  spoil?(why: string): void;
+  /** How the replay it plays stands; null: a match that is played. */
+  readonly playback?: PlaybackInfo | null;
+  /** Put the head of the replay it plays at recorded step `step`. */
+  seek?(step: number): void;
 }
 
 export interface ReplicaOptions {

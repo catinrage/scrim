@@ -64,7 +64,21 @@ export type SimAction =
   /** Debug: soldier `id` stands at (x, y), at rest. */
   | { readonly type: "teleport"; readonly id: number; readonly x: number; readonly y: number }
   /** Debug: an operation of DEBUG_OPS (sim/debug-ops.ts) with plain-JSON arguments. Result: what it returns. */
-  | { readonly type: "debug"; readonly op: string; readonly args: readonly JsonValue[] };
+  | { readonly type: "debug"; readonly op: string; readonly args: readonly JsonValue[] }
+  // appended (M8b: players come and go — sim/presence.ts; a match's server says each: nobody else may)
+  /** The player of soldier `id` is away, its seat held: its body does what its mode says (`GameModeDef.away`). */
+  | { readonly type: "away"; readonly id: number }
+  /** The player of soldier `id` is back: its body is its own again, as it stands (or put back in, if it was taken out). */
+  | { readonly type: "back"; readonly id: number }
+  /**
+   * The player of soldier `id` has left for good: its body is a bot's — under the name `as`, the bot whose place it
+   * had taken — or it goes, as its mode says (`GameModeDef.gone`); what it owned follows each thing's own rule.
+   */
+  | { readonly type: "quit"; readonly id: number; readonly as?: string }
+  /** A watcher comes: a row on the roster (`id` below 0: a watcher is no soldier), of side `team` (-1: none). */
+  | { readonly type: "watch"; readonly id: number; readonly name: string; readonly team: number }
+  /** Watcher `id` goes. */
+  | { readonly type: "unwatch"; readonly id: number };
 
 export type ActionType = SimAction["type"];
 
@@ -85,6 +99,11 @@ export interface ActionResults {
   reset: boolean;
   teleport: boolean;
   debug: JsonValue | undefined;
+  away: boolean;
+  back: boolean;
+  quit: boolean;
+  watch: boolean;
+  unwatch: boolean;
 }
 
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
@@ -137,6 +156,11 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   reset: false,
   teleport: false,
   debug: undefined,
+  away: false,
+  back: false,
+  quit: false,
+  watch: false,
+  unwatch: false,
 };
 
 /**
@@ -151,6 +175,8 @@ export const refused = <A extends SimAction>(action: A): ActionResult<A> | undef
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+/** A watcher's number: below every soldier's (a watcher is no soldier, and -1 is "nobody"). */
+const watcherId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v < -1;
 
 /** The longest name a soldier joins under. */
 export const NAME_MAX = 48;
@@ -234,6 +260,17 @@ export function cleanAction(raw: SimAction): SimAction | null {
       return id(a.id) && finite(a.x) && finite(a.y) ? { type: a.type, id: a.id, x: a.x, y: a.y } : null;
     case "debug":
       return typeof a.op === "string" && Array.isArray(a.args) ? { type: a.type, op: a.op, args: jsonCopy(a.args) as JsonValue[] } : null;
+    case "away":
+    case "back":
+      return id(a.id) ? { type: a.type, id: a.id } : null;
+    case "quit":
+      if (!id(a.id) || (a.as !== undefined && typeof a.as !== "string")) return null;
+      return { type: a.type, id: a.id, ...(a.as !== undefined ? { as: a.as.slice(0, NAME_MAX) } : {}) };
+    case "watch":
+      if (!watcherId(a.id) || typeof a.name !== "string" || !Number.isInteger(a.team) || a.team < -1) return null;
+      return { type: a.type, id: a.id, name: a.name.slice(0, NAME_MAX), team: a.team };
+    case "unwatch":
+      return watcherId(a.id) ? { type: a.type, id: a.id } : null;
     default:
       return null;
   }

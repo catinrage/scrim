@@ -23,13 +23,9 @@
  * `failed`, `match` (two clients in one match: the scoreboard up).
  */
 import type { Page } from "playwright-core";
-import { configOf } from "../../server/config";
-import { Dedicated } from "../../server/dedicated";
-import { startLoop } from "../../server/loop";
-import { listenWs, type WsHost } from "../../server/ws-host";
-import type { DoorEnd } from "../../src/server/door";
 import { HeadlessClient, wander } from "../net-client";
 import { asDesktop, fail, reopenLive, run, type Scenarios } from "./common";
+import { serve } from "./served";
 import { settle } from "./ui-kit";
 
 const check = (ok: boolean, what: string): void => {
@@ -39,34 +35,6 @@ const check = (ok: boolean, what: string): void => {
 
 const json = async <T>(page: Page, js: string): Promise<T> => JSON.parse((await run(page, `JSON.stringify(${js})`)) as string) as T;
 const until = (page: Page, js: string, timeout = 60_000): Promise<unknown> => page.waitForFunction(js, null, { timeout, polling: 50 });
-
-interface Served {
-  readonly dedicated: Dedicated;
-  readonly host: WsHost;
-  readonly address: string;
-  readonly log: string[];
-  stop(): void;
-}
-
-/** A server as `bun run server` makes one, on a free port, on its own clock. */
-function serve(config: Readonly<Record<string, unknown>>): Served {
-  const made = configOf({ port: 0, host: "127.0.0.1", logEvery: 0, ...config });
-  if (made.errors.length > 0) throw new Error(made.errors.join("; "));
-  const log: string[] = [];
-  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line), seed: 11 });
-  const host = listenWs({ port: 0, hostname: "127.0.0.1", origins: made.config.origins, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
-  const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds) });
-  return {
-    dedicated,
-    host,
-    address: `localhost:${host.port}`,
-    log,
-    stop() {
-      loop.stop();
-      host.stop();
-    },
-  };
-}
 
 interface NetStatus {
   screen: string;

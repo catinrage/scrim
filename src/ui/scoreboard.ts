@@ -5,13 +5,49 @@
  * kill total, the local player's row lit. Rows are sorted by kills, then
  * assists, then fewest deaths, then name (scoreRows, tested). (A game mode's
  * own team score, `TeamState.score`, is its HUD's: ui/mode-hud.ts.)
+ *
+ * The last column is everyone's PING: the round trip the match's server
+ * measured (server/latency.ts) in whole milliseconds, amber and red from the
+ * corner readout's own bounds (ui/net-info.ts); a bot reads BOT; a player
+ * whose link is down and whose seat is held, "…"; a human nobody has timed —
+ * alone, a match stepped in the page has no link — "–". It is always there.
  */
 import { teamCss } from "../client/looks/team-looks";
+import { LATENCY_AWAY } from "../net/protocol";
 import { rosterOf } from "../sim/interest/roster";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 import { el, fromHtml, part, show, Writer } from "./dom";
+import { pingTone, type NetInfoTone } from "./net-info";
 import type { KnownState } from "../sim/known";
+
+/** What a PING cell reads, and how: a figure by its tone, a bot's "BOT", or nothing to say. */
+export interface PingCell {
+  readonly text: string;
+  readonly tone: NetInfoTone | "bot";
+}
+
+const PING_BOT: PingCell = { text: "BOT", tone: "bot" };
+const PING_NONE: PingCell = { text: "–", tone: "none" };
+const PING_AWAY: PingCell = { text: "…", tone: "none" };
+
+/** The PING cell of a row: `bot`, or a human whose round trip the server said is `ms` (undefined, or no number: it said none). */
+export function pingCell(bot: boolean, ms: number | undefined): PingCell {
+  if (bot) return PING_BOT;
+  if (ms === LATENCY_AWAY) return PING_AWAY;
+  if (ms === undefined || !Number.isFinite(ms) || ms < 0) return PING_NONE;
+  const whole = Math.round(ms);
+  return { text: String(whole), tone: pingTone(whole) };
+}
+
+/** The board's columns, in order: what each is headed (the print is the board's: upper case), and what the head says when asked. */
+export const SCORE_COLUMNS: readonly { readonly key: string; readonly head: string; readonly title?: string }[] = [
+  { key: "name", head: "Name" },
+  { key: "kills", head: "K", title: "Kills" },
+  { key: "assists", head: "A", title: "Assists" },
+  { key: "deaths", head: "D", title: "Deaths" },
+  { key: "ping", head: "Ping", title: "Round trip to the server, ms" },
+];
 
 export interface ScoreRow {
   id: number;
@@ -22,7 +58,12 @@ export interface ScoreRow {
   bot: boolean;
   alive: boolean;
   local: boolean;
+  /** Its PING cell. */
+  ping: PingCell;
 }
+
+/** Every player's round trip by soldier, as the match's server said it (`ClientContext.latency`); none: nobody timed anyone. */
+export type Latency = ReadonlyMap<number, number> | null | undefined;
 
 export interface TeamScore {
   team: TeamId;
@@ -40,14 +81,14 @@ export interface TeamScore {
  */
 export type ScoreView = Readonly<Pick<KnownState, "soldiers" | "teams" | "relations" | "roster">>;
 
-/** Every team's rows and totals, best first, in team order. */
-export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
+/** Every team's rows and totals, best first, in team order; `latency`: everyone's round trip, for the PING column. */
+export function scoreRows(state: ScoreView, localId: number, latency?: Latency): TeamScore[] {
   const roster = rosterOf(state);
   return state.teams.map((_, team) => {
     // (The players — the roster: something a soldier summoned has no row, sim/summons/summon.ts.)
     const rows = roster
       .filter((s) => s.team === team)
-      .map((s) => ({ id: s.id, name: s.name, kills: s.kills, assists: s.assists, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
+      .map((s) => ({ id: s.id, name: s.name, kills: s.kills, assists: s.assists, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId, ping: pingCell(s.isBot, latency?.get(s.id)) }))
       .sort((a, b) => b.kills - a.kills || b.assists - a.assists || a.deaths - b.deaths || a.name.localeCompare(b.name));
     return {
       team,
@@ -97,12 +138,12 @@ export class Scoreboard {
     show(this.root, on);
   }
 
-  /** `foot`: the line under the tables — a game mode's name and goal (null: the sandbox's). */
-  render(state: ScoreView, localId: number, foot: string | null = null): void {
+  /** `foot`: the line under the tables — a game mode's name and goal (null: the sandbox's); `latency`: everyone's round trip (none: nobody timed anyone). */
+  render(state: ScoreView, localId: number, foot: string | null = null, latency?: Latency): void {
     if (this.root.hidden) return;
     this.w.text(this.footLine, foot ?? SANDBOX_FOOT);
     this.build(state);
-    const teams = scoreRows(state, localId);
+    const teams = scoreRows(state, localId, latency);
     const key = JSON.stringify(teams);
     if (key === this.lastKey) return;
     this.lastKey = key;
@@ -115,7 +156,9 @@ export class Scoreboard {
           name.append(el("span", "score-name", r.name));
           if (r.bot) name.append(el("span", "score-tag", "bot"));
           if (!r.alive) name.append(el("span", "score-tag score-tag--dead", "down"));
-          tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num c-assists", String(r.assists)), el("td", "c-num", String(r.deaths)));
+          const ping = el("td", "c-num c-ping", r.ping.text);
+          ping.dataset.tone = r.ping.tone;
+          tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num c-assists", String(r.assists)), el("td", "c-num", String(r.deaths)), ping);
           return tr;
         }),
       );
@@ -140,7 +183,8 @@ export class Scoreboard {
       head.append(el("span", "score-team-name", teamDef(state, team).name));
       const total = el("span", "score-team-total");
       head.append(total);
-      const table = fromHtml(`<table class="score-table"><thead><tr><th class="c-name">Name</th><th title="Kills">K</th><th title="Assists">A</th><th title="Deaths">D</th></tr></thead><tbody></tbody></table>`);
+      const heads = SCORE_COLUMNS.map((c) => `<th class="c-${c.key}"${c.title ? ` title="${c.title}"` : ""}>${c.head}</th>`).join("");
+      const table = fromHtml(`<table class="score-table"><thead><tr>${heads}</tr></thead><tbody></tbody></table>`);
       const body = table.querySelector("tbody")!;
       box.append(head, table);
       this.teamsBox.append(box);

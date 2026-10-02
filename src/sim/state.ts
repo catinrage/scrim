@@ -312,6 +312,23 @@ export interface Soldier {
    * match nobody plays over a link that takes time holds none.
    */
   trail?: Trail;
+
+  // ------------------------------------------------------------- appended (a player who is away: sim/presence.ts)
+  /**
+   * Its player is away — its link is down, and its seat is held for it —: its body is its mode's to keep meanwhile
+   * (`GameModeDef.away`: it stands, a bot has it, or it is on the bench). Everyone's to know. Absent for everyone
+   * else: a match nobody was ever away from holds no such field.
+   */
+  away?: true;
+}
+
+/** Who watches a match, as the roster names them (`SimState.watchers`): no body, no score. */
+export interface WatcherRow {
+  /** Its number: under 0, and so no soldier's (the server's own for its client). */
+  id: number;
+  name: string;
+  /** The side it watches with (a team in play), where what a watcher may know is a side's; NO_TEAM: none. */
+  team: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -454,7 +471,7 @@ export const DEFAULT_RULES: SimRules = {
 };
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */
-export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive" | "kills" | "deaths" | "assists" | "skin" | "actor" | "radius">;
+export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive" | "kills" | "deaths" | "assists" | "skin" | "actor" | "radius" | "away">;
 
 export interface SimState {
   tick: number;
@@ -554,6 +571,15 @@ export interface SimState {
    * Absent until one does — and then the state holds nothing of lag compensation at all.
    */
   trailsFrom?: number;
+  // appended (players who are away, and who watches: sim/presence.ts)
+  /**
+   * The soldiers taken out of the match while their players are away (`GameModeDef.away`: "out"), each as it was —
+   * its id, its score, what it carries —, to be put back when its player is. The server's own: nobody is sent it.
+   * Absent while nobody is on it.
+   */
+  bench?: Soldier[];
+  /** Who watches the match, in the order they came: on the roster as watchers, everyone's to know. Absent while nobody does. */
+  watchers?: WatcherRow[];
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */

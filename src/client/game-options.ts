@@ -18,6 +18,7 @@ import type { JoinRequest } from "./join/join";
 import type { MatchOpener } from "./listen";
 import type { LagOptions } from "./net/lag";
 import type { SandboxSettings } from "./settings";
+import type { SpectateMark } from "./spectate";
 import type { SettingsHost } from "./config/host";
 import type { MatchHost } from "./system";
 
@@ -83,7 +84,11 @@ export interface GameOptions {
   match?: Omit<MatchRecipe, "map">;
   /** With no player in the match: the soldier (by its place in the roster) the camera and the HUD follow, as if it were the player's. */
   spectate?: number;
-  /** Record the match as it is played (`Game.replay()` gives the replay so far): its server records what it steps. */
+  /**
+   * Record the match as it is played (`Game.tape()` gives the tape so far, `Game.replay()` the replay it is): its
+   * server records what it steps. Default: every match that is played is recorded (docs/plan D23) — not the menu's
+   * backdrop, unless it asks. False: not this one.
+   */
   record?: boolean;
   // appended (single player through a server: client/listen.ts)
   /**
@@ -93,6 +98,9 @@ export interface GameOptions {
   local?: boolean;
   /** A replay to play (client/replay-driver.ts `replayOptions`): its server's ticks take the recorded inputs, and the game only watches. */
   replay?: Replay;
+  // appended (replays watched with a timeline: client/spectate.ts)
+  /** What happened when in the replay, for its timeline (a tape's marks: src/replay/tape.ts); absent: none are known. */
+  marks?: readonly SpectateMark[];
   /**
    * What every message between the game and its server goes through (`?wire=json|clone|wire`, net/loopback.ts): nothing
    * by default; a JSON round trip or a structured clone show that the two share nothing, and `wire` packs every

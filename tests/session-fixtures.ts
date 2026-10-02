@@ -193,6 +193,8 @@ export interface HeadlessSessionOptions {
   profile?: SettingsHost;
   /** Hears what the player is told as it is put back at the menu (the game it was a guest of went with its host). */
   notice?: SessionOptions["notice"];
+  /** The player's replays (none: the session keeps no tapes). */
+  tapes?: SessionOptions["tapes"];
 }
 
 /** The sessions made and not ended yet (`endSessions`). */
@@ -229,6 +231,7 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     ...(opts.join ? { join: opts.join } : {}),
     ...(opts.profile ? { profile: opts.profile } : {}),
     ...(opts.notice ? { notice: opts.notice } : {}),
+    ...(opts.tapes ? { tapes: opts.tapes } : {}),
     manual: opts.manual ?? true,
     onFatal: (message) => void fatal.push(message),
     onReady: (first) => void ready.push(first),

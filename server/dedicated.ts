@@ -67,6 +67,11 @@ export interface DedicatedOptions {
    * the server says the latest it may have come, and a client keeps up to a tick more lead).
    */
   readonly now?: () => number;
+  /**
+   * The host's dice (`MatchServer`'s `random`): a number nobody outside can foresee, 0 .. 2³² − 1 — a server process
+   * hands in the system's. Absent: numbers a client could work out (a test).
+   */
+  readonly random?: () => number;
   /** A hosted game's host has left (`config.hosted`: the client that ran the match): the game is over — whoever hosts this ends it. Never called while it closes. */
   readonly hostLeft?: () => void;
 }
@@ -150,6 +155,7 @@ export class Dedicated {
         },
         info: () => this.info(),
         ...(o.now ? { now: o.now } : {}),
+        ...(o.random ? { random: o.random } : {}),
       },
     );
     this.match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));

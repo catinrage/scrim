@@ -5,11 +5,12 @@
  * the window; the dev build keeps trying until the server answers.
  *
  * The page is sandboxed, its context isolated, with no Node; its preload (preload.ts) gives it the bridge
- * (bridge.ts): quit, and the window's mode.
+ * (bridge.ts): quit, the window's mode, a game hosted, and the player's replays.
  */
-import { app, BrowserWindow, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, dialog, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { APP_NAME } from "./args";
-import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "./bridge";
+import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
+import type { ReplayFolder } from "./replays";
 import { ORIGIN_ARG } from "./channels";
 import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
 import type { Log } from "./log";
@@ -55,6 +56,8 @@ export interface GameWindowOptions {
    * with the page that asked for it: a page that is left — reloaded, gone, its window closed — hosts nothing more.
    */
   readonly host?: { start(setup: HostSetup): Promise<HostAnswer>; stop(): unknown };
+  /** The player's replays: the folder in the profile (main.ts; desktop/replays.ts). Absent: this window keeps none. */
+  readonly replays?: ReplayFolder;
 }
 
 const sameSite = (a: string, b: string): boolean => {
@@ -170,6 +173,32 @@ function bridgeIpc(win: BrowserWindow): BridgeIpc {
   };
 }
 
+/**
+ * The folder of replays as the bridge asks it (bridge.ts `ReplayKeeper`), with what only the app can do: show a file
+ * in the system's file manager, and open the dialog a player picks a replay file in — whose answer, a path, never
+ * reaches the page: the file is copied into the folder under a name the app makes. A test run opens no dialog.
+ */
+function replayKeeper(win: BrowserWindow, folder: ReplayFolder, o: GameWindowOptions): ReplayKeeper {
+  return {
+    list: () => folder.list(),
+    read: (name) => folder.read(name),
+    save: (bytes) => folder.save(bytes),
+    remove: (name) => folder.remove(name),
+    reveal(name) {
+      const path = folder.path(name);
+      if (path === null || !folder.has(name)) return false;
+      shell.showItemInFolder(path);
+      return true;
+    },
+    async pick() {
+      if (o.testRun !== false || win.isDestroyed()) return null;
+      const picked = await dialog.showOpenDialog(win, { title: "Import a replay", buttonLabel: "Import", filters: [{ name: "Scrim replays", extensions: ["scrim-replay"] }], properties: ["openFile"] });
+      const path = picked.canceled ? undefined : picked.filePaths[0];
+      return path === undefined ? null : folder.take(path);
+    },
+  };
+}
+
 /** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
 function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowState): WindowModes {
   const modes = new WindowModes(win, {
@@ -190,6 +219,7 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
     quit: () => app.quit(),
     log: o.log,
     ...(host ? { host: (setup: HostSetup) => host.start(setup), stopHost: () => void host.stop() } : {}),
+    ...(o.replays ? { replays: replayKeeper(win, o.replays, o) } : {}),
   });
   win.on("close", release);
   if (host) {

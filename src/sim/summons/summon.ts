@@ -16,12 +16,11 @@
  */
 import { isPrediction, type SimContext } from "../context";
 import { killSoldier } from "../death";
-import { clearMinesOf } from "../deployables/mine";
 import type { ItemId } from "../items/types";
-import { closePortalsOf } from "../portals/portal";
 import { leaveSeat } from "../seats/seats";
 import { createSoldier, type Soldier } from "../state";
 import { TICK_DT } from "../types";
+import { entityKinds } from "../world/kinds";
 import { summonsOf } from "./bond";
 import type { SummonDef } from "./types";
 import type { KnownSoldier } from "../known";
@@ -55,7 +54,8 @@ export function collapse(ctx: SimContext, s: Soldier): void {
 
 /**
  * Soldier `id` goes from the roster (a player removed; a summon whose remains have lain their time): out of any seat,
- * its portals closed, what it planted gone, `leave`. False if there is none.
+ * what it owned as each thing's rule says (`bereave`: its portals closed, what it planted gone), `leave`. False if
+ * there is none.
  */
 export function strike(ctx: SimContext, id: number): boolean {
   const list = ctx.state.soldiers;
@@ -64,10 +64,28 @@ export function strike(ctx: SimContext, id: number): boolean {
   leaveSeat(ctx, list[i]!, "gone");
   list.splice(i, 1);
   ctx.world.forgetSoldier(id);
-  closePortalsOf(ctx, id);
-  clearMinesOf(ctx, id);
+  bereave(ctx, id);
   ctx.emit("leave", { soldierId: id });
   return true;
+}
+
+/**
+ * Soldier `owner` has left the match for good: what it owned in the world follows each thing's own rule
+ * (`EntityKindDef.bereft`: it goes, the kind's own way when it has one; or it stays, nobody's own and its side's
+ * still) — in the order the kinds were made, then the things'.
+ */
+export function bereave(ctx: SimContext, owner: number): void {
+  if (owner < 0) return;
+  for (const kind of Object.values(entityKinds())) {
+    const rule = kind.bereft;
+    if (rule === undefined) continue;
+    for (const e of [...ctx.world.all(kind)]) {
+      if (e.owner !== owner) continue;
+      if (rule === "side") e.owner = -1;
+      else if (rule === "goes") ctx.world.remove(e, "left");
+      else rule(ctx, e);
+    }
+  }
 }
 
 /** One tick of the summons, once the soldiers have moved: their lives run down, the fallen ones' remains go. */

@@ -13,7 +13,8 @@
  *  - with `--dev`, the dev server (`bun run dev` in WSL), in a profile of its own (args.ts has every option).
  *
  * The profile (%APPDATA%\Scrim; the dev build's: %APPDATA%\Scrim (dev)) holds the game's settings (localStorage), the
- * window's place (window-state.json), this process's log (main.log) and Chromium's GPU caches.
+ * window's place (window-state.json), this process's log (main.log), the player's replays (replays\: replays.ts) and
+ * Chromium's GPU caches.
  *
  * The app had another name once (legacy.ts). What a player kept under it comes along the first time this one
  * starts: the profile folder is moved to its new name before anything opens it (profile-move.ts), and the settings
@@ -36,6 +37,8 @@ import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
 import { urlForLog } from "./log-url";
 import { moveProfile, NODE_FS } from "./profile-move";
+import { NODE_REPLAY_FS } from "./replay-fs";
+import { ReplayFolder, REPLAYS_DIR } from "./replays";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
 import { BACKGROUND, bringOnScreen, createGameWindow } from "./window";
 
@@ -160,6 +163,8 @@ function start(): void {
     testRun: opts.bootReport === null ? false : opts.bootOffscreen ? "offscreen" : true,
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
     host: gameHost,
+    // The player's replays: files in the profile, beside its settings (replays.ts).
+    replays: new ReplayFolder(join(userData, REPLAYS_DIR), NODE_REPLAY_FS, join),
   });
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {

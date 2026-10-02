@@ -39,6 +39,8 @@ export class Emitter<Events extends object> {
   private all = new Set<AnyHandler<Events>>();
   /** The first thing a listener threw with no `onError` to take it, until `rethrow`. */
   private thrown: { readonly error: unknown } | null = null;
+  /** How many hold the listeners deaf (`mute`). */
+  private muted = 0;
   /**
    * What a listener threw, and the event it was handling: a host that sets this takes every such error (a server logs
    * it and plays on). Null: the first is thrown again once every listener has run.
@@ -74,8 +76,23 @@ export class Emitter<Events extends object> {
     this.rethrow();
   }
 
+  /**
+   * Hand nothing to any listener until the way back this returns is called: what is emitted meanwhile is told to
+   * nobody (a replay run through steps nobody is shown: client/replay-driver.ts `seek`).
+   */
+  mute(): () => void {
+    this.muted++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.muted--;
+    };
+  }
+
   /** As `emit`, keeping what a listener threw for `rethrow`: whoever publishes several events throws once they all went out. */
   publish<K extends keyof Events>(type: K, payload: Events[K], stamp: EventStamp): void {
+    if (this.muted > 0) return;
     const set = this.handlers.get(type);
     if (set) {
       for (const handler of set) {
