@@ -114,8 +114,8 @@ const SITES = GROUND.buildings.map((d) => siteModel(`${d.id}-site`, d.geometry.l
 
 const BUILDING_LOOKS: readonly BuildingLook[] = [
   // (in the buildings' order: tests/build-looks.test.ts)
-  { id: "sandbags", icon: "sandbags", site: "sandbags-site", shadow: [], contact: 0, surface: "canvas", char: 0, flames: 0 },
-  { id: "blast-wall", icon: "blast-wall", site: "blast-wall-site", shadow: [], contact: 0, surface: "metal", char: 0, flames: 0 },
+  { id: "sandbags", icon: "sandbags", site: "sandbags-site", shadow: [], contact: 0, surface: "sand", char: 0, flames: 0 },
+  { id: "blast-wall", icon: "blast-wall", site: "blast-wall-site", shadow: [], contact: 0, surface: "concrete", char: 0, flames: 0 },
   { id: "team-gate", icon: "team-gate", site: "team-gate-site", shadow: [], contact: 0, surface: "metal", char: 0, flames: 0 },
   {
     id: "barbed-wire",
