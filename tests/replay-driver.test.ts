@@ -1,7 +1,7 @@
 /**
  * A replay in the page (client/replay-driver.ts; docs/plan M3.10, D23): a
- * game records its match as it is played (`GameOptions.record`), and another
- * game plays the file back — the real `Game`, its systems and its frames,
+ * game records its match as it is played (every game does, unless it is told
+ * not to: `GameOptions.record`), and another game plays the file back — the real `Game`, its systems and its frames,
  * headless here — to the recorded hashes, whatever the page's own input and
  * settings do meanwhile.
  *
@@ -69,8 +69,9 @@ for (const way of WAYS) {
       expect(replay.recipe.options?.players).toHaveLength(1);
       expect(replay.commands.length).toBeGreaterThan(200);
       expect(replay.actions.map(([, a]) => a.type)).toEqual(expect.arrayContaining(["give", "setRules"]));
-      // A game that is not asked to keeps no replay.
-      expect(headlessGame({ map: DUST_YARD, local: way.local }).game.replay()).toBeNull();
+      // Every match is recorded, asked or not; one told not to be keeps no replay.
+      expect(headlessGame({ map: DUST_YARD, local: way.local }).game.replay()).toMatchObject({ steps: 0, recipe: { map: "dust-yard" } });
+      expect(headlessGame({ map: DUST_YARD, local: way.local, record: false }).game.replay()).toBeNull();
     }, 60_000);
 
     test("played back in a game: the same state at the end, every recorded hash on the way, the player's soldier followed", () => {

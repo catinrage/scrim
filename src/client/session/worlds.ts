@@ -60,8 +60,8 @@ export interface WorldsHost {
   first(): boolean;
   /** The menu over the backdrop that runs (null: none is up). */
   handle(): MenuHandle | null;
-  /** The world that ran ends for another: what the session kept for it goes (its team pick). */
-  ending(): void;
+  /** The world that ran (`old`: null — there was none) ends for another: what the session kept for it goes (its team pick), and its tape is kept. */
+  ending(old: Game | null): void;
   /** Once a frame of `game`, for as long as it lives. */
   watch(game: Game): void;
   /** The world that runs has drawn its first whole frame, and its curtain — if one was down — lifts (`paused`: its match was paused while it loaded). */
@@ -99,7 +99,7 @@ export class Worlds {
     this.landing = null;
     this.staging = null;
     this.built = false;
-    this.host.ending();
+    this.host.ending(old);
     if (old) for (const line of old.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
     // A match that is played waits for every program where a build would block a frame (nothing builds during play).
     if (played) o.renderer.requireAll();

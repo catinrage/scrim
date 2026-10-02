@@ -2,15 +2,16 @@
  * The preload of the game's window (docs/plan/milestones/shell.md SH.7; desktop/build.ts bundles it beside the main
  * process, desktop/window.ts names it): it runs before the page, in a world of its own — the page stays sandboxed,
  * its context isolated, with no Node — and writes one object into the page's world (`window.scrimDesktop`,
- * src/client/desktop-api.ts): quit, the window's mode — read it, ask for another, hear it change —, and hosting a
- * game: a setup of plain values to start the server with, and the word to stop it. Nothing else.
+ * src/client/desktop-api.ts): quit, the window's mode — read it, ask for another, hear it change —, hosting a
+ * game: a setup of plain values to start the server with, and the word to stop it —, and the player's replays, files
+ * in the app's profile known by the names the app gave them. Nothing else.
  *
  * Every call is a message to the app (desktop/bridge.ts answers); the page is handed no Electron object, only plain
  * values and its own listener's results. It is given to the game's own page alone (the app names that page's origin
  * on the page's command line: desktop/window.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
-import { BRIDGE_GLOBAL, cleanHostSetup, isWindowMode, type DesktopBridge, type HostAnswer, type WindowMode } from "../src/client/desktop-api";
+import { BRIDGE_GLOBAL, cleanHostSetup, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type DesktopBridge, type HostAnswer, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL, ORIGIN_ARG } from "./channels";
 
 /** The origin of the game's own page, as the app says it on this page's command line (`ORIGIN_ARG`); "": not said. */
@@ -41,6 +42,16 @@ const bridge: DesktopBridge = {
   },
   stopHost: () => {
     ipcRenderer.send(CHANNEL.stopHost);
+  },
+  // The player's replays (desktop/replays.ts). Only a name the app made crosses, and bytes no larger than a replay is:
+  // what is neither is answered here.
+  replays: {
+    list: () => ipcRenderer.invoke(CHANNEL.replays) as Promise<readonly ReplayFileInfo[]>,
+    read: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayRead, name) as Promise<Uint8Array | null>) : Promise.resolve(null)),
+    save: (bytes) => (bytes instanceof Uint8Array && bytes.length <= REPLAY_BYTES_MOST ? (ipcRenderer.invoke(CHANNEL.replaySave, bytes) as Promise<string | null>) : Promise.resolve(null)),
+    remove: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayRemove, name) as Promise<boolean>) : Promise.resolve(false)),
+    reveal: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayReveal, name) as Promise<boolean>) : Promise.resolve(false)),
+    pick: () => ipcRenderer.invoke(CHANNEL.replayPick) as Promise<ReplayPicked>,
   },
 };
 

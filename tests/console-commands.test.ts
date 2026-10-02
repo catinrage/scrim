@@ -14,7 +14,7 @@ import { mapById } from "../src/maps";
 import { heldDef } from "../src/sim/items/inventory";
 import { modeById, modeHasTools } from "../src/sim/teams/modes";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
-import { gameConsole, sessionConsole, type TestConsole } from "./console-fixtures";
+import { gameConsole, sessionConsole, settled, type TestConsole } from "./console-fixtures";
 import { endSessions } from "./session-fixtures";
 import { withTestMode } from "./test-kinds";
 
@@ -205,56 +205,113 @@ describe("what only the session can do", () => {
     expect(c.run("quit")).toEqual(["warn Only the desktop app can close itself: a browser's tab is yours to close."]);
   });
 
-  test("record starts the match again, recorded; record stop keeps the tape; replay plays it in the page", () => {
+  test("record keeps the match's tape as a file, by hand; replay watches it in the page — one by its name, or the last kept", async () => {
     const c = yard();
-    expect(c.run("record stop")).toEqual(["error This match is not being recorded: record starts one that is."]);
-    expect(c.run("replay")).toEqual(["error No tape is kept: record starts a match that is recorded."]);
+    c.run("replay");
+    await settled();
+    expect(c.more()).toEqual(["error No replay is kept yet: every match you play is, as it ends — and record keeps one now."]);
+    // Every match is recorded from its first tick: there is nothing to start.
     const first = c.game();
-    expect(c.run("record")).toEqual(["say The match starts again, recorded from its first tick."]);
-    expect([c.game() === first, c.env.recording()?.steps, c.closed]).toEqual([false, 0, 1]);
     c.game().forced = { moveX: 1 };
     frames(c, 30);
-    const steps = c.env.recording()!.steps;
+    const steps = c.game().taping()!.steps;
     expect(steps).toBeGreaterThan(30);
-    expect(c.run("record")[0]).toStartWith("say Recording: ");
-    expect(c.run("record stop demo")[0]).toStartWith('say Kept as "demo": ');
-    expect(c.env.tapes.get("demo")?.steps).toBe(steps);
+    expect(c.run("record")).toEqual([]);
+    await settled();
+    const [kept] = await c.env.replays!.list();
+    const name = kept!.name.replace(".scrim-replay", "");
+    expect(name).toMatch(/^\d{8}-\d{6}-sandbox-dust-yard$/);
+    expect(c.more()).toEqual([`say Kept: Sandbox on Dust Yard, 0:01 · Left after 0:01. replay ${name} plays it.`]);
+    expect([c.game() === first, c.closed, kept!.header.kept, kept!.header.steps, kept!.header.ended, kept!.header.players.map((p) => [p.name, p.bot])]).toEqual([true, 0, true, steps, "left", [["Player", false], ["Viper", true]]]);
     const end = truth(c).stateHash();
-    // The tape, played: the session's own match, watched — and it comes to the state it was recorded at.
-    expect(c.run("replay demo")[0]).toStartWith('say Playing "demo": Sandbox on Dust Yard, ');
-    expect([c.h.session.replaying, c.h.session.screen, c.closed]).toEqual([true, "playing", 2]);
+    // The tape, played: the session's own match, watched — and it comes to the state it was kept at.
+    c.run(`replay ${name}`);
+    await settled();
+    expect(c.more()).toEqual([`say Playing ${name}: Sandbox on Dust Yard, 0:01.`]);
+    expect([c.h.session.replaying, c.h.session.screen, c.closed]).toEqual([true, "playing", 1]);
     frames(c, 60);
     expect([truth(c).state.tick, truth(c).stateHash()]).toEqual([steps, end]);
-    // A replay takes no tool, and records nothing.
+    // A replay takes no tool, and has no tape of its own to keep.
     expect(c.run("give ak47")).toEqual(["error give changes the match: a replay only plays what was recorded."]);
-    expect(c.run("record")).toEqual(["error This is a replay: there is nothing to record in it."]);
+    c.run("record");
+    await settled();
+    expect(c.more()).toEqual(["error This is a replay: there is nothing to record in it."]);
     expect(c.run("map dust-valley")).toEqual(["error This is a replay — a match as it was recorded: menu leaves it, restart plays it again."]);
     expect(c.game().sim.map.data.def.id).toBe("dust-yard");
-    expect(c.run("replay nothing")).toEqual(['error No tape is kept as "nothing": demo.']);
+    c.run("replay nothing");
+    await settled();
+    expect(c.more()).toEqual([`error No replay is kept as "nothing": the last is ${name}.`]);
+    // Alone: the last one kept. By the start of its name: the one that begins so.
+    c.run("replay");
+    await settled();
+    expect(c.more()).toEqual([`say Playing ${name}: Sandbox on Dust Yard, 0:01.`]);
+    c.run(`replay ${name.slice(0, 8)}`);
+    await settled();
+    expect(c.more()).toEqual([`say Playing ${name}: Sandbox on Dust Yard, 0:01.`]);
+    expect([c.h.session.replaying, c.closed]).toEqual([true, 3]);
+    // (The replays watched were kept as nothing: the store holds the one tape.)
+    expect(c.tapes.names).toEqual([kept!.name]);
   });
 
-  test("replay alone plays the match being recorded as far as it has come", () => {
+  test("a match that cannot be replayed says why when its tape is asked for: its state was written by hand", async () => {
     const c = yard();
-    c.run("record");
     frames(c, 10);
-    const steps = c.env.recording()!.steps;
-    expect(c.run("replay")[0]).toStartWith("say Playing last: ");
-    expect([c.h.session.replaying, c.env.tapes.get("last")?.steps]).toEqual([true, steps]);
+    // (A scene set by hand, through the debug channel: no input says what was done.)
+    truth(c).soldier(c.game().localId)!.hp = 1;
+    c.run("record");
+    await settled();
+    expect(c.more()).toEqual(["error This match cannot be replayed: its state was written by hand (the debug API), and a replay holds only what was played."]);
+    expect(c.tapes.names).toEqual([]);
+    // A game on its own has no session to keep a tape, and says so.
+    const alone = gameConsole({ map: mapById("dust-yard") });
+    expect(alone.run("record")).toEqual(["error record is the page's session's to do: this game has none."]);
+    expect(alone.run("replay")).toEqual(["error replay is the page's session's to do: this game has none."]);
   });
 
-  test("while a world is being made or a server asked, the session takes no other: the line says so, and the console stays", () => {
+  test("a replay file is fetched by its address and read as untrusted data: a replay as JSON, or what is no replay at all", async () => {
+    const c = yard();
+    frames(c, 20);
+    const replay = c.game().replay()!;
+    const real = globalThis.fetch;
+    const files: Record<string, string> = { "/replays/a.json": JSON.stringify(replay), "/replays/bad.json": '{"format":1}', "/x/readme.txt": "hello" };
+    globalThis.fetch = (async (address: string) => (address in files ? new Response(files[address]!) : new Response("", { status: 404 }))) as typeof fetch;
+    try {
+      expect(c.run("replay /x/none.json")).toEqual(["say Fetching /x/none.json …"]);
+      await settled();
+      expect(c.more()[1]).toBe("error replay: no replay at /x/none.json (404)");
+      for (const [address, said] of [["/replays/bad.json", "error This is not a replay file: it does not begin with a replay's header."], ["/x/readme.txt", "error This is not a replay file: it does not begin with a replay's header."]] as const) {
+        c.run(`replay ${address}`);
+        await settled();
+        expect(c.more()[1]).toBe(said);
+      }
+      expect(c.h.session.replaying).toBe(false);
+      c.run("replay /replays/a.json");
+      await settled();
+      expect(c.more()[1]).toBe(`say Playing /replays/a.json: Sandbox on Dust Yard, ${replay.steps < 64 ? "0:00" : "0:01"}.`);
+      expect(c.h.session.replaying).toBe(true);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  test("while a world is being made or a server asked, the session takes no other: the line says so, and the console stays", async () => {
     const asked: string[] = [];
     const port: JoinPort = { join: (request) => (asked.push(request.address), { url: null, cancel: () => {} }), show: () => {} };
     const c = sessionConsole({ map: mapById("dust-yard") }, { menu: true, menuFirst: false, join: port });
-    c.run("record");
     frames(c, 4);
-    c.run("record stop demo");
+    c.run("record");
+    await settled();
+    const [kept] = await c.env.replays!.list();
     // The curtain is still coming down over the match a line asked for: the one that runs is still the yard's.
     c.h.curtain.hold = true;
     expect(c.run("map dust-valley")).toEqual(["say Dust Valley."]);
     const closed = c.closed;
     expect([c.h.session.screen, c.game().sim.map.data.def.id]).toEqual(["loading", "dust-yard"]);
-    for (const line of ["mode tdm", "map depot", "restart", "menu", "record start", "replay demo", "connect 10.0.0.2:4433"]) expect({ line, said: c.run(line) }).toEqual({ line, said: ["error Not now: the game is loading."] });
+    for (const line of ["mode tdm", "map depot", "restart", "menu", "connect 10.0.0.2:4433"]) expect({ line, said: c.run(line) }).toEqual({ line, said: ["error Not now: the game is loading."] });
+    // (A tape is read first: its refusal comes with it.)
+    c.run(`replay ${kept!.name}`);
+    await settled();
+    expect(c.more()).toEqual(["error Not now: the game is loading."]);
     expect([c.h.session.screen, c.closed, asked]).toEqual(["loading", closed, []]);
     c.h.curtain.hold = false;
     c.h.curtain.finish();
@@ -265,7 +322,9 @@ describe("what only the session can do", () => {
     expect(c.h.session.screen).toBe("connecting");
     expect(c.run("connect 10.0.0.3:4433")).toEqual(["error Not now: a server is being asked."]);
     expect(c.run("mode dm")).toEqual(["error Not now: a server is being asked."]);
-    expect(c.run("replay demo")).toEqual(["error Not now: a server is being asked."]);
+    c.run(`replay ${kept!.name}`);
+    await settled();
+    expect(c.more()).toEqual(["error Not now: a server is being asked."]);
     expect([c.h.session.screen, asked]).toEqual(["connecting", ["10.0.0.2:4433"]]);
     // `menu` is the way back from it, as the join screen's own is: the menu again, the server let go.
     const before = c.closed;
@@ -325,7 +384,8 @@ describe("what is refused", () => {
     // (The same match, as the console would see it on a server elsewhere.)
     const elsewhere = new ConsoleCore({ ...c.env, world: () => Object.create(c.game(), { remote: { value: true } }) as ReturnType<ConsoleEnv["world"]> } as ConsoleEnv, { log: c.core.log });
     const game = c.game();
-    for (const line of ["restart", "map dust-valley", "mode tdm", "record"]) {
+    // (Its tape is the server's too: `record` says so through the match's own recorder — tests/replays-keeper.test.ts.)
+    for (const line of ["restart", "map dust-valley", "mode tdm"]) {
       elsewhere.run(line);
       expect(c.core.log.lines.at(-1)?.text).toBe(`${line.split(" ")[0]} is the match's server's to do: this match is not the page's own.`);
     }

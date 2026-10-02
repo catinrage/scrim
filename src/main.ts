@@ -5,7 +5,7 @@
  * world: the match its address names, or the main menu over its backdrop.
  *
  * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); with none of them the page opens
- * on the main menu (ui/shell/gate.ts; `?menu=0`: the match, `?menu=1`: the menu, whatever else is named); `?replay=<file>`: a recorded match played back (client/replay-driver.ts).
+ * on the main menu (ui/shell/gate.ts; `?menu=0`: the match, `?menu=1`: the menu, whatever else is named); `?replay=<file>`: a recorded match played back (client/replay-driver.ts). Every match is recorded and its tape kept (client/replays).
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
@@ -17,6 +17,7 @@ import { registerPerfDebug } from "./client/perf-debug";
 import { RecentServers } from "./client/join/recent";
 import { netStatus } from "./client/join/status";
 import { replayFromQuery, replayOptions } from "./client/replay-driver";
+import { pageReplays } from "./client/replays";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
 import { SettingsHost } from "./client/config/host";
@@ -181,6 +182,9 @@ async function boot(): Promise<void> {
   };
   // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
   const replay = await replayFromQuery(params);
+  // The player's replays (client/replays): every match's tape is kept as a file as it ends — in the app's profile
+  // through its bridge, in a browser's own storage (in memory on the shot harness's page, which remembers nothing).
+  const replays = pageReplays({ bridge, manual, bound: () => Number(profile.store.get("game.replays_kept")), note: (text) => GAME_LOG.note("Replay", text), warn: (text) => GAME_LOG.warn(text) });
   // The session: one match at a time on the renderer, the input and the audio above. An address that names no match
   // opens on the main menu, over a match nobody plays (ui/shell/open.ts); one that names a match opens it as ever,
   // and comes to the menu by "Main menu".
@@ -205,7 +209,8 @@ async function boot(): Promise<void> {
     menuFirst: menuRequested(params),
     firstShaders: () => shaders.firstTime,
     profile,
-    first: replay ? replayOptions(replay) : optionsFromQuery(params),
+    first: replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params),
+    tapes: replays.keeper,
     curtain,
     fence: new FrameFence(r.gl),
     manual,
@@ -231,7 +236,7 @@ async function boot(): Promise<void> {
   // The console (ui/console): the backquote brings it down over whatever the session shows. Made before the first
   // world, so its keys are heard before any screen's.
   new GameConsole(document.body, {
-    env: pageEnv({ session, settings: profile, quit: canQuit() ? quitApp : null }),
+    env: pageEnv({ session, settings: profile, quit: canQuit() ? quitApp : null, replays: replays.store }),
     input,
     audio: () => audio,
     storage: manual ? null : browserStorage(),

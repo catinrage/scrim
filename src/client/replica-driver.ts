@@ -50,10 +50,13 @@ import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Answer, Dispatch, Request, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
+import type { TapeStatus } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
 import type { Replay } from "../sim/replay";
+import type { PlaybackInfo } from "../sim/replay-seek";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
-import type { SimDriver } from "./driver";
+import { SERVERS_TAPE, WRITTEN_BY_HAND, type SimDriver } from "./driver";
 import { Prediction, type OwnPose, type Said } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
@@ -237,7 +240,11 @@ export class ReplicaDriver implements SimDriver {
   authority(writing = true): Sim | undefined {
     const server = this.o.server;
     if (!server || !this.operator) return undefined;
-    if (writing) this.touched = true;
+    if (writing) {
+      this.touched = true;
+      // Whatever is written there is in no input: the match's tape is lost, and says so.
+      server.spoil?.(WRITTEN_BY_HAND);
+    }
     return server.sim;
   }
 
@@ -352,6 +359,28 @@ export class ReplicaDriver implements SimDriver {
 
   recording(): Replay | null {
     return this.o.server?.replay() ?? null;
+  }
+
+  tape(): Tape | null {
+    return this.o.server?.tape?.() ?? null;
+  }
+
+  /** How the match's tape stands (`SimDriver.taping`): its server's own word in this page; of a server elsewhere, that the tape is the server's. */
+  taping(): TapeStatus | null {
+    const server = this.o.server;
+    if (!server) return { steps: 0, bytes: 0, full: false, lost: SERVERS_TAPE };
+    return server.taping ?? null;
+  }
+
+  playback(): PlaybackInfo | null {
+    return this.o.server?.playback ?? null;
+  }
+
+  /** Put the head of the replay its server plays at step `step`: the world is here afresh — a `reset`, the state whole — once it has landed. */
+  seek(step: number): void {
+    if (this.ended) return;
+    this.o.server?.seek?.(step);
+    this.rethrow();
   }
 
   close(): void {
