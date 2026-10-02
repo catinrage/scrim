@@ -363,7 +363,7 @@ describe("a sim written to behind the server's back (a test, the debug API)", ()
     expect(server.dirty).toBe(false);
     driver.advance(0, () => NONE);
     expect(replica.soldier(me)!.hp).toBe(100);
-    const authority = driver.authority!;
+    const authority = driver.authority()!;
     expect(authority).toBe(server.sim);
     driver.advance(0, () => NONE);
     expect(replica.soldier(me)!.hp).toBe(7);

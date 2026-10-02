@@ -48,9 +48,10 @@ export interface SimDriver {
   // appended (single player through a server: client/replica-driver.ts)
   /**
    * The sim that is stepped, when it is in this page — the local driver's own, the server's behind a replica —:
-   * what a test or the debug API pokes (`Game.authority`). Absent: it is on a server elsewhere.
+   * what a test or the debug API pokes (`Game.authority`). `writing` (the default): the caller may write to it —
+   * from then on `sync` compares the whole state; false: it only reads. Undefined: it is on a server elsewhere.
    */
-  readonly authority?: Sim;
+  authority?(writing?: boolean): Sim | undefined;
   /**
    * The view shows what `authority` holds now: for whoever wrote to it behind the driver's back (a test, the debug
    * API). `deep` (the default): fields written by hand too, not only actions and events. Nothing to do for a sim
@@ -92,7 +93,7 @@ export class LocalDriver implements SimDriver {
   }
 
   /** The sim it steps is the one it shows. */
-  get authority(): Sim {
+  authority(): Sim {
     return this.sim;
   }
 

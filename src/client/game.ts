@@ -351,7 +351,7 @@ export class Game implements ClientContext {
    * `sim`, the replica, from the next frame on (`sync`: now). Throws when the match's server is elsewhere.
    */
   get authority(): Sim {
-    const sim = this.driver.authority;
+    const sim = this.driver.authority?.();
     if (!sim) throw new Error("The match's sim is not in this page: only its server can be written to");
     return sim;
   }

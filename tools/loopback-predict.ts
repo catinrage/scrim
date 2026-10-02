@@ -76,7 +76,7 @@ export class PredictingDriver implements SimDriver {
     this.inner.timeScale = scale;
   }
 
-  get authority(): Sim {
+  authority(): Sim {
     return this.server.sim;
   }
 

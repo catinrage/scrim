@@ -140,11 +140,14 @@ export class ReplicaDriver implements SimDriver {
     this.link.send({ t: "clock", tick: this.clientTick, scale });
   }
 
-  /** The server's sim, when it is in this process (`SimDriver.authority`): from here on every frame looks for what was written to it. */
-  get authority(): Sim | undefined {
+  /**
+   * The server's sim, when it is in this process (`SimDriver.authority`). Handed out to be written to (`writing`),
+   * every frame from here on looks for what was written.
+   */
+  authority(writing = true): Sim | undefined {
     const server = this.o.server;
     if (!server) return undefined;
-    this.touched = true;
+    if (writing) this.touched = true;
     return server.sim;
   }
 

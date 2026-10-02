@@ -145,7 +145,7 @@ describe("a server elsewhere (a link that delivers later)", () => {
     expect(driver.timeScale).toBe(1);
     link.flush();
     expect([driver.timeScale, server.timeScale]).toEqual([0.5, 0.5]);
-    expect(driver.authority).toBeUndefined();
+    expect(driver.authority()).toBeUndefined();
   });
 
   test("a link that hands a reliable message over out of turn is found out", () => {

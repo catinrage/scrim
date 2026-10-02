@@ -19,6 +19,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { Sim } from "../src/sim/sim";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
+import type { ReplicaDriver } from "../src/client/replica-driver";
 import { headlessGame } from "./game-fixtures";
 
 type Helper = (...args: unknown[]) => unknown;
@@ -45,6 +46,34 @@ describe("the debug API and the systems' helpers dispatch the sim's debug operat
     expect(api.soldier()).toMatchObject({ x: 20.5, y: 20.5, vx: 0, vy: 0 });
     expect(truth.actionLog.slice(logged).map((l) => l.action.type)).toEqual(["debug", "debug", "debug", "debug", "teleport"]);
     expect(game.sim.stateHash()).toBe(truth.stateHash());
+  });
+
+  test("the API's own reads do not take hold of the stepped sim; a scenario that does (`game.sim`) is followed from then on, field by field", () => {
+    const { game } = headlessGame({ map: DUST_YARD, bots: [0, 1], settings: { botsAi: false } });
+    const api = createDebugApi(game);
+    const server = (game.driver as ReplicaDriver).server!;
+    const me = game.localId;
+    // Read through the API (a console's `__scrim.soldier()`): the game does not start comparing states every frame.
+    expect(api.soldier()).toMatchObject({ id: me, alive: true });
+    expect((JSON.parse(api.dump()) as { state: { tick: number } }).state.tick).toBe(0);
+    server.sim.soldier(me)!.hp = 42;
+    game.advance(0, false);
+    expect(game.sim.soldier(me)!.hp).toBe(100);
+    // A scenario takes the sim itself and writes a field by hand: the next frame shows it, and every frame after.
+    const sim = api.game.sim;
+    expect(sim).toBe(server.sim);
+    sim.soldier(me)!.hp = 55;
+    game.advance(0, false);
+    expect(game.sim.soldier(me)!.hp).toBe(55);
+    sim.soldier(me)!.hp = 70;
+    game.render();
+    expect(game.sim.soldier(me)!.hp).toBe(70);
+    // What it adds by the sim's own mutators is in the game's picture by the API's next call.
+    const late = sim.addSoldier({ name: "Late", team: 1, isBot: true, x: 20.5, y: 20.5 });
+    expect(api.soldier(late.id)).toMatchObject({ x: 20.5, y: 20.5 });
+    api.teleport(22.5, 20.5, late.id);
+    expect([game.sim.soldier(late.id)!.x, sim.soldier(late.id)!.x]).toEqual([22.5, 22.5]);
+    game.dispose();
   });
 
   test("ext.areas, ext.deployables, ext.projectiles and ext.vehicles change the sim through it", () => {

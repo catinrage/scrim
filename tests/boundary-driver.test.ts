@@ -112,9 +112,7 @@ function spy(sim: Sim, local: SimDriver = new LocalDriver(sim)): SimDriver & { a
     }) as SimDriver["dispatch"],
     resync: () => local.resync(),
     close: () => local.close(),
-    get authority() {
-      return local.authority;
-    },
+    authority: (writing?: boolean) => local.authority?.(writing),
     sync: (deep?: boolean) => local.sync?.(deep),
   };
   return s;

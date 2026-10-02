@@ -44,6 +44,11 @@ export class ReplayDriver implements SimDriver {
     return this.sim;
   }
 
+  /** The sim it steps is the one it shows. */
+  authority(): Sim {
+    return this.sim;
+  }
+
   get events(): SimEvents {
     return this.sim.events;
   }

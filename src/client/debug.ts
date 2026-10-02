@@ -77,8 +77,11 @@ export type { ItemFields };
 /** Soldier `id`'s carried item `uid` (what a kit shortcut answers: the instance itself, for the scenario to read), or null. */
 const carriedItem = (sim: Sim, id: number, uid: unknown): ItemInstance | null => sim.soldier(id)?.items.find((it) => it.uid === uid) ?? null;
 
-/** The sim that is stepped: the page's server's, or the game's own where there is none in the page. */
-const truthOf = (game: Game): Sim => game.driver.authority ?? game.sim;
+/**
+ * The sim that is stepped: the page's server's, or the game's own where there is none in the page. `writing`: it is
+ * handed out (the scenario may write to it, and the game then looks for what changed every frame); false: read here.
+ */
+const truthOf = (game: Game, writing = true): Sim => game.driver.authority?.(writing) ?? game.sim;
 
 const FACES = new WeakMap<Game, Game>();
 
@@ -180,10 +183,10 @@ export function createDebugApi(current: Game | (() => Game), boot?: () => BootRe
     },
     dump() {
       const game = shown();
-      return JSON.stringify({ state: truthOf(game).state, camera: game.camera.view(), aim: game.aim });
+      return JSON.stringify({ state: truthOf(game, false).state, camera: game.camera.view(), aim: game.aim });
     },
     soldier(id = shown().localId) {
-      const s = truthOf(now()).soldier(id);
+      const s = truthOf(now(), false).soldier(id);
       if (!s) return null;
       return { id: s.id, x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim: s.aim, alive: s.alive };
     },
