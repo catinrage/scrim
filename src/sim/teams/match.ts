@@ -18,6 +18,7 @@
  */
 import type { SimContext } from "../context";
 import { respawn } from "../respawn";
+import { clearRound, standDown } from "../round-reset";
 import { dismissSummons } from "../summons/summon";
 import type { ModeOptions, ModeState } from "./modes";
 
@@ -130,9 +131,11 @@ export function endMatch(ctx: SimContext, st: MatchState, lead: Standing, by: st
 }
 
 /**
- * The next match: every score back to 0, what the teams knew of their enemies forgotten (a new start), and everyone —
- * dead or alive, in roster order — back where the mode spawns them with a fresh loadout. Emits a `spawn` per soldier,
- * then `mode` ("start").
+ * The next match: every score back to 0, what the teams knew of their enemies forgotten (a new start), what the last
+ * one left in the world gone (sim/round-reset.ts: the thrown, the smoke and the fire, the mines, the guns lying
+ * about — everything round-scoped), and everyone — dead or alive, in roster order — out of whatever it was in the
+ * middle of and back where the mode spawns them with a fresh loadout. Emits a `spawn` per soldier, then `mode`
+ * ("start").
  */
 export function nextMatch(ctx: SimContext, st: MatchState, sides: Standings): void {
   Object.assign(st, startMatch(ctx, { scoreLimit: st.scoreLimit, timeLimit: st.timeLimit, intermission: st.intermission }, st.match + 1));
@@ -140,7 +143,9 @@ export function nextMatch(ctx: SimContext, st: MatchState, sides: Standings): vo
   ctx.state.sightings = [];
   // The summons go: a new match brings the players back, nobody else (sim/summons/summon.ts).
   dismissSummons(ctx);
+  clearRound(ctx);
   for (const s of ctx.state.soldiers) {
+    standDown(ctx, s);
     respawn(ctx, s);
     // A respawn is a jump: the world's hash follows at once (sim/world/world.ts).
     ctx.world.touch(s);

@@ -103,6 +103,10 @@ export const PICKUP: EntityKindDef<PickupEntity> = {
     can: (_ctx, s, d) => d.rack >= 0 || (d.z <= PICKUP_MAX_Z && !justDropped(d, s.id)),
     use: (ctx, s, d) => pickUp(ctx, s, d),
   },
+  // A round takes what lies loose; a rack's gun is the rack's, and stays.
+  clear: (ctx, d) => {
+    if (d.rack < 0) ctx.world.remove(d, "round");
+  },
 };
 
 export const RACK: EntityKindDef<RackEntity> = {
