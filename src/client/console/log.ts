@@ -6,8 +6,8 @@
  * every change.
  *
  * `GAME_LOG` is the page's: the game writes to it wherever it has something
- * to say (`note`, `warn`, `error` — never `console.log`), whether or not a
- * console is up to show it.
+ * to say (`note`, `warn`, `error` — its own log, not the browser's), whether
+ * or not a console is up to show it.
  */
 
 /**
