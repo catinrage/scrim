@@ -62,7 +62,17 @@ every sim file. The three choices at the end of the note stay open to change.
   - *Blackout:* one guard answers a pulled fuse after 18 s (`lampWait`), the reset takes 4 s, the others turn warier:
     23–34 s of dark on the Depot, median 31 s. Kept as tuned; to revisit when the owner has played it (a guard
     standing at the box walks on and is sent back).
-- ◐ The characters and animations (`track/heist-looks`), the HUD and sound (`track/heist-hud`).
+- ☑ **The characters and animations** (`track/heist-looks`, done 2026-10-02). The thief: skins `thief-prowler` and
+  `thief-climber` (a balaclava with a teal band and a brow lamp, a sneak suit, soft shoes), three noise makers on the
+  belt, the loot bag on the back. The guard: skins `guard-watch` and `guard-patrol` (a peaked cap, a jacket with amber
+  braces), the torch in the off hand with the beam from its lens, a holstered taser, keys and cuffs. Animations as
+  data (`BEARINGS`, `WORKS`, `CUES`): the thief's stand, walk, sneak, run, lockpicking, lifting and carrying the bag;
+  the guard's patrol, the suspicious look, the alarm run, cuffing; the bound pose. Stills: `bun tools/shot.ts
+  heist-looks <dir>`. *Left:* the cuffs never show under the taser's arcs; the look-around turns the head only; the
+  sneaking thief is black on black until the night eye lands. *The soldier's shader has about 1.2 s of its FXC budget
+  left (50.8 of 52 s):* the next feature in it needs room made first. *For M7:* the belt reads `s.items`, which
+  non-owners will not receive; the thief's turn to the cuffer is rig-only.
+- ◐ The HUD and sound (`track/heist-hud`).
 - *Left for the client/server split (M7):* a door opened or a lamp switched out of the player's sight shows at once;
   the fix is a memory of last-seen tiles and lamps, which the interest filter needs anyway. Bullet marks do not show
   on door faces.
