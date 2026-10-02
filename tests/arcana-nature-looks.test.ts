@@ -140,11 +140,11 @@ function soundsRight(name: CueName & keyof typeof RECIPES, variants: readonly st
 describe("the Starfall Scroll's look", () => {
   test("a model for the hand, an icon, a call's look and sound; its meteor a model, a fall and a crater; its fires a look", () => {
     const look = lookOf(SCROLL)!;
-    expect(look).toMatchObject({ model: "starfall-scroll", hold: "grenade", fire: "call", icon: "starfall-scroll", channel: { label: "Reading", hands: "read" }, sound: { call: "scroll" } });
+    expect(look).toMatchObject({ model: "starfall-scroll", hold: "grenade", fire: "call", icon: "starfall-scroll", channel: { label: "Reading", hands: "read" }, nature: { call: { sound: "scroll" } } });
     expect(itemModelRow(SCROLL)).toBeGreaterThan(0);
     expect(ICONS.get("starfall-scroll").path.length).toBeGreaterThan(40);
     expect(strikeOf(SCROLL)).toBe("none");
-    expect(look.call!.ring).toBeGreaterThan(1);
+    expect(look.nature!.call!.ring).toBeGreaterThan(1);
     const flies = projectileLookOf(METEOR)!;
     expect(flies).toMatchObject({ model: "starfall-meteor", incoming: "meteor", blast: { boom: true } });
     expect(MODELS.has(flies.model)).toBe(true);
@@ -163,7 +163,7 @@ describe("the Starfall Scroll's look", () => {
     s.me.aim = 0;
     s.me.aimDist = 6;
     s.run(0.1);
-    const L = lookOf(SCROLL)!.call!;
+    const L = lookOf(SCROLL)!.nature!.call!;
     const ring = () => drawn(s.build().glow, GLOW_KIND.Ring).find((p) => near(p, s.me.x + Math.cos(s.me.aim) * s.me.aimDist, s.me.y + Math.sin(s.me.aim) * s.me.aimDist, 0.2));
     const seen = ring()!;
     // The ring's radius is 0.8 of its size: about the look's ring across.
@@ -190,7 +190,7 @@ describe("the Starfall Scroll's look", () => {
   test("read and cast: motes rise off it while it is read; the cast is a flash of its light and sparks thrown up", () => {
     const s = setup();
     withScroll(s);
-    const L = lookOf(SCROLL)!.call!;
+    const L = lookOf(SCROLL)!.nature!.call!;
     s.run(0.5, { aimAngle: 0, aimDist: 6, buttons: BUTTON.Fire });
     const motes = s.h.ctx.glow.count;
     expect(motes).toBeGreaterThan(3);

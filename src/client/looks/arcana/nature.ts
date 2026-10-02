@@ -25,6 +25,7 @@ const EMBER = [4.4, 1.7, 0.3] as const;
 
 /** The call: a ring of ember light 3.2 m across where it would land, a hard red where it may not; a gold flash as it is cast. */
 const STARFALL_CALL: CallLook = {
+  sound: "scroll",
   mark: EMBER,
   deny: [4.2, 0.35, 0.2],
   ring: 3.2,
@@ -95,9 +96,9 @@ const STARFALL_SCROLL_LOOK: ItemLook = {
   hold: "grenade",
   reload: "none",
   fire: "call",
-  call: STARFALL_CALL,
+  nature: { call: STARFALL_CALL },
   channel: { label: "Reading", hands: "read" },
-  sound: { draw: "grenade", clatter: 0.2, call: "scroll" },
+  sound: { draw: "grenade", clatter: 0.2 },
   icon: "starfall-scroll",
   short: "Starfall",
 };

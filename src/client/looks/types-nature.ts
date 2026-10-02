@@ -1,7 +1,10 @@
 /**
- * The looks of what is called down out of the sky (the sim's `call`: sim/items/call.ts) — the call itself, as its
- * item's look says (`ItemLook.call`), and what comes down, as its projectile's does (`ProjectileLook.fall`, with the
- * crater it leaves) — parts of the looks in client/looks/types.ts, which names them too.
+ * What nature and death show and sound for an item (an item look's `nature`: a call down out of the sky, as the sim's
+ * `call` action makes one — sim/items/call.ts), and what comes down, as its projectile's look says
+ * (`ProjectileLook.fall`, with the crater it leaves) — parts of the looks in client/looks/types.ts, which names them
+ * too. Its own file beside it, as a jump's looks are (types-jumps.ts): that one is long enough.
+ *
+ * APPEND ONLY.
  */
 import type { RGB } from "../../core/math";
 import type { TrailSmoke } from "./types";
@@ -11,9 +14,11 @@ import type { TrailSmoke } from "./types";
  * ground where what it calls would come down — a ring, in the look's colour where it may be called and in `deny`
  * where it may not; over a roof, dimmer (the roof will take the strike) —, for the holder alone; while it is read,
  * motes of its light rising off it; as it is cast, a flash and its light, sparks thrown up, a ring racing out; a
- * call refused, a spit of `deny` sparks at the hands.
+ * call refused, a spit of `deny` sparks at the hands. And as it is heard (`sound`: audio/synth-call.ts).
  */
 export interface CallLook {
+  /** What calling with it sounds like (its channel, the call made, a call refused): a scroll read and cast. */
+  readonly sound: CallSoundId;
   /** The mark: its colour where the call may be made, where it may not (HDR), and how wide its ring is (m across). */
   readonly mark: RGB;
   readonly deny: RGB;
@@ -85,4 +90,12 @@ export interface CraterLook {
   readonly pillar: number;
   readonly rocks: number;
   readonly embers: number;
+}
+
+/** How a call sounds (audio/synth-call.ts). */
+export type CallSoundId = "scroll";
+
+export interface NatureLooks {
+  /** A call with it (the sim's `call` action by this item), as it is seen and heard: the mark where it would land, the reading, the cast. */
+  readonly call?: CallLook;
 }

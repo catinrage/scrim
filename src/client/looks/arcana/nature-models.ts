@@ -1,7 +1,7 @@
 /**
- * Arcana, batch 3 — nature and death: the models (the model atlas, P7b; their looks are nature.ts), built from the
- * materials there are (the atlas holds its 64). In the weapon frame: the hand's grip at the origin, x forward, y to
- * the right, z up, in metres, at real sizes.
+ * Arcana, batch 3 — nature and death: the models (the model atlas, P7b; their looks are nature.ts). In the weapon
+ * frame: the hand's grip at the origin, x forward, y to the right, z up, in metres, at real sizes. Their own
+ * materials are at the end of looks/model-materials.ts.
  *
  * - **Starfall Scroll**: held open and flat before the chest, so it reads from overhead — two walnut rods with brass
  *   knobs, the parchment rolled round each and stretched between them, lines of dark script down both margins and in
@@ -41,7 +41,7 @@ const SC = { far: 0.2, left: -0.255, right: 0.02, l: -0.228, r: -0.006, cx: 0.1,
 function rod(x: number): PartDef[] {
   return [
     across(SC.left, SC.right, { mat: "wood", r: 0.0075, solid: true, x }),
-    across(SC.l - 0.004, SC.r + 0.004, { mat: "paint-cream", r: 0.0155, solid: true, bevel: 0.003, x }),
+    across(SC.l - 0.004, SC.r + 0.004, { mat: "parchment", r: 0.0155, solid: true, bevel: 0.003, x }),
     ball(P(x, SC.left - 0.004, 0), { mat: "brass", r: 0.0115 }),
     ball(P(x, SC.right + 0.004, 0), { mat: "brass", r: 0.0115 }),
   ];
@@ -52,7 +52,7 @@ function script(y: number, n: number): PartDef[] {
   const out: PartDef[] = [];
   for (let i = 0; i < n; i++) {
     const x = 0.036 + (i * (SC.far - 0.072)) / (n - 1);
-    out.push(bar(x, y - 0.014 - (i % 2) * 0.004, x, y + 0.014 + ((i + 1) % 2) * 0.004, 0.0028, "leather", SC.z));
+    out.push(bar(x, y - 0.014 - (i % 2) * 0.004, x, y + 0.014 + ((i + 1) % 2) * 0.004, 0.0028, "ink", SC.z));
   }
   return out;
 }
@@ -73,7 +73,7 @@ export const STARFALL_SCROLL_MODEL: ModelDef = {
   rest: { roll: 0 },
   parts: [
     // The sheet, stretched between the rods.
-    box(0.01, SC.far - 0.01, { mat: "cloth", w: (SC.r - SC.l) / 2, y: (SC.l + SC.r) / 2, z: 0.002, round: 0.004, bevel: 0.002 }),
+    box(0.01, SC.far - 0.01, { mat: "parchment", w: (SC.r - SC.l) / 2, y: (SC.l + SC.r) / 2, z: 0.002, round: 0.004, bevel: 0.002 }),
     ...rod(0),
     ...rod(SC.far),
     // The script down both margins.
@@ -100,11 +100,11 @@ export const STARFALL_METEOR_MODEL: ModelDef = {
   id: "starfall-meteor",
   parts: [
     // The crust: a heavy body and the lumps on it.
-    ball(P(0, 0, 0), { mat: "bakelite", r: MT.half, ry: MT.ry, rz: MT.rz }),
-    ball(P(-0.2, 0.17, 0.1), { mat: "rubber", r: 0.24, ry: 0.2, rz: 0.19 }),
+    ball(P(0, 0, 0), { mat: "magma-rock", r: MT.half, ry: MT.ry, rz: MT.rz }),
+    ball(P(-0.2, 0.17, 0.1), { mat: "magma-rock", r: 0.24, ry: 0.2, rz: 0.19 }),
     ball(P(-0.16, -0.19, -0.06), { mat: "bakelite", r: 0.22, ry: 0.2, rz: 0.2 }),
-    ball(P(-0.3, -0.02, 0.14), { mat: "rubber", r: 0.19, ry: 0.17, rz: 0.15 }),
-    ball(P(0.06, 0.2, -0.14), { mat: "rubber", r: 0.2, ry: 0.17, rz: 0.16 }),
+    ball(P(-0.3, -0.02, 0.14), { mat: "magma-rock", r: 0.19, ry: 0.17, rz: 0.15 }),
+    ball(P(0.06, 0.2, -0.14), { mat: "bakelite", r: 0.2, ry: 0.17, rz: 0.16 }),
     // The cracks, fire showing through them.
     crack(-0.18, 0.335, "glow-portal-orange"),
     crack(0.02, 0.372, "glow-amber"),

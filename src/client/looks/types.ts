@@ -18,12 +18,12 @@ import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
-import type { CallLook, FallLook } from "./types-nature";
+import type { FallLook, NatureLooks } from "./types-nature";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
-// What is called down out of the sky: the call's look, what comes down, its crater (types-nature.ts).
-export type { CallLook, CraterLook, FallLook } from "./types-nature";
+// What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
+export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -371,13 +371,7 @@ export interface SoundLook {
   // appended (forces)
   /** The field what it throws holds (its `field` and `fieldEnd` events): the air drawn out of the place, and let go. */
   readonly field?: FieldSoundId;
-  // appended (what is called down out of the sky: audio/synth-call.ts)
-  /** What calling with it sounds like (its channel, the call made, a call refused): a scroll read and cast. */
-  readonly call?: CallSoundId;
 }
-
-/** How a call sounds (audio/synth-call.ts). */
-export type CallSoundId = "scroll";
 
 /** How a jump sounds (audio/synth-warp.ts). */
 export type WarpSoundId = "rift" | "swap" | "rewind";
@@ -677,9 +671,9 @@ export interface ItemLook {
   // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts)
   /** What the elements show and sound for it: a crack of cold or a gush where it lands, its lightning, its gust. */
   readonly elements?: ElementLooks;
-  // appended (what is called down out of the sky: the sim's `call` action by this item)
-  /** A call with it, as it is seen (the `call` fire style): the mark where it would land, the reading, the cast. */
-  readonly call?: CallLook;
+  // appended (nature and death — a call down out of the sky …: looks/types-nature.ts)
+  /** What nature and death show and sound for it: a call's mark, reading and cast (the `call` fire style). */
+  readonly nature?: NatureLooks;
 }
 
 /**

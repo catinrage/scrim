@@ -1,7 +1,7 @@
 /**
  * What is called down out of the sky, heard (the sim's `call` action, sim/items/call.ts; audio/cues-calls.ts):
  *
- * - `call` by variant — what calling with an item sounds like (its look: `SoundLook.call`) and its moment: `-read`
+ * - `call` by variant — what calling with an item sounds like (its look: `nature.call.sound`) and its moment: `-read`
  *   as its channel starts, `-cast` as the call is made, `-deny` on a point it cannot be called on.
  *   **scroll**: read — the parchment pulled open, dry and crackling, then a breath of words under a chord that
  *   gathers for as long as the reading takes (`amount`, s); cast — the chord let go at once: a struck bell, the

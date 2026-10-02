@@ -1,6 +1,6 @@
 /**
  * A call as it is seen (the sim's `call` action, sim/items/call.ts: something called down out of the sky; how one
- * looks is its item's: `ItemLook.call`, a `CallLook` — an item without one calls unseen):
+ * looks is its item's: `ItemLook.nature.call`, a `CallLook` — an item without one calls unseen):
  *
  * - **The mark**, for whoever holds the item, and for it alone: where what it calls would come down — a circle of
  *   ember points on the ground under the aim point, turning slowly, a cross at its middle, a faint ring of its
@@ -119,7 +119,7 @@ export function callSystem(): ClientSystem {
     if (!me || !me.alive || me.seat >= 0 || me.drawTimer > 0) return;
     const def = wieldedDef(me);
     const action = callOf(def);
-    const L = action ? lookOf(def.id)?.call : undefined;
+    const L = action ? lookOf(def.id)?.nature?.call : undefined;
     if (!action || !L) return;
     const map = ctx.sim.map;
     callPoint(ctx.sim, me, point);
@@ -163,16 +163,16 @@ export function callSystem(): ClientSystem {
       offs.push(
         ev.on("busy", (e) => {
           if (e.what !== "call") return;
-          const L = lookOf(e.item)?.call;
+          const L = lookOf(e.item)?.nature?.call;
           if (e.state === "start" && L) readings.set(e.soldierId, { item: e.item, look: L, at: ctx.sim.state.time, dur: e.time, motes: 0 });
           else readings.delete(e.soldierId);
         }),
         ev.on("use", (e) => {
-          const L = lookOf(e.item)?.call;
+          const L = lookOf(e.item)?.nature?.call;
           if (L) cast(ctx, e.soldierId, L);
         }),
         ev.on("callRefused", (e) => {
-          const L = lookOf(e.item)?.call;
+          const L = lookOf(e.item)?.nature?.call;
           if (L) refused(ctx, e.soldierId, L);
         }),
         ev.on("leave", (e) => readings.delete(e.soldierId)),
