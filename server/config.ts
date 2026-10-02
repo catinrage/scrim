@@ -20,6 +20,7 @@
  *     "origins": ["https://play.example.com"],   pages that may connect, beside the desktop app and a local page
  *     "compress": true,
  *     "exact": false,                every field to the bit, at about twice the bytes (default: others' bodies at their precision)
+ *     "time": 19.5, "weather": "rain",   the hour and the weather it opens in (the mode's own when absent)
  *     "idle": "pause",               with nobody playing the match waits ("run": it plays on)
  *     "restartAfter": 15, "logEvery": 60
  *   }
@@ -28,7 +29,16 @@
  * --max-players=10 --name="Friday night"`, and `--config=FILE`, `--host=`,
  * `--difficulty=`, `--limit=`, `--minutes=`, `--seed=`, `--admin-token=`,
  * `--origin=` (once for each), `--compress`, `--exact`, `--idle=pause|run`,
- * `--log-every=`. (`--key value` works too.)
+ * `--time=`, `--weather=`, `--log-every=`. (`--key value` works too.) The
+ * admin token may come by the environment instead (`SCRIM_ADMIN_TOKEN`: the
+ * command line of a process can be read by others on its machine).
+ *
+ * Two options are for whoever starts the server as a child process:
+ * `--stop-with-parent` — it ends when its standard input closes or says
+ * `stop` (server/parent.ts) —, and `--hosted`: a game hosted from the desktop
+ * app for its player (docs/plan D2), which ends with its host — the client
+ * that runs it leaves, or the app goes — telling whoever else plays that the
+ * host ended the game, and takes only a mode that can be played over a link.
  *
  * Pure: the file's text and the arguments in, the configuration or the
  * errors out.
@@ -42,7 +52,7 @@ import { MAX_BOTS_PER_TEAM } from "../src/sim/recipe";
 import { cleanRules } from "../src/sim/rules-check";
 import type { SimRules } from "../src/sim/state";
 import { modes } from "../src/sim/teams/modes";
-
+import { WEATHER_KINDS, type WeatherKind } from "../src/sim/weather-mix";
 
 export interface ServerConfig {
   /** Its name, shown to whoever joins. */
@@ -78,6 +88,18 @@ export interface ServerConfig {
    * client's share under its budget (docs/plan M8: 64 kbit/s at 5 v 5); its own soldier is to the bit either way.
    */
   readonly exact: boolean;
+  /** The hour the match opens at (0..24); null: its mode's own, else golden hour. */
+  readonly hour: number | null;
+  /** The weather it opens in, already there (a preset: clear, rain …, with the preset's own wind); null: its mode's own, else clear. */
+  readonly weather: WeatherKind | null;
+  /**
+   * A game hosted from the desktop app for its player (docs/plan D2): it ends with its host — when the client that
+   * runs it leaves, when whoever started the process is gone — and whoever else plays is told the host ended the
+   * game; and its mode must be one that can be played over a link (`GameModeDef.link`).
+   */
+  readonly hosted: boolean;
+  /** It ends when its standard input closes or says `stop` (server/parent.ts): for whoever starts it as a child. A hosted one always does. */
+  readonly stopWithParent: boolean;
   /**
    * What the match does while nobody plays it: "pause" — it waits, no tick is made, and it goes on with the first
    * player who is in it (the default: a server left running costs nothing, and nobody joins a fight already lost);
@@ -106,6 +128,10 @@ export const DEFAULT_CONFIG: ServerConfig = {
   origins: DEFAULT_ORIGINS,
   compress: false,
   exact: false,
+  hour: null,
+  weather: null,
+  hosted: false,
+  stopWithParent: false,
   idle: "pause",
   restartAfter: 15,
   logEvery: 60,
@@ -130,15 +156,22 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--compress": "compress",
   "--exact": "exact",
   "--idle": "idle",
+  "--time": "time",
+  "--weather": "weather",
+  "--hosted": "hosted",
+  "--stop-with-parent": "stopWithParent",
   "--restart-after": "restartAfter",
   "--log-every": "logEvery",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent"]);
 
-export const USAGE = `bun run server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
+export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
-               [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]`;
+               [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
+               [--stop-with-parent] [--hosted]
+(From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
+environment instead of on the command line.`;
 
 export interface ParsedArgs {
   /** The options given, by the configuration's key (`origin`: every one given). */
@@ -216,7 +249,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   if (file !== undefined) {
     if (!isRecord(file)) errors.push("the configuration file is not a JSON object");
     else {
-      const known = new Set([...Object.keys(DEFAULT_CONFIG), "limit", "minutes"]);
+      const known = new Set([...Object.keys(DEFAULT_CONFIG), "limit", "minutes", "time"]);
       for (const [key, value] of Object.entries(file)) {
         if (known.has(key)) from[key] = value;
         else errors.push(`"${key}": not an option of the server's configuration`);
@@ -309,7 +342,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   }
   const more = args.origin;
   if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
-  const flag = (key: "compress" | "exact"): boolean => {
+  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent"): boolean => {
     const given = from[key];
     if (given === undefined || typeof given === "boolean") return given ?? d[key];
     if (given === "true" || given === "false") return given === "true";
@@ -318,6 +351,22 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   };
   const compress = flag("compress");
   const exact = flag("exact");
+  const hosted = flag("hosted");
+  // (A game hosted for friends is one more than one person can play: the host screen offers no other, and a server
+  // started for it takes no other.)
+  if (hosted && def.link !== true) errors.push(`mode: ${def.name} cannot be hosted yet: it is not made for more than one player`);
+  let hour: number | null = d.hour;
+  const time = from.time ?? from.hour;
+  if (time !== undefined && time !== null) {
+    const h = amount(time);
+    if (h === null || h > 24) bad(from.time !== undefined ? "time" : "hour", "an hour (0 to 24)");
+    else hour = h;
+  }
+  let weather: WeatherKind | null = d.weather;
+  if (from.weather !== undefined && from.weather !== null) {
+    if (typeof from.weather === "string" && (WEATHER_KINDS as readonly string[]).includes(from.weather)) weather = from.weather as WeatherKind;
+    else bad("weather", `a weather (${WEATHER_KINDS.join(", ")})`);
+  }
   let idle = d.idle;
   if (from.idle !== undefined) {
     if (from.idle === "pause" || from.idle === "run") idle = from.idle;
@@ -339,6 +388,10 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     origins,
     compress,
     exact,
+    hour,
+    weather,
+    hosted,
+    stopWithParent: flag("stopWithParent") || hosted,
     idle,
     restartAfter: seconds("restartAfter"),
     logEvery: seconds("logEvery"),

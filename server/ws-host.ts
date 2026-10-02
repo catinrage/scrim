@@ -209,6 +209,9 @@ export function listenWs(o: WsHostOptions): WsHost {
     port: o.port,
     hostname: o.hostname ?? "0.0.0.0",
     development: false,
+    // One server a port. (Out of development Bun lets several processes share one unless told not to — each would get
+    // some of the clients, and a second server started on a port by mistake would never say that it is taken.)
+    reusePort: false,
     fetch(req, srv) {
       if ((req.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return o.fetch?.(req) ?? new Response(ABOUT, { headers: { "content-type": "text/plain; charset=utf-8" } });
       const origin = req.headers.get("origin");

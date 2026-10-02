@@ -45,6 +45,8 @@ export const CLOSE = {
   Flood: 4003,
   /** Nothing was said in time (no hello). */
   Silent: 4004,
+  /** The match's host ended it: a game hosted from the desktop app goes with its host (server/config.ts `hosted`). */
+  HostEnded: 4005,
   /** A message too large. */
   TooBig: 4009,
 } as const;
