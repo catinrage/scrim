@@ -11,6 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import type { ClientMessage, ServerMessage, StateMessage } from "../src/net/protocol";
 import { loopback } from "../src/net/loopback";
+import { AHEAD_MOST } from "../src/server/command-buffer";
 import { MatchServer } from "../src/server/match-server";
 import type { ClientShare, SeatView } from "../src/server/seat";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
@@ -32,8 +33,8 @@ function rawClient(server: MatchServer, seat = { soldier: -1, operator: false })
   const link = loopback<ClientMessage, ServerMessage>();
   const got: ServerMessage[] = [];
   link.client.receive((m) => void got.push(m));
-  server.connect(link.server, seat);
-  return { link, got, states: () => got.filter((m): m is StateMessage => m.t === "state") };
+  const seated = server.connect(link.server, seat);
+  return { link, got, seat: seated, states: () => got.filter((m): m is StateMessage => m.t === "state") };
 }
 
 describe("the hello", () => {
@@ -72,24 +73,48 @@ describe("commands", () => {
     expect(driver.ack).toBe(32);
   });
 
-  test("stamped with the client's tick: a copy or a late one is dropped, and too many waiting lose the oldest", () => {
+  test("stamped with the tick they are for: a tick takes its own and no other; a copy, a late one and one far ahead are dropped", () => {
     const server = new MatchServer(YARD);
     const me = server.players[0]!;
-    const { link, states } = rawClient(server, { soldier: me, operator: false });
+    const { link, seat, states } = rawClient(server, { soldier: me, operator: false });
     const cmd = (tick: number, moveX: number): ClientMessage => ({ t: "cmd", tick, commands: [[me, { ...idleCommand(), moveX }]] });
-    link.client.send(cmd(5, 1), "unreliable");
-    link.client.send(cmd(5, -1), "unreliable");
-    link.client.send(cmd(3, -1), "unreliable");
+    const took = (): number | undefined => server.sim.soldier(me)!.lastCommand?.moveX;
+    // For tick 2 — twice: the first is the one kept — and then for tick 1: each waits for its own tick, however they came.
+    link.client.send(cmd(2, -1), "unreliable");
+    link.client.send(cmd(2, 0.5), "unreliable");
+    link.client.send(cmd(1, 1), "unreliable");
     server.step();
-    expect(states().at(-1)!.ack).toBe(5);
-    expect(server.sim.soldier(me)!.vx).toBeGreaterThan(0);
-    // Nothing else was waiting: the next tick brings no command, and takes none.
+    expect([states().at(-1)!.step, states().at(-1)!.ack, took()]).toEqual([1, 1, 1]);
     server.step();
-    expect(states().at(-1)!.ack).toBe(5);
-    // A burst after a stall: of six only the newest four wait.
-    for (let tick = 10; tick < 16; tick++) link.client.send(cmd(tick, 0), "unreliable");
+    expect([states().at(-1)!.step, states().at(-1)!.ack, took()]).toEqual([2, 2, -1]);
+    // Nothing came for tick 3: it takes none, and the soldier's last command is held (the sim's rule).
     server.step();
-    expect(states().at(-1)!.ack).toBe(12);
+    expect([states().at(-1)!.ack, states().at(-1)!.held]).toEqual([2, 1]);
+    // What comes for a tick already made is too late; what is stamped half a second ahead is refused.
+    link.client.send(cmd(3, 1), "unreliable");
+    link.client.send(cmd(5 + AHEAD_MOST, 1), "unreliable");
+    server.step();
+    expect([states().at(-1)!.ack, took()]).toEqual([2, -1]);
+    expect(server.commandsOf(seat)).toMatchObject({ ack: 2, held: 2, late: 1, copies: 1, refused: 1, depth: 0 });
+    // And the client is told how they came: the one for tick 3 with no time to spare — that tick had just been made.
+    expect([states().at(-1)!.of, states().at(-1)!.lead]).toEqual([3, 0]);
+  });
+
+  test("a message repeats the commands of the ticks before it: one lost loses none, and none is taken twice", () => {
+    const server = new MatchServer(YARD);
+    const me = server.players[0]!;
+    const { link, seat } = rawClient(server, { soldier: me, operator: false });
+    const one = (tick: number): [number, Command][] => [[me, { ...idleCommand(), aimDist: tick }]];
+    const took: (number | undefined)[] = [];
+    // Each message carries its tick's commands and the two before; every third never arrives.
+    for (let tick = 1; tick <= 30; tick++) {
+      if (tick % 3 !== 0) link.client.send({ t: "cmd", tick: tick + 1, commands: one(tick + 1), back: [one(tick), one(tick - 1)] }, "unreliable");
+      server.step();
+      took.push(server.sim.soldier(me)!.lastCommand?.aimDist);
+    }
+    // (The first message is for tick 2 and brings tick 1's: it came as tick 1 was made.)
+    expect(took).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    expect(server.commandsOf(seat)).toMatchObject({ ack: 30, held: 0, late: 0 });
   });
 
   test("a command lost on the way: the soldier holds what it held for a while, then stands (the sim's own rule)", () => {
@@ -115,7 +140,7 @@ describe("commands", () => {
     // The guest names both: only its own is taken.
     guest.driver.advance(0, () => NONE);
     for (let t = 0; t < 10; t++) {
-      guest.link.client.send({ t: "cmd", tick: 100 + t, commands: [...both()] }, "unreliable");
+      guest.link.client.send({ t: "cmd", tick: server.steps + 1, commands: [...both()] }, "unreliable");
       server.step();
     }
     expect([server.sim.soldier(p)!.vx, server.sim.soldier(q)!.vx > 0]).toEqual([0, true]);

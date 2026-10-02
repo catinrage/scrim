@@ -6,12 +6,14 @@
  * (client/listen.ts); a headless process will run the same class.
  *
  * - **Clients** join by a link's server end (`connect`: net/link.ts) and are
- *   sent the match whole (`hello`). Each sends its player's commands, stamped
- *   with its own tick, and actions (net/protocol.ts).
+ *   sent the match whole (`hello`). Each sends its player's commands, every
+ *   one stamped with the tick it is for, and actions (net/protocol.ts).
  * - **Ticks** are made at 64 Hz from the real time whoever hosts it feeds in
- *   (`advance`: sim/fixed-step.ts): a tick takes, of every client, the oldest
- *   commands it has not taken yet (none: the sim holds that soldier's last
- *   command a while — `rules.commandHold`), steps the sim, and sends.
+ *   (`advance`: sim/fixed-step.ts), and counted (`steps`: the clock both ends
+ *   speak of). A tick takes, of every client, the commands stamped for it
+ *   (server/command-buffer.ts: each tick's once, in order, however the
+ *   messages came; none in time: the sim holds that soldier's last command a
+ *   while — `rules.commandHold`), steps the sim, and sends.
  * - **After every tick**, and after anything else that changed the match (an
  *   action taken between two ticks), each client is sent the state it may
  *   have and the events since its last message, each with its stamp
@@ -35,7 +37,7 @@
  */
 import { diffInto, shadowOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
-import { PROTOCOL, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerMessage, type WireEvent } from "../net/protocol";
+import { PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
 import { refused } from "../sim/actions";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -57,6 +59,12 @@ export interface ServerOptions {
   readonly record?: ReplayRecipe;
   /** Play this replay: every tick takes its recorded inputs, and no client commands or acts. */
   readonly playback?: Replay;
+  /**
+   * Real time, ms, for a host that has a clock (a server process: `performance.now`). The server never steps by it —
+   * `advance` is told the time that passed — but with it a command that arrives between two calls of `advance` is
+   * known to have arrived then, not at the last call (`time`: what a client steers its clock by).
+   */
+  readonly now?: () => number;
 }
 
 /** How a replay being played stands. */
@@ -72,15 +80,21 @@ export interface PlaybackInfo {
   readonly problems: readonly string[];
 }
 
-/** Commands of one client that may wait for their tick: more (a burst after a stall) and the oldest go, so its delay stays bounded. */
-const MAX_WAITING = 4;
 /** The fastest pace a client may ask for. */
 const MAX_SCALE = 8;
 /** Past this many logged actions the server keeps the newest half (sim/sim.ts `actionLog`): a recorder keeps its own record. */
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
+const NO_REPEATS: readonly TickCommands[] = [];
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Is `v` a tick's commands as a message carries them: pairs of a soldier's id and a record? (What the record holds is the sim's to check.) */
+function isCommands(v: unknown): v is TickCommands {
+  if (!Array.isArray(v)) return false;
+  for (const pair of v) if (!Array.isArray(pair) || !Number.isInteger(pair[0]) || !isRecord(pair[1])) return false;
+  return true;
+}
 
 export class MatchServer {
   /** The authoritative sim. The server's to step: whoever else writes to it (a test, the debug harness) says so with `sync()`. */
@@ -107,6 +121,13 @@ export class MatchServer {
   private logged: unknown;
   private nextSeat = 1;
   private readonly commands = new Map<number, Command>();
+  /** The soldiers a client is at the controls of, this tick (reused). */
+  private readonly driven = new Set<number>();
+  /** Ticks made so far: the clock both ends speak of (net/protocol.ts). It never goes back. */
+  private made = 0;
+  private readonly now: (() => number) | undefined;
+  /** The host's clock at the last `advance` (`ServerOptions.now`). */
+  private advancedAt = 0;
   private readonly off: () => void;
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
@@ -116,6 +137,8 @@ export class MatchServer {
     this.filter = options.filter ?? SHARE_ALL;
     this.left = options.left;
     this.whole = options.states === "full";
+    this.now = options.now;
+    this.advancedAt = this.now?.() ?? 0;
     // (Right after the match is made: what is logged from here on is recorded.)
     if (options.record) this.recorder = new ReplayRecorder(this.sim, options.record);
     if (options.playback) {
@@ -146,8 +169,13 @@ export class MatchServer {
     const share = this.stateFor(seat);
     seat.shadow = this.whole ? null : shadowOf(share.state);
     seat.scale = this.clock.timeScale;
-    end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state) });
+    end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state), step: this.made });
     return seat;
+  }
+
+  /** How a client's commands have been arriving (server/command-buffer.ts: tests, a net graph on the server's side); undefined: no such client. */
+  commandsOf(seat: SeatView): Pick<Seat["commands"], "ack" | "held" | "late" | "copies" | "refused" | "depth"> | undefined {
+    return this.seats.has(seat as Seat) ? (seat as Seat).commands : undefined;
   }
 
   /** How many clients are joined. */
@@ -197,7 +225,23 @@ export class MatchServer {
     // up to it, and has yet to see what was dispatched since.
     const log = this.sim.actionLog;
     if (log.length > LOG_CAP && (made > 0 || !this.recorder)) log.splice(0, log.length - LOG_CAP / 2);
+    if (this.now) this.advancedAt = this.now();
     return made;
+  }
+
+  /** Ticks made so far (see the header): a state is of that tick, a command is for one to come. */
+  get steps(): number {
+    return this.made;
+  }
+
+  /**
+   * The server's time in ticks: those made, and how far the next one is — as of the last `advance`, or of now for a
+   * host with a clock (`ServerOptions.now`). The tick `steps + 1` is made as this reaches it.
+   */
+  get time(): number {
+    let ahead = this.clock.alpha;
+    if (this.now) ahead += (Math.max(0, this.now() - this.advancedAt) / 1000 / this.clock.dt) * this.clock.timeScale;
+    return this.made + Math.min(ahead, 1);
   }
 
   /** One tick, now: the clients' commands (or a replay's inputs), the step, the send. */
@@ -211,13 +255,15 @@ export class MatchServer {
         const inputs = player.next();
         if (inputs) {
           this.sim.step(inputs.commands, inputs.actions);
+          this.made++;
           // What was done after the last step (a rule changed while it stood paused) comes with it: the end is the recorded one.
           if (player.done) for (const action of player.trailing()) this.sim.dispatch(action);
           this.check(player);
         }
       } else {
-        const commands = this.gather();
+        const commands = this.gather(this.made + 1);
         this.sim.step(commands);
+        this.made++;
         this.recorder?.record(commands);
       }
       this.send();
@@ -227,15 +273,20 @@ export class MatchServer {
     this.drain();
   }
 
-  /** The commands this tick takes: of each client, the oldest it has waiting. */
-  private gather(): Map<number, Command> {
+  /**
+   * The commands tick `tick` takes: of each client, those it stamped for that tick. A client drives its own soldier;
+   * an operator's may name any other that no client is at the controls of (a debug puppet, a human body left idle).
+   */
+  private gather(tick: number): Map<number, Command> {
     const out = this.commands;
     out.clear();
+    const driven = this.driven;
+    driven.clear();
+    for (const seat of this.seats) if (seat.soldier >= 0) driven.add(seat.soldier);
     for (const seat of this.seats) {
-      const message = seat.commands.shift();
-      if (!message) continue;
-      seat.ack = message.tick;
-      for (const [id, command] of message.commands) if (seat.operator || id === seat.soldier) out.set(id, command);
+      const commands = seat.commands.take(tick);
+      if (!commands) continue;
+      for (const [id, command] of commands) if (id === seat.soldier || (seat.operator && !driven.has(id))) out.set(id, command);
     }
     return out;
   }
@@ -324,12 +375,12 @@ export class MatchServer {
   }
 
   private queue(seat: Seat, message: CommandsMessage): void {
-    // Stamped with the client's tick: one that is not newer than the last is a copy or came late, and is dropped.
-    if (typeof message.tick !== "number" || !(message.tick > seat.newest) || !Array.isArray(message.commands)) return;
-    for (const pair of message.commands) if (!Array.isArray(pair) || !Number.isInteger(pair[0]) || !isRecord(pair[1])) return;
-    seat.newest = message.tick;
-    seat.commands.push(message);
-    if (seat.commands.length > MAX_WAITING) seat.commands.shift();
+    // (A replay's inputs are the recorded ones: nobody's commands wait.)
+    if (this.player || !Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
+    const back = message.back;
+    if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
+    // Kept under the tick each is stamped for, and taken as that tick is made (server/command-buffer.ts).
+    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.time);
   }
 
   private act(seat: Seat, message: ActionMessage): ActionAnswer {
@@ -377,19 +428,24 @@ export class MatchServer {
     if (events.length > 0) this.pending = [];
     this.logged = this.sim.actionLog.at(-1);
     const tick = this.sim.state.tick;
+    const step = this.made;
     for (const seat of this.seats) {
       if (this.closed) return;
       const share = this.stateFor(seat, events);
       const answers = seat.answers.length > 0 ? seat.answers : undefined;
       if (answers) seat.answers = [];
+      const patch = seat.shadow === null ? null : diffInto(seat.shadow, share.state);
+      if (seat.shadow !== null && patch === null && share.events.length === 0 && !answers) continue;
+      // How its commands have been arriving, with every state it is sent (what it steers its clock by).
+      const buffer = seat.commands;
+      const arrived = buffer.report();
+      const timing = { step, ack: buffer.ack, held: buffer.held, ...(arrived ? { of: arrived.of, lead: arrived.lead } : {}) };
       if (seat.shadow === null) {
         if (!this.whole) seat.shadow = shadowOf(share.state);
-        seat.end.send({ t: "state", n: ++seat.sent, tick, ack: seat.ack, snapshot: this.snapshotOf(share.state), events: share.events, ...(answers ? { answers } : {}) });
+        seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, snapshot: this.snapshotOf(share.state), events: share.events, ...(answers ? { answers } : {}) });
         continue;
       }
-      const patch = diffInto(seat.shadow, share.state);
-      if (patch === null && share.events.length === 0 && !answers) continue;
-      seat.end.send({ t: "state", n: ++seat.sent, tick, ack: seat.ack, patch, events: share.events, ...(answers ? { answers } : {}) });
+      seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, patch, events: share.events, ...(answers ? { answers } : {}) });
     }
   }
 
