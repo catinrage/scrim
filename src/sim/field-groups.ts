@@ -92,6 +92,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   foot: B,
   crouch: B,
   lift: B,
+  perch: B, // the deck it stands on: as seen as its lift
   hidden: B,
   seat: B,
   seatIndex: B,
@@ -133,6 +134,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   putAway: O,
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
+  planFrom: O, // the line it is staking out: its own until it is laid
   fell: P, // where its body lies (sim/summons/remains.ts): whoever may raise it must know — a client predicts its own raise by it
   summon: P, // that it is a summon, whose, and how long it has: who it is (no scoreboard lists it)
   // The server's alone.
@@ -275,7 +277,8 @@ const SAFE: Own<SafeEntity> = { def: B, open: B, by: B, openedAt: B };
 const CUFFS: Own<CuffsEntity> = { item: B, on: B, holds: B };
 // A building shows how far it is built, how hurt it is and what its works are doing (a lamp's switch and warmth); who
 // last hurt it is for the credit of its end.
-const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S };
+// (Its guns, batch 2: where each points and what is left in it show on it, as an emplacement's do.)
+const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S, seats: B, mounts: B };
 const RUIN: Own<RuinEntity> = { def: B, progress: B, age: B };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

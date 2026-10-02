@@ -88,8 +88,8 @@ describe("the Bonecaller", () => {
     expect(BONECALLER).toMatchObject({ category: "secondary", aim: "floor", ammo: { magazine: 2, reserve: 0, regen: 0.125 } });
     expect(RAISE).toMatchObject({ kind: "raise", time: 0.7, range: 14, reach: 2.2, summon: { actor: "skeleton", kit: ["knife"], life: 15, rise: 0.9, bones: 6, max: 2 } });
     expect(SKELETON_LIFE).toBe(15);
-    expect(ACTORS.get("skeleton")).toMatchObject({ hp: 70, profile: "bone", speed: 1.1, brain: "hunter" });
-    expect(PROFILES.get("bone").scale).toMatchObject({ bullet: 0.6, pellet: 0.6, explosive: 1.25, melee: 1.5, gas: 0, bleed: 0 });
+    expect(ACTORS.get("skeleton")).toMatchObject({ hp: 70, profile: "dry-bone", speed: 1.1, brain: "hunter" });
+    expect(PROFILES.get("dry-bone").scale).toMatchObject({ bullet: 0.6, pellet: 0.6, explosive: 1.25, melee: 1.5, gas: 0, bleed: 0 });
     expect(ITEMS.get(BONECALLER_RAISES.kit[0]).fire?.kind).toBe("melee");
     expect(BONE.id).toBe(SKELETON.profile);
   });

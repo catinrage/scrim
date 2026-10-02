@@ -62,6 +62,9 @@ export function streamWidth(action: StreamAction, d: number): number {
   return w0 + (w1 - w0) * Math.min(1, Math.max(0, d / action.range));
 }
 
+/** Whose stream it is: the soldier credited and its team — and, poured from a mount, the entity that carries it (-1 or absent: a soldier's own hands). */
+export type Poured = Side & { readonly mountId?: number };
+
 const wall: SweepHit = sweepHit();
 const hitBody: BodyHit = { id: -1, f: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 };
 const probe: BodyHit = { id: -1, f: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 };
@@ -73,7 +76,7 @@ const ids: number[] = [];
  * soldier other than its wielder (its friends only with friendly fire on: as a round passes them), or a standing
  * body entity (a dummy) — into `hitBody`; false if none.
  */
-function firstBody(ctx: SimRead, side: Readonly<Side>, px: number, py: number, pz: number, qx: number, qy: number, qz: number, pad: number): boolean {
+function firstBody(ctx: SimRead, side: Readonly<Poured>, px: number, py: number, pz: number, qx: number, qy: number, qz: number, pad: number): boolean {
   const st = ctx.state;
   const ff = st.rules.friendlyFire;
   let found = false;
@@ -87,6 +90,8 @@ function firstBody(ctx: SimRead, side: Readonly<Side>, px: number, py: number, p
       soldierShape.z1 = bodyTop(s);
       entered = segmentEnters(soldierShape, s.x, s.y, 0, px, py, pz, qx, qy, qz, pad, probe);
     } else {
+      // (Never what its nozzle is mounted on: a sentry's own building.)
+      if (id === side.mountId) continue;
       const e = ctx.world.get(id);
       const shape = e ? kindOf(e).body?.(e) : null;
       if (!e || !shape) continue;
@@ -104,7 +109,7 @@ function firstBody(ctx: SimRead, side: Readonly<Side>, px: number, py: number, p
  * Fly one ray of `action`'s stream, poured by `side` (null: bodies never stop it), from the nozzle (x0, y0, z0)
  * along `angle`, coming down `land` m out: where it ends, into `out`.
  */
-export function castStream(ctx: SimRead, side: Readonly<Side> | null, x0: number, y0: number, z0: number, angle: number, land: number, action: StreamAction, out: StreamRay): StreamRay {
+export function castStream(ctx: SimRead, side: Readonly<Poured> | null, x0: number, y0: number, z0: number, angle: number, land: number, action: StreamAction, out: StreamRay): StreamRay {
   const c = smath.cos(angle);
   const s = smath.sin(angle);
   const arc = arcAt(action, land);

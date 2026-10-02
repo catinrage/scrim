@@ -1,6 +1,8 @@
 /**
  * Sandbox settings (PLAN §4 "Sandbox panel") — the shared shape the UI track's
- * panel edits and the rest of the client reads. APPEND-ONLY fields.
+ * panel edits and the rest of the client reads. APPEND-ONLY fields; each has
+ * its definition in the registry of settings (client/config/registry.ts: a
+ * field without one fails tests/settings-registry.test.ts).
  *
  * What of them is the match's — its rules (god mode, ammo, armour, bots, the
  * fog of war, sound pings …), its hour, its moon, its weather — lives in the
@@ -80,10 +82,54 @@ export interface SandboxSettings {
   // appended (Buildings: sandbox panel › Rules)
   /** Each building's cap a player holds (SimRules.buildCaps). Off: a builder's kit puts up as many as it likes. */
   buildCaps: boolean;
+  // appended (the settings page, shell.md SH.4 — every field here has its definition in client/config: the registry)
+  /** Video: what the quality preset sets, each by itself (client/quality.ts `qualityOf`). */
+  /** The highest resolution scale the adaptive resolution may use (0.5..1). */
+  renderScale: number;
+  /** Lower the resolution when frames run long, back up when there is room (client/perf.ts). Off: always `renderScale`. */
+  adaptiveResolution: boolean;
+  /** The glow round lights: off, or how wide its chain reaches. */
+  bloomQuality: Detail | "off";
+  /** The film's grain over the picture. */
+  filmGrain: boolean;
+  /** Lights drawn at once, each with its shadows. */
+  lightQuality: Detail;
+  /** How many particles may be alive. */
+  particleQuality: Detail;
+  /** How dense the rain and the snow fall. */
+  weatherDetail: Detail;
+  /** Frames a second at most (0: as fast as the display takes them). */
+  fpsCap: number;
+  /** Audio: the interface's own level 0..1 (menus' ticks and signals: audio/engine.ts `ui`). */
+  volumeUi: number;
+  /** Controls: walk while its key is held, or the key toggles it (client/controls.ts). */
+  walk: HoldMode;
+  /** Game: the crosshair's shape, its colour and its size (ui/crosshair.ts). */
+  crosshairStyle: CrosshairStyle;
+  crosshairColor: CrosshairColor;
+  crosshairSize: number;
+  /** Accessibility: the flashbang's whiteout and the lightning are dimmed (client/systems/effects-post.ts, weather.ts). */
+  reduceFlashes: boolean;
+  /** Accessibility: the teams' colours on the HUD and on the ground, standard or told apart without red and green (client/looks/team-looks.ts). */
+  teamColours: TeamPalette;
+  /** Accessibility: a weapon that fires once a press keeps firing while Fire is held (client/controls.ts). */
+  holdToFire: boolean;
 }
 
+/** A detail level of one part of the picture. */
+export type Detail = "low" | "medium" | "high";
+export const DETAILS: readonly Detail[] = ["low", "medium", "high"];
+/** How a key that holds a stance works: held down, or pressed on and off. */
+export type HoldMode = "hold" | "toggle";
+export type CrosshairStyle = "cross" | "open" | "dot";
+export const CROSSHAIR_STYLES: readonly CrosshairStyle[] = ["cross", "open", "dot"];
+export type CrosshairColor = "bone" | "gold" | "green" | "cyan" | "magenta";
+export const CROSSHAIR_COLORS: readonly CrosshairColor[] = ["bone", "gold", "green", "cyan", "magenta"];
+export type TeamPalette = "standard" | "safe";
+export const TEAM_PALETTES: readonly TeamPalette[] = ["standard", "safe"];
+
 /** How the crouch key works: held down, or pressed on and off. */
-export type CrouchMode = "hold" | "toggle";
+export type CrouchMode = HoldMode;
 export const CROUCH_MODES: readonly CrouchMode[] = ["hold", "toggle"];
 
 export const DEFAULT_SETTINGS: SandboxSettings = {
@@ -122,4 +168,20 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   moonlight: FULL_MOON,
   noReloads: false,
   buildCaps: true,
+  renderScale: 1,
+  adaptiveResolution: true,
+  bloomQuality: "high",
+  filmGrain: true,
+  lightQuality: "high",
+  particleQuality: "high",
+  weatherDetail: "high",
+  fpsCap: 0,
+  volumeUi: 1,
+  walk: "hold",
+  crosshairStyle: "cross",
+  crosshairColor: "bone",
+  crosshairSize: 1,
+  reduceFlashes: false,
+  teamColours: "standard",
+  holdToFire: false,
 };

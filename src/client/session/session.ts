@@ -32,6 +32,7 @@ import type { Renderer } from "../../render/renderer";
 import type { FadeCut } from "../fade";
 import { Game } from "../game";
 import type { GameInput, GameOptions, StepTimer } from "../game-options";
+import type { SettingsHost } from "../config/host";
 import type { MatchChange, MatchHost } from "../system";
 import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
 import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
@@ -97,6 +98,8 @@ export interface SessionOptions {
   readonly fence?: FencePort;
   /** The shot harness's page: the clock never runs and nothing animates. */
   readonly manual: boolean;
+  /** The page's settings, live (client/config/host.ts): every world is built from them and handed to them. Absent: each game reads the page's storage itself. */
+  readonly profile?: SettingsHost;
   /** Times the first game's construction for the boot report. */
   readonly timeline?: StepTimer;
   /** The page stopped for good: the message, and the error it stopped on. */
@@ -258,13 +261,15 @@ export class Session implements MatchHost {
     let game: Game;
     try {
       const options = spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true };
-      game = new Game(o.renderer, o.input, { ...options, host: this, audio: o.audio, deferLevel: !o.manual, ...(this.first && o.timeline ? { timeline: o.timeline } : {}) });
+      game = new Game(o.renderer, o.input, { ...options, host: this, audio: o.audio, deferLevel: !o.manual, ...(o.profile ? { profile: o.profile } : {}), ...(this.first && o.timeline ? { timeline: o.timeline } : {}) });
     } catch (err) {
       this.fatal(messageOf(err), err);
       return;
     }
     this.current = game;
     this.built = true;
+    // The settings apply to this world from now on.
+    o.profile?.attach(game);
     this.plan = spec ? spec.plan : this.plan;
     game.onFatal = (message, cause) => this.fatal(message, cause);
     game.onReady = () => this.ready(game);

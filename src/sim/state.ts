@@ -270,6 +270,15 @@ export interface Soldier {
   // ------------------------------------------------------------- appended (Buildings: the builder's kit, sim/build/kit.ts)
   /** The plan its last command held up (`Command.build`), or null: what Fire with a builder's kit in hand puts down. */
   plan: BuildOrder | null;
+  // ------------------------------------------------------------- appended (Buildings, batch 3: lines, sim/build/kit.ts)
+  /**
+   * The line it is staking out, or null: where Fire went down with a plan of what is laid in lines (the first piece's
+   * spot), and the last tick it was still dragging (`tick`: one left over from an earlier tick is dropped).
+   */
+  planFrom: { x: number; y: number; tick: number } | null;
+  // ------------------------------------------------------------- appended (Buildings, batch 3: a platform, sim/build/work-platform.ts)
+  /** The building whose deck it stands on (its entity's id), or -1: its feet are on the floor (or in a seat). Its `lift` is the deck's height while it does. */
+  perch: number;
 
   // ------------------------------------------------------------- appended (what is raised: sim/summons/)
   /** The body it left where it last fell (sim/summons/remains.ts): what something may raise, for a while. Null before its first death — and for a summon. */
@@ -623,6 +632,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     notice: 0,
     history: null,
     plan: null,
+    planFrom: null,
+    perch: -1,
     fell: null,
     summon: null,
   };

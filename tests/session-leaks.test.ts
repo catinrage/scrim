@@ -25,6 +25,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { AudioCore } from "../src/audio/engine";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game } from "../src/client/game";
+import type { PageRoot } from "../src/client/config/apply";
+import { SettingsHost } from "../src/client/config/host";
+import { SettingsStore } from "../src/client/config/store";
 import { Session, type MenuPort } from "../src/client/session/session";
 import type { MatchPlan } from "../src/client/session/spec";
 import { Input } from "../src/core/input";
@@ -80,7 +83,10 @@ function page() {
   /** Every match object ever made, held weakly, with what it is: games, their sims, states and maps, each shell, each HUD's root. */
   const made: { readonly kind: string; readonly ref: WeakRef<object> }[] = [];
   const track = (kind: string, object: object): void => void made.push({ kind, ref: new WeakRef(object) });
-  const shell = prepareShell(new URLSearchParams("menu=1&manual"))!;
+  // The page's settings, live, as main.ts makes them (nothing remembered: the harness's page).
+  const profile = new SettingsHost(new SettingsStore(null), { input, root: d.document.documentElement as unknown as PageRoot });
+  profile.start();
+  const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile)!;
   const menu: MenuPort = {
     backdrop: () => shell.backdrop(),
     open(game, play) {
@@ -99,6 +105,7 @@ function page() {
     first: {},
     curtain: new Curtain(d.document.body as unknown as HTMLElement, { progress: () => session.progress(), still: true }),
     manual: true,
+    profile,
     onFatal: (message) => void fatal.push(message),
     onMatch: (game) => {
       built.games++;

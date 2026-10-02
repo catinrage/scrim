@@ -54,7 +54,7 @@ import type { Soldier } from "../../sim/state";
 import { friendly as friendlyTo, type Side, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
-import { bodyRow, teamLook } from "../looks/team-looks";
+import { bodyRow, teamRing } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
@@ -72,7 +72,7 @@ import { BONE_THIN, type Rgb } from "../rig/skins";
 import { actorLookOf } from "../looks/actor-looks";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { handsOnMount, seatedHands } from "../mounts";
+import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels, retractBarrels } from "../barrels";
@@ -194,7 +194,7 @@ export function soldierSystem(): ClientSystem {
   let teams: TeamsView = { teams: [], relations: [] };
   /** (An actor with a look of its own — a skeleton — is drawn in that, whatever its side: client/looks/actor-looks.ts.) */
   const rowOf = (s: Soldier): number => bodyRow(teams, s);
-  const ringOf = (s: Soldier): Rgb => teamLook(teams, s.team)?.ring ?? NO_PAINT;
+  const ringOf = (s: Soldier): Rgb => teamRing(teams, s.team) ?? NO_PAINT;
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -284,6 +284,8 @@ export function soldierSystem(): ClientSystem {
       b.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0);
     });
     on("shot", (e) => {
+      // (A gun that fires by itself — a sentry, whose rounds are its owner's — moves nobody's arms.)
+      if (!handsOn(ctx.sim, e.soldierId, e.mountId)) return;
       bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
       barrels.onShot(e, soldier(e.soldierId));
     });

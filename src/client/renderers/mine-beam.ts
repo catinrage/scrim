@@ -56,23 +56,37 @@ export function drawBeam(ctx: ClientContext, m: MineEntity, look: MineLook, time
   const x1 = x0 + m.nx * len;
   const y1 = y0 + m.ny * len;
   if (!seen(ctx, m, x0, y0, x1, y1, z)) return;
+  laserBeam(ctx, x0, y0, m.nx, m.ny, len, z, beam, time, m.id);
+}
+
+/** A laser's line as it is seen: its colour (HDR), its half width (m), how bright by day and by night, how much haze catches it. */
+export type LaserLook = NonNullable<MineLook["beam"]>;
+
+/**
+ * A laser's line from (x0, y0), `z` up, along the unit (nx, ny) for `len` m, and the dot where it ends (appended:
+ * a sentry's aim laser is the same light, client/build/draw-sentry.ts): the core, its glow, the dot speckling
+ * (`time`, `seed`), and the haze that catches it. Whether the eye may see it is the caller's.
+ */
+export function laserBeam(ctx: ClientContext, x0: number, y0: number, nx: number, ny: number, len: number, z: number, beam: LaserLook, time: number, seed: number): void {
+  const x1 = x0 + nx * len;
+  const y1 = y0 + ny * len;
   const dark = darkness(ctx.settings.timeOfDay);
   const bright = beam.day + (beam.night - beam.day) * dark;
   const c = beam.color;
   // The core, thin and even from the lens to the wall; its glow, blooming at night. In smoke the haze carries it
   // (a streak in smoke is scattered into a blob: the veil, glsl/smoke-veil.ts).
   const clear = hazy(ctx) ? clearAt : null;
-  chain(ctx, x0, y0, m.nx, m.ny, len, z, beam.width, c, bright, clear);
-  chain(ctx, x0, y0, m.nx, m.ny, len, z, beam.width * 4, c, 0.05 + 0.3 * dark, clear);
+  chain(ctx, x0, y0, nx, ny, len, z, beam.width, c, bright, clear);
+  chain(ctx, x0, y0, nx, ny, len, z, beam.width * 4, c, 0.05 + 0.3 * dark, clear);
   // The dot on the far wall, speckling.
-  const flick = 0.8 + 0.2 * Math.sin(time * 37 + m.id) * Math.sin(time * 23.7);
-  set(dot, x1 - m.nx * 0.01, y1 - m.ny * 0.01, z, 0.04 + 0.02 * dark, c, (0.6 + 1.2 * dark) * flick, 1);
+  const flick = 0.8 + 0.2 * Math.sin(time * 37 + seed) * Math.sin(time * 23.7);
+  set(dot, x1 - nx * 0.01, y1 - ny * 0.01, z, 0.04 + 0.02 * dark, c, (0.6 + 1.2 * dark) * flick, 1);
   ctx.glow.emit(dot);
-  set(dot, x1 - m.nx * 0.01, y1 - m.ny * 0.01, z, 0.15, c, (0.1 + 0.35 * dark) * flick, 1);
+  set(dot, x1 - nx * 0.01, y1 - ny * 0.01, z, 0.15, c, (0.1 + 0.35 * dark) * flick, 1);
   ctx.glow.emit(dot);
   // Where smoke, mist or blowing dust catch it: a soft glow along it, as thick as the haze.
   const k = beam.haze * (0.35 + 0.65 * dark);
-  if (k > 0 && clear) glowAlong(ctx, x0, y0, m.nx, m.ny, len, z, c, 0.09 * k);
+  if (k > 0 && clear) glowAlong(ctx, x0, y0, nx, ny, len, z, c, 0.09 * k);
 }
 
 /** Soft glows close together along the beam where it passes through haze, as bright as the haze is thick. */

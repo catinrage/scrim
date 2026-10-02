@@ -190,7 +190,7 @@ const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
   // Round what is built, too (sim/bot-buildings.ts: the grid itself where nothing is).
-  const base = buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)));
+  const base = buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)), s);
   // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors). A guard
   // on its rounds keeps its keys for where there is no other way: the way without unlocking anything first.
   if (keysOf(s) === KEYS.LastResort && planOn(ctx, s, b, doorGrid(ctx, s, base, false))) return true;

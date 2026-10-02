@@ -216,7 +216,7 @@ export const BONE_SOUL: AmmoDef = { id: "bone-soul", name: "Soul", penetration: 
  * Bone: rounds and pellets pass between the ribs (60 %), a blade finds less to cut (75 %); a blast shakes it apart
  * (125 %), a blunt blow or a crushing one breaks it (150 %); it neither bleeds nor chokes.
  */
-export const BONE: ResistanceProfile = { id: "bone", scale: { bullet: 0.6, pellet: 0.6, blade: 0.75, explosive: 1.25, melee: 1.5, crush: 1.5, gas: 0, bleed: 0 }, zones: BODY_ZONES };
+export const BONE: ResistanceProfile = { id: "dry-bone", scale: { bullet: 0.6, pellet: 0.6, blade: 0.75, explosive: 1.25, melee: 1.5, crush: 1.5, gas: 0, bleed: 0 }, zones: BODY_ZONES };
 
 /**
  * A skeleton: a soldier's frame without the flesh — as wide, as tall, 70 hit points of bone, a tenth faster on its
