@@ -14,6 +14,14 @@
  *    guard must not fire, and the highest level the chain is handed is printed (what `GUARD.runaway` stands well
  *    clear of).
  *
+ * `sound-minute`: the minute the desktop app's sound check plays (desktop/sound-report.ts: every weather with the
+ * bots fighting, the roof, the pause, the second match), played here through the same script and judged the same way
+ * (desktop/sound-summary.ts) — what proves the script and the meter before an app is started for them. This browser
+ * does not have the fault the app's had, so the minute is the clean one whatever the rain's texture. Every weather
+ * is drawn once before the minute starts: on this backend the driver finishes a weather's programs at their first
+ * frame, for tens of seconds when the GPU is shared with other runs, and the browser's audio stands still with the
+ * page — a minute played over such stalls says nothing (run it when the machine is quiet).
+ *
  * The guard looks once a frame, so the page is kept small (a tiny viewport: frames are quick whatever else the GPU is
  * busy with), and the time a frame takes is printed beside each restart. Headless Chrome plays into a muted sink; the
  * harness fails the run on any check here, and on any console error (the browser's own word on a filter that was
@@ -21,6 +29,8 @@
  */
 import type { Page } from "playwright-core";
 import type { AudioStats } from "../../src/audio/director";
+import { SOUND_WEATHERS, soundReport } from "../../desktop/sound-report";
+import { guardLine, soundLines, soundProblems } from "../../desktop/sound-summary";
 import { GUARD, type Bus } from "../../src/audio/guard";
 import type { MeterPhase, MeterReport } from "../../src/audio/meter";
 import { fail, reopenLive, run, type Scenarios } from "./common";
@@ -170,5 +180,22 @@ export const SOUND_SCENARIOS: Scenarios = {
     if (barrage.taps.handed.peak >= GUARD.runaway / 2) fail(`the chain was handed ${level(barrage.taps.handed.peak)} in a barrage: within 6 dB of the guard's runaway level`);
     if (!(barrage.taps.ambience.rms > 0)) fail("no ambience was heard in the storm");
     await run(page, `${A}.meter().stop()`);
+  },
+
+  async "sound-minute"(page) {
+    await reopenLive(page, "mode=tdm&map=dust-yard&bots=3v3&limit=0&minutes=0");
+    await page.setViewportSize({ width: 320, height: 180 });
+    // Every weather's first frame (and a strike of lightning's), before the minute is listened to.
+    for (const weather of [...SOUND_WEATHERS.map(([w]) => w), "clear"]) {
+      await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { weather: "${weather}", weatherIntensity: 1 }); g.applySettings(); __scrim.ext.weather.settle(); ${weather === "storm" ? "__scrim.ext.weather.strike(300);" : ""} })()`);
+      const ms = await page.evaluate(() => new Promise<number>((done) => { const t = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => done(Math.round(performance.now() - t)))); }));
+      console.log(`[shot] ${weather}: its first frames took ${ms} ms`);
+    }
+    const minute = await soundReport((code) => page.evaluate(code).catch(() => null), { oldRain: false });
+    for (const note of minute.notes) console.log(`note: ${note}`);
+    if (minute.report) console.log(`the page's audio: ${minute.report.rate} Hz, ${minute.report.state}; ${minute.stats?.cues ?? 0} cues played`);
+    for (const l of soundLines(minute)) console.log(l);
+    if (minute.report) console.log(guardLine(minute.report));
+    for (const problem of soundProblems(minute)) fail(problem);
   },
 };

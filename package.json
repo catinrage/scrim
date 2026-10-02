@@ -26,7 +26,8 @@
     "desktop:install": "bun desktop/install.ts",
     "desktop:check": "bun desktop/boot-check.ts",
     "desktop:net": "bun desktop/net-check.ts",
-    "desktop:host": "bun desktop/host-check.ts"
+    "desktop:host": "bun desktop/host-check.ts",
+    "desktop:sound": "bun desktop/sound-check.ts"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

@@ -13,11 +13,15 @@
  *
  * With `--boot-net` the page joined a server: in the place of the frames, what it says of that server is posted as
  * `"net"`, again and again, and the answers say when it is enough (desktop/net-report.ts) — then the screenshot.
+ *
+ * With `--boot-sound` the page plays a scripted minute of sound in the place of the frames, and what its meter kept
+ * is posted as `"sound"` (desktop/sound-report.ts).
  */
 import { app, type BrowserWindow } from "electron";
 import { frameReport, gpuSetup, type FrameReportOptions } from "./frame-report";
 import type { Log } from "./log";
 import { NET_STATUS, netReport, netStatusOf } from "./net-report";
+import { soundReport, type SoundOptions } from "./sound-report";
 
 const POLL_MS = 250;
 /** Between the last program built and the frames being counted: a few frames drawn with everything ready. */
@@ -56,6 +60,8 @@ export interface BootReportOptions extends FrameReportOptions {
   readonly timeoutMs: number;
   /** The page joined a server (`--boot-net`): post what it says of it for this long (s) in the place of the frames; null: no. */
   readonly net: number | null;
+  /** The page plays its scripted minute of sound in the place of the frames (`--boot-sound`), and how; null: no. */
+  readonly sound: SoundOptions | null;
 }
 
 export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, o: BootReportOptions, log: Log): Promise<void> {
@@ -141,7 +147,11 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     }
     if (first && seen.report.programs.allDoneMs !== null) {
       await post({ stage: "all", sinceLaunchMs: sinceLaunch(seen, seen.report.programs.allDoneMs), report: seen.report });
-      if (o.net !== null) {
+      if (o.sound !== null) {
+        await post({ stage: "sound", sound: await soundReport(read, o.sound, () => win.isDestroyed()) });
+        if (win.isDestroyed()) return;
+        win.hide();
+      } else if (o.net !== null) {
         await netReport(read, ask, o.net, () => win.isDestroyed(), shot);
         if (win.isDestroyed()) return;
         await shot();
