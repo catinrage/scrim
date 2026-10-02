@@ -7,9 +7,10 @@
  *   always showed a friend's things;
  * - it **sees** it (`sees`: a point of it in the player's view, sim/perception/player.ts — its middle by default; a
  *   hull by its corners, a cloud by its rim, a door by its tile);
- * - it sees **its light** (`light`: what throws light — a fire, a flare, a portal, a spirit's orb — shows on the
- *   floor and the walls round it where the thing itself is hidden: the client has always drawn that spill): a lit
- *   place round it is in the player's view;
+ * - it has **its light** before it (`light`: what throws light — a fire, a flare, a portal, a spirit's orb — shows
+ *   on the floor and the walls round it where the thing itself is hidden: the client has always drawn that spill,
+ *   and the fog of war dims unseen ground without putting its lights out): its light reaches the player's screen
+ *   (sim/interest/bodies.ts `LIGHT`);
  * - it **hears** it (`hum`: the sound it makes all along — an engine, rotors, a fire — is in the player's earshot,
  *   sim/interest/ear.ts): it is sent so that it can sound, and the client's own fog keeps it undrawn;
  * - it **kept** it (`keeps`): what stands or lies still is remembered as it was last seen — a door, a rack, a
@@ -46,7 +47,7 @@ import type { CuffsEntity, LootEntity } from "../heist/types";
 import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND, type ForceEntity } from "../forces/held";
 import { SWITCH } from "../lamps/switch";
-import { viewReaches, viewSeesPoint, type PlayerView } from "../perception/player";
+import { viewHolds, viewSeesPoint, type PlayerView } from "../perception/player";
 import { PULSE_KIND, type PulseEntity } from "../pulse";
 import { PORTAL } from "../portals/portal";
 import type { PortalEntity } from "../portals/types";
@@ -59,6 +60,7 @@ import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
 import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
+import { LIGHT } from "./bodies";
 import { tileSeen } from "./tiles";
 
 /**
@@ -137,12 +139,13 @@ function discSeen(at: Looking, x: number, y: number, r: number, z: number = CLOU
 }
 
 /**
- * The player sees where a light at (x, y) that reaches `r` m falls: a place on the floor within it is in its view.
- * (Generous by a wall's shadow: the light's own lines are not traced — what stands in a light's shadow and in the
- * player's view is rare, and the light is drawn with its shadows by the client.)
+ * The player has the light of a thing at (x, y) that reaches `r` m before it: it falls on its screen (`LIGHT.through`:
+ * as the picture draws it today) — or, the stricter rule, a place on the floor within it is in its eyes' line.
+ * (Generous by a wall's shadow: the light's own lines are not traced; the client draws it with its shadows.)
  */
 export function lightSeen(at: Looking, x: number, y: number, r: number): boolean {
-  return r > 0 && viewReaches(at.ctx, at.view, x, y, r) && discSeen(at, x, y, r, LIT_Z);
+  if (!(r > 0) || !viewHolds(at.view, x, y, r)) return false;
+  return LIGHT.through || discSeen(at, x, y, r, LIT_Z);
 }
 
 const hasCrew = (e: CrewedEntity): boolean => e.seats.some((id) => id >= 0);
@@ -241,7 +244,7 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   }),
   [RUIN.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.4) },
   // A wave runs out through whatever stands in its way: known once its front may have come onto the player's screen.
-  [PULSE_KIND.id]: kind<PulseEntity>({ sees: (at, e) => viewReaches(at.ctx, at.view, e.x, e.y, e.radius) }),
+  [PULSE_KIND.id]: kind<PulseEntity>({ sees: (at, e) => viewHolds(at.view, e.x, e.y, e.radius) }),
   // A decoy is what lies there and nothing more (its field groups keep what it plays): there until it is seen gone.
   [DECOY_KIND.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z + MID) },
   // A force left standing: seen where it was left, and felt by whoever stands in it.

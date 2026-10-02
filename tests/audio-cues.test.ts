@@ -130,6 +130,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
   heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
   kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
+  remains: { soldierId: BOT, life: 1, x: 15, y: 5, angle: 0, ago: 6 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -268,6 +269,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],
   kill: [],
+  remains: [],
 };
 
 describe("sim events → sound cues", () => {

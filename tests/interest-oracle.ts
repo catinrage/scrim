@@ -52,32 +52,43 @@ export const whitedOut = (me: Readonly<Soldier>): boolean => me.status.some((st)
 
 const onScreen = (s: { x: number; y: number; halfWidth: number; halfHeight: number }, x: number, y: number, pad = 0): boolean => Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad;
 
-/** The player who is `me` sees soldier `s` with its own eyes (the fog of war lifted for nobody: ask `lifted` first). */
+/**
+ * The player who is `me` sees soldier `s` with its own eyes (the fog of war lifted for nobody: ask `lifted` first).
+ * A living one where it stands; one lying dead where it lies: where it stood, or 1 m or 2 m along the blow that
+ * felled it.
+ */
 export function eyesSee(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
+  const f = s.alive ? null : s.fell;
+  if (!f || f.life !== s.deaths) return bodySeenAt(sim, me, s, s.x, s.y);
+  return [0, 1, 2].some((d) => bodySeenAt(sim, me, s, s.x + smath.cos(f.angle) * d, s.y + smath.sin(f.angle) * d));
+}
+
+/** The player who is `me` sees soldier `s`'s body were it at (x, y). */
+function bodySeenAt(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>, x: number, y: number): boolean {
   if (s.hidden || whitedOut(me)) return false;
   const eye = eyeOf(sim, me);
   // A veil: a living body past its veil's reach of the eye is not made out, straight or through a window.
-  if (s.alive && veiledFrom(s, s.x - eye.x, s.y - eye.y)) return false;
+  if (s.alive && veiledFrom(s, x - eye.x, y - eye.y)) return false;
   const screen = playerScreen(sim, me);
   const sight = sightReach(sim.rules);
   const smokes = eye.heat ? NO_SMOKE : sim.world.sightBlockers();
   const z = s.alive ? eyeHeight(s) : EYE_HEIGHT;
-  const d = Math.hypot(s.x - eye.x, s.y - eye.y);
+  const d = Math.hypot(x - eye.x, y - eye.y);
   // The dark hides a living body that is not lit, past the range the eye makes one out at.
   const shown = !s.alive || s.lit || eye.dark === Infinity;
-  if (onScreen(screen, s.x, s.y) && d <= sight) {
+  if (onScreen(screen, x, y) && d <= sight) {
     if (eye.sky) {
-      if (z >= eye.z || skyClear(sim.map, smokes, eye.x, eye.y, eye.z, s.x, s.y, z)) return true;
-    } else if ((shown || d <= eye.dark) && lineOfSight(sim.map, smokes, eye.x, eye.y, s.x, s.y, eye.z, z)) return true;
+      if (z >= eye.z || skyClear(sim.map, smokes, eye.x, eye.y, eye.z, x, y, z)) return true;
+    } else if ((shown || d <= eye.dark) && lineOfSight(sim.map, smokes, eye.x, eye.y, x, y, eye.z, z)) return true;
   }
   if (eye.sky) return false;
   // Through a linked pair of portals: the near window on its screen and in its line, the body in the far one's.
   for (const l of links(sim.world)) {
-    if (!inWindow(l.to, s.x, s.y)) continue;
+    if (!inWindow(l.to, x, y)) continue;
     const sx = spotX(l.from);
     const sy = spotY(l.from);
     if (!onScreen(screen, sx, sy) || !seesWindow(sim.map, smokes, l.from, eye.x, eye.y, eye.z, sight)) continue;
-    if (!lineOfSight(sim.map, smokes, peekX(l.to), peekY(l.to), s.x, s.y, EYE_HEIGHT, z)) continue;
+    if (!lineOfSight(sim.map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z)) continue;
     if (shown || Math.hypot(sx - eye.x, sy - eye.y) <= eye.dark) return true;
   }
   return false;
@@ -102,31 +113,33 @@ export function pointSeen(sim: Sim, me: Readonly<Soldier>, x: number, y: number,
   return false;
 }
 
+/** (x, y) is on the screen of the player who is `me` — whatever stands between (a flash whole on it: nothing is). */
+export function onItsScreen(sim: Sim, me: Readonly<Soldier>, x: number, y: number, pad = 0): boolean {
+  return !whitedOut(me) && onScreen(playerScreen(sim, me), x, y, pad);
+}
+
 /**
- * The player who is `me` sees where living soldier `s`'s light falls: its flashlight's beam — along its aim and 0.3 rad
- * either side, on the floor every 2 m out to the beam's 14 m or the first wall, and on that wall's face — or the
- * light a status hangs over it, on the floor round it at half its reach and at its rim.
+ * The player who is `me` has living soldier `s`'s light before it — on its screen, whatever stands between (the fog
+ * of war dims unseen ground, it does not put its lights out): the light a status hangs over it, within its reach of
+ * the screen; its flashlight's, where it stands or where its beam falls — along its aim and 0.3 rad either side, on
+ * the floor every 2 m out to the beam's 14 m or the first wall, and on that wall's face.
  */
 export function lightSeen(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
   if (!s.alive || s.hidden) return false;
   let glow = 0;
   for (const inst of s.status) if (inst.amount > 0) glow = Math.max(glow, STATUSES.get(inst.id).light ?? 0);
-  for (const share of glow > 0 ? [0.5, 0.95] : []) {
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + share;
-      if (pointSeen(sim, me, s.x + smath.cos(a) * glow * share, s.y + smath.sin(a) * glow * share, 0.1)) return true;
-    }
-  }
+  if (glow > 0 && onItsScreen(sim, me, s.x, s.y, glow)) return true;
   if (!s.flashlight) return false;
+  if (onItsScreen(sim, me, s.x, s.y)) return true;
   for (const off of [0, -0.3, 0.3]) {
     const ux = smath.cos(s.aim + off);
     const uy = smath.sin(s.aim + off);
     for (let d = 2; d <= 14; d += 2) {
       if (!clearLine(sim.map, s.x, s.y, 1.2, s.x + ux * d, s.y + uy * d, 0.1)) {
-        if (pointSeen(sim, me, s.x + ux * (d - 1), s.y + uy * (d - 1), 1)) return true;
+        if (onItsScreen(sim, me, s.x + ux * (d - 1), s.y + uy * (d - 1))) return true;
         break;
       }
-      if (pointSeen(sim, me, s.x + ux * d, s.y + uy * d, 0.1)) return true;
+      if (onItsScreen(sim, me, s.x + ux * d, s.y + uy * d)) return true;
     }
   }
   return false;

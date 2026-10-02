@@ -11,13 +11,17 @@ import { debugAction } from "../src/sim/debug-ops";
 import { doorAt, isShut, openDoor, shutDoor } from "../src/sim/doors/door";
 import type { DoorEntity } from "../src/sim/doors/types";
 import { PICKUP } from "../src/sim/drops";
-import { copyKnowledge, createKnowledge, LEFT } from "../src/sim/interest";
+import { copyKnowledge, createKnowledge, LEFT, REMAINS_MOST } from "../src/sim/interest";
 import { mapLamps } from "../src/sim/lamps/lamps";
 import { SWITCH, throwSwitch } from "../src/sim/lamps/switch";
 import type { SwitchEntity } from "../src/sim/lamps/types";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import { got, serve, VIEW_YARD } from "./interest-fixtures";
+import { applyDamage } from "../src/sim/damage/damage";
+import { respawn } from "../src/sim/respawn";
+import type { Soldier } from "../src/sim/state";
+import { REMAINS_TIME } from "../src/sim/summons/remains";
+import { EAST, got, inFrame, NEAR, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { addAt, arm, cmd } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
 
@@ -209,6 +213,177 @@ describe("what lies and stands about", () => {
     const theirs = serve(sim, [other.id]);
     theirs.step();
     expect((theirs.frame(other.id).state.entities.find((e) => e.id === id) as unknown as { seen: number }).seen).toBe(mine.seen);
+  });
+});
+
+describe("the dead where they fell", () => {
+  /** Me west of the yard's tall wall; an enemy behind it; my friend far off (it sees neither). */
+  function scene() {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false } });
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, name: "me" });
+    const foe = addAt(sim, EAST.x, EAST.y, { team: 1, name: "foe" });
+    const served = serve(sim, [me.id]);
+    served.step();
+    return { sim, served, me, foe };
+  }
+  /** `s` dies where it stands — the blow going east — and stands up again at once, far off. */
+  function fallAndRise(sim: Sim, s: Soldier): void {
+    applyDamage(sim, s.id, { attackerId: -1, source: "world", damage: 1000, angle: 0, x: s.x, y: s.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
+    respawn(sim, s);
+    Object.assign(s, { x: 60.5, y: 30.5 });
+  }
+
+  /** The bodies player `id`'s client holds, as its knowledge has them: [whose, which life]. */
+  const held = (served: ReturnType<typeof serve>, id: number): number[][] => served.knowledge(id).remains.filter((b) => b.held).map((b) => [b.soldierId, b.life]);
+  /** Round the wall's end, looking at where EAST is. */
+  const ROUND = { x: EAST.x - 2, y: EAST.y + 8, aim: -Math.PI / 2 } as const;
+
+  test("a body that fell out of sight, its soldier long up again elsewhere, is told of when the place is seen — once, as it lies", () => {
+    const { sim, served, me, foe } = scene();
+    fallAndRise(sim, foe);
+    expect(foe.alive).toBe(true);
+    expect(foe.fell).toMatchObject({ x: EAST.x, y: EAST.y, life: 1, raised: false });
+    served.run(64);
+    // Out of my sight still: nothing is said of it (the kill feed had its row).
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    expect(held(served, me.id)).toEqual([]);
+    // Round the wall's end: the place is in my sight — the body is told, with how long its soldier has been up.
+    Object.assign(me, ROUND);
+    served.step();
+    const [body] = got(served.frame(me.id), "remains");
+    expect(body).toMatchObject({ soldierId: foe.id, life: 1, x: EAST.x, y: EAST.y, angle: 0 });
+    expect(body!.gone).toBeUndefined();
+    expect(body!.ago).toBeGreaterThan(0.9);
+    expect(body!.ago).toBeLessThan(1.1);
+    // (Its soldier is not in my state: it stands far off.)
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    // Once: the client holds it from now on.
+    served.run(10);
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    expect(held(served, me.id)).toEqual([[foe.id, 1]]);
+  });
+
+  test("a body I saw lie there is my client's already: nothing is said when its soldier stands up elsewhere, nor when I come back", () => {
+    const { sim, served, me, foe } = scene();
+    Object.assign(foe, { x: NEAR.x, y: NEAR.y });
+    served.step();
+    applyDamage(sim, foe.id, { attackerId: -1, source: "world", damage: 1000, angle: 0, x: foe.x, y: foe.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toMatchObject({ alive: false });
+    expect(held(served, me.id)).toEqual([[foe.id, 1]]);
+    respawn(sim, foe);
+    Object.assign(foe, { x: 60.5, y: 30.5 });
+    const said: unknown[] = [];
+    for (let i = 0; i < 30; i++) {
+      served.step();
+      said.push(...got(served.frame(me.id), "remains"));
+    }
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    expect(said).toEqual([]);
+  });
+
+  test("a soldier that falls twice leaves two bodies (the sim keeps only where it fell last): each is told of where it lies", () => {
+    const { sim, served, me, foe } = scene();
+    fallAndRise(sim, foe);
+    served.run(20);
+    // Up again, it walks to the yard's far north-east, out of my sight, and falls there too.
+    const second = { x: 50.5, y: 4.5 };
+    Object.assign(foe, second);
+    served.step();
+    fallAndRise(sim, foe);
+    served.run(20);
+    expect(foe.fell).toMatchObject({ ...second, life: 2 });
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    // The first body's place comes into my sight: that body, the one the sim itself no longer knows of.
+    Object.assign(me, ROUND);
+    served.step();
+    expect(got(served.frame(me.id), "remains")).toMatchObject([{ soldierId: foe.id, life: 1, x: EAST.x, y: EAST.y }]);
+    // Then the second's.
+    Object.assign(me, { x: second.x - 6, y: second.y + 2, aim: 0 });
+    served.step();
+    expect(got(served.frame(me.id), "remains")).toMatchObject([{ soldierId: foe.id, life: 2, ...second }]);
+    expect(held(served, me.id).sort()).toEqual([
+      [foe.id, 1],
+      [foe.id, 2],
+    ]);
+  });
+
+  test("a body something has raised is no body to tell of — and one my client holds, raised where I could not perceive it, goes when I see the place", () => {
+    const { sim, served, me, foe } = scene();
+    fallAndRise(sim, foe);
+    foe.fell!.raised = true;
+    Object.assign(me, ROUND);
+    served.run(5);
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    // Another, that I see lie there: mine. Raised once I have gone back behind the wall: nothing is said…
+    Object.assign(foe, { x: EAST.x, y: EAST.y });
+    fallAndRise(sim, foe);
+    served.step();
+    expect(got(served.frame(me.id), "remains")).toMatchObject([{ soldierId: foe.id, life: 2 }]);
+    Object.assign(me, { x: WEST.x, y: WEST.y, aim: Math.PI });
+    served.step();
+    foe.fell!.raised = true;
+    served.run(5);
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    expect(held(served, me.id)).toEqual([[foe.id, 2]]);
+    // …until I see the place again: the body is gone from it.
+    Object.assign(me, ROUND);
+    served.step();
+    expect(got(served.frame(me.id), "remains")).toMatchObject([{ soldierId: foe.id, life: 2, gone: true }]);
+    served.run(5);
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    expect(held(served, me.id)).toEqual([]);
+  });
+
+  test("no more bodies lie at once than a client keeps: the oldest of too many goes from my client at once, and is none to tell of", () => {
+    const { sim, served, me, foe } = scene();
+    // The enemy falls in my plain sight and is up again elsewhere: its body is my client's.
+    Object.assign(foe, { x: NEAR.x, y: NEAR.y });
+    served.step();
+    fallAndRise(sim, foe);
+    served.step();
+    expect(got(served.frame(me.id), "remains")).toMatchObject([{ soldierId: foe.id, life: 1 }]);
+    // As many more as lie at once are left far off, out of my sight, one after another.
+    const others = Array.from({ length: REMAINS_MOST }, (_, i) => addAt(sim, 50.5 + (i % 5), 26.5 + Math.floor(i / 5), { team: 1, name: `other ${i}` }));
+    served.step();
+    const said: { soldierId: number; life: number; gone?: boolean }[] = [];
+    for (const o of others) {
+      fallAndRise(sim, o);
+      served.step();
+      said.push(...got(served.frame(me.id), "remains"));
+      // (Until the last of them, the first still lies.)
+      if (o !== others.at(-1)) expect(said).toEqual([]);
+    }
+    // With the last, the first is the oldest of too many: gone, though I am looking at it — and nothing else is said.
+    expect(said).toMatchObject([{ soldierId: foe.id, life: 1, gone: true }]);
+    expect(held(served, me.id)).toEqual([]);
+    served.run(5);
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    // The others lie where they fell, each to be told of when I see its place.
+    Object.assign(me, { x: 44.5, y: 30.5, aim: -0.5 });
+    served.step();
+    expect(got(served.frame(me.id), "remains").filter((b) => !b.gone).length).toBe(REMAINS_MOST);
+  });
+
+  test("a body lies as long as a client keeps one, from when its soldier stood up: after that there is none to tell of", () => {
+    const { sim, served, me, foe } = scene();
+    fallAndRise(sim, foe);
+    served.run(Math.ceil((REMAINS_TIME + 0.5) * 64));
+    Object.assign(me, ROUND);
+    served.run(5);
+    expect(got(served.frame(me.id), "remains")).toEqual([]);
+    expect(held(served, me.id)).toEqual([]);
+    // One a little younger is still there.
+    Object.assign(me, { x: WEST.x, y: WEST.y, aim: Math.PI });
+    Object.assign(foe, { x: EAST.x, y: EAST.y });
+    served.step();
+    fallAndRise(sim, foe);
+    served.run(Math.floor((REMAINS_TIME - 0.5) * 64));
+    Object.assign(me, ROUND);
+    served.step();
+    expect(got(served.frame(me.id), "remains")).toMatchObject([{ soldierId: foe.id, life: 2 }]);
+    // (The first, long gone, is forgotten: the sim's record of it went with the second fall.)
+    expect(served.knowledge(me.id).remains.map((b) => b.life)).toEqual([2]);
   });
 });
 

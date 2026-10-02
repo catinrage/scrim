@@ -94,14 +94,24 @@ describe("seen", () => {
     expect(got(served.frame(hidden.id), "hit")).toMatchObject([{ targetId: seen.id, attackerId: hidden.id }]);
   });
 
-  test("a blast on a player's screen is seen whatever stands between; off it, it is only heard", () => {
+  test("a blast whose light falls on a player's screen is seen whatever stands between; off it, it is only heard", () => {
     const { sim, served, me, hidden } = scene();
+    served.step();
+    const screen = served.view(me.id).eyes[0]!.screen;
+    const edge = screen.x + screen.halfWidth;
+    // Behind the wall, on my screen; a few metres past its edge (a blast lights twelve round it); and far past it.
+    const near = Math.round(edge) + 6.5;
+    expect(near).toBeLessThan(58);
     sim.emit("explode", { grenadeId: 77, ownerId: hidden.id, x: 30.5, y: 16.5, z: 0, radius: 6 });
+    sim.emit("explode", { grenadeId: 79, ownerId: hidden.id, x: near, y: 16.5, z: 0, radius: 6 });
     sim.emit("explode", { grenadeId: 78, ownerId: hidden.id, x: 58.5, y: 16.5, z: 0, radius: 6 });
     served.step();
     const f = served.frame(me.id);
     // (Seen — whose it was is not: its owner is nobody I know.)
-    expect(got(f, "explode")).toMatchObject([{ grenadeId: -1, ownerId: -1, x: 30.5, radius: 6 }]);
+    expect(got(f, "explode")).toMatchObject([
+      { grenadeId: -1, ownerId: -1, x: 30.5, radius: 6 },
+      { grenadeId: -1, ownerId: -1, x: near, radius: 6 },
+    ]);
     const heard = got(f, "heard");
     expect(heard).toHaveLength(1);
     expect(heard[0]).toMatchObject({ of: "explode", x: 58.5, y: 16.5, event: { grenadeId: -1, ownerId: -1, radius: 6 } });

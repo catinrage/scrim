@@ -1,5 +1,5 @@
 /**
- * The two events a server's interest filter makes (docs/plan principle 6 "the server only sends a client what its
+ * The events a server's interest filter makes (docs/plan principle 6 "the server only sends a client what its
  * player may know"; sim/interest/events-for.ts), part of the sim's event map (sim/events.ts: `SimEventMap` extends
  * this — that file is as long as a module may be). The sim never emits them: they reach a client's replica in place
  * of an event its player may not have whole, and its systems take them through the emitter like any other.
@@ -24,4 +24,11 @@ export interface InterestEvents {
    * as the death's: the victim was something summoned — no player's death, and no row of the feed.)
    */
   kill: { victimId: number; victimKind: BodyKind; killerId: number; source: string; headshot: boolean; damageType?: string; assisterId?: number; flashAssist?: boolean; summon?: string };
+  /**
+   * A body lies where this player sees it only now (sim/interest/remains.ts): soldier `soldierId` fell at (x, y) —
+   * the blow that killed it went along `angle` — in its life `life` (its `deaths` then), and stood up again
+   * elsewhere `ago` s ago. The client lays a corpse there, its fall long over: no blood, no sound. `gone`: the
+   * other way round — the body its client holds lies there no more (raised where the player did not perceive it).
+   */
+  remains: { soldierId: number; life: number; x: number; y: number; angle: number; ago: number; gone?: boolean };
 }
