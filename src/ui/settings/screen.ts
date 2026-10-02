@@ -107,6 +107,11 @@ export class SettingsScreen {
     return this.state.capture !== null;
   }
 
+  /** A line of text has the keyboard: what is typed is the line's (whoever shows the page keeps its own keys off it). */
+  get typing(): boolean {
+    return this.open && this.view.typing;
+  }
+
   /** The page's state, in short (scenarios, the console). */
   get debug(): { tab: string; focus: number; slot: number; capturing: boolean; asking: string | null } {
     const s = this.state;

@@ -65,16 +65,18 @@ export function hitZone(profile: ResistanceProfile, offset: number | undefined):
 
 /**
  * The blow as `profile` lets it through, on a body heading `heading`: scaled
- * by its type, by the hit zone its offset strikes (and marked with it), cut by
- * the armour of the face it strikes (whole points), then nothing if that is
- * under the threshold. The same object when the profile changes nothing.
+ * by its type, by the hit zone its offset strikes (and marked with it; under
+ * a `helmet`, as the profile's armour says of one), cut by the armour of the
+ * face it strikes (whole points), then nothing if that is under the
+ * threshold. The same object when the profile changes nothing.
  */
-export function resist(profile: ResistanceProfile, info: DamageInfo, heading = 0): DamageInfo {
+export function resist(profile: ResistanceProfile, info: DamageInfo, heading = 0, helmet = false): DamageInfo {
   let damage = info.damage;
   const scale = profile.scale?.[info.type];
   if (scale !== undefined) damage = Math.round(damage * scale);
   const zone = hitZone(profile, info.offset);
-  if (zone) damage = Math.round(damage * zone.scale);
+  // (A helmet over armour that lasts: the zones its profile's armour names are scaled as that says — the centre's less.)
+  if (zone) damage = Math.round(damage * ((helmet ? profile.armour?.helmet?.[zone.id] : undefined) ?? zone.scale));
   if (profile.facing) {
     const armour = profile.facing[faceHit(info.angle, heading, info.fromAbove)];
     damage = Math.round(damage * throughArmour(info.penetration, armour, profile.chip ?? 0));

@@ -29,7 +29,7 @@ import { gripAt } from "./areas/ground";
 import { BUTTON, holdCommand, idleCommand, pressedNow, type Command } from "./command";
 import { moveCircle, NO_BOXES, type BoxObstacle, type CircleObstacle } from "./collision";
 import type { SimContext, SimRead } from "./context";
-import { heldRigid, isHeld } from "./damage/status";
+import { heldRigid, isDisarmed, isHeld } from "./damage/status";
 import { DUMMY, type DummyEntity } from "./dummies";
 import { soldierDrift } from "./forces/forces";
 import { carryItems } from "./items/carry";
@@ -185,8 +185,16 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
     s.flashlight = !s.flashlight;
     ctx.emit("flashlight", { soldierId: s.id, on: s.flashlight });
   }
-  if (hands) stepHands(ctx, s, cmd);
+  // Hands that a status keeps from attacking (a round's freeze: sim/damage/status.ts `isDisarmed`) get the command
+  // without its attacks; everything else they do, they do.
+  if (hands) stepHands(ctx, s, s.status.length > 0 && isDisarmed(s) ? unarmed(cmd) : cmd);
 }
+
+/** The buttons that attack: what a disarmed soldier's hands do not hear. */
+const ATTACKS = BUTTON.Fire | BUTTON.Alt | BUTTON.Gadget;
+
+/** `cmd` without its attacks (the same one when it has none). */
+const unarmed = (cmd: Command): Command => ((cmd.buttons & ATTACKS) === 0 ? cmd : { ...cmd, buttons: cmd.buttons & ~ATTACKS });
 
 /**
  * A soldier held by a status (a taser's stun): down on its knees, it brakes to a stop; it neither steers nor turns,

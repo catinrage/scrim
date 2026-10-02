@@ -116,7 +116,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   // Its body's profile (its actor's: "soldier").
   const profile = profileOf(actorOf(victim).profile);
   // ... and what it carries may scale it (a status's `scale`: soaked, a current bites twice as deep).
-  const blow = scaledByStatus(victim, resist(profile, past, victim.aim));
+  // (A helmet counts while the armour it is worn with lasts.)
+  const blow = scaledByStatus(victim, resist(profile, past, victim.aim, victim.helmet && victim.armour > 0));
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const share = armourShare(profile, blow.type);
   // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).

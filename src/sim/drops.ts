@@ -128,6 +128,18 @@ export function createRacks(ctx: SimContext): void {
   }
 }
 
+/**
+ * Every rack and item spawn of the map, and the weapon lying on each, out of the world: a mode in which nothing is
+ * handed out for free (Strike: what is carried is bought) takes them away as it starts. The racks' props stand, bare.
+ */
+export function removeRacks(ctx: SimContext): void {
+  for (const rack of [...ctx.world.all(RACK)]) {
+    const gun = rack.pickup >= 0 ? ctx.world.get(rack.pickup) : undefined;
+    if (gun) ctx.world.remove(gun, "removed");
+    ctx.world.remove(rack, "removed");
+  }
+}
+
 /** What the map puts down to hand out a weapon: a rack prop's, or an item spawn's. */
 export interface RackPlacement {
   readonly x: number;

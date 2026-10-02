@@ -82,7 +82,11 @@ export interface ShellData {
   readonly hosts?: readonly GameEntry[];
 }
 
-/** What the page remembers of joining servers (client/join/recent.ts), as the menu lists it. */
+/**
+ * What the page remembers of joining servers (client/join/recent.ts), as the menu lists it. `name` is read as it is
+ * now each time (whoever gives it may make it a getter: the player's name is a setting, changed on the settings page
+ * while the menu stands).
+ */
 export interface JoinMemory {
   readonly recent: readonly string[];
   readonly name: string;
@@ -95,14 +99,17 @@ export interface JoinMemory {
 export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false): ShellData {
   const games = menuGames();
   const hosts = host ? hostGames(games) : [];
-  return {
+  const data: ShellData = {
     main: mainEntries(desktop, hosts.length > 0),
     games,
     choices: setupChoices(),
     baseline,
-    ...(join ? { recent: join.recent, name: join.name } : {}),
+    ...(join ? { recent: join.recent } : {}),
     ...(hosts.length > 0 ? { hosts } : {}),
   };
+  // (The name as it is when it is asked for, not as it was when the menu opened.)
+  if (join) Object.defineProperty(data, "name", { get: () => join.name, enumerable: true });
+  return data;
 }
 
 /** What is typed under Join a server. */

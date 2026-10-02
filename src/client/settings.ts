@@ -119,6 +119,8 @@ export interface SandboxSettings {
   // appended (replays: client/replays/store.ts)
   /** Game: how many of the last matches are kept as replays by themselves (0: none); the oldest go, one kept by hand stays. */
   replaysKept: number;
+  /** Game: the name the player goes by on a server (the join screen's own line starts from it: client/join/recent.ts). */
+  playerName: string;
 }
 
 /** A detail level of one part of the picture. */
@@ -191,4 +193,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   holdToFire: false,
   netInfo: false,
   replaysKept: 20,
+  playerName: "Player",
 };

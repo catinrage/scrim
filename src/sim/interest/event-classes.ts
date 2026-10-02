@@ -408,6 +408,9 @@ export const EVENT_RULES: Rules = {
     sound: 40,
     hush: { projectileId: NOBODY, ownerId: NOBODY, attackerId: NOBODY, mountId: undefined },
   },
+  // A match of rounds moving on is everyone's news; what a soldier is paid, and what it pays, is its own.
+  strike: PUBLIC,
+  money: { to: "owner", of: (e) => [e.soldierId] },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

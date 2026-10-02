@@ -105,8 +105,12 @@ export interface ResistanceProfile {
   readonly id: string;
   /** Multiplier per damage type (absent: 1): a tank × 0 gas, a drone × 2 explosive. */
   readonly scale?: Readonly<Partial<Record<DamageTypeId, number>>>;
-  /** Worn armour: it takes `absorb` of each blow of these types (floored) while it lasts (a soldier's kevlar, `Soldier.armour`). */
-  readonly armour?: { readonly absorb: number; readonly types: readonly DamageTypeId[] };
+  /**
+   * Worn armour: it takes `absorb` of each blow of these types (floored) while it lasts (a soldier's kevlar,
+   * `Soldier.armour`). `helmet` (appended: `Soldier.helmet`): with a helmet worn over armour that lasts, what a round
+   * through each of these zones is scaled by in place of the zone's own (`zones`: the centre's 1.25 down to 1).
+   */
+  readonly armour?: { readonly absorb: number; readonly types: readonly DamageTypeId[]; readonly helmet?: Readonly<Record<string, number>> };
   /** Armour class per face (a hull: the face a blow strikes from its heading, `faceHit`). */
   readonly facing?: FacingArmour;
   /** Share of a blow that gets through facing armour it cannot beat (0 when absent). */
@@ -227,6 +231,12 @@ export interface StatusDef {
   readonly light?: number;
   /** That light sears (sim/damage/status-phase.ts): a darkness does not swallow it, and it burns a hole round its bearer. */
   readonly sears?: SearDef;
+  // appended (Strike: a round's freeze — sim/strike/round.ts; sim/soldier-step.ts)
+  /**
+   * Its bearer's hands attack nothing while it lasts — no shot, no swing, no throw, no gadget: Fire, Alt and the
+   * gadget's key do nothing —; it may still aim, switch what it holds, reload, pick up and drop.
+   */
+  readonly disarms?: boolean;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */
