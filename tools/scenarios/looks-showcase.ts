@@ -10,7 +10,7 @@
  * hands them to the page it drives (`__scrim.ext.looks.add`, looks-kit.ts
  * `addModels`), which packs them after the game's models.
  */
-import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
+import { MATERIALS } from "../../src/client/looks/models";
 import { ball, box, cluster, disc, P, ring, tube } from "../../src/client/looks/model-parts";
 import type { ModelDef, PartDef } from "../../src/client/looks/model-types";
 
@@ -39,7 +39,8 @@ function primitives(mat: string): PartDef[] {
   ];
 }
 
-const materialRows: ModelDef[] = MATERIAL_DEFS.map((m) => ({ id: `show-${m.id}`, parts: primitives(m.id) }));
+/** A row for every material of the registry: a family's own, and one added today, are in the gallery too. */
+const materialRows: ModelDef[] = MATERIALS.all.map((m) => ({ id: `show-${m.id}`, parts: primitives(m.id) }));
 
 const details: ModelDef = {
   id: "show-details",

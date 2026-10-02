@@ -1,12 +1,13 @@
 /**
  * The looks scenarios (foundation F7; the model atlas, P7b):
  *
- *  - models: every primitive, flat and solid, in every material (a row per material, in the order of
- *            client/looks/model-materials.ts; columns: flat box, solid box, tapered box, flat tube, solid tube, cone,
+ *  - models: every primitive, flat and solid, in every material (a row per material, in the registry's order:
+ *            client/looks/models.ts MATERIALS; columns: flat box, solid box, tapered box, flat tube, solid tube, cone,
  *            flat ball, solid ball, flat disc, solid disc, ring, rotary cluster, a tube turned across), the surface
  *            patterns (ribs, serrations, frag grid, vents, knurling, slots, a bore), and a small armoured car built of
  *            the same parts (its turret turned, its gun raised), on open sand at noon, golden hour and night (the
- *            player's flashlight on the grid by night), close up and at play zoom.
+ *            player's flashlight on the grid by night), whole, strip by strip close up (ten rows a still: a material
+ *            added today is in the last) and at play zoom. The showcase is the scenario's own (looks-showcase.ts).
  *  - arsenal: today's weapons and grenades beside their ports to parts, in hand and on the floor (looks-arsenal.ts).
  *  - arsenal-perf: the atlas's cost to the entities pass, six armed soldiers and twelve weapons on the floor
  *            (looks-perf.ts).
@@ -26,7 +27,7 @@
  *  - atlas-pages: a model of 150 parts — more than a row of the atlas holds — against the same parts as three
  *            models: the same picture (looks-pages.ts).
  */
-import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
+import { MATERIALS } from "../../src/client/looks/models";
 import { SHOW_STEP, SHOWCASE_MODELS } from "./looks-showcase";
 import { fail, run, type Scenarios } from "./common";
 import { arsenalHeavy } from "./arsenal-heavy";
@@ -44,12 +45,14 @@ import { js, place, warmUp } from "./soldier-kit";
 
 /** The grid's corner on Dust Yard's open sand (east of the L wall), and its rows' spacing. */
 const GRID = { x: 40.4, y: 12.9, row: 0.1 } as const;
-const ROWS = MATERIAL_DEFS.length + 1;
+const ROWS = MATERIALS.size + 1;
+/** The rows' close views: this much of the gallery each (m). */
+const STRIP = 1;
 const CAR = { x: 44.6, y: 15.2 } as const;
 
 function gallery(): Display[] {
-  const list: Display[] = MATERIAL_DEFS.map((m, i) => ({ model: `show-${m.id}`, x: GRID.x, y: GRID.y + i * GRID.row, scale: 1 }));
-  list.push({ model: "show-details", x: GRID.x, y: GRID.y + MATERIAL_DEFS.length * GRID.row, scale: 1 });
+  const list: Display[] = MATERIALS.all.map((m, i) => ({ model: `show-${m.id}`, x: GRID.x, y: GRID.y + i * GRID.row, scale: 1 }));
+  list.push({ model: "show-details", x: GRID.x, y: GRID.y + MATERIALS.size * GRID.row, scale: 1 });
   list.push({ model: "show-turret", x: CAR.x, y: CAR.y, yaw: -0.5, scale: 1, shadow: 0.5, anim2: [0, 0.7, 0.18, 0] });
   return list;
 }
@@ -82,14 +85,16 @@ export const LOOKS_SCENARIOS: Scenarios = {
     await run(page, `__scrim.debugStep(0.3)`);
     await warmUp(page);
     const cx = GRID.x + WIDTH / 2;
-    const thirds = [0, 1, 2].map((k) => GRID.y + ((k + 0.5) * ROWS * GRID.row) / 3);
+    // The gallery from end to end (it grows with the materials), and close strips over every row of it.
+    const deep = ROWS * GRID.row;
+    const strips = Array.from({ length: Math.ceil(deep / STRIP) }, (_, k) => GRID.y - GRID.row / 2 + Math.min((k + 0.5) * STRIP, deep - STRIP / 2));
     for (const time of ["noon", "golden", "night"]) {
       await run(page, `__scrim.timeOfDay(${js(time)})`);
       if (time === "night") await run(page, `(() => { const s = __scrim.soldier(); if (!s.flashlight) __scrim.debugStep(0.05, 60, { buttons: __scrim.BUTTON.Flashlight }); })()`);
-      await look(page, cx + 1.2, GRID.y + (ROWS * GRID.row) / 2, 5.5);
+      await look(page, cx + 1.2, GRID.y + deep / 2, Math.max(5.5, deep + 0.6));
       await snap(`${time}-all`);
-      for (let k = 0; k < 3; k++) {
-        await look(page, cx, thirds[k]!, 1.1);
+      for (const [k, y] of strips.entries()) {
+        await look(page, cx, y, STRIP + 0.1);
         await snap(`${time}-rows${k + 1}`);
       }
       await look(page, CAR.x, CAR.y, 3.2);
