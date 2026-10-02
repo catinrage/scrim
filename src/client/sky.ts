@@ -124,6 +124,9 @@ function mix3(out: [number, number, number], a: RGB, b: RGB, t: number, ka = 1, 
 /** What is left of the night's light with no moon at all: a faint starlight, so the world is not pure black. */
 export const STARLIGHT = 0.07;
 
+/** How strongly wall bases, corners and alleys darken the ambient (SkyView.aoStrength), at every hour. */
+export const AO_STRENGTH = 0.6;
+
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /** The moon's light at the slider's `moonlight` (0..1): squared, so the slider reads evenly (half way looks half as bright). */
@@ -166,7 +169,7 @@ export function skyAt(hours: number, out?: SkyView, moonlight = FULL_MOON): SkyV
     skyColor: [0, 0, 0],
     groundColor: [0, 0, 0],
     coveredAmbient: 0.5,
-    aoStrength: 0.6,
+    aoStrength: AO_STRENGTH,
     timeOfDay: h,
     windX: 0.6,
     windY: 0.25,
@@ -181,6 +184,8 @@ export function skyAt(hours: number, out?: SkyView, moonlight = FULL_MOON): SkyV
   sky.skyColor = mix3(sky.skyColor as [number, number, number], a.sky, b.sky, t, ka, kb);
   sky.groundColor = mix3(sky.groundColor as [number, number, number], a.ground, b.ground, t, ka, kb);
   sky.coveredAmbient = lerp(a.covered, b.covered, t);
+  // (Said every time, so a sky drawn for a night eye — client/night-eye.ts — is this hour's again the frame after.)
+  sky.aoStrength = AO_STRENGTH;
   sky.sunSoftness = lerp(a.softness, b.softness, t);
   sky.heat = lerp(a.heat, b.heat, t);
   sky.timeOfDay = h;
