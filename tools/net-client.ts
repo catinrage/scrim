@@ -46,7 +46,11 @@ export class HeadlessClient {
     private readonly cancel: () => void,
   ) {}
 
-  /** Join the server at `address` as `name`: the client, once the server's hello has come; a `JoinError` when it would not have it. */
+  /**
+   * Join the server at `address` as `name`: the client, once the server's hello has come; a `JoinError` when it would
+   * not have it. Its driver keeps no time of its own unless asked (`env.timed`): it shows each state as it arrives and
+   * sends one tick's command for each of its own ticks, in step with whoever makes the server's.
+   */
   static join(address: string, name: string, o: { readonly token?: string; readonly env?: JoinEnv } = {}): Promise<HeadlessClient> {
     return new Promise((resolve, reject) => {
       let client: HeadlessClient | null = null;
@@ -64,7 +68,7 @@ export class HeadlessClient {
             else reject(new JoinError(why));
           },
         },
-        o.env,
+        { timed: false, ...o.env },
       );
     });
   }
