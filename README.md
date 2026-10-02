@@ -28,6 +28,39 @@ first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` 
 with `?limit=N` (the kills that win) and `?minutes=M` (the time limit) — e.g. `?mode=dm&limit=10`. Both open on the
 Dust Yard arena (`&map=dust-valley` for the big valley).
 
+## Host and join
+
+A match can run in a server process of its own, and players join it by its address — no account, no list of servers.
+
+```bash
+bun run server                                   # Team Deathmatch on Dust Yard, five seats a side, port 4477
+bun run server --port=4500 --mode=tdm --map=dust-yard --bots=3v3 --max-players=6 --name="Friday night"
+```
+
+- **Host.** The server steps the match at 64 Hz, starts the next when one ends, and logs who comes and goes and what
+  its ticks take. Every seat is a bot until a player takes one: a player who joins takes a bot's place on the smaller
+  side, and gives it back on leaving. Its options are the command line's (`bun run server --help`) over a `server.json`
+  in the folder it is started from (`--config=FILE` names another): the rules, the score and time limits, an
+  `adminToken`, `origins`, `compress` — `server/config.ts` lists them. `http://host:port/status` answers what it runs,
+  as JSON. Another machine reaches it once the port (TCP) is open to it; under WSL, Windows itself reaches it at
+  `localhost` and at WSL's own address (`hostname -I`).
+- **Join.** Main menu › **Join a server**: the address (`192.168.1.20`, `my-host:4500`; port 4477 unless it names one)
+  and the name to play under; the last few addresses are remembered. Or straight into it: the page at
+  `http://localhost:3000/?join=ws://192.168.1.20:4477&name=Ada`, the desktop app as
+  `Scrim.exe --query=join=ws://192.168.1.20:4477`. The pause menu's Main menu leaves. A server that is not there,
+  is full, or is another build of the game says so on the join screen (client and server must be the same build: the
+  protocol and the content are checked as the client comes in).
+- **Who may do what.** On a server nobody has the sandbox panel, the debug tools, pause or slow motion — unless the
+  server names an `adminToken` and a player joins with it (`&admin=WORD`): that one runs the match. A server takes
+  connections from the desktop app and from a page served on its own machine; a page served elsewhere is named to it
+  (`--origin=https://play.example.com`; a page served over https needs a `wss://` address, so TLS in front of the
+  server).
+- Not there yet: reconnecting, spectators, a server browser, hosting from the desktop app.
+- `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net` (after `bun run desktop:build`) starts a server,
+  two desktop apps that join it and a headless third player, and fails unless both apps play the same match and each
+  one's walk shows in the other's picture. `bun tools/net-soak.ts --minutes=10 --clients=10` runs a server under ten
+  headless clients and judges its tick time and its memory.
+
 ## Desktop app (Windows)
 
 In Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, which compiles every shader through FXC: a load takes a
