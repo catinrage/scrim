@@ -41,6 +41,8 @@ export class Playout<M extends Stepped> {
   newest: number;
   /** How fast it ran over the last `advance`, real time = 1 (the net graph's; tests). */
   rate = 1;
+  /** The state `next` last handed out is of a new tick (not one sent between two ticks: an action's). */
+  fresh = false;
 
   /** `step`: the tick of the state the client starts from (the hello's). */
   constructor(step: number) {
@@ -92,7 +94,8 @@ export class Playout<M extends Stepped> {
     const m = this.queue[0];
     if (!m || this.time < this.shown) return null;
     this.queue.shift();
-    if (m.step > this.shown) {
+    this.fresh = m.step > this.shown;
+    if (this.fresh) {
       this.before = this.shown;
       this.shown = m.step;
     }

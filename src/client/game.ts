@@ -52,6 +52,7 @@ import { ShaderNeeds } from "./shader-needs";
 import { Interpolator, type Pose } from "./interpolate";
 import type { SimDriver } from "./driver";
 import { openMatch } from "./listen";
+import type { NetStats } from "./net/timeline";
 import { LocalAim } from "./local-aim";
 import { aimAtBuilding } from "./build/aim";
 import { clearMatchLayer } from "./match-layer";
@@ -144,6 +145,8 @@ export class Game implements ClientContext {
   readonly audio: AudioCore | undefined;
   /** The page's settings, live (`ClientContext.profile`); undefined: a game on its own. */
   readonly profile: SettingsHost | undefined;
+  /** The page asks for the net graph (`ClientContext.netGraph`): said outright, or a link that takes time was asked for; undefined: with the frame stats. */
+  readonly netGraph: boolean | undefined;
   /**
    * The debug channel (client/debug-channel.ts): what reads the sim that is stepped — the debug API, the tests
    * (`authority`), the debug views' facts (`ClientContext.debug`). There when the match is stepped in this page for
@@ -191,6 +194,7 @@ export class Game implements ClientContext {
     this.host = opts.host;
     this.audio = opts.audio;
     this.profile = opts.profile;
+    this.netGraph = opts.netGraph ?? (opts.net ? true : undefined);
     const def = timed.run("map", () => opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID));
     // A backdrop has no player: the camera is the shell's (ui/shell/backdrop.ts), and it starts where the map's middle is.
     this.backdrop = opts.backdrop === true;
@@ -234,6 +238,9 @@ export class Game implements ClientContext {
     // The settings ask the match for what they hold from now on, as actions; the weather shown is the sim's.
     this.requests = new MatchRequests(this.settings, { rules: () => this.sim.rules, env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) });
     this.weather.bind({ env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) }, this.settings);
+    // On a link that takes time the driver shows the server's states on a timeline of its own (client/net/timeline.ts):
+    // it says when a new tick's state is about to be shown, which is where the picture takes the one before.
+    if (this.driver.buffered) this.driver.capture = () => this.interp.capture(this.sim.state);
     // (The listeners below, and every system's, are on the match's own sim: they go with it — `dispose` closes the driver.)
     // A respawn is a jump: no interpolation glide from the corpse, and the local camera cuts through a dip to black.
     this.interp.follow(this.sim.events);
@@ -376,6 +383,11 @@ export class Game implements ClientContext {
   /** Show now what `authority` holds (`SimDriver.sync`): after writing to it, when the next frame is too late. */
   sync(deep = true): void {
     this.driver.sync?.(deep);
+  }
+
+  /** How the link to the match's server is doing (`ClientContext.net`); null: nothing waits on it. */
+  net(): NetStats | null {
+    return this.driver.net?.() ?? null;
   }
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
@@ -586,6 +598,8 @@ export class Game implements ClientContext {
     this.requests.follow();
     this.weather.update(this.settings, realSeconds * this.driver.timeScale);
     const ticks = this.driver.advance(realSeconds, this.tick);
+    // The player's own soldier, when its driver predicts it: drawn on its own timeline, ahead of the world's.
+    this.interp.own = this.driver.own ?? null;
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;
@@ -653,7 +667,8 @@ export class Game implements ClientContext {
   /** The commands of the tick the driver is about to make (asked once per tick: client/driver.ts). */
   private tick = (): CommandSet => {
     this.onTick?.(this.sim.state.tick + 1);
-    this.interp.capture(this.sim.state);
+    // (A state is shown right after its tick's commands are asked for — unless the driver keeps a timeline of its own.)
+    if (!this.driver.buffered) this.interp.capture(this.sim.state);
     this.commands.clear();
     const me = this.sim.soldier(this.localId);
     // A toggled crouch ends with the life it was pressed in.

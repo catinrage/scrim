@@ -189,13 +189,23 @@ export class Session implements MatchHost {
     this.send({ type: "play", spec: specOf(plan) });
   }
 
-  /** The match again (the pause menu's Restart, the results' Play again): its roster and settings as they stand. */
-  restart(): void {
+  /**
+   * The match again (the pause menu's Restart, the results' Play again): its roster and settings as they stand.
+   * `over`: with these of its options changed, from now on (the console's `record`: recorded, this match and the
+   * ones that take its place).
+   */
+  restart(over?: Partial<MatchPlan>): void {
     const game = this.current;
     if (!game || !this.plan || game.backdrop) return;
     const teams = game.sim.state.teams.length;
     const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
-    this.send({ type: "play", spec: restartSpec(this.plan, { settings: game.settings, bots }) });
+    const spec = restartSpec(this.plan, { settings: game.settings, bots });
+    this.send({ type: "play", spec: over ? { options: { ...spec.options, ...over }, plan: { ...spec.plan, ...over } } : spec });
+  }
+
+  /** The match that runs is a replay being watched (its plan brought one: client/replay-driver.ts): its inputs are the recorded ones. */
+  get replaying(): boolean {
+    return this.current !== null && !this.current.backdrop && this.plan?.replay !== undefined;
   }
 
   /** Another mode or map in the match's place (the sandbox panel's pickers). */

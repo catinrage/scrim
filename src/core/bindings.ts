@@ -100,7 +100,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   radar: "KeyM",
   horn: "KeyH",
   respawn: "Space Pad0",
-  panel: "F1 Backquote",
+  // (The backquote is the console's: ui/console.)
+  panel: "F1",
 };
 
 /** What no binding changes: the keys that pause and confirm, and what a menu reads of a gamepad. */
@@ -117,8 +118,8 @@ export const FIXED: Readonly<Record<string, readonly Action[]>> = {
   Pad15: ["menuRight"],
 };
 
-/** Keys a player cannot bind: Escape pauses and backs out everywhere, the others are the app's and the system's. */
-export const RESERVED: ReadonlySet<string> = new Set(["Escape", "F5", "F11", "F12", "MetaLeft", "MetaRight", "OSLeft", "OSRight", "ContextMenu", "Pad9", "Pad16", "Unidentified", ""]);
+/** Keys a player cannot bind: Escape pauses and backs out everywhere, the backquote opens the console over anything, the others are the app's and the system's. */
+export const RESERVED: ReadonlySet<string> = new Set(["Escape", "Backquote", "F5", "F11", "F12", "MetaLeft", "MetaRight", "OSLeft", "OSRight", "ContextMenu", "Pad9", "Pad16", "Unidentified", ""]);
 
 export type TokenKind = "key" | "mouse" | "wheel" | "pad";
 
