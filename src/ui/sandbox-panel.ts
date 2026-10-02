@@ -28,7 +28,7 @@ import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
-import { controlButtons } from "./take-control";
+import { controlButtons, homeName } from "./take-control";
 import { vehiclesPicker } from "./vehicles-picker";
 import { mapGroup, modeGroup } from "./mode-picker";
 import type { MatchChange } from "../client/system";
@@ -193,11 +193,8 @@ export class SandboxPanel {
   /** Take control of any soldier (the picker), and back to the player's own while controlling another. */
   private control(): Control {
     const h = this.h;
-    const homeName = (): string | null => {
-      const home = h.homeId?.() ?? -1;
-      return home >= 0 && home !== h.localId?.() ? (this.sim().soldier(home)?.name ?? null) : null;
-    };
-    return this.keep([controlButtons(() => h.pickControl?.(), () => h.backHome?.(), homeName)])[0]!;
+    const own = (): string | null => homeName(this.sim(), h.homeId?.() ?? -1, h.localId?.() ?? -1);
+    return this.keep([controlButtons(() => h.pickControl?.(), () => h.backHome?.(), own)])[0]!;
   }
 
   /** A team's bots: its name in its colour, − n +. */
