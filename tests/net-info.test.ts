@@ -8,7 +8,7 @@ import type { NetStats } from "../src/client/net/timeline";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { FrameRate, netInfo, type NetInfoRow } from "../src/ui/net-info";
 
-const LINK: NetStats = { ping: 41.6, jitter: 3, states: 64, behind: 33.3, room: 1.3, waiting: 1, rate: 1, lead: 70, correction: 0, exact: 1, replayed: 5, held: 0 };
+const LINK: NetStats = { ping: 41.6, jitter: 3, states: 64, behind: 33.3, room: 1.3, waiting: 1, rate: 1, lead: 70, correction: 0, exact: 1, replayed: 5, held: 0, lane: "stream", lossIn: Number.NaN, lossOut: Number.NaN, stood: 0 };
 
 const read = (rows: readonly NetInfoRow[]): string[] => rows.map((r) => `${r.label}  ${r.values.map((v) => v.text).join(" / ")}`);
 const tones = (rows: readonly NetInfoRow[]): string[] => rows.flatMap((r) => r.values.map((v) => v.tone));
@@ -41,6 +41,17 @@ describe("the network information's lines", () => {
     expect(read(netInfo(144, { ...LINK, states: 80 }, 1))[1]).toBe("LOSS IN / OUT  0% / 0%");
     // Everything lost reads 100 %, never more.
     expect(read(netInfo(144, { ...LINK, states: 0, held: 90 }, 1))[1]).toBe("LOSS IN / OUT  100% / 100%");
+  });
+
+  test("on a datagram lane the loss is the lane's own count: what never came, each way — and the stream's reading until it has one", () => {
+    // 61 states came of 64 (a state lost is not waited for), and the lane counted 5 % in, 1.6 % out.
+    const rows = netInfo(144, { ...LINK, lane: "datagram", states: 61, held: 0, lossIn: 0.05, lossOut: 0.016 }, 1);
+    expect(read(rows)[1]).toBe("LOSS IN / OUT  5% / 2%");
+    expect(tones(rows).slice(2)).toEqual(["warn", "ok"]);
+    // A lane that has counted nothing yet reads as a stream does: by the states that came short, by the ticks held.
+    expect(read(netInfo(144, { ...LINK, lane: "datagram", states: 58, held: 3 }, 1))[1]).toBe("LOSS IN / OUT  9% / 5%");
+    // Nothing lost reads 0 %, whatever the states did (a burst, a pause in the match's own pace).
+    expect(read(netInfo(144, { ...LINK, lane: "datagram", states: 40, lossIn: 0, lossOut: 0 }, 1))[1]).toBe("LOSS IN / OUT  0% / 0%");
   });
 
   test("a match at half pace is owed half the states; a paused one none, and nothing is said of loss", () => {

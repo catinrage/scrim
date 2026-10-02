@@ -3,13 +3,17 @@
  * SH.7; desktop/preload.ts exposes it as `window.scrimDesktop`, the page
  * still sandboxed and isolated; client/desktop-api.ts is its shape): quit,
  * the window's mode — read it, ask for another, hear it change —, hosting a
- * game (the app starts the server program: desktop/host.ts) and nothing else.
+ * game (the app starts the server program: desktop/host.ts), the datagram
+ * socket of the page's link to a server (`laneSocket`: desktop/lane.ts) and
+ * nothing else.
  *
  * In a browser there is no bridge: `desktopBridge()` is null, the menus offer
- * no Quit and no Host a game, the settings page shows no window row, and
- * nothing here does anything.
+ * no Quit and no Host a game, the settings page shows no window row, a link
+ * to a server has both its lanes on its WebSocket, and nothing here does
+ * anything.
  */
-import { BRIDGE_GLOBAL, cleanHostAnswer, isWindowMode, type DesktopBridge, type HostAnswer, type HostSetup, type WindowMode } from "./desktop-api";
+import type { DatagramSocket } from "../net/lane";
+import { BRIDGE_GLOBAL, cleanHostAnswer, isLaneDatagram, isWindowMode, type DesktopBridge, type HostAnswer, type HostSetup, type WindowMode } from "./desktop-api";
 import type { WindowPort } from "./config/apply";
 
 export { BRIDGE_GLOBAL, type DesktopBridge, type WindowMode };
@@ -52,6 +56,67 @@ export function stopHosting(bridge: DesktopBridge | null = desktopBridge()): voi
   } catch {
     // (An app that is going has nobody to stop.)
   }
+}
+
+/** Datagrams kept while the app opens its socket (the lane's first probes). */
+const LANE_WAITING_MOST = 8;
+
+/**
+ * The app's datagram socket as a link's lane takes one (net/lane.ts `DatagramSocket`; client/join/join.ts
+ * `JoinEnv.datagrams`), or null: no bridge, or an app without the socket. The page names no address — the app sends
+ * to the server the page's WebSocket went to, at the port that server tells the app — so the port the lane is
+ * offered is not passed on. A bridge that fails is a lane with no socket: the link stays on its WebSocket.
+ */
+export function laneSocket(bridge: DesktopBridge | null = desktopBridge()): DatagramSocket | null {
+  const lane = bridge?.lane;
+  if (!lane || typeof lane.open !== "function" || typeof lane.send !== "function" || typeof lane.onDatagram !== "function" || typeof lane.close !== "function") return null;
+  let ready = false;
+  let closed = false;
+  let off: (() => void) | null = null;
+  const waiting: Uint8Array[] = [];
+  return {
+    open() {
+      if (closed) return;
+      let asked: Promise<boolean>;
+      try {
+        asked = Promise.resolve(lane.open());
+      } catch {
+        return;
+      }
+      void asked.then(
+        (ok) => {
+          if (closed || ok !== true) return;
+          ready = true;
+          for (const bytes of waiting.splice(0)) lane.send(bytes);
+        },
+        () => {},
+      );
+    },
+    send(bytes) {
+      if (closed) return;
+      if (ready) lane.send(bytes);
+      else if (waiting.length < LANE_WAITING_MOST) waiting.push(bytes);
+    },
+    receive(handler) {
+      off?.();
+      // (What the bridge hands over is held to a datagram's shape here too: the page trusts what it reads, not who wrote it.)
+      off = lane.onDatagram((bytes) => {
+        if (!closed && isLaneDatagram(bytes)) handler(bytes);
+      });
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      waiting.length = 0;
+      off?.();
+      off = null;
+      try {
+        lane.close();
+      } catch {
+        // (An app that is going has nothing to close.)
+      }
+    },
+  };
 }
 
 /**

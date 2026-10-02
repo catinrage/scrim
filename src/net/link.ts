@@ -40,6 +40,25 @@ export interface Closing {
 /** A plain goodbye: what a link closed without a word is closed with. */
 export const GOODBYE: Closing = { code: 1000, reason: "" };
 
+/** How an end's unreliable lane is doing, where it has one of its own and can tell (net/lane.ts). */
+export interface LaneStats {
+  /** It travels as datagrams now (false: on the stream — no lane was offered, none came up, or it fell back). */
+  readonly datagrams: boolean;
+  /**
+   * Of the datagrams the other end sent in the last second, the share that never came; and of this end's own, as the
+   * other end last told (0..1; NaN: not known — the lane is on the stream, or nothing was sent).
+   */
+  readonly lossIn: number;
+  readonly lossOut: number;
+  /** Since the link opened: datagrams sent and taken; those dropped as none of this lane's (`bad`), as seen before or too old (`again`), as more than a lane takes (`flood`); messages too large for a datagram, sent on the stream (`large`). */
+  readonly sent: number;
+  readonly taken: number;
+  readonly bad: number;
+  readonly again: number;
+  readonly flood: number;
+  readonly large: number;
+}
+
 /** One end of a link: it sends `Out` and receives `In`. */
 export interface LinkEnd<Out, In> {
   /** Neither end has closed it. */
@@ -50,6 +69,8 @@ export interface LinkEnd<Out, In> {
    * both lanes travel on one stream (a WebSocket; a lane that fell back to it).
    */
   readonly datagrams?: boolean;
+  /** How that lane is doing, where the end can tell (a link with a lane of its own: net/lane.ts; undefined: it cannot). */
+  lane?(): LaneStats | undefined;
   /** Send `message` to the other end (on a closed link: nothing). */
   send(message: Out, lane?: Lane): void;
   /**
