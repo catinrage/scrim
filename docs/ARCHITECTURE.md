@@ -230,6 +230,15 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain) |
 | `src/render/frame-fence.ts` | `FrameFence`: has the GPU drawn what it was asked to? (`mark()` a sync object after the frame, `passed` read once a frame, never waited on) |
 | `src/ui/shell/curtain.ts`, `ui/css/curtain.css` | The curtain between two worlds (the session's `CurtainPort`): down while one match ends and the next is made, printing what is really waited for (`Session.progress`: the level, the programs a backend still builds, the first frame) |
+| `src/client/config/` | The registry of settings (shell SH.4): `registry.ts` (`SettingDef`: id, type — toggle, choice, range, key —, range or choices, default, label, help, tab, `scope` player or match, `apply` kind; `SETTINGS`, `SETTING_TABS`, `settingValue`, `formatSetting`), `defs-*.ts` (every setting, tab by tab), `store.ts` (`SettingsStore`: what the player keeps, by id, in `scrim:settings:v2`; `migrateV1`), `apply.ts` (`applySetting`: a field of the world's settings and `applySettings`, a property or flag on the page's root, the devices' bindings, the app's window), `host.ts` (`SettingsHost`: `get`, `set`, `reset`, `on`, `fields`, `bindings` — the one way a setting is read and changed live). Nothing is a setting outside it (`tests/settings-registry.test.ts`) |
+| `src/core/bindings.ts` | The input bindings as data: `BINDABLE` actions, `DEFAULT_BINDINGS` (tokens: `KeyW`, `Mouse1`, `Alt+Mouse1`, `WheelUp`, `Pad7`; two keys and a gamepad button an action), `compileBindings` → `BindingTable` (what `Input.setBindings` reads), `conflictsOf`, `withSlot`, `tokenLabel`; `FIXED` and `RESERVED` (Esc, Enter: never rebound) |
+| `src/ui/settings/` | The settings page (SH.4) over the registry: `model.ts` (pure: tabs, the focus on each, a key waited for, a question asked; `reduce` → effects `set`, `reset`, `preview`, `capture`, `close`), `rows.ts` (a tab's rows and how each prints), `figures.ts` (the pictures beside a value: a kit as worn, the crosshair as drawn), `view.ts`, `screen.ts` (`SettingsScreen`, `__scrim.ext.settings`), `gpu.ts` (the Video tab's small print) |
+| `src/ui/pause/`, `src/ui/results.ts`, `src/ui/match-screens.ts` | The pause menu and the way on from a match's end (SH.6), each a pure model and the kit's parts; `MatchScreens`: their glue over a match — one `NavDevices`, their sounds, and how far the frame behind them is held (`PostParams.hold`: the bloom chain reused as the blur, `render/bloom.ts heldChain`) |
+| `src/ui/key-labels.ts` | The keys the game prints follow the bindings: `keyLabels(bindings)` (an action's first key's label → the label of the key it has now), `formatKeys(text, labels)` (ui/dom.ts), `relabelKeys(root, labels)` |
+| `src/ui/form.ts`, `src/ui/focus.ts` | A panel's rows on the kit's parts (slider, switch, choice, chevrons), each bound by a getter and a setter (the sandbox panel takes its rows from the registry and sets through `SettingsHost`); the DOM's own focus for the panels that walk it |
+| `src/audio/ui-bus.ts`, `src/audio/previews.ts` | The interface's sound on a chain and — live — an audio context of its own, which runs on while the world's is held (`AudioCore.hold(held, away)`; `ui`, `uiReady`, `uiStart`, `preview(bus)`); a level's preview: a short sound at the level its bus has now |
+| `src/client/desktop-api.ts`, `src/client/desktop-bridge.ts` | What the desktop app exposes to its page (`window.scrimDesktop`: `quit`, `windowMode`, `setWindowMode`, `onWindowMode`) and the page's side: `desktopBridge()` (null in a browser), `canQuit`, `quitApp`, `DesktopWindow` (the settings' `WindowPort`). The app's side: `desktop/preload.ts`, `desktop/bridge.ts` (`serveBridge`: only the game's own page is answered), `desktop/window-mode.ts` (`WindowModes`) |
+| `src/client/boot/shader-history.ts` | `ShaderHistory`: has this machine prepared these shaders before (a mark a program, by its sources and the GPU's name, in `scrim:shaders:v1`)? The loading states say so the first time (`ui/loading-screen.ts`, the curtain's `LoadProgress.first`) |
 | `src/client/game-options.ts`, `local-aim.ts`, `match-layer.ts` | `GameOptions` (what a `Game` is built from); the local player's aim point and air target (a match's own: `Game.aiming`); the match's DOM layer `#ui` (`matchLayer()`, emptied by `Game.dispose`) |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |
 | `src/client/post.ts`, `sky.ts`, `settings.ts`, `perf.ts`, `debug.ts` | Post defaults, time of day, sandbox settings, adaptive resolution (M6: judged on trimmed one-second windows, backoff, undoes drops that do not pay; [tracks/perf.md](tracks/perf.md)), `window.__scrim` |
@@ -1056,7 +1065,10 @@ somebody keeps:
   is removed in the system's `dispose`;
 - **debug helpers** registered while a system attaches are taken out with the match;
 - **audio**: the engine is the page's (`ctx.audio`); a match's voices and loops play into the per-match mix, which
-  `AudioCore.cut()` drops whole as the match ends (the UI's own sounds play on `core.ui`, which stays);
+  `AudioCore.cut()` drops whole as the match ends (the UI's own sounds play on `core.ui`, which stays — and, live,
+  on a context of its own: `core.hold(true)` suspends the world's context in a pause, the interface's runs on;
+  nothing of a match may be made into it — a match's sounds use its voices and `core.start`, the interface's
+  `core.ui` / `core.preview(bus)` and `core.uiStart`);
 - **GPU**: the renderer and its programs stay; the level's textures are replaced only when the next match's map
   differs (`Renderer.useLevel`); a system that makes its own GL objects deletes them in `dispose`;
 - **module-level state is not a match's**: what a module keeps between frames lives on the Game or its systems.
@@ -1133,7 +1145,10 @@ HUD scale, reduced motion) are custom properties and flags on the page's root, t
 
 ### Input (`core/input.ts` → `client/controls.ts` → `Command`)
 
-`KEY_BINDINGS` (keyboard) plus the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
+The devices read a `BindingTable` (`core/bindings.ts`): `Input.setBindings(table)`, compiled from the player's
+bindings — each a setting (`bind.<action>`, `client/config`) rebound on the settings page — over `DEFAULT_BINDINGS`;
+what follows names the keys an action has at first (`KEY_BINDINGS` is that table's keyboard half). The keyboard plus
+the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
 arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, C crouch, V the gadget (the d-pad's right; the
 arm slot's action, unread until the riot shield), 1–7 the categories (`SLOT_ACTIONS`: 1–4 the

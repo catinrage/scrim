@@ -101,6 +101,12 @@ async function checkPage(page: Page, label: string): Promise<void> {
     const wide = visible.filter((b) => b.name.startsWith(".settings-rows") && (b.x < body.x - 0.5 || b.x + b.w > body.x + body.w + 0.5)).map((b) => b.name);
     check(wide.length === 0, `${label}: the rows lie inside their column${wide.length ? ` (${wide.join(", ")})` : ""}`);
   }
+  // Turned by the keyboard, the page stops with a whole row at its top: none is cut through its print.
+  if (body) {
+    const lines = await boxes(page, [".settings-rows > .k-field", ".settings-rows > .settings-group"]);
+    const cutAtTop = lines.filter((b) => b.y < body.y - 1 && b.y + b.h > body.y + 1).map((b) => b.name);
+    check(cutAtTop.length === 0, `${label}: no row is cut by the page's top edge${cutAtTop.length ? ` (${cutAtTop.join(", ")})` : ""}`);
+  }
   // The row in focus is in view, whole.
   const focus = await boxes(page, [".settings-rows .is-focus"]);
   if (body && focus[0]) check(focus[0].y >= body.y - 0.5 && focus[0].y + focus[0].h <= body.y + body.h + 0.5, `${label}: the row in focus is in view`);
@@ -241,6 +247,9 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     check((await value(page, "audio.effects")) === 1, "R: back to its default");
     await page.keyboard.press("ArrowUp");
     await settle(page);
+    // The keyboard has the focus on Master; the pointer was left on Effects: only the row in focus is gold.
+    const fills = await json<string[]>(page, `["audio.master", "audio.effects"].map((id) => getComputedStyle(document.querySelector('[data-setting="' + id + '"] .k-slider-fill')).backgroundColor)`);
+    check((await run(page, "document.querySelector('.settings').dataset.nav")) === "keys" && fills[0] === "rgb(252, 193, 55)" && fills[1] !== fills[0], `with the keyboard in hand a pointer left resting on another row lights nothing (${fills.join(" / ")})`);
     if (stills.includes("audio")) await snap(`audio-${size}`);
 
     // Controls: a long tab that scrolls with the focus; a key rebound by pressing it; a clash asked about.
@@ -413,7 +422,8 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     const offered = await json<{ label: string; plate: boolean; focus: boolean }[]>(page, "[...document.querySelectorAll('[data-ui=mode-actions]:not([hidden]) button')].map((n) => ({ label: n.textContent, plate: n.classList.contains('k-plate'), focus: n.classList.contains('is-focus') }))");
     check((await layer()) === "results" && offered.map((o) => o.label).join() === "Play again,Main menu" && offered.every((o) => o.plate), `the results offer the way on, on the kit's plates (${offered.map((o) => o.label).join(", ")})`);
     check(offered[0]?.focus === true && offered[1]?.focus === false, "Play again has the focus");
-    check((await held()) > 0.5 && (await held()) < 1, `behind the result the frame is held, less than in a pause (${await held()})`);
+    check((await held()) === 1, `behind the result the frame is held, as in a pause (${await held()})`);
+    check((await run(page, "getComputedStyle(document.querySelector('#ui .hud')).opacity")) === "0" && (await run(page, "getComputedStyle(document.querySelector('#ui .mode-bar')).opacity")) === "1", "the HUD has stepped back; the mode's bar — the final score — stays");
     await settle(page);
     await checkResults(page, `results ${size}`);
     if (stills.includes("results")) await snap(`results-${size}`);

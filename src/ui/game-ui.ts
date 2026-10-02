@@ -117,6 +117,8 @@ export class GameUi {
   readonly seen = new SeenThings();
   /** The kit's screens over the match: the pause menu, its settings, the way on from the match's end (ui/match-screens.ts). */
   private readonly screens: MatchScreens;
+  /** The frame is held behind a result (the root's `has-result`). */
+  private resultHeld = false;
   readonly panel: SandboxPanel;
   /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
   readonly picker: ControlPicker;
@@ -212,6 +214,7 @@ export class GameUi {
     const labels = keyLabels(this.profile.bindings());
     this.hud.setKeyLabels(labels);
     this.targeting.keys = labels;
+    this.worn.keys = labels;
     relabelKeys(this.root, labels);
   }
 
@@ -258,6 +261,13 @@ export class GameUi {
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
     // The kit's screens hear their devices, and ease the hold of the frame behind them (real time: a pause stops the clock).
     this.screens.update(input, frame.realDt);
+    // Behind a result at the centre the frame is held too: the HUD steps back but for the mode's own bar and banner
+    // (css/pause.css; a result that is a caption under the scene holds nothing — known once its banner is up).
+    const result = this.layer === "results" && this.screens.holds(this.layer);
+    if (result !== this.resultHeld) {
+      this.resultHeld = result;
+      this.root.classList.toggle("has-result", result);
+    }
     if (this.layer === "panel" || this.layer === "pick") this.padMenu(ctx);
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;
@@ -419,7 +429,7 @@ export class GameUi {
     this.airLock.dispose();
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
-    this.root.classList.remove("is-live", "has-panel", "has-screen");
+    this.root.classList.remove("is-live", "has-panel", "has-screen", "has-result");
   }
 
   /** World → CSS px on a w × h view (null well off screen). */

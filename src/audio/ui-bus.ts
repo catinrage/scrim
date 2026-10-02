@@ -78,6 +78,8 @@ export class UiBus {
     this.master.connect(limiter).connect(ctx.destination);
     this.build(ctx, this.master);
     this.setVolumes(v, masterLevel);
+    // (Opened while the page is out of sight — only a debug unlock can: it rests like the rest.)
+    if (this.away) void ctx.suspend().catch(() => {});
     return true;
   }
 
@@ -89,15 +91,22 @@ export class UiBus {
     this.setVolumes(v, 1);
   }
 
-  /** The levels, as the world's buses have them: the previews follow, the interface has its own. */
+  /**
+   * The levels, as the world's buses have them: the previews follow, the interface has its own. Set at once, not
+   * eased: what sounds here is short, and a preview must be heard at the level just set — not on its way there.
+   */
   setVolumes(v: Readonly<Volumes>, masterLevel: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    this.master?.gain.setTargetAtTime(v.master * masterLevel, t, 0.05);
-    this.ui.gain.setTargetAtTime(v.ui ?? 1, t, 0.05);
-    this.sfx.gain.setTargetAtTime(v.sfx, t, 0.05);
-    this.ambience.gain.setTargetAtTime(v.ambience, t, 0.05);
+    const set = (gain: AudioParam, value: number): void => {
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(value, t);
+    };
+    if (this.master) set(this.master.gain, v.master * masterLevel);
+    set(this.ui.gain, v.ui ?? 1);
+    set(this.sfx.gain, v.sfx);
+    set(this.ambience.gain, v.ambience);
   }
 
   /** Where a preview of `bus` is made: a node at that bus's level, under the master's. */

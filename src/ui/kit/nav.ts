@@ -89,6 +89,11 @@ export class StickRepeat {
   private held: NavAction | null = null;
   private wait = 0;
 
+  /** The stick is at rest (not held over to a side). */
+  get resting(): boolean {
+    return this.held === null;
+  }
+
   /** The stick at (x, y) (−1..1, y down) for `dt` seconds: its actions, appended to `out`. */
   update(x: number, y: number, dt: number, out: NavAction[] = []): NavAction[] {
     const ax = Math.abs(x);
@@ -199,6 +204,10 @@ export class NavDevices {
   private readonly extras = new PadExtras();
   private readonly actions: NavAction[] = [];
   private current: NavDevice = "keys";
+  /** The keys that went down while the screen was live: only those repeat (a key held from play is not the screen's). */
+  private readonly down = new Set<string>();
+  /** The stick has been held over since before the screen came up: it is not the screen's until it is let back. */
+  private stickStale = false;
 
   constructor(
     private readonly sink: NavSink,
@@ -206,6 +215,8 @@ export class NavDevices {
     private readonly target: ListenTarget | null = typeof window === "undefined" ? null : window,
   ) {
     target?.addEventListener("keydown", this.onKey as EventListener, true);
+    target?.addEventListener("keyup", this.onKeyUp as EventListener, true);
+    target?.addEventListener("blur", this.onBlur);
     target?.addEventListener("pointermove", this.onPointerMove as EventListener, { passive: true });
     target?.addEventListener("pointerdown", this.onPointerDown, { passive: true });
   }
@@ -220,13 +231,24 @@ export class NavDevices {
     const actions = this.actions;
     actions.length = 0;
     if (!this.sink.live()) {
-      // (The shoulders' edges are still read: a button held as the screen comes up is not a press of it.)
+      // (The shoulders' edges and the stick are still read: a button held, a stick pushed as the screen comes up is
+      // not a press of it.)
       this.extras.poll(firstPad(), actions);
+      const pushed = leftStick();
+      this.stick.update(pushed.x, pushed.y, 0, actions);
+      actions.length = 0;
+      this.stickStale = !this.stick.resting;
       return;
     }
     padActions(input, actions);
     const stick = leftStick();
+    const before = actions.length;
     this.stick.update(stick.x, stick.y, dt, actions);
+    // (Pushed since before the screen came up: it acts once it has been let back, not by repeating.)
+    if (this.stickStale) {
+      actions.length = before;
+      this.stickStale = !this.stick.resting;
+    }
     this.extras.poll(firstPad(), actions);
     if (actions.length === 0) return;
     this.use("pad");
@@ -243,6 +265,8 @@ export class NavDevices {
 
   dispose(): void {
     this.target?.removeEventListener("keydown", this.onKey as EventListener, true);
+    this.target?.removeEventListener("keyup", this.onKeyUp as EventListener, true);
+    this.target?.removeEventListener("blur", this.onBlur);
     this.target?.removeEventListener("pointermove", this.onPointerMove as EventListener);
     this.target?.removeEventListener("pointerdown", this.onPointerDown);
   }
@@ -254,9 +278,21 @@ export class NavDevices {
   }
 
   private onKey = (e: KeyboardEvent): void => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !this.sink.live()) return;
+    if (!this.sink.live()) {
+      this.down.clear();
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const action = keyAction(e.code, e.shiftKey);
     if (!action || this.sink.takes?.(action, "keys") === false) return;
+    // A key held since before the screen came up (running with W, then Escape) keeps repeating: it is the screen's
+    // to swallow, never to act on — only a key that went down here moves anything.
+    if (!e.repeat) this.down.add(e.code);
+    else if (!this.down.has(e.code)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     // The screen's key: not the game's, nor the browser's (nor another listener's on the window itself: the game's
     // input listens there too, and a key sent to the window directly reaches both).
     e.preventDefault();
@@ -265,6 +301,13 @@ export class NavDevices {
     this.use("keys");
     this.sink.act(action);
   };
+
+  private onKeyUp = (e: KeyboardEvent): void => {
+    this.down.delete(e.code);
+  };
+
+  /** The window lost the keyboard: what was down is not known to be down any more. */
+  private onBlur = (): void => this.down.clear();
 
   private onPointerMove = (e: PointerEvent): void => {
     if (e.movementX !== 0 || e.movementY !== 0) this.use("pointer");
