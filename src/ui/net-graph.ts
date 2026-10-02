@@ -51,6 +51,8 @@ export class NetGraphView {
   private cardAge = Infinity;
   private traceAge = Infinity;
   private heldThen = 0;
+  /** The card is up (the page is asked only when that changes). */
+  private up = false;
 
   constructor(mount: HTMLElement) {
     this.card = el("div", "debug-card net-graph");
@@ -73,11 +75,14 @@ export class NetGraphView {
 
   /** The link now (null: none to show — the card goes). */
   render(net: NetStats | null): void {
-    show(this.card, net !== null);
     if (!net) {
+      if (!this.up) return;
+      this.up = false;
+      show(this.card, false);
       this.cardAge = this.traceAge = Infinity;
       return;
     }
+    if (!this.up) show(this.card, (this.up = true));
     this.traceAge = 0;
     this.rooms[this.head] = net.room;
     this.marks[this.head] = net.held > this.heldThen ? 2 : net.correction > 0 ? 1 : 0;
