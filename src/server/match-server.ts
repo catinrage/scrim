@@ -114,6 +114,24 @@ export interface ServerOptions {
    * known to have arrived then, not at the last call (`time`: what a client steers its clock by).
    */
   readonly now?: () => number;
+  /**
+   * Lag compensation (sim/rewind.ts): a player's round or blade is judged against the others as its picture showed
+   * them — its commands are given to the sim with how old that picture was, from what its client says it saw
+   * (`CommandsMessage.seen`); the sim holds that to its cap. Default: on. False: every shot is judged at the present.
+   */
+  readonly compensate?: boolean;
+}
+
+/**
+ * A client's command as the sim is given it: with how old the picture was that it was given by (`Command.rewind`,
+ * sim/rewind.ts) — `age` ticks, when that is one at least; the sim rounds it and holds it to its cap — or without,
+ * whatever the client wrote there itself.
+ */
+function judgedBy(command: Command, age: number): Command {
+  if (age >= 1) return { ...command, rewind: age };
+  if (command === null || typeof command !== "object" || !("rewind" in command)) return command;
+  const { rewind: _claimed, ...rest } = command;
+  return rest;
 }
 
 /** How a replay being played stands. */
@@ -165,6 +183,7 @@ export class MatchServer {
   private readonly plan: Plan;
   private readonly known: boolean;
   private readonly precise: boolean;
+  private readonly compensate: boolean;
   /** Events handed out by the sim and not sent yet, in order. */
   private pending: WireEvent[] = [];
   /** Messages that arrived while a tick was made or a state sent: taken once that ends. */
@@ -202,6 +221,7 @@ export class MatchServer {
     this.whole = options.states === "full";
     this.known = options.known === true;
     this.precise = options.precise === true;
+    this.compensate = options.compensate !== false;
     this.plan = statePlan({ known: this.known, precise: this.precise });
     this.now = options.now;
     this.advancedAt = this.now?.() ?? 0;
@@ -418,7 +438,12 @@ export class MatchServer {
     for (const seat of this.seats) {
       const commands = seat.commands.take(tick);
       if (!commands) continue;
-      for (const [id, command] of commands) if (id === seat.soldier || (seat.operator && !driven.has(id))) out.set(id, command);
+      const age = seat.commands.age;
+      // Its own soldier's is judged by the picture it was given by; whatever else it may drive, at the present.
+      for (const [id, command] of commands) {
+        if (id === seat.soldier) out.set(id, judgedBy(command, age));
+        else if (seat.operator && !driven.has(id)) out.set(id, judgedBy(command, Number.NaN));
+      }
     }
     return out;
   }
@@ -515,8 +540,11 @@ export class MatchServer {
     if (this.player || !Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
     const back = message.back;
     if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
+    // How old its picture of the others was as it gave them (lag compensation: sim/rewind.ts), when it says.
+    const seen = message.seen;
+    const age = this.compensate && typeof seen === "number" && Number.isFinite(seen) ? message.tick - seen : Number.NaN;
     // Kept under the tick each is stamped for, and taken as that tick is made (server/command-buffer.ts).
-    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.arrival);
+    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.arrival, age);
   }
 
   /**

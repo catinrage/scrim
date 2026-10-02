@@ -42,6 +42,10 @@ export interface ArrivalReport {
 export class CommandBuffer {
   /** Commands that wait for their tick, by it. */
   private readonly waiting = new Map<number, TickCommands>();
+  /** How old the picture was that each of them was given by, in ticks (those that said). */
+  private readonly ages = new Map<number, number>();
+  /** How old the picture was that the commands last taken were given by, in ticks (NaN: none were taken, or they did not say). */
+  age = Number.NaN;
   /** Ticks made lately with none of the client's commands (oldest first). */
   private readonly missed: number[] = [];
   /** The last tick made: what is stamped for it, or before, is late. */
@@ -69,18 +73,19 @@ export class CommandBuffer {
   /**
    * A message arrived at `time` (the server's tick time: the ticks made, and how far the next one is): the commands
    * for `tick`, and in `back` those of the ticks before it, the newest first. Each is kept if it is the first for a
-   * tick still to be made.
+   * tick still to be made. `age`: how old the player's picture of the others was as it gave them, in ticks (NaN: not
+   * said) — the repeats' too: a picture ages no faster than the ticks pass.
    */
-  put(tick: number, commands: TickCommands, back: readonly TickCommands[], time: number): void {
+  put(tick: number, commands: TickCommands, back: readonly TickCommands[], time: number, age = Number.NaN): void {
     // A client's first commands, come after their tick: no tick was held for it yet (it had not begun), and it must
     // hear how late it is all the same.
     if (!this.began && tick <= this.made) this.note(tick, tick - time);
     this.began = true;
-    this.learn(tick, commands, time);
-    for (let i = 0; i < back.length; i++) this.learn(tick - 1 - i, back[i]!, time);
+    this.learn(tick, commands, time, age);
+    for (let i = 0; i < back.length; i++) this.learn(tick - 1 - i, back[i]!, time, age);
   }
 
-  private learn(tick: number, commands: TickCommands, time: number): void {
+  private learn(tick: number, commands: TickCommands, time: number, age: number): void {
     if (tick <= this.made) {
       // After its tick: a repeat of commands that were taken — or commands that came too late for it.
       const at = this.missed.indexOf(tick);
@@ -94,7 +99,10 @@ export class CommandBuffer {
     else if (this.waiting.has(tick)) {
       this.copies++;
       return;
-    } else this.waiting.set(tick, commands);
+    } else {
+      this.waiting.set(tick, commands);
+      if (age === age) this.ages.set(tick, age);
+    }
     this.note(tick, tick - time);
   }
 
@@ -110,8 +118,10 @@ export class CommandBuffer {
     if (tick <= this.made) throw new Error(`CommandBuffer.take(${tick}) after tick ${this.made}: a tick is made once, and in order`);
     this.made = tick;
     const commands = this.waiting.get(tick) ?? null;
+    this.age = this.ages.get(tick) ?? Number.NaN;
     if (commands) {
       this.waiting.delete(tick);
+      this.ages.delete(tick);
       this.ack = tick;
     } else if (this.began) {
       this.held++;
@@ -119,7 +129,12 @@ export class CommandBuffer {
       if (this.missed.length > MISSED_KEPT) this.missed.shift();
     }
     // (A tick skipped by whoever asks leaves nothing behind either.)
-    if (this.waiting.size > AHEAD_MOST) for (const t of [...this.waiting.keys()]) if (t <= tick) this.waiting.delete(t);
+    if (this.waiting.size > AHEAD_MOST)
+      for (const t of [...this.waiting.keys()])
+        if (t <= tick) {
+          this.waiting.delete(t);
+          this.ages.delete(t);
+        }
     return commands;
   }
 
