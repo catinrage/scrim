@@ -28,12 +28,13 @@
   text-shadow: var(--k-legible);
 }
 
+/* (The pool ends inside its own box — `closest-side` — so no edge of the box shows on the scene.) */
 .shell-host-notes::before {
   content: "";
   position: absolute;
-  inset: -1.6em -2.4em -1.8em -2em;
+  inset: -5em -7em -5.5em -6.5em;
   z-index: -1;
-  background: radial-gradient(70% 64% at 44% 48%, rgba(var(--k-ink-rgb), 0.72), rgba(var(--k-ink-rgb), 0.4) 58%, rgba(var(--k-ink-rgb), 0) 100%);
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.74), rgba(var(--k-ink-rgb), 0.56) 46%, rgba(var(--k-ink-rgb), 0.22) 78%, rgba(var(--k-ink-rgb), 0) 100%);
 }
 
 .shell-host-notes p {
@@ -94,9 +95,9 @@
 .pause-host::before {
   content: "";
   position: absolute;
-  inset: -2.2em -5.6em -2.6em -3.4em;
+  inset: -6em -9em -7em -8em;
   z-index: -1;
-  background: radial-gradient(74% 70% at 56% 46%, rgba(var(--k-ink-rgb), 0.8), rgba(var(--k-ink-rgb), 0.5) 56%, rgba(var(--k-ink-rgb), 0) 100%);
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.82), rgba(var(--k-ink-rgb), 0.62) 46%, rgba(var(--k-ink-rgb), 0.24) 78%, rgba(var(--k-ink-rgb), 0) 100%);
 }
 
 .pause-host p {

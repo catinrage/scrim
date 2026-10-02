@@ -29,6 +29,8 @@ export interface PickView {
   readonly kind: "pick";
   /** The server, as it is shown. */
   readonly address: string;
+  /** The game is this page's own to host (the host picks too): it is not a server it joined. */
+  readonly hosting?: boolean;
   /** The match's teams (their names and colours are read off them) and how each stands, by the server's last word. */
   readonly teams: TeamsView;
   readonly sides: readonly SideCount[];
@@ -73,6 +75,8 @@ export class SidePick {
     private readonly address: string,
     private readonly leave: (() => void) | null,
     private readonly host: PickHost,
+    /** The game is this page's own to host. */
+    private readonly hosting = false,
   ) {}
 
   /**
@@ -138,6 +142,7 @@ export class SidePick {
     this.host.show({
       kind: "pick",
       address: this.address,
+      ...(this.hosting ? { hosting: true } : {}),
       teams: this.game.sim.state,
       sides: sides?.sides ?? [],
       sided: sides?.pick === true,

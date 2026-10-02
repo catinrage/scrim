@@ -741,7 +741,7 @@ export class Session implements MatchHost {
         this.o.input.enabled = !on && inputOf(this.state) !== "none";
         if (!game.disposed) game.setControlsEnabled(!on && this.state.screen === "playing");
       },
-    });
+    }, attempt?.hosting !== null && attempt?.hosting !== undefined);
     this.pick.start(attempt?.request.side);
   }
 
