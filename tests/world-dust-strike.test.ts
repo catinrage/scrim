@@ -9,10 +9,12 @@
  * Strike, and its timings: tests/strike-dust-strike.test.ts.)
  */
 import { describe, expect, test } from "bun:test";
+import { mapFeatures } from "../src/client/shader-needs";
 import { mapById, MAPS } from "../src/maps";
 import { AREAS, buildDustStrike, BUY_ZONES, DUST_STRIKE, GATES, SITES, SPAWNS, STRIKE_SIZE, type AreaName } from "../src/maps/dust-strike";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { roomFor } from "../src/sim/bot-nav";
+import { GameMap } from "../src/sim/game-map";
 import { clearLine } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { footprintPoints, PLACEMENT_KINDS, type PlacementKind } from "../src/sim/map-placements";
@@ -128,6 +130,11 @@ describe("Dust Strike", () => {
     };
     for (const f of used(data, data.floor, false)) expect({ floor: f, inYard: used(yard, yard.floor, false).has(f) }).toEqual({ floor: f, inYard: true });
     for (const w of used(data, data.wall, true)) expect({ wall: w, inYard: used(yard, yard.wall, true).has(w) }).toEqual({ wall: w, inYard: true });
+    // So its shaders are the yard's, and one feature more that other maps already have: paint on the ground (the
+    // sites' lines and letters) — nothing the budget has not paid for.
+    const features = mapFeatures(map.tiles);
+    const yards = mapFeatures(new GameMap(yard).tiles);
+    expect([...features].filter((f) => !yards.has(f))).toEqual(["TILE_PAINT"]);
   });
 });
 
