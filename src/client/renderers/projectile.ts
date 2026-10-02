@@ -15,7 +15,9 @@
  *
  * High in its flight (a mortar's shell at the top of its arc, a 40 mm round
  * lobbed far) it is drawn under the lens at a capped height, softer the higher
- * it truly is (client/altitude.ts), so it never drops out of the picture.
+ * it truly is (client/altitude.ts), so it never drops out of the picture; what
+ * falls out of the sky as a picture of its own (a meteor: its look's `fall`)
+ * lower still, and sharp.
  *
  * What it leaves behind: a smoke grenade's canister lies under its cloud
  * while the cloud lives (drawAfter), turned as it came to rest — its pose is
@@ -30,7 +32,7 @@
 import { PROJECTILES } from "../../sim/content";
 import { kindOf } from "../../sim/world/kinds";
 import type { ProjectileEntity } from "../../sim/projectiles/projectile";
-import { altitudeBlur, shownHeight } from "../altitude";
+import { altitudeBlur, fallHeight, shownHeight } from "../altitude";
 import type { Pose } from "../interpolate";
 import type { Entity } from "../../sim/world/entity";
 import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
@@ -126,14 +128,16 @@ export function projectileRenderer(): EntityRenderer<ProjectileEntity> {
       // An energy bolt (the portal gun's) is its fire style's to draw (client/systems/portals.ts).
       if (lookOf(e.item)?.fire === "energy") return;
       // High in its flight (a mortar's shell at the top of its arc): under the lens, softer the higher it truly is.
-      shown.x = pose.x;
-      shown.y = pose.y;
-      shown.z = shownHeight(pose.z, cam.height);
-      shown.angle = pose.angle;
-      const blur = altitudeBlur(pose.z, cam.height);
-      const ground = ctx.sim.map.groundAt(pose.x, pose.y);
       // What flies with a look of its own (a rocket, a 40 mm round): along its flight; a dud of it tumbles as thrown.
       const flies = projectileLookOf(e.def);
+      // What falls out of the sky as a picture of its own (a meteor: its look's `fall`) is shown lower, and sharp.
+      const falls = flies?.fall !== undefined;
+      shown.x = pose.x;
+      shown.y = pose.y;
+      shown.z = falls ? fallHeight(pose.z, cam.height) : shownHeight(pose.z, cam.height);
+      shown.angle = pose.angle;
+      const blur = falls ? 0 : altitudeBlur(pose.z, cam.height);
+      const ground = ctx.sim.map.groundAt(pose.x, pose.y);
       if (blur > 0) blurred(ctx, shown, flies ? 2 * flyingTail(flies) : 2 * shellSize(PROJECTILES.get(e.def)).half, blur);
       if (flies && e.dudAt < 0) {
         drawFlying(out, cam, e, flies, shown, ground);

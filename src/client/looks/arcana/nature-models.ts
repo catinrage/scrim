@@ -1,0 +1,160 @@
+/**
+ * Arcana, batch 3 — nature and death: the models (the model atlas, P7b; their looks are nature.ts). In the weapon
+ * frame: the hand's grip at the origin, x forward, y to the right, z up, in metres, at real sizes. Their own
+ * materials are at the end of looks/model-materials.ts.
+ *
+ * - **Starfall Scroll**: held open and flat before the chest, so it reads from overhead — two walnut rods with brass
+ *   knobs, the parchment rolled round each and stretched between them, lines of dark script down both margins and in
+ *   its middle the sigil: a ring of amber light, a star of eight points inside it, a bead of fire at its heart; a
+ *   red wax seal on its corner. The right hand holds the near rod's end.
+ * - **the meteor**: what the scroll calls — a rock 90 cm long, x the way it falls: a dark crust in lumps, cracked
+ *   through with fire, its nose white-hot. (Seen from above it shows its tail end, the fire round its rim.)
+ * - **Bloodthirst Blade**: a sword of 76 cm — a brass pommel with a blood-red stone, a leather grip, a guard of
+ *   black steel swept forward into two horns, and a blade of blood-red steel 58 cm long that swells to its belly
+ *   and hooks back to its point: a bright honed edge down its belly, three barbs cut into its spine, and down its
+ *   flat a fuller in which the blood it has drunk is alight.
+ */
+import type { WeaponGeometry } from "../../rig/holds";
+import { ball, box, disc, P, ring, tube, type TubeOpts } from "../model-parts";
+import type { ModelDef, PartDef } from "../model-types";
+
+/** A hand-held thing's anchors: its butt and its far end along x; nothing to load or cycle. */
+const held = (butt: number, muzzle: number): WeaponGeometry => ({ butt, muzzle, bore: 0, support: null, port: P(0.05, 0, 0), magWell: P(0, 0, 0), handle: P(0, 0, 0), travel: 0, kick: 0 });
+
+/** A tube lying across (along y) from y0 to y1 at (x, z). */
+function across(y0: number, y1: number, o: TubeOpts & { readonly x?: number }): PartDef {
+  const half = (y1 - y0) / 2;
+  return { ...tube(-half, half, { ...o, turn: { yaw: Math.PI / 2 } }), at: P(o.x ?? 0, (y0 + y1) / 2, o.z ?? 0) };
+}
+
+/** A flat bar from (x0, y0) to (x1, y1), `w` half wide, laid `z` up. */
+function bar(x0: number, y0: number, x1: number, y1: number, w: number, mat: string, z: number): PartDef {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  return { ...box(-len / 2, len / 2, { mat, w, z }), at: P((x0 + x1) / 2, (y0 + y1) / 2, z), turn: { yaw: Math.atan2(y1 - y0, x1 - x0), pitch: 0, roll: 0 } };
+}
+
+// ------------------------------------------------------------------ the Starfall Scroll
+
+/**
+ * The scroll, open: its rods at x 0 (in the hand) and `far`, running from `left` to `right` (y); the sheet between
+ * them from `l` to `r`; the sigil's middle and its ring's radius.
+ */
+const SC = { far: 0.2, left: -0.255, right: 0.02, l: -0.228, r: -0.006, cx: 0.1, cy: -0.117, ring: 0.052, z: 0.004 } as const;
+
+/** One rod at x: walnut, a brass knob on each end, the parchment rolled round it. */
+function rod(x: number): PartDef[] {
+  return [
+    across(SC.left, SC.right, { mat: "wood", r: 0.0075, solid: true, x }),
+    across(SC.l - 0.004, SC.r + 0.004, { mat: "parchment", r: 0.0155, solid: true, bevel: 0.003, x }),
+    ball(P(x, SC.left - 0.004, 0), { mat: "brass", r: 0.0115 }),
+    ball(P(x, SC.right + 0.004, 0), { mat: "brass", r: 0.0115 }),
+  ];
+}
+
+/** A margin of script at y: `n` short lines of ink across the sheet's length. */
+function script(y: number, n: number): PartDef[] {
+  const out: PartDef[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = 0.036 + (i * (SC.far - 0.072)) / (n - 1);
+    out.push(bar(x, y - 0.014 - (i % 2) * 0.004, x, y + 0.014 + ((i + 1) % 2) * 0.004, 0.0028, "ink", SC.z));
+  }
+  return out;
+}
+
+/** The sigil's star: `n` bars through its middle, each turned on from the last. */
+function star(n: number, r: number): PartDef[] {
+  const out: PartDef[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i * Math.PI) / n;
+    out.push(bar(SC.cx - Math.cos(a) * r, SC.cy - Math.sin(a) * r, SC.cx + Math.cos(a) * r, SC.cy + Math.sin(a) * r, 0.0026, "glow-amber", SC.z + 0.0006));
+  }
+  return out;
+}
+
+export const STARFALL_SCROLL_MODEL: ModelDef = {
+  id: "starfall-scroll",
+  anchors: held(-0.02, SC.far + 0.02),
+  rest: { roll: 0 },
+  parts: [
+    // The sheet, stretched between the rods.
+    box(0.01, SC.far - 0.01, { mat: "parchment", w: (SC.r - SC.l) / 2, y: (SC.l + SC.r) / 2, z: 0.002, round: 0.004, bevel: 0.002 }),
+    ...rod(0),
+    ...rod(SC.far),
+    // The script down both margins.
+    ...script(SC.l + 0.034, 6),
+    ...script(SC.r - 0.034, 6),
+    // The sigil: the ring, the star inside it, the bead of fire at its heart.
+    ring(P(SC.cx, SC.cy, SC.z), { mat: "glow-amber", r: SC.ring, tube: 0.0042 }),
+    ...star(4, SC.ring - 0.008),
+    disc(P(SC.cx, SC.cy, SC.z + 0.0014), { mat: "glow-portal-orange", r: 0.0115, bevel: 0.002 }),
+    // The wax seal on its near right corner.
+    disc(P(0.034, SC.r - 0.02, SC.z + 0.001), { mat: "paint-red", r: 0.0125, h: 0.0022, bevel: 0.003 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the meteor
+
+/** The meteor: half its length, its body's radii across and up. */
+const MT = { half: 0.45, ry: 0.36, rz: 0.33 } as const;
+
+/** A crack of fire across the crust at x: a thin band round the body there. */
+const crack = (x: number, r: number, mat: string): PartDef => tube(x - 0.012, x + 0.012, { mat, r, solid: true, bevel: 0.004 });
+
+export const STARFALL_METEOR_MODEL: ModelDef = {
+  id: "starfall-meteor",
+  parts: [
+    // The crust: a heavy body and the lumps on it.
+    ball(P(0, 0, 0), { mat: "magma-rock", r: MT.half, ry: MT.ry, rz: MT.rz }),
+    ball(P(-0.2, 0.17, 0.1), { mat: "magma-rock", r: 0.24, ry: 0.2, rz: 0.19 }),
+    ball(P(-0.16, -0.19, -0.06), { mat: "bakelite", r: 0.22, ry: 0.2, rz: 0.2 }),
+    ball(P(-0.3, -0.02, 0.14), { mat: "magma-rock", r: 0.19, ry: 0.17, rz: 0.15 }),
+    ball(P(0.06, 0.2, -0.14), { mat: "bakelite", r: 0.2, ry: 0.17, rz: 0.16 }),
+    // The cracks, fire showing through them.
+    crack(-0.18, 0.335, "glow-portal-orange"),
+    crack(0.02, 0.372, "glow-amber"),
+    crack(0.2, 0.33, "glow-portal-orange"),
+    // Its nose, white-hot inside a shell of fire.
+    ball(P(0.3, 0, 0), { mat: "glow-portal-orange", r: 0.2, ry: 0.23, rz: 0.22 }),
+    ball(P(0.4, 0, 0), { mat: "light", r: 0.11, ry: 0.13, rz: 0.13 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Bloodthirst Blade
+
+/** The blade's line: where it leaves the guard, where it is widest, its point; its half widths there; how far its belly hangs to the edge's side. */
+const BB = { root: 0.03, belly: 0.4, tip: 0.6, narrow: 0.021, wide: 0.038, drop: -0.004 } as const;
+
+/** A barb cut into the spine at x: a small tooth leaning back toward the hilt. */
+const barb = (x: number): PartDef => ({ ...box(-0.016, 0.016, { mat: "blood-steel", w: 0.0095, w1: 0, z: 0.0006, bevel: 0.0015 }), at: P(x, BB.drop + 0.026 + (x - BB.root) * 0.042, 0.0006), turn: { yaw: 2.2, pitch: 0, roll: 0 } });
+
+/** One horn of the guard: black steel swept forward from the hilt to `side` (+1 the spine's, −1 the edge's). */
+const horn = (side: number): PartDef => ({ ...box(-0.042, 0.042, { mat: "blade-black", w: 0.0105, w1: 0.003, z: 0.001, bevel: 0.003 }), at: P(0.034, side * 0.045, 0.001), turn: { yaw: side * 0.95, pitch: 0, roll: 0 } });
+
+export const BLOODTHIRST_BLADE_MODEL: ModelDef = {
+  id: "bloodthirst-blade",
+  anchors: held(-0.16, BB.tip),
+  rest: { roll: 0 },
+  parts: [
+    // The pommel and its stone; the grip, leather wound over the tang.
+    ball(P(-0.145, 0, 0), { mat: "brass", r: 0.019, ry: 0.017, rz: 0.015 }),
+    disc(P(-0.145, 0, 0.0152), { mat: "glow-blood", r: 0.0085, bevel: 0.0015 }),
+    tube(-0.128, -0.004, { mat: "leather", r: 0.0128, r1: 0.0142, solid: true, bevel: 0.002, detail: "ribs", n: 11 }),
+    // The guard: its block, and the two horns swept forward off it.
+    box(-0.006, 0.02, { mat: "blade-black", w: 0.031, h: 0.009, bevel: 0.004 }),
+    horn(1),
+    horn(-1),
+    disc(P(0.007, 0, 0.0096), { mat: "glow-blood", r: 0.0072, bevel: 0.0012 }),
+    // The blade: blood-red steel swelling to its belly, then hooked back to the point on the spine's side.
+    box(BB.root - 0.012, BB.belly, { mat: "blood-steel", w: BB.narrow, w1: BB.wide, y: BB.drop, bevel: 0.0025 }),
+    { ...box(BB.belly - 0.004, BB.tip, { mat: "blood-steel", w: BB.wide, w1: 0, y: BB.drop + 0.005, bevel: 0.0025, curve: true }), turn: { yaw: 0.1, pitch: 0, roll: 0 } },
+    // The honed edge down its belly (−y), bright, round into the point.
+    bar(BB.root, BB.drop - BB.narrow + 0.006, BB.belly, BB.drop - BB.wide + 0.006, 0.006, "steel", 0.0008),
+    bar(BB.belly, BB.drop - BB.wide + 0.006, BB.tip - 0.02, BB.drop + 0.012, 0.0048, "steel", 0.0008),
+    // The barbs in its spine.
+    barb(0.14),
+    barb(0.22),
+    barb(0.3),
+    // The fuller, alight, tapering toward the point.
+    box(0.05, 0.46, { mat: "glow-blood", w: 0.005, w1: 0.0018, y: BB.drop + 0.008, z: 0.0016, bevel: 0.001 }),
+  ],
+};

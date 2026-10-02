@@ -151,7 +151,7 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   if (fire) {
     fireball(fx, e.x, e.y, z, k);
     // Its smoke rolls up as the ball of fire cools into it (it would hide the fireball's bright moment).
-    fx.after(SMOKE_AFTER * Math.sqrt(k), () => blastSmoke(fx, e.x, e.y, z, k));
+    fx.after(SMOKE_AFTER * Math.sqrt(k), () => blastSmoke(fx, e.x, e.y, z, k, look.smoke ?? 1));
   }
   groundRing(fx, e.x, e.y, z, k);
   if (fire) burningDebris(fx, e.x, e.y, z, k, look.burning);
@@ -254,10 +254,10 @@ function burningDebris(fx: FxEnv, x: number, y: number, z: number, k = 1, count:
   }
 }
 
-function blastSmoke(fx: FxEnv, x: number, y: number, z: number, k = 1): void {
+function blastSmoke(fx: FxEnv, x: number, y: number, z: number, k = 1, share = 1): void {
   const { ctx, rng } = fx;
-  // A bigger cloud, not a heavier one: as many more puffs as it is wider, lasting a little longer.
-  const n = fx.budget(ctx.lit, k === 1 ? HE.smoke : Math.round(HE.smoke * k), TIER.Vital);
+  // A bigger cloud, not a heavier one: as many more puffs as it is wider, lasting a little longer (its look's share of them).
+  const n = fx.budget(ctx.lit, k === 1 && share === 1 ? HE.smoke : Math.round(HE.smoke * k * share), TIER.Vital);
   const lasts = Math.sqrt(k);
   for (let i = 0; i < n; i++) {
     const a = rng.range(0, Math.PI * 2);

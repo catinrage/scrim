@@ -1,0 +1,102 @@
+/**
+ * Arcana, batch 3 — nature and death, on Dust Yard (fog of war off, bots still): two stills an item, its effect at
+ * its best moments.
+ *
+ *   starfall-fall:    dusk — a friend's meteor a quarter of a second off the ground: the fireball and its tail of
+ *                     flame and sparks, its light on the sand, the shadow gathered and the ground glowing where it
+ *                     will strike; in front, the Starfall Scroll open in the player's hands, its mark laid on the
+ *                     ground before it
+ *   starfall-crater:  golden hour, six seconds after the player's own strike — read and cast for real —:
+ *                     the crater burnt into the sand, its heart still molten, the fires it left burning round it
+ *   bloodthirst-hand:  the Bloodthirst Blade in the hand, close: the horned guard, the dark blade and its edge, the
+ *                     fuller alight
+ *   bloodthirst-motes: dusk — its third slash just landed: the motes of the second strung out from the foe's wound
+ *                     across to the wielder, whose chest pulses as they arrive, the third's leaving the wound
+ *
+ * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
+ * ARCANA_ITEM=<starfall|bloodthirst|…>: that item's stills alone.
+ */
+import type { Page } from "playwright-core";
+import { run, type Scenarios } from "./common";
+import { FIRE, hold, warmUp } from "./effects-kit";
+import { hud } from "./looks-kit";
+import { frameAt, put, recruit, stage } from "./signature-kit";
+
+type Snap = (n: string) => Promise<void>;
+
+/** What stands where, and what was heard of (the run's log). */
+async function logState(page: Page, label: string): Promise<void> {
+  const s = await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => ({ id: s.id, x: +s.x.toFixed(2), y: +s.y.toFixed(2), hp: s.hp })))`);
+  console.log(`[arcana-nature] ${label}: ${s}`);
+}
+
+/** How many entities of `kind` (and definition `def`, if given) are in the world. */
+const count = (page: Page, kind: string, def = ""): Promise<unknown> => run(page, `__scrim.game.sim.state.entities.filter((e) => e.kind === "${kind}" && ("${def}" === "" || e.def === "${def}")).length`);
+
+/** A meteor of soldier `by`'s on its way down to (x, y) from the west, as a call makes it (60 m up, 16 m back, there in 2.5 s). */
+const callDown = (page: Page, by: number, x: number, y: number): Promise<unknown> =>
+  run(
+    page,
+    `(() => { const s = __scrim.game.sim.soldier(${by}); __scrim.ext.projectiles.launch({ soldierId: ${by}, def: "starfall-meteor", item: "starfall-scroll", owner: ${by}, team: s.team, x: ${x} - 16, y: ${y}, z: 60, vx: 16 / 2.5, vy: 0, vz: -60 / 2.5, angle: 0 }); })()`,
+  );
+
+async function starfall(page: Page, snap: Snap, me: number): Promise<void> {
+  // Dusk. The player in front with the scroll up (its mark on the ground before it); a friend's meteor coming in
+  // from the west along the square's south edge.
+  await run(page, `__scrim.timeOfDay(18.6)`);
+  const friend = await recruit(page, 0, "Kestrel");
+  await put(page, friend, 33.0, 20.3, 0, "starfall-scroll");
+  await put(page, me, 35.4, 23.2, 0.1, "starfall-scroll");
+  await hold(page, 0.5, { aimAngle: 0.1, aimDist: 2.6 });
+  await callDown(page, friend, 40.4, 20.4);
+  await hold(page, 2.5 - 0.25, { aimAngle: 0.1, aimDist: 2.6 });
+  console.log(`[arcana-nature] meteors in the air: ${await count(page, "projectile", "starfall-meteor")}`);
+  await logState(page, "fall");
+  await frameAt(page, snap, "starfall-fall", [37.6, 21.8, 7.5]);
+  // Golden hour: the fires out; then the player's own, read and cast for real, six seconds after it struck.
+  await hold(page, 1, { aimAngle: 0.1, aimDist: 2.6 });
+  await run(page, `__scrim.game.sim.removeSoldier(${friend})`);
+  await run(page, `__scrim.timeOfDay("golden")`);
+  await put(page, me, 45.2, 20.2, Math.PI, "starfall-scroll");
+  await hold(page, 14, { aimAngle: Math.PI, aimDist: 6.6 });
+  await hold(page, 0.84, { buttons: FIRE, aimAngle: Math.PI, aimDist: 6.6 });
+  // (The scroll put away: its mark with it.)
+  await run(page, `__scrim.arm("carbine", { reserve: 90 }, ${me})`);
+  await hold(page, 2.5 + 6, { aimAngle: Math.PI, aimDist: 6.6 });
+  console.log(`[arcana-nature] fires burning: ${await count(page, "area", "starfall-fire")}`);
+  await logState(page, "crater");
+  await frameAt(page, snap, "starfall-crater", [40.2, 20.4, 8.5]);
+}
+
+async function bloodthirst(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay("golden")`);
+  // (Turned north-east: its blade clear of the long shadow its holder throws.)
+  await put(page, me, 31.5, 22.6, -0.8, "bloodthirst-blade");
+  await hold(page, 0.5, { aimAngle: -0.8 });
+  await frameAt(page, snap, "bloodthirst-hand", [31.85, 22.3, 2.2]);
+  // A foe a step off, with health to spare; three slashes, the third just landed.
+  await run(page, `__scrim.timeOfDay(18.7)`);
+  const foe = await recruit(page, 1, "Viper");
+  await put(page, foe, 32.8, 22.95, Math.PI);
+  await run(page, `(() => { const g = __scrim.game; g.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; }); g.sim.soldier(${foe}).hp = 400; g.sim.soldier(${me}).hp = 30; })()`);
+  const aim = Math.atan2(22.95 - 22.6, 32.8 - 31.5);
+  await hold(page, 0.3, { aimAngle: aim, aimDist: 1.3 });
+  await hold(page, 0.55 * 2 + 0.09, { buttons: FIRE, aimAngle: aim, aimDist: 1.3 });
+  const s = await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => ({ id: s.id, hp: s.hp })))`);
+  console.log(`[arcana-nature] after three slashes: ${s}`);
+  await frameAt(page, snap, "bloodthirst-motes", [32.1, 22.8, 3.2]);
+  await run(page, `__scrim.game.sim.removeSoldier(${foe})`);
+}
+
+export const ARCANA_NATURE_SCENARIOS: Scenarios = {
+  "arcana-nature": async (page, shoot) => {
+    const snap: Snap = process.env.ARCANA_DRY ? async () => {} : shoot;
+    const [me] = await stage(page, { time: process.env.ARCANA_TIME ?? "golden", ai: false, fog: false, god: true });
+    await hud(page, false);
+    await warmUp(page);
+    await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+    const only = process.env.ARCANA_ITEM;
+    if (!only || only === "starfall") await starfall(page, snap, me!);
+    if (!only || only === "bloodthirst") await bloodthirst(page, snap, me!);
+  },
+};

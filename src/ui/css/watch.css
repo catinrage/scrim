@@ -1,0 +1,244 @@
+/*
+ * The stealth instruments in the world (ui/watch-marks.ts; docs/plan M14): a guard's mark over his head and the fan
+ * of his notice at his feet, and the job's marker — pinned to the world by transforms, over the name tags, under the
+ * banner and the menus. The UI kit's print (its display face, its gold) and the stealth HUD's red (css/stealth.css,
+ * whose tokens and scale `.watch` shares).
+ */
+
+.wm,
+.om {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.wm-defs {
+  position: absolute;
+}
+
+/* ------------------------------------------------------------ a guard's notice */
+
+/* The fan: turned toward the player and sized to the floor by its transform (a unit of its box is a tenth of a metre). */
+.wm-fan {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.wm.is-noticing .wm-fan {
+  opacity: 1;
+}
+
+.wm-fan-svg {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  overflow: visible;
+}
+
+/* Its outline: how far his notice has to go. */
+.wm-fan-rim {
+  fill: rgba(var(--k-ink-rgb), 0.44);
+  stroke: rgba(235, 228, 211, 0.72);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* What has filled of it, from his end: a disc cut to the fan, its edge the leading line. */
+.wm-fan-fill {
+  fill: rgba(252, 193, 55, 0.66);
+  stroke: var(--k-gold-hot);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transform: scale(0.27);
+  transition:
+    transform 100ms linear,
+    fill 160ms ease,
+    stroke 160ms ease;
+}
+
+/* Nearly seen: it burns red. */
+.wm.is-hot .wm-fan-fill {
+  fill: rgba(var(--st-alarm-rgb), 0.66);
+  stroke: var(--st-alarm-hot);
+}
+
+.wm.is-hot .wm-fan-rim {
+  stroke: rgba(var(--st-alarm-rgb), 0.85);
+}
+
+/* ---------------------------------------------------------------- his mark */
+
+.wm-glyph {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 0.86;
+  color: var(--k-gold);
+  text-shadow:
+    0 0.05em 0.08em rgba(var(--k-ink-rgb), 0.95),
+    0 0 0.4em rgba(var(--k-ink-rgb), 0.8),
+    0 0 0.6em rgba(252, 193, 55, 0.5);
+}
+
+.wm[data-mark="!"] .wm-glyph {
+  font-size: 2.5em;
+  color: var(--st-alarm);
+  text-shadow:
+    0 0.05em 0.08em rgba(var(--k-ink-rgb), 0.95),
+    0 0 0.4em rgba(var(--k-ink-rgb), 0.8),
+    0 0 0.6em rgba(var(--st-alarm-rgb), 0.7);
+}
+
+.wm-glyph.is-pop {
+  animation: wm-pop 0.46s var(--k-ease) both;
+}
+
+@keyframes wm-pop {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------- a guard beyond the screen's edge */
+
+.wm-arrow,
+.om-arrow {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  color: var(--k-gold);
+}
+
+/* The kit's chevron, out along the way to him. */
+.wm-arrow::before,
+.om-arrow::before {
+  content: "";
+  position: absolute;
+  left: 1.25em;
+  top: -0.44em;
+  width: 0.52em;
+  height: 0.88em;
+  background: currentColor;
+  clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%);
+  filter: drop-shadow(0 0 0.2em rgba(var(--k-ink-rgb), 0.9));
+}
+
+.wm.is-off .wm-arrow,
+.om.is-off .om-arrow {
+  display: block;
+}
+
+.wm.is-off[data-mark="!"] .wm-arrow,
+.wm.is-off.is-hot .wm-arrow {
+  color: var(--st-alarm);
+}
+
+/* At the edge the mark sits on the spot itself, and the fan starts clear of it. */
+.wm.is-off .wm-glyph {
+  translate: -50% -50%;
+  font-size: 1.6em;
+}
+
+.wm.is-off[data-mark="!"] .wm-glyph {
+  font-size: 1.9em;
+}
+
+.wm.is-off .wm-fan-svg {
+  left: -10px;
+}
+
+/* A guard at the edge who is noticing with no mark yet: a dot holds the spot. */
+.wm.is-off[data-mark=""]::before {
+  content: "";
+  position: absolute;
+  left: -0.2em;
+  top: -0.2em;
+  width: 0.4em;
+  height: 0.4em;
+  rotate: 45deg;
+  background: var(--k-gold);
+}
+
+/* ---------------------------------------------------------- the job's marker */
+
+.om {
+  transition: opacity 240ms ease;
+}
+
+/* A small cut diamond over the thing. */
+.om-pip {
+  position: absolute;
+  left: -0.34em;
+  top: -0.34em;
+  width: 0.68em;
+  height: 0.68em;
+  rotate: 45deg;
+  border: var(--k-hair) solid var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.45);
+  box-shadow: 0 0 0.6em rgba(252, 193, 55, 0.3);
+}
+
+.om-pip::after {
+  content: "";
+  position: absolute;
+  inset: 32%;
+  background: var(--k-gold);
+}
+
+.om-text {
+  position: absolute;
+  left: 0;
+  top: 0.82em;
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  white-space: nowrap;
+  text-shadow: var(--k-legible);
+}
+
+/* Held at the screen's left or right edge, its print runs inward from the pip: never off the screen. */
+.om[data-side="left"] .om-text {
+  left: -0.5em;
+  translate: 0 0;
+}
+
+.om[data-side="right"] .om-text {
+  left: 0.5em;
+  translate: -100% 0;
+}
+
+.om-label {
+  margin-right: -0.26em;
+  color: var(--k-gold);
+}
+
+.om-dist {
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}

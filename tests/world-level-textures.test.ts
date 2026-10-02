@@ -113,8 +113,8 @@ describe("a tile change", () => {
   /** The upload a `texSubImage2D` call made: where, how big, and its texels. */
   const uploadOf = (c: GlCall) => ({ x: c.args[2] as number, y: c.args[3] as number, w: c.args[4] as number, h: c.args[5] as number, data: c.args[8] as Uint8Array });
   /** As a door does it (sim/doors/door.ts): wall of its material while shut, the map's own floor again when open; its flags kept. */
-  const shut = (map: GameMap, tx: number, ty: number): void => map.setTile({ i: map.index(tx, ty), hp: 0, solid: SOLID.Wall, height: SOLID_HEIGHT[SOLID.Wall]!, wall: WALL.crate, flags: map.flagsAt(tx, ty) });
-  const open = (map: GameMap, tx: number, ty: number): void => map.setTile({ i: map.index(tx, ty), hp: 0, solid: SOLID.Floor, height: 0, wall: map.data.wall[map.index(tx, ty)]!, flags: map.flagsAt(tx, ty) });
+  const shut = (map: GameMap, tx: number, ty: number): void => void map.setTile({ i: map.index(tx, ty), hp: 0, solid: SOLID.Wall, height: SOLID_HEIGHT[SOLID.Wall]!, wall: WALL.crate, flags: map.flagsAt(tx, ty) });
+  const open = (map: GameMap, tx: number, ty: number): void => void map.setTile({ i: map.index(tx, ty), hp: 0, solid: SOLID.Floor, height: 0, wall: map.data.wall[map.index(tx, ty)]!, flags: map.flagsAt(tx, ty) });
 
   function level() {
     const map = new GameMap(parseMap(DEF));

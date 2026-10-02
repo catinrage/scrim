@@ -23,7 +23,8 @@ import * as smath from "../../core/smath";
 import { AMMO } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage, falloffDamage } from "../damage/damage";
-import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
+import { damageTile, tileHp } from "../damage/tiles";
+import { nearMisses, traceLine, type LineHit, type RayResult, type Target } from "../hitscan";
 import { PUNCH } from "../punch";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
@@ -119,6 +120,8 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
       blockRound(ctx, w, def, action.damageType, falloffDamage(action, plate.t), plate, angle);
     } else {
       emitImpact(ctx, w, weapon, r, angle);
+      // A tile that takes blows (one somebody raised: sandbags, a built wall) takes the round.
+      if (r.end === "wall" && r.wall && !r.wall.post) roundStrikesTile(ctx, w, def, action, r.wall, angle);
     }
   }
   afterShot(h, action);
@@ -176,6 +179,25 @@ export function roundHits(
     ...(action.armourPierce !== undefined ? { armourPierce: action.armourPierce } : {}),
     // The round jolts the aim of a soldier it hits (sim/punch.ts).
     punch: punchOf(def, item),
+  });
+}
+
+/** A round of `action` struck the solid tile `hit` names, flying along `angle`: the tile takes it if it takes blows (sim/damage/tiles.ts). */
+export function roundStrikesTile(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, hit: LineHit, angle: number): void {
+  if (tileHp(ctx, hit.tx, hit.ty) <= 0) return;
+  damageTile(ctx, hit.tx, hit.ty, {
+    attackerId: w.id,
+    source: def.id,
+    damage: falloffDamage(action, hit.t),
+    angle,
+    x: hit.x,
+    y: hit.y,
+    z: hit.z,
+    distance: hit.t,
+    type: action.damageType,
+    penetration: penetrationOf(def),
+    byId: w.mountId,
+    fromAbove: hit.nz > 0,
   });
 }
 

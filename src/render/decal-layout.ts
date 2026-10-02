@@ -48,6 +48,12 @@ export const DECAL_KIND = {
   BurnLine: 13,
   FuelSplash: 14,
   FaceBurnLine: 15,
+  // appended (what comes down out of the sky: a meteor's crater, client/systems/arcana/fall-fx.ts)
+  // Crater (floor map): a bowl struck into the ground, seen from above — `radius` reaches the end of its rays, `p` =
+  // the bowl's own radius (m). Its colour is the ground's own dust (the earth thrown out of it: its rim and its rays);
+  // its soot is the shader's. A charred heart with cracks in it, the dark of the bowl's wall, a ragged rim of thrown
+  // earth, rays of earth and soot out past it. Cut at walls, as a scorch is.
+  Crater: 16,
 } as const;
 
 /** The burn line's half widths (m) at full strength — kerf, charred band, soot haze — on the floor map and on a face. */

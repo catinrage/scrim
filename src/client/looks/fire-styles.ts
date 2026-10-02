@@ -80,4 +80,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   gust: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Buildings) A builder's kit: a site laid and built with a wrench — nothing out of a muzzle, nobody struck.
   build: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Arcana) Something called down out of the sky over a channel: nothing out of a muzzle; what it strikes, its blast says.
+  call: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

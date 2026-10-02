@@ -65,6 +65,9 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   fits?(work: W, state: Readonly<S>): Fitting | null;
   /** A wrench has fitted it (`by`: whose). */
   fit?(ctx: SimContext, e: BuildingEntity, def: BuildingDef, work: W, state: S, by: number): void;
+  // appended (batch 3: walls and ground)
+  /** It holds a tile building's tiles down now (a gate open: sim/build/tiles.ts): they stay its own, as the floor they were. */
+  lowered?(work: W, state: Readonly<S>): boolean;
 }
 
 type BehaviourFor<K extends WorkKind> = WorkBehaviour<Extract<WorkDef, { kind: K }>, never>;

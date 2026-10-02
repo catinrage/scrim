@@ -713,6 +713,19 @@ export interface SimEventMap {
    * it, the wrong floor), "no-room" (a wall, a prop, a body or a hull in the way), "too-close" (to another building).
    */
   buildRefused: { soldierId: number; def: string; reason: string; x: number; y: number };
+  // --- appended (what is called down out of the sky: sim/items/call.ts)
+  /**
+   * Soldier `soldierId` tried to call what `item` calls down on (x, y), and could not: `reason` "range" (further off
+   * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
+   */
+  callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // --- appended (a blade that drinks: sim/melee/leech.ts)
+  /**
+   * A blow of soldier `soldierId`'s `item` took `taken` of body `targetId`'s health (`targetKind`: "soldier",
+   * "dummy" …) where it landed, at (x, y, z), and its wielder got `healed` of it back (0: it was at full health, or
+   * the heal was cancelled). Its `hit` and its `heal` came before it.
+   */
+  leech: { soldierId: number; targetId: number; targetKind: string; item: string; taken: number; healed: number; x: number; y: number; z: number };
 }
 
 export type SimEventType = keyof SimEventMap;

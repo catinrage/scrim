@@ -22,6 +22,22 @@ export function shownHeight(z: number, camHeight: number): number {
   return from + room * (1 - Math.exp(-(z - from) / room));
 }
 
+/**
+ * What falls out of the sky as a picture of its own (a meteor: its look's `fall`) is shown lower still: no higher than
+ * this share of the camera's height, so the lens never throws it far off its place on the map — it is in the picture
+ * all the way down, crossing it, not waiting outside it for its last metres.
+ */
+export const FALL_CEILING = 0.36;
+
+/**
+ * The height (m) something falling out of the sky `z` m up is drawn at under a camera `camHeight` m up: its own
+ * near the ground (its last metres are true: it lands where it lands), easing to FALL_CEILING of the camera's above.
+ */
+export function fallHeight(z: number, camHeight: number): number {
+  const cap = camHeight * FALL_CEILING;
+  return z <= 0 ? z : cap * (1 - Math.exp(-z / cap));
+}
+
 /** How out of focus something `z` m up is drawn (0: sharp, at or under `from`; toward 1 the higher it truly is). */
 export function altitudeBlur(z: number, camHeight: number): number {
   const from = camHeight * ALTITUDE.from;

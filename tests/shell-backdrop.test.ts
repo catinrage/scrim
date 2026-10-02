@@ -4,7 +4,7 @@
  * guard's beat is walkable), the match nobody plays, the guards on their
  * beats, and the director's camera, hour, weather and cuts.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { backdropOptions, BackdropDirector, DIRECTOR, hoursBetween } from "../src/client/backdrop/director";
 import { CameraLoop } from "../src/client/backdrop/path";
 import { SENTRY } from "../src/client/backdrop/sentries";
@@ -14,9 +14,13 @@ import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { mapById } from "../src/maps";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
-import { headlessGame } from "./game-fixtures";
+import { gamesToEnd } from "./game-fixtures";
 
-const stageGame = (stage: StageDef = MENU_STAGE) => headlessGame(backdropOptions(stage, DEFAULT_SETTINGS));
+/** The games a test makes end with it. */
+const games = gamesToEnd();
+afterEach(() => games.end());
+
+const stageGame = (stage: StageDef = MENU_STAGE) => games.make(backdropOptions(stage, DEFAULT_SETTINGS));
 
 /** Run `seconds` of frames at 30 a second, the director first each frame (as the shell's system does). */
 function play(game: ReturnType<typeof stageGame>["game"], director: BackdropDirector, seconds: number, render = false): void {
@@ -136,7 +140,7 @@ describe("the match behind the menu", () => {
   });
 
   test("a game that is played is as it was: the player joins, and it is no backdrop", () => {
-    const { game } = headlessGame({ map: mapById(MENU_STAGE.map) });
+    const { game } = games.make({ map: mapById(MENU_STAGE.map) });
     expect(game.backdrop).toBe(false);
     expect(game.sim.soldier(game.localId)?.name).toBe("Player");
   });

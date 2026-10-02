@@ -14,6 +14,7 @@
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
 import { beamBehaviour } from "./beam";
+import { callBehaviour } from "./call";
 import { consumeBehaviour } from "./consume";
 import { deployBehaviour } from "./deploy";
 import { detonateBehaviour } from "./detonate";
@@ -99,6 +100,8 @@ const behaviours = (): Behaviours =>
     gust: gustBehaviour,
     // appended (Buildings: the builder's kit, sim/build/kit.ts)
     build: buildBehaviour,
+    // appended (what is called down out of the sky: a meteor's scroll)
+    call: callBehaviour,
   });
 
 /** The behaviour that runs `action`. */

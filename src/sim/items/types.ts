@@ -11,6 +11,10 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
+import type { CallAction } from "./types-summon";
+
+// What brings something into the world from elsewhere (types-summon.ts), under its name here.
+export type { CallAction } from "./types-summon";
 
 // ------------------------------------------------------------------- ids
 
@@ -350,6 +354,9 @@ export interface MeleeAction {
    * it strikes is stunned this long (s) unless it resists. Absent: a blow.
    */
   readonly stun?: number;
+  // appended (a blade that drinks: sim/melee/leech.ts)
+  /** The share (0..1) of the health its blow takes from a body that its wielder gets back, through the heal path. */
+  readonly leech?: number;
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
@@ -520,7 +527,9 @@ export type ActionDef =
   // appended (the elements: a fan's beat)
   | GustAction
   // appended (Buildings: the builder's kit)
-  | BuildAction;
+  | BuildAction
+  // appended (what is called down out of the sky: sim/items/call.ts)
+  | CallAction;
 
 export type ActionKind = ActionDef["kind"];
 

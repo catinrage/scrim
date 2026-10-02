@@ -1,7 +1,7 @@
 /**
- * Arcana, batch 1 — space and time: the models (the model atlas, P7b; their looks are space.ts), built from the
- * materials there are (the atlas holds its 64). In the weapon frame: the hand's grip at the origin, x forward, y to
- * the right, z up, in metres, at real sizes.
+ * Arcana, batch 1 — space and time: the models (the model atlas, P7b; their looks are space.ts), built from
+ * materials the atlas had already. In the weapon frame: the hand's grip at the origin, x forward, y to the right,
+ * z up, in metres, at real sizes.
  *
  * - **Rift Dagger**: a throwing dagger, 37 cm — a brass ring at its pommel, a leather-wrapped grip, a short steel
  *   guard with a rift-blue stone set in it, and a leaf of blackened steel honed bright along both edges, the rift's

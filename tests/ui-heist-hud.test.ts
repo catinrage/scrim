@@ -37,8 +37,10 @@ import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { interactable } from "../src/sim/world/interact";
+import { sandboxStatus, statusBeyond } from "../src/ui/format";
 import { heistHint } from "../src/ui/heist-hints";
-import { barHtml, bannerHtml, ratingHtml } from "../src/ui/mode-hud";
+import { bannerHtml, ratingHtml, showsBar } from "../src/ui/mode-hud";
+import { alertHtml } from "../src/ui/stealth-hud";
 import { LASTING, statusChips } from "../src/ui/status-row";
 import { blow } from "./damage-fixtures";
 import { headlessGame } from "./game-fixtures";
@@ -65,50 +67,60 @@ const use = (sim: Sim, s: Soldier, seconds: number): void => void runTicks(sim, 
 const press = (sim: Sim, s: Soldier): void => void runTicks(sim, 3, (i) => new Map([[s.id, cmd({ buttons: i === 1 ? BUTTON.Use : 0 })]]));
 
 describe("the heist's HUD model", () => {
-  test("the objective line follows the job: the safe, the loot, the way out; the tiles count what the guards saw", () => {
+  test("the job follows the sim's objective: the safe, the loot, the way out; no bar, no tiles — the top centre is the job's", () => {
     const { sim, thief } = heist();
     runTicks(sim, 1);
     let m = heistHud(sim.state, thief.id)!;
-    expect(m).toMatchObject({ title: "Heist", goal: "Crack the safe", clock: null, board: [], banner: null });
-    expect(m.scores.map((t) => [t.label, t.value, t.color, t.lead])).toEqual([["Seen", 0, null, false], ["Alarms", 0, null, false]]);
+    // The title and the goal are kept for the scoreboard's foot; the bar itself is not shown (the model has a job).
+    expect(m).toMatchObject({ title: "Heist", goal: "Crack the safe", clock: null, scores: [], board: [], banner: null });
+    expect(m.objective).toMatchObject({ eyebrow: "Objective", line: "Find the safe", marker: null });
+    expect(showsBar(m)).toBe(false);
+    expect(showsBar({ ...m, objective: undefined })).toBe(true);
     put(thief, HEIST_SPOTS.atSafe);
     use(sim, thief, 8.1);
-    expect(heistHud(sim.state, thief.id)!.goal).toBe("Take the loot");
+    m = heistHud(sim.state, thief.id)!;
+    expect([m.goal, m.objective!.line]).toEqual(["Take the loot", "Take the loot"]);
     press(sim, thief);
     m = heistHud(sim.state, thief.id)!;
-    expect(m.goal).toBe("Get to the way out");
+    expect([m.goal, m.objective!.line]).toEqual(["Get to the way out", "Get to the way out"]);
     expect(heistOf(sim.state)!.objective).toBe(HEIST_OBJECTIVE.Out);
+    // The bag on his back is on the HUD.
+    expect(m.carry).toEqual({ label: "Loot", count: 1 });
   });
 
-  test("the alarm: its clock counts down between the tiles, urgent; then the guards are wary", () => {
+  test("the alarm: a strip across the top with its clock; then caution, for the rest of the night", () => {
     const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20, guardsAi: 0 } });
     const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
     const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
     runTicks(sim, 1);
+    expect(heistHud(sim.state, thief.id)!.alert).toBeUndefined();
     reportSight(sim, guard.id, thief.id);
     runTicks(sim, ticks(5));
     const m = heistHud(sim.state, thief.id)!;
     expect(m.goal).toBe("Crack the safe · The alarm is up");
-    expect(m.clock!.urgent).toBe(true);
-    expect(m.clock!.seconds).toBeCloseTo(15, 6);
-    expect(m.scores.map((t) => [t.label, t.value, t.lead])).toEqual([["Seen", 1, false], ["Alarms", 1, true]]);
-    expect(m.scores[1]!.color).not.toBeNull();
-    const html = barHtml(m);
+    expect(m.clock).toBeNull();
+    expect(m.alert).toMatchObject({ tone: "alarm", title: "Alarm", line: "They know you are here" });
+    expect(m.alert!.seconds).toBeCloseTo(15, 6);
+    const html = alertHtml(m.alert!);
     expect(html).toContain("0:15");
-    expect(html).toContain("is-urgent");
+    expect(html).toContain("They know you are here");
     runTicks(sim, ticks(16));
     const wary = heistHud(sim.state, thief.id)!;
     expect(heistOf(sim.state)!.phase).toBe(HEIST_PHASE.Caution);
     expect(wary.goal).toBe("Crack the safe · The guards are wary");
-    expect(wary.clock).toBeNull();
-    expect(wary.scores[1]).toMatchObject({ value: 1, lead: false, color: null });
-    // A guard reads his own line.
+    expect(wary.alert).toEqual({ tone: "caution", title: "Caution", line: "The guards are wary", seconds: null });
+    expect(alertHtml(wary.alert!)).not.toContain("st-alert-clock");
+    // A guard reads his own lines.
     expect(objectiveLine(heistOf(sim.state)!, HEIST_SIDE.Guards, false)).toBe("Guard the safe");
+    expect(heistHud(sim.state, guard.id)!.objective).toMatchObject({ eyebrow: "Watch", line: "Guard the safe", steps: [] });
     reportSight(sim, guard.id, thief.id);
-    expect(heistHud(sim.state, guard.id)!.goal).toBe("Find the thieves");
+    const hunting = heistHud(sim.state, guard.id)!;
+    expect([hunting.goal, hunting.objective!.line, hunting.alert!.line]).toEqual(["Find the thieves", "Find the thieves", "A thief has been seen"]);
+    // A guard has no gem and no marks: the instruments are a thief's.
+    expect([hunting.gem, hunting.watch]).toEqual([undefined, undefined]);
   });
 
-  test("won clean: the banner says so in the thieves' colour, three stars, the score line by line, and what to do next", () => {
+  test("won clean: the banner in the kit's print, three stars, the score line by line, and what to do next", () => {
     const { sim, thief } = heist();
     put(thief, HEIST_SPOTS.atSafe);
     use(sim, thief, 8.1);
@@ -117,10 +129,13 @@ describe("the heist's HUD model", () => {
     runTicks(sim, ticks(3));
     const st = heistOf(sim.state)!;
     expect(st.result).toBe(HEIST_RESULT.Won);
-    const b = heistHud(sim.state, thief.id)!.banner!;
-    expect(b).toMatchObject({ eyebrow: "The heist is done", title: "A clean job", outcome: "win", next: null, podium: [], color: teamCss(sim.state, HEIST_SIDE.Thieves), hint: "Esc · Restart" });
-    // The bar's line stops asking for the way out.
-    expect(heistHud(sim.state, thief.id)!.goal).toBe("Out with the loot");
+    const m = heistHud(sim.state, thief.id)!;
+    const b = m.banner!;
+    expect(b).toMatchObject({ eyebrow: "The heist is done", title: "A clean job", outcome: "win", next: null, podium: [], color: teamCss(sim.state, HEIST_SIDE.Thieves), look: "kit", hint: "Esc · Restart" });
+    // The line stops asking for the way out; the instruments are put away.
+    expect([m.goal, m.objective!.line]).toEqual(["Out with the loot", "Out with the loot"]);
+    expect(m.objective!.steps.every((s) => s.state === "done")).toBe(true);
+    expect([m.gem, m.watch, m.alert, m.carry]).toEqual([undefined, undefined, undefined, undefined]);
     expect(objectiveLine(st, HEIST_SIDE.Guards, false)).toBe("The thieves got away");
     expect(b.rating).toEqual({ earned: 3, of: HEIST_STARS });
     expect(b.facts).toEqual([
@@ -135,24 +150,34 @@ describe("the heist's HUD model", () => {
     expect(html.match(/mode-star is-earned/g)?.length).toBe(3);
     expect(html).toContain('aria-label="3 of 3 stars"');
     expect(html).toContain("<dt>Alarms</dt><dd>none</dd>");
-    expect(html).toContain("Esc · Restart");
     expect(html).not.toContain("Next match");
+    expect(html).toContain("Esc · Restart");
+    // The print is the banner's `look`; its markup is the deathmatches' own.
+    expect(bannerHtml({ ...b, look: undefined })).toBe(html);
   });
 
-  test("lost: caught, no star, in the guards' colour — and a getaway under alarms earns fewer stars", () => {
+  test("lost: a thief reads a caption under the picture — who has him in cuffs — a guard the plain result; a getaway under alarms earns fewer stars", () => {
     const { sim, thief, guard } = heist();
     reportSight(sim, guard.id, thief.id);
     applyDamage(sim, thief.id, blow({ damage: 500 }));
     runTicks(sim, 2);
     const b = heistHud(sim.state, thief.id)!.banner!;
-    expect(b).toMatchObject({ title: "Caught", outcome: "loss", color: teamCss(sim.state, HEIST_SIDE.Guards), rating: { earned: 0, of: 3 } });
-    expect(b.facts!.map((f) => f.value).slice(1)).toEqual(["none", "1 alarm", "1 time"]);
+    expect(b).toMatchObject({ title: "Caught", outcome: "loss", color: teamCss(sim.state, HEIST_SIDE.Guards), rating: { earned: 0, of: 3 }, look: "caption", detail: "Every thief is in cuffs" });
+    expect(b.facts!.map((f) => f.value).slice(1)).toEqual(["none", "1", "1 time"]);
     expect(bannerHtml(b)).not.toContain("is-earned");
-    // The guard's side won it.
-    expect(heistHud(sim.state, guard.id)!.banner!.outcome).toBe("win");
+    // The guard's side won it: the kit's print at the centre.
+    expect(heistHud(sim.state, guard.id)!.banner).toMatchObject({ outcome: "win", look: "kit" });
     expect([heistHud(sim.state, thief.id)!.goal, heistHud(sim.state, guard.id)!.goal]).toEqual(["Caught", "Every thief is in cuffs"]);
     expect(ratingHtml({ earned: 2, of: 3 }).match(/is-earned/g)?.length).toBe(2);
     expect(ratingHtml({ earned: 9, of: 3 }).match(/mode-star/g)?.length).toBe(3);
+
+    // Cuffed by a guard, the caption names him.
+    const cuffed = heist();
+    applyStatus(cuffed.sim, cuffed.thief, "stunned", 1, { source: "taser", by: cuffed.guard.id, hold: 3 });
+    put(cuffed.guard, { x: cuffed.thief.x + 1, y: cuffed.thief.y });
+    runTicks(cuffed.sim, ticks(2.3), () => new Map([[cuffed.guard.id, cmd({ aimAngle: Math.PI, buttons: BUTTON.Use })]]));
+    expect(heistOf(cuffed.sim.state)!.result).toBe(HEIST_RESULT.Lost);
+    expect(heistHud(cuffed.sim.state, cuffed.thief.id)!.banner).toMatchObject({ look: "caption", title: "Caught", detail: "Mason has you in cuffs" });
   });
 
   test("the hint line: the lock to hold E on, the loot to take, the bag to put down; a safe without the tool says what it needs", () => {
@@ -218,6 +243,15 @@ describe("the page ?mode=heist opens", () => {
     expect(startingSettings("heist", {}, optionsFromQuery(new URLSearchParams("mode=heist&time=3")).settings)).toMatchObject({ timeOfDay: 3, moonlight: 0.15 });
     // Other modes are untouched: the sandbox's magazines stay full.
     expect(startingSettings("tdm", {}, {})).toMatchObject({ timeOfDay: DEFAULT_SETTINGS.timeOfDay, infiniteAmmo: DEFAULT_SETTINGS.infiniteAmmo });
+  });
+
+  test("its own rules are not said on the sandbox's status line; a rule the player changed is — and the other modes' lines are as they were", () => {
+    const own = sandboxStatus(startingSettings("heist", {}));
+    expect(own).toEqual(["Counted ammo", "Moonlight 15 %"]);
+    expect(statusBeyond(sandboxStatus(startingSettings("heist", {})), own)).toEqual([]);
+    expect(statusBeyond(sandboxStatus({ ...startingSettings("heist", {}), godMode: true, moonlight: 0.4, botsAi: false }), own)).toEqual(["God mode", "Bots idle", "Moonlight 40 %"]);
+    for (const mode of ["sandbox", "tdm", "dm"]) expect(sandboxStatus(startingSettings(mode, {}))).toEqual([]);
+    expect(statusBeyond(["Counted ammo", "God mode"], [])).toEqual(["Counted ammo", "God mode"]);
   });
 
   test("a Game made from it: the thief and the guards at their posts, the night's rules, the HUD's first line", () => {

@@ -405,6 +405,12 @@ export function sandboxStatus(s: {
   return out;
 }
 
+/**
+ * The labels of `now` that are the sandbox's doing: those `own` — what the mode in play raises by itself (a heist's
+ * counted ammunition, its dark moon: `sandboxStatus` of the settings the mode starts from) — does not already say.
+ */
+export const statusBeyond = (now: readonly string[], own: readonly string[]): string[] => now.filter((label) => !own.includes(label));
+
 // ---------------------------------------------------------- time of day
 
 /** "18:00" for 18 hours; minutes rounded to 5. */

@@ -9,7 +9,9 @@ import { UiEvents, type Listener } from "../../ui/ui-events";
 import { registerDebug } from "../debug-ext";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
+import { modeHudOf } from "../looks/mode-huds";
 import { spawnPingRings } from "./hud-pings";
+import { OwnNoiseRings } from "./own-noise";
 
 /** What the pings ask of the game: the local ear and eye. */
 export function listenerFor(ctx: ClientContext): Listener {
@@ -27,6 +29,10 @@ export function listenerFor(ctx: ClientContext): Listener {
     },
     canSee: (x, y, z) => ctx.visibility.canSee(x, y, z),
     canSeeSoldier: (x, y, eyeZ, id) => ctx.visibility.canSeeSoldier(x, y, eyeZ, id),
+    // The mode's HUD says whether the local player's own noise is drawn at its true reach (Heist's does).
+    get ownNoise() {
+      return modeHudOf(ctx.sim.state.mode.id).ownNoise === true;
+    },
   };
 }
 
@@ -34,6 +40,9 @@ export function hudSystem(): ClientSystem {
   let events: UiEvents | null = null;
   let ui: GameUi | null = null;
   let rings = 0;
+  /** The local player's own noise, each ring at its true reach (systems/own-noise.ts). */
+  const own = new OwnNoiseRings();
+  let offReset: () => void = () => {};
   return {
     name: "hud",
     attach(ctx) {
@@ -42,9 +51,11 @@ export function hudSystem(): ClientSystem {
       // Behind the shell's menus (a backdrop) there is no HUD: no crosshair, no pause, no panel, nothing remembered.
       if (root && !ctx.backdrop) ui = new GameUi(root, ctx, events);
       const ev = events;
+      // A restart takes the rings with it.
+      offReset = ctx.sim.events.on("reset", () => own.clear());
       registerDebug("ui", {
         /** Counters and list sizes of the HUD's event memory. */
-        stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings }),
+        stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings, ownRings: own.count }),
         feed: () =>
           ev.feed.map((e) => ({ killer: e.killer, victim: e.victim, source: e.source, local: e.local, killerTeam: e.killerTeam, victimTeam: e.victimTeam, assister: e.assister, flashAssist: e.flashAssist })),
         /** A soldier's health, armour and life as the HUD shows them (a blow counts when its tracer lands). */
@@ -85,14 +96,23 @@ export function hudSystem(): ClientSystem {
     update(ctx, frame) {
       if (!events) return;
       events.update(ctx.paused ? 0 : frame.realDt, frame.dt);
-      if (ctx.sim.rules.soundPings) rings += spawnPingRings(ctx.glow, events.newPings);
-      else events.newPings.length = 0;
+      if (ctx.sim.rules.soundPings) {
+        rings += spawnPingRings(ctx.glow, events.newPings);
+        own.take(ctx.sim, events.newOwn);
+      } else {
+        events.newPings.length = 0;
+        events.newOwn.length = 0;
+      }
+      own.update(ctx.paused ? 0 : frame.realDt);
       ui?.update(ctx, frame);
     },
     draw(ctx, frame, out) {
+      own.draw(ctx.glow);
       ui?.draw(ctx, frame, out);
     },
     dispose() {
+      offReset();
+      own.clear();
       ui?.dispose();
       events?.dispose();
       ui = null;

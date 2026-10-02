@@ -28,15 +28,15 @@
 
 ## Pieces
 
-- [ ] **SH.1 UI kit** (`src/ui/kit/`): tokens; button, list, card, tabs, slider, toggle, select, key cap, modal, toast,
+- [x] **SH.1 UI kit** (the parts the menu needs) (`src/ui/kit/`): tokens; button, list, card, tabs, slider, toggle, select, key cap, modal, toast,
   tooltip; focus and navigation for keyboard and gamepad; UI sounds; transitions. The existing form controls move
   onto it.
-- [ ] **SH.2 Main menu with a live backdrop.** Play → the games (from the mode registry: each mode declares its menu
+- [x] **SH.2 Main menu with a live backdrop.** Play → the games (from the mode registry: each mode declares its menu
   title, blurb and backdrop) → setup (map, bots, difficulty, time of day, weather) → start. Settings. Quit (desktop
   app). Later entries appear when they exist: Join a server, Replays. The backdrop is a match with no local player.
   Until the owner approves the look it shows only with `?menu=1`; then it becomes the front door for a URL without
   game options. URLs with options (and the screenshot harness) keep opening the match directly.
-- [ ] **SH.3 Session lifecycle:** start, leave and change a match inside the page, with the renderer and its programs
+- [x] **SH.3 Session lifecycle:** start, leave and change a match inside the page, with the renderer and its programs
   kept (`Game.dispose()`, a small shell state machine: boot → menu → loading → playing ⇄ paused → results → menu).
   Done with M4.9 (decomposing `Game`) and after the network spike, which shapes the local/remote driver split.
 - [ ] **SH.4 Settings:** one registry of settings (each a definition: id, type, range, default, label, tab, apply),
@@ -65,6 +65,14 @@
 - The backdrop is a match with no local player (`GameOptions.backdrop`): a director moves the camera on a looped path,
   eases the hour and cuts between cameras; each mode names its camera in `ModeHud.menu`; the scene is data
   (`MENU_STAGE` in `src/client/looks/backdrops.ts`: night, thin mist). The setup's time and weather rows preview live.
+- **SH.3 is on `main`** (`track/shell-session`, 2026-10-02): with `?menu=1` the whole loop works inside the page —
+  menu → match → pause or results → menu — on a pure state machine (`src/client/session/machine.ts`: boot → menu →
+  loading → playing ⇄ paused → results → menu) carried out by `Session`. `Game.dispose()` releases the loop, controls,
+  every system, the sim's listeners, the UI and the match's audio; the renderer, programs, input and audio engine
+  survive. A new client system joins by returning its release from `attach` or by using `ctx.scope`. A leak test of
+  20 matches holds every count constant from the second cycle. On the app's Vulkan backend the menu shows at 3.85 s
+  on 46 programs and the other 10 build behind it. Menu → match takes 1.6 s, match → menu 2.2 s. Without `?menu=1`
+  the page still boots straight into the URL's match, and "Main menu" and the results actions do not show.
 - **Left for the next pieces:** the kit parts the menu did not need (card, tabs, slider, toggle, modal, toast,
   tooltip) and moving the old form controls onto it; Start still reloads the page (SH.3) and Settings is the old page
   (SH.4); the hour easing dispatches an action per frame (one eased action is better); the version line needs a
