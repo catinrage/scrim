@@ -48,8 +48,11 @@ export class HeadlessClient {
 
   /**
    * Join the server at `address` as `name`: the client, once the server's hello has come; a `JoinError` when it would
-   * not have it. Its driver keeps no time of its own unless asked (`env.timed`): it shows each state as it arrives and
-   * sends one tick's command for each of its own ticks, in step with whoever makes the server's.
+   * not have it. Its driver keeps time as a game's does (client/net/timeline.ts: the world played out a little behind
+   * the server's clock, its commands stamped ahead of it and repeated, its own soldier predicted, what it saw said with
+   * every command) — so a server under headless clients is under what real ones ask of it. `env.timed: false`: no time
+   * of its own — it shows each state as it arrives and sends one tick's command for each of its own ticks, in step
+   * with whoever makes the server's (a test that steps both by hand).
    */
   static join(address: string, name: string, o: { readonly token?: string; readonly env?: JoinEnv } = {}): Promise<HeadlessClient> {
     return new Promise((resolve, reject) => {
@@ -68,7 +71,7 @@ export class HeadlessClient {
             else reject(new JoinError(why));
           },
         },
-        { timed: false, ...o.env },
+        o.env ?? {},
       );
     });
   }

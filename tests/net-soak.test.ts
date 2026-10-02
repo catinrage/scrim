@@ -33,7 +33,7 @@ describe("a server under ten clients", () => {
     const s = testServer({ bots: "5v5", maxPlayers: 10 });
     const plays: [HeadlessClient, BotScript][] = [];
     for (let i = 0; i < 10; i++) {
-      const c = await HeadlessClient.join(s.url, `Bot ${i + 1}`);
+      const c = await HeadlessClient.join(s.url, `Bot ${i + 1}`, { env: { timed: false } });
       clients.push(c);
       c.enter();
       plays.push([c, wander(i + 1)]);
