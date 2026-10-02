@@ -23,7 +23,10 @@ describe("the model atlas's custom parts live in their own programs (load perfor
     // No shipped item is drawn with one: the custom programs are built only when one is first drawn.
     for (const model of Object.values(ITEM_MODELS)) expect(hasCustomPart(modelRow(model))).toBe(false);
     // … nor is a shipped model of more than a page of the atlas: its program too is built only when one is drawn.
-    for (const [i] of MODELS.all.entries()) expect(hasPages(i + 1)).toBe(false);
+    // The first one to ship fails here: take `model-paged` out of ON_DEMAND_ENTITY_SHADERS and COSMETIC_ENTITY_SHADERS
+    // (render/glsl/entities.ts) — from then on it shows gameplay information and is built with the rest — and move it
+    // in the lists of this test and of tests/render-guard.test.ts.
+    expect(MODELS.all.filter((_, i) => hasPages(i + 1)).map((m) => `${m.id}: ${m.parts.length} parts, the first model of more than a page`)).toEqual([]);
     expect([...ON_DEMAND_ENTITY_SHADERS].sort()).toEqual(["model-custom", "model-paged", "soldier-custom"]);
   });
 

@@ -6,6 +6,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { box } from "../src/client/looks/model-parts";
 import { hasCustomPart, hasPages, modelShader } from "../src/client/looks/model-custom";
+import { itemModel, useModel, wield, wieldedRow } from "../src/client/looks/model-items";
 import { MATERIALS, MODELS, modelRow } from "../src/client/looks/models";
 import type { MaterialDef, ModelDef } from "../src/client/looks/model-types";
 import { addModels } from "../src/client/systems/looks";
@@ -85,6 +86,13 @@ describe("models added as the page runs (__scrim.ext.looks.add)", () => {
     try {
       expect([hasPages(modelRow(wide.id)), hasPages(modelRow(full.id)), hasPages(modelRow("carbine")), hasPages(0)]).toEqual([true, false, false, false]);
       expect([modelShader(modelRow(wide.id)), modelShader(modelRow(full.id)), modelShader(modelRow("legacy-carbine"))]).toEqual(["model-paged", "model", "model-custom"]);
+      // A hand holds a page: the soldiers' programs read no further, so a model of more is refused, not drawn short.
+      expect(() => wield(1, wide.id)).toThrow(`model "test-added-wide": ${PAGE_PARTS + 1} parts (a hand holds at most ${PAGE_PARTS}, a page of the atlas)`);
+      expect(() => useModel("carbine", wide.id)).toThrow(/a hand holds at most 64/);
+      expect([wieldedRow(1), itemModel("carbine")]).toEqual([0, "carbine"]);
+      wield(1, full.id);
+      expect(wieldedRow(1)).toBe(modelRow(full.id));
+      wield(1, null);
     } finally {
       MODELS.remove(wide.id);
       MODELS.remove(full.id);

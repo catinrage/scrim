@@ -6,6 +6,7 @@
  * limit, so the room runs out in this test long before it does at boot.
  */
 import { describe, expect, test } from "bun:test";
+import { ITEM_LOOKS } from "../src/client/looks/index";
 import { box, cluster, tube } from "../src/client/looks/model-parts";
 import { MATERIALS, MODELS } from "../src/client/looks/models";
 import { ANIM, DETAIL, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "../src/client/looks/model-types";
@@ -91,6 +92,15 @@ describe("the atlas's limits against the game's content", () => {
 
   test("an item's model keeps to ITEM_PARTS: what a hand holds is small on the screen", () => {
     for (const m of MODELS.all) if (m.anchors) expect({ id: m.id, parts: m.parts.length <= ITEM_PARTS }).toEqual({ id: m.id, parts: true });
+  });
+
+  test("what a soldier's program draws keeps to a page: an item's model in every mode, and the pack worn for it", () => {
+    // (The soldiers' programs read one page: render/glsl/model.ts. An item's own model is refused by the packer —
+    // it has anchors —; a pack has none, so it is held to the page here.)
+    for (const look of ITEM_LOOKS.all) {
+      const drawn = [look.model, ...(look.modes ?? []).flatMap((m) => (m.model ? [m.model] : [])), ...(look.pack ? [look.pack] : [])];
+      for (const id of drawn) expect({ item: look.id, model: id, parts: MODELS.get(id).parts.length <= PAGE_PARTS }).toEqual({ item: look.id, model: id, parts: true });
+    }
   });
 });
 
