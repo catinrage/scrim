@@ -3,8 +3,9 @@
  * desktop/build.ts): src/index.html and everything it reaches, bundled and minified, with the shaders' comments taken
  * out (tools/glsl-strip.ts) and the build's number written in (tools/build-info.ts) — into the bundle, and beside it
  * as build.json. The page it makes is held to its content security policy wherever it is served from: the policy is
- * written into its head (src/client/page-policy.ts). tools/build.ts runs it; the tests of what a build makes run it
- * into a folder of their own.
+ * written into its head (src/client/page-policy.ts). The third-party notices go with it (tools/notices.ts), the
+ * game's own copyright line in their header. tools/build.ts runs it; the tests of what a build makes run it into a
+ * folder of their own.
  */
 import type { BuildConfig } from "bun";
 import { rm } from "node:fs/promises";
@@ -13,6 +14,7 @@ import { CONTENT_SECURITY_POLICY } from "../src/client/page-policy";
 import type { BuildInfo } from "../src/core/build-info";
 import { BUILD_FILE, buildDefine, readBuildInfo, ROOT } from "./build-info";
 import { glslStrip } from "./glsl-strip";
+import { NOTICES_FILE, shippedNotices } from "./notices";
 
 /** A file of a build: its path under the build's folder, and its size. */
 export interface BuiltFile {
@@ -59,5 +61,6 @@ export async function buildGame(outDir: string, info?: BuildInfo): Promise<GameB
   const files = result.outputs.map((o) => ({ path: relative(out, o.path).replaceAll("\\", "/"), bytes: o.size })).filter((f) => f.path !== PAGE_FILE);
   files.push(await add(out, PAGE_FILE, page));
   files.push(await add(out, BUILD_FILE, `${JSON.stringify(build, null, 2)}\n`));
+  files.push(await add(out, NOTICES_FILE, await shippedNotices()));
   return { info: build, files: files.sort((a, b) => a.path.localeCompare(b.path)) };
 }

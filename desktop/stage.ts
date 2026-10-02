@@ -10,7 +10,8 @@
 import { cp, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BuildInfo } from "../src/core/build-info";
-import { buildDefine } from "../tools/build-info";
+import { buildDefine, type PackageInfo } from "../tools/build-info";
+import { copyrightHolder, copyrightLine } from "../tools/copyright";
 import { APP_NAME, PRELOAD_FILE } from "./args";
 
 /** The main process's bundle, and the game's folder beside it (desktop/main.ts serves it on app://scrim/). */
@@ -18,6 +19,18 @@ export const MAIN_FILE = "main.js";
 export const GAME_DIR = "game";
 
 const HERE = import.meta.dir;
+
+/**
+ * What the exe says of itself (its version resource; @electron/packager's options): the build's version, and whose
+ * it is — the company name and the copyright line are package.json's `author`'s (tools/copyright.ts).
+ */
+export function exeDetails(build: BuildInfo, author: PackageInfo["author"]): { appVersion: string; appCopyright: string; win32metadata: { CompanyName: string; ProductName: string; FileDescription: string; InternalName: string } } {
+  return {
+    appVersion: build.version,
+    appCopyright: copyrightLine(author),
+    win32metadata: { CompanyName: copyrightHolder(author), ProductName: APP_NAME, FileDescription: APP_NAME, InternalName: APP_NAME },
+  };
+}
 
 /** Stage the app into `stage` (emptied first) round the game built in `dist` as build `build`. */
 export async function stageApp(stage: string, dist: string, build: BuildInfo): Promise<void> {
