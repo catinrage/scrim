@@ -1,44 +1,25 @@
 /**
- * The interest filter behind the match server's seam (server/seat.ts `ShareFilter`; docs/plan principle 6, M7): the
- * real `Game`, its `ReplicaDriver` and a `MatchServer` in the page, the server made with `filter: interestFilter()` —
- * so the game's sim holds only what its player may know. A whole bot match: nothing throws, the replica is what the
- * filter let through, and nobody stands dead.
+ * The interest filter in the page's server (client/listen.ts `openMatch`, `shares`; docs/plan principle 6, M7): every
+ * client of a match is sent what its player may know — the client that runs the match (an operator: single player's
+ * own) the whole of it, unless it asks to be sent what a guest is (`GameOptions.filtered`).
  *
- * The server arrives with the loopback track (src/server/, src/client/replica-driver.ts): until it is in the tree
- * there is nothing to wire, and this file says so and waits — its modules are loaded by name, so it compiles without
- * them. With them, it runs as it stands.
+ * - A guest and the host on one server made as the page makes it: the guest's replica has holes, the host's has none.
+ * - The real `Game` with `filtered`, through the page's own path (its `MatchServer`, its loopback link, its
+ *   `ReplicaDriver`), every message as it is and through a JSON round trip: a whole bot match on a replica with
+ *   holes — nothing throws, the replica is what the filter let through, and nobody stands dead.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { DEBUG_EXT } from "../src/client/debug-ext";
-import type { SimDriver } from "../src/client/driver";
+import { shares } from "../src/client/listen";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { loopback } from "../src/net/loopback";
+import { MatchServer } from "../src/server/match-server";
 import { BUTTON } from "../src/sim/command";
-import { interestFilter, type InterestFilter } from "../src/sim/interest";
-import type { MapData } from "../src/sim/map-types";
-import type { Sim } from "../src/sim/sim";
+import { rosterOf } from "../src/sim/interest";
+import { createMatch } from "../src/sim/recipe";
+import { friendly } from "../src/sim/teams/teams";
+import { TICK_DT } from "../src/sim/types";
 import { gamesToEnd } from "./game-fixtures";
-
-const here = (path: string): URL => new URL(path, import.meta.url);
-const SERVER = "../src/server/match-server.ts";
-const DRIVER = "../src/client/replica-driver.ts";
-const WIRED = existsSync(here(SERVER)) && existsSync(here(DRIVER));
-
-/** What this file asks of the server's modules (their own types are theirs: loaded by name, see the header). */
-interface ServerLike {
-  readonly sim: Sim;
-  readonly players: readonly number[];
-  connect(end: unknown, seat: { soldier: number; operator: boolean }): unknown;
-}
-interface Wiring {
-  MatchServer: new (recipe: unknown, options: { filter: InterestFilter; left: InterestFilter["left"] }) => ServerLike;
-  ReplicaDriver: new (end: unknown, options: { map: () => MapData; server: ServerLike }) => SimDriver & { readonly sim: Sim; readonly you: number };
-}
-const wiring = async (): Promise<Wiring> => ({
-  MatchServer: ((await import(here(SERVER).href)) as { MatchServer: Wiring["MatchServer"] }).MatchServer,
-  ReplicaDriver: ((await import(here(DRIVER).href)) as { ReplicaDriver: Wiring["ReplicaDriver"] }).ReplicaDriver,
-});
+import { join } from "./server-fixtures";
 
 setDefaultTimeout(120_000);
 const games = gamesToEnd();
@@ -49,27 +30,63 @@ interface SoldierExt {
   fading(): { id: number; seen: number }[];
 }
 
-describe.skipIf(!WIRED)("a game whose server filters what it sends", () => {
-  for (const wire of ["none", "json"] as const) {
-    test(`three a side on Dust Yard, every message ${wire === "json" ? "through a JSON round trip" : "as it is"}: the replica holds what the player may know, and the game plays on it`, async () => {
-      const { MatchServer, ReplicaDriver } = await wiring();
-      const filter = interestFilter();
-      let server: ServerLike | null = null;
-      // The page's own server behind a loopback link, as client/listen.ts opens it — made with the interest filter.
-      const open = (recipe: { readonly map: MapData }) => {
-        const made = (server = new MatchServer(recipe, { filter, left: filter.left }));
-        const link = loopback<unknown, unknown>({ copy: wire });
-        const driver = new ReplicaDriver(link.client, { map: () => recipe.map, server: made });
-        made.connect(link.server, { soldier: made.players[0] ?? -1, operator: true });
-        return { sim: driver.sim, driver, you: driver.you };
-      };
-      const { game } = games.make({ map: DUST_YARD, mode: "tdm", bots: [2, 3], seed: 4, open, watchReplica: false } as never);
-      const truth = server!.sim;
+describe("the page's server sends each client what its player may know", () => {
+  test("a guest of the match is sent its own player's share — bodies in and out of it as they come into its sight; the client that runs the match, the whole", () => {
+    const match = createMatch({ mode: "tdm", map: DUST_YARD, bots: [3, 3], seed: 21 });
+    const server = new MatchServer(match, shares());
+    const host = join(server).driver.sim;
+    // A guest, elsewhere, playing a soldier of the other side: every message it gets goes through a JSON round trip.
+    const first = match.sim.state.soldiers[0]!;
+    const other = match.sim.state.soldiers.find((s) => !friendly(match.sim.state, first, s))!;
+    const guest = join(server, { seat: { soldier: other.id, operator: false }, link: { copy: "json" }, remote: true }).driver.sim;
+    let hidden = 0;
+    let shown = 0;
+    for (let t = 0; t < 64 * 10; t++) {
+      server.advance(TICK_DT);
+      const all = match.sim.state.soldiers.length;
+      // The host: every body, and no roster beside them (its state is the match's own).
+      expect(host.state.soldiers.length).toBe(all);
+      expect(host.state.roster).toBeUndefined();
+      expect(host.state.rng).toBe(match.sim.state.rng);
+      // The guest: everyone's row, its own side's bodies always, the other side's only while it knows them; nothing of the server's own.
+      expect(rosterOf(guest.state).length).toBe(all);
+      expect(guest.state.roster).toBeDefined();
+      expect([guest.state.rng, guest.state.nextId]).toEqual([0, 0]);
+      const mine = guest.soldier(other.id)!;
+      expect(mine.items.map((it) => [it.def, it.mag])).toEqual(match.sim.soldier(other.id)!.items.map((it) => [it.def, it.mag]));
+      const foes = guest.state.soldiers.filter((s) => !friendly(guest.state, mine, s)).length;
+      hidden += all - guest.state.soldiers.length;
+      shown += foes;
+    }
+    expect(hidden).toBeGreaterThan(200);
+    expect(shown).toBeGreaterThan(0);
+    server.close();
+  });
+
+  test("single player is sent the whole unless it asks: its sim holds every body, and `filtered` gives it a guest's share", () => {
+    const whole = games.make({ map: DUST_YARD, mode: "tdm", bots: [2, 3], seed: 4 }).game;
+    for (let f = 0; f < 120; f++) whole.advance(1 / 60, true);
+    expect(whole.sim.state.soldiers.length).toBe(6);
+    expect(whole.sim.state.roster).toBeUndefined();
+    const holes = games.make({ map: DUST_YARD, mode: "tdm", bots: [2, 3], seed: 4, filtered: true }).game;
+    for (let f = 0; f < 120; f++) holes.advance(1 / 60, true);
+    expect(holes.sim.state.roster?.length).toBe(6);
+    expect(holes.sim.state.soldiers.length).toBeLessThan(6);
+    expect(holes.authority.state.soldiers.length).toBe(6);
+  });
+});
+
+describe("a game whose server filters what it sends", () => {
+  // (A whole match as its messages are; a shorter one with each through a JSON round trip: nothing is shared.)
+  for (const [wire, frames] of [["none", 60 * 14], ["json", 60 * 5]] as const) {
+    test(`three a side on Dust Yard, every message ${wire === "json" ? "through a JSON round trip" : "as it is"}: the replica holds what the player may know, and the game plays on it`, () => {
+      const { game } = games.make({ map: DUST_YARD, mode: "tdm", bots: [2, 3], seed: 4, filtered: true, wire });
+      const truth = game.authority;
       game.forced = { moveX: 1, buttons: BUTTON.Fire };
       let hidden = 0;
       const deadSince = new Map<number, number>();
       const ext = (): SoldierExt => DEBUG_EXT.soldier as unknown as SoldierExt;
-      for (let f = 0; f < 60 * 20; f++) {
+      for (let f = 0; f < frames; f++) {
         if (f === 500) game.forced = { moveY: 1 };
         game.advance(1 / 60, true);
         const st = game.sim.state;
@@ -92,14 +109,17 @@ describe.skipIf(!WIRED)("a game whose server filters what it sends", () => {
         const held = new Set(st.soldiers.map((s) => s.id));
         for (const fd of ext().fading()) expect(held.has(fd.id)).toBe(false);
       }
-      expect(hidden).toBeGreaterThan(500);
+      expect(hidden).toBeGreaterThan(frames);
       // The player's own soldier is whole in its replica.
       const me = game.sim.soldier(game.localId)!;
       const mine = truth.soldier(game.localId)!;
       expect(me.items.map((it) => [it.def, it.mag, it.reserve])).toEqual(mine.items.map((it) => [it.def, it.mag, it.reserve]));
-      expect(filter.interest).not.toBeNull();
+      // A restart keeps the player its place (by the roster: its replica does not hold every body).
+      const before = game.localId;
+      game.restart(false);
+      game.advance(1 / 60, true);
+      expect(game.localId).toBe(before);
+      expect(game.sim.soldier(game.localId)).toBeDefined();
     });
   }
 });
-
-if (!WIRED) test.skip("WAITING: the match server (src/server/) is not in this tree yet — the filter is ready behind `interestFilter()`, and nothing is wired", () => {});

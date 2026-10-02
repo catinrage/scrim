@@ -6,6 +6,13 @@
  * (net/loopback.ts), and what it shows is a replica (client/replica-driver.ts).
  * Nothing waits on the way: the server steps inside the client's frame.
  *
+ * What the server sends each client is the interest filter's (docs/plan
+ * principle 6: only what its player may know — sim/interest/). The client
+ * that runs the match (an operator: this page's own) is sent the whole —
+ * its sandbox panel, its debug helpers and the shot harness read all of the
+ * match — unless it asks to be sent what any other client is (`filtered`,
+ * `?filtered=1`): then its replica has holes, as a guest's.
+ *
  * The way it was — the game's own sim, stepped in the page by a `LocalDriver`
  * (client/driver.ts) — stays for one release behind `local` (`?local=1`), as
  * a fallback and as what the tests compare the server's path with; a driver
@@ -13,7 +20,9 @@
  */
 import { loopback } from "../net/loopback";
 import type { ClientMessage, ServerMessage } from "../net/protocol";
-import { MatchServer } from "../server/match-server";
+import { MatchServer, type ServerOptions } from "../server/match-server";
+import type { SeatView } from "../server/seat";
+import { interestFilter } from "../sim/interest";
 import type { MapData } from "../sim/map-types";
 import { createMatch, type MatchRecipe } from "../sim/recipe";
 import { ReplayRecorder, type Replay, type ReplayRecipe } from "../sim/replay";
@@ -41,6 +50,18 @@ export interface OpenOptions {
   readonly wire?: "none" | "json" | "clone";
   /** Tests: fail when something writes to the replica (client/replica-driver.ts `watch`). */
   readonly watchReplica?: boolean;
+  /** The page's own client is sent only what its player may know, as any other client of its match (see the header). */
+  readonly filtered?: boolean;
+}
+
+/**
+ * What a match's server sends each of its clients, as the page's is made with it (`ServerOptions.filter`, `left`): the
+ * match's interest filter (sim/interest/filter.ts) — every client its own player's share, but one that runs the match
+ * (an operator), which is sent the whole unless `filtered`.
+ */
+export function shares(filtered = false): Pick<ServerOptions, "filter" | "left"> {
+  const filter = interestFilter<SeatView>(undefined, filtered ? undefined : (seat) => seat.operator);
+  return { filter, left: filter.left };
 }
 
 /** A match opened: the sim the game reads (a replica, unless it is stepped in the page), what advances it, and who the player is. */
@@ -70,7 +91,7 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
     if (o.record && driver instanceof LocalDriver) driver.recorder = new ReplayRecorder(match.sim, recorded);
     return { sim: match.sim, driver, you: match.players[0] ?? -1 };
   }
-  const server = new MatchServer(recipe, { ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
   const link = loopback<ClientMessage, ServerMessage>({ copy: o.wire ?? "none" });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
