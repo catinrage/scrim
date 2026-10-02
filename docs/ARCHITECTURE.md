@@ -71,10 +71,38 @@ not `SimContext`. A match is built by
   unreliable messages — and to take time (`net/conditions.ts`: latency, jitter and loss, each way its own, on a clock
   of the link's own; a *stream* loses nothing and stalls behind a lost message, as a WebSocket does, *datagrams* lose
   the unreliable lane's and let them overtake).
-- **The state on the wire** (`net/delta.ts`): the server keeps a shadow of what each client last had;
-  `diffInto(shadow, state)` answers a patch (plain data, 2–4 KB of JSON a tick at 5 v 5 against 60 KB of state) and
-  `applyPatch` writes it into the client's copy in place, so a soldier, an entity or an item that stays is the same
-  object — as in a sim that is stepped. Equality is the canonical hash's, key order included.
+- **The state on the wire** (`net/delta.ts`, `net/delta-record.ts`): the server keeps a shadow of what each client
+  last had; `diffInto(shadow, state, ticks)` answers a patch (plain data) and `applyPatch` writes it into the client's
+  copy in place, so a soldier, an entity or an item that stays is the same object — as in a sim that is stepped.
+  Equality is the canonical hash's, key order included. A **plan** (`net/delta-plan.ts`; the game's are made from the
+  sim's own tables: `net/state-plan.ts`) says what the walk does with a record's field besides comparing it:
+  - a field of the server's own (`sim/field-groups.ts`) is **not walked and not sent** — the copy has it at rest, or
+    not at all (`ServerOptions.known`: every server but a test's that holds a replica against the sim itself);
+  - one that **moves by itself** (`sim/field-steps.ts`: a clock, a timer, a place at its speed, a stride along its
+    path) is in a patch only when it does anything else: the client takes the step as it applies the tick
+    (`net/delta-steps.ts`), and one that would move and did not is sent once, as the value it has, and **rests** on
+    both ends until it is next sent. A declaration need only be right most of the time — whatever else a field does
+    is found and sent — but must say what the sim does to the bit;
+  - one with a **precision** (`sim/field-precision.ts`) is sent when the client's has come more than half a step
+    from it, rounded: the shadow holds what the client holds (`ServerOptions.precise`: a server elsewhere — the
+    player's own soldier stays to the bit, its prediction is put right against it).
+  A new counter, a new speed, a new float is covered by declaring it in those tables. `tests/net-steps.test.ts` holds
+  every client's replica to what its server holds that it has, tick by tick, over a match in every mode;
+  `tests/net-steps-fuzz.test.ts` does it for records that hold anything at all.
+- **The bytes** (`net/wire/`): `pack(message)` and `unpack(bytes)` for every message of `net/protocol.ts`, both ways.
+  Lossless under the hash's equality and general over plain data — a key nobody listed travels inline — with a
+  **dictionary** of the strings that repeat (the tables' field names, the event types, the registries' ids, and the
+  words bot matches send most: `net/wire/words.ts`, made by `bun tools/wire-words.ts`), numbers in their shortest
+  lossless form, a tag for each of a patch's shapes, a state as "the one after the last" on a link that loses none,
+  an event of its usual fields as its values alone, a tick's commands as what changed since the last. The first
+  message each way carries the format, the dictionary's hash — which covers the steps too — and the protocol: another
+  build is refused with a sentence its player can read. `unpack` is fed by strangers: it never throws, never
+  allocates by a length it has not held against the bytes left, caps depth and counts (`tests/net-wire-fuzz.test.ts`);
+  a server closes whoever sends what is no message. The socket's link sends these bytes (`net/ws-link.ts`); the
+  loopback hands objects over and packs them when asked (`copy: "wire"`, `?wire=wire`; `bun run test:wire` runs the
+  loopback's suites that way). The same bytes in V8 as in Bun (`tests/net-wire-engines.test.ts`). At 5 v 5 a client
+  is sent about 6 KB a second, events included, and sends 2 (`tests/net-budget.test.ts`: under 8;
+  `bun tools/net-bytes.ts` says where they go).
 - **The replica** (`net/replica.ts`, `client/replica-driver.ts`): the client's `Sim` is never stepped (`step`
   throws). `ReplicaDriver`, the game's `SimDriver`, loads the hello's snapshot, applies each state, then re-emits its
   events through the replica's emitter with the server's stamps: every client system, the UI and the audio run on it
@@ -303,8 +331,6 @@ Seams left for what is not built yet:
   play-out already blends across a state that is not there. **Reconnecting**, **spectators** (a seat with no soldier
   is sent everything: on a server that is a choice to make), a **server browser** (`/status` answers what one would
   list) and **hosting from the desktop app** come later.
-- **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
-  as deadline ticks would halve them (M8a).
 - **What is still late for the player** (after M8b-1): where its round struck and what it did — the impact, the hit
   mark, the harm, the kill — come with the server's word, a round trip and the buffer after the click, and a
   tracer's flight is still counted on top of that for its own rounds (the three tracer clocks — `client/tracer.ts`,

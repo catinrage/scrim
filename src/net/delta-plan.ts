@@ -111,6 +111,8 @@ export class Plan {
   /** The fields that move by themselves, and those that hold records with plans (the client's side: net/delta-apply.ts). */
   readonly steps: readonly StepAt[];
   readonly nests: readonly NestAt[];
+  /** Each stepping field's place in `steps`. */
+  readonly stepIndex: ReadonlyMap<string, number>;
   /** The fields whose value before a tick's steps some step reads (a path's axes): the client's side keeps them aside before it applies a patch. */
   readonly olds: readonly string[];
   /** It has such fields, or a record it holds may have (a record picked by what it is: who knows). */
@@ -154,6 +156,7 @@ export class Plan {
     }
     if (steps.length > STEPS_MOST) throw new Error(`The plan of a ${name}: ${steps.length} fields that move by themselves in one record (${STEPS_MOST} at most)`);
     this.steps = steps;
+    this.stepIndex = new Map(steps.map((s, i) => [s.key, i]));
     this.nests = nests;
     this.olds = olds;
     this.remembers = olds.length > 0 || nests.some((n) => [n.one, n.each].some((pick) => pick !== undefined && (typeof pick === "function" || pick.remembers)));
