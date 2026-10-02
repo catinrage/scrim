@@ -18,10 +18,11 @@
  *   (sim/melee/shield-plate.ts) is given the others' poses of that tick (`poseThen`). The shooter's own body is
  *   where it is. What is hit is hurt now, and the blow lands on the body as it stands now (`Target.dx`, `dy`: how
  *   far it has come since). Hearing, sight and everything else are the present's.
- * - **Limits.** Never further back than `REWIND_MOST` ticks (sim/command.ts: the command's own check), than the
+ * - **Limits.** Never further back than `REWIND_MOST` ticks (200 ms; sim/command.ts: the command's own check), than the
  *   trail holds, or than the body has been where it is: it is not put back before it spawned, nor across a jump (a
  *   respawn, a teleport, a portal: `JUMP`).
  */
+import { angleDiff } from "../core/math";
 import type { SimContext } from "./context";
 import type { Soldier } from "./state";
 
@@ -63,9 +64,9 @@ export function judgingFor(ctx: Pick<SimContext, "judging">, id: number): Judgin
 }
 
 /**
- * Soldier `o`'s pose as tick `at` ended, while tick `now` is being made, into `out` — the oldest it has of its
- * present run when `at` is before that; null when it has none (no trail yet, a body just spawned or just landed
- * from a jump): it is judged where it stands.
+ * Soldier `o`'s pose at `at` — a tick, or between two: as the picture that showed it blended them — while tick `now`
+ * is being made, into `out`; the oldest it has of its present run when `at` is before that; null when it has none
+ * (no trail yet, a body just spawned or just landed from a jump): it is judged where it stands.
  */
 export function poseThen(o: Readonly<Soldier>, at: number, now: number, out: PoseThen): PoseThen | null {
   const trail = o.trail;
@@ -75,12 +76,23 @@ export function poseThen(o: Readonly<Soldier>, at: number, now: number, out: Pos
   const oldest = Math.max(trail.from, now - TRAIL_TICKS);
   if (oldest > newest) return null;
   const tick = Math.min(newest, Math.max(oldest, at));
-  const i = (tick % TRAIL_TICKS) * TRAIL_STRIDE;
+  const whole = Math.floor(tick);
+  const part = tick - whole;
+  const i = (whole % TRAIL_TICKS) * TRAIL_STRIDE;
   const p = trail.poses;
   out.x = p[i]!;
   out.y = p[i + 1]!;
   out.crouch = p[i + 2]!;
   out.aim = p[i + 3]!;
+  if (part > 0) {
+    // (Measured — tests/net-rewind.test.ts: at a run the half tick a whole one may be off by is 4 cm, and a round
+    // held on the outer sixth of a body misses one time in ten for it.)
+    const j = ((whole + 1) % TRAIL_TICKS) * TRAIL_STRIDE;
+    out.x += (p[j]! - out.x) * part;
+    out.y += (p[j + 1]! - out.y) * part;
+    out.crouch += (p[j + 2]! - out.crouch) * part;
+    out.aim += angleDiff(out.aim, p[j + 3]!) * part;
+  }
   return out;
 }
 

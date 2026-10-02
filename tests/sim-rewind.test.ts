@@ -93,10 +93,12 @@ describe("a round judged as its shooter saw the others", () => {
   });
 
   test("no further back than the cap: a picture older than that is judged at the cap", () => {
-    expect(REWIND_MOST).toBe(12);
-    expect(sanitizeCommand(cmd({ rewind: 400 })).rewind).toBe(12);
-    expect(sanitizeCommand(cmd({ rewind: 9.6 })).rewind).toBe(10);
-    for (const none of [0, 0.4, -3, Number.NaN, Number.POSITIVE_INFINITY]) expect("rewind" in sanitizeCommand(cmd({ rewind: none }))).toBe(false);
+    // 200 ms, in ticks and parts of one.
+    expect(REWIND_MOST).toBe(12.8);
+    expect(sanitizeCommand(cmd({ rewind: 400 })).rewind).toBe(12.8);
+    expect(sanitizeCommand(cmd({ rewind: Number.POSITIVE_INFINITY })).rewind).toBe(12.8);
+    expect(sanitizeCommand(cmd({ rewind: 9.625 })).rewind).toBe(9.625);
+    for (const none of [0, 0.4, -3, Number.NaN, Number.NEGATIVE_INFINITY]) expect("rewind" in sanitizeCommand(cmd({ rewind: none }))).toBe(false);
     expect("rewind" in sanitizeCommand(cmd())).toBe(false);
     // Held over a tick that brings no command, the picture is as old as it was.
     expect(holdCommand(sanitizeCommand(cmd({ rewind: 7, buttons: BUTTON.Fire }))).rewind).toBe(7);
@@ -105,8 +107,8 @@ describe("a round judged as its shooter saw the others", () => {
       const far = crossing(20, { rewind: claim }, { rewind: claim });
       expect(of(far.log, "hit")).toHaveLength(0);
     }
-    // … and one that left it twelve ticks ago is hit by any claim of twelve or more.
-    for (const claim of [12, 400]) {
+    // … and one that left it twelve ticks ago is hit by any claim of twelve or more (between two ticks, where it stood between them).
+    for (const claim of [12, 12.5, 400]) {
       const near = crossing(12, { rewind: claim }, { rewind: claim });
       expect(of(near.log, "hit")).toHaveLength(1);
     }
