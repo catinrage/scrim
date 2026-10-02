@@ -79,10 +79,18 @@ export interface CommandsMessage {
   readonly commands: TickCommands;
   /** The commands of the ticks before it, the newest first (`tick` − 1, `tick` − 2 …), sent again: at most `REPEATS_MOST`. */
   readonly back?: readonly TickCommands[];
+  /**
+   * The instant of the match the player's picture showed of the others as these commands were sampled, in the server's
+   * ticks (a fraction with it: client/net/playout.ts): what lag compensation will rewind the others to, so that a
+   * round lands on what the player aimed at (M8b). Nothing reads it yet.
+   */
+  readonly seen?: number;
 }
 
 /** The most ticks' commands a message may repeat (`CommandsMessage.back`): more are not looked at. */
 export const REPEATS_MOST = 7;
+/** The most soldiers a tick's commands may name (an operator's puppets): more is no tick's commands. */
+export const COMMANDS_MOST = 256;
 
 /** An action asked of the match. `seq`: the client's number for it. */
 export interface ActionMessage {
