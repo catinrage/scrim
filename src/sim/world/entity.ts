@@ -250,6 +250,14 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * end, a portal closes, a gun on its rack stays where it lies. Absent: it is taken out of the world ("round").
    */
   clear?(ctx: SimContext, e: E): void;
+  // appended (M8b: a soldier that left the match for good — sim/summons/summon.ts `strike`)
+  /**
+   * What becomes of one of its entities when the soldier that owns it leaves the match for good: "goes" — it is taken
+   * out with it (a mine); a function — taken out the kind's own way (a portal closes); "side" — it stays, nobody's
+   * own and its side's still (`owner` −1, `team` as it was: a building). Absent: it stays as it is, its owner's id
+   * naming nobody any more (a grenade in the air, a cloud of smoke: short-lived, and credited to nobody).
+   */
+  readonly bereft?: "goes" | "side" | ((ctx: SimContext, e: E) => void);
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

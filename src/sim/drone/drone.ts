@@ -60,6 +60,9 @@ export const DRONE: EntityKindDef<DroneEntity> = {
   extent: (e) => DRONES.get(e.def).radius,
   interpolate: true,
   roundScoped: true,
+  // Its owner left the match for good (out of its controls already: it flies home): it lands and lies there, its
+  // side's still and nobody's own — E picks it up.
+  bereft: "side",
   step: stepDrone,
   body: droneBody,
   damage: damageDrone,

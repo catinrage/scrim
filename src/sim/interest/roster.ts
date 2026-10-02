@@ -24,8 +24,12 @@ import type { KnownState } from "../known";
 
 export type { RosterRow } from "../state";
 
-/** Soldier `s`'s row. */
-export const rowOf = (s: Readonly<RosterRow>): RosterRow => ({ id: s.id, name: s.name, team: s.team, isBot: s.isBot, alive: s.alive, kills: s.kills, deaths: s.deaths, assists: s.assists, skin: s.skin, actor: s.actor, radius: s.radius });
+/** Soldier `s`'s row (`away`: there only while its player is — sim/presence.ts). */
+export function rowOf(s: Readonly<RosterRow>): RosterRow {
+  const row: RosterRow = { id: s.id, name: s.name, team: s.team, isBot: s.isBot, alive: s.alive, kills: s.kills, deaths: s.deaths, assists: s.assists, skin: s.skin, actor: s.actor, radius: s.radius };
+  if (s.away) row.away = true;
+  return row;
+}
 
 /** Everyone's row as the player with view `view` may know it, in roster order. */
 export function rosterFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): RosterRow[] {
