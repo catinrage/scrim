@@ -55,6 +55,7 @@ import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import type { SimDriver } from "./driver";
 import { Prediction, type OwnPose, type Said } from "./net/prediction";
+import type { AheadPose } from "./net/prediction-stand-ins";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 
 /** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
@@ -240,6 +241,11 @@ export class ReplicaDriver implements SimDriver {
   /** The player's own soldier as the picture draws it, when it is predicted (`SimDriver.own`); null: as any other body. */
   get own(): OwnPose | null {
     return this.timeline?.own ?? null;
+  }
+
+  /** What the picture draws ahead of the world besides it: what the player's hands threw (`SimDriver.ahead`); null: nothing. */
+  get ahead(): ReadonlyMap<number, AheadPose> | null {
+    return this.timeline?.ahead ?? null;
   }
 
   /** How the link is doing (`SimDriver.net`); null: nothing waits on it. */

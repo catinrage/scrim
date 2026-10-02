@@ -11,6 +11,7 @@
  * that takes time, where it is predicted ahead of the world —
  * client/net/prediction.ts): it is then blended between its own two ticks
  * by its own alpha, and what is left of a correction being eased in is added.
+ * What its hands threw is ahead of the world too, for a moment (`ahead`).
  */
 import { angleDiff, lerp } from "../core/math";
 import type { SimEventMap } from "../sim/events";
@@ -19,6 +20,7 @@ import type { CrewedEntity } from "../sim/seats/types";
 import type { SimEvents } from "../sim/view";
 import type { Known, KnownState } from "../sim/known";
 import type { OwnPose } from "./net/prediction";
+import type { AheadPose } from "./net/prediction-stand-ins";
 
 /** The key a crewed entity's mount `index` is interpolated under (never a soldier's or an entity's id). */
 export const mountKey = (entityId: number, index: number): number => -(entityId * 8 + index + 1);
@@ -38,6 +40,12 @@ export class Interpolator {
   private spare = new Map<number, Pose>();
   /** The player's own soldier, when it is not drawn as the others are (see the header); null: it is. */
   own: OwnPose | null = null;
+  /**
+   * The things drawn ahead of the world, by entity id (client/net/prediction-stand-ins.ts: what the player's hands
+   * threw): as their record stands, not between two states — or, once the picture has gone over to the server's own,
+   * with what is left between the two added. Null: none.
+   */
+  ahead: ReadonlyMap<number, AheadPose> | null = null;
 
   /** Record the state as "previous" — call right before each sim step. */
   capture(state: KnownState): void {
@@ -97,18 +105,24 @@ export class Interpolator {
   pose(id: number, x: number, y: number, z: number, angle: number, alpha: number, out: Pose): Pose {
     const own = this.own;
     if (own !== null && own.id === id) return this.ownPose(own, x, y, z, angle, alpha, out);
-    const p = this.prev.get(id);
+    const ahead = this.ahead?.get(id);
+    const p = ahead?.exact ? undefined : this.prev.get(id);
     if (!p) {
       out.x = x;
       out.y = y;
       out.z = z;
       out.angle = angle;
-      return out;
+    } else {
+      out.x = lerp(p.x, x, alpha);
+      out.y = lerp(p.y, y, alpha);
+      out.z = lerp(p.z, z, alpha);
+      out.angle = lerpAngle(p.angle, angle, alpha);
     }
-    out.x = lerp(p.x, x, alpha);
-    out.y = lerp(p.y, y, alpha);
-    out.z = lerp(p.z, z, alpha);
-    out.angle = lerpAngle(p.angle, angle, alpha);
+    if (ahead) {
+      out.x += ahead.ox;
+      out.y += ahead.oy;
+      out.z += ahead.oz;
+    }
     return out;
   }
 

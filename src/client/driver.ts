@@ -21,6 +21,7 @@ import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import { FixedStep } from "./loop";
 import type { OwnPose } from "./net/prediction";
+import type { AheadPose } from "./net/prediction-stand-ins";
 import type { NetStats } from "./net/timeline";
 
 export interface SimDriver {
@@ -95,6 +96,9 @@ export interface SimDriver {
   readonly own?: OwnPose | null;
   /** How the link is doing (the net graph: ui/net-graph.ts); null or absent: nothing waits on it. */
   net?(): NetStats | null;
+  // appended (M8b: what the player's own hands threw, shown at once — client/net/prediction-stand-ins.ts)
+  /** The things the picture draws ahead of the world, by entity id (`Interpolator.ahead`); null or absent: none. */
+  readonly ahead?: ReadonlyMap<number, AheadPose> | null;
   // appended (M9: the team pick — the ready step, net/protocol.ts)
   /** Its player is not in the match yet: the server waits for the client to say it is ready (`enter`). Absent or false: it is in it. */
   readonly waiting?: boolean;
