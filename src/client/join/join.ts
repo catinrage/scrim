@@ -43,7 +43,11 @@ export type JoinFailureKind =
   /** The server and this game are different versions (protocol, content, the map). */
   | "version"
   /** The link closed: the server shut it, or it broke. */
-  | "closed";
+  | "closed"
+  /** The match's host ended it (a game hosted from another player's desktop app goes with its host): nothing to try again. */
+  | "ended"
+  /** A game this page was to host did not come up (client/join/host.ts). */
+  | "host";
 
 /** Why a join failed, or a joined match was lost, as the player is told. */
 export interface JoinFailure {
@@ -62,6 +66,15 @@ export interface JoinRequest {
   readonly name?: string;
   /** The server's admin token, for whoever runs it. */
   readonly token?: string;
+  // appended (M9: the team pick)
+  /**
+   * The side to play for, where the server's match has sides (a team in play, by its index; "auto": wherever the
+   * server puts the player — the side with fewer people). Absent: the player is asked as the match shows
+   * (client/session/pick.ts).
+   */
+  readonly side?: number | "auto";
+  /** The server is this page's own (a game it hosts: client/join/host.ts): its address is not one to remember. */
+  readonly own?: boolean;
 }
 
 /** A server's match, joined: what a game is opened on. */
@@ -146,8 +159,12 @@ export function refusalFailure(refused: RefusedMessage): JoinFailure {
   return { kind: version ? "version" : "refused", title: REFUSAL_TITLE[refused.reason] ?? "Refused", message: refused.message };
 }
 
+/** What a guest is told when the game it was in went with its host. */
+export const HOST_ENDED: JoinFailure = { kind: "ended", title: "The host ended the game", message: "The player who hosted it has left, and the game went with them." };
+
 /** A link that closed, as the player is told it; `joined`: the match had begun. */
 export function closedFailure(why: Closing, joined: boolean): JoinFailure {
+  if (why.code === CLOSE.HostEnded) return HOST_ENDED;
   if (why.code === CLOSE.Away) return { kind: "closed", title: "Server closed", message: "The server is shutting down." };
   if (why.code === CLOSE.Flood) return { kind: "closed", title: "Disconnected", message: "The server closed the connection: this game sent it too much at once." };
   if (why.code === CLOSE.Silent) return { kind: "closed", title: "Disconnected", message: "The server gave up waiting for this game to say hello." };

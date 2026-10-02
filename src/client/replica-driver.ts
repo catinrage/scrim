@@ -54,7 +54,8 @@ import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import type { SimDriver } from "./driver";
-import { BODY_EVENTS, Prediction, type OwnPose, type Said } from "./net/prediction";
+import { Prediction, type OwnPose, type Said } from "./net/prediction";
+import type { AheadPose } from "./net/prediction-stand-ins";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 
 /** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
@@ -240,6 +241,11 @@ export class ReplicaDriver implements SimDriver {
   /** The player's own soldier as the picture draws it, when it is predicted (`SimDriver.own`); null: as any other body. */
   get own(): OwnPose | null {
     return this.timeline?.own ?? null;
+  }
+
+  /** What the picture draws ahead of the world besides it: what the player's hands threw (`SimDriver.ahead`); null: nothing. */
+  get ahead(): ReadonlyMap<number, AheadPose> | null {
+    return this.timeline?.ahead ?? null;
   }
 
   /** How the link is doing (`SimDriver.net`); null: nothing waits on it. */
@@ -495,16 +501,22 @@ export class ReplicaDriver implements SimDriver {
   }
 
   /**
-   * A state's events, less what the player's own predicted steps have said already (client/net/prediction.ts: its
-   * footsteps, its stance, its torch — heard as its picture made them, not again a round trip later).
+   * A state's events, less what the player's own predicted steps have said already (client/net/prediction-events.ts:
+   * its footsteps, its shots, its reload — heard as its picture made them, not again a round trip later). Each is
+   * asked about once, in order: an answer is given once.
    */
   private unsaid(message: StateMessage): readonly WireEvent[] {
     const prediction = this.timeline?.prediction;
     const events = message.events;
     if (!prediction || events.length === 0) return events;
-    // (An event's tick is the sim's; the prediction counts the server's: the state names both.)
-    const said = (e: WireEvent): boolean => BODY_EVENTS.has(e.type) && prediction.says((e.payload as { soldierId: number }).soldierId, message.step - (message.tick - e.tick));
-    return events.some(said) ? events.filter((e) => !said(e)) : events;
+    let kept: WireEvent[] | null = null;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i]!;
+      // (An event's tick is the sim's; the prediction counts the server's: the state names both.)
+      if (prediction.swallows(e.type, e.payload as Readonly<Record<string, unknown>>, message.step - (message.tick - e.tick))) kept ??= events.slice(0, i);
+      else kept?.push(e);
+    }
+    return kept ?? events;
   }
 
   /** The player's own predicted steps said these (`TimelineHost.hear`): the replica's listeners hear them now, each with the tick it is of. */

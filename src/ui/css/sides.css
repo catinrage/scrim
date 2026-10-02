@@ -1,0 +1,124 @@
+/*
+ * The team pick (ui/shell/pick-screen.ts; docs/plan M9): the sides of a server's match as tiles on the kit's sheet of
+ * ink, over the match as it shows. "Auto" first, then each side under its own colour — a stroke down the tile's edge,
+ * as the scoreboard's rows have it — with who is on it in small print. The tile in focus is the gold one; a side that
+ * is full stands back.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u), on the confirm's own margins (ui/kit/overlays.css).
+ */
+.sides-card {
+  width: 52em;
+}
+
+.sides-text {
+  min-height: 1.45em;
+}
+
+.sides.is-alarm .sides-text {
+  color: var(--k-alarm);
+}
+
+.sides-row {
+  display: flex;
+  gap: 1em;
+  margin-top: 1.7em;
+}
+
+.side-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 14.2em;
+  height: 8.4em;
+  margin: 0;
+  padding: 0 1em 1em 1.5em;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  background: rgba(var(--k-ink-rgb), 0.82);
+  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
+  cursor: pointer;
+  text-align: left;
+  color: var(--k-bone);
+  outline: none;
+  transition:
+    border-color var(--k-fast) ease,
+    background-color var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease),
+    opacity var(--k-fast) ease;
+}
+
+/* The side's colour: a stroke down the tile's edge (none for "auto": a plain one). */
+.side-tile::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0.42em;
+  background: var(--team, var(--k-bone-dim));
+}
+
+.side-tile-index {
+  position: absolute;
+  left: 1.5em;
+  top: 1.05em;
+  color: var(--k-bone-dim);
+}
+
+.side-tile-name {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 2.3em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color var(--k-fast) ease;
+}
+
+.side-tile-count {
+  margin-top: 0.75em;
+  white-space: nowrap;
+}
+
+.side-tile.is-focus {
+  border-color: var(--k-gold);
+  background: rgba(252, 193, 55, 0.13);
+  transform: translateY(-0.18em);
+}
+
+.side-tile.is-focus .side-tile-name {
+  color: var(--k-gold);
+}
+
+.side-tile.is-focus .side-tile-index {
+  color: var(--k-gold);
+}
+
+.side-tile:active:not(:disabled) {
+  background: rgba(252, 193, 55, 0.3);
+  transform: translateY(-0.06em);
+  transition-duration: 60ms;
+}
+
+.side-tile:disabled {
+  cursor: default;
+}
+
+/* A side that takes nobody more stands back; so does every tile while the server is asked. */
+.side-tile.is-full {
+  border-color: var(--k-bone-faint);
+  opacity: 0.46;
+}
+
+.sides.is-pending .side-tile:not(.is-focus) {
+  opacity: 0.4;
+}
+
+.sides-hints {
+  display: flex;
+  align-items: center;
+  margin: 1.9em 0 0 -2.2em;
+}

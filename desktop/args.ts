@@ -26,7 +26,10 @@
  *  - `--boot-sound[=old-rain]` — in a test run: instead of counting frames, the page plays a scripted minute of
  *    sound, muted, and what its meter kept of the buses and the master chain is posted (desktop/sound-report.ts;
  *    desktop/sound-check.ts runs one and judges it); `old-rain`: with the rain's texture at its first length, the
- *    fault that once silenced the app.
+ *    fault that once silenced the app;
+ *  - `--host-bind=ADDRESS` — a game hosted from the app (desktop/host.ts) listens on that address alone instead of
+ *    every interface: `127.0.0.1` for a check on one machine (nothing else reaches it, and Windows' firewall does
+ *    not ask about it).
  */
 import { GPU_OVERRIDES } from "./gpu-config";
 import { NET_SECONDS } from "./net-report";
@@ -80,6 +83,8 @@ export interface DesktopOptions {
   readonly bootSound: SoundOptions | null;
   /** `--gpu=NAME`: the GPU backend asked for (desktop/gpu-config.ts GPU_OVERRIDES), or null for the app's own choice. */
   readonly gpu: string | null;
+  /** `--host-bind=ADDRESS`: the address a hosted game listens on, or null for every interface. */
+  readonly hostBind: string | null;
   /** What was wrong with the options (the app says so and quits). */
   readonly errors: readonly string[];
 }
@@ -106,6 +111,7 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
   let bootNet: number | null = null;
   let bootSound: SoundOptions | null = null;
   let gpu: string | null = null;
+  let hostBind: string | null = null;
   const errors: string[] = [];
   for (const arg of argv) {
     const eq = arg.indexOf("=");
@@ -136,6 +142,10 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
     } else if (name === "--boot-trace") {
       const categories = (value ?? "").split(",").filter((c) => c.trim() !== "");
       bootTrace = categories.length > 0 ? categories : TRACE_CATEGORIES;
+    } else if (name === "--host-bind") {
+      // (An address, or a machine's name: nothing that could be read as another option of the server's.)
+      hostBind = value !== null && /^[A-Za-z0-9][A-Za-z0-9.:-]{0,62}$/.test(value) ? value : null;
+      if (hostBind === null) errors.push(`--host-bind: "${value ?? ""}" is not an address`);
     } else if (name === "--boot-net") {
       const seconds = value === null || value === "" ? NET_SECONDS : Number(value);
       if (Number.isFinite(seconds) && seconds > 0) bootNet = seconds;
@@ -145,7 +155,7 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
       if (bootSound === null) errors.push(`--boot-sound: "${value ?? ""}" is not old-rain (or nothing)`);
     }
   }
-  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, bootNet, bootSound, gpu, errors };
+  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, bootNet, bootSound, gpu, hostBind, errors };
 }
 
 /** The page the window opens: the dev server or the bundled build, with the game's URL options. */

@@ -334,7 +334,9 @@ export class Game implements ClientContext {
     const s = this.settings;
     this.requests.apply();
     this.weather.request(s);
-    this.driver.timeScale = this.pausedFlag ? 0 : s.slowMotion;
+    // (A match on a server elsewhere is everyone's: a player's own menu — its host's too — does not stop it. The pace
+    // its operator sets on purpose, slow motion, is still asked for.)
+    this.driver.timeScale = this.pausedFlag && !this.remote ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
@@ -626,6 +628,7 @@ export class Game implements ClientContext {
     const ticks = this.driver.advance(realSeconds, this.tick);
     // The player's own soldier, when its driver predicts it: drawn on its own timeline, ahead of the world's.
     this.interp.own = this.driver.own ?? null;
+    this.interp.ahead = this.driver.ahead ?? null;
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;

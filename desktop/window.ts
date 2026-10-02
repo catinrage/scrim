@@ -11,6 +11,7 @@ import { app, BrowserWindow, screen, shell, type IpcMainEvent, type IpcMainInvok
 import { APP_NAME } from "./args";
 import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "./bridge";
 import { ORIGIN_ARG } from "./channels";
+import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
 import type { Log } from "./log";
 import { WindowModes } from "./window-mode";
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState, type WindowState } from "./window-state";
@@ -48,6 +49,11 @@ export interface GameWindowOptions {
    * Whatever becomes of it, the game loads next; a failure is logged.
    */
   readonly before?: (win: BrowserWindow) => Promise<void>;
+  /**
+   * How the page's game is hosted and stopped (main.ts: desktop/host.ts starts the server program). The game goes
+   * with the page that asked for it: a page that is left — reloaded, gone, its window closed — hosts nothing more.
+   */
+  readonly host?: { start(setup: HostSetup): Promise<HostAnswer>; stop(): unknown };
 }
 
 const sameSite = (a: string, b: string): boolean => {
@@ -175,8 +181,24 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
       if (originOf(win.webContents.mainFrame.url) === originOf(o.url)) win.webContents.send(CHANNEL.changed, mode);
     },
   });
-  const release = serveBridge(bridgeIpc(win), { origin: o.url, mode: () => modes.mode, setMode: (mode) => modes.set(mode), quit: () => app.quit(), log: o.log });
+  const host = o.host;
+  const release = serveBridge(bridgeIpc(win), {
+    origin: o.url,
+    mode: () => modes.mode,
+    setMode: (mode) => modes.set(mode),
+    quit: () => app.quit(),
+    log: o.log,
+    ...(host ? { host: (setup: HostSetup) => host.start(setup), stopHost: () => void host.stop() } : {}),
+  });
   win.on("close", release);
+  if (host) {
+    // The page that hosted is no more — it loads again, it stopped, its window closes —: its game goes with it.
+    win.webContents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) void host.stop();
+    });
+    win.webContents.on("render-process-gone", () => void host.stop());
+    win.on("close", () => void host.stop());
+  }
   return modes;
 }
 
@@ -237,6 +259,18 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     else if (!o.testRun) win.show();
     if (state.fullScreen) win.setFullScreen(true);
   }
+  // What the system does to the window goes in the app's log: a report of a window that would not come back needs the
+  // order of it (so the Alt+Tab fault was found: window-mode.ts).
+  const say = (event: string): void =>
+    o.log(`window event: ${event}${win.isDestroyed() ? "" : ` (minimized ${win.isMinimized()}, fullscreen ${win.isFullScreen()}, focused ${win.isFocused()}, visible ${win.isVisible()})`}`);
+  win.on("focus", () => say("focus"));
+  win.on("blur", () => say("blur"));
+  win.on("minimize", () => say("minimize"));
+  win.on("restore", () => say("restore"));
+  win.on("show", () => say("show"));
+  win.on("hide", () => say("hide"));
+  win.on("enter-full-screen", () => say("enter-full-screen"));
+  win.on("leave-full-screen", () => say("leave-full-screen"));
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());
   // (After the window is in the state it starts in: the mode the page first reads is that one.)

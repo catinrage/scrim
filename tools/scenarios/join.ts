@@ -12,8 +12,9 @@
  * Join a server and still fits; the address is typed on its line by the
  * keyboard itself; a server that never answers is waited for behind the join
  * screen, and given up on by Escape; a server that is full says so, and the
- * way back is the menu as it stood; a real server lets the page in — it is a
- * guest there: no sandbox panel, no Restart —, the other client's coming is
+ * way back is the menu as it stood; a real server lets the page in — asked
+ * which side, it says "auto"; it is a guest there: no sandbox panel, no
+ * Restart —, the other client's coming is
  * said in the feed, and the pause menu's way out is the menu again, the
  * server told. A check that fails, fails the run.
  *
@@ -162,7 +163,12 @@ export const JOIN_SCENARIOS: Scenarios = {
       // The real server: the page is in its match, a guest — and another client comes.
       await run(page, `__scrim.ext.shell.type("address", "${real.address}")`);
       await page.keyboard.press("Enter");
-      await until(page, "__scrim.ready && __scrim.screen === 'playing' && __scrim.ext.server.status().you >= 0", 180_000);
+      // Its match shows, and has sides: the player is asked which to play for (the team pick), "auto" in focus.
+      await until(page, "__scrim.ready && __scrim.screen === 'playing' && __scrim.ext.server.status().pick !== null", 180_000);
+      const asked = await joinScreen(page);
+      check(asked?.title === "Pick a side" && asked.answers.map((a) => a.id).join() === "auto,0,1", `the match shows and the player is asked which side to play for (${asked?.answers.map((a) => a.label).join(" | ")})`);
+      await page.keyboard.press("Enter");
+      await until(page, "__scrim.ext.server.status().you >= 0", 60_000);
       const mine = await status(page);
       check(mine.remote && mine.guest && mine.server === real.address && mine.players.join() === "Ada" && mine.bots === 5, `the page plays on the server as Ada, a guest, in a bot's place (${JSON.stringify({ players: mine.players, bots: mine.bots })})`);
       check(real.log.some((l) => l.startsWith('ready: "Ada"')), "the server says she is in");

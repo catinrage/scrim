@@ -8,7 +8,7 @@
  */
 import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
-import { canQuit, quitApp } from "../../client/desktop-bridge";
+import { canHost, canQuit, quitApp } from "../../client/desktop-bridge";
 import { MENU_STAGE, STAGES } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
@@ -67,6 +67,8 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
         // (Read as the menu opens: a server joined since is on the list when the player comes back.)
         join: { recent: recent.list(), name: recent.name },
         named: (name) => (recent.name = name),
+        // (Where the desktop app starts the server for it: a browser's page hosts nothing.)
+        hosting: canHost(),
         ...(restage ? { restage } : {}),
       });
     },

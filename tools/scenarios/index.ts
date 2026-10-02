@@ -64,6 +64,7 @@ import { BUILD_GROUND_SCENARIOS } from "./build-ground";
 import { DIET_SCENARIOS } from "./diet";
 import { SETTINGS_SCENARIOS } from "./settings";
 import { CONSOLE_SCENARIOS } from "./console";
+import { HOST_SCENARIOS } from "./host";
 import { JOIN_SCENARIOS } from "./join";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
@@ -85,6 +86,8 @@ ALL.push(NET_SCENARIOS);
 ALL.push(JOIN_SCENARIOS);
 // appended (the guard on the game's sound, in a real browser: tools/scenarios/sound.ts)
 ALL.push(SOUND_SCENARIOS);
+// appended (hosting a game, the team pick: tools/scenarios/host.ts)
+ALL.push(HOST_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

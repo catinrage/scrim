@@ -12,7 +12,8 @@
  *   footstep or shot at once), never handed to the replica's listeners;
  * - **spawn**: its entity store is inert (sim/world/world.ts): what the
  *   hands would put into the world — a grenade thrown, a gun let go of — is
- *   made and dropped, and nothing is taken out;
+ *   made and dropped (`spawned` keeps what was made, for whoever shows a
+ *   stand-in of it), and nothing is taken out;
  * - **damage**: every blow and every heal is cancelled by its own hooks, so
  *   a predicted round hurts nobody and scores nothing;
  * - **the dice and the counters**: its state is a copy of the replica's top
@@ -64,6 +65,7 @@ import { endGuardOn } from "./spawn-guard";
 import type { SimState, Soldier } from "./state";
 import { isFrozen } from "./teams/modes";
 import { TICK_DT } from "./types";
+import type { Entity } from "./world/entity";
 import { World } from "./world/world";
 
 export class InertContext implements SimContext {
@@ -76,6 +78,8 @@ export class InertContext implements SimContext {
   readonly hooks: SimHooks = createHooks();
   /** What the predicted steps said, in order: the caller reads and empties it. */
   readonly events: SimEvent[] = [];
+  /** What the predicted steps would have put into the world — made, and not kept (a grenade thrown, a gun let go of) —, in order: the caller reads and empties it. */
+  readonly spawned: Entity[] = [];
   /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
   predicting = -1;
   /** The replica's entities and soldiers as its world was last indexed, record by record (a null between the two lists). */
@@ -117,6 +121,11 @@ export class InertContext implements SimContext {
     was.push(null);
     for (const o of soldiers) was.push(o);
     return false;
+  }
+
+  /** The inert store made an entity it does not keep (sim/world/world.ts `WorldHost.made`). */
+  made(e: Entity): void {
+    this.spawned.push(e);
   }
 
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {

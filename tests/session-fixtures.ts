@@ -191,6 +191,8 @@ export interface HeadlessSessionOptions {
   join?: JoinPort;
   /** The page's settings, live (none: each game reads the page's storage itself). */
   profile?: SettingsHost;
+  /** Hears what the player is told as it is put back at the menu (the game it was a guest of went with its host). */
+  notice?: SessionOptions["notice"];
 }
 
 /** The sessions made and not ended yet (`endSessions`). */
@@ -226,6 +228,7 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     ...(opts.firstShaders ? { firstShaders: opts.firstShaders } : {}),
     ...(opts.join ? { join: opts.join } : {}),
     ...(opts.profile ? { profile: opts.profile } : {}),
+    ...(opts.notice ? { notice: opts.notice } : {}),
     manual: opts.manual ?? true,
     onFatal: (message) => void fatal.push(message),
     onReady: (first) => void ready.push(first),

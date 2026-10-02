@@ -9,14 +9,15 @@
  *   tests/loopback-game.test.ts);
  * - at ping 100 ± 10 the player's own soldier moves in the frame its key
  *   goes down and the camera follows it, while the server's is still a round
- *   trip away; its shot is the server's, heard a round trip and the buffer
- *   later (the hands are not predicted yet);
+ *   trip away; its shot is heard, and its round gone from the magazine, in
+ *   the frame of the trigger (its hands are predicted too);
  * - what stops the prediction (death) and starts it again (a respawn, a body
  *   taken over), the match's pace (pause) and a restart all go through the
  *   link and come back.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Game } from "../src/client/game";
+import { STAND_IN_IDS } from "../src/client/net/prediction-stand-ins";
 import { PREDICTED } from "../src/client/replica-driver";
 import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
@@ -119,18 +120,80 @@ describe("a game on a link of ping 100 ± 10", () => {
     expect(steps.every((seq) => seq === PREDICTED)).toBe(true);
   }, 60_000);
 
-  test("its shot is the server's still: heard a round trip and the buffer after the trigger (the hands are not predicted yet)", () => {
+  test("its shot answers the trigger: the flash, the sound and the rounds off the magazine in the frame of the click — and the server's copy is not heard again", () => {
     const { game, renderer, input } = lagged({ godMode: true });
     frames(game, 90, renderer);
-    let shots = 0;
-    game.sim.events.on("shot", (e) => {
-      if (e.soldierId === game.localId) shots++;
+    const me = game.localId;
+    /** Its own shots as the game's listeners hear them: who said each (the prediction, or the server), and on which frame. */
+    const shots: { seq: number; frame: number }[] = [];
+    let frame = 0;
+    game.sim.events.on("shot", (e, at) => {
+      if (e.soldierId === me) shots.push({ seq: at.seq, frame });
     });
+    let made = 0;
+    game.authority.events.on("shot", (e) => {
+      if (e.soldierId === me) made++;
+    });
+    const mag = (): number => game.sim.soldier(me)!.items.find((it) => it.uid === game.sim.soldier(me)!.hand)!.mag;
+    const full = mag();
     input.down.add("fire");
-    const heard = framesUntil(game, renderer, () => shots > 0);
-    // Lead (about 125 ms) and the play-out (about 33 ms): nine or ten frames at 60 a second.
-    expect(heard).toBeGreaterThanOrEqual(7);
-    expect(heard).toBeLessThanOrEqual(13);
+    const heard = framesUntil(game, renderer, () => (frame++, shots.length > 0));
+    // The frame of the click, or the one after (the click fell between two of the command clock's ticks).
+    expect(heard).toBeLessThanOrEqual(1);
+    expect(shots[0]!.seq).toBe(PREDICTED);
+    // The HUD's count is the prediction's too: a round is gone from the magazine, and the server has made no shot yet.
+    expect(mag()).toBe(full - 1);
+    expect(made).toBe(0);
+    // A burst of a third of a second, then nothing: every round the server makes was heard once, as it was predicted.
+    for (let f = 0; f < 20; f++) (frames(game, 1, renderer), frame++);
+    input.down.delete("fire");
+    for (let f = 0; f < 60; f++) (frames(game, 1, renderer), frame++);
+    expect(made).toBeGreaterThanOrEqual(3);
+    expect(shots.length).toBe(made);
+    expect(shots.every((shot) => shot.seq === PREDICTED)).toBe(true);
+    // The magazine is the server's count, and the prediction agrees with it.
+    expect(mag()).toBe(full - made);
+    expect(game.authority.soldier(me)!.items.find((it) => it.uid === game.authority.soldier(me)!.hand)!.mag).toBe(full - made);
+    expect(game.net()!.exact).toBeGreaterThan(0.98);
+  }, 60_000);
+
+  test("a grenade leaves the hand in the frame of the throw: a stand-in in the game's world, drawn with everything else, until the server's own takes its place", () => {
+    const { game, renderer, input } = lagged();
+    frames(game, 90, renderer);
+    const me = game.localId;
+    const mine = (): number[] => game.sim.state.entities.filter((e) => e.kind === "projectile" && e.owner === me).map((e) => e.id);
+    // Key 4, then the pin (held half a second) and the throw.
+    input.pressedNow.add("slot4");
+    frames(game, 40, renderer);
+    input.down.add("fire");
+    frames(game, 30, renderer);
+    expect(mine()).toEqual([]);
+    input.down.delete("fire");
+    const left = framesUntil(game, renderer, () => mine().length > 0);
+    // The frame the hand lets go, or the one after: and the server has thrown nothing yet.
+    expect(left).toBeLessThanOrEqual(1);
+    expect(mine()[0]).toBeGreaterThanOrEqual(STAND_IN_IDS);
+    expect(game.authority.state.entities.some((e) => e.kind === "projectile")).toBe(false);
+    // The game draws on, frame after frame, with one grenade of the player's in its world: the stand-in, then the
+    // server's own under its own id — drawn ahead of the world for a while, then as it is.
+    const ids = new Set<number>();
+    let ahead = 0;
+    for (let f = 0; f < 110; f++) {
+      frames(game, 1, renderer);
+      const now = mine();
+      if (now.length === 0) break;
+      expect(now.length).toBe(1);
+      ids.add(now[0]!);
+      if (game.interp.ahead?.has(now[0]!)) ahead++;
+    }
+    const real = [...ids].filter((id) => id < STAND_IN_IDS);
+    expect([ids.size, real.length]).toEqual([2, 1]);
+    expect(game.authority.world.get(real[0]!)?.kind ?? "gone").toMatch(/projectile|gone/);
+    expect(ahead).toBeGreaterThan(20);
+    // It goes off by the server's word, and nothing of it is left in the picture.
+    frames(game, 200, renderer);
+    expect(mine()).toEqual([]);
+    expect(game.interp.ahead).toBeNull();
   }, 60_000);
 
   test("down, the body is the server's; standing up again, and in a body taken over, it is predicted again", () => {

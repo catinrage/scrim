@@ -24,6 +24,9 @@
  * Join a server hands it a plan that says whom to join: the session asks the
  * server while the menu stands behind its join screen — still, its devices
  * the screen's — and comes back to the menu as it was if that fails.
+ * Host a game (where the page can host one: the desktop app) hands it a plan
+ * that says what to host: the session has the app start the server, joins it
+ * as its host, and comes back to the menu the same way if it does not come up.
  * When the player comes back, a new one opens where this one was left
  * (`ShellOptions.state`). Settings opens the settings page over the menu
  * (ui/settings: the same page a match's pause menu opens), the scene live
@@ -46,7 +49,7 @@ import { levelsOf, Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
-import { focusOf, gameOf, initialState, reduce, shellData, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
+import { focusOf, gameOf, hostGameOf, hostsOf, initialState, reduce, rowCount, shellData, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
 import { SettingsScreen } from "../settings/screen";
 import { videoFacts } from "../settings/gpu";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
@@ -85,6 +88,8 @@ export interface ShellOptions {
   readonly join?: JoinMemory;
   /** The name typed under Join a server is the player's from now on. */
   readonly named?: (name: string) => void;
+  /** The page can host a game (inside the desktop app, which starts the server for it: client/desktop-bridge.ts `canHost`): Host a game is offered. */
+  readonly hosting?: boolean;
 }
 
 /** The version line: the name and the build's number (core/build-info.ts), the stage of the work, where it runs — and on the dev server, which has no number, the content it holds. One line beside the widest row of key hints: 58 characters at most. */
@@ -135,7 +140,7 @@ export class Shell implements MenuHandle {
     this.stageDef = opts.stage;
     this.sounds = new UiSounds(() => this.audio ?? null);
     this.previews = new Previews(() => this.audio ?? null);
-    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join);
+    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true);
     this.feed = new FeedSwitch(opts.stage.backdrop);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");
@@ -157,9 +162,12 @@ export class Shell implements MenuHandle {
     });
     this.offDebug = registerDebug("shell", {
       /** The menu's state: its level, the row in focus, the match being set up, what is typed under Join a server, the camera shown, the ground behind it. */
-      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, join: this.state.join ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.settings?.open === true }),
-      /** Type on a line of Join a server, as the keyboard would. */
-      type: (field: "address" | "name", text: string) => this.apply({ type: "type", field, text }, 0),
+      state: () => ({ level: this.state.level, focus: focusOf(this.state), rows: rowCount(this.state, this.data), setup: this.state.setup, join: this.state.join ?? null, host: this.state.host ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.settings?.open === true }),
+      /** Type on a line — Join a server's address or name, Host a game's port —, as the keyboard would. */
+      type: (field: "address" | "name" | "port", text: string) => this.apply({ type: "type", field, text }, 0),
+      /** The pointer's own: a click on row `row`'s step back (−1) or on (1), and a click on row `row`. */
+      step: (row: number, dir: 1 | -1) => this.pointer({ type: "step", row, dir: dir < 0 ? -1 : 1 }),
+      press: (row: number) => this.pointer({ type: "press", row }),
       /** An action, as a device would give it. */
       act: (action: NavAction) => this.act(action),
       /** The address that opens the match Start would start now (null before a game is picked). */
@@ -200,8 +208,8 @@ export class Shell implements MenuHandle {
     const want = this.wantedBackdrop();
     if (backdropById(want)?.map === def.map) this.director.show(want, false);
     this.feed.want(want, this.director.shown, false, backdropById(want)?.map !== def.map);
-    const s = this.state;
-    if (s.level === "setup" && s.setup) this.director.preview({ hour: s.setup.hour, weather: s.setup.weather, weatherIntensity: this.opts.user.weatherIntensity });
+    const scene = this.sceneSetup();
+    if (scene) this.director.preview({ hour: scene.hour, weather: scene.weather, weatherIntensity: this.opts.user.weatherIntensity });
     this.fed.id = "";
     this.printFeed();
   }
@@ -307,7 +315,7 @@ export class Shell implements MenuHandle {
     const step = reduce(before, action, this.data);
     this.state = step.state;
     if (step.state !== before) {
-      this.view.render(step.state, step.state.setup !== before.setup ? stepped : 0);
+      this.view.render(step.state, step.state.setup !== before.setup || step.state.host !== before.host ? stepped : 0);
       this.direct(before);
     }
     for (const effect of step.effects) this.carryOut(effect);
@@ -316,8 +324,16 @@ export class Shell implements MenuHandle {
   /** The camera the menu wants now: the main menu's own, or the one of the game in focus or being set up. */
   private wantedBackdrop(): string {
     const s = this.state;
-    const game = s.level === "games" ? this.data.games[focusOf(s)] : gameOf(s, this.data);
-    return s.level === "main" ? this.opts.stage.backdrop : (game?.backdrop ?? this.opts.stage.backdrop);
+    if (s.level === "main" || s.level === "join") return this.opts.stage.backdrop;
+    const game = s.level === "games" ? this.data.games[focusOf(s)] : s.level === "hosts" ? hostsOf(this.data)[focusOf(s)] : s.level === "host" ? hostGameOf(s, this.data) : gameOf(s, this.data);
+    return game?.backdrop ?? this.opts.stage.backdrop;
+  }
+
+  /** The setup whose hour and weather the scene behind shows: the match being set up — to play, or to host — while its rows are up; null: the stage's own. */
+  private sceneSetup(): { readonly hour: number; readonly weather: WeatherKind } | null {
+    const s = this.state;
+    if (s.level === "setup") return s.setup;
+    return s.level === "host" ? (s.host?.setup ?? null) : null;
   }
 
   /** The scene behind follows the menu: each game's own camera, the setup's hour and weather. */
@@ -332,8 +348,9 @@ export class Shell implements MenuHandle {
     const far = backdropById(want)?.map !== this.stageDef.map;
     const cut = this.feed.want(want, director.shown, s.level !== before.level, far);
     if (cut) this.cutTo(cut);
-    if (s.level === "setup" && s.setup) director.preview({ hour: s.setup.hour, weather: s.setup.weather, weatherIntensity: this.opts.user.weatherIntensity });
-    else if (before.level === "setup") director.preview(null);
+    const scene = this.sceneSetup();
+    if (scene) director.preview({ hour: scene.hour, weather: scene.weather, weatherIntensity: this.opts.user.weatherIntensity });
+    else if (before.level === "setup" || before.level === "host") director.preview(null);
   }
 
   private carryOut(effect: ShellEffect): void {
@@ -359,6 +376,14 @@ export class Shell implements MenuHandle {
         this.opts.named?.(effect.name);
         this.opts.play({ ...this.opts.page, join: { address: effect.address, name: effect.name } });
         return;
+      case "host": {
+        // The session has it hosted and joins it as its host (client/session): the menu stands behind the join screen
+        // until the game is up, and is here again if it does not come up. What the host's own page shows of it — the
+        // hour, the weather, the difficulty — is its setup's, as a match started with Play.
+        const { settings } = setupPlan(effect.draft.setup, effect.game, this.data.baseline, this.opts.page);
+        this.opts.play({ ...this.opts.page, ...(settings ? { settings } : {}), hosting: { setup: effect.setup, ...(this.data.name ? { name: this.data.name } : {}) } });
+        return;
+      }
     }
   }
 

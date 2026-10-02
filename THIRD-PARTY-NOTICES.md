@@ -4,9 +4,9 @@
 Scrim — {{copyright}}
 
 Scrim is built with the work of others. This file lists what a build of the game carries of it, with the notices
-their licences ask to be kept. It ships with the web build (beside `index.html`) and with the desktop app (in its
-`resources` folder). The tools the game is built with — Bun, TypeScript, Playwright, @electron/packager — are not
-distributed with it.
+their licences ask to be kept. It ships with the web build (beside `index.html`), with the desktop app (in its
+`resources` folder) and beside the server program. The tools the game is built with — TypeScript, Playwright,
+@electron/packager — are not distributed with it; Bun's runtime is, inside the server program (see Bun below).
 
 Kept by hand, and checked against what a build bundles by `tests/third-party-notices.test.ts`: a font, a port or a
 runtime dependency added without its entry here fails that test, which names what is missing.
@@ -211,3 +211,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Electron contains Chromium and the software Chromium is built with — V8, ANGLE, Skia, FFmpeg and many more. Their
 notices are in `LICENSES.chromium.html`, which the desktop app carries beside `Scrim.exe`. The web build runs in the
 player's own browser and carries none of it.
+
+## Bun
+
+The server program — `scrim-server.exe`, which the desktop app carries in its `resources` folder and starts to host a
+game, and `scrim-server` for Linux — is the game's server and Bun's runtime in one file (Bun 1.4.2). Bun itself is
+MIT-licensed. It statically links JavaScriptCore (and WebKit), which is LGPL-2 licensed: the patched version of WebKit
+that Bun uses is at <https://github.com/oven-sh/webkit>, and Bun's licence file says how Bun is relinked with a changed
+one. It also statically links boringssl, brotli, libarchive, lol-html, ls-hpack, ls-qpack, lsquic, mimalloc,
+picohttpparser, zstd, simdutf, tinycc, uSockets, a fork of uWebSockets, zlib-ng, c-ares, ICU, libbase64, libuv (on
+Windows), libdeflate, libjpeg-turbo, libspng, libwebp, highway and uucode, each under its own licence, and embeds a
+set of MIT-licensed packages that stand in for Node's modules. The whole list, with every library's licence, is Bun's
+`LICENSE.md`: <https://github.com/oven-sh/bun/blob/bun-v1.4.2/LICENSE.md>. The web build carries none of it.

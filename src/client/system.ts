@@ -38,6 +38,7 @@ import { requestBy, type Dispatch, type Request } from "../sim/actions";
 import type { Releasable, Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
+import type { Hosted } from "./join/host";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
 import type { NetStats } from "./net/timeline";
@@ -240,6 +241,9 @@ export interface MatchHost {
   change(to: MatchChange): void;
   /** Back to the main menu (nothing without one). */
   leave(): void;
+  // appended (M9: a game hosted from the desktop app — client/join/host.ts)
+  /** The match is a game this page hosts: its port and the addresses to give (the pause menu shows them). Null or absent: it hosts none. */
+  readonly hosting?: Hosted | null;
 }
 
 export interface ClientSystem {

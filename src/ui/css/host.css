@@ -1,0 +1,220 @@
+/*
+ * Hosting a game (docs/plan D2, M9): the main menu's Host a game (ui/shell/host-view.ts) — Play's own rows, the port
+ * on a line, Host, and in the margin what the host should know — and, once the game is up, the addresses to give in
+ * its pause menu (ui/pause/hosting.ts).
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u), on the menu's and the pause menu's own columns.
+ */
+
+/* ------------------------------------------------------- the menu: Host a game */
+
+/* (The rows and the port's line are one block: the line follows the last row at the rows' own pitch.) */
+.shell-host-lines {
+  margin-top: -0.5em;
+}
+
+.shell-host-rows {
+  margin-top: 0;
+}
+
+/* The margin beside the rows: over the scene itself, on a pool of shade as the feed's print is. (Join a server has one
+   too, on a page that cannot host: how a server is started by hand.) */
+.shell-host-notes {
+  position: absolute;
+  left: 34.4em;
+  top: 0.15em;
+  width: 20em;
+  z-index: 0;
+  text-shadow: var(--k-legible);
+}
+
+/* (The pool ends inside its own box — `closest-side` — so no edge of the box shows on the scene.) */
+.shell-host-notes::before {
+  content: "";
+  position: absolute;
+  inset: -5em -7em -5.5em -6.5em;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.74), rgba(var(--k-ink-rgb), 0.56) 46%, rgba(var(--k-ink-rgb), 0.22) 78%, rgba(var(--k-ink-rgb), 0) 100%);
+}
+
+.shell-host-notes p {
+  margin: 0;
+}
+
+.shell-host-note-title {
+  position: relative;
+  padding-left: 1.5em;
+}
+
+/* (The gold tick of a game's facts, before each note's title.) */
+.shell-host-note-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.24em;
+  width: 0.58em;
+  height: 0.58em;
+  background: var(--k-gold);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+.shell-host-note {
+  margin: 0.5em 0 1.7em !important;
+  font-size: 0.94em;
+  font-weight: 300;
+  line-height: 1.46;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+/* What is wrong with the draft: said first, in the alarm's colour. */
+.shell-host-error {
+  margin: 0 0 1.5em !important;
+  font-size: 1em;
+  font-weight: 400;
+  line-height: 1.42;
+  color: var(--k-alarm);
+}
+
+.shell-host-error[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------ the pause menu: the addresses to give */
+
+.pause-host {
+  right: 5.6em;
+  top: 4.2em;
+  width: 27em;
+  z-index: 0;
+  pointer-events: none;
+  text-shadow: var(--k-legible);
+}
+
+/* It lies over the frame the match paused on: a pool of ink under its print. */
+.pause-host::before {
+  content: "";
+  position: absolute;
+  inset: -6em -9em -7em -8em;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.82), rgba(var(--k-ink-rgb), 0.62) 46%, rgba(var(--k-ink-rgb), 0.24) 78%, rgba(var(--k-ink-rgb), 0) 100%);
+}
+
+.pause-host p {
+  margin: 0;
+}
+
+.pause-host-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  height: 2.1em;
+}
+
+.pause-host-title {
+  margin: 1.5em 0 0.55em !important;
+}
+
+/* An address: in the display face, at the size a friend reads over a shoulder; what a click does, in small print at its end. */
+.pause-host-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.2em;
+  width: 100%;
+  height: 2.5em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--k-bone);
+  outline: none;
+  pointer-events: auto;
+  transition:
+    color var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.pause-host-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k-hair) * -1);
+  width: 100%;
+  height: var(--k-hair);
+  background: var(--k-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.pause-host-address {
+  overflow: hidden;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.9em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.pause-host-copy {
+  flex: none;
+  color: var(--k-bone-dim);
+  transition: color var(--k-fast) ease;
+}
+
+.pause-host-row.is-focus {
+  color: var(--k-gold);
+}
+
+.pause-host-row.is-focus::before {
+  transform: scaleX(1);
+}
+
+.pause-host-row.is-focus .pause-host-copy,
+.pause-host-copy.is-done {
+  color: var(--k-gold);
+}
+
+.pause-host-row:active {
+  color: var(--k-gold-hot);
+  transform: translateY(0.04em);
+  transition-duration: 60ms;
+}
+
+.pause-host-note {
+  margin-top: 1.25em !important;
+  font-size: 0.94em;
+  font-weight: 300;
+  line-height: 1.46;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+/* (The older way to the clipboard selects a line for a moment: off the page.) */
+.pause-host-clip {
+  position: fixed;
+  left: -100em;
+  top: 0;
+  opacity: 0;
+}
+
+/* The focus is on an address, not on an entry: the list's marker and its wash of light step back. */
+.pause.is-away .pause-list::before,
+.pause.is-away .pause-list::after {
+  opacity: 0;
+}
+
+.pause[data-state="in"] .pause-host {
+  animation-delay: 230ms;
+}

@@ -32,6 +32,7 @@ import { TICK_DT } from "../../sim/types";
 import { CommandClock } from "./command-clock";
 import { playBehind, Playout } from "./playout";
 import type { OwnPose, Prediction, Said } from "./prediction";
+import type { AheadPose } from "./prediction-stand-ins";
 import { ServerClock } from "./server-clock";
 import { REPEATS } from "./tuning";
 
@@ -172,6 +173,8 @@ export class Timeline {
     }
     if (prediction) {
       prediction.ease(realSeconds, commands.alpha);
+      // What its hands threw flies on, ahead of the world (client/net/prediction-stand-ins.ts).
+      prediction.fly(passed * TICK_DT, realSeconds, playout.alpha);
       prediction.show();
       // Its own feet, heard as they land (the record shows the body they belong to).
       if (prediction.said.length > 0) {
@@ -207,6 +210,12 @@ export class Timeline {
   /** How far the picture stands between the state shown before and the one shown, 0..1. */
   get alpha(): number {
     return this.playout.alpha;
+  }
+
+  /** What the picture draws ahead of the world besides the player's soldier — what its hands threw — by entity id; null: nothing. */
+  get ahead(): ReadonlyMap<number, AheadPose> | null {
+    const ahead = this.prediction?.ahead;
+    return ahead && ahead.size > 0 ? ahead : null;
   }
 
   /** The player's own soldier as the picture draws it; null: as any other body. */

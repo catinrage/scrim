@@ -8,6 +8,7 @@
 import * as smath from "../core/smath";
 import { BUILDINGS, CATEGORIES, PINGS } from "./content";
 import { WORN_SLOTS } from "./items/types";
+import { TICK_RATE } from "./types";
 
 /** Button bits. APPEND-ONLY (bits are part of the network format later). */
 export const BUTTON = {
@@ -94,6 +95,13 @@ export interface Command {
    * as a site where the aim holds it. Held state, like the aim: given every tick the plan is up.
    */
   build?: BuildOrder;
+  // appended (lag compensation, sim/rewind.ts)
+  /**
+   * How old the picture of the others was that this command was given by, in ticks and parts of one (a server's to
+   * write, from what its client says it saw; never a bot's): what strikes at once on this tick — a round, a beam, a
+   * blade — is judged against the other bodies as they stood that long ago. Absent: at the present.
+   */
+  rewind?: number;
 }
 
 /** A plan held up (`Command.build`): which building (an index into BUILDINGS) and how it is turned (steps of its definition's `turns`). */
@@ -123,6 +131,8 @@ export const AIM_Z_MAX = 20;
 export const AIM_DIST_MAX = 512;
 /** Seats a command may name (phases 7–8: the most any vehicle or emplacement has). */
 export const SEAT_MAX = 16;
+/** The oldest picture a command may be given by (`Command.rewind`, ticks): 200 ms. An older one is judged at this. */
+export const REWIND_MOST = 0.2 * TICK_RATE;
 
 export function idleCommand(aimAngle = 0): Command {
   return { moveX: 0, moveY: 0, aimAngle, aimDist: 4, buttons: 0, slot: -1 };
@@ -169,7 +179,14 @@ export function sanitizeCommand(c: Command): Command {
     ...pingOf(c.ping),
     // appended (Buildings): only a plan of a building there is, turned by a whole number of steps
     ...buildOf(c.build),
+    // appended (lag compensation): only a tick at least, and no more than the oldest allowed
+    ...rewindOf(c.rewind),
   };
+}
+
+/** A command's rewind, checked: a tick at least, `REWIND_MOST` at most (anything else: none — the present). */
+function rewindOf(ticks: number | undefined): { rewind?: number } {
+  return ticks !== undefined && ticks >= 1 ? { rewind: Math.min(REWIND_MOST, ticks) } : {};
 }
 
 /** A command's plan, checked: a building BUILDINGS has, a whole turn in range (anything else: no plan). */
@@ -207,5 +224,7 @@ export function holdCommand(last: Readonly<Command>): Command {
     ...(last.aimZ !== undefined ? { aimZ: last.aimZ } : {}),
     // (appended, Buildings) A plan held up stays up: it is held, as the aim is, not pressed.
     ...(last.build !== undefined ? { build: last.build } : {}),
+    // (appended, lag compensation) The picture it is held by is as old as it was.
+    ...(last.rewind !== undefined ? { rewind: last.rewind } : {}),
   };
 }

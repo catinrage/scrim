@@ -98,6 +98,13 @@ export interface Target {
   readonly lift?: number;
   /** The top of its band (m) for a body without a stance (a hull: its height; absent: its stance's top). */
   readonly top?: number;
+  // appended (lag compensation: sim/rewind.ts)
+  /**
+   * How far the body has come since it stood here (m): it is judged where its shooter saw it, a few ticks ago, and
+   * what strikes it lands on it as it stands now — this far on. Absent: it is here now.
+   */
+  readonly dx?: number;
+  readonly dy?: number;
 }
 
 const span: Span = { enter: 0, exit: 0 };

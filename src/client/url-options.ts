@@ -46,7 +46,8 @@
  *    message stalls what follows); `?netgraph=1|0` — the net graph (ui/net-graph.ts; on by itself with `ping`).
  *  - `?join=ws://host:port` — the page opens straight into that server's match (client/session `join`; the address
  *    as the menu's Join a server takes it: net/address.ts), `&name=Ada` as that player (default: the name the page
- *    remembers), `&admin=WORD` with the server's admin token: its operator.
+ *    remembers), `&admin=WORD` with the server's admin token: its operator, `&side=auto|N` for that side without
+ *    being asked (the team pick: `auto` is the server's choice, N a team in play — 0 the first).
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
@@ -124,7 +125,9 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (join) {
     const name = params.get("name");
     const token = params.get("admin");
-    opts.join = { address: join, ...(name ? { name } : {}), ...(token ? { token } : {}) };
+    const asked = params.get("side");
+    const side = asked === "auto" ? "auto" : asked !== null && /^\d{1,2}$/.test(asked) ? Number(asked) : undefined;
+    opts.join = { address: join, ...(name ? { name } : {}), ...(token ? { token } : {}), ...(side !== undefined ? { side } : {}) };
   }
   return opts;
 }

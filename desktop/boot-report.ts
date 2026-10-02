@@ -152,7 +152,7 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
         if (win.isDestroyed()) return;
         win.hide();
       } else if (o.net !== null) {
-        await netReport(read, ask, o.net, () => win.isDestroyed());
+        await netReport(read, ask, o.net, () => win.isDestroyed(), shot);
         if (win.isDestroyed()) return;
         await shot();
         win.hide();

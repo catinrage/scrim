@@ -176,6 +176,7 @@ export const SOLDIER_GROUPS = {
   pinged: S,
   lastCommand: S,
   missed: S,
+  trail: S, // where it stood a few ticks ago (sim/rewind.ts): what a shot is judged against, never a client's to know
 } as const satisfies Groups<Soldier>;
 
 /**
@@ -229,6 +230,7 @@ export const STATE_GROUPS = {
   nextItemUid: S,
   nextPingId: S,
   roster: P, // in a state made for one player: everyone's row (sim/interest/roster.ts)
+  trailsFrom: S, // since when the soldiers' trails are kept (sim/rewind.ts)
 } as const satisfies Groups<SimState>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */
