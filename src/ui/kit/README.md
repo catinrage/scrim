@@ -20,7 +20,7 @@ take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands
 | `option.ts` | `KitOption`: a value to step through (a select, a stepper), its two arrows at the row's end. |
 | `nav.ts` | The actions (up, down, left, right, accept, back; the tab before and after, reset, clear) and how the keyboard, a gamepad and its stick give them; `NavDevices`: all of it for a screen — its keys heard before the game's, the device in hand. |
 | `tabs.ts` | `KitTabs`: a screen's sections as words under their numbers, a gold bar travelling to the open one, the keys that turn them at the row's ends. |
-| `field.ts` | `KitField`: one setting on one line — a value stepped through, a switch, or a range with its slider. |
+| `field.ts` | `KitField`: one setting on one line — a value stepped through, a switch, or a range with its slider; a value may have a small picture before it (`figure`: a kit as worn, the crosshair as drawn), and its row then stands taller. |
 | `slider.ts` | `KitSlider`: a ruled track and a stroke for its thumb; reports where the pointer pressed and dragged to. |
 | `toggle.ts` | `KitToggle`: a frame with a knob, off at the left, on and gold at the right. |
 | `choice.ts` | `KitChoice`: a few options side by side as words, the chosen one struck under in gold. |
@@ -48,7 +48,8 @@ take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands
   level lies); a state's colour fades in over `--k-fast`. Check `prefersReducedMotion()` before animating from
   script; the page's stylesheet already cuts CSS motion short.
 - **Gold is for one thing at a time:** the control in focus, or the screen's one slab.
-- **Text goes in through `textContent`**; no markup from data.
+- **Text goes in through `textContent`**; no markup from data. (A field's `figure` is the one exception: an SVG a
+  pure function made from numbers, colours and fixed names — `ui/settings/figures.ts`.)
 
 ## A screen, in short
 
@@ -67,4 +68,13 @@ sounds.play("move");
 
 `src/ui/shell/` is the worked example: `model.ts` (the state and what each action does to it), `view.ts` (the DOM),
 `shell.ts` (the devices, the effects). `src/ui/settings/` is the second: tabs, fields, key slots and the confirm, over
-the registry of settings (`src/client/config`).
+the registry of settings (`src/client/config`). `src/ui/pause/` and `src/ui/results.ts` are the smallest: a list and a
+row of plates over a match (`src/ui/match-screens.ts` is their glue).
+
+## A panel that lays itself out
+
+The sandbox panel and its pickers are not screens of the kit: they keep their own layout and walk the DOM's own focus
+(`src/ui/focus.ts`). They still take the kit's parts and tokens: `src/ui/form.ts` puts the kit's slider, switch,
+choice and chevrons on rows of its own (`slider`, `toggle`, `choice`, `stepper`, `group`), each bound to a value by a
+getter and a setter and able to take the focus; the panel's root carries `.kit` with its type size put back to the
+overlay's (`ui/css/form.css`).
