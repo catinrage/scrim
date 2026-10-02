@@ -116,14 +116,25 @@ exists by then.
 
 ## Batch 5 — sound (`track/arcana-sound`; after the hearing service has landed)
 
-- [ ] **Echo Bell** (gadget, M). Ring it and a visible sound wave sweeps 15 m out through walls. Every enemy it touches
+*Done 2026-10-02* (the golden master unchanged). Echo Bell: a wave at 12 m/s out to 15 m through walls; each enemy
+it passes is spotted for 2 s and leaves an echo ring; the toll is heard 30 m away through any wall; 8 s between tolls.
+Whisper Stone: two carried; 0.5 s after it rests it plays 12 s of running steps, bursts from the thrower's own gun and
+a reload, through the hearing rule; bots go and look; the thrower's side sees the rings crossed out. Banshee Horn: a
+60° cone 10 m long, stopped by walls; it deafens, dazes, carries soldiers about 3 m and bats grenades and rockets back
+as the blower's own. Mechanics: `startPulse` (`src/sim/pulse.ts`); the decoy kind (`src/sim/decoys/`: `startDecoy`,
+`stopDecoy`, `DecoyDef`, its script server-only); one `sound` event with `heardOf` (`src/sim/sounds.ts`); a `push`
+force with `holdForce` (`src/sim/forces/`). *For the polish pass:* the bell sits under "deployable" for want of a
+gadget category; the horn does not push smoke or fire as the Gale Fan does; the HUD's noise ring draws over the
+bell's and the horn's own effects; the three models in the hand and the icons were never looked at; no cue was heard.
+
+- [x] **Echo Bell** (gadget, M). Ring it and a visible sound wave sweeps 15 m out through walls. Every enemy it touches
   shows on your team's radar and as a ring for 2 s. The catch: everyone within 30 m hears the bell and learns where
   you are. A nod to the old name and to Sonic Sense. *Built on:* the sound-ring visuals and the `spotted` status.
   *New:* the pulse event.
-- [ ] **Whisper Stone** (throwable, M). Lands and fakes sounds: running footsteps, a reload, your own gun firing. Bots
+- [x] **Whisper Stone** (throwable, M). Lands and fakes sounds: running footsteps, a reload, your own gun firing. Bots
   go to investigate, and enemy players see fake sound rings. *Built on:* bot hearing, sound rings, the synthesized
   sound recipes, the noise payload. *New:* a decoy entity that emits fake sound events.
-- [ ] **Banshee Horn** (heavy, S/M). A scream in a 60° cone that deafens, dazes and shoves everyone in it, bats
+- [x] **Banshee Horn** (heavy, S/M). A scream in a 60° cone that deafens, dazes and shoves everyone in it, bats
   grenades back, and ripples the screen. *Built on:* the RPG backblast cone (hurt, shove and deafen, with walls
   blocking it), the deafness system, the shock distortion pass. *New:* the cone faces forward.
 
