@@ -9,7 +9,10 @@
  *  2. it picks the first side, and says which addresses to give (what its pause menu shows);
  *  3. the second app joins the first of those addresses, as a friend who was given it — `--query=join=…` is the
  *     address typed under Join a server —, is asked its side, sees the host on the first, and picks it too;
- *  4. each says where the other stands: a friend's body, on its own side, at the spot the other's own client has it;
+ *  4. each says where the other stands: a friend's body, on its own side, at the spot the other's own client has it —
+ *     and each walks in turn (a move key held: desktop/net-report.ts `hold`): the walk shows in the other's picture
+ *     and ends on the same spot in both, and how long the keys took to answer is said (the host's first: it waited at
+ *     the pick while its server's clock stood);
  *  5. the host's pause menu comes up (its picture is taken: the addresses to give) and it leaves for its main menu:
  *     the server ends with it, and the guest is back at its own menu, told that the host ended the game.
  *
@@ -35,7 +38,7 @@
 import { mkdir } from "node:fs/promises";
 import { SERVER_EXE } from "../server/program";
 import { locateApp, runApp, scratchOf, stageApp, unstageApp, type AppTarget, type Post, type RunResult, type Scratch } from "./boot-run";
-import type { NetDo } from "./net-report";
+import type { NetDo, NetHold } from "./net-report";
 import { EXE_NAME, powershell, psString } from "./windows";
 
 const args = process.argv.slice(2);
@@ -49,6 +52,10 @@ const LOAD_S = 240;
 const RUN_S = 600;
 /** At rest, how far a player's own place and the other's picture of it may be apart (m). */
 const REST_TOLERANCE = 0.05;
+/** A walk: how far the walker must get (m), how long one way is tried before another is (s), and how long it then stands before it is read (ms). */
+const WALK_MIN = 1.5;
+const WALK_TRY_S = 10;
+const REST_MS = 1200;
 const OUT = "out/desktop";
 
 const sleep = (ms: number): Promise<void> => Bun.sleep(ms);
@@ -96,6 +103,8 @@ interface Client {
   readonly said: Status[];
   /** Steps it has yet to be asked for (sent with the answer to its next post). */
   todo: NetDo[];
+  /** The move keys its player holds (null: none). */
+  hold: NetHold | null;
   /** Its picture is to be taken, and how many were. */
   shoot: boolean;
   shots: number;
@@ -103,8 +112,11 @@ interface Client {
   stopped: string | null;
 }
 
-const client = (role: Client["role"], scratch: string): Client => ({ role, scratch: scratchOf(scratch), first: null, said: [], todo: [], shoot: false, shots: 0, end: false, stopped: null });
+const client = (role: Client["role"], scratch: string): Client => ({ role, scratch: scratchOf(scratch), first: null, said: [], todo: [], hold: null, shoot: false, shots: 0, end: false, stopped: null });
 const last = (c: Client): Status | null => c.said.at(-1) ?? null;
+/** `c`'s own player as its client has it, and `of`'s player in `c`'s picture (null: it holds no such body). */
+const own = (c: Client): Body | null => last(c)?.bodies.find((b) => b.id === last(c)?.you) ?? null;
+const seen = (c: Client, of: Client): Body | null => last(c)?.bodies.find((b) => b.id === last(of)?.you) ?? null;
 const apart = (a: Pick<Body, "x" | "y">, b: Pick<Body, "x" | "y">): number => Math.hypot(a.x - b.x, a.y - b.y);
 const at = (b: Pick<Body, "x" | "y"> | null | undefined): string => (b ? `(${b.x.toFixed(2)}, ${b.y.toFixed(2)})` : "nowhere");
 
@@ -126,6 +138,60 @@ async function drive(c: Client, steps: readonly NetDo[], others: readonly Client
   c.todo.push(...steps);
   const mark = c.said.length;
   await until(() => c.todo.length === 0 && c.said.length >= mark + 2, 30, `the ${c.role}'s page is driven`, [c, ...others]);
+}
+
+/** Each of `clients` has said where it stands a few more times: what was asked of the pages before is in it. */
+async function fresh(clients: readonly Client[], more = 3): Promise<void> {
+  const marks = clients.map((c) => c.said.length);
+  await until(() => clients.every((c, i) => c.said.length >= marks[i]! + more), 20, "the apps' next statuses", clients);
+}
+
+const WAYS: readonly { readonly name: string; readonly hold: NetHold }[] = [
+  { name: "east", hold: { moveX: 1, moveY: 0 } },
+  { name: "west", hold: { moveX: -1, moveY: 0 } },
+  { name: "south", hold: { moveX: 0, moveY: 1 } },
+  { name: "north", hold: { moveX: 0, moveY: -1 } },
+];
+
+/**
+ * `walker` holds a move key until it has got somewhere (another way when a wall stood in the first), lets go, and both
+ * say where it stands. Returns what is wrong with the walk (nothing: it shows in the other's picture, and ends on the
+ * same spot in both). How long the keys took to answer is printed, not judged: the apps say where they stand a few
+ * times a second, on a machine that may be busy.
+ */
+async function walk(walker: Client, watcher: Client): Promise<string[]> {
+  const both = [walker, watcher];
+  await fresh(both);
+  const from = own(walker);
+  const fromSeen = seen(watcher, walker);
+  if (!from || !fromSeen) return [`the ${watcher.role}'s client holds no body of the ${walker.role}'s player`];
+  let way = "";
+  let answered: number | null = null;
+  for (const w of WAYS) {
+    way = w.name;
+    const t0 = performance.now();
+    walker.hold = w.hold;
+    while (performance.now() - t0 < WALK_TRY_S * 1000 && !both.some((c) => c.stopped)) {
+      const now = own(walker);
+      if (now && answered === null && apart(from, now) > 0.05) answered = performance.now() - t0;
+      if (now && apart(from, now) >= WALK_MIN) break;
+      await sleep(50);
+    }
+    walker.hold = null;
+    if (apart(from, own(walker) ?? from) >= WALK_MIN) break;
+  }
+  await sleep(REST_MS);
+  await fresh(both);
+  const to = own(walker);
+  const toSeen = seen(watcher, walker);
+  if (!to || !toSeen) return [`the ${watcher.role}'s client lost the ${walker.role}'s body as it walked`];
+  const moved = apart(from, to);
+  console.log(`the ${walker.role} walks ${way}: ${at(from)} → ${at(to)} by its own client (${moved.toFixed(2)} m; its keys answered ${answered === null ? "never" : `within ${secs(answered)}`}), ${at(fromSeen)} → ${at(toSeen)} in the ${watcher.role}'s picture`);
+  const problems: string[] = [];
+  if (moved < WALK_MIN) problems.push(`the ${walker.role} moved ${moved.toFixed(2)} m by its own account with a move key held ${WALK_TRY_S} s each way`);
+  if (apart(fromSeen, toSeen) < moved * 0.9) problems.push(`the ${watcher.role} saw the ${walker.role} move ${apart(fromSeen, toSeen).toFixed(2)} m of ${moved.toFixed(2)} m`);
+  if (apart(to, toSeen) > REST_TOLERANCE) problems.push(`after its walk the ${walker.role} stands at ${at(to)} by its own client and at ${at(toSeen)} in the ${watcher.role}'s`);
+  return problems;
 }
 
 // ------------------------------------------------------------------------------------------------ the run
@@ -160,7 +226,7 @@ function hear(c: Client, post: Post): unknown {
     if (post.status) c.said.push(post.status as unknown as Status);
     const failure = (post.status as unknown as Status | null)?.failure;
     if (failure) c.stopped = `says: ${failure.title} — ${failure.message}`;
-    const answer = { do: c.todo.splice(0), shot: c.shoot, end: c.end };
+    const answer = { do: c.todo.splice(0), hold: c.hold, shot: c.shoot, end: c.end };
     c.shoot = false;
     return answer;
   } else if (post.stage === "shot" && post.png) {
@@ -234,11 +300,8 @@ try {
   await until(() => (last(guest)?.you ?? -1) >= 0 && last(guest)?.pick == null, 60, "the guest is in the match", apps);
 
   // 4. Each says where the other stands: a friend, at the spot the other's own client has it.
-  const own = (c: Client): Body | null => last(c)?.bodies.find((b) => b.id === last(c)?.you) ?? null;
-  const seen = (c: Client, of: Client): Body | null => last(c)?.bodies.find((b) => b.id === last(of)?.you) ?? null;
   await until(() => seen(host, guest) !== null && seen(guest, host) !== null, 30, "each app holds the other's player", apps);
-  const marks = apps.map((c) => c.said.length);
-  await until(() => apps.every((c, i) => c.said.length >= marks[i]! + 3), 20, "the apps' next statuses", apps);
+  await fresh(apps);
   for (const [me, other] of [[host, guest], [guest, host]] as const) {
     const mine = own(me);
     const theirs = seen(other, me);
@@ -253,6 +316,9 @@ try {
   }
   if (!last(guest)!.guest || last(guest)!.hosting !== null) wrong.push("the guest's page is not a guest of the game");
   if (last(guest)!.server !== address) wrong.push(`the guest is on ${last(guest)!.server}, not ${address}`);
+  // Each walks in turn: its keys answer, and the other sees it go and stop where its own client has it.
+  wrong.push(...(await walk(host, guest)));
+  wrong.push(...(await walk(guest, host)));
 
   // 5. The host's pause menu (its picture: the addresses to give), then it leaves: the guest is told, at its menu.
   await drive(host, [{ op: "key", key: "pause" }], [guest]);
@@ -299,5 +365,5 @@ console.log(`pictures: ${apps.map((c) => Array.from({ length: c.shots }, (_, n) 
 if (wrong.length > 0) {
   console.log(`FAILED: ${wrong.join("; ")}`);
   process.exitCode = 1;
-} else console.log("ok: one app hosted a game through its menu, the other joined the address it showed, both picked the same side and hold each other's body where it stands, and the guest was told when the host ended the game");
+} else console.log("ok: one app hosted a game through its menu, the other joined the address it showed, both picked the same side and hold each other's body where it stands, each one's walk shows in the other's picture, and the guest was told when the host ended the game");
 process.exit();
