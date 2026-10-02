@@ -16,11 +16,9 @@
  * that is quick to compare a live state with: each object as its keys and its
  * values side by side, in order (`Kept`). One walk of the live object's keys
  * then reads the shadow by place — no key is looked up in it. That walk is
- * what a tick costs (about 10 ns a field: nothing generic is quicker — a
- * record whose shape is known ahead is read by name instead, three times as
- * fast: net/delta-record.ts, net/walkers.ts), so the first thing a **plan**
- * (net/delta-plan.ts) does for it is to say which fields are not walked at
- * all:
+ * what a tick costs (about 10 ns a field: nothing quicker was found —
+ * net/delta-record.ts), so the first thing a **plan** (net/delta-plan.ts)
+ * does for it is to say which fields are not walked at all:
  *
  * - a field the client is **not sent** (the server's own: a bot's mind) is
  *   passed over, and the client's copy has it at rest, or not at all;
@@ -63,7 +61,7 @@
  */
 import { clonePlain } from "../sim/snapshot";
 import { NO_VIEW, OP, planOf, type Layout, type Nest, type Plan, type View } from "./delta-plan";
-import { diffRecord, letGo, VERIFY, walk } from "./delta-record";
+import { diffRecord, walk } from "./delta-record";
 
 export { applyPatch, rosterChanged } from "./delta-apply";
 
@@ -112,8 +110,6 @@ export type StatePatch = ObjectPatch | WholePatch;
 export class Kept {
   /** Of its fields that move by themselves, those that rest (a bit each, by the step's order in its plan: net/delta-record.ts). */
   r = 0;
-  /** A record with a walker: the walks left before it is next read by its keys (net/delta-record.ts). */
-  c = 0;
 
   constructor(
     public k: readonly string[],
@@ -157,15 +153,8 @@ function keepRecord(value: Rec, plan: Plan): Kept {
     else if (scale[i] !== 0 && typeof item === "number" && item === item) v.push(rounded(item, scale[i]!));
     else v.push(keep(item, nests[i]));
   }
-  // (One place past the last, kept empty: where a walker reads what the record has no field for — `Layout.at`.)
-  v.push(undefined);
-  const kept = new Kept(layout.keys, v, layout, value);
-  // (Each read by its keys in its own turn, not all in one tick.)
-  kept.c = 1 + (turn++ % VERIFY);
-  return kept;
+  return new Kept(layout.keys, v, layout, value);
 }
-
-let turn = 0;
 
 /** `value` as a shadow keeps it: a copy, sharing nothing with it. `nest`: what is known of it (its plan, its members'). */
 function keep(value: Plain, nest: Nest | undefined): unknown {
@@ -451,13 +440,10 @@ export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = N
     shadow.v = fresh.v;
     shadow.l = fresh.l;
     shadow.r = fresh.r;
-    shadow.c = fresh.c;
     return { w: (fresh.l ? plainOf(fresh) : clonePlain(live)) as Rec };
   } finally {
     walk.ticks = 0;
     walk.view = NO_VIEW;
     walk.top = 0;
-    walk.marks = 0;
-    if (walk.peak > 0) letGo();
   }
 }
