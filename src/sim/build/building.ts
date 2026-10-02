@@ -87,6 +87,8 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
   extent: (e) => reachOf(BUILDINGS.get(e.def)),
   interpolate: false,
   roundScoped: true,
+  // Its builder left the match for good: what it put up stands, its side's still and nobody's own.
+  bereft: "side",
   begin: gatherCrews,
   step: stepBuilding,
   body: bodyOf,

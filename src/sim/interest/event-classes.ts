@@ -260,6 +260,8 @@ export const EVENT_RULES: Rules = {
   },
   drone: { to: "heard", of: (e) => [e.pilotId, e.by], at: (e, o) => put(o, e.x, e.y, e.z), sound: 36, hush: { droneId: NOBODY, pilotId: NOBODY, by: NOBODY, projectileId: undefined } },
   control: PUBLIC,
+  // Who is away, back or gone: the roster's news, everyone's.
+  presence: PUBLIC,
   vehicleHit: { to: "heard", of: (e) => [e.attackerId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 45, hush: { entityId: NOBODY, attackerId: NOBODY, damage: 0, hpLeft: 0 } },
   vehicleState: { to: "heard", thing: (e) => e.entityId, at: (e, o) => put(o, e.x, e.y, 1), sound: 50, hush: { entityId: NOBODY } },
   vehicleCrash: { to: "heard", thing: (e) => e.entityId, at: (e, o) => put(o, e.x, e.y, 0.8), sound: 70, hush: { entityId: NOBODY, with: NOBODY } },

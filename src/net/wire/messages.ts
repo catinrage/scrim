@@ -20,11 +20,15 @@
  *   and its fields. On a link — where every message arrives, in order — a
  *   state is **the next one** (5): its step and its number as they stand to
  *   those of the state before it (`Session`), a byte each however long the
- *   match has run.
+ *   match has run. A state that says its number among the states, the one
+ *   it stands to or its events' (one that travels as a datagram:
+ *   net/protocol.ts) is **a numbered one** (6): the same, with those counts —
+ *   its number as it stands to its step, its base as it stands to its number.
  * - **commands** (4): a `CommandsMessage` (net/wire/commands.ts): each
  *   command's usual fields in their order with no key, and of a command
  *   sent again — the same soldier's of the tick before, in the same message —
- *   only what differs from the one before it.
+ *   only what differs from the one before it; with what the client holds of
+ *   its states (7).
  *
  * A frame keeps a message's keys in their order — an object is the same
  * object on the other side, to the canonical hash (sim/hash.ts) — by holding
@@ -36,7 +40,7 @@ import { folds, WireFault } from "./bytes";
 import { FORMAT, type Dictionary } from "./dictionary";
 import { fieldsOf, type Packer, type Unpacker } from "./values";
 
-export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4, StateNext: 5 } as const;
+export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4, StateNext: 5, StateNumbered: 6, CommandsHeld: 7 } as const;
 
 /**
  * What the states of one way of a link stand to (see the header: "a state"): the step and the number of the last one
@@ -127,8 +131,10 @@ export function unpackExtras(u: Unpacker): unknown[] {
 
 // ---------------------------------------------------------------- a state
 
-const STATE_KEYS = ["t", "n", "tick", "step", "ack", "held", "of", "lead", "patch", "snapshot", "events", "answers", "you"] as const;
-const S = { t: 1, n: 2, tick: 4, step: 8, ack: 16, held: 32, of: 64, lead: 128, patch: 256, snapshot: 512, events: 1024, answers: 2048, you: 4096 } as const;
+const STATE_KEYS = ["t", "n", "tick", "step", "ack", "held", "of", "lead", "patch", "snapshot", "events", "answers", "you", "count", "said", "from"] as const;
+const S = { t: 1, n: 2, tick: 4, step: 8, ack: 16, held: 32, of: 64, lead: 128, patch: 256, snapshot: 512, events: 1024, answers: 2048, you: 4096, count: 8192, said: 16384, from: 32768 } as const;
+/** A numbered state's own flags (a byte after its optional keys'): which of its counts it has, and that it has no number among the reliable lane's messages (`n` is 0: a datagram). */
+const SN = { count: 1, said: 2, from: 4, loose: 8 } as const;
 const STATE_NEEDS = S.t | S.n | S.tick | S.step | S.ack | S.held | S.events;
 /** A state's flags (the head's high bits), and which of its optional keys it has (a byte after the head). */
 const SF = { NoEvents: 1, TickIsStep: 2, AckIsStep: 4, NoneHeld: 8 } as const;
@@ -169,18 +175,28 @@ export function packState(p: Packer, m: Rec, session: Session | null): boolean {
   const { n, tick, step, ack, held, events } = m;
   if (!count(step) || !whole(n) || !whole(tick) || !whole(ack) || !count(held) || !Array.isArray(events)) return false;
   if ((mask & S.of) !== 0 && !whole(m.of)) return false;
+  // Its counts among the states (see the header: a numbered one): each a count, its base no later than itself.
+  const numbered = (mask & (S.count | S.said | S.from)) !== 0;
+  if ((mask & S.count) !== 0 && !count(m.count)) return false;
+  if ((mask & S.said) !== 0 && !count(m.said)) return false;
+  if ((mask & S.from) !== 0 && !((mask & S.count) !== 0 && count(m.from) && m.from <= (m.count as number))) return false;
   const w = p.w;
   const fields = (mask & S.patch) !== 0 ? fieldsOf(m.patch) : null;
   const flags = (events.length === 0 ? SF.NoEvents : 0) | (tick === step ? SF.TickIsStep : 0) | (ack === step ? SF.AckIsStep : 0) | (held === 0 ? SF.NoneHeld : 0);
-  w.u8((session ? FRAME.StateNext : FRAME.State) | (flags << 4));
+  const next = session !== null && !numbered;
+  w.u8((numbered ? FRAME.StateNumbered : next ? FRAME.StateNext : FRAME.State) | (flags << 4));
   w.u8(((mask & S.of) !== 0 ? SO.of : 0) | ((mask & S.lead) !== 0 ? SO.lead : 0) | ((mask & S.patch) !== 0 ? SO.patch : 0) | ((mask & S.snapshot) !== 0 ? SO.snapshot : 0) | ((mask & S.answers) !== 0 ? SO.answers : 0) | (extras ? SO.extras : 0) | (fields ? SO.fields : 0) | ((mask & S.you) !== 0 ? SO.you : 0));
-  if (session) {
+  if (numbered) w.u8(((mask & S.count) !== 0 ? SN.count : 0) | ((mask & S.said) !== 0 ? SN.said : 0) | ((mask & S.from) !== 0 ? SN.from : 0) | (n === 0 ? SN.loose : 0));
+  if (next) {
     w.fold(step - session.step);
     w.fold(n - session.n - 1);
   } else {
     w.varuint(step);
-    w.fold(n - step);
+    if (!numbered || n !== 0) w.fold(n - step);
   }
+  if ((mask & S.count) !== 0) w.fold((m.count as number) - step);
+  if ((mask & S.from) !== 0) w.varuint((m.count as number) - (m.from as number));
+  if ((mask & S.said) !== 0) w.varuint(m.said as number);
   if (tick !== step) w.fold(tick - step);
   if (ack !== step) w.fold(ack - step);
   if (held !== 0) w.varuint(held);
@@ -216,20 +232,29 @@ export function packState(p: Packer, m: Rec, session: Session | null): boolean {
   if ((mask & S.answers) !== 0) p.value(m.answers, 1);
   if ((mask & S.you) !== 0) p.value(m.you, 1);
   if (extras) packExtras(p, extras);
-  // (Written whole: the next one stands to this.)
-  if (session) {
+  // (Written whole: the next one of the reliable lane stands to this — one that travelled as a datagram is none of its.)
+  if (session && n !== 0) {
     session.step = step;
     session.n = n;
   }
   return true;
 }
 
-export function unpackState(u: Unpacker, flags: number, session: Session | null): Rec {
+/** A state's frame read back: `kind`, which of the three it is (`session`: what the next one stands to, and what a numbered one of the reliable lane leaves for it). */
+export function unpackState(u: Unpacker, flags: number, session: Session | null, kind: number = session ? FRAME.StateNext : FRAME.State): Rec {
   const r = u.r;
   const has = r.u8();
-  const step = session ? session.step + r.fold() : r.varuint();
-  const n = session ? session.n + 1 + r.fold() : r.fold() + step;
+  const numbers = kind === FRAME.StateNumbered ? r.u8() : 0;
+  const next = kind === FRAME.StateNext;
+  if (next && !session) throw new WireFault("a state that stands to one before it, on no link");
+  const step = next ? session!.step + r.fold() : r.varuint();
+  const n = next ? session!.n + 1 + r.fold() : (numbers & SN.loose) !== 0 ? 0 : r.fold() + step;
   if (!count(step) || !whole(n)) throw new WireFault("a state out of step");
+  const numbered = (numbers & SN.count) !== 0 ? r.fold() + step : -1;
+  const from = (numbers & SN.from) !== 0 ? numbered - r.varuint() : -1;
+  const said = (numbers & SN.said) !== 0 ? r.varuint() : -1;
+  if ((numbers & SN.count) !== 0 && !count(numbered)) throw new WireFault("a state with no number");
+  if ((numbers & SN.from) !== 0 && !((numbers & SN.count) !== 0 && count(from))) throw new WireFault("a state that stands to none");
   const tick = (flags & SF.TickIsStep) !== 0 ? step : r.fold() + step;
   const ack = (flags & SF.AckIsStep) !== 0 ? step : r.fold() + step;
   const held = (flags & SF.NoneHeld) !== 0 ? 0 : r.varuint();
@@ -293,9 +318,21 @@ export function unpackState(u: Unpacker, flags: number, session: Session | null)
     mask |= S.you;
     values[12] = u.value(1);
   }
+  if ((numbers & SN.count) !== 0) {
+    mask |= S.count;
+    values[13] = numbered;
+  }
+  if ((numbers & SN.said) !== 0) {
+    mask |= S.said;
+    values[14] = said;
+  }
+  if ((numbers & SN.from) !== 0) {
+    mask |= S.from;
+    values[15] = from;
+  }
   const out = unfit(STATE_KEYS, mask, values, (has & SO.extras) !== 0 ? unpackExtras(u) : null);
-  // (Read whole: the next one stands to this.)
-  if (session) {
+  // (Read whole: the next one of the reliable lane stands to this.)
+  if (session && n !== 0) {
     session.step = step;
     session.n = n;
   }

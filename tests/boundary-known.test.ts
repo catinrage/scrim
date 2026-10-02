@@ -92,6 +92,8 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
   void view.state.owned;
   // @ts-expect-error
   void view.state.trailsFrom;
+  // @ts-expect-error — who was taken out of the match while its player is away (sim/presence.ts)
+  void view.state.bench;
   // @ts-expect-error — nor where the dice start from
   void view.seed;
 
@@ -229,7 +231,7 @@ describe("what the client's view hides is the field groups' own word", () => {
 
   test("the server's fields are the ones the type checks name: a soldier's, the state's, an item's, a thing's header", () => {
     expect(serverOf(SOLDIER_GROUPS)).toEqual(["bot", "lastCommand", "ledger", "missed", "pinged", "shotCount", "spawnIndex", "trail"]);
-    expect(serverOf(STATE_GROUPS)).toEqual(["nextId", "nextItemUid", "nextMapId", "nextPingId", "owned", "rng", "rngBots", "rngCosmetic", "trailsFrom"]);
+    expect(serverOf(STATE_GROUPS)).toEqual(["bench", "nextId", "nextItemUid", "nextMapId", "nextPingId", "owned", "rng", "rngBots", "rngCosmetic", "trailsFrom"]);
     expect(serverOf(ITEM_GROUPS)).toEqual(["beam"]);
     expect(serverOf(ENTITY_GROUPS)).toEqual(["dead"]);
   });

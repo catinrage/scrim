@@ -11,6 +11,13 @@
  * (server/dedicated.ts) — their own player's share, nothing of the server's
  * own, the others' bodies at their precision — not the match whole.
  *
+ * The links: one stream (a WebSocket: both lanes on it, a loss stalls what
+ * follows); "commands as datagrams" (the states still on the stream: what
+ * M8a measured as a half-way); and **the lane** (M8b: the unreliable lane is
+ * datagrams both ways, and the states travel on it — net/protocol.ts), each
+ * state made against what its client is expected to hold or against what it
+ * acknowledged (server/sending.ts).
+ *
  * For each link:
  *  - **own**: the player's soldier as predicted for a tick against the
  *    server's at that tick — the share exact (to the bit), and the 99th
@@ -71,14 +78,26 @@ function twitchy(seed: number): (tick: number) => Command {
   };
 }
 
-const LINKS: readonly (readonly [string, LagOptions])[] = [
+/** A link: its name, what it does to what it carries, and — the lane — that its states travel as datagrams, against what (`ServerOptions.bases`). */
+type Link = readonly [name: string, lag: LagOptions, lane?: "expected" | "acknowledged"];
+const lane = (ping: number, jitter: number, loss: number): LagOptions => ({ ping, jitter, loss, lanes: "datagram" });
+const LINKS: readonly Link[] = [
   ["ping 50", { ping: 50 }],
   ["ping 100 ± 10", { ping: 100, jitter: 10 }],
   ["ping 150", { ping: 150 }],
   ["ping 200 ± 40", { ping: 200, jitter: 40 }],
   ["100 ± 10, 2 % loss, one stream", { ping: 100, jitter: 10, loss: 0.02 }],
-  ["100 ± 10, 2 % loss, datagrams", { ping: 100, jitter: 10, loss: 0.02, lanes: "datagram" }],
+  ["100 ± 10, 5 % loss, one stream", { ping: 100, jitter: 10, loss: 0.05 }],
+  ["100 ± 10, 2 % loss, commands as datagrams", lane(100, 10, 0.02)],
+  ["100 ± 10, no loss, the lane", lane(100, 10, 0), "expected"],
+  ["100 ± 10, 2 % loss, the lane", lane(100, 10, 0.02), "expected"],
+  ["100 ± 10, 5 % loss, the lane", lane(100, 10, 0.05), "expected"],
+  ["100 ± 10, 2 % loss, the lane, acknowledged", lane(100, 10, 0.02), "acknowledged"],
+  ["100 ± 10, 5 % loss, the lane, acknowledged", lane(100, 10, 0.05), "acknowledged"],
+  ["200 ± 40, 5 % loss, the lane", lane(200, 40, 0.05), "expected"],
 ];
+/** The links whose rows the other tables repeat (the player's hands, lag compensation: they are the timing's, not the lane's). */
+const TIMED = LINKS.filter(([, , states]) => states === undefined);
 
 const seconds = Number(process.argv[2] ?? 60);
 const fps = Number(process.argv[3] ?? 60);
@@ -87,13 +106,16 @@ const mm = (metres: number): string => (metres * 1000).toFixed(metres < 0.01 ? 1
 const at = (sorted: readonly number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0;
 
 console.log(`${seconds} s a link at ${fps} frames a second; Team Deathmatch on Dust Yard, 2v2 bots fighting, two players${guest ? ", each sent what a dedicated server sends a client" : ""}\n`);
-console.log(`${"link".padEnd(32)} ${"own: exact".padStart(11)} ${"fix p99".padStart(8)} ${"worst".padStart(7)} ${"held".padStart(6)} | ${"others: speed".padStart(13)} ${"stood".padStart(6)} | ${"ping".padStart(5)} ${"behind".padStart(7)} ${"lead".padStart(6)} ${"replay".padStart(6)}`);
-for (const [name, lag] of LINKS) {
-  const world = new NetWorld(MATCH, guest ? { ...shares(true), known: true, precise: true } : {});
+const only = process.argv[5];
+console.log(`${"link".padEnd(44)} ${"own: exact".padStart(11)} ${"fix p99".padStart(8)} ${"worst".padStart(7)} ${"held".padStart(6)} | ${"others: speed".padStart(13)} ${"stood".padStart(6)} ${"longest".padStart(8)} | ${"ping".padStart(5)} ${"behind".padStart(7)} ${"lead".padStart(6)} ${"replay".padStart(6)} | states lost, spare`);
+for (const [name, lag, states] of LINKS) {
+  if (only !== undefined && !name.includes(only)) continue;
+  const world = new NetWorld(MATCH, { ...(guest ? { ...shares(true), known: true, precise: true } : {}), ...(states ? { bases: states } : {}) });
   const sim = world.server.sim;
   const [pa, pb] = [twitchy(5), twitchy(6)];
-  const a = world.join({ lag: { ...lag, seed: 31 }, fps, play: (tick) => pa(tick) });
-  const b = world.join({ lag: { ...lag, seed: 32 }, fps: 60, phase: 7, play: (tick) => pb(tick) });
+  const link = states ? { datagrams: true } : {};
+  const a = world.join({ lag: { ...lag, seed: 31 }, link, fps, play: (tick) => pa(tick) });
+  const b = world.join({ lag: { ...lag, seed: 32 }, link, fps: 60, phase: 7, play: (tick) => pb(tick) });
   const truth = new Map<number, { x: number; y: number }>();
   let top = 0;
   const step = sim.step.bind(sim);
@@ -117,6 +139,9 @@ for (const [name, lag] of LINKS) {
   let fastest = 0;
   let stood = 0;
   let frames = 0;
+  /** The longest the picture stood, in frames on end. */
+  let run = 0;
+  let longest = 0;
   world.run(seconds * 1000 - 2000, (c) => {
     if (c !== a) return;
     frames++;
@@ -124,7 +149,10 @@ for (const [name, lag] of LINKS) {
     const p = a.drawn(b.you);
     if (p && last) fastest = Math.max(fastest, Math.hypot(p.x - last.x, p.y - last.y) / (c.dt / 1000));
     last = p ? { x: p.x, y: p.y } : null;
-    if (a.driver.timing!.playout.room === 0) stood++;
+    if (a.driver.timing!.playout.room === 0) {
+      stood++;
+      longest = Math.max(longest, ++run);
+    } else run = 0;
   });
   let n = 0;
   let exact = 0;
@@ -137,18 +165,21 @@ for (const [name, lag] of LINKS) {
   corrections.sort((x, y) => x - y);
   const net = a.driver.net()!;
   const held = (world.server.commandsOf(a.seat)!.held - heldEarly) / (world.server.steps - ticksEarly);
+  const taken = a.driver.states;
+  const spare = (a.seat as unknown as { spare: number }).spare;
   console.log(
-    `${name.padEnd(32)} ${`${((exact / n) * 100).toFixed(2)} %`.padStart(11)} ${`${mm(at(corrections, 0.99))} mm`.padStart(8)} ${`${mm(at(corrections, 1))} mm`.padStart(7)} ${`${(held * 100).toFixed(1)} %`.padStart(6)} | ${`${(fastest / top).toFixed(2)} ×`.padStart(13)} ${`${((stood / frames) * 100).toFixed(1)} %`.padStart(6)} | ${net.ping.toFixed(0).padStart(5)} ${`${net.behind.toFixed(0)} ms`.padStart(7)} ${`${net.lead.toFixed(0)} ms`.padStart(6)} ${String(net.replayed).padStart(6)}`,
+    `${name.padEnd(44)} ${`${((exact / n) * 100).toFixed(2)} %`.padStart(11)} ${`${mm(at(corrections, 0.99))} mm`.padStart(8)} ${`${mm(at(corrections, 1))} mm`.padStart(7)} ${`${(held * 100).toFixed(1)} %`.padStart(6)} | ${`${(fastest / top).toFixed(2)} ×`.padStart(13)} ${`${((stood / frames) * 100).toFixed(1)} %`.padStart(6)} ${`${Math.round((longest * 1000) / fps)} ms`.padStart(8)} | ${net.ping.toFixed(0).padStart(5)} ${`${net.behind.toFixed(0)} ms`.padStart(7)} ${`${net.lead.toFixed(0)} ms`.padStart(6)} ${String(net.replayed).padStart(6)} | ${states ? `${taken.skipped} of ${taken.have}, ${spare}` : "—"}`,
   );
   world.close();
 }
+if (only !== undefined) process.exit(0);
 
 // ------------------------------------------------------------------ the hands
 
 const share = (n: number, of: number): string => `${((n / Math.max(1, of)) * 100).toFixed(of > 0 && n !== of ? 2 : 0)} %`;
 console.log(`\nthe player's own hands: a busy player among fighting bots, ${seconds} s a link\n`);
 console.log(`${"link".padEnd(32)} ${"item".padStart(8)} ${"rounds".padStart(8)} ${"reload".padStart(8)} ${"worst".padStart(6)} ${"ring back".padStart(10)} ${"held".padStart(6)} | ${"shots: at once / late / twice / never".padEnd(40)} | reloads, switches, throws at once`);
-for (const [name, lag] of LINKS) {
+for (const [name, lag] of TIMED) {
   const r = playHands(lag, seconds, { fps, guest });
   const of = (kind: string): string => {
     const h = r.heard[kind]!;

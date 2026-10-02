@@ -27,8 +27,8 @@
  *   own, over the ticks gone by since the client's state (`ticks`): met
  *   there, it is not in the patch — the client takes the step itself. One
  *   that did not move at all is sent as the value the client already has,
- *   which no patch says otherwise: by that both ends know it **rests**, and
- *   neither steps it again until it is next sent (a timer that stopped, a
+ *   with a mark (`{ s: value }`): it **rests**, and neither end steps it
+ *   again until it is next sent without the mark (a timer that stopped, a
  *   body remembered where it was last seen with the speed it had);
  * - a field with a **precision** is sent when the client's has come more
  *   than half a step from it, rounded: the shadow holds what the client
@@ -37,10 +37,21 @@
  * With no plan a state is plain data, and every field is compared and sent to
  * the bit: what this module did before it knew of plans.
  *
+ * **A client that is some states behind** (its states come as datagrams, and
+ * the newest it is known to hold is an older one: net/delta-since.ts). The
+ * shadow still moves on a state at a time — it is what a client holds that
+ * was handed every state — but each walk is told the number of the state it
+ * makes (`now`) and of the one the client is known to hold (`base`), and
+ * stamps what it changes with `now`: a field, a record made anew, a list
+ * whose members changed. `since(shadow, base)` then gathers everything
+ * stamped after `base` into one patch, which brings a client that holds the
+ * base — or any state after it — to the state the shadow holds.
+ *
  * A patch node is one of:
  *
  * - a number, a string, a boolean, null: the value is now this;
- * - `{ s: value }`: it is now this object or array (a copy), whatever it was;
+ * - `{ s: value }`: it is now this object or array (a copy), whatever it was
+ *   — or, of a field that moves by itself, this number, and it rests;
  * - `{ o: { key: node … }, d?: [keys] }`: an object — its keys that changed,
  *   and those it no longer has;
  * - `{ a: [index, node, …], n?: length }`: a list, by place — its places that
@@ -113,6 +124,11 @@ export class Kept {
   r = 0;
   /** Of those, the ones whose step is known not to move them as the record stands: not asked again until something of it changes. */
   q = 0;
+  /** The state each of its fields was last said in, by place (see the header: stamps); null: none since stamps were kept. */
+  t: number[] | null = null;
+  /** The newest of those, of its own fields and of everything under it; and the state it was made in (a client that holds an older one is sent it whole). */
+  m = 0;
+  born = 0;
 
   constructor(
     public k: readonly string[],
@@ -125,6 +141,33 @@ export class Kept {
 
 /** A state as a client has it, in the server's keeping (see the header): made by `shadowOf`, changed by `diffInto` alone. */
 export type Shadow = Kept;
+
+/** What is stamped of a list in a shadow (see the header): the state each place that holds no record was last said in, the state its members or its length last changed in, and the one it was made in. */
+export interface ListStamps {
+  t: number[] | null;
+  shaped: number;
+  born: number;
+}
+
+/** The stamps of the shadows' lists that have any (a list is an array, and carries nothing of its own). */
+export const listStamps = new WeakMap<unknown[], ListStamps>();
+
+function stampsOf(list: unknown[]): ListStamps {
+  let stamps = listStamps.get(list);
+  if (!stamps) listStamps.set(list, (stamps = { t: null, shaped: 0, born: 0 }));
+  return stamps;
+}
+
+/** The walk said something of `kept`'s field at place `i` (while stamps are kept: `walk.now`). */
+export function stamp(kept: Kept, i: number): void {
+  const now = walk.now;
+  let t = kept.t;
+  if (t === null || t.length !== kept.k.length) {
+    t = kept.t = new Array<number>(kept.k.length).fill(0);
+  }
+  t[i] = now;
+  kept.m = now;
+}
 
 /** `v` to `scale` steps to the unit (a power of two): the nearest of them. */
 export const rounded = (v: number, scale: number): number => Math.round(v * scale) / scale;
@@ -139,7 +182,13 @@ function keepPlain(value: Rec): Kept {
     k.push(key);
     v.push(keep(item, undefined));
   }
-  return new Kept(k, v, null, value);
+  return fresh(new Kept(k, v, null, value));
+}
+
+/** A record kept anew: made in the state the walk is making. */
+function fresh(kept: Kept): Kept {
+  if (walk.now !== 0) kept.born = kept.m = walk.now;
+  return kept;
 }
 
 /** A record with a plan, as a shadow keeps it: as the client holds it — what it is not sent at rest (or not there: kept as `undefined`), what has a precision rounded. */
@@ -156,7 +205,7 @@ function keepRecord(value: Rec, plan: Plan): Kept {
     else if (scale[i] !== 0 && typeof item === "number" && item === item) v.push(rounded(item, scale[i]!));
     else v.push(keep(item, nests[i]));
   }
-  return new Kept(layout.keys, v, layout, value);
+  return fresh(new Kept(layout.keys, v, layout, value));
 }
 
 /** `value` as a shadow keeps it: a copy, sharing nothing with it. `nest`: what is known of it (its plan, its members'). */
@@ -166,6 +215,7 @@ function keep(value: Plain, nest: Nest | undefined): unknown {
     const out = new Array<unknown>(value.length);
     const member = nest?.member;
     for (let i = 0; i < value.length; i++) out[i] = keep(value[i] ?? null, member);
+    if (walk.now !== 0) stampsOf(out).born = walk.now;
     return out;
   }
   const plan = nest?.one ? planOf(nest.one, value, walk.view) : null;
@@ -251,7 +301,10 @@ function diffObject(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | und
     const a = vals[i];
     if (a !== b) {
       const node = diffSlot(vals, i, a, b, undefined);
-      if (node !== undefined) (o ??= {})[k] = node;
+      if (node !== undefined) {
+        (o ??= {})[k] = node;
+        if (walk.now !== 0) stamp(kept, i);
+      }
     }
     i++;
   }
@@ -305,6 +358,11 @@ function reshape(kept: Kept, live: Rec, o: { [key: string]: PatchNode } | undefi
   for (let j = 0; j < had; j++) if (live[keys[j]!] === undefined) (d ??= []).push(keys[j]!);
   kept.k = k2;
   kept.v = v2;
+  // (Its keys are others now: to a client that holds an older state it is a record made anew.)
+  if (walk.now !== 0) {
+    kept.t = null;
+    kept.born = kept.m = walk.now;
+  }
   return d ? { o: o ?? {}, d } : { o: o ?? {} };
 }
 
@@ -375,6 +433,7 @@ function diffKeyed(shadow: unknown[], live: Plain[], key: "id" | "uid", member: 
   }
   shadow.length = n;
   for (let i = 0; i < n; i++) shadow[i] = next[i];
+  if (walk.now !== 0) stampsOf(shadow).shaped = walk.now;
   return { k: key, l, u };
 }
 
@@ -413,16 +472,21 @@ function diffArray(shadow: unknown[], live: Plain[], member: Nest | undefined): 
   }
   let a: (number | PatchNode)[] | undefined;
   const common = n < m ? n : m;
-  for (let i = 0; i < common; i++) {
+  // (Stamps are kept: each place said, and the list's length when that changed.)
+  const stamps = walk.now !== 0 ? stampsOf(shadow) : null;
+  for (let i = common; i < n; i++) shadow.push(undefined);
+  for (let i = 0; i < n; i++) {
     const was = shadow[i];
     const b = live[i] ?? null;
-    if (was === b) continue;
-    const node = diffSlot(shadow, i, was, b, member);
-    if (node !== undefined) (a ??= []).push(i, node);
+    if (i < common && was === b) continue;
+    const node = i < common ? diffSlot(shadow, i, was, b, member) : setAt(shadow, i, b, member);
+    if (node === undefined) continue;
+    (a ??= []).push(i, node);
+    if (stamps) (stamps.t ??= [])[i] = walk.now;
   }
-  for (let i = common; i < n; i++) (a ??= []).push(i, setAt(shadow, i, live[i] ?? null, member));
   if (m > n) shadow.length = n;
   if (m === n) return a ? { a } : undefined;
+  if (stamps) stamps.shaped = walk.now;
   return { a: a ?? [], n };
 }
 
@@ -431,10 +495,17 @@ function diffArray(shadow: unknown[], live: Plain[], member: Nest | undefined): 
  * the copy the client holds (`applyPatch`, told the same `gone`), or null when there is nothing to say. `gone`: the
  * ticks gone by since the state the shadow holds — what moves by itself has taken that many steps in the client's
  * copy (0: none — no tick was made, or the shadow has no plan); `whose`: the client it is for, as `shadowOf` was told.
+ *
+ * `now`, `base`: for a client that may be some states behind (see the header) — the number of the state this walk
+ * makes, and of the newest one the client is known to hold. What the walk changes is stamped `now`, and
+ * `since(shadow, base)` (net/delta-since.ts) is the patch for that client; the patch answered here is still the one
+ * for a client that holds the state before this. `now` 0: nothing is stamped (every client holds the state before).
  */
-export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = NO_VIEW): StatePatch | null {
+export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = NO_VIEW, now = 0, base = 0): StatePatch | null {
   walk.ticks = gone;
   walk.view = whose;
+  walk.now = now;
+  walk.base = now === 0 ? 0 : Math.min(base, now - 1);
   try {
     const node = shadow.l === null ? diffObject(shadow, live as Rec) : diffRecord(shadow, live as Rec);
     if (node !== REORDERED) return node ?? null;
@@ -445,10 +516,15 @@ export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = N
     shadow.l = fresh.l;
     shadow.r = fresh.r;
     shadow.q = fresh.q;
+    shadow.t = fresh.t;
+    shadow.m = fresh.m;
+    shadow.born = fresh.born;
     return { w: (fresh.l ? plainOf(fresh) : clonePlain(live)) as Rec };
   } finally {
     walk.ticks = 0;
     walk.view = NO_VIEW;
     walk.top = 0;
+    walk.now = 0;
+    walk.base = 0;
   }
 }

@@ -44,6 +44,12 @@ export const GOODBYE: Closing = { code: 1000, reason: "" };
 export interface LinkEnd<Out, In> {
   /** Neither end has closed it. */
   readonly open: boolean;
+  /**
+   * Its unreliable lane is one of its own now — datagrams: what is sent there may be lost or overtake, and never
+   * waits behind the reliable lane (a match's server then sends its states by it: net/protocol.ts). Absent or false:
+   * both lanes travel on one stream (a WebSocket; a lane that fell back to it).
+   */
+  readonly datagrams?: boolean;
   /** Send `message` to the other end (on a closed link: nothing). */
   send(message: Out, lane?: Lane): void;
   /**

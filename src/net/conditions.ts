@@ -15,8 +15,10 @@
  *   and everything sent after it waits behind it, both lanes alike (the
  *   stall the network spike measured at 2 % loss);
  * - **datagrams** (`"datagram"`: D6, M8b): a message of the unreliable lane
- *   that is lost is gone, and one may overtake another; the reliable lane is
- *   a stream of its own beside it, so its resends hold no command up.
+ *   that is lost is gone, one may overtake another, and one may arrive twice
+ *   (`duplicate`); the reliable lane is a stream of its own beside it, so its
+ *   resends hold no command up — and it may lose less than the datagrams do,
+ *   or nothing (`streamLoss`: a loss on the datagram lane alone).
  *
  * The dice are the way's own (core/rng.ts, seeded): the same link gives the
  * same delays every run, which is what lets a test name its numbers.
@@ -31,6 +33,10 @@ export interface LinkConditions {
   readonly jitter?: number;
   /** The share of messages lost on the way, 0..1 (default 0). */
   readonly loss?: number;
+  /** The share of a stream's messages lost — each comes late, and holds up what follows; default: `loss`, the same wire carries both. */
+  readonly streamLoss?: number;
+  /** The share of datagrams that arrive twice, 0..1 (default 0). */
+  readonly duplicate?: number;
 }
 
 /** What carries the lanes, and so what a loss costs (see the header). */
@@ -52,6 +58,8 @@ export class Way {
   readonly latency: number;
   readonly jitter: number;
   readonly loss: number;
+  readonly streamLoss: number;
+  readonly duplicate: number;
   private readonly rng: Rng;
   /** When the last message of each stream arrives: none of that stream arrives before it. */
   private streamDue = 0;
@@ -69,6 +77,8 @@ export class Way {
     this.latency = atLeast0(conditions.latency);
     this.jitter = atLeast0(conditions.jitter);
     this.loss = clamp01(conditions.loss);
+    this.streamLoss = conditions.streamLoss === undefined ? this.loss : clamp01(conditions.streamLoss);
+    this.duplicate = clamp01(conditions.duplicate);
     this.rng = new Rng(seed);
   }
 
@@ -76,16 +86,26 @@ export class Way {
   schedule(now: number, lane: Lane): number | null {
     // (Both draws are made for every message, whatever becomes of it: one more message never shifts the others' dice.)
     const wobble = this.jitter > 0 ? (this.rng.next() * 2 - 1) * this.jitter : 0;
-    const dropped = this.loss > 0 && this.rng.next() < this.loss;
+    const chance = this.loss > 0 || this.streamLoss > 0 ? this.rng.next() : 1;
     const flight = Math.max(0, this.latency + wobble);
     if (this.model === "datagram" && lane === "unreliable") {
-      if (!dropped) return now + flight;
+      if (!(chance < this.loss)) return now + flight;
       this.counts.lost++;
       return null;
     }
+    const dropped = chance < this.streamLoss;
     if (dropped) this.counts.resent++;
     const own = now + flight + (dropped ? this.resend : 0);
     if (this.model === "stream") return (this.streamDue = Math.max(this.streamDue, own));
     return (this.reliableDue = Math.max(this.reliableDue, own));
+  }
+
+  /**
+   * When the second copy of a datagram that arrives at `due` comes (ms on the link's clock); null: it comes once.
+   * Asked for a datagram that does arrive, on a way that makes copies: no other way's dice are drawn for it.
+   */
+  again(due: number): number | null {
+    if (this.duplicate <= 0 || !(this.rng.next() < this.duplicate)) return null;
+    return due + this.rng.next() * Math.max(1, this.jitter * 2);
   }
 }

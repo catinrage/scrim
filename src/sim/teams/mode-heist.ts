@@ -109,6 +109,9 @@ function guardPost(ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | n
   return { index, spawn: { x: post.x, y: post.y, angle: post.angle, team: spawnGroupOf(ctx.state, s.team) } };
 }
 
+/** A heist takes whoever comes in its first seconds (s): after that a newcomer watches, and plays the next. */
+export const HEIST_JOIN_S = 30;
+
 export const HEIST: GameModeDef<HeistState> = {
   id: HEIST_MODE,
   name: "Heist",
@@ -135,4 +138,11 @@ export const HEIST: GameModeDef<HeistState> = {
   brain: (_ctx, s) => (s.team === HEIST_SIDE.Guards ? GUARD_BRAIN_ID : undefined),
   // What the guards know of the thieves is theirs alone, and what the thieves have done is theirs (sim/heist/secrets.ts).
   project: heistFor,
+  // One whose player is away stands where it was left — cuffed, it stays cuffed —; gone, it goes.
+  away: "stands",
+  gone: "out",
+  // One who comes while a heist is on watches it with its side, and plays the next; nobody who watches learns what the other side knows.
+  late: "watches",
+  joinable: (ctx, st) => !heistOn(st) || ctx.state.time < HEIST_JOIN_S,
+  watchers: "side",
 };

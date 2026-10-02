@@ -58,4 +58,7 @@ export const TDM: GameModeDef<MatchState> = {
   frozen: (_ctx, st) => matchOver(st),
   tick: (ctx, st) => tickMatch(ctx, st, TEAMS_SCORE),
   link: true,
+  // A player away: a bot keeps its place and hands it back; gone, the bot has it for good — the sides stay even.
+  away: "bot",
+  gone: "bot",
 };

@@ -70,6 +70,14 @@ export interface ServerOptions {
    * client's round trip is measured and told (server/latency.ts: the scoreboard's PING).
    */
   readonly now?: () => number;
+  // appended (M8b: states as datagrams)
+  /**
+   * What a state sent as a datagram is made against (server/sending.ts): `"expected"` (the default) — a state the
+   * client is expected to hold by now, no further back than its link's losses ask for, and what it said it holds
+   * when it says it is waiting; `"acknowledged"` — always the newest state it said it holds: nothing ever waits, and
+   * every change is said again until the client's word of it is back (a round trip's worth of states).
+   */
+  readonly bases?: "expected" | "acknowledged";
   /**
    * The host's dice: a number nobody outside can foresee, 0 .. 2³² − 1 — for what a client must not work out
    * beforehand (the key of an echo: server/latency.ts). A server process hands in the system's; absent: numbers a
