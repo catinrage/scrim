@@ -110,6 +110,8 @@ export type StatePatch = ObjectPatch | WholePatch;
 export class Kept {
   /** Of its fields that move by themselves, those that rest (a bit each, by the step's order in its plan: net/delta-record.ts). */
   r = 0;
+  /** Of those, the ones whose step is known not to move them as the record stands: not asked again until something of it changes. */
+  q = 0;
 
   constructor(
     public k: readonly string[],
@@ -440,6 +442,7 @@ export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = N
     shadow.v = fresh.v;
     shadow.l = fresh.l;
     shadow.r = fresh.r;
+    shadow.q = fresh.q;
     return { w: (fresh.l ? plainOf(fresh) : clonePlain(live)) as Rec };
   } finally {
     walk.ticks = 0;
