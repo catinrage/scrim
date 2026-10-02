@@ -42,7 +42,7 @@ import { teamCss } from "../client/looks/team-looks";
 import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
 import { bodiesOf, DebugOverlay, type DebugFlags, type DebugFrame } from "./debug-overlay";
-import { Floaters, glareFade, type Projector } from "./floaters";
+import { Floaters, glareFade, tagOver, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
@@ -376,8 +376,10 @@ export class GameUi {
     }
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null, ctx.latency);
-    // Friends' tags always (the local player's side: sim/teams/teams.ts), anyone else's only while seen.
+    // Friends' tags always (the local player's side: sim/teams/teams.ts); an enemy has none (ui/floaters.ts `tagOver`)
+    // — but under the sandbox's debug view (its operator's, in a mode that has the tools), and for a watcher with no body.
     const friend = (s: KnownSoldier): boolean => me !== undefined && friendly(st, me, s);
+    const foes = me === undefined || (ctx.settings.showFoeTags && !ctx.guest && modeHasTools(st.mode.id));
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
     const aspect = ctx.aspect();
     const seen = (x: number, y: number): boolean => {
@@ -386,7 +388,7 @@ export class GameUi {
     };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => s.id !== ctx.localId && (friend(s) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)),
+      (s) => tagOver({ own: s.id === ctx.localId, friend: friend(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
       (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),

@@ -16,4 +16,5 @@ export const DEBUG_COMMANDS: readonly DefinedCommand[] = [
   define({ ...view, id: "rays", setting: "debug.rays", args: STATE, help: "Each round's line, on and off." }),
   define({ ...view, id: "occlusion", setting: "debug.occlusion", args: STATE, help: "The rows sight and lamp shadows are cast from, on and off." }),
   define({ ...view, id: "stats", setting: "debug.stats", args: STATE, help: "Frame timings, lights and particles, on and off." }),
+  define({ ...view, id: "foetags", setting: "debug.foe_tags", args: STATE, help: "A name and a health bar over enemies in sight, on and off." }),
 ];

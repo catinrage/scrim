@@ -22,7 +22,14 @@ export const UI_SCENARIOS: Scenarios = patient({
     check((await text(page, '[data-ui="mag"]')) === "30", "the magazine reads 30");
     check((await text(page, '[data-ui="hp-value"]')) === "100", "health reads 100");
     check((await text(page, '[data-ui="weapon"]')) === "Carbine", "the weapon is the Carbine");
-    check(await shown(page, ".nametag"), "the enemy in sight has a name tag");
+    // An enemy in plain sight has no name and no bar over it; the sandbox's debug view (on for the scenarios:
+    // common.ts) gives it one.
+    await run(page, "__scrim.game.settings.showFoeTags = false");
+    await step(page, 1 / 30);
+    check(!(await shown(page, ".nametag")), "the enemy in sight has no name tag");
+    await run(page, "__scrim.game.settings.showFoeTags = true");
+    await step(page, 1 / 30);
+    check(await shown(page, ".nametag"), "the sandbox's debug view tags it");
     check(await shown(page, ".radar"), "the radar is up");
     check(!(await shown(page, ".crosshair.is-hidden")), "the crosshair shows");
     // The stance's figure and its key stand on the line the numbers of health and armour stand on (the row's baseline:
