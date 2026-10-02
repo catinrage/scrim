@@ -55,6 +55,14 @@ export interface GuardDef {
   /** Seconds it looks round at each place it searches. */
   readonly search: number;
 
+  // ------------------------------------------------------------------ the lamps (sim/guards/lamps.ts)
+  /** How many guards go to put back a lamp gone dark — the nearest to its switch of those whose beats it lights; the rest keep their routes. */
+  readonly lampHands: number;
+  /** Seconds a lamp of its beat has been dark, to its knowledge, before it goes to put it back: a blackout lasts this, the walk to the switch and the switch's own time. */
+  readonly lampWait: number;
+  /** Times as fast it notices while a lamp of its beat is dark (its torch on meanwhile, whatever the night asks). */
+  readonly lampWary: number;
+
   // ------------------------------------------------------------------ the arrest
   /** Seconds a thief it clearly sees is in its taser's reach before it fires. */
   readonly taseDelay: number;
@@ -90,6 +98,8 @@ export interface GuardMind {
   postAim: number;
   /** Its route's name ("": none — it keeps its post): its post's `params.route` (the map's `guard-post` placement). */
   route: string;
+  /** Its beat: the lamps whose light falls where it walks, or stands (the map's lamps, by index, ascending: sim/guards/beat.ts), as the house was when it began. */
+  beat: number[];
   /** The stop of its route it heads for (an index into the route's stops), and the way round it walks them (1; -1 once an alarm has run out). */
   stop: number;
   way: number;
@@ -132,8 +142,14 @@ export interface GuardMind {
   // ------------------------------------------------------------------ the house
   /** The doors it believes shut (entity ids, ascending): one of them found open is suspicious. */
   shut: number[];
-  /** The lamps it has found dark and can do nothing about (the map's lamps, by index): it lets them be. */
+  /** The lamps it knows dark (the map's lamps, by index, ascending): those it has seen dark, and those a fellow guard has. */
   dark: number[];
+  /** Since when (sim time, s) a lamp of its beat has been dark, to its knowledge (-1: none is). */
+  darkAt: number;
+  /** The switches it found no way to (entity ids, ascending; while they stay off): it leaves them to the others. */
+  left: number[];
+  /** The doors it left open in a hurry (entity ids, ascending): calm again, it goes back and shuts them. */
+  ajar: number[];
   /** Seconds it has spent on the door it means to shut behind it (it gives up after a while). */
   doorTime: number;
   /** When the last sound it has answered was heard (sim time, s): one sound is answered once. */

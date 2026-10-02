@@ -1,5 +1,6 @@
 /**
- * Heist's level, the Depot (src/maps/depot), as `?mode=heist` opens it: its night, a guard at each post. Five stills:
+ * Heist's level, the Depot (src/maps/depot), as `?mode=heist` opens it: its night, a guard at each post (and kept
+ * there: the stills are of the level, not of the patrols). Five stills:
  *
  *   yard:      the yard from the dark lane: the apron's, the gate's and the forecourt's pools round the thief standing
  *              in the dark between them, the guards at the gate, the passage's mouth and the dock, the lit window
@@ -51,6 +52,7 @@ async function logState(page: Page, label: string): Promise<void> {
       return JSON.stringify({ mode: st.mode.id, map: g.sim.map.data.def.id, hour: st.env && st.env.hour, moon: st.env && st.env.moonlight,
         soldiers: st.soldiers.length, lampsDark: st.lamps.filter((l) => l !== 0).length + "/" + st.lamps.length,
         doorsOpen: st.entities.filter((e) => e.kind === "door" && e.open).length, safeOpen: st.entities.some((e) => e.kind === "safe" && e.open),
+        guardsAtPosts: st.soldiers.filter((s) => s.isBot).map((s) => Math.round(s.x * 10) / 10 + "," + Math.round(s.y * 10) / 10).join(" "),
         lights: g.stats.lights, lit: me.lit, phase: st.mode.state.phase }); })()`,
   );
   console.log(`[heist-level] ${label}: ${s}`);
@@ -81,7 +83,8 @@ export const HEIST_LEVEL_SCENARIOS: Scenarios = {
     // The page as the mode opens it (its own map, night and guards), unless the run already asked for it.
     if (new URL(page.url()).searchParams.get("mode") !== "heist") await reopen(page, "mode=heist");
     await hud(page, false);
-    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true, fogOfWar: true }); g.applySettings(); __scrim.camera(null); })()`);
+    // The guards kept at their posts (their flashlights still on): the stills are of the level, each guard where the map posts him.
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true, fogOfWar: true, botsAi: false }); g.applySettings(); __scrim.camera(null); })()`);
     await hold(page, 0.5);
     await logState(page, "as it opens");
 
