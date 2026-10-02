@@ -59,9 +59,9 @@ describe("the audio engine and the matches that sound through it", () => {
       expect(after.live).toBe(idle.live);
       expect(after.endless).toBe(0);
       expect(core.budget.active(ctx.currentTime)).toBe(0);
-      // The engine goes on: one context for the page, never closed, still running.
+      // The engine goes on: its two contexts for the page — the world's and the interface's — never closed, still running.
       await ctx.settled();
-      expect([FakeAudioContext.made.length, ctx.state, core.ready]).toEqual([1, "running", true]);
+      expect([FakeAudioContext.made.length, ctx.state, core.ready, core.uiReady]).toEqual([2, "running", true, true]);
     });
   });
 
@@ -85,7 +85,8 @@ describe("the audio engine and the matches that sound through it", () => {
       }
       expect(lives).toEqual(lives.map(() => idle));
       expect(ctx.census().endless).toBe(0);
-      expect(FakeAudioContext.made).toHaveLength(1);
+      // (The world's context and the interface's: no match makes another.)
+      expect(FakeAudioContext.made).toHaveLength(2);
     });
     // (Twenty games are made: its own time, whatever a plain `bun test` allows a test on a busy machine.)
   }, 60_000);
@@ -113,12 +114,15 @@ describe("the audio engine and the matches that sound through it", () => {
       const core = new AudioCore();
       core.unlock();
       const ctx = FakeAudioContext.made[0]!;
+      // The interface's own context (audio/ui-bus.ts): what the menus play is made there.
+      const face = FakeAudioContext.made[1]!;
       const sounds = new UiSounds(() => core, () => ctx.currentTime * 1000);
-      const feeds = (): number => ctx.census().live;
+      const feeds = (): number => face.census().live;
       const { game } = headlessGame({ ...YARD, audio: core });
       play(game, () => ctx, 1);
       game.dispose();
       const quiet = feeds();
+      const world = ctx.census().live;
       // No match at all: the start's signal still reaches the output.
       expect(sounds.play("start")).toBe(true);
       expect(feeds()).toBeGreaterThan(quiet + 5);
@@ -126,6 +130,8 @@ describe("the audio engine and the matches that sound through it", () => {
       next.game.dispose();
       // The cut took the match's mix, not the UI's bus: what the menu played is still on its way out.
       expect(feeds()).toBeGreaterThan(quiet + 5);
+      // And nothing of it was made in the world's context.
+      expect(ctx.census().live).toBe(world);
     });
   });
 
@@ -151,12 +157,13 @@ describe("the audio engine and the matches that sound through it", () => {
     await withFakeAudio(async () => {
       const { game } = headlessGame(YARD);
       (DEBUG_EXT.audio!.unlock as () => string)();
-      const ctx = FakeAudioContext.made[0]!;
+      const [ctx, face] = [FakeAudioContext.made[0]!, FakeAudioContext.made[1]!];
       for (let i = 0; i < 10; i++) game.advance(1 / 30, false);
-      expect(ctx.state).toBe("running");
+      expect([ctx.state, face.state]).toEqual(["running", "running"]);
       game.dispose();
       await ctx.settled();
-      expect(ctx.state).toBe("closed");
+      await face.settled();
+      expect([ctx.state, face.state]).toEqual(["closed", "closed"]);
       expect(ctx.census().endless).toBe(0);
     });
   });

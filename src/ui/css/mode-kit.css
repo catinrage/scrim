@@ -1,13 +1,15 @@
 /*
- * A mode's banner in the UI kit's print (ui/mode-hud.ts: a banner whose model asks for it — `look`; Heist's result):
- * near-black ink, bone, the logo's gold; Tektur condensed for the title, small print for the rest, hairline rules.
- * Two settings of it:
+ * A match's result in the UI kit's print (ui/mode-hud.ts: a banner whose model asks for it — `look`: every game's
+ * does): near-black ink, bone, the logo's gold; Tektur condensed for the title, small print for the rest, hairline
+ * rules. Two settings of it:
  *
- *  - `kit`: at the centre, as the deathmatches' banner stands — the stars, the score line by line;
+ *  - `kit`: at the centre, over the frame the match ended on — which the game's own post chain holds out of focus
+ *    behind it (PostParams.hold) —: a heist's stars and its score line by line, a deathmatch's podium;
  *  - `caption`: a caption under the scene, which is left to be seen (a thief in cuffs, the guards over him): the rest
  *    of the HUD steps back, the picture is held between two dark edges, and the words stand bottom left.
  *
- * The other modes' banner (css/mode.css) is untouched: every rule here asks for `data-look`.
+ * Under it, the way on (the page's session's: play again, the main menu) as the kit's plates. A banner without a
+ * look keeps the HUD's own (css/mode.css): every rule here asks for `data-look`.
  */
 
 .mode-banner[data-look="kit"],
@@ -135,39 +137,96 @@
   color: var(--k-bone-dim);
 }
 
-/* The way on from the match's end (ui/mode-hud.ts `offer`: the page's session's), in the kit's print: hairline
-   plates with cut corners, the one in focus in gold. */
-.mode-banner[data-look] .mode-actions {
-  gap: 0.8em;
+/* The podium: three lines between hairlines — the place, the name, the score in the display face; the first in gold. */
+.mode-banner[data-look] .mode-podium {
+  gap: 0;
+  min-width: 21em;
   margin-top: 1.5em;
+  padding: 0;
+  border-top: var(--k-hair) solid var(--k-rule);
+  font-size: 1em;
+  letter-spacing: 0;
 }
 
-.mode-banner[data-look] .mode-actions .text-button {
-  min-width: 10.5em;
-  padding: 0.7em 1em 0.66em 1.26em;
-  border: var(--k-hair) solid var(--k-bone-dim);
-  border-radius: 0;
-  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
-  background: rgba(var(--k-ink-rgb), 0.78);
-  box-shadow: none;
+.mode-banner[data-look] .mode-podium .mode-place {
+  align-items: center;
+  gap: 0.9em;
+  height: 2.05em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  font-size: 1em;
+}
+
+.mode-banner[data-look] .mode-podium .mode-rank {
+  width: 1.6em;
   font-family: var(--k-text);
-  font-size: 0.74em;
+  font-size: 0.72em;
   font-weight: 500;
-  letter-spacing: 0.26em;
-  color: var(--k-bone-soft);
+  letter-spacing: 0.2em;
+  color: var(--k-bone-dim);
 }
 
-.mode-banner[data-look] .mode-actions .text-button:hover,
-.mode-banner[data-look] .mode-actions .text-button:focus-visible,
-.mode-banner[data-look] .mode-actions .text-button:focus {
-  border-color: var(--k-gold);
-  background: rgba(var(--k-ink-rgb), 0.9);
-  box-shadow: none;
+.mode-banner[data-look] .mode-podium .mode-rank::before {
+  content: "0";
+}
+
+.mode-banner[data-look] .mode-podium .mode-place-name {
+  font-family: var(--k-text);
+  font-size: 0.82em;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--team) 70%, var(--k-bone));
+  text-shadow: none;
+}
+
+.mode-banner[data-look] .mode-podium .mode-place-score {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--k-bone);
+}
+
+.mode-banner[data-look] .mode-podium .mode-place:first-child .mode-rank,
+.mode-banner[data-look] .mode-podium .mode-place:first-child .mode-place-score {
   color: var(--k-gold);
 }
 
-.mode-banner[data-look] .mode-actions .text-button:active {
-  color: var(--k-gold-hot);
+.mode-banner[data-look] .mode-podium .mode-place.is-mine .mode-place-name {
+  color: var(--k-bone);
+}
+
+/* The next match's countdown: small print, its seconds in the display face. */
+.mode-banner[data-look] .mode-next {
+  margin: 1.4em 0 0;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
+  color: var(--k-bone-dim);
+}
+
+.mode-banner[data-look] .mode-next-count {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.7em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: -0.08em;
+  color: var(--k-gold);
+  text-shadow: none;
+}
+
+/* The way on from the match's end (ui/mode-hud.ts `offer`: the page's session's): the kit's plates in a row, the one
+   in focus in gold. */
+.mode-banner[data-look] .mode-actions {
+  gap: 0.8em;
+  margin-top: 1.6em;
+}
+
+.mode-banner[data-look] .mode-actions .k-plate {
+  min-width: 11.5em;
 }
 
 /* ------------------------------------------------------------ the caption */

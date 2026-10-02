@@ -43,7 +43,7 @@ import { partDepth, SceneTrace } from "./scene-trace";
 import { SceneVariants } from "./scene-variants";
 import { ContextLostError, GlErrorLog, PassErrors, type GlErrorEntry } from "./gl-errors";
 import { ProgramProbe } from "./program-probe";
-import { BLOOM_LEVELS, BloomChain } from "./bloom";
+import { BLOOM_LEVELS, BloomChain, heldChain } from "./bloom";
 import { createParticleStream, drawParticles, uploadParticles, type ParticleStream } from "./particle-streams";
 import type { ProgramTiming } from "../client/boot/timeline";
 
@@ -131,6 +131,8 @@ export class Renderer {
   bloomLevels = BLOOM_LEVELS;
   /** The bloom's bright pass this frame (PostParams.bloomThreshold: 1, lower under night vision). */
   private bloomThreshold = 1;
+  /** What each level of the bloom's chain adds to the one above it this frame (reused). */
+  private readonly bloomWeights: number[] = [];
   /** Per-pass GPU timings (debug; off by default and free when off): `__scrim.ext.perf`. */
   readonly timer: GpuTimer;
   /** Debug (perf experiments): entity shaders not to draw. */
@@ -505,9 +507,14 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     this.pass("bloom");
+    // A frame held behind a menu (PostParams.hold) goes through the chain whole, out of focus (render/bloom.ts
+    // `heldChain`); only without both of the chain's programs is it shown as it is.
+    const canBlur = programs.bloomDown.program !== null && programs.bloomUp.program !== null;
+    const hold = canBlur ? Math.min(1, Math.max(0, view.post.hold ?? 0)) : 0;
     // (No levels — the settings' bloom is off —: the chain is not drawn, and the composite adds none of it.)
-    const bloomOn = this.bloomLevels > 0;
-    if (bloomOn) this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, this.bloomLevels, this.bloomThreshold);
+    const bloomOn = this.bloomLevels > 0 || hold > 0;
+    const chain = heldChain(hold, this.bloomLevels, this.bloomThreshold, this.bloomWeights);
+    if (bloomOn) this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, chain.levels, chain.threshold, chain.weights);
 
     // 8. Composite to screen — with the thermal view, its heat first (render/heat.ts; it waits, whole, until built).
     this.pass("composite");
@@ -523,16 +530,16 @@ export class Renderer {
     this.bindTex(TEX_UNIT.heat, this.heat.texture);
     composite
       .use()
-      .f4("uPost", p.exposure, bloomOn ? p.bloom : 0, p.chromatic, p.grain)
+      .f4("uPost", p.exposure, this.bloomLevels > 0 ? p.bloom : 0, p.chromatic, p.grain)
       .f4("uPost2", p.vignette, p.fade, p.lowHp, p.damage)
       .f4("uPost3", p.flash[0], p.flash[1], p.flash[2], p.flash[3])
       .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)
       .f4("uPost5", p.scopeRadius, p.scopeX, p.scopeY, p.scopeBlur ?? 0)
       .f4("uPost6", p.scopeFromX ?? 0.5, p.scopeFromY ?? 0.5, p.scopeLane ?? 0, 0)
       .f4("uPost7", p.nv ?? 0, p.mask ?? 0, p.burn ?? 0, p.gas ?? 0)
-      .f4("uPost8", p.bleed ?? 0, p.nvFlare ?? 0, p.nvGain ?? 1, 0)
+      .f4("uPost8", p.bleed ?? 0, p.nvFlare ?? 0, p.nvGain ?? 1, p.darkGlare ?? 0)
       .f4("uPost9", p.feed ?? 0, p.feedStatic ?? 0, p.feedGain ?? 0, p.feedCut ?? 0)
-      .f4("uPost10", thermal, thermal > 0 ? (p.thermalFlare ?? 0) : 0, 0, 0)
+      .f4("uPost10", thermal, thermal > 0 ? (p.thermalFlare ?? 0) : 0, hold, chain.share)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     timer.endFrame();

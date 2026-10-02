@@ -35,6 +35,8 @@ export const DEV_SUFFIX = " (dev)";
 export const APP_SCHEME = "app";
 export const APP_HOST = "scrim";
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+/** The window's preload, bundled beside the main process in the packaged app (desktop/build.ts; desktop/preload.ts). */
+export const PRELOAD_FILE = "preload.js";
 /** The app's icon in its resources folder (desktop/build.ts puts it there: the window and the shortcuts use it). */
 export const ICON_FILE = "scrim.ico";
 /** The dev server as the user runs it in WSL (`PORT=4433 bun run dev`); Windows reaches WSL's localhost. */

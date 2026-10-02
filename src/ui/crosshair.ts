@@ -7,8 +7,22 @@
  * and the optional hit flash lights the ticks themselves. An unscoped
  * sniper also draws a ring round it: the whole of the spread at the pointer
  * (format.ts `hipRingPixels`), wider the farther it is — the hip shot's gamble.
+ *
+ * Its look is the player's (the settings' Game tab: `setLook`): its shape —
+ * four ticks round a dot, the ticks alone, or the dot alone —, its colour and
+ * its size.
  */
+import type { CrosshairColor, CrosshairStyle } from "../client/settings";
 import { el, replay } from "./dom";
+
+/** The crosshair's colours: the tick's own, and the glow round it. */
+export const CROSSHAIR_TINTS: Readonly<Record<CrosshairColor, { readonly tick: string; readonly glow: string }>> = {
+  bone: { tick: "#fff4e2", glow: "rgba(255, 179, 92, 0.35)" },
+  gold: { tick: "#fcc137", glow: "rgba(252, 193, 55, 0.4)" },
+  green: { tick: "#7dff8a", glow: "rgba(72, 255, 96, 0.38)" },
+  cyan: { tick: "#6fe9ff", glow: "rgba(64, 220, 255, 0.4)" },
+  magenta: { tick: "#ff7df2", glow: "rgba(255, 86, 240, 0.4)" },
+};
 
 /** Seconds the hit flash lasts. */
 const FLASH_TIME = 0.12;
@@ -29,6 +43,8 @@ export class Crosshair {
   private ring = 0;
   private ringTarget = 0;
   private lastRing = -1;
+  /** The look last written (its shape, colour and size as one key). */
+  private look = "";
 
   constructor(mount: HTMLElement) {
     this.root = el("div", "crosshair");
@@ -41,6 +57,18 @@ export class Crosshair {
     this.marker.append(el("i", "hm-ring"));
     this.root.append(this.marker);
     mount.append(this.root);
+  }
+
+  /** The player's crosshair: its shape, its colour, its size (1: as designed). Written only when one changes. */
+  setLook(shape: CrosshairStyle, color: CrosshairColor, size: number): void {
+    const key = `${shape} ${color} ${size}`;
+    if (key === this.look) return;
+    this.look = key;
+    const tint = CROSSHAIR_TINTS[color] ?? CROSSHAIR_TINTS.bone;
+    this.root.dataset.shape = shape;
+    this.root.style.setProperty("--ch-tint", tint.tick);
+    this.root.style.setProperty("--ch-glow", tint.glow);
+    this.root.style.setProperty("--ch-size", String(Math.min(2, Math.max(0.5, size))));
   }
 
   /** A hit by the local player: 1 hit, 2 kill; `solid`: through the body's centre. `flash` lights the ticks (settings.hitFlash). */

@@ -15,11 +15,13 @@
  *
  * Under the banner, the way on from a match's end (`offer`, `showActions`):
  * "Play again" and "Main menu", when the page's session offers them
- * (ui/game-ui.ts: its `results` layer). They stand outside the banner's body,
- * which is rewritten as its countdown runs.
+ * (ui/game-ui.ts: its `results` layer; ui/results.ts keeps which has the
+ * focus) — the kit's plates, the one in focus in gold. They stand outside the
+ * banner's body, which is rewritten as its countdown runs.
  */
 import type { ModeBanner, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
+import { setFocusMark } from "./kit/button";
 
 /** m:ss, counting up to the next whole second (the clock reads 0:00 only when time is up). */
 export function clockText(seconds: number): string {
@@ -70,16 +72,21 @@ function factsHtml(facts: NonNullable<ModeBanner["facts"]>): string {
 /** Is the match bar shown for model `m`: a mode with its own top line (its `objective`: ui/stealth-hud.ts) shows none. */
 export const showsBar = (m: ModeHudModel | null): boolean => !!m && !m.objective;
 
-/** Something to do at a match's end: its id (the button's `data-action`), what the button says, what it does. */
+/** Something to do at a match's end: its id (the button's `data-action`) and what the button says. */
 export interface ModeAction {
   readonly id: string;
   readonly label: string;
-  act(): void;
 }
 
-/** The actions' markup: a row of the overlay's text buttons. */
-export function actionsHtml(actions: readonly Pick<ModeAction, "id" | "label">[]): string {
-  return actions.map((a) => `<button class="text-button mode-action" type="button" data-action="${escapeHtml(a.id)}">${escapeHtml(a.label)}</button>`).join("");
+/** What the pointer does to the actions: over one, a click on one. */
+export interface ModeActionHandlers {
+  point(action: number): void;
+  press(action: number): void;
+}
+
+/** The actions' markup: a row of the kit's plates. */
+export function actionsHtml(actions: readonly ModeAction[]): string {
+  return actions.map((a) => `<button class="k-plate mode-action" type="button" tabindex="-1" data-action="${escapeHtml(a.id)}">${escapeHtml(a.label)}</button>`).join("");
 }
 
 /** The banner's markup: eyebrow, the winner in its colour, its rating, how, its facts or the podium, the countdown or what to do now. */
@@ -98,7 +105,9 @@ export class ModeHudView {
   /** The way on from the match's end, under the banner (empty unless `offer` was given some). */
   readonly actions: HTMLElement;
   private offered: readonly ModeAction[] = [];
-  /** The first action waits for the focus (asked for before the banner was up: nothing hidden takes it). */
+  private handlers: ModeActionHandlers | null = null;
+  /** The action in focus, and whether it waits for the keyboard's focus (asked for before the banner was up: nothing hidden takes it). */
+  private focus = 0;
   private focusDue = false;
   private readonly w = new Writer();
   private readonly root: HTMLElement;
@@ -110,33 +119,50 @@ export class ModeHudView {
       `<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div><nav class="mode-actions" data-ui="mode-actions" aria-label="What next" hidden></nav></section>`,
     );
     this.actions = part(this.banner, "mode-actions");
+    const at = (target: EventTarget | null): number => {
+      const id = (target as HTMLElement | null)?.closest<HTMLElement>("[data-action]")?.dataset.action;
+      return this.offered.findIndex((a) => a.id === id);
+    };
     this.actions.addEventListener("click", (e) => {
-      const id = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
-      this.offered.find((a) => a.id === id)?.act();
+      const i = at(e.target);
+      if (i >= 0) this.handlers?.press(i);
+    });
+    this.actions.addEventListener("pointermove", (e) => {
+      const i = at(e.target);
+      if (i >= 0 && i !== this.focus) this.handlers?.point(i);
     });
     mount.append(this.bar, this.banner);
   }
 
-  /** What the player may do at a match's end (in order); shown by `showActions`. */
-  offer(actions: readonly ModeAction[]): void {
+  /** What the player may do at a match's end (in order), and who hears the pointer on them; shown by `showActions`. */
+  offer(actions: readonly ModeAction[], handlers: ModeActionHandlers): void {
     this.offered = actions;
+    this.handlers = handlers;
     this.actions.innerHTML = actionsHtml(actions);
   }
 
-  /** Show the way on under the banner, or take it away; shown, its first button takes the focus. */
+  /** Show the way on under the banner, or take it away; shown, the action in focus takes the keyboard's focus. */
   showActions(on: boolean): void {
     const shown = on && this.offered.length > 0;
     if (this.actions.hidden === !shown) return;
     this.actions.hidden = !shown;
     this.focusDue = shown;
-    this.focusFirst();
+    this.focusNow();
   }
 
-  /** The focus to the first action, once it can take it: the actions shown and the banner up. */
-  private focusFirst(): void {
-    if (!this.focusDue || this.banner.hidden) return;
+  /** Light action `action` as the one in focus; `grab`: it takes the keyboard's focus too (not while the pointer leads). */
+  setActionFocus(action: number, grab = true): void {
+    this.focus = action;
+    this.actions.querySelectorAll<HTMLElement>(".mode-action").forEach((b, i) => setFocusMark(b, i === action));
+    this.focusDue = grab;
+    this.focusNow();
+  }
+
+  /** The keyboard's focus to the action in focus, once it can take it: the actions shown and the banner up. */
+  private focusNow(): void {
+    if (!this.focusDue || this.banner.hidden || this.actions.hidden) return;
     this.focusDue = false;
-    this.actions.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    this.actions.querySelectorAll<HTMLElement>(".mode-action")[this.focus]?.focus({ preventScroll: true });
   }
 
   /** Show the mode's HUD now (null: none — the sandbox). */
@@ -146,7 +172,7 @@ export class ModeHudView {
     this.root.classList.toggle("has-mode", !!m);
     const b = m?.banner ?? null;
     show(this.banner, !!b);
-    this.focusFirst();
+    this.focusNow();
     // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
     this.root.classList.toggle("has-mode-banner", !!b);
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
@@ -166,5 +192,10 @@ export class ModeHudView {
   /** The banner is up (the centre is the mode's: the respawn prompt waits). */
   get bannerShown(): boolean {
     return !this.banner.hidden;
+  }
+
+  /** The banner up is a caption under the scene, which is left to be seen (not a card at the centre). */
+  get caption(): boolean {
+    return !this.banner.hidden && this.banner.dataset.look === "caption";
   }
 }

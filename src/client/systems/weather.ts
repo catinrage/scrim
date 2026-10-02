@@ -20,6 +20,7 @@ import { Rng } from "../../core/rng";
 import type { WindNow } from "../../sim/weather";
 import { windAt } from "../../sim/weather";
 import { registerDebug } from "../debug-ext";
+import { flashGain } from "../post";
 import type { SandboxSettings } from "../settings";
 import { darkness } from "../sky";
 import type { ClientSystem } from "../system";
@@ -112,7 +113,9 @@ export function weatherSystem(): ClientSystem {
       } else out.post.exposure = exposureIn;
       exposureOut = out.post.exposure;
       // Lightning: while a strike flashes it is the light of the world, from its side (client/weather-sky.ts).
-      const { amount, strike } = ctx.weather.lightning.flash();
+      // (Dimmer with the player's weaker flashes: the strike still lights the world, without the glare.)
+      const { amount: struck, strike } = ctx.weather.lightning.flash();
+      const amount = struck * flashGain(ctx.settings);
       if (strike && amount > 0.004) lightningSky(sky, amount, strike.angle, strike.elevation, darkness(ctx.settings.timeOfDay), strike.distance);
       fillView(out.weather, ctx.weather, eyeSight(ctx.sim.rules), drift);
       const v = out.weather;

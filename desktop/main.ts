@@ -4,7 +4,8 @@
  * Why: in Chrome on Windows, WebGL runs on ANGLE's D3D11 backend, whose shaders compile through FXC — a cold load
  * takes about a minute to the first frame. On ANGLE's Vulkan backend it takes seconds. So this is Chromium with ANGLE
  * on Vulkan (the discrete GPU; gpu-config.ts has the switches that takes, and gpu-watch.ts the way back to Chromium's
- * own backend on a machine where Vulkan does not work), one window (window.ts), and the game:
+ * own backend on a machine where Vulkan does not work), one window (window.ts) whose page — sandboxed, with no Node —
+ * reaches the app through a small bridge alone (preload.ts, bridge.ts: quit, the window's mode), and the game:
  *
  *  - by default the bundled build (`bun run build`, packaged in the app) on app://scrim/ (bundle.ts): the stable
  *    build, changed only by rebuilding the app, on an origin that does not change, so its settings persist;
@@ -20,7 +21,7 @@
 import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, profilePlan, startUrl, TRACE_FILE } from "./args";
+import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler } from "./bundle";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
@@ -118,6 +119,8 @@ function start(): void {
     title: dev ? `${APP_NAME}${DEV_SUFFIX}` : APP_NAME,
     icon: existsSync(icon) ? icon : undefined,
     url,
+    // (Beside this file in the packaged app: desktop/build.ts bundles both.)
+    preload: join(app.getAppPath(), PRELOAD_FILE),
     stateFile: join(userData, "window-state.json"),
     log,
     retry: dev,

@@ -222,6 +222,15 @@ describe("the director", () => {
     director.lean(1, 1);
     play(game, director, 5);
     expect(game.camera.view()).toEqual(first);
+    // Asked for while the menu is up (Settings › Accessibility › Reduce motion, off again): it travels from where it
+    // stood; on again, it stands where it has got to.
+    director.setMotion(true);
+    play(game, director, 2);
+    const moved = { ...game.camera.view() };
+    expect(moved).not.toEqual(first);
+    director.setMotion(false);
+    play(game, director, 2);
+    expect(game.camera.view()).toEqual(moved);
   });
 
   test("a scene asked for is one action: the sim eases the hour the short way round the clock; the weather is set; null goes back to the stage's", () => {

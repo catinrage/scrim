@@ -14,8 +14,14 @@ export interface Rect {
 
 export interface WindowState extends Rect {
   readonly maximized: boolean;
+  /** It fills the screen (window-mode.ts: borderless, or — `filled` says — as the screen's own). */
   readonly fullScreen: boolean;
+  /** The mode it last filled the screen in, when that was not the plain borderless one (F11 goes back to it). */
+  readonly filled?: "fullscreen";
 }
+
+/** The saved state's `filled`, as a state carries it: only when it says something. */
+const filledOf = (v: unknown): { filled?: "fullscreen" } => (v === "fullscreen" ? { filled: v } : {});
 
 export const MIN_WIDTH = 800;
 export const MIN_HEIGHT = 450;
@@ -53,7 +59,7 @@ export function parseWindowState(text: string): WindowState | null {
   const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
   const [x, y, width, height] = [num(r.x), num(r.y), num(r.width), num(r.height)];
   if (x === null || y === null || width === null || height === null || width <= 0 || height <= 0) return null;
-  return { x, y, width, height, maximized: r.maximized === true, fullScreen: r.fullScreen === true };
+  return { x, y, width, height, maximized: r.maximized === true, fullScreen: r.fullScreen === true, ...filledOf(r.filled) };
 }
 
 /** How much of `a` lies on `b` (px²; 0 unless at least MIN_ON_SCREEN each way). */
@@ -77,7 +83,7 @@ export function restoreWindow(saved: WindowState | null, areas: readonly Rect[],
       bestArea = shown;
     }
   }
-  if (!saved || !best) return { ...defaultBounds(primary), maximized: false, fullScreen: false };
+  if (!saved || !best) return { ...defaultBounds(primary), maximized: false, fullScreen: false, ...filledOf(saved?.filled) };
   const width = clamp(saved.width, MIN_WIDTH, best.width);
   const height = clamp(saved.height, MIN_HEIGHT, best.height);
   return {
@@ -87,6 +93,7 @@ export function restoreWindow(saved: WindowState | null, areas: readonly Rect[],
     height,
     maximized: saved.maximized,
     fullScreen: saved.fullScreen,
+    ...filledOf(saved.filled),
   };
 }
 
@@ -105,5 +112,5 @@ export function loadWindowState(file: string): WindowState | null {
 export function saveWindowState(file: string, state: WindowState): void {
   mkdirSync(dirname(file), { recursive: true });
   const { x, y, width, height, maximized, fullScreen } = state;
-  writeFileSync(file, `${JSON.stringify({ x, y, width, height, maximized, fullScreen }, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({ x, y, width, height, maximized, fullScreen, ...filledOf(state.filled) }, null, 2)}\n`);
 }

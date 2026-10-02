@@ -56,7 +56,7 @@ export class FakeEventTarget {
 
 /** An event as a handler sees it: its type, whether it bubbles, and the calls a handler may make on it (they do nothing). */
 export function fakeEvent(type: string, fields: Record<string, unknown> = {}): { type: string; bubbles: boolean } & Record<string, unknown> {
-  return { type, bubbles: true, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, stopPropagation() {}, ...fields };
+  return { type, bubbles: true, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}, ...fields };
 }
 
 /** A canvas context, an animation, anything asked of and never looked at: every method does nothing, every value reads 0. */

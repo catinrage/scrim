@@ -1,0 +1,250 @@
+/*
+ * What lies over a screen of the UI kit (ui/kit/README.md): the confirm (a question, the screen stepping back behind
+ * a sheet of ink), the toast (a short word at the page's edge that asks for nothing), the tooltip (a line beside
+ * what the pointer rests on), and the plate — the small framed button a question's answers are.
+ */
+
+/* ------------------------------------------------------------------ plate */
+
+/* A framed button in small print, two of its corners open where the frame is cut. */
+.k-plate {
+  position: relative;
+  min-width: 9.6em;
+  height: 2.5em;
+  margin: 0;
+  padding: 0 1.2em;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  background: rgba(var(--k-ink-rgb), 0.8);
+  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
+  cursor: pointer;
+  font-family: var(--k-text);
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone-soft);
+  outline: none;
+  transition:
+    border-color var(--k-fast) ease,
+    color var(--k-fast) ease,
+    background-color var(--k-fast) ease;
+}
+
+.k-plate.is-focus,
+.k-plate:hover,
+.k-plate:focus-visible {
+  border-color: var(--k-gold);
+  background: rgba(252, 193, 55, 0.14);
+  color: var(--k-gold);
+}
+
+.k-plate:active {
+  background: var(--k-gold);
+  color: var(--k-ink);
+  transition-duration: 60ms;
+}
+
+.k-plate:disabled {
+  border-color: var(--k-bone-faint);
+  color: var(--k-bone-faint);
+  cursor: default;
+}
+
+/* ------------------------------------------------------------------ modal */
+
+.k-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: 0 0 4em 5.6em;
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.95) 0%, rgba(var(--k-ink-rgb), 0.9) 46%, rgba(var(--k-ink-rgb), 0.66) 100%);
+  pointer-events: auto;
+  animation: k-sheet-in var(--k-mid) ease both;
+}
+
+.k-modal-card {
+  position: relative;
+  width: 34em;
+  padding: 0.1em 0 0.2em 1.9em;
+  animation: k-card-in 420ms var(--k-ease) both;
+}
+
+/* The stroke beside the question: gold, or the alarm's for a warning. */
+.k-modal-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.25em;
+  bottom: 0.25em;
+  width: 0.34em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.32em, 100% 0, 100% calc(100% - 0.32em), 0 100%);
+}
+
+.k-modal.is-alarm .k-modal-card::before {
+  background: var(--k-alarm);
+}
+
+.k-modal.is-alarm .k-modal-note {
+  color: var(--k-alarm);
+}
+
+.k-modal-note,
+.k-modal-title,
+.k-modal-text {
+  margin: 0;
+}
+
+.k-modal-title {
+  margin-top: 0.22em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 3.1em;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.k-modal-text {
+  max-width: 27em;
+  margin-top: 0.95em;
+  font-size: 1em;
+  line-height: 1.45;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+.k-modal-answers {
+  display: flex;
+  gap: 0.9em;
+  margin-top: 1.7em;
+}
+
+@keyframes k-sheet-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes k-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1.2em);
+  }
+}
+
+/* ------------------------------------------------------------------ toast */
+
+/*
+ * The page's toasts: in a match, at the left under the radar (clear of the kill feed and the arms); behind the main
+ * menu, at the right under the feed (ui/css/shell.css moves them). They take no pointer.
+ */
+.k-toasts {
+  position: fixed;
+  left: 2.3em;
+  top: 15em;
+  z-index: 34;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.k-toast {
+  position: relative;
+  width: 25em;
+  max-width: 46vw;
+  padding: 0.55em 2.4em 0.7em 1.25em;
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.84), rgba(var(--k-ink-rgb), 0.6) 68%, rgba(var(--k-ink-rgb), 0));
+  text-shadow: var(--k-legible);
+  animation: k-toast-in 480ms var(--k-ease) both;
+  transition: opacity 500ms ease;
+}
+
+.k-toast::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.3em;
+  bottom: 0.3em;
+  width: 0.24em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.22em, 100% 0, 100% calc(100% - 0.22em), 0 100%);
+}
+
+.k-toast.is-alarm::before {
+  background: var(--k-alarm);
+}
+
+.k-toast.is-alarm .k-toast-title {
+  color: var(--k-alarm);
+}
+
+.k-toast.is-leaving {
+  opacity: 0;
+}
+
+.k-toast p {
+  margin: 0;
+}
+
+.k-toast-text {
+  margin-top: 0.36em !important;
+  font-size: 0.96em;
+  line-height: 1.4;
+  color: var(--k-bone);
+  overflow-wrap: anywhere;
+}
+
+.k-toast-hint {
+  margin-top: 0.5em !important;
+  letter-spacing: 0.14em;
+  text-transform: none;
+}
+
+.k-toast-hint .k-key {
+  margin: 0 0 0 0.5em;
+  font-size: 0.84em;
+}
+
+@keyframes k-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-0.9em);
+  }
+}
+
+/* ---------------------------------------------------------------- tooltip */
+
+.k-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  max-width: 24em;
+  padding: 0.5em 0.85em 0.55em;
+  border: var(--k-hair) solid var(--k-rule);
+  border-left: calc(var(--k-hair) * 2) solid var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.95);
+  font-size: calc(var(--k-u) * 0.82);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--k-bone-soft);
+  pointer-events: none;
+  animation: k-tip-in var(--k-fast) ease both;
+}
+
+@keyframes k-tip-in {
+  from {
+    opacity: 0;
+  }
+}

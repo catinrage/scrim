@@ -202,6 +202,9 @@ export function reduce(state: ShellState, action: ShellAction, data: ShellData):
         return accept(state, data);
       case "back":
         return back(state);
+      default:
+        // (The tabs' and the values' own actions: nothing here has either.)
+        return same(state);
     }
   }
   if (action.row < 0 || action.row >= rowCount(state, data)) return same(state);

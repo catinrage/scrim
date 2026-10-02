@@ -3,9 +3,11 @@
  * the sim's events, unlocks the audio context on the first user gesture
  * (browsers refuse sound before one), and every frame moves the listener and
  * the ambience. While the game stands still — paused, or its tab hidden — it
- * holds the audio still too (the context suspended: no loop plays on behind
- * the pause menu or in a background tab), and lets it go on when the game
- * does. Debug helpers: `__scrim.ext.audio` (unlock, play, list, stats, room).
+ * holds the world's audio still too (its context suspended: no loop plays on
+ * behind the pause menu or in a background tab), and lets it go on when the
+ * game does; the interface's own sound goes on under a pause (audio/ui-bus.ts)
+ * and rests only with a hidden tab. Debug helpers: `__scrim.ext.audio`
+ * (unlock, play, list, stats, room).
  *
  * The engine it plays through is the page's when the match is given one
  * (`ClientContext.audio`: it outlives the match, and the shell's UI sounds
@@ -61,7 +63,8 @@ export function audioSystem(page: PageVisibility | null = typeof document === "u
       arm();
       // A hidden tab draws no frames: its audio is held as the page says so, not on the next update.
       page?.removeEventListener("visibilitychange", still);
-      still = () => d.hold(ctx.paused || page?.hidden === true);
+      // (Paused, the world's sound is held and the interface's goes on; a hidden tab holds both.)
+      still = () => d.hold(ctx.paused || page?.hidden === true, page?.hidden === true);
       page?.addEventListener("visibilitychange", still);
       registerDebug("audio", {
         /** Create / resume the context without a gesture (the shot harness allows autoplay). */

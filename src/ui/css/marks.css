@@ -2,11 +2,14 @@
 
 /* ------------------------------------------------------------- crosshair */
 
+/* Its shape, colour and size are the player's (ui/crosshair.ts `setLook`: --ch-tint, --ch-glow, --ch-size, data-shape). */
 .crosshair {
   --gap: 8px;
   --ring: 0px;
-  --len: max(7px, 0.45rem);
-  --tick: #fff4e2;
+  --ch-size: 1;
+  --len: calc(max(7px, 0.45rem) * var(--ch-size));
+  --w: calc(2px * var(--ch-size));
+  --tick: var(--ch-tint, #fff4e2);
   position: absolute;
   left: 0;
   top: 0;
@@ -29,33 +32,33 @@
 }
 
 .ch-tick {
-  width: 2px;
+  width: var(--w);
   height: var(--len);
   border-radius: 1px;
   background: var(--tick);
   box-shadow:
     0 0 0 1px rgba(20, 10, 2, 0.72),
     0 0 4px rgba(20, 10, 2, 0.45),
-    0 0 8px rgba(255, 179, 92, 0.35);
+    0 0 8px var(--ch-glow, rgba(255, 179, 92, 0.35));
   transition:
     background 60ms linear,
     box-shadow 60ms linear;
 }
 
 .ch-tick--n {
-  transform: translate(-1px, calc(-1 * (var(--gap) + var(--len))));
+  transform: translate(calc(var(--w) / -2), calc(-1 * (var(--gap) + var(--len))));
 }
 
 .ch-tick--s {
-  transform: translate(-1px, var(--gap));
+  transform: translate(calc(var(--w) / -2), var(--gap));
 }
 
 .ch-tick--w {
-  transform: translate(calc(-1 * var(--gap) - var(--len) / 2 - 1px), calc(-1 * var(--len) / 2)) rotate(90deg);
+  transform: translate(calc(-1 * var(--gap) - var(--len) / 2 - var(--w) / 2), calc(-1 * var(--len) / 2)) rotate(90deg);
 }
 
 .ch-tick--e {
-  transform: translate(calc(var(--gap) + var(--len) / 2 - 1px), calc(-1 * var(--len) / 2)) rotate(90deg);
+  transform: translate(calc(var(--gap) + var(--len) / 2 - var(--w) / 2), calc(-1 * var(--len) / 2)) rotate(90deg);
 }
 
 /* The hip ring (an unscoped sniper): the whole of the spread at the pointer, wider the farther it aims. */
@@ -83,11 +86,31 @@
 }
 
 .ch-dot {
-  width: 2px;
-  height: 2px;
-  transform: translate(-1px, -1px);
+  width: var(--w);
+  height: var(--w);
+  transform: translate(-50%, -50%);
   background: var(--tick);
   box-shadow: 0 0 0 1px rgba(20, 10, 2, 0.5);
+}
+
+/* The ticks alone: nothing at the point of aim. */
+.crosshair[data-shape="open"] .ch-dot {
+  display: none;
+}
+
+/* The dot alone: a round one, large enough to find, with the ticks' edge and glow. */
+.crosshair[data-shape="dot"] .ch-tick {
+  display: none;
+}
+
+.crosshair[data-shape="dot"] .ch-dot {
+  width: calc(var(--w) * 2.5);
+  height: calc(var(--w) * 2.5);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(20, 10, 2, 0.72),
+    0 0 4px rgba(20, 10, 2, 0.45),
+    0 0 8px var(--ch-glow, rgba(255, 179, 92, 0.35));
 }
 
 .crosshair.is-flash {
