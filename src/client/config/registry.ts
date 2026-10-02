@@ -92,6 +92,8 @@ export interface SettingDef {
   readonly desktop?: boolean;
   /** An audio level: the bus whose level it is — a change is heard as a short sound at that level (audio/previews.ts). */
   readonly preview?: PreviewBus;
+  /** A small picture of its value, drawn beside it on the settings page: the figure's name (ui/settings/figures.ts). */
+  readonly figure?: string;
 }
 
 export const SETTINGS = new Registry<SettingDef>("setting");

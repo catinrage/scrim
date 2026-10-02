@@ -73,6 +73,8 @@ export class Shell implements ClientSystem, MenuHandle {
   private state: ShellState;
   /** Takes its debug helpers out again (it registers them itself, outside its game's own). */
   private readonly offDebug: () => void;
+  /** Stops hearing the settings (the one this follows: reduced motion). */
+  private readonly offProfile: () => void;
   private readonly data: ShellData;
   private readonly view: ShellView;
   private readonly director: BackdropDirector;
@@ -117,6 +119,10 @@ export class Shell implements ClientSystem, MenuHandle {
     // (While the settings page waits for a key to bind, the keys are its alone.)
     this.nav = new NavDevices({ act: (a) => this.act(a), device: (d) => this.setDevice(d), live: () => !this.leaving && !this.disposed && this.settings?.capturing !== true });
     window.addEventListener("pointermove", this.onPointer, { passive: true });
+    // Reduce motion, set on the settings page over this very menu: the camera stands still at once (and travels again).
+    this.offProfile = opts.profile.on((def) => {
+      if (def.flag === "motion") this.director.setMotion(!prefersReducedMotion());
+    });
     this.offDebug = registerDebug("shell", {
       /** The menu's state: its level, the row in focus, the match being set up, the camera shown. */
       state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director.shown, settings: this.settings?.open === true }),
@@ -170,6 +176,7 @@ export class Shell implements ClientSystem, MenuHandle {
     this.disposed = true;
     this.opts.keep?.(this.state);
     this.offDebug();
+    this.offProfile();
     this.nav.dispose();
     window.removeEventListener("pointermove", this.onPointer);
     this.settings?.dispose();

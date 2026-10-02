@@ -7,10 +7,11 @@
  *
  * Pure: the registry and the values are handed in.
  */
-import { CUSTOM, formatSetting, SETTING_TABS, settingsOf, settingValue, type PageTab, type SettingDef, type SettingValue } from "../../client/config";
+import { CUSTOM, formatSetting, SETTING_TABS, settingById, settingsOf, settingValue, type PageTab, type SettingDef, type SettingValue } from "../../client/config";
 import { conflictsOf, slotsOf, tokenLabel, type BindableAction, type Bindings } from "../../core/bindings";
 import type { FieldKind, FieldView } from "../kit/field";
 import type { KeySlotView } from "../kit/keys";
+import { figureOf, type ValueOf } from "./figures";
 
 /** A row of a tab: a setting on a line, an action's keys, or the tab's reset. */
 export type SettingsRow =
@@ -68,8 +69,8 @@ export function draggedTo(def: SettingDef, fraction: number): SettingValue | und
   return settingValue(def, min + Math.min(1, Math.max(0, fraction)) * ((def.max ?? 1) - min));
 }
 
-/** A field as the kit prints it. */
-export function fieldView(def: SettingDef, value: SettingValue): FieldView {
+/** A field as the kit prints it; `get`: the other settings' values, for a picture that shows more than its own (figures.ts). */
+export function fieldView(def: SettingDef, value: SettingValue, get: ValueOf = (id) => (id === def.id ? value : (settingById(id)?.default ?? ""))): FieldView {
   const changed = value !== def.default;
   const tag = def.scope === "match" ? "Match rule" : "";
   const print = formatSetting(def, value);
@@ -79,7 +80,7 @@ export function fieldView(def: SettingDef, value: SettingValue): FieldView {
     const span = (def.max ?? 1) - min;
     return { label: def.label, value: print, fraction: span > 0 ? (Number(value) - min) / span : 0, changed, tag };
   }
-  return { label: def.label, value: print, less: stepped(def, value, -1) !== value, more: stepped(def, value, 1) !== value, changed, tag };
+  return { label: def.label, value: print, less: stepped(def, value, -1) !== value, more: stepped(def, value, 1) !== value, changed, tag, figure: figureOf(def, value, get) };
 }
 
 const SLOT_NAMES = ["Key 1", "Key 2", "Gamepad"] as const;

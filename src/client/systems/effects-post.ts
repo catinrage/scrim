@@ -21,7 +21,7 @@ import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
 import type { Pose } from "../interpolate";
-import { raiseFlash } from "../post";
+import { flashGain, raiseFlash } from "../post";
 import { livePunch, punchedPoint } from "../shown-punch";
 import { SIM_VITALS, type VitalsView } from "../shown-vitals";
 import type { ClientContext, FrameInfo } from "../system";
@@ -155,6 +155,8 @@ export class PostFx {
       const blind = Math.max(0, Math.min(1, blindness(me)));
       if (blind > 0.005) {
         post.whiteout = Math.max(post.whiteout, blind);
+        // (Weaker flashes: as blind, but the screen goes dark instead of white.)
+        if (ctx.settings.reduceFlashes) post.darkGlare = 1;
         if (this.afterimage) post.afterimage = Math.max(post.afterimage, Math.min(0.85, blind * 1.3));
       }
     }
@@ -163,9 +165,11 @@ export class PostFx {
       fx.captureAfterimage = false;
       this.afterimage = true;
     }
+    // A blast's flash of the screen (dimmer with the player's weaker flashes).
+    const gain = flashGain(ctx.settings);
     for (const f of fx.screenFlashes) {
       const t = f.age / f.life;
-      raiseFlash(post, f.color[0], f.color[1], f.color[2], f.amount * (1 - t) * (1 - t));
+      raiseFlash(post, f.color[0], f.color[1], f.color[2], f.amount * (1 - t) * (1 - t) * gain);
     }
   }
 

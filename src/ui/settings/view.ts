@@ -133,7 +133,7 @@ export class SettingsView {
     built.forEach((b, i) => {
       const on = i === focus;
       if (b.field && b.row.kind === "field") {
-        b.field.render(fieldView(b.row.def, data.get(b.row.def.id)), on ? stepped : 0);
+        b.field.render(fieldView(b.row.def, data.get(b.row.def.id), data.get), on ? stepped : 0);
         b.field.setFocus(on);
       } else if (b.keys && b.row.kind === "keys") {
         bindings ??= data.bindings();

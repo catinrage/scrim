@@ -37,6 +37,7 @@ import { DECAL_KIND } from "../../render/decals";
 import type { ClientContext } from "../system";
 import { lookOf, projectileLookOf, type BlastLook } from "../looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
+import { flashGain } from "../post";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { flashGlint } from "./effects-flashed";
 import { pushParticles } from "./effects-push";
@@ -291,13 +292,15 @@ function groundRing(fx: FxEnv, x: number, y: number, z: number, k = 1): void {
 export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   fx.count("flash");
   const { ctx, rng } = fx;
-  fx.lights.add({ x: e.x, y: e.y, z: e.z + 1, color: FLASH_LIGHT, radius: 14, shadows: true, priority: PRIORITY.flash, life: 0.32, hold: 0.25 });
+  // (With the player's weaker flashes the pop is a dimmer light: the same reach, without the glare.)
+  const gain = flashGain(ctx.settings);
+  fx.lights.add({ x: e.x, y: e.y, z: e.z + 1, color: gain < 1 ? scale(FLASH_LIGHT, gain) : FLASH_LIGHT, radius: 14, shadows: true, priority: PRIORITY.flash, life: 0.32, hold: 0.25 });
   const me = ctx.sim.soldier(ctx.localId);
   const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : 99;
   if (d < 14) fx.screenFlashes.push({ color: [1, 1, 1.05], amount: 0.25 * (1 - d / 14), age: 0, life: 0.12 });
   ctx.camera.shake(0.12 * Math.max(0, 1 - d / 14));
   if (fx.hidden(fx.sideOf(e.ownerId), e.x, e.y, e.z)) return;
-  ctx.glow.spawn({ x: e.x, y: e.y, z: e.z + 0.2, life: 0.14, size: 1.2, sizeEnd: 2.2, color: [10, 10, 11], kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.1 });
+  ctx.glow.spawn({ x: e.x, y: e.y, z: e.z + 0.2, life: 0.14, size: 1.2, sizeEnd: 2.2, color: [10 * gain, 10 * gain, 11 * gain], kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.1 });
   const sparks = fx.budget(ctx.glow, 26, TIER.Normal);
   for (let i = 0; i < sparks; i++) {
     const a = rng.range(0, Math.PI * 2);

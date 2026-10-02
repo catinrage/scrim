@@ -86,6 +86,43 @@
   display: inline-block;
 }
 
+/* A value with its picture before it (a kit as worn, the crosshair as it is drawn): the row stands taller, the picture
+   on a disc of lit sand — the ground the game is played on. */
+.k-field.has-figure {
+  height: var(--k-figure-h, 3.3em);
+}
+
+.k-field.has-figure .k-field-value {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+.k-field-figure {
+  flex: none;
+  display: none;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 40%, rgba(226, 190, 136, 0.56) 0, rgba(196, 156, 102, 0.42) 52%, rgba(196, 156, 102, 0) 72%);
+  opacity: 0.86;
+  transition: opacity var(--k-fast) ease;
+}
+
+.k-field.has-figure .k-field-figure {
+  display: block;
+}
+
+.k-field-figure > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.k-field.is-focus .k-field-figure {
+  opacity: 1;
+}
+
 /* A switch: the value's word, then the switch across the arrows' two columns. */
 .k-field--switch .k-toggle {
   grid-column: span 2;

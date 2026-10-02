@@ -19,6 +19,7 @@ import { PROJECTILE, type ProjectileEntity } from "../sim/projectiles/projectile
 import type { SimView } from "../sim/view";
 import { friendly } from "../sim/teams/teams";
 import { fromHtml, part, Writer } from "./dom";
+import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 import { CONTACT_MEMORY, type Inbound, type TargetingModel } from "./targeting-model";
 
 const MARKUP = `
@@ -72,6 +73,8 @@ export class TargetingView {
   private readonly p: Record<string, HTMLElement> = {};
   private readonly inbound = new Map<number, Inbound>();
   private roundsFor = "";
+  /** What the bindings print instead of a key's own label (ui/key-labels.ts): the shells' key caps go through it. */
+  keys: KeyLabels = NO_KEY_LABELS;
   private hatch: CanvasPattern | null = null;
   private shown = false;
   private readonly offs: (() => void)[] = [];
@@ -147,6 +150,7 @@ export class TargetingView {
         ...m.rounds.map((r) => {
           const chip = fromHtml(`<span class="tg-round${r.active ? " is-active" : ""}"><kbd>${r.key}</kbd><span></span></span>`);
           chip.querySelector("span")!.textContent = r.name;
+          relabelKeys(chip, this.keys);
           return chip;
         }),
       );

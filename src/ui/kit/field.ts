@@ -35,6 +35,8 @@ export interface FieldView {
   readonly changed?: boolean;
   /** A rule of the match (not the player's own): the label says so. */
   readonly tag?: string;
+  /** A small picture of the value, before it (trusted markup: an SVG made from data); "": none. A row with one stands taller. */
+  readonly figure?: string;
 }
 
 export interface FieldHandlers {
@@ -59,6 +61,10 @@ export class KitField {
   private readonly toggle: KitToggle | null = null;
   private readonly less: HTMLButtonElement | null = null;
   private readonly more: HTMLButtonElement | null = null;
+  /** The value's picture (made when a view first has one), and its markup as last written. */
+  private figure: HTMLElement | null = null;
+  private drawn = "";
+  private readonly box: HTMLElement;
   private shown = "";
 
   constructor(
@@ -72,7 +78,7 @@ export class KitField {
     this.label = el("span");
     this.tag = el("span", "k-field-tag");
     head.append(this.label, this.tag);
-    const box = el("span", "k-field-value");
+    const box = (this.box = el("span", "k-field-value"));
     this.value = el("span");
     box.append(this.value);
     this.root.append(head);
@@ -108,6 +114,7 @@ export class KitField {
     this.root.setAttribute("aria-label", `${view.label}: ${view.value}`);
     if (this.less) this.less.disabled = view.less === false;
     if (this.more) this.more.disabled = view.more === false;
+    this.draw(view.figure ?? "");
     this.slider?.render({ fraction: view.fraction ?? 0, label: view.label, text: view.value });
     this.toggle?.render({ on: view.on === true, label: view.label });
     if (view.value === this.shown) return;
@@ -120,6 +127,19 @@ export class KitField {
 
   setFocus(on: boolean): void {
     setFocusMark(this.root, on);
+  }
+
+  /** The value's picture, before the value (written only when it changes). */
+  private draw(figure: string): void {
+    if (figure === this.drawn) return;
+    this.drawn = figure;
+    if (figure !== "" && !this.figure) {
+      this.figure = el("i", "k-field-figure");
+      this.figure.setAttribute("aria-hidden", "true");
+      this.box.prepend(this.figure);
+    }
+    if (this.figure) this.figure.innerHTML = figure;
+    this.root.classList.toggle("has-figure", figure !== "");
   }
 
   private arrow(dir: 1 | -1, name: string): HTMLButtonElement {
