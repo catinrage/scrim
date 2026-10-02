@@ -14,11 +14,12 @@ import { buildingSurface, soundHeight } from "../src/audio/cues-build";
 import { AudioDirector } from "../src/audio/director";
 import { WALL_CUTOFF } from "../src/audio/spatial";
 import { RepeatGate } from "../src/audio/timing";
+import { BUILDING_LOOKS } from "../src/client/looks/buildings";
 import type { ClientContext } from "../src/client/system";
 import type { BuildingEntity, GateWork, PadWork, PlatformWork } from "../src/sim/build/types";
 import { CLIMB } from "../src/sim/build/work-platform";
 import { BUTTON, type Command } from "../src/sim/command";
-import { BLAST_WALL, PAD_ENTRANCE, SANDBAGS, TEAM_GATE, WATCHTOWER } from "../src/sim/content/buildings/ground";
+import { BARBED_WIRE, BLAST_WALL, PAD_ENTRANCE, SANDBAGS, TEAM_GATE, WATCHTOWER } from "../src/sim/content/buildings/ground";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import { TILES_ONLY } from "../src/sim/hitscan";
 import { clearLine } from "../src/sim/los";
@@ -84,6 +85,11 @@ describe("what a wall, a gate, wire, a tower and a pad sound as", () => {
     expect([shut!.name, shut!.variant, shut!.surface, shut!.echo, shut!.local, shut!.positional]).toEqual(["build", "gate-shut", "metal", true, false, true]);
     expect(open!.gain).toBeGreaterThan(1);
     expect(shut!.gain).toBeGreaterThan(1);
+    // Its leaf starting back: the slide again, with no bolt and no stop — the clang is its stop.
+    const [closing] = cues(said("closing", "team-gate", 7));
+    expect([closing!.name, closing!.variant, closing!.surface, closing!.amount, closing!.local]).toEqual(["build", "gate-close", "metal", GATE.slide, false]);
+    expect(closing!.gain).toBeGreaterThan(1);
+    expect(closing!.z).toBeCloseTo(TEAM_GATE.geometry.height + 1.5, 9);
     // Over its own top: its tile is wall again by the time it says so.
     expect(shut!.z).toBeCloseTo(TEAM_GATE.geometry.height + 1.5, 9);
   });
@@ -96,6 +102,16 @@ describe("what a wall, a gate, wire, a tower and a pad sound as", () => {
     expect(mine!.gain).toBeGreaterThan(theirs!.gain);
     // Whoever it caught is gone: at the wire.
     expect(cues(said("snag", "barbed-wire", 9, 20.5, 9.5)).map((c) => [c.x, c.y])).toEqual([[20.5, 9.5]]);
+  });
+
+  test("what anyone may cut is cut, not unbolted: the last strand parting and the coil springing loose", () => {
+    expect(BARBED_WIRE.cut).toBe(true);
+    expect(brief(cues(said("dismantled", "barbed-wire")))).toEqual([["build", "cut", "metal"]]);
+    expect(brief(cues(said("dismantled", "team-gate")))).toEqual([["build", "dismantled", "metal"]]);
+  });
+
+  test("plate against sheet is what the look says: the gate's steel is plate, a pad's and wire's is not", () => {
+    expect(["team-gate", "pad-entrance", "barbed-wire", "blast-wall"].map((d) => BUILDING_LOOKS.find(d)?.plate === true)).toEqual([true, false, false, false]);
   });
 
   test("a ladder climbed is boots on the deck, at its height; down it, two boots on whatever floor is at its foot; no room is a refusal in one head", () => {
@@ -285,10 +301,10 @@ describe("what is heard of what the sim says", () => {
     putUp(sim, "team-gate", own, 14.5, 12.5);
     const mate = addAt(sim, 14.5, 16.5, { team: 0 });
     const all = listen(sim, 220, () => new Map([[mate.id, cmd({ moveY: -1 })]]), mate.id).filter((c) => c.name === "build");
-    expect(all.map((c) => [c.variant, c.surface, c.x, c.y, c.local])).toEqual([["gate-open", "metal", 14.5, 12.5, true], ["gate-shut", "metal", 14.5, 12.5, true]]);
-    expect(all[0]!.amount).toBe(GATE.slide);
+    expect(all.map((c) => [c.variant, c.surface, c.x, c.y, c.local])).toEqual([["gate-open", "metal", 14.5, 12.5, true], ["gate-close", "metal", 14.5, 12.5, true], ["gate-shut", "metal", 14.5, 12.5, true]]);
+    expect([all[0]!.amount, all[1]!.amount]).toEqual([GATE.slide, GATE.slide]);
     // Shut: its tile is wall again. At the leaf's own height the clang would be shut inside it for everyone.
-    const shut = all[1]!;
+    const shut = all[2]!;
     expect(sim.map.isSolid(14, 12)).toBe(true);
     expect(muffled(sim, { x: 14.5, y: 12.5, z: 1.1 }, 14.5, 9)).toBe(true);
     // Over its top it is clear to an ear in wait on either side, far off, and to a body touching its face or a corner of it.
@@ -363,13 +379,13 @@ describe("what the director plays of it", () => {
     // The listener: nobody of the match, 4 m north of the gate; the friend comes from the south.
     const { director, played, run } = directed(sim, -1, 14.5, 8.5);
     run(220, () => new Map([[mate.id, cmd({ moveY: -1 })]]));
-    expect(played.map((p) => p.variant)).toEqual(["gate-open", "gate-shut"]);
+    expect(played.map((p) => p.variant)).toEqual(["gate-open", "gate-close", "gate-shut"]);
     for (const p of played) expect({ variant: p.variant, clear: p.cutoff > WALL_CUTOFF }).toEqual({ variant: p.variant, clear: true });
     // The same clang placed at the leaf's own height, inside the tile that is wall again: muffled, for everyone.
     run(8);
     director.play(makeCue("build", 14.5, 12.5, { z: 1.1, variant: "gate-shut", surface: "metal" }));
-    expect(played[2]!.cutoff).toBeLessThanOrEqual(WALL_CUTOFF);
-    expect(played[2]!.gain).toBeLessThan(played[1]!.gain * 0.5);
+    expect(played[3]!.cutoff).toBeLessThanOrEqual(WALL_CUTOFF);
+    expect(played[3]!.gain).toBeLessThan(played[2]!.gain * 0.5);
     director.detach();
   });
 
@@ -500,5 +516,26 @@ describe("a ladder's rungs", () => {
     expect(played.length).toBeGreaterThanOrEqual(2);
     expect(played.every((c) => c.variant === "blow" && c.surface === "stone" && c.local)).toBe(true);
     expect(played[0]!.z).toBeCloseTo(BLAST_WALL.geometry.height + 1.5, 9);
+  });
+
+  test("the hands on wire being cut snip it strand by strand; then it is cut", () => {
+    const sim = buildSim({ rules: { buildCaps: false } });
+    const own = builder(sim, 4.5, 20.5);
+    const wire = putUp(sim, "barbed-wire", own, 13.5, 12.5);
+    // An enemy with a wrench in hand, at the wire: his held E cuts it.
+    const foe = builder(sim, 13.5, 13.6, { team: 1 });
+    const sounds = new BuildSounds();
+    const played: Cue[] = [];
+    const said: Cue[] = [];
+    const defOf = (id: number): string | null => (sim.world.get(id) as { def?: string } | undefined)?.def ?? null;
+    listen(sim, ticks(0.6));
+    for (let i = 0; i < ticks(BARBED_WIRE.dismantle) + 6; i++) {
+      said.push(...listen(sim, 1, () => new Map([[foe.id, cmd({ aimAngle: -Math.PI / 2, aimDist: 1.1, buttons: BUTTON.Use })]]), foe.id));
+      sounds.follow(sim.state.soldiers, defOf, foe.id, foe.x, foe.y, TICK_DT, (c) => void played.push(c));
+    }
+    expect(sim.world.get(wire.id)).toBeUndefined();
+    expect(played.length).toBeGreaterThanOrEqual(1);
+    expect(played.every((c) => c.name === "build" && c.variant === "snip" && c.surface === "metal")).toBe(true);
+    expect(said.filter((c) => c.name === "build").map((c) => c.variant)).toEqual(["cut"]);
   });
 });

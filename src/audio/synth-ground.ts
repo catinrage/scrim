@@ -5,11 +5,15 @@
  *
  * - **gate-open** — a gate's leaf starts to slide (`amount`: for how long, s): its bolt thrown back, the leaf's
  *   weight rolling along its track, steel dragged on steel, and its stop;
+ * - **gate-close** — the leaf starts back (`amount`: for how long, s): its weight let go and rolling home, with no
+ *   bolt and no stop — its stop is the clang;
  * - **gate-shut** — it is home: the leaf against its post, the plate ringing on, the latch dropping into its keep;
  * - **plate** — a round on a wall of steel: a heavy clang, lower and longer than sheet metal's ping (`amount`: how
  *   hard);
  * - **snag** — a barb takes hold of whoever pushes through wire: the strand plucked, the cloth giving in two or
  *   three jerks, the coil shaking after it. Never twice the same, and small: it comes a couple of times a second;
+ * - **snip** — cutters closing on a strand of it: the bite, the strand parting with a snap and springing away;
+ * - **cut** — the last strand parted: the coil let go, springing loose and settling in a rattle;
  * - **rung** — a ladder's rung under hand and boot (`amount`: how far up it, 0..1);
  * - **climbed** — both boots onto a deck, and the deck taking the weight;
  * - **pad-charging** — someone stands on a teleporter's entrance: a relay closing, the coils' hum coming up under
@@ -61,6 +65,25 @@ function boot(c: AudioCore, out: AudioNode, t: number, g: number, steel: boolean
   c.ring(out, t + 0.002, between(215, 255), [1, 2.4], 0.1, 0.07 * k * g);
 }
 
+/**
+ * A gate's leaf rolling along its track for `slide` s: a low rumble kept up beat by beat (one burst only swells and
+ * dies away), a roller knocking over a joint on each — and, of steel, steel dragged on steel as it goes, the first
+ * half of the way and the second (`down`: the other way, its note falling).
+ */
+function roll(c: AudioCore, out: AudioNode, t: number, g: number, steel: boolean, slide: number, down: boolean): void {
+  const w = wobble(0.04);
+  const beats = Math.max(3, Math.round(slide / ROLL.every));
+  for (let i = 0; i < beats; i++) {
+    const at = t + 0.02 + (i / beats) * slide;
+    c.burst(out, at, { type: "lowpass", freq: 260, freq1: 150, q: 0.8, attack: 0.03, decay: ROLL.dies, gain: (i === 0 ? 0.34 : 0.26) * g, brown: true });
+    c.click(out, at + between(0.01, 0.03), between(900, 1400), 0.08 * g, 0.012, 3);
+  }
+  if (!steel) return;
+  const [a, b, d, e] = down ? [1000, 780, 1180, 920] : [760, 1000, 940, 1180];
+  c.burst(out, t + 0.02, { freq: a * w, freq1: b * w, q: 7, attack: slide * 0.3, decay: slide * 0.7, gain: 0.09 * g });
+  c.burst(out, t + 0.02 + slide * 0.45, { freq: d * w, freq1: e * w, q: 7, attack: slide * 0.25, decay: slide * 0.5, gain: 0.08 * g });
+}
+
 export const GROUND_SOUNDS: Readonly<Record<string, Recipe>> = {
   "gate-open": (c, out, t, cue) => {
     const g = cue.gain;
@@ -70,21 +93,17 @@ export const GROUND_SOUNDS: Readonly<Record<string, Recipe>> = {
     // Its bolt thrown back,
     c.click(out, t, (steel ? 1500 : 1100) * w, 0.26 * g, 0.014, 3);
     c.tone(out, t, { f0: 165 * w, f1: 95, decay: 0.05, gain: 0.16 * g });
-    // the leaf's weight rolling along its track: a low rumble kept up beat by beat (one burst only swells and dies
-    // away), a roller knocking over a joint on each,
-    const beats = Math.max(3, Math.round(slide / ROLL.every));
-    for (let i = 0; i < beats; i++) {
-      const at = t + 0.02 + (i / beats) * slide;
-      c.burst(out, at, { type: "lowpass", freq: 260, freq1: 150, q: 0.8, attack: 0.03, decay: ROLL.dies, gain: (i === 0 ? 0.34 : 0.26) * g, brown: true });
-      c.click(out, at + between(0.01, 0.03), between(900, 1400), 0.08 * g, 0.012, 3);
-    }
-    // steel dragged on steel as it goes, the first half of the way and the second,
-    if (steel) {
-      c.burst(out, t + 0.02, { freq: 760 * w, freq1: 1000 * w, q: 7, attack: slide * 0.3, decay: slide * 0.7, gain: 0.09 * g });
-      c.burst(out, t + 0.02 + slide * 0.45, { freq: 940 * w, freq1: 1180 * w, q: 7, attack: slide * 0.25, decay: slide * 0.5, gain: 0.08 * g });
-    }
+    // the leaf's weight rolling along its track,
+    roll(c, out, t, g, steel, slide, false);
     // and its stop.
     home(c, out, t + slide, g * 0.5, steel, 0.2);
+  },
+  "gate-close": (c, out, t, cue) => {
+    const g = cue.gain;
+    const steel = cue.surface === "metal";
+    // Its catch let go — a small thing —, and the leaf's weight rolling home: what stops it is the clang.
+    c.click(out, t, (steel ? 1900 : 1400) * wobble(0.04), 0.12 * g, 0.01, 4);
+    roll(c, out, t, g * 0.85, steel, within(cue.amount, SLIDE), true);
   },
   "gate-shut": (c, out, t, cue) => {
     const g = cue.gain;
@@ -123,6 +142,41 @@ export const GROUND_SOUNDS: Readonly<Record<string, Recipe>> = {
     // and the coil shaking after it (what is not wire only rustles).
     const shakes = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < shakes; i++) c.click(out, t + between(0.05, 0.19), wire ? between(2600, 4800) : between(900, 1600), between(0.04, 0.085) * g, between(0.005, 0.01), 5);
+  },
+  snip: (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.08);
+    // The jaws bite,
+    c.click(out, t, 2900 * w, 0.2 * g, 0.006, 5);
+    c.tone(out, t, { f0: 210 * w, f1: 150, decay: 0.025, gain: 0.06 * g });
+    // the strand parts with a snap a moment after,
+    const snap = t + between(0.035, 0.06);
+    c.click(out, snap, 4300 * w, 0.26 * g, 0.004, 6);
+    if (cue.surface !== "metal") return;
+    // and springs away: a thin note flying up, the coil shivering after it.
+    const f = between(1700, 2600);
+    c.tone(out, snap, { type: "triangle", f0: f, f1: f * 1.5, glide: 0.05, attack: 0.001, decay: between(0.06, 0.1), gain: 0.06 * g });
+    for (let i = 0; i < 2; i++) c.click(out, snap + between(0.04, 0.14), between(2800, 4800), between(0.03, 0.06) * g, 0.006, 5);
+  },
+  cut: (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.06);
+    const wire = cue.surface === "metal";
+    // The last strand parted,
+    c.click(out, t, 4200 * w, 0.28 * g, 0.004, 6);
+    c.click(out, t + 0.012, 2600 * w, 0.16 * g, 0.008, 4);
+    // the coil let go: it springs loose — its note running down as it opens —
+    if (wire) {
+      const f = between(1300, 1700);
+      c.tone(out, t + 0.015, { type: "triangle", f0: f * 1.5, f1: f * 0.6, glide: 0.22, attack: 0.002, decay: 0.24, gain: 0.07 * g });
+      c.ring(out, t + 0.02, f * 2.31, [1, 1.67, 2.4], 0.18, 0.03 * g);
+    }
+    // and settles on the ground in a rattle, each turn of it quieter.
+    for (let i = 0; i < 6; i++) {
+      const at = t + 0.08 + i * between(0.035, 0.07);
+      c.click(out, at, wire ? between(2400, 4600) : between(700, 1300), (0.14 * g) / (1 + i * 0.5), between(0.006, 0.012), 4);
+    }
+    c.burst(out, t + 0.1, { type: "lowpass", freq: 380, q: 0.8, attack: 0.004, decay: 0.07, gain: 0.14 * g });
   },
   rung: (c, out, t, cue) => {
     const g = cue.gain;

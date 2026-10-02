@@ -2,8 +2,9 @@
  * A builder's blows, heard (Buildings: sim/build/labour.ts): followed once a frame by the audio director, as the
  * hands at a lock are (audio/work-sounds.ts). While a soldier within earshot builds, mends or takes down a building,
  * its wrench comes down on the rig's own beat (client/rig/kit-hands.ts WORK_BLOW — the effects' sparks keep it too:
- * client/systems/build/fx.ts), each blow sounding of what the building is made of. Let go, the hands stop at once:
- * nothing is scheduled ahead of the frame.
+ * client/systems/build/fx.ts), each blow sounding of what the building is made of — or, taking down what anyone may
+ * cut (wire: `BuildingDef.cut`), a snip of its strands. Let go, the hands stop at once: nothing is scheduled ahead of
+ * the frame.
  *
  * A ladder's rungs the same way (appended, batch 3: sim/build/work-platform.ts CLIMB): while a soldier within
  * earshot climbs a building's ladder or comes down it, a rung sounds under hand and boot every RUNG.every s, each a
@@ -14,7 +15,9 @@
  */
 import { WORK_BLOW } from "../client/rig/kit-hands";
 import { isLabour } from "../sim/build/labour";
+import { WORK } from "../sim/build/types";
 import { CLIMB } from "../sim/build/work-platform";
+import { BUILDINGS } from "../sim/content";
 import type { Soldier } from "../sim/state";
 import { makeCue, type Cue } from "./cue-table";
 import { buildingSurface, soundHeight } from "./cues-build";
@@ -22,7 +25,7 @@ import { buildingSurface, soundHeight } from "./cues-build";
 /** Only hands this close to the listener are heard (m). */
 const EARSHOT = 34;
 /** The sound comes from the work: this far in front of the body (m), at this height. */
-const WORK = { ahead: 0.5, z: 0.45 } as const;
+const AT = { ahead: 0.5, z: 0.45 } as const;
 /** A ladder's rungs: the first this soon after the climb starts (s), then one every so often; heard at this height (m). */
 export const RUNG = { first: 0.07, every: 0.2, z: 0.8 } as const;
 
@@ -78,7 +81,9 @@ export class BuildSounds {
         play(makeCue("build", s.x, s.y, { z: soundHeight(def, RUNG.z), variant: "rung", surface, amount: b.what === CLIMB.up ? done : 1 - done, gain: local ? 0.85 : 1, local, source: s.id }));
         continue;
       }
-      play(makeCue("build", s.x + Math.cos(s.aim) * WORK.ahead, s.y + Math.sin(s.aim) * WORK.ahead, { z: soundHeight(def, WORK.z), variant: "blow", surface, gain: local ? 0.85 : 1, local, source: s.id }));
+      // What anyone may cut (wire) is taken down strand by strand: a snip where a blow would land.
+      const variant = b.what === WORK.dismantle && BUILDINGS.find(def)?.cut ? "snip" : "blow";
+      play(makeCue("build", s.x + Math.cos(s.aim) * AT.ahead, s.y + Math.sin(s.aim) * AT.ahead, { z: soundHeight(def, AT.z), variant, surface, gain: local ? 0.85 : 1, local, source: s.id }));
     }
   }
 }

@@ -76,9 +76,12 @@ describe("what each sound is made of", () => {
   const DONE: readonly (readonly [string, Partial<Cue>, number])[] = [
     ["staked", { surface: "sand" }, 0.35],
     ["gate-open", { surface: "metal", amount: GATE.slide }, 0.4],
+    ["gate-close", { surface: "metal", amount: GATE.slide }, 0.4],
     ["gate-shut", { surface: "metal" }, 0.35],
     ["plate", { surface: "metal", amount: 1 }, 0.3],
     ["snag", { surface: "metal" }, 0.25],
+    ["snip", { surface: "metal" }, 0.3],
+    ["cut", { surface: "metal" }, 0.35],
     ["rung", { surface: "wood", amount: 0.5 }, 0.2],
     ["climbed", { surface: "wood" }, 0.4],
     ["pad-charging", { surface: "metal", amount: PAD.dwell }, 0.15],
@@ -236,7 +239,7 @@ describe("what each sound is made of", () => {
 
 describe("the catalog", () => {
   test("every walls-and-ground sound can be played by name: each of its cues has its recipe, starts something, and fits its spec's seconds", () => {
-    const names = ["build-staked", "sandbags-laid", "sandbags-hit", "sandbags-wreck", "sandbags-down", "wall-laid", "wall-hit", "wall-wreck", "wall-down", "gate", "gate-far", "gate-hit", "wire-snag", "wire-snag-own", "tower-climb", "tower-down", "pad-count", "pad-jump", "pad-departure", "pad-arrival", "pad-jammed"];
+    const names = ["build-staked", "sandbags-laid", "sandbags-hit", "sandbags-wreck", "sandbags-down", "wall-laid", "wall-hit", "wall-wreck", "wall-down", "gate", "gate-far", "gate-hit", "wire-snag", "wire-snag-own", "wire-cut", "tower-climb", "tower-down", "pad-count", "pad-jump", "pad-departure", "pad-arrival", "pad-jammed"];
     for (const name of names) {
       const spec = SOUNDS.find((s) => s.name === name);
       expect({ name, found: spec !== undefined }).toEqual({ name, found: true });

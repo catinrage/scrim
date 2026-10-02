@@ -2,7 +2,7 @@
  * The walls-and-ground buildings in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts): each as
  * the game plays it — a line staked out, a bag and a block laid, rounds on sandbags, concrete and a gate's plate
  * (the map's own impact with what the wall does under it), each coming down, the gate's slide and its clang, wire
- * catching, a ladder climbed and come down, a pad's count, its jump as its rider hears it and as a bystander at
+ * catching and wire cut, a ladder climbed and come down, a pad's count, its jump as its rider hears it and as a bystander at
  * either end does, and a jump that found no room.
  *
  * (Played live, the rungs of one climb are one rung: repeats of one `build` variant merge within the cue's gap —
@@ -62,6 +62,7 @@ export const BUILD_SOUNDS: readonly SoundSpec[] = [
     name: "gate",
     cues: [
       { at: 0, cue: { name: "build", variant: "gate-open", surface: "metal", amount: 0.35, gain: 1.2 } },
+      { at: 1.15, cue: { name: "build", variant: "gate-close", surface: "metal", amount: 0.35, gain: 1.2 } },
       { at: 1.5, cue: { name: "build", variant: "gate-shut", surface: "metal", gain: 1.2, echo: true } },
     ],
     seconds: 3.2,
@@ -72,6 +73,17 @@ export const BUILD_SOUNDS: readonly SoundSpec[] = [
   struck("gate-hit", "metal", { name: "build", variant: "plate", surface: "metal" }),
   one("wire-snag", { name: "build", variant: "snag", surface: "metal" }, 0.6, { distance: 4 }),
   one("wire-snag-own", { name: "build", variant: "snag", surface: "metal", gain: 1.3, local: true }, 0.6, { distance: 0.2 }),
+  {
+    // Wire cut with the wrench's cutters: two strands snipped on the rig's beat, and the coil springing loose.
+    name: "wire-cut",
+    cues: [
+      { at: 0, cue: { name: "build", variant: "snip", surface: "metal" } },
+      { at: 0.55, cue: { name: "build", variant: "snip", surface: "metal" } },
+      { at: 0.9, cue: { name: "build", variant: "cut", surface: "metal" } },
+    ],
+    seconds: 1.8,
+    distance: 1.5,
+  },
   {
     // 0.8 s up the ladder, hand over hand, and onto the deck.
     name: "tower-climb",

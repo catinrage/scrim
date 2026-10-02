@@ -162,6 +162,7 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     shadow: [],
     contact: 0.3,
     surface: "metal",
+    plate: true,
     char: 0.45,
     flames: 0,
   },

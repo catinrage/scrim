@@ -31,6 +31,8 @@ const OFF_FACE = 0.06;
 
 /** Is building `def` a wall of its own tiles (the map's height grid raised), not a box standing on the floor? */
 const isWall = (def: string): boolean => BUILDINGS.find(def)?.geometry.kind === "tile";
+/** Is building `def`'s steel plate, not sheet (its look says: a round on it clangs)? */
+const isPlate = (def: string): boolean => BUILDING_LOOKS.find(def)?.plate === true;
 
 /** The height (m) a sound of building `def` is placed at: `z` — over its top, when it is a wall of its own tiles. */
 export function soundHeight(def: string, z: number): number {
@@ -79,6 +81,10 @@ function groundCues(e: SimEventMap["building"], w: CueWorld, surface: Surface | 
     // A gate's leaf starts to slide for the friend it opens for — for as long as its definition says —, and is home.
     case "open":
       out.push(cue("build", e.x, e.y, { z: soundHeight(e.def, LEAF_Z), variant: "gate-open", surface, amount: workOf(e.def, "gate")?.slide ?? 0, gain: GATE_GAIN, local }));
+      return true;
+    // Its leaf starts back — the same slide, with no bolt and no stop: its stop is the clang.
+    case "closing":
+      out.push(cue("build", e.x, e.y, { z: soundHeight(e.def, LEAF_Z), variant: "gate-close", surface, amount: workOf(e.def, "gate")?.slide ?? 0, gain: GATE_GAIN, local }));
       return true;
     case "shut":
       out.push(cue("build", e.x, e.y, { z: soundHeight(e.def, LEAF_Z), variant: "gate-shut", surface, gain: GATE_GAIN, echo: true, local }));
@@ -134,7 +140,9 @@ export function buildingCues(e: SimEventMap["building"], w: CueWorld, out: Cue[]
   const local = e.by === w.localId;
   const said = SAID[e.what];
   if (said) {
-    out.push(cue("build", e.x, e.y, { z: soundHeight(e.def, 0.6), variant: said, surface, local }));
+    // What anyone may cut (wire) is not unbolted: it is cut.
+    const variant = e.what === "dismantled" && BUILDINGS.find(e.def)?.cut ? "cut" : said;
+    out.push(cue("build", e.x, e.y, { z: soundHeight(e.def, 0.6), variant, surface, local }));
     return;
   }
   const sentry = SENTRY_SAID[e.what];
@@ -153,15 +161,16 @@ export function buildingHitCues(e: SimEventMap["buildingHit"], _w: CueWorld, out
   if (e.damageType === "explosive") return;
   const surface = e.head ? "metal" : buildingSurface(e.def);
   const amount = e.damage / HARD_HIT;
+  // Plate is not sheet: it clangs (the look says which its steel is).
+  const variant = !e.head && isPlate(e.def) ? "plate" : "hit";
   if (!isWall(e.def)) {
-    out.push(cue("build", e.x, e.y, { z: e.z, variant: "hit", surface, amount, source: e.attackerId }));
+    out.push(cue("build", e.x, e.y, { z: e.z, variant, surface, amount, source: e.attackerId }));
     return;
   }
-  // On a wall of its own tiles: heard from just outside the face it struck (its tile is solid) — and a wall of steel
-  // is plate, not sheet: it clangs.
+  // On a wall of its own tiles: heard from just outside the face it struck (its tile is solid).
   const x = e.x - Math.cos(e.angle) * OFF_FACE;
   const y = e.y - Math.sin(e.angle) * OFF_FACE;
-  out.push(cue("build", x, y, { z: e.z, variant: surface === "metal" ? "plate" : "hit", surface, amount, source: e.attackerId }));
+  out.push(cue("build", x, y, { z: e.z, variant, surface, amount, source: e.attackerId }));
 }
 
 export function buildingWreckedCues(e: SimEventMap["buildingWrecked"], _w: CueWorld, out: Cue[]): void {

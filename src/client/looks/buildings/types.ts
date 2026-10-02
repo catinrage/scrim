@@ -146,4 +146,6 @@ export interface BuildingLook {
    * `action` slides it along the model's own x, and a gate's leaves slide along its wall, across its facing.
    */
   readonly yaw?: number;
+  /** Its steel is plate, not sheet (appended): a round on it clangs, low and long, where sheet pings (audio/cues-build.ts). */
+  readonly plate?: boolean;
 }
