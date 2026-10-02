@@ -4,8 +4,10 @@
  * `NetStats`) — the round trip, the states that arrive, how far behind the
  * server's clock the world is drawn and how much of it is known ahead, how
  * far ahead of it the player's commands are stamped and how many ticks the
- * server made without them, and the last correction of the player's own
- * soldier — with a trace of the play-out buffer over the last seconds.
+ * server made without them, the last correction of the player's own
+ * soldier, and what the link's unreliable lane travels on — datagrams of its
+ * own, with what was lost each way, or the stream — with a trace of the
+ * play-out buffer over the last seconds.
  *
  * It shows only on such a link (alone, nothing waits and there is nothing to
  * say), when the page asks for it (`?netgraph=1`; on by itself with `?ping`)
@@ -36,8 +38,12 @@ export function netLines(n: NetStats): string[] {
     `world  ${ms(n.behind).padEnd(7)} behind      buffer ${n.room.toFixed(1)}  ×${n.rate.toFixed(2)}`,
     `you    ${ms(n.lead).padEnd(7)} ahead       held ${n.held}/s`,
     `fix    ${fix(n.correction).padEnd(7)} exact ${(n.exact * 100).toFixed(1)} %  replay ${n.replayed}`,
+    n.lane === "datagram" ? `lane   datagrams   lost ${lost(n.lossIn)} in ${lost(n.lossOut)} out   stood ${n.stood}/s` : `lane   stream                         stood ${n.stood}/s`,
   ];
 }
+
+/** A share lost, as it reads: a whole per cent, or nothing known yet. */
+const lost = (share: number): string => (Number.isFinite(share) ? `${Math.round(share * 100)} %` : "…");
 
 export class NetGraphView {
   private readonly card: HTMLElement;

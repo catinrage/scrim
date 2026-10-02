@@ -22,6 +22,7 @@
  *     "exact": false,                every field to the bit, at about twice the bytes (default: others' bodies at their precision)
  *     "time": 19.5, "weather": "rain",   the hour and the weather it opens in (the mode's own when absent)
  *     "idle": "pause",               with nobody playing the match waits ("run": it plays on)
+ *     "udp": 4477,                   the datagram port (default: the same number as "port"; "off": none)
  *     "restartAfter": 15, "logEvery": 60
  *   }
  *
@@ -32,6 +33,15 @@
  * `--time=`, `--weather=`, `--log-every=`. (`--key value` works too.) The
  * admin token may come by the environment instead (`SCRIM_ADMIN_TOKEN`: the
  * command line of a process can be read by others on its machine).
+ *
+ * **The datagram lane** (docs/plan M8b; server/udp-host.ts): beside its
+ * WebSocket port the server listens for datagrams on a UDP port — the same
+ * number unless `--udp=PORT` names another; `--udp=off` and it has none, and
+ * every client plays on the WebSocket alone (as one does whose datagrams do
+ * not get through). `--udp-loss=0.05` drops that share of the datagrams on
+ * purpose, each way, and `--bases=acknowledged` makes every state against
+ * what its client said it holds (server/sending.ts): for trying, and for
+ * measuring.
  *
  * Two options are for whoever starts the server as a child process:
  * `--stop-with-parent` — it ends when its standard input closes or says
@@ -110,6 +120,12 @@ export interface ServerConfig {
   readonly restartAfter: number;
   /** Seconds between two lines of the log on the ticks' time and the traffic (0: none). */
   readonly logEvery: number;
+  /** The UDP port of the datagram lane (server/udp-host.ts): 0 — the same number as `port`; null — none. */
+  readonly udp: number | null;
+  /** The share of the lane's datagrams dropped on purpose, each way, 0..1 (the server's own conditioner). */
+  readonly udpLoss: number;
+  /** What a state sent as a datagram is made against (server/sending.ts `ServerOptions.bases`). */
+  readonly bases: "expected" | "acknowledged";
 }
 
 export const DEFAULT_CONFIG: ServerConfig = {
@@ -135,6 +151,9 @@ export const DEFAULT_CONFIG: ServerConfig = {
   idle: "pause",
   restartAfter: 15,
   logEvery: 60,
+  udp: 0,
+  udpLoss: 0,
+  bases: "expected",
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -162,6 +181,9 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--stop-with-parent": "stopWithParent",
   "--restart-after": "restartAfter",
   "--log-every": "logEvery",
+  "--udp": "udp",
+  "--udp-loss": "udpLoss",
+  "--bases": "bases",
 };
 /** Those that are said without a value. */
 const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent"]);
@@ -169,7 +191,7 @@ const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hoste
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
-               [--stop-with-parent] [--hosted]
+               [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.`;
 
@@ -372,6 +394,27 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     if (from.idle === "pause" || from.idle === "run") idle = from.idle;
     else bad("idle", 'what an empty server does ("pause" or "run")');
   }
+  // The datagram lane: a port of its own, the same number as the WebSocket's (0), or none.
+  let udp: number | null = d.udp;
+  if (from.udp !== undefined) {
+    if (from.udp === "off" || from.udp === false || from.udp === null) udp = null;
+    else {
+      const port = whole(from.udp, 1, 65535);
+      if (port === null) bad("udp", 'a port (1 to 65535) or "off"');
+      else udp = port;
+    }
+  }
+  let udpLoss = d.udpLoss;
+  if (from.udpLoss !== undefined) {
+    const share = amount(from.udpLoss);
+    if (share === null || share > 1) bad("udpLoss", "a share (0 to 1)");
+    else udpLoss = share;
+  }
+  let bases = d.bases;
+  if (from.bases !== undefined) {
+    if (from.bases === "expected" || from.bases === "acknowledged") bases = from.bases;
+    else bad("bases", 'what a datagram\'s state is made against ("expected" or "acknowledged")');
+  }
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -395,6 +438,9 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     idle,
     restartAfter: seconds("restartAfter"),
     logEvery: seconds("logEvery"),
+    udp,
+    udpLoss,
+    bases,
   };
   return { config, errors };
 }

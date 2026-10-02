@@ -19,11 +19,20 @@
  *
  * Nothing is tried again: whoever asked decides (the session's failure
  * screen offers it: client/session).
+ *
+ * **The link's two lanes.** Where this client has a datagram socket to give
+ * the link (`JoinEnv.datagrams`: the desktop app's, a headless client's) its
+ * unreliable lane gets a lane of its own (net/lane.ts): asked for once the
+ * server's hello is through, up once a probe is answered, back on the
+ * WebSocket when nothing comes — the game plays either way, and the link says
+ * which it is on (`LinkEnd.lane`). A page in a browser has no such socket:
+ * both its lanes travel on the WebSocket.
  */
 import { MAPS } from "../../maps";
 import { serverUrl, shownAddress } from "../../net/address";
 import { conditionedEnd } from "../../net/conditioned";
-import { GOODBYE, type Closing, type Lane, type LinkEnd } from "../../net/link";
+import { LaneClient, type DatagramSocket } from "../../net/lane";
+import { GOODBYE, type Closing, type Lane, type LaneStats, type LinkEnd } from "../../net/link";
 import { PROTOCOL, type ClientMessage, type HelloMessage, type JoinMessage, type RefusedMessage, type ServerInfo, type ServerMessage } from "../../net/protocol";
 import { CLOSE, wsClient } from "../../net/ws-link";
 import { contentHash } from "../../sim/content";
@@ -124,7 +133,16 @@ export interface JoinEnv {
   readonly timed?: boolean;
   /** The time such a driver keeps, ms (default: `performance.now()`; a test's link has a clock of its own). */
   readonly now?: () => number;
+  // appended (M8b: a lane of its own)
+  /**
+   * What carries the datagrams of the link's unreliable lane to the server at `url` (see the header); null, or absent:
+   * this client has none, and both lanes travel on the WebSocket.
+   */
+  readonly datagrams?: (url: string) => DatagramSocket | null;
 }
+
+/** How often a lane keeps its time (net/lane.ts `tick`), ms. */
+const LANE_BEAT_MS = 100;
 
 /** An attempt under way, or a match joined. */
 export interface Joining {
@@ -197,6 +215,8 @@ export function judgeServer(hello: HelloMessage, maps: readonly MapDef[]): { rea
   return { map };
 }
 
+const ON_THE_STREAM: LaneStats = { datagrams: false, lossIn: Number.NaN, lossOut: Number.NaN, sent: 0, taken: 0, bad: 0, again: 0, flood: 0, large: 0 };
+
 /** The driver's end of the link: everything goes through, but what arrives is looked at first (`joinServer`), and a close by the game is known to be one. */
 class Tap implements LinkEnd<ClientMessage, ServerMessage> {
   handler: ((message: ServerMessage, lane: Lane) => void) | null = null;
@@ -208,6 +228,15 @@ class Tap implements LinkEnd<ClientMessage, ServerMessage> {
 
   get open(): boolean {
     return this.end.open;
+  }
+
+  get datagrams(): boolean {
+    return this.end.datagrams === true;
+  }
+
+  /** How the link's unreliable lane is doing (one with no lane of its own is on the stream, and counts nothing). */
+  lane(): LaneStats {
+    return this.end.lane?.() ?? ON_THE_STREAM;
   }
 
   send(message: ClientMessage, lane?: Lane): void {
@@ -243,7 +272,41 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     later(() => fail({ kind: "address", title: "Not an address", message: `"${request.address.trim()}" is not a server's address. Type its host and, when it is not the usual one, its port: 192.168.1.20, or my-host:4500.` }), 0);
     return { url: null, cancel: () => void (over = true) };
   }
-  const socket: JoinLink = env.link ? env.link(url) : wsClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(url);
+  const stream: JoinLink = env.link ? env.link(url) : wsClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(url);
+  // A lane of its own for what may be lost, where this client has a socket for it (see the header): kept in time by a
+  // beat of its own, for as long as the link is open.
+  const carrier = env.datagrams?.(url) ?? null;
+  const laned = carrier ? new LaneClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(stream, carrier, env.now ?? (() => performance.now())) : null;
+  if (laned) {
+    let off: () => void = () => {};
+    const beat = (): void => {
+      if (!laned.open) return;
+      laned.tick();
+      off = later(beat, LANE_BEAT_MS);
+    };
+    off = later(beat, LANE_BEAT_MS);
+    laned.onClose(() => off());
+  }
+  // (The link with its lane is the link; whether anybody ever answered is still the WebSocket's to say.)
+  const socket: JoinLink =
+    laned === null
+      ? stream
+      : {
+          get open() {
+            return laned.open;
+          },
+          get datagrams() {
+            return laned.datagrams;
+          },
+          get connected() {
+            return stream.connected;
+          },
+          lane: () => laned.lane(),
+          send: (message, lane) => laned.send(message, lane),
+          receive: (handler) => laned.receive(handler),
+          onClose: (handler) => laned.onClose(handler),
+          close: (why) => laned.close(why),
+        };
   // (A link asked to take time: both its ways wait on this end, on the clock the driver keeps.)
   const lag = request.net ? lagLink(request.net) : null;
   const end: JoinLink = lag ? conditionedEnd(socket, { ...(lag.up ? { out: lag.up } : {}), ...(lag.down ? { in: lag.down } : {}), ...(lag.lanes ? { lanes: lag.lanes } : {}), ...(lag.seed !== undefined ? { seed: lag.seed } : {}) }, { now: env.now ?? (() => performance.now()), later }) : socket;

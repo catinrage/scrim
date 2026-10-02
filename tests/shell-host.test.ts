@@ -111,6 +111,9 @@ describe("Host a game, in the menu", () => {
     expect(HOST_NOTES.map((n) => n.title)).toEqual(["Windows will ask", "Your address"]);
     expect(HOST_NOTES[0]!.text).toContain("firewall");
     expect(HOST_NOTES[1]!.text).toContain("forwarded");
+    // (Both of the port's lanes: the WebSocket's TCP and the datagrams' UDP — and what happens with only the first.)
+    expect(HOST_NOTES[1]!.text).toContain("TCP and UDP");
+    expect(HOST_NOTES[1]!.text).toContain("TCP alone will do");
   });
 });
 
@@ -135,7 +138,7 @@ describe("the addresses to give, in a hosted game's pause menu", () => {
 
   test("each address with the port, as a friend types it", () => {
     expect(giveAddresses({ port: 4477, addresses: ["192.168.1.20", "10.0.0.7", "fe80::1"] })).toEqual(["192.168.1.20:4477", "10.0.0.7:4477", "[fe80::1]:4477"]);
-    expect(internetNote(4477)).toBe("Over the internet, friends need your public address, and port 4477 (TCP) forwarded to this PC on your router.");
+    expect(internetNote(4477)).toBe("Over the internet, friends need your public address, and port 4477 (TCP and UDP) forwarded to this PC on your router. With TCP alone the game still plays.");
   });
 
   test("they take the focus after the entries, round the whole; accept on one copies it, as a click does", () => {

@@ -60,6 +60,18 @@ export interface NetStats {
   replayed: number;
   /** Ticks in the last second the server made without the player's commands: each held the soldier's last. */
   held: number;
+  // appended (M8b: a lane of its own for what may be lost)
+  /** What the link's unreliable lane travels on: datagrams of its own (net/lane.ts), or the stream — both lanes on the WebSocket. */
+  lane: "datagram" | "stream";
+  /**
+   * On a datagram lane, what was truly lost: the share of the server's datagrams of the last second that never came,
+   * and of this client's own as the server last told (0..1). NaN: not known — the lane is on the stream, where
+   * nothing is lost for good; or nothing was sent.
+   */
+  lossIn: number;
+  lossOut: number;
+  /** Frames of the last second in which the picture of the others stood: nothing was known ahead of what was drawn. */
+  stood: number;
 }
 
 /** What the timeline asks of whoever holds the replica and the link (client/replica-driver.ts). */
@@ -98,8 +110,10 @@ export class Timeline {
   private held = 0;
   /** When a state last turned out lost (ms): the world is drawn a little further behind for a while after (`LOSS_CUSHION`). */
   private lostAt = Number.NEGATIVE_INFINITY;
+  /** Frames of the second being counted in which nothing was known ahead of what was drawn. */
+  private stood = 0;
   /** The last whole second's counts. */
-  private readonly lately = { states: 0, held: 0 };
+  private readonly lately = { states: 0, held: 0, stood: 0 };
 
   /**
    * `step`, `scale`: the server's tick and the match's pace as the client joined (its hello's), which arrived at `now`
@@ -199,9 +213,13 @@ export class Timeline {
         prediction.said.length = 0;
       }
     }
+    // (The picture stood this frame: a match that is paused stands by itself, and is not counted.)
+    if (this.scale !== 0 && playout.room <= 0) this.stood++;
     if (now - this.since >= 1000) {
       this.lately.states = this.arrived;
       this.lately.held = this.held - this.heldThen;
+      this.lately.stood = this.stood;
+      this.stood = 0;
       this.arrived = 0;
       this.heldThen = this.held;
       this.since = now;
@@ -281,6 +299,11 @@ export class Timeline {
       exact: prediction && prediction.rebased > 0 ? prediction.exact / prediction.rebased : 1,
       replayed: prediction?.replayed ?? 0,
       held: this.lately.held,
+      // (What the link itself says of its lane is the driver's to add: client/replica-driver.ts.)
+      lane: "stream",
+      lossIn: Number.NaN,
+      lossOut: Number.NaN,
+      stood: this.lately.stood,
     };
   }
 }

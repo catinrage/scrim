@@ -6,7 +6,7 @@
  * JSON object, so it is found among the log's own lines and read without
  * guessing at their wording.
  *
- *   scrim-server listening {"port":4477,"addresses":["192.168.1.20"]}
+ *   scrim-server listening {"port":4477,"addresses":["192.168.1.20"],"udp":4477}
  *   scrim-server failed {"reason":"port","message":"Port 4477 is in use: …"}
  *
  * And the addresses a server can be given by (`reachAddresses`): this
@@ -27,6 +27,8 @@ export interface Listening {
   readonly port: number;
   /** The addresses it can be given by, the likeliest first (`reachAddresses`): without the port. */
   readonly addresses: readonly string[];
+  /** The UDP port of its datagram lane (server/udp-host.ts); 0 or absent: it has none. */
+  readonly udp?: number;
 }
 
 /** Why a server did not start. */
@@ -44,7 +46,7 @@ export interface Failed {
   readonly message: string;
 }
 
-export const listeningLine = (said: Listening): string => `${LISTENING}${JSON.stringify({ port: said.port, addresses: said.addresses })}`;
+export const listeningLine = (said: Listening): string => `${LISTENING}${JSON.stringify({ port: said.port, addresses: said.addresses, ...(said.udp ? { udp: said.udp } : {}) })}`;
 export const failedLine = (said: Failed): string => `${FAILED}${JSON.stringify({ reason: said.reason, message: said.message })}`;
 
 /** The longest address and the most of them taken from a line, and the longest message: what is read is a child's word, held to a size. */
@@ -71,7 +73,8 @@ export function readAnnounce(line: string): { readonly listening: Listening; rea
     const { port, addresses } = said;
     if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535 || !Array.isArray(addresses)) return null;
     const list = addresses.filter((a): a is string => typeof a === "string" && a !== "" && a.length <= ADDRESS_MAX && !/\s/.test(a)).slice(0, ADDRESSES_MOST);
-    return { listening: { port, addresses: list } };
+    const udp = said.udp;
+    return { listening: { port, addresses: list, ...(typeof udp === "number" && Number.isInteger(udp) && udp >= 1 && udp <= 65535 ? { udp } : {}) } };
   }
   const { reason, message } = said;
   if (typeof reason !== "string" || !REASONS.includes(reason) || typeof message !== "string") return null;

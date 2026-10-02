@@ -8,13 +8,16 @@
  * - **FPS**: the frames of the last half second (`FrameRate`).
  * - **Ping**: the link's round trip, ms (client/net/timeline.ts `NetStats`);
  *   alone there is no link, and it reads as nothing.
- * - **Loss in**: the share of the states the server owed in the last second
- *   that did not come. On one ordered stream (the WebSocket) nothing is lost
- *   for good — a stall reads as loss while it lasts, then the states come in
- *   a burst; on datagrams it is what was lost.
- * - **Loss out**: the share of the server's ticks of the last second made
- *   without the player's commands (each held the soldier's last): what did
- *   not arrive in time, after the commands' own repeats.
+ * - **Loss in**: on a datagram lane (the desktop app's: net/lane.ts), the
+ *   share of the server's datagrams of the last second that never came — what
+ *   was truly lost. On one ordered stream (the WebSocket) nothing is lost for
+ *   good: there it is the share of the states the server owed in the last
+ *   second that did not come — a stall reads as loss while it lasts, then the
+ *   states come in a burst.
+ * - **Loss out**: on a datagram lane, the share of this client's datagrams
+ *   that never reached the server, as the server says. On a stream, the share
+ *   of the server's ticks of the last second made without the player's
+ *   commands (each held the soldier's last): what did not arrive in time.
  *
  * What is poor is amber, what is bad red. Print, not a card: it stays over
  * play all match long. `netInfo` is pure (tests/net-info.test.ts).
@@ -72,7 +75,11 @@ export function netInfo(fps: number, net: NetStats | null, pace: number, settled
   const frames: NetInfoValue = fps > 0 ? { text: String(Math.round(fps)), tone: tone(fps < FPS_POOR, fps < FPS_BAD) } : NOTHING;
   const ping: NetInfoValue = !net ? NOTHING : Number.isFinite(net.ping) ? { text: String(Math.max(0, Math.round(net.ping))), tone: pingTone(net.ping) } : NOT_YET;
   const owed = TICK_RATE * pace;
-  const loss: readonly [NetInfoValue, NetInfoValue] = !net || owed < 1 ? [NOTHING, NOTHING] : settled ? [share(owed - net.states, owed), share(net.held, owed)] : [NOT_YET, NOT_YET];
+  // (A datagram lane counts what was lost itself; a stream is read by what came short.)
+  const counted = net !== null && net.lane === "datagram";
+  const lossIn = (n: NetStats): NetInfoValue => (counted && Number.isFinite(n.lossIn) ? share(n.lossIn, 1) : share(owed - n.states, owed));
+  const lossOut = (n: NetStats): NetInfoValue => (counted && Number.isFinite(n.lossOut) ? share(n.lossOut, 1) : share(n.held, owed));
+  const loss: readonly [NetInfoValue, NetInfoValue] = !net || owed < 1 ? [NOTHING, NOTHING] : settled ? [lossIn(net), lossOut(net)] : [NOT_YET, NOT_YET];
   return [
     { label: "FPS / PING", values: [frames, ping] },
     { label: "LOSS IN / OUT", values: loss },

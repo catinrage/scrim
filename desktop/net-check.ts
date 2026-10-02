@@ -11,10 +11,20 @@
  *  5. Ada's app is told to hold a move key for a moment (desktop/net-report.ts), then Bo's: each walk is looked for
  *     in the other app's picture of it.
  *
- * What it prints: each app's boot (the first frame, the programs), what each says of the server it is on, the two
- * walks as the walker's own client and as the other's saw them, and the server's own log. It fails (exit 1) unless
- * both apps drew a first frame, both say they play the same server's match (its address, mode, map and players, at
- * the server's own tick), and each one's walk shows in the other's picture, ending on the same spot.
+ * What it prints: each app's boot (the first frame, the programs), what each says of the server it is on and of the
+ * lane its link's unreliable half travels on (datagrams of its own — the app's socket: desktop/lane.ts — or the
+ * WebSocket), the two walks as the walker's own client and as the other's saw them — with the frames in which the
+ * watcher's picture stood —, and the server's own log. It fails (exit 1) unless both apps drew a first frame, both
+ * say they play the same server's match (its address, mode, map and players, at the server's own tick), each one's
+ * walk shows in the other's picture, ending on the same spot, and — where the lane is asked for (`SCRIM_NET_LANE`) —
+ * both are on that lane and the picture did not stand.
+ *
+ * **The datagram lane** (docs/plan M8b). `SCRIM_NET_UDP_LOSS=0.05`: the server drops that share of its datagrams on
+ * purpose, each way (its own conditioner: `--udp-loss`); `SCRIM_NET_UDP=off`: it has no datagram socket;
+ * `SCRIM_NET_LANE=datagram|stream`: what both apps must say they are on. From Windows, datagrams reach a server in
+ * WSL by WSL's own address, not by `localhost` (which forwards TCP alone): `SCRIM_NET_HOST=$(hostname -I | cut -d' '
+ * -f1)` for the lane — and `localhost` is the check of a client whose datagrams do not get through: it plays on the
+ * WebSocket, and says so.
  *
  *   bun desktop/net-check.ts [--cold] [<Chromium switches, the app's own options>]
  *
@@ -39,6 +49,12 @@ const port = Number(process.env.SCRIM_NET_PORT ?? 4478);
 /** The server's address as the apps are given it: this machine by default; another name for it (WSL's own address) joins by that. */
 const host = process.env.SCRIM_NET_HOST ?? "localhost";
 const reportPort = Number(process.env.SCRIM_BOOT_PORT ?? 4467);
+/** The datagram lane (see the header): the share the server drops on purpose, its socket or none, and what both apps must say they are on. */
+const udpLoss = Number(process.env.SCRIM_NET_UDP_LOSS ?? 0);
+const udp = process.env.SCRIM_NET_UDP ?? "";
+const wantLane = process.env.SCRIM_NET_LANE === "datagram" || process.env.SCRIM_NET_LANE === "stream" ? process.env.SCRIM_NET_LANE : null;
+/** The most frames a second the watcher's picture may stand in while the other walks, on the lane asked for. */
+const STOOD_MOST = 3;
 /** How long an app may take to draw its first frame and be put in the match (s), and the whole run at most (s). */
 const LOAD_S = 240;
 const RUN_S = 600;
@@ -77,6 +93,8 @@ interface Status {
   readonly players: readonly string[];
   readonly bots: number;
   readonly failure: { readonly kind: string; readonly title: string; readonly message: string } | null;
+  /** Its link (src/client/join/status.ts): the lane, what the lane lost each way, the round trip, and of the last second the states that came and the frames the picture stood. */
+  readonly link?: { readonly lane: "datagram" | "stream"; readonly lossIn: number | null; readonly lossOut: number | null; readonly ping: number | null; readonly states: number; readonly stood: number } | null;
 }
 
 /** One of the two apps: what it posted, and what its next post is answered. */
@@ -127,6 +145,8 @@ interface Walk {
   readonly seen: readonly [Body | null, Body | null];
   /** While the key was held: seconds in, the walker's own place, the watcher's picture of it. */
   readonly track: readonly { readonly t: number; readonly own: Body | null; readonly seen: Body | null }[];
+  /** What the watcher's link said while the walker walked: its lane, the most frames of a second its picture stood, the fewest states that came in one, and the most the lane lost on the way in. */
+  readonly link: { readonly lane: string; readonly stood: number; readonly states: number; readonly lossIn: number | null } | null;
 }
 
 const WAYS: readonly { readonly name: string; readonly hold: NetHold }[] = [
@@ -146,6 +166,7 @@ async function walk(walker: Client, watcher: Client): Promise<Walk> {
     const seen0 = bodyIn(watcher, walker.name);
     const track: Walk["track"][number][] = [];
     const t0 = performance.now();
+    const from = watcher.said.length;
     walker.hold = way.hold;
     while (performance.now() - t0 < WALK_MS) {
       await sleep(250);
@@ -154,7 +175,11 @@ async function walk(walker: Client, watcher: Client): Promise<Walk> {
     walker.hold = null;
     await sleep(REST_MS);
     await fresh(both);
-    result = { walker: walker.name, watcher: watcher.name, way: way.name, own: [own0, bodyIn(walker, walker.name)], seen: [seen0, bodyIn(watcher, walker.name)], track };
+    // What the watcher's link said while the other walked (its counts are of the second before each status).
+    const links = watcher.said.slice(from).flatMap((x) => (x.status.link ? [x.status.link] : []));
+    const lost = links.flatMap((l) => (l.lossIn === null ? [] : [l.lossIn]));
+    const link = links.length === 0 ? null : { lane: links.at(-1)!.lane, stood: Math.max(...links.map((l) => l.stood)), states: Math.min(...links.map((l) => l.states)), lossIn: lost.length > 0 ? Math.max(...lost) : null };
+    result = { walker: walker.name, watcher: watcher.name, way: way.name, own: [own0, bodyIn(walker, walker.name)], seen: [seen0, bodyIn(watcher, walker.name)], track, link };
     if (own0 && result.own[1] && apart(own0, result.own[1]) >= MOVED_MIN) break;
   }
   return result!;
@@ -171,6 +196,8 @@ function walkProblems(w: Walk): string[] {
   if (moved < MOVED_MIN) wrong.push(`${w.walker} moved ${moved.toFixed(2)} m by its own account (a wall every way?)`);
   if (apart(seen0, seen1) < moved * 0.9) wrong.push(`${w.watcher} saw ${w.walker} move ${apart(seen0, seen1).toFixed(2)} m of ${moved.toFixed(2)} m`);
   if (apart(own1, seen1) > REST_TOLERANCE) wrong.push(`at rest ${w.walker} stands at ${at(own1)} by its own client and at ${at(seen1)} in ${w.watcher}'s`);
+  // On the lane asked for, the walker's body moved without standing in the watcher's picture.
+  if (wantLane && w.link && w.link.stood > STOOD_MOST) wrong.push(`${w.watcher}'s picture stood in ${w.link.stood} frames of a second while ${w.walker} walked`);
   return wrong;
 }
 
@@ -181,7 +208,10 @@ function printWalk(w: Walk): void {
   console.log(`  by ${w.walker}'s own client: ${at(w.own[0])} → ${at(w.own[1])}, ${moved.toFixed(2)} m`);
   console.log(`  in ${w.watcher}'s picture:     ${at(w.seen[0])} → ${at(w.seen[1])}, ${seen.toFixed(2)} m`);
   for (const p of w.track.filter((_, i) => i % 2 === 1)) console.log(`    ${p.t.toFixed(1)} s in: own ${at(p.own)}, seen ${at(p.seen)}`);
+  if (w.link) console.log(`  ${w.watcher}'s link meanwhile: ${laneWords(w.link.lane)}${w.link.lossIn !== null ? `, ${(w.link.lossIn * 100).toFixed(0)} % of the server's datagrams lost at most` : ""}; ${w.link.states} states a second at least; the picture stood in ${w.link.stood} frames of a second at most`);
 }
+
+const laneWords = (lane: string): string => (lane === "datagram" ? "datagrams of its own (UDP)" : "the WebSocket");
 
 // ------------------------------------------------------------------------------------------------ the run
 
@@ -197,7 +227,8 @@ await stageApp(target, staging);
 if (target.copyOf) console.log(`${target.copyOf} is on WSL's file system: copied to ${staging.appCopy.win}, where both apps run from`);
 
 const serverLog: string[] = [];
-const server = Bun.spawn(["bun", "server/main.ts", `--port=${port}`, "--bots=1v1", "--minutes=0", "--limit=0", "--name=Net check", "--log-every=20"], { stdout: "pipe", stderr: "inherit" });
+const laneArgs = [...(udp !== "" ? [`--udp=${udp}`] : []), ...(udpLoss > 0 ? [`--udp-loss=${udpLoss}`] : [])];
+const server = Bun.spawn(["bun", "server/main.ts", `--port=${port}`, "--bots=1v1", "--minutes=0", "--limit=0", "--name=Net check", "--log-every=20", ...laneArgs], { stdout: "pipe", stderr: "inherit" });
 void (async () => {
   const decoder = new TextDecoder();
   let rest = "";
@@ -207,9 +238,20 @@ void (async () => {
     serverLog.push(...lines.filter((l) => l.trim() !== ""));
   }
 })();
-const serverStatus = async (): Promise<{ readonly tick: number; readonly players: number; readonly clients: number; readonly name: string; readonly mode: string; readonly map: string } | null> =>
+interface ServerSaid {
+  readonly tick: number;
+  readonly players: number;
+  readonly clients: number;
+  readonly name: string;
+  readonly mode: string;
+  readonly map: string;
+  /** Its datagram port (0: none), and what went over it. */
+  readonly udp?: number;
+  readonly datagrams?: { readonly sent: number; readonly received: number; readonly dropped: number; readonly strangers: number } | null;
+}
+const serverStatus = async (): Promise<ServerSaid | null> =>
   fetch(`http://localhost:${port}/status`)
-    .then((r) => r.json() as Promise<{ tick: number; players: number; clients: number; name: string; mode: string; map: string }>)
+    .then((r) => r.json() as Promise<ServerSaid>)
     .catch(() => null);
 
 const ada = client("Ada", "scrim-net-check-a");
@@ -297,8 +339,12 @@ try {
     if (s.server !== `${host}:${port}`) wrong.push(`${c.name} is on ${s.server}, not ${host}:${port}`);
     if ([...s.players].sort().join() !== "Ada,Bo,Cy") wrong.push(`${c.name}'s client knows the players ${s.players.join(", ")}, not Ada, Bo and Cy`);
     if (serverSaid && Math.abs(s.tick - serverSaid.tick) > TICKS_APART) wrong.push(`${c.name}'s client is at tick ${s.tick}, the server at ${serverSaid.tick}`);
+    // The lane its link is on, as it says itself.
+    const link = s.link ?? null;
+    console.log(`${c.name}'s link: ${link ? `${laneWords(link.lane)}; ping ${link.ping === null ? "?" : `${link.ping.toFixed(0)} ms`}; ${link.states} states in the last second${link.lossIn !== null ? `; lost ${(link.lossIn * 100).toFixed(0)} % in, ${link.lossOut === null ? "?" : `${(link.lossOut * 100).toFixed(0)} %`} out` : ""}` : "it says nothing of it"}`);
+    if (wantLane && link?.lane !== wantLane) wrong.push(`${c.name}'s link is on ${link ? laneWords(link.lane) : "nothing it says"}, not on ${laneWords(wantLane)}`);
   }
-  console.log(`the server says: ${serverSaid ? `${serverSaid.name}, ${serverSaid.mode} on ${serverSaid.map}, ${serverSaid.players} players of ${serverSaid.clients} clients, tick ${serverSaid.tick}` : "nothing (no /status)"}`);
+  console.log(`the server says: ${serverSaid ? `${serverSaid.name}, ${serverSaid.mode} on ${serverSaid.map}, ${serverSaid.players} players of ${serverSaid.clients} clients, tick ${serverSaid.tick}; ${serverSaid.udp ? `datagrams on UDP ${serverSaid.udp}` : "no datagram lane"}` : "nothing (no /status)"}`);
   if (a.mode !== b.mode || a.map !== b.map) wrong.push(`the two play ${a.mode} on ${a.map} and ${b.mode} on ${b.map}`);
   if (bodyIn(ada, "Ada")?.team !== bodyIn(bo, "Bo")?.team) wrong.push("Ada and Bo are not on one side: neither is sent where the other stands unless it sees it");
   if (!serverSaid || serverSaid.players !== 3) wrong.push(`the server counts ${serverSaid?.players ?? "?"} players, not 3`);
@@ -309,6 +355,13 @@ try {
   for (const w of walks) {
     printWalk(w);
     wrong.push(...walkProblems(w));
+  }
+  // What went over the server's datagram socket by the end.
+  const lastly = await serverStatus();
+  if (lastly?.datagrams) console.log(`the server's datagrams: ${lastly.datagrams.sent} sent, ${lastly.datagrams.received} taken, ${lastly.datagrams.dropped} dropped on purpose, ${lastly.datagrams.strangers} of no client's`);
+  for (const c of apps) {
+    const link = last(c)?.link ?? null;
+    if (wantLane && link?.lane !== wantLane) wrong.push(`at the end ${c.name}'s link is on ${link ? laneWords(link.lane) : "nothing it says"}, not on ${laneWords(wantLane)}`);
   }
 } catch (err) {
   // (Whatever stopped the check — a wait that ran out, a join the server refused — the apps are told to end, and
@@ -340,5 +393,5 @@ await Bun.write(`${OUT}/net-check.json`, `${JSON.stringify({ port, server: serve
 if (wrong.length > 0) {
   console.log(`FAILED: ${wrong.join("; ")}`);
   process.exitCode = 1;
-} else console.log("ok: both apps drew a first frame of the same server's match, and each one's walk shows in the other's picture");
+} else console.log(`ok: both apps drew a first frame of the same server's match, and each one's walk shows in the other's picture${wantLane ? `; both links on ${laneWords(wantLane)}, and neither picture stood` : ""}`);
 process.exit();
