@@ -13,6 +13,7 @@
  * could not have perceived; nothing else on either end changes, because the
  * share is diffed against what the seat was last sent whatever it holds.
  */
+import type { Shadow } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import type { ActionAnswer, ClientMessage, CommandsMessage, ServerMessage, WireEvent } from "../net/protocol";
 import type { SimRead } from "../sim/context";
@@ -57,7 +58,7 @@ export class Seat implements SeatView {
   soldier: number;
   readonly operator: boolean;
   /** The state as the client last had it (net/delta.ts: what the next patch is made against); null: it is sent whole next. */
-  shadow: SimState | null = null;
+  shadow: Shadow | null = null;
   /** Its commands that no tick has taken yet, oldest first. */
   readonly commands: CommandsMessage[] = [];
   /** The client's tick of the last commands a tick took (-1: none yet), and of the last it sent. */

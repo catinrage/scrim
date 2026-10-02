@@ -33,7 +33,7 @@
  * for that to end (a loopback's client answers inside the server's own send):
  * nothing nests, and every client hears every event in the order it happened.
  */
-import { diffInto } from "../net/delta";
+import { diffInto, shadowOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { PROTOCOL, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerMessage, type WireEvent } from "../net/protocol";
 import { refused } from "../sim/actions";
@@ -138,7 +138,7 @@ export class MatchServer {
     end.onClose(() => this.seats.delete(seat));
     end.receive((message) => this.receive(seat, message));
     const share = this.stateFor(seat);
-    seat.shadow = this.whole ? null : clonePlain(share.state);
+    seat.shadow = this.whole ? null : shadowOf(share.state);
     seat.scale = this.clock.timeScale;
     end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state) });
     return seat;
@@ -373,7 +373,7 @@ export class MatchServer {
       const answers = seat.answers.length > 0 ? seat.answers : undefined;
       if (answers) seat.answers = [];
       if (seat.shadow === null) {
-        if (!this.whole) seat.shadow = clonePlain(share.state) as SimState;
+        if (!this.whole) seat.shadow = shadowOf(share.state);
         seat.end.send({ t: "state", n: ++seat.sent, tick, ack: seat.ack, snapshot: this.snapshotOf(share.state), events: share.events, ...(answers ? { answers } : {}) });
         continue;
       }

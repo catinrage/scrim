@@ -4,12 +4,21 @@
  * plain data, and the way to make the client's copy the same again — in
  * place, so every record the client holds stays the object it was.
  *
- * The server keeps, for each client, a **shadow**: a copy of the state as that
- * client last had it. `diffInto(shadow, live)` walks the two together, writes
- * every difference into the shadow (it is the live state's equal again) and
- * answers the patch that does the same to the client's copy, or null when
- * nothing changed. Nothing is allocated for what did not change, and the
- * patch shares nothing with the live state: what it carries is a copy.
+ * The server keeps, for each client, a **shadow** (`shadowOf`): the state as
+ * that client last had it. `diffInto(shadow, live)` walks the live state
+ * against it, writes every difference into the shadow (it is the live state's
+ * equal again) and answers the patch that does the same to the client's copy,
+ * or null when nothing changed. Nothing is allocated for what did not change,
+ * and the patch shares nothing with the live state: what it carries is a copy.
+ *
+ * A shadow is the server's own and never travels, so it is kept in a shape
+ * that is quick to compare a live state with: each object as its keys and its
+ * values side by side, in order (`Kept`). One walk of the live object's keys
+ * then reads the shadow by place — no key is looked up in it. That walk is
+ * what a tick costs. Against a shadow of plain objects, on Dust Valley: half
+ * the time in V8 for a state mostly at rest (the sandbox: its eighty map
+ * entities), the same with ten bots thinking, 0.7 with sixteen;
+ * JavaScriptCore gains a third at rest and loses a quarter with ten bots.
  *
  * `applyPatch(state, patch)` is the client's half. It writes into the records
  * it finds: a soldier, an entity or an item that is still there is the same
@@ -77,147 +86,226 @@ export interface WholePatch {
 /** A patch of a whole state: its root is an object. */
 export type StatePatch = ObjectPatch | WholePatch;
 
-/** The number a list's records are told apart by, read off one of them: `id` (soldiers, entities, pings) or `uid` (items); null: none. */
-function keyOf(first: Plain | undefined): "id" | "uid" | null {
-  if (first === null || typeof first !== "object" || Array.isArray(first)) return null;
-  if (typeof first.id === "number") return "id";
-  return typeof first.uid === "number" ? "uid" : null;
+/**
+ * An object as a shadow keeps it: its keys and its values side by side, in the object's own order (a key whose value
+ * is `undefined` is left out, as the hash leaves it out). A value is a primitive, a list of values, or another `Kept`.
+ */
+class Kept {
+  constructor(
+    public k: string[],
+    public v: unknown[],
+  ) {}
 }
 
-/** The value at `holder[key]` is now `b`, whole. */
-function replace(holder: Rec | Plain[], key: string | number, b: Plain): SetNode {
-  (holder as Rec)[key] = clonePlain(b);
-  return { s: clonePlain(b) };
-}
+/** A state as a client last had it, in the server's keeping (see the header): made by `shadowOf`, changed by `diffInto` alone. */
+export type Shadow = Kept;
 
-/** The difference between `a` (the shadow's value at `holder[key]`) and `b` (the live one), written into the holder. */
-function diffSlot(holder: Rec | Plain[], key: string | number, a: Plain | undefined, b: Plain): PatchNode | undefined {
-  if (b === null || typeof b !== "object") {
-    // (NaN is NaN: the one value that is not itself.)
-    if (a === b || (b !== b && a !== a)) return undefined;
-    (holder as Rec)[key] = b;
-    return b;
+/** `value` as a shadow keeps it: a copy, sharing nothing with it. */
+function keep(value: Plain): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const out = new Array<unknown>(value.length);
+    for (let i = 0; i < value.length; i++) out[i] = keep(value[i] ?? null);
+    return out;
   }
-  if (a === null || a === undefined || typeof a !== "object") return replace(holder, key, b);
-  if (Array.isArray(b)) return Array.isArray(a) ? diffArray(a, b) : replace(holder, key, b);
-  if (Array.isArray(a)) return replace(holder, key, b);
-  const node = diffObject(a, b);
-  return node === REORDERED ? replace(holder, key, b) : node;
+  const k: string[] = [];
+  const v: unknown[] = [];
+  for (const key in value) {
+    const item = value[key];
+    if (item === undefined) continue;
+    k.push(key);
+    v.push(keep(item));
+  }
+  return new Kept(k, v);
+}
+
+/** A shadow of `state`: what a client that was just sent it whole has. */
+export function shadowOf(state: object): Shadow {
+  return keep(state as Rec) as Kept;
+}
+
+/** What a shadow holds, as plain data (tests: it is the live state's equal after every `diffInto`). */
+export function plainOf(shadow: unknown): unknown {
+  if (Array.isArray(shadow)) return shadow.map(plainOf);
+  if (!(shadow instanceof Kept)) return shadow;
+  const out: { [key: string]: unknown } = {};
+  for (let i = 0; i < shadow.k.length; i++) out[shadow.k[i]!] = plainOf(shadow.v[i]);
+  return out;
 }
 
 /** What `diffObject` answers for a live object whose keys come in an order the shadow cannot take in place: it goes whole. */
 const REORDERED = Symbol("reordered");
 
-/** The keys of the shadows being walked, one object's after another's (each walk takes its own stretch and gives it back): no list is made per object. */
-const keyStack: string[] = [];
+/** `b` as a patch sets it where there was nothing, or something else altogether. */
+const setTo = (b: Plain): PatchNode => (b === null || typeof b !== "object" ? b : { s: clonePlain(b) });
+
+/** The difference between `a` (what the shadow holds at `holder[index]`) and `b` (the live value), written into the holder. */
+function diffSlot(holder: unknown[], index: number, a: unknown, b: Plain): PatchNode | undefined {
+  if (b === null || typeof b !== "object") {
+    // (NaN is NaN: the one value that is not itself.)
+    if (a === b || (b !== b && a !== a)) return undefined;
+    holder[index] = b;
+    return b;
+  }
+  if (Array.isArray(b)) {
+    if (Array.isArray(a)) return diffArray(a, b);
+  } else if (a !== null && typeof a === "object" && !Array.isArray(a)) {
+    // (In a shadow, an object that is no list is a `Kept`.)
+    const node = diffObject(a as Kept, b);
+    if (node !== REORDERED) return node;
+  }
+  // Another kind of thing than it was, or an object whose keys turned: whole.
+  holder[index] = keep(b);
+  return { s: clonePlain(b) };
+}
 
 /**
- * The difference between two objects, written into the shadow in place — its values changed, its lost keys taken
- * out, its new keys put at its end — when that leaves its keys in the live object's order; REORDERED when it would
- * not (the shadow is then left half done: its holder replaces it).
+ * The difference between a live object and what the shadow keeps of it, written into the shadow in place. The usual
+ * tick — the same keys in the same order — is this one walk; anything else is `reshape`'s.
  */
-function diffObject(shadow: Rec, live: Rec): ObjectPatch | typeof REORDERED | undefined {
-  const base = keyStack.length;
-  for (const k in shadow) keyStack.push(k);
-  const had = keyStack.length - base;
+function diffObject(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | undefined {
+  const keys = kept.k;
+  const vals = kept.v;
+  const had = keys.length;
   let o: { [key: string]: PatchNode } | undefined;
-  /** How many of the shadow's keys the live object's have come past, in the shadow's order. */
+  let i = 0;
+  for (const k in live) {
+    const b = live[k];
+    if (b === undefined) continue;
+    if (i >= had || keys[i] !== k) return reshape(kept, live, o);
+    const a = vals[i];
+    if (a !== b) {
+      const node = diffSlot(vals, i, a, b);
+      if (node !== undefined) (o ??= {})[k] = node;
+    }
+    i++;
+  }
+  if (i !== had) return reshape(kept, live, o);
+  return o ? { o } : undefined;
+}
+
+/**
+ * `diffObject` for an object whose keys are no longer the shadow's, one for one. Its lost keys are taken out and its
+ * new keys put at its end, in place, when that leaves its keys in the live object's order; REORDERED when it would
+ * not (the shadow is then left as it was but for values already brought up to date: its holder replaces it). `o`:
+ * what the walk that found this out had already written.
+ */
+function reshape(kept: Kept, live: Rec, o: { [key: string]: PatchNode } | undefined): ObjectPatch | typeof REORDERED {
+  const keys = kept.k;
+  const vals = kept.v;
+  const had = keys.length;
+  const k2: string[] = [];
+  const v2: unknown[] = [];
+  /** How far along the shadow's keys the live object's have come. */
   let at = 0;
-  let passed = 0;
   let fresh = false;
   for (const k in live) {
     const b = live[k];
     if (b === undefined) continue;
-    const a = shadow[k];
-    if (a === undefined) fresh = true;
-    else {
-      // A key both have: it comes after the ones before it in the shadow too (what lies between is gone from the
-      // live object), and no new key came before it (new ones go to the shadow's end).
-      while (at < had && keyStack[base + at] !== k && live[keyStack[base + at]!] === undefined) at++;
-      if (fresh || at >= had || keyStack[base + at] !== k) {
-        keyStack.length = base;
-        return REORDERED;
+    let j = at;
+    while (j < had && keys[j] !== k) j++;
+    if (j < had) {
+      // A key both have: no new key came before it (new ones go to the end), and what the shadow has between the
+      // last one and it is gone from the live object.
+      if (fresh) return REORDERED;
+      for (let gone = at; gone < j; gone++) if (live[keys[gone]!] !== undefined) return REORDERED;
+      at = j + 1;
+      const a = vals[j];
+      if (a !== b) {
+        const node = diffSlot(vals, j, a, b);
+        if (node !== undefined) (o ??= {})[k] = node;
       }
-      at++;
-      passed++;
-      if (a === b) continue;
+      k2.push(k);
+      v2.push(vals[j]);
+    } else {
+      // Not among what is left of the shadow's keys: new — or one it has further back (the keys turned).
+      if (keys.indexOf(k) >= 0) return REORDERED;
+      fresh = true;
+      k2.push(k);
+      v2.push(keep(b));
+      (o ??= {})[k] = setTo(b);
     }
-    const node = diffSlot(shadow, k, a, b);
-    if (node !== undefined) (o ??= {})[k] = node;
   }
-  if (passed === had) {
-    keyStack.length = base;
-    return o ? { o } : undefined;
-  }
-  // Keys the live object no longer has (or holds as `undefined`).
-  const d: string[] = [];
-  for (let i = 0; i < had; i++) {
-    const k = keyStack[base + i]!;
-    if (live[k] !== undefined) continue;
-    delete shadow[k];
-    d.push(k);
-  }
-  keyStack.length = base;
-  return { o: o ?? {}, d };
+  let d: string[] | undefined;
+  for (let j = 0; j < had; j++) if (live[keys[j]!] === undefined) (d ??= []).push(keys[j]!);
+  kept.k = k2;
+  kept.v = v2;
+  return d ? { o: o ?? {}, d } : { o: o ?? {} };
 }
 
-/** Do two lists hold the same records in the same order, by `key`? */
-function sameRoster(shadow: Plain[], live: Plain[], key: "id" | "uid"): boolean {
+/** The number a kept record is told apart by (`key`: mostly its first), or undefined: no record, or it has none. */
+function idOf(kept: unknown, key: "id" | "uid"): unknown {
+  if (kept === null || typeof kept !== "object" || Array.isArray(kept)) return undefined;
+  const { k, v } = kept as Kept;
+  const at = k[0] === key ? 0 : k.indexOf(key);
+  return at < 0 ? undefined : v[at];
+}
+
+/**
+ * The number a list's records are told apart by, read off what the shadow keeps of its first: `id` (soldiers,
+ * entities, pings) or `uid` (items); null: none (a list of numbers, of points, of records with no number of their own).
+ */
+function keyOf(first: unknown): "id" | "uid" | null {
+  if (typeof idOf(first, "id") === "number") return "id";
+  return typeof idOf(first, "uid") === "number" ? "uid" : null;
+}
+
+/** Do the shadow's list and the live one hold the same records in the same order, by `key`? */
+function sameRoster(shadow: unknown[], live: Plain[], key: "id" | "uid"): boolean {
   const n = live.length;
   if (shadow.length !== n) return false;
   for (let i = 0; i < n; i++) {
-    const a = shadow[i];
     const b = live[i];
-    if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
-    if ((a as Rec)[key] !== (b as Rec)[key]) return false;
+    if (b === null || typeof b !== "object" || Array.isArray(b)) return false;
+    const id = b[key];
+    if (typeof id !== "number" || idOf(shadow[i], key) !== id) return false;
   }
   return true;
 }
 
-/** Each record's key, when every member is a record with a number of its own that no other has; else null. */
-function keysOf(list: Plain[], key: "id" | "uid"): Map<number, Rec> | null {
-  const by = new Map<number, Rec>();
-  for (const r of list) {
-    if (r === null || typeof r !== "object" || Array.isArray(r)) return null;
-    const id = r[key];
-    if (typeof id !== "number" || by.has(id)) return null;
-    by.set(id, r);
-  }
-  return by;
-}
-
 /** A list whose members or order changed, record by record; undefined when its records cannot be told apart by `key`. */
-function diffKeyed(shadow: Plain[], live: Plain[], key: "id" | "uid"): KeyedPatch | undefined {
-  const old = keysOf(shadow, key);
-  if (!old || !keysOf(live, key)) return undefined;
+function diffKeyed(shadow: unknown[], live: Plain[], key: "id" | "uid"): KeyedPatch | undefined {
+  const old = new Map<number, Kept>();
+  for (const kept of shadow) {
+    const id = idOf(kept, key);
+    if (typeof id !== "number" || old.has(id)) return undefined;
+    old.set(id, kept as Kept);
+  }
   const n = live.length;
   const l = new Array<number>(n);
+  const seen = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const b = live[i];
+    if (b === null || typeof b !== "object" || Array.isArray(b)) return undefined;
+    const id = b[key];
+    if (typeof id !== "number" || seen.has(id)) return undefined;
+    seen.add(id);
+    l[i] = id;
+  }
   const u: (number | PatchNode)[] = [];
-  const next = new Array<Plain>(n);
+  const next = new Array<unknown>(n);
   for (let i = 0; i < n; i++) {
     const b = live[i] as Rec;
-    const id = b[key] as number;
-    l[i] = id;
-    const was = old.get(id);
+    const was = old.get(l[i]!);
     const node = was ? diffObject(was, b) : REORDERED;
     if (node !== REORDERED) {
-      if (node) u.push(id, node);
-      next[i] = was!;
+      if (node) u.push(l[i]!, node);
+      next[i] = was;
     } else {
-      next[i] = clonePlain(b);
-      u.push(id, { s: clonePlain(b) });
+      next[i] = keep(b);
+      u.push(l[i]!, { s: clonePlain(b) });
     }
   }
   shadow.length = n;
-  for (let i = 0; i < n; i++) shadow[i] = next[i]!;
+  for (let i = 0; i < n; i++) shadow[i] = next[i];
   return { k: key, l, u };
 }
 
-function diffArray(shadow: Plain[], live: Plain[]): PatchNode | undefined {
+function diffArray(shadow: unknown[], live: Plain[]): PatchNode | undefined {
   const n = live.length;
   const m = shadow.length;
   // Records that came, went or changed places are matched by their own number: each stays the object it was.
-  const key = n > 0 && m > 0 ? keyOf(live[0]) : null;
+  const key = n > 0 && m > 0 ? keyOf(shadow[0]) : null;
   if (key !== null && !sameRoster(shadow, live, key)) {
     const keyed = diffKeyed(shadow, live, key);
     if (keyed) return keyed;
@@ -225,23 +313,33 @@ function diffArray(shadow: Plain[], live: Plain[]): PatchNode | undefined {
   let a: (number | PatchNode)[] | undefined;
   const common = n < m ? n : m;
   for (let i = 0; i < common; i++) {
-    const node = diffSlot(shadow, i, shadow[i], live[i] ?? null);
+    const was = shadow[i];
+    const b = live[i] ?? null;
+    if (was === b) continue;
+    const node = diffSlot(shadow, i, was, b);
     if (node !== undefined) (a ??= []).push(i, node);
   }
-  for (let i = common; i < n; i++) (a ??= []).push(i, diffSlot(shadow, i, undefined, live[i] ?? null) ?? null);
+  for (let i = common; i < n; i++) {
+    const b = live[i] ?? null;
+    shadow[i] = keep(b);
+    (a ??= []).push(i, setTo(b));
+  }
   if (m > n) shadow.length = n;
   if (m === n) return a ? { a } : undefined;
   return { a: a ?? [], n };
 }
 
 /**
- * Make `shadow` the equal of `live`, in place, and answer what changed: the patch that does the same to any other
- * copy of what the shadow was (`applyPatch`), or null when the two were equal already.
+ * Make `shadow` the equal of `live`, in place, and answer what changed: the patch that does the same to the copy a
+ * client holds (`applyPatch`), or null when the two were equal already.
  */
-export function diffInto(shadow: object, live: object): StatePatch | null {
-  const node = diffObject(shadow as Rec, live as Rec);
+export function diffInto(shadow: Shadow, live: object): StatePatch | null {
+  const node = diffObject(shadow, live as Rec);
   if (node !== REORDERED) return node ?? null;
-  refill(shadow as Rec, clonePlain(live) as Rec);
+  // The root's own keys turned: it cannot be replaced, so it is kept anew and sent whole.
+  const fresh = keep(live as Rec) as Kept;
+  shadow.k = fresh.k;
+  shadow.v = fresh.v;
   return { w: clonePlain(live) as Rec };
 }
 
