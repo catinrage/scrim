@@ -394,6 +394,22 @@ describe("a screen's devices", () => {
     expect(target.listeners.length).toBe(0);
   });
 
+  test("which keys are the screen's now can be asked without sending one (the game's input stands back from them)", () => {
+    const target = new FakeEventTarget();
+    const s = sink();
+    const state = { live: true };
+    const nav = new NavDevices({ act: (a) => s.act(a), device: (d) => s.device(d), live: () => state.live, takes: (action) => action !== "back" }, target);
+    const key = (code: string, fields: Record<string, boolean> = {}) => ({ code, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...fields });
+    expect([nav.claims(key("ArrowDown")), nav.claims(key("Enter")), nav.claims(key("KeyW")), nav.claims(key("Tab", { shiftKey: true }))]).toEqual([true, true, true, true]);
+    // Not a menu's key; a key with Ctrl (the browser's); an action the screen leaves to the game; a screen that is not up.
+    expect([nav.claims(key("KeyF")), nav.claims(key("KeyR", { ctrlKey: true })), nav.claims(key("Escape"))]).toEqual([false, false, false]);
+    state.live = false;
+    expect(nav.claims(key("ArrowDown"))).toBe(false);
+    // Asking sends nothing.
+    expect(s.acts).toEqual([]);
+    nav.dispose();
+  });
+
   test("a key held since before the screen came up is swallowed, never acted on: only a key that went down here repeats", () => {
     const target = new FakeEventTarget();
     const s = sink();

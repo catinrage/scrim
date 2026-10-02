@@ -12,7 +12,8 @@
  * A view's trace and lit targets share the view's own depth buffer: one of each per target drawn into (the frame's,
  * a portal window's), made again when the target is.
  */
-import type { GL, RenderTarget } from "./gl";
+import type { GL, Program, RenderTarget } from "./gl";
+import { TEX_UNIT } from "./glsl/common";
 
 /** The depth part k is written at by the trace and drawn at by its program: exact in a float and in 24-bit depth. */
 export function partDepth(k: number): number {
@@ -36,8 +37,39 @@ export class SceneTrace {
 
   constructor(private readonly gl: GL) {}
 
+  /**
+   * Draw the scene into `target` (each program a fullscreen triangle; the depth test is on): the trace casts each
+   * pixel's ray once, writing its part as its depth and keeping the scene's depth; each part's program is drawn at
+   * its part's depth, tested for equality (only its own pixels are shaded), into the view's lit target; then the air
+   * pass puts the air over what they lit, into `target`, and writes the scene's depth. Leaves `target` bound.
+   */
+  draw(target: RenderTarget, trace: Program, parts: readonly Program[], air: Program): void {
+    const { gl } = this;
+    const depths = this.begin(target);
+    trace.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const lit = this.parts(target);
+    gl.depthFunc(gl.EQUAL);
+    gl.depthMask(false);
+    parts.forEach((p, k) => {
+      gl.depthRange(partDepth(k), partDepth(k));
+      p.use();
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
+    gl.depthRange(0, 1);
+    target.bind();
+    gl.depthFunc(gl.ALWAYS);
+    gl.depthMask(true);
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.sceneTrace);
+    gl.bindTexture(gl.TEXTURE_2D, depths);
+    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.source);
+    gl.bindTexture(gl.TEXTURE_2D, lit);
+    air.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   /** Bind the trace's framebuffer for `target` (its size, its depth buffer); the scene's depth texture it fills. */
-  begin(target: RenderTarget): WebGLTexture {
+  private begin(target: RenderTarget): WebGLTexture {
     const { gl } = this;
     const t = this.traceFor(target);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
@@ -46,7 +78,7 @@ export class SceneTrace {
   }
 
   /** Bind the lit target of `target` for the parts (the same size and depth buffer); the texture they fill. */
-  parts(target: RenderTarget): WebGLTexture {
+  private parts(target: RenderTarget): WebGLTexture {
     const { gl } = this;
     const t = this.traceFor(target);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.litFbo);

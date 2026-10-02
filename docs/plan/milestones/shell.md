@@ -39,24 +39,24 @@
 - [x] **SH.3 Session lifecycle:** start, leave and change a match inside the page, with the renderer and its programs
   kept (`Game.dispose()`, a small shell state machine: boot → menu → loading → playing ⇄ paused → results → menu).
   Done with M4.9 (decomposing `Game`) and after the network spike, which shapes the local/remote driver split.
-- [ ] **SH.4 Settings:** one registry of settings (each a definition: id, type, range, default, label, tab, apply),
+- [x] **SH.4 Settings:** one registry of settings (each a definition: id, type, range, default, label, tab, apply),
   read by the settings page and by the console as cvars. Tabs: Video, Audio, Controls (rebinding from the input map),
   Game, Accessibility. Changes apply live to the scene behind. While paused the world's sound is held but a UI bus
   stays live, and moving a volume slider plays a short preview on that channel.
-- [ ] **SH.5 Console** (the backquote key): commands and cvars as definitions, autocomplete, history, scrollback, the
+- [ ] **SH.5 Console** (the backquote key; `track/shell-console`, under way): commands and cvars as definitions, autocomplete, history, scrollback, the
   game log. Sandbox actions are commands (give, bots, time, weather, map, mode, restart…) that go through the same
   path as the sandbox panel, and through `SimAction`s once M3.1 lands; later `connect` and `rcon`. No sandbox commands
   in competitive modes (D22).
-- [ ] **SH.6 Pause, results and loading** restyled on the kit: resume, settings, restart, back to the main menu, quit.
+- [x] **SH.6 Pause, results and loading** restyled on the kit: resume, settings, restart, back to the main menu, quit.
   The loading screen says when it is preparing shaders for the first time (about 50 s once on a cold driver cache,
   since the renderer guard builds and probes every program before play). Once the main menu is the front door, only
   the required programs are built before it; the optional ones build while the menu is up, and Start waits for the
   rest.
-- [ ] **SH.7 Desktop bridge:** quit, window mode (windowed, borderless, fullscreen), through a minimal preload API.
+- [x] **SH.7 Desktop bridge:** quit, window mode (windowed, borderless, fullscreen), through a minimal preload API.
 
 ## Status (2026-10-02)
 
-- **SH.1 (as far as the menu needs) and SH.2 are on `main`, behind `?menu=1`** (desktop app: `--query=menu=1`). The
+- **SH.1 (as far as the menu needs) and SH.2 are on `main`** (first behind `?menu=1`; the first screen since D25). The
   owner saw the stills and called the work promising; the look still needs an explicit yes before it becomes the front
   door and goes on to the other screens.
 - The face is **Tektur** (SIL OFL, one variable woff2, about 26 KB): straight strokes with 45° cut corners, like the S
@@ -79,12 +79,41 @@
   build-time number; a gamepad was never tried on hardware; the games level, two of the four cameras and the motion
   were never looked at by eye.
 
+- **The menu is the first screen (D25), and SH.4, SH.6 and SH.7 are on `main`** (`track/shell-settings`, 2026-10-02).
+  A page without game options opens on the menu; a URL that names a mode, a map or bots opens that match; `menu=0`
+  and `menu=1` force either (`src/ui/shell/gate.ts`).
+  - **Settings:** one registry (`SETTINGS` in `src/client/config/registry.ts`; definitions in `defs-page.ts`,
+    `defs-controls.ts`, `defs-sandbox.ts`) read and written through a `SettingsHost` (`list`, `get`, `set`, `reset`,
+    `resetAll`, `isDefault`, `on`, `fields`, `bindings`). A setting is a definition: id, type, range, default, label,
+    tab, scope (the player's or the match's) and what applies it. The page (Video, Audio, Controls with rebinding,
+    Game, Accessibility) and the sandbox panel's rows are drawn from it; the console reads the same list as its
+    variables. Changes apply live to the frame behind.
+  - **Sound while paused:** the world's sound is held, the interface's bus stays live, and moving a level plays a
+    short preview on that level's bus.
+  - **Pause and results** in the look, over the held frame, blurred: Resume, Settings, Restart, Main menu, Quit. The
+    loading state says so when shaders are prepared for the first time. The old form controls sit on the kit; the
+    notice of effects that are off is the kit's toast.
+  - **Desktop bridge** (`window.scrimDesktop`, the game's page alone): `quit`, `windowMode`, `setWindowMode`,
+    `onWindowMode`; what a page can make the app do is bounded on the app's side.
+  - **Keys:** a screen claims its keys before the game sees them (`Input.claimKeys`): a menu's key is never also the
+    game's.
+  - **Decided by the lead:** the three window modes stay (windowed, borderless, and fullscreen as a borderless window
+    that minimises when it loses focus: what a player expects of the word); a content security policy for
+    `app://scrim` goes with the build clean-up; the `ui-panel` and `ui-hud` scenarios' old failures go to the same
+    small task.
+  - **Left:** the results' score bar keeps the old HUD face (with the console's branch); the build number in the
+    version line; a gamepad was never tried on hardware.
+- **Under way** (`track/shell-console`): the console (SH.5) on the settings registry; Heist's own scene behind its
+  menu entry (the director changes the backdrop's match when a mode's camera is on another map).
+- **After it:** a replay screen (a list of recorded matches, play, scrub, share a file), with spectating (D23).
+
 ## Order
 
 1. SH.1 and SH.2 first (`track/shell-menu`): they set the look. The owner reacts to it before the style goes further;
    the in-game HUD keeps its present faces until then.
 2. SH.3 after the network spike reports.
-3. SH.4–SH.7 in parallel once 1 is approved and 2 has landed.
+3. SH.4–SH.7 in parallel once 1 is approved and 2 has landed. (SH.4, SH.6 and SH.7 landed together; SH.5 follows
+   on the registry they brought.)
 
 ## Acceptance
 

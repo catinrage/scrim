@@ -89,6 +89,8 @@ const AIM_DEADZONE = 0.35;
 
 /** What gameplay code reads from the input devices (implemented by Input; faked in tests). */
 export interface InputSource {
+  /** A menu's keys stand back from the game (`Input.claimKeys`); absent on a source that hears no keys of its own (a test's). */
+  claimKeys?(claim: (e: KeyboardEvent) => boolean): () => void;
   isDown(action: Action): boolean;
   pressed(action: Action): boolean;
   released(action: Action): boolean;
@@ -106,6 +108,8 @@ export interface InputSource {
 }
 
 export class Input implements InputSource {
+  /** Keys a menu takes before the game does (`claimKeys`). */
+  private readonly keyClaims = new Set<(e: KeyboardEvent) => boolean>();
   private readonly down = new Set<Action>();
   private readonly pressedSet = new Set<Action>();
   private readonly releasedSet = new Set<Action>();
@@ -252,7 +256,19 @@ export class Input implements InputSource {
     this.down.delete(action);
   }
 
+  /**
+   * A key `claim` answers true for is not the game's: its press is never read here, however the event reached the
+   * page. (A menu hears its keys before the game does — ui/kit/nav.ts listens in the capture phase and stops the event
+   * there — but a key sent to the window itself reaches the window's listeners in the order they were added, capture
+   * or not: this is what keeps "a menu's key is never also the game's" true then too.) Returns the way to stop.
+   */
+  claimKeys(claim: (e: KeyboardEvent) => boolean): () => void {
+    this.keyClaims.add(claim);
+    return () => void this.keyClaims.delete(claim);
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
+    for (const claim of this.keyClaims) if (claim(e)) return;
     const actions = this.table.keys.get(e.code);
     if (PREVENT_DEFAULT.has(e.code) || (actions !== undefined && PREVENT_WHEN_BOUND.has(e.code))) e.preventDefault();
     if (!this.enabled || e.repeat) return;

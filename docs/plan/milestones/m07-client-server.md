@@ -19,6 +19,34 @@ the spike changed:
 - The desktop app is the primary client (D16): a game for friends is hosted from the app, because a browser tab cannot
   accept connections.
 
+**Status (2026-10-02).**
+- ☑ **The path** (`track/loopback`): a `MatchServer`, a link with a loopback implementation, the `ReplicaDriver` — the
+  game's own driver now; `LocalDriver` stays for one release behind `?local=1`. The server is stepped inside the
+  client's frame: the input-to-picture delay is identical to before (0 frames at 60 fps; 0.68 of a frame at 165),
+  where prediction would have shown the player's own shot a frame late. Cost: about a fifth more JavaScript in a
+  60 fps frame (+0.73 ms on 3.1), +7 % median at 165 fps; 70 % of it is one walk of the state per tick, of which 38 %
+  is the bots' minds — to be cut with the codec (M8a). The app's boot check: 165 fps on the 165 Hz panel. Every mode,
+  the sandbox's tools, the menu's backdrop, replays and the debug API play through the server; a test shows the same
+  frames, state, events and sounds as the local driver in every mode. A test that sets a scene writes to
+  `game.authority`. Six places read an action's answer at once (fine with the page's server, undefined with a remote
+  one): fixed with the real connection.
+- ☑ **What each client may know** (`track/interest`): one set of functions judges a *player's* view for the client's
+  fog and the server's filter (`src/sim/perception/player.ts`); groups public, presence, team, owner, server; 109
+  event types classed (public 4, seen 11, heard 74, team 5, owner 6, server 8); a public roster; the dead where they
+  fell; wired into the page's server, where every client is filtered except the local player's own
+  (`?filtered=1` filters that too). Cost: 50–70 µs per client per tick at 5v5. Tests: tick-by-tick invariants over
+  whole bot matches in every mode, and single player whole against filtered, frame for frame.
+- ◐ **The client reads only what it is sent** (`track/client-fair`): server-group fields leave the client's view type;
+  Heist's attention fan and the debug overlay stop reading bot minds.
+- **Decided by the lead:** single player stays unfiltered by default until two things exist, so that its picture does
+  not lose anything: marks of unseen fights (blood, scorch, holes) as world state, and coarser knowledge of bodies
+  known only by ear, by their light or by team sight. Earshot stays the audio's reach without a wall cut (the client
+  needs the sound to play it muffled).
+- **Leaks that remain, for M8b's hardening:** a body known by ear, light or team sight is sent with full presence
+  (place, aim, hp, item in hand); a `sound` record carries the exact muzzle, gun and aim; lit things on screen are
+  known through walls; the roster's alive/K/D is public. A server constraint: clients are asked in seat order with
+  nothing written between them (shared copies).
+
 ---
 
 **Goal:** single player runs as a local server plus client over loopback. No client code reads the `Sim`.

@@ -57,7 +57,7 @@ function modeFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): Mode
 }
 
 /** What a field nobody may know is sent as: nothing of what it holds, in its own shape. */
-function nothing(v: unknown): unknown {
+export function nothing(v: unknown): unknown {
   if (typeof v === "number") return 0;
   if (typeof v === "string") return "";
   if (typeof v === "boolean") return false;

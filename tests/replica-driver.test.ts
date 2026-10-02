@@ -162,7 +162,7 @@ describe("a server elsewhere (a link that delivers later)", () => {
     const server = new MatchServer(YARD);
     const driver = new ReplicaDriver(link.client, { map: () => server.sim.map.data });
     // (A hello as a server of the next protocol would send it.)
-    link.server.send({ t: "hello", n: 1, protocol: PROTOCOL + 1, you: -1, operator: false, scale: 1, snapshot: server.sim.snapshot() });
+    link.server.send({ t: "hello", n: 1, protocol: PROTOCOL + 1, you: -1, operator: false, scale: 1, snapshot: server.sim.snapshot(), step: 0 });
     expect(driver.joined).toBe(false);
     expect(() => driver.sim).toThrow(`speaks protocol ${PROTOCOL + 1}`);
     expect(() => driver.sim).toThrow("no hello");
