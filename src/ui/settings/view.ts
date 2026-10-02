@@ -264,9 +264,23 @@ export class SettingsView {
     const top = Number((heading ?? node).offsetTop) || 0;
     const bottom = (Number(node.offsetTop) || 0) + (Number(node.offsetHeight) || 0);
     const margin = (Number(node.offsetHeight) || 0) * SCROLL_MARGIN;
-    if (top - margin < this.scroll) this.scrollTo(top - margin);
-    else if (bottom + margin > this.scroll + view) this.scrollTo(bottom + margin - view);
+    // (Turned by the keyboard or the gamepad, the page stops with a whole row at its top: never one cut through its print.)
+    if (top - margin < this.scroll) this.scrollTo(this.rowEdge(top - margin, -1));
+    else if (bottom + margin > this.scroll + view) this.scrollTo(this.rowEdge(bottom + margin - view, 1));
     else this.scrollTo(this.scroll);
+  }
+
+  /** The top of the row (or heading) nearest `to`, at or past it the way the page is turned (`dir`); `to` itself where there is none. */
+  private rowEdge(to: number, dir: 1 | -1): number {
+    let best = dir > 0 ? Number.POSITIVE_INFINITY : 0;
+    for (const b of this.rowsOf(this.tab)) {
+      for (const node of [b.heading, b.node]) {
+        if (!node) continue;
+        const at = Number(node.offsetTop) || 0;
+        if (dir > 0 ? at >= to - 0.5 && at < best : at <= to + 0.5 && at > best) best = at;
+      }
+    }
+    return Number.isFinite(best) ? best : to;
   }
 
   private scrollBy(delta: number): void {

@@ -394,6 +394,77 @@ describe("a screen's devices", () => {
     expect(target.listeners.length).toBe(0);
   });
 
+  test("a key held since before the screen came up is swallowed, never acted on: only a key that went down here repeats", () => {
+    const target = new FakeEventTarget();
+    const s = sink();
+    const state = { live: false };
+    const nav = new NavDevices({ act: (a) => s.act(a), device: (d) => s.device(d), live: () => state.live }, target);
+    const key = (type: string, code: string, fields: Record<string, unknown> = {}): Counted => {
+      const e = counted(type, { code, ...fields });
+      target.fire(e);
+      return e;
+    };
+    // In play: W goes down (the game's), and is still held as the pause menu opens.
+    key("keydown", "KeyW");
+    state.live = true;
+    const repeats = [key("keydown", "KeyW", { repeat: true }), key("keydown", "KeyW", { repeat: true }), key("keydown", "KeyS", { repeat: true })];
+    expect(s.acts).toEqual([]);
+    // (Swallowed all the same: a menu's key is not the game's.)
+    expect(repeats.map((e) => e.stopped)).toEqual([1, 1, 1]);
+    // Let go and pressed again: now it is the screen's, and it repeats.
+    key("keyup", "KeyW");
+    key("keydown", "KeyW");
+    key("keydown", "KeyW", { repeat: true });
+    expect(s.acts).toEqual(["up", "up"]);
+    // Let go, a repeat that arrives late does nothing; the window losing the keyboard forgets what was down.
+    key("keyup", "KeyW");
+    key("keydown", "KeyW", { repeat: true });
+    key("keydown", "ArrowDown");
+    target.fire(fakeEvent("blur"));
+    key("keydown", "ArrowDown", { repeat: true });
+    expect(s.acts).toEqual(["up", "up", "down"]);
+    // The screen gone and back: a key that went down while it was live before is not down for it now.
+    key("keydown", "ArrowDown");
+    state.live = false;
+    key("keydown", "ArrowDown", { repeat: true });
+    state.live = true;
+    key("keydown", "ArrowDown", { repeat: true });
+    expect(s.acts).toEqual(["up", "up", "down", "down"]);
+    nav.dispose();
+    expect(target.listeners.length).toBe(0);
+  });
+
+  test("a stick pushed since before the screen came up does not act on its first frame: let back and pushed again, it does", () => {
+    const nav0 = (globalThis as { navigator?: { getGamepads?: unknown } }).navigator;
+    const had = nav0 ? Object.getOwnPropertyDescriptor(nav0, "getGamepads") : undefined;
+    const stick = { x: 0, y: 0 };
+    const gamepads = () => [{ connected: true, axes: [stick.x, stick.y], buttons: [] }];
+    if (!nav0) throw new Error("no navigator in this runtime");
+    Object.defineProperty(nav0, "getGamepads", { value: gamepads, configurable: true, writable: true });
+    try {
+      const target = new FakeEventTarget();
+      const s = sink();
+      const state = { live: false };
+      const nav = new NavDevices({ act: (a) => s.act(a), device: (d) => s.device(d), live: () => state.live }, target);
+      // Running with the stick pushed down, the match is paused (Start): the pause menu comes up under the push.
+      stick.y = 1;
+      nav.update(input(), 1 / 60);
+      state.live = true;
+      // Held there for two seconds: it neither acts nor starts to repeat.
+      for (let i = 0; i < 120; i++) nav.update(input(), 1 / 60);
+      expect(s.acts).toEqual([]);
+      stick.y = 0;
+      nav.update(input(), 1 / 60);
+      stick.y = 1;
+      nav.update(input(), 1 / 60);
+      expect(s.acts).toEqual(["down"]);
+      nav.dispose();
+    } finally {
+      if (had) Object.defineProperty(nav0, "getGamepads", had);
+      else delete (nav0 as { getGamepads?: unknown }).getGamepads;
+    }
+  });
+
   test("the device in hand follows what was last used: the pointer as it moves, the keys, the gamepad", () => {
     const target = new FakeEventTarget();
     const s = sink();

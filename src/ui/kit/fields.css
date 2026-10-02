@@ -232,15 +232,19 @@
     transform var(--k-fast) var(--k-ease);
 }
 
+/*
+ * Gold is the focus's. The pointer over a control is the focus moving there — but with the keyboard or the gamepad in
+ * hand (the screen's `data-nav`), a pointer left resting on another control lights nothing: one gold thing at a time.
+ */
 .k-field.is-focus .k-slider-fill,
 .k-slider.is-focus .k-slider-fill,
-.k-slider:hover .k-slider-fill {
+.kit:not([data-nav="keys"], [data-nav="pad"]) .k-slider:hover .k-slider-fill {
   background: var(--k-gold);
 }
 
 .k-field.is-focus .k-slider-thumb,
 .k-slider.is-focus .k-slider-thumb,
-.k-slider:hover .k-slider-thumb {
+.kit:not([data-nav="keys"], [data-nav="pad"]) .k-slider:hover .k-slider-thumb {
   background: var(--k-gold);
 }
 
@@ -292,7 +296,7 @@
 
 .k-field.is-focus .k-toggle,
 .k-toggle.is-focus,
-.k-toggle:hover,
+.kit:not([data-nav="keys"], [data-nav="pad"]) .k-toggle:hover,
 .k-toggle:focus-visible {
   border-color: var(--k-gold);
 }
@@ -521,7 +525,7 @@
   color: var(--k-bone-faint);
 }
 
-.k-slot:hover,
+.kit:not([data-nav="keys"], [data-nav="pad"]) .k-slot:hover,
 .k-slot.is-focus {
   border-color: var(--k-gold);
   color: var(--k-gold);

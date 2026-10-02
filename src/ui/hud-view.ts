@@ -39,7 +39,7 @@ const MARKUP = /* html */ `
     <div class="vitals-row">
       <span class="vital vital--hp" data-ui="hp"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 2.5h5.6v6.7h6.7v5.6h-6.7v6.7H9.2v-6.7H2.5V9.2h6.7z"/></svg><span class="vital-value" data-ui="hp-value">100</span></span>
       <span class="vital vital--armour" data-ui="armour"><svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5L22.5 12L12 22.5L1.5 12ZM12 4.6L4.6 12L12 19.4L19.4 12Z"/><path d="M12 8L16 12L12 16L8 12Z"/></svg><span class="vital-value" data-ui="armour-value">0</span></span>
-      <span class="stance" data-ui="stance" title="Stance: crouch with C">${STANCE_ICON}<kbd>C</kbd></span>
+      <span class="stance" data-ui="stance" title="Stance">${STANCE_ICON}<kbd>C</kbd></span>
     </div>
     <span class="bar bar--hp" data-ui="hp-bar"><i></i></span>
     <span class="bar bar--armour" data-ui="armour-bar"><i></i></span>
@@ -205,6 +205,8 @@ export class HudView {
         strip.append(slot);
         this.keys.set(k.index, slot);
       }
+      // (New caps: printed by the keys their actions have now.)
+      relabelKeys(strip, this.keyLabels);
     }
     for (const k of m.strip) {
       const slot = this.keys.get(k.index)!;

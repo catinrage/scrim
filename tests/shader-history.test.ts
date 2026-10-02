@@ -6,7 +6,7 @@
  * line, and the session hands it to the curtain when a match waits for its shaders.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { FIRST_TIME_SHARE, shaderMark, ShaderHistory, SHADERS_KEY, type ShaderSources, type ShaderStorage } from "../src/client/boot/shader-history";
+import { FIRST_TIME_SHARE, MAX_MARKS, shaderMark, ShaderHistory, SHADERS_KEY, type ShaderSources, type ShaderStorage } from "../src/client/boot/shader-history";
 import { FIRST_TIME, LoadingScreen } from "../src/ui/loading-screen";
 import { installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
 import { endSessions, headlessSession } from "./session-fixtures";
@@ -73,6 +73,22 @@ describe("has this machine prepared the shaders before?", () => {
     new ShaderHistory(storage, programs(30), GPU).done();
     expect(new ShaderHistory(storage, programs(30), "ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11)").firstTime).toBe(true);
     expect(new ShaderHistory(storage, programs(30), GPU).firstTime).toBe(false);
+  });
+
+  test("a machine with two GPUs keeps both: switching back to one is not a first time again", () => {
+    const storage = new MemoryStorage();
+    const other = "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Vulkan 1.3.215)";
+    new ShaderHistory(storage, programs(30), GPU).done();
+    const onOther = new ShaderHistory(storage, programs(30), other);
+    expect(onOther.firstTime).toBe(true);
+    onOther.done();
+    expect(new ShaderHistory(storage, programs(30), GPU).firstTime).toBe(false);
+    expect(new ShaderHistory(storage, programs(30), other).firstTime).toBe(false);
+    // What is kept is bounded: this build's first, the oldest falling off.
+    for (let build = 0; build < 40; build++) new ShaderHistory(storage, programs(30, `b${build}`), GPU).done();
+    const kept = JSON.parse(storage.data.get(SHADERS_KEY)!) as string[];
+    expect(kept.length).toBe(MAX_MARKS);
+    expect(new ShaderHistory(storage, programs(30, "b39"), GPU).firstTime).toBe(false);
   });
 
   test("where nothing is remembered, nothing is claimed: no storage (the shot harness's page), no programs", () => {

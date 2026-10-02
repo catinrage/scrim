@@ -9,10 +9,16 @@ import { bindId } from "../src/client/config";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore } from "../src/client/config/store";
 import { BINDABLE, DEFAULT_BINDINGS, type Bindings } from "../src/core/bindings";
+import { mapById } from "../src/maps";
 import { formatKeys, fromHtml } from "../src/ui/dom";
+import { hudModel } from "../src/ui/format";
 import { HudView } from "../src/ui/hud-view";
+import { WornRow } from "../src/ui/status-row";
 import { keyLabel, keyLabels, NO_KEY_LABELS, relabelKeys, UNBOUND_LABEL } from "../src/ui/key-labels";
 import { installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
+import { gamesToEnd } from "./game-fixtures";
+
+const games = gamesToEnd();
 
 const bound = (changes: Partial<Bindings>): Bindings => ({ ...DEFAULT_BINDINGS, ...changes });
 
@@ -85,6 +91,7 @@ describe("a hint printed through them", () => {
 describe("the key caps on the page", () => {
   let dom: FakeDom | null = null;
   afterEach(() => {
+    games.end();
     dom?.restore();
     dom = null;
   });
@@ -118,6 +125,29 @@ describe("the key caps on the page", () => {
     relabelKeys(root as unknown as ParentNode, keyLabels(bound({ use: "KeyF" })));
     expect(texts(root)).toEqual(["E", "F"]);
     expect((root.querySelector("span") as unknown as FakeElement).textContent).toBe("R");
+  });
+
+  test("the HUD's strip and the worn kit: caps made after the labels were printed are printed through them too", () => {
+    dom = installFakeDom("?manual");
+    const { game } = games.make({ map: mapById("test-yard"), bots: [0, 1] });
+    const me = game.sim.soldier(game.localId)!;
+    const hud = new HudView(dom.document.createElement("div") as unknown as HTMLElement);
+    const root = hud.root as unknown as FakeElement;
+    const strip = (): string[] => texts(root.querySelector('[data-ui="slots"]') as unknown as FakeElement);
+    const labels = keyLabels(bound({ slot1: "KeyY", slot3: "KeyU", mask: "KeyB" }));
+    // The labels are printed before the strip is first built (a new match, an action already rebound).
+    hud.setKeyLabels(labels);
+    const model = hudModel(me, game.sim.rules);
+    hud.render(model, { hint: "", respawn: null, killer: null });
+    expect(strip().slice(0, 4)).toEqual(["Y", "2", "U", "4"]);
+    // The strip is rebuilt (a key that holds something now): every cap still by its action's key.
+    hud.render({ ...model, strip: [...model.strip, { index: 4, key: "5", owned: true }] }, { hint: "", respawn: null, killer: null });
+    expect(strip()).toEqual(["Y", "2", "U", "4", "5"]);
+    // A chip of the worn kit made after a rebind shows the key its action has now.
+    const worn = new WornRow(dom.document.createElement("div") as unknown as HTMLElement);
+    worn.keys = labels;
+    worn.render([{ slot: 0, key: "X", item: "gas-mask", icon: null, label: "Mask", on: false, battery: -1, flat: false }]);
+    expect(texts(worn.root as unknown as FakeElement)).toEqual(["B"]);
   });
 
   test("the HUD: its reminder's caps and its hint follow the bindings as they change", () => {

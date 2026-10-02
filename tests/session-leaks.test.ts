@@ -200,6 +200,9 @@ function play(p: Page, cycle: number): Game {
     // The pause menu says where the player is and what is played there.
     const said = (part: string): string => p.d.document.querySelector<FakeElement>(`[data-ui="pause"] [data-ui="${part}"]`)!.textContent;
     expect([said("map-name"), said("mode-name")]).toEqual([last.sim.map.data.def.name, modeById(last.sim.state.mode.id).name]);
+    // The frame it paused on is held by the post chain, and the HUD — drawn over it — has stepped back.
+    const hud = p.d.document.getElementById("ui")!;
+    expect([last.post.hold, hud.classList.contains("has-screen"), hud.classList.contains("has-result")]).toEqual([1, true, false]);
     click(p, '[data-ui="pause"] [data-action="leave"]');
     expect(last.disposed).toBe(true);
     return last;
@@ -233,6 +236,10 @@ function play(p: Page, cycle: number): Game {
     frames(p, 4);
     expect([game.matchOver, p.session.screen]).toEqual([true, "results"]);
     expect(p.d.document.querySelector<FakeElement>('[data-ui="mode-actions"]')?.hidden).toBe(false);
+    // Behind a result at the centre the frame is held, the HUD stepped back (a caption under the scene holds nothing).
+    const held = game.post.hold ?? 0;
+    const caption = p.d.document.querySelector<FakeElement>('[data-ui="mode-banner"]')?.dataset.look === "caption";
+    expect([held, p.d.document.getElementById("ui")!.classList.contains("has-result")]).toEqual(caption ? [0, false] : [1, true]);
     // Play again has the focus (Enter plays again), whichever came first: the way on, or the banner it stands under.
     expect(p.d.document.activeElement.dataset.action).toBe("again");
     click(p, '[data-ui="mode-actions"] [data-action="leave"]');

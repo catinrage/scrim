@@ -10,13 +10,14 @@
  *
  * Behind the pause menu and a result at the centre the frame is held: out of
  * focus and dimmed by the post chain itself (`hold`: PostParams.hold), eased
- * on real time. Not behind the settings, where a change is to be seen.
+ * on real time — and the HUD, which is drawn over the frame, steps back. Not
+ * behind the settings, where a change is to be seen.
  *
  * Which layer is up is the HUD's (ui/game-ui.ts, ui/layers.ts): it tells
  * this as a layer comes and goes (`show`), and this asks for another through
  * `MatchScreensHost`.
  */
-import { Previews } from "../audio/previews";
+import { levelsOf, Previews } from "../audio/previews";
 import type { SettingsHost } from "../client/config/host";
 import { canQuit, desktopBridge, quitApp } from "../client/desktop-bridge";
 import type { ClientContext } from "../client/system";
@@ -32,8 +33,12 @@ import { initialResults, reduceResults, RESULT_OPTIONS, type ResultsAction, type
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
 
-/** How far the frame is held behind each layer (PostParams.hold: out of focus and dimmed), and how fast it gets there (1/s, real time). */
-const HOLD = { pause: 1, results: 0.62, rate: 9 } as const;
+/**
+ * How far the frame is held behind a layer (PostParams.hold: out of focus and dimmed) — whole or not at all: part of
+ * the way it is a sharp frame and a soft one over each other, which reads as a haze, not as depth — and how fast it
+ * gets there (1/s, real time).
+ */
+const HOLD = { held: 1, rate: 9 } as const;
 /** The layers that are the kit's screens: their focus is a model's, their devices `NavDevices`. */
 const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results"]);
 
@@ -206,15 +211,19 @@ export class MatchScreens {
       still: this.o.still,
       close: () => this.host.setLayer("pause"),
       // (On the interface's own bus: heard while the match — and its sound — is paused.)
-      preview: (bus) => void this.previews.play(bus),
+      preview: (bus) => void this.previews.play(bus, levelsOf(this.ctx.settings)),
       facts: videoFacts,
     });
   }
 
-  /** How far the frame is held behind `layer`: whole behind the pause menu, partly behind a result at the centre, not at all behind one that is a caption under the scene — nor behind the settings. */
+  /** How far the frame is held behind `layer`: behind the pause menu and behind a result at the centre; not behind a result that is a caption under the scene — nor behind the settings, where a change is to be seen. */
   private holdFor(layer: Layer): number {
-    if (layer === "pause") return HOLD.pause;
-    if (layer !== "results") return 0;
-    return this.o.mode.caption ? 0 : HOLD.results;
+    if (layer === "pause") return HOLD.held;
+    return layer === "results" && !this.o.mode.caption ? HOLD.held : 0;
+  }
+
+  /** The frame behind `layer` is held (the HUD, drawn over it, steps back: ui/game-ui.ts). */
+  holds(layer: Layer): boolean {
+    return this.holdFor(layer) > 0;
   }
 }

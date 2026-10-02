@@ -36,12 +36,12 @@ import { CameraLoop } from "./path";
 import { Sentries } from "./sentries";
 
 /** The player's settings a backdrop keeps live: how loud it is and how much the GPU is asked for. */
-export const LIVE_SETTINGS = ["volumeMaster", "volumeSfx", "volumeAmbience", "graphicsQuality"] as const;
+export const LIVE_SETTINGS = ["volumeMaster", "volumeSfx", "volumeAmbience", "volumeUi", "graphicsQuality"] as const;
 export type LiveSettings = Pick<SandboxSettings, (typeof LIVE_SETTINGS)[number]>;
 
 /** `user`'s live settings alone. */
 export function liveSettings(user: LiveSettings): LiveSettings {
-  return { volumeMaster: user.volumeMaster, volumeSfx: user.volumeSfx, volumeAmbience: user.volumeAmbience, graphicsQuality: user.graphicsQuality };
+  return { volumeMaster: user.volumeMaster, volumeSfx: user.volumeSfx, volumeAmbience: user.volumeAmbience, volumeUi: user.volumeUi, graphicsQuality: user.graphicsQuality };
 }
 
 /**

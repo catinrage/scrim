@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AudioCore } from "../src/audio/engine";
-import { PREVIEW_GAP, PREVIEW_RECIPES, Previews } from "../src/audio/previews";
+import { levelsOf, PREVIEW_GAP, PREVIEW_RECIPES, Previews } from "../src/audio/previews";
 import { PREVIEW_BUSES, type PreviewBus } from "../src/audio/ui-bus";
 import { SETTINGS, settingsOf } from "../src/client/config";
 import { DEBUG_EXT } from "../src/client/debug-ext";
@@ -290,6 +290,54 @@ describe("a level's preview", () => {
       expect(previews.play("sfx")).toBe(true);
       expect(started(face).length).toBeGreaterThan(before);
       expect(world.state).toBe("suspended");
+    });
+  });
+
+  test("it is heard at the level just set: the levels are handed to the engine with it, and the interface's take them at once", async () => {
+    await withFakeAudio(async () => {
+      const { core, face } = engine();
+      const previews = new Previews(() => core);
+      const settings = { volumeMaster: 0.8, volumeSfx: 1, volumeAmbience: 0.7, volumeUi: 1 };
+      expect(levelsOf(settings)).toEqual({ master: 0.8, sfx: 1, ambience: 0.7, ui: 1 });
+      // The slider moved (the world's settings have it; its audio would only read them on its next frame).
+      settings.volumeSfx = 0.25;
+      settings.volumeMaster = 0.5;
+      expect(previews.play("sfx", levelsOf(settings))).toBe(true);
+      const master = outputs(core.ui)[0]!;
+      expect([gainOf(core.preview("sfx")), gainOf(core.sfx)]).toEqual([0.25, 0.25]);
+      expect(gainOf(master)).toBeCloseTo(0.5 * 0.8, 6);
+      // Muted, it is silent — at once, not on its way there.
+      face.advance(1);
+      settings.volumeSfx = 0;
+      previews.play("sfx", levelsOf(settings));
+      expect(gainOf(core.preview("sfx"))).toBe(0);
+    });
+  });
+
+  test("the interface's levels are what was set from its first sound on: nothing starts at full", async () => {
+    await withFakeAudio(async () => {
+      const core = new AudioCore();
+      core.setVolumes({ master: 0.5, sfx: 0.3, ambience: 0.2, ui: 0 });
+      core.unlock();
+      const master = outputs(core.ui)[0]!;
+      expect([gainOf(core.ui), gainOf(core.preview("sfx")), gainOf(core.preview("ambience"))]).toEqual([0, 0.3, 0.2]);
+      expect(gainOf(master)).toBeCloseTo(0.5 * 0.8, 6);
+    });
+  });
+
+  test("a context made while the page is out of sight rests like the rest", async () => {
+    await withFakeAudio(async () => {
+      const core = new AudioCore();
+      core.hold(true, true);
+      core.unlock();
+      const [world, face] = [FakeAudioContext.made[0]!, FakeAudioContext.made[1]!];
+      await world.settled();
+      await face.settled();
+      expect([world.state, face.state, core.uiReady]).toEqual(["suspended", "suspended", false]);
+      core.hold(false, false);
+      await world.settled();
+      await face.settled();
+      expect([world.state, face.state, core.uiReady]).toEqual(["running", "running", true]);
     });
   });
 

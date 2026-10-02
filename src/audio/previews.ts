@@ -13,7 +13,11 @@
  *
  * Synthesized, as every sound in the game.
  */
-import type { AudioCore } from "./engine";
+import type { AudioCore, Volumes } from "./engine";
+import type { SandboxSettings } from "../client/settings";
+
+/** The engine's levels as a world's settings have them. */
+export const levelsOf = (s: Pick<SandboxSettings, "volumeMaster" | "volumeSfx" | "volumeAmbience" | "volumeUi">): Volumes => ({ master: s.volumeMaster, sfx: s.volumeSfx, ambience: s.volumeAmbience, ui: s.volumeUi });
 import type { PreviewBus } from "./ui-bus";
 
 /** The previews' own level: clear, well under a firefight. */
@@ -53,11 +57,13 @@ export class Previews {
   constructor(private readonly core: () => AudioCore | null) {}
 
   /**
-   * Play the preview of `bus`. False when it was not: no engine, the interface's audio not running, or too soon after
-   * the last one.
+   * Play the preview of `bus`. `levels`: the levels as they were just set — handed to the engine first, so the
+   * preview is heard at the new one (a match's audio only reads its settings once a frame). False when it was not
+   * played: no engine, the interface's audio not running, or too soon after the last one.
    */
-  play(bus: PreviewBus): boolean {
+  play(bus: PreviewBus, levels?: Readonly<Volumes>): boolean {
     const core = this.core();
+    if (core && levels) core.setVolumes(levels);
     if (!core?.uiReady) return false;
     const t = core.uiStart;
     if (t - this.last < PREVIEW_GAP) return false;
