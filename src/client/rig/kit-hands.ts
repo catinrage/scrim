@@ -12,7 +12,10 @@
  * - `face` (a gas mask): the gun dipped, the off hand bringing the mask up
  *   over the face and its straps back over the head (off: the other way);
  * - `brow` (night vision): the off hand up to the goggles at the brow, tipping
- *   them down over the eyes (off: up).
+ *   them down over the eyes (off: up);
+ * - `read` (a scroll): held open before the chest, the left hand taking its
+ *   other end and drawing it open, both lifting it to the eyes — and at the
+ *   last thrusting it up at the sky.
  *
  * Keyed on the channel's own fraction (0..1), so they fit any channel time.
  */
@@ -115,6 +118,23 @@ const MASK_ON = [onBody(0.2, -0.05, 1.42), onBody(0.13, -0.02, 1.53), onBody(0.0
 /** Night vision: the hand up to the goggles at the brow, then tipping them down (off: up). */
 const BROW_DOWN = [onBody(0.15, -0.04, 1.71), onBody(0.17, -0.03, 1.62)];
 
+/** The scroll: the right hand lifts it before the chest, the left takes its far end; read; then both thrust it up. */
+const READ_R: HandKeys = [
+  [0, REST_R],
+  [0.18, onBody(0.3, 0.13, 1.3)],
+  [0.8, onBody(0.31, 0.13, 1.34)],
+  [0.93, onBody(0.3, 0.14, 1.62)],
+  [1, onBody(0.28, 0.15, 1.55)],
+];
+const READ_L: HandKeys = [
+  [0, REST_L],
+  [0.18, onBody(0.3, -0.02, 1.28)],
+  [0.34, onBody(0.31, -0.13, 1.3)],
+  [0.8, onBody(0.32, -0.13, 1.34)],
+  [0.93, onBody(0.3, -0.14, 1.62)],
+  [1, onBody(0.26, -0.13, 1.5)],
+];
+
 const scratch: KitLayer = { gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, kneel: 0 };
 
 function dip(out: GunOffset, u: number): void {
@@ -165,6 +185,10 @@ export function kitLayer(a: KitAction, u: number, support: WPoint | null): KitLa
       dip(out.gun, u);
       break;
     }
+    case "read":
+      out.left = keyHand(u, READ_L);
+      out.right = keyHand(u, READ_R);
+      break;
   }
   return out;
 }

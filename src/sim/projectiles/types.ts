@@ -168,6 +168,20 @@ export interface BlastPayload {
    * falling off over that instead of its radius; everywhere else, its radius. Facing nowhere (no normal), a plain blast.
    */
   readonly cone?: { readonly half: number; readonly reach: number };
+  // appended (a blast that leaves fire behind it: a meteor's — sim/projectiles/blast-leaves.ts)
+  /** What it leaves burning where it went off and round it (none when absent). */
+  readonly leaves?: BlastLeaves;
+}
+
+/**
+ * What a blast leaves behind it (sim/projectiles/blast-leaves.ts): `count` areas of `area` — the first at its heart,
+ * the rest scattered round it out to `reach` m, each only on open floor the blast itself reaches (never past a wall,
+ * never up on a block) —, owned by whoever set it off. One that went off on a roof leaves nothing under it.
+ */
+export interface BlastLeaves {
+  readonly area: AreaId;
+  readonly count: number;
+  readonly reach: number;
 }
 
 /** A flashbang's light (sim/projectiles/flash.ts): direct and reflected glare. */

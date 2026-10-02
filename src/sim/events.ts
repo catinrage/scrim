@@ -670,6 +670,12 @@ export interface SimEventMap {
   field: { sourceId: number; ownerId: number; item: string; def: string; kind: string; x: number; y: number; z: number; radius: number; time: number };
   /** The field entity `sourceId` held is over, where it was then (what it does as it goes — a blast — says so itself). */
   fieldEnd: { sourceId: number; ownerId: number; item: string; x: number; y: number; z: number };
+  // --- appended (what is called down out of the sky: sim/items/call.ts)
+  /**
+   * Soldier `soldierId` tried to call what `item` calls down on (x, y), and could not: `reason` "range" (further off
+   * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
+   */
+  callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

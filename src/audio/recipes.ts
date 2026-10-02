@@ -30,6 +30,7 @@ import { cuffs, lamp, lock, loot, power, radio, safe } from "./synth-heist";
 import { sting, suspicion } from "./synth-stings";
 import { field } from "./synth-field";
 import { warp } from "./synth-warp";
+import { call, meteor } from "./synth-call";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -138,6 +139,9 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (jumps)
   warp,
   field,
+  // appended (what is called down out of the sky)
+  call,
+  meteor,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

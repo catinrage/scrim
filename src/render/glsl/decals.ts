@@ -65,6 +65,7 @@ ${WORLD}
 #define K_TYRE ${DECAL_KIND.TyreMark}
 #define K_BURN ${DECAL_KIND.BurnLine}
 #define K_FUEL ${DECAL_KIND.FuelSplash}
+#define K_CRATER ${DECAL_KIND.Crater}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 ${WALL_CUT}
 ${BURN_LINE}
@@ -100,6 +101,7 @@ void main() {
   // A blast's scorch stays on its side of a wall: not on the floor behind it. A splash of fuel too.
   if (vKind == K_SCORCH && wallBetween(vC, vW)) discard;
   if (vKind == K_FUEL && wallBetween(vC, vW)) discard;
+  if (vKind == K_CRATER && wallBetween(vC, vW)) discard;
   vec2 q = vQ;
   if (vKind == K_BURN) {
     // A segment of a laser's burn (burn-mark.ts), the union with the one before it: one line, no beads.
@@ -170,6 +172,29 @@ void main() {
     float k = r / R + (streak - 0.5) * 0.45 + (vnoise(q * 3.0 + vSeed * 20.0) - 0.5) * 0.25;
     a = (1.0 - smoothstep(0.25, 1.0, k)) * 0.95;
     col = mix(col, col * 3.5 + vec3(0.1, 0.06, 0.02), smoothstep(0.35, 0.95, k));
+  } else if (vKind == K_CRATER) {
+    // A crater from above: a bowl of radius vP.x, its wall dark, its heart charred and cracked, a ragged rim of the
+    // ground's own earth thrown up round it, rays of that earth and of soot flung out past it to R.
+    float B = max(vP.x, 1e-3);
+    float k = r / B;
+    float ragged = vnoise(vec2(ang * 6.0 + vSeed * 30.0, 1.7)) - 0.5;
+    float kr = k + ragged * 0.12;
+    float ray = vnoise(vec2(ang * 9.0 + vSeed * 40.0, r * 0.7)) * 0.6 + vnoise(vec2(ang * 23.0 + vSeed * 11.0, r * 1.6)) * 0.4;
+    float grit = vnoise(q * 9.0 + vSeed * 20.0);
+    // The bowl: its floor burnt earth under ash, cracks running out of its heart, its wall dark all round.
+    float bowl = 1.0 - smoothstep(0.82, 0.98, kr);
+    float wall = smoothstep(0.38, 0.74, kr);
+    float crack = smoothstep(0.42, 0.5, vnoise(vec2(ang * 15.0 + vSeed * 7.0, r * 2.2 / B)) * (1.0 - 0.6 * grit)) * (1.0 - smoothstep(0.15, 0.85, kr));
+    vec3 burnt = mix(col * 0.26 + vec3(0.03, 0.026, 0.022), vec3(0.014, 0.011, 0.009), wall) * (0.75 + 0.5 * grit) * (1.0 - 0.7 * crack);
+    // The rim: the ground's earth thrown up, brightest at its crest, broken where the rays leave it.
+    float rim = smoothstep(0.84, 0.99, kr) * (1.0 - smoothstep(1.06, 1.34, kr + (ray - 0.5) * 0.3));
+    vec3 earth = col * (0.9 + 0.5 * grit);
+    // The rays: soot and earth by turns out to R, thinning as they go.
+    float out1 = 1.0 - smoothstep(B * 1.15, R, r + (ray - 0.5) * (R - B) * 0.9);
+    float soot = out1 * smoothstep(0.38, 0.75, ray) * 0.8;
+    float flung = out1 * smoothstep(0.55, 0.9, vnoise(vec2(ang * 17.0 + vSeed * 3.0, r * 1.1))) * 0.55;
+    a = max(max(bowl * 0.97, rim * 0.9), max(soot, flung));
+    col = bowl > 0.5 ? burnt : mix(mix(vec3(0.02, 0.017, 0.014), earth * 0.8, step(soot, flung)), earth, rim);
   } else if (vKind == K_HOLE) {
     // A bullet hole in the floor: a dark pit and a faint scuff round it.
     a = max(fill(r - R * 0.5), (1.0 - smoothstep(0.0, R * 1.4 + TEXEL, r)) * 0.35);

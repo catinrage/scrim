@@ -104,6 +104,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   warpFail: { soldierId: BOT, how: "teleport", item: "rift-dagger", reason: "no-room", x: 18, y: 7, z: 0, nx: 0, ny: 0, nz: 0 },
   field: { sourceId: 70, ownerId: BOT, item: "void-pearl", def: "void-pearl", kind: "pull", x: 14, y: 6, z: 0.06, radius: 6, time: 3 },
   fieldEnd: { sourceId: 70, ownerId: BOT, item: "void-pearl", x: 14, y: 6, z: 0.06 },
+  callRefused: { soldierId: ME, item: "starfall-scroll", reason: "unseen", x: 9, y: 5 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -210,6 +211,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   warpFail: ["warp"],
   field: ["field"],
   fieldEnd: ["field"],
+  // A call refused, in its caller's ears alone.
+  callRefused: ["call"],
 };
 
 describe("sim events → sound cues", () => {

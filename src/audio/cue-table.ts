@@ -107,7 +107,10 @@ export type CueName =
   // appended (jumps — audio/synth-warp.ts): a soldier gone from one place and come out at another
   | "warp"
   // appended (forces — audio/synth-field.ts): a field that holds (a void pearl's pull), and its end
-  | "field";
+  | "field"
+  // appended (what is called down out of the sky — audio/synth-call.ts): the call itself, and what comes down
+  | "call"
+  | "meteor";
 
 export interface Cue {
   name: CueName;
@@ -263,6 +266,10 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
   // (forces) The air drawn out of a place for as long as a field holds, and let go: heard as far as a grenade's bounce carries and more.
   field: { kind: "grenade", reach: r(7, 55), dur: 3.6, reverb: 0.4 },
+  // (calls) A scroll read and cast: heard about as far as a reload, its bell a little further. What comes down is
+  // heard by everyone it could reach and more, for as long as it falls.
+  call: { kind: "foley", reach: r(4, 34), dur: 1.7, reverb: 0.3 },
+  meteor: { kind: "blast", reach: r(16, 120), dur: 3.4, reverb: 0.35 },
 };
 
 export interface Point {

@@ -24,6 +24,7 @@ import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
+import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -139,6 +140,8 @@ const HANDLERS: Handlers = {
       atSoldier(w, e.soldierId, out, "melee", { weapon: e.item, variant: "windup" });
       return;
     }
+    // Something called down out of the sky (a scroll read: audio/cues-calls.ts), as its item's look says.
+    if (e.what === "call" && callReadCues(e, w, out)) return;
     // Phase 6: an item in use, as its look says (a bandage torn open and wound, a medkit's zip, a crate's latch).
     const use = lookOf(e.item)?.sound.use;
     if (use) {
@@ -170,6 +173,8 @@ const HANDLERS: Handlers = {
     // Phase 6: the bandage's tail torn off and tucked, the medkit's clasp snapped shut.
     const use = lookOf(e.item)?.sound.use;
     if (use === "bandage" || use === "medkit") atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${use}-done` });
+    // What it called is on its way (audio/cues-calls.ts): the call's own sound.
+    else callCastCues(e, w, out);
   },
   deploy(e, w, out) {
     // Phase 6: an ammo box's crate set on the floor.
@@ -208,8 +213,10 @@ const HANDLERS: Handlers = {
   },
   // A shell coming down whistles where it will land, for the last seconds of its flight (its look's `incoming`).
   incoming(e, _w, out) {
-    if (projectileLookOf(e.def)?.incoming !== "whistle") return;
-    out.push(cue("whistle", e.x, e.y, { z: 14, weapon: e.item, amount: e.eta }));
+    const sound = projectileLookOf(e.def)?.incoming;
+    if (sound === "whistle") out.push(cue("whistle", e.x, e.y, { z: 14, weapon: e.item, amount: e.eta }));
+    // What was called down roars in where it will strike, all the way (audio/synth-call.ts).
+    else if (sound === "meteor") out.push(cue("meteor", e.x, e.y, { z: FALL_Z, weapon: e.item, amount: e.eta }));
   },
   // Areas (foundation P5): a fire's roar and crackle, gas's hiss, a flare's sputter are their looks' loops, to come with
   // the audio's loops (P7d); a smoke cloud sounds through `smoke` as before.
@@ -461,8 +468,9 @@ const HANDLERS: Handlers = {
   },
   explode(e, w, out) {
     out.push(cue("explode", e.x, e.y, { z: e.z, weapon: e.item ?? null, echo: true, amount: e.radius }));
-    // A big charge (Phase 5: an AT mine, a satchel — its look's blast column) shakes the ground under its bang.
-    if (e.item && BLAST_EXTRAS.find(e.item)?.column) out.push(cue("boom", e.x, e.y, { z: e.z, weapon: e.item, echo: true, amount: e.radius }));
+    // A big charge (Phase 5: an AT mine, a satchel — its look's blast column; what its own look says is one: a
+    // meteor's strike) shakes the ground under its bang.
+    if ((e.item && BLAST_EXTRAS.find(e.item)?.column) || projectileLookOf(e.def)?.blast?.boom) out.push(cue("boom", e.x, e.y, { z: e.z, weapon: e.item, echo: true, amount: e.radius }));
     out.push(cue("debris", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: DEBRIS_DELAY, amount: e.radius }));
   },
   flash(e, _w, out) {
@@ -520,6 +528,8 @@ const HANDLERS: Handlers = {
   // appended (forces, sim/forces/forces.ts) — a field that holds, and its end, as its item sounds (audio/cues-jumps.ts).
   field: fieldCues,
   fieldEnd: fieldEndCues,
+  // appended (what is called down out of the sky, sim/items/call.ts) — a call refused, in its caller's ears (audio/cues-calls.ts).
+  callRefused: callRefusedCues,
 };
 
 /**

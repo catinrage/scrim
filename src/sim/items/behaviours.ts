@@ -14,6 +14,7 @@
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
 import { beamBehaviour } from "./beam";
+import { callBehaviour } from "./call";
 import { consumeBehaviour } from "./consume";
 import { deployBehaviour } from "./deploy";
 import { detonateBehaviour } from "./detonate";
@@ -84,6 +85,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   stream: streamBehaviour,
   // appended (Heist: handcuffs)
   restrain: restrainBehaviour,
+  // appended (what is called down out of the sky: a meteor's scroll)
+  call: callBehaviour,
 };
 
 /** The behaviour that runs `action`. */
