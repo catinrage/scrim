@@ -19,9 +19,13 @@
  *    are counted (what the run times is the boot: the first frame, every program built); with `=boot` it comes onto
  *    the screen once every program is built, for as long as its frames are counted;
  *  - `--boot-trace[=CATEGORIES]` — in a test run: a Chromium trace of the frames counted in the match, written to
- *    boot-trace.json in the profile (categories separated by commas; default TRACE_CATEGORIES).
+ *    boot-trace.json in the profile (categories separated by commas; default TRACE_CATEGORIES);
+ *  - `--boot-net[=SECONDS]` — in a test run of a page that joins a server (`--query=join=ws://host:port`): instead
+ *    of counting frames, what the page says of its server is posted a few times a second, for SECONDS (default
+ *    NET_SECONDS) or until the answer says enough (desktop/net-report.ts; desktop/net-check.ts runs two such apps).
  */
 import { GPU_OVERRIDES } from "./gpu-config";
+import { NET_SECONDS } from "./net-report";
 import { LEGACY_APP_NAME } from "./legacy";
 
 /** The app's name: its window, its exe and install folder (windows.ts), its shortcut, its profile folder. */
@@ -65,6 +69,8 @@ export interface DesktopOptions {
   readonly bootOffscreen: "always" | "boot" | null;
   /** The categories of the Chromium trace a test run records, or null for none. */
   readonly bootTrace: readonly string[] | null;
+  /** A test run of a page that joins a server: how long it posts what the page says of its server (s), or null: it does not. */
+  readonly bootNet: number | null;
   /** `--gpu=NAME`: the GPU backend asked for (desktop/gpu-config.ts GPU_OVERRIDES), or null for the app's own choice. */
   readonly gpu: string | null;
   /** What was wrong with the options (the app says so and quits). */
@@ -90,6 +96,7 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
   let bootTimeoutS = BOOT_TIMEOUT_S;
   let bootOffscreen: "always" | "boot" | null = null;
   let bootTrace: readonly string[] | null = null;
+  let bootNet: number | null = null;
   let gpu: string | null = null;
   const errors: string[] = [];
   for (const arg of argv) {
@@ -121,9 +128,13 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
     } else if (name === "--boot-trace") {
       const categories = (value ?? "").split(",").filter((c) => c.trim() !== "");
       bootTrace = categories.length > 0 ? categories : TRACE_CATEGORIES;
+    } else if (name === "--boot-net") {
+      const seconds = value === null || value === "" ? NET_SECONDS : Number(value);
+      if (Number.isFinite(seconds) && seconds > 0) bootNet = seconds;
+      else errors.push(`--boot-net: "${value ?? ""}" is not a number of seconds`);
     }
   }
-  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, gpu, errors };
+  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, bootNet, gpu, errors };
 }
 
 /** The page the window opens: the dev server or the bundled build, with the game's URL options. */

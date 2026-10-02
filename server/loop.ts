@@ -12,7 +12,10 @@
  *
  * `TickTimes` keeps what each wake cost and how late it came, for the log and
  * the status page: a server is within its budget while a tick takes less than
- * its period.
+ * its period. A wake is timed twice: by the clock (what a player waits for)
+ * and by the processor's time the process used (what the server's own work
+ * was) — on a machine that is busy with other things the first grows and the
+ * second does not, and which of the two went over says whose doing it was.
  */
 import { TICK_DT } from "../src/sim/types";
 
@@ -27,9 +30,16 @@ export interface LoopOptions {
   /** The clock (ms; default `performance.now`) and the timer (default `setTimeout`): a test's own. */
   readonly now?: () => number;
   readonly later?: (fn: () => void, ms: number) => unknown;
-  /** Hears each wake: what `advance` took (ms), and how late the wake came after its deadline (ms). */
-  readonly timed?: (tookMs: number, lateMs: number) => void;
+  /** The processor's time the process has used so far (ms; default: `process.cpuUsage`, user and system). */
+  readonly cpu?: () => number;
+  /** Hears each wake: what `advance` took by the clock (ms), how late the wake came after its deadline (ms), and the processor's time it took (ms). */
+  readonly timed?: (tookMs: number, lateMs: number, cpuMs: number) => void;
 }
+
+const processCpu = (): number => {
+  const used = process.cpuUsage();
+  return (used.user + used.system) / 1000;
+};
 
 export interface Loop {
   stop(): void;
@@ -41,6 +51,7 @@ export function startLoop(o: LoopOptions): Loop {
   const period = o.periodMs ?? TICK_MS;
   const now = o.now ?? (() => performance.now());
   const later = o.later ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+  const cpu = o.cpu ?? processCpu;
   let running = true;
   let last = now();
   let deadline = last + period;
@@ -48,9 +59,10 @@ export function startLoop(o: LoopOptions): Loop {
     if (!running) return;
     const t = now();
     const late = t - deadline;
+    const used = o.timed ? cpu() : 0;
     o.advance(Math.max(0, t - last) / 1000);
     last = t;
-    o.timed?.(now() - t, Math.max(0, late));
+    o.timed?.(now() - t, Math.max(0, late), cpu() - used);
     // The next deadline: a period after this one — or, after a stall longer than that, a period from now.
     deadline += period;
     const after = now();
@@ -83,24 +95,31 @@ export interface TimeSummary {
 export class TickTimes {
   private took: number[] = [];
   private late: number[] = [];
-  /** Since the server started: wakes, and those over the budget. */
+  private cpu: number[] = [];
+  /** Since the server started: wakes, those over the budget by the clock and by the processor's time, and the worst of each. */
   total = 0;
   totalOver = 0;
   worst = 0;
+  cpuOver = 0;
+  cpuWorst = 0;
 
-  add(tookMs: number, lateMs: number): void {
+  add(tookMs: number, lateMs: number, cpuMs = 0): void {
     this.took.push(tookMs);
     this.late.push(lateMs);
+    this.cpu.push(cpuMs);
     this.total++;
     if (tookMs > TICK_MS) this.totalOver++;
     if (tookMs > this.worst) this.worst = tookMs;
+    if (cpuMs > TICK_MS) this.cpuOver++;
+    if (cpuMs > this.cpuWorst) this.cpuWorst = cpuMs;
   }
 
-  /** The summaries of what was added since the last call — what the wakes took, and how late they came — and a fresh start. */
-  take(): { readonly took: TimeSummary; readonly late: TimeSummary } {
-    const out = { took: summarise(this.took, TICK_MS), late: summarise(this.late, Number.POSITIVE_INFINITY) };
+  /** The summaries of what was added since the last call — what the wakes took by the clock, how late they came, the processor's time they took — and a fresh start. */
+  take(): { readonly took: TimeSummary; readonly late: TimeSummary; readonly cpu: TimeSummary } {
+    const out = { took: summarise(this.took, TICK_MS), late: summarise(this.late, Number.POSITIVE_INFINITY), cpu: summarise(this.cpu, TICK_MS) };
     this.took = [];
     this.late = [];
+    this.cpu = [];
     return out;
   }
 }

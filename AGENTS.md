@@ -19,7 +19,8 @@ bun run dev            # the game; port 4433 on the owner's machine (PORT in .en
 bun run test           # the whole suite, 8 workers (about 5 s)
 bun test <file>        # one file
 bunx tsc --noEmit      # types (TypeScript 7); bun run typecheck also checks desktop/
-bun run build          # production bundle in dist/
+bun run build          # type check, then the production bundle in dist/ (minified; tools/build-game.ts)
+bun run start          # serves dist/ as it was built (never bundles: build first)
 bun run check          # typecheck + test + build: what "green" means
 bun run gate           # the merge gate, one round: every track/* branch whose merge is green lands on main
 bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)

@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
-import { bundleHandler } from "./bundle";
+import { bundleHandler, withPageHeaders } from "./bundle";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
 import { watchGpu } from "./gpu-watch";
 import { LEGACY_HOST } from "./legacy";
@@ -111,7 +111,8 @@ function start(): void {
   Menu.setApplicationMenu(null);
   // The packaged app's own folder (resources\app.asar; Bun's bundle has no runtime __dirname).
   const bundle = bundleHandler(join(app.getAppPath(), "game"), APP_HOST, log);
-  protocol.handle(APP_SCHEME, carry === "due" ? withSettingsPage(BACKGROUND, bundle) : bundle);
+  // (Every response of the scheme carries the page's content security policy: src/client/page-policy.ts.)
+  protocol.handle(APP_SCHEME, withPageHeaders(carry === "due" ? withSettingsPage(BACKGROUND, bundle) : bundle));
   if (carry === "none") recordCarried("a new profile: no settings to carry over");
   const icon = join(process.resourcesPath, ICON_FILE);
   // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
@@ -145,7 +146,7 @@ function start(): void {
       .then(() => {
         const trace = opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null;
         const frames = opts.bootOffscreen === "always" ? false : opts.bootOffscreen === "boot" ? () => bringOnScreen(win) : true;
-        return runBootReport(win, reportTo, info, { trace, frames, timeoutMs: opts.bootTimeoutS * 1000 }, log);
+        return runBootReport(win, reportTo, info, { trace, frames, net: opts.bootNet, timeoutMs: opts.bootTimeoutS * 1000 }, log);
       })
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());

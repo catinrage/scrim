@@ -5,7 +5,7 @@ import { BUTTON } from "../src/sim/command";
 import { CATEGORIES } from "../src/sim/content";
 import { controlsOn, isPausedLayer, nextLayer, type Layer } from "../src/ui/layers";
 import { bindId, settingsOf } from "../src/client/config";
-import { BINDABLE, DEFAULT_BINDINGS, tokenLabel, tokensOf } from "../src/core/bindings";
+import { BINDABLE, DEFAULT_BINDINGS, RESERVED, tokenLabel, tokensOf } from "../src/core/bindings";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "../src/ui/roster";
 import { scoreRows } from "../src/ui/scoreboard";
 import { addAt, rangeSim } from "./sim-fixtures";
@@ -36,7 +36,6 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["Tab", "scoreboard"],
       ["KeyM", "radar"],
       ["F1", "panel"],
-      ["Backquote", "panel"],
       ["Escape", "pause"],
       ["Space", "respawn"],
       ["KeyV", "gadget"],
@@ -85,7 +84,9 @@ describe("bindings (PLAN §4 Controls)", () => {
     const rows = settingsOf("controls").filter((d) => d.type === "key");
     expect(rows.map((d) => d.id)).toEqual(BINDABLE.map(bindId));
     const caps = new Set(BINDABLE.flatMap((a) => tokensOf(DEFAULT_BINDINGS[a]).map(tokenLabel)));
-    for (const key of ["W", "R", "1", "4", "Q", "Shift", "E", "G", "F", "Tab", "M", "F1", "`", "Space", "LMB", "RMB"]) expect({ key, listed: caps.has(key) }).toEqual({ key, listed: true });
+    for (const key of ["W", "R", "1", "4", "Q", "Shift", "E", "G", "F", "Tab", "M", "F1", "Space", "LMB", "RMB"]) expect({ key, listed: caps.has(key) }).toEqual({ key, listed: true });
+    // (The backquote is the console's, on every screen: no action takes it.)
+    expect([caps.has("`"), RESERVED.has("Backquote")]).toEqual([false, true]);
     for (const d of rows) expect({ id: d.id, named: d.label.length > 0 && d.help.length > 0 }).toEqual({ id: d.id, named: true });
   });
 });

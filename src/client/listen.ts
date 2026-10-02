@@ -13,6 +13,12 @@
  * match — unless it asks to be sent what any other client is (`filtered`,
  * `?filtered=1`): then its replica has holes, as a guest's.
  *
+ * A link that takes time (`net`, `?ping=…`: client/net/lag.ts) is the same
+ * server and the same loopback, told how long each way takes: the server
+ * then runs on real time, not inside the frame, and the game keeps time as
+ * it does on a socket — the world a little in the past, its own soldier
+ * predicted (client/net/timeline.ts).
+ *
  * The way it was — the game's own sim, stepped in the page by a `LocalDriver`
  * (client/driver.ts) — stays for one release behind `local` (`?local=1`), as
  * a fallback and as what the tests compare the server's path with; a driver
@@ -28,6 +34,7 @@ import { createMatch, type MatchRecipe } from "../sim/recipe";
 import { ReplayRecorder, type Replay, type ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
 import { LocalDriver, type DriverFactory, type SimDriver } from "./driver";
+import { LagHost, lagLink, type LagOptions } from "./net/lag";
 import { ReplayDriver } from "./replay-driver";
 import { ReplicaDriver } from "./replica-driver";
 
@@ -52,6 +59,8 @@ export interface OpenOptions {
   readonly watchReplica?: boolean;
   /** The page's own client is sent only what its player may know, as any other client of its match (see the header). */
   readonly filtered?: boolean;
+  /** The link between the game and its server takes time (see the header): the round trip, its jitter, its losses. */
+  readonly net?: LagOptions;
 }
 
 /**
@@ -92,13 +101,18 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
     return { sim: match.sim, driver, you: match.players[0] ?? -1 };
   }
   const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
-  const link = loopback<ClientMessage, ServerMessage>(o.wire ? { copy: o.wire } : {});
+  // (No `copy` of its own unless asked: the tests' default may be the wire — tests/as-on-a-wire.ts.)
+  const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;
   };
-  const driver = new ReplicaDriver(link.client, { map, server, ...(o.watchReplica ? { watch: true } : {}) });
+  // A link that takes time: real time passes for the server and the link together, and the driver keeps its own.
+  const lag = o.net ? new LagHost({ link, server }) : null;
+  const driver = new ReplicaDriver(link.client, { map, server, ...(o.watchReplica ? { watch: true } : {}), ...(lag ? { timed: true, pass: lag.pass, now: lag.now } : {}) });
   // The page's one client runs its match: its panel's actions are taken, its commands may drive any soldier.
   server.connect(link.server, { soldier: server.players[0] ?? -1, operator: true });
+  // (The hello is here at once, however long the link takes: a game is made on the match it brings.)
+  if (lag) link.flush();
   return { sim: driver.sim, driver, you: driver.you };
 }

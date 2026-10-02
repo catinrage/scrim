@@ -139,6 +139,7 @@ export class PredictingDriver implements SimDriver {
 export function openPredicting(recipe: MatchRecipe & { readonly map: MapData }): OpenedMatch {
   const server = new MatchServer(recipe);
   const link = loopback<ClientMessage, ServerMessage>({ deferred: true });
+  // (The driver keeps no time of its own here: this prototype is the timing, in its barest shape.)
   const inner = new ReplicaDriver(link.client, { map: () => recipe.map });
   server.connect(link.server, { soldier: server.players[0] ?? -1, operator: true });
   link.flush();

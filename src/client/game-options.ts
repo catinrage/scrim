@@ -13,7 +13,9 @@ import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
+import type { JoinRequest } from "./join/join";
 import type { MatchOpener } from "./listen";
+import type { LagOptions } from "./net/lag";
 import type { SandboxSettings } from "./settings";
 import type { SettingsHost } from "./config/host";
 import type { MatchHost } from "./system";
@@ -113,6 +115,13 @@ export interface GameOptions {
    * (`rosterOf(state)`), and `game.authority` is the whole match. Default: it runs the match and is sent all of it.
    */
   filtered?: boolean;
+  // appended (M8a: a match on a server elsewhere, client/join)
+  /**
+   * The match is a server's elsewhere (`?join=ws://host:port`, the menu's Join): whom to join, and as whom. The page's
+   * session asks the server and opens the game on what it answers (client/session `join`: its map, its mode and the
+   * way to open it take the places of `map`, `mode` and `open`); a game is never built from this alone.
+   */
+  join?: JoinRequest;
   // appended (the registry of settings, shell.md SH.4: client/config)
   /**
    * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless
@@ -120,4 +129,13 @@ export interface GameOptions {
    * page's storage itself.
    */
   profile?: SettingsHost;
+  // appended (the client's timing on a link that takes time: client/net/lag.ts)
+  /**
+   * The link between the game and its server takes time (`?ping=…&jitter=…&loss=…`): the round trip (ms), how much it
+   * varies, how much is lost. The server still runs in the page, on real time; the game keeps time as it does on a
+   * socket — the world a little in the past, its own soldier predicted. Default: none — nothing waits.
+   */
+  net?: LagOptions;
+  /** Show the net graph (`?netgraph=1`; on by itself when `net` is given): ui/net-graph.ts. */
+  netGraph?: boolean;
 }

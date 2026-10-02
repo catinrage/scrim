@@ -173,7 +173,7 @@ export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c
 }
 
 /** The options of an address a setup decides, or that belonged to the page left behind: cleared before the setup's are written. */
-export const SETUP_OPTIONS = [MENU_OPTION, "mode", "map", "bots", "teams", "ffa", "limit", "minutes", "difficulty", "time", "weather"] as const;
+export const SETUP_OPTIONS = [MENU_OPTION, "mode", "map", "bots", "teams", "ffa", "limit", "minutes", "difficulty", "time", "weather", "join", "name", "admin"] as const;
 
 const sameRoster = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((n, i) => n === b[i]);
 

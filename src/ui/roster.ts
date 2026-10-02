@@ -6,8 +6,13 @@
  * name, the next gun in turn), as the match recipe's own (sim/recipe.ts
  * addBots); the local player is never removed — nor the player's own
  * soldier while the AI drives it (take control: `home`, never counted a bot).
+ *
+ * What an action did is told when the match has answered (`done`): at once
+ * from one stepped in the page — `addBot` then answers the bot's id itself —,
+ * with its server's word from one elsewhere, where the count on screen is
+ * read again then.
  */
-import type { Dispatch } from "../sim/actions";
+import { requestBy, type Dispatch, type Request } from "../sim/actions";
 import { MAX_BOTS_PER_TEAM } from "../sim/recipe";
 import { rosterOf } from "../sim/interest/roster";
 import type { RosterRow } from "../sim/state";
@@ -22,7 +27,11 @@ export { MAX_BOTS_PER_TEAM };
 export interface RosterHost {
   readonly state: SimView["state"];
   dispatch: Dispatch;
+  /** The way to ask and hear the answer when it is known (absent: `dispatch`'s, at once). */
+  request?: Request;
 }
+
+const requestOf = (sim: RosterHost): Request => (sim.request ? (action, answer) => sim.request!(action, answer) : requestBy((action) => sim.dispatch(action)));
 
 /**
  * A team's bots: the roster's own (sim/interest/roster.ts: everyone in the match, whether or not the state holds
@@ -32,22 +41,31 @@ const botsOf = (sim: Pick<RosterHost, "state">, team: TeamId, home: number): Ros
 
 export const botCount = (sim: Pick<RosterHost, "state">, team: TeamId, home = -1): number => botsOf(sim, team, home).length;
 
-/** Add a bot to `team` (its roster's first free name, the next gun in turn). Returns its id, or -1 at the cap (or where it is not known yet). */
-export function addBot(sim: RosterHost, team: TeamId, home = -1): number {
+/**
+ * Add a bot to `team` (its roster's first free name, the next gun in turn). `done` hears its id once the match has
+ * answered (-1: refused). Returns its id when that is known at once (a match stepped in the page), else -1 — at the
+ * cap, too, where nothing is asked.
+ */
+export function addBot(sim: RosterHost, team: TeamId, home = -1, done?: (id: number) => void): number {
   const n = botCount(sim, team, home);
   if (n >= MAX_BOTS_PER_TEAM) return -1;
   const { names, primaries } = teamDef(sim.state, team).roster;
   const taken = new Set(rosterOf(sim.state).map((s) => s.name));
   const name = names.find((x) => !taken.has(x)) ?? `${names[n % names.length] ?? "Bot"} ${Math.floor(n / Math.max(1, names.length)) + 2}`;
   const primary = primaries[n % Math.max(1, primaries.length)];
-  return sim.dispatch({ type: "addSoldier", init: { name, team, isBot: true, ...(primary ? { primary } : {}) } }) ?? -1;
+  let id = -1;
+  requestOf(sim)({ type: "addSoldier", init: { name, team, isBot: true, ...(primary ? { primary } : {}) } }, (joined) => {
+    id = joined ?? -1;
+    done?.(id);
+  });
+  return id;
 }
 
-/** Remove the newest bot of `team` (never the player's own soldier `home`). Returns its id, or -1 when the team has none. */
-export function removeBot(sim: RosterHost, team: TeamId, home = -1): number {
+/** Remove the newest bot of `team` (never the player's own soldier `home`); `done` is told once the match has answered. Returns its id, or -1 when the team has none. */
+export function removeBot(sim: RosterHost, team: TeamId, home = -1, done?: () => void): number {
   const bots = botsOf(sim, team, home);
   const last = bots[bots.length - 1];
   if (!last) return -1;
-  sim.dispatch({ type: "removeSoldier", id: last.id });
+  requestOf(sim)({ type: "removeSoldier", id: last.id }, () => done?.());
   return last.id;
 }

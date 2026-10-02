@@ -1,0 +1,102 @@
+/**
+ * What the console reaches (docs/plan/milestones/shell.md SH.5): the page's
+ * settings, the world that runs — a match, or the main menu's backdrop — and
+ * the page's session. A command changes the game through these and nothing
+ * else: a setting through the settings' host (client/config/host.ts), the
+ * match by an action (`dispatch`: sim/actions.ts), another match through the
+ * session (client/session) — the same paths the settings page, the sandbox
+ * panel and the menus take.
+ *
+ * `standing` is where the player stands with the match: whether one is
+ * played, whether the player runs it (its server takes an operator's actions
+ * and nobody else's), whether its mode has the sandbox's tools (docs/plan
+ * D22), whether it is a replay being watched. What the console refuses, it
+ * refuses by that.
+ */
+import type { Replay } from "../../sim/replay";
+import { modeById } from "../../sim/teams/modes";
+import type { SettingsHost } from "../config/host";
+import type { Screen } from "../session/machine";
+import type { MatchPlan } from "../session/spec";
+import type { ClientContext, MatchChange } from "../system";
+
+/** A world as the console's commands use it: a game's own context (client/system.ts) is one. */
+export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "takeControl">>;
+
+/** The page's session, as the console asks it (client/session/session.ts `Session` is one). */
+export interface ConsoleSession {
+  /** What is on screen. */
+  readonly screen: Screen;
+  /** The page has a main menu to go back to. */
+  readonly menu: boolean;
+  /** The match that runs is a replay being watched. */
+  readonly replaying: boolean;
+  /** A match in the place of whatever runs. */
+  play(plan: MatchPlan): void;
+  /** The match again; `over`: with these of its options changed (recorded, from now on). */
+  restart(over?: Partial<MatchPlan>): void;
+  /** Another mode or map in the match's place. */
+  change(to: MatchChange): void;
+  /** Back to the main menu. */
+  leave(): void;
+  /** Join a server by its address, and leave it again; absent: this build has no way to. */
+  join?(address: string): void;
+  disconnect?(): void;
+  /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
+  readonly server?: string | null;
+}
+
+export interface ConsoleEnv {
+  /** The page's settings, live: the console's variables. */
+  readonly settings: SettingsHost;
+  /** The page's session; null: a game on its own (a test's), which has nobody to ask for another match. */
+  readonly session: ConsoleSession | null;
+  /** The world that runs: a match, or the menu's backdrop (null: none yet). */
+  world(): ConsoleWorld | null;
+  /** Does the player run the match (its server takes its actions)? */
+  operator(): boolean;
+  /** The match so far as a replay, when it is being recorded; else null. */
+  recording(): Replay | null;
+  /** The replays kept for the page's life, by name (`record`, `replay`). */
+  readonly tapes: Map<string, Replay>;
+  /** Close the app; null: the page cannot (a browser's tab is its owner's to close). */
+  readonly quit: (() => void) | null;
+}
+
+/** Where the player stands with the match (see the header). */
+export interface Standing {
+  /** The world that runs; null: none yet. */
+  readonly world: ConsoleWorld | null;
+  /** The match that is played; null: none — the menu's backdrop runs, or nothing. */
+  readonly match: ConsoleWorld | null;
+  /** The player runs the match. */
+  readonly operator: boolean;
+  /** The match's mode has the sandbox's tools. */
+  readonly tools: boolean;
+  /** The match is a replay being watched: its inputs are the recorded ones. */
+  readonly replaying: boolean;
+  /** The match's mode, by its name ("": no match). */
+  readonly mode: string;
+}
+
+/** Does game mode `id` have the sandbox's tools (docs/plan D22: a competitive mode has none)? An unknown mode has. */
+export function modeHasTools(id: string): boolean {
+  try {
+    return modeById(id).tools !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function standing(env: ConsoleEnv): Standing {
+  const world = env.world();
+  const match = world && world.backdrop !== true ? world : null;
+  const id = match?.sim.state.mode.id ?? "";
+  let mode = "";
+  try {
+    mode = id === "" ? "" : modeById(id).name;
+  } catch {
+    mode = id;
+  }
+  return { world, match, operator: env.operator(), tools: match === null || modeHasTools(id), replaying: match !== null && env.session?.replaying === true, mode };
+}

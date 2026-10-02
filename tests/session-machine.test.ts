@@ -24,7 +24,9 @@ function run(state: SessionState, events: readonly Event[]): { state: SessionSta
 }
 
 const play = (spec: Spec): Event => ({ type: "play", spec });
-const EVENTS: readonly Event[] = [{ type: "ready" }, play("x"), { type: "leave" }, { type: "pause" }, { type: "resume" }, { type: "over" }, { type: "again" }];
+const join = (spec: Spec): Event => ({ type: "join", spec });
+const joined = (spec: Spec): Event => ({ type: "joined", spec });
+const EVENTS: readonly Event[] = [{ type: "ready" }, play("x"), { type: "leave" }, { type: "pause" }, { type: "resume" }, { type: "over" }, { type: "again" }, join("s"), joined("s"), { type: "lost" }];
 
 /** A state on `screen`, as the machine reaches it. */
 function at(screen: Screen, menu = true): SessionState {
@@ -36,6 +38,8 @@ function at(screen: Screen, menu = true): SessionState {
     playing: menu ? [{ type: "ready" }, play("a"), { type: "ready" }] : [{ type: "ready" }],
     paused: menu ? [{ type: "ready" }, play("a"), { type: "ready" }, { type: "pause" }] : [{ type: "ready" }, { type: "pause" }],
     results: menu ? [{ type: "ready" }, play("a"), { type: "ready" }, { type: "over" }] : [{ type: "ready" }, { type: "over" }],
+    connecting: [{ type: "ready" }, join("server")],
+    failed: [{ type: "ready" }, join("server"), { type: "lost" }],
     halted: [{ type: "halt" }],
   };
   const reached = run(boot, path[screen]).state;
@@ -146,12 +150,15 @@ describe("the shell's state machine", () => {
 
   test("an event a screen has no use for changes nothing: the very same state comes back", () => {
     const useful: Record<Screen, string[]> = {
-      boot: ["ready"],
-      menu: ["play"],
-      loading: ["ready"],
-      playing: ["play", "leave", "pause", "over"],
-      paused: ["play", "leave", "resume"],
-      results: ["play", "leave", "pause", "again"],
+      boot: ["ready", "join"],
+      menu: ["play", "join"],
+      // (The match that loads here is the page's own: nothing of a server to lose.)
+      loading: ["ready", "lost"],
+      playing: ["play", "leave", "pause", "over", "join", "lost"],
+      paused: ["play", "leave", "resume", "join", "lost"],
+      results: ["play", "leave", "pause", "again", "join", "lost"],
+      connecting: ["leave", "joined", "lost"],
+      failed: ["play", "leave", "join"],
       halted: [],
     };
     for (const screen of Object.keys(useful) as Screen[]) {
@@ -165,7 +172,7 @@ describe("the shell's state machine", () => {
   });
 
   test("the error screen is the end: every screen halts, and nothing leaves it", () => {
-    for (const screen of ["boot", "menu", "loading", "playing", "paused", "results"] as const) {
+    for (const screen of ["boot", "menu", "loading", "playing", "paused", "results", "connecting", "failed"] as const) {
       expect(reduce(at(screen), { type: "halt" })).toEqual({ state: { screen: "halted", to: null, menu: true }, effects: [] });
     }
     const halted = at("halted");
@@ -185,5 +192,74 @@ describe("the shell's state machine", () => {
     // On the way back to the menu: nobody has the input, and the world being made is the backdrop.
     const back = run(at("paused"), [{ type: "leave" }]).state;
     expect([inputOf(back), worldOf(back)]).toEqual(["none", "backdrop"]);
+    // While a server is asked, and when that failed: whatever stood stands behind, without the input (the screen over it has its own).
+    expect(who("connecting")).toEqual(["none", "backdrop"]);
+    expect(who("failed")).toEqual(["none", "backdrop"]);
+  });
+});
+
+describe("joining a server elsewhere", () => {
+  test("from the menu: connecting over the backdrop, then the server's match is opened as any match is", () => {
+    const flow = run(initialSession(true), [{ type: "ready" }, join("ws://host"), joined("its match"), { type: "ready" }, { type: "leave" }, { type: "ready" }]);
+    expect(flow.screens).toEqual(["menu", "connecting", "loading", "playing", "loading", "menu"]);
+    expect(flow.effects).toEqual([
+      { type: "show", screen: "menu" },
+      { type: "connect", spec: "ws://host" },
+      { type: "open", world: "match", spec: "its match" },
+      { type: "show", screen: "playing" },
+      { type: "open", world: "backdrop" },
+      { type: "show", screen: "menu" },
+    ]);
+    expect(flow.state).toEqual({ screen: "menu", to: null, menu: true });
+  });
+
+  test("a page whose address names a server asks it before any world is made; nothing stands behind", () => {
+    const boot = initialSession(true, "playing");
+    const asked = reduce(boot, join("ws://host"));
+    expect(asked).toEqual({ state: { screen: "connecting", to: "playing", menu: true, behind: null }, effects: [{ type: "connect", spec: "ws://host" }] });
+    expect(worldOf(asked.state)).toBeNull();
+    const played = run(asked.state, [joined("m"), { type: "ready" }]);
+    expect(played.screens).toEqual(["loading", "playing"]);
+    // It fails instead: the failure screen, and the menu is made when the player asks for it.
+    const failed = run(asked.state, [{ type: "lost" }, { type: "leave" }, { type: "ready" }]);
+    expect(failed.screens).toEqual(["failed", "loading", "menu"]);
+    expect(failed.effects).toEqual([{ type: "fail" }, { type: "open", world: "backdrop" }, { type: "show", screen: "menu" }]);
+  });
+
+  test("it does not answer, or refuses: the failure screen over the menu; back is the menu as it stood, again is another try", () => {
+    const failed = at("failed");
+    expect(failed).toEqual({ screen: "failed", to: null, menu: true, behind: "backdrop" });
+    expect(reduce(failed, { type: "leave" })).toEqual({ state: { screen: "menu", to: null, menu: true }, effects: [{ type: "resume" }] });
+    const again = reduce(failed, join("ws://host"));
+    expect(again).toEqual({ state: { screen: "connecting", to: "playing", menu: true, behind: "backdrop" }, effects: [{ type: "connect", spec: "ws://host" }] });
+    // Giving up while it is still being asked is the same way back.
+    expect(reduce(at("connecting"), { type: "leave" })).toEqual({ state: { screen: "menu", to: null, menu: true }, effects: [{ type: "resume" }] });
+    // A match of the page's own may be started from there too.
+    expect(reduce(failed, play("local")).state).toEqual({ screen: "loading", to: "playing", menu: true });
+  });
+
+  test("the server's match is lost — while it loads, or while it is played: the failure screen; the way on is the menu, made anew", () => {
+    const loading = run(at("connecting"), [joined("m")]).state;
+    const early = reduce(loading, { type: "lost" });
+    expect(early).toEqual({ state: { screen: "failed", to: null, menu: true, behind: null }, effects: [{ type: "fail" }] });
+    for (const screen of ["playing", "paused", "results"] as const) {
+      const lost = reduce(at(screen), { type: "lost" });
+      expect(lost).toEqual({ state: { screen: "failed", to: null, menu: true, behind: "match" }, effects: [{ type: "fail" }] });
+      expect(reduce(lost.state, { type: "leave" })).toEqual({ state: { screen: "loading", to: "menu", menu: true }, effects: [{ type: "open", world: "backdrop" }] });
+    }
+    // The world being made is the menu's backdrop: a server's link is nothing to it.
+    const back = run(at("paused"), [{ type: "leave" }]).state;
+    expect(reduce(back, { type: "lost" })).toEqual({ state: back, effects: [] });
+    // A page without a menu has nowhere to leave to: only another try.
+    const alone = run(initialSession(false), [join("ws://host"), { type: "lost" }]).state;
+    expect(reduce(alone, { type: "leave" })).toEqual({ state: alone, effects: [] });
+    expect(reduce(alone, join("ws://host")).state.screen).toBe("connecting");
+  });
+
+  test("joining from a match that is played: it goes on behind until the server has answered", () => {
+    const asked = reduce(at("playing"), join("ws://host"));
+    expect([asked.state.screen, asked.state.behind, worldOf(asked.state)]).toEqual(["connecting", "match", "match"]);
+    const failed = reduce(asked.state, { type: "lost" });
+    expect(reduce(failed.state, { type: "leave" }).effects).toEqual([{ type: "open", world: "backdrop" }]);
   });
 });

@@ -39,7 +39,14 @@
  *  - `?local=1` — the sim is stepped in the page, with no server (client/listen.ts): the fallback of one release;
  *    `?wire=json|clone` — every message between the game and its server goes through a JSON round trip or a
  *    structured clone (debug: net/loopback.ts); `?filtered=1` — the page's own client is sent only what its player
- *    may know, as a guest of its match would be (the interest filter: sim/interest/).
+ *    may know, as a guest of its match would be (the interest filter: sim/interest/);
+ *  - `?ping=MS` — the link between the game and its server takes time (client/net/lag.ts): a round trip of MS
+ *    milliseconds, with `&jitter=MS` (how much it varies, ±) and `&loss=PERCENT` (lost each way) — the server still
+ *    runs in the page; `&lanes=datagram`: a lost command is gone (the default: one stream, as a WebSocket — a lost
+ *    message stalls what follows); `?netgraph=1|0` — the net graph (ui/net-graph.ts; on by itself with `ping`).
+ *  - `?join=ws://host:port` — the page opens straight into that server's match (client/session `join`; the address
+ *    as the menu's Join a server takes it: net/address.ts), `&name=Ada` as that player (default: the name the page
+ *    remembers), `&admin=WORD` with the server's admin token: its operator.
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
@@ -53,7 +60,7 @@ import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
  * of them the page opens that match directly; with none it opens on the main menu (ui/shell/gate.ts). An option that
  * only looks at the page (`?boot=1`, `?gldebug=1`) is not one.
  */
-export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay"] as const;
+export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay", "ping", "join"] as const;
 
 /** A number from the query, if it is one (≥ 0). */
 function count(params: URLSearchParams, key: string): number | null {
@@ -103,5 +110,21 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (params.get("filtered") === "1") opts.filtered = true;
   const wire = params.get("wire");
   if (wire === "json" || wire === "clone" || wire === "wire") opts.wire = wire;
+  // A link that takes time (client/net/lag.ts): `ping` names it; its jitter and losses come with it.
+  const ping = count(params, "ping");
+  if (ping !== null) {
+    const jitter = count(params, "jitter");
+    const loss = count(params, "loss");
+    opts.net = { ping, ...(jitter !== null ? { jitter } : {}), ...(loss !== null ? { loss: Math.min(100, loss) / 100 } : {}), ...(params.get("lanes") === "datagram" ? { lanes: "datagram" } : {}) };
+  }
+  const graph = params.get("netgraph");
+  if (graph !== null) opts.netGraph = graph !== "0" && graph !== "off" && graph !== "false";
+  // A server elsewhere (client/join/): the page opens straight into its match.
+  const join = params.get("join");
+  if (join) {
+    const name = params.get("name");
+    const token = params.get("admin");
+    opts.join = { address: join, ...(name ? { name } : {}), ...(token ? { token } : {}) };
+  }
   return opts;
 }
