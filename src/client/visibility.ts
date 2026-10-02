@@ -159,7 +159,8 @@ export class Visibility implements VisibilityQuery {
     this.eyeY = eye?.y ?? me.y;
     // A camera in the sky (a drone's): its eye is its height, and it looks down past roofs and crowns (sim/drone/sky.ts).
     this.sky = sky && eye?.z !== undefined;
-    this.eyeZ = this.sky ? eye!.z! : eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0);
+    // (From where its feet are: on a platform's deck its eye is that much higher — sim/stance.ts `eyeHeight`.)
+    this.eyeZ = this.sky ? eye!.z! : eyeAt(me.alive ? (eye?.z ?? me.crouch) : 0) + (me.alive ? me.lift : 0);
   }
 
   /** The eye is a camera in the sky (a drone's): roofs, palm crowns and smoke below hide what is under them. */

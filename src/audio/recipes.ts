@@ -33,6 +33,10 @@ import { warp } from "./synth-warp";
 import { water } from "./synth-water";
 import { thunder } from "./synth-thunder";
 import { gust } from "./synth-gust";
+import { build } from "./synth-build";
+import { call, meteor } from "./synth-call";
+import { leech } from "./synth-leech";
+import { reflect } from "./synth-reflect";
 import { dark } from "./synth-light";
 import { sun } from "./synth-light";
 import { veil } from "./synth-light";
@@ -149,6 +153,14 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (the elements: a bolt of lightning, where it lands, its arcs; a fan's beat)
   thunder,
   gust,
+  build,
+  // appended (what is called down out of the sky)
+  call,
+  meteor,
+  // appended (a blade that drinks)
+  leech,
+  // appended (plates that reflect)
+  reflect,
   // appended (light and shadow: a darkness)
   dark,
   // appended (light and shadow: a column of sunlight)

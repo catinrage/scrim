@@ -23,6 +23,8 @@
  *   what went off.
  * - The wall tiles it reaches take `tiles` of that (sim/damage/tiles.ts):
  *   none for today's HE, and nothing breaks until a material has hp.
+ * - What it `leaves` burning starts round it (sim/projectiles/blast-leaves.ts:
+ *   a meteor's patches of fire), when the definition says so.
  */
 import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
@@ -40,6 +42,7 @@ import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { obb, obbNearest } from "../world/obb";
 import { blastFacing, blastRadiusToward, blastReachOf } from "./blast-cone";
+import { leaveBehind } from "./blast-leaves";
 import { deafenAround } from "./bang";
 import { pushLoose } from "./blast-push";
 import type { PayloadSource } from "./payloads";
@@ -97,6 +100,8 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
     });
   }
   if (def.tiles > 0) blastTiles(ctx, at, def, oz);
+  // What it leaves burning behind it (a meteor's patches of fire: sim/projectiles/blast-leaves.ts).
+  if (def.leaves) leaveBehind(ctx, at, def.leaves, oz);
 }
 
 const near: number[] = [];

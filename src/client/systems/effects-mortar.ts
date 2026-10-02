@@ -11,7 +11,8 @@
  *   shell adds its crater — earth thrown up in a fountain, a column of dust over it, a second ring racing out, a wide
  *   scorch —; on a roof (sim/roofs.ts) no crater: the roof's grit thrown up and a puff of dust over it.
  *
- * An enemy's launch the local eye cannot see shows nothing (the fog of war).
+ * An enemy's launch the local eye cannot see shows nothing (the fog of war). (What comes down with another sound —
+ * a meteor — is drawn by its own look: client/systems/arcana/fall-fx.ts.)
  */
 import type { SimEventMap } from "../../sim/events";
 import { PROJECTILE } from "../../sim/projectiles/projectile";
@@ -142,7 +143,7 @@ export function mortarEffectsSystem(): ClientSystem {
 
   /** A shell's impact (its look whistles in: a mortar's): earth thrown up in a fountain, a wider dust ring, a crater. */
   function impact(ctx: ClientContext, e: SimEventMap["explode"]): void {
-    if (projectileLookOf(e.def)?.incoming === undefined) return;
+    if (projectileLookOf(e.def)?.incoming !== "whistle") return;
     const map = ctx.sim.map;
     // On a roof: no crater on the floor under it; what it throws up is the roof's (effects-blasts sifts the dust down).
     const roof = onRoof(map, e.x, e.y, e.z);
@@ -191,7 +192,7 @@ export function mortarEffectsSystem(): ClientSystem {
       // the lens, client/altitude.ts).
       const camHeight = ctx.camera.view().height;
       for (const p of ctx.sim.world.all(PROJECTILE)) {
-        if (p.z > STREAK.from || p.vz > -STREAK.speed || projectileLookOf(p.def)?.incoming === undefined) continue;
+        if (p.z > STREAK.from || p.vz > -STREAK.speed || projectileLookOf(p.def)?.incoming !== "whistle") continue;
         if (ctx.visibility.enabled && !ctx.visibility.canSee(p.x, p.y, Math.min(p.z, 2))) continue;
         if (budgeted(ctx.glow, 1, TIER.Cosmetic) === 0) continue;
         ctx.glow.spawn({ x: p.x, y: p.y, z: shownHeight(p.z, camHeight) + 0.3, vx: p.vx * 0.25, vy: p.vy * 0.25, vz: p.vz * 0.25, life: 0.16, size: 0.05, stretch: 0.55, color: [1.1, 1.05, 0.98], kind: GLOW_KIND.Streak, fadeIn: 1e-4, fadeOut: 0.12 });
@@ -200,7 +201,7 @@ export function mortarEffectsSystem(): ClientSystem {
     draw(ctx, f, out) {
       // A shell coming down: its shadow gathering on the ground under it for its last seconds, darker and tighter.
       for (const p of ctx.sim.world.all(PROJECTILE)) {
-        if (p.z > SHADOW.from || p.vz >= 0 || projectileLookOf(p.def)?.incoming === undefined) continue;
+        if (p.z > SHADOW.from || p.vz >= 0 || projectileLookOf(p.def)?.incoming !== "whistle") continue;
         const ground = ctx.sim.map.groundAt(p.x, p.y);
         const k = 1 - Math.max(0, Math.min(1, (p.z - ground) / SHADOW.from));
         f.interp.pose(p.id, p.x, p.y, p.z, p.angle, f.alpha, pose);

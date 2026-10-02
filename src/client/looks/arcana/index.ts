@@ -9,8 +9,9 @@
  * the model parts' helpers, looks/model-parts.ts). Nothing else imports Arcana's looks, and no system names an Arcana
  * id: what a system draws or sounds is a style and numbers in a look (tests/arcana.test.ts).
  *
- * The first two batches' models are built from the materials there were (the atlas held 64); since it holds more
- * (M4.7) a batch may bring its own (`materials`).
+ * A batch whose models need a material of their own adds it (looks/README.md: the atlas holds thousands) — as its
+ * `materials` here, or in the atlas's own list. The first batches were built from the ones there were then (the
+ * glowing ones of the laser, the flare and the portal among them).
  *
  * APPEND ONLY: a new batch at the end of ARCANA_LOOKS, a new look at the end of its batch's lists.
  */
@@ -21,6 +22,7 @@ import type { IconDef, ItemLook, ProjectileLook } from "../types";
 import { ELEMENTS_LOOKS } from "./elements";
 import { LIGHT_LOOKS } from "./light";
 import { SPACE_LOOKS } from "./space";
+import { NATURE_LOOKS } from "./nature";
 
 /** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface ArcanaLooks {
@@ -42,6 +44,7 @@ export interface ArcanaLooks {
 export const ARCANA_LOOKS: readonly ArcanaLooks[] = [
   SPACE_LOOKS, // batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl)
   ELEMENTS_LOOKS, // batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan)
+  NATURE_LOOKS, // batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed)
   LIGHT_LOOKS, // batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp)
 ];
 

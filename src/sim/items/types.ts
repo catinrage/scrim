@@ -11,11 +11,14 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
+import type { CallAction } from "./types-summon";
+import type { PlateReflect } from "../melee/reflect";
+
+// What brings something into the world from elsewhere (types-summon.ts), under its name here.
+export type { CallAction } from "./types-summon";
 // (light and shadow: an area held up while its button is held; a veil — their own file, this one is long enough)
-import type { SustainAction } from "./types-light";
-import type { VeilDef } from "./types-light";
-export type { SustainAction } from "./types-light";
-export type { VeilDef } from "./types-light";
+import type { SustainAction, VeilDef } from "./types-light";
+export type { SustainAction, VeilDef } from "./types-light";
 
 // ------------------------------------------------------------------- ids
 
@@ -355,6 +358,9 @@ export interface MeleeAction {
    * it strikes is stunned this long (s) unless it resists. Absent: a blow.
    */
   readonly stun?: number;
+  // appended (a blade that drinks: sim/melee/leech.ts)
+  /** The share (0..1) of the health its blow takes from a body that its wielder gets back, through the heal path. */
+  readonly leech?: number;
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
@@ -497,6 +503,17 @@ export interface GustAction {
   readonly areas: number;
 }
 
+/**
+ * A builder's kit (sim/build/kit.ts; docs/plan/milestones/buildings.md): Fire pressed puts the plan the command
+ * holds up (`Command.build`) down as a site where it is held — its near edge within `hold` m of the builder's body —
+ * and, held, builds it; pressed on a site or a damaged building of its side, it builds or mends that. Never used up.
+ */
+export interface BuildAction {
+  readonly kind: "build";
+  /** How far from the builder's body a plan's near edge may be held (m). */
+  readonly hold: number;
+}
+
 export type ActionDef =
   | HitscanAction
   | ProjectileAction
@@ -513,6 +530,10 @@ export type ActionDef =
   | RestrainAction
   // appended (the elements: a fan's beat)
   | GustAction
+  // appended (Buildings: the builder's kit)
+  | BuildAction
+  // appended (what is called down out of the sky: sim/items/call.ts)
+  | CallAction
   // appended (light and shadow: an area held up while its button is held)
   | SustainAction;
 
@@ -609,10 +630,7 @@ export interface WornDef {
    */
   readonly use?: WornUse;
   // appended (worn equipment that is neither switched nor used: a cloak — light and shadow, sim/veil.ts)
-  /**
-   * It is not switched: its passive works for as long as it is worn (its instance is `on` from the start), and its
-   * slot's key does nothing.
-   */
+  /** It is not switched: its passive works for as long as it is worn (its instance is `on` from the start); its slot's key does nothing. */
   readonly fixed?: boolean;
 }
 
@@ -682,6 +700,9 @@ export interface PlateDef {
   readonly hp?: number;
   /** Share of a blast from its side that reaches the body (absent: all of it). */
   readonly blast?: number;
+  // appended (plates that reflect: sim/melee/reflect.ts)
+  /** It reflects: a round or a flying thing that meets its face goes on from it mirrored, its owner's still (absent: it stops them). */
+  readonly reflect?: PlateReflect;
 }
 
 /**

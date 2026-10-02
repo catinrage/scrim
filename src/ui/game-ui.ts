@@ -38,12 +38,18 @@ import { Crosshair } from "./crosshair";
 import { DebugOverlay, type DebugFlags } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
+import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { respawnDelayOf } from "../sim/teams/modes";
+import { modeById, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
+import { SeenThings } from "../client/seen-things";
+import { StealthHud } from "./stealth-hud";
+import { IDLE_WATCH, WatchFrames } from "./watch-frame";
+import { WatchMarks } from "./watch-marks";
 import { HudView } from "./hud-view";
 import { deployHint } from "./deploy-hint";
+import { buildingHint, kitHint, planHint } from "./build-hints";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { DroneFeedView } from "./drone-feed";
@@ -57,7 +63,7 @@ import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
-import { Menus, moveFocus, nudge } from "./menus";
+import { Menus, moveFocus, nudge, type MenuHandlers } from "./menus";
 import { browserStore, savePrefs } from "./prefs";
 import { Radar } from "./radar";
 import { RadarContacts } from "./radar-contacts";
@@ -73,6 +79,7 @@ import { ControlPicker } from "./take-control";
 const KEYS_FADE_AFTER = 14;
 /** Keep projected points this far outside the screen (px) before dropping them. */
 const SCREEN_MARGIN = 60;
+
 
 export class GameUi {
   readonly hud: HudView;
@@ -92,6 +99,12 @@ export class GameUi {
   readonly scoreboard: Scoreboard;
   /** The game mode's bar and banner (ui/mode-hud.ts; nothing in the sandbox). */
   readonly mode: ModeHudView;
+  /** A mode's stealth instruments (Heist): on the screen (ui/stealth-hud.ts) and in the world (ui/watch-marks.ts). */
+  readonly stealth: StealthHud;
+  readonly watch: WatchMarks;
+  private readonly watchFrames = new WatchFrames();
+  /** What the local eye sees and has seen: what a mode's HUD may show of the world (client/seen-things.ts). */
+  readonly seen = new SeenThings();
   readonly menus: Menus;
   readonly panel: SandboxPanel;
   /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
@@ -121,6 +134,7 @@ export class GameUi {
    */
   private controlsDue = false;
   private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
+  private readonly offReset: () => void;
 
   constructor(
     private readonly root: HTMLElement,
@@ -143,7 +157,11 @@ export class GameUi {
     this.statuses = new StatusRow(this.hud.vitals);
     this.worn = new WornRow(this.hud.arms);
     this.feed = new KillFeed(root);
+    // Under the mode's banner: a guard's mark never stands over a result.
+    this.watch = new WatchMarks(root);
+    this.stealth = new StealthHud(root);
     this.mode = new ModeHudView(root);
+    this.offReset = ctx.sim.events.on("reset", () => this.seen.clear());
     this.crosshair = new Crosshair(root);
     this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
@@ -165,7 +183,7 @@ export class GameUi {
     });
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
     const host = ctx.host;
-    this.menus = new Menus(root, ctx.settings, mapName, {
+    const handlers: MenuHandlers = {
       resume: () => this.setLayer("none"),
       restart: () => this.restartMatch(),
       openSettings: () => this.setLayer("settings"),
@@ -173,7 +191,8 @@ export class GameUi {
       back: () => this.key("back"),
       changed: () => this.settingsChanged(),
       ...(host?.menu ? { leave: () => host.leave() } : {}),
-    });
+    };
+    this.menus = new Menus(root, ctx.settings, mapName, handlers, modeById(ctx.sim.state.mode.id).name);
     // The way on from a match's end, where the page has a main menu to go back to.
     if (host?.menu) {
       this.mode.offer([
@@ -233,7 +252,7 @@ export class GameUi {
     this.played += dt;
     this.channel.update(dt);
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
-    this.hud.status = [...sandboxStatus(ctx.settings), ...this.controlStatus(ctx)];
+    this.hud.status = [...statusBeyond(sandboxStatus(ctx.settings), this.modeStatus(ctx.sim.state.mode.id)), ...this.controlStatus(ctx)];
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const solid = this.events.solid;
     const marker = this.events.takeMarker();
@@ -270,9 +289,16 @@ export class GameUi {
     // A flashbang's whiteout hides what the HUD pins to the world with the world itself (its panels stay).
     const glare = glareFade(me ? blindness(me) : 0);
     const st = ctx.sim.state;
-    // The mode's bar and banner (the sandbox has none); while its banner is up, the centre is its.
-    const mode = modeHudOf(st.mode.id).model(st, ctx.localId);
+    // The mode's bar and banner (the sandbox has none); while its banner is up, the centre is its. What it may show
+    // of the world is what the local eye sees and has seen.
+    const hud = modeHudOf(st.mode.id);
+    this.seen.update(ctx.sim, ctx.visibility, hud.remembers, me?.alive ? me : null);
+    const mode = hud.model(st, ctx.localId, this.seen);
     this.mode.render(mode);
+    this.stealth.render(mode);
+    // Its marks in the world: over the guards the local eye sees, on the job's thing.
+    const marks = !!mode?.watch?.length || !!mode?.objective?.marker;
+    this.watch.render(marks ? mode : null, marks ? this.watchFrames.of(ctx, frame, me, proj, w, h, glare) : IDLE_WATCH);
     const banner = !!mode?.banner;
     if (me) {
       // Manning a gun, the arms block is the gun's (ui/seat-hud.ts).
@@ -282,7 +308,7 @@ export class GameUi {
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
       this.hud.render(model, {
-        hint: me.alive ? this.pickupHint(ctx, me) || deployHint(ctx.sim, me) : "",
+        hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
         hintFade: glare,
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
@@ -340,6 +366,22 @@ export class GameUi {
     this.setLayer("none");
   }
 
+  /**
+   * What the mode in play raises on the status line by itself — its own rules, hour and moon (a heist's counted
+   * ammunition and dark moon): not the sandbox's doing, so not said there. Nothing for the modes with no rule of
+   * their own on that line.
+   */
+  private modeStatus(mode: string): readonly string[] {
+    if (mode !== this.statusFor) {
+      this.statusFor = mode;
+      this.statusOwn = sandboxStatus(startingSettings(mode, {}));
+    }
+    return this.statusOwn;
+  }
+
+  private statusFor = "";
+  private statusOwn: readonly string[] = [];
+
   /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
   private controlStatus(ctx: ClientContext): string[] {
     const home = ctx.homeId ?? ctx.localId;
@@ -350,6 +392,9 @@ export class GameUi {
   dispose(): void {
     this.channel.dispose();
     this.callout.dispose();
+    this.offReset();
+    this.watch.dispose();
+    this.stealth.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();
@@ -540,6 +585,9 @@ export class GameUi {
     // The heist's safe and loot (ui/heist-hints.ts).
     const heist = heistHint(ctx.sim, me, e);
     if (heist) return heist;
+    // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
+    const building = buildingHint(ctx.sim, me, e);
+    if (building) return building;
     return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 
@@ -552,8 +600,10 @@ export class GameUi {
     }
     const screen = this.layerRoot();
     if (!screen) return;
-    if (input.pressed("menuUp")) moveFocus(screen, -1);
-    if (input.pressed("menuDown")) moveFocus(screen, 1);
+    // (The results' actions stand in a row: left and right move between them too.)
+    const row = this.layer === "results";
+    if (input.pressed("menuUp") || (row && input.pressed("menuLeft"))) moveFocus(screen, -1);
+    if (input.pressed("menuDown") || (row && input.pressed("menuRight"))) moveFocus(screen, 1);
     const active = document.activeElement as HTMLElement | null;
     if (!active || !screen.contains(active)) return;
     if (input.pressed("menuLeft")) nudge(active, -1);
@@ -590,8 +640,15 @@ export class GameUi {
       if (!e.repeat) active!.click();
       return;
     }
-    if ((e.code === "ArrowLeft" || e.code === "ArrowRight") && inside) {
-      if (nudge(active!, e.code === "ArrowRight" ? 1 : -1)) e.preventDefault();
+    const side = e.code === "ArrowLeft" ? -1 : e.code === "ArrowRight" ? 1 : 0;
+    if (side !== 0 && this.layer === "results") {
+      // The results' actions stand in a row: ← → move between them.
+      e.preventDefault();
+      moveFocus(screen, side);
+      return;
+    }
+    if (side !== 0 && inside) {
+      if (nudge(active!, side)) e.preventDefault();
       return;
     }
     const letters = this.layer !== "panel" && this.layer !== "results";

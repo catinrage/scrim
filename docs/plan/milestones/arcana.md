@@ -50,17 +50,25 @@ smoke and gas once areas obey forces); no gamepad button for T; no cue has been 
 
 ## Batch 2 — elements; they combine with each other (`track/arcana-elements`)
 
-- [ ] **Rime Flask** (grenade, M). Freezes a pool of ground that spreads like the Molotov's fire. Soldiers slide and
+*Done 2026-10-02* (the golden master unchanged; no material added). Rime Flask: a 3.2 m ice pool for 14 s with 8 %
+grip; a run slides about 3 m. Tide Orb: soaks within 3 m for 10 s and leaves a 3.4 m pool for 20 s; soaked doubles
+shock and puts out a burning soldier. Stormcaller Staff: 28 m, 60 shock and a 0.75 s stun, then up to 3 arcs within
+4 m (7 m across wet ground) dealing 36/22/13; 3 charges, one back every 2.5 s. Gale Fan: a cone 8 m long that shoves
+soldiers up to 15 m/s, throws grenades, blows clouds 2.6 m a beat and fans fire downwind. Mechanics: area `grip`,
+`wet`, `smothers` (`src/sim/areas/ground.ts`), `StatusDef.scale`, `BeamAction.chain` (`src/sim/damage/chain.ts`), the
+`gust` action and the push areas obey (`src/sim/areas/push.ts`). Every combination is tested once.
+
+- [x] **Rime Flask** (grenade, M). Freezes a pool of ground that spreads like the Molotov's fire. Soldiers slide and
   can't stop or counter-strafe, grenades skid further, and fires go out. The frost is stamped into the snow layer.
   *Built on:* the Molotov pool's flood fill, movement acceleration and braking, the snow and melt layers. *New:* an ice
   surface (low grip) and a frost stamp.
-- [ ] **Stormcaller Staff** (heavy, M). The bolt hits the first target, then arcs to up to 3 more within 4 m. It obeys
+- [x] **Stormcaller Staff** (heavy, M). The bolt hits the first target, then arcs to up to 3 more within 4 m. It obeys
   line of sight, so walls stop the arcs. Arcs jump further across wet ground and stun briefly. *Built on:* the taser's
   shock damage and stun, the storm's lightning flash and thunder. *New:* chain targeting.
-- [ ] **Tide Orb** (grenade, S/M). Bursts into a pool of water that puts out fires and soaks everyone in it. Soaked
+- [x] **Tide Orb** (grenade, S/M). Bursts into a pool of water that puts out fires and soaks everyone in it. Soaked
   targets take double shock damage, so it combines with the Stormcaller and the taser. *Built on:* area types, the
   rain's wet ground and puddles, fire smothering. *New:* a "soaked" status.
-- [ ] **Gale Fan** (sidearm, S/M). A cone of wind that pushes soldiers and grenades. It blows smoke, gas and Dusk
+- [x] **Gale Fan** (sidearm, S/M). A cone of wind that pushes soldiers and grenades. It blows smoke, gas and Dusk
   Lantern clouds away, or back onto the enemy, and fans fires so they spread. *Built on:* areas already drift on the
   wind; pushes and fire spread exist. *New:* a push force applied to areas.
 
@@ -118,3 +126,15 @@ exists by then.
 - [ ] **Banshee Horn** (heavy, S/M). A scream in a 60° cone that deafens, dazes and shoves everyone in it, bats
   grenades back, and ripples the screen. *Built on:* the RPG backblast cone (hurt, shove and deafen, with walls
   blocking it), the deafness system, the shock distortion pass. *New:* the cone faces forward.
+
+## A polish pass, once the model atlas is widened and every batch has landed
+
+- Violet and gold glow materials for the Void Pearl and the Backstep Hourglass (they reuse blue and amber).
+- The hourglass copies the HDR frame every frame while charged: copy on use instead.
+- Forces act on areas too: the Void Pearl's pull should drag smoke and gas, as the Gale Fan's push already does.
+- A hiss only where water or frost puts a fire out, not for smoke.
+- Flames that visibly lean when fanned; wind streaks that read on sunlit sand; the Tide Orb's spray less like smoke
+  and its ripples less like UI rings; a pool evicted at full depth shows for up to 6 s after the ground is dry.
+- A gamepad button for the arm slot (key T). Sliding and soaked have no sound of their own.
+- No cue of any batch has been listened to: the owner's ears are the check.
+- Shader budgets after the ice and water shading: the scene programs stand at 6.52/7, 8.41/9, 6.89/7.5 and 8.24/9 s.

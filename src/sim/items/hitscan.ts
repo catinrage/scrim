@@ -3,7 +3,9 @@
  * (sim/items/trigger.ts), then a round. A round is the `shot` (muzzle flash,
  * sound, casing, kick), then for each bullet or pellet a hitscan ray, the
  * `whizz` of soldiers it passed close to, its `bullet` (tracer), and what it
- * did at the end — an `impact` on a wall or the floor, or a `hit` on a body.
+ * did at the end — an `impact` on a wall or the floor, or a `hit` on a body
+ * (or it is sent on: through a portal, off a plate that reflects — sim/items/
+ * round-legs.ts).
  * A bullet through a smoke cloud carves a tunnel along its line
  * (`smokeCarve`, sim/smoke-carve.ts). A round that hits a soldier jolts its
  * aim by its ammunition's `punch` (sim/punch.ts); the rounds leave along the
@@ -23,7 +25,8 @@ import * as smath from "../../core/smath";
 import { AMMO } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage, falloffDamage } from "../damage/damage";
-import { nearMisses, traceLine, type RayResult, type Target } from "../hitscan";
+import { damageTile, tileHp } from "../damage/tiles";
+import { nearMisses, traceLine, type LineHit, type RayResult, type Target } from "../hitscan";
 import { PUNCH } from "../punch";
 import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
@@ -35,9 +38,11 @@ import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef, ItemId } from "./types";
 import { mountOf, type Wielder } from "./wielder";
-import { roundInto, roundOnward } from "../portals/rounds";
+import { roundInto } from "../portals/rounds";
 import { blockRound } from "../melee/shield";
 import { plateAlong, plateHit, type PlateHit } from "../melee/shield-plate";
+import { reflectOff, type Mirrored } from "../melee/reflect";
+import { roundOn } from "./round-legs";
 import { spendRound } from "./reload";
 
 /** What an item without modes adds to its events: nothing. */
@@ -86,9 +91,11 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   for (const angle of rays) {
     // Chest to chest by default: level between standing soldiers, down to a crouched one's chest, up from one's own.
     const r = traceShot(ctx.map, targets, w.x, w.y, z, angle, action.range, aimAt);
-    // A riot shield's plate in its line (in front, aside, on a back) first stops it (sim/melee/shield-plate.ts).
+    // A shield's plate in its line (in front, aside, on a back) first stops it (sim/melee/shield-plate.ts) — or, one
+    // that reflects, throws it back (sim/melee/reflect.ts).
     const plate = plateAlong(ctx, w.id, w.x, w.y, z, smath.cos(angle), smath.sin(angle), r.rise, r.t, PLATE);
     if (plate) stopOnPlate(r, plate);
+    const mirrored = plate ? reflectOff(plate, smath.cos(angle), smath.sin(angle), 0, MIRRORED) : null;
     for (const m of nearMisses(ears, w.x, w.y, angle, r.t, WHIZZ_RADIUS)) {
       if (heard.has(m.id) || (r.target?.kind === "soldier" && r.target.id === m.id) || plate?.soldier.id === m.id) continue;
       heard.add(m.id);
@@ -100,11 +107,12 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     const y0 = w.y + smath.sin(angle) * start;
     // Into a linked portal's opening: it flies on out of the other end (sim/portals/rounds.ts).
     const link = roundInto(ctx, r);
-    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, ...(link ? { portal: link.from.id } : NO_PORTAL) });
+    ctx.emit("bullet", { soldierId: w.id, weapon, x0, y0, x1: r.x, y1: r.y, z, tracer, end: r.end, ...mountOf(w), z1: r.z, ...mode, ...(link ? { portal: link.from.id } : mirrored ? { mirror: plate!.soldier.id } : NO_PORTAL) });
     // Through smoke it carves a tunnel for a moment (CS2); the damage ignores smoke.
     carveBullet(ctx, w.x, w.y, r.x, r.y);
-    if (link) {
-      roundOnward(ctx, w, def, action, item, link, r, angle, tracer, mode, heard);
+    // Sent on — out of the portal's other end, or off the plate, mirrored —: its further legs (sim/items/round-legs.ts).
+    if (link || mirrored) {
+      roundOn(ctx, w, def, action, item, r, angle, link, plate, mirrored, tracer, mode, heard);
       continue;
     }
     if (r.target) {
@@ -119,16 +127,19 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
       blockRound(ctx, w, def, action.damageType, falloffDamage(action, plate.t), plate, angle);
     } else {
       emitImpact(ctx, w, weapon, r, angle);
+      // A tile that takes blows (one somebody raised: sandbags, a built wall) takes the round.
+      if (r.end === "wall" && r.wall && !r.wall.post) roundStrikesTile(ctx, w, def, action, r.wall, angle);
     }
   }
   afterShot(h, action);
 }
 
-/** Where a round met a riot shield's plate (reused: a line at a time). */
+/** Where a round met a shield's plate, and how one that reflects throws it back (reused: a line at a time). */
 const PLATE = plateHit();
+const MIRRORED: Mirrored = { nx: 0, ny: 0, dx: 0, dy: 0 };
 
 /** The round's line ends where it met the plate: struck there, as a body is (its tracer ends on the plate). */
-function stopOnPlate(r: RayResult & { z: number }, p: PlateHit): void {
+export function stopOnPlate(r: RayResult & { z: number }, p: PlateHit): void {
   r.end = "body";
   r.t = p.t;
   r.x = p.x;
@@ -138,8 +149,8 @@ function stopOnPlate(r: RayResult & { z: number }, p: PlateHit): void {
   r.wall = null;
 }
 
-/** No portal on a bullet's way (most rounds): nothing appended to its event. */
-const NO_PORTAL: { readonly portal?: number } = {};
+/** Nothing sends a bullet on (most rounds): nothing appended to its event. */
+const NO_PORTAL: { readonly portal?: number; readonly mirror?: number } = {};
 
 /**
  * A round of `action` from `item` strikes body `target` where line `r` ended, flying along `angle` from (ox, oy) —
@@ -176,6 +187,25 @@ export function roundHits(
     ...(action.armourPierce !== undefined ? { armourPierce: action.armourPierce } : {}),
     // The round jolts the aim of a soldier it hits (sim/punch.ts).
     punch: punchOf(def, item),
+  });
+}
+
+/** A round of `action` struck the solid tile `hit` names, flying along `angle`: the tile takes it if it takes blows (sim/damage/tiles.ts). */
+export function roundStrikesTile(ctx: SimContext, w: Wielder, def: ItemDef, action: HitscanAction, hit: LineHit, angle: number): void {
+  if (tileHp(ctx, hit.tx, hit.ty) <= 0) return;
+  damageTile(ctx, hit.tx, hit.ty, {
+    attackerId: w.id,
+    source: def.id,
+    damage: falloffDamage(action, hit.t),
+    angle,
+    x: hit.x,
+    y: hit.y,
+    z: hit.z,
+    distance: hit.t,
+    type: action.damageType,
+    penetration: penetrationOf(def),
+    byId: w.mountId,
+    fromAbove: hit.nz > 0,
   });
 }
 

@@ -7,7 +7,8 @@
  *
  * Bots walk the tiles a soldier can stand on: floor, minus the tiles taken by
  * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy —
- * and, at a cost, the shut doors they can open (sim/bot-doors.ts).
+ * and, at a cost, the shut doors they can open (sim/bot-doors.ts); nor the tiles beside a building a body cannot
+ * stand on (sim/bot-buildings.ts).
  * A bot stuck NAV.giveUp times on the way to one goal gives the goal up
  * (`navigate` fails: patrol picks another point, search ends).
  */
@@ -20,6 +21,7 @@ import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
 import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
 import { doorGrid, KEYS, keysOf } from "./bot-doors";
+import { buildingGrid, buildingsClear, pathBlocked, tilesBlock } from "./bot-buildings";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
 
@@ -73,6 +75,11 @@ export const NAV = {
   /** A step back or aside that has not got this far (m) in this long (s) has run into a wall: it ends. */
   stallDist: 0.1,
   stallTime: 0.2,
+  // appended (Buildings: sim/bot-buildings.ts)
+  /** A leg of its path longer than this (m) is checked against what has been built since it was planned. */
+  recheck: 1.6,
+  /** Every this many ticks a bot looks whether a tile raised since stands across its way (sim/bot-buildings.ts `tilesBlock`). */
+  retile: 12,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -157,11 +164,19 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
     return FAILED;
   }
   if (b.path.length === 0 && !plan(ctx, s, b)) return FAILED;
+  // A building has gone up across the way since the path was planned (sim/bot-buildings.ts): planned again, round it.
+  // (Only a leg long enough to have been a short cut: a step to the next tile is the grid's own, clear when it was made.)
+  const next = b.path[b.pathIndex];
+  if (next && dist(s, next) > NAV.recheck && pathBlocked(ctx, s, next.x, next.y) && !plan(ctx, s, b)) return FAILED;
+  // A tile raised across it (sandbags, a wall: sim/damage/owned-tiles.ts) — on its next point or over the leg to it.
+  // (Looked at a few times a second, each bot on its own tick: a path is planned again at most that often.)
+  const ahead = b.path[b.pathIndex];
+  if (ahead && (ctx.state.tick + s.id) % NAV.retile === 0 && tilesBlock(ctx, s, ahead.x, ahead.y) && !plan(ctx, s, b)) return FAILED;
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
   for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
     const p = path[b.pathIndex + 1]!;
-    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y)) break;
+    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y) || !buildingsClear(ctx, s.x, s.y, p.x, p.y)) break;
     b.pathIndex++;
   }
   const p = path[b.pathIndex]!;
@@ -174,7 +189,8 @@ const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
-  const base = hazardGrid(ctx, s, botGrid(ctx.map));
+  // Round what is built, too (sim/bot-buildings.ts: the grid itself where nothing is).
+  const base = buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)), s);
   // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors). A guard
   // on its rounds keeps its keys for where there is no other way: the way without unlocking anything first.
   if (keysOf(s) === KEYS.LastResort && planOn(ctx, s, b, doorGrid(ctx, s, base, false))) return true;

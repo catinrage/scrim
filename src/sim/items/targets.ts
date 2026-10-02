@@ -74,7 +74,7 @@ const found: number[] = [];
  * rest) — and the bodies in a band of heights there (a tripwire's box, a
  * drone: a round aimed at one strikes it; a land mine it passes by).
  */
-export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: number; readonly y: number }, center: number, spread: number, range: number): Target[] {
+export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: number; readonly y: number; readonly muzzleZ?: number; readonly mountId?: number }, center: number, spread: number, range: number): Target[] {
   const { x, y } = shooter;
   const ids = spread >= Math.PI / 2 ? ctx.world.near(x, y, range, LAYER.Body, found) : ctx.world.along(x, y, x + smath.cos(center) * range, y + smath.sin(center) * range, range * smath.sin(spread), LAYER.Body, found);
   const out = targetsFor(ctx, shooter, ids, true);
@@ -84,15 +84,23 @@ export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: nu
 
 /**
  * The hulls among `ids` (appended, Phase 8: vehicles and wrecks — entities whose body is a box), after the rest: a
- * round meets their box from the floor to their height. Never the one the shooter rides (a gunner's own Humvee).
+ * round meets their box from the floor to their height. Never the one the shooter rides (a gunner's own Humvee), nor
+ * the one the gun is mounted on (`mountId`: a sentry's own building — its rounds leave from inside its box).
  */
-function hullsAmong(ctx: SimContext, shooter: Shooter, ids: readonly number[], out: Target[]): void {
-  const rides = ctx.world.soldier(shooter.id)?.seat ?? -1;
+function hullsAmong(ctx: SimContext, shooter: Shooter & { readonly muzzleZ?: number; readonly mountId?: number }, ids: readonly number[], out: Target[]): void {
+  const by = ctx.world.soldier(shooter.id);
+  const rides = by?.seat ?? -1;
+  const mount = shooter.mountId ?? -1;
+  // Nor the one whose deck it stands on, when its muzzle is over the top of it (a watchtower's parapet: standing, it
+  // fires over it; crouched behind it, its own rounds strike it — as behind sandbags, it stands up to shoot).
+  const stands = by?.perch ?? -1;
   for (const id of ids) {
-    if (id === rides || ctx.world.soldier(id)) continue;
+    if (id === rides || (mount >= 0 && id === mount) || ctx.world.soldier(id)) continue;
     const e = ctx.world.get(id);
     const shape = e ? kindOf(e).body?.(e) : null;
-    if (!e || !shape || shape.shape !== "box") continue;
+    // (A box rounds pass through — canvas on poles: `roundsPass` — is no target of theirs.)
+    if (!e || !shape || shape.shape !== "box" || shape.roundsPass) continue;
+    if (id === stands && (shooter.muzzleZ === undefined || shooter.muzzleZ >= shape.z1)) continue;
     out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1 });
   }
 }

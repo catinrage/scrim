@@ -28,6 +28,7 @@ import { launchProjectile, type Launch } from "./projectiles/launch";
 import type { Soldier } from "./state";
 import type { JsonValue } from "./teams/modes";
 import { VEHICLE } from "./vehicles/vehicle";
+import { BUILD_DEBUG_OPS } from "./build/debug";
 
 /** An item instance's fields a kit shortcut may set. */
 export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
@@ -155,6 +156,9 @@ export const DEBUG_OPS = {
     if (e?.kind !== VEHICLE.id) return 0;
     return applyDamage(ctx, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
   },
+
+  // ------------------------------------------------------------------ buildings (`__scrim.ext.build`; sim/build/debug.ts)
+  ...BUILD_DEBUG_OPS,
 } satisfies Record<string, (ctx: SimContext, ...args: never[]) => JsonValue | undefined>;
 
 export type DebugOp = keyof typeof DEBUG_OPS;

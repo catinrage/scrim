@@ -81,7 +81,8 @@ export interface SimEvents {
 export interface GameMapView extends GameMap {
   readonly version: number;
   applyTiles(this: never, changes: readonly TileChange[]): void;
-  setTile(this: never, c: TileChange): void;
+  setTile(this: never, c: TileChange): boolean;
+  resetTile(this: never, i: number): boolean;
 }
 
 // (`any`: the kind's own entity type is read off it below.)
@@ -95,7 +96,7 @@ type FrozenAll = <K extends AnyKind>(kind: K) => readonly Frozen<EntityOf<K>>[];
  * `World`: nothing is spawned, removed or re-indexed through it, and no sim function that takes the store can be
  * handed it.
  */
-export interface WorldView extends Pick<World, "hasFootprints" | "near" | "along"> {
+export interface WorldView extends Pick<World, "hasFootprints" | "hasBlockers" | "near" | "along"> {
   get(id: number): Frozen<Entity> | undefined;
   all: FrozenAll & World["all"];
   sightBlockers(): readonly Frozen<AreaEntity>[];

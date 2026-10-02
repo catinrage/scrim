@@ -19,6 +19,10 @@
 @import "./ui/kit/kit.css";
 @import "./ui/css/shell.css";
 @import "./ui/css/curtain.css";
+@import "./ui/css/build.css";
+@import "./ui/css/stealth.css";
+@import "./ui/css/watch.css";
+@import "./ui/css/mode-kit.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

@@ -55,7 +55,7 @@ export interface PanelHandlers {
   change?(to: MatchChange): void;
 }
 
-type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "noReloads" | "armour" | "friendlyFire" | "solidSoldiers" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
+type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "noReloads" | "armour" | "friendlyFire" | "solidSoldiers" | "buildCaps" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
 
 export class SandboxPanel {
   readonly root: HTMLElement;
@@ -129,10 +129,11 @@ export class SandboxPanel {
         this.flag("Armour", "armour", "From the next spawn"),
         this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
         this.flag("Solid soldiers", "solidSoldiers", "Off: soldiers pass through each other"),
+        this.flag("Building caps", "buildCaps", "Off: build as many of each as you like"),
       ]),
       // The game mode and the map (ui/mode-picker.ts): another starts a match in this one's place.
       modeGroup(() => this.sim().state.mode.id, h.change),
-      mapGroup(() => this.sim().map.data.def.id, h.change),
+      mapGroup(() => this.sim().map.data.def.id, h.change, this.sim().state.mode.id),
       group("Bots", [
         ...this.sim().state.teams.map((_, t) => this.team(t)),
         this.difficulty(),

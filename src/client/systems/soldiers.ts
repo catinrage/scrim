@@ -72,7 +72,7 @@ import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { handsOnMount, seatedHands } from "../mounts";
+import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels, retractBarrels } from "../barrels";
@@ -271,6 +271,8 @@ export function soldierSystem(): ClientSystem {
       b.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0);
     });
     on("shot", (e) => {
+      // (A gun that fires by itself — a sentry, whose rounds are its owner's — moves nobody's arms.)
+      if (!handsOn(ctx.sim, e.soldierId, e.mountId)) return;
       bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
       barrels.onShot(e, soldier(e.soldierId));
     });
@@ -285,6 +287,11 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     // A fan's beat (a gust) is swung as a blade is.
     on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
+    on("beam", (e) => {
+      const fire = ITEMS.find(e.item)?.fire;
+      if (e.hop === 0 && fire?.kind === "beam" && fire.trigger.press !== "hold") bodies.get(e.soldierId)?.rig.onShot(t(), e.item);
+    });
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {
       const s = soldier(e.soldierId);

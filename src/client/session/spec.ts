@@ -4,7 +4,7 @@
  * the same again (a restart), or another mode or another map in its place
  * (the sandbox panel's pickers). Pure: no game, no page.
  */
-import { DEFAULT_MAP_ID, mapById } from "../../maps";
+import { DEFAULT_MAP_ID, mapById, mapSuits } from "../../maps";
 import { MAX_BOTS_PER_TEAM } from "../../sim/recipe";
 import { DEFAULT_MODE, modeById } from "../../sim/teams/modes";
 import type { GameOptions } from "../game-options";
@@ -47,14 +47,17 @@ export function restartSpec(plan: MatchPlan, now: MatchNow): MatchSpec {
 
 /**
  * Another match in this one's place (ui/mode-picker.ts): another mode brings its own teams, roster and knobs — the
- * plan's are dropped, as the page's address dropped them when it reloaded for this —, a map named stays; another
- * map changes the map alone. An unknown mode or map throws (the registries').
+ * plan's are dropped, as the page's address dropped them when it reloaded for this —, a map named stays when the
+ * mode is played on it (a heist does not move to a yard: the mode's own map opens); another map changes the map
+ * alone. An unknown mode or map throws (the registries').
  */
 export function changedSpec(plan: MatchPlan, to: MatchChange): MatchSpec {
   let next: MatchPlan = plan;
   if (to.mode !== undefined && to.mode !== (plan.mode ?? DEFAULT_MODE)) {
-    const { bots: _bots, teams: _teams, freeForAll: _ffa, modeOptions: _knobs, ...rest } = plan;
-    next = { ...rest, mode: modeById(to.mode).id };
+    const { bots: _bots, teams: _teams, freeForAll: _ffa, modeOptions: _knobs, map, ...rest } = plan;
+    const mode = modeById(to.mode).id;
+    // (A map the mode is not played on goes with them: its own opens instead — `MapDef.modes`.)
+    next = { ...rest, mode, ...(map && mapSuits(map, mode) ? { map } : {}) };
   }
   if (to.map !== undefined) next = { ...next, map: mapById(to.map) };
   return specOf(next);

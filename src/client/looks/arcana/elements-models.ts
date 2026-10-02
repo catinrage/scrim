@@ -1,7 +1,7 @@
 /**
- * Arcana, batch 2 — elements: the models (P7b's parts, from the materials the atlas holds — its 64 are taken: the
- * portal's blue glow for cold and for a storm's charge, the frosted glass of a crack for rime, clear polycarbonate
- * for glass, brass, steel, leather and wood for the rest).
+ * Arcana, batch 2 — elements: the models (P7b's parts, of materials the atlas had already: the portal's blue glow
+ * for cold and for a storm's charge, the frosted glass of a crack for rime, clear polycarbonate for glass, brass,
+ * steel, leather and wood for the rest).
  *
  * - **Rime Flask**: an alchemist's flask held in the right hand, its neck forward — a round bulb of rime glowing cold
  *   blue through its glass, crusted white with frost round its shoulder and its foot, a clear glass neck with a brass

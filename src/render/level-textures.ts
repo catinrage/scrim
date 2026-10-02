@@ -47,6 +47,8 @@ export class LevelTextures {
   private distRow = 0;
   /** The texels of a part upload, copied out of the whole (reused; it grows to the largest part asked). */
   private part = new Uint8Array(0);
+  /** Each tile's solid class and whether it is roofed, as the distance field has them: all a distance is measured from. */
+  private readonly shape: Uint8Array;
 
   /**
    * `deferDistances` (load performance): the distance field is built later, a band of rows at a time (`buildSome`),
@@ -77,6 +79,8 @@ export class LevelTextures {
       type: gl.UNSIGNED_BYTE,
     });
     packTiles(src, this.tileData);
+    this.shape = new Uint8Array(src.w * src.h);
+    for (let i = 0; i < this.shape.length; i++) this.shape[i] = shapeOf(src, i);
     this.tilesDirty = this.allTiles();
     this.distDirty = null;
     if (options.deferDistances) return;
@@ -143,6 +147,7 @@ export class LevelTextures {
   /** Tile heights or materials changed (a door, a destroyed wall): repack everything. */
   markDirty(): void {
     packTiles(this.src, this.tileData);
+    for (let i = 0; i < this.shape.length; i++) this.shape[i] = shapeOf(this.src, i);
     buildDistances(this.src, this.distData);
     this.distRow = this.h;
     this.tilesDirty = this.allTiles();
@@ -151,17 +156,33 @@ export class LevelTextures {
 
   /**
    * One tile changed (the sim's `tile` event: a door opened or shut, a wall
-   * broke: sim/damage/tiles.ts): repack it, and rebuild the distance field
-   * only round it — the tiles within WALLDIST_MAX of it, the only ones whose
-   * distances it can move. Only those texels are uploaded (`sync`): one texel
-   * of the tile texture and a 5 × 5 tile patch of the distance field, the same
-   * on Dust Valley as on a yard. (While the field is still being built a band
-   * at a time, the patch waits: the whole field is uploaded when it is done.)
+   * rose a course or broke: sim/damage/tiles.ts): repack it, and rebuild the
+   * distance field only round it — the tiles within WALLDIST_MAX of it, the
+   * only ones whose distances it can move. Only those texels are uploaded
+   * (`sync`): one texel of the tile texture and a 5 × 5 tile patch of the
+   * distance field, the same on Dust Valley as on a yard. (While the field is
+   * still being built a band at a time, the patch waits: the whole field is
+   * uploaded when it is done.)
+   *
+   * Only what moved (defect E8): a change of its hit points alone uploads
+   * nothing, and one of its height within its solid class (a wall going up a
+   * course at a time) uploads its one texel — the distances are measured from
+   * solid classes and roofs, which stand.
    */
   markTile(tx: number, ty: number): void {
     if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) return;
-    packTile(this.src, this.tileData, ty * this.w + tx);
-    this.tilesDirty = union(this.tilesDirty, tx, ty, tx, ty);
+    const i = ty * this.w + tx;
+    const d = this.tileData;
+    const o = i * 4;
+    const r = d[o];
+    const g = d[o + 1];
+    const b = d[o + 2];
+    const a = d[o + 3];
+    packTile(this.src, d, i);
+    if (d[o] !== r || d[o + 1] !== g || d[o + 2] !== b || d[o + 3] !== a) this.tilesDirty = union(this.tilesDirty, tx, ty, tx, ty);
+    const shape = shapeOf(this.src, i);
+    if (shape === this.shape[i]) return;
+    this.shape[i] = shape;
     const x0 = Math.max(0, tx - REACH);
     const y0 = Math.max(0, ty - REACH);
     const x1 = Math.min(this.w - 1, tx + REACH);
@@ -226,6 +247,9 @@ export function packTiles(src: TileSource, out: Uint8Array): void {
   for (let i = 0; i < src.w * src.h; i++) packTile(src, out, i);
 }
 
+/** What the distance field measures a tile by: its solid class, and whether it is roofed. */
+const shapeOf = (src: TileSource, i: number): number => src.solid[i]! | ((src.flags[i]! & TILE_FLAG.Covered) !== 0 ? 4 : 0);
+
 /** Pack one tile's texel. */
 function packTile(src: TileSource, out: Uint8Array, i: number): void {
   const o = i * 4;
@@ -243,23 +267,32 @@ export interface TileRect {
   readonly y1: number;
 }
 
-/** Distance field texels for the whole map, or only the tiles of `only` (exported for tests). */
+/** The masks a build measures from, kept between builds (as large as the largest map built). */
+let masks = { n: 0, anySolid: new Uint8Array(0), wallUp: new Uint8Array(0), tall: new Uint8Array(0), covered: new Uint8Array(0), open: new Uint8Array(0) };
+
+/**
+ * Distance field texels for the whole map, or only the tiles of `only` (exported for tests). A part reads the tiles
+ * within REACH of it and no others: its cost is the part's, whatever the map's size.
+ */
 export function buildDistances(src: TileSource, out: Uint8Array, only?: TileRect): void {
   const { w, h } = src;
   const n = w * h;
-  const anySolid = new Uint8Array(n);
-  const wallUp = new Uint8Array(n);
-  const tall = new Uint8Array(n);
-  const covered = new Uint8Array(n);
-  const open = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const s = src.solid[i]!;
-    anySolid[i] = s !== SOLID.Floor ? 1 : 0;
-    wallUp[i] = s >= SOLID.Wall ? 1 : 0;
-    tall[i] = s === SOLID.Tall ? 1 : 0;
-    covered[i] = (src.flags[i]! & TILE_FLAG.Covered) !== 0 ? 1 : 0;
-    // Open sky is uncovered FLOOR: a pillar beside the arcade floor lets no sun in under the roof.
-    open[i] = covered[i] || anySolid[i] ? 0 : 1;
+  if (masks.n < n) masks = { n, anySolid: new Uint8Array(n), wallUp: new Uint8Array(n), tall: new Uint8Array(n), covered: new Uint8Array(n), open: new Uint8Array(n) };
+  const { anySolid, wallUp, tall, covered, open } = masks;
+  const [tx0, ty0] = only ? [Math.max(0, only.x0), Math.max(0, only.y0)] : [0, 0];
+  const [tx1, ty1] = only ? [Math.min(w - 1, only.x1), Math.min(h - 1, only.y1)] : [w - 1, h - 1];
+  // The masks of the tiles this build reads: those of its part and within REACH of it.
+  for (let y = Math.max(0, ty0 - REACH); y <= Math.min(h - 1, ty1 + REACH); y++) {
+    for (let x = Math.max(0, tx0 - REACH); x <= Math.min(w - 1, tx1 + REACH); x++) {
+      const i = y * w + x;
+      const s = src.solid[i]!;
+      anySolid[i] = s !== SOLID.Floor ? 1 : 0;
+      wallUp[i] = s >= SOLID.Wall ? 1 : 0;
+      tall[i] = s === SOLID.Tall ? 1 : 0;
+      covered[i] = (src.flags[i]! & TILE_FLAG.Covered) !== 0 ? 1 : 0;
+      // Open sky is uncovered FLOOR: a pillar beside the arcade floor lets no sun in under the roof.
+      open[i] = covered[i] || anySolid[i] ? 0 : 1;
+    }
   }
   const R = WALLDIST_RES;
   const W = w * R;
@@ -268,8 +301,6 @@ export function buildDistances(src: TileSource, out: Uint8Array, only?: TileRect
   const far = encode(WALLDIST_MAX);
   const near = [0, 1, 2, 3].map(() => new Float64Array((2 * REACH + 1) ** 2 * 2));
   const farEdge = Math.round(Math.min(1, Math.max(0, 0.5 + WALLDIST_MAX / (2 * WALLDIST_MAX))) * 255);
-  const [tx0, ty0] = only ? [Math.max(0, only.x0), Math.max(0, only.y0)] : [0, 0];
-  const [tx1, ty1] = only ? [Math.min(w - 1, only.x1), Math.min(h - 1, only.y1)] : [w - 1, h - 1];
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       const inCover = covered[ty * w + tx] === 1;

@@ -5,8 +5,9 @@
  * starts.
  *
  * Every choice comes from a registry: the maps (src/maps; a test's own are
- * left out), the bot difficulties (BOT_DIFFICULTIES), the weather presets,
- * the game's own teams. Start makes the match inside the page: `setupPlan`
+ * left out, and a game is offered those that suit it: `MapDef.modes`), the
+ * bot difficulties (BOT_DIFFICULTIES), the weather presets, the game's own
+ * teams. Start makes the match inside the page: `setupPlan`
  * is the plan the session builds its game from (client/session), with no
  * address in between; `matchUrl` is the address that opens the same match by
  * itself (a bookmark, the console) — the two agree, and a test holds them to
@@ -18,7 +19,7 @@ import { MAX_BOTS_PER_TEAM } from "../../client/game";
 import type { MatchPlan } from "../../client/session/spec";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../../client/weather";
-import { mapById, MAPS } from "../../maps";
+import { mapById, MAPS, mapSuits } from "../../maps";
 import { BOT_DIFFICULTIES } from "../../sim/content";
 import { TEST_PREFIX } from "../../sim/registry";
 import { clockText, dayPart } from "../format";
@@ -56,9 +57,15 @@ interface Named<T extends string = string> {
   readonly name: string;
 }
 
+/** A map to choose: with the modes it suits when it names them (`MapDef.modes`; none: every mode). */
+export interface MapChoice extends Named {
+  readonly modes?: readonly string[];
+}
+
 /** What the rows choose among. */
 export interface SetupChoices {
-  readonly maps: readonly Named[];
+  /** Every map; a game is offered those that suit it (`mapsOf`). */
+  readonly maps: readonly MapChoice[];
   readonly difficulties: readonly Named[];
   readonly weathers: readonly Named<WeatherKind>[];
   /** Most bots a team takes. */
@@ -67,11 +74,14 @@ export interface SetupChoices {
 
 /** The game's own choices: its maps (not a test's), its difficulties, the weather presets. */
 export const setupChoices = (): SetupChoices => ({
-  maps: MAPS.filter((m) => !m.id.startsWith(TEST_PREFIX)).map((m) => ({ id: m.id, name: m.name })),
+  maps: MAPS.filter((m) => !m.id.startsWith(TEST_PREFIX)).map((m) => ({ id: m.id, name: m.name, ...(m.modes ? { modes: m.modes } : {}) })),
   difficulties: BOT_DIFFICULTIES.all.filter((d) => !d.id.startsWith(TEST_PREFIX)).map((d) => ({ id: d.id, name: d.name })),
   weathers: WEATHER_KINDS.map((k) => ({ id: k, name: WEATHER_NAME[k] })),
   maxBots: MAX_BOTS_PER_TEAM,
 });
+
+/** The maps game mode `mode` is offered: those that suit it, in the choices' order. */
+export const mapsOf = (c: Pick<SetupChoices, "maps">, mode: string): readonly MapChoice[] => c.maps.filter((m) => mapSuits(m, mode));
 
 /** A row of the setup: `map`, `difficulty`, `hour`, `weather`, or `bots:<team index>`. */
 export type SetupField = "map" | "difficulty" | "hour" | "weather" | `bots:${number}`;
@@ -92,9 +102,15 @@ export interface SetupRow {
 /** The hours step by half an hour. */
 export const HOUR_STEP = 0.5;
 
-/** A game's setup as the page would open it by itself: its own map and bots, the baseline's difficulty, hour and weather. */
+/** The hour game `game` opens at by itself: its own when it has one (a heist's night), else the baseline's. */
+export const ownHour = (game: Pick<GameEntry, "hour">, base: SetupBaseline): number => game.hour ?? base.hour;
+
+/**
+ * A game's setup as the page would open it by itself: its own map and bots, the baseline's difficulty and weather, and
+ * the hour — the game's own when it has one, else the baseline's.
+ */
 export function defaultSetup(game: GameEntry, base: SetupBaseline = baselineOf()): MatchSetup {
-  return { mode: game.id, map: game.map, bots: [...game.bots], difficulty: base.difficulty, hour: base.hour, weather: base.weather };
+  return { mode: game.id, map: game.map, bots: [...game.bots], difficulty: base.difficulty, hour: ownHour(game, base), weather: base.weather };
 }
 
 const botsText = (n: number): string => (n === 0 ? "No bots" : `${n} bot${n === 1 ? "" : "s"}`);
@@ -104,8 +120,10 @@ const nameOf = (list: readonly Named[], id: string): string => list.find((x) => 
 export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = setupChoices()): SetupRow[] {
   const teams = game.teams;
   const difficulty = c.difficulties.findIndex((d) => d.id === setup.difficulty);
+  // The maps this game is played on: one alone has nothing to step to.
+  const maps = mapsOf(c, game.id);
   return [
-    { field: "map", label: "Map", note: "", value: nameOf(c.maps, setup.map), less: c.maps.length > 1, more: c.maps.length > 1 },
+    { field: "map", label: "Map", note: "", value: nameOf(c.maps, setup.map), less: maps.length > 1, more: maps.length > 1 },
     ...teams.map((team, t): SetupRow => {
       const n = setup.bots[t] ?? 0;
       // One team (a free-for-all): simply the bots; several: each side's, the player's first.
@@ -130,7 +148,8 @@ function stepIn<T extends string>(list: readonly Named<T>[], id: string, dir: 1 
 /** `setup` with row `field` stepped by `dir` (back or on). The same object when the step changes nothing (a count at its end). */
 export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c: SetupChoices = setupChoices()): MatchSetup {
   if (field === "map") {
-    const map = stepIn(c.maps, setup.map, dir, true);
+    // Round the maps the setup's game is played on.
+    const map = stepIn(mapsOf(c, setup.mode), setup.map, dir, true);
     return map === null || map === setup.map ? setup : { ...setup, map };
   }
   if (field === "difficulty") {
@@ -161,8 +180,9 @@ const sameRoster = (a: readonly number[], b: readonly number[]): boolean => a.le
 /**
  * The address that starts the match `setup` describes, from the page's own `href` (client/url-options.ts reads it):
  * always its `mode` — so the address opens a match, never the menu — and only what differs from what the page would
- * open by itself: the game's own map and bots, the baseline's difficulty, hour and weather. The menu's own option and
- * the options of any match before it go; the rest of the address (`?live`, `?boot=1` …) stays.
+ * open by itself: the game's own map, bots and hour (the baseline's, when the game has none of its own), the
+ * baseline's difficulty and weather. The menu's own option and the options of any match before it go; the rest of the
+ * address (`?live`, `?boot=1` …) stays.
  */
 export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base: SetupBaseline = baselineOf()): string {
   const url = new URL(href);
@@ -172,7 +192,7 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   if (setup.map !== game.map) q.set("map", setup.map);
   if (!sameRoster(setup.bots, game.bots)) q.set("bots", setup.bots.join("v"));
   if (setup.difficulty !== base.difficulty) q.set("difficulty", setup.difficulty);
-  if (setup.hour !== base.hour) q.set("time", String(setup.hour));
+  if (setup.hour !== ownHour(game, base)) q.set("time", String(setup.hour));
   if (setup.weather !== base.weather) q.set("weather", setup.weather);
   return url.toString();
 }
@@ -188,12 +208,13 @@ export function withoutSetup(params: URLSearchParams): URLSearchParams {
  * The plan of the match `setup` describes (client/session/spec.ts: what its game is built with), over `page` — the
  * options of the page's own address that are not a setup's (`?ai=0`, `?solid=0` …: client/url-options.ts read of
  * `withoutSetup`). As `matchUrl`: always its mode, and only what differs from what the game opens by itself — its
- * own map and bots, the baseline's difficulty, hour and weather (so a mode's own hour stays its own).
+ * own map, bots and hour, the baseline's difficulty and weather (so a mode's own hour stays its own: the row shows
+ * it, and only moving the row says another).
  */
 export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaseline = baselineOf(), page: MatchPlan = {}): MatchPlan {
   const settings: Partial<SandboxSettings> = { ...page.settings };
   if (setup.difficulty !== base.difficulty && BOT_DIFFICULTIES.has(setup.difficulty)) settings.botDifficulty = setup.difficulty;
-  if (setup.hour !== base.hour) settings.timeOfDay = setup.hour;
+  if (setup.hour !== ownHour(game, base)) settings.timeOfDay = setup.hour;
   if (setup.weather !== base.weather) {
     // A preset brings its own wind, as picking it in the sandbox panel does.
     settings.weather = setup.weather;

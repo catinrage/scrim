@@ -33,12 +33,25 @@ function fight(game: Game, seconds = 2): void {
   for (let i = 0; i < seconds * 30; i++) game.advance(1 / 30);
 }
 
+/**
+ * What `make` makes, and the debug tracks registered for it (a world another test in this process left running
+ * may have its own still up: those are not this game's to take out).
+ */
+function withTracks<T>(make: () => T): { made: T; tracks: string[] } {
+  const before = { ...DEBUG_EXT };
+  const made = make();
+  return { made, tracks: Object.keys(DEBUG_EXT).filter((t) => DEBUG_EXT[t] !== before[t]) };
+}
+
 /** The game's systems (its own list: private, read here to watch each one's end). */
 const systemsOf = (game: Game): ClientSystem[] => (game as unknown as { systems: ClientSystem[] }).systems;
 
 describe("a match that ends", () => {
   test("every system is released once, the last attached first; the sim's listeners, the debug helpers and what the systems published go", () => {
-    const { game, renderer } = headlessGame(YARD);
+    const {
+      made: { game, renderer },
+      tracks,
+    } = withTracks(() => headlessGame(YARD));
     fight(game);
     const names = systemsOf(game).map((s) => s.name);
     expect(names).toHaveLength(SYSTEM_FACTORIES.length);
@@ -53,7 +66,6 @@ describe("a match that ends", () => {
       };
     }
     const withDispose = systemsOf(game).filter((s) => s.dispose).map((s) => s.name);
-    const tracks = Object.keys(DEBUG_EXT);
     expect(game.sim.events.listeners).toBeGreaterThan(100);
     expect(tracks).toEqual(expect.arrayContaining(["ui", "soldier", "effects", "audio", "entities"]));
     expect(livePose(game.localId)).toBeDefined();
@@ -190,12 +202,16 @@ describe("a match that ends", () => {
   test("what one match's systems published is not taken away by an older match ending after it started", () => {
     const { game: old } = headlessGame(YARD);
     fight(old, 1);
-    const { game: next } = headlessGame(YARD);
+    const {
+      made: { game: next },
+      tracks,
+    } = withTracks(() => headlessGame(YARD));
     fight(next, 1);
-    const tracks = Object.keys(DEBUG_EXT);
+    const helpers = tracks.map((t) => DEBUG_EXT[t]);
+    expect(tracks).toEqual(expect.arrayContaining(["ui", "soldier", "effects", "audio", "entities"]));
     old.dispose();
     // The newer match's helpers and its soldiers' barrels are still the ones read.
-    expect(Object.keys(DEBUG_EXT)).toEqual(tracks);
+    expect(tracks.map((t) => DEBUG_EXT[t])).toEqual(helpers);
     next.advance(1 / 30);
     expect(barrelOf(next.localId)).toBeDefined();
     expect(livePose(next.localId)).toBeDefined();
@@ -252,7 +268,9 @@ describe("what a match was given goes on to the next", () => {
     expect(level()).toBe(yard);
     expect([textures(), fields()]).toEqual([live, sent]);
     // A tile that changes in the new match is marked on them (they are its sim's now): a patch of the field is sent.
-    again.sim.map.tiles.height[5] = 3;
+    // (The textures send only what moved: a tile that is floor where a wall stood, its texel and the field round it.)
+    again.sim.map.tiles.solid[5] = 0;
+    again.sim.map.tiles.height[5] = 0;
     again.sim.events.emit("tile", { tx: 5, ty: 0 } as never);
     const uploads = count("texSubImage2D");
     withWindow(() => again.render());

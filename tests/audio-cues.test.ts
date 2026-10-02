@@ -106,6 +106,13 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   fieldEnd: { sourceId: 70, ownerId: BOT, item: "void-pearl", x: 14, y: 6, z: 0.06 },
   arc: { soldierId: BOT, item: "stormcaller-staff", fromId: 3, targetId: 4, targetKind: "soldier", x0: 15, y0: 5, z0: 1.1, x1: 18, y1: 6, z1: 1.1, jump: 1, damage: 36, hold: 0.75, wet: 0, blocked: false },
   gust: { soldierId: BOT, item: "gale-fan", x: 15, y: 5, z: 1.2, angle: 0, arc: 0.6, length: 6, soldiers: 1, loose: 0, areas: 0 },
+  building: { entityId: 80, def: "floodlight", what: "built", by: BOT, x: 14.5, y: 4.5, angle: 0, value: 1 },
+  buildingHit: { entityId: 80, def: "floodlight", attackerId: BOT, source: "carbine", damage: 4, hpLeft: 200, x: 14.3, y: 4.5, z: 1.2, angle: 0, damageType: "bullet", head: false },
+  buildingWrecked: { entityId: 80, def: "floodlight", x: 14.5, y: 4.5, angle: 0, by: BOT, source: "he", progress: 1 },
+  buildRefused: { soldierId: ME, def: "floodlight", reason: "no-room", x: 6, y: 5 },
+  callRefused: { soldierId: ME, item: "starfall-scroll", reason: "unseen", x: 9, y: 5 },
+  leech: { soldierId: BOT, targetId: ME, targetKind: "soldier", item: "bloodthirst-blade", taken: 50, healed: 25, x: 5.3, y: 5, z: 1.1 },
+  reflect: { soldierId: BOT, attackerId: ME, item: "mirror-ward", source: "carbine", what: "round", x: 14.55, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, out: Math.PI, bounce: 1, damage: 15, hpLeft: 385, broke: false },
   sear: { areaId: 4, def: "smoke", item: "world", owner: BOT, x: 21, y: 5, radius: 1.5 },
   veil: { soldierId: BOT, item: "world", on: true, why: "", x: 15, y: 5 },
 };
@@ -216,6 +223,17 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   fieldEnd: ["field"],
   arc: ["thunder"],
   gust: ["gust"],
+  // A building finished (the ratchet and a knock), a round off it, its break-up; a plan refused, in its builder's head.
+  building: ["build"],
+  buildingHit: ["build"],
+  buildingWrecked: ["build"],
+  buildRefused: ["build"],
+  // A call refused, in its caller's ears alone.
+  callRefused: ["call"],
+  // A blade that drinks: the life torn out of the wound, and its wielder filled a moment later.
+  leech: ["leech", "leech"],
+  // A mirror's note as it throws a round back.
+  reflect: ["reflect"],
   // Darkness burnt by a searing light hisses when its item's look says so (the sample's has none: tests/arcana-light-audio.test.ts).
   sear: [],
   veil: [],

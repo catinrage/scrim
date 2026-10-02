@@ -1,0 +1,279 @@
+/**
+ * Arcana, batch 3 — nature and death: the looks of the Starfall Scroll, the Bloodthirst Blade, the Mirror Ward, the
+ * Bonecaller and the Thornseed (their definitions: sim/content/arcana/nature.ts; their models: nature-models.ts) and
+ * their icons.
+ *
+ * - **Starfall Scroll**: held open before the chest, its sigil alight. While it is in hand its holder sees where the
+ *   meteor would come down: a ring of ember light on the ground, red where the call cannot be made (`call`). Read —
+ *   both hands lift it to the eyes, motes rising off the sigil — and cast: thrust at the sky in a flash of its
+ *   light. Then the fall (`fall`, the meteor's own look): the whistle building, a shadow gathering where it will
+ *   strike and the ground under it starting to glow; the meteor crossing overhead with its tail of fire and smoke,
+ *   shedding sparks, its light sweeping the ground; the strike — a blast near twice an HE's, a pillar of fire,
+ *   rocks thrown out trailing sparks —, and what is left: seven fires round a crater, its heart molten for a while.
+ * - **Bloodthirst Blade**: held as a blade, swung as a sword — a wide sweep, and a lunge for its thrust —, a crimson
+ *   arc off its edge. Each blow that takes something tears motes of red light out of the wound (`leech`): thrown
+ *   out along the blow, then drawn across into the chest of whoever swung it, which pulses with their colour as
+ *   they arrive.
+ * - **Mirror Ward**: carried, swung and shoved with as a riot shield is; blades crack it, and a ward worn through
+ *   bursts into bright shards. What it throws back (`mirror`): where the round's tracer meets the glass, a hard
+ *   glint of moonlight — a star laid along the way the round leaves —, a ring racing out, sparks down that way, a
+ *   blink of cold light on the ground; the tracer itself bends there (its next leg). A rocket turned is all of that
+ *   larger, with a ripple in the air.
+ *
+ * APPEND ONLY.
+ */
+import type { AreaLook, FireLook } from "../area-looks";
+import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook } from "../types";
+import type { ArcanaLooks } from "./index";
+import { BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
+
+// ------------------------------------------------------------------ the Starfall Scroll
+
+/** Ember light: the scroll's sigil, the mark it lays on the ground. */
+const EMBER = [4.4, 1.7, 0.3] as const;
+
+/** The call: a ring of ember light 3.2 m across where it would land, a hard red where it may not; a gold flash as it is cast. */
+const STARFALL_CALL: CallLook = {
+  sound: "scroll",
+  mark: EMBER,
+  deny: [4.2, 0.35, 0.2],
+  ring: 3.2,
+  glow: [3.6, 1.9, 0.5],
+  motes: 26,
+  light: [3.2, 1.9, 0.7],
+  reach: 7,
+  time: 0.35,
+  sparks: 30,
+};
+
+/**
+ * The crater: a bowl 2.3 m in radius, its rays out to 5.5 m; its heart molten for 14 s, lighting 7 m round it; a
+ * pillar of fire 7 m tall as it strikes, thirty-odd rocks thrown out, embers raining back.
+ */
+const STARFALL_CRATER: CraterLook = {
+  radius: 2.3,
+  rays: 2.4,
+  molten: [4.2, 1.3, 0.2],
+  cool: 14,
+  light: [2.0, 0.66, 0.15],
+  reach: 7,
+  pillar: 7,
+  rocks: 34,
+  embers: 60,
+};
+
+/**
+ * The fall: a ball of fire 1 m through round its white-hot nose, a tongue of flame laid every 16 cm of its way and
+ * gone in 0.6 s, sparks shed, black smoke after; its light reaching 11 m as it lands; under it a shadow growing to
+ * 3.6 m across and the ground glowing red-hot out to 2.6 m.
+ */
+const STARFALL_FALL: FallLook = {
+  glow: [1.5, 0.55, 0.12],
+  heart: [5.0, 4.2, 2.6],
+  size: 1.0,
+  flame: [1.45, 0.6, 0.14],
+  flameLife: 0.6,
+  every: 0.16,
+  sparks: 60,
+  smoke: { color: [0.07, 0.062, 0.055], every: 0.9, size: 0.4, sizeEnd: 1.3, life: 1.8, alpha: 0.4, rise: 0.5, drift: 0.6 },
+  light: [2.6, 1.0, 0.28],
+  reach: 11,
+  shadow: 3.6,
+  dark: 0.72,
+  ground: [1.1, 0.26, 0.04],
+  spread: 2.6,
+  crater: STARFALL_CRATER,
+};
+
+/**
+ * The meteor: half as big again as life so it reads from overhead, turning slowly; its strike 1.8 HE's with less of
+ * the smoke (the crater shows through), and the ground shakes.
+ */
+const STARFALL_METEOR_LOOK: ProjectileLook = {
+  id: "starfall-meteor",
+  model: STARFALL_METEOR_MODEL.id,
+  scale: 1.5,
+  spin: 2.2,
+  blast: { size: 1.8, light: 2.2, burning: 10, boom: true, smoke: 0.4 },
+  incoming: "meteor",
+  fall: STARFALL_FALL,
+};
+
+const STARFALL_SCROLL_LOOK: ItemLook = {
+  id: "starfall-scroll",
+  model: STARFALL_SCROLL_MODEL.id,
+  hold: "grenade",
+  reload: "none",
+  fire: "call",
+  nature: { call: STARFALL_CALL },
+  channel: { label: "Reading", hands: "read" },
+  sound: { draw: "grenade", clatter: 0.2 },
+  icon: "starfall-scroll",
+  short: "Starfall",
+};
+
+/** The fires a meteor leaves: a Molotov's patch grown — taller, hotter at the root, more smoke — over its own soot. */
+const STARFALL_FIRE_LOOK: FireLook = {
+  height: 1.05,
+  grain: 3.2,
+  steps: 16,
+  lean: 0.35,
+  bright: 2.2,
+  heat: 0.8,
+  soot: 0.35,
+  glow: 0.12,
+  embers: 2.4,
+  smoke: { puffs: 3, life: [2.2, 3.2], from: 0.9, rise: 0.95, size: [0.3, 1.1], drift: 0.4, wander: 0.3, color: [0.06, 0.055, 0.05], alpha: 0.3 },
+  smokeGlow: [0.5, 0.17, 0.04],
+  light: [2.4, 1.0, 0.28],
+  lightRadius: 4.8,
+  lightZ: 0.7,
+  flicker: 0.4,
+  haze: 0.5,
+  scorch: 0.5,
+};
+
+// ------------------------------------------------------------------ the Bloodthirst Blade
+
+/**
+ * The blood it drinks: motes of crimson light, their hearts red too (not white-hot), 4.5 cm each — 2.4 for every ten points a blow
+ * took, five at least and eighteen at most —, thrown 80 cm out of the wound and at the wielder two thirds of a
+ * second later; a red pulse on it as they arrive.
+ */
+const BLOOD: LeechLook = {
+  sound: "blood",
+  color: [3.4, 0.16, 0.12],
+  core: [2.3, 0.1, 0.08],
+  size: 0.045,
+  per10: 2.4,
+  least: 5,
+  most: 18,
+  time: 0.65,
+  burst: 0.8,
+  light: [1.5, 0.1, 0.08],
+  reach: 3.2,
+  pulse: 0.4,
+};
+
+const BLOODTHIRST_BLADE_LOOK: ItemLook = {
+  id: "bloodthirst-blade",
+  model: BLOODTHIRST_BLADE_MODEL.id,
+  hold: "blade",
+  holdOffset: { forward: 0.02, up: 0.02 },
+  reload: "none",
+  fire: "melee",
+  swing: "sword",
+  trail: { color: [3.4, 0.3, 0.26], width: 0.032, life: 0.24 },
+  nature: { leech: BLOOD },
+  sound: { draw: "blade", clatter: 0.9, swing: "machete" },
+  icon: "bloodthirst-blade",
+  short: "Bloodthirst",
+};
+
+// ------------------------------------------------------------------ the Mirror Ward
+
+/**
+ * What it throws back: a glint of moonlight 30 cm across with a white heart, gone in 0.16 s — smaller than the
+ * muzzle's flash that sent it: a glint, not a blast —; ten sparks down the way the round leaves; a blink of cold
+ * light 3.5 m round it.
+ */
+const MOONLIGHT: MirrorLook = {
+  sound: "ward",
+  color: [1.3, 2.0, 3.4],
+  core: [2.6, 3.0, 3.6],
+  size: 0.3,
+  time: 0.16,
+  sparks: 10,
+  light: [0.5, 0.8, 1.35],
+  reach: 3.5,
+};
+
+const MIRROR_WARD_LOOK: ItemLook = {
+  id: "mirror-ward",
+  model: MIRROR_WARD_MODEL.id,
+  hold: "blade",
+  reload: "none",
+  fire: "shield",
+  swing: "bash",
+  toggle: "shield",
+  // What a swing into each stance is called, should the dial show one (a flick: it does not).
+  modes: [
+    { mode: "front", channel: "Bringing the ward up" },
+    { mode: "aside", channel: "Swinging the ward aside" },
+  ],
+  // What blades (and a round past its limit of bounces) leave on the glass; its shards, bright silver.
+  shield: { marks: ["shield-splat", "shield-crack"], sparks: 8, shards: [0.8, 0.88, 1.0] },
+  nature: { mirror: MOONLIGHT },
+  sound: { draw: "rifle", clatter: 1.1, swing: "bash", toggle: "shield", block: "shield" },
+  icon: "mirror-ward",
+  short: "Ward",
+};
+
+const NATURE_AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
+  "starfall-fire": { style: "fire", fire: STARFALL_FIRE_LOOK },
+};
+
+/** Two decimals (the icons' paths). */
+const n2 = (v: number): string => String(Math.round(v * 100) / 100);
+
+/** A circle of radius `r` at (cx, cy), as a closed path. */
+const circle = (cx: number, cy: number, r: number): string => `M${n2(cx - r)} ${n2(cy)}a${n2(r)} ${n2(r)} 0 1 0 ${n2(2 * r)} 0a${n2(r)} ${n2(r)} 0 1 0 ${n2(-2 * r)} 0Z`;
+
+/** Side on, the business end to the right (the kill feed's 64 × 20 frame); pieces that never overlap (even-odd). */
+const NATURE_ICONS: readonly IconDef[] = [
+  {
+    // The Starfall Scroll: the scroll open between its two rods — three lines of script cut out of the sheet —, and
+    // the meteor coming down on the right: its head, and three streaks of its tail back up to the left.
+    id: "starfall-scroll",
+    path: [
+      "M5.2 1.6H7.6Q8.8 1.6 8.8 2.8V17.2Q8.8 18.4 7.6 18.4H5.2Q4 18.4 4 17.2V2.8Q4 1.6 5.2 1.6Z",
+      "M24.4 1.6H26.8Q28 1.6 28 2.8V17.2Q28 18.4 26.8 18.4H24.4Q23.2 18.4 23.2 17.2V2.8Q23.2 1.6 24.4 1.6Z",
+      "M9.6 3.6H22.4V16.4H9.6ZM11.6 6H20.4V7.4H11.6ZM11.6 9.3H20.4V10.7H11.6ZM11.6 12.6H17.6V14H11.6Z",
+      circle(53.6, 13.4, 4.4),
+      "M33.4 1.6L49.2 8.4L47.6 10.6Z",
+      "M38.6 1.2L52.2 6.6L50.6 8.2Z",
+      "M32.2 6.2L46.8 12L45.8 14Z",
+      circle(60.2, 4.4, 1.1),
+      circle(43.4, 16.6, 0.95),
+    ].join(""),
+  },
+  {
+    // The Bloodthirst Blade: its pommel, the grip, the guard and its two horns swept forward, the blade swelling to
+    // its belly and hooked to the point — its fuller cut out —, and three drops of what it drinks running back
+    // under it toward the hilt, each smaller.
+    id: "bloodthirst-blade",
+    path: [
+      circle(5.6, 10, 2.7),
+      "M8.8 8.4H19.2V11.6H8.8Z",
+      "M20 5.6H22.6V14.4H20Z",
+      "M22.6 5.6L27.4 3.2L24.4 7.3Z",
+      "M22.6 14.4L27.4 16.8L24.4 12.7Z",
+      "M23.4 7.6L44 5.2Q54.4 4.6 60.6 8.2Q55 14.4 44 14.2L23.4 12.4ZM27.4 9.4H46L48.2 10L46 10.6H27.4Z",
+      circle(52.6, 17.6, 1.15),
+      circle(45.6, 17.9, 0.9),
+      circle(39.6, 18, 0.7),
+    ].join(""),
+  },
+  {
+    // The Mirror Ward, face on: its frame — the glass cut out of it —, the eye in the glass with its pupil cut out,
+    // and a round thrown back off its right edge: in from the upper right, out to the lower right (its arrow's head).
+    id: "mirror-ward",
+    path: [
+      "M11.6 1.2H32.4V11Q32.4 16.8 22 19.2Q11.6 16.8 11.6 11ZM13.8 3.4V11Q13.8 15 22 17Q30.2 15 30.2 11V3.4Z",
+      circle(22, 8.8, 3.3),
+      circle(22, 8.8, 1.2),
+      "M57.78 1.33L58.22 2.67L35.22 10.17L34.78 8.83Z",
+      "M35.83 11.88L36.17 10.52L56.17 15.52L55.83 16.88Z",
+      "M55.83 18.11L56.75 14.43L60.46 17.32Z",
+    ].join(""),
+  },
+];
+
+export const NATURE_LOOKS: ArcanaLooks = {
+  id: "nature",
+  icons: NATURE_ICONS,
+  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK],
+  projectileLooks: [STARFALL_METEOR_LOOK],
+  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL],
+  areaLooks: NATURE_AREA_LOOKS,
+};

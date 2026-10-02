@@ -12,9 +12,9 @@
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
 import { createBotBrain, type BotBrain } from "./bot-brain";
-import type { Command } from "./command";
+import type { BuildOrder, Command } from "./command";
 import type { TeamPing } from "./ping-types";
-import type { StatusInstance, TileChange } from "./damage/types";
+import type { OwnedTile, StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
 import { COMMAND_HOLD_TICKS, type TeamId } from "./types";
@@ -265,6 +265,19 @@ export interface Soldier {
   // appended (sim/history.ts)
   /** Its recent past — where it stood and the health it had, on a fixed beat — kept only while it carries something that needs it; else null. */
   history: History | null;
+
+  // ------------------------------------------------------------- appended (Buildings: the builder's kit, sim/build/kit.ts)
+  /** The plan its last command held up (`Command.build`), or null: what Fire with a builder's kit in hand puts down. */
+  plan: BuildOrder | null;
+  // ------------------------------------------------------------- appended (Buildings, batch 3: lines, sim/build/kit.ts)
+  /**
+   * The line it is staking out, or null: where Fire went down with a plan of what is laid in lines (the first piece's
+   * spot), and the last tick it was still dragging (`tick`: one left over from an earlier tick is dropped).
+   */
+  planFrom: { x: number; y: number; tick: number } | null;
+  // ------------------------------------------------------------- appended (Buildings, batch 3: a platform, sim/build/work-platform.ts)
+  /** The building whose deck it stands on (its entity's id), or -1: its feet are on the floor (or in a seat). Its `lift` is the deck's height while it does. */
+  perch: number;
   // appended (light and shadow: a veil — sim/veil.ts)
   /**
    * How far its veil has gathered, 0 none .. 1 whole (sim/veil.ts: worn equipment whose passive has a `veil`, kept
@@ -369,6 +382,11 @@ export interface SimRules {
   fogOfWar: boolean;
   /** Unseen shots and steps show as rings where they rang out (the HUD's sound pings). As the fog of war: the match's rule. */
   soundPings: boolean;
+  // appended (Buildings: sim/build/)
+  /** Soldiers may put buildings up with a builder's kit (a mode's to allow: the sandbox does). Off: the kit does nothing. */
+  building: boolean;
+  /** Each building's cap a player holds (`BuildingDef.cap`). Off: as many as it likes. */
+  buildCaps: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -404,6 +422,8 @@ export const DEFAULT_RULES: SimRules = {
   commandHold: COMMAND_HOLD_TICKS,
   fogOfWar: true,
   soundPings: true,
+  building: false,
+  buildCaps: true,
 };
 
 export interface SimState {
@@ -484,6 +504,13 @@ export interface SimState {
   /** The bots' dice, and the cosmetic ones (a dropped gun's spin, the side it is flung to): streams of their own, so a draw of one never moves another's (`rng` is gameplay's). */
   rngBots: number;
   rngCosmetic: number;
+  // appended (Buildings, batch 3: owned tiles, sim/damage/owned-tiles.ts)
+  /**
+   * The tiles somebody raised and owns — sandbags, a built wall, a gate's doorway, a hedge — sorted by tile index:
+   * who answers for each, and what it was before, so that it is put back exactly when its owner lets go or goes.
+   * Empty where nothing is built.
+   */
+  owned: OwnedTile[];
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
@@ -515,6 +542,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     env: null,
     rngBots: streamSeed(seed, STREAM.Bots),
     rngCosmetic: streamSeed(seed, STREAM.Cosmetic),
+    owned: [],
   };
 }
 
@@ -600,6 +628,9 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     alert: 0,
     notice: 0,
     history: null,
+    plan: null,
+    planFrom: null,
+    perch: -1,
     veil: 0,
   };
   if (loadout) fillLoadout(s, uids, loadout);

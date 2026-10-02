@@ -18,6 +18,7 @@
  *   (`TeamState.score`), and its assist for the assister (`assists`,
  *   sim/assists.ts); a friend's, a neutral's or one's own does not.
  * - A death flings the gun in hand along the blow (sim/death.ts).
+ * - Building is allowed (`rules.building`: a builder's kit puts buildings up — sim/build/); no other mode allows it.
  * - No clock, no rounds, no end: it plays until the sandbox restarts.
  */
 import { SANDBOX_KIT } from "../content/kits";
@@ -59,6 +60,8 @@ export const SANDBOX: GameModeDef<SandboxState> = {
   id: "sandbox",
   name: "Sandbox",
   teams: SANDBOX_TEAMS,
+  // A builder's kit (the Give picker has it) puts buildings up here: the sandbox allows building (sim/build/).
+  rules: { building: true },
   // One bot to fight: Viper.
   bots: [0, 1],
   setup: () => ({}),

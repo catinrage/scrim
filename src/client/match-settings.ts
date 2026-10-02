@@ -30,7 +30,7 @@ import { weatherSettings } from "../sim/weather-mix";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 
 /** The settings that are rules of the match, under the same names in both. */
-export const RULE_SETTINGS = ["godMode", "infiniteAmmo", "armour", "friendlyFire", "noReloads", "botDifficulty", "solidSoldiers", "botsAi", "botsFire", "fogOfWar", "soundPings"] as const satisfies readonly (keyof SandboxSettings & keyof SimRules)[];
+export const RULE_SETTINGS = ["godMode", "infiniteAmmo", "armour", "friendlyFire", "noReloads", "botDifficulty", "solidSoldiers", "botsAi", "botsFire", "fogOfWar", "soundPings", "buildCaps"] as const satisfies readonly (keyof SandboxSettings & keyof SimRules)[];
 type RuleSetting = (typeof RULE_SETTINGS)[number];
 
 /** The rules the panel's settings ask for. */
@@ -47,6 +47,7 @@ export function rulesFrom(s: Readonly<SandboxSettings>): Pick<SimRules, RuleSett
     botsFire: s.botsFire,
     fogOfWar: s.fogOfWar,
     soundPings: s.soundPings,
+    buildCaps: s.buildCaps,
   };
 }
 

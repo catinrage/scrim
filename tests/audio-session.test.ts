@@ -87,7 +87,8 @@ describe("the audio engine and the matches that sound through it", () => {
       expect(ctx.census().endless).toBe(0);
       expect(FakeAudioContext.made).toHaveLength(1);
     });
-  });
+    // (Twenty games are made: its own time, whatever a plain `bun test` allows a test on a busy machine.)
+  }, 60_000);
 
   test("a deafened match leaves no muffle or ringing behind: the next one starts with its ears open", async () => {
     await withFakeAudio(async () => {

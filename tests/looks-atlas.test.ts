@@ -33,6 +33,7 @@ import {
 import { CODE_GLSL, unpackCode, WORD_BITS } from "../src/render/model-code";
 import { MODEL_DEFS } from "../src/render/glsl/model-defs";
 import { WEAPON_GEOMETRY } from "../src/client/rig/holds";
+import { SHOWCASE_MODELS } from "../tools/scenarios/looks-showcase";
 
 const atlas = packAtlas(MODELS.all, MATERIALS.all);
 const texel = (row: number, i: number): number[] => [...atlas.data.subarray((row * atlas.width + i) * 4, (row * atlas.width + i) * 4 + 4)];
@@ -196,7 +197,8 @@ describe("the model atlas", () => {
   });
 
   test("an action's slide and a turret's sweep are inside the bounds", () => {
-    const car = MODELS.get("show-turret");
+    // (The showcase's car: a scenario's own model, tools/scenarios/looks-showcase.ts.)
+    const car = SHOWCASE_MODELS.find((m) => m.id === "show-turret")!;
     const b = modelBounds(car);
     const pv = car.pivots!.turret;
     for (const p of car.parts.filter((q) => q.anim === "turret" || q.anim === "barrel")) {

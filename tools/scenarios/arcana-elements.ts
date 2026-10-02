@@ -187,7 +187,8 @@ async function gale(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { __scrim.ext.areas.clear(); __scrim.game.sim.removeSoldier(${foe}); })()`);
 }
 
-const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide, storm, gale };
+/** The items' stills, in the order they are taken (the storm last: it leaves a fallen soldier's rifle on the sand). */
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { rime, tide, gale, storm };
 
 export const ARCANA_ELEMENTS_SCENARIOS: Scenarios = {
   async "arcana-elements"(page, shoot) {
@@ -196,6 +197,12 @@ export const ARCANA_ELEMENTS_SCENARIOS: Scenarios = {
     await hud(page, false);
     await warmUp(page);
     const only = process.env.ARCANA_ONLY;
-    for (const [name, stills] of Object.entries(ITEMS)) if (!only || only === name) await stills(page, snap, me!);
+    for (const [name, stills] of Object.entries(ITEMS)) {
+      if (only && only !== name) continue;
+      await stills(page, snap, me!);
+      // What it left on the ground — ice thinning, water draining — is gone before the next item's stills.
+      await run(page, `__scrim.ext.areas.clear()`);
+      await hold(page, 6.5);
+    }
   },
 };

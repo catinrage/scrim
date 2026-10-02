@@ -84,6 +84,13 @@ export interface SimEventMap {
     portal?: number;
     from?: number;
     after?: number;
+    // appended (plates that reflect, sim/melee/reflect.ts)
+    /**
+     * It ended on soldier `mirror`'s plate, which threw it back: the round flies on from there — the next `bullet`
+     * of the same round, `off` that soldier, `after` the metres it had flown before it (its tracer follows on then).
+     */
+    mirror?: number;
+    off?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
@@ -685,6 +692,55 @@ export interface SimEventMap {
    * `areas` (clouds blown along, fires fanned).
    */
   gust: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; arc: number; length: number; soldiers: number; loose: number; areas: number; mountId?: number };
+  // appended (Buildings: sim/build/)
+  /**
+   * Building `entityId` (of definition `def`, its centre at x, y, facing `angle`) did something, soldier `by` behind
+   * it (-1: nobody) — `what`: "site" (its first planks are down: a site, from this moment a thing in the world),
+   * "built" (it stands whole, and works from now on), "repaired" (a wrench has made it whole again, its head too),
+   * "dismantled" (a wrench took it down, or cancelled its site: it is gone, no wreck), "on" and "off" (its switch
+   * was thrown), "lit" (its lamp has warmed up to full), "dark" (its lamp has gone out: switched off, shot out or
+   * without power), "head" (its head broke: a lamp shot out — the mast stands). `value`: how far it is built, 0..1.
+   */
+  building: { entityId: number; def: string; what: string; by: number; x: number; y: number; angle: number; value: number };
+  /**
+   * A blow landed on building `entityId` at (x, y, z), travelling along `angle`: what it took (after its armour:
+   * `damage`, 0 for a friend's without friendly fire) and what it has left (`hpLeft`); `head`: it struck its head (a
+   * lamp: `hpLeft` is the head's then). The client's sparks, splinters and clangs.
+   */
+  buildingHit: { entityId: number; def: string; attackerId: number; source: string; damage: number; hpLeft: number; x: number; y: number; z: number; angle: number; damageType: string; head: boolean };
+  /**
+   * Building `entityId` came down where it stood (`progress`: how far it was built — a site's wreck is a smaller
+   * heap), brought down by `by` with `source` (-1, "": nobody's). Its `entityEnd` ("wrecked"), its explosion's
+   * `explode` when it has one, and its ruin's `entity` follow.
+   */
+  buildingWrecked: { entityId: number; def: string; x: number; y: number; angle: number; by: number; source: string; progress: number };
+  /**
+   * Soldier `soldierId` pressed Fire to put building `def` up at (x, y) and could not: `reason` — "off" (the match
+   * does not allow building), "cap" (it has as many standing as it may), "ground" (not on this ground: a roof over
+   * it, the wrong floor), "no-room" (a wall, a prop, a body or a hull in the way), "too-close" (to another building).
+   */
+  buildRefused: { soldierId: number; def: string; reason: string; x: number; y: number };
+  // --- appended (what is called down out of the sky: sim/items/call.ts)
+  /**
+   * Soldier `soldierId` tried to call what `item` calls down on (x, y), and could not: `reason` "range" (further off
+   * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
+   */
+  callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // --- appended (a blade that drinks: sim/melee/leech.ts)
+  /**
+   * A blow of soldier `soldierId`'s `item` took `taken` of body `targetId`'s health (`targetKind`: "soldier",
+   * "dummy" …) where it landed, at (x, y, z), and its wielder got `healed` of it back (0: it was at full health, or
+   * the heal was cancelled). Its `hit` and its `heal` came before it.
+   */
+  leech: { soldierId: number; targetId: number; targetKind: string; item: string; taken: number; healed: number; x: number; y: number; z: number };
+  // --- appended (plates that reflect: sim/melee/reflect.ts)
+  /**
+   * Soldier `soldierId`'s plate (shield `item`) threw back what met its face at (x, y, z): `what` "round" (a
+   * hitscan round of `source`, fired by `attackerId`) or "projectile" (one launched by `attackerId` from `source`).
+   * It came along `angle` and left along `out`, mirrored about (nx, ny); its `bounce`-th reflection (1: the first).
+   * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
+   */
+  reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
   // appended (light and shadow: darkness and the light that burns it — sim/areas/swallow.ts)
   /**
    * A searing light burnt a hole through area `areaId` (of `def`: one that swallows light) at (x, y), `radius` m wide:

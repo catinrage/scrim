@@ -6,6 +6,7 @@
 import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
 import type { SimContext, SimRead } from "../context";
+import type { Soldier } from "../state";
 import { SOLDIER_RADIUS } from "../types";
 import { LAYER, type Entity } from "./entity";
 import { kindOf } from "./kinds";
@@ -18,7 +19,7 @@ const p: Push = { nx: 0, ny: 0, depth: 0 };
 /** Entity `e`'s solid box now, into `out` (false: it is none — not a box, or not a body now). */
 export function solidBox(e: Entity, out: Obb): boolean {
   const shape = kindOf(e).body?.(e);
-  if (!shape || shape.shape !== "box") return false;
+  if (!shape || shape.shape !== "box" || shape.open) return false;
   out.x = e.x;
   out.y = e.y;
   out.angle = e.angle;
@@ -29,16 +30,17 @@ export function solidBox(e: Entity, out: Obb): boolean {
 
 /**
  * The solid boxes whose reach comes within `r` of (x, y), but `skip`'s: written into `pool` (grown as needed, its
- * boxes reused) and returned as its first n — `out` is set to them. Ids ascending.
+ * boxes reused) and returned as its first n — `out` is set to them. Ids ascending. With a `walker`, the boxes that
+ * stop that soldier alone as well (`EntityKindDef.bars`: a gate open to its own side).
  */
-export function solidBoxesNear(ctx: SimRead, x: number, y: number, r: number, pool: Obb[], out: Obb[], skip = -1): Obb[] {
+export function solidBoxesNear(ctx: SimRead, x: number, y: number, r: number, pool: Obb[], out: Obb[], skip = -1, walker?: Readonly<Soldier>): Obb[] {
   out.length = 0;
   for (const id of ctx.world.near(x, y, r, LAYER.Blocker, ids)) {
     if (id === skip) continue;
     const e = ctx.world.get(id);
     if (!e) continue;
     const b = pool[out.length] ?? (pool[out.length] = obb());
-    if (solidBox(e, b)) out.push(b);
+    if (solidBox(e, b) || (walker !== undefined && kindOf(e).bars?.(ctx, e, walker, b) === true)) out.push(b);
   }
   return out;
 }

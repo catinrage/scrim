@@ -10,19 +10,21 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createDebugApi } from "../src/client/debug";
 import type { Game } from "../src/client/game";
 import { MENU_STAGE } from "../src/client/looks/backdrops";
-import { MATCH_FADE_IN } from "../src/client/session/session";
+import { FENCE_PATIENCE, MATCH_FADE_IN } from "../src/client/session/session";
 import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan } from "../src/client/session/spec";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { optionsFromQuery } from "../src/client/url-options";
 import { DEFAULT_MAP_ID, mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { blow } from "./damage-fixtures";
-import { headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
+import { endSessions, fakeFence, headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
 
 const YARD: MatchPlan = { map: mapById("dust-yard"), mode: "tdm", spawnProtection: 0 };
 let raf: ManualRaf | null = null;
 
 afterEach(() => {
+  // The worlds a test left running end with it: nothing of them is there for the next test file.
+  endSessions();
   raf?.restore();
   raf = null;
 });
@@ -253,6 +255,11 @@ describe("the match again, and another in its place", () => {
     // The same mode is no change of mode: its roster stays.
     expect(changedSpec(plan, { mode: "tdm" }).plan).toEqual(plan);
     expect(changedSpec(plan, { map: "dust-valley" }).plan).toEqual({ ...plan, map: mapById("dust-valley") });
+    // A map the new mode is not played on goes with the roster (MapDef.modes): a heist opens on its own level, and a
+    // fight after it on its own ground; a map that names no modes (a test's) stays.
+    expect(changedSpec(plan, { mode: "heist" }).plan).toEqual({ mode: "heist", settings: { botsAi: false } });
+    expect(changedSpec({ mode: "heist", map: mapById("depot") }, { mode: "tdm" }).plan).toEqual({ mode: "tdm" });
+    expect(changedSpec({ mode: "tdm", map: mapById("test-yard") }, { mode: "heist" }).plan).toEqual({ mode: "heist", map: mapById("test-yard") });
     expect(() => changedSpec(plan, { mode: "no-such-mode" })).toThrow();
     expect(specOf(plan)).toEqual({ options: plan, plan });
     // What the curtain says: the plan's map, else its mode's own; the mode's name.
@@ -279,17 +286,26 @@ describe("on the live loop", () => {
     h.curtain.hold = true;
     h.menu!.start(YARD);
     raf.frames(5);
-    // Under the falling curtain the backdrop still runs; nobody has the input.
+    // Under the falling curtain the backdrop still runs; nobody has the input, and nothing is being made yet.
     expect(backdrop.sim.state.tick).toBeGreaterThan(ticks);
     expect([h.session.screen, h.input.enabled]).toEqual(["loading", false]);
+    expect(h.session.progress()).toEqual({ step: "Loading", fraction: 0, detail: "" });
     h.curtain.finish();
     const match = h.session.game;
     expect([backdrop.disposed, h.session.screen, match.controlsLive]).toEqual([true, "loading", false]);
+    // What the curtain prints is what is waited for: the level's textures first (a share of the rule), then the frame.
+    // What the curtain prints is what is waited for: the programs a backend is still building, then the frame.
+    const idle = h.renderer.buildProgress;
+    h.renderer.buildProgress = () => ({ ready: 3, wanted: 12, total: 40, building: "water", pending: 9 });
+    expect(h.session.progress()).toEqual({ step: "Preparing shaders 3/12", fraction: 0.625, detail: "water" });
+    h.renderer.buildProgress = idle;
+    expect(h.session.progress()).toEqual({ step: "Drawing the first frame", fraction: 1, detail: "" });
     const drawn = h.renderer.frames.length;
     until(h, "playing");
-    // Its first whole frame: the curtain lifts, the match comes up out of black from its first tick.
+    // Its first whole frame: the curtain lifts, the match comes up out of black from its first tick — black already
+    // in the frame the curtain starts to lift over, before the match has drawn again.
     expect([match.sim.state.tick, match.fade.active, match.controlsLive, h.input.enabled]).toEqual([0, true, true, true]);
-    expect(MATCH_FADE_IN.from).toBe(1);
+    expect([MATCH_FADE_IN.from, match.post.fade]).toEqual([1, 1]);
     raf.frames(30);
     expect(match.sim.state.tick).toBeGreaterThan(20);
     // Every frame since the swap was the match's; the backdrop's loop asked for none.
@@ -298,6 +314,44 @@ describe("on the live loop", () => {
     const after = backdrop.sim.state.tick;
     raf.frames(10);
     expect(backdrop.sim.state.tick).toBe(after);
+  });
+
+  test("the curtain lifts over a frame the GPU has drawn, not one still in the driver: it waits for the GPU's word — and not for ever", () => {
+    raf = manualRaf();
+    const fence = fakeFence();
+    const h = headlessSession({ menu: true, manual: false, fence });
+    h.session.boot();
+    // The page's first world shows as its loading screen goes, as ever: nothing is asked of the fence.
+    until(h, "menu");
+    expect([fence.marks, fence.asked]).toEqual([0, 0]);
+
+    h.menu!.start(YARD);
+    const match = h.session.game;
+    for (let i = 0; i < 400 && fence.marks === 0; i++) raf.frames(1);
+    // Its first whole frame is asked for: marked, and the curtain stays down — the match drawn under it, its clock held.
+    expect([fence.marks, h.curtain.opens, h.session.screen]).toEqual([1, 0, "loading"]);
+    const drawn = h.renderer.frames.length;
+    raf.frames(30);
+    expect([h.curtain.opens, h.session.screen, match.sim.state.tick, h.input.enabled]).toEqual([0, "loading", 0, false]);
+    expect(h.renderer.frames.length).toBeGreaterThan(drawn + 20);
+    expect(fence.asked).toBe(30);
+    expect(h.session.progress()).toEqual({ step: "Drawing the first frame", fraction: 1, detail: "" });
+    // The GPU's word: it lifts in that frame, and the match plays.
+    fence.done = true;
+    raf.frames(1);
+    expect([h.curtain.opens, h.session.screen, match.fade.active]).toEqual([1, "playing", true]);
+    raf.frames(10);
+    expect([fence.marks, fence.asked, match.sim.state.tick > 3]).toEqual([1, 31, true]);
+
+    // A GPU that never answers does not keep the player waiting for ever.
+    fence.done = false;
+    h.session.leave();
+    for (let i = 0; i < 400 && fence.marks === 1; i++) raf.frames(1);
+    expect([fence.marks, h.session.screen]).toEqual([2, "loading"]);
+    raf.frames(FENCE_PATIENCE - 1);
+    expect(h.session.screen).toBe("loading");
+    raf.frames(1);
+    expect([h.session.screen, h.curtain.opens, h.menu!.entered]).toEqual(["menu", 2, 2]);
   });
 
   test("a keypress made while the match loaded is not the match's first command", () => {

@@ -4,21 +4,23 @@
  *
  * - **What it knows** (`learn`, a few times a second: `GuardMind.dark`): the lamps it has seen dark — it stands where
  *   one's light would fall on it, or the floor under one is in its field of view and on its screen with a clear line
- *   (the perception service's `canSeePoint`) — and those a fellow guard knows dark (they talk). One that burns again
- *   it forgets.
+ *   (the perception service's `canSeePoint`) —, with each of those the others that went out with it (the rest of its
+ *   switch's lamps; every lamp, when it is the fuse), and those a fellow guard knows dark (they talk). One that burns
+ *   again it forgets.
  * - **While a lamp of its beat is dark** (`darkened`; its beat: sim/guards/beat.ts) it is warier — its torch on
  *   whatever the night asks, and quicker to notice (its difficulty's `lampWary`) — and keeps its route.
  * - **Who puts it back** (`lampFound`): once a lamp of its beat has been dark for its difficulty's `lampWait` to its
- *   knowledge (`GuardMind.darkAt`), `lampHands` of the guards go — of those whose beats the dark falls on, and who walk a route, the
- *   nearest to the switch that puts it back (`switchFor`: the lamp's own, or the fuse box). A guard that is not free
- *   — hunting, cuffing, looking into something — is passed over for the next nearest; one that keeps a post never
- *   leaves it for a lamp; one that found no way to the switch leaves it to the others (`GuardMind.left`). The one
- *   that goes says so (a suspicion: ALERT_WHY.Dark), throws the switch — a fuse box takes its held E — and goes back.
+ *   knowledge (`GuardMind.darkAt`), `lampHands` of the guards go: of those who walk a route and know a lamp of their
+ *   own beat dark by it, the nearest to the switch that puts it back (`switchFor`: the lamp's own, or the fuse box).
+ *   A guard that is not free — hunting, cuffing, looking into something — is passed over for the next nearest; one
+ *   that keeps a post never leaves it for a lamp; one that found no way to the switch leaves it to the others
+ *   (`GuardMind.left`). The one that goes says so (a suspicion: ALERT_WHY.Dark), throws the switch — a fuse box takes
+ *   its held E — and goes back.
  *
  * By day, or under a moon that shows everything (the dark rule off: sim/dark-sight.ts), a lamp is nothing to a guard.
  *
  * Nothing here is known to a guard that none of them perceived: the state is asked only whether a lamp one of them
- * has seen dark still is, and which switch is off.
+ * has seen dark still is, and which switch put it out.
  */
 import * as smath from "../../core/smath";
 import { SWITCHES } from "../content";
@@ -67,10 +69,21 @@ function told(ctx: SimContext, s: Readonly<Soldier>, i: number): boolean {
   return false;
 }
 
+/** Lamp `i` is dark, guard `g` knows now — and with it the lamps that went out with it: all those of a switch that is off and works it. */
+function outWith(ctx: SimContext, g: GuardMind, i: number): void {
+  know(g.dark, i);
+  for (const e of ctx.world.all(SWITCH)) {
+    const works = lampsOn(ctx.map, e.circuit);
+    if (!works.includes(i) || switchOn(ctx, e)) continue;
+    for (const j of works) know(g.dark, j);
+  }
+}
+
 /**
  * What guard `s` knows of the lamps, brought up to now: a dark one a fellow knows, whose light would fall on it
- * where it stands, or that it sees, it knows dark; one that burns again it forgets — and with it the switch it found
- * no way to, once that is on again. It keeps since when a lamp of its beat has been dark (`GuardMind.darkAt`).
+ * where it stands, or that it sees, it knows dark — with those that went out with it; one that burns again it
+ * forgets — and with it the switch it found no way to, once that is on again. It keeps since when a lamp of its beat
+ * has been dark (`GuardMind.darkAt`).
  */
 export function learn(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef): void {
   if (darkSightRange(ctx.state.rules) === Number.POSITIVE_INFINITY) {
@@ -87,7 +100,7 @@ export function learn(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef):
     }
     if (g.dark.includes(i)) continue;
     const l = lamps[i]!;
-    if (told(ctx, s, i) || lampLights(ctx.map, l, s.x, s.y) || (facing(s, def, l.x, l.y) && canSeePoint(ctx, s, l.x, l.y, 0))) know(g.dark, i);
+    if (told(ctx, s, i) || lampLights(ctx.map, l, s.x, s.y) || (facing(s, def, l.x, l.y) && canSeePoint(ctx, s, l.x, l.y, 0))) outWith(ctx, g, i);
   }
   if (!darkened(g)) g.darkAt = -1;
   else if (g.darkAt < 0) g.darkAt = ctx.state.time;
@@ -106,10 +119,10 @@ export function darkened(g: Readonly<GuardMind>): boolean {
 /** A guard with mind `m` keeps a post: it has no route to walk, and never leaves for a lamp. */
 const keepsPost = (ctx: SimContext, m: Readonly<GuardMind>): boolean => !walked(routeStops(ctx.map, m.route, m.postX, m.postY));
 
-/** A lamp that switch `e` works is dark on the beat of the guard with mind `m`. */
+/** A lamp that switch `e` works is dark on the beat of the guard with mind `m`, to its knowledge. */
 function onBeat(ctx: SimContext, m: Readonly<GuardMind>, e: Readonly<SwitchEntity>): boolean {
   const works = lampsOn(ctx.map, e.circuit);
-  for (const i of m.beat) if (!lampLit(ctx.state, i) && works.includes(i)) return true;
+  for (const i of m.dark) if (m.beat.includes(i) && works.includes(i)) return true;
   return false;
 }
 
@@ -122,7 +135,7 @@ function seeingTo(ctx: SimContext, m: Readonly<GuardMind>, i: number): boolean {
 /**
  * Is it guard `s`'s to go to switch `fix` for lamp `i` now? Yes while fewer than its difficulty's `lampHands` are
  * before it: the fellows already on their way to a switch for that lamp, and the free ones nearer `fix` than it is
- * (calm, walking a route the dark falls on, with a way to it; on a tie, the one made first).
+ * (calm, walking a route they know the dark falls on, with a way to it; on a tie, the one made first).
  */
 function mine(ctx: SimContext, s: Readonly<Soldier>, def: GuardDef, fix: Readonly<SwitchEntity>, i: number): boolean {
   const own = smath.hypot(fix.x - s.x, fix.y - s.y);
@@ -143,7 +156,7 @@ function mine(ctx: SimContext, s: Readonly<Soldier>, def: GuardDef, fix: Readonl
 /**
  * The lamp calm guard `s` goes to put back now (null: none, or not its to do): the nearest dark one of its beat that
  * a switch puts back and that is its to see to (`mine`) — once its beat has been dark long enough, and never if it
- * keeps a post.
+ * keeps a post. (The wait is everyone's, the guard that happens to stand by the switch too: a blackout lasts.)
  */
 export function lampFound(ctx: SimContext, s: Soldier, g: GuardMind, def: GuardDef): Finding | null {
   if (g.darkAt < 0 || ctx.state.time - g.darkAt < def.lampWait || keepsPost(ctx, g)) return null;

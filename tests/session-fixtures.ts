@@ -11,7 +11,7 @@
 import { backdropOptions } from "../src/client/backdrop/director";
 import type { Game } from "../src/client/game";
 import { MENU_STAGE } from "../src/client/looks/backdrops";
-import { Session, type CurtainPort, type MenuPort, type SessionOptions } from "../src/client/session/session";
+import { Session, type CurtainPort, type FencePort, type MenuPort, type SessionOptions } from "../src/client/session/session";
 import type { MatchPlan, WorldLabel } from "../src/client/session/spec";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { AudioCore } from "../src/audio/engine";
@@ -58,6 +58,30 @@ export function fakeCurtain(): FakeCurtain {
     },
   };
   return curtain;
+}
+
+/** The GPU's word, as the test gives it: `done` says whether what was marked is drawn. */
+export interface FakeFence extends FencePort {
+  /** How often a frame was marked. */
+  marks: number;
+  /** How often it was asked. */
+  asked: number;
+  done: boolean;
+}
+
+export function fakeFence(): FakeFence {
+  return {
+    marks: 0,
+    asked: 0,
+    done: false,
+    mark() {
+      this.marks++;
+    },
+    get passed() {
+      this.asked++;
+      return this.done;
+    },
+  };
 }
 
 /** A menu that remembers: the games it was opened on, how often it came in and left, and the way it starts a match. */
@@ -143,6 +167,19 @@ export interface HeadlessSessionOptions {
   first?: MatchPlan;
   /** The shot harness's page: no clock (default true: a test steps its games itself). */
   manual?: boolean;
+  /** The GPU's word on a world's first frame (none: the curtain lifts as soon as the frame is asked for). */
+  fence?: FencePort;
+}
+
+/** The sessions made and not ended yet (`endSessions`). */
+const running: HeadlessSession[] = [];
+
+/**
+ * End the worlds of every session made since the last call (a test file's `afterEach`): nothing of a test's sessions
+ * stays in the process for the next file — its games' systems, the debug helpers registered for them.
+ */
+export function endSessions(): void {
+  for (const h of running.splice(0)) for (const game of h.games) game.dispose();
 }
 
 /** A session, not booted yet. Its matches fight at once (no spawn protection), as a headless game's do. */
@@ -162,10 +199,13 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     menu,
     first: { spawnProtection: 0, ...opts.first },
     curtain,
+    ...(opts.fence ? { fence: opts.fence } : {}),
     manual: opts.manual ?? true,
     onFatal: (message) => void fatal.push(message),
     onReady: (first) => void ready.push(first),
     onMatch: (game) => void games.push(game),
   };
-  return { session: new Session(options), renderer, input, curtain, menu, audio, fatal, ready, games };
+  const made: HeadlessSession = { session: new Session(options), renderer, input, curtain, menu, audio, fatal, ready, games };
+  running.push(made);
+  return made;
 }
