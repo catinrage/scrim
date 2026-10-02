@@ -71,7 +71,7 @@ import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { handsOnMount, seatedHands } from "../mounts";
+import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels, retractBarrels } from "../barrels";
@@ -270,6 +270,8 @@ export function soldierSystem(): ClientSystem {
       b.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0);
     });
     on("shot", (e) => {
+      // (A gun that fires by itself — a sentry, whose rounds are its owner's — moves nobody's arms.)
+      if (!handsOn(ctx.sim, e.soldierId, e.mountId)) return;
       bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
       barrels.onShot(e, soldier(e.soldierId));
     });

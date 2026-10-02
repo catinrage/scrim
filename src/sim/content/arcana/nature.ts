@@ -15,11 +15,19 @@
  *   bleeds —, or with Alt a thrust: 80, narrower, one every 1.1 s. Every blow gives its wielder back half of the
  *   health it took (a melee blow's `leech`: sim/melee/leech.ts — what the damage path let through, no more than
  *   the body had, through the heal path: never over full).
+ * - **Mirror Ward** (primary, key 1, carried as a riot shield is: the sidearm in the other hand, Alt swings it
+ *   aside, V shoves with it, on the back when something else is in hand): its plate is a mirror
+ *   (`PlateDef.reflect`: sim/melee/reflect.ts). A round or a rocket that meets its face is thrown back at the
+ *   mirrored angle — about the way the ward faces: its bearer aims what comes back by turning —, its shooter's
+ *   still: it flies on to whatever it meets, he among them. What has been thrown back three times already it
+ *   stops. Each one it throws back costs it half that one's damage of its 400 hit points; blades and fists land on
+ *   it, a blast from its side reaches its bearer at 40 %.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
-import type { ItemDef } from "../../items/types";
+import type { ItemDef, MeleeAction, PlateStance } from "../../items/types";
+import type { PlateReflect } from "../../melee/reflect";
 import type { BlastPayload, ProjectileDef } from "../../projectiles/types";
 import type { ArcanaBatch } from "./index";
 
@@ -133,9 +141,62 @@ export const BLOODTHIRST_BLADE: ItemDef = {
   alt: { kind: "melee", trigger: { press: "hold", rpm: 55 }, damage: 80, ...BLOODTHIRST_EDGE, arc: 0.5, heavy: true },
 };
 
+// ------------------------------------------------------------------ the Mirror Ward
+
+/** Its mirror: it throws back what has been thrown back fewer than three times, at half that one's damage off its own hit points. */
+export const MIRROR_REFLECT = { bounces: 3, wear: 0.5 } as const satisfies PlateReflect;
+
+/** Its shove: a little lighter than a riot shield's — 10, 1.05 m past the body's edge, a daze and a push. */
+const WARD_BASH: MeleeAction = {
+  kind: "melee",
+  trigger: { press: "press", rpm: 60 },
+  damage: 10,
+  damageType: "melee",
+  reach: 1.05,
+  arc: 0.9,
+  height: 1.1,
+  heavy: true,
+  cleave: true,
+  daze: 0.6,
+  push: 6.5,
+};
+
+/** In front: 103° in all, 0.45 m out, from 0.3 m (the shins) up; the sidearm behind it cannot fire; 85 % speed. */
+const WARD_FRONT: PlateStance = { arc: 0.9, at: 0, reach: 0.45, low: 0.3, speed: 0.85, stopsFire: true };
+/** Aside: swung down to the left flank, covering 48° of it; 95 % speed. */
+const WARD_ASIDE: PlateStance = { arc: 0.42, at: -1.4, reach: 0.4, low: 0.3, speed: 0.95 };
+/** On the back: behind its bearer (80° of it), from the hips up — a mirror there still. */
+const WARD_BACK: PlateStance = { arc: 0.7, at: Math.PI, reach: 0.36, low: 0.55 };
+
+export const MIRROR_WARD: ItemDef = {
+  id: "mirror-ward",
+  name: "Mirror Ward",
+  category: "primary",
+  tags: ["shield", ARCANA],
+  weight: 4,
+  runSpeed: 4.9,
+  drawTime: 0.45,
+  stack: 1,
+  droppable: true,
+  aim: "chest",
+  // Alt: swung from one stance to the other over 0.3 s (a toggle's channel, the hands busy).
+  alt: { kind: "toggle", what: "mode", time: 0.3 },
+  modes: [
+    { id: "front", label: "Ward up", tags: [], plate: WARD_FRONT },
+    { id: "aside", label: "Ward aside", tags: [], plate: WARD_ASIDE },
+  ],
+  shield: {
+    // 400 hit points; blades and fists land on it; a blast from its side at 40 %; rounds and rockets it throws back.
+    plate: { types: ["melee", "blade"], scale: 0, hp: 400, blast: 0.4, reflect: MIRROR_REFLECT },
+    pair: "secondary",
+    back: WARD_BACK,
+    bash: WARD_BASH,
+  },
+};
+
 export const NATURE: ArcanaBatch = {
   id: "nature",
-  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE],
+  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE, MIRROR_WARD],
   projectiles: [STARFALL_METEOR],
   areas: [STARFALL_FIRE],
 };

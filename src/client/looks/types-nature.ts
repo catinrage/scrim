@@ -124,9 +124,36 @@ export interface LeechLook {
 /** How a leech sounds (audio/synth-leech.ts). */
 export type LeechSoundId = "blood";
 
+/**
+ * A plate that reflects, as it is seen (the sim's `reflect`: client/systems/arcana/mirror-fx.ts): where a round or
+ * a rocket meets it, a hard glint of its light on the plate and a ring of it racing over its face, sparks of it
+ * thrown off along the way the thing leaves, a flash of light for a moment; a ripple in the air for something big.
+ * (The tracer bent off it is the tracers' own: the round's next leg.) And as it is heard (`sound`:
+ * audio/synth-reflect.ts). What blades leave on it and how it breaks is its `ItemLook.shield`.
+ */
+export interface MirrorLook {
+  /** What it sounds like throwing something back. */
+  readonly sound: MirrorSoundId;
+  /** The glint: its colour and its white heart (HDR), how big (m), how long it lasts (s). */
+  readonly color: RGB;
+  readonly core: RGB;
+  readonly size: number;
+  readonly time: number;
+  /** Sparks thrown off along the way the thing leaves. */
+  readonly sparks: number;
+  /** The flash's light (HDR) and its reach (m). */
+  readonly light: RGB;
+  readonly reach: number;
+}
+
+/** How a mirror sounds (audio/synth-reflect.ts). */
+export type MirrorSoundId = "ward";
+
 export interface NatureLooks {
   /** A call with it (the sim's `call` action by this item), as it is seen and heard: the mark where it would land, the reading, the cast. */
   readonly call?: CallLook;
   /** Its blows drink (the sim's `leech` by this item), as it is seen and heard: the motes from the wound to its wielder. */
   readonly leech?: LeechLook;
+  /** Its plate reflects (the sim's `reflect` off this shield), as it is seen and heard: the glint where it throws something back. */
+  readonly mirror?: MirrorLook;
 }

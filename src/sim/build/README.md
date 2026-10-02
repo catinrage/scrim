@@ -14,7 +14,8 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
 | `kit.ts` | the builder's kit's Fire (the `build` action behaviour) |
 | `labour.ts` | building, repairing and dismantling: the hands' channels and the crew's speed |
 | `harm.ts`, `ruin.ts` | blows, a work's weak spot, the wreck and what it leaves |
-| `works.ts`, `work-*.ts` | `WORKS` and its mechanics: `light`, `supply`, `shelter` |
+| `works.ts`, `work-*.ts` | `WORKS` and its mechanics: `light`, `supply`, `shelter`, `sentry` |
+| `sentry-types.ts`, `sentry-brain.ts`, `sentry-senses.ts`, `sentry-gun.ts` | a gun that thinks for itself: its definition, its brain, what it looks with, its gun in nobody's hands |
 | `tiles.ts` | a tile building's tiles (owned: `../damage/owned-tiles.ts`), an object's roof — through the sim's one tile-change path |
 | `power.ts` | does a building have the power it needs |
 | `../bot-buildings.ts` | bots path round buildings, and shoot one that shoots them |
@@ -49,14 +50,33 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
    events say in `audio/cues-build.ts`. Nothing else changes: placement, the ghost, the menu, construction,
    damage, wrecks, repair, caps, sounds of building and the bots' paths are the system's.
 
-A work that fights (a sentry) gets its eye from the perception service — never its own rule:
+A work that fights gets its eye from the perception service — never its own rule:
 
 ```ts
-const eye: Viewer = { x, y, z: 1.2, facing: e.angle + state.yaw, arc: work.arc, range: work.range, owner: e.owner, team: e.team, thermal: state.thermal };
+const eye: Viewer = { x, y, z: 1.2, facing: e.angle, arc: work.mount.arc, range: sense.range, owner: e.owner, team: e.team, thermal };
 for (const foe of viewerFoes(ctx, eye, scratch)) { … }   // or viewerSees(ctx, eye, soldier), viewerSeesPoint(ctx, eye, x, y, z)
 ```
 
 and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts then shoot back at it.
+
+## Adding a sentry (a gun that thinks for itself)
+
+No new mechanic: a `sentry` work is data (`sentry-types.ts`).
+
+1. **Its gun** is an ordinary mounted item (tagged `"mounted"`, in your batch's `items`: a hitscan gun, a stream, a
+   launcher, a beam) on a `mount` — its pivot in the building's frame (`z`: its muzzle's height), half its arc, its
+   traverse, its barrel's length. The building's record carries it as an emplacement carries its guns
+   (`BuildingEntity.mounts`: it is a crewed thing with no seats), so an ammo box and a depot restock it, and it
+   fires through the hand code every gun fires through, credited to its owner, its events and blows naming the
+   building (`mountId`, `byId`). Keep a launcher's muzzle over or outside the building's box: a shell meets it.
+2. **Its brain** is numbers: `sense` (what it looks with: SENSES, `sentry-senses.ts` — a new one is a member of
+   `SenseDef`, its `find` and one line), `react`, `linger`, `laid`, `scan`, `rain`.
+3. **Its modules** (`modules`): what a wrench's Fire fits to it once it stands whole, in order, each a parameter
+   (`mode`: its item's mode; `thermal`; `spot`: a lamp along its gun, read by the dark rule).
+4. **Its look**: its `BuildingLook` with a `head` — what turns on the pivot is the gun's item look's model, life size
+   and flagged `vehicle` (its anchors' `muzzle` in the mounts' units: ÷ `DRAW_SCALE.xy`); `client/build/draw-sentry.ts`
+   draws it, its laser, its spotlight and its lamps; its flash, tracers and brass are its item look's.
+5. It declares `power: { needs: true }` (held against nothing until a definition gives power: `power.ts`).
 
 ## Adding a tile building (sandbags, a wall, a gate)
 
@@ -103,3 +123,5 @@ tilesOf(ctx, owner.id); ownerOf(ctx, tx, ty); setOwnedHp(ctx, tx, ty, hp);
 - Defence needs counterplay: what watches is blinded by what blinds a player (`Viewer`), what needs power says so
   (`power: { needs: true }`), and everything can be destroyed.
 - `state.ts`, `events.ts`, `command.ts` are append-only; a new entity field is classed in `field-groups.ts`.
+- A mechanic's module reads nothing of another module while it loads (the kind's modules lead back to each other:
+  `works()`, `behaviours()` are filled on first use).

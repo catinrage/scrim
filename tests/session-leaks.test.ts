@@ -31,7 +31,7 @@ import { SettingsStore } from "../src/client/config/store";
 import { Session, type MenuPort } from "../src/client/session/session";
 import type { MatchPlan } from "../src/client/session/spec";
 import { Input } from "../src/core/input";
-import { mapById } from "../src/maps";
+import { mapById, mapSuits } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { BUTTON } from "../src/sim/command";
 import { modeById } from "../src/sim/teams/modes";
@@ -156,18 +156,22 @@ const click = (p: Page, selector: string): void => {
   node.click();
 };
 
-/** The menu's own way to a match: Play, a game, its setup's map stepped to `map`, Start — by the keyboard. */
-function startFromMenu(p: Page, game: number, map: string): void {
+/**
+ * The menu's own way to a match: Play, a game `game` rows down from the one in focus, its setup's map stepped `maps`
+ * times on (round the grounds that game is offered: a heist has its level alone), Start — by the keyboard.
+ */
+function startFromMenu(p: Page, game: number, maps: number): void {
   const shell = DEBUG_EXT.shell!;
   const act = shell.act as (action: string) => void;
-  const picked = (): string => (shell.state as () => { setup: { map: string } | null })().setup?.map ?? "";
+  const setup = (): { mode: string; map: string } => (shell.state as () => { setup: { mode: string; map: string } | null })().setup!;
   act("accept");
   for (let i = 0; i < game; i++) act("down");
   act("accept");
   // From Start, down wraps to the first row (the map); back up to Start afterwards.
   act("down");
-  for (let i = 0; i < 8 && picked() !== map; i++) act("right");
-  expect(picked()).toBe(map);
+  for (let i = 0; i < maps; i++) act("right");
+  // Whatever it stepped to is a ground the game is played on.
+  expect({ ...setup(), suits: mapSuits(mapById(setup().map), setup().mode) }).toEqual({ ...setup(), suits: true });
   act("up");
   key(p, "Enter");
 }
@@ -215,7 +219,11 @@ function play(p: Page, cycle: number): Game {
   } else if (way === "another-map-then-pause") {
     key(p, "F1");
     frames(p, 2);
-    click(p, p.session.game.sim.map.data.def.id === "dust-yard" ? '[data-control="ground-depot"]' : '[data-control="ground-dust-yard"]');
+    // Another of the grounds the match's mode is played on: the panel offers no other. (A heist has its level alone:
+    // another mode takes the match's place then.)
+    const here = p.session.game.sim.map.data.def.id;
+    const other = ["dust-yard", "dust-valley"].find((id) => id !== here && Boolean(p.d.document.querySelector(`[data-control="ground-${id}"]`)));
+    click(p, other ? `[data-control="ground-${other}"]` : '[data-control="play-tdm"]');
     expect(p.session.game).not.toBe(game);
     frames(p, 4);
   } else if (way === "results") {
@@ -243,7 +251,7 @@ describe("no leaks", () => {
         p.session.boot();
         expect([p.session.screen, p.fatal]).toEqual(["menu", []]);
         const ctx = FakeAudioContext.made[0]!;
-        // Plans the menu could not make itself (the heist, a test's map) …
+        // Plans the menu does not make itself (a test's map, a mode on a ground it is not offered) and the heist's own …
         const direct: readonly MatchPlan[] = [{ mode: "heist" }, { map: mapById("test-yard") }, { map: mapById("test-annex"), mode: "dm" }, { map: mapById("depot"), mode: "heist" }];
         // … and matches that end at their first point, for the results' way back.
         const short: readonly MatchPlan[] = [
@@ -262,7 +270,7 @@ describe("no leaks", () => {
           // Start: through the menu's own keys (its games, a map stepped), or a plan handed to the session.
           const quick = { spawnProtection: 0, settings: { botsAi: true } };
           if (WAYS_OUT[cycle % WAYS_OUT.length] === "results") p.session.play({ ...short[Math.floor(cycle / WAYS_OUT.length) % short.length]!, modeOptions: { scoreLimit: 1 }, ...quick });
-          else if (cycle % 2 === 0) startFromMenu(p, (cycle / 2) % 3, cycle % 4 === 0 ? "dust-yard" : "depot");
+          else if (cycle % 2 === 0) startFromMenu(p, (cycle / 2) % 3, cycle % 4 === 0 ? 0 : 1);
           else p.session.play({ ...direct[((cycle - 1) / 2) % direct.length]!, ...quick });
           worlds.push(`${p.session.game.sim.state.mode.id}@${p.session.game.sim.map.data.def.id}`);
           const simListeners = leave(p, cycle);

@@ -8,6 +8,7 @@
  * facing, y to its right, z up (m). They are flagged `vehicle` (the atlas's hull flag): the draw then carries how
  * many of its parts are up, its side's colour (the `livery` material) and its scorch.
  */
+import type { LaserLook } from "../../renderers/mine-beam";
 import type { WPoint } from "../../rig/holds";
 import type { IconId, ModelId } from "../types";
 
@@ -50,6 +51,34 @@ export interface CanvasLook {
   readonly lantern: number;
 }
 
+/**
+ * A sentry's head (a building with a `sentry` work: client/build/draw-sentry.ts): what turns on its pivot. The model
+ * is its gun's item look's (in the mode the gun is in: a second barrel), life size, flagged `vehicle`, its origin on
+ * the pivot and its x along the barrel — so the muzzle a round's flash leaves from is that model's (its anchors'
+ * `muzzle`, in the mounts' units: client/mounts.ts).
+ */
+export interface HeadLook {
+  /** How high over the floor its origin is drawn (m): the top of what it turns on. */
+  readonly z: number;
+  /** From this share built on it is on its mount: the last of the building to go up. */
+  readonly from: number;
+  /** What each fitted module adds to it, in the modules' order: a model in the head's frame (null: nothing of its own — a mode of the gun). */
+  readonly modules: readonly (ModelId | null)[];
+  /** Where a spent case leaves it, and which way (its frame, m). Absent: it throws none. */
+  readonly eject?: { readonly at: WPoint; readonly dir: WPoint };
+  /** Its aim laser: where it leaves (its frame, m), and its line (client/renderers/mine-beam.ts `laserBeam`: a tripwire's light). Absent: none. */
+  readonly laser?: { readonly at: WPoint; readonly beam: LaserLook };
+  /** Its spotlight's lens (its frame, m: where the beam leaves) and its glare's size (m). Absent: it takes none. */
+  readonly spot?: { readonly at: WPoint; readonly glare: number };
+  /** Its status lamp (its frame, m). */
+  readonly lamp: WPoint;
+  /** How far a round kicks it back on its cradle (m), and how far its head hangs when it is dead (rad). */
+  readonly kick: number;
+  readonly droop: number;
+  /** Its own sun shadow (its frame, m): capsules that turn with it. */
+  readonly shadow: readonly ShadowCapsule[];
+}
+
 export interface BuildingLook {
   /** The building it dresses (a BUILDINGS id). */
   readonly id: string;
@@ -67,8 +96,8 @@ export interface BuildingLook {
   /** Its sun shadow (capsules, cut off at the height it is built to), and its contact shadow's strength. */
   readonly shadow: readonly ShadowCapsule[];
   readonly contact: number;
-  /** What a blow knocks off it and how it rings: sheet metal, timber, cloth. */
-  readonly surface: "metal" | "wood" | "canvas";
+  /** What a blow knocks off it and how it rings: sheet metal, timber, cloth — bags of sand, cast concrete. */
+  readonly surface: "metal" | "wood" | "canvas" | "sand" | "concrete";
   /** How charred its wreck is drawn (0..1): steel burns black, cloth and timber keep a little of their colour. */
   readonly char: number;
   /** How tall the flames over its wreck stand while it smoulders (m; 0: it only smokes). */
@@ -77,4 +106,7 @@ export interface BuildingLook {
   readonly lamp?: LampLook;
   /** Its cloth (a tent). */
   readonly canvas?: CanvasLook;
+  // appended (batch 2: guns that think for themselves)
+  /** Its head (a building with a `sentry` work): what turns on its pivot, and what is seen of what it does. */
+  readonly head?: HeadLook;
 }

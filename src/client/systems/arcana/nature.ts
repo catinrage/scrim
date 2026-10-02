@@ -8,10 +8,13 @@
  *   where it will land, its crater (fall-fx.ts).
  * - `leeches`: a blade that drinks — the motes of life from the wound to its wielder, the pulse as they arrive
  *   (leech-fx.ts).
+ * - `mirrors`: a plate that reflects — the glint where it throws a round or a rocket back, the sparks down the way
+ *   that leaves, its shards when it is worn through (mirror-fx.ts).
  */
 import type { SystemFactory } from "../../system";
 import { callSystem } from "./call-fx";
 import { fallSystem } from "./fall-fx";
 import { leechSystem } from "./leech-fx";
+import { mirrorSystem } from "./mirror-fx";
 
-export const NATURE_SYSTEMS: readonly SystemFactory[] = [callSystem, fallSystem, leechSystem];
+export const NATURE_SYSTEMS: readonly SystemFactory[] = [callSystem, fallSystem, leechSystem, mirrorSystem];

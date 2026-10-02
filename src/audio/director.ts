@@ -358,7 +358,10 @@ export class AudioDirector implements CueWorld {
       const e = payload as SimEventMap["beam"];
       this.beams.onBeam(e.soldierId, this.game?.sim.state.time ?? 0, e.item, e.hop, e.x0, e.y0, e.x1, e.y1, e.end);
     }
-    if (type === "stream") this.fires.onStream((payload as SimEventMap["stream"]).soldierId, this.game?.sim.state.time ?? 0);
+    if (type === "stream") {
+      const e = payload as SimEventMap["stream"];
+      this.fires.onStream(e.soldierId, this.game?.sim.state.time ?? 0, e.mountId === undefined ? undefined : { id: e.mountId, item: e.item, x: e.x, y: e.y });
+    }
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
     this.cues.length = 0;

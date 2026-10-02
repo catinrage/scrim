@@ -30,8 +30,11 @@ import type { Motion, Strike } from "./motions";
 import type { ProjectileEntity } from "./projectile";
 import type { ProjectileDef } from "./types";
 import { gateFor } from "../portals/transit";
+import { mirrorFor } from "../melee/reflect";
 import { groundGrip } from "../areas/ground";
 
+/** How far ahead (s) a flight thrown back by a plate is predicted again (its `incoming`). */
+const RESTRIKE = 30;
 /** How far back along its flight a dud is set before the bounce motion takes it (m), just short of the surface. */
 const DUD_BACK = 1e-6;
 
@@ -51,8 +54,15 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
       const gate = gateFor(ctx, p.id, "projectile");
       // On a wire, no further than it pays out.
       const dt = def.tether === undefined ? TICK_DT : wireLeft(def.tether, p);
-      const struck = dt > 0 && sweptTick(ctx.map, def, p, p.age - TICK_DT, dt, wobblePhase(p.id), integrate, ctx, stop, skips, gate);
+      // A plate that reflects in its way throws it back, its owner's still (sim/melee/reflect.ts).
+      const mirror = mirrorFor(ctx, p, def);
+      const struck = dt > 0 && sweptTick(ctx.map, def, p, p.age - TICK_DT, dt, wobblePhase(p.id), integrate, ctx, stop, skips, gate, mirror);
       gate?.announce(ctx);
+      // Thrown back, what was said of where it will strike no longer holds: it is predicted afresh.
+      if (mirror !== null && mirror.count > 0 && def.incoming !== undefined) {
+        const flight = predictFlight(ctx.map, def, p, integrate, wobblePhase(p.id), RESTRIKE, p.age);
+        p.strike = flight.struck ? p.age + flight.t : -1;
+      }
       const quiet = bounceOf(def).bounce;
       // (Each skip counted itself in `bounces`.)
       for (const k of skips) {
