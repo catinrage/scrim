@@ -7,6 +7,7 @@ import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
+import { judgingFor, poseThen, poseThenScratch } from "../rewind";
 import type { Soldier } from "../state";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER, type Entity } from "../world/entity";
@@ -15,19 +16,32 @@ import { kindOf } from "../world/kinds";
 /** Who fires or swings: the soldier credited, and its team. */
 export type Shooter = Side;
 
+const THEN = poseThenScratch();
+
 /**
  * Bodies a soldier's bullet or blade can hit: other living soldiers (not its
  * friends — teammates, allies: sim/teams/teams.ts — unless friendly fire is
  * on) and standing dummies — soldiers in roster order, then dummies. Only among `near` (ids ascending, a query of
  * the world's hash under LAYER.Body) when given: the same list less what the
  * round or the blade cannot reach.
+ *
+ * Judged for a shooter whose picture was some ticks old (sim/rewind.ts), the soldiers are where they stood then —
+ * all of them asked, since `near` was found where they stand now — and each says how far it has come since.
  */
 export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly number[], bands = false): Target[] {
   const st = ctx.state;
   const ff = st.rules.friendlyFire;
   const out: Target[] = [];
+  const judging = judgingFor(ctx, shooter.id);
   const soldier = (o: Soldier): void => {
     if (!o.alive || o.hidden || o.id === shooter.id || (!ff && friendly(st, shooter, o))) return;
+    const then = judging ? poseThen(o, judging.at, st.tick, THEN) : null;
+    if (then) {
+      const shift = { dx: o.x - then.x, dy: o.y - then.y };
+      if (o.lift > 0) out.push({ kind: "soldier", id: o.id, x: then.x, y: then.y, r: o.radius, crouch: then.crouch, lift: o.lift, ...shift });
+      else out.push({ kind: "soldier", id: o.id, x: then.x, y: then.y, r: o.radius, crouch: then.crouch, ...shift });
+      return;
+    }
     // Its stance: rounds and blades aim at a crouched soldier's lower chest (sim/shot-line.ts); one standing up in a
     // hull's ring (Phase 8) from where its feet are.
     if (o.lift > 0) out.push({ kind: "soldier", id: o.id, x: o.x, y: o.y, r: o.radius, crouch: o.crouch, lift: o.lift });
@@ -41,10 +55,12 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
     for (const d of ctx.world.all(DUMMY)) dummy(d);
     return out;
   }
-  for (const id of near) {
-    const o = ctx.world.soldier(id);
-    if (o) soldier(o);
-  }
+  if (judging) for (const o of ctx.state.soldiers) soldier(o);
+  else
+    for (const id of near) {
+      const o = ctx.world.soldier(id);
+      if (o) soldier(o);
+    }
   for (const id of near) {
     const d = ctx.world.get(id);
     if (d?.kind === DUMMY.id) dummy(d as DummyEntity);

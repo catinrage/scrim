@@ -29,6 +29,7 @@ import type { EnvState } from "./environment";
 import type { HitInfo, Noticing, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
+import type { Trail } from "./rewind";
 import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
@@ -303,6 +304,14 @@ export interface Soldier {
    * off the guard's mind. Written as each tick ends (sim/guards/noticed.ts); empty for anyone nobody is noticing.
    */
   noticedBy: Noticing[];
+
+  // ------------------------------------------------------------- appended (lag compensation: sim/rewind.ts)
+  /**
+   * Where it stood as each of the last few ticks ended — a ring by tick — for a shot that is judged as its shooter
+   * saw it. The server's own. No soldier has one until a command first asks for a rewind (`SimState.trailsFrom`): a
+   * match nobody plays over a link that takes time holds none.
+   */
+  trail?: Trail;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -539,6 +548,12 @@ export interface SimState {
    * none: its soldiers are its roster (`rosterOf` answers for both).
    */
   roster?: RosterRow[];
+  // appended (lag compensation: sim/rewind.ts)
+  /**
+   * The tick the soldiers' trails are kept from (`Soldier.trail`): the first on which a command asked for a rewind.
+   * Absent until one does — and then the state holds nothing of lag compensation at all.
+   */
+  trailsFrom?: number;
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */

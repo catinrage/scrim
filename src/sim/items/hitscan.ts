@@ -184,8 +184,9 @@ export function roundHits(
     source: def.id,
     damage: falloffDamage(action, distance),
     angle,
-    x: r.x,
-    y: r.y,
+    // (A body judged where its shooter saw it is struck where it stands now: sim/rewind.ts.)
+    x: target.dx === undefined ? r.x : r.x + target.dx,
+    y: target.dy === undefined ? r.y : r.y + target.dy,
     z: r.z,
     distance,
     type: action.damageType,
