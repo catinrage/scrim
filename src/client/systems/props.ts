@@ -15,6 +15,9 @@ import { registerDebug } from "../debug-ext";
 import { eyeSight } from "../visibility";
 import { OCC_ANGLES } from "../../render/occlusion-layout";
 import { occlusionRows, rowSeesAt, type RowLight } from "../sight";
+import { BULKHEAD_LOOK } from "../looks/fixtures/bulkhead-model";
+import { drawModel, placeOf } from "../looks/model-draw";
+import { modelRow } from "../looks/models";
 import { floodlightPower, floodlightsOn, lanternPower } from "./map-lights";
 import { lampPower } from "../lamp-power";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
@@ -43,6 +46,12 @@ const LANTERN_GLOW = 1.6;
 const AWNING_SEE_THROUGH = 0.25;
 /** How near a portal window's view (m) a prop is drawn for it: a palm's crown reaches this far. */
 const WINDOW_MARGIN = 3;
+/** A bulkhead is judged by the fog of war on the floor this far out from its wall (m): a fixture, like a switch. */
+const BULKHEAD_SEEN_OUT = 0.3;
+/** Where a bulkhead's model is drawn, and its animation — action, light, spin, heat: only its glass's light moves (both reused). */
+const fixture = placeOf();
+const fixtureAnim: [number, number, number, number] = [0, 0, 0, 0];
+fixture.anim = fixtureAnim;
 
 interface Bounds {
   cx: number;
@@ -239,6 +248,25 @@ export function propsSystem(): ClientSystem {
             const glow = Math.min(1, street * 2.2) * lampFlicker(t * 0.3, p.seed, false) * power.ofProp(p.id);
             const col = light.color;
             add(ctx, out, "streetlight", b, 0, ORDER.lamp, four(P0, p.x, p.y, (light.height + 0.2) * s, arm), four(P1, p.seed, glow, p.rot, s), four(P2, col[0], col[1], col[2], 0));
+            continue;
+          }
+          case "bulkhead": {
+            const light = PROP_INFO.bulkhead.light!;
+            const look = BULKHEAD_LOOK;
+            projectedBounds(p.x, p.y, 0.5 * look.scale, light.height - 0.3, light.height + 0.9, light.height, cam.x, cam.y, H, b);
+            if (!shown(p)) continue;
+            // On its wall, looking out of it; its glass as hot as its lamp burns (off, or its fuse pulled: dark).
+            fixture.x = p.x;
+            fixture.y = p.y;
+            fixture.z = light.height;
+            fixture.yaw = p.rot;
+            fixture.scale = look.scale * s;
+            fixtureAnim[1] = look.glow * lampFlicker(t, p.seed, s < 0.95) * (0.35 + 0.65 * lanternPower(hours)) * power.ofProp(p.id);
+            fixture.baseX = p.x + Math.cos(p.rot) * BULKHEAD_SEEN_OUT;
+            fixture.baseY = p.y + Math.sin(p.rot) * BULKHEAD_SEEN_OUT;
+            fixture.floor = light.height;
+            drawModel(out, cam, modelRow(look.model), fixture, ORDER.lamp);
+            worldStats.props++;
             continue;
           }
           case "dome":

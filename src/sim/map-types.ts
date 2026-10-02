@@ -97,7 +97,7 @@ export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
 };
 
 /** Props drawn as SDF entities. Append-only. */
-export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning" | "sign" | "streetlight";
+export type PropKind = "palm" | "lantern" | "floodlight" | "barrel" | "well" | "rack" | "dome" | "vent" | "awning" | "sign" | "streetlight" | "bulkhead";
 
 export interface PropInfo {
   /** Radius of the circle that blocks movement (0 = walk through / on a roof). */
@@ -146,10 +146,19 @@ export const PROP_INFO: Readonly<Record<PropKind, PropInfo>> = {
    * from dusk to dawn (client/systems/map-lights.ts).
    */
   streetlight: { block: 0.16, onRoof: false, light: { color: [1.0, 0.74, 0.44], radius: 14, height: 5.0 }, stem: 0.08 },
+  /**
+   * A bulkhead light (appended, the Depot): a caged lamp on an outside wall, over a door or a fuse box. It is placed
+   * at the wall's face and looks along `rot`, out of the wall; its light hangs BULKHEAD_OUT m before it, a little
+   * higher than a lantern, and leaves a small pool on the ground there — a lantern's, in a whiter light (its radius
+   * is a little more than a lantern's for that height: the pool drawn on the ground is the one the dark rule lights).
+   */
+  bulkhead: { block: 0, onRoof: false, light: { color: [1.0, 0.8, 0.56], radius: 5, height: 2.05 } },
 };
 
 /** How far a street lamp's arm reaches out from its pole (m, at scale 1): the lamp hangs there. */
 export const STREET_ARM = 2.4;
+/** How far out from its wall a bulkhead's light hangs (m). */
+export const BULKHEAD_OUT = 0.3;
 
 /** Tile under a legend character (defaults: open sand, uncovered). */
 export interface TileSpec {
