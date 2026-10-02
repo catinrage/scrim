@@ -40,6 +40,7 @@ import { reflect } from "./synth-reflect";
 import { dark } from "./synth-light";
 import { sun } from "./synth-light";
 import { veil } from "./synth-light";
+import { wisp } from "./synth-light";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -167,6 +168,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   sun,
   // appended (light and shadow: a veil)
   veil,
+  // appended (light and shadow: a spirit's orb)
+  wisp,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

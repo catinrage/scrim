@@ -9,6 +9,7 @@
  * barrels and vehicles). Content fills these shapes; code never names a
  * projectile.
  */
+import type { SearDef } from "../areas/types";
 import type { AreaId, DamageTypeId, ProjectileId, StatusId } from "../items/types";
 import type { ForceDef } from "../forces/types";
 import type { PortalPayload } from "../portals/types";
@@ -60,7 +61,7 @@ export interface ArmDef {
   readonly time: number;
 }
 
-/** A shallow strike skips off (the ballistic motion): up to `count` times, off a surface met at less than `angle` (radians), keeping `keep` of its speed. */
+/** A shallow strike skips off (the ballistic motion): up to `count` times, off a surface met at less than `angle` (radians; a right angle or more: at any angle), keeping `keep` of its speed. */
 export interface SkipDef {
   readonly count: number;
   readonly angle: number;
@@ -125,6 +126,31 @@ export interface ProjectileDef {
    * (sim/forces/forces.ts: a pull on the soldiers and loose things round it; `field` and `fieldEnd` announce it).
    */
   readonly field?: ForceDef;
+  // appended (light and shadow: a spirit's orb — sim/projectiles/homing.ts, sim/carried-lights.ts, sim/areas/swallow.ts)
+  /** It steers itself toward the nearest enemy it sees (a swept motion's parameter). */
+  readonly homing?: HomingDef;
+  /** m: how far its light shows a soldier in the dark while it flies (a line from it must reach). */
+  readonly light?: number;
+  /** Its light sears while it flies: darkness does not swallow it, and it burns its way through one. */
+  readonly sears?: SearDef;
+}
+
+/**
+ * Homing (sim/projectiles/homing.ts: a swept motion's steering). Each tick it looks for the nearest soldier hostile
+ * to its launcher that it **sees** — as a device's eye does (sim/perception/viewer.ts: `sight` m all round; a wall,
+ * smoke, the dark and a veil hide from it what they hide from anyone) — and steers for a point `over` m above that
+ * one's head: its velocity is pulled toward `speed` m/s that way by at most `accel` m/s². Within `latch` m of it
+ * across the floor it has it: it strikes that body (its trigger's). With nobody in sight it flies on the way it was
+ * going at `speed`, levelling off `cruise` m over the floor. Thrown, it is let go level at `launch` m/s.
+ */
+export interface HomingDef {
+  readonly launch: number;
+  readonly speed: number;
+  readonly accel: number;
+  readonly sight: number;
+  readonly over: number;
+  readonly cruise: number;
+  readonly latch: number;
 }
 
 // ------------------------------------------------------------------ payloads
@@ -306,5 +332,14 @@ export interface SwapPayload {
   readonly nudge: number;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload;
+/**
+ * Statuses on the body it struck (sim/projectiles/mark.ts: a spirit's orb settling over a head): each `status` held
+ * `hold` s, dosed by whoever launched it. Striking no living soldier, nothing. A `mark` event says who and for how long.
+ */
+export interface MarkPayload {
+  readonly kind: "mark";
+  readonly statuses: readonly { readonly status: StatusId; readonly hold: number }[];
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload | MarkPayload;
 export type PayloadKind = PayloadDef["kind"];

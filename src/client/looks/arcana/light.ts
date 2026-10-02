@@ -21,11 +21,18 @@
  *   light there is, the air over it rippling and cold glints running up it (its `light.veil`: client/veil-body.ts,
  *   client/systems/arcana/veil-fx.ts); drawn in over it as it settles whole, thrown off as it breaks. Its wearer
  *   hears it settle, and anyone near hears it break: a whisper of cloth.
+ * - **Will-o'-Wisp**: the orb cupped in the right hand (`grenade` hold) and let go: a ball of pale sea-green light
+ *   in three silver hoops, a short straight lead where the throw's arc would be. In flight and over a head it is its
+ *   `light.orb` (client/systems/arcana/wisp-fx.ts): a heart of light in a soft halo, flickering, shedding motes; a
+ *   light that moves with it and throws the shadows of the walls, the props and the bodies as it drifts. Whoever it
+ *   settles on wears its status's chip. It has a small glassy voice as it is let go, and three climbing notes as it
+ *   settles.
  *
  * APPEND ONLY.
  */
 import type { AreaLook, ColumnLook, DarkLook } from "../area-looks";
-import type { VeilLook } from "../light-looks";
+import type { OrbLook, VeilLook } from "../light-looks";
+import type { StatusLook } from "../status-looks";
 import type { GrenadeLook, ItemLook, StreamVoice } from "../types";
 import type { ArcanaLooks } from "./index";
 import { LIGHT_ICONS } from "./light-icons";
@@ -130,6 +137,50 @@ const NIGHTVEIL_VEIL: VeilLook = {
   scatter: 24,
 };
 
+// ------------------------------------------------------------------ the Will-o'-Wisp
+
+const WISP_ARC: readonly [number, number, number] = [0.55, 2.2, 1.85];
+
+const WISP_THROWN: GrenadeLook = {
+  scale: THROWN_SCALE,
+  half: 0.034,
+  radius: 0.034,
+  shader: 2,
+  arc: WISP_ARC,
+  trail: trail(WISP_ARC),
+  ring: 0.22,
+};
+
+/**
+ * Its orb: a heart of white sea-green 8.5 cm in radius in a halo four times as wide (small enough that the head it
+ * hangs over still shows under it); a light that reaches 7.5 m and
+ * fades fast (what it lights well is what the sim counts as lit by it: 3.5 m), flickering by a fifth; the bodies'
+ * shadows from it dark; nine motes a second; over a head it hangs 0.42 m up and bobs 7 cm; settling, a ring 1.6 m
+ * wide and a scatter of 18 motes.
+ */
+const WISP_ORB: OrbLook = {
+  core: [2.6, 4.6, 4.1],
+  halo: [0.3, 1.0, 0.85],
+  size: 0.085,
+  haloSize: 4,
+  light: [1.0, 2.5, 2.1],
+  reach: 7.5,
+  falloff: 0.3,
+  flicker: 0.2,
+  shadow: 0.85,
+  penumbra: 0.05,
+  motes: 9,
+  mote: [0.7, 2.2, 1.85],
+  over: 0.42,
+  bob: 0.07,
+  bobRate: 0.7,
+  ring: 1.6,
+  burst: 18,
+};
+
+/** Marked by a wisp: a chip in the HUD's row for the one it hangs over (the orb itself is its item's `light.orb`). */
+const WISP_GLOW_LOOK: StatusLook = { id: "wisp-glow", icon: "status-wisp", label: "Marked", color: "#8fe9d6", hud: true };
+
 const ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "dusk-lantern",
@@ -164,6 +215,18 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     icon: "nightveil",
     short: "Veil",
   },
+  {
+    id: "will-o-wisp",
+    model: "will-o-wisp",
+    hold: "grenade",
+    reload: "none",
+    fire: "throw",
+    grenade: WISP_THROWN,
+    light: { orb: WISP_ORB },
+    sound: { draw: "grenade", bounce: "solid" },
+    icon: "will-o-wisp",
+    short: "Wisp",
+  },
 ];
 
 export const LIGHT_LOOKS: ArcanaLooks = {
@@ -173,4 +236,5 @@ export const LIGHT_LOOKS: ArcanaLooks = {
   models: LIGHT_MODELS,
   materials: LIGHT_MATERIALS,
   areaLooks: { dusk: DUSK_LOOK, sunbeam: SUNBEAM_LOOK },
+  statusLooks: [WISP_GLOW_LOOK],
 };

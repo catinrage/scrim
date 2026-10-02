@@ -23,6 +23,13 @@
  * - "on" — it has settled whole (heard by its wearer alone): the night closing over it — a hush that swells and
  *   sinks, a breath of air falling in pitch, a low note under it going down a third;
  * - "off" — it broke: cloth caught and shaken out — three quick flutters — and the whisper of it letting go, rising.
+ *
+ * `wisp` — a spirit's orb, by variant:
+ *
+ * - "release" — it is let go: a breath across a glass's rim — a soft note that blooms and wavers, a fifth over it —
+ *   and a few motes of sound falling away from it;
+ * - "latch" — it has settled over someone: three glassy notes climbing, quick, the last one held and beating — a
+ *   small bell that says "there".
  */
 import { between, wobble, type Recipe } from "./synth-kit";
 
@@ -98,4 +105,22 @@ export const veil: Recipe = (c, out, t, cue) => {
   c.burst(out, t + 0.03, { type: "highpass", freq: 5200 * w, freq1: 1700, q: 0.7, attack: 0.22, decay: 0.45, gain: 0.07 * g });
   c.tone(out, t + 0.05, { f0: 196 * w, f1: 155 * w, glide: 0.5, attack: 0.18, decay: 0.55, gain: 0.07 * g });
   c.tone(out, t + 0.05, { f0: 98 * w, f1: 77.5 * w, glide: 0.5, attack: 0.2, decay: 0.6, gain: 0.12 * g });
+};
+
+export const wisp: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  const w = wobble(0.02);
+  if (cue.variant === "latch") {
+    // Three notes climbing — a fourth, then a major third — the last held, a second voice beating against it.
+    const notes = [880, 1174.7, 1480] as const;
+    notes.forEach((f, i) => c.ring(out, t + i * 0.085, f * w, [1, 2.01, 3.02], i === 2 ? 0.9 : 0.3, (0.1 + i * 0.03) * g));
+    c.tone(out, t + 0.17, { f0: 1486 * w, f1: 1474 * w, glide: 0.8, attack: 0.02, decay: 0.85, gain: 0.05 * g });
+    c.burst(out, t + 0.16, { type: "highpass", freq: 6200, q: 0.7, attack: 0.01, decay: 0.3, gain: 0.05 * g });
+    return;
+  }
+  // "release". The note that blooms and wavers, its fifth; the breath it is let go on; motes falling away.
+  c.tone(out, t, { f0: 587.3 * w, f1: 596 * w, glide: 0.9, attack: 0.22, decay: 0.9, gain: 0.11 * g, detune: 5 });
+  c.tone(out, t + 0.04, { f0: 880 * w, f1: 872 * w, glide: 0.9, attack: 0.3, decay: 0.8, gain: 0.06 * g, detune: -6 });
+  c.burst(out, t, { freq: 1800 * w, freq1: 3400, q: 1.6, attack: 0.16, decay: 0.4, gain: 0.07 * g });
+  for (let i = 0; i < 5; i++) c.tone(out, t + 0.2 + i * between(0.07, 0.13), { f0: between(1700, 3200), attack: 0.004, decay: between(0.08, 0.16), gain: between(0.012, 0.028) * g });
 };

@@ -103,11 +103,18 @@ export function throwSpeed(map: PhysicsMap, x: number, y: number, aim: number, d
   return (lo + hi) / 2;
 }
 
-/** The launch of `def` thrown at the thrower's aim point, from its hand (`Thrower.z`). */
+/**
+ * The launch of `def` thrown at the thrower's aim point, from its hand (`Thrower.z`). What flies by itself (its
+ * `homing`: a spirit's orb) is not thrown at a point: it is let go level along the aim, at its own `launch` speed.
+ */
 export function throwLaunch(map: PhysicsMap, t: Thrower, def: ProjectileDef): GrenadeBody {
   const z = t.z ?? THROW.height;
+  if (def.homing) return { x: t.x, y: t.y, z, vx: smath.cos(t.aim) * def.homing.launch, vy: smath.sin(t.aim) * def.homing.launch, vz: 0, resting: false };
   return launchAt(t.x, t.y, t.aim, throwSpeed(map, t.x, t.y, t.aim, t.aimDist, def, z), z);
 }
+
+/** How long the way a homing throw leaves the hand is shown (s): where it goes from there is its own to choose. */
+export const HOMING_LEAD = 0.7;
 
 /**
  * The path `projectile`, thrown now by `t` at its aim point, would fly (the
@@ -117,10 +124,18 @@ export function throwLaunch(map: PhysicsMap, t: Thrower, def: ProjectileDef): Gr
  * pairs) through portals too, and with a `grip` (the sim's ground:
  * sim/areas/ground.ts `groundGrip`) skidding over ice too. What the client
  * draws while one is held. (The throw itself is solved on open, dry ground:
- * ice between here and there carries it past the aim point.)
+ * ice between here and there carries it past the aim point.) What homes has
+ * no arc to show: the way it leaves the hand, and no more.
  */
 export function throwArc(map: PhysicsMap, t: Thrower, projectile: ProjectileId, gate: Gate | null = null, grip: GroundGrip | null = null): ArcPrediction {
   const def = PROJECTILES.get(projectile);
+  // What flies by itself: only the way it leaves the hand (HOMING_LEAD s of it, straight and level).
+  if (def.homing) {
+    const b = throwLaunch(map, t, def);
+    const points = [{ x: b.x, y: b.y, z: b.z }];
+    for (let i = 1; i <= Math.round(HOMING_LEAD / TICK_DT); i++) points.push({ x: b.x + b.vx * i * TICK_DT, y: b.y + b.vy * i * TICK_DT, z: b.z });
+    return { points, bounces: [], end: points[points.length - 1]!, rested: false, struck: false };
+  }
   return predictArc(map, throwLaunch(map, t, def), bounceOf(def), throwTicks(def) * TICK_DT, endsAtContact(def), gate, grip);
 }
 

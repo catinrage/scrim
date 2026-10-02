@@ -115,6 +115,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   reflect: { soldierId: BOT, attackerId: ME, item: "mirror-ward", source: "carbine", what: "round", x: 14.55, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, out: Math.PI, bounce: 1, damage: 15, hpLeft: 385, broke: false },
   sear: { areaId: 4, def: "smoke", item: "world", owner: BOT, x: 21, y: 5, radius: 1.5 },
   veil: { soldierId: BOT, item: "world", on: true, why: "", x: 15, y: 5 },
+  mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -237,6 +238,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // Darkness burnt by a searing light hisses when its item's look says so (the sample's has none: tests/arcana-light-audio.test.ts).
   sear: [],
   veil: [],
+  mark: [],
 };
 
 describe("sim events → sound cues", () => {

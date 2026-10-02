@@ -5,6 +5,7 @@
  * Definitions are plain data (src/sim/content); the code that applies them
  * is sim/damage/damage.ts and sim/damage/profiles.ts.
  */
+import type { SearDef } from "../areas/types";
 import type { DamageTypeId, StatusId } from "../items/types";
 
 export type { DamageTypeId, StatusId };
@@ -214,6 +215,11 @@ export interface StatusDef {
    * twice as deep. Over every status it carries, the product; absent: 1, and nothing changes.
    */
   readonly scale?: Readonly<Partial<Record<DamageTypeId, number>>>;
+  // appended (light and shadow: a spirit's orb hanging over its bearer — sim/carried-lights.ts, sim/areas/swallow.ts)
+  /** m: its bearer carries a light while it lasts: soldiers this near that a line from it reaches show in the dark. */
+  readonly light?: number;
+  /** That light sears (sim/damage/status-phase.ts): a darkness does not swallow it, and it burns a hole round its bearer. */
+  readonly sears?: SearDef;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */

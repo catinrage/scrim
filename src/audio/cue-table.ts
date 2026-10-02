@@ -128,7 +128,9 @@ export type CueName =
   // appended (light and shadow): a column of sunlight coming down, and letting go
   | "sun"
   // appended (light and shadow): a veil settling over its wearer, and breaking
-  | "veil";
+  | "veil"
+  // appended (light and shadow): a spirit's orb let go, and settling over a head
+  | "wisp";
 
 export interface Cue {
   name: CueName;
@@ -309,6 +311,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   sun: { kind: "blast", reach: r(9, 80), dur: 1.7, reverb: 0.4 },
   // (light and shadow) A veil breaking: cloth, heard only close by — nearer than a walking step carries.
   veil: { kind: "foley", reach: r(1.5, 8), dur: 1.1, reverb: 0.06 },
+  // (light and shadow) A spirit's orb: a small glassy voice, heard about as far as a grenade's pin and a little more.
+  wisp: { kind: "foley", reach: r(4, 32), dur: 1.6, reverb: 0.3 },
 };
 
 export interface Point {

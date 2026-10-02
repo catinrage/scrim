@@ -755,6 +755,12 @@ export interface SimEventMap {
    * "gone" (it no longer wears one, sits in something, or is dead).
    */
   veil: { soldierId: number; item: string; on: boolean; why: string; x: number; y: number };
+  // appended (light and shadow: a spirit's orb — sim/projectiles/mark.ts)
+  /**
+   * What `owner` launched (`item`; projectile `sourceId` of definition `def`, gone now) settled on soldier `targetId`
+   * at (x, y), `z` up: `took` of its statuses took hold, the longest for `hold` s.
+   */
+  mark: { sourceId: number; targetId: number; owner: number; item: string; def: string; x: number; y: number; z: number; took: number; hold: number };
 }
 
 export type SimEventType = keyof SimEventMap;

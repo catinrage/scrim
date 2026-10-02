@@ -25,6 +25,8 @@
  *   (sim/projectiles/teleport.ts: a rift dagger).
  * - **swap** — whoever it struck changes places with whoever launched it, room
  *   allowing at both ends (sim/projectiles/swap.ts: a changeling bolt).
+ * - **mark** — whoever it struck takes the payload's statuses, its launcher's
+ *   (sim/projectiles/mark.ts: a spirit's orb).
  *
  * A payload may be unable to go off where it lies (`ready`: a teleport with no
  * room for its thrower there): what asks first — a detonator — then leaves it be.
@@ -39,6 +41,7 @@ import { onRoof, pourOff } from "../roofs";
 import { probesStruck } from "../damage/stun";
 import { burstStatus } from "./burst";
 import { makeNoise } from "../noise";
+import { mark } from "./mark";
 import { swap } from "./swap";
 import { teleport, teleportReady } from "./teleport";
 import type { AreaPayload, BurstPayload, NoisePayload, PayloadDef, PayloadKind } from "./types";
@@ -108,6 +111,8 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   // appended (jumps: a rift dagger, a changeling bolt)
   teleport,
   swap,
+  // appended (light and shadow: a spirit's orb)
+  mark,
 };
 
 /** Which payloads may be unable to go off where they are, and how each tells (saying why not, as its own event). */
