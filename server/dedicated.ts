@@ -19,7 +19,10 @@
  *   by itself (sim/teams/match.ts); one that ends and stands (a heist) is
  *   started over after `restartAfter` seconds;
  * - **the operator**: nobody, unless the configuration names an admin token
- *   and a client's hello carries it.
+ *   and a client's hello carries it;
+ * - **a hosted game** (`config.hosted`: the desktop app's, for its player)
+ *   ends with its host: whoever hosts this is told when the client that runs
+ *   the match has left (`DedicatedOptions.hostLeft`).
  *
  * It logs who came, who was refused, who is in and who left, and when a match
  * ends and begins. No DOM, no client code, no clock and no socket of its own.
@@ -43,6 +46,7 @@ import type { LinkEnd } from "../src/net/link";
 import { matchOf } from "../src/sim/teams/match";
 import { isFrozen, modeById } from "../src/sim/teams/modes";
 import { teamDef } from "../src/sim/teams/teams";
+import { PRESET_WIND } from "../src/sim/weather-mix";
 import type { ServerConfig } from "./config";
 
 export interface DedicatedOptions {
@@ -58,6 +62,8 @@ export interface DedicatedOptions {
    * the server says the latest it may have come, and a client keeps up to a tick more lead).
    */
   readonly now?: () => number;
+  /** A hosted game's host has left (`config.hosted`: the client that ran the match): the game is over — whoever hosts this ends it. Never called while it closes. */
+  readonly hostLeft?: () => void;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -110,7 +116,14 @@ export class Dedicated {
         bots: config.bots,
         difficulty: config.difficulty,
         seed: config.seed ?? o.seed,
-        options: { players: [], rules: config.rules, ...(Object.keys(config.modeOptions).length > 0 ? { modeOptions: config.modeOptions } : {}) },
+        options: {
+          players: [],
+          rules: config.rules,
+          ...(Object.keys(config.modeOptions).length > 0 ? { modeOptions: config.modeOptions } : {}),
+          ...(config.hour !== null ? { hour: config.hour } : {}),
+          // (A preset brings its own wind, as picking it in the game does.)
+          ...(config.weather !== null ? { weather: { weather: config.weather, windStrength: PRESET_WIND[config.weather] } } : {}),
+        },
       },
       {
         filter,
@@ -175,6 +188,8 @@ export class Dedicated {
     if (this.closing) return;
     const said = why ? ` (${why.code}${why.reason ? `: ${why.reason}` : ""})` : "";
     this.o.log(`leave: "${seat.name}" (client ${seat.id})${said}${back ? `; ${back} is back` : ""}; ${this.seating.count} playing`);
+    // A hosted game goes with its host.
+    if (this.config.hosted && seat.operator) this.o.hostLeft?.();
   }
 
   private info(): ServerInfo {

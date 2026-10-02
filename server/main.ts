@@ -1,9 +1,11 @@
 /**
- * The dedicated server (docs/plan principle 1, D1, D21; M8a): a headless
+ * The dedicated server (docs/plan principle 1, D1, D21; M8a, M9): a headless
  * process that hosts one match and lets players in by address. `bun run
- * server` starts it; server/config.ts has its options (a small JSON file —
- * `server.json` beside it when there is one, or `--config=FILE` — and the
- * command line over it).
+ * server` starts it; `bun run server:build` makes it a program of its own
+ * (tools/server-build.ts: `scrim-server.exe`, `scrim-server`), which needs
+ * nothing beside it — the maps, the modes and the content are in it.
+ * server/config.ts has its options (a small JSON file — `server.json` beside
+ * it when there is one, or `--config=FILE` — and the command line over it).
  *
  *   bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5
  *
@@ -13,21 +15,52 @@
  * (server/loop.ts), and logs to its standard output: who came and went, when
  * a match ends, and every `logEvery` seconds what its ticks took (by the
  * clock, and of the processor: a tick over its period by both is the server's
- * own doing, not a busy machine's) and what it sent. A plain GET answers its status as JSON (`/status`). Ctrl-C (or a
- * SIGTERM) tells every client it is shutting down, and stops.
+ * own doing, not a busy machine's) and what it sent. A plain GET answers its status as JSON (`/status`).
+ *
+ * **To whoever started it** it says one line once it listens — its port and
+ * the addresses it can be given by — or one line why it could not
+ * (server/announce.ts), and exits 3 on a port that is taken, 2 on options
+ * that are wrong.
+ *
+ * **It stops** on Ctrl-C (or a SIGTERM), telling every client it is shutting
+ * down; with `--stop-with-parent`, when its standard input closes or says
+ * `stop` (server/parent.ts: whoever started it has gone, or asks); and a
+ * hosted game (`--hosted`: the desktop app's) when its host has left — its
+ * clients are then told the host ended the game.
  *
  * No DOM and no client code: what it imports of the game is the sim, the
  * maps, the net and the server modules.
  */
+import { networkInterfaces } from "node:os";
+import { BUILD, buildLabel } from "../src/core/build-info";
+import type { Closing } from "../src/net/link";
 import { CLOSE } from "../src/net/ws-link";
 import type { DoorEnd } from "../src/server/door";
+import { failedLine, listeningLine, reachAddresses, withPort, type FailedReason } from "./announce";
 import { configOf, parseArgs, USAGE, type ServerConfig } from "./config";
 import { Dedicated } from "./dedicated";
 import { startLoop, TICK_MS, TickTimes } from "./loop";
-import { listenWs } from "./ws-host";
+import { watchParent } from "./parent";
+import { listenWs, type WsHost } from "./ws-host";
 
 const stamp = (): string => new Date().toISOString().slice(11, 19);
-const log = (line: string): void => console.log(`[${stamp()}] ${line}`);
+/** A line of the log. (Never the reason anything fails: whoever read the output may be gone — a parent that crashed — and the server still has its clients to tell.) */
+const log = (line: string): void => {
+  try {
+    console.log(`[${stamp()}] ${line}`);
+  } catch {
+    // (Nobody reads it any more.)
+  }
+};
+for (const out of [process.stdout, process.stderr]) out.on("error", () => {});
+
+/** It did not start: whoever started it is told why in a line of its own (server/announce.ts), a person on its error output, and the process ends. */
+function giveUp(reason: FailedReason, lines: readonly string[], code: number, usage = false): never {
+  for (const line of lines) console.error(`scrim server: ${line}`);
+  if (usage) console.error(`\n${USAGE}`);
+  console.log(failedLine({ reason, message: lines.join(" ") }));
+  process.exit(code);
+}
 
 /** The configuration: the file named (or `server.json` here, when there is one) under the command line. Exits on what is wrong with either. */
 async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
@@ -37,27 +70,29 @@ async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
     process.exit(0);
   }
   const named = typeof args.values.config === "string" ? args.values.config : null;
-  const file = Bun.file(named ?? "server.json");
+  // (A game hosted from the app is what the app asked for and nothing else: no file that happens to lie beside it.)
+  const file = named === null && args.values.hosted !== undefined ? null : Bun.file(named ?? "server.json");
   let content: unknown;
   const errors = [...args.errors];
-  if (await file.exists()) {
+  if (file && (await file.exists())) {
     try {
       content = JSON.parse(await file.text()) as unknown;
     } catch (err) {
       errors.push(`${named ?? "server.json"}: not JSON (${err instanceof Error ? err.message : String(err)})`);
     }
   } else if (named) errors.push(`${named}: no such file`);
-  const made = configOf(content, args.values);
+  // The admin token by the environment (the command line's own wins over it, both over the file's).
+  const token = process.env.SCRIM_ADMIN_TOKEN;
+  const made = configOf(content, token && args.values.adminToken === undefined ? { ...args.values, adminToken: token } : args.values);
   errors.push(...made.errors);
-  if (errors.length > 0) {
-    for (const e of errors) console.error(`scrim server: ${e}`);
-    console.error(`\n${USAGE}`);
-    process.exit(2);
-  }
+  if (errors.length > 0) giveUp("config", errors, 2, true);
   return made.config;
 }
 
 const config = await readConfig(process.argv.slice(2));
+log(`Scrim server ${buildLabel(BUILD, true)}`);
+/** A hosted game's clients are told its host ended it; a server's, that it is shutting down. */
+const BYE: Closing = config.hosted ? { code: CLOSE.HostEnded, reason: "The host ended the game" } : { code: CLOSE.Away, reason: "The server is shutting down" };
 const dedicated = new Dedicated(config, {
   log,
   seed: Date.now() >>> 0,
@@ -66,33 +101,50 @@ const dedicated = new Dedicated(config, {
     const timer = setTimeout(fn, ms);
     return () => clearTimeout(timer);
   },
+  // (Heard between two ticks, inside the match's own turn: the server ends once that is over.)
+  hostLeft: () => void setTimeout(() => stop("the host has left"), 0),
 });
 const times = new TickTimes();
 const started = performance.now();
 
-const host = listenWs({
-  port: config.port,
-  hostname: config.host,
-  origins: config.origins,
-  compress: config.compress,
-  // (What a socket brings is not trusted to be a message: the door and the match check each one.)
-  onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address),
-  fetch: (req) => {
-    const path = new URL(req.url).pathname;
-    if (path !== "/status") return undefined;
-    // (A soak asks for the heap as it is after a full collection: tools/net-soak.ts.)
-    if (process.env.SCRIM_SERVER_GC === "1") Bun.gc(true);
-    const memory = process.memoryUsage();
-    return Response.json({
-      ...dedicated.status(),
-      uptime: Math.round((performance.now() - started) / 1000),
-      ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000, cpuOver: times.cpuOver, cpuWorstMs: Math.round(times.cpuWorst * 1000) / 1000, ownOver: times.ownOver },
-      traffic: host.traffic,
-      memory: { rss: memory.rss, heapUsed: memory.heapUsed },
+function listen(): WsHost {
+  try {
+    return listenWs({
+      port: config.port,
+      hostname: config.host,
+      origins: config.origins,
+      compress: config.compress,
+      // (What a socket brings is not trusted to be a message: the door and the match check each one.)
+      onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address),
+      fetch: (req) => {
+        const path = new URL(req.url).pathname;
+        if (path !== "/status") return undefined;
+        // (A soak asks for the heap as it is after a full collection: tools/net-soak.ts.)
+        if (process.env.SCRIM_SERVER_GC === "1") Bun.gc(true);
+        const memory = process.memoryUsage();
+        return Response.json({
+          ...dedicated.status(),
+          uptime: Math.round((performance.now() - started) / 1000),
+          ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000, cpuOver: times.cpuOver, cpuWorstMs: Math.round(times.cpuWorst * 1000) / 1000, ownOver: times.ownOver },
+          traffic: host.traffic,
+          memory: { rss: memory.rss, heapUsed: memory.heapUsed },
+        });
+      },
     });
-  },
-});
+  } catch (err) {
+    const said = err instanceof Error ? err.message : String(err);
+    const taken = (err as { code?: unknown } | null)?.code === "EADDRINUSE" || /in use/i.test(said);
+    if (taken) giveUp("port", [`Port ${config.port} is in use: another server, or another program, listens on it. Pick another port.`], 3);
+    giveUp("listen", [`It could not listen on ${config.host}:${config.port} (${said}).`], 3);
+  }
+}
+
+const host: WsHost = listen();
+const addresses = reachAddresses(config.host, networkInterfaces());
 log(`listening on ws://${config.host}:${host.port}${config.adminToken ? "; an admin token is set" : ""}${config.compress ? "; compressing" : ""}`);
+log(`players join it at ${addresses.map((a) => withPort(a, host.port)).join(", ")}; over the internet, by this network's public address with port ${host.port} forwarded to this machine`);
+// For whoever started it (server/announce.ts): one line that is read, not looked for.
+console.log(listeningLine({ port: host.port, addresses }));
 
 const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds), timed: (took, late, cpu) => times.add(took, late, cpu) });
 
@@ -118,17 +170,19 @@ const report =
     : null;
 
 let stopping = false;
-function stop(signal: string): void {
+function stop(why: string): void {
   if (stopping) return;
   stopping = true;
-  log(`${signal}: shutting down`);
+  log(`${why}: shutting down`);
   loop.stop();
   if (report) clearInterval(report);
-  const why = { code: CLOSE.Away, reason: "The server is shutting down" };
-  dedicated.close(why);
-  host.stop(why);
+  dedicated.close(BYE);
+  host.stop(BYE);
   // (The close frames go out before the process does.)
   setTimeout(() => process.exit(0), 100);
 }
 process.on("SIGINT", () => stop("SIGINT"));
 process.on("SIGTERM", () => stop("SIGTERM"));
+// (The console's window closed, on Windows: the same as being told to end.)
+process.on("SIGHUP", () => stop("SIGHUP"));
+if (config.stopWithParent) watchParent(process.stdin, (word) => stop(word === "asked" ? "asked to stop" : "whoever started it has gone"));
