@@ -16,6 +16,7 @@ import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
 import { ejectAnchor, magAnchor, muzzleAnchor, type Anchor } from "../rig/anchors";
+import { handsOn } from "../mounts";
 import { ejectFromMount, mountMuzzle } from "./effects-mounts";
 import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
@@ -75,7 +76,9 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   const item = lookOf(e.weapon, e.mode);
   const look = item?.gun;
   if (!s || !item || !look) return;
-  const local = s.id === ctx.localId;
+  // The shooter's own hands on it: the local player's kick. A gun that fires by itself (a sentry: its rounds are its
+  // owner's, who may be anywhere) kicks nobody's camera.
+  const local = s.id === ctx.localId && handsOn(ctx.sim, s.id, e.mountId);
   const dx = Math.cos(e.angle);
   const dy = Math.sin(e.angle);
   // A stream (the minigun) does its light, brass and smoke with every so many rounds of its burst.

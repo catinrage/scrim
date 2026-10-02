@@ -16,7 +16,10 @@ export function buildingSurface(def: string): Surface | null {
 }
 
 /** What a `building` event's `what` sounds as (a `build` cue's variant); the rest are silent or another cue's. */
-const SAID: Readonly<Record<string, string>> = { site: "site", built: "built", repaired: "repaired", dismantled: "dismantled" };
+const SAID: Readonly<Record<string, string>> = { site: "site", built: "built", repaired: "repaired", dismantled: "dismantled", fitted: "fitted" };
+/** What a sentry says of itself (appended, batch 2: sim/build/sentry-brain.ts), as a `build` cue's variant (audio/synth-sentry.ts), and the height it sounds at (m: its head). */
+const SENTRY_SAID: Readonly<Record<string, string>> = { alert: "sentry-alert", empty: "sentry-empty", loaded: "sentry-loaded" };
+const HEAD_Z = 1.1;
 /** A round on a building this hard (hit points) rings at full. */
 const HARD_HIT = 14;
 
@@ -26,6 +29,11 @@ export function buildingCues(e: SimEventMap["building"], w: CueWorld, out: Cue[]
   const said = SAID[e.what];
   if (said) {
     out.push(cue("build", e.x, e.y, { z: 0.6, variant: said, surface, local }));
+    return;
+  }
+  const sentry = SENTRY_SAID[e.what];
+  if (sentry) {
+    out.push(cue("build", e.x, e.y, { z: HEAD_Z, variant: sentry, surface }));
     return;
   }
   // Its switch thrown: a breaker's clack, the mains coming up or dying away. Its head shot out: the glass.
