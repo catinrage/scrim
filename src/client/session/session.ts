@@ -40,7 +40,10 @@
  * ready as the match shows (`Game.enter`). If it does not answer, refuses, or
  * its link is lost while the match loads or is played, the join screen says
  * why, with the ways on: again, or the menu. `leave` is the way out of a
- * server's match as of any (the game's end closes its link).
+ * server's match as of any (the game's end closes its link). Where the
+ * server's match has sides, the player is asked which to play for as the
+ * match shows (the team pick: client/session/pick.ts), and is at the controls
+ * once seated.
  */
 import type { AudioCore } from "../../audio/engine";
 import type { Renderer } from "../../render/renderer";
@@ -52,6 +55,7 @@ import { serverUrl, shownAddress } from "../../net/address";
 import type { JoinFailure, JoinHearers, JoinRequest, JoinedMatch, Joining } from "../join/join";
 import type { MatchChange, MatchHost } from "../system";
 import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
+import { SidePick, type PickView } from "./pick";
 import { changedSpec, joinedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
 
 /** The input devices, as the session needs them: the game's, and a switch (nobody has the input while a world is made). */
@@ -93,10 +97,14 @@ export interface CurtainPort {
   open(then: () => void): void;
 }
 
-/** What the join screen says (ui/shell/join-screen.ts): a server is being asked, or why its match is not there, with the ways on. */
+/**
+ * What the join screen says (ui/shell/join-screen.ts): a server is being asked, or why its match is not there, with
+ * the ways on — or, its match shown, which side the player is to play for (the team pick: client/session/pick.ts).
+ */
 export type JoinView =
   | { readonly kind: "connecting"; readonly address: string; cancel(): void }
-  | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null };
+  | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null }
+  | PickView;
 
 /** How the session joins a server elsewhere, and says how that goes (ui/shell/join-port.ts: the page's; a test's own). */
 export interface JoinPort {
@@ -221,6 +229,9 @@ export class Session implements MatchHost {
   private attempt: Attempt | null = null;
   /** Why the last join failed, or the server's match was lost. */
   private failure: JoinFailure | null = null;
+  /** The ready step of the match that shows (the team pick: null before a match has shown), and what it shows now. */
+  private pick: SidePick | null = null;
+  private pickView: PickView | null = null;
   private booted = false;
 
   constructor(private readonly o: SessionOptions) {
@@ -296,6 +307,16 @@ export class Session implements MatchHost {
   /** Why the server's match is not there, while the failure screen says so (null: no failure shows). */
   get failed(): JoinFailure | null {
     return this.state.screen === "failed" ? this.failure : null;
+  }
+
+  /** The team pick, while the player is asked which side to play for (null: nobody is asked). */
+  get picking(): PickView | null {
+    return this.pickView;
+  }
+
+  /** Answer the team pick as its screen would (the debug API, a scenario): side `side` — null: the server's choice. Nothing while nobody is asked. */
+  pickSide(side: number | null): void {
+    this.pickView?.choose(side);
   }
 
   /**
@@ -480,6 +501,7 @@ export class Session implements MatchHost {
   private fail(): void {
     const attempt = this.attempt;
     const game = this.current;
+    this.pick?.end();
     if (game && game.remote) {
       if (game !== this.shown) {
         // (Under the curtain still: nothing of it was seen.)
@@ -537,6 +559,8 @@ export class Session implements MatchHost {
     this.landing = null;
     this.staging = null;
     this.built = false;
+    this.pick?.end();
+    this.pick = null;
     if (old) for (const line of old.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
     // A match that is played waits for every program where a build would block a frame (nothing builds during play).
     if (played) o.renderer.requireAll();
@@ -616,19 +640,37 @@ export class Session implements MatchHost {
     const first = this.first;
     this.first = false;
     this.shown = game;
-    // The match shows, its player at the controls: a server that waited for this client is told it is ready.
-    if (screen !== "menu") game.enter();
     if (screen !== "menu") {
       // Whatever was pressed while it loaded is not a command.
       this.o.input.endFrame();
       game.setControlsEnabled(screen === "playing");
       // (The page's first match shows as the loading screen goes, as it always did: no fade of its own.)
       if (!first && !this.o.manual) game.fade.cut(MATCH_FADE_IN);
+      // The match shows, its player at the controls: a server that waited for this client is told it is ready — once
+      // its player has said for which side, where its match has sides and nobody said (the team pick).
+      this.seat(game);
     }
     this.o.onReady?.(first);
     this.handle?.enter();
     // Whatever fade the world comes up through (the match's, the menu's own) is in the picture from this frame on.
     game.fade.update(0, game.post);
+  }
+
+  /** The ready step of `game`, which shows (client/session/pick.ts): its server is told at once, or the player is asked first. */
+  private seat(game: Game): void {
+    const attempt = this.attempt?.match ? this.attempt : null;
+    this.pick = new SidePick(game, attempt ? addressOf(attempt.request) : "", this.state.menu ? () => this.leave() : null, {
+      show: (view) => {
+        this.pickView = view;
+        this.o.join?.show(view);
+      },
+      // While the player is asked nobody is at the controls (the pick has its own devices); seated, they are the match's again.
+      held: (on) => {
+        this.o.input.enabled = !on && inputOf(this.state) !== "none";
+        if (!game.disposed) game.setControlsEnabled(!on && this.state.screen === "playing");
+      },
+    });
+    this.pick.start(attempt?.request.side);
   }
 
   /**
@@ -651,6 +693,8 @@ export class Session implements MatchHost {
     if (game.backdrop) return;
     const screen = this.state.screen;
     if (screen !== "playing" && screen !== "paused" && screen !== "results") return;
+    // The ready step: the player seated, or the server's word on the side it asked for.
+    this.pick?.follow();
     if (game.paused !== (screen === "paused")) this.send({ type: game.paused ? "pause" : "resume" });
     if (this.state.screen === "playing" && game.matchOver) this.send({ type: "over" });
     else if (this.state.screen === "results" && !game.matchOver) this.send({ type: "again" });

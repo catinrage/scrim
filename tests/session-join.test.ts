@@ -7,6 +7,8 @@
  * From the menu and from the page's address; the server asked, its match
  * opened, the ready step as it shows; every way it can fail — nobody there,
  * refused, lost while it loads, lost while it is played — and the ways on.
+ * (The joins here say which side they are for — "auto" —, so nobody is asked:
+ * the team pick is tests/session-pick.test.ts.)
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { configOf } from "../server/config";
@@ -107,7 +109,7 @@ describe("joining from the menu", () => {
   test("the server is asked while the menu stands behind the join screen; its match is opened as any match, and the client is ready as it shows", () => {
     const w = world();
     const h = atMenu(w);
-    h.session.join({ address: SERVER, name: "Ada" });
+    h.session.join({ address: SERVER, name: "Ada", side: "auto" });
     expect([h.session.screen, h.session.connecting, h.session.server]).toEqual(["connecting", SERVER, SERVER]);
     expect(view(w)).toMatchObject({ kind: "connecting", address: SERVER });
     // The backdrop is still the world: nothing was made or ended, the menu did not leave, and nobody has the input.
@@ -151,6 +153,9 @@ describe("joining from the menu", () => {
     expect([h.session.screen, h.session.server]).toEqual(["connecting", SERVER]);
     w.flush();
     expect([h.session.screen, h.session.game.remote]).toEqual(["playing", true]);
+    // (Nobody said which side: the player is asked — tests/session-pick.test.ts — and says "auto".)
+    h.session.pickSide(null);
+    w.flush();
     // (The page's own port fills in the name it remembers: ui/shell/join-port.ts; this one sends none, and the server names the player.)
     expect(w.log.some((l) => l.startsWith('ready: "Player"'))).toBe(true);
     h.session.disconnect();
@@ -166,7 +171,7 @@ describe("joining from the menu", () => {
     const w = world();
     const h = atMenu(w);
     w.reachable = false;
-    h.session.join({ address: SERVER });
+    h.session.join({ address: SERVER, side: "auto" });
     // The time a server has to answer runs out.
     w.timeOut();
     expect([h.session.screen, h.session.failed?.kind]).toEqual(["failed", "unreachable"]);
@@ -193,7 +198,7 @@ describe("joining from the menu", () => {
   test("giving up while the server is asked: the menu as it stood, and the server hears no more of it", () => {
     const w = world();
     const h = atMenu(w);
-    h.session.join({ address: SERVER });
+    h.session.join({ address: SERVER, side: "auto" });
     (view(w) as Extract<JoinView, { kind: "connecting" }>).cancel();
     expect([h.session.screen, view(w), h.games.length]).toEqual(["menu", null, 1]);
     w.flush();
@@ -210,7 +215,7 @@ describe("joining from the menu", () => {
     const holder = loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>();
     w.dedicated.open(holder.server as DoorEnd, "holder");
     holder.client.send({ t: "hello", protocol: PROTOCOL, content: contentHash(), name: "Holder" });
-    h.session.join({ address: SERVER });
+    h.session.join({ address: SERVER, side: "auto" });
     w.flush();
     expect(h.session.failed).toEqual({ kind: "refused", title: "Server full", message: "The server is full." });
     expect(w.log.at(-1)).toBe("refused: test: full");
@@ -220,7 +225,7 @@ describe("joining from the menu", () => {
 describe("a page that opens with a server's address", () => {
   test("asks the server before any world is made, under its own loading screen; the match is its first world", () => {
     const w = world();
-    const h = headlessSession({ menu: true, menuFirst: false, first: { join: { address: SERVER, name: "Ada" } }, join: w.port });
+    const h = headlessSession({ menu: true, menuFirst: false, first: { join: { address: SERVER, name: "Ada", side: "auto" } }, join: w.port });
     h.session.boot();
     expect([h.session.screen, h.session.started, h.session.connecting, h.games.length]).toEqual(["connecting", false, SERVER, 0]);
     // (The page's loading screen says it: no join screen over it.)
@@ -243,7 +248,7 @@ describe("a page that opens with a server's address", () => {
   test("the server is not there: the failure screen, and the menu is made when the player asks for it", () => {
     const w = world();
     w.reachable = false;
-    const h = headlessSession({ menu: true, menuFirst: false, first: { join: { address: SERVER } }, join: w.port });
+    const h = headlessSession({ menu: true, menuFirst: false, first: { join: { address: SERVER, side: "auto" } }, join: w.port });
     h.session.boot();
     w.timeOut();
     expect([h.session.screen, h.session.started, view(w)?.kind, h.fatal]).toEqual(["failed", false, "failed", []]);
@@ -254,7 +259,7 @@ describe("a page that opens with a server's address", () => {
   test("a page that joins none says so, and does not stop", () => {
     const h = headlessSession({ menu: true });
     h.session.boot();
-    h.session.join({ address: SERVER });
+    h.session.join({ address: SERVER, side: "auto" });
     expect([h.session.screen, h.session.failed?.message, h.fatal]).toEqual(["failed", "This page cannot join a server.", []]);
     h.session.leave();
     expect(h.session.screen).toBe("menu");
@@ -265,7 +270,7 @@ describe("the server's match is lost", () => {
   test("while it is played: the failure screen over the match as it stood, its controls gone; the way on is the menu, made anew", () => {
     const w = world();
     const h = atMenu(w);
-    h.session.join({ address: SERVER, name: "Ada" });
+    h.session.join({ address: SERVER, name: "Ada", side: "auto" });
     w.flush();
     const game = h.session.game;
     game.advance(0, false);
@@ -287,7 +292,7 @@ describe("the server's match is lost", () => {
     for (let i = 0; i < 400 && h.session.screen !== "menu"; i++) raf.frames(1);
     expect(h.session.screen).toBe("menu");
     h.curtain.hold = true;
-    h.session.join({ address: SERVER });
+    h.session.join({ address: SERVER, side: "auto" });
     w.flush();
     // The server has answered; the curtain is coming down over the menu, and the match is not made yet.
     expect([h.session.screen, h.games.length]).toEqual(["loading", 1]);
@@ -310,7 +315,7 @@ describe("the server's match is lost", () => {
     h.session.boot();
     const local = h.session.game;
     expect([h.session.screen, local.remote]).toEqual(["playing", false]);
-    h.session.join({ address: SERVER });
+    h.session.join({ address: SERVER, side: "auto" });
     expect([h.session.screen, local.disposed, h.input.enabled]).toEqual(["connecting", false, false]);
     w.flush();
     expect([h.session.screen, local.disposed, h.session.game.remote]).toEqual(["playing", true, true]);

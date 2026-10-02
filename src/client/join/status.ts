@@ -5,7 +5,9 @@
  * picture of it, at the server's tick both name).
  */
 import type { Game } from "../game";
+import type { SideCount } from "../../net/protocol";
 import type { Screen } from "../session/machine";
+import type { PickView } from "../session/pick";
 import { rosterOf } from "../../sim/interest/roster";
 import type { JoinFailure } from "./join";
 
@@ -40,6 +42,9 @@ export interface NetStatus {
   readonly bots: number;
   /** Why the server's match is not there, when the failure screen is up. */
   readonly failure: Pick<JoinFailure, "kind" | "title" | "message"> | null;
+  // appended (M9: the team pick)
+  /** The team pick, while the player is asked which side to play for: how the sides stand, and why the last one asked for was not given. */
+  readonly pick: { readonly sides: readonly SideCount[]; readonly refused: string | null; readonly pending: boolean } | null;
 }
 
 /** What `net.status()` reads of the session. */
@@ -49,6 +54,7 @@ export interface NetSession {
   readonly game: Game;
   readonly server: string | null;
   readonly failed: JoinFailure | null;
+  readonly picking?: PickView | null;
 }
 
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
@@ -71,5 +77,6 @@ export function netStatus(session: NetSession): NetStatus {
     players: roster.filter((r) => !r.isBot).map((r) => r.name),
     bots: roster.filter((r) => r.isBot).length,
     failure: failure ? { kind: failure.kind, title: failure.title, message: failure.message } : null,
+    pick: session.picking ? { sides: session.picking.sides, refused: session.picking.refused, pending: session.picking.pending } : null,
   };
 }

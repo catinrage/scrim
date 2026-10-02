@@ -271,7 +271,8 @@ async function boot(): Promise<void> {
   });
   // `__scrim.ext.server`: the server the page is on, and where everyone its client knows of stands (a test run posts
   // it); `screen()`: what the join screen says (`__scrim.ext.net` is the link's own figures: client/systems/net-graph.ts).
-  registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown });
+  // `pick(side)`: answer the team pick, as its screen would (a team in play; null: the server's choice).
+  registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown, pick: (side: number | null = null) => session.pickSide(side) });
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on

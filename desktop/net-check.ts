@@ -237,14 +237,15 @@ function hear(c: Client, post: Post): unknown {
 }
 
 function start(c: Client, index: number): Promise<RunResult> {
-  console.log(`starting ${c.name}'s app: ${target.dir.win}\\${EXE_NAME} --query=join=ws://${host}:${port}&name=${c.name}`);
+  console.log(`starting ${c.name}'s app: ${target.dir.win}\\${EXE_NAME} --query=join=ws://${host}:${port}&name=${c.name}&side=auto`);
   return runApp({
     app: target.dir,
     scratch: c.scratch,
     cold,
     port: reportPort + index,
     timeoutS: RUN_S,
-    args: [...appArgs, `--query=join=ws://${host}:${port}&name=${c.name}`, `--boot-net=${RUN_S - 60}`],
+    // (`side=auto`: nobody is at the window to pick one — the server deals the two apps as it deals whoever asks for none.)
+    args: [...appArgs, `--query=join=ws://${host}:${port}&name=${c.name}&side=auto`, `--boot-net=${RUN_S - 60}`],
     // Side by side: neither covers the other.
     window: { x: 20 + index * 820, y: 60, width: 800, height: 480, maximized: false, fullScreen: false },
     dropNet: true,

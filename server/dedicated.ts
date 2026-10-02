@@ -168,8 +168,9 @@ export class Dedicated {
   private seat(seat: SeatView, sim: Sim, side: unknown): number | { readonly refused: string } {
     const seated = this.seating.join(sim, seat.id, seat.name ?? "", side);
     if (!seated) {
+      // (It waits on, told why: a client that is ready is seated or refused, never left without a body in silence.)
       this.o.log(`ready: "${seat.name}" (client ${seat.id}) could not be put in the match`);
-      return -1;
+      return { refused: "The match has no room for another player." };
     }
     if (seated.refused !== undefined) {
       this.o.log(`ready: "${seat.name}" (client ${seat.id}) was not given the side it asked for (${seated.refused})`);

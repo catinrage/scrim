@@ -64,6 +64,13 @@ export interface JoinRequest {
   readonly name?: string;
   /** The server's admin token, for whoever runs it. */
   readonly token?: string;
+  // appended (M9: the team pick)
+  /**
+   * The side to play for, where the server's match has sides (a team in play, by its index; "auto": wherever the
+   * server puts the player — the side with fewer people). Absent: the player is asked as the match shows
+   * (client/session/pick.ts).
+   */
+  readonly side?: number | "auto";
 }
 
 /** A server's match, joined: what a game is opened on. */
