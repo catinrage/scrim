@@ -93,6 +93,27 @@ export type ActionResult<A extends SimAction = SimAction> = ActionResults[A["typ
 /** The way to hand the sim an action: `Sim.dispatch`, and the client's `ctx.dispatch` (what it answers: `ActionResults`; `undefined`: not known yet). */
 export type Dispatch = <A extends SimAction>(action: A) => ActionResult<A> | undefined;
 
+/**
+ * What an action did, told when it is known (`Request`): its answer (`undefined`: none to give — it waits for the
+ * next tick), or why it could not be taken at all (`error`: a debug operation that threw).
+ */
+export type Answer<A extends SimAction = SimAction> = (result: ActionResult<A> | undefined, error?: string) => void;
+
+/**
+ * The way to ask for an action and hear what it did once that is known (the client's `ctx.request`): before the call
+ * returns from a sim in this process, with its server's word from one elsewhere — never in the same call there, so
+ * whoever needs the answer takes it here and not from `Dispatch`'s return.
+ */
+export type Request = <A extends SimAction>(action: A, answer?: Answer<A>) => void;
+
+/** A `Request` over a plain `Dispatch` (a sim in this process: a test's, a tool's): answered at once. */
+export const requestBy =
+  (dispatch: Dispatch): Request =>
+  (action, answer) => {
+    const result = dispatch(action);
+    answer?.(result);
+  };
+
 /** An action in the log: the tick it took effect on (it was applied as that tick started). */
 export interface LoggedAction {
   readonly tick: number;
