@@ -115,7 +115,8 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
   const say = o.log ?? ((line: string) => console.log(line));
   const url = `ws://127.0.0.1:${o.port}`;
   const status = async (): Promise<Status> => (await (await fetch(`http://127.0.0.1:${o.port}/status`)).json()) as Status;
-  const server = Bun.spawn(["bun", "server/main.ts", `--port=${o.port}`, "--host=127.0.0.1", `--bots=${o.bots}`, `--max-players=${o.clients}`, "--log-every=10", ...(o.compress ? ["--compress"] : [])], {
+  // (`--idle=run`: its ticks are timed from its first second, before a client is in.)
+  const server = Bun.spawn(["bun", "server/main.ts", `--port=${o.port}`, "--host=127.0.0.1", `--bots=${o.bots}`, `--max-players=${o.clients}`, "--idle=run", "--log-every=10", ...(o.compress ? ["--compress"] : [])], {
     stdout: "pipe",
     stderr: "inherit",
     env: { ...process.env, SCRIM_SERVER_GC: "1" },

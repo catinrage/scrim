@@ -244,7 +244,8 @@ describe("the door, over a socket", () => {
 
 describe("the ready step, over a socket", () => {
   test("a client that is still loading has no body in the match: nobody can hurt it, and it is told nothing", async () => {
-    const s = testServer({ bots: "3v3" });
+    // (A server told to run on with nobody playing: the fight it is not in is the bots' own.)
+    const s = testServer({ bots: "3v3", idle: "run" });
     const sim = s.dedicated.match.sim;
     const loading = await joined(s, "Slow", false);
     // What it was sent: the match as anyone may know it. Nobody's body is in it.

@@ -12,6 +12,9 @@
  *   client that is ready takes a bot's place — on the side its player asked
  *   for (the team pick), else on the smaller one — and one that leaves gives
  *   it back;
+ * - **an empty server waits** (`config.idle`): while nobody plays, no tick
+ *   is made — the match stands where it was and goes on with the first
+ *   player who is in it — unless it is told to run on;
  * - **the next match**: a mode that plays match after match begins the next
  *   by itself (sim/teams/match.ts); one that ends and stands (a heist) is
  *   started over after `restartAfter` seconds;
@@ -73,6 +76,8 @@ export interface ServerStatus {
   readonly tick: number;
   /** Seconds of the match played. */
   readonly time: number;
+  /** Nobody plays, and the match waits for its first player (`config.idle`). */
+  readonly paused: boolean;
 }
 
 const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
@@ -86,6 +91,8 @@ export class Dedicated {
   private readonly links = new Map<number, { readonly from: string; why: Closing | null }>();
   /** Real seconds the match has stood over, in a mode that does not begin again by itself. */
   private stood = 0;
+  /** The match waited at the last `advance` (the log says when it stops and when it goes on). */
+  private waited = false;
   private closing = false;
 
   constructor(
@@ -122,7 +129,7 @@ export class Dedicated {
     );
     this.match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     const mode = modeById(config.mode);
-    this.o.log(`"${config.name}": ${mode.name} on ${map.name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most; protocol ${PROTOCOL}, content ${hex(this.content)}`);
+    this.o.log(`"${config.name}": ${mode.name} on ${map.name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
   }
 
   // ------------------------------------------------------------------ clients
@@ -176,8 +183,24 @@ export class Dedicated {
 
   // ------------------------------------------------------------------ time
 
-  /** Real seconds have passed: the ticks due are made, and a match that stands over is started again in time. Returns the ticks made. */
+  /** Nobody plays, and the match waits for its first player (`config.idle`: not on a server told to run on). */
+  get paused(): boolean {
+    return this.config.idle === "pause" && this.seating.count === 0 && !this.match.ended;
+  }
+
+  /**
+   * Real seconds have passed: the ticks due are made, and a match that stands over is started again in time — none
+   * while the match waits for a player (that time is not made up for: it goes on from where it stood). Returns the
+   * ticks made.
+   */
   advance(realSeconds: number): number {
+    const paused = this.paused;
+    if (paused !== this.waited) {
+      this.waited = paused;
+      // (A server that starts empty says nothing: it has not begun.)
+      if (this.match.steps > 0) this.o.log(paused ? "nobody is playing: the match waits" : "the match goes on");
+    }
+    if (paused) return 0;
     const made = this.match.advance(realSeconds);
     const sim = this.match.sim;
     // (A mode that plays match after match begins the next by itself: its intermission is its own.)
@@ -209,6 +232,7 @@ export class Dedicated {
       bots: sim.state.soldiers.filter((s) => s.isBot && !s.summon).length,
       tick: sim.state.tick,
       time: Math.round(sim.state.time * 10) / 10,
+      paused: this.paused,
     };
   }
 
