@@ -41,9 +41,9 @@ const FPS_EVERY = 0.5;
 /** Under these the frame rate is poor, and bad. */
 const FPS_POOR = 50;
 const FPS_BAD = 30;
-/** From these on (ms) the ping is poor, and bad. */
-const PING_POOR = 120;
-const PING_BAD = 200;
+/** From these on (ms) the ping is poor, and bad: the corner's own, and the scoreboard's column (ui/scoreboard.ts). */
+export const PING_POOR = 120;
+export const PING_BAD = 200;
 /** From these shares on a loss is poor, and bad. */
 const LOSS_POOR = 0.02;
 const LOSS_BAD = 0.1;
@@ -52,6 +52,9 @@ const NOTHING: NetInfoValue = { text: "–", tone: "none" };
 const NOT_YET: NetInfoValue = { text: "…", tone: "none" };
 
 const tone = (poor: boolean, bad: boolean): NetInfoTone => (bad ? "bad" : poor ? "warn" : "ok");
+
+/** How a round trip of `ms` reads: fine, poor (amber) or bad (red). */
+export const pingTone = (ms: number): NetInfoTone => tone(ms >= PING_POOR, ms >= PING_BAD);
 
 /** `count` of `of`, as a share lost: 0..100 %. */
 function share(count: number, of: number): NetInfoValue {
@@ -67,7 +70,7 @@ function share(count: number, of: number): NetInfoValue {
  */
 export function netInfo(fps: number, net: NetStats | null, pace: number, settled = true): readonly [NetInfoRow, NetInfoRow] {
   const frames: NetInfoValue = fps > 0 ? { text: String(Math.round(fps)), tone: tone(fps < FPS_POOR, fps < FPS_BAD) } : NOTHING;
-  const ping: NetInfoValue = !net ? NOTHING : Number.isFinite(net.ping) ? { text: String(Math.max(0, Math.round(net.ping))), tone: tone(net.ping >= PING_POOR, net.ping >= PING_BAD) } : NOT_YET;
+  const ping: NetInfoValue = !net ? NOTHING : Number.isFinite(net.ping) ? { text: String(Math.max(0, Math.round(net.ping))), tone: pingTone(net.ping) } : NOT_YET;
   const owed = TICK_RATE * pace;
   const loss: readonly [NetInfoValue, NetInfoValue] = !net || owed < 1 ? [NOTHING, NOTHING] : settled ? [share(owed - net.states, owed), share(net.held, owed)] : [NOT_YET, NOT_YET];
   return [

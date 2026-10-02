@@ -86,8 +86,6 @@ export interface SpectatedGame {
   afresh(fade: boolean): void;
   /** The pace changed: the driver is told (the game's own word on its clock). */
   applySettings(): void;
-  /** Everything local settles on the soldier followed now: the camera cuts to it. */
-  settle(): void;
 }
 
 /** How fast a free camera moves across the ground (view heights a second), and how the wheel zooms it. */
@@ -110,9 +108,11 @@ export class Spectating implements SpectatePort {
   /** The viewer's own zoom over the settings' view (1: none). */
   private zoom = 1;
 
+  /** `cut`: everything local settles on the soldier followed now — the camera cuts to it (the game's own part: client/local-player.ts). */
   constructor(
     private readonly game: SpectatedGame,
     readonly marks: readonly SpectateMark[],
+    private readonly cut: () => void,
   ) {
     // (The match's own listener: it goes with the match.)
     game.sim.events.on("reset", () => void (this.landed = true));
@@ -184,7 +184,7 @@ export class Spectating implements SpectatePort {
       return;
     }
     game.localId = id;
-    game.settle();
+    this.cut();
   }
 
   setEyes(on: boolean): void {

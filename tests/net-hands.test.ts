@@ -8,7 +8,8 @@
  * - **Agreement** (tests/hands-fixtures.ts: a busy player among bots that fight): on a link that loses nothing the
  *   predicted hands are the server's on every tick, and every shot, reload, switch and throw the server makes was
  *   heard once, at once. Where a stream stalls, the server holds the last command and drops what came late: a few
- *   ticks disagree, the count corrects, and still nothing is heard twice.
+ *   ticks disagree, the count corrects, and still nothing is heard twice. The reload's ring, as the HUD draws it,
+ *   never goes back and never starts again — on any link.
  * - **A misprediction heals by the server's word**: a round the server never fired is back in the magazine when its
  *   state is shown, and its sound is not made again; a round the client never predicted (the server fired a held
  *   command) is heard from the server's word, and comes off the count.
@@ -20,6 +21,7 @@ import type { ClientMessage } from "../src/net/protocol";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { Soldier } from "../src/sim/state";
+import { reloadProgress } from "../src/ui/format";
 import { playHands, type HandsResult } from "./hands-fixtures";
 import { NetWorld } from "./lag-fixtures";
 
@@ -49,6 +51,8 @@ describe("the player's own hands, predicted, against the server's", () => {
       expect([r.item, r.rounds, r.reload]).toEqual([r.ticks, r.ticks, r.ticks]);
       expect(r.worst).toBe(0);
       expect(r.held).toBe(0);
+      // The reload's ring only ever fills.
+      expect([r.ringBack, r.ringRestarts]).toEqual([0, 0]);
       expectHeardAtOnce(r);
     }, 60_000);
   }
@@ -74,6 +78,9 @@ describe("the player's own hands, predicted, against the server's", () => {
     expect(r.reload / r.ticks).toBeGreaterThan(0.97);
     // The shown count was never more than a round or two off the server's.
     expect(r.worst).toBeLessThanOrEqual(2);
+    // And no reload the player watched started again: the ring went back by a tick's worth at most, never to its start.
+    expect(r.ringRestarts).toBe(0);
+    expect(r.ringBack).toBeLessThan(0.05);
     // No reload is begun twice in the player's ears, no shot doubled: the server's copies are answered, a tick late or not.
     for (const kind of KINDS) expect({ kind, twice: r.heard[kind]!.twice }).toEqual({ kind, twice: 0 });
     // What a stall cost: a press the server never took (its command came too late) was heard, and is taken back.
@@ -86,13 +93,13 @@ describe("a misprediction heals by the server's word", () => {
   const RANGE: MatchRecipe = { mode: "sandbox", map: DUST_YARD, bots: [0, 0], seed: 8, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: false, spawnProtection: 0 } } };
   const mag = (s: Readonly<Soldier>): number => s.items.find((it) => it.uid === s.hand)!.mag;
 
-  /** A player on a link of ping 100 with a carbine in hand; `fire(tick)`: is its trigger down on that tick? */
-  function world(fire: (tick: number) => boolean, tamper?: (m: ClientMessage) => ClientMessage) {
+  /** A player on a link of ping 100 with a carbine in hand; `fire(tick)`: is its trigger down on that tick? `reload(tick)`: its reload key? */
+  function world(fire: (tick: number) => boolean, tamper?: (m: ClientMessage) => ClientMessage, reload: (tick: number) => boolean = () => false) {
     const w = new NetWorld(RANGE);
     const sim = w.server.sim;
     const id = w.server.players[0]!;
     sim.dispatch({ type: "give", id, item: "carbine" });
-    const client = w.join({ lag: { ping: 100, seed: 3 }, ...(tamper ? { tamper } : {}), play: (tick): Command => ({ ...idleCommand(0), aimDist: 8, buttons: fire(tick) ? BUTTON.Fire : 0 }) });
+    const client = w.join({ lag: { ping: 100, seed: 3 }, ...(tamper ? { tamper } : {}), play: (tick): Command => ({ ...idleCommand(0), aimDist: 8, buttons: (fire(tick) ? BUTTON.Fire : 0) | (reload(tick) ? BUTTON.Reload : 0) }) });
     /** Its own shots, as the client's listeners hear them: the sim's tick of each, and who said it. */
     const heard: { tick: number; predicted: boolean; at: number }[] = [];
     client.replica.events.on("shot", (e, at) => {
@@ -154,6 +161,52 @@ describe("a misprediction heals by the server's word", () => {
     for (const e of late) expect(e.tick).toBeGreaterThanOrEqual(210);
     // And the count is the server's.
     expect([mag(t.mine()), mag(t.me())]).toEqual([full - t.made.length, full - t.made.length]);
+    t.w.close();
+  }, 60_000);
+
+  test("a reload the server began eight ticks late: the ring waits for it near its start and fills on — it never goes back to its start, and the reload is heard once", () => {
+    // A few rounds, then the reload key from tick 200 for twelve ticks — but the commands of ticks 200 to 207 never
+    // arrive (and no repeat makes up for them): the server sees the key go down on tick 208.
+    const lost = (tick: number): boolean => tick >= 200 && tick <= 207;
+    const t = world(
+      (tick) => tick >= 150 && tick < 165,
+      (m) => (m.t !== "cmd" ? m : lost(m.tick) ? { t: "cmd", tick: 1, commands: [] } : { t: "cmd", tick: m.tick, commands: m.commands, ...(m.seen !== undefined ? { seen: m.seen } : {}) }),
+      (tick) => tick >= 200 && tick < 212,
+    );
+    const stages: string[] = [];
+    t.client.replica.events.on("reload", (e, at) => {
+      if (e.soldierId === t.id) stages.push(`${e.stage} ${at.seq === PREDICTED ? "predicted" : "server"}`);
+    });
+    let began = -1;
+    t.sim.events.on("reload", (e, at) => {
+      if (e.soldierId === t.id && e.stage === "start") began = at.tick;
+    });
+    t.w.run(2500);
+    const short = mag(t.me());
+    // The ring, frame by frame, as the HUD draws it.
+    const ring: number[] = [];
+    t.w.run(4500, () => void ring.push(reloadProgress(t.mine())));
+    // The server took the key eight ticks after the player pressed it.
+    expect(began).toBe(t.sim.state.tick - (t.w.server.steps - 208));
+    const shown = ring.filter((p) => p >= 0);
+    expect(shown.length).toBeGreaterThan(60);
+    // One ring: it came once, was there every frame until it was full, and is gone.
+    const first = ring.findIndex((p) => p >= 0);
+    const last = ring.findLastIndex((p) => p >= 0);
+    expect(ring.slice(first, last + 1).every((p) => p >= 0)).toBe(true);
+    expect(ring.at(-1)).toBe(-1);
+    // It never went back by more than a tick's worth of it, and what it lost to the server's lateness it lost near
+    // its start: it stood under a tenth for the frames the server was late, then filled.
+    let back = 0;
+    for (let i = first + 1; i <= last; i++) back = Math.max(back, ring[i - 1]! - ring[i]!);
+    expect(back).toBeLessThan(0.02);
+    expect(Math.max(...shown.slice(0, 14))).toBeLessThan(0.1);
+    expect(shown.at(-1)).toBeGreaterThan(0.95);
+    // Its stages were heard once each — the prediction's — and the magazine is full by the server's word.
+    expect(stages.filter((s2) => s2.startsWith("start"))).toEqual(["start predicted"]);
+    expect(stages.some((s2) => s2.endsWith("server"))).toBe(false);
+    expect(mag(t.mine())).toBeGreaterThan(short);
+    expect(mag(t.mine())).toBe(mag(t.me()));
     t.w.close();
   }, 60_000);
 });

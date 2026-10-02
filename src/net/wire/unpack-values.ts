@@ -3,6 +3,7 @@
  * count is held against the bytes left, nesting stops at `DEPTH`, a key named `__proto__` is refused, and whatever
  * is wrong is a `WireFault` thrown for `unpack` to catch.
  */
+import { fast } from "../fast";
 import { Reader, TEXT, WireFault } from "./bytes";
 import type { Dictionary } from "./dictionary";
 import { DEPTH, PLACE_MOST, T } from "./tags";
@@ -38,16 +39,22 @@ export class Unpacker {
     return key;
   }
 
-  /** An object's fields, up to their end, into `out`. */
+  /** An object's fields, up to their end, into `out` (`read`: how many). */
   fields(out: Record<string, unknown>, depth: number): Record<string, unknown> {
     const r = this.r;
-    for (;;) {
+    for (let n = 0; ; n++) {
       const k = r.varuint();
-      if (k === 0) return out;
+      if (k === 0) {
+        this.read = n;
+        return out;
+      }
       const key = this.key(k);
       out[key] = this.value(depth + 1);
     }
   }
+
+  /** The fields the last `fields` read. */
+  private read = 0;
 
   value(depth: number): unknown {
     const r = this.r;
@@ -91,12 +98,16 @@ export class Unpacker {
     switch (tag) {
       case T.Array: {
         const n = r.count();
-        const out = new Array<unknown>(n);
-        for (let i = 0; i < n; i++) out[i] = this.value(depth + 1);
+        // (Pushed, not sized ahead: a list a client keeps is a packed one — and nothing is made by a stranger's count.)
+        const out: unknown[] = [];
+        for (let i = 0; i < n; i++) out.push(this.value(depth + 1));
         return out;
       }
-      case T.Object:
-        return this.fields({}, depth);
+      case T.Object: {
+        // (A record a client may keep and read all day: an ordinary object — net/fast.ts.)
+        const record = this.fields({}, depth);
+        return fast(record, this.read);
+      }
       case T.Set:
         return { s: this.value(depth + 1) };
       case T.Fields:

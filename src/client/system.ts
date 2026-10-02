@@ -194,6 +194,12 @@ export interface ClientContext {
    * the viewer's free camera), its aim its own, and nobody is at its controls. Absent: a match that is played.
    */
   readonly watch?: SpectatePort;
+  /**
+   * Every player's round trip as the match's server measured it (server/latency.ts), by soldier: whole milliseconds,
+   * or `LATENCY_AWAY` — its link is down and its seat held. What the scoreboard's PING column prints. Real time,
+   * beside the roster: nothing of the sim's. Null or absent: nobody timed anyone (a match stepped in this page).
+   */
+  readonly latency?: ReadonlyMap<number, number> | null;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

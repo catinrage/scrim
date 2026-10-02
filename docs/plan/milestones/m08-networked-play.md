@@ -57,19 +57,63 @@
   - **Decided by the lead:** the spread's seed stays the server's (the player's own tracer is drawn for show along
     the aim); the net graph is off by default; the soak's clients keep time by default; `replica-driver.ts` and
     `match-server.ts`, both over the size guideline after three tracks, are split by whoever is last in them.
-- ◐ **The wire** (`track/net-codec`): a binary format for every message (lossless unless a field declares a
-  precision; a dictionary of the state's names; a refusal on a mismatch), the counters that tick taken out of the
-  delta, the server's walk of the state made cheaper, and `unpack` proven against garbage (S.2). Budget: 64 kbit/s
-  down per client at 5v5, events included.
+- ☑ **The wire** (`track/net-codec`): a binary format for every message, on the socket (`src/net/wire/`). A head
+  byte and tagged values; each number as the shortest of integer, binary fraction, f32 or f64 that returns it to the
+  bit; keys and repeating strings by their place in a dictionary (unknown ones inline); a patch's shapes with tags of
+  their own; an event of its usual fields as its values alone; a tick's commands as what changed. The first message
+  each way carries the format, the dictionary's hash and the protocol: another build is refused with a sentence.
+  - **Counters** are declared beside the groups as steps (`src/sim/field-steps.ts`: a count, a drift such as `x by
+    vx`, a path, rest): the server calls "moved by its step" unchanged and the replica moves it itself. Nothing
+    changed in the sim, the state or the golden master; a wrong declaration only costs bytes.
+  - **Precision** is a tolerance the server allows on others' bodies and things; the player's own soldier stays exact
+    and nothing a replay's hash depends on is touched. The dedicated server is precise by default (`--exact` off).
+  - **Bytes a second per client** (Team Deathmatch on Dust Yard, 64 states a second, events included):
+
+    | | JSON | packed | with steps | with precision |
+    | --- | --- | --- | --- | --- |
+    | 5v5 | 72.0 KB | 22.4 | 13.6 | **5.7** (the worst client 6.1; the budget is 8) |
+    | 2v2 | 35.8 KB | 10.3 | 6.0 | 3.2 |
+
+  - **The walk** of the state for the page's own client (`tools/loopback-bench.ts`, 60 fps): in Bun from +24.5 % of
+    a frame's JavaScript to +10.3 %; in V8 from +22.8 % to +16.0 % (mostly by not walking the server's own fields:
+    98 → 43 µs a tick). **Accepted by the lead for now** (the app holds 165 fps); further would need the sim to mark
+    what it writes, or the page's own client to read the server's records.
+  - **`unpack` is fed by strangers:** 30 000 noise frames, every truncation, 24 000 mutations, crafted bombs and
+    another build's dictionary never throw; V8 and Bun pack the same bytes.
+  - A fault of its own, fixed: for about three hours of 2026-10-02 (17:23–20:10) the replica's soldiers and vehicles
+    were dictionary objects in V8; app timings taken then are off.
 - **M8b, as pieces** (the lead, 2026-10-02):
-  1. ◐ **The player's own hands and shots, and lag compensation** (`track/net-timing`, the same agent): item timers
-     predicted and the player's own shot, reload and throw shown at once (never damage or hits); the server judges
-     what strikes at once against the others as the shooter saw them, not further back than 200 ms, with the history
-     kept by the sim so that a replay gives the same hash, and nothing changed where there is no delay.
-  2. ☐ **An unreliable lane of its own** (the wire's author, once the binary format is on the socket): a UDP socket
-     in the desktop app (the browser keeps the WebSocket), states as deltas against an acknowledged baseline. It is
-     the only thing that mends the loss rows above.
-  3. ☐ **Reconnect, late joiners by the mode's rule, spectators** (D23), what happens to a body whose player left.
+  1. ☑ **The player's own hands and shots, and lag compensation** (`track/net-timing`).
+     - **Hands:** the soldier's own step with its hands runs on a copy for every sampled command, re-made from every
+       state shown and replayed; the copy's body, hand timers, items and channel are written into the replica's record,
+       so the HUD, the crosshair and the rig read them unchanged. The server's copies of the player's own step, shot
+       and its line, dry click, reload stages, switch, pin, throw, swing, scope, charge and channel are swallowed; a
+       shot the server never made passes, one never predicted is heard from the server. Impacts, hits, blasts, drops
+       and launches are never predicted. A thrown grenade has a stand-in until the server's own is shown.
+     - **Compensation:** each command says which server tick the player's picture showed; for that soldier's step,
+       rounds, beams and blades are judged against the other soldiers where each stood that long ago, never more than
+       200 ms back, never across a respawn or a teleport, never for a bot. The history is the sim's own
+       (`Soldier.trail`, server group; `src/sim/rewind.ts`), absent until a command first asks — no-delay matches and
+       the golden master keep their bits; a recorded duel with rewound shots replays to its hashes.
+     - **Measured:** well-aimed shots at a strafing body hit 100 % at ping 100 ± 10 and 97–100 % at 200 with it, 0 %
+       without (beyond the cap, at 300: 0 %). A victim is struck up to 0.70 m past a corner at ping 100, 1.14 m at 200
+       (the bound is 1.24 m). The hands agree with the server on 100 % of ticks up to ping 200 ± 40; on one stream with
+       2 % loss, 98.9 %. The prediction costs about 0.2 ms a frame at 165 fps.
+     - **Still late for the player:** impacts, hit marks and kills (the server's word: 183 ms after the click at ping
+       150, the tracer's flight on top); beams, streams and launched projectiles have no stand-in.
+     - **Decided by the lead, for the hardening (piece 4):** the spread is not secret today (a round's scatter is a
+       hash of the soldier's id and its round count, which a client can count): it gets a salt only the server knows,
+       with the golden master re-recorded for it in a commit of its own. The rewind's cap becomes each link's measured
+       delay rather than a flat 200 ms (a client that lies about its picture gains up to 0.92 m today). Drones and
+       vehicle hulls are not rewound: they are led. Starting the tracer's clock at the click is a nicety for later.
+  2. ◐ **An unreliable lane of its own** (`track/net-codec`, the wire's author): a UDP socket beside the server's TCP
+     port; the app's main process carries datagrams for its page (pinned to the server joined, capped); the browser
+     keeps the WebSocket. The WebSocket stays for what must arrive and hands each side the token a datagram proves
+     itself with; the client speaks first; states are deltas against what the client acknowledged, their events
+     repeated until acknowledged; a blocked UDP falls back to the stream and says so. It is the only thing that mends
+     the loss rows above. A host over the internet then forwards UDP as well as TCP.
+  3. ◐ **Reconnect, late joiners by the mode's rule, spectators** (D23), what happens to a body whose player left
+     (`track/net-timing`, the same agent).
   4. ☐ **Hardening:** the leaks listed in M7, no `window.__scrim` in a production page, every input and action
      validated, limits, the protocol fuzzed.
 - Messages are plain data on two lanes (`src/net/link.ts`); states travel on the reliable lane as patches against

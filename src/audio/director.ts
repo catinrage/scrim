@@ -401,8 +401,8 @@ export class AudioDirector implements CueWorld {
       if (e.soldierId >= 0) {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
-        // (Said by the client's own prediction — its stamp's `seq` is under 0 —, its blows come later: client/tracer.ts.)
-        this.heard.onShot(e.soldierId, at !== undefined && at.seq < 0);
+        // (Its stamp says when the client's own prediction said it: what the round struck comes later — client/tracer.ts.)
+        this.heard.onShot(e.soldierId, at);
       }
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);

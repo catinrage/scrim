@@ -127,6 +127,14 @@ export interface SimDriver {
   playback?(): PlaybackInfo | null;
   /** Put the head of the replay being played at recorded step `step` (nothing for a match that is played): the world is shown afresh there, after a `reset`. */
   seek?(step: number): void;
+  // appended (every player's round trip: the scoreboard's PING)
+  /**
+   * Every player's round trip as the match's server measured it (server/latency.ts), by soldier: whole milliseconds,
+   * or `LATENCY_AWAY` (its link is down, its seat held) — and how often the server has said them. Real time, beside
+   * the roster: not the sim's. Absent, or empty: none was said (a match stepped in this page has no link to time).
+   */
+  readonly latency?: ReadonlyMap<number, number>;
+  readonly latencySaid?: number;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

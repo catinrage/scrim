@@ -25,6 +25,7 @@ import type { ActionAnswer, ClientMessage, ServerMessage, WireEvent } from "../n
 import type { SimWhole } from "../sim/context";
 import type { SimState } from "../sim/state";
 import { CommandBuffer } from "./command-buffer";
+import { Echoes } from "./latency";
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -96,6 +97,10 @@ export class Seat implements SeatView {
   sent = 0;
   /** While it waits: how the sides stood as it was last told (net/protocol.ts `SidesInfo`, as JSON); null: it was told nothing of them. */
   sides: string | null = null;
+  /** Its round trips, as the server measures them, and what it was told of everyone's (server/latency.ts). */
+  readonly echoes = new Echoes();
+  /** Its link is down and its seat is held for it: nothing is sent to it, and its row says so. */
+  away = false;
 
   constructor(
     readonly id: number,

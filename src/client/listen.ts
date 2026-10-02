@@ -119,9 +119,10 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   }
   // (A replay's jumps are run a few milliseconds a frame: the page's clock says when to stop.)
   const playback = o.replay ? { playback: o.replay, ...(typeof performance === "undefined" ? {} : { seekClock: () => performance.now() }) } : {};
-  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(record ? { record: taped } : {}), ...playback });
   // (No `copy` of its own unless asked: the tests' default may be the wire — tests/as-on-a-wire.ts.)
   const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
+  // (On a link that takes time the server has a clock, the link's own: it times its client's round trip by it.)
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(record ? { record: taped } : {}), ...playback, ...(o.net ? { now: () => link.now } : {}) });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;

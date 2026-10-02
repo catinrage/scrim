@@ -4,7 +4,15 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-02): the design note, waiting for the owner's go.** A first test of it by another agent
+**Status (2026-10-02, evening): started.** The owner said go ("can we start scrim strike now ?"). The three choices
+below stand as the lead proposed them (the owner changed none): our own map in that family, CS2's rules as data with
+a short match on offer, no sandbox tools outside practice. Under way: **A** with the buying's rules from **D**
+(`track/strike-rules`: the round machine with a hook an objective plugs into, the money, the catalogue and the `buy`
+action, the reset by `roundScoped`, a plain HUD, and the map's vocabulary in an early commit) and **C**
+(`track/strike-map`: Dust Strike). **B** (the bomb) starts when the round machine is on `main`; then the buy menu,
+the bots and the HUD together.
+
+**Lead's notes (2026-10-02): the design note.** A first test of it by another agent
 (`codex/dust2-defusal`) was discarded by the owner on 2026-10-01 ("it was just a test"); nothing of it is in the tree.
 Strike is built on today's code (D17), single player against bots first; it becomes the competitive game for networked
 play as M8 and M9 land, and rounds, economy and objectives are extracted from it as kits afterwards.

@@ -8,9 +8,11 @@
  * there: the sim stays authoritative, only the presentation waits.
  * A leaf module, so every system agrees on one number and one rule.
  */
+import type { EventStamp } from "../core/events";
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
 import type { SimEvents } from "../sim/view";
+import { PREDICTED } from "./net/prediction-events";
 
 /**
  * Tracers fly this fast (m/s, PLAN §4): 5 m a frame at 60 fps, so a hit across
@@ -99,7 +101,7 @@ export class RoundLegs {
  * But for the client's own soldier where it is predicted (client/net/prediction-events.ts): its shot is said at the
  * click, ahead of the server's word, and what its round struck comes a round trip later — in a turn that shows no
  * shot of its, the server's copy being swallowed. Such a blow is never an unseen shooter's: a client is shown its own
- * muzzle always (`own`).
+ * muzzle always (`own`: the shooter of the last shot stamped `PREDICTED`).
  */
 export class HeardShots {
   private readonly at = { x: 0, y: 0 };
@@ -112,10 +114,10 @@ export class HeardShots {
    */
   private own = -1;
 
-  /** `shooterId`'s shot is shown. `ahead`: said by the client's own prediction (an event's stamp says so: its `seq` is under 0), not the server. */
-  onShot(shooterId: number, ahead = false): void {
+  /** `shooterId`'s shot is shown; `at`: the event's stamp, which says when the client's own prediction said it (`PREDICTED`), not the server. */
+  onShot(shooterId: number, at?: EventStamp): void {
     this.shown.add(shooterId);
-    if (ahead) this.own = shooterId;
+    if (at?.seq === PREDICTED) this.own = shooterId;
   }
 
   onSound(e: SimEventMap["sound"]): void {
@@ -175,7 +177,7 @@ export class TracerClock {
       events.on("shot", (e, at) => {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
-        this.heard.onShot(e.soldierId, at.seq < 0);
+        this.heard.onShot(e.soldierId, at);
       }),
       events.on("sound", (e) => this.heard.onSound(e)),
       events.on("bullet", (e) => this.legs.onBullet(e)),

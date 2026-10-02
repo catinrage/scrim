@@ -63,6 +63,8 @@ export const AREA: EntityKindDef<AreaEntity> = {
   begin: gatherSmotherers,
   step: stepArea,
   blocksSight: (a) => areaDef(a).sight !== undefined,
+  // A round's end ends it as anything else does: its `areaEnd` (a cloud's `smokeEnd`) follows.
+  clear: (ctx, a) => endArea(ctx, a, "removed"),
 };
 
 /**

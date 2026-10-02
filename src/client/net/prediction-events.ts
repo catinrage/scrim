@@ -22,6 +22,13 @@
  */
 import type { SimEvent, SimEventMap, SimEventType } from "../../sim/events";
 
+/**
+ * The number within its tick (`EventStamp.seq`) of an event the client's own prediction said. No event of a server's
+ * has it: a server counts its own from 0, and what its filter adds ahead of them — a thing come into the client's
+ * share — from −1 down (sim/interest/events-for.ts).
+ */
+export const PREDICTED = -0x80000000;
+
 /** An event of a predicted step, as it is handed to the replica's listeners: its fields, and the sim's tick it is of. */
 export interface Said {
   readonly type: SimEventType;

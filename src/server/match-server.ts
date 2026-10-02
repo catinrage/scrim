@@ -63,6 +63,7 @@ import type { SimState } from "../sim/state";
 import { act, deal, placesOf } from "./acting";
 import { isCommands, isRecord } from "./checks";
 import { judgedBy } from "./command-buffer";
+import { Latency, usualKeys } from "./latency";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
@@ -123,6 +124,8 @@ export class MatchServer {
   /** Ticks made so far: the clock both ends speak of (net/protocol.ts). It never goes back. */
   private made = 0;
   private readonly now: (() => number) | undefined;
+  /** Every client's round trip, measured and told (server/latency.ts); null: the host has no clock to measure by. */
+  private readonly latency: Latency | null;
   /** The host's clock at the last `advance` (`ServerOptions.now`), and the ticks' worth of time that call covered. */
   private advancedAt = 0;
   private span = 0;
@@ -140,6 +143,7 @@ export class MatchServer {
     this.out = new Sending(this.sim, options);
     this.compensate = options.compensate !== false;
     this.now = options.now;
+    this.latency = options.now ? new Latency(options.now, options.random ?? usualKeys()) : null;
     this.advancedAt = this.now?.() ?? 0;
     this.seekClock = options.seekClock;
     // (Right after the match is made: what is logged from here on is recorded.)
@@ -264,6 +268,8 @@ export class MatchServer {
     const log = this.sim.actionLog;
     if (log.length > LOG_CAP && (made > 0 || !this.recorder)) log.splice(0, log.length - LOG_CAP / 2);
     this.span = (Math.max(0, realSeconds) * this.clock.timeScale) / this.clock.dt;
+    // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
+    this.latency?.beat(this.seats);
     return made;
   }
 
@@ -477,6 +483,7 @@ export class MatchServer {
       seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null));
       return true;
     } else if (message.t === "clock") this.setClock(seat, message);
+    else if (message.t === "echoed") this.latency?.answered(seat, message.key);
     return false;
   }
 

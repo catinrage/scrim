@@ -21,9 +21,19 @@
  *   the shot or the throw is not heard on its frame, when the count the HUD
  *   shows is not one less at the click, or when the picture ever holds two
  *   grenades or none.
+ * - `net-ping`: everyone's ping on the scoreboard (ui/scoreboard.ts; the
+ *   server's own measure: server/latency.ts). A real server on a port of this
+ *   machine, the page in its match as Ada over a link made to take 64 ms
+ *   (`?join=…&ping=64`), and two headless clients over links of 150 ± 20 and
+ *   240 ms, among bots: the scoreboard held up, its PING column read. Fails
+ *   when a figure is not what its link was made to take, when a tone is not
+ *   the figure's, or when a bot's cell is not BOT.
  */
 import type { Page } from "playwright-core";
-import { fail, reopen, run, type Scenarios } from "./common";
+import { PREDICTED } from "../../src/client/net/prediction-events";
+import { HeadlessClient, wander } from "../net-client";
+import { fail, reopen, reopenLive, run, type Scenarios } from "./common";
+import { serve } from "./served";
 import { check, get, shot, step } from "./ui-kit";
 
 interface Net {
@@ -137,7 +147,7 @@ const PROBE = `(() => {
   const w = (window.__hands = { frame: 0, heard: [], made: [], truth: g.debug.sim(false) });
   for (const type of ["shot", "bullet", "impact", "pin", "throw"]) {
     g.driver.view.events.on(type, (e, at) => {
-      if (e.soldierId === me) w.heard.push({ type, frame: w.frame, predicted: at.seq === -1, x: e.x1 ?? e.x ?? 0, y: e.y1 ?? e.y ?? 0 });
+      if (e.soldierId === me) w.heard.push({ type, frame: w.frame, predicted: at.seq === ${PREDICTED}, x: e.x1 ?? e.x ?? 0, y: e.y1 ?? e.y ?? 0 });
     });
   }
   for (const type of ["shot", "throw"]) w.truth.events.on(type, (e) => { if (e.soldierId === me) w.made.push({ type, frame: w.frame }); });
@@ -272,4 +282,62 @@ async function hands(page: Page, snap: (name: string) => Promise<void>): Promise
   check(alone && over > 0, `one grenade — the server's own — on every frame until it went off; the picture had gone over to it ${over - toss.frame} frames after the throw`);
 }
 
-export const NET_SCENARIOS: Scenarios = { "net-graph": graph, "net-duel": duel, "net-hands": hands };
+/** A row of the scoreboard as the page prints it: the name, and what its PING cell reads and how. */
+interface PingRow {
+  readonly name: string;
+  readonly ping: string;
+  readonly tone: string;
+}
+
+async function ping(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  // A server as `bun run server` makes one, with the machine's clock: it times its clients by it.
+  const server = serve({ mode: "tdm", bots: "3v3", maxPlayers: 4, name: "Friday night" }, true);
+  const others: HeadlessClient[] = [];
+  const beats: ReturnType<typeof setInterval>[] = [];
+  try {
+    // The page joins as Ada, its link made to take 64 ms; two headless clients over worse ones.
+    await reopenLive(page, `join=${encodeURIComponent(`ws://${server.address}`)}&name=Ada&side=auto&ping=64&netgraph=0`);
+    await page.waitForFunction("__scrim.ext.server.status().you >= 0", null, { timeout: 60_000, polling: 50 });
+    for (const [name, net, seed] of [
+      ["Bo", { ping: 150, jitter: 20, seed: 3 }, 3],
+      ["Cy", { ping: 240, seed: 5 }, 5],
+    ] as const) {
+      const c = await HeadlessClient.join(server.address, name, { net });
+      others.push(c);
+      c.enter();
+      const play = wander(seed);
+      beats.push(setInterval(() => c.advance(1 / 64, play), 1000 / 64));
+    }
+    await page.waitForFunction("__scrim.game.latency !== null && __scrim.game.latency.size >= 3", null, { timeout: 30_000, polling: 100 });
+    // (A figure is the quickest of two seconds' echoes: once those have been made on every link, it is the link's.)
+    await page.waitForTimeout(3000);
+    const figures = await get<Record<string, number>>(page, `(() => { const g = __scrim.game; const out = {}; for (const s of g.driver.view.state.roster ?? []) if (g.latency.has(s.id)) out[s.name] = g.latency.get(s.id); return out; })()`);
+    console.log(`[net] the server's figures, as the page was told them: ${JSON.stringify(figures)}`);
+    check(figures.Ada !== undefined && figures.Ada >= 64 && figures.Ada <= 90, `Ada's round trip is her link's 64 ms and what the page adds (${figures.Ada})`);
+    check(figures.Bo !== undefined && figures.Bo >= 130 && figures.Bo <= 185, `Bo's is the quickest of 150 ± 20 (${figures.Bo})`);
+    check(figures.Cy !== undefined && figures.Cy >= 240 && figures.Cy <= 265, `Cy's is 240 (${figures.Cy})`);
+    await page.keyboard.down("Tab");
+    // (Waited for by the board itself, not by the clock: a busy machine draws few frames, and a frame prints it.)
+    await page.waitForFunction(`document.querySelectorAll(".score-row").length >= 6 && !document.querySelector('[data-ui="scoreboard"]').hidden`, null, { timeout: 60_000, polling: 50 });
+    await page.waitForTimeout(500);
+    const rows = await get<PingRow[]>(page, `[...document.querySelectorAll(".score-row")].map((tr) => ({ name: tr.querySelector(".score-name").textContent, ping: tr.querySelector(".c-ping").textContent, tone: tr.querySelector(".c-ping").dataset.tone }))`);
+    console.log(`[net] the scoreboard's PING column: ${rows.map((r) => `${r.name} ${r.ping} (${r.tone})`).join(", ")}`);
+    const of = (name: string): PingRow | undefined => rows.find((r) => r.name === name);
+    check(rows.length === 6, `everyone has a row (${rows.length})`);
+    check(of("Ada")?.tone === "ok" && Math.abs(Number(of("Ada")?.ping) - figures.Ada!) <= 12, `Ada's own row reads her figure (${of("Ada")?.ping})`);
+    check(of("Bo")?.tone === "warn", `Bo's reads amber (${of("Bo")?.ping})`);
+    check(of("Cy")?.tone === "bad", `Cy's reads red (${of("Cy")?.ping})`);
+    const bots = rows.filter((r) => !["Ada", "Bo", "Cy"].includes(r.name));
+    check(bots.length === 3 && bots.every((r) => r.ping === "BOT" && r.tone === "bot"), `the bots read BOT (${bots.map((r) => r.ping).join(", ")})`);
+    const heads = await get<string[]>(page, `[...document.querySelectorAll(".score-table")].map((t) => [...t.querySelectorAll("th")].at(-1).textContent)`);
+    check(heads.length === 2 && heads.every((h) => h === "Ping"), `each team's table ends on PING (${heads.join(", ")})`);
+    await shot(page, snap, "scoreboard-ping");
+    await page.keyboard.up("Tab");
+  } finally {
+    for (const beat of beats) clearInterval(beat);
+    for (const c of others) c.leave();
+    server.stop();
+  }
+}
+
+export const NET_SCENARIOS: Scenarios = { "net-graph": graph, "net-duel": duel, "net-hands": hands, "net-ping": ping };

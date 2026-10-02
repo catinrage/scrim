@@ -19,6 +19,7 @@
  * off). Weapon racks stand in both spawns; bot waypoints cover every area.
  * Corridors are 2–4 tiles wide.
  */
+import type { EntityPlacement } from "../sim/map-placements";
 import type { MapDef } from "../sim/map-types";
 import { FIGHT_MODES } from "./modes";
 
@@ -54,10 +55,39 @@ export const SPOTS = {
   spawnB: { x: 59.5, y: 17.5 },
 } as const;
 
+/** A region of the yard (sim/map-regions.ts): a box `w` × `h` m round (x, y), its sides along the grid. */
+const region = (kind: string, x: number, y: number, w: number, h: number, params: Readonly<Record<string, string | number>> = {}): EntityPlacement => ({ kind, x, y, angle: 0, params: { w, h, ...params } });
+
+/**
+ * What the yard marks out for a game of rounds (Strike, until its own map lands: docs/plan M6): each spawn room is its
+ * side's buy zone — the west the attackers' (spawn group 0), the east the defenders' —, two sites on the defenders'
+ * side of the middle (A in the east court under the floodlight, B at the tunnel's east end), and its places by name.
+ */
+const STRIKE_REGIONS: readonly EntityPlacement[] = [
+  region("buy-zone", 5.5, 18, 9, 14, { team: 0 }),
+  region("buy-zone", 58.5, 18, 9, 14, { team: 1 }),
+  region("site", 44, 14.5, 10, 7, { name: "A" }),
+  region("site", 47, 30, 12, 3, { name: "B" }),
+  region("callout", 5.5, 18, 9, 14, { name: "West spawn" }),
+  region("callout", 58.5, 18, 9, 14, { name: "East spawn" }),
+  region("callout", 32, 6.5, 32, 6, { name: "Arcade" }),
+  region("callout", 32, 18.5, 40, 17, { name: "Court" }),
+  region("callout", 32, 18.5, 10, 7, { name: "Well" }),
+  region("callout", 32, 30, 44, 3.2, { name: "Tunnel" }),
+  region("callout", 32, 28, 4, 2, { name: "Tunnel stairs" }),
+  region("callout", 9.5, 6.5, 12, 7, { name: "North-west" }),
+  region("callout", 54, 6.5, 12, 7, { name: "North-east" }),
+  region("callout", 5.5, 30, 8, 10, { name: "South-west" }),
+  region("callout", 56.5, 30, 6, 10, { name: "South-east" }),
+  region("callout", 23, 39.5, 44, 9, { name: "Range" }),
+  region("callout", 54.5, 40.5, 16, 12, { name: "Grenade yard" }),
+];
+
 export const DUST_YARD: MapDef = {
   id: "dust-yard",
   name: "Dust Yard",
   modes: FIGHT_MODES,
+  entities: STRIKE_REGIONS,
   // On the range's platform (and a step off it) the view reaches the 35 m dummy.
   lookouts: [{ x0: RANGE.platform.x0, y0: RANGE.platform.y0 - 1, x1: RANGE.platform.x1 + 1, y1: RANGE.platform.y1 + 1, reach: 30 }],
   map: [
