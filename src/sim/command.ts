@@ -6,7 +6,7 @@
  * (wheel, number keys) are latched by the client until a tick consumes them.
  */
 import * as smath from "../core/smath";
-import { CATEGORIES, PINGS } from "./content";
+import { BUILDINGS, CATEGORIES, PINGS } from "./content";
 import { WORN_SLOTS } from "./items/types";
 
 /** Button bits. APPEND-ONLY (bits are part of the network format later). */
@@ -88,7 +88,22 @@ export interface Command {
   // appended (team pings, sim/pings.ts)
   /** A ping for the soldier's side this tick (absent: none). The sim checks it all (sim/pings.ts). */
   ping?: PingCommand;
+  // appended (Buildings: the builder's kit, sim/build/kit.ts)
+  /**
+   * The plan the soldier holds up this tick (absent: none): Fire pressed with a builder's kit in hand puts it down
+   * as a site where the aim holds it. Held state, like the aim: given every tick the plan is up.
+   */
+  build?: BuildOrder;
 }
+
+/** A plan held up (`Command.build`): which building (an index into BUILDINGS) and how it is turned (steps of its definition's `turns`). */
+export interface BuildOrder {
+  def: number;
+  turn: number;
+}
+
+/** The most steps a plan's turn may name (the finest any building turns by). */
+export const BUILD_TURNS_MAX = 64;
 
 /**
  * A ping asked for (`Command.ping`): its kind (an index into PINGS), the spot (m) and what the pointer was on — an
@@ -152,7 +167,15 @@ export function sanitizeCommand(c: Command): Command {
     seat: indexIn(c.seat, SEAT_MAX),
     // appended (team pings): only a ping of a known kind at a finite spot
     ...pingOf(c.ping),
+    // appended (Buildings): only a plan of a building there is, turned by a whole number of steps
+    ...buildOf(c.build),
   };
+}
+
+/** A command's plan, checked: a building BUILDINGS has, a whole turn in range (anything else: no plan). */
+function buildOf(b: BuildOrder | undefined): { build?: BuildOrder } {
+  if (!b || indexIn(b.def, BUILDINGS.size) < 0 || indexIn(b.turn, BUILD_TURNS_MAX) < 0) return {};
+  return { build: { def: b.def, turn: b.turn } };
 }
 
 /** A command's ping, checked: a kind PINGS has, a finite spot, a target id or -1 (anything else: no ping). */
@@ -182,5 +205,7 @@ export function holdCommand(last: Readonly<Command>): Command {
     buttons: last.buttons & ~IMPULSE_BUTTONS,
     slot: -1,
     ...(last.aimZ !== undefined ? { aimZ: last.aimZ } : {}),
+    // (appended, Buildings) A plan held up stays up: it is held, as the aim is, not pressed.
+    ...(last.build !== undefined ? { build: last.build } : {}),
   };
 }

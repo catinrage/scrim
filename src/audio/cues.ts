@@ -26,6 +26,7 @@ import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
+import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -535,6 +536,13 @@ const HANDLERS: Handlers = {
   arc: arcCues,
   // appended (the elements, sim/items/gust.ts) A fan's beat and the air it drives off.
   gust: gustCues,
+  // appended (Buildings: sim/build/) — a site laid, a building standing, switched, struck, wrecked; a plan refused.
+  // What each sounds like is its look's (what it is made of): audio/cues-build.ts. A builder's blows are the
+  // director's to follow (audio/build-sounds.ts).
+  building: buildingCues,
+  buildingHit: buildingHitCues,
+  buildingWrecked: buildingWreckedCues,
+  buildRefused: buildRefusedCues,
 };
 
 /**

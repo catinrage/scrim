@@ -30,6 +30,7 @@ import type { BotPress } from "./trigger";
 import type { ActionDef, ActionKind, ItemDef } from "./types";
 import type { Wielder } from "./wielder";
 import { zoomBehaviour } from "./zoom";
+import { buildBehaviour } from "../build/kit";
 
 /** The button an action is on, this tick. */
 export interface ButtonState {
@@ -87,6 +88,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   restrain: restrainBehaviour,
   // appended (the elements: a fan's beat)
   gust: gustBehaviour,
+  // appended (Buildings: the builder's kit, sim/build/kit.ts)
+  build: buildBehaviour,
 };
 
 /** The behaviour that runs `action`. */

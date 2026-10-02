@@ -129,6 +129,10 @@ export interface BotBrain {
   // appended (Heist: the guard brain, sim/guards/)
   /** A guard's mind (its route, what it looks into, whom it notices, the house as it knows it); null until the guard brain first thinks for it — and for every other brain. */
   guard: GuardMind | null;
+  // appended (Buildings: a bot shoots a building that shoots it, sim/bot-buildings.ts)
+  /** The building that last hurt it (an entity id; -1: none), and the seconds it still holds that against it. */
+  structure: number;
+  structureTimer: number;
 }
 
 export function createBotBrain(): BotBrain {
@@ -187,5 +191,7 @@ export function createBotBrain(): BotBrain {
     throwX: 0,
     throwY: 0,
     guard: null,
+    structure: -1,
+    structureTimer: 0,
   };
 }

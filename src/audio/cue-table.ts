@@ -113,7 +113,9 @@ export type CueName =
   // appended (the elements — audio/synth-thunder.ts): a bolt of lightning and its thunder, where it lands, its arcs
   | "thunder"
   // appended (the elements — audio/synth-gust.ts): a fan's beat and the rush of air it drives off
-  | "gust";
+  | "gust"
+  // appended (Buildings — audio/synth-build.ts): a builder's blows, a site laid, a building finished, struck, wrecked
+  | "build";
 
 export interface Cue {
   name: CueName;
@@ -276,6 +278,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   thunder: { kind: "shot", reach: r(14, 150), dur: 2.4, reverb: 0.5 },
   // (the elements) A fan's beat: a rush of air heard close by, about as far as a blade's swing and a little more.
   gust: { kind: "foley", reach: r(4, 30), dur: 0.7, reverb: 0.12 },
+  // (Buildings) Hammering carries across a yard — a builder is heard at work —, as a round off a building and its
+  // break-up do; a ratchet's clicks and a refusal's knock ride the same voice, quieter by their own levels.
+  build: { kind: "impact", reach: r(5, 46), dur: 1.4, reverb: 0.22, gap: 0.02 },
 };
 
 export interface Point {

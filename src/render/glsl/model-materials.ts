@@ -115,6 +115,14 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
       l.emi += vec3(2.8, 0.75, 0.12) * gEmbers * smoothstep(0.6, 0.9, e) * f;
     }
   }
+  if (gGhost > 0.5) {
+    // A plan held up (a builder's): no surface of its own — light in the plan's colour, green where it may stand
+    // and red where it may not, brighter where it turns from the eye, breathing.
+    vec3 tint = gGhost > 1.5 ? vec3(1.0, 0.13, 0.08) : vec3(0.16, 1.0, 0.4);
+    l.alb = tint * 0.04;
+    l.emi = tint * (0.2 + 0.55 * (1.0 - clamp(n.z, 0.0, 1.0))) * (0.85 + 0.15 * sin(uCam2.y * 4.5));
+    l.spec = 0.0;
+  }
 #endif
   return l;
 }

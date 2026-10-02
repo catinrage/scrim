@@ -85,8 +85,11 @@ export function stepStance(ctx: SimContext, s: Soldier, cmd: Command, down = fal
   s.crouch = want || down || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
 }
 
-/** It kneels whatever its button says: planting a deployable (sim/items/deploy.ts: the channel of a deploy action). */
-const kneels = (s: Readonly<Pick<Soldier, "busy">>): boolean => s.busy?.what === "deploy";
+/** The channels done kneeling: a deployable planted (sim/items/deploy.ts), a building built, mended or taken down (sim/build/labour.ts). */
+const KNEELING: ReadonlySet<string> = new Set(["deploy", "build", "repair", "dismantle"]);
+
+/** It kneels whatever its button says: its hands are at one of the channels done on a knee. */
+const kneels = (s: Readonly<Pick<Soldier, "busy">>): boolean => s.busy !== null && KNEELING.has(s.busy.what);
 
 /** Top speed `top` (m/s: running or walking with the item in hand) as the stance allows: down to its crouch's `speed` of `run`. */
 export function stanceSpeed(s: Stanced, top: number, run: number): number {

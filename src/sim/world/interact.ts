@@ -102,5 +102,5 @@ export function keepHold(ctx: SimContext, s: Soldier): void {
 export function finishHold(ctx: SimContext, s: Soldier, done: Busy): void {
   if (isPrediction(ctx)) return;
   const e = done.entity === undefined ? undefined : ctx.world.get(done.entity);
-  if (e) kindOf(e).interact?.done?.(ctx, s, e);
+  if (e) kindOf(e).interact?.done?.(ctx, s, e, done.what);
 }

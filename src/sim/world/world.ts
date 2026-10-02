@@ -72,6 +72,9 @@ export class World {
   /** `hasFootprints()`'s answer, valid while `version` is `footed`. */
   private footprints = false;
   private footed = -1;
+  /** `hasBlockers()`'s answer, valid while `version` is `boxed`. */
+  private boxes = false;
+  private boxed = -1;
   /** Something was removed and waits for the compaction. */
   private pending = false;
   /** Inside `Sim.step` (a removal outside it compacts at once: `dead` is never true between ticks). */
@@ -191,6 +194,18 @@ export class World {
       this.footprints = this.host.state.entities.some((e) => !e.dead && kindOf(e).footprint !== undefined);
     }
     return this.footprints;
+  }
+
+  /**
+   * Is there anything under `LAYER.Blocker` — a hull, a wreck, a building: what may be a solid box soldiers walk
+   * round (sim/world/blockers.ts)? A world without one skips that query as they move.
+   */
+  hasBlockers(): boolean {
+    if (this.boxed !== this.version) {
+      this.boxed = this.version;
+      this.boxes = this.host.state.entities.some((e) => !e.dead && (kindOf(e).layers & LAYER.Blocker) !== 0);
+    }
+    return this.boxes;
   }
 
   /** Forget everything derived and index `state.entities` and the soldiers afresh (construction, reset, a snapshot load). */

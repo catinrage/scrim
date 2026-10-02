@@ -10,7 +10,8 @@ import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
 import { registerDebug } from "../debug-ext";
 import { MAX_EDGES, OVERHEAD, OVERHEAD_ORDER, overheadDraw, roofRects, roofsInView, type RoofRect } from "../overhead";
 import { viewRect } from "../world-props";
-import type { ClientSystem } from "../system";
+import type { ClientContext, ClientSystem } from "../system";
+import { canvasTiles } from "../build/roofed";
 
 /** How far past the floor's view a roof may still show (m): a roof leans out from the view's centre. */
 const VIEW_MARGIN = 1;
@@ -26,8 +27,9 @@ export function roofsSystem(): ClientSystem {
   const stats = { rects: 0, drawn: 0 };
   /** The map's tile version the rects were built from (a changed tile rebuilds them: sim/game-map.ts version). */
   let built = -1;
-  const build = (map: GameMap): void => {
-    rects = roofRects(map.tiles, map.data.props.filter((p) => p.kind === "awning"));
+  const build = (map: GameMap, sim: ClientContext["sim"]): void => {
+    // Where an awning hangs, or a tent's own canvas lies, that is the tile's cover: drawn by itself.
+    rects = roofRects(map.tiles, [...map.data.props.filter((p) => p.kind === "awning"), ...canvasTiles(sim)]);
     outlines.clear();
     for (const r of rects) outlines.set(r, Float32Array.from({ length: MAX_EDGES * 4 }, (_, i) => r.edges[i] ?? 0));
     stats.rects = rects.length;
@@ -36,7 +38,7 @@ export function roofsSystem(): ClientSystem {
   return {
     name: "roofs",
     attach(ctx) {
-      build(ctx.sim.map);
+      build(ctx.sim.map, ctx.sim);
       registerDebug("overhead", {
         /** The overhead layer on or off (no argument: as it is); returns whether it is on. */
         enabled: (on?: boolean) => {
@@ -49,7 +51,7 @@ export function roofsSystem(): ClientSystem {
     },
     draw(ctx, _frame, out) {
       stats.drawn = 0;
-      if (ctx.sim.map.version !== built) build(ctx.sim.map);
+      if (ctx.sim.map.version !== built) build(ctx.sim.map, ctx.sim);
       if (!OVERHEAD.enabled || rects.length === 0) return;
       const cam = ctx.camera.view();
       for (const r of roofsInView(rects, viewRect(cam.x, cam.y, cam.viewHeight, ctx.aspect(), VIEW_MARGIN), shown)) {
