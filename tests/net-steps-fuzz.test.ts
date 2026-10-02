@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { applyPatch, diffInto, plainOf, shadowOf, type Plain } from "../src/net/delta";
-import { by1, down1, up1, type Plan } from "../src/net/delta-plan";
+import { along1, by1, down1, up1, type Plan } from "../src/net/delta-plan";
 import { tablePlans, type PlanWay } from "../src/net/state-plan";
 import { createMatch } from "../src/sim/recipe";
 import { clonePlain } from "../src/sim/snapshot";
@@ -63,16 +63,27 @@ describe("a record that holds anything at all", () => {
       let said = 0;
       let whole = 0;
       for (let t = 1; t <= 4000; t++) {
-        // Its steps, mostly kept: each field that moves by itself moves as its step says, or stays, or jumps.
-        for (const { key, step } of plan.steps) {
-          const a = live[key];
-          if (typeof a !== "number" || !rng.chance(0.8)) continue;
-          const by = step.by === undefined ? undefined : live[step.by];
-          if (step.while !== undefined && !live[step.while]) continue;
-          if (step.kind === "up") live[key] = step.cap === undefined ? up1(a) : Math.min(step.cap, up1(a));
-          else if (step.kind === "down") live[key] = down1(a);
-          else if (step.kind === "count") live[key] = a + 1;
-          else if (step.kind === "by" && typeof by === "number") live[key] = by1(a, by);
+        // (A tick gone by, mostly; none, or several, now and then.)
+        const gone = rng.chance(0.9) ? 1 : rng.pick([0, 2, 3]);
+        // Its steps, mostly kept: each field that moves by itself moves as its step says, tick after tick, or stays —
+        // one that moves along a path by how far its axes went in the tick.
+        const kept = plan.steps.map(() => rng.chance(0.8));
+        for (let g = 0; g < Math.max(1, gone); g++) {
+          const before = { ...live };
+          plan.steps.forEach(({ key, step }, i) => {
+            const a = live[key];
+            if (typeof a !== "number" || !kept[i]) return;
+            const by = step.by === undefined ? undefined : live[step.by];
+            if (step.while !== undefined && !live[step.while]) return;
+            if (step.kind === "up") live[key] = step.cap === undefined ? up1(a) : Math.min(step.cap, up1(a));
+            else if (step.kind === "down") live[key] = down1(a);
+            else if (step.kind === "count") live[key] = a + 1;
+            else if (step.kind === "by" && typeof by === "number") live[key] = by1(a, by);
+            else if (step.kind === "path") {
+              const [x0, y0, x1, y1] = [before[step.of![0]], before[step.of![1]], live[step.of![0]], live[step.of![1]]];
+              if (typeof x0 === "number" && typeof y0 === "number" && typeof x1 === "number" && typeof y1 === "number") live[key] = along1(a, x0, y0, x1, y1);
+            }
+          });
         }
         // Now and then, anything: a field set to something odd, a little off, taken away, put back (at its record's end).
         const changes = rng.chance(0.5) ? 0 : rng.int(1, 4);
@@ -86,8 +97,6 @@ describe("a record that holds anything at all", () => {
           else if (how < 0.9) live[key] = rng.pick([0, 1.5, 12.25, -7]);
           else live[key] = rng.chance(0.5) ? 0 : 1;
         }
-        // (A tick gone by, mostly; none, or several, now and then.)
-        const gone = rng.chance(0.9) ? 1 : rng.pick([0, 2, 3]);
         const patch = diffInto(shadow, live, gone);
         if (patch !== null) said++;
         if (patch !== null && "w" in patch) whole++;

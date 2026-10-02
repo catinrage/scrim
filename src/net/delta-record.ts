@@ -8,9 +8,14 @@
  * **The second** takes the fields that move by themselves, in the plan's order, each against where its step takes
  * the client's own from the record as the first pass left it (a step reads only fields that have none, or that
  * stepped before it): met there, nothing is said. One that did not move at all is sent as the value the client
- * already has, and rests from then on, on both sides (net/delta-steps.ts), until it is next sent. (A step that did
- * not move its field — a thing that stands, a timer run out — is not worked out again until something of the record
- * changes: most of a state stands still.)
+ * already has, marked (`{ s: value }`: it **rests**), and takes no step from then on, on both sides
+ * (net/delta-steps.ts), until it is next sent without the mark. (A step that did not move its field — a thing that
+ * stands, a timer run out — is not worked out again until something of the record changes: most of a state stands
+ * still.)
+ *
+ * Several ticks gone by are taken one by one, as the client's side takes them: a field that moves along a path
+ * (a stride) adds each tick's own distance — its axes where the patch says from the first tick on, or a step of
+ * their own further each tick.
  *
  * Reading a record's fields by their names instead — a function made ahead for each plan from the sim's tables —
  * was built and measured (M8a): two to four times quicker on one record walked over and over, and no quicker, or
@@ -18,7 +23,7 @@
  * quicker). A tick's walk reads some two hundred records once each: what it costs is the memory it touches, and a
  * hundred kilobytes of code run once a tick costs more of that than the one loop here.
  */
-import { held, NO_VIEW, OP, pathOf, stepped, type Layout, type View } from "./delta-plan";
+import { along1, held, NO_VIEW, OP, pathOf, stepped, type Layout, type View } from "./delta-plan";
 import { diffSlot, REORDERED, rounded, setAt, type Kept, type ObjectPatch, type PatchNode, type Plain } from "./delta";
 
 type Rec = { [key: string]: Plain };
@@ -41,6 +46,10 @@ export const walk = {
 let live64 = new Float64Array(512);
 /** What the client had of each before the tick (a step that follows may read it: a path's axes). */
 let was64 = new Float64Array(512);
+/** What the second pass made of each: its step was worked out (`ASKED`), the patch says where it is (`SENT`). */
+let flag8 = new Uint8Array(512);
+const ASKED = 1;
+const SENT = 2;
 const odd = new Map<number, Plain>();
 
 /** Room on the stacks for `steps` more values. */
@@ -51,6 +60,9 @@ function room(steps: number): void {
   const olds = new Float64Array(grown.length);
   olds.set(was64);
   was64 = olds;
+  const flags = new Uint8Array(grown.length);
+  flags.set(flag8);
+  flag8 = flags;
 }
 
 /** A field of the first pass whose live value `b` is not the shadow's `a`: what the patch says of it (undefined: nothing). */
@@ -73,6 +85,38 @@ function put(at: number, b: Plain): void {
   }
 }
 
+/**
+ * Where stepping field `j` of the record being walked (an axis of a path) stands `k` ticks on: where the patch says,
+ * a step of its own a tick, or where it was; undefined: it is no number (nothing moves along it).
+ */
+function axisAt(kept: Kept, layout: Layout, base: number, j: number, k: number): number | undefined {
+  const flags = flag8[base + j]!;
+  const vals = kept.v;
+  const now = vals[layout.stepAt[j]!];
+  if (typeof now !== "number") return undefined;
+  if ((flags & SENT) !== 0) return now;
+  // (It rests, or its step does not move it: it is where it was.)
+  if ((flags & ASKED) === 0) return now;
+  const by = layout.stepBy[j]!;
+  const on = layout.stepWhile[j]!;
+  return stepped(layout.rules[layout.stepAt[j]!]!.step!, was64[base + j]!, by < 0 ? undefined : vals[by], on === -1 ? true : on < 0 ? false : vals[on], k) as number;
+}
+
+/** Where a field that moves along a path stands after `ticks` ticks taken one by one from `a` (see the header): `of`, its two axes among the stepping fields. */
+function alongTicks(kept: Kept, layout: Layout, base: number, of: readonly [number, number], a: number, ticks: number): number {
+  let v = a;
+  let x0 = was64[base + of[0]]!;
+  let y0 = was64[base + of[1]]!;
+  for (let k = 1; k <= ticks; k++) {
+    const x1 = axisAt(kept, layout, base, of[0], k);
+    const y1 = axisAt(kept, layout, base, of[1], k);
+    if (x1 !== undefined && y1 !== undefined) v = along1(v, x0, y0, x1, y1);
+    x0 = x1 ?? Number.NaN;
+    y0 = y1 ?? Number.NaN;
+  }
+  return v;
+}
+
 /** The second pass (see the header): the record's stepping fields, their live values on the stack from `base`. */
 function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined): Fields | undefined {
   const at = layout.stepAt;
@@ -89,13 +133,20 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
     // (One that rests takes no step: it was held where it was, and stays until it is next sent. And one whose step
     // did not move it is not asked again while the record stands as it did: `Kept.q`.)
     const asked = ticks > 0 && ((kept.r | kept.q) & bit) === 0;
+    flag8[base + j] = asked ? ASKED : 0;
     if (asked) {
       const by = layout.stepBy[j]!;
       const on = layout.stepWhile[j]!;
       const of = layout.stepOf[j]!;
-      // (Along a path: its axes as they were — kept aside below as each took its own step — and as they are now.)
-      const moves = of ? pathOf(was64[base + of[0]], was64[base + of[1]], vals[at[of[0]]!], vals[at[of[1]]!]) : by < 0 ? undefined : vals[by];
-      want = stepped(layout.rules[p]!.step!, a, moves, on === -1 ? true : on < 0 ? false : vals[on], ticks);
+      const going = on === -1 ? true : on < 0 ? false : vals[on];
+      if (of !== null && ticks > 1) {
+        // (Along a path, several ticks at once: each tick's own distance, as its axes take them.)
+        if (typeof a === "number" && going) want = alongTicks(kept, layout, base, of, a, ticks);
+      } else {
+        // (Along a path: its axes as they were — kept aside below as each took its own step — and as they are now.)
+        const moves = of ? pathOf(was64[base + of[0]], was64[base + of[1]], vals[at[of[0]]!], vals[at[of[1]]!]) : by < 0 ? undefined : vals[by];
+        want = stepped(layout.rules[p]!.step!, a, moves, going, ticks);
+      }
     }
     // What the client had here before the tick, for a step that follows and reads it.
     was64[base + j] = typeof a === "number" ? a : Number.NaN;
@@ -120,10 +171,12 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
       sent = vals[p] = rounded(b, layout.scale[p]!);
     } else sent = setAt(vals, p, b, undefined);
     kept.q &= ~(bit | layout.stepDeps[j]!);
-    (o ??= {})[layout.keys[p]!] = sent;
+    flag8[base + j] = flag8[base + j]! | SENT;
     // Sent where the client had it already: its step would have moved it, and it did not move. It rests from here
-    // on, on both sides, until it is sent anywhere else.
-    if (ticks > 0) kept.r = sent === a && typeof a === "number" ? kept.r | bit : kept.r & ~bit;
+    // on, on both sides, until it is sent anywhere else. (What is no number never rests: no step moves it.)
+    if (typeof sent !== "number") kept.r &= ~bit;
+    else if (ticks > 0) kept.r = sent === a ? kept.r | bit : kept.r & ~bit;
+    (o ??= {})[layout.keys[p]!] = (kept.r & bit) !== 0 ? { s: sent as number } : sent;
   }
   return o;
 }

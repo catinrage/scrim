@@ -27,8 +27,8 @@
  *   own, over the ticks gone by since the client's state (`ticks`): met
  *   there, it is not in the patch — the client takes the step itself. One
  *   that did not move at all is sent as the value the client already has,
- *   which no patch says otherwise: by that both ends know it **rests**, and
- *   neither steps it again until it is next sent (a timer that stopped, a
+ *   with a mark (`{ s: value }`): it **rests**, and neither end steps it
+ *   again until it is next sent without the mark (a timer that stopped, a
  *   body remembered where it was last seen with the speed it had);
  * - a field with a **precision** is sent when the client's has come more
  *   than half a step from it, rounded: the shadow holds what the client
@@ -40,7 +40,8 @@
  * A patch node is one of:
  *
  * - a number, a string, a boolean, null: the value is now this;
- * - `{ s: value }`: it is now this object or array (a copy), whatever it was;
+ * - `{ s: value }`: it is now this object or array (a copy), whatever it was
+ *   — or, of a field that moves by itself, this number, and it rests;
  * - `{ o: { key: node … }, d?: [keys] }`: an object — its keys that changed,
  *   and those it no longer has;
  * - `{ a: [index, node, …], n?: length }`: a list, by place — its places that

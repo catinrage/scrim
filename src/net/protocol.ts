@@ -66,11 +66,12 @@ import type { SimSnapshot } from "../sim/snapshot";
 import type { StatePatch } from "./delta";
 
 /**
- * Raised when a message's shape changes. (2: ticks counted by the server, commands for a tick and repeated, how they
- * arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team pick — a `ready` names a
- * side, `sides`.)
+ * Raised when a message's shape changes, or what a patch means. (2: ticks counted by the server, commands for a tick
+ * and repeated, how they arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team
+ * pick — a `ready` names a side, `sides`. 5: a patch says which of its fields rest, and several ticks are stepped one
+ * by one — net/delta.ts.)
  */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
