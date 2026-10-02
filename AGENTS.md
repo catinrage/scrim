@@ -14,6 +14,8 @@ client; the browser build is best effort.
 ```bash
 bun install            # Bun 1.4.2 exactly (.bun-version); TypeScript and @types/bun are pinned in package.json
 bun run dev            # the game; port 4433 on the owner's machine (PORT in .env), 3000 without it
+                       # the page opens on the main menu; a URL with game options (?map=, ?mode=, ?bots= …) or ?menu=0
+                       # opens the match directly, ?menu=1 the menu whatever else it names (src/ui/shell/gate.ts)
 bun run test           # the whole suite, 8 workers (about 5 s)
 bun test <file>        # one file
 bunx tsc --noEmit      # types (TypeScript 7); bun run typecheck also checks desktop/

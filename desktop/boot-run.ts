@@ -171,6 +171,19 @@ export function stopRuns(exeWin: string, scratch: Scratch): Promise<string | nul
   );
 }
 
+/**
+ * The app's options for a test run, which is of a match (its frames are counted in one, under its menus): the game's
+ * URL options say so — `menu=0` joins the run's `--query` unless it names the menu itself. (The app by itself opens on
+ * its main menu: src/ui/shell/gate.ts.)
+ */
+export function matchArgs(args: readonly string[]): string[] {
+  const at = args.findIndex((a) => a.startsWith("--query="));
+  if (at < 0) return [...args, "--query=menu=0"];
+  const query = args[at]!.slice("--query=".length).replace(/^\?/, "");
+  if (new URLSearchParams(query).has("menu")) return [...args];
+  return args.map((a, i) => (i === at ? `--query=${query === "" ? "" : `${query}&`}menu=0` : a));
+}
+
 export async function runApp(o: RunOptions): Promise<RunResult> {
   const exeWin = `${o.app.win}\\${EXE_NAME}`;
   const logFile = `${o.scratch.profile.wsl}/main.log`;
@@ -218,7 +231,7 @@ export async function runApp(o: RunOptions): Promise<RunResult> {
     const logged = (await appLog()).length;
     // The app gives up a little before this side does, so its last report (what it had got to) still arrives.
     const own = [`--profile=${o.scratch.profile.win}`, `--boot-report=http://localhost:${o.port}/report`, `--boot-timeout=${Math.max(1, o.timeoutS - APP_GIVES_UP_S)}`];
-    const app = Bun.spawn([`${o.app.wsl}/${EXE_NAME}`, ...own, ...o.args], {
+    const app = Bun.spawn([`${o.app.wsl}/${EXE_NAME}`, ...own, ...matchArgs(o.args)], {
       cwd: o.app.wsl,
       stdout: "ignore",
       stderr: "ignore",

@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { MENU_STAGE } from "../src/client/looks/backdrops";
 import { MODE_HUDS, modeChoices, modeHudOf, type ModeHud } from "../src/client/looks/mode-huds";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
-import { optionsFromQuery } from "../src/client/url-options";
+import { GAME_OPTIONS, optionsFromQuery } from "../src/client/url-options";
 import { PRESET_WIND } from "../src/client/weather";
 import { DEFAULT_MAP_ID, MAPS } from "../src/maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../src/sim/content";
@@ -30,15 +30,25 @@ import { withTestMode } from "./test-kinds";
 const params = (q: string): URLSearchParams => new URLSearchParams(q);
 
 describe("the gate", () => {
-  test("the menu opens only when the address asks for it", () => {
-    expect(["menu=1", "menu", "menu=true", "map=dust-yard&menu=1"].map((q) => menuRequested(params(q)))).toEqual([true, true, true, true]);
-    expect(["", "manual", "map=dust-yard&bots=2v3", "mode=tdm", "menu=0", "menu=off", "menu=false", "live&ai=1"].map((q) => menuRequested(params(q)))).toEqual([false, false, false, false, false, false, false, false]);
+  test("the menu is the first screen: a page opened without game options opens on it", () => {
+    // No option at all, or only ones that look at the page: the menu.
+    expect(["", "boot=1", "gldebug=1&glprobe=0", "fxc=0", "unknown=1"].map((q) => menuRequested(params(q)))).toEqual([true, true, true, true, true]);
+    // An address that names a match — a mode, a map, bots, any other game option — opens that match, as ever …
+    const named = ["map=dust-yard", "mode=tdm", "bots=2v3", "map=dust-yard&bots=2v3&mode=heist", "ai=0", "teams=raiders,taskforce", "ffa", "difficulty=hard", "solid=0", "noreload=1", "limit=10", "minutes=5", "time=21", "weather=rain", "record=1", "replay=match.json"];
+    expect(named.filter((q) => menuRequested(params(q)))).toEqual([]);
+    // … and so do the shot harness's pages and a tool's (the scenarios open `?manual&map=…`, `?live&map=…`).
+    expect(["manual", "manual&map=dust-yard&glprobe=0", "live", "live&ai=1", "manual&testdefs"].map((q) => menuRequested(params(q)))).toEqual([false, false, false, false, false]);
+    for (const option of GAME_OPTIONS) expect({ option, menu: menuRequested(params(option)) }).toEqual({ option, menu: false });
   });
 
-  test("an address that does not ask gets no shell at all; one that does gets the backdrop's game to build: nobody playing", () => {
-    for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0"]) expect(prepareShell(params(q))).toBeNull();
-    for (const q of ["menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm"]) {
-      const options = prepareShell(params(q))!.backdrop();
+  test("the address may say which itself: menu=1 is the menu whatever else it names, menu=0 the match", () => {
+    expect(["menu=1", "menu", "menu=true", "map=dust-yard&menu=1", "manual&menu=1", "mode=tdm&bots=4v4&menu"].map((q) => menuRequested(params(q)))).toEqual([true, true, true, true, true, true]);
+    expect(["menu=0", "menu=off", "menu=false", "boot=1&menu=0", "map=dust-yard&menu=0"].map((q) => menuRequested(params(q)))).toEqual([false, false, false, false, false]);
+  });
+
+  test("every page has the menu — the way back from a match its address opened —, with the backdrop's game to build: nobody playing", () => {
+    for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0", "menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm"]) {
+      const options = prepareShell(params(q)).backdrop();
       // The menu's own stage, whatever else the address says: a match's options are for a match.
       expect(options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { timeOfDay: MENU_STAGE.hour, weather: MENU_STAGE.weather, botsAi: false } });
       expect(options.map?.id).toBe(MENU_STAGE.map);

@@ -78,6 +78,23 @@ describe("the shell's state machine", () => {
     expect(again.effects[0]).toEqual({ type: "open", world: "match", spec: "the same again" });
   });
 
+  test("a page whose address names a match boots into it, and still has its menu to go back to", () => {
+    const boot = initialSession(true, "playing");
+    expect(boot).toEqual({ screen: "boot", to: "playing", menu: true });
+    const loop = run(boot, [{ type: "ready" }, { type: "pause" }, { type: "leave" }, { type: "ready" }, play("from the menu"), { type: "ready" }]);
+    expect(loop.screens).toEqual(["playing", "paused", "loading", "menu", "loading", "playing"]);
+    expect(loop.effects).toEqual([
+      { type: "show", screen: "playing" },
+      { type: "open", world: "backdrop" },
+      { type: "show", screen: "menu" },
+      { type: "open", world: "match", spec: "from the menu" },
+      { type: "show", screen: "playing" },
+    ]);
+    // Without a menu there is nothing to open on but the match, whatever is asked.
+    expect(initialSession(false, "menu")).toEqual(initialSession(false));
+    expect(initialSession(true)).toEqual(initialSession(true, "menu"));
+  });
+
   test("a match is asked for from the menu, from play, from the pause menu and from the results — never while a world is being made", () => {
     for (const screen of ["menu", "playing", "paused", "results"] as const) {
       const step = reduce(at(screen), play("next"));
