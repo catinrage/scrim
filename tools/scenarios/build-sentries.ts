@@ -4,7 +4,9 @@
  * - `build-sentries`: the Sentry Turret by night in the grenade yard — its spotlight on an enemy, its aim laser, a
  *   burst going out: the muzzle's light, the tracers — and by day, close: one as it is built, one bare and at rest,
  *   one with every module fitted and firing, one hurt, and a wreck.
- *   `SENTRIES_ONLY` (comma-separated: sentry-night, sentry-day) runs a part of it.
+ *   The Flame Sentry inside a doorway at dusk, pouring on whoever comes through it, its patches burning either side;
+ *   and by day, close: as it is built, at rest with its pilot lit, hurt, and its wreck burning.
+ *   `SENTRIES_ONLY` (comma-separated: sentry-night, sentry-day, flame-door, flame-day) runs a part of it.
  *
  * The page is Dust Yard's: the player is a raider (team 0), and the sentries are its own.
  */
@@ -18,6 +20,9 @@ const SUNNY = { x: 17.5, y: 15.5 } as const;
 const AFTERNOON = 15.5;
 /** The grenade yard (south-east): walls, crate stacks and low walls on sand. Its west gate, and its middle. */
 const YARD = { x: 47.5, y: 39.5, mid: { x: 54.8, y: 40.2 } } as const;
+
+/** The way into the grenade yard from the north: the gap (three tiles wide) between two wall posts at x 55 and x 59. */
+const DOOR = { x: 57.5, y: 37.5 } as const;
 
 interface Listed {
   id: number;
@@ -106,7 +111,48 @@ async function sentryDay(page: Page, snap: (name: string) => Promise<void>): Pro
   await snap("sentry-day-close");
 }
 
-const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { "sentry-night": sentryNight, "sentry-day": sentryDay };
+async function flameDoor(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, 19.3);
+  // Inside the grenade yard, facing its way in from the north — the gap between two posts (DOOR): whoever comes
+  // through it burns.
+  await run(page, `__scrim.teleport(${DOOR.x + 4}, ${DOOR.y + 5})`);
+  await run(page, `__scrim.setAim(${DOOR.x}, ${DOOR.y})`);
+  await run(page, `__scrim.camera(${js({ x: DOOR.x, y: DOOR.y + 1.3, viewHeight: 9.5 })})`);
+  await hold(page, 0.3);
+  await warmUp(page);
+  const id = await place(page, "flame-sentry", DOOR.x, DOOR.y + 3, 12);
+  await hold(page, 0.4);
+  await stand(page, "Trooper", 1, DOOR.x + 0.2, DOOR.y - 1.2, Math.PI / 2);
+  const pouring = await untilFiring(page, id, 14, 6);
+  const b = await one(page, id);
+  const patches = await run(page, `__scrim.game.sim.state.entities.filter((e) => e.kind === "area").length`);
+  console.log(`[build-sentries] the flame sentry at the doorway: ${js(b?.work[0])}, its tank ${b?.mounts[0]?.mag}; areas burning ${patches}`);
+  if (!pouring) fail("the flame sentry should pour on whoever comes through the doorway");
+  await snap("flame-doorway");
+}
+
+async function flameDay(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, AFTERNOON);
+  const x = SUNNY.x;
+  const y = SUNNY.y;
+  await run(page, `__scrim.teleport(${x - 3.4}, ${y + 3.2})`);
+  await run(page, `__scrim.setAim(${x}, ${y})`);
+  // As it is built; whole, at rest, its pilot lit; hurt; wrecked, its tank gone up.
+  await place(page, "flame-sentry", x - 2.5, y - 1, 9, 0.8);
+  await place(page, "flame-sentry", x, y - 1, 14);
+  const worn = await place(page, "flame-sentry", x + 2.5, y - 1, 1);
+  await hurt(page, worn, 110);
+  const dead = await place(page, "flame-sentry", x + 0.5, y + 2, 2);
+  await run(page, `__scrim.camera(${js({ x: x + 0.2, y: y + 0.3, viewHeight: 7.6 })})`);
+  await hold(page, 0.2);
+  await warmUp(page);
+  await hurt(page, dead, 100000);
+  await hold(page, 2.2);
+  console.log(`[build-sentries] flame sentries by day: ${(await listed(page)).length} standing`);
+  await snap("flame-day-close");
+}
+
+const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { "sentry-night": sentryNight, "sentry-day": sentryDay, "flame-door": flameDoor, "flame-day": flameDay };
 
 export const BUILD_SENTRIES_SCENARIOS: Scenarios = {
   async "build-sentries"(page, snap) {

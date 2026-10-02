@@ -6,7 +6,9 @@
  */
 import { SENTRIES } from "../../../sim/content/buildings/sentries";
 import type { SplashLook } from "../../wall-splash";
+import { FIRE_GAS_LOOKS } from "../fire-gas/looks";
 import type { IconDef, ItemLook, ShotVoice } from "../types";
+import { FLAME_BASE, FLAME_BORE, FLAME_HEAD, FLAME_HEAD_Z, FLAME_MODELS, FLAME_WRECK } from "./flame-models";
 import type { BuildingLooksBatch } from "./index";
 import { siteModel } from "./model-kit";
 import { BORE, HEAD_Z, KICK, SENTRY_BASE, SENTRY_HEAD, SENTRY_HEAD_TWIN, SENTRY_MODELS, SENTRY_OPTIC, SENTRY_SPOT, SENTRY_WRECK, SPOT_AT } from "./sentry-models";
@@ -40,6 +42,24 @@ const SENTRY_GUN_LOOK: ItemLook = {
   modes: [{ mode: "twin", model: SENTRY_HEAD_TWIN.id }],
 };
 
+/** The flamethrower's own stream and voice (client/looks/fire-gas/): the Flame Sentry pours the same fuel. */
+const FLAMER = FIRE_GAS_LOOKS.find((l) => l.id === "flamethrower")!;
+
+/**
+ * The Flame Sentry's nozzle as an item: the flamethrower's stream — a little slower and smaller: its reach is
+ * shorter —, its pilot light at the nozzle, its loops (the roar while it pours); nothing of a gun's.
+ */
+const FLAME_NOZZLE_LOOK: ItemLook = {
+  id: "flame-nozzle",
+  model: FLAME_HEAD.id,
+  hold: "hip",
+  reload: "none",
+  fire: "stream",
+  sound: { stream: FLAMER.sound.stream!, draw: "rifle", clatter: 1.6 },
+  icon: "flame-sentry",
+  stream: { ...FLAMER.stream!, speed: 15, size: [0.1, 0.62], lightRadius: 8.5, pilot: { size: 0.055, color: [1.7, 0.85, 0.5], light: [1, 0.5, 0.22], reach: 2.2 } },
+};
+
 const ICONS: readonly IconDef[] = [
   {
     // A sentry turret side on, its gun to the right: the tripod's legs and column, the can at the receiver's back, the
@@ -54,6 +74,21 @@ const ICONS: readonly IconDef[] = [
       "M52.4 4.4H57V8H52.4Z",
       "M20.8 8.6H24.2V11.6H20.8Z",
       "M20.6 11.2H24.4L34.4 18.2V19.6H31.2L22.5 13.6L13.8 19.6H10.6V18.2Z",
+    ].join(""),
+  },
+  {
+    // A flame sentry side on, its nozzle to the right: the sled, a fuel bottle with its valve standing on it, the
+    // pedestal, the burner's housing, the guard's plate, the flared nozzle, and a tongue of flame out of it.
+    id: "flame-sentry",
+    path: [
+      "M5 17.6H34V19.4H5Z",
+      "M7.6 6.4Q7.6 4.6 9.6 4.6H14.4Q16.4 4.6 16.4 6.4V17.6H7.6Z",
+      "M10.6 2.6H13.4V4.6H10.6Z",
+      "M22 10.4H26V17.6H22Z",
+      "M17.4 4.6H33V10.4H17.4Z",
+      "M33.6 2.4H36V12.6H33.6Z",
+      "M36 6.2H41.4L44.4 5V10L41.4 8.8H36Z",
+      "M45.4 7.6Q50.4 3.2 56.4 6Q61 8 60 8.4Q54.8 9.6 51 12Q47.4 13 45.4 10.2Z",
     ].join(""),
   },
 ];
@@ -98,13 +133,45 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
       ],
     },
   },
+  {
+    id: "flame-sentry",
+    icon: "flame-sentry",
+    model: FLAME_BASE.id,
+    site: "flame-sentry-site",
+    wreck: FLAME_WRECK.id,
+    // The pump and pedestal, the two bottles; the head throws its own.
+    shadow: [
+      { a: P(0.06, 0, 0.15), b: P(0.06, 0, 0.78), r: 0.12 },
+      { a: P(-0.27, -0.135, 0.12), b: P(-0.27, -0.135, 0.72), r: 0.11 },
+      { a: P(-0.27, 0.135, 0.12), b: P(-0.27, 0.135, 0.72), r: 0.11 },
+      { a: P(-0.38, -0.38, 0.03), b: P(0.38, 0.38, 0.03), r: 0.05 },
+      { a: P(-0.38, 0.38, 0.03), b: P(0.38, -0.38, 0.03), r: 0.05 },
+    ],
+    contact: 0.55,
+    surface: "metal",
+    char: 0.92,
+    flames: 1.5,
+    head: {
+      z: FLAME_HEAD_Z,
+      from: 0.72,
+      modules: [],
+      lamp: P(-0.02, 0.04, FLAME_BORE + 0.085),
+      kick: 0,
+      droop: 0.38,
+      // The burner and its nozzle, the guard across them.
+      shadow: [
+        { a: P(-0.24, 0, FLAME_BORE), b: P(0.6, 0, FLAME_BORE), r: 0.085 },
+        { a: P(0.38, -0.3, FLAME_BORE), b: P(0.38, 0.3, FLAME_BORE), r: 0.12 },
+      ],
+    },
+  },
 ];
 
 /** Batch 2: the sentries' guns, and the sentries. */
 export const SENTRY_LOOKS: BuildingLooksBatch = {
   id: "sentries",
   icons: ICONS,
-  looks: [SENTRY_GUN_LOOK],
-  models: [...SENTRY_MODELS, ...SITES],
+  looks: [SENTRY_GUN_LOOK, FLAME_NOZZLE_LOOK],
+  models: [...SENTRY_MODELS, ...FLAME_MODELS, ...SITES],
   buildings: BUILDING_LOOKS,
 };

@@ -34,7 +34,7 @@ export interface BuildingLooksBatch {
 /** The batches, in the order they are registered: one line each. */
 export const BUILDING_LOOK_BATCHES: readonly BuildingLooksBatch[] = [
   BASE_LOOKS, // batch 1: the builder's kit; the Floodlight Tower, the Supply Depot, the Med Tent
-  SENTRY_LOOKS, // batch 2: guns that think for themselves — the Sentry Turret
+  SENTRY_LOOKS, // batch 2: guns that think for themselves
 ];
 
 const all = <T>(pick: (b: BuildingLooksBatch) => readonly T[] | undefined): readonly T[] => BUILDING_LOOK_BATCHES.flatMap((b) => pick(b) ?? []);
