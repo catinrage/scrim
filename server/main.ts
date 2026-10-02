@@ -61,6 +61,7 @@ const config = await readConfig(process.argv.slice(2));
 const dedicated = new Dedicated(config, {
   log,
   seed: Date.now() >>> 0,
+  now: () => performance.now(),
   later: (fn, ms) => {
     const timer = setTimeout(fn, ms);
     return () => clearTimeout(timer);

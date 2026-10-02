@@ -72,6 +72,9 @@ export class CommandBuffer {
    * tick still to be made.
    */
   put(tick: number, commands: TickCommands, back: readonly TickCommands[], time: number): void {
+    // A client's first commands, come after their tick: no tick was held for it yet (it had not begun), and it must
+    // hear how late it is all the same.
+    if (!this.began && tick <= this.made) this.note(tick, tick - time);
     this.began = true;
     this.learn(tick, commands, time);
     for (let i = 0; i < back.length; i++) this.learn(tick - 1 - i, back[i]!, time);
@@ -92,11 +95,14 @@ export class CommandBuffer {
       this.copies++;
       return;
     } else this.waiting.set(tick, commands);
-    const lead = tick - time;
-    if (this.of < 0 || lead < this.lead) {
-      this.of = tick;
-      this.lead = lead;
-    }
+    this.note(tick, tick - time);
+  }
+
+  /** The commands for `tick` came `lead` ticks before it was due: kept for the client if they came the latest so far. */
+  private note(tick: number, lead: number): void {
+    if (this.of >= 0 && lead >= this.lead) return;
+    this.of = tick;
+    this.lead = lead;
   }
 
   /** Tick `tick` is being made: its commands, if they came in time (null: none — the sim holds the soldier's last). Asked once a tick, in order. */

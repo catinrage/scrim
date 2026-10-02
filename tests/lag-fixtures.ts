@@ -124,12 +124,20 @@ export class NetWorld {
     return client;
   }
 
+  /** The server's host is frozen: time passes for the links and the clients, and the server is told of all of it at once when it thaws (`stalled = false`): it makes the eight ticks a fixed step allows, and the rest are gone. */
+  stalled = false;
+  private owed = 0;
+
   /** `ms` pass: for the links and the server a millisecond at a time, and each client draws its frames as they fall due. `drawn`: called after each frame. */
   run(ms: number, drawn?: (client: NetClient) => void): void {
     for (const end = this.ms + ms; this.ms < end; ) {
       this.ms++;
       for (const c of this.clients) c.link.advance(1);
-      this.server.advance(0.001);
+      this.owed += 0.001;
+      if (!this.stalled) {
+        this.server.advance(this.owed);
+        this.owed = 0;
+      }
       for (const c of this.clients) {
         // (A client whose frames have stopped draws its next one a frame after it is shown again.)
         if (c.hidden) c.next = this.ms + c.dt;

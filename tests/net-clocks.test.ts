@@ -301,6 +301,27 @@ describe("the command clock, ahead of the server's", () => {
     expect(clock.aim).toBeLessThan(LEAD_START + 2);
   });
 
+  test("far ahead of its aim (the server's clock fell behind: its host froze) it stands until the aim has caught up — in about as long as the server lost, not ten times that", () => {
+    const clock = new CommandClock(0, 0);
+    // The server's clock, as the commands meet it: the client's count, until it falls sixty ticks behind for good —
+    // from then on every command comes sixty ticks earlier for its tick than it did.
+    let behind = 0;
+    const link = served(clock, 0, () => 5 - behind);
+    link.frames(600);
+    const before = clock.last;
+    behind = 60;
+    // (A second and a half of frames: the server's word of it comes a few commands on.)
+    const stood = link.frames(260);
+    // It stood for about the sixty ticks the server lost, and handed out none meanwhile; then on, each tick once.
+    expect(stood.length).toBeGreaterThan(0.37 * 260 - 60 - 12);
+    expect(stood.length).toBeLessThan(0.37 * 260 - 60 + 12);
+    expect(stood).toEqual(Array.from({ length: stood.length }, (_, i) => before + 1 + i));
+    expect(clock.time - link.local).toBeLessThan(clock.aim + STALL + 1e-9);
+    link.frames(300);
+    expect(clock.time - link.local).toBeCloseTo(clock.aim, 1);
+    expect(clock.aim).toBeLessThanOrEqual(5 - 60 + FRAME + LEAD_SPARE + 1e-9);
+  });
+
   test("as it joins it settles at once: short of its aim by a quarter of a tick it jumps, until the server has told of a second's commands", () => {
     const clock = new CommandClock(0, 0);
     const link = served(clock, 0, () => 13);
