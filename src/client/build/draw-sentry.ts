@@ -9,7 +9,8 @@
  *    when it is dead (no power) and sags and shudders when it is hurt.
  *    A tube (its look's `arc`: a mortar's) stands at the pitch its aim point's arc calls for, eased as its range
  *    changes, on a cradle that only turns; the shells it has left stand in the rack on what it turns on, one model
- *    each; and what stands scans (the base model's spin) while it works.
+ *    each; and what stands scans (the base model's spin) while it works. A gun that fires at what flies (`elevates`)
+ *    is laid up at its aim point from its yoke; a rotary one's barrels (`spins`) turn while it fires and glow after.
  *  - **What burns on it** — its status lamp, its aim laser, its spotlight, its pilot light, the sparks of one that is
  *    hurt — is client/build/sentry-lights.ts; here only the lamp on its control box (alive, empty, or dead) and
  *    the lens of a spotlight's module.
@@ -53,6 +54,9 @@ const NO_TEAM = [0.42, 0.42, 0.4] as const;
 const PLAN = { near: 4, sides: 14, width: 0.02 } as const;
 /** A tube: how fast it is laid to a new arc (rad/s), and how fast what stands under it scans (rad/s). */
 const TUBE = { lay: 1.1, scan: 2.6 } as const;
+/** A gun counts as firing while its last round is this young (s); its barrels cool this many times slower than they heat. */
+const FIRING = 0.12;
+const COOL = 0.35;
 /** What is drawn under the head: its cradle, and the rounds in their rack. */
 const UNDER = { cradle: -0.005, rounds: -0.01 } as const;
 
@@ -65,11 +69,21 @@ interface Show {
   /** A round's kick, 1 just fired .. 0 home; an alert's flash, the same. */
   kick: number;
   alert: number;
-  /** A tube's pitch as it is drawn (rad; < 0: not laid yet) and the one its arc calls for, its cradle's uExtra, and how far what stands has scanned (rad). */
+  /**
+   * What pitches: its pitch as it is drawn (rad; < 0: not laid yet), the one it is to be laid to and how fast
+   * (rad/s); its cradle's uExtra; how far what stands has scanned (rad).
+   */
   pitch: number;
   want: number;
+  lay: number;
   cradle: Float32Array | null;
   scan: number;
+  /** Barrels that turn (its look's `spins`: null, none): firing this frame, how fast they turn (rad/s), how far (rad), how hot (0..1). */
+  turns: HeadLook["spins"] | null;
+  firing: boolean;
+  speed: number;
+  spin: number;
+  heat: number;
 }
 
 const head = placeOf();
@@ -83,7 +97,7 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
   const showOf = (id: number): Show => {
     let s = shows.get(id);
     if (!s) {
-      s = { extra: new Float32Array(12), anim: [0, 0, 0, 0], lit: [0, 0, 0, 0], shadow: new Float32Array(64), kick: 0, alert: 0, pitch: -1, want: 0, cradle: null, scan: 0 };
+      s = { extra: new Float32Array(12), anim: [0, 0, 0, 0], lit: [0, 0, 0, 0], shadow: new Float32Array(64), kick: 0, alert: 0, pitch: -1, want: 0, lay: 0, cradle: null, scan: 0, turns: null, firing: false, speed: 0, spin: 0, heat: 0 };
       shows.set(id, s);
     }
     return s;
@@ -108,12 +122,19 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       const dt = Math.min(frame.dt, 0.1);
       const kick = Math.exp(-SETTLE.kick * dt);
       const alert = Math.exp(-SETTLE.alert * dt);
-      const lay = TUBE.lay * dt;
       for (const s of shows.values()) {
         s.kick = s.kick < 0.005 ? 0 : s.kick * kick;
         s.alert = s.alert < 0.005 ? 0 : s.alert * alert;
-        // A tube is laid to the pitch its last draw wanted, at its own pace.
+        // What pitches is laid to the pitch its last draw wanted, at its own pace.
+        const lay = s.lay * dt;
         if (s.pitch >= 0) s.pitch += Math.max(-lay, Math.min(lay, s.want - s.pitch));
+        // Its barrels spin up at once and run down; their heat comes with long fire and goes as slowly.
+        const turns = s.turns;
+        if (!turns) continue;
+        s.speed = s.firing ? turns.rate : Math.max(0, s.speed - (turns.rate / turns.down) * dt);
+        s.spin = (s.spin + s.speed * dt) % (Math.PI * 2);
+        s.heat = Math.max(0, Math.min(1, s.heat + (s.firing ? dt : -dt * COOL) / turns.heat));
+        s.firing = false;
       }
     },
     pose(_ctx, frame, v, _work, state, anim) {
@@ -150,10 +171,19 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       ex[11] = v.hurt * SCORCH;
       const shudder = v.hurt > 0 && live ? Math.sin(frame.time * HURT.rate + v.e.id) * Math.sin(frame.time * 7.3) * HURT.shudder * v.hurt : 0;
       const back = s.kick * look.kick;
-      // A tube stands at its arc's pitch, laid to a new one at its own pace.
-      if (look.arc) {
+      // A tube stands at its arc's pitch, a gun that fires at what flies at its aim point's: laid to a new one at its own pace.
+      const pitches = look.arc === true || look.elevates !== undefined;
+      if (pitches) {
         s.want = mf.pitch;
+        s.lay = look.elevates?.rate ?? TUBE.lay;
         if (s.pitch < 0) s.pitch = mf.pitch;
+      }
+      // Its barrels turn while it fires, and glow when they have fired long.
+      if (look.spins) {
+        s.turns = look.spins;
+        s.firing = live && m.sinceShot < FIRING;
+        s.anim[2] = s.spin;
+        s.anim[3] = s.heat;
       }
       head.x = mf.x - c * back;
       head.y = mf.y - n * back;
@@ -176,7 +206,7 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
         head.anim2 = cr;
         drawModel(out, cam, modelRow(look.cradle), head, HEAD_ORDER + UNDER.cradle);
       }
-      head.pitch = (look.arc ? s.pitch : 0) - (v.whole && !st.live ? look.droop : 0) - v.hurt * HURT.sag + shudder;
+      head.pitch = (pitches ? s.pitch : 0) - (v.whole && !st.live ? look.droop : 0) - v.hurt * HURT.sag + shudder;
       head.anim2 = ex;
       drawModel(out, cam, row, head, HEAD_ORDER);
       // The rounds it has left, standing in their rack.

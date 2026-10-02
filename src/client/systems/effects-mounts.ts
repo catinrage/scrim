@@ -21,7 +21,8 @@ export function mountMuzzle(fx: FxEnv, e: SimEventMap["shot"], out: Anchor): Anc
   const anchors = itemAnchors(e.weapon);
   if (!at || !anchors) return null;
   mountNow(at.e, at.index, frame);
-  onGun(frame, { x: anchors.muzzle, y: 0, z: anchors.bore }, 0, point);
+  // (Up the barrel as it is pitched: a gun laid up at what flies has its muzzle over its pivot's height.)
+  onGun(frame, { x: anchors.muzzle, y: 0, z: anchors.bore }, frame.pitch, point);
   out.x = point.x;
   out.y = point.y;
   out.z = point.z;
@@ -39,8 +40,8 @@ export function ejectFromMount(fx: FxEnv, e: SimEventMap["shot"], look: GunLook)
   const mount = at ? mountPort(at.e, at.index) : undefined;
   if (!c || !at || !mount || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
   mountNow(at.e, at.index, frame);
-  onGun(frame, mount.eject, 0, point);
-  const dir = gunDir(frame, mount.ejectDir);
+  onGun(frame, mount.eject, frame.pitch, point);
+  const dir = gunDir(frame, mount.ejectDir, frame.pitch);
   const v = rng.range(1.2, 2.2);
   const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(point.x), Math.floor(point.y))];
   ctx.lit.spawn({

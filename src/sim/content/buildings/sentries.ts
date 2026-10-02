@@ -19,6 +19,7 @@
  *   Rain takes up to 40 % of its reach (none under a roof) and puts its patches out sooner; smoke blinds it and
  *   smothers its fires. Wrecked whole, its tank bursts. One a player. *Counter:* stand off, smoke, rain, its tank.
  * - **Spotter Mortar** (sentry-mortar.ts beside this file): a tube that shells what its team's radar shows.
+ * - **Interceptor** (sentry-sky.ts): a fast gun that shoots what flies out of the air.
  *
  * APPEND ONLY: a new sentry at the end of each list.
  */
@@ -28,6 +29,7 @@ import type { BlastPayload } from "../../projectiles/types";
 import type { BuildingBatch } from "./index";
 import { DEG, TURRET, WRECK } from "./sentry-armour";
 import { SPOTTER_AMMO, SPOTTER_MORTAR, SPOTTER_SHELL, SPOTTER_TUBE } from "./sentry-mortar";
+import { FLAK_AMMO, INTERCEPTOR, INTERCEPTOR_GUN } from "./sentry-sky";
 
 // ------------------------------------------------------------------ the Sentry Turret
 
@@ -191,9 +193,9 @@ export const FLAME_SENTRY: BuildingDef = {
 /** Batch 2: the sentries' guns and what they fire, their armour, and the sentries. */
 export const SENTRIES: BuildingBatch = {
   id: "sentries",
-  items: [SENTRY_GUN, FLAME_NOZZLE, SPOTTER_TUBE],
-  ammo: [SPOTTER_AMMO],
+  items: [SENTRY_GUN, FLAME_NOZZLE, SPOTTER_TUBE, INTERCEPTOR_GUN],
+  ammo: [SPOTTER_AMMO, FLAK_AMMO],
   projectiles: [SPOTTER_SHELL],
   profiles: [TURRET],
-  buildings: [SENTRY_TURRET, FLAME_SENTRY, SPOTTER_MORTAR],
+  buildings: [SENTRY_TURRET, FLAME_SENTRY, SPOTTER_MORTAR, INTERCEPTOR],
 };

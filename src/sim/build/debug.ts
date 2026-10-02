@@ -1,11 +1,12 @@
 /**
  * The buildings' debug operations (sim/debug-ops.ts spreads them in; `__scrim.ext.build` and the tests call them):
  * a building put up by hand — whole, or as far built as asked —, one hurt, one fitted with its next module, all of
- * them cleared.
+ * them cleared; something sent flying for one that watches the sky.
  */
-import { BUILDINGS } from "../content";
+import { BUILDINGS, PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
+import { spawnProjectile } from "../projectiles/projectile";
 import { BUILDING, spawnBuilding } from "./building";
 import { snapSpot } from "./geometry";
 import { complete, fit, fitting } from "./labour";
@@ -47,6 +48,15 @@ export const BUILD_DEBUG_OPS = {
     let n = 0;
     for (; n < Math.max(1, Math.round(times ?? 1)) && fitting(b, BUILDINGS.get(b.def)); n++) fit(ctx, b, -1);
     return n;
+  },
+  /**
+   * Something of projectile `def` sent flying from (x, y, z) at (vx, vy, vz) m/s, soldier `owner`'s: what a building
+   * that watches the sky has to shoot at. Its id (-1: no such projectile, or no such soldier).
+   */
+  "build.fling"(ctx: SimContext, def: string, owner: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): number {
+    const by = ctx.state.soldiers.find((s) => s.id === owner);
+    if (!PROJECTILES.find(def) || !by) return -1;
+    return spawnProjectile(ctx, { def, item: def, owner: by.id, team: by.team, x, y, z, vx, vy, vz }).id;
   },
   /** Every building, site and ruin out of the world (their tiles the map's again). How many. */
   "build.clear"(ctx: SimContext): number {

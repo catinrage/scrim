@@ -11,6 +11,7 @@ import type { IconDef, ItemLook, ProjectileLook, ShotVoice } from "../types";
 import { FLAME_BASE, FLAME_BORE, FLAME_HEAD, FLAME_HEAD_Z, FLAME_MODELS, FLAME_WRECK } from "./flame-models";
 import type { BuildingLooksBatch } from "./index";
 import { siteModel } from "./model-kit";
+import { GUN_Z, INTERCEPTOR_BASE, INTERCEPTOR_CRADLE, INTERCEPTOR_GUN_MODEL, INTERCEPTOR_MODELS, INTERCEPTOR_WRECK } from "./interceptor-models";
 import { MORTAR_BASE, MORTAR_CRADLE, MORTAR_MODELS, MORTAR_ROUND, MORTAR_TUBE, MORTAR_WRECK, ROUND_SPOTS, TUBE_Z } from "./mortar-models";
 import { BORE, HEAD_Z, KICK, SENTRY_BASE, SENTRY_HEAD, SENTRY_HEAD_TWIN, SENTRY_MODELS, SENTRY_OPTIC, SENTRY_SPOT, SENTRY_WRECK, SPOT_AT } from "./sentry-models";
 import type { BuildingLook } from "./types";
@@ -91,6 +92,30 @@ const SPOTTER_SHELL_LOOK: ProjectileLook = {
   warn: { color: [2.4, 0.13, 0.05], share: 0.72 },
 };
 
+/** The Interceptor's gun: a short, hard, dry crack — twenty-five a second run into a rasp —, nothing low in it, no tail to speak of. */
+const FLAK_VOICE: ShotVoice = {
+  crack: { freq: 4300, decay: 0.006, gain: 0.85 },
+  body: { freq: 1950, to: 920, q: 1.2, decay: 0.034, gain: 1.5 },
+  thump: { f0: 185, f1: 92, decay: 0.04, gain: 0.4 },
+  tail: { freq: 1500, to: 520, decay: 0.11, gain: 0.1 },
+};
+
+/**
+ * The Interceptor's gun as an item: a rotary gun's stream (the `minigun` style: a flame at the muzzle every round,
+ * its light, its brass and its smoke with every few), every round a bright tracer — they climb in a stream to what
+ * it fires at —; no casing's clink of its own (twenty-five a second would be a hiss).
+ */
+const INTERCEPTOR_GUN_LOOK: ItemLook = {
+  id: "interceptor-gun",
+  model: INTERCEPTOR_GUN_MODEL.id,
+  hold: "rifle",
+  reload: "none",
+  fire: "minigun",
+  gun: { flash: 0.24, stretch: 2.5, light: 1.25, reach: 6.5, kick: 0, shake: 0, casing: { width: 0.022, stretch: 1.7, color: BRASS, delay: 0 }, mag: null, smoke: 1, tracer: 1.5, splash: SPLASH },
+  sound: { shot: FLAK_VOICE, casing: "none", draw: "rifle", clatter: 1.5 },
+  icon: "interceptor",
+};
+
 const ICONS: readonly IconDef[] = [
   {
     // A sentry turret side on, its gun to the right: the tripod's legs and column, the can at the receiver's back, the
@@ -135,6 +160,21 @@ const ICONS: readonly IconDef[] = [
       "M9.6 4.2H11.4V16.6H9.6Z",
       "M6 2.4H15V4.2H6Z",
       "M52.2 6.6L54.4 4.2L57.6 7.4L59.4 11.4L55.4 9.8L52.2 9.4L50 11L49.4 8.2Z",
+    ].join(""),
+  },
+  {
+    // An interceptor side on: the pallet, the pedestal and the yoke, the radome's dome behind the gun, the barrels laid
+    // up to the right, two rounds on their way and the burst of what they met.
+    id: "interceptor",
+    path: [
+      "M6 17.8H40V19.6H6Z",
+      "M16 11.6H30V17.8H16Z",
+      "M19.6 8.8H26.4V11.6H19.6Z",
+      "M9.4 6.4Q9.4 1.4 14.4 1.4Q19.4 1.4 19.4 6.4V9.6H9.4Z",
+      "M22.4 9L24 11.4L40.8 6.4L40 3.8Z",
+      "M43.6 3.4L46.6 2.5L47 3.7L44 4.6Z",
+      "M49.4 1.7L52 0.9L52.4 2.1L49.8 2.9Z",
+      "M58 0.6L59.2 3.6L62.4 2.6L60.6 5.4L63.4 7.2L60.2 7.6L60.6 10.8L58.2 8.6L55.8 10.8L56.2 7.6L53 7.2L55.8 5.4L54 2.6L57.2 3.6Z",
     ].join(""),
   },
 ];
@@ -247,14 +287,51 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
       ],
     },
   },
+  {
+    id: "interceptor",
+    icon: "interceptor",
+    model: INTERCEPTOR_BASE.id,
+    site: "interceptor-site",
+    wreck: INTERCEPTOR_WRECK.id,
+    // The pedestal, the drum behind it, the pallet's skids; the gun and its radome throw their own.
+    shadow: [
+      { a: P(0.04, 0, 0.16), b: P(0.04, 0, 0.62), r: 0.23 },
+      { a: P(-0.33, -0.28, 0.29), b: P(-0.33, 0.28, 0.29), r: 0.15 },
+      { a: P(-0.44, -0.34, 0.1), b: P(0.44, -0.34, 0.1), r: 0.05 },
+      { a: P(-0.44, 0.34, 0.1), b: P(0.44, 0.34, 0.1), r: 0.05 },
+      { a: P(0.16, 0.36, 0.2), b: P(0.36, 0.36, 0.2), r: 0.1 },
+    ],
+    contact: 0.6,
+    surface: "metal",
+    char: 0.9,
+    flames: 0.6,
+    head: {
+      z: GUN_Z,
+      from: 0.7,
+      modules: [],
+      elevates: { rest: 0.62, rate: 10 },
+      spins: { rate: 40, down: 0.9, heat: 2.2 },
+      cradle: INTERCEPTOR_CRADLE.id,
+      eject: { at: P(-0.02, 0.1, -0.03), dir: P(-0.25, 1, -0.2) },
+      // Its lamp on the radome's crown.
+      lamp: P(-0.3, 0, 0.62),
+      kick: 0,
+      droop: 0.5,
+      // The gun as it lies at rest, and the radome behind it.
+      shadow: [
+        { a: P(-0.26, 0, -0.03), b: P(0.6, 0, 0.42), r: 0.07 },
+        { a: P(-0.3, 0, 0.18), b: P(-0.3, 0, 0.44), r: 0.2 },
+      ],
+    },
+  },
 ];
 
 /** Batch 2: the sentries' guns and what they launch, and the sentries. */
 export const SENTRY_LOOKS: BuildingLooksBatch = {
   id: "sentries",
   icons: ICONS,
-  looks: [SENTRY_GUN_LOOK, FLAME_NOZZLE_LOOK, SPOTTER_TUBE_LOOK],
-  models: [...SENTRY_MODELS, ...FLAME_MODELS, ...MORTAR_MODELS, ...SITES],
+  looks: [SENTRY_GUN_LOOK, FLAME_NOZZLE_LOOK, SPOTTER_TUBE_LOOK, INTERCEPTOR_GUN_LOOK],
+  models: [...SENTRY_MODELS, ...FLAME_MODELS, ...MORTAR_MODELS, ...INTERCEPTOR_MODELS, ...SITES],
   buildings: BUILDING_LOOKS,
   projectiles: [SPOTTER_SHELL_LOOK],
 };
