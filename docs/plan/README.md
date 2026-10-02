@@ -115,10 +115,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |
-| **Paused by the owner** (2026-10-02: "pause new item and buildings agents, and focus on the main fundamental tasks") | Buildings, batch 3: walls and ground — wrapped up at a green point; what is left is in its report | `track/build-ground` | [Buildings](milestones/buildings.md) | ⏸ |
-| | Buildings, batch 4: eyes, ears, light and support (Generator, Listening Post, Camera Post, Smoke Stack, Decoy Projector, Respawn Beacon) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
+| **Paused by the owner** (2026-10-02: "pause new item and buildings agents, and focus on the main fundamental tasks"). Done before the pause: all twenty items, and 14 of the 23 buildings (the system and the first three, the sentries, walls and ground) | Buildings, batch 4: eyes, ears, light and support (Generator, Listening Post, Camera Post, Smoke Stack, Decoy Projector, Respawn Beacon) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
 | | Buildings, batch 5: fantasy (Rune Ward, Sun Mirror, Bone Obelisk) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
-| | Arcana, batch 4: light and shadow — wrapped up at a green point; the Will-o'-Wisp may be unfinished | `track/arcana-light` | [Arcana](milestones/arcana.md) | ⏸ |
 | | The Arcana polish list; Heist's art pass (props, windows, beacons) | | [Arcana](milestones/arcana.md), [M14](milestones/m14-heist.md) | ⏸ |
 | **Parked** | Lanes, battle royale, big worlds, the tank | | [parked](milestones/parked.md) | ⏸ |
 

@@ -103,21 +103,32 @@ only the turret and the coil have a bot-shoots-back test; no cue was heard.
 
 ## Batch 3 — walls and ground (`track/build-ground`; after batch 1)
 
-- [ ] **Sandbag Line** (L, unlocks the other tile buildings). Drag a line and build 0.95 m cover tile by tile. You can
+*Done 2026-10-02* (the golden master unchanged; no scene shader changed: model data and 11 appended materials).
+Owned tile changes (`src/sim/damage/owned-tiles.ts`; the owner is an entity id): `raiseTile(ctx, owner, tx, ty,
+{ height, wall, hp, profile? })` returning null or the refusal, `raiseRefusal`, `lowerTile`, `releaseTile`,
+`releaseTiles(ctx, owner)`, `ownerOf`, `ownedAt`, `tilesOf`, `tileTaken`, `setOwnedHp`; a dead owner's tiles are swept
+every tick; `EntityKindDef.tiles` tells the owner of blows. The watchtower's fields are `Soldier.perch` and
+`Soldier.lift`. Rules chosen: HE grenades damage built tiles; anyone may climb a tower; wire cuts its own side too;
+pads are one-way. Laying or breaking a tile on Dust Valley costs 1.4–2 ms, never a stall. *Left:* a climber is drawn
+level with where he stood, not on the ladder; sandbags placed singly in a column lie crosswise; no bot against a
+tower was run; no cue was heard; the first blast of a page stalls one frame in the screenshot harness (it builds
+programs on first use there; the desktop app builds them all before play).
+
+- [x] **Sandbag Line** (L, unlocks the other tile buildings). Drag a line and build 0.95 m cover tile by tile. You can
   shoot over it and crouch behind it. *Built on:* tile heights and the tile-change layer. *New:* timed construction,
   and updating only the changed part of the map textures, line-of-sight data and pathing.
-- [ ] **Blast Wall** (S after Sandbags). A full 2.2 m concrete wall. It's slow to build and blocks bullets, sight and
+- [x] **Blast Wall** (S after Sandbags). A full 2.2 m concrete wall. It's slow to build and blocks bullets, sight and
   light. Explosives can break it, because tiles already have health.
-- [ ] **Team Gate** (M). A door in your wall that slides open for teammates only. When closed it blocks sight both
+- [x] **Team Gate** (M). A door in your wall that slides open for teammates only. When closed it blocks sight both
   ways, so enemies have to blow it open. *Built on:* the Heist doors and the solid-object blocking that vehicles and
   nests use. *New:* blocking that depends on team.
-- [ ] **Barbed Wire** (S). Whoever pushes through slows to a crawl and starts bleeding. Bullets and sight pass over
+- [x] **Barbed Wire** (S). Whoever pushes through slows to a crawl and starts bleeding. Bullets and sight pass over
   it. *Built on:* an area type, like fire or gas, with the bleeding status and a speed penalty.
-- [ ] **Watchtower** (M), the most Scrim building on the list. A 1.2 m platform that raises your eyes to 2.8 m, above
+- [x] **Watchtower** (M), the most Scrim building on the list. A 1.2 m platform that raises your eyes to 2.8 m, above
   the 2.2 m walls, so you can see and shoot over them. The rule works both ways: everyone behind those walls can see
   and shoot you too. *Built on:* the 2.5D line rule. The Humvee gunner already stands raised (`Soldier.lift`), and
   lookout spots already let the camera reach further. *New:* a platform you climb onto.
-- [ ] **Teleporter Pads** (S/M). An entrance and an exit pad. Stand on one for 1 s and you appear at the other.
+- [x] **Teleporter Pads** (S/M). An entrance and an exit pad. Stand on one for 1 s and you appear at the other.
   Enemies can use them too if they find the entrance. *Built on:* the portal gun's transit and room checks.
 
 ## Batch 4 — eyes, ears, light and support (`track/build-support`; after batch 1)
