@@ -5,6 +5,8 @@
  * (ui/kit/modal.ts), the page stepping back behind its sheet of ink:
  *
  *   connecting   "Connecting" over the address, and the way to give up
+ *   starting     a game this page hosts is being started (the desktop app
+ *                starts its server): the same, under "Host a game"
  *   failed       what went wrong in a few words, why in a sentence the
  *                player can act on, and the ways on: again, or the menu
  *   pick         the server's match is shown, and has sides: which the
@@ -34,10 +36,11 @@ export type JoinAnswer = "cancel" | "retry" | "leave";
 export function joinView(view: JoinView | null, focus: number): ModalView | null {
   if (!view) return null;
   if (view.kind === "connecting") return { note: "Join a server", title: "Connecting", text: `Asking ${view.address} for its match.`, answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
+  if (view.kind === "starting") return { note: "Host a game", title: "Starting", text: "Starting the server for your game.", answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
   // (The pick has tiles of its own: this is what it says, for whoever reads the screen and not the page.)
   if (view.kind === "pick") return pickModal(view, focus);
   const answers = [{ id: "retry", label: "Try again" }, ...(view.leave ? [{ id: "leave", label: "Main menu" }] : [])];
-  return { note: `Join a server · ${view.address}`, title: view.failure.title, text: view.failure.message, answers, focus: Math.min(answers.length - 1, Math.max(0, focus)), alarm: true };
+  return { note: view.hosting ? "Host a game" : `Join a server · ${view.address}`, title: view.failure.title, text: view.failure.message, answers, focus: Math.min(answers.length - 1, Math.max(0, focus)), alarm: true };
 }
 
 /** A gamepad's d-pad, A and B as a menu's buttons, read off the pad itself (the standard mapping): each as it goes down. */
@@ -150,7 +153,7 @@ export class JoinScreen {
     } else if (action === "accept") this.press(this.focus);
     else if (action === "back") {
       if (view.kind === "pick") this.leavePick(view);
-      else this.answer(view.kind === "connecting" ? "cancel" : view.leave ? "leave" : "retry");
+      else this.answer(view.kind === "connecting" || view.kind === "starting" ? "cancel" : view.leave ? "leave" : "retry");
     }
   }
 
@@ -201,7 +204,7 @@ export class JoinScreen {
     const view = this.view;
     if (!view || view.kind === "pick") return;
     this.o.sound?.(id === "retry" ? "confirm" : "back");
-    if (view.kind === "connecting") return view.cancel();
+    if (view.kind === "connecting" || view.kind === "starting") return view.cancel();
     if (id === "retry") view.retry();
     else view.leave?.();
   }

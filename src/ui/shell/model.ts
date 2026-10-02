@@ -10,7 +10,8 @@
  *   main ──Play──► games ──a game──► setup ──Start──► (the match's address)
  *     ▲               │                │
  *     ├────back───────┴─────back───────┘
- *     └──Join a server──► join ──Connect──► (a server's match)
+ *     ├──Join a server──► join ──Connect──► (a server's match)
+ *     └──Host a game──► hosts ──a game──► host ──Host──► (a game of this machine's, joined as its host)
  *
  * What it lists is data handed in (`ShellData`): the main entries, the games
  * from the mode registry (games.ts), a setup's rows from the maps, the
@@ -23,18 +24,25 @@
  * remembered, each a row that connects at once. What is typed is checked
  * before anything is asked of the session: an address that is none is said
  * under the lines, and nothing starts.
+ *
+ * **Host a game** (docs/plan D2, M9; host.ts has its draft and its rows):
+ * only where the page can host — inside the desktop app —, the games that
+ * can be played over a link, then Play's own setup with the most players
+ * and the port, a line to type on.
  */
 import { serverUrl, shownAddress } from "../../net/address";
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
+import type { HostSetup } from "../../client/desktop-api";
 import { menuGames, type GameEntry } from "./games";
+import { adjustHost, defaultHost, hostGames, hostRows, hostSetup, typePort, type HostDraft, type HostRow } from "./host";
 import { adjustSetup, baselineOf, defaultSetup, setupChoices, setupRows, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupRow } from "./setup";
 
-export type Level = "main" | "games" | "setup" | "join";
-export const LEVELS: readonly Level[] = ["main", "games", "setup", "join"];
+export type Level = "main" | "games" | "setup" | "join" | "hosts" | "host";
+export const LEVELS: readonly Level[] = ["main", "games", "setup", "join", "hosts", "host"];
 
 /** What an entry of the main list does. */
-export type MainAction = "play" | "join" | "settings" | "quit";
+export type MainAction = "play" | "join" | "host" | "settings" | "quit";
 
 export interface MainEntry {
   readonly id: MainAction;
@@ -43,18 +51,21 @@ export interface MainEntry {
   readonly blurb: string;
   /** Only inside the desktop app (a browser's page cannot close itself). */
   readonly desktopOnly?: boolean;
+  /** Only where the page can host a game (the desktop app starts the server for it: a browser's tab cannot accept connections). */
+  readonly hostOnly?: boolean;
 }
 
 /** The main list. Later entries come as they exist (shell.md: "Replays"). */
 export const MAIN_ENTRIES: readonly MainEntry[] = [
   { id: "play", label: "Play", blurb: "Pick a game, set the ground and go." },
   { id: "join", label: "Join a server", blurb: "Play on a server, by its address." },
+  { id: "host", label: "Host a game", blurb: "Start a game on this PC and give friends your address.", hostOnly: true },
   { id: "settings", label: "Settings", blurb: "Sound, sight, the camera and your kit." },
   { id: "quit", label: "Quit", blurb: "Close Scrim.", desktopOnly: true },
 ];
 
-/** The main list on this page: Quit only inside the desktop app. */
-export const mainEntries = (desktop: boolean): MainEntry[] => MAIN_ENTRIES.filter((e) => desktop || !e.desktopOnly);
+/** The main list on this page: Quit only inside the desktop app, Host a game only where the page can host one. */
+export const mainEntries = (desktop: boolean, host = false): MainEntry[] => MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly));
 
 /** What the menu lists. */
 export interface ShellData {
@@ -67,6 +78,8 @@ export interface ShellData {
   readonly recent?: readonly string[];
   /** The name the player goes by on a server; absent: none kept yet. */
   readonly name?: string;
+  /** The games that can be hosted (those of `games` whose mode can be played over a link); absent or empty: this page hosts none. */
+  readonly hosts?: readonly GameEntry[];
 }
 
 /** What the page remembers of joining servers (client/join/recent.ts), as the menu lists it. */
@@ -75,14 +88,22 @@ export interface JoinMemory {
   readonly name: string;
 }
 
-/** The game's own data: the registries', for a page inside the desktop app or not; `join`: what the page remembers of servers. */
-export const shellData = (desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory): ShellData => ({
-  main: mainEntries(desktop),
-  games: menuGames(),
-  choices: setupChoices(),
-  baseline,
-  ...(join ? { recent: join.recent, name: join.name } : {}),
-});
+/**
+ * The game's own data: the registries', for a page inside the desktop app or not; `join`: what the page remembers of
+ * servers; `host`: the page can host a game (the desktop app starts the server for it).
+ */
+export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false): ShellData {
+  const games = menuGames();
+  const hosts = host ? hostGames(games) : [];
+  return {
+    main: mainEntries(desktop, hosts.length > 0),
+    games,
+    choices: setupChoices(),
+    baseline,
+    ...(join ? { recent: join.recent, name: join.name } : {}),
+    ...(hosts.length > 0 ? { hosts } : {}),
+  };
+}
 
 /** What is typed under Join a server. */
 export interface JoinDraft {
@@ -100,6 +121,15 @@ export const JOIN_ROW = { address: 0, name: 1, connect: 2, recent: 3 } as const;
 /** Under the lines while nothing is wrong: what goes on the first. */
 export const JOIN_HINT = "A server's address: its name or number, and its port when it is not the usual one.";
 
+/**
+ * Under Join a server on a page that cannot host (a browser's tab cannot accept connections): how a server is
+ * started by hand.
+ */
+export const JOIN_HOST_HELP = "To host a game yourself, start the server program (scrim-server) on a PC your friends can reach and give them its address — or use Host a game in the desktop app.";
+
+/** What Join a server says of hosting: how to start a server by hand, where the page cannot host one itself; "" where it can. */
+export const joinHelp = (data: ShellData): string => ((data.hosts ?? []).length > 0 ? "" : JOIN_HOST_HELP);
+
 export interface ShellState {
   readonly level: Level;
   /** The row in focus at each level: kept, so coming back finds it where it was. */
@@ -108,9 +138,11 @@ export interface ShellState {
   readonly setup: MatchSetup | null;
   /** What is typed under Join a server (absent: nothing yet). */
   readonly join?: JoinDraft;
+  /** The game being set up to host (absent: none yet). */
+  readonly host?: HostDraft;
 }
 
-export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0, join: 0 }, setup: null });
+export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0, join: 0, hosts: 0, host: 0 }, setup: null });
 
 const NO_DRAFT: JoinDraft = { address: "", name: null, error: "" };
 /** What is typed under Join a server (nothing, before anything was). */
@@ -119,6 +151,15 @@ export const draftOf = (state: ShellState): JoinDraft => state.join ?? NO_DRAFT;
 export const joinName = (state: ShellState, data: ShellData): string => draftOf(state).name ?? data.name ?? "";
 /** The addresses remembered, as they are shown and connected to. */
 export const recentOf = (data: ShellData): readonly string[] => data.recent ?? [];
+/** The games that can be hosted on this page (none: it hosts none). */
+export const hostsOf = (data: ShellData): readonly GameEntry[] => data.hosts ?? [];
+/** The game being set up to host (the draft's mode), or undefined. */
+export const hostGameOf = (state: ShellState, data: ShellData): GameEntry | undefined => (state.host ? hostsOf(data).find((g) => g.id === state.host!.setup.mode) : undefined);
+/** The rows of the game being set up to host (empty before one is picked): the port's line and Host come after them. */
+export function hostRowsOf(state: ShellState, data: ShellData): HostRow[] {
+  const game = hostGameOf(state, data);
+  return state.host && game ? hostRows(state.host, game, data.choices) : [];
+}
 
 export type ShellAction =
   /** A device's action (ui/kit/nav.ts). */
@@ -129,8 +170,8 @@ export type ShellAction =
   | { readonly type: "press"; readonly row: number }
   /** A click on a setup row's step back (−1) or on (1). */
   | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 }
-  /** Something was typed on a line of Join a server: the line's text as it stands. */
-  | { readonly type: "type"; readonly field: "address" | "name"; readonly text: string };
+  /** Something was typed on a line — Join a server's address or name, Host a game's port: the line's text as it stands. */
+  | { readonly type: "type"; readonly field: "address" | "name" | "port"; readonly text: string };
 
 export type ShellEffect =
   | { readonly type: "sound"; readonly sound: UiSound }
@@ -141,7 +182,9 @@ export type ShellEffect =
   /** Start the match `setup` describes, of game `game`. */
   | { readonly type: "start"; readonly setup: MatchSetup; readonly game: GameEntry }
   /** Join the server at `address` (a socket's address: net/address.ts) as `name`. */
-  | { readonly type: "join"; readonly address: string; readonly name: string };
+  | { readonly type: "join"; readonly address: string; readonly name: string }
+  /** Host game `game` with `setup` (what the app is asked to host: src/client/desktop-api.ts), and join it as its host; `draft`: the choices it was made from. */
+  | { readonly type: "host"; readonly setup: HostSetup; readonly game: GameEntry; readonly draft: HostDraft };
 
 export interface Step {
   readonly state: ShellState;
@@ -162,6 +205,9 @@ export function rowCount(state: ShellState, data: ShellData): number {
   if (state.level === "main") return data.main.length;
   if (state.level === "games") return data.games.length;
   if (state.level === "join") return JOIN_ROW.recent + recentOf(data).length;
+  if (state.level === "hosts") return hostsOf(data).length;
+  // (Host a game: its rows, the port's line, then Host.)
+  if (state.level === "host") return hostRowsOf(state, data).length + 2;
   return rowsOf(state, data).length + 1;
 }
 
@@ -174,6 +220,10 @@ export function sectionOf(state: ShellState, data: ShellData): { readonly mark: 
   if (state.level === "games") return { mark: "01", title: "Play", trail: ["Main"] };
   // (Its number is its entry's in the main list, as the settings page's is.)
   if (state.level === "join") return { mark: String(data.main.findIndex((e) => e.id === "join") + 1).padStart(2, "0"), title: "Join a server", trail: ["Main"] };
+  if (state.level === "hosts" || state.level === "host") {
+    const mark = String(data.main.findIndex((e) => e.id === "host") + 1).padStart(2, "0");
+    return state.level === "hosts" ? { mark, title: "Host a game", trail: ["Main"] } : { mark, title: `Host · ${hostGameOf(state, data)?.title ?? "Setup"}`, trail: ["Main", "Host a game"] };
+  }
   return { mark: "02", title: gameOf(state, data)?.title ?? "Setup", trail: ["Main", "Play"] };
 }
 
@@ -182,6 +232,7 @@ export function blurbOf(state: ShellState, data: ShellData): string {
   if (state.level === "main") return data.main[focusOf(state)]?.blurb ?? "";
   if (state.level === "games") return data.games[focusOf(state)]?.blurb ?? "";
   if (state.level === "join") return draftOf(state).error || JOIN_HINT;
+  if (state.level === "hosts") return hostsOf(data)[focusOf(state)]?.blurb ?? "";
   return "";
 }
 
@@ -196,8 +247,27 @@ function move(state: ShellState, dir: 1 | -1, data: ShellData): Step {
   return { state: withFocus(state, (focusOf(state) + dir + n) % n), effects: [sound("move")] };
 }
 
+/** Step the row in focus of the game being set up to host (nothing on the port's line or on Host). */
+function adjustHosted(state: ShellState, dir: 1 | -1, data: ShellData): Step {
+  const row = hostRowsOf(state, data)[focusOf(state)];
+  if (!state.host || !row) return same(state);
+  const host = adjustHost(state.host, row.field, dir, data.choices);
+  return host === state.host ? same(state, sound("deny")) : { state: { ...state, host }, effects: [sound("adjust")] };
+}
+
+/** Host pressed (or Enter on the port's line): the app is asked to host what the draft says — which must name a port. */
+function host(state: ShellState, data: ShellData): Step {
+  const game = hostGameOf(state, data);
+  if (!state.host || !game) return same(state);
+  const made = hostSetup(state.host, data.name ?? "");
+  // (What is wrong is said beside the rows, and the focus goes to the line it is about.)
+  if (made.error !== undefined) return { state: { ...withFocus(state, hostRowsOf(state, data).length), host: { ...state.host, error: made.error } }, effects: [sound("deny")] };
+  return { state: { ...state, host: { ...state.host, error: "" } }, effects: [sound("start"), { type: "host", setup: made.setup, game, draft: state.host }] };
+}
+
 /** Step the setup row in focus back or on. */
 function adjust(state: ShellState, dir: 1 | -1, data: ShellData): Step {
+  if (state.level === "host") return adjustHosted(state, dir, data);
   if (state.level !== "setup" || !state.setup) return same(state);
   const row = rowsOf(state, data)[focusOf(state)];
   // On Start there is nothing to step.
@@ -227,7 +297,21 @@ function accept(state: ShellState, data: ShellData): Step {
     if (!entry) return same(state);
     if (entry.id === "play") return data.games.length > 0 ? { state: { ...state, level: "games" }, effects: [sound("confirm")] } : same(state, sound("deny"));
     if (entry.id === "join") return { state: { ...state, level: "join" }, effects: [sound("confirm")] };
+    if (entry.id === "host") return hostsOf(data).length > 0 ? { state: { ...state, level: "hosts" }, effects: [sound("confirm")] } : same(state, sound("deny"));
     return same(state, sound("confirm"), { type: entry.id });
+  }
+  if (state.level === "hosts") {
+    const game = hostsOf(data)[row];
+    if (!game) return same(state);
+    // The same game again: its draft as the player left it. Another: its own, with Host in focus (Enter again hosts).
+    const kept = state.host?.setup.mode === game.id;
+    const draft = kept ? state.host! : defaultHost(game, data.baseline);
+    const next: ShellState = { ...state, level: "host", host: draft };
+    return { state: kept ? next : withFocus(next, hostRows(draft, game, data.choices).length + 1), effects: [sound("confirm")] };
+  }
+  if (state.level === "host") {
+    // A row: Enter steps it on, as its right arrow does. The port's line and Host: the game is hosted.
+    return row < hostRowsOf(state, data).length ? adjustHosted(state, 1, data) : host(state, data);
   }
   if (state.level === "join") {
     // A remembered address connects at once; the lines and Connect, to what is typed.
@@ -253,11 +337,17 @@ function accept(state: ShellState, data: ShellData): Step {
 
 function back(state: ShellState): Step {
   if (state.level === "main") return same(state);
-  return { state: { ...state, level: state.level === "setup" ? "games" : "main" }, effects: [sound("back")] };
+  return { state: { ...state, level: state.level === "setup" ? "games" : state.level === "host" ? "hosts" : "main" }, effects: [sound("back")] };
 }
 
-/** Something was typed on a line of Join a server: the draft holds it, and what was wrong before is no longer said. */
-function typed(state: ShellState, field: "address" | "name", text: string): Step {
+/** Something was typed on a line: the draft holds it, and what was wrong before is no longer said. */
+function typed(state: ShellState, field: "address" | "name" | "port", text: string): Step {
+  if (field === "port") {
+    if (state.level !== "host" || !state.host) return same(state);
+    const host = typePort(state.host, text);
+    return host === state.host ? same(state) : { state: { ...state, host }, effects: [] };
+  }
+  if (state.level !== "join") return same(state);
   const draft = draftOf(state);
   if (draft[field] === text && draft.error === "") return same(state);
   return { state: { ...state, join: { ...draft, [field]: text, error: "" } }, effects: [] };
@@ -290,12 +380,13 @@ export function reduce(state: ShellState, action: ShellAction, data: ShellData):
         return same(state);
     }
   }
-  if (action.type === "type") return state.level === "join" ? typed(state, action.field, action.text) : same(state);
+  if (action.type === "type") return typed(state, action.field, action.text);
   if (action.row < 0 || action.row >= rowCount(state, data)) return same(state);
   // The pointer's row takes the focus without a tick of its own, then the click acts on it.
   const at = withFocus(state, action.row);
   if (action.type === "point") return point(state, action.row, data);
   // (A click on a line to type on is the caret's: it takes the focus, and connects nothing.)
   if (action.type === "press" && state.level === "join" && action.row < JOIN_ROW.connect) return point(state, action.row, data);
+  if (action.type === "press" && state.level === "host" && action.row === hostRowsOf(state, data).length) return point(state, action.row, data);
   return action.type === "press" ? accept(at, data) : adjust(at, action.dir, data);
 }

@@ -44,6 +44,12 @@
  * server's match has sides, the player is asked which to play for as the
  * match shows (the team pick: client/session/pick.ts), and is at the controls
  * once seated.
+ *
+ * **A game this page hosts** (docs/plan D2, M9; client/join/host.ts) is a
+ * server's match all the same: the session first has it hosted — the desktop
+ * app starts its server — then joins it on this machine's own address as its
+ * host, and stops it when the match is left. A guest of such a game whose
+ * host ended it is back at its menu, and told so (`SessionOptions.notice`).
  */
 import type { AudioCore } from "../../audio/engine";
 import type { Renderer } from "../../render/renderer";
@@ -52,6 +58,7 @@ import { Game } from "../game";
 import type { GameInput, GameOptions, StepTimer } from "../game-options";
 import type { SettingsHost } from "../config/host";
 import { serverUrl, shownAddress } from "../../net/address";
+import { hostFailure, NO_HOST, ownAddress, type Hosted, type HostPort, type HostRequest } from "../join/host";
 import type { JoinFailure, JoinHearers, JoinRequest, JoinedMatch, Joining } from "../join/join";
 import type { MatchChange, MatchHost } from "../system";
 import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
@@ -103,7 +110,9 @@ export interface CurtainPort {
  */
 export type JoinView =
   | { readonly kind: "connecting"; readonly address: string; cancel(): void }
-  | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null }
+  /** A game this page hosts is being started (client/join/host.ts). */
+  | { readonly kind: "starting"; cancel(): void }
+  | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null; /** The game was this page's own to host. */ readonly hosting?: boolean }
   | PickView;
 
 /** How the session joins a server elsewhere, and says how that goes (ui/shell/join-port.ts: the page's; a test's own). */
@@ -112,6 +121,8 @@ export interface JoinPort {
   join(request: JoinRequest, hear: JoinHearers): Joining;
   /** The screen over the page while a server is asked, and when that failed; null: it goes. */
   show(view: JoinView | null): void;
+  /** How a game is hosted, where this page can host one (client/join/host.ts); absent: it cannot. */
+  readonly host?: HostPort;
 }
 
 /** The GPU's own word on what it was asked to draw (render/frame-fence.ts). */
@@ -167,6 +178,8 @@ export interface SessionOptions {
   onReady?(first: boolean): void;
   /** A game was built and is the world that runs from now on (the page's own parts follow it). */
   onMatch?(game: Game): void;
+  /** Something the player is told as it is put back at the menu (a toast): the game it was a guest of went with its host. */
+  notice?(what: JoinFailure): void;
   /** How the next frame is asked for (the page's requestAnimationFrame; tests pass their own). */
   readonly raf?: (cb: () => void) => void;
 }
@@ -198,9 +211,13 @@ const NO_JOIN: JoinFailure = { kind: "unreachable", title: "Not here", message: 
 /** A server asked for its match: whom, the attempt itself, and the match once it has answered. */
 interface Attempt {
   readonly spec: MatchSpec;
-  readonly request: JoinRequest;
+  /** Whom to join (a game this page hosts: itself, once it is up — with the word that makes it the host). */
+  request: JoinRequest;
   handle: Joining | null;
   match: JoinedMatch | null;
+  /** The game is this page's own to host (client/join/host.ts), and — once it is up — what it is given by. */
+  readonly hosting: HostRequest | null;
+  hosted: Hosted | null;
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
@@ -272,12 +289,13 @@ export class Session implements MatchHost {
   }
 
   /**
-   * A match in the place of whatever runs (the menu's Start) — a server's, when the plan says whom to join. False, and
-   * nothing changes, where the screen has no use for it (machine.ts: a world is being made, a server is being asked):
-   * so it is with `join`, `restart`, `change` and `leave` — whoever must say so asks (the console).
+   * A match in the place of whatever runs (the menu's Start) — a server's, when the plan says whom to join, or what
+   * to host. False, and nothing changes, where the screen has no use for it (machine.ts: a world is being made, a
+   * server is being asked): so it is with `join`, `restart`, `change` and `leave` — whoever must say so asks (the
+   * console).
    */
   play(plan: MatchPlan): boolean {
-    return this.send({ type: plan.join ? "join" : "play", spec: specOf(plan) });
+    return this.send({ type: plan.join || plan.hosting ? "join" : "play", spec: specOf(plan) });
   }
 
   /**
@@ -303,6 +321,14 @@ export class Session implements MatchHost {
   get server(): string | null {
     return this.attempt ? addressOf(this.attempt.request) : null;
   }
+
+  /** The game this page hosts, while its match runs: its port and the addresses to give (null: it hosts none). */
+  get hosting(): Hosted | null {
+    return this.attempt?.match ? this.attempt.hosted : null;
+  }
+
+  /** What the player was last told as it was put back at the menu (`SessionOptions.notice`); null: nothing yet. */
+  noticed: JoinFailure | null = null;
 
   /** Why the server's match is not there, while the failure screen says so (null: no failure shows). */
   get failed(): JoinFailure | null {
@@ -472,8 +498,10 @@ export class Session implements MatchHost {
   /** Ask the server of `spec` for its match: the join screen says so, and `joined` or `lost` follows. */
   private connect(spec: MatchSpec): void {
     this.drop();
-    const request = spec.plan.join!;
-    const attempt: Attempt = { spec, request, handle: null, match: null };
+    const hosting = spec.plan.hosting ?? null;
+    // (A game to host is joined on this machine's own address, once it is up.)
+    const request: JoinRequest = spec.plan.join ?? { address: ownAddress(hosting?.setup.port ?? 0), own: true };
+    const attempt: Attempt = { spec, request, handle: null, match: null, hosting, hosted: null };
     this.attempt = attempt;
     this.failure = null;
     const port = this.o.join;
@@ -481,8 +509,40 @@ export class Session implements MatchHost {
       this.failure = NO_JOIN;
       return void this.send({ type: "lost" });
     }
+    if (hosting) return this.host(attempt, hosting, port);
     // (A page still under its own loading screen says it there: `connecting`.)
     if (!this.first) port.show({ kind: "connecting", address: addressOf(request), cancel: () => this.leave() });
+    this.ask(attempt, port);
+  }
+
+  /**
+   * Have the game of `attempt` hosted, then join it as its host: the join screen says it is being started, and
+   * `joined` or `lost` follows — the app's own words when it did not come up.
+   */
+  private host(attempt: Attempt, hosting: HostRequest, port: JoinPort): void {
+    const host = port.host;
+    if (!host) {
+      this.failure = NO_HOST;
+      return void this.send({ type: "lost" });
+    }
+    if (!this.first) port.show({ kind: "starting", cancel: () => this.leave() });
+    void host.start(hosting.setup).then((answer) => {
+      // (Given up meanwhile: a game that came up all the same has nobody to host it.)
+      if (this.attempt !== attempt) return;
+      if (!answer.ok) {
+        this.failure = hostFailure(answer);
+        return void this.send({ type: "lost" });
+      }
+      attempt.hosted = { port: answer.port, addresses: answer.addresses };
+      // Its host: the word the app made for this run is the page's to say, and nobody's to see.
+      attempt.request = { address: ownAddress(answer.port), ...(hosting.name ? { name: hosting.name } : {}), token: answer.token, own: true };
+      this.ask(attempt, port);
+    });
+  }
+
+  /** Ask the server of `attempt` for its match. */
+  private ask(attempt: Attempt, port: JoinPort): void {
+    const { spec, request } = attempt;
     attempt.handle = port.join(request, {
       joined: (match) => {
         if (this.attempt !== attempt || attempt.match) return;
@@ -502,6 +562,15 @@ export class Session implements MatchHost {
     const attempt = this.attempt;
     const game = this.current;
     this.pick?.end();
+    // A game this page hosted and could not join, or lost: its server has nobody to run it.
+    if (attempt?.hosting) this.o.join?.host?.stop();
+    // The game went with its host: nothing to try again — the menu, and a word of why.
+    const ended = this.failure?.kind === "ended" && this.state.menu ? this.failure : null;
+    if (ended) {
+      this.noticed = ended;
+      this.o.notice?.(ended);
+      return void this.leave();
+    }
     if (game && game.remote) {
       if (game !== this.shown) {
         // (Under the curtain still: nothing of it was seen.)
@@ -518,6 +587,7 @@ export class Session implements MatchHost {
       failure: this.failure ?? NO_JOIN,
       retry: () => this.play(plan),
       leave: this.state.menu ? () => this.leave() : null,
+      ...(attempt?.hosting ? { hosting: true } : {}),
     });
   }
 
@@ -532,6 +602,8 @@ export class Session implements MatchHost {
     const attempt = this.attempt;
     this.attempt = null;
     if (attempt && !attempt.match) attempt.handle?.cancel();
+    // A game this page hosted goes with it: its server is stopped, and its guests are told the host ended it.
+    if (attempt?.hosting) this.o.join?.host?.stop();
   }
 
   /** End the world that runs and build the next on the same renderer: a match (`spec`), or the menu's backdrop (null). */

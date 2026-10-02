@@ -9,18 +9,22 @@
  *   where     the game in small print, the place in the display face
  *   list      Resume · Settings · Restart · Main menu · Quit
  *   blurb     one line for the entry in focus
+ *   hosting   in a game the page hosts: the addresses to give (ui/pause/hosting.ts), at the right
  *   foot      the keys of the device in hand
  */
 import { el, Writer } from "../dom";
 import { keyHint } from "../kit/button";
 import { KitList } from "../kit/list";
 import type { NavDevice } from "../kit/nav";
+import { HostingBlock, type HostingView } from "./hosting";
 import type { PauseAction, PauseEntry, PauseState } from "./model";
 
 export interface PauseViewOptions {
   /** The map's name, and the game played on it. */
   readonly place: string;
   readonly game: string;
+  /** The game is one the page hosts: the addresses to give (absent: it hosts none). */
+  readonly hosting?: HostingView;
 }
 
 const two = (n: number): string => String(n).padStart(2, "0");
@@ -30,6 +34,8 @@ export class PauseView {
   private readonly list: KitList;
   private readonly blurb: HTMLElement;
   private readonly hints: HTMLElement;
+  /** The addresses to give, in a game the page hosts: they take the focus after the entries. */
+  private readonly hosting: HostingBlock | null;
   private readonly writer = new Writer();
   private device: NavDevice = "keys";
   private hinted = "";
@@ -67,17 +73,35 @@ export class PauseView {
     const col = el("div", "pause-col");
     col.append(section, where, this.list.root, this.blurb);
 
+    const n = entries.length;
+    this.hosting = opts.hosting && opts.hosting.addresses.length > 0 ? new HostingBlock(opts.hosting, { point: (i) => act({ type: "point", row: n + i }), press: (i) => act({ type: "press", row: n + i }) }) : null;
     const foot = el("footer", "pause-foot pause-rise");
     this.hints = el("p", "pause-hints");
     foot.append(this.hints);
-    root.append(col, foot);
+    root.append(col, ...(this.hosting ? [this.hosting.root] : []), foot);
     parent.append(root);
   }
 
+  /** The rows that take the focus after the entries: the addresses of a game the page hosts. */
+  get extras(): number {
+    return this.hosting?.count ?? 0;
+  }
+
+  /** Address `index` beside the list was copied (`ok`: the clipboard took it): its row says so. */
+  copied(index: number, ok: boolean): void {
+    this.hosting?.copied(index, ok);
+  }
+
   render(state: PauseState): void {
-    this.list.setFocus(state.focus, !this.root.hidden && this.device !== "pointer");
-    this.writer.text(this.blurb, this.entries[state.focus]?.blurb ?? "");
-    this.printHints();
+    const grab = !this.root.hidden && this.device !== "pointer";
+    const n = this.entries.length;
+    // The focus is on an entry, or — in a game the page hosts — on an address beside the list.
+    const away = state.focus >= n;
+    this.root.classList.toggle("is-away", away);
+    this.list.setFocus(away ? -1 : state.focus, grab && !away);
+    this.hosting?.setFocus(away ? state.focus - n : -1, grab);
+    this.writer.text(this.blurb, away ? "Copy this address, and send it to a friend." : (this.entries[state.focus]?.blurb ?? ""));
+    this.printHints(away);
   }
 
   setDevice(device: NavDevice): void {
@@ -92,6 +116,8 @@ export class PauseView {
     this.root.classList.toggle("is-still", still);
     this.root.hidden = false;
     this.root.dataset.state = "in";
+    // (What was copied the last time the menu was up is no longer said.)
+    this.hosting?.copied(null);
   }
 
   hide(): void {
@@ -103,10 +129,11 @@ export class PauseView {
     return !this.root.hidden;
   }
 
-  private printHints(): void {
-    if (this.hinted === this.device) return;
-    this.hinted = this.device;
+  private printHints(away = false): void {
+    const key = `${this.device}:${away}`;
+    if (this.hinted === key) return;
+    this.hinted = key;
     const pad = this.device === "pad";
-    this.hints.replaceChildren(keyHint(pad ? ["D-pad"] : ["up", "down"], "Select"), keyHint([pad ? "A" : "Enter"], "Confirm"), keyHint([pad ? "B" : "Esc"], "Resume"));
+    this.hints.replaceChildren(keyHint(pad ? ["D-pad"] : ["up", "down"], "Select"), keyHint([pad ? "A" : "Enter"], away ? "Copy" : "Confirm"), keyHint([pad ? "B" : "Esc"], "Resume"));
   }
 }

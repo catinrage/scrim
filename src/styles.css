@@ -21,6 +21,7 @@
 @import "./ui/css/loading.css";
 @import "./ui/css/settings.css";
 @import "./ui/css/pause.css";
+@import "./ui/css/host.css";
 @import "./ui/css/build.css";
 @import "./ui/css/stealth.css";
 @import "./ui/css/watch.css";
