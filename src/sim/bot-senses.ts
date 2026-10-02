@@ -49,6 +49,7 @@ import { apparent, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
 import { guarded } from "./spawn-guard";
 import { simNoise } from "./weather";
+import { soundKind, soundRow } from "./sounds";
 
 // A soldier's screen is the perception service's (sim/perception/view.ts): the names it has always had here.
 export { botView, inBotView, type BotView } from "./perception/view";
@@ -207,8 +208,17 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     // appended (Heist's world pieces: sim/noise.ts) A noise something made — a noise maker landing, a door, a switch:
     // heard within its own reach. A place to go and look at, like every sound: never a sighting.
     case "noise":
-      noise(ctx, e.by, e.x, e.y, e.reach, "noise", true);
+      // (appended: one that says how much of what stands between it defies — a bell's toll, all of it — is cut that much less.)
+      noise(ctx, e.by, e.x, e.y, e.loud === undefined ? e.reach : { reach: e.reach, audible: e.reach, loud: e.loud }, "noise", true);
       return;
+    // appended (sound: sim/sounds.ts) A sound with no body to it — a decoy's — is heard as the event it sounds as:
+    // its row of the one table, the same ears, the same walls between.
+    case "sound": {
+      const row = soundRow(e);
+      const kind = soundKind(e);
+      if (row && kind) noise(ctx, e.by, e.x, e.y, row, kind);
+      return;
+    }
   }
 }
 

@@ -15,7 +15,13 @@
  * emits — shot, bullet, impact, dryfire, reload, melee, scope, pin, throw:
  * the mount entity it came from (the flash goes on its barrel); absent for a
  * soldier's own hands, so `soldierId` alone says where.
+ *
+ * This file is as long as a module may be (800 lines): a batch's new events
+ * go in a file of their own beside it, as an interface the map extends —
+ * sim/events-sonic.ts is the first, sim/events-air.ts another. They are events of the map like any
+ * other: `SimEventType` names them, every listener table must hold them.
  */
+import type { SonicEvents } from "./events-sonic";
 import type { Surface } from "./map-types";
 import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
@@ -24,7 +30,7 @@ import type { AirEvents } from "./events-air";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends AirEvents {
+export interface SimEventMap extends SonicEvents, AirEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */
@@ -605,7 +611,17 @@ export interface SimEventMap extends AirEvents {
    * its entity (-1: none). Bots within its reach who are not fighting go and look there (heard, never seen:
    * sim/bot-senses.ts); the client draws its ring, out to its reach.
    */
-  noise: { x: number; y: number; z: number; reach: number; by: number; source: string; sourceId: number };
+  noise: {
+    x: number;
+    y: number;
+    z: number;
+    reach: number;
+    by: number;
+    source: string;
+    sourceId: number;
+    /** The share of what stands between that it defies (appended: sim/perception/hearing.ts `loud`; absent: none — walls cut it whole). */
+    loud?: number;
+  };
   // appended (Heist's world pieces: lamps as state, sim/lamps/)
   /**
    * Soldier `soldierId` threw switch `entityId` (of definition `def`: a light switch, a fuse box) at (x, y, z): the
