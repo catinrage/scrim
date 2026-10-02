@@ -171,6 +171,8 @@ export interface HeadlessSessionOptions {
   manual?: boolean;
   /** The GPU's word on a world's first frame (none: the curtain lifts as soon as the frame is asked for). */
   fence?: FencePort;
+  /** Are the shaders being prepared for the first time on this machine (none: not known)? */
+  firstShaders?: () => boolean;
 }
 
 /** The sessions made and not ended yet (`endSessions`). */
@@ -203,6 +205,7 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     first: { spawnProtection: 0, ...opts.first },
     curtain,
     ...(opts.fence ? { fence: opts.fence } : {}),
+    ...(opts.firstShaders ? { firstShaders: opts.firstShaders } : {}),
     manual: opts.manual ?? true,
     onFatal: (message) => void fatal.push(message),
     onReady: (first) => void ready.push(first),

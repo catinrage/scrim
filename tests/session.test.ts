@@ -333,6 +333,7 @@ describe("on the live loop", () => {
     const idle = h.renderer.buildProgress;
     h.renderer.buildProgress = () => ({ ready: 3, wanted: 12, total: 40, building: "water", pending: 9 });
     expect(h.session.progress()).toEqual({ step: "Preparing shaders 3/12", fraction: 0.625, detail: "water" });
+    // (On a machine that prepares them for the first time, the session says so: tests/shader-history.test.ts.)
     h.renderer.buildProgress = idle;
     expect(h.session.progress()).toEqual({ step: "Drawing the first frame", fraction: 1, detail: "" });
     const drawn = h.renderer.frames.length;

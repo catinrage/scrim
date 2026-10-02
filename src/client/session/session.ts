@@ -83,9 +83,13 @@ export interface LoadProgress {
   readonly fraction: number;
   /** The program being built now ("": none). */
   readonly detail: string;
+  /** What is waited for is the shaders, prepared for the first time on this machine: the loading state says so. */
+  readonly first?: boolean;
 }
 
 export interface SessionOptions {
+  /** Are the shaders being prepared for the first time on this machine (client/boot/shader-history.ts)? Absent: not known, not said. */
+  readonly firstShaders?: () => boolean;
   readonly renderer: Renderer;
   readonly input: SessionInput;
   /** The page's audio engine: every match plays through it. */
@@ -228,7 +232,7 @@ export class Session implements MatchHost {
     // (Only what the next screen waits for: programs pre-warming in the background hold nothing up.)
     const waiting = Math.max(0, p.pending);
     if (level < 1) return { step: "Building the level", fraction: level * (waiting > 0 ? 0.5 : 0.9), detail: "" };
-    if (waiting > 0) return { step: `Preparing shaders ${p.ready}/${p.ready + waiting}`, fraction: 0.5 + 0.5 * (p.ready / Math.max(1, p.ready + waiting)), detail: p.building };
+    if (waiting > 0) return { step: `Preparing shaders ${p.ready}/${p.ready + waiting}`, fraction: 0.5 + 0.5 * (p.ready / Math.max(1, p.ready + waiting)), detail: p.building, ...(this.o.firstShaders?.() === true ? { first: true } : {}) };
     return { step: "Drawing the first frame", fraction: 1, detail: "" };
   }
 

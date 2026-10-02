@@ -28,6 +28,7 @@ import { showBootOverlay } from "./ui/boot-overlay";
 import { fatalView, showFatalScreen } from "./ui/fatal-screen";
 import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
+import { ShaderHistory } from "./client/boot/shader-history";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 import { Curtain } from "./ui/shell/curtain";
 import { menuRequested } from "./ui/shell/gate";
@@ -116,6 +117,10 @@ async function boot(): Promise<void> {
   }
   const r = renderer;
   overlay?.refresh();
+  // Has this machine prepared these shaders before? The first time takes a while, and the loading states say so
+  // (client/boot/shader-history.ts; nothing is known — or claimed — on the shot harness's page).
+  const shaders = new ShaderHistory(manual ? null : browserStorage(), r.programSpecs(), r.glInfo().renderer);
+  loading.firstTime(shaders.firstTime);
   const bench = benchOptions(params);
   if (bench) {
     // `?shaderbench=1` (dev): time every program's build, one at a time, and nothing else (client/boot/shader-bench.ts).
@@ -160,6 +165,7 @@ async function boot(): Promise<void> {
     audio,
     menu: prepareShell(params, profile),
     menuFirst: menuRequested(params),
+    firstShaders: () => shaders.firstTime,
     profile,
     first: replay ? replayOptions(replay) : optionsFromQuery(params),
     curtain,
@@ -179,6 +185,12 @@ async function boot(): Promise<void> {
       overlay?.refresh();
       loading.hide();
       announceSkipped();
+      // Every program built (or given up on): this machine has prepared them, and the next start is not a first one.
+      const settle = (): void => {
+        if (r.programTimings().every((t) => t.readyAt >= 0 || (t.failedAt ?? -1) >= 0)) shaders.done();
+        else setTimeout(settle, 1000);
+      };
+      settle();
     },
   });
   // The shaders' progress on the loading screen, until the first frame is drawn.
