@@ -123,7 +123,8 @@ export function buildPlanSystem(): ClientSystem {
     update(ctx, frame) {
       const me = ctx.sim.soldier(ctx.localId);
       const kit = kitHold(ctx, me) >= 0;
-      if (me && (kit || control.open)) rows = buildRows(ctx.sim, me.id);
+      // The rows: counted afresh while the menu shows them; with the kit only up, made once (the plan's turns).
+      if (me && (control.open || (kit && rows.length !== BUILDINGS.all.length))) rows = buildRows(ctx.sim, me.id);
       if (control.open) {
         if (padActions(ctx.input, nav).length > 0) device = "pad";
         const s = leftStick();

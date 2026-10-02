@@ -35,6 +35,7 @@ export interface BuildingAim {
 }
 
 const aim: BuildingAim = { angle: 0, dist: 0, z: 0 };
+const side = { id: -1, team: -1 };
 
 /** How tall building `e` stands now (m): what is built of it (the sim's body: sim/build/building.ts). */
 const builtHeight = (e: Readonly<BuildingEntity>, height: number): number => Math.max(SITE.low, height * e.progress);
@@ -50,7 +51,9 @@ export function aimAtBuilding(ctx: ClientContext, camera: Camera, me: Readonly<S
     const def = BUILDINGS.get(e.def);
     const geo = def.geometry;
     if (geo.kind !== "object" || geo.open) continue;
-    if (!ctx.sim.rules.friendlyFire && friendly(ctx.sim.state, me, { id: e.owner, team: e.team })) continue;
+    side.id = e.owner;
+    side.team = e.team;
+    if (!ctx.sim.rules.friendlyFire && friendly(ctx.sim.state, me, side)) continue;
     const top = builtHeight(e, geo.height);
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, top * 0.6)) continue;
     let d = Infinity;

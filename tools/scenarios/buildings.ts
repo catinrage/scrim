@@ -6,13 +6,15 @@
  *   its beam, the shadows the walls and crates throw down it, the frame's cost with it on — and by day, close; the
  *   Supply Depot as it hands out, and wrecked, burning; the Med Tent under its canvas, and by night with the player
  *   inside, the cloth seen through.
- *   `BUILDINGS_ONLY` (comma-separated: menu, site, flood-night, flood-day, depot, wreck, tent, tent-in) shoots a
- *   part of it.
+ *   Then the hands, with the page's real mouse and keys and no still: the menu opened, a plan picked, turned, another
+ *   clicked, a site laid and built on.
+ *   `BUILDINGS_ONLY` (comma-separated: menu, site, flood-night, flood-day, depot, wreck, tent, tent-in, hands)
+ *   runs a part of it.
  *
  * The page is Dust Yard's: the player is a raider (team 0).
  */
 import type { Page } from "playwright-core";
-import { fail, run, warmUp, type Scenarios } from "./common";
+import { fail, run, viewport, warmUp, type Scenarios } from "./common";
 
 const js = (v: unknown): string => JSON.stringify(v);
 
@@ -196,7 +198,63 @@ async function tentIn(page: Page, snap: (name: string) => Promise<void>): Promis
   await snap("tent-inside-night");
 }
 
-const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { menu, site, "flood-night": floodNight, "flood-day": floodDay, depot, wreck, tent, "tent-in": tentIn };
+/**
+ * The hands, with the page's real devices (no still): the right button opens the menu, the arrow keys and Enter pick
+ * a plan, the wheel turns it, a click on a row picks another, and Fire held puts its site down and builds on it.
+ */
+async function hands(page: Page): Promise<void> {
+  await still(page, AFTERNOON);
+  await run(page, `__scrim.teleport(${SUNNY.x}, ${SUNNY.y})`);
+  await run(page, `__scrim.arm("builder-kit")`);
+  const { w, h } = viewport();
+  const state = async (): Promise<{ def: number; turn: number; open: boolean; focus: number }> => JSON.parse((await run(page, "JSON.stringify(__scrim.ext.build.state())")) as string);
+  const step = (): Promise<unknown> => hold(page, 3 / 64);
+  const check = async (what: string, want: Partial<{ def: number; turn: number; open: boolean; focus: number }>): Promise<void> => {
+    const got = await state();
+    const ok = Object.entries(want).every(([k, v]) => got[k as keyof typeof got] === v);
+    console.log(`[buildings] hands: ${what}: ${js(got)}${ok ? "" : ` — expected ${js(want)}`}`);
+    if (!ok) fail(`the hands: ${what}`);
+  };
+  // The pointer east of the soldier, in the open.
+  await page.mouse.move(w / 2 + 150, h / 2 - 20);
+  await step();
+  await page.mouse.down({ button: "right" });
+  await step();
+  await page.mouse.up({ button: "right" });
+  await check("the right button opens the menu", { open: true, focus: 0 });
+  await page.keyboard.press("ArrowDown");
+  await step();
+  await check("the arrow moves the focus", { open: true, focus: 1 });
+  await page.keyboard.press("Enter");
+  await step();
+  await check("Enter picks the plan in focus", { open: false, def: 1, turn: 0 });
+  await page.mouse.wheel(0, 120);
+  await step();
+  const turned = await state();
+  console.log(`[buildings] hands: the wheel turns the plan: ${js(turned)}`);
+  if (turned.turn === 0 || turned.def !== 1) fail("the hands: the wheel should turn the plan");
+  if (((await run(page, `__scrim.held().item`)) as string) !== "builder-kit") fail("the hands: the wheel should not change the weapon in hand while a plan is up");
+  // A click on a row picks it.
+  await page.mouse.down({ button: "right" });
+  await step();
+  await page.mouse.up({ button: "right" });
+  await check("the right button opens it again, on the plan held up", { open: true, focus: 1 });
+  await page.click(".buildmenu .k-list li:nth-child(1) .k-entry");
+  await step();
+  await check("a click on a row picks it", { open: false, def: 0, turn: 0 });
+  // Fire held puts the site down where the ghost stands, and builds on it.
+  await page.mouse.move(w / 2 + 150, h / 2 - 20);
+  await step();
+  await page.mouse.down();
+  await hold(page, 1.2);
+  const site = (await buildings(page))[0];
+  await page.mouse.up();
+  await step();
+  console.log(`[buildings] hands: Fire held: ${js(site ? { def: site.def, progress: +site.progress.toFixed(2) } : null)}`);
+  if (!site || site.def !== "floodlight" || site.progress <= 0.1) fail("the hands: Fire held should lay the floodlight's site and build on it");
+}
+
+const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { menu, site, "flood-night": floodNight, "flood-day": floodDay, depot, wreck, tent, "tent-in": tentIn, hands };
 
 export const BUILDING_SCENARIOS: Scenarios = {
   async buildings(page, snap) {

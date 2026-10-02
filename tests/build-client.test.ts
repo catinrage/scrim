@@ -15,6 +15,8 @@ import { modelAt, modelRow } from "../src/client/looks/models";
 import { OVERHEAD_ORDER } from "../src/client/overhead";
 import { createPost } from "../src/client/post";
 import { hurtOf } from "../src/client/renderers/building";
+import { WORK_BLOW } from "../src/client/rig/kit-hands";
+import { buildFxSystem } from "../src/client/systems/build/fx";
 import { buildPlanSystem } from "../src/client/systems/build/plan-system";
 import type { Action } from "../src/core/input";
 import type { EntityDraw, FrameView } from "../src/render/frame";
@@ -465,6 +467,78 @@ describe("the aim at a building", () => {
     expect(aimAtBuilding(h.ctx, h.ctx.camera, me, head[0], head[1], h.ctx.aspect())).toBeNull();
     arm(sim, me, "builder-kit");
     expect(aimAtBuilding(h.ctx, h.ctx.camera, me, at[0], at[1], h.ctx.aspect())).toBeNull();
+  });
+});
+
+describe("what buildings show round them", () => {
+  function withFx() {
+    const h = harness({ entities: true });
+    const system = buildFxSystem();
+    system.attach?.(h.ctx);
+    const builder = new FrameBuilder(createPost());
+    const tick = (dt = TICK_DT): void => {
+      h.step();
+      system.update?.(h.ctx, h.frame(dt));
+    };
+    const draw = (): FrameView => builder.build(h.ctx, h.frame(0), [system]);
+    return { h, system, tick, draw };
+  }
+
+  test("a round knocks sparks off steel and chips off timber; a blast's blow is the blast's to show", () => {
+    const { h, system } = withFx();
+    const e = put(h, "floodlight", 24.5, 12.5);
+    const hit = (def: string, damageType: string): void => h.emit("buildingHit", { entityId: e.id, def, attackerId: -1, source: "ak47", damage: 8, hpLeft: 100, x: e.x - 0.35, y: e.y, z: 1.1, angle: 0, damageType, head: false });
+    // (Putting it up kicked dust up round it: the site laid, the building finished.)
+    const dust = h.ctx.lit.count;
+    expect(dust).toBeGreaterThan(10);
+    hit("floodlight", "bullet");
+    expect(h.ctx.glow.count).toBeGreaterThan(3);
+    expect(h.ctx.lit.count).toBe(dust);
+    hit("supply-depot", "bullet");
+    expect(h.ctx.lit.count).toBeGreaterThan(dust + 1);
+    const [glow, lit] = [h.ctx.glow.count, h.ctx.lit.count];
+    hit("supply-depot", "explosive");
+    expect([h.ctx.glow.count, h.ctx.lit.count]).toEqual([glow, lit]);
+    system.dispose?.();
+  });
+
+  test("a break-up throws out what it was made of, shakes the camera and scorches the floor; its ruin burns, then only smokes", () => {
+    const { h, system, tick, draw } = withFx();
+    const e = put(h, "supply-depot", 24.5, 12.5);
+    const before = h.ctx.lit.count;
+    h.ctx.sim.dispatch(debugAction("build.hurt", e.id, 100000, 0.5));
+    expect(h.ctx.lit.count).toBeGreaterThan(before + 15);
+    expect(h.ctx.camera.shakes.length).toBeGreaterThan(0);
+    tick();
+    const view = draw();
+    expect(view.decals.length).toBeGreaterThan(0);
+    // Flames over the ruin (a fire volume), and their light.
+    expect(view.entities.some((d) => d.shader === "fire")).toBe(true);
+    expect(view.lights.some((l) => l.color[0] > l.color[2] * 3)).toBe(true);
+    // Its fire spent, the ruin lies cold.
+    const burn = BUILDINGS.get("supply-depot").wreck.burn;
+    for (let t = 0; t < burn + 0.5; t += TICK_DT) h.ctx.sim.step(new Map());
+    system.update?.(h.ctx, h.frame(TICK_DT));
+    expect(draw().entities.some((d) => d.shader === "fire")).toBe(false);
+    system.dispose?.();
+  });
+
+  test("a builder's blows show where the wrench lands, on the rig's beat, while the hands work", () => {
+    const { h, system } = withFx();
+    const sim = h.ctx.sim;
+    const me = sim.soldier(h.ctx.localId)!;
+    arm(sim, me, "builder-kit");
+    const build = (): void => {
+      h.step(new Map([[me.id, cmd({ aimAngle: 0, aimDist: 2, buttons: BUTTON.Fire, build: { def: BUILDINGS.index("floodlight"), turn: 0 } })]]));
+      system.update?.(h.ctx, h.frame(TICK_DT));
+    };
+    // Down on the knee, the wrench raised: nothing yet.
+    for (let t = 0; t < WORK_BLOW.settle; t += TICK_DT) build();
+    expect(h.ctx.glow.count).toBe(0);
+    for (let t = 0; t < WORK_BLOW.every; t += TICK_DT) build();
+    // The first blow has landed on the mast's steel: sparks.
+    expect(h.ctx.glow.count).toBeGreaterThan(2);
+    system.dispose?.();
   });
 });
 
