@@ -9,7 +9,9 @@
  *     beside it in resources\ for the window and the shortcuts; the third-party notices of the game's build
  *     (dist/THIRD-PARTY-NOTICES.md) beside it too;
  *  4. @electron/packager: Electron for win32-x64 (downloaded once into ~/.cache/electron) around the stage (as an
- *     asar) → release/Scrim-win32-x64/Scrim.exe. No Wine: the exe's icon and details are written by resedit.
+ *     asar) → release/Scrim-win32-x64/Scrim.exe. No Wine: the exe's icon and details are written by resedit;
+ *  5. what was packaged, held to the list of what ships (tools/shipped.ts): Electron's own files, the app's asar,
+ *     the icon and the notices — and Electron's and Chromium's licences, without which it is not a release.
  *
  * `bun run desktop:install` then puts it on Windows (desktop/install.ts); `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64
  * bun run desktop:check` boots it without installing it (desktop/boot-check.ts).
@@ -23,6 +25,7 @@ import { rm } from "node:fs/promises";
 import { buildLabel, parseBuild } from "../src/core/build-info";
 import { BUILD_FILE, readPackage } from "../tools/build-info";
 import { NOTICES_FILE } from "../tools/notices";
+import { filesUnder, lacking, PACKAGE_FILES, PACKAGE_REQUIRED, refuseStrangers } from "../tools/shipped";
 import { decodePng } from "../tools/png";
 import { APP_NAME, ICON_FILE } from "./args";
 import { ICON_SOURCE, iconIco } from "./icon";
@@ -70,5 +73,14 @@ await packager({
   ...exeDetails(build, author),
   quiet: true,
 });
+const packaged = await filesUnder(PACKAGED_DIR);
+try {
+  refuseStrangers(PACKAGED_DIR, packaged, PACKAGE_FILES);
+} catch (err) {
+  giveUp(err instanceof Error ? err.message : String(err));
+}
+const lacks = lacking(packaged, PACKAGE_REQUIRED);
+if (lacks.length > 0) giveUp(`${PACKAGED_DIR} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
 const size = (await Bun.$`du -sm ${PACKAGED_DIR}`.quiet().text()).split("\t")[0];
-console.log(`\n  packaged ${PACKAGED_DIR}/ (Electron ${electronVersion}, build ${buildLabel(build, true)}, ${size} MB)`);
+const asar = Bun.file(`${PACKAGED_DIR}/resources/app.asar`).size;
+console.log(`\n  packaged ${PACKAGED_DIR}/ (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB`);

@@ -5,13 +5,15 @@
  * `electron` —, the game's build (dist/, `bun run build`) as game/, and the package.json Electron starts from.
  *
  * The main process is stamped with the game's build number (src/core/build-info.ts; dist/build.json holds it): the
- * app and the game in it say the same.
+ * app and the game in it say the same. Both bundles are minified, like the game's, and the folder holds nothing the
+ * list of what ships does not name (tools/shipped.ts): the asar is the bundle, its assets and the app's own code.
  */
 import { cp, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BuildInfo } from "../src/core/build-info";
 import { buildDefine, type PackageInfo } from "../tools/build-info";
 import { copyrightHolder, copyrightLine } from "../tools/copyright";
+import { APP_FILES, filesUnder, refuseStrangers } from "../tools/shipped";
 import { APP_NAME, PRELOAD_FILE } from "./args";
 
 /** The main process's bundle, and the game's folder beside it (desktop/main.ts serves it on app://scrim/). */
@@ -44,6 +46,8 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo): P
     target: "node",
     format: "cjs",
     external: ["electron"],
+    minify: true,
+    env: "disable",
     define: buildDefine(build),
   });
   if (!bundled.success) throw new AggregateError(bundled.logs, "the desktop app's bundle failed");
@@ -53,4 +57,5 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo): P
   if (requires.length > 0) throw new Error(`${PRELOAD_FILE} requires ${requires.join(", ")}: a sandboxed preload may require only electron`);
   await cp(dist, `${out}/${GAME_DIR}`, { recursive: true });
   await Bun.write(`${out}/package.json`, `${JSON.stringify({ name: APP_NAME.toLowerCase(), productName: APP_NAME, version: build.version, private: true, main: MAIN_FILE }, null, 2)}\n`);
+  refuseStrangers(stage, await filesUnder(out), APP_FILES);
 }
