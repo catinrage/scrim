@@ -1,55 +1,48 @@
 /**
- * Seeing in the dark (the sandbox's moonlight): on a night darker than a full
- * moon — `rules.gloom`, 0 by day or under a full moon .. 1 with no moon at
- * all, pushed by the client from the hour and the moonlight (client/sky.ts
- * `gloomAt`, so the sim stays free of skies) — a soldier farther than the
- * dark-sight range (`darkSightRange`: DARK_SIGHT.near on the darkest night,
- * farther as the moon grows) is seen only while it is lit. The rule is the
- * same for everyone: a bot's eyes (sim/bot-senses.ts), a team's sight (the
- * radar: sim/team-sight.ts) and the player's fog of war (client/visibility.ts
- * reads `Soldier.lit`). It does nothing by day, under a full moon (the
- * default), or for eyes that see in the dark (worn equipment whose passive
- * has `darkSight`, switched on: night vision).
+ * Darkness hides a body (the moonlight): one rule, the same for a bot's eyes (sim/bot-senses.ts), a team's sight
+ * (the radar: sim/team-sight.ts), a device's eye (sim/perception/viewer.ts), the player's fog of war
+ * (client/visibility.ts) and what a server sends a client (sim/interest/) — they all ask the perception service
+ * (sim/perception/), and it asks here.
  *
- * Lit is judged once a tick, after the world's phases (`stepLight`, from team
- * sight), into `Soldier.lit` — the bots think from it on the next tick, as they
- * think from everything the last tick left:
- * - its own flashlight is on;
- * - it fired within DARK_SIGHT.muzzle s (not through a suppressor: a silenced
- *   gun's small flash shows nothing);
- * - it wears a status that glows (`StatusDef.glows`: burning);
- * - it stands in an area's light (`AreaDef.light` × its strength: a flare, a
- *   fire), a line from it reaching its eyes;
- * - it stands in the pool of a lamp that burns (a map prop with a light:
- *   PROP_INFO.light's radius × DARK_SIGHT.lamp; a floodlight inside its cone;
- *   `state.lamps`, sim/lamps/lamps.ts: one switched off or cut lights nobody),
- *   a line reaching — or of a lamp someone built (a building with a light,
- *   warm enough: sim/build/work-light.ts `builtLamps`), by the same rule, in
- *   its own cone;
- * - it stands in another living soldier's flashlight beam (DARK_SIGHT.beam:
- *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye;
- * - it stands in a light that is carried (sim/carried-lights.ts: a spirit's
- *   orb in flight, or hanging over someone's head), a line reaching.
- * Explosions are not counted (a moment's light); nor are the mounts' guns.
+ * **How lit a body is** (`Soldier.exposure`, 0..1: one number, worked out once a tick for everyone — `stepLight`,
+ * after the world's phases, from team sight; the bots think from it on the next tick, as they think from everything
+ * the last tick left; a client is sent it with the body): the most of what reaches it —
+ * - the **night's own light**: the moon's share at this hour and this moonlight (`moonlit`: 1 − `rules.gloom`,
+ *   sim/daylight.ts — all of it by day, nothing on the darkest night);
+ * - its **own flashlight** on; a **muzzle's flash**, for DARK_SIGHT.muzzle s after it fired (not through a
+ *   suppressor: a silenced gun's small flash shows nothing) — and the flash of whoever fires within
+ *   DARK_SIGHT.flash m of it; a status that **glows** (`StatusDef.glows`: burning);
+ * - an **area's light** (`AreaDef.light` × its strength: a flare, a fire), a line from it reaching its eyes;
+ * - the pool of a **lamp** that burns (a map prop with a light: PROP_INFO.light's radius × DARK_SIGHT.lamp; a
+ *   floodlight inside its cone; `state.lamps`, sim/lamps/lamps.ts: one switched off or cut lights nobody), a line
+ *   reaching — or of a lamp someone built (a building with a light, warm enough: sim/build/work-light.ts
+ *   `builtLamps`), by the same rule, in its own cone;
+ * - another living soldier's **flashlight beam** (DARK_SIGHT.beam: the client's cone, client/rig/draw.ts
+ *   FLASHLIGHT), eye to eye;
+ * - a light that is **carried** (sim/carried-lights.ts: a spirit's orb in flight, or hanging over someone's head).
+ * Each of those lights it wholly inside its reach (`Soldier.lit`: it stands in full light) and partly where the
+ * light fades out round it (EXPOSURE: a lamp's pool to its edge, a beam's spill, a flash's). 1 for everyone alive
+ * while the night's own light is whole — **by day, and under a full moon (the default), nothing is hidden and
+ * nothing is judged** —, 0 for the dead. What gives light and is not counted: explosions (a moment's light, an
+ * event and not state), the mounts' guns, a vehicle's headlamps and a storm's lightning (the client's own looks).
+ *
+ * **How far a body is seen** follows from that number alone (`sightInLight`): DARK_SIGHT.near m in no light at all,
+ * near / (1 − light) as it grows — 5.9 m under a sliver of moon, 10 m under half a moon, 20 m at three quarters —
+ * and as far as by day (no limit: the screen and the weather bound it, as ever) once that passes DARK_SIGHT.far.
+ * So shooting shows the shooter for a moment, a torch shows its bearer, a lamp shows who walks under it — and whoever
+ * keeps to the dark is seen only by who all but walks into it. Eyes that see in the dark (worn equipment whose
+ * passive has `darkSight`, switched on: night vision; a device that says `night`; a drone's camera) are not held to
+ * it. Hearing is untouched: the dark hides, it does not silence.
  *
  * **Darkness that swallows light** (an area whose definition `swallows`: sim/areas/swallow.ts) comes before all of
  * it: whoever stands in it is unlit whatever shines on it — its own light too —, with an exposure of 0, by day as by
  * night; and every light above reaches a body only by a line that crosses none of it (`lightLine`). A light that
  * sears burns its own hole through it, and what stands in the hole is in no darkness.
  *
- * **Exposure** (`Soldier.exposure`, judged with `lit`: Heist's light gem, and
- * what a guard notices a thief by — sim/guards/): how visible a body is to an
- * eye a few metres away, 0..1. It agrees with the rule: 1 for a lit soldier
- * (and for everyone while the rule is off: by day the dark hides nobody);
- * for an unlit one, the most of what reaches it — the moonlight (1 − gloom:
- * nothing on the darkest night), the edge of a lamp's pool (fading from the
- * bright pool, where it would be lit, out to EXPOSURE.lampEdge of the lamp's
- * radius), the spill round a flashlight's beam and past its reach, the edge
- * of a flare's or a fire's light, of a carried light. 0 for the dead.
+ * `Soldier.exposure` is also Heist's light gem, and what a guard notices a thief by (sim/guards/).
  *
- * Cost: nothing unless the night is dark; then, per soldier, a few distance
- * tests and at most one line per light that reaches it. No randomness, and
- * nothing but `lit` and `exposure` written.
+ * Cost: nothing unless the night is dark; then, per soldier, a few distance tests and at most one line per light
+ * that reaches it. No randomness, and nothing but `lit` and `exposure` written.
  */
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
@@ -71,12 +64,14 @@ import { LAYER } from "./world/entity";
 import type { Known, KnownSoldier, OwnSoldier } from "./known";
 
 export const DARK_SIGHT = {
-  /** How far (m) an unlit soldier is still made out on the darkest night (gloom 1); gloom g: near / g. */
+  /** How far (m) a soldier in no light at all is still made out; in light l: near / (1 − l) (`sightInLight`). */
   near: 5,
   /** The farthest anyone sees (m: client/sight.ts EYE_SIGHT_MAX): a range past it is no rule at all. */
   far: 48,
   /** A shot shows its shooter for this long (s): its muzzle flash. */
   muzzle: 0.1,
+  /** A muzzle's flash lights whoever stands within this of its shooter (m: the pool the client draws round it at night). */
+  flash: 2.5,
   /** A lamp shows a soldier within this share of its light's radius (the bright pool; its edge is too dim). */
   lamp: 0.75,
   /** A floodlight's cone: the cosine of its half-angle (client/systems/map-lights.ts FLOOD_OUTER, 125° across). */
@@ -98,17 +93,29 @@ export const EXPOSURE = {
   beamFade: 3,
   /** An area's light (a flare, a fire) fades from its radius to nothing at this share of it. */
   areaEdge: 1.3,
+  /** A muzzle's flash fades from DARK_SIGHT.flash to nothing at this share of it. */
+  flashEdge: 1.6,
 } as const;
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
+/** How far (m) a body is made out in this much darkness (0: full light .. 1: none): no limit once that is past the farthest anyone sees. */
+const sightInDark = (dark: number): number => (dark * DARK_SIGHT.far <= DARK_SIGHT.near ? Number.POSITIVE_INFINITY : DARK_SIGHT.near / dark);
+
 /**
- * How far (m) an unlit soldier is seen under these rules: DARK_SIGHT.near / gloom; Infinity when that is past the
- * farthest anyone sees (by day, under a full moon, or nearly one) — the rule is then off.
+ * How far (m) a body is seen by how lit it is (`Soldier.exposure`, 0..1): DARK_SIGHT.near in no light at all,
+ * near / (1 − light) as it grows, and as far as by day (Infinity: no limit of the dark's) once that is past the
+ * farthest anyone sees — at about nine tenths of full light.
+ */
+export const sightInLight = (light: number): number => sightInDark(1 - clamp01(light));
+
+/**
+ * How far (m) a body in the night's own light alone — no lamp, no beam, no flash on it — is seen under these rules:
+ * DARK_SIGHT.near / gloom; Infinity by day, under a full moon, or nearly one: the dark then hides nobody, and no
+ * light is judged (`stepLight`).
  */
 export function darkSightRange(rules: Readonly<Pick<SimRules, "gloom">>): number {
-  const g = clamp01(rules.gloom ?? 0);
-  return g * DARK_SIGHT.far <= DARK_SIGHT.near ? Number.POSITIVE_INFINITY : DARK_SIGHT.near / g;
+  return sightInDark(clamp01(rules.gloom ?? 0));
 }
 
 /** Something `s` wears on lets it see in the dark (`Passive.darkSight`: night vision). */
@@ -118,19 +125,21 @@ export function seesInDark(s: Readonly<Pick<KnownSoldier, "items">>): boolean {
 }
 
 /**
- * `viewer` makes `target` out in the dark, `dx`, `dy` from it: always when the rule is off; else within the dark-sight
- * range, or when the target is lit (`Soldier.lit`, this tick's), or when the viewer sees in the dark. The line of sight
+ * `viewer` makes `target` out in the dark, `dx`, `dy` from it: always while the night's own light is whole (by day,
+ * under a full moon: the dark hides nobody); else within the range its light gives it (`sightInLight` of
+ * `Soldier.exposure`, this tick's: any range in full light), or when the viewer sees in the dark. The line of sight
  * and the screen are the caller's.
  */
 export function seenInDark(rules: Readonly<SimRules>, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>, dx: number, dy: number): boolean {
-  const range = darkSightRange(rules);
-  if (range === Number.POSITIVE_INFINITY || target.lit) return true;
-  return dx * dx + dy * dy <= range * range || seesInDark(viewer);
+  if (darkSightRange(rules) === Number.POSITIVE_INFINITY) return true;
+  const range = sightInLight(target.exposure);
+  return range === Number.POSITIVE_INFINITY || dx * dx + dy * dy <= range * range || seesInDark(viewer);
 }
 
 /**
- * Each soldier's `lit` for this tick (false for everyone while the rule is off), and its `exposure` with it (1 for
- * everyone alive while the rule is off). Called from team sight, before it looks.
+ * How lit each soldier is this tick: its `exposure` (1 for everyone alive while the night's own light is whole: by
+ * day, under a full moon), and `lit` with it — it stands in full light (false for everyone while the night's light is
+ * whole: nothing is judged then). Called from team sight, before it looks.
  */
 export function stepLight(ctx: SimContext): void {
   const on = darkSightRange(ctx.state.rules) !== Number.POSITIVE_INFINITY;
@@ -150,14 +159,23 @@ export function stepLight(ctx: SimContext): void {
 export const moonlit = (rules: Readonly<Pick<SimRules, "gloom">>): number => 1 - clamp01(rules.gloom ?? 0);
 
 /**
+ * A body that has just joined the roster (a player, a bot, something raised) stands in the night's own light until
+ * the tick's end judges it (`stepLight`): never, for a tick, in a full light that is not on it. By day: full light.
+ */
+export function enterLight(rules: Readonly<Pick<SimRules, "gloom">>, s: { exposure: number }): void {
+  if (darkSightRange(rules) !== Number.POSITIVE_INFINITY) s.exposure = moonlit(rules);
+}
+
+/**
  * The exposure of a living soldier that is not lit, on a dark night: the most of the moonlight (`moon`) and of the
- * light fading out round it — a lamp's pool, a beam, an area's light, a light that is carried (see the file's
- * comment). `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (carriedReach).
+ * light fading out round it — a lamp's pool, a beam, a flash, an area's light, a light that is carried (see the
+ * file's comment). `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (carriedReach).
  */
 export function dimExposure(ctx: SimContext, s: Readonly<KnownSoldier>, reach = areaLightReach(), moon = moonlit(ctx.state.rules), carried = carriedReach()): number {
   let e = moon;
   if (e < 1) e = Math.max(e, lampEdge(ctx, s, e));
   if (e < 1) e = Math.max(e, beamSpill(ctx, s, e));
+  if (e < 1) e = Math.max(e, flashOn(ctx, s, e));
   if (e < 1 && reach > 0) e = Math.max(e, areaEdge(ctx, s, reach, e));
   if (e < 1 && carried > 0) e = carriedEdge(ctx, s, carried, e);
   return clamp01(e);
@@ -168,7 +186,7 @@ export function dimExposure(ctx: SimContext, s: Readonly<KnownSoldier>, reach = 
  * `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (sim/carried-lights.ts).
  */
 export function litNow(ctx: SimContext, s: Readonly<OwnSoldier>, reach = areaLightReach(), carried = carriedReach()): boolean {
-  return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s) || carriedLit(ctx, s, carried);
+  return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s) || flashOn(ctx, s, 0) >= 1 || carriedLit(ctx, s, carried);
 }
 
 /** The farthest any area's light reaches (m; 0: no area lights anything). */
@@ -183,6 +201,26 @@ function muzzleLit(s: Readonly<OwnSoldier>): boolean {
   if (s.sinceShot >= DARK_SIGHT.muzzle) return false;
   const it = held(s);
   return !it || !tagsOf(ITEMS.get(it.def), it).includes("silenced");
+}
+
+/**
+ * The most someone else's muzzle flash shows of `s` (over `least`): all of it within DARK_SIGHT.flash m of the one
+ * who fired, fading to nothing at EXPOSURE.flashEdge of that, eye to eye (dense smoke swallows it).
+ */
+function flashOn(ctx: SimContext, s: Readonly<KnownSoldier>, least: number): number {
+  const full = DARK_SIGHT.flash;
+  const outer = full * EXPOSURE.flashEdge;
+  let best = least;
+  for (const o of ctx.state.soldiers) {
+    if (o.sinceShot >= DARK_SIGHT.muzzle || o === s || !o.alive || !muzzleLit(o)) continue;
+    const dx = s.x - o.x;
+    const dy = s.y - o.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= outer * outer) continue;
+    const e = d2 <= full * full ? 1 : (outer - Math.sqrt(d2)) / (outer - full);
+    if (e > best && eyeLine(ctx, o, s, true)) best = e;
+  }
+  return best;
 }
 
 /** It wears a status that glows (burning). */

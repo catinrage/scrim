@@ -3,11 +3,12 @@
  * instant: while a thief is in a guard's view its meter (`Soldier.notice`) fills, and drains when none is.
  *
  * - **In its view** is the perception service's rule for everyone (sim/perception/: on its screen, within the
- *   weather's visibility, made out in the dark — past the dark-sight range only while lit —, the line between their
+ *   weather's visibility, made out in the dark — as far as the light on the thief shows it —, the line between their
  *   eyes clear of walls and dense smoke), within its field of view (its difficulty's `fov`; whichever way it faces
  *   when the thief is `near`). A guard never notices what it could not see.
- * - **How fast** (`noticeRate`): its difficulty's speed (`time`), times how exposed the thief is (`Soldier.exposure`:
- *   all of it in a lamp's pool or a beam, `dark` of it in full dark), how near (all within `close`, `far` of it from
+ * - **How fast** (`noticeRate`): its difficulty's speed (`time`), times how lit the thief is (`Soldier.exposure`,
+ *   the one light on a body — sim/dark-sight.ts: all of it in a lamp's pool or a beam, `dark` of it in full dark —
+ *   weighed by the guard's own thresholds), how near (all within `close`, `far` of it from
  *   `reach` on), how near the middle of its view (all within `centre`, `edge` of it at the view's edge) and how low
  *   the thief keeps (`crouched`).
  * - With several thieves in view the meter follows the one it notices fastest (`GuardMind.thief`).

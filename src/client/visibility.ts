@@ -17,8 +17,9 @@
  *
  * Soldiers (bodies, corpses, name tags, radar blips, the awnings over them, the pings of their shots and steps) are
  * seen by `canSeeSoldier()`: eye to eye over low solids — whoever can see, and shoot, the player over a crate or a
- * low wall is drawn — and, told which soldier it asks about (`id`), by the dark's rule: on a dark night a living
- * soldier past the dark-sight range shows only while it is lit (sim/dark-sight.ts), unless the eye sees in the dark.
+ * low wall is drawn — and, told which soldier it asks about (`id`), by the dark's rule: a living soldier shows only
+ * within the range the light on it gives it (sim/dark-sight.ts: a few metres in no light, any range in full light
+ * and by day), unless the eye sees in the dark.
  *
  * A veil (sim/veil.ts) is the same rule's: a veiled soldier is made out only close by, when `canSeeSoldier` is told
  * which soldier it asks about.
@@ -62,8 +63,8 @@ export interface VisibilityQuery {
    * there, fallen), its eyes `eyeZ` up (EYE_HEIGHT standing; lower crouched:
    * sim/stance.ts `eyeHeight`): eye to eye, the bots' rule — over crates,
    * sandbags and low walls, not through walls or dense smoke (always true
-   * with fog of war off). Given its `id`, on a dark night it must also be
-   * within the dark-sight range or lit (sim/dark-sight.ts), as the bots see.
+   * with fog of war off). Given its `id`, it must also be within the range
+   * the light on it gives it (sim/dark-sight.ts), as the bots see.
    */
   canSeeSoldier(x: number, y: number, eyeZ?: number, id?: number): boolean;
   /** The eye's screen (sim/perception/screen.ts): nothing outside it is seen. Null or absent: no bound (the fog is off). */
@@ -77,7 +78,7 @@ export class Visibility implements VisibilityQuery {
   eyeZ = EYE_HEIGHT;
   /** How far the eye sees this frame (m): eyeSight of the sim's rules. */
   sight = EYE_SIGHT_MAX;
-  /** How far an unlit soldier is seen this frame (m; Infinity: the dark hides nobody — by day, a full moon, night vision). */
+  /** How far a soldier in the night's own light alone is seen this frame (m; Infinity: the dark hides nobody — by day, a full moon, night vision). */
   darkSight = Number.POSITIVE_INFINITY;
   /** The eye sees heat this frame (thermal goggles on, a drone's thermal camera): smoke hides nothing from it. */
   heat = false;
@@ -138,6 +139,6 @@ export class Visibility implements VisibilityQuery {
     // The dark's rule and the veil's judge a living soldier it is told of; a fallen body, or one it is not told of, as before.
     const s = id !== undefined ? this.sim.soldier(id) : undefined;
     const living = s?.alive ? s : undefined;
-    return viewSeesBody(this.sim, this.rule, x, y, eyeZ, living?.lit, living ? veilReach(living) : undefined);
+    return viewSeesBody(this.sim, this.rule, x, y, eyeZ, living?.exposure, living ? veilReach(living) : undefined);
   }
 }

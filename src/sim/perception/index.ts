@@ -2,8 +2,8 @@
  * The perception service (docs/plan M2.1; principles 3 and 6): the one implementation of who can see what. Bots,
  * the teams' sight, gunners and pings ask it; a server's interest management and scripts will.
  *
- * - `canSee(ctx, viewer, target)`: soldier sees soldier — the screen, the weather, the dark and `lit`, the line
- *   between their eyes, smoke and its holes, heat, portals (sim/perception/sight.ts has the rule in full).
+ * - `canSee(ctx, viewer, target)`: soldier sees soldier — the screen, the weather, the dark and the light on a body,
+ *   the line between their eyes, smoke and its holes, heat, portals (sim/perception/sight.ts has the rule in full).
  * - `canSeePoint(ctx, viewer, x, y, z)`: soldier sees a point at its height; in the sky, past roofs and canopies.
  * - `seenBy(state, team, id)`: the soldier's team sees it this tick (team sight's records: by a member's eyes, or
  *   by a device that spotted it — sim/team-sight.ts; `sightingOf` has where and when it was last seen).

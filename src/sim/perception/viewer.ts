@@ -8,8 +8,9 @@
  * - its target is alive, and out in the open (one riding inside a hull is nobody's to see);
  * - inside its **arc and range** — a device's screen: what a soldier's view rectangle is to a soldier;
  * - within the **weather's visibility** (sim/weather.ts: mist, rain and snow shorten it for everyone alike);
- * - made out in the **dark** (sim/dark-sight.ts): on a dark night, past the dark-sight range, only a `lit` soldier
- *   — unless it sees in the dark (`night`); and never through a **veil** past its reach (sim/veil.ts);
+ * - made out in the **dark** (sim/dark-sight.ts): within the range the light on its target gives it — a few metres
+ *   in no light, any range in full light — unless it sees in the dark (`night`); and never through a **veil** past
+ *   its reach (sim/veil.ts);
  * - the **line** from its eye to the target's eyes is clear (sim/los.ts: the 2.5D line rule — over low cover, never
  *   through walls, tall blocks or thin posts) and no **dense smoke** hides one from the other — smoke hides nothing
  *   from one that sees **heat** (`thermal`).
@@ -21,7 +22,7 @@
 import { angleDiff } from "../../core/math";
 import * as smath from "../../core/smath";
 import type { SimRead } from "../context";
-import { DARK_SIGHT, darkSightRange } from "../dark-sight";
+import { DARK_SIGHT, darkSightRange, sightInLight } from "../dark-sight";
 import { clearLine, smokeClear } from "../los";
 import { eyeHeight } from "../stance";
 import { hostile } from "../teams/teams";
@@ -68,8 +69,10 @@ export function viewerMakesOut(ctx: Pick<SimRead, "state">, v: Readonly<Viewer>,
   if (!withinVisibility(rules, dx, dy)) return false;
   // A veil (sim/veil.ts): a veiled body is made out only close by — by a device's eye as by a soldier's.
   if (veiledFrom(target, dx, dy)) return false;
-  const dark = darkSightRange(rules);
-  return dark === Number.POSITIVE_INFINITY || target.lit || v.night === true || dx * dx + dy * dy <= dark * dark;
+  // The dark: none to speak of (by day, a full moon), or an eye that sees in it — else as far as the light on it shows it.
+  if (v.night === true || darkSightRange(rules) === Number.POSITIVE_INFINITY) return true;
+  const dark = sightInLight(target.exposure);
+  return dark === Number.POSITIVE_INFINITY || dx * dx + dy * dy <= dark * dark;
 }
 
 /** Viewer `v` sees soldier `target` now: the whole rule (see the file's comment). */

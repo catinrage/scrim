@@ -18,9 +18,10 @@
  * line from it to the point at its height is clear (sim/los.ts: the 2.5D line rule, dense smoke — none for an eye
  * that sees heat), or through a linked pair of **portals** (sim/portals/sight.ts: the entry's window on its screen
  * and in its line, the point inside the exit's window and in the line of its peek point). It sees **a body** the same
- * way at the body's eyes, and a living one only if the dark shows it (sim/dark-sight.ts: lit, near enough, or the eye
- * sees in the dark — through a window, as near as the window is) and its **veil** does not hide it (sim/veil.ts: a
- * veiled body is made out only within its veil's reach of the eye, as the crow flies — by any eye, a camera's too).
+ * way at the body's eyes, and a living one only if the dark shows it (sim/dark-sight.ts: within the range the light
+ * on it gives it — a few metres in no light, any range in full light —, or the eye sees in the dark; through a
+ * window, as near as the window is) and its **veil** does not hide it (sim/veil.ts: a veiled body is made out only
+ * within its veil's reach of the eye, as the crow flies — by any eye, a camera's too).
  *
  * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier), the dead where the
  * mode lets them watch everything. A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
@@ -39,7 +40,7 @@
 import * as smath from "../../core/smath";
 import type { SimRead } from "../context";
 import { blindness } from "../damage/status";
-import { DARK_SIGHT, darkSightRange, seesInDark } from "../dark-sight";
+import { DARK_SIGHT, darkSightRange, seesInDark, sightInLight } from "../dark-sight";
 import { skyClear } from "../drone/sky";
 import { lineOfSight } from "../los";
 import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../portals/sight";
@@ -72,7 +73,11 @@ export interface PlayerEye {
   sky: boolean;
   /** It sees heat: smoke hides nothing from it. */
   heat: boolean;
-  /** How far it makes out a body that is not lit (m; Infinity: the dark hides nobody from it). */
+  /**
+   * How far it makes out a body in the night's own light alone (m: `darkSightRange`); Infinity: the dark hides nobody
+   * from it — it sees in the dark, or there is no dark to speak of. A body with more light on it is made out
+   * farther: by its own light's range (`viewSeesBody`).
+   */
   dark: number;
   /** A device's eye (sim/perception/viewer.ts): what is outside its arc and range it does not see. Null: no device's. */
   device: Viewer | null;
@@ -295,24 +300,27 @@ export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, 
 }
 
 /**
- * The view `v` sees a body at (x, y), its eyes `eyeZ` up. `lit`: whether the dark shows it wherever it is (a living
- * soldier's `lit`); leave it out for a body the dark's rule does not judge (one lying dead). `near`: how near an eye
- * must be to make it out (m: a living soldier's veil — sim/veil.ts `veilReach`); leave it out for a body with none.
+ * The view `v` sees a body at (x, y), its eyes `eyeZ` up. `light`: how lit it is (a living soldier's `exposure`,
+ * 0..1) — it is made out within the range that gives it (sim/dark-sight.ts `sightInLight`); leave it out for a body
+ * the dark's rule does not judge (one lying dead). `near`: how near an eye must be to make it out (m: a living
+ * soldier's veil — sim/veil.ts `veilReach`); leave it out for a body with none.
  */
-export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean, near: number = Number.POSITIVE_INFINITY): boolean {
+export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, light?: number, near: number = Number.POSITIVE_INFINITY): boolean {
   if (v.all) return true;
   if (v.blind) return false;
+  // How far the dark lets it be made out, by the light on it: by any eye that does not see in the dark.
+  const reach = light === undefined ? Number.POSITIVE_INFINITY : sightInLight(light);
   for (let i = 0; i < v.count; i++) {
     const e = v.eyes[i]!;
     // A veil: past its reach of this eye — straight or through a window, as the crow flies — the body is not made out.
     if (near !== Number.POSITIVE_INFINITY && !within(e, x, y, near)) continue;
-    const shown = lit !== false || e.dark === Number.POSITIVE_INFINITY;
-    if (shown || within(e, x, y, e.dark)) {
+    const shown = reach === Number.POSITIVE_INFINITY || e.dark === Number.POSITIVE_INFINITY;
+    if (shown || within(e, x, y, reach)) {
       if (straight(ctx, v, e, x, y, eyeZ)) return true;
     }
     // Through a window it is as far off as the window.
     const d = through(ctx, v, e, x, y, eyeZ);
-    if (d >= 0 && (shown || d <= e.dark)) return true;
+    if (d >= 0 && (shown || d <= reach)) return true;
   }
   return false;
 }
@@ -350,7 +358,7 @@ export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readon
   if (v.all || s.id === v.id) return true;
   if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
-  if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s));
+  if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.exposure, veilReach(s));
   const f = s.fell;
   return f && f.life === s.deaths ? viewSeesFallen(ctx, v, s.x, s.y, f.angle) : viewSeesBody(ctx, v, s.x, s.y);
 }

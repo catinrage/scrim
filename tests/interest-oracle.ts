@@ -9,7 +9,7 @@
  *   dark hide nothing from it, any height counts — so what it denies is surely unseen: a change that reaches a player
  *   where even this says no is a leak.
  */
-import { darkSightRange, seesInDark } from "../src/sim/dark-sight";
+import { DARK_SIGHT, darkSightRange, seesInDark } from "../src/sim/dark-sight";
 import { skyClear } from "../src/sim/drone/sky";
 import { bodyHum } from "../src/sim/interest";
 import * as smath from "../src/core/smath";
@@ -37,14 +37,25 @@ interface Eye {
   z: number;
   sky: boolean;
   heat: boolean;
-  dark: number;
+  /** The dark hides no body from it: it sees in the dark, or there is no dark to speak of (by day, under a full moon). */
+  night: boolean;
+}
+
+/**
+ * How far the dark lets a body this lit be made out (m) — the rule's statement, written out beside the service's:
+ * five metres in no light, five over what is missing of full light as it grows, and no limit once that is past the
+ * farthest anyone sees.
+ */
+export function madeOutWithin(light: number): number {
+  const missing = 1 - Math.min(1, Math.max(0, light));
+  return missing * DARK_SIGHT.far <= DARK_SIGHT.near ? Infinity : DARK_SIGHT.near / missing;
 }
 
 /** Where the player who is `me` looks from: the drone it flies, else its soldier — dead, from where it fell, as it stood. */
 function eyeOf(sim: Sim, me: Readonly<Soldier>): Eye {
   const flown = flownBy(sim, me);
-  if (flown) return { x: flown.x, y: flown.y, z: flown.z, sky: true, heat: (flown as { thermal?: boolean }).thermal === true, dark: Infinity };
-  return { x: me.x, y: me.y, z: me.alive ? eyeHeight(me) : eyeAt(0), sky: false, heat: me.alive && seesHeat(me), dark: me.alive && seesInDark(me) ? Infinity : darkSightRange(sim.rules) };
+  if (flown) return { x: flown.x, y: flown.y, z: flown.z, sky: true, heat: (flown as { thermal?: boolean }).thermal === true, night: true };
+  return { x: me.x, y: me.y, z: me.alive ? eyeHeight(me) : eyeAt(0), sky: false, heat: me.alive && seesHeat(me), night: (me.alive && seesInDark(me)) || darkSightRange(sim.rules) === Infinity };
 }
 
 /** A flash has the player's screen white (the `blinded` status at 0.95 or more: the client draws that share of white): it sees nothing. */
@@ -74,12 +85,12 @@ function bodySeenAt(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>, x: nu
   const smokes = eye.heat ? NO_SMOKE : sim.world.sightBlockers();
   const z = s.alive ? eyeHeight(s) : EYE_HEIGHT;
   const d = Math.hypot(x - eye.x, y - eye.y);
-  // The dark hides a living body that is not lit, past the range the eye makes one out at.
-  const shown = !s.alive || s.lit || eye.dark === Infinity;
+  // The dark hides a living body past the range the light on it gives it, from an eye that does not see in the dark.
+  const reach = !s.alive || eye.night ? Infinity : madeOutWithin(s.exposure);
   if (onScreen(screen, x, y) && d <= sight) {
     if (eye.sky) {
       if (z >= eye.z || skyClear(sim.map, smokes, eye.x, eye.y, eye.z, x, y, z)) return true;
-    } else if ((shown || d <= eye.dark) && lineOfSight(sim.map, smokes, eye.x, eye.y, x, y, eye.z, z)) return true;
+    } else if (d <= reach && lineOfSight(sim.map, smokes, eye.x, eye.y, x, y, eye.z, z)) return true;
   }
   if (eye.sky) return false;
   // Through a linked pair of portals: the near window on its screen and in its line, the body in the far one's.
@@ -89,7 +100,7 @@ function bodySeenAt(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>, x: nu
     const sy = spotY(l.from);
     if (!onScreen(screen, sx, sy) || !seesWindow(sim.map, smokes, l.from, eye.x, eye.y, eye.z, sight)) continue;
     if (!lineOfSight(sim.map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z)) continue;
-    if (shown || Math.hypot(sx - eye.x, sy - eye.y) <= eye.dark) return true;
+    if (Math.hypot(sx - eye.x, sy - eye.y) <= reach) return true;
   }
   return false;
 }

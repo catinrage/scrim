@@ -73,7 +73,7 @@ export interface SandboxSettings {
   // appended (the sandbox tools: sandbox panel › Light, remembered)
   /**
    * The moon's light at night, 0..1 (client/sky.ts): 1 the night as it always was, 0 no moon — only lamps, lights,
-   * fires and flashes show the world, and past a short range only a lit soldier is seen (SimRules.gloom).
+   * fires and flashes show the world, and a soldier is seen only as far as the light on it shows it (SimRules.gloom).
    */
   moonlight: number;
   // appended (the sandbox tools: sandbox panel › Rules, remembered; `?noreload=1`)

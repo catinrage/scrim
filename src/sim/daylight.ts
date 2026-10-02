@@ -113,7 +113,7 @@ const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /**
  * How dark the night is beyond what the lamps show (0 by day or under a full moon .. 1 on a moonless night): the
- * sim's `rules.gloom` (sim/dark-sight.ts: past a short range an unlit soldier is seen only when lit). Linear in the
+ * sim's `rules.gloom` (sim/dark-sight.ts: a soldier is seen only as far as the light on it shows it). Linear in the
  * moonlight, gentler than the light's curve: a half moon still shows a soldier 10 m off, the darkest night 5 m.
  */
 export function gloomAt(hours: number, moonlight: number): number {

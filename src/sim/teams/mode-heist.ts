@@ -9,7 +9,7 @@
  *   guards (HEIST_SIDE), hostile to each other.
  * - **Night**: its environment (`env`, sim/environment.ts) is one in the
  *   morning under a sliver of moon, and the dark rules follow the hour: past
- *   6 m only what is lit is seen (`gloom`, sim/dark-sight.ts), and bots carry
+ *   6 m only what light falls on is seen (`gloom`, sim/dark-sight.ts), and bots carry
  *   their flashlights on. One smoke is one smoke (no infinite ammo); nobody
  *   is protected at a spawn, nobody comes back.
  * - **What a match of it opens with** (sim/recipe.ts): five guards against
