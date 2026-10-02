@@ -82,8 +82,15 @@ export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge)
   learnThings(at, ear, k, entities);
   learnTiles(ctx, view, k);
   learnLamps(ctx, view, k);
-  const things = new Map<number, string>();
-  for (const e of entities) things.set(e.id, e.kind);
+  // What it holds now, by kind: the very map it had, where nothing came into its replica or went out of it (the
+  // event filter tells by that whether there is anything to say: sim/interest/events-for.ts).
+  let things = k.entities;
+  let moved = things.size !== entities.length;
+  for (let i = 0; !moved && i < entities.length; i++) moved = things.get(entities[i]!.id) !== entities[i]!.kind;
+  if (moved) {
+    things = new Map<number, string>();
+    for (const e of entities) things.set(e.id, e.kind);
+  }
   k.soldiers = known;
   k.entities = things;
   const spectator = view.id < 0;
@@ -101,7 +108,8 @@ export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge)
         out[key] = entities;
         break;
       case "tiles":
-        out[key] = k.tiles.map((c) => ({ ...c }));
+        // (The knowledge's own list: made anew when a tile is learnt, never written to — whoever is handed it reads it.)
+        out[key] = k.tiles;
         break;
       case "lamps":
         out[key] = k.lamps.slice();

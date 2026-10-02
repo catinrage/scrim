@@ -362,6 +362,16 @@ export function entityFieldGroup(kind: string, key: string): FieldGroup {
 
 const has = (groups: number, g: FieldGroup): boolean => (groups & GROUPS[g]) !== 0;
 
+/** Each kind's fields' group bits as they were asked for (`entityFieldBit`): a record a kind, a number a key. */
+const KIND_BITS = new Map<string, Record<string, number>>();
+
+/** The bit (GROUPS) of the group of field `key` of an entity of kind `kind`: `entityFieldGroup`, remembered. */
+export function entityFieldBit(kind: string, key: string): number {
+  let bits = KIND_BITS.get(kind);
+  if (!bits) KIND_BITS.set(kind, (bits = Object.create(null) as Record<string, number>));
+  return bits[key] ?? (bits[key] = GROUPS[entityFieldGroup(kind, key)]);
+}
+
 /** The fields of `record` whose group (by `table`; unknown: the server's) is among `groups`, each copied. */
 function pick(record: object, table: Readonly<Record<string, FieldGroup>>, groups: number): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -409,7 +419,7 @@ export function projectEntity(e: Readonly<Entity>, groups: number): Partial<Enti
   const from = e as unknown as Record<string, unknown>;
   let any = false;
   for (const k in from) {
-    if (!has(groups, entityFieldGroup(e.kind, k))) continue;
+    if ((groups & entityFieldBit(e.kind, k)) === 0) continue;
     out[k] = clonePlain(from[k]);
     any = true;
   }
@@ -418,6 +428,65 @@ export function projectEntity(e: Readonly<Entity>, groups: number): Partial<Enti
   const item = out.item;
   if (item !== null && typeof item === "object" && !has(groups, "server")) out.item = pick(item, LYING_ITEM_GROUPS, groups);
   return out as Partial<Entity>;
+}
+
+/** Are two plain values the same, field for field (numbers, strings, booleans, null, arrays and records of them)? */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  let n = 0;
+  for (const key in x) {
+    if (!sameValue(x[key], y[key])) return false;
+    n++;
+  }
+  for (const _ in y) n--;
+  return n === 0;
+}
+
+/** Is `copy` what `pick(record, table, groups)` would make now? (`pick` without the copy.) */
+function samePicked(record: object, copy: unknown, table: Readonly<Record<string, FieldGroup>>, groups: number): boolean {
+  if (copy === null || typeof copy !== "object") return false;
+  const from = record as Record<string, unknown>;
+  const had = copy as Record<string, unknown>;
+  let n = 0;
+  for (const k in from) {
+    const g = Object.hasOwn(table, k) ? table[k]! : "server";
+    if ((groups & GROUPS[g]) === 0) continue;
+    if (!sameValue(from[k], had[k])) return false;
+    n++;
+  }
+  for (const _ in had) n--;
+  return n === 0;
+}
+
+/**
+ * Is `copy` — what `projectEntity(e, groups)` made of the entity earlier — what it would make of it now? The same
+ * walk without the copy: every field of `e` the groups may know is `copy`'s, and `copy` holds no other. What a
+ * filter asks every tick of every thing a player remembers (sim/interest/knowledge.ts): nothing is allocated.
+ */
+export function entityUnchanged(e: Readonly<Entity>, copy: Readonly<Entity>, groups: number): boolean {
+  const from = e as unknown as Record<string, unknown>;
+  const had = copy as unknown as Record<string, unknown>;
+  const lying = !has(groups, "server");
+  let n = 0;
+  for (const k in from) {
+    if ((groups & entityFieldBit(e.kind, k)) === 0) continue;
+    const v = from[k];
+    if (k === "item" && lying && v !== null && typeof v === "object") {
+      if (!samePicked(v, had[k], LYING_ITEM_GROUPS, groups)) return false;
+    } else if (!sameValue(v, had[k])) return false;
+    n++;
+  }
+  for (const _ in had) n--;
+  return n === 0;
 }
 
 /** The state as the `groups` given may know it: a copy, sharing nothing with it, of those fields alone. */

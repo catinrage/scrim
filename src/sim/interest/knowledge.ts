@@ -27,7 +27,7 @@
  */
 import type { SimRead } from "../context";
 import type { TileChange } from "../damage/types";
-import { GROUPS, projectEntity } from "../field-groups";
+import { entityUnchanged, GROUPS, projectEntity, sameValue } from "../field-groups";
 import { mapLamps } from "../lamps/lamps";
 import { viewReaches, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
@@ -144,26 +144,6 @@ export function learnLamps(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledg
   }
 }
 
-/** Are two plain values the same, field for field (records of one kind: their keys are the same)? */
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a)) {
-    if (!Array.isArray(b) || a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
-    return true;
-  }
-  const x = a as Record<string, unknown>;
-  const y = b as Record<string, unknown>;
-  let n = 0;
-  for (const key in x) {
-    if (!same(x[key], y[key])) return false;
-    n++;
-  }
-  for (const _ in y) n--;
-  return n === 0;
-}
-
 /** The groups a view gets of entity `e`: an onlooker's; its side's for a friend's; its owner's for its own, or what it sits in; all but the server's for a spectator. */
 function groupsOf(at: Looking, e: Readonly<Entity>, friend: boolean): number {
   const v = at.view;
@@ -182,6 +162,16 @@ function copyOf(at: Looking, e: Readonly<Entity>, friend: boolean): Entity | nul
 /** How far round a thing's middle the cheap half of "is it seen" looks (m): as far as its kind says it reaches and a little, or as far as it throws light. */
 const padOf = (ctx: SimRead, e: Readonly<Entity>): number => Math.max(kindOf(e).extent(e) + 1, interestOf(e.kind).light?.(ctx, e) ?? 0);
 
+/** The side an entity is of (reused: `learnThings` asks it of every thing every tick). */
+const side = { id: -1, team: -1 };
+
+/** Is the copy `had` of kept thing `e` still what the player would be sent of it (`friend`: it is its side's)? */
+function unchanged(at: Looking, e: Readonly<Entity>, had: Readonly<Entity>, friend: boolean, shaped: boolean): boolean {
+  // (A kind that shapes its copy for another side — a mine's `seen` — is made afresh and compared whole.)
+  if (friend || !shaped) return entityUnchanged(e, had, groupsOf(at, e, friend));
+  return sameValue(copyOf(at, e, false), had);
+}
+
 /**
  * The world's things as the player's replica holds them this tick, into `out` (cleared first), in id order: its own
  * and its friends'; what it sees or hears now, as it is; what it kept, as it last saw it — still, though it is gone,
@@ -191,6 +181,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
   const { ctx, view } = at;
   const st = ctx.state;
   const things = k.things;
+  const mine = view.id >= 0;
   out.length = 0;
   for (const e of st.entities) {
     const rule = interestOf(e.kind);
@@ -198,19 +189,35 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
       things.delete(e.id);
       continue;
     }
-    const keeps = rule.keeps?.(e) === true;
-    const friend = e.team >= 0 && view.id >= 0 && friendly(st, view, { id: e.owner, team: e.team });
+    const keeps = rule.keeps !== undefined && rule.keeps(e);
+    let friend = false;
+    if (e.team >= 0 && mine) {
+      side.id = e.owner;
+      side.team = e.team;
+      friend = friendly(st, view, side);
+    }
     let rec: Entity | null = null;
-    if (view.all || friend || e.owner === view.id) rec = copyOf(at, e, friend);
-    else {
-      const had = things.get(e.id);
-      if (viewReaches(ctx, view, e.x, e.y, padOf(ctx, e))) {
-        // Kept and unchanged: there is nothing to learn, whether it is in sight or not.
-        const now = keeps && had ? copyOf(at, e, false) : null;
-        if (now && same(now, had)) rec = had!;
-        else if (entitySeen(at, e)) rec = now ?? copyOf(at, e, false);
+    // (What it remembers of a thing that is kept no more — a parked car driven off — stays until it sees the place.)
+    const had = things.get(e.id);
+    const shaped = rule.shape !== undefined;
+    if (view.all || friend || e.owner === view.id) {
+      // Its own, its side's, or everything: as it is — the copy it holds already, where nothing of it has changed.
+      if (keeps && had && unchanged(at, e, had, friend, shaped)) {
+        out.push(had);
+        continue;
       }
-      if (!rec && ear && heard(ctx, ear, e)) rec = copyOf(at, e, false);
+      rec = copyOf(at, e, friend);
+    } else {
+      const light = rule.light ? rule.light(ctx, e) : 0;
+      if (viewReaches(ctx, view, e.x, e.y, Math.max(kindOf(e).extent(e) + 1, light))) {
+        // Kept and unchanged: there is nothing to learn, whether it is in sight or not.
+        if (keeps && had && unchanged(at, e, had, false, shaped)) {
+          out.push(had);
+          continue;
+        }
+        if (entitySeen(at, e)) rec = copyOf(at, e, false);
+      }
+      if (!rec && ear && rule.hum && hums(ear, e.x, e.y, rule.hum(ctx, e))) rec = copyOf(at, e, false);
       if (!rec) {
         // Out of sight and hearing: as it was last seen, if it was.
         if (had) out.push(had);
@@ -223,6 +230,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
     else things.delete(e.id);
   }
   // What it kept that is no more: there for it still, until it sees the place.
+  if (things.size === 0) return;
   let ghosts = false;
   for (const [id, rec] of things) {
     if (ctx.world.get(id)) continue;
@@ -233,9 +241,4 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
     }
   }
   if (ghosts) out.sort((a, b) => a.id - b.id);
-}
-
-/** The ear hears the sound entity `e` makes all along (its kind's `hum`): it is within its earshot. */
-function heard(ctx: SimRead, ear: Readonly<Ear>, e: Readonly<Entity>): boolean {
-  return hums(ear, e.x, e.y, interestOf(e.kind).hum?.(ctx, e) ?? 0);
 }

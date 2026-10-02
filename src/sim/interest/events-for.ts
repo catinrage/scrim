@@ -124,6 +124,11 @@ function thingSeen(at: Looking, e: Readonly<Entity>): boolean {
 
 const SEEN = 1;
 const PLACED = 2;
+/** Scratch of `eventsFor` (it is not re-entered): the things whose end the world itself told the player, the tiles it told. */
+const ended = new Set<number>();
+const told = new Set<number>();
+const where: Spot = { x: 0, y: 0, z: 0 };
+const NOTHING: ReadonlyMap<number, string> = new Map();
 
 /**
  * Does the player see the event happen, by its rule (SEEN)? And where did it happen, for its sound — into `where`
@@ -272,17 +277,21 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
   const { ctx, view } = at;
   const tick = ctx.state.tick;
   const now = k.entities;
+  // (The same map as before: nothing came into its replica, nothing went out of it — sim/interest/state-for.ts.)
+  const moved = before.entities !== now;
+  if (!moved && events.length === 0 && k.news.length === 0) return out;
   // What came into its replica: said first.
   let lead = -1;
-  for (const e of things) {
-    if (before.entities.has(e.id)) continue;
-    out.push(make("entity", { entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, owner: e.owner }, tick, lead--));
+  if (moved) {
+    for (const e of things) {
+      if (before.entities.has(e.id)) continue;
+      out.push(make("entity", { entityId: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, owner: e.owner }, tick, lead--));
+    }
   }
-  const ended = new Set<number>();
-  const told = new Set<number>();
+  ended.clear();
+  told.clear();
   const w = ctx.map.w;
   let last = -1;
-  const where: Spot = { x: 0, y: 0, z: 0 };
   for (const ev of events) {
     if (ev.seq > last) last = ev.seq;
     const rule = ruleOf(ev.type);
@@ -354,7 +363,7 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
     out.push(make("heard", { of: ev.type, x: where.x, y: where.y, z: where.z, event: hushed(at, rule, ev.payload as unknown as Payload) }, ev.tick, ev.seq));
   }
   // What went out of its replica without the world saying so in its sight.
-  for (const [id, kind] of before.entities) {
+  for (const [id, kind] of moved ? before.entities : NOTHING) {
     if (now.has(id) || ended.has(id)) continue;
     const there = ctx.world.get(id);
     out.push(make("entityEnd", { entityId: id, kind, reason: there ? LEFT.unseen : LEFT.gone }, tick, ++last));

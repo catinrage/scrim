@@ -132,22 +132,48 @@ export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readon
   return lightShows(ctx, view, s) ? ONLOOKER | BY_LIGHT : 0;
 }
 
-/** A soldier's field as a copy makes it: its group's bit, what a soldier at rest has in it, whether that is a list. */
-interface Field {
-  readonly key: string;
-  readonly bit: number;
-  readonly rest: unknown;
-  readonly list: boolean;
+/** How a soldier is copied for one set of groups: everything at rest, then the fields of those groups written over it. */
+interface Plan {
+  /** A soldier at rest (its lists frozen: every copy's hidden lists are these). */
+  readonly rest: Readonly<Record<string, unknown>>;
+  /** The fields of the groups that are never objects (a number, a string, a boolean at rest): taken as they are. */
+  readonly flat: readonly string[];
+  /** Those that may be (a list, or null at rest): copied. */
+  readonly deep: readonly string[];
+  /** Its items are among them. */
+  readonly items: boolean;
 }
 
-let fields: Field[] | null = null;
-/** Every field of a soldier, in the order a soldier is made with them: what `bodyCopy` writes, one by one. */
-function soldierFields(): Field[] {
-  if (fields) return fields;
+let atRest: Readonly<Record<string, unknown>> | null = null;
+/** A soldier at rest: what every field a player may not know is sent as. Its lists are frozen (they are shared by every copy). */
+function restSoldier(): Readonly<Record<string, unknown>> {
+  if (atRest) return atRest;
   const rest = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
-  const groups = SOLDIER_GROUPS as Readonly<Record<string, FieldGroup>>;
-  fields = Object.keys(rest).map((key) => ({ key, bit: GROUPS[groups[key] ?? "server"], rest: rest[key], list: Array.isArray(rest[key]) }));
-  return fields;
+  for (const key in rest) if (Array.isArray(rest[key])) Object.freeze(rest[key]);
+  return (atRest = Object.freeze(rest));
+}
+
+const plans = new Map<number, Plan>();
+const TOLD = GROUPS.public | GROUPS.presence | GROUPS.team | GROUPS.owner | GROUPS.server;
+
+/** The plan for `groups` (made once for each set asked for). */
+function planOf(groups: number): Plan {
+  let plan = plans.get(groups);
+  if (plan) return plan;
+  const rest = restSoldier();
+  const table = SOLDIER_GROUPS as Readonly<Record<string, FieldGroup>>;
+  const flat: string[] = [];
+  const deep: string[] = [];
+  let items = false;
+  for (const key in rest) {
+    if ((groups & GROUPS[table[key] ?? "server"]) === 0) continue;
+    if (key === "items") items = true;
+    else if (rest[key] !== null && typeof rest[key] !== "object") flat.push(key);
+    else deep.push(key);
+  }
+  plan = { rest, flat, deep, items };
+  plans.set(groups, plan);
+  return plan;
 }
 
 const fresh = new Map<string, ItemInstance>();
@@ -162,7 +188,12 @@ function freshItem(def: string): ItemInstance | null {
   return it;
 }
 
-const ITEM_BITS = Object.entries(ITEM_GROUPS).map(([key, group]) => ({ key, bit: GROUPS[group] }));
+/** An item's fields by who may know them: its owner's (all but the server's own), and what shows of it in hand or worn. */
+const ITEM_KEYS = {
+  own: Object.keys(ITEM_GROUPS).filter((key) => ITEM_GROUPS[key as keyof typeof ITEM_GROUPS] !== "server"),
+  shown: Object.keys(ITEM_GROUPS).filter((key) => (GROUPS[ITEM_GROUPS[key as keyof typeof ITEM_GROUPS]] & (GROUPS.public | GROUPS.presence)) !== 0),
+  carried: CARRIED_FIELDS as readonly string[],
+} as const;
 
 /**
  * Item `it` of soldier `s` as `groups` may know it, whole: to its owner as it is (but the server's own); to anyone
@@ -171,33 +202,27 @@ const ITEM_BITS = Object.entries(ITEM_GROUPS).map(([key, group]) => ({ key, bit:
 function itemCopy(s: Readonly<Soldier>, it: Readonly<ItemInstance>, groups: number): ItemInstance {
   const src = it as unknown as Record<string, unknown>;
   const own = (groups & GROUPS.owner) !== 0;
-  const base = own ? null : (freshItem(it.def) as unknown as Record<string, unknown> | null);
-  const shown = own || shows(s, it);
-  const out: Record<string, unknown> = {};
-  for (const f of ITEM_BITS) {
-    const key = f.key;
-    if (!(key in src) && !(base && key in base)) continue;
-    const told = (groups & f.bit) !== 0 && (shown || CARRIED_FIELDS.includes(key as keyof ItemInstance));
-    if (told) out[key] = src[key];
-    else if (base && key in base) out[key] = base[key];
-  }
+  // (An item's fields are numbers, strings and booleans, but the server's own: nothing in them is shared.)
+  const out: Record<string, unknown> = own ? {} : { ...(freshItem(it.def) as unknown as Record<string, unknown> | null) };
+  const keys = own ? ITEM_KEYS.own : shows(s, it) ? ITEM_KEYS.shown : ITEM_KEYS.carried;
+  for (const key of keys) if (key in src) out[key] = src[key];
   return out as unknown as ItemInstance;
 }
 
 /**
  * Soldier `s` as `groups` may know it, whole: the fields of those groups as they are, every other field as a soldier
- * at rest has it. A copy that shares nothing with the state.
+ * at rest has it. A copy that shares nothing with the state (its hidden lists are the rest soldier's own, frozen:
+ * whoever is handed a copy reads it).
  */
 export function bodyCopy(s: Readonly<Soldier>, groups: number): Soldier {
+  const plan = planOf(groups & TOLD);
   const src = s as unknown as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const f of soldierFields()) {
-    if ((groups & f.bit) === 0) out[f.key] = f.list ? (f.rest as unknown[]).slice() : f.rest;
-    else if (f.key === "items") out.items = s.items.map((it) => itemCopy(s, it, groups));
-    else {
-      const v = src[f.key];
-      out[f.key] = v !== null && typeof v === "object" ? clonePlain(v) : v;
-    }
+  const out: Record<string, unknown> = { ...plan.rest };
+  for (const key of plan.flat) out[key] = src[key];
+  for (const key of plan.deep) {
+    const v = src[key];
+    out[key] = v !== null && typeof v === "object" ? clonePlain(v) : v;
   }
+  if (plan.items) out.items = s.items.map((it) => itemCopy(s, it, groups));
   return out as unknown as Soldier;
 }
