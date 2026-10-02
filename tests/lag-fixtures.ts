@@ -40,6 +40,8 @@ export class NetClient {
   /** The frame being drawn: its number, and its time (ms). */
   frames = 0;
   at = 0;
+  /** Its frames have stopped (a hidden tab): time passes and its link still brings what the server sends, but nothing is drawn. */
+  hidden = false;
   /** The tick the commands being sampled are for (as the server took the last ones: the driver's own count). */
   private readonly commands = new Map<number, Command>();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
@@ -129,6 +131,8 @@ export class NetWorld {
       for (const c of this.clients) c.link.advance(1);
       this.server.advance(0.001);
       for (const c of this.clients) {
+        // (A client whose frames have stopped draws its next one a frame after it is shown again.)
+        if (c.hidden) c.next = this.ms + c.dt;
         while (c.next <= this.ms) {
           this.framing = c;
           try {

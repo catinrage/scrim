@@ -110,13 +110,21 @@ export class Timeline {
     this.since = now;
   }
 
-  /** A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have been coming. */
-  arrive(message: StateMessage, now: number): void {
+  /**
+   * A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have
+   * been coming. Should more wait than are kept — no frame has shown them for a while —, the oldest are shown at once.
+   */
+  arrive(message: StateMessage, now: number, host: TimelineHost): void {
     this.clock.arrive(message.step, now);
     this.playout.push(message);
     if (message.of !== undefined && message.lead !== undefined) this.commands.heard(message.of, message.lead);
     this.held = message.held;
     this.arrived++;
+    for (let m = this.playout.spill(); m; m = this.playout.spill()) {
+      this.prediction?.restore();
+      if (this.playout.fresh) host.capture();
+      host.show(m);
+    }
   }
 
   /** The match's pace changed (the server's word, as it arrives). */
