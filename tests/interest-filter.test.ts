@@ -16,14 +16,15 @@ import { addAt, letGo } from "./sim-fixtures";
 function served(sim: Sim) {
   const pending: TickEvent[] = [];
   sim.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
-  const filter = interestFilter(sim);
+  // (Made with no sim: it takes the one the seam hands it with its first call, as a server's does.)
+  const filter = interestFilter();
   return {
     filter,
     /** One tick, then what each seat is sent: the whole's events are the same list for every seat, as a server hands them. */
     round(seats: readonly { id: number; soldier: number }[]) {
       sim.step(letGo(sim, new Map()));
       const whole = { state: sim.state, events: pending.splice(0) };
-      return seats.map((seat) => filter(seat, whole));
+      return seats.map((seat) => filter(seat, whole, sim));
     },
   };
 }
@@ -89,11 +90,11 @@ describe("the filter behind a server's seam", () => {
     const late = { id: 2, soldier: away.id };
     const [seenIt, joined] = round([early, late]);
     expect([open(seenIt!), open(joined!)]).toEqual([true, false]);
-    expect(filter.interest.knowledgeOf(1)).toBeDefined();
+    expect(filter.interest!.knowledgeOf(1)).toBeDefined();
     // Left (a server says so of a client whose link closed), the watcher's seat would start from the match as it
     // opened — and sees the door at once, as it stands.
     filter.left(early);
-    expect(filter.interest.knowledgeOf(1)).toBeUndefined();
+    expect(filter.interest!.knowledgeOf(1)).toBeUndefined();
     const [again] = round([early]);
     expect(open(again!)).toBe(true);
   });

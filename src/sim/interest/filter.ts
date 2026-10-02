@@ -14,8 +14,11 @@
  * `interestFilter(sim)` is that question in the shape of a match server's send-side seam (server/seat.ts
  * `ShareFilter`: a seat and the whole in, the share out), with what the server calls when a client has left:
  *
- *   const filter = interestFilter(sim);
- *   new MatchServer(sim, { filter, left: filter.left });
+ *   const filter = interestFilter();
+ *   new MatchServer(recipe, { filter, left: filter.left });
+ *
+ * (The seam hands the filter the server's sim with every call: the `Interest` is made of it at the first — as the
+ * match opens, before anything has happened in it — unless one is handed in.)
  *
  * What a share holds is the filter's own — the copies a player's knowledge keeps, a soldier at rest's lists — and
  * is made to be read: whoever keeps a share past the next one copies it (a server's shadow of what a seat was
@@ -82,19 +85,29 @@ export interface SeatOf {
 
 /** A match's interest filter in the shape of a server's seam: the filter itself, what to call when a client has left, and the `Interest` behind both. */
 export interface InterestFilter {
-  (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share;
+  (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }, sim?: SimRead): Share;
   /** Client `seat` has left (a server's `left`): what it knew is dropped. */
   readonly left: (seat: SeatOf) => void;
-  readonly interest: Interest;
+  /** The `Interest` behind it (null until the first share is asked for, when no sim was handed in). */
+  readonly interest: Interest | null;
 }
 
 /**
- * The interest filter of the match `ctx` is, as a match server's send-side seam takes one (server/seat.ts
- * `ShareFilter`): given a seat and the events since it was last sent anything, what that client may have. One a
- * match (see the file's comment for how a server is made with it).
+ * A match's interest filter as a match server's send-side seam takes one (server/seat.ts `ShareFilter`): given a seat
+ * and the events since it was last sent anything, what that client may have. One a match — `ctx`'s, or the sim the
+ * seam hands it at its first call (see the file's comment for how a server is made with it).
  */
-export function interestFilter(ctx: SimRead): InterestFilter {
-  const interest = new Interest(ctx);
-  const filter = (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share => interest.share(seat.id, seat.soldier, whole.events);
-  return Object.assign(filter, { interest, left: (seat: SeatOf): void => interest.forget(seat.id) });
+export function interestFilter(ctx?: SimRead): InterestFilter {
+  let interest: Interest | null = ctx ? new Interest(ctx) : null;
+  const filter = (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }, sim?: SimRead): Share => {
+    if (!interest) {
+      if (!sim) throw new Error("interestFilter: no sim to filter — hand one in, or call it as a server's seam does (seat, whole, sim)");
+      interest = new Interest(sim);
+    }
+    return interest.share(seat.id, seat.soldier, whole.events);
+  };
+  return Object.defineProperties(filter, {
+    interest: { get: () => interest },
+    left: { value: (seat: SeatOf): void => interest?.forget(seat.id) },
+  }) as InterestFilter;
 }
