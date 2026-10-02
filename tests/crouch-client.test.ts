@@ -26,7 +26,7 @@ import { Sim } from "../src/sim/sim";
 import { eyeAt } from "../src/sim/stance";
 import { AIM_HEIGHT, EYE_HEIGHT } from "../src/sim/types";
 import { hudModel } from "../src/ui/format";
-import { loadPrefs, type PrefStore } from "../src/ui/prefs";
+import { SETTINGS_KEY, SettingsStore, type SettingStorage } from "../src/client/config/store";
 
 const DUST = parseMap(DUST_YARD);
 /** Just south of the night report's low wall (tiles x 18–20, y 18: 0.95 m), facing north over it. */
@@ -232,9 +232,9 @@ describe("the HUD and the settings", () => {
   });
 
   test("the crouch mode is remembered, and a bad stored value falls back", () => {
-    const store = (value: unknown): PrefStore => ({ getItem: () => JSON.stringify({ crouch: value }), setItem: () => {} });
-    expect(loadPrefs(store("toggle"), { ...DEFAULT_SETTINGS }).crouch).toBe("toggle");
-    expect(loadPrefs(store("crawl"), { ...DEFAULT_SETTINGS }).crouch).toBeUndefined();
+    const store = (value: unknown): SettingStorage => ({ getItem: (k) => (k === SETTINGS_KEY ? JSON.stringify({ "controls.crouch": value }) : null), setItem: () => {} });
+    expect(new SettingsStore(store("toggle")).fields().crouch).toBe("toggle");
+    expect(new SettingsStore(store("crawl")).fields().crouch).toBeUndefined();
     expect(DEFAULT_SETTINGS.crouch).toBe("hold");
   });
 });

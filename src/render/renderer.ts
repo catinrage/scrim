@@ -476,7 +476,9 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     this.pass("bloom");
-    this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, this.bloomLevels, this.bloomThreshold);
+    // (No levels — the settings' bloom is off —: the chain is not drawn, and the composite adds none of it.)
+    const bloomOn = this.bloomLevels > 0;
+    if (bloomOn) this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, this.bloomLevels, this.bloomThreshold);
 
     // 8. Composite to screen — with the thermal view, its heat first (render/heat.ts; it waits, whole, until built).
     this.pass("composite");
@@ -492,7 +494,7 @@ export class Renderer {
     this.bindTex(TEX_UNIT.heat, this.heat.texture);
     composite
       .use()
-      .f4("uPost", p.exposure, p.bloom, p.chromatic, p.grain)
+      .f4("uPost", p.exposure, bloomOn ? p.bloom : 0, p.chromatic, p.grain)
       .f4("uPost2", p.vignette, p.fade, p.lowHp, p.damage)
       .f4("uPost3", p.flash[0], p.flash[1], p.flash[2], p.flash[3])
       .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)

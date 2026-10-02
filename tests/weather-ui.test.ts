@@ -1,7 +1,7 @@
 /**
  * The weather round's light, panel and ears (pure parts): the overcast sky
  * (client/weather-sky.ts), the panel's words and the remembered settings
- * (ui/weather-format.ts, ui/prefs.ts), and the wind bed's loudness and the
+ * (ui/weather-format.ts, client/config/store.ts), and the wind bed's loudness and the
  * day's sounds in rain (audio/ambience-mix.ts).
  */
 import { describe, expect, test } from "bun:test";
@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { skyAt, TIME_PRESETS } from "../src/client/sky";
 import { DEFAULT_WIND_FROM, MAX_WIND, WEATHER_KINDS } from "../src/client/weather";
 import { gustOf, OVERCAST_SOFTNESS, OVERCAST_SUN, overcastExposure, overcastSky } from "../src/client/weather-sky";
-import { loadPrefs, pickPrefs, sanitizePrefs, savePrefs, type PrefStore } from "../src/ui/prefs";
+import { keptFields, SettingsStore, type SettingStorage } from "../src/client/config/store";
 import { beaufort, compassPoint, intensityText, windFromText, windText } from "../src/ui/weather-format";
 
 const lum = (c: readonly number[]) => c[0]! * 0.2126 + c[1]! * 0.7152 + c[2]! * 0.0722;
@@ -84,7 +84,7 @@ describe("the panel's words", () => {
 });
 
 describe("remembered weather", () => {
-  const memory = (): PrefStore & { data: Map<string, string> } => {
+  const memory = (): SettingStorage & { data: Map<string, string> } => {
     const data = new Map<string, string>();
     return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
   };
@@ -92,20 +92,21 @@ describe("remembered weather", () => {
   test("the weather, its intensity and the wind outlive the page", () => {
     const store = memory();
     const settings = { ...DEFAULT_SETTINGS, weather: "blizzard" as const, weatherIntensity: 0.6, windStrength: 13, windFrom: 45 };
-    expect(savePrefs(store, settings)).toBe(true);
-    const fresh = { ...DEFAULT_SETTINGS };
-    loadPrefs(store, fresh);
+    const kept = new SettingsStore(store);
+    for (const [id, v] of [["env.weather", settings.weather], ["env.weather_intensity", settings.weatherIntensity], ["env.wind", settings.windStrength], ["env.wind_from", settings.windFrom]] as const) expect(kept.set(id, v)).toBe(v);
+    const fresh = { ...DEFAULT_SETTINGS, ...new SettingsStore(store).fields() };
     expect([fresh.weather, fresh.weatherIntensity, fresh.windStrength, fresh.windFrom]).toEqual(["blizzard", 0.6, 13, 45]);
-    expect(pickPrefs(settings).weather).toBe("blizzard");
+    expect(keptFields(settings).weather).toBe("blizzard");
   });
 
   test("bad stored values are dropped or clamped", () => {
-    const p = sanitizePrefs({ weather: "hail", weatherIntensity: 3, windStrength: -4, windFrom: 400 });
+    const p = keptFields({ weather: "hail", weatherIntensity: 3, windStrength: -4, windFrom: 400 });
     expect(p.weather).toBeUndefined();
     expect(p.weatherIntensity).toBe(1);
     expect(p.windStrength).toBe(0);
-    expect(p.windFrom).toBe(360);
-    for (const k of WEATHER_KINDS) expect(sanitizePrefs({ weather: k }).weather).toBe(k);
+    // (The compass ends a degree short of where it began.)
+    expect(p.windFrom).toBe(359);
+    for (const k of WEATHER_KINDS) expect(keptFields({ weather: k }).weather).toBe(k);
   });
 });
 

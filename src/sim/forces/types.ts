@@ -1,7 +1,7 @@
 /**
  * Forces as data (sim/forces/forces.ts; FORCES, by `kind`): what something that holds one does to what is round it,
- * for as long as it holds it. Content fills these shapes — a projectile's `field` (sim/projectiles/types.ts) —; code
- * never names what exerts one.
+ * for as long as it holds it. Content fills these shapes — a projectile's `field` (sim/projectiles/types.ts), an
+ * action that leaves one standing for a moment (sim/forces/held.ts) —; code never names what exerts one.
  */
 
 /**
@@ -27,5 +27,30 @@ export interface PullForce {
   readonly rise: number;
 }
 
-export type ForceDef = PullForce;
+/**
+ * A push down a cone (appended, sound: a horn's scream): from its mouth along the way it faces, `arc` rad either side
+ * and `radius` m long — the backblast's cone (sim/cone.ts `coneShare`: whole at the mouth on its axis, less with
+ * distance and toward its edge), reaching what the mouth reaches by the blast's rule (a wall stops it). It drives
+ * everything in the cone away from the mouth:
+ */
+export interface PushForce {
+  readonly kind: "push";
+  /** m its cone reaches from its mouth. */
+  readonly radius: number;
+  /** Half the cone's angle (rad). */
+  readonly arc: number;
+  /** m/s a soldier at its mouth on its axis is carried away from it, on top of its own step (less further out: a share of it). */
+  readonly drift: number;
+  /** m/s² a loose thing there gains away from it: a projectile of any motion, a weapon on the floor — and what only the client has loose. */
+  readonly accel: number;
+  /** m/s a thing on the floor at its mouth is thrown upward as the push takes it up (less further out: a share of it): it is thrown, not rolled. */
+  readonly lift: number;
+  /**
+   * What flies into it is batted back: the speed it had toward the mouth is thrown back out, this share of it kept —
+   * a grenade goes back where it came from, a rocket turns round on its own motor. 0: nothing is turned, only pushed.
+   */
+  readonly bat: number;
+}
+
+export type ForceDef = PullForce | PushForce;
 export type ForceKind = ForceDef["kind"];

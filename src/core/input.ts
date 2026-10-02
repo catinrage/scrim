@@ -4,7 +4,12 @@
  * Actions are level-triggered (`isDown`) plus edge-triggered `pressed` /
  * `released`, which `endFrame()` clears. Wheel notches arrive as a press and a
  * release in the same frame. The mouse position is kept in canvas CSS pixels.
+ *
+ * What each key, button and notch does is a table (core/bindings.ts): the
+ * defaults until the player's own bindings are set (`setBindings`: the
+ * settings' `bind.<action>`, client/config).
  */
+import { DEFAULT_TABLE, type BindingTable } from "./bindings";
 import { ElementSize } from "./element-size";
 export type Action =
   | "up"
@@ -60,83 +65,24 @@ export type Action =
   // appended (Arcana: equipment worn on the arm that is used, not switched — an hourglass): the arm slot's key
   | "armGear";
 
-/** Keyboard codes → actions. The mouse gives fire / alt (buttons) and next / prev (wheel). */
-export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = {
-  KeyW: ["up"],
-  ArrowUp: ["up"],
-  KeyS: ["down"],
-  ArrowDown: ["down"],
-  KeyA: ["left"],
-  ArrowLeft: ["left"],
-  KeyD: ["right"],
-  ArrowRight: ["right"],
-  ShiftLeft: ["walk"],
-  ShiftRight: ["walk"],
-  KeyR: ["reload"],
-  KeyE: ["use"],
-  KeyG: ["drop"],
-  KeyF: ["flashlight"],
-  KeyQ: ["last"],
-  Digit1: ["slot1"],
-  Digit2: ["slot2"],
-  Digit3: ["slot3"],
-  Digit4: ["slot4"],
-  Digit5: ["slot5"],
-  Digit6: ["slot6"],
-  Digit7: ["slot7"],
-  Tab: ["scoreboard"],
-  KeyM: ["radar"],
-  F1: ["panel"],
-  Backquote: ["panel"],
-  Escape: ["pause"],
-  Space: ["respawn", "confirm"],
-  Enter: ["confirm"],
-  // Crouch on C, not Ctrl: Ctrl+W closes the browser tab, and a page cannot stop it.
-  KeyC: ["crouch"],
-  // The gadget (foundation P3c): the arm slot's action.
-  KeyV: ["gadget"],
-  // Worn equipment (Phase 6): the gas mask on the face slot, the goggles on the eyes (night vision or thermal).
-  KeyX: ["mask"],
-  KeyN: ["nightVision"],
-  // The driver's horn (Phase 8). Space, the respawn key, is its handbrake.
-  KeyH: ["horn"],
-  // The ping wheel (team pings): held, it opens at the pointer; let go over a ping to send it.
-  KeyZ: ["pingWheel"],
-  // What is worn on the arm (the third worn slot): used, or switched.
-  KeyT: ["armGear"],
-};
+/**
+ * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse
+ * gives fire / alt (buttons) and next / prev (wheel).
+ */
+export const KEY_BINDINGS: Readonly<Record<string, readonly Action[]>> = Object.fromEntries(DEFAULT_TABLE.keys);
 
 /** Keys whose browser default (scrolling, focus change, help page) must never fire. */
 const PREVENT_DEFAULT = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F1", "Backquote", "AltLeft", "AltRight"]);
+/** Keys a browser acts on by itself, kept from it once a player has bound one (a quick find, a page back, a menu). */
+const PREVENT_WHEN_BOUND = new Set(["F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10", "Backspace", "Slash", "Quote", "ControlLeft", "ControlRight"]);
 /** Alt (Alt + left click pings): its key-up must not move the focus to the browser's menu either. */
 const ALT_KEYS = new Set(["AltLeft", "AltRight"]);
 
-/** Gamepad buttons (standard mapping) → actions. */
-export const PAD_BINDINGS: readonly (readonly [number, Action])[] = [
-  [7, "fire"], // RT
-  [6, "alt"], // LT
-  [2, "reload"], // X
-  [1, "use"], // B
-  [0, "respawn"], // A
-  [0, "confirm"],
-  [3, "last"], // Y
-  [5, "next"], // RB
-  [4, "slot4"], // LB: grenades
-  [10, "walk"], // L3
-  [12, "flashlight"], // d-pad up
-  [13, "drop"], // d-pad down
-  [8, "scoreboard"], // back
-  [9, "pause"], // start
-  [12, "menuUp"], // d-pad up / down move through a menu
-  [13, "menuDown"],
-  [0, "menuAccept"], // A presses the focused control
-  [1, "menuBack"], // B backs out
-  [14, "menuLeft"], // d-pad left / right move a slider or a choice
-  [15, "menuRight"],
-  [11, "crouch"], // R3: click the aiming stick
-  [15, "gadget"], // d-pad right (it moves a slider in a menu, as up and down do both)
-  [14, "ping"], // d-pad left: a ping where the aim is (it moves a slider in a menu)
-];
+/** Gamepad buttons (standard mapping) → actions, as the defaults have them. */
+export const PAD_BINDINGS: readonly (readonly [number, Action])[] = DEFAULT_TABLE.pad;
+
+/** The `buttons` bit of each mouse button, by its number (1 left, 2 right, 3 middle, 4 back, 5 forward). */
+const MOUSE_BITS = [0, 1, 2, 4, 8, 16] as const;
 
 const STICK_DEADZONE = 0.2;
 const AIM_DEADZONE = 0.35;
@@ -166,10 +112,17 @@ export class Input implements InputSource {
   private readonly keysDown = new Set<string>();
   /** Actions held by mouse buttons (fire, alt, ping). */
   private readonly mouseHeld = new Set<Action>();
-  /** The left button is down, and went down with Alt held: a ping, not a shot, until it comes up (team pings). */
-  private leftDown = false;
-  private leftPings = false;
+  /** The mouse buttons that are down (the `buttons` mask last seen). */
+  private mouseBits = 0;
+  /**
+   * Per button: it went down with Alt held and has something bound to that — Alt + left click pings, it does not
+   * fire — until it comes up (team pings).
+   */
+  private readonly mouseAlt = [false, false, false, false, false, false];
+  private readonly mouseWant = new Set<Action>();
   private padPrev = new Set<Action>();
+  /** What each key, button and notch does (core/bindings.ts): the defaults until `setBindings`. */
+  private table: BindingTable = DEFAULT_TABLE;
 
   mouseX = 0;
   mouseY = 0;
@@ -197,6 +150,21 @@ export class Input implements InputSource {
       if (e.button === 1) e.preventDefault();
     });
     target.addEventListener("wheel", this.onWheel, { passive: false });
+  }
+
+  /**
+   * The player's bindings (core/bindings.ts `compileBindings`): what the keys, the buttons and the wheel do from now
+   * on. Whatever is held is let go first — a key that no longer means what it did must not stay down.
+   */
+  setBindings(table: BindingTable): void {
+    if (table === this.table) return;
+    this.letGo();
+    this.table = table;
+  }
+
+  /** The table in use. */
+  get bindings(): BindingTable {
+    return this.table;
   }
 
   get viewWidth(): number {
@@ -257,7 +225,7 @@ export class Input implements InputSource {
     const pad = this.gamepad();
     if (!pad) return;
     const now = new Set<Action>();
-    for (const [button, action] of PAD_BINDINGS) if (pad.buttons[button]?.pressed) now.add(action);
+    for (const [button, action] of this.table.pad) if (pad.buttons[button]?.pressed) now.add(action);
     for (const a of now) if (!this.padPrev.has(a)) this.press(a);
     for (const a of this.padPrev) if (!now.has(a)) this.release(a);
     this.padPrev = now;
@@ -270,7 +238,7 @@ export class Input implements InputSource {
   }
 
   private keysHeldFor(action: Action): boolean {
-    for (const code of this.keysDown) if (KEY_BINDINGS[code]?.includes(action)) return true;
+    for (const code of this.keysDown) if (this.table.keys.get(code)?.includes(action)) return true;
     return false;
   }
 
@@ -285,25 +253,34 @@ export class Input implements InputSource {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (PREVENT_DEFAULT.has(e.code)) e.preventDefault();
+    const actions = this.table.keys.get(e.code);
+    if (PREVENT_DEFAULT.has(e.code) || (actions !== undefined && PREVENT_WHEN_BOUND.has(e.code))) e.preventDefault();
     if (!this.enabled || e.repeat) return;
     this.keysDown.add(e.code);
     this.anyKeyPressed = true;
-    for (const action of KEY_BINDINGS[e.code] ?? []) this.press(action);
+    if (actions) for (const action of actions) this.press(action);
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
     if (ALT_KEYS.has(e.code)) e.preventDefault();
     this.keysDown.delete(e.code);
-    for (const action of KEY_BINDINGS[e.code] ?? []) if (!this.keysHeldFor(action)) this.release(action);
+    const actions = this.table.keys.get(e.code);
+    // (Another key bound to the same action, or a mouse button, may still hold it.)
+    if (actions) for (const action of actions) if (!this.keysHeldFor(action) && !this.mouseHeld.has(action)) this.release(action);
   };
 
-  private onBlur = (): void => {
+  private onBlur = (): void => this.letGo();
+
+  /** Everything held comes up: the window lost the keyboard, or the bindings changed under the keys. */
+  private letGo(): void {
     for (const action of [...this.down]) this.release(action);
     this.keysDown.clear();
     this.mouseHeld.clear();
-    this.leftDown = false;
-  };
+    this.mouseBits = 0;
+    this.mouseAlt.fill(false);
+    // (A gamepad's buttons are read afresh at the next poll.)
+    this.padPrev = new Set();
+  }
 
   private onPointerMove = (e: PointerEvent): void => {
     const rect = this.target.getBoundingClientRect();
@@ -324,19 +301,27 @@ export class Input implements InputSource {
   };
 
   /**
-   * Mouse buttons from the `buttons` bitmask (1 left, 2 right, 4 middle). Pointer events
-   * fire pointerdown / pointerup only for the first button down and the last
-   * one up; chorded presses (hold right to scope, click left to fire) arrive
-   * as pointermoves, so the mask is the only reliable source. The middle button
-   * pings, and so does the left one when it goes down with Alt held (Dota 2's).
+   * Mouse buttons from the `buttons` bitmask (1 left, 2 right, 4 middle, 8 back, 16 forward). Pointer events fire
+   * pointerdown / pointerup only for the first button down and the last one up; chorded presses (hold right to scope,
+   * click left to fire) arrive as pointermoves, so the mask is the only reliable source. What a button does is the
+   * table's: by default the left fires, the right is the alternate, the middle pings — and so does the left when it
+   * goes down with Alt held (Dota 2's), for as long as it stays down.
    */
   private syncMouseButtons(buttons: number, alt = false): void {
-    const left = (buttons & 1) !== 0;
-    if (left && !this.leftDown) this.leftPings = alt;
-    this.leftDown = left;
-    this.setMouseAction("fire", left && !this.leftPings);
-    this.setMouseAction("alt", (buttons & 2) !== 0);
-    this.setMouseAction("ping", (buttons & 4) !== 0 || (left && this.leftPings));
+    const t = this.table;
+    const want = this.mouseWant;
+    want.clear();
+    for (let b = 1; b < MOUSE_BITS.length; b++) {
+      const bit = MOUSE_BITS[b]!;
+      const down = (buttons & bit) !== 0;
+      if (down && (this.mouseBits & bit) === 0) this.mouseAlt[b] = alt && t.mouseAlt[b]!.length > 0;
+      if (!down) continue;
+      for (const action of this.mouseAlt[b] ? t.mouseAlt[b]! : t.mouse[b]!) want.add(action);
+    }
+    this.mouseBits = buttons;
+    // (A set may lose the member being visited: nothing is copied on a pointer's every move.)
+    for (const action of this.mouseHeld) if (!want.has(action)) this.setMouseAction(action, false);
+    for (const action of want) this.setMouseAction(action, true);
   }
 
   private setMouseAction(action: Action, down: boolean): void {
@@ -348,15 +333,17 @@ export class Input implements InputSource {
       this.press(action);
     } else {
       this.mouseHeld.delete(action);
-      this.release(action);
+      // (A key may hold the same action: it stays down until that comes up too.)
+      if (!this.keysHeldFor(action)) this.release(action);
     }
   }
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     if (!this.enabled || e.deltaY === 0) return;
-    const action: Action = e.deltaY > 0 ? "next" : "prev";
-    this.press(action);
-    this.release(action);
+    for (const action of e.deltaY > 0 ? this.table.wheelDown : this.table.wheelUp) {
+      this.press(action);
+      this.release(action);
+    }
   };
 }

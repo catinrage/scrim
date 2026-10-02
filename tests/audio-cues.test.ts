@@ -115,6 +115,12 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   reflect: { soldierId: BOT, attackerId: ME, item: "mirror-ward", source: "carbine", what: "round", x: 14.55, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, out: Math.PI, bounce: 1, damage: 15, hpLeft: 385, broke: false },
   sear: { areaId: 4, def: "smoke", item: "world", owner: BOT, x: 21, y: 5, radius: 1.5 },
   veil: { soldierId: BOT, item: "world", on: true, why: "", x: 15, y: 5 },
+  pulse: { sourceId: 90, soldierId: BOT, item: "echo-bell", x: 15, y: 5, z: 1.2, speed: 12, reach: 15 },
+  echo: { sourceId: 90, soldierId: BOT, team: 1, item: "echo-bell", targetId: ME, x: 5, y: 5, hold: 2 },
+  sound: { of: "shot", x: 15, y: 5, z: 1.2, by: BOT, item: "carbine", angle: 0 },
+  decoy: { entityId: 91, ownerId: BOT, team: 1, item: "whisper-stone", what: "start", x: 15, y: 5, z: 0, time: 12 },
+  scream: { soldierId: BOT, item: "banshee-horn", x: 15.5, y: 5, z: 1.2, angle: 0, arc: 0.52, length: 10, time: 0.4, soldiers: 1 },
+  bat: { by: BOT, targetId: 44, def: "he", x: 18, y: 5, z: 1, vx: 9, vy: 0, vz: 1, taken: true },
   mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
 };
 
@@ -238,6 +244,15 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // Darkness burnt by a searing light hisses when its item's look says so (the sample's has none: tests/arcana-light-audio.test.ts).
   sear: [],
   veil: [],
+  // A bell's toll where its wave leaves; the note of each echo, where the wave found someone.
+  pulse: ["bell"],
+  echo: ["bell"],
+  // A sound with no body to it, as the event it sounds as (a carbine's shot and its casing); a decoy waking, a whisper.
+  sound: ["shot", "casing"],
+  decoy: ["whisper"],
+  // A horn's scream at its mouth; the slap of what a push bats back.
+  scream: ["scream"],
+  bat: ["scream"],
   mark: [],
 };
 

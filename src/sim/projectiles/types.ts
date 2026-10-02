@@ -13,6 +13,7 @@ import type { SearDef } from "../areas/types";
 import type { AreaId, DamageTypeId, ProjectileId, StatusId } from "../items/types";
 import type { ForceDef } from "../forces/types";
 import type { PortalPayload } from "../portals/types";
+import type { DecoyDef } from "../decoys/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
 export type MotionKind = "bounce" | "ballistic" | "rocket";
@@ -333,6 +334,15 @@ export interface SwapPayload {
 }
 
 /**
+ * A decoy where it went off (appended, sound — sim/decoys/decoy.ts `startDecoy`: a whisper stone come to rest): it
+ * lies there and plays its script — running footsteps, its thrower's own gun firing and reloading — for its life,
+ * put down to whoever threw it. It hurts nobody.
+ */
+export interface DecoyPayload extends DecoyDef {
+  readonly kind: "decoy";
+}
+
+/**
  * Statuses on the body it struck (sim/projectiles/mark.ts: a spirit's orb settling over a head): each `status` held
  * `hold` s, dosed by whoever launched it. Striking no living soldier, nothing. A `mark` event says who and for how long.
  */
@@ -341,5 +351,5 @@ export interface MarkPayload {
   readonly statuses: readonly { readonly status: StatusId; readonly hold: number }[];
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload | MarkPayload;
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload | DecoyPayload | MarkPayload;
 export type PayloadKind = PayloadDef["kind"];

@@ -54,7 +54,7 @@ import type { Soldier } from "../../sim/state";
 import { friendly as friendlyTo, type Side, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
-import { paletteRow, teamLook } from "../looks/team-looks";
+import { paletteRow, teamRing } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
@@ -182,7 +182,7 @@ export function soldierSystem(): ClientSystem {
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
-  const ringOf = (s: Soldier): Rgb => teamLook(teams, s.team)?.ring ?? NO_PAINT;
+  const ringOf = (s: Soldier): Rgb => teamRing(teams, s.team) ?? NO_PAINT;
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -287,6 +287,10 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     // A fan's beat (a gust) is swung as a blade is.
     on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A bell rung (a pulse) too: a flick of the wrist.
+    on("pulse", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A horn blown (a scream) kicks in the hands as a shot does.
+    on("scream", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.item));
     // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
     on("beam", (e) => {
       const fire = ITEMS.find(e.item)?.fire;

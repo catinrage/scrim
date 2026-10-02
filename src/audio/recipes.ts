@@ -40,6 +40,9 @@ import { reflect } from "./synth-reflect";
 import { dark } from "./synth-light";
 import { sun } from "./synth-light";
 import { veil } from "./synth-light";
+import { bell } from "./synth-bell";
+import { whisper } from "./synth-whisper";
+import { scream } from "./synth-scream";
 import { wisp } from "./synth-light";
 import type { Recipe } from "./synth-kit";
 import {
@@ -168,6 +171,12 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   sun,
   // appended (light and shadow: a veil)
   veil,
+  // appended (sound made visible: a bell's toll and its echoes)
+  bell,
+  // appended (sound: a decoy's whisper)
+  whisper,
+  // appended (sound: a horn's scream, a thing batted back)
+  scream,
   // appended (light and shadow: a spirit's orb)
   wisp,
 };

@@ -59,7 +59,7 @@ const LAYOUT = [
   ["uLightB", "MAX_LIGHTS", "colour rgb (HDR), occlusion row (-1 = unshadowed)"],
   ["uLightC", "MAX_LIGHTS", "cone dir xy, cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT"],
   ["uShockA", "MAX_SHOCKS", "centre xy, radius, strength"],
-  ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), 0, 0"],
+  ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), a fan's direction over the cosine of its half angle (zero: the whole ring)"],
   ["uSmoke", "MAX_SMOKES", "centre xy, radius (m), density 0..1"],
   ["uWorld", null, "sun-shadow caster count, 0, 0, 0"],
   ["uCasterA", "MAX_CASTERS", "caster base xy, top height (m), body radius (m)"],
@@ -156,7 +156,9 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   for (let i = 0; i < shocks; i++) {
     const s = view.shocks[i]!;
     d.set([s.x, s.y, s.radius, s.strength], o.uShockA + i * 4);
-    d.set([s.width, s.kind, 0, 0], o.uShockB + i * 4);
+    // A ring cut down to a fan: the way it points, over the cosine of its half angle (the shock pass tests one dot).
+    const fan = s.arc !== undefined && s.angle !== undefined ? 1 / Math.cos(s.arc) : 0;
+    d.set([s.width, s.kind, fan * Math.cos(s.angle ?? 0), fan * Math.sin(s.angle ?? 0)], o.uShockB + i * 4);
   }
   for (let i = 0; i < smokes; i++) {
     const s = view.smokes[i]!;

@@ -70,14 +70,31 @@ export function mountArc(e: Crewed, index: number): ArcTable | null {
  */
 function lookOn(e: Crewed, index: number, out: MountFrame): MountFrame {
   const look = mountLookOf(e.def, index);
+  // A building's tube (its head stands at its arc: client/looks/buildings/): drawn on its trunnions, as a pit's on its baseplate.
+  const tube = look ? undefined : tubeHead(e.def, index);
   if (look?.z !== undefined) out.z = look.z;
+  else if (tube) out.z = tube.z;
   if (look?.ahead) {
     out.x += Math.cos(out.yaw) * look.ahead;
     out.y += Math.sin(out.yaw) * look.ahead;
   }
-  const arc = look?.arc ? mountArc(e, index) : null;
+  const arc = look?.arc || tube ? mountArc(e, index) : null;
   out.pitch = arc ? arcAt(arc, out.aimDist).pitch : 0;
   return out;
+}
+
+/** The head of a building's first gun when it stands at its arc (a tube), else undefined. */
+function tubeHead(def: string, index: number): { readonly z: number } | undefined {
+  const head = index === 0 ? BUILDING_LOOKS.find(def)?.head : undefined;
+  return head?.arc ? head : undefined;
+}
+
+/**
+ * How mount `index` of a crewed thing of definition `def` launches, as it is seen (client/systems/effects-mortar.ts):
+ * its mount look's (a pit's mortar), or a building's head's (a tube that fires by itself). Undefined: no launcher's look.
+ */
+export function launchLook(def: string, index: number): MountLook["launch"] {
+  return EMPLACEMENT_LOOKS.find(def)?.mounts[index]?.launch ?? (index === 0 ? BUILDING_LOOKS.find(def)?.head?.launch : undefined);
 }
 
 const hull: Pose = { x: 0, y: 0, z: 0, angle: 0 };

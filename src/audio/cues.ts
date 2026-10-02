@@ -25,6 +25,7 @@ import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
+import { batCues, decoyCues, echoCues, pulseCues, screamCues, soundCues } from "./cues-sonic";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
@@ -97,6 +98,23 @@ function flight(w: CueWorld, shooter: number, source: string, x: number, y: numb
   if (!TRACER_SOURCES.has(source)) return 0;
   const m = w.muzzleOf?.(shooter);
   return m ? legTime(w.legOf?.(shooter), m.x, m.y, x, y) : 0;
+}
+
+/**
+ * A reload's stage of `weapon` heard at `p` (its end and its being cut short are silent): the stage's own foley — and,
+ * as a revolver's cylinder swings open, its empties spilling (its look's dump): a patter of brass. Where a soldier
+ * reloads (`reload`), and where a sound of one rings out with nobody to it (`sound`: audio/cues-sonic.ts).
+ */
+export function reloadCues(weapon: string, stage: string, p: Point, local: boolean, w: CueWorld, out: Cue[]): void {
+  if (stage === "done" || stage === "cancel" || stage === "idle") return;
+  out.push(cue("reload", p.x, p.y, { local, weapon, variant: stage }));
+  const dump = stage === "magOut" ? lookOf(weapon)?.gun?.dump : undefined;
+  if (!dump) return;
+  for (let i = 0; i < dump.count; i++) {
+    const x = p.x + (w.random() - 0.5) * 0.5;
+    const y = p.y + (w.random() - 0.5) * 0.5;
+    out.push(cue("casing", x, y, { weapon, surface: w.floorSurface(x, y), delay: DUMP_FALL + i * DUMP_SPREAD + w.random() * DUMP_SPREAD, gain: 0.75 }));
+  }
 }
 
 const HANDLERS: Handlers = {
@@ -448,17 +466,8 @@ const HANDLERS: Handlers = {
     atSoldier(w, e.soldierId, out, "dryfire", { weapon: e.weapon });
   },
   reload(e, w, out) {
-    if (e.stage === "done" || e.stage === "cancel" || e.stage === "idle") return;
-    atSoldier(w, e.soldierId, out, "reload", { weapon: e.weapon, variant: e.stage });
-    // A revolver's empties spill out of its cylinder as it swings open (its look's dump): a patter of brass.
-    const dump = e.stage === "magOut" ? lookOf(e.weapon)?.gun?.dump : undefined;
-    const p = dump ? w.soldierAt(e.soldierId) : null;
-    if (!dump || !p) return;
-    for (let i = 0; i < dump.count; i++) {
-      const x = p.x + (w.random() - 0.5) * 0.5;
-      const y = p.y + (w.random() - 0.5) * 0.5;
-      out.push(cue("casing", x, y, { weapon: e.weapon, surface: w.floorSurface(x, y), delay: DUMP_FALL + i * DUMP_SPREAD + w.random() * DUMP_SPREAD, gain: 0.75 }));
-    }
+    const p = w.soldierAt(e.soldierId);
+    if (p) reloadCues(e.weapon, e.stage, p, e.soldierId === w.localId, w, out);
   },
   switch(e, w, out) {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });
@@ -574,6 +583,17 @@ const HANDLERS: Handlers = {
   sear: searCues,
   // A veil gathered whole, or broken (audio/cues-light.ts): a whisper for whoever is near enough to make it out.
   veil: veilCues,
+  // appended (sound made visible, sim/pulse.ts) — a wave leaving, as its item sounds, and each echo it leaves (audio/cues-sonic.ts).
+  pulse: pulseCues,
+  echo: echoCues,
+  // appended (sound: sim/sounds.ts, sim/decoys/decoy.ts) — a sound with no body to it, as the event it sounds as; a
+  // decoy waking and falling silent, for its owner's side (audio/cues-sonic.ts).
+  sound: soundCues,
+  decoy: decoyCues,
+  // appended (sound: sim/items/scream.ts; forces: sim/forces/forces.ts) — a scream, as its item sounds, and the slap of
+  // what a push bats back (audio/cues-sonic.ts).
+  scream: screamCues,
+  bat: batCues,
   // A spirit's orb settled over someone (audio/cues-light.ts).
   mark: markCues,
 };
