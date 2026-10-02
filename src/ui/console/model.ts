@@ -128,7 +128,7 @@ function tab(state: ConsoleState, dir: 1 | -1, deps: ModelDeps): ConsoleStep {
   // What they all share, when that is more than is typed; then the walk.
   const shared = sharedStart(c);
   if (shared.length > c.typed.length) {
-    const put = putWord(state.text, c, shared, false);
+    const put = putWord(state.text, c, shared, false, true);
     return { state: typed(state, put.line, put.caret, deps), effects: [sound("adjust")] };
   }
   return { state: walkTo({ ...state, completion: c }, { from: c, line: state.text, at: 0 }, dir === 1 ? 0 : n - 1), effects: [sound("move")] };

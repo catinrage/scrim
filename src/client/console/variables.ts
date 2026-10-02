@@ -7,7 +7,7 @@
  * validated, kept when its definition is remembered, applied at once.
  *
  * A value is written the way the settings page prints it, or the way the
- * registry holds it: `audio.master 0.5` or `50%`; `env.hour 21.5`, `21:30`
+ * registry holds it: `audio.master 0.5`, `50%` or `50`; `env.hour 21.5`, `21:30`
  * or `night`; `rules.fog on`, `off` or `toggle`; `video.bloom high`;
  * `bind.fire mouse1 pad7`; and `default` for any of them.
  *
@@ -64,12 +64,17 @@ export function takes(def: SettingDef): string {
 /** The hours that go by a name. */
 const HOURS: Readonly<Record<string, number>> = { midnight: 0, night: 0, dawn: 6, morning: 9, noon: 12, golden: 18, dusk: 19.5 };
 
-/** The number `text` writes for a range: a plain number; "50%" of a share; "21:30" or "night" of an hour. Null: none. */
+/**
+ * The number `text` writes for a range: a plain number; "50%" of a share — or "50", a number past the share's top
+ * being a percentage too (nobody means 5000 %) —; "21:30" or "night" of an hour. Null: none.
+ */
 function rangeNumber(def: SettingDef, text: string): number | null {
   const t = text.trim().toLowerCase();
-  if (def.format === "percent" && t.endsWith("%")) {
-    const n = numberOf(t.slice(0, -1).trim());
-    return n === null ? null : n / 100;
+  if (def.format === "percent") {
+    const sign = t.endsWith("%");
+    const n = numberOf(sign ? t.slice(0, -1).trim() : t);
+    if (n === null) return null;
+    return sign || n > (def.max ?? 1) ? n / 100 : n;
   }
   if (def.format === "hour") {
     if (t in HOURS) return HOURS[t]!;
