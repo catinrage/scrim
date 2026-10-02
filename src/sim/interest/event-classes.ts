@@ -8,9 +8,9 @@
  * - **public**: everyone gets it (a reset, a mode's turn, someone leaving);
  * - **seen**: whoever perceives its place gets it — the place it names (`at`), a line (`line`), the body it happens
  *   on (`body`), the thing it happens to (`thing`) — and always whose it is (`of`) and their friends, as the fog of
- *   war always showed a friend's doings. A bright one (`glow`) is seen on a player's screen whatever stands between:
- *   a blast's light and its shake were never the fog's to hide; one that spreads (`wide`: a wave, a scream's cone)
- *   where its spread comes onto the screen;
+ *   war always showed a friend's doings. A bright one (`glow`) is seen where its light falls on a player's screen,
+ *   whatever stands between: a blast's light and its shake were never the fog's to hide; one that spreads (`wide`: a
+ *   wave, a scream's cone) where its spread comes onto the screen;
  * - **heard**: seen, as above — and whoever does not see it but is in earshot of it (`sound`: how far the audio
  *   carries it, sim/interest/ear.ts) gets its sound in its place, from where it was made:
  *   - a shot, a loud step or a reload's stage as a **`sound`** (`as`: sim/sounds.ts `heardOf` — the record an ear gets
@@ -59,7 +59,7 @@ export interface EventRule<K extends SimEventType> {
   readonly body?: (e: SimEventMap[K]) => number;
   /** The entity it happens to: seen with that thing. */
   readonly thing?: (e: SimEventMap[K]) => number;
-  /** Its light reaches this far (m): on a player's screen within it, it is seen whatever stands between. */
+  /** Its light reaches this far (m): where that comes onto a player's screen, it is seen whatever stands between. */
   readonly glow?: number;
   /** It spreads this far from its place (m: a wave's reach, a cone's length): seen where its spread comes onto a player's screen, whatever stands between. */
   readonly wide?: (e: SimEventMap[K]) => number;
@@ -389,6 +389,7 @@ export const EVENT_RULES: Rules = {
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,
+  remains: SERVER,
 };
 
 function put(out: Spot, x: number, y: number, z: number): void {

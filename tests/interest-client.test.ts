@@ -1,13 +1,11 @@
 /**
  * A replica with holes must work (docs/plan M7; principle 6): the real `Game` and all its systems behind a server's
- * interest filter (tests/interest-replica.ts) — its sim holds only what its player may know. Nothing throws, nothing
- * is drawn that the player was not sent, an enemy leaves and enters as the fog of war always showed it — with its
- * fade —, and a body nobody saw fall lies where it is.
+ * interest filter (tests/interest-replica.ts) — its sim holds only what its player may know. An enemy leaves and
+ * enters as the fog of war always showed it — with its fade —, a body nobody saw fall lies where it is, and the dead
+ * are one body each, however the player comes and goes. (Whole matches so: tests/interest-same.test.ts.)
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { DEBUG_EXT } from "../src/client/debug-ext";
-import { DUST_YARD } from "../src/maps/dust-yard";
-import { BUTTON } from "../src/sim/command";
 import { EAST, NEAR, WEST } from "./interest-fixtures";
 import { filteredGames, kill } from "./interest-replica";
 
@@ -23,52 +21,9 @@ interface SoldierExt {
   seen(id: number): number | null;
   fading(): { id: number; seen: number }[];
   corpses(): number;
+  corpsesShown(): number[];
 }
 const ext = (): SoldierExt => DEBUG_EXT.soldier as unknown as SoldierExt;
-
-describe("a whole match on a replica with holes", () => {
-  test("three a side on Dust Yard: nothing throws, every frame is drawn, and no body is shown that the player was not sent", () => {
-    const { game, driver } = games.make({ map: DUST_YARD, mode: "tdm", bots: [2, 3], seed: 4 });
-    game.forced = { moveX: 1, buttons: BUTTON.Fire };
-    let hidden = 0;
-    let faded = 0;
-    const deadSince = new Map<number, number>();
-    for (let f = 0; f < 60 * 25; f++) {
-      if (f === 600) game.forced = { moveY: 1 };
-      if (f === 1000) game.forced = { moveX: -1, buttons: BUTTON.Fire };
-      game.advance(1 / 60, true);
-      const st = game.sim.state;
-      expect(st.tick).toBe(driver.server.state.tick);
-      // The replica is what was sent, and nothing else.
-      expect(st.soldiers.map((s) => s.id)).toEqual(driver.last!.state.soldiers.map((s) => s.id));
-      hidden += driver.server.state.soldiers.length - st.soldiers.length;
-      const held = new Set(st.soldiers.map((s) => s.id));
-      // What still fades is gone from the state, and on its way out.
-      for (const fd of ext().fading()) {
-        expect({ f, id: fd.id, held: held.has(fd.id) }).toEqual({ f, id: fd.id, held: false });
-        expect(fd.seen).toBeLessThan(1);
-        faded++;
-      }
-      // Nobody stands who is dead (a fall may wait a moment for its tracer), nobody lies who is alive.
-      for (const s of st.soldiers) {
-        if (s.alive) {
-          deadSince.delete(s.id);
-          expect({ f, id: s.id, fallen: ext().fallen(s.id) }).toEqual({ f, id: s.id, fallen: false });
-        } else {
-          const since = deadSince.get(s.id) ?? f;
-          deadSince.set(s.id, since);
-          if (f - since > 30) expect({ f, id: s.id, fallen: ext().fallen(s.id) }).toEqual({ f, id: s.id, fallen: true });
-        }
-      }
-      const stats = ext().stats();
-      expect(stats.drawn + stats.hidden).toBeLessThanOrEqual(st.soldiers.length + ext().fading().length);
-    }
-    // The match did hide and show: enemies out of the state, bodies fading as they went.
-    expect(hidden).toBeGreaterThan(1000);
-    expect(faded).toBeGreaterThan(0);
-    expect(driver.sent.get("sound") ?? 0).toBeGreaterThan(0);
-  }, 120_000);
-});
 
 describe("an enemy in and out of sight", () => {
   test("leaving the state, a body that showed fades where it stood — over frames, not at once — and then nothing of it is kept", () => {
@@ -160,6 +115,66 @@ describe("an enemy in and out of sight", () => {
     void driver;
   });
 
+  test("a body that lies dead out of the state is that soldier's still — in and out of the fog as one in the state — and its corpse once the roster says the soldier is up", () => {
+    const { game, driver, add } = yard();
+    const foe = add(NEAR.x, NEAR.y);
+    frames(game, 20);
+    kill(driver, foe);
+    frames(game, 20);
+    // Away behind the wall: out of the state, and out of sight — it fades as a body does, it is not cut off.
+    game.teleport(EAST.x + 4, EAST.y);
+    const shown: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      frames(game, 1);
+      if (!game.sim.soldier(foe.id)) shown.push(ext().fading().find((f) => f.id === foe.id)?.seen ?? -1);
+    }
+    expect(shown.length).toBeGreaterThan(6);
+    for (let i = 1; i < shown.length; i++) expect(shown[i]!).toBeLessThan(shown[i - 1]!);
+    expect(shown[0]!).toBeGreaterThan(0.5);
+    // Its soldier lies dead still (the roster says so): no corpse's time runs for it, and it is the fallen soldier still.
+    expect(ext().fallen(foe.id)).toBe(true);
+    expect(ext().corpsesShown()).toEqual([]);
+    // The soldier stands up again far off: the roster's word. The body is its corpse from now.
+    foe.respawnTimer = 0;
+    frames(game, 6);
+    Object.assign(driver.server.soldier(foe.id)!, { x: 60.5, y: 30.5 });
+    frames(game, 3);
+    expect(driver.server.soldier(foe.id)!.alive).toBe(true);
+    expect(ext().fading().some((f) => f.id === foe.id)).toBe(false);
+    expect(ext().fallen(foe.id)).toBe(false);
+    expect(ext().corpses()).toBe(1);
+    // Back where it lies in sight: drawn, a corpse.
+    game.teleport(WEST.x, WEST.y);
+    frames(game, 3);
+    expect(ext().corpsesShown()).toEqual([foe.id]);
+  });
+
+  test("an enemy felled in the very tick it goes out of the state — my side's kill, of one my side saw — falls there, one body: no second one when I come to see it lie", () => {
+    const { game, driver, add } = yard();
+    // A friend east of the wall sees the enemy there; I, west of it, know it by my team's eyes.
+    const friend = add(EAST.x + 3, EAST.y + 5, 0, "friend");
+    const foe = add(EAST.x + 3, EAST.y);
+    Object.assign(friend, { aim: -Math.PI / 2 });
+    Object.assign(foe, { aim: Math.PI / 2 });
+    frames(game, 40);
+    expect(game.sim.soldier(foe.id)).toBeDefined();
+    expect(ext().seen(foe.id)).toBe(0);
+    // My friend fells it: the dead are nobody's sighting, so it is out of my state with that tick — its death told whole.
+    kill(driver, foe, friend.id);
+    frames(game, 2);
+    expect(driver.sent.get("death")).toBe(1);
+    expect(game.sim.soldier(foe.id)).toBeUndefined();
+    expect(ext().fallen(foe.id)).toBe(true);
+    expect(ext().corpses()).toBe(1);
+    // Round the wall's end: the dead soldier is in my state — in the body that fell.
+    game.teleport(EAST.x - 2, EAST.y + 8);
+    frames(game, 20);
+    expect(game.sim.soldier(foe.id)).toMatchObject({ alive: false, deaths: 1 });
+    expect(ext().fallen(foe.id)).toBe(true);
+    expect(ext().corpses()).toBe(0);
+    expect(driver.sent.get("remains") ?? 0).toBe(0);
+  });
+
   test("an enemy that falls in sight and stands up again out of it leaves its corpse where it fell", () => {
     const { game, driver, add } = yard();
     const foe = add(NEAR.x, NEAR.y);
@@ -177,6 +192,80 @@ describe("an enemy in and out of sight", () => {
     expect(ext().corpses()).toBe(1);
     expect(ext().stats().corpses).toBe(1);
     expect(ext().fading()).toEqual([]);
+  });
+
+  test("a body that fell out of sight, its soldier up again elsewhere, lies there when the player comes to see the place", () => {
+    const { game, driver, add } = yard();
+    const foe = add(EAST.x, EAST.y);
+    frames(game, 10);
+    kill(driver, foe);
+    foe.respawnTimer = 0;
+    frames(game, 6);
+    const back = driver.server.soldier(foe.id)!;
+    expect(back.alive).toBe(true);
+    Object.assign(back, { x: 60.5, y: 30.5 });
+    frames(game, 30);
+    expect(ext().corpses()).toBe(0);
+    // Round the wall's end, to where it fell.
+    game.teleport(EAST.x - 2, EAST.y + 8);
+    frames(game, 3);
+    expect(driver.sent.get("remains")).toBe(1);
+    expect(game.sim.soldier(foe.id)).toBeUndefined();
+    expect(ext().corpses()).toBe(1);
+    expect(ext().corpsesShown()).toEqual([foe.id]);
+    // One body, however long the player looks at it.
+    frames(game, 30);
+    expect(driver.sent.get("remains")).toBe(1);
+    expect(ext().corpses()).toBe(1);
+  });
+
+  test("a corpse my client holds, raised where I could not perceive it, is gone when I see the place again", () => {
+    const { game, driver, add } = yard();
+    const foe = add(NEAR.x, NEAR.y);
+    frames(game, 20);
+    kill(driver, foe);
+    frames(game, 20);
+    foe.respawnTimer = 0;
+    frames(game, 6);
+    Object.assign(driver.server.soldier(foe.id)!, { x: 60.5, y: 30.5 });
+    frames(game, 6);
+    expect(ext().corpsesShown()).toEqual([foe.id]);
+    // Behind the wall; something raises the body meanwhile (no word of it reaches me).
+    game.teleport(EAST.x + 4, EAST.y);
+    frames(game, 10);
+    driver.server.soldier(foe.id)!.fell!.raised = true;
+    frames(game, 10);
+    expect(ext().corpses()).toBe(1);
+    expect(driver.sent.get("remains") ?? 0).toBe(0);
+    // Back: the place is in sight, and empty.
+    game.teleport(WEST.x, WEST.y);
+    frames(game, 3);
+    expect(driver.sent.get("remains")).toBe(1);
+    expect(ext().corpses()).toBe(0);
+    expect(ext().corpsesShown()).toEqual([]);
+  });
+
+  test("felled in my sight by a shooter I am not shown, a body falls when the tracer gets there — from where I heard the shot — not at once", () => {
+    const { game, driver, add } = yard();
+    const victim = add(NEAR.x, NEAR.y);
+    // The shooter: far behind the wall, 37 m from its mark — an eighth of a second's flight for a tracer.
+    const shooter = add(58.5, 16.5, 1, "shooter");
+    frames(game, 20);
+    expect(game.sim.soldier(shooter.id)).toBeUndefined();
+    expect(ext().seen(victim.id)).toBeGreaterThan(0.9);
+    driver.server.emit("shot", { soldierId: shooter.id, weapon: "carbine", x: shooter.x - 0.6, y: shooter.y, z: 1.2, angle: Math.PI, burst: 0, mag: 20 });
+    kill(driver, victim, shooter.id);
+    frames(game, 2);
+    // What I was sent: the shot as its sound, nobody's; the death whole.
+    expect(driver.sent.get("sound")).toBe(1);
+    expect(driver.sent.get("shot") ?? 0).toBe(0);
+    expect(driver.sent.get("death")).toBe(1);
+    // The round is still in the air: its mark stands.
+    expect(ext().fallen(victim.id)).toBe(false);
+    frames(game, 3);
+    expect(ext().fallen(victim.id)).toBe(false);
+    frames(game, 8);
+    expect(ext().fallen(victim.id)).toBe(true);
   });
 
   test("a body known only by its torch's beam is not drawn — its light is", () => {

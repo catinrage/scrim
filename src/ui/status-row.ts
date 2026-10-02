@@ -21,6 +21,7 @@ import { useReady } from "../sim/items/worn-use";
 import { WORN_SLOTS } from "../sim/items/types";
 import type { Soldier } from "../sim/state";
 import { el, Writer } from "./dom";
+import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 
 /** A status as its chip shows it. */
 export interface StatusChip {
@@ -170,6 +171,8 @@ export class WornRow {
   readonly root: HTMLElement;
   private readonly w = new Writer();
   private readonly chips = new Map<number, { node: HTMLElement; item: string }>();
+  /** What the bindings print instead of a key's own label (ui/key-labels.ts): a chip's key cap goes through it. */
+  keys: KeyLabels = NO_KEY_LABELS;
 
   constructor(mount: HTMLElement) {
     this.root = el("div", "hud-worn");
@@ -194,6 +197,7 @@ export class WornRow {
         node.append(el("span", "worn-label", x.label));
         if (x.key) node.append(el("kbd", "", x.key));
         if (x.battery >= 0) node.append(el("i", "worn-battery"));
+        relabelKeys(node, this.keys);
         this.root.append(node);
         c = { node, item: x.item };
         this.chips.set(x.slot, c);

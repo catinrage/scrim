@@ -42,6 +42,9 @@ export function shaderMark(program: ShaderSources, gpu: string): string {
   return hash(program.fs, hash(program.vs, hash(gpu))).toString(16).padStart(8, "0");
 }
 
+/** Marks kept at most (this build's first: older builds' and other GPUs' fall off the end). */
+export const MAX_MARKS = 600;
+
 /** It is a first time when more than this share of the programs has no mark. */
 export const FIRST_TIME_SHARE = 0.5;
 
@@ -74,7 +77,9 @@ export class ShaderHistory {
     if (this.saved || !this.storage) return;
     this.saved = true;
     try {
-      this.storage.setItem(SHADERS_KEY, JSON.stringify(this.marks));
+      // (With what was kept: another GPU's marks — a laptop that switches between two — are not lost to this one's.)
+      const merged = [...new Set([...this.marks, ...this.read()])].slice(0, MAX_MARKS);
+      this.storage.setItem(SHADERS_KEY, JSON.stringify(merged));
     } catch {
       // Not remembered: the next start says "first time" again, which costs a line of print.
     }

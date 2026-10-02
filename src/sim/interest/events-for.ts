@@ -22,7 +22,8 @@
  *   truly ended in the player's sight; else one saying "unseen" (it is still there, out of sight) or "gone" (it ended
  *   unseen, and the player sees the empty place only now: sim/interest/left.ts) — with its `areaEnd` and `smokeEnd`
  *   when it was an area;
- * - **`tile`** for every tile learnt: the world's own when it changed in sight this tick, else one marked `late`.
+ * - **`tile`** for every tile learnt: the world's own when it changed in sight this tick, else one marked `late`;
+ * - **`remains`** for a body left behind that the player sees only now — or sees gone (sim/interest/remains.ts).
  *
  * Judged once the tick is whole, by the state the tick left: a soldier that has left the game, or a thing that is no
  * more, has no body to be seen by — such an event is seen by the place it names, or not at all.
@@ -35,7 +36,7 @@ import type { AreaEntity } from "../areas/types";
 import { AREAS } from "../content";
 import type { SimRead } from "../context";
 import type { SimEventMap, SimEventType } from "../events";
-import { viewReaches, viewSeesPoint } from "../perception/player";
+import { viewHolds, viewSeesPoint } from "../perception/player";
 import type { HeardSound } from "../sounds";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
@@ -45,6 +46,7 @@ import { ruleOf, soundReach, type EventClass, type EventRule, type Spot } from "
 import { entityPerceived, type Looking } from "./kinds";
 import type { Knowledge } from "./knowledge";
 import { LEFT } from "./left";
+import { learnRemains } from "./remains";
 
 /**
  * An event as a server holds it and a link carries it: its type, the tick it happened in and its number within that
@@ -92,13 +94,13 @@ function ours(at: Looking, ids: readonly number[] | undefined): boolean {
 }
 
 /**
- * The player sees the place: by the line to it — or, whatever stands between, on its screen (`glow`: a bright thing)
- * or within `wide` m of it (what spreads that far: a wave, a cone).
+ * The player sees the place: by the line to it — or, whatever stands between, where its light falls on its screen
+ * (`glow` m: a bright thing) or within `wide` m of it (what spreads that far: a wave, a cone).
  */
 function placeSeen(at: Looking, p: Readonly<Spot>, glow: number | undefined, wide: number): boolean {
   if (viewSeesPoint(at.ctx, at.view, p.x, p.y, p.z)) return true;
-  if (glow !== undefined && viewReaches(at.ctx, at.view, p.x, p.y, 0)) return true;
-  return wide > 0 && viewReaches(at.ctx, at.view, p.x, p.y, wide);
+  if (glow !== undefined && viewHolds(at.view, p.x, p.y, glow)) return true;
+  return wide > 0 && viewHolds(at.view, p.x, p.y, wide);
 }
 
 /**
@@ -129,6 +131,7 @@ const ended = new Set<number>();
 const told = new Set<number>();
 const where: Spot = { x: 0, y: 0, z: 0 };
 const NOTHING: ReadonlyMap<number, string> = new Map();
+const bodies: SimEventMap["remains"][] = [];
 
 /**
  * Does the player see the event happen, by its rule (SEEN)? And where did it happen, for its sound — into `where`
@@ -279,7 +282,10 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
   const now = k.entities;
   // (The same map as before: nothing came into its replica, nothing went out of it — sim/interest/state-for.ts.)
   const moved = before.entities !== now;
-  if (!moved && events.length === 0 && k.news.length === 0) return out;
+  // The dead it comes to see where they fell: said last.
+  bodies.length = 0;
+  learnRemains(at, k.remains, (body) => bodies.push(body));
+  if (!moved && events.length === 0 && k.news.length === 0 && bodies.length === 0) return out;
   // What came into its replica: said first.
   let lead = -1;
   if (moved) {
@@ -382,6 +388,7 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
     const rec = ctx.state.tiles.find((c) => c.i === i);
     out.push(make("tile", { tx, ty, hp: rec?.hp ?? 0, broke: false, solid: map.solidAt(tx, ty), height: map.heightAt(tx, ty), wall: map.wallAt(tx, ty), flags: map.flagsAt(tx, ty), late: true }, tick, ++last));
   }
+  for (const body of bodies) out.push(make("remains", body, tick, ++last));
   return out;
 }
 

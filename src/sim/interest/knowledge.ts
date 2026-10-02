@@ -20,7 +20,8 @@
  * `tile` event marked `late` (the client rebuilds the wall; no dust, no sound).
  *
  * Bodies are not kept here: a soldier's place is known only while it is perceived (it fades from the client as the
- * fog of war fades it today).
+ * fog of war fades it today). The dead are part of the place: one lying dead is in the state like a living one, and
+ * a body whose soldier has stood up again elsewhere is told of when the place is seen (sim/interest/remains.ts).
  *
  * Not sim state: nothing here is hashed, saved or read by the sim. `learn…` write the knowledge handed in and nothing
  * else.
@@ -36,6 +37,7 @@ import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { hums, type Ear } from "./ear";
 import { entitySeen, interestOf, type Looking } from "./kinds";
+import type { Fall } from "./remains";
 import { lampSeen, tileSeen } from "./tiles";
 
 export interface Knowledge {
@@ -50,6 +52,8 @@ export interface Knowledge {
   /** The soldiers the player's replica held after the last state made for it (their ids), and the entities (each id's kind). */
   soldiers: Set<number>;
   entities: Map<number, string>;
+  /** The bodies left behind in the match, and which of them its client holds (sim/interest/remains.ts). */
+  readonly remains: Fall[];
 }
 
 const ONLOOKER = GROUPS.public | GROUPS.presence;
@@ -68,14 +72,14 @@ export function createKnowledge(ctx: SimRead): Knowledge {
     const rec = projectEntity(e, ONLOOKER);
     if (rec) things.set(e.id, rec as Entity);
   }
-  return { tiles: ctx.state.tiles.map((c) => ({ ...c })), lamps: ctx.state.lamps.slice(), things, news: [], soldiers: new Set(), entities: new Map() };
+  return { tiles: ctx.state.tiles.map((c) => ({ ...c })), lamps: ctx.state.lamps.slice(), things, news: [], soldiers: new Set(), entities: new Map(), remains: [] };
 }
 
 /** A copy of `k` that shares nothing with it: a joining player's own. */
 export function copyKnowledge(k: Readonly<Knowledge>): Knowledge {
   const things = new Map<number, Entity>();
   for (const [id, e] of k.things) things.set(id, clonePlain(e));
-  return { tiles: k.tiles.map((c) => ({ ...c })), lamps: k.lamps.slice(), things, news: [], soldiers: new Set(k.soldiers), entities: new Map(k.entities) };
+  return { tiles: k.tiles.map((c) => ({ ...c })), lamps: k.lamps.slice(), things, news: [], soldiers: new Set(k.soldiers), entities: new Map(k.entities), remains: k.remains.map((b) => ({ ...b })) };
 }
 
 const sameTile = (a: Readonly<TileChange>, b: Readonly<TileChange>): boolean => a.hp === b.hp && a.solid === b.solid && a.height === b.height && a.wall === b.wall && a.flags === b.flags;

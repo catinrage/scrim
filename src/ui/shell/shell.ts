@@ -30,7 +30,7 @@ import type { WeatherKind } from "../../client/weather";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
-import { Previews } from "../../audio/previews";
+import { levelsOf, Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
@@ -267,7 +267,7 @@ export class Shell implements ClientSystem, MenuHandle {
       desktop: this.opts.desktop,
       still: this.opts.still,
       close: () => this.closeSettings(),
-      preview: (bus) => void this.previews.play(bus),
+      preview: (bus) => void this.previews.play(bus, levelsOf(this.game.settings)),
       facts: videoFacts,
     });
     screen.setDevice(this.nav.device);

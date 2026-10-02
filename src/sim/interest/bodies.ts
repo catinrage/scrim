@@ -9,9 +9,11 @@
  * - **heard**: one that makes a sound all along (`bodyHum`: a barrel spinning, an engine idling, fuel pouring, hands
  *   at work, a body burning or coughing) within the player's earshot (sim/interest/ear.ts) — its presence, so that
  *   it can sound; the client's own fog keeps it undrawn;
- * - known by **its light** (`lightShows`): one whose flashlight's beam falls on a place the player sees, or who
- *   carries a light (a spirit's glow) that does — its presence, so that the light can be drawn: the client has
- *   always let a hidden body's light spill, and an enemy's beam sweeping a wall is seen before the enemy is.
+ * - known by **its light** (`lightShows`): one whose flashlight's beam falls on the player's screen, or who carries
+ *   a light (a spirit's glow) that does — its presence, so that the light can be drawn. The client has always let a
+ *   hidden body's light spill — an enemy's beam sweeping a wall is seen before the enemy is —, and the fog of war
+ *   only dims the ground the eye does not see: a torch's pool behind a wall shows through it, dimly, today. So a
+ *   light is judged by the screen (`LIGHT.through`), not by the eye's line: what a player sees stays as it is.
  * Anyone else is a row of the roster (sim/interest/roster.ts) and nothing more.
  *
  * A known soldier is sent whole (`bodyCopy`): every field of a `Soldier` there, those of its groups as they are and
@@ -24,7 +26,7 @@ import { DARK_SIGHT } from "../dark-sight";
 import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
 import { clearLine } from "../los";
-import { viewReaches, viewSeesPoint, viewSeesSoldier, type PlayerView } from "../perception/player";
+import { viewHolds, viewSeesPoint, viewSeesSoldier, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
 import { createSoldier, type Soldier } from "../state";
 import { sightingOf } from "../team-sight";
@@ -70,6 +72,16 @@ export function bodyHum(s: Readonly<Soldier>): number {
  * face it lights.
  */
 const BEAM = { rays: [0, -0.3, 0.3], step: 2, from: 1.2, floor: 0.1, face: 1 } as const;
+/**
+ * How a light is known (a body's here, a thing's in sim/interest/kinds.ts). `through`: where it falls on the
+ * player's screen, whatever stands between — as the picture draws it today: the fog of war dims unseen ground and
+ * leaves its lights on (render/glsl/lighting-fog.ts). False would be the stricter rule — only where it falls on
+ * ground the player's eyes see —, and a change to the picture: a torch's pool behind a wall would go dark.
+ */
+export const LIGHT = { through: true } as const;
+
+/** The view has the point (x, y), `z` up, lit before it: on its screen (`LIGHT.through`), or in its eyes' line. */
+export const litBefore = (ctx: SimRead, view: Readonly<PlayerView>, x: number, y: number, z: number): boolean => (LIGHT.through ? viewHolds(view, x, y) : viewSeesPoint(ctx, view, x, y, z));
 /** A light carried over a head is judged on the floor round its bearer: this many points at its rim and half way. */
 const GLOW = { points: 6, rings: [0.5, 0.95] } as const;
 
@@ -81,13 +93,15 @@ function statusLight(s: Readonly<Soldier>): number {
 }
 
 /**
- * The view sees where living soldier `s`'s light falls: its flashlight's beam on the floor or on a wall, or the light
- * it carries round it. (Its own lines are traced for the beam — a beam stops at the first wall —, not for a glow.)
+ * The view has living soldier `s`'s light before it: where its flashlight's beam falls, on the floor or on a wall, or
+ * the light it carries round it. (Its own lines are traced for the beam — a beam stops at the first wall —, not for
+ * a glow.)
  */
 export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
-  if (!s.alive || s.hidden) return false;
+  if (!s.alive || s.hidden || view.blind) return false;
   const glow = statusLight(s);
-  if (glow > 0 && viewReaches(ctx, view, s.x, s.y, glow)) {
+  if (glow > 0 && viewHolds(view, s.x, s.y, glow)) {
+    if (LIGHT.through) return true;
     for (const share of GLOW.rings) {
       for (let i = 0; i < GLOW.points; i++) {
         const a = (i / GLOW.points) * Math.PI * 2 + share;
@@ -97,7 +111,9 @@ export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly
   }
   if (!s.flashlight) return false;
   const range = DARK_SIGHT.beam.range;
-  if (!viewReaches(ctx, view, s.x, s.y, range)) return false;
+  if (!viewHolds(view, s.x, s.y, range)) return false;
+  // (Where it stands is lit too: the torch's own spill at its feet.)
+  if (LIGHT.through && viewHolds(view, s.x, s.y)) return true;
   for (const off of BEAM.rays) {
     const ux = smath.cos(s.aim + off);
     const uy = smath.sin(s.aim + off);
@@ -107,10 +123,10 @@ export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly
       if (!clearLine(ctx.map, s.x, s.y, BEAM.from, px, py, BEAM.floor)) {
         // The beam ends here: what it lights is the face of what stopped it, seen from the beam's side.
         const back = d - BEAM.step * 0.5;
-        if (viewSeesPoint(ctx, view, s.x + ux * back, s.y + uy * back, BEAM.face)) return true;
+        if (litBefore(ctx, view, s.x + ux * back, s.y + uy * back, BEAM.face)) return true;
         break;
       }
-      if (viewSeesPoint(ctx, view, px, py, BEAM.floor)) return true;
+      if (litBefore(ctx, view, px, py, BEAM.floor)) return true;
     }
   }
   return false;

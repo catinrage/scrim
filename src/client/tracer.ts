@@ -88,6 +88,43 @@ export class RoundLegs {
   }
 }
 
+/**
+ * Shots heard and not seen, for the tracer clocks (this file's, effects-core's, the audio's). Behind a server's
+ * filter (sim/interest/) a client is not shown an unseen shooter's `shot`: it gets its `sound`, from where it rang
+ * out — and what that round strikes in the client's sight names nobody, or a killer whose muzzle the client was never
+ * shown. Such a blow waits for a tracer from where the shot was heard: as long as it always has.
+ *
+ * Good for one turn of the clock (`turn()`, each frame): a shot's blows come with it, in its tick.
+ */
+export class HeardShots {
+  private readonly at = { x: 0, y: 0 };
+  private any = false;
+  /** Whose shots were shown this turn: their rounds fly from their own muzzles. */
+  private readonly shown = new Set<number>();
+
+  onShot(shooterId: number): void {
+    this.shown.add(shooterId);
+  }
+
+  onSound(e: SimEventMap["sound"]): void {
+    if (e.of !== "shot") return;
+    this.at.x = e.x;
+    this.at.y = e.y;
+    this.any = true;
+  }
+
+  /** Where a round of `shooterId`'s flies from when its own shot was not shown this turn and one was heard; else null (the muzzle the clock knows). */
+  from(shooterId: number): { readonly x: number; readonly y: number } | null {
+    return this.any && !this.shown.has(shooterId) ? this.at : null;
+  }
+
+  /** The turn is over: what was heard and shown in it is past. */
+  turn(): void {
+    this.any = false;
+    this.shown.clear();
+  }
+}
+
 /** Delays shorter than this run at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
 
@@ -112,6 +149,8 @@ export class TracerClock {
   private readonly muzzles = new Map<number, { x: number; y: number }>();
   /** Rounds on a leg out of a portal (the portal gun). */
   private readonly legs = new RoundLegs();
+  /** Shots heard and not seen this turn (a server's `sound`). */
+  private readonly heard = new HeardShots();
   private jobs: Job[] = [];
   /** Game seconds added up (frame.dt): the tracers' clock. */
   private clock = 0;
@@ -124,7 +163,9 @@ export class TracerClock {
       events.on("shot", (e) => {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
+        this.heard.onShot(e.soldierId);
       }),
+      events.on("sound", (e) => this.heard.onSound(e)),
       events.on("bullet", (e) => this.legs.onBullet(e)),
       events.on("leave", (e) => {
         this.muzzles.delete(e.soldierId);
@@ -137,10 +178,14 @@ export class TracerClock {
 
   /**
    * Seconds until the tracer of `shooterId`'s last shot reaches (x, y) (through a portal: the way it flew, `legTime`);
-   * 0 for the knife, blasts and an unknown muzzle.
+   * 0 for the knife, blasts and an unknown muzzle. A round whose shot was heard and not shown flies from where it
+   * rang out (`HeardShots`).
    */
   delay(shooterId: number, source: string, x: number, y: number): number {
-    const m = TRACER_SOURCES.has(source) ? this.muzzles.get(shooterId) : undefined;
+    if (!TRACER_SOURCES.has(source)) return 0;
+    const h = this.heard.from(shooterId);
+    if (h) return tracerTime(h.x, h.y, x, y);
+    const m = this.muzzles.get(shooterId);
     return m ? legTime(this.legs.of(shooterId), m.x, m.y, x, y) : 0;
   }
 
@@ -169,6 +214,7 @@ export class TracerClock {
   advance(dt: number, time = this.clock + dt): void {
     this.clock += Math.max(0, dt);
     this.time = time;
+    this.heard.turn();
     if (this.jobs.length === 0) return;
     const due = this.jobs.filter((j) => j.at <= this.clock);
     if (due.length === 0) return;
@@ -194,6 +240,7 @@ export class TracerClock {
     this.jobs = [];
     this.muzzles.clear();
     this.legs.clear();
+    this.heard.turn();
   }
 
   /** A job's arrival in the caller's time. */
