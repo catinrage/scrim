@@ -16,6 +16,10 @@
  *   bun desktop/boot-check.ts [--cold] [--window=maximized|fullscreen|WxH] [--dev[=URL|PORT]] [--query=map=dust-yard]
  *                             [--gpu=vulkan|default] [--boot-trace[=CATEGORIES]] [<Chromium switches>]
  *
+ * The run is of a match (the app by itself opens on its main menu): `menu=0` joins its `--query` unless that names
+ * the menu itself (boot-run.ts `matchArgs`). `--query=menu=1` boots the menu instead, to look at it: its frames under
+ * a match's menus are then not there to count.
+ *
  * Everything but `--cold` and `--window` goes to the app as it is: its own options (desktop/args.ts) and Chromium's
  * switches (`--use-angle=d3d11` runs it on another backend). `--boot-trace` records a Chromium trace of the frames
  * counted in the match (boot-trace.json in the profile).

@@ -95,6 +95,41 @@ describe("a page that opens its match by its address", () => {
   });
 });
 
+describe("a page whose address names a match, with the menu behind it", () => {
+  test("boots straight into the match — no curtain, no backdrop built — and Main menu is the way to the menu from it", () => {
+    const h = headlessSession({ menu: true, menuFirst: false, first: YARD });
+    const menu = h.menu!;
+    expect([h.session.screen, h.session.menu]).toEqual(["boot", true]);
+    h.session.boot();
+    const match = h.session.game;
+    expect([h.session.screen, match.backdrop, match.sim.state.mode.id, match.sim.map.data.def.id]).toEqual(["playing", false, "tdm", "dust-yard"]);
+    // As a page without a menu opens its match: under the page's own loading screen, every program waited for.
+    expect([h.ready, h.games.length, h.curtain.labels.length, menu.opened.length, h.renderer.required]).toEqual([[true], 1, 0, 0, 1]);
+    expect([h.input.enabled, match.controlsLive, match.host?.menu]).toEqual([true, true, true]);
+    step(match, 0.5);
+    // Main menu, from its pause menu: the match ends behind the curtain and the menu opens on its backdrop.
+    match.setPaused(true);
+    step(match, 0.1);
+    expect(h.session.screen).toBe("paused");
+    h.session.leave();
+    const backdrop = h.session.game;
+    expect([match.disposed, backdrop.backdrop, backdrop.localId, h.session.screen]).toEqual([true, true, -1, "menu"]);
+    expect([menu.opened, menu.entered, h.curtain.labels]).toEqual([[backdrop], 1, [{ title: "Main menu", note: "Scrim" }]]);
+    // From there the loop is the menu's own: Start makes a match, and Main menu comes back.
+    menu.start(YARD);
+    expect([h.session.screen, h.session.game.backdrop, menu.left]).toEqual(["playing", false, 1]);
+    h.session.leave();
+    expect([h.session.screen, menu.opened.length]).toEqual(["menu", 2]);
+    expect(h.fatal).toEqual([]);
+  });
+
+  test("with a menu and nothing said, the page opens on the menu", () => {
+    const h = headlessSession({ menu: true });
+    h.session.boot();
+    expect([h.session.screen, h.session.game.backdrop]).toEqual(["menu", true]);
+  });
+});
+
 describe("the menu's loop", () => {
   test("boot → menu over its backdrop → Start → the match → pause → Main menu → the backdrop again", () => {
     const h = headlessSession({ menu: true });
