@@ -25,11 +25,12 @@ const GAP = 24;
 function stage() {
   const h = headlessGame({ map: RANGE_DEF, settings: { botsAi: false, fogOfWar: false } });
   const { game } = h;
-  const me = game.sim.soldier(game.localId)!;
-  const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
+  // (Armed by hand: in the sim that is stepped, the server's.)
+  const me = game.authority.soldier(game.localId)!;
+  const viper = game.authority.state.soldiers.find((s) => s.isBot)!;
   game.teleport(5.5, 4.5);
   game.teleport(5.5 + GAP, 4.5, viper.id);
-  arm(game.sim, viper, "carbine");
+  arm(game.authority, viper, "carbine");
   game.aimOverride = { x: 5.5 + GAP, y: 4.5 };
   game.advance(0.1);
   return { ...h, me, viper };

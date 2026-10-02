@@ -28,22 +28,29 @@ describe("the debug API and the systems' helpers dispatch the sim's debug operat
   test("the kit shortcuts and the teleport keep their answers, and are in the action log", () => {
     const { game } = headlessGame({ map: DUST_YARD, bots: [0, 1], settings: { botsAi: false } });
     const api = createDebugApi(game);
-    const logged = game.sim.actionLog.length;
+    // The API is the operator's hand on the match: what it answers and what it logs are the stepped sim's (the server's).
+    const truth = game.authority;
+    const logged = truth.actionLog.length;
     const it = api.arm("longshot", { mag: 2 });
-    expect(it).toBe(held(game.sim.soldier(game.localId)!));
+    expect(it).toBe(held(truth.soldier(game.localId)!));
+    expect(api.game.sim).toBe(truth);
     expect(it).toMatchObject({ def: "longshot", mag: 2 });
+    // … and the game's own picture has it too, at once.
+    expect(held(game.sim.soldier(game.localId)!)).toMatchObject({ def: "longshot", mag: 2 });
     expect(api.stow("scattergun")?.def).toBe("scattergun");
     expect(api.pick("sidearm")?.def).toBe("sidearm");
     expect(api.held()?.item).toBe("sidearm");
     expect(api.arm("no-such-item")).toBeNull();
     api.teleport(20.5, 20.5);
     expect(api.soldier()).toMatchObject({ x: 20.5, y: 20.5, vx: 0, vy: 0 });
-    expect(game.sim.actionLog.slice(logged).map((l) => l.action.type)).toEqual(["debug", "debug", "debug", "debug", "teleport"]);
+    expect(truth.actionLog.slice(logged).map((l) => l.action.type)).toEqual(["debug", "debug", "debug", "debug", "teleport"]);
+    expect(game.sim.stateHash()).toBe(truth.stateHash());
   });
 
   test("ext.areas, ext.deployables, ext.projectiles and ext.vehicles change the sim through it", () => {
     const { game } = headlessGame({ map: DUST_YARD, bots: [0, 1], settings: { botsAi: false } });
-    const sim = game.sim;
+    // (What a helper changes is the stepped sim, the server's: read there.)
+    const sim = game.authority;
     const me = sim.soldier(game.localId)!;
     const logged = sim.actionLog.length;
 

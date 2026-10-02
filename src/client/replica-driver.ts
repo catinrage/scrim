@@ -91,6 +91,8 @@ export class ReplicaDriver implements SimDriver {
   private arrived = 0;
   /** The authoritative sim was handed out: whoever holds it may write to it, so every frame looks for what changed. */
   private touched = false;
+  /** `sync` has run since the last `advance` (the game's own, at its frame's start): the frame's ticks need not look again. */
+  private synced = false;
   private ended = false;
 
   constructor(
@@ -109,6 +111,11 @@ export class ReplicaDriver implements SimDriver {
   /** Has the server's hello arrived? */
   get joined(): boolean {
     return this.replica !== null;
+  }
+
+  /** Is the link to the server open (false once the driver is closed, or the server has gone)? */
+  get linked(): boolean {
+    return this.link.open;
   }
 
   get view(): SimView {
@@ -151,7 +158,8 @@ export class ReplicaDriver implements SimDriver {
     const server = this.o.server;
     let made: number;
     if (server) {
-      this.sync();
+      if (!this.synced) this.sync();
+      this.synced = false;
       made = server.advance(realSeconds, () => this.send(commands()));
     } else {
       const ticks = this.loop.advance(realSeconds);
@@ -203,6 +211,7 @@ export class ReplicaDriver implements SimDriver {
     const server = this.o.server;
     if (!server || this.applying || this.ended) return;
     if ((deep && this.touched) || server.dirty) server.sync();
+    this.synced = deep;
     this.rethrow();
   }
 

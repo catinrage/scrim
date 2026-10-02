@@ -159,8 +159,8 @@ describe("a match that ends", () => {
     expect(released).toEqual(["one", "object", "release", "scope", "dispose"]);
     expect(page.listeners).toBe(0);
     expect(DEBUG_EXT["test-returns"]).toBeUndefined();
-    // Nothing reaches a listener of the sim after the end, even if someone stepped it.
-    game.sim.step(new Map());
+    // Nothing reaches a listener of the sim after the end, even if someone stepped it (the server's: the replica is never stepped).
+    game.authority.step(new Map());
     expect(heard).toBe(shots);
     // A system added to a match that has ended is not attached.
     let late = 0;

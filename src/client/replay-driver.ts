@@ -1,16 +1,19 @@
 /**
  * A replay played in the page (docs/plan M3.10, D23; sim/replay.ts): the
  * match is made from the replay's recipe and stepped with its recorded
- * inputs, on the same fixed-step loop as a live game — so every client
- * system, the HUD and the audio show it as they showed the match itself.
- * `?replay=<file>` opens one (src/main.ts).
+ * inputs — so every client system, the HUD and the audio show it as they
+ * showed the match itself. `?replay=<file>` opens one (src/main.ts).
  *
- * A `ReplayDriver` is the `SimDriver` of such a game: it advances the sim
- * with the replay's commands and actions, never the page's; it takes no
- * action (what the page's settings and panels ask of the match is refused:
- * the recorded inputs are the whole of it); and it checks the state's hash
- * against the recorded one every second (`differsAt`). When the replay is
- * over the world stands still.
+ * The page's server plays it (server/match-server.ts `playback`): its ticks
+ * take the replay's commands and actions, never the page's, and the game
+ * watches as a client of it (`replayOptions`).
+ *
+ * `ReplayDriver` is the same without a server, for a sim stepped in the page
+ * (`GameOptions.local`: the fallback of one release): it advances the sim
+ * with the replay's inputs; it takes no action (what the page's settings and
+ * panels ask of the match is refused: the recorded inputs are the whole of
+ * it); and it checks the state's hash against the recorded one every second
+ * (`differsAt`). When the replay is over the world stands still.
  */
 import { mapById } from "../maps";
 import { refused, type Dispatch } from "../sim/actions";
@@ -104,7 +107,7 @@ export class ReplayDriver implements SimDriver {
 
 /**
  * What a game is made with to play `replay`: its mode and map, its match made from the recorded recipe (not from the
- * page's settings), the driver that plays it. The camera and the HUD follow the first player of the match; a match
+ * page's settings), the replay its server plays. The camera and the HUD follow the first player of the match; a match
  * nobody played is watched over its first soldier's shoulder.
  */
 export function replayOptions(replay: Replay): GameOptions {
@@ -114,7 +117,7 @@ export function replayOptions(replay: Replay): GameOptions {
     map: mapById(map),
     match,
     spectate: 0,
-    driver: (sim) => new ReplayDriver(sim, replay),
+    replay,
     // Nothing of what the page remembers: the match is the recorded one.
     prefs: {},
   };

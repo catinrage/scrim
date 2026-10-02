@@ -156,7 +156,8 @@ describe("the menu's loop", () => {
     const match = h.session.game;
     const score = (): void => {
       const enemy = match.sim.state.soldiers.find((s) => s.team === 1 && s.alive)!;
-      applyDamage(match.sim, enemy.id, blow({ damage: 500, attackerId: match.localId }));
+      // (A blow dealt by hand: to the sim that is stepped, the server's.)
+      applyDamage(match.authority, enemy.id, blow({ damage: 500, attackerId: match.localId }));
     };
     step(match, 0.2);
     expect([h.session.screen, match.matchOver]).toEqual(["playing", false]);

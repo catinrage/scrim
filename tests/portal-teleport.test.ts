@@ -74,8 +74,9 @@ describe("a rocket through a pair (the sim)", () => {
 /** The portal yard in a headless game, the local player's pair open: blue on W1's south face, orange on W2's west face. */
 function yardGame() {
   const h = headlessGame({ map: PORTAL_YARD_DEF, bots: [0, 0], settings: { botsAi: false, fogOfWar: false } });
-  const me = h.game.sim.soldier(h.game.localId)!;
-  yardPair(h.game.sim, me.id);
+  // (The pair is opened by hand: in the sim that is stepped, the server's.)
+  const me = h.game.authority.soldier(h.game.localId)!;
+  yardPair(h.game.authority, me.id);
   return { ...h, me };
 }
 
@@ -85,7 +86,7 @@ describe("a rocket's smoke through a pair (the client)", () => {
     game.teleport(2.5, 17.5);
     game.cameraOverride = { x: 15, y: 10, viewHeight: 24 };
     game.advance(1 / 60);
-    const p = launchProjectile(game.sim, { def: ROCKET.id, item: RPG.id, owner: me.id, team: me.team, x: 8, y: 12, z: 1.2, vx: 0, vy: -40, vz: 0, angle: N, soldierId: me.id });
+    const p = launchProjectile(game.authority, { def: ROCKET.id, item: RPG.id, owner: me.id, team: me.team, x: 8, y: 12, z: 1.2, vx: 0, vy: -40, vz: 0, angle: N, soldierId: me.id });
     let pass: SimEventMap["transit"] | undefined;
     const off = game.sim.events.on("transit", (e) => (pass = e));
     for (let i = 0; i < 40 && !pass; i++) game.advance(1 / 60);
@@ -113,7 +114,7 @@ describe("a rocket's smoke through a pair (the client)", () => {
 describe("a round through a pair (the client)", () => {
   test("its tracers are its legs: to the face it went into, and out of the other", () => {
     const { game, me } = yardGame();
-    arm(game.sim, me, "carbine");
+    arm(game.authority, me, "carbine");
     game.teleport(8, 9);
     game.aimOverride = { x: 8, y: 2 };
     game.advance(0.3);
