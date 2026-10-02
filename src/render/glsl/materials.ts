@@ -124,8 +124,7 @@ float distToFloor(vec2 p, ivec2 t, int mat) {
   for (int dy = -1; dy <= 1 + LOOP_ZERO; dy++) {
     for (int dx = -1; dx <= 1 + LOOP_ZERO; dx++) {
       if (dx == 0 && dy == 0) continue;
-      Tile n = tileAt(t + ivec2(dx, dy));
-      if (n.height > 0.0 || n.floorMat != mat) continue;
+      if (openFloorAt(t + ivec2(dx, dy)) != mat) continue;
       vec2 lo = vec2(float(dx), float(dy));
       vec2 q = max(lo - f, f - lo - 1.0);
       d = min(d, length(max(q, 0.0)));
@@ -249,9 +248,19 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
 #if HAS_PART(PART_WORKS) && !defined(NO_WALL_SANDBAG)
     // From above, the bags lie along the berm's run: the axis with more sandbags beside it (two tiles out
     // count half, so a berm two bags deep runs its long way to its very ends; walls beside it do not count).
-    float runX = bagAt(t + ivec2(-1, 0)) + bagAt(t + ivec2(1, 0)) + 0.5 * (bagAt(t + ivec2(-2, 0)) + bagAt(t + ivec2(2, 0)));
-    float runY = bagAt(t + ivec2(0, -1)) + bagAt(t + ivec2(0, 1)) + 0.5 * (bagAt(t + ivec2(0, -2)) + bagAt(t + ivec2(0, 2)));
-    bool alongX = runX >= runY;
+    // The eight tiles through one bagAt in a loop the compiler keeps rolled (FXC inlines every call site: one copy,
+    // not eight; the counts are halves and wholes, exact in any order), and only for a top: a face's bags lie as
+    // its face runs.
+    vec2 run = vec2(0.0);
+    if (isTop) {
+      for (int k = 0; k < 8 + LOOP_ZERO; k++) {
+        int far = (k & 2) == 0 ? 1 : 2;
+        int d = (k & 1) == 0 ? -far : far;
+        float bag = bagAt(t + (k < 4 ? ivec2(d, 0) : ivec2(0, d))) * (far == 1 ? 1.0 : 0.5);
+        run += k < 4 ? vec2(bag, 0.0) : vec2(0.0, bag);
+      }
+    }
+    bool alongX = run.x >= run.y;
     vec2 sq = isTop ? (alongX ? q : q.yx) : q;
     vec3 sT = isTop ? (alongX ? T : B) : T;
     vec3 sB = isTop ? (alongX ? B : T) : B;

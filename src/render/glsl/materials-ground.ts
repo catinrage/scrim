@@ -19,14 +19,11 @@ export const GROUND_MATERIALS = /* glsl */ `
 
 // ---------------------------------------------------------------- asphalt ---
 
-bool asphaltAt(ivec2 t) {
+/** Tile t as a road sees it: x — it is open asphalt; y — and a lane row (TILE_FLAG.Lane). */
+bvec2 roadAt(ivec2 t) {
   Tile n = tileAt(t);
-  return n.height <= 0.0 && n.floorMat == FLOOR_ASPHALT;
-}
-
-bool laneAt(ivec2 t) {
-  Tile n = tileAt(t);
-  return n.height <= 0.0 && n.floorMat == FLOOR_ASPHALT && (n.flags & FLAG_LANE) != 0;
+  bool asphalt = n.height <= 0.0 && n.floorMat == FLOOR_ASPHALT;
+  return bvec2(asphalt, asphalt && (n.flags & FLAG_LANE) != 0);
 }
 
 /**
@@ -38,26 +35,31 @@ float roadPaint(vec2 p, ivec2 t, int flags) {
   float paint = 0.0;
   const float IN = 0.35;
   const float HALF = 0.075;
+  // The four tiles beside this one, each read once (FXC inlines every tile read: they were read fourteen times).
+  bvec2 west = roadAt(t + ivec2(-1, 0));
+  bvec2 east = roadAt(t + ivec2(1, 0));
+  bvec2 north = roadAt(t + ivec2(0, -1));
+  bvec2 south = roadAt(t + ivec2(0, 1));
   // Edge lines: solid, on the sides where the asphalt ends.
-  if (!asphaltAt(t + ivec2(-1, 0))) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(f.x - IN)));
-  if (!asphaltAt(t + ivec2(1, 0))) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(1.0 - f.x - IN)));
-  if (!asphaltAt(t + ivec2(0, -1))) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(f.y - IN)));
-  if (!asphaltAt(t + ivec2(0, 1))) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(1.0 - f.y - IN)));
+  if (!west.x) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(f.x - IN)));
+  if (!east.x) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(1.0 - f.x - IN)));
+  if (!north.x) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(f.y - IN)));
+  if (!south.x) paint = max(paint, 1.0 - smoothstep(HALF - 0.02, HALF + 0.01, abs(1.0 - f.y - IN)));
   if ((flags & FLAG_LANE) != 0) {
     // The centre line: on the side shared with the lane row across, or through this row's middle.
-    bool acrossY = laneAt(t + ivec2(0, -1)) || laneAt(t + ivec2(0, 1));
-    bool acrossX = laneAt(t + ivec2(-1, 0)) || laneAt(t + ivec2(1, 0));
+    bool acrossY = north.y || south.y;
+    bool acrossX = west.y || east.y;
     // A road runs along x when its lane rows continue along x (and its centre is across y), and the other way round.
-    bool alongX = laneAt(t + ivec2(-1, 0)) && laneAt(t + ivec2(1, 0));
-    bool alongY = laneAt(t + ivec2(0, -1)) && laneAt(t + ivec2(0, 1));
+    bool alongX = west.y && east.y;
+    bool alongY = north.y && south.y;
     float across = 9.0;
     float along = 0.0;
     if (alongX && !alongY) {
       along = p.x;
-      across = acrossY ? (laneAt(t + ivec2(0, -1)) ? f.y : 1.0 - f.y) : abs(f.y - 0.5);
+      across = acrossY ? (north.y ? f.y : 1.0 - f.y) : abs(f.y - 0.5);
     } else if (alongY && !alongX) {
       along = p.y;
-      across = acrossX ? (laneAt(t + ivec2(-1, 0)) ? f.x : 1.0 - f.x) : abs(f.x - 0.5);
+      across = acrossX ? (west.y ? f.x : 1.0 - f.x) : abs(f.x - 0.5);
     }
     float dash = smoothstep(0.02, 0.12, fract(along / 6.0) * 6.0) * (1.0 - smoothstep(3.0, 3.1, fract(along / 6.0) * 6.0));
     paint = max(paint, (1.0 - smoothstep(0.06, 0.09, across)) * dash);
@@ -98,9 +100,11 @@ Mat asphaltMat(vec2 p, ivec2 t, Tile ti) {
 
 // ------------------------------------------------------------------ paint ---
 
+/** Is tile t open ground inside a bay? (The tile read alone, not all of tileAt: FXC inlines every call.) */
 bool bayAt(ivec2 t) {
-  Tile n = tileAt(t);
-  return n.height <= 0.0 && (n.flags & FLAG_BAY) != 0;
+  if (t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y)) return false;
+  vec4 v = texelFetch(uTiles, t, 0);
+  return v.r * 255.0 + 0.5 < 1.0 && (int(v.a * 255.0 + 0.5) & FLAG_BAY) != 0;
 }
 
 /**
