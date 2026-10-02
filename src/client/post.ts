@@ -5,6 +5,13 @@
  * two systems ever fight over a field, and nothing lingers when a system stops.
  */
 import type { PostParams } from "../render/frame";
+import type { SandboxSettings } from "./settings";
+
+/** How bright a flash of the screen is with the player's weaker flashes on (a blast's, lightning's): this share of it. */
+export const WEAK_FLASH = 0.35;
+
+/** What a flash of the screen is scaled by: 1, or `WEAK_FLASH` with the player's weaker flashes on. */
+export const flashGain = (s: Pick<SandboxSettings, "reduceFlashes">): number => (s.reduceFlashes ? WEAK_FLASH : 1);
 
 export function createPost(): PostParams {
   return {
@@ -62,6 +69,7 @@ export function resetTransientPost(p: PostParams): void {
   p.flash[2] = 0;
   p.flash[3] = 0;
   p.whiteout = 0;
+  p.darkGlare = 0;
   p.afterimage = 0;
   p.captureAfterimage = false;
   p.damage = 0;

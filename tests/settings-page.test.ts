@@ -85,7 +85,7 @@ describe("what the page lists", () => {
     expect(fieldView(def("game.shake"), true)).toEqual({ label: "Camera shake", value: "On", on: true, changed: false, tag: "" });
     expect(fieldView(def("audio.master"), 0.4)).toEqual({ label: "Master", value: "40 %", fraction: 0.4, changed: true, tag: "" });
     expect(fieldView(def("game.view"), 9)).toMatchObject({ value: "9.0 tiles", fraction: 0 });
-    expect(fieldView(def("video.quality"), "high")).toEqual({ label: "Preset", value: "High", less: true, more: false, changed: false, tag: "" });
+    expect(fieldView(def("video.quality"), "high")).toEqual({ label: "Preset", value: "High", less: true, more: false, changed: false, tag: "", figure: "" });
     expect(fieldView(def("video.quality"), "low")).toMatchObject({ less: false, more: true, changed: true });
     // What is a rule of the match says so beside its name.
     expect(fieldView(def("rules.fog"), true).tag).toBe("Match rule");

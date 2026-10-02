@@ -9,6 +9,7 @@
  */
 import { iconOf } from "../client/looks";
 import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
+import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 import { ammoHint, countText, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
 
@@ -93,6 +94,8 @@ export class HudView {
   private glyphFor: string | null = "";
   private lastHp = -1;
   private hintText = "";
+  /** What the bindings print instead of a key's own label (ui/key-labels.ts). */
+  private keyLabels: KeyLabels = NO_KEY_LABELS;
 
   /** The health block (the status row goes over it) and the arms block (the worn kit goes over its key strip). */
   get vitals(): HTMLElement {
@@ -101,6 +104,14 @@ export class HudView {
 
   get arms(): HTMLElement {
     return this.p.arms!;
+  }
+
+  /** The keys the bindings give the actions now: the hint and the key caps of the HUD are printed through them. */
+  setKeyLabels(labels: KeyLabels): void {
+    this.keyLabels = labels;
+    relabelKeys(this.root, labels);
+    // (The hint's caps are written afresh at the next render.)
+    this.hintText = "\u0000";
   }
 
   constructor(mount: HTMLElement) {
@@ -160,7 +171,7 @@ export class HudView {
     const hint = x.hint || ammoHint(m);
     if (hint !== this.hintText) {
       this.hintText = hint;
-      p.hint!.innerHTML = formatKeys(hint);
+      p.hint!.innerHTML = formatKeys(hint, this.keyLabels);
     }
     p.hint!.classList.toggle("is-visible", hint !== "" && m.alive);
     const fade = x.hint ? (x.hintFade ?? 1) : 1;

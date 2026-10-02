@@ -72,6 +72,7 @@ import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from 
 import { moveFocus, nudge } from "./focus";
 import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { MatchScreens } from "./match-screens";
+import { keyLabels, relabelKeys } from "./key-labels";
 import { Radar } from "./radar";
 import { absentRows, RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
@@ -146,6 +147,8 @@ export class GameUi {
   private controlsDue = false;
   private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
   private readonly offReset: () => void;
+  /** Stops hearing the bindings change. */
+  private readonly offKeys: () => void;
 
   constructor(
     private readonly root: HTMLElement,
@@ -198,6 +201,19 @@ export class GameUi {
     this.screens = new MatchScreens(root, ctx, { profile: this.profile, mode: this.mode, still: manual }, { layer: () => this.layer, setLayer: (layer) => this.setLayer(layer), restartMatch: () => this.restartMatch() });
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
+    // The keys the HUD prints follow the bindings (ui/key-labels.ts): now, and as the player rebinds one.
+    this.printKeys();
+    this.offKeys = this.profile.on((def) => {
+      if (def.apply === "bind") this.printKeys();
+    });
+  }
+
+  /** Print every hint and key cap of the HUD by the key its action has now. */
+  private printKeys(): void {
+    const labels = keyLabels(this.profile.bindings());
+    this.hud.setKeyLabels(labels);
+    this.targeting.keys = labels;
+    relabelKeys(this.root, labels);
   }
 
   /** True while a menu or panel is up (the OS cursor shows, the crosshair hides). */
@@ -258,6 +274,7 @@ export class GameUi {
     this.debug.record(frame.realDt);
     this.gpu.update(frame.realDt, ctx.settings.showStats);
     const me = ctx.sim.soldier(ctx.localId);
+    this.crosshair.setLook(ctx.settings.crosshairStyle, ctx.settings.crosshairColor, ctx.settings.crosshairSize);
     if (me) {
       this.callout.watch(me);
       const dist = Math.hypot(frame.aim.x - me.x, frame.aim.y - me.y);
@@ -391,6 +408,7 @@ export class GameUi {
     this.channel.dispose();
     this.callout.dispose();
     this.offReset();
+    this.offKeys();
     this.watch.dispose();
     this.stealth.dispose();
     window.removeEventListener("keydown", this.onKey);
@@ -494,6 +512,7 @@ export class GameUi {
       sight: eyeSight(ctx.sim.rules),
       eyeZ: ctx.visibility.eyeZ,
       glare,
+      darkGlare: ctx.settings.reduceFlashes,
       // The team's pings (client/systems/pings.ts): the world markers' list.
       marks: shownPings(),
     });

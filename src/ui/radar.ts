@@ -94,6 +94,8 @@ export interface RadarFrame {
   eyeZ?: number;
   /** The local player's flash whiteout, 0..1 (`blindness`): the radar washes out with it (ui/radar-glare.ts). */
   glare?: number;
+  /** The player's weaker flashes: the whiteout darkens the disc instead (ui/radar-glare.ts). */
+  darkGlare?: boolean;
   /** The team's pings (appended, team pings: ui/ping-model.ts), drawn over everything (ui/radar-pings.ts). */
   marks?: readonly PingMark[];
 }
@@ -188,7 +190,7 @@ export class Radar {
     g.restore();
     this.drawBezel(g, half);
     this.drawSelf(g, half + (f.x - view.x) * scale, half + (f.y - view.y) * scale, f.aim);
-    this.glare.apply(g, this.canvas, n, this.root, this.write, f.glare ?? 0);
+    this.glare.apply(g, this.canvas, n, this.root, this.write, f.glare ?? 0, f.darkGlare === true);
   }
 
   /** Compass ticks round the rim: every 15°, longer at the cardinal points. */

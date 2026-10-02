@@ -65,13 +65,15 @@ export class RadarGlare {
   /**
    * Over the radar `canvas` (finished and clean this frame, `g` its context,
    * `size` px square), at whiteout `b`; the bloom goes on `root` as `--glare`.
+   * `dark`: the player's weaker flashes — the disc goes dark instead of white, as the world does, and nothing glows.
    */
-  apply(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement, size: number, root: HTMLElement, write: Writer, b: number): void {
+  apply(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement, size: number, root: HTMLElement, write: Writer, b: number, dark = false): void {
     const rose = b > this.last + GLARE_RISE;
     this.last = b;
     if (b <= GLARE_CLEAR) {
       this.burning = false;
       write.prop(root, "--glare", "0");
+      write.prop(root, "--glare-glow", "0");
       return;
     }
     if (rose) this.capture(canvas, size);
@@ -85,7 +87,7 @@ export class RadarGlare {
     const live = this.copy(canvas, size);
     if (live) {
       g.globalCompositeOperation = "copy";
-      g.filter = `saturate(${(1 - 0.85 * look.bleach).toFixed(3)}) brightness(${(1 + 1.1 * look.bleach).toFixed(3)}) blur(${(0.7 * look.bleach * k).toFixed(2)}px)`;
+      g.filter = `saturate(${(1 - 0.85 * look.bleach).toFixed(3)}) brightness(${(dark ? 1 - 0.6 * look.bleach : 1 + 1.1 * look.bleach).toFixed(3)}) blur(${(0.7 * look.bleach * k).toFixed(2)}px)`;
       g.drawImage(live, 0, 0);
     }
     // The afterimage: what it showed at the flash over what it shows now, brighter and soft (as the world's frozen
@@ -93,12 +95,14 @@ export class RadarGlare {
     if (look.burn > 0 && this.after) {
       g.globalCompositeOperation = "source-over";
       g.globalAlpha = look.burn;
-      g.filter = `blur(${(0.6 * k).toFixed(2)}px) saturate(0.5) brightness(1.4)`;
+      g.filter = `blur(${(0.6 * k).toFixed(2)}px) saturate(0.5) brightness(${dark ? 0.7 : 1.4})`;
       g.drawImage(this.after, 0, 0);
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = look.burn * 0.5;
-      g.filter = `blur(${(2.2 * k).toFixed(2)}px) saturate(0.35) brightness(1.6)`;
-      g.drawImage(this.after, 0, 0);
+      if (!dark) {
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = look.burn * 0.5;
+        g.filter = `blur(${(2.2 * k).toFixed(2)}px) saturate(0.35) brightness(1.6)`;
+        g.drawImage(this.after, 0, 0);
+      }
     }
     // The wash: glowing white, a touch warm at the rim where the bezel glows.
     g.globalCompositeOperation = "source-over";
@@ -106,13 +110,20 @@ export class RadarGlare {
     g.filter = "none";
     const w = look.wash;
     const grad = g.createRadialGradient(half, half, 0, half, half, half);
-    grad.addColorStop(0, `rgba(255, 255, 255, ${w.toFixed(3)})`);
-    grad.addColorStop(0.72, `rgba(255, 254, 250, ${w.toFixed(3)})`);
-    grad.addColorStop(1, `rgba(255, 246, 232, ${(w * 0.94).toFixed(3)})`);
+    if (dark) {
+      grad.addColorStop(0, `rgba(9, 8, 7, ${w.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(12, 9, 6, ${(w * 0.94).toFixed(3)})`);
+    } else {
+      grad.addColorStop(0, `rgba(255, 255, 255, ${w.toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(255, 254, 250, ${w.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(255, 246, 232, ${(w * 0.94).toFixed(3)})`);
+    }
     g.fillStyle = grad;
     g.fillRect(0, 0, size, size);
     g.restore();
+    // The labels go with the disc either way; the white bloom round it only with a white wash.
     write.prop(root, "--glare", look.bloom.toFixed(3));
+    write.prop(root, "--glare-glow", dark ? "0" : look.bloom.toFixed(3));
   }
 
   /** Keep this frame as the afterimage. */

@@ -90,6 +90,7 @@ const kits = (): SettingDef[] =>
         label: team,
         help: `What you wear as one of the ${team}; the team's colour stays on every kit.`,
         choices: look.skins.map((s) => ({ value: s.id, label: s.name })),
+        figure: "kit",
       }),
     ];
   });
@@ -98,7 +99,7 @@ export const GAME_SETTINGS: readonly SettingDef[] = [
   range("viewHeight", { id: "game.view", tab: "game", group: "Camera", label: "View", help: "How much of the ground the screen shows, top to bottom.", min: 9, max: 26, step: 0.5, format: "tiles" }),
   range("cameraHeight", { id: "game.camera_height", tab: "game", group: "Camera", label: "Height", help: "How high the camera hangs: lower, and walls lean further.", min: 12, max: 34, step: 0.2, format: "metres" }),
   toggle("screenShake", { id: "game.shake", tab: "game", group: "Camera", label: "Camera shake", help: "The camera kicks with shots and blasts." }),
-  choice("crosshairStyle", { id: "game.crosshair", tab: "game", group: "Crosshair", label: "Shape", help: "Four ticks round a dot, the ticks alone, or the dot alone.", choices: named(CROSSHAIR_STYLES, { cross: "Cross", open: "Open cross", dot: "Dot" }) }),
+  choice("crosshairStyle", { id: "game.crosshair", tab: "game", group: "Crosshair", label: "Shape", help: "Four ticks round a dot, the ticks alone, or the dot alone.", choices: named(CROSSHAIR_STYLES, { cross: "Cross", open: "Open cross", dot: "Dot" }), figure: "crosshair" }),
   choice("crosshairColor", { id: "game.crosshair_colour", tab: "game", group: "Crosshair", label: "Colour", help: "Its colour over the ground.", choices: named(CROSSHAIR_COLORS) }),
   range("crosshairSize", { id: "game.crosshair_size", tab: "game", group: "Crosshair", label: "Size", help: "How long and how thick its ticks are.", min: 0.75, max: 1.75, step: 0.05, format: "percent" }),
   pageRange("--hud-scale", { id: "game.hud_scale", tab: "game", group: "HUD", label: "HUD scale", help: "The size of everything printed over a match.", value: 1, min: 0.8, max: 1.3, step: 0.05, format: "percent" }),

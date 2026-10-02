@@ -924,8 +924,8 @@ mode without one is drawn as the sky has it. Heist's is `client/looks/heist/nigh
   look's kits in registry order, each with its team colour (`SK_TEAM`) and sleeve shade (`SK_SLEEVE`); a body takes
   its row in `uP[0].z` (`paletteRow`: its look's first row + its skin) and the shader branches on it (uniform per
   draw: one program for every skin of every team — a third team is four more rows), its shadow the ring's paint in
-  `uP[2]`. Every skin keeps its team's colour on the head and shoulders. The settings menu's Kit previews them
-  (`ui/kit-figure.ts`).
+  `uP[2]`. Every skin keeps its team's colour on the head and shoulders. The settings page's Game tab shows the
+  kit picked as its figure (`ui/kit-figure.ts`, `ui/settings/figures.ts`).
 - **Falls** (fix round): `rig.onDeath(at, angle, lay?)` with `layFall(map, x, y, angle)` (`rig/fall-room.ts`): the
   full fall along the blow where there is room, else turned along a wall, lying flat with a shorter slide or
   crumpled against it (`death.ts` `fallLayout`); the blood pool gathers where it lies (`bleedAlong`). A fallen body
@@ -1018,11 +1018,21 @@ is not the local player's own or a friend's (`friendly`); what belongs to no tea
 day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, slow motion, screen shake, the debug
 views, camera `viewHeight` / `cameraHeight` (pushed into the camera by `applySettings`), volumes (master, sfx,
 ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3). M6 appended
-`graphicsQuality` (`client/quality.ts`; the settings menu's Graphics › Quality, remembered with the preferences). The weather round
+`graphicsQuality` (`client/quality.ts`; Settings › Video › Preset, remembered with the preferences). The weather round
 appended `weather`, `weatherIntensity`, `windStrength`, `windFrom` (the panel's Weather group, remembered too). The
-skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on each team: Settings › Kit,
-`ui/kit-picker.ts`, remembered; the Game dresses the player in it, `pickedSkin`; since P6a a team look names the field
+skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on each team: Settings › Game › Kit,
+remembered; the Game dresses the player in it, `pickedSkin`; since P6a a team look names the field
 that remembers its kit, `TeamLook.pick`, and a team without one wears its classic look).
+
+Every one of these fields is a **setting** in the registry (`client/config`, SH.4): a definition — id, type, range or
+choices, default, label, help, tab, the player's own or a rule of the match, how it applies — that the settings page
+(`ui/settings`) lists tab by tab, the store keeps (`scrim:settings:v2`, by id) and the host applies live
+(`SettingsHost.set`). The settings page appended the video's parts under the preset (`renderScale`,
+`adaptiveResolution`, `bloomQuality`, `filmGrain`, `lightQuality`, `particleQuality`, `weatherDetail`), `fpsCap`,
+`volumeUi`, `walk`, the crosshair's `crosshairStyle` / `crosshairColor` / `crosshairSize`, `reduceFlashes`
+(`client/post.ts flashGain`, `PostParams.darkGlare`), `teamColours` and `holdToFire`; the page's own (interface and
+HUD scale, reduced motion) are custom properties and flags on the page's root, the bindings are tokens by action
+(`core/bindings.ts`), and the window's mode is the desktop app's (`client/desktop-bridge.ts`).
 
 ### Input (`core/input.ts` → `client/controls.ts` → `Command`)
 

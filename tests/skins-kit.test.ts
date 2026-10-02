@@ -1,9 +1,9 @@
 /**
- * The player's kit (team skins, client/rig/skins.ts, worn per team look: client/looks/team-looks.ts): picked for each team in
- * the settings menu (ui/kit-picker.ts, each skin previewed as a top-down
- * figure: ui/kit-figure.ts), remembered with the preferences, and worn at
- * once — the game dresses the player in its pick (Sim.setSkin), through
- * restarts; the sandbox's bots are still dealt theirs.
+ * The player's kit (team skins, client/rig/skins.ts, worn per team look: client/looks/team-looks.ts): picked for each team on
+ * the settings page's Game tab (a row a team, the kit in it shown as a top-down
+ * figure: ui/kit-figure.ts, ui/settings/figures.ts), remembered with the
+ * preferences, and worn at once — the game dresses the player in its pick
+ * (Sim.setSkin), through restarts; the sandbox's bots are still dealt theirs.
  */
 import { describe, expect, test } from "bun:test";
 import { pickedSkin, TEAM_LOOKS } from "../src/client/looks/team-looks";

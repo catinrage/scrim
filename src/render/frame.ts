@@ -267,6 +267,8 @@ export interface PostParams {
   /** Flashbang whiteout 0..1, and how much of the captured afterimage shows (M4). */
   whiteout: number;
   afterimage: number;
+  /** The whiteout as a darkening (1) instead of white (0): the player's weaker flashes (client/post.ts `flashGain`). */
+  darkGlare?: number;
   /** Set for one frame to capture the current image as the afterimage. */
   captureAfterimage: boolean;
   /**
