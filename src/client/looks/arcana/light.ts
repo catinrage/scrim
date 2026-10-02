@@ -59,7 +59,9 @@ const DUSK_LANTERN_THROWN: GrenadeLook = {
 };
 
 /**
- * Its darkness: the faintest violet in veins over its crests under the sun, and a ghost of them at night; a dozen
+ * Its darkness: the faintest violet in veins over its crests under the sun, and a ghost of them at night — their own
+ * glow is a little over a night eye's sky (client/looks/heist/night.ts) times a fiftieth: against a night drawn
+ * brighter for an eye used to the dark, its brightest vein is a quarter of the ground beside it, and it is black —; a dozen
  * tendrils out of its rim, the longest a third of its radius past it, crawling slowly; the light eaten a third of its
  * radius past it, by two thirds; two dozen motes of light a second drawn in to die at its rim. A burnt hole's rim
  * glows sun-gold and spits a dozen sparks a beat. As it breaks out: three dozen wisps of black and two dozen shards
@@ -78,7 +80,7 @@ const DUSK_DARK: DarkLook = {
   wisps: 36,
   shards: 24,
   glass: [0.03, 0.02, 0.055],
-  veins: 0.28,
+  veins: 0.03,
 };
 
 const DUSK_LOOK: AreaLook = { style: "dark", dark: DUSK_DARK };

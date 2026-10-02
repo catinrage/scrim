@@ -11,6 +11,7 @@ import { areaVoice } from "../src/audio/fire-loops";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { ICONS, lookOf } from "../src/client/looks";
 import { areaLookOf } from "../src/client/looks/area-looks";
+import { HEIST_NIGHT_EYE } from "../src/client/looks/heist/night";
 import { itemModelRow } from "../src/client/looks/model-items";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { LightShadows, thrownEnd } from "../src/client/light-shadows";
@@ -91,9 +92,18 @@ describe("the Dusk Lantern's look", () => {
     // Its area looks like nothing else: a darkness, with every number its volume and its effects need.
     const dark = areaLookOf(DUSK.id);
     expect(dark.style).toBe("dark");
-    expect(dark.dark).toMatchObject({ tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.28 });
+    expect(dark.dark).toMatchObject({ tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.03 });
     // Black: what its crests give back of the sun is a fiftieth, and its own glow is less than the night's ground.
     expect(Math.max(...dark.dark!.tint)).toBeLessThan(0.05);
+    // Against a night eye (a mode's night drawn brighter: Heist's) it stays black: the brightest its surface gets —
+    // its albedo × (that sky and moon + its veins' own glow), at a crest of its top sheet (glsl/dark.ts: × 1.9 at
+    // most) — is under a third of the open ground beside it (sand: about half of what falls on it).
+    const eye = HEIST_NIGHT_EYE;
+    const lum = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const light = [0, 1, 2].map((i) => eye.sky[i]! + eye.moon[i]!);
+    const brightest = lum(dark.dark!.tint.map((t, i) => t * (light[i]! + dark.dark!.veins) * 1.9));
+    const ground = 0.5 * (lum(eye.sky) + lum(eye.moon) * 0.5);
+    expect(brightest).toBeLessThan(ground / 3);
   });
 
   test("the frame carries it as a darkness — a cloud that swallows light, with its volume's look — and never as smoke", () => {
@@ -102,7 +112,7 @@ describe("the Dusk Lantern's look", () => {
     const smoke = addCloud(h.ctx.sim, { x: 26.5, y: 4.5, age: 3 });
     const frame = build();
     const view = frame.smokes.find((s) => Math.abs(s.x - a.x) < 0.01)!;
-    expect(view).toMatchObject({ swallows: true, dark: { tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.28, crawl: 0.05 } });
+    expect(view).toMatchObject({ swallows: true, dark: { tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.03, crawl: 0.05 } });
     expect(view.dark!.age).toBeCloseTo(a.age, 5);
     expect(view.dark!.seed).toBeGreaterThanOrEqual(0);
     expect(view.dark!.seed).toBeLessThan(1);
