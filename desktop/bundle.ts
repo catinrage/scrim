@@ -1,10 +1,13 @@
 /**
  * The bundled game (`bun run build`'s dist/, packaged in the app as game/) served on the app's own scheme,
  * app://scrim/ (desktop/main.ts registers it): a stable origin, so the game's settings (localStorage) persist.
- * Only files under the bundle are served, only by GET.
+ * Only files under the bundle are served, only by GET, and every response carries the page's content security
+ * policy (src/client/page-policy.ts: `withPageHeaders`): the page may run its own script and load its own files,
+ * and nothing else.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { PAGE_HEADERS } from "../src/client/page-policy";
 
 /** The parts of node:path used (tests pass path.win32 to check Windows paths). */
 type PathApi = Pick<typeof path, "resolve" | "relative" | "isAbsolute" | "sep">;
@@ -17,6 +20,7 @@ const TYPES: Readonly<Record<string, string>> = {
   ".json": "application/json",
   ".map": "application/json",
   ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -49,6 +53,21 @@ export function resolveBundleFile(root: string, pathname: string, p: PathApi = p
   const inside = p.relative(root, file);
   if (inside === "" || inside === ".." || inside.startsWith(`..${p.sep}`) || p.isAbsolute(inside)) return null;
   return file;
+}
+
+/** What answers a request for one of the page's files. */
+export type PageHandler = (req: { readonly url: string; readonly method: string }) => Response | Promise<Response>;
+
+/**
+ * `next`, with the page's policy on everything it answers (src/client/page-policy.ts PAGE_HEADERS): the page, its
+ * files, and what is refused — whatever a response holds, the window is held to the policy for it.
+ */
+export function withPageHeaders(next: PageHandler): (req: { readonly url: string; readonly method: string }) => Promise<Response> {
+  return async (req) => {
+    const res = await next(req);
+    for (const [name, value] of Object.entries(PAGE_HEADERS)) res.headers.set(name, value);
+    return res;
+  };
 }
 
 const text = (status: number, body: string): Response => new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
