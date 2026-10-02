@@ -12,6 +12,7 @@
 import { Interpolator, type Pose } from "../src/client/interpolate";
 import { lagLink, type LagOptions } from "../src/client/net/lag";
 import { ReplicaDriver } from "../src/client/replica-driver";
+import type { LinkEnd } from "../src/net/link";
 import { loopback, type Loopback, type LoopbackOptions } from "../src/net/loopback";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
 import { MatchServer, type ServerOptions } from "../src/server/match-server";
@@ -33,6 +34,8 @@ export interface JoinOptions {
   readonly predict?: boolean;
   /** What its player does: the command for the tick being sampled (the server's tick it is stamped for), or none. */
   readonly play?: (tick: number, client: NetClient) => Command | null;
+  /** A client that lies: every message it sends goes through this first (what it claims it saw: lag compensation's limits). */
+  readonly tamper?: (message: ClientMessage) => ClientMessage;
 }
 
 export class NetClient {
@@ -109,7 +112,20 @@ export class NetWorld {
   join(o: JoinOptions = {}): NetClient {
     const link = loopback<ClientMessage, ServerMessage>({ ...(o.lag ? lagLink(o.lag) : {}), ...o.link });
     let client: NetClient | null = null;
-    const driver = new ReplicaDriver(link.client, {
+    const tamper = o.tamper;
+    const real = link.client;
+    const end: LinkEnd<ClientMessage, ServerMessage> = tamper
+      ? {
+          get open() {
+            return real.open;
+          },
+          send: (message, lane) => real.send(tamper(message), lane),
+          receive: (handler) => real.receive(handler),
+          onClose: (handler) => real.onClose(handler),
+          close: (why) => real.close(why),
+        }
+      : real;
+    const driver = new ReplicaDriver(end, {
       map: () => this.server.sim.map.data,
       timed: true,
       // (Its frame's own time while it draws one; the world's otherwise: a message arrives between two frames.)

@@ -1,8 +1,9 @@
 /**
  * The player's own soldier, now (docs/plan M8.6): on a link that takes time
  * the world is drawn a little in the past (client/net/playout.ts), but the
- * player's body answers its keys at once. The soldier's own step
- * (sim/predict.ts `predictSoldier`: aim, stance, movement) is taken on the
+ * player's body and hands answer its keys at once. The soldier's own step
+ * (sim/predict.ts `predictSoldier`: aim, stance, movement, and its hands —
+ * their timers, switching, reloading, firing, throwing) is taken on the
  * client for every command as it is sampled, and put right against every
  * state of the server's as it is shown:
  *
@@ -11,58 +12,50 @@
  *   command sampled for a later tick (`rebase`: the commands the server has
  *   not answered yet, replayed; a tick passed over is stepped as the sim
  *   steps one that brought no command). A new command steps it once more
- *   (`step`). Nothing of the replica is written by any of it.
- * - **what is shown.** The copy's body — where it is, how it moves, where it
- *   aims, how low it is, its stride, its torch (`BODY`) — is written into the
- *   replica's record of the soldier, in place of the server's (`show`), so
- *   that the camera, the crosshair, the fog's eye, the rig and every system
- *   read the predicted body with nothing changed; and taken out again before
- *   the next state is applied (`restore`: a state is a patch against what
- *   the server sent). Everything else of the soldier — its health, its
- *   hands, what it carries — is the server's, as the state shown has it.
+ *   (`step`). Nothing of the replica is written by any of it: what its hands
+ *   would do to the world — a round's blow, a grenade in the air — the
+ *   prediction's context keeps to itself (sim/predict.ts).
+ * - **what is shown.** The copy's body and hands are written into the
+ *   replica's record of the soldier, in place of the server's (`show`:
+ *   client/net/prediction-record.ts), so that the camera, the crosshair, the
+ *   HUD's rounds and reload, the rig and every system read the predicted
+ *   soldier with nothing changed; and taken out again before the next state
+ *   is applied (`restore`). Its health, its statuses, its seat are the
+ *   server's, as the state shown has them.
  * - **corrections.** When a replay ends elsewhere than the prediction had
  *   it, the difference is kept as an offset that falls away over a few
  *   frames (`ease`: the picture adds it), so a small correction is never
  *   seen; one of `SNAP` or more is no slip of a prediction but a move by
- *   fiat — a respawn, a jump, a seat — and is taken at once.
- *
- * - **what the body says.** The step's own events — a footstep, a change of
- *   stance, the torch's click (`BODY_EVENTS`) — are kept the first time a
- *   tick is stepped (`said`: a replay says nothing twice) and handed to the
- *   replica's listeners at once, so the feet are heard as they land; the
- *   server's own copies of them, a round trip later, are not heard again
- *   (`says`: client/replica-driver.ts). Every other event of the soldier is
- *   the server's.
+ *   fiat — a respawn, a jump, a seat — and is taken at once. The hands need
+ *   no easing: each replay starts from the server's own count and timers, so
+ *   a round the server never fired comes back into the magazine with the
+ *   next state, and a reload goes on from where the server has it.
+ * - **what it says.** The step's own events — a footstep, a shot's flash and
+ *   sound, a reload's stages … (client/net/prediction-events.ts) — are kept
+ *   the first time a tick is stepped (a replay says nothing twice) and handed
+ *   to the replica's listeners at once; the server's own copies of them, a
+ *   round trip later, are not heard again (`swallows`).
+ * - **what it does not take.** A step that would carry the body through a
+ *   portal (`LEAP`) or seat it is undone: those are the server's word.
  *
  * The picture draws the body between its last two predicted ticks, by the
  * command clock's own blend (`own`: client/interpolate.ts).
  */
 import { sanitizeCommand, type Command } from "../../sim/command";
 import type { SimWhole } from "../../sim/context";
-import type { SimEventMap, SimEventType } from "../../sim/events";
+import type { SimEventType } from "../../sim/events";
 import { InertContext, predictSoldier } from "../../sim/predict";
 import { clonePlain } from "../../sim/snapshot";
 import type { Soldier } from "../../sim/state";
+import { OwnEvents, type Said } from "./prediction-events";
+import { ShownSoldier } from "./prediction-record";
 import { EASE, EASED, HISTORY, LEAP, SNAP } from "./tuning";
 
-/** The fields of a soldier its own step writes without its hands (tests/sim-predict.test.ts `BODY`), less the buttons: what is shown of a prediction. */
-export const BODY = ["x", "y", "vx", "vy", "aim", "aimDist", "aimZ", "crouch", "walking", "stride", "foot", "flashlight"] as const;
-
-/** The events a soldier's own step says of its body, without its hands (sim/soldier-step.ts, sim/stance.ts): what a prediction lets be heard at once. */
-export const BODY_EVENTS: ReadonlySet<SimEventType> = new Set<SimEventType>(["step", "stance", "flashlight"]);
+export { BODY_EVENTS, type Said } from "./prediction-events";
+export { BODY } from "./prediction-record";
 
 /** The most commands kept (`HISTORY` behind the state shown, and as many ahead of it as a clock may run). */
 const KEPT = HISTORY * 3;
-
-/** An event of a predicted step, as it is handed to the replica's listeners: its fields, and the sim's tick it is of. */
-export interface Said {
-  readonly type: SimEventType;
-  readonly payload: SimEventMap[SimEventType];
-  readonly tick: number;
-}
-
-type Body = { -readonly [K in (typeof BODY)[number]]: Soldier[K] };
-type BodyRecord = Record<(typeof BODY)[number], unknown>;
 
 /** The player's own soldier as the picture draws it (client/interpolate.ts `Interpolator.own`). */
 export interface OwnPose {
@@ -88,10 +81,9 @@ export class Prediction {
   private readonly history = new Map<number, Command>();
   /** The working copy: the server's soldier at `base`, stepped through the commands up to `at`. Null: nothing to predict (no soldier, down, seated). */
   private copy: Soldier | null = null;
-  /** The record the copy's body is shown in (the replica's own), and the server's values of it while it is. */
+  /** The replica's own record of the soldier (as of the last state shown), and what of the copy it shows. */
   private record: Soldier | null = null;
-  private readonly kept = {} as Body;
-  private shown = false;
+  private readonly shown = new ShownSoldier();
   /** The server tick and the sim tick of the state the copy was made from, and the tick it stands at. */
   private base = 0;
   private baseTick = 0;
@@ -106,15 +98,12 @@ export class Prediction {
   replayed = 0;
   /** Told each correction's size as it is found (tests, a measuring tool). */
   onCorrection: ((metres: number) => void) | null = null;
-  /** What the copy's newest steps said of its body, not handed out yet (`BODY_EVENTS`): whoever keeps the timeline hands them to the replica's listeners and empties this. */
-  readonly said: Said[] = [];
-  /** The ticks whose own events were, or will be, said here and not by the server: after `saidFrom`, up to `saidTo`. */
-  private saidFrom = Number.POSITIVE_INFINITY;
-  private saidTo = 0;
+  /** What the copy says of itself, and what of the server's it answers (client/net/prediction-events.ts). */
+  private readonly events = new OwnEvents();
 
   /**
    * `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in one
-   * place, the body of the player's soldier (`show`). Taken whole, as the sim's own step takes it: what a server cut
+   * place, the record of the player's soldier (`show`). Taken whole, as the sim's own step takes it: what a server cut
    * out of it for its player is there at rest.
    */
   constructor(private readonly replica: SimWhole) {
@@ -134,6 +123,11 @@ export class Prediction {
   /** Commands kept for replays (tests: it stays small, whatever becomes of the soldier). */
   get remembered(): number {
     return this.history.size;
+  }
+
+  /** What the copy's newest steps said of itself, not handed out yet: whoever keeps the timeline hands them to the replica's listeners and empties this. */
+  get said(): Said[] {
+    return this.events.said;
   }
 
   /**
@@ -159,8 +153,8 @@ export class Prediction {
       this.at = Math.max(step, upTo);
       return;
     }
-    // From here on its body's events are said here: those of the ticks sampled from now (the ones before are the server's).
-    if (!was) this.saidFrom = this.saidTo = Math.max(step, upTo);
+    // From here on its own events are said here: those of the ticks sampled from now (the ones before are the server's).
+    if (!was) this.events.begin(Math.max(step, upTo));
     const copy = clonePlain(s);
     // A state a server cut for its player holds no last command (it is the server's own): the one it took last is here.
     if (copy.lastCommand == null && ack > 0 && step - ack <= this.ctx.state.rules.commandHold) {
@@ -220,24 +214,26 @@ export class Prediction {
   /** One tick of the copy: its pose before it is what the picture blends from. */
   private one(copy: Soldier, tick: number): void {
     this.before(copy);
-    const { x, y, vx, vy, aim } = copy;
+    const { x, y, vx, vy, aim, seat, seatIndex, putAway, hand } = copy;
     const simTick = this.baseTick + (tick - this.base);
-    predictSoldier(this.ctx, copy.id, this.history.get(tick) ?? null, simTick);
-    // What it said of its body, the first time this tick is stepped (a replay says nothing twice).
-    const events = this.ctx.events;
-    if (tick > this.saidTo) {
-      this.saidTo = tick;
-      for (const e of events) {
-        if (!BODY_EVENTS.has(e.type)) continue;
-        const { type, ...payload } = e;
-        this.said.push({ type, payload: payload as SimEventMap[SimEventType], tick: simTick });
-      }
+    const events = this.events;
+    const fresh = events.fresh(tick);
+    // (The server's count of its rounds is not a client's to know: a tracer's turn and a round's scatter come by this one.)
+    if (fresh) copy.shotCount = events.shots;
+    predictSoldier(this.ctx, copy.id, this.history.get(tick) ?? null, simTick, true);
+    // What it said of itself, the first time this tick is stepped (a replay says nothing twice).
+    const heard = this.ctx.events;
+    if (fresh) {
+      events.shots = copy.shotCount;
+      events.say(copy.id, tick, simTick, heard);
     }
-    events.length = 0;
+    heard.length = 0;
     // Carried further than a step goes (a portal took it): not the prediction's to show — it waits where it stood for the server's word.
     const dx = copy.x - x;
     const dy = copy.y - y;
     if (dx * dx + dy * dy > LEAP * LEAP) Object.assign(copy, { x, y, vx, vy, aim });
+    // Seated by what its hands did (E on a gun): the server's word too — its hands stay its own until then.
+    if (copy.seat !== seat) Object.assign(copy, { seat, seatIndex, putAway, hand });
     this.at = tick;
   }
 
@@ -270,30 +266,21 @@ export class Prediction {
   }
 
   /**
-   * Are soldier `id`'s own events of the server's tick `step` said here (`BODY_EVENTS`: the server's copies of them are
-   * then not heard again)? Those of the ticks stepped since the prediction began — whether or not the server's soldier
-   * did the same then: what the player hears of its own feet is what its picture shows.
+   * Is the server's event `type` of its tick `step`, with these fields, one the prediction has said already — the
+   * predicted soldier's own, heard as its picture made it — and so not to be heard again (client/net/prediction-events.ts)?
    */
-  says(id: number, step: number): boolean {
-    return id === this.own.id && step > this.saidFrom && step <= this.saidTo;
+  swallows(type: SimEventType, fields: Readonly<Record<string, unknown>>, step: number): boolean {
+    return this.own.id >= 0 && this.events.swallows(this.own.id, type, fields, step);
   }
 
-  /** The copy's body into the replica's record, in place of the server's (which is kept for `restore`). */
+  /** The copy's body and hands into the replica's record, in place of the server's (which are kept for `restore`). */
   show(): void {
-    const copy = this.copy;
-    const record = this.record as BodyRecord | null;
-    if (!copy || !record) return;
-    if (!this.shown) for (const k of BODY) (this.kept as BodyRecord)[k] = record[k];
-    for (const k of BODY) record[k] = copy[k];
-    this.shown = true;
+    if (this.copy && this.record) this.shown.show(this.copy, this.record);
   }
 
   /** The record as the server sent it again: before a state is applied to the replica. */
   restore(): void {
-    if (!this.shown) return;
-    this.shown = false;
-    const record = this.record as BodyRecord | null;
-    if (record) for (const k of BODY) record[k] = this.kept[k];
+    this.shown.restore();
   }
 
   /** `dt` real seconds pass: what is left of the corrections falls away; `alpha`: the command clock's blend. */

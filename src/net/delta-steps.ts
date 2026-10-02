@@ -15,6 +15,9 @@
  * the copy's records that have steps are found once (a walk down the state by its plan) and from then on only the
  * ones **awake** are stepped: those a patch named, and those their own steps moved the tick before. They are found
  * again whenever a list that holds them changes its members.
+ *
+ * A record the patch did not name takes a tick's steps by its plan's **stepper** where one was made (net/walkers.ts:
+ * its fields read and written by name); any other is stepped field by field, by its keys — to the same end.
  */
 import { pathOf, planOf, stepped, type Plan, type PlanPick, type View } from "./delta-plan";
 import { rosterChanged } from "./delta-apply";
@@ -25,77 +28,103 @@ type Fields = { [key: string]: PatchNode };
 /** What a patch touched: each record it changed in place, with the fields it named; each value it brought whole, with null. */
 type Touched = Map<object, Fields | null>;
 
+/** A record of the copy that has steps. */
+interface Entry {
+  readonly record: Rec;
+  readonly plan: Plan;
+  /** Of its fields that move by themselves, those that rest (a bit each, by their order in its plan's `steps`). Kept for as long as the record is the object it was. */
+  rest: number;
+  /** What its steps read as it was before the patch (`Plan.olds`). */
+  readonly was: Plain[];
+  /** The pass (`passes`) in which it was dealt with already: brought whole, or stepped with what the patch named. */
+  done: number;
+}
+
 /** A state's records that have steps, as the last walk down it found them. */
 interface Moving {
-  /** Every record with steps, or with records below it that may have, and its plan. */
-  readonly all: Map<Rec, Plan>;
-  /** Of those, the ones some step of which reads a field as it was (`Plan.olds`). */
-  readonly recalling: Rec[];
-  /** Of those, the ones that may move this tick (see the header). */
-  readonly awake: Map<Rec, Plan>;
+  readonly all: Map<Rec, Entry>;
+  /** Those some step of which reads a field as it was. */
+  readonly recalling: Entry[];
+  /** Those that may move this tick (see the header). */
+  readonly awake: Set<Entry>;
+  /** The records that hold others which may have steps, each with its plan: where a change of members is looked for. */
+  readonly holders: Map<Rec, Plan>;
 }
 
 /** What is known of each copy of a state, for as long as it is the object it was. */
 const movings = new WeakMap<object, Moving>();
-/**
- * Of each record's fields that move by themselves, those that rest (a bit each, by their order in its plan's
- * `steps`). Kept from tick to tick, for as long as the record is the object it was.
- */
-const resting = new WeakMap<object, number>();
-/** What some step reads as it was before the patch, of each record that has such a step: where its values start in `before`. */
-const kept = new Map<object, number>();
-const before: Plain[] = [];
+let passes = 0;
 
 /** The copy at `target` is another state now (it was filled anew): what was known of it is not. */
 export function forget(target: object): void {
   movings.delete(target);
 }
 
-function keep(record: Rec, plan: Plan): void {
-  const olds = plan.olds;
-  kept.set(record, before.length);
-  for (let i = 0; i < olds.length; i++) before.push(record[olds[i]!] ?? null);
+function keepOlds(entry: Entry): void {
+  const olds = entry.plan.olds;
+  for (let i = 0; i < olds.length; i++) entry.was[i] = entry.record[olds[i]!] ?? null;
+}
+
+const moves = (pick: PlanPick | undefined): boolean => pick !== undefined && (typeof pick === "function" || pick.moves);
+
+/**
+ * A walk down the state by its plan: every record with steps is found, awake. `before`: what was known of the copy
+ * (what its records rest, and what they were before the patch, is theirs still); `seen`, `pass`: a patch was applied
+ * — what it brought whole is marked dealt with in this pass.
+ */
+function find(target: Rec, plan: Plan, view: View, before: Moving | undefined, seen: Touched | null, pass: number): Moving {
+  const moving: Moving = { all: new Map(), recalling: [], awake: new Set(), holders: new Map() };
+  const down = (record: Rec, its: Plan, fresh: boolean): void => {
+    const whole = fresh || (seen !== null && seen.get(record) === null);
+    if (its.steps.length > 0) {
+      const had = before?.all.get(record);
+      const entry: Entry = { record, plan: its, rest: had?.rest ?? 0, was: had?.was ?? [], done: whole ? pass : 0 };
+      if (!had) keepOlds(entry);
+      moving.all.set(record, entry);
+      moving.awake.add(entry);
+      if (its.olds.length > 0) moving.recalling.push(entry);
+    }
+    for (const nest of its.nests) {
+      const pick: PlanPick | undefined = nest.each ?? nest.one;
+      if (!moves(pick)) continue;
+      moving.holders.set(record, its);
+      const held = record[nest.key];
+      if (held === null || held === undefined || typeof held !== "object") continue;
+      const list = Array.isArray(held);
+      const of = list ? nest.each : nest.one;
+      if (!of) continue;
+      // (A list, or a record, the patch brought whole: so is everything in it.)
+      const below = whole || (seen !== null && seen.get(held) === null);
+      for (const member of list ? held : [held]) {
+        if (member === null || typeof member !== "object" || Array.isArray(member)) continue;
+        const under = planOf(of, member, view);
+        if (under?.moves) down(member, under, below);
+      }
+    }
+  };
+  down(target, plan, false);
+  return moving;
 }
 
 /** Before a patch is applied: what the steps to come read as it was, of every record that has such a step, kept aside. */
 export function recall(target: Rec, plan: Plan, view: View): void {
-  kept.clear();
-  before.length = 0;
   const moving = movings.get(target);
-  if (moving) {
-    for (const record of moving.recalling) keep(record, moving.all.get(record)!);
-    return;
-  }
-  // (Nothing is known of this copy yet: every record is looked at.)
-  if (plan.remembers) recallBelow(target, plan, view);
-}
-
-function recallBelow(record: Rec, plan: Plan, view: View): void {
-  if (plan.olds.length > 0) keep(record, plan);
-  for (const nest of plan.nests) {
-    const held = record[nest.key];
-    if (held === null || held === undefined || typeof held !== "object") continue;
-    const pick = Array.isArray(held) ? nest.each : nest.one;
-    if (!pick) continue;
-    for (const member of Array.isArray(held) ? held : [held]) {
-      if (member === null || typeof member !== "object" || Array.isArray(member)) continue;
-      const below = planOf(pick, member, view);
-      if (below?.remembers) recallBelow(member, below, view);
-    }
-  }
+  // (Nothing is known of this copy yet: its records are found now, as they are before the patch.)
+  if (!moving) movings.set(target, find(target, plan, view, undefined, null, 0));
+  else for (const entry of moving.recalling) keepOlds(entry);
 }
 
 /**
- * The steps of `ticks` ticks, taken by every field of `record` that moves by itself and the patch did not name.
- * True when the record may move again next tick: the patch named it, or a step moved it.
+ * The steps of `ticks` ticks, taken by every field of a record that moves by itself and the patch did not name
+ * (`named`: what it did; undefined: nothing of this record). True when the record may move again next tick: the
+ * patch named it, or a step moved it.
  */
-function advance(record: Rec, plan: Plan, ticks: number, named: Fields | undefined, same: ReadonlyMap<object, string[]>): boolean {
+function advance(entry: Entry, ticks: number, named: Fields | undefined, same: ReadonlyMap<object, string[]>): boolean {
+  const { record, plan, was } = entry;
   const steps = plan.steps;
   const olds = plan.olds;
-  const was = olds.length > 0 ? kept.get(record) : undefined;
   const held = named === undefined ? undefined : same.get(record);
-  const rested = resting.get(record) ?? 0;
-  let rest = rested;
+  let rest = entry.rest;
   let moved = named !== undefined;
   for (let i = 0; i < steps.length; i++) {
     const { key, step, of } = steps[i]!;
@@ -109,83 +138,46 @@ function advance(record: Rec, plan: Plan, ticks: number, named: Fields | undefin
     const a = record[key];
     if (typeof a !== "number") continue;
     // (Along a path: its axes as they were before the patch, and as they are now — they have stepped already.)
-    const moves = of ? (was === undefined ? undefined : pathOf(before[was + of[0]], before[was + of[1]], record[olds[of[0]]!], record[olds[of[1]]!])) : step.by === undefined ? undefined : record[step.by];
-    const next = stepped(step, a, moves, step.while === undefined ? true : record[step.while], ticks) as number;
+    const by = of ? pathOf(was[of[0]], was[of[1]], record[olds[of[0]]!], record[olds[of[1]]!]) : step.by === undefined ? undefined : record[step.by];
+    const next = stepped(step, a, by, step.while === undefined ? true : record[step.while], ticks) as number;
     if (next === a) continue;
     record[key] = next;
     moved = true;
   }
-  if (rest !== rested) {
-    if (rest === 0) resting.delete(record);
-    else resting.set(record, rest);
+  if (rest !== entry.rest) {
+    entry.rest = rest;
     moved = true;
   }
   return moved;
 }
 
-/**
- * A walk down the state by its plan: every record with steps is found (`moving.all`) and — unless the patch brought
- * it whole (`fresh`) — takes its steps. All of them are awake afterwards: one that stands still sleeps from the next
- * tick on.
- */
-function walk(record: Rec, plan: Plan, ticks: number, view: View, seen: Touched, same: ReadonlyMap<object, string[]>, fresh: boolean, moving: Moving): void {
-  const named = seen.get(record);
-  const whole = fresh || named === null;
-  moving.all.set(record, plan);
-  if (plan.steps.length > 0) {
-    moving.awake.set(record, plan);
-    if (plan.olds.length > 0) moving.recalling.push(record);
-    if (!whole) advance(record, plan, ticks, named ?? undefined, same);
-  }
-  for (const nest of plan.nests) {
-    const held = record[nest.key];
-    if (held === null || held === undefined || typeof held !== "object") continue;
-    const pick: PlanPick | undefined = Array.isArray(held) ? nest.each : nest.one;
-    if (!pick) continue;
-    // (A list, or a record, the patch brought whole: so is everything in it.)
-    const below = whole || seen.get(held) === null;
-    for (const member of Array.isArray(held) ? held : [held]) {
-      if (member === null || typeof member !== "object" || Array.isArray(member)) continue;
-      const its = planOf(pick, member, view);
-      if (its?.moves) walk(member, its, ticks, view, seen, same, below, moving);
-    }
-  }
-}
-
-/** Did the patch change which records one of the lists that hold records with steps has — so that they must be found again? */
+/** Did the patch change which records a list that holds records with steps has — so that they must be found again? */
 function reshaped(moving: Moving, seen: Touched): boolean {
-  for (const [touched, named] of seen) {
-    if (named === null) continue;
-    const plan = moving.all.get(touched as Rec);
-    if (!plan) continue;
+  for (const [holder, plan] of moving.holders) {
+    const named = seen.get(holder);
+    if (named === undefined || named === null) continue;
     for (const nest of plan.nests) {
       // (Only a list whose records may have steps: a soldier's items coming and going move nothing.)
-      const pick = nest.each ?? nest.one;
-      if (pick === undefined || (typeof pick !== "function" && !pick.moves)) continue;
-      if (named[nest.key] !== undefined && rosterChanged(named[nest.key])) return true;
+      if (!moves(nest.each ?? nest.one)) continue;
+      const node = named[nest.key];
+      if (node !== undefined && rosterChanged(node)) return true;
     }
   }
   return false;
-}
-
-/** What the patch named is awake: its steps may move it at the next tick. */
-function wake(moving: Moving, seen: Touched): void {
-  for (const [touched, named] of seen) {
-    if (named === null) continue;
-    const its = moving.all.get(touched as Rec);
-    if (its && its.steps.length > 0) moving.awake.set(touched as Rec, its);
-  }
 }
 
 /**
  * A patch was applied to the copy at `target` with no tick gone by (something changed between two ticks): no step is
  * taken, but what it changed may move at the next one.
  */
-export function stir(target: Rec, seen: Touched): void {
-  const moving = movings.get(target);
+export function stir(target: Rec, plan: Plan, view: View, seen: Touched): void {
+  let moving = movings.get(target);
   if (!moving) return;
-  if (reshaped(moving, seen)) movings.delete(target);
-  else wake(moving, seen);
+  if (reshaped(moving, seen)) movings.set(target, (moving = find(target, plan, view, moving, null, 0)));
+  for (const [touched, named] of seen) {
+    const entry = named === null ? undefined : moving.all.get(touched as Rec);
+    if (entry) moving.awake.add(entry);
+  }
 }
 
 /**
@@ -193,15 +185,23 @@ export function stir(target: Rec, seen: Touched): void {
  * patch touched; `same`: the fields it set to the value they had.
  */
 export function step(target: Rec, plan: Plan, ticks: number, view: View, seen: Touched, same: ReadonlyMap<object, string[]>): void {
+  const pass = ++passes;
   let moving = movings.get(target);
-  if (!moving || reshaped(moving, seen)) {
-    moving = { all: new Map(), recalling: [], awake: new Map() };
-    movings.set(target, moving);
-    walk(target, plan, ticks, view, seen, same, false, moving);
-    return;
+  if (!moving || reshaped(moving, seen)) movings.set(target, (moving = find(target, plan, view, moving, seen, pass)));
+  const { all, awake } = moving;
+  // What the patch named takes its steps with what it named, and is awake.
+  for (const [touched, named] of seen) {
+    if (named === null) continue;
+    const entry = all.get(touched as Rec);
+    if (!entry || entry.done === pass) continue;
+    entry.done = pass;
+    if (advance(entry, ticks, named, same)) awake.add(entry);
+    else awake.delete(entry);
   }
-  // What the patch named is awake; what is awake takes its steps, and sleeps once they no longer move it.
-  wake(moving, seen);
-  const awake = moving.awake;
-  for (const [record, its] of awake) if (!advance(record, its, ticks, seen.get(record) ?? undefined, same)) awake.delete(record);
+  // What is awake besides takes its steps, and sleeps once they no longer move it.
+  for (const entry of awake) {
+    if (entry.done === pass) continue;
+    const stepper = ticks === 1 ? entry.plan.stepper : null;
+    if (!(stepper !== null ? stepper(entry.record, entry.rest) : advance(entry, ticks, undefined, same))) awake.delete(entry);
+  }
 }

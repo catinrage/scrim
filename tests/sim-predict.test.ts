@@ -19,6 +19,9 @@ import { debugAction } from "../src/sim/debug-ops";
 import { PICKUP, RACK } from "../src/sim/drops";
 import { hashValue } from "../src/sim/hash";
 import { parseMap } from "../src/sim/map-parser";
+import { saidAtOnce, SERVERS_WORD } from "../src/client/net/prediction-events";
+import { BODY as SHOWN_BODY, HANDS as SHOWN_HANDS, HELD, UNSHOWN } from "../src/client/net/prediction-record";
+import type { SimEventType } from "../src/sim/events";
 import { InertContext, predictSoldier } from "../src/sim/predict";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { createMatch } from "../src/sim/recipe";
@@ -56,6 +59,20 @@ function busy(t: number): Command {
 /** The fields of a soldier that its own step without its hands writes. */
 const BODY = ["x", "y", "vx", "vy", "aim", "aimDist", "aimZ", "crouch", "walking", "stride", "foot", "flashlight", "buttons"] as const;
 
+/**
+ * Every field of a soldier a client's prediction knows what to do with (client/net/prediction-record.ts): shown in
+ * the replica's record — its body, its hands, what it holds — or deliberately left the server's.
+ */
+const ACCOUNTED: ReadonlySet<string> = new Set<string>([...SHOWN_BODY, ...SHOWN_HANDS, ...HELD, ...UNSHOWN]);
+
+/** Has a client's prediction decided what to do with an event of this type (client/net/prediction-events.ts)? */
+const classed = (type: string): boolean => saidAtOnce(type as SimEventType) || SERVERS_WORD.has(type as SimEventType);
+
+/** The fields of soldier record `after` that are not what they were in `before`. */
+function written(before: Record<string, unknown>, after: Record<string, unknown>, into: Set<string>): void {
+  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if (hashValue(before[k] ?? null) !== hashValue(after[k] ?? null)) into.add(k);
+}
+
 interface Outcome {
   predicted: number;
   /** Predicted steps after which every field of the soldier was the server's. */
@@ -67,6 +84,8 @@ interface Outcome {
   events: Set<string>;
   /** The server emitted these during the run (what the scenario exercised). */
   served: Set<string>;
+  /** The soldier's fields a predicted step changed. */
+  wrote: Set<string>;
 }
 
 /** A busy player among bots on Dust Yard: each tick predicted on a replica, then taken by the server. */
@@ -80,14 +99,16 @@ function playAndPredict(hands: boolean, ticks: number): Outcome {
   replica.events.onAny(() => heard++);
   const served = new Set<string>();
   server.events.onAny((type) => served.add(type));
-  const out: Outcome = { predicted: 0, exact: 0, bodyExact: 0, leaks: 0, events: new Set(), served };
+  const out: Outcome = { predicted: 0, exact: 0, bodyExact: 0, leaks: 0, events: new Set(), served, wrote: new Set() };
   for (let t = 1; t <= ticks; t++) {
     const command = busy(t);
     replica.loadState(server.snapshot(), true);
     ctx.refresh();
     const rest = restOf(replica.state, id);
+    const was = clonePlain(replica.soldier(id)!) as unknown as Record<string, unknown>;
     const did = predictSoldier(ctx, id, command, t, hands);
     if (restOf(replica.state, id) !== rest) out.leaks++;
+    written(was, replica.soldier(id)! as unknown as Record<string, unknown>, out.wrote);
     server.step(new Map([[id, command]]));
     if (!did) continue;
     out.predicted++;
@@ -130,6 +151,11 @@ describe("a soldier's step predicted on a replica", () => {
     // Shots landed on the server; a prediction's blows are cancelled before they say so.
     expect(out.served.has("hit")).toBe(true);
     expect(out.events.has("hit")).toBe(false);
+    // Whatever its step wrote of the soldier, a client's prediction has a place for: shown, or left the server's.
+    expect([...out.wrote].filter((k) => !ACCOUNTED.has(k))).toEqual([]);
+    // And whatever it said: heard at once as the prediction's own, or the server's word (client/net/prediction-events.ts).
+    expect([...out.events].filter((type) => !classed(type))).toEqual([]);
+    for (const k of ["fireCooldown", "reloadTimer", "reloadStage", "burst", "spread", "hand", "items", "drawTimer", "grenadeHold"]) expect({ k, wrote: out.wrote.has(k) }).toEqual({ k, wrote: true });
   }, 60_000);
 });
 
@@ -318,6 +344,8 @@ describe("every item of the content in a predicted soldier's hands", () => {
       `${scene.name}: fired, alt-fired, used and dropped, it writes nothing in the replica but the soldier`,
       () => {
         const leaks: string[] = [];
+        const wrote = new Set<string>();
+        const said = new Set<string>();
         let tried = 0;
         let acted = 0;
         for (const def of shipped(ITEMS.all)) {
@@ -332,7 +360,13 @@ describe("every item of the content in a predicted soldier's hands", () => {
           const rest = (sim: Sim): object => ({ ...sim.state, soldiers: sim.state.soldiers.filter((s) => s.id !== me) });
           const before = clonePlain(rest(replica));
           const from = server.state.tick + 1;
-          for (let k = 0; k < TRY_STEPS; k++) predictSoldier(ctx, me, tryEverything(k, made.aim, made.aimDist), from + k, true);
+          const mine = replica.soldier(me)! as unknown as Record<string, unknown>;
+          for (let k = 0; k < TRY_STEPS; k++) {
+            const was = clonePlain(mine);
+            predictSoldier(ctx, me, tryEverything(k, made.aim, made.aimDist), from + k, true);
+            written(was, mine, wrote);
+          }
+          for (const e of ctx.events) said.add(e.type);
           const leaked = differences(before, rest(replica), "state", new Set());
           if (leaked.size > 0) leaks.push(`${def.id}: ${[...leaked].join(", ")}`);
           // The same hands on the server do change the world, for most items: the scene is not an empty room.
@@ -343,6 +377,10 @@ describe("every item of the content in a predicted soldier's hands", () => {
           if (hashValue(world()) !== hashValue(was)) acted++;
         }
         expect(leaks).toEqual([]);
+        // And of the soldier, nothing a client's prediction has no place for (client/net/prediction-record.ts).
+        expect([...wrote].filter((k) => !ACCOUNTED.has(k))).toEqual([]);
+        // … and nothing said that a prediction has not decided on: its own to say at once, or the server's word.
+        expect([...said].filter((type) => !classed(type))).toEqual([]);
         expect(tried).toBeGreaterThan(60);
         expect(acted).toBeGreaterThan(tried / 2);
       },

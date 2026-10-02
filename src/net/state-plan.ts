@@ -30,14 +30,20 @@ import { ENTITY_STEPS, KIND_STEPS, SIGHTING_STEPS, SOLDIER_STEPS, STATE_STEPS, t
 import { clonePlain } from "../sim/snapshot";
 import { createSoldier } from "../sim/state";
 import { plainOf, shadowOf } from "./delta";
-import { Plan, type FieldRule, type PlanPick } from "./delta-plan";
+import { NO_VIEW, Plan, planOf, type FieldRule, type Made, type PlanPick } from "./delta-plan";
+import { STEPPERS, WALKERS } from "./walkers";
 
 export interface PlanWay {
   /** Leave out the server's own fields: the state as a client may know it. */
   readonly known?: boolean;
   /** Fields that declare a precision travel at it (but the client's own soldier's). */
   readonly precise?: boolean;
+  /** Its records are read by their keys alone, never by name (net/walkers.ts): what the tests hold the other way against. */
+  readonly bare?: boolean;
 }
+
+/** What was made for these plans from the tables they are made of (tools/wire-walkers.ts). */
+const MADE: Made = { walkers: WALKERS, steppers: STEPPERS };
 
 type Groups = Readonly<Record<string, FieldGroup>>;
 type Steps = Readonly<Record<string, FieldStep | undefined>>;
@@ -83,15 +89,23 @@ let atRest: Readonly<Record<string, unknown>> | null = null;
 /** A soldier at rest: what its server-only fields are in a client's copy (sim/interest/bodies.ts makes its copies of the same). */
 const restSoldier = (): Readonly<Record<string, unknown>> => (atRest ??= createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>);
 
-function build(way: Required<PlanWay>): Plan {
+/** A way's plans: the state's, and every record's the tables name (`kinds`: an entity's, by its kind). */
+interface Plans {
+  readonly state: Plan;
+  readonly records: readonly Plan[];
+  readonly entity: PlanPick;
+}
+
+function build(way: Required<PlanWay>): Plans {
   const { known, precise } = way;
   const unknown = known ? "skip" : "send";
-  const item = new Plan("item", rulesOf(ITEM_GROUPS, {}, null, {}, known, null), unknown);
-  const lying = new Plan("item on the floor", rulesOf(LYING_ITEM_GROUPS, {}, null, {}, known, null), unknown);
+  const made = way.bare ? undefined : MADE;
+  const item = new Plan("item", rulesOf(ITEM_GROUPS, {}, null, {}, known, null), unknown, made);
+  const lying = new Plan("item on the floor", rulesOf(LYING_ITEM_GROUPS, {}, null, {}, known, null), unknown, made);
   const soldierRest = (key: string) => (): unknown => clonePlain(restSoldier()[key]);
   const soldierNests = { items: { each: item } };
-  const own = new Plan("soldier", rulesOf(SOLDIER_GROUPS, SOLDIER_STEPS, null, soldierNests, known, soldierRest), unknown);
-  const other = precise ? new Plan("soldier (another's)", rulesOf(SOLDIER_GROUPS, SOLDIER_STEPS, SOLDIER_PRECISION, soldierNests, known, soldierRest), unknown) : own;
+  const own = new Plan("soldier", rulesOf(SOLDIER_GROUPS, SOLDIER_STEPS, null, soldierNests, known, soldierRest), unknown, made);
+  const other = precise ? new Plan("soldier (another's)", rulesOf(SOLDIER_GROUPS, SOLDIER_STEPS, SOLDIER_PRECISION, soldierNests, known, soldierRest), unknown, made) : own;
   const soldier: PlanPick = precise ? (record, view) => (record.id === view.you ? own : other) : own;
   // An entity's plan is its kind's: the header every entity has, the kind's own fields, and what any may carry.
   const kinds = new Map<string, Plan>();
@@ -102,24 +116,37 @@ function build(way: Required<PlanWay>): Plan {
       const groups = { ...ENTITY_GROUPS, ...KIND_GROUPS[kind], ...ENTITY_EXTRA_GROUPS };
       const places = precise ? { ...ENTITY_PRECISION, ...KIND_PRECISION[kind] } : null;
       // (What lies there — a pickup's `item` — shows as an item on the floor does.)
-      plan = new Plan(`entity ${kind}`, rulesOf(groups, { ...ENTITY_STEPS, ...KIND_STEPS[kind] }, places, { item: { one: lying } }, known, null), unknown);
+      plan = new Plan(`entity ${kind}`, rulesOf(groups, { ...ENTITY_STEPS, ...KIND_STEPS[kind] }, places, { item: { one: lying } }, known, null), unknown, made);
       kinds.set(kind, plan);
     }
     return plan;
   };
-  const sighting = new Plan("sighting", rulesOf(SIGHTING_FIELDS, SIGHTING_STEPS, precise ? SIGHTING_PRECISION : null, {}, false, null));
+  const sighting = new Plan("sighting", rulesOf(SIGHTING_FIELDS, SIGHTING_STEPS, precise ? SIGHTING_PRECISION : null, {}, false, null), "send", made);
   const nests = { soldiers: { each: soldier }, entities: { each: entity }, sightings: { each: sighting } };
-  return new Plan("state", rulesOf(STATE_GROUPS, STATE_STEPS, null, nests, known, () => nothing), unknown);
+  const state = new Plan("state", rulesOf(STATE_GROUPS, STATE_STEPS, null, nests, known, () => nothing), unknown, made);
+  return { state, records: [state, own, ...(other === own ? [] : [other]), item, lying, sighting], entity };
 }
 
-const made = new Map<number, Plan>();
+const ways = new Map<number, Plans>();
+
+function plansOf(way: PlanWay): Plans {
+  const key = (way.known ? 1 : 0) | (way.precise ? 2 : 0) | (way.bare ? 4 : 0);
+  let plans = ways.get(key);
+  if (!plans) ways.set(key, (plans = build({ known: way.known === true, precise: way.precise === true, bare: way.bare === true })));
+  return plans;
+}
 
 /** The state's plan for a way of sending it (see the header). One plan a way: its layouts are shared by every client sent that way. */
-export function statePlan(way: PlanWay = {}): Plan {
-  const key = (way.known ? 1 : 0) | (way.precise ? 2 : 0);
-  let plan = made.get(key);
-  if (!plan) made.set(key, (plan = build({ known: way.known === true, precise: way.precise === true })));
-  return plan;
+export const statePlan = (way: PlanWay = {}): Plan => plansOf(way).state;
+
+/**
+ * Every plan of a way that the tables name — the state's, a soldier's, an item's, each entity kind's — as whoever
+ * makes their walkers reads them (tools/wire-walkers.ts).
+ */
+export function tablePlans(way: PlanWay = {}): Plan[] {
+  const plans = plansOf(way);
+  const kinds = Object.keys(KIND_GROUPS).map((kind) => planOf(plans.entity, { kind }, NO_VIEW)!);
+  return [...plans.records, ...kinds];
 }
 
 /**

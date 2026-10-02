@@ -8,6 +8,7 @@
 import * as smath from "../core/smath";
 import { BUILDINGS, CATEGORIES, PINGS } from "./content";
 import { WORN_SLOTS } from "./items/types";
+import { TICK_RATE } from "./types";
 
 /** Button bits. APPEND-ONLY (bits are part of the network format later). */
 export const BUTTON = {
@@ -96,9 +97,9 @@ export interface Command {
   build?: BuildOrder;
   // appended (lag compensation, sim/rewind.ts)
   /**
-   * How old the picture of the others was that this command was given by, in ticks (a server's to write, from what
-   * its client says it saw; never a bot's): what strikes at once on this tick — a round, a beam, a blade — is judged
-   * against the other bodies as they stood that many ticks ago. Absent: at the present.
+   * How old the picture of the others was that this command was given by, in ticks and parts of one (a server's to
+   * write, from what its client says it saw; never a bot's): what strikes at once on this tick — a round, a beam, a
+   * blade — is judged against the other bodies as they stood that long ago. Absent: at the present.
    */
   rewind?: number;
 }
@@ -130,8 +131,8 @@ export const AIM_Z_MAX = 20;
 export const AIM_DIST_MAX = 512;
 /** Seats a command may name (phases 7–8: the most any vehicle or emplacement has). */
 export const SEAT_MAX = 16;
-/** The oldest picture a command may be given by (`Command.rewind`, ticks): 12 of them, 187.5 ms — the most whole ticks within 200 ms. An older one is judged at this. */
-export const REWIND_MOST = 12;
+/** The oldest picture a command may be given by (`Command.rewind`, ticks): 200 ms. An older one is judged at this. */
+export const REWIND_MOST = 0.2 * TICK_RATE;
 
 export function idleCommand(aimAngle = 0): Command {
   return { moveX: 0, moveY: 0, aimAngle, aimDist: 4, buttons: 0, slot: -1 };
@@ -178,16 +179,14 @@ export function sanitizeCommand(c: Command): Command {
     ...pingOf(c.ping),
     // appended (Buildings): only a plan of a building there is, turned by a whole number of steps
     ...buildOf(c.build),
-    // appended (lag compensation): only a whole number of ticks, of one at least, and no more than the oldest allowed
+    // appended (lag compensation): only a tick at least, and no more than the oldest allowed
     ...rewindOf(c.rewind),
   };
 }
 
-/** A command's rewind, checked: whole ticks, one at least, `REWIND_MOST` at most (anything else: none — the present). */
+/** A command's rewind, checked: a tick at least, `REWIND_MOST` at most (anything else: none — the present). */
 function rewindOf(ticks: number | undefined): { rewind?: number } {
-  if (ticks === undefined || !Number.isFinite(ticks)) return {};
-  const whole = Math.round(ticks);
-  return whole >= 1 ? { rewind: Math.min(REWIND_MOST, whole) } : {};
+  return ticks !== undefined && ticks >= 1 ? { rewind: Math.min(REWIND_MOST, ticks) } : {};
 }
 
 /** A command's plan, checked: a building BUILDINGS has, a whole turn in range (anything else: no plan). */
