@@ -34,7 +34,8 @@ A match can run in a server process of its own, and players join it by its addre
 
 **With a friend, from the desktop app:** Main menu › **Host a game** — pick the game, set the seats a side, the most
 players and the port (4477), press Host; Windows asks once whether the server may be reached through its firewall:
-allow it. The pause menu (Esc) then shows the addresses to give, each with a Copy. The friend opens Main menu › **Join
+allow it. The pause menu (Esc) then shows the address to give — the PC's own on its network, with a Copy (several,
+when it is on several networks). The friend opens Main menu › **Join
 a server**, types that address, and picks the same side. Leaving the match, or closing the app, ends the game for
 everyone in it. Over the internet the friend needs the host's public address, and the port (TCP) forwarded to the
 host's PC on its router.
@@ -48,7 +49,8 @@ bun run server:build                             # the server as a program: rele
 - **Host.** The server steps the match at 64 Hz, starts the next when one ends, and logs who comes and goes and what
   its ticks take. Every seat is a bot until a player takes one: a player who joins takes a bot's place — on the side
   it picks, or on the smaller one — and gives it back on leaving. With nobody playing the match waits (`--idle=run`: it
-  plays on). The program needs nothing beside it (`scrim-server --help`); the desktop app carries the Windows one and
+  plays on). A player who has joined and not come in after five minutes — still loading, or never picking a side — is
+  put out, and may join again; the server's admin is let in even when it is full. The program needs nothing beside it (`scrim-server --help`); the desktop app carries the Windows one and
   starts it for Host a game. Its options are the command line's (`bun run server --help`) over a `server.json`
   in the folder it is started from (`--config=FILE` names another): the rules, the score and time limits, an
   `adminToken`, `origins`, `compress` — `server/config.ts` lists them. `http://host:port/status` answers what it runs,
@@ -75,7 +77,8 @@ bun run server:build                             # the server as a program: rele
 - `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net` (after `bun run desktop:build`) starts a server,
   two desktop apps that join it and a headless third player, and fails unless both apps play the same match and each
   one's walk shows in the other's picture. `… bun run desktop:host` has one app host a game through its menu and a
-  second join the address it shows: both must land on the same side, and the guest be told when the host leaves.
+  second join the address it shows: both must land on the same side, each one's walk show in the other's picture, and
+  the guest be told when the host leaves.
   `bun tools/server-check.ts` runs the server program with nothing beside it and two clients on one side;
   `bun tools/shot.ts host` walks the host's and the guest's screens in a page. `bun tools/net-soak.ts --minutes=10 --clients=10` runs a server under ten
   headless clients and judges its tick time and its memory.
