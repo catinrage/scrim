@@ -4,7 +4,8 @@
  *
  * Each of the tick's events comes out, for one player, as:
  * - **itself**, whole — it is everyone's, its side's, its own or a friend's, or the player perceives where it
- *   happened (a field its side alone may know veiled: a rule's `veil`);
+ *   happened (a field its side alone may know veiled: a rule's `veil`; and, seen by its place alone, naming nobody
+ *   the player does not know: a spark on a wall is seen, who fired the round is not);
  * - a **`sound`** — the player does not see it and its sound reaches the player's ear: the event's fields as the ear
  *   knows them, from where it was made;
  * - a **`kill`** — a death it does not see: the kill feed's row and no place;
@@ -190,6 +191,26 @@ function whole(at: Looking, rule: EventRule<SimEventType>, ev: TickEvent): TickE
 const make = <K extends SimEventType>(type: K, payload: SimEventMap[K], tick: number, seq: number): TickEvent => ({ type, tick, seq, payload });
 
 /**
+ * Event `ev`, seen where it happened by a player it is not about: whole, but whoever — and whatever — it names that
+ * the player does not know is nobody (a spark on a wall is seen; who fired the round is not). The names are the ones
+ * a hearer never learns (`hush`: those it sets to nobody).
+ */
+function seenAs(at: Looking, before: Held, k: Readonly<Knowledge>, rule: EventRule<SimEventType>, ev: TickEvent): TickEvent {
+  const hush = rule.hush;
+  if (!hush || typeof hush === "function") return whole(at, rule, ev);
+  const payload = ev.payload as unknown as Payload;
+  let blank: Payload | null = null;
+  for (const key in hush) {
+    if ((hush as Payload)[key] !== -1) continue;
+    const id = payload[key];
+    if (typeof id !== "number" || id < 0 || at.soldiers.has(id) || k.entities.has(id) || before.entities.has(id)) continue;
+    (blank ??= {})[key] = -1;
+  }
+  const seen = whole(at, rule, ev);
+  return blank ? { type: ev.type, tick: ev.tick, seq: ev.seq, payload: { ...seen.payload, ...blank } as SimEventMap[SimEventType] } : seen;
+}
+
+/**
  * The events of this tick the player may get, in the order they happened, and the filter's own (see the file's
  * comment), into `out`. `before`: what its replica held; `k`: what it holds now (`stateFor` has run); `things`: the
  * entities of the state made for it. An event that comes whole is the very one given (never written to).
@@ -259,7 +280,7 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
     }
     const got = perceives(at, rule, payload, where);
     if ((got & SEEN) !== 0) {
-      out.push(whole(at, rule, ev));
+      out.push(seenAs(at, before, k, rule, ev));
       continue;
     }
     // A death it does not see: the kill feed's row.

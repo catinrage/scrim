@@ -76,9 +76,16 @@ export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readon
   return 0;
 }
 
-let atRest: Soldier | null = null;
-/** A soldier at rest, carrying nothing: what the fields a player may not know are sent as. */
-const rest = (): Soldier => (atRest ??= createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []));
+let atRest: Record<string, unknown> | null = null;
+let lists: string[] = [];
+/** A soldier at rest, carrying nothing: what the fields a player may not know are sent as (`lists`: its fields that are lists). */
+function rest(): Record<string, unknown> {
+  if (!atRest) {
+    atRest = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
+    lists = Object.keys(atRest).filter((k) => Array.isArray(atRest![k]));
+  }
+  return atRest;
+}
 
 const fresh = new Map<string, ItemInstance>();
 /** An item of `def` as it is made, or null for a definition this build does not have. */
@@ -104,13 +111,10 @@ function wholeItem(part: Partial<ItemInstance>): ItemInstance {
  */
 export function bodyCopy(s: Readonly<Soldier>, groups: number): Soldier {
   const part = projectSoldier(s, groups) as Record<string, unknown>;
-  const out = { ...rest() } as unknown as Record<string, unknown>;
+  const base = rest();
+  const out = { ...base };
   // (The lists a soldier at rest has are its own: a copy gets its own.)
-  out.status = [];
-  out.items = [];
-  out.picks = [];
-  out.ledger = [];
-  out.pinged = [];
+  for (const k of lists) out[k] = (base[k] as unknown[]).slice();
   for (const k in part) out[k] = part[k];
   if ((groups & GROUPS.owner) === 0 && Array.isArray(part.items)) out.items = (part.items as Partial<ItemInstance>[]).map(wholeItem);
   return out as unknown as Soldier;

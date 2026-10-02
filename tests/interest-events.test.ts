@@ -77,13 +77,29 @@ describe("seen", () => {
     expect(got(served.frame(me.id), "bullet")).toEqual([]);
   });
 
+  test("what is seen by its place names nobody the player does not know: a spark on a wall, not who fired the round", () => {
+    const { sim, served, me, seen, hidden } = scene();
+    const spark = (soldierId: number) => sim.emit("impact", { soldierId, weapon: "carbine", x: 20.5, y: 16.5, z: 1, nx: -1, ny: 0, nz: 0, surface: "stone", ricochet: false });
+    spark(hidden.id);
+    spark(seen.id);
+    sim.emit("hit", { targetId: seen.id, targetKind: "soldier", attackerId: hidden.id, source: "carbine", damage: 20, armourDamage: 0, hpLeft: 80, x: seen.x, y: seen.y, z: 1.2, angle: 0, headshot: false });
+    served.step();
+    const f = served.frame(me.id);
+    expect(got(f, "impact").map((e) => e.soldierId)).toEqual([-1, seen.id]);
+    // A body I see is hit: how hard, and what it has left, show on it; by whom, I do not know.
+    expect(got(f, "hit")).toMatchObject([{ targetId: seen.id, attackerId: -1, damage: 20, hpLeft: 80 }]);
+    // The one hit, and the one who hit it, are told whom.
+    expect(got(served.frame(hidden.id), "hit")).toMatchObject([{ targetId: seen.id, attackerId: hidden.id }]);
+  });
+
   test("a blast on a player's screen is seen whatever stands between; off it, it is only heard", () => {
     const { sim, served, me, hidden } = scene();
     sim.emit("explode", { grenadeId: 77, ownerId: hidden.id, x: 30.5, y: 16.5, z: 0, radius: 6 });
     sim.emit("explode", { grenadeId: 78, ownerId: hidden.id, x: 58.5, y: 16.5, z: 0, radius: 6 });
     served.step();
     const f = served.frame(me.id);
-    expect(got(f, "explode")).toMatchObject([{ grenadeId: 77, ownerId: hidden.id }]);
+    // (Seen — whose it was is not: its owner is nobody I know.)
+    expect(got(f, "explode")).toMatchObject([{ grenadeId: -1, ownerId: -1, x: 30.5, radius: 6 }]);
     const heard = got(f, "sound");
     expect(heard).toHaveLength(1);
     expect(heard[0]).toMatchObject({ of: "explode", x: 58.5, y: 16.5, event: { grenadeId: -1, ownerId: -1, radius: 6 } });
