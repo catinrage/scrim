@@ -13,7 +13,8 @@
  *
  * - **boot**: the page's own load — the renderer, its programs, the first
  *   world (the menu's backdrop, or the match the address names). `ready`
- *   takes it to the menu, or straight to play when the page has none.
+ *   takes it to the menu, or straight to play when the address names a
+ *   match (the menu is then a way back from it) or the page has no menu.
  * - **menu**: the main menu over its backdrop, a match nobody plays.
  * - **loading**: one world is ending and another is being made, behind the
  *   curtain: a match (`play`: the menu's Start, a restart, another map or
@@ -38,7 +39,7 @@ export interface SessionState {
   readonly screen: Screen;
   /** While a world is being made (boot, loading): the screen it opens on. Null on every other screen. */
   readonly to: "menu" | "playing" | null;
-  /** The page has a main menu (the gate: ui/shell/gate.ts): `leave` goes back to it. */
+  /** The page has a main menu: `leave` goes back to it, wherever the page opened (the gate: ui/shell/gate.ts). */
   readonly menu: boolean;
 }
 
@@ -71,8 +72,11 @@ export interface SessionStep<S> {
   readonly effects: readonly SessionEffect<S>[];
 }
 
-/** The page starts: its first world is the menu's backdrop when it has a menu, else the match of its address. */
-export const initialSession = (menu: boolean): SessionState => ({ screen: "boot", to: menu ? "menu" : "playing", menu });
+/**
+ * The page starts: its first world is the menu's backdrop when it has a menu and opens on it (`first`), else the match
+ * of its address — with the menu, when it has one, still the way back from that match.
+ */
+export const initialSession = (menu: boolean, first: "menu" | "playing" = menu ? "menu" : "playing"): SessionState => ({ screen: "boot", to: menu ? first : "playing", menu });
 
 /** The screens a match is played, paused or over on. */
 const IN_MATCH: ReadonlySet<Screen> = new Set(["playing", "paused", "results"]);

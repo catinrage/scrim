@@ -40,8 +40,8 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
    of them, as many as are built; paint what should be its side's colour with the `livery` material. `site` is
    `siteModel(id, length, width)` (stakes and tape); `wreck` a heap of its parts, drawn charred (`char`) under
    flames (`flames`); `shadow` a few capsules; `surface` what it is made of (sparks, splinters, how it sounds).
-   Models are built from the 64 materials there are. A tent adds `canvas` (the cloth is the `tent` shader's), a
-   lamp `lamp` (where its head is).
+   A model that needs a material of its own adds it (`client/looks/README.md`: the atlas holds thousands, and a
+   model up to 256 parts). A tent adds `canvas` (the cloth is the `tent` shader's), a lamp `lamp` (where its head is).
 3. **At most one new mechanic**: a member of `WorkDef` (`types.ts`), a module `work-<kind>.ts` implementing
    `WorkBehaviour` (its state's `init`, `step`, and whichever of `use`/`usable`, `struck`, `worn`/`mend`,
    `built`/`ended` it needs), and one line in `works.ts`. If it is seen, a drawer of the same kind in

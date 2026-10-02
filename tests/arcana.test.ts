@@ -10,7 +10,7 @@ import { ICONS, lookOf, PROJECTILE_LOOKS } from "../src/client/looks";
 import { ARCANA_LOOKS } from "../src/client/looks/arcana";
 import { areaLookOf } from "../src/client/looks/area-looks";
 import { MODELS } from "../src/client/looks/models";
-import { AMMO, AREAS, DAMAGE_TYPES, ITEMS, PROFILES, PROJECTILES, STATUSES } from "../src/sim/content";
+import { ACTORS, AMMO, AREAS, DAMAGE_TYPES, ITEMS, PROFILES, PROJECTILES, STATUSES } from "../src/sim/content";
 import { ARCANA_BATCHES, ARCANA_ITEMS, ARCANA_TAG } from "../src/sim/content/arcana";
 import type { ItemDef } from "../src/sim/items/types";
 import { familyOf, giveFamilies } from "../src/ui/give-picker";
@@ -23,7 +23,7 @@ const CONTENT_ROOTS = ["src/sim/content/arcana/", "src/client/looks/arcana/"] as
 /** The registries' own files, which append a batch's lists: the only importers of the two indexes. */
 const IMPORTERS: Readonly<Record<string, readonly string[]>> = {
   "sim/content/arcana": ["src/sim/content/index.ts"],
-  "client/looks/arcana": ["src/client/looks/index.ts", "src/client/looks/models.ts", "src/client/looks/area-looks.ts", "src/client/looks/status-looks.ts"],
+  "client/looks/arcana": ["src/client/looks/index.ts", "src/client/looks/models.ts", "src/client/looks/area-looks.ts", "src/client/looks/status-looks.ts", "src/client/looks/actor-looks.ts"],
 };
 
 /** TypeScript without its comments (strings kept: a `//` inside one is rare enough in this code to check by hand). */
@@ -48,6 +48,7 @@ describe("Arcana's registration", () => {
       for (const d of b.projectiles ?? []) expect(PROJECTILES.get(d.id)).toBe(d);
       for (const d of b.areas ?? []) expect(AREAS.get(d.id)).toBe(d);
       for (const d of b.statuses ?? []) expect(STATUSES.get(d.id)).toBe(d);
+      for (const d of b.actors ?? []) expect(ACTORS.get(d.id)).toBe(d);
       for (const d of b.damageTypes ?? []) expect(DAMAGE_TYPES.get(d.id)).toBe(d);
       for (const d of b.profiles ?? []) expect(PROFILES.get(d.id)).toBe(d);
     }
@@ -112,7 +113,7 @@ describe("nothing outside depends on Arcana", () => {
 
   test("no code outside its two folders names an Arcana id", async () => {
     const ids = new Set<string>();
-    for (const b of ARCANA_BATCHES) for (const list of [b.ammo, b.items, b.projectiles, b.areas, b.statuses, b.damageTypes, b.profiles]) for (const d of list ?? []) ids.add(d.id);
+    for (const b of ARCANA_BATCHES) for (const list of [b.ammo, b.items, b.projectiles, b.areas, b.statuses, b.damageTypes, b.profiles, b.actors]) for (const d of list ?? []) ids.add(d.id);
     const bad: string[] = [];
     for (const { path, code } of await sources()) {
       if (CONTENT_ROOTS.some((r) => path.startsWith(r))) continue;

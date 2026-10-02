@@ -73,14 +73,27 @@ export interface TableUse {
   readonly top: number;
 }
 
-/** How full each table is. `customParts`: the custom part numbers the GLSL knows (render/model-atlas.ts CUSTOM_PARTS). */
-export function codeUse(customParts: number): TableUse[] {
+/** The tables whose numbers a part's code carries (client/looks/model-types.ts). */
+export interface CodeTables {
+  readonly shape: Readonly<Record<string, number>>;
+  readonly anim: Readonly<Record<string, number>>;
+  readonly detail: Readonly<Record<string, number>>;
+  readonly flags: Readonly<Record<string, number>>;
+}
+const TABLES: CodeTables = { shape: SHAPE, anim: ANIM, detail: DETAIL, flags: PART_FLAG };
+
+/**
+ * How full each table is: the codes it has of the ones its field holds (a code is free whatever its number: the
+ * shapes' "custom" is 15, and 6 to 14 are still to give out). `customParts`: the custom part numbers the GLSL knows
+ * (render/model-atlas.ts CUSTOM_PARTS); `tables`: the game's own, unless a test brings others.
+ */
+export function codeUse(customParts: number, tables: CodeTables = TABLES): TableUse[] {
   const of = (what: CodeField, table: Readonly<Record<string, number>>): TableUse => ({ what, used: Object.keys(table).length, limit: fieldMax(what) + 1, top: Math.max(...Object.values(table)) });
-  const flags = Object.values(PART_FLAG);
+  const flags = Object.values(tables.flags);
   return [
-    of("shape", SHAPE),
-    of("anim", ANIM),
-    of("detail", DETAIL),
+    of("shape", tables.shape),
+    of("anim", tables.anim),
+    of("detail", tables.detail),
     // 0 is "none": the numbers 1..customParts.
     { what: "custom", used: customParts + 1, limit: fieldMax("custom") + 1, top: customParts },
     { what: "flags", used: flags.length, limit: CODE.flags.bits, top: flags.reduce((all, bit) => all | bit, 0) },
@@ -88,10 +101,10 @@ export function codeUse(customParts: number): TableUse[] {
 }
 
 /** Throws when the layout is broken or a table has a number its field cannot hold (see the header). */
-export function assertCodeTables(customParts: number): void {
+export function assertCodeTables(customParts: number, tables: CodeTables = TABLES): void {
   const bad = codeLayoutProblem();
   if (bad) throw new Error(`the model atlas's part code: ${bad}`);
-  for (const u of codeUse(customParts)) {
+  for (const u of codeUse(customParts, tables)) {
     if (u.top > fieldMax(u.what)) throw new Error(`the model atlas's part code: the ${u.what} table reaches ${u.top}, its field's ${CODE[u.what].bits} bits hold 0 to ${fieldMax(u.what)} (render/model-code.ts CODE)`);
   }
 }

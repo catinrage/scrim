@@ -11,6 +11,7 @@
  */
 import type { SmokeCarve } from "../state";
 import type { AreaId, ItemId, StatusId } from "../items/types";
+import type { WallName } from "../map-types";
 import type { Entity } from "../world/entity";
 import type { Flood } from "./flood";
 
@@ -73,6 +74,14 @@ export interface AreaSwallow {
 export interface AreaSear {
   readonly power: number;
   readonly every: number;
+}
+
+/**
+ * A searing light that is no area (a spirit's orb in flight, the glow it leaves on whoever it settles on: a
+ * projectile's or a status's `sears`): as an area's, `radius` m wide round where it is.
+ */
+export interface SearDef extends AreaSear {
+  readonly radius: number;
 }
 
 /**
@@ -147,6 +156,27 @@ export interface AreaDamp {
   readonly strength: number;
 }
 
+/**
+ * It raises the ground it lies on (sim/areas/raise.ts: a hedge that grows where a seed lands): the tiles of a ring
+ * round its origin — those whose middles lie between `inner` and `outer` m of it — stand solid while it lasts,
+ * `height` m tall, of `wall`, each with `hp` hit points under `profile`, the area their owner (sim/damage/
+ * owned-tiles.ts: a tile is never raised through a wall, another owner's tile, a body or a prop — that one is left
+ * out —, takes blows as a tile does, and is put back exactly). They rise one after another round the ring over the
+ * area's `swell`, in `steps` steps, and sink the same way over its `fade`; when the area ends they are what they
+ * were. `burn`: what is hot (an area with `heat`) on a tile beside one of them takes that much of the area's
+ * strength a second — it sinks as it loses it, and at none it is gone ("burned").
+ */
+export interface AreaRaise {
+  readonly inner: number;
+  readonly outer: number;
+  readonly height: number;
+  readonly wall: WallName;
+  readonly hp: number;
+  readonly profile?: string;
+  readonly steps: number;
+  readonly burn?: number;
+}
+
 export interface AreaDef {
   /** "smoke", "fire", "fire-patch", "gas", "flare", "zone" … */
   readonly id: AreaId;
@@ -216,6 +246,9 @@ export interface AreaDef {
   readonly follow?: AreaFollow;
   /** A second status it doses on the bodies in it, at `apply`'s beat and by its rule (a column that burns also spots). */
   readonly also?: Omit<AreaApply, "every">;
+  // appended (what grows: a hedge — sim/areas/raise.ts)
+  /** It raises a ring of tiles round its origin while it lasts, and puts them back when it ends. */
+  readonly raises?: AreaRaise;
 }
 
 /**

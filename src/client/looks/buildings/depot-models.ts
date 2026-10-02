@@ -1,5 +1,5 @@
 /**
- * The Supply Depot's models (the model atlas, P7b; life size; made of the materials there are): a forward dump of
+ * The Supply Depot's models (the model atlas, P7b; life size): a forward dump of
  * ammunition on two pallets — on the left a long olive crate and another on it under a canvas tarp lashed down with
  * two ropes, a patch in its side's colour and three stencilled rounds on the cloth; on the right two timber crates
  * with what is being handed out on them: a case of belts open to the brass, three ammunition cans in a row, a tray

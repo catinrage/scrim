@@ -101,7 +101,8 @@ describe("the teleporter pads", () => {
     const log = runTicks(sim, ticks(PAD.dwell) + 2);
     expect(of(log, "warp")).toHaveLength(0);
     expect(of(log, "warpFail")).toMatchObject([{ soldierId: s.id, how: PAD_JUMP, item: "pad-entrance", reason: "no-room", x: 30.5, y: 20.5 }]);
-    expect(of(log, "building").map((b) => b.what)).toEqual(["charging", "jammed"]);
+    // It says so, and that it counts again for whoever still stands on it.
+    expect(of(log, "building").map((b) => b.what)).toEqual(["charging", "jammed", "charging"]);
     expect([s.x, s.y]).toEqual([10.5, 12.5]);
     expect(state(entrance).dwell).toBeLessThan(0.1);
     // Another soldier standing on the exit does not count: two on one spot are eased apart afterwards.

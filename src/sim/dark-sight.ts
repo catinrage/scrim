@@ -27,7 +27,9 @@
  *   warm enough: sim/build/work-light.ts `builtLamps`), by the same rule, in
  *   its own cone;
  * - it stands in another living soldier's flashlight beam (DARK_SIGHT.beam:
- *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye.
+ *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye;
+ * - it stands in a light that is carried (sim/carried-lights.ts: a spirit's
+ *   orb in flight, or hanging over someone's head), a line reaching.
  * Explosions are not counted (a moment's light); nor are the mounts' guns.
  *
  * **Darkness that swallows light** (an area whose definition `swallows`: sim/areas/swallow.ts) comes before all of
@@ -43,7 +45,7 @@
  * nothing on the darkest night), the edge of a lamp's pool (fading from the
  * bright pool, where it would be lit, out to EXPOSURE.lampEdge of the lamp's
  * radius), the spill round a flashlight's beam and past its reach, the edge
- * of a flare's or a fire's light. 0 for the dead.
+ * of a flare's or a fire's light, of a carried light. 0 for the dead.
  *
  * Cost: nothing unless the night is dark; then, per soldier, a few distance
  * tests and at most one line per light that reaches it. No randomness, and
@@ -53,6 +55,7 @@ import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { AREA } from "./areas/area";
 import { anyDark, inDark, lightLine } from "./areas/swallow";
+import { carriedEdge, carriedLit, carriedReach } from "./carried-lights";
 import type { AreaDef, AreaEntity } from "./areas/types";
 import { AREAS, ITEMS, STATUSES } from "./content";
 import type { SimContext } from "./context";
@@ -131,13 +134,14 @@ export function seenInDark(rules: Readonly<SimRules>, viewer: Readonly<Soldier>,
 export function stepLight(ctx: SimContext): void {
   const on = darkSightRange(ctx.state.rules) !== Number.POSITIVE_INFINITY;
   const reach = on ? areaLightReach() : 0;
+  const carried = on ? carriedReach() : 0;
   const moon = on ? moonlit(ctx.state.rules) : 1;
   // Darkness that swallows light (sim/areas/swallow.ts): whoever stands in it is unlit, by day too.
   const dark = anyDark(ctx);
   for (const s of ctx.state.soldiers) {
     const swallowed = dark && s.alive && inDark(ctx, s.x, s.y);
-    s.lit = on && s.alive && !swallowed && litNow(ctx, s, reach);
-    s.exposure = !s.alive || swallowed ? 0 : !on || s.lit ? 1 : dimExposure(ctx, s, reach, moon);
+    s.lit = on && s.alive && !swallowed && litNow(ctx, s, reach, carried);
+    s.exposure = !s.alive || swallowed ? 0 : !on || s.lit ? 1 : dimExposure(ctx, s, reach, moon, carried);
   }
 }
 
@@ -146,23 +150,24 @@ export const moonlit = (rules: Readonly<Pick<SimRules, "gloom">>): number => 1 -
 
 /**
  * The exposure of a living soldier that is not lit, on a dark night: the most of the moonlight (`moon`) and of the
- * light fading out round it — a lamp's pool, a beam, an area's light (see the file's comment). `reach`: how far any
- * area's light goes (areaLightReach).
+ * light fading out round it — a lamp's pool, a beam, an area's light, a light that is carried (see the file's
+ * comment). `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (carriedReach).
  */
-export function dimExposure(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach(), moon = moonlit(ctx.state.rules)): number {
+export function dimExposure(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach(), moon = moonlit(ctx.state.rules), carried = carriedReach()): number {
   let e = moon;
   if (e < 1) e = Math.max(e, lampEdge(ctx, s, e));
   if (e < 1) e = Math.max(e, beamSpill(ctx, s, e));
   if (e < 1 && reach > 0) e = Math.max(e, areaEdge(ctx, s, reach, e));
+  if (e < 1 && carried > 0) e = carriedEdge(ctx, s, carried, e);
   return clamp01(e);
 }
 
 /**
  * `s` shows in the dark now: its own light, a flash, a glow, or a light that reaches it (see the file's comment).
- * `reach`: how far any area's light goes (areaLightReach).
+ * `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (sim/carried-lights.ts).
  */
-export function litNow(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach()): boolean {
-  return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s);
+export function litNow(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach(), carried = carriedReach()): boolean {
+  return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s) || carriedLit(ctx, s, carried);
 }
 
 /** The farthest any area's light reaches (m; 0: no area lights anything). */

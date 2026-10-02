@@ -17,11 +17,11 @@ export type { BeamAction, BeamBurn, ChainDef, StreamAction } from "./types-beams
 // Sound's actions (types-sonic.ts), under their names here.
 import type { PulseAction, ScreamAction } from "./types-sonic";
 export type { PulseAction, PulseDef, ScreamAction } from "./types-sonic";
-import type { CallAction } from "./types-summon";
+import type { CallAction, RaiseAction } from "./types-summon";
 import type { PlateReflect } from "../melee/reflect";
 
 // What brings something into the world from elsewhere (types-summon.ts), under its name here.
-export type { CallAction } from "./types-summon";
+export type { CallAction, RaiseAction } from "./types-summon";
 // (light and shadow: an area held up while its button is held; a veil — their own file, this one is long enough)
 import type { SustainAction, VeilDef } from "./types-light";
 export type { SustainAction, VeilDef } from "./types-light";
@@ -430,7 +430,9 @@ export type ActionDef =
   | SustainAction
   // appended (sound: a bell's wave, a horn's scream)
   | PulseAction
-  | ScreamAction;
+  | ScreamAction
+  // appended (what is raised: a wand that raises the dead — sim/items/raise.ts)
+  | RaiseAction;
 
 export type ActionKind = ActionDef["kind"];
 

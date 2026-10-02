@@ -20,7 +20,8 @@
  *   not — which is all the machine needs to know of a match.
  *
  * The page's first world opens under the page's own loading screen instead
- * of the curtain (`boot`). On the shot harness's page (`manual`) nothing
+ * of the curtain (`boot`): the main menu's backdrop, or — when the page's
+ * address names a match — that match, with the menu a way back from it. On the shot harness's page (`manual`) nothing
  * waits and nothing moves: a world is opened, drawn and shown in one call.
  *
  * A match asks for what only the session can do through `MatchHost`
@@ -89,9 +90,14 @@ export interface SessionOptions {
   readonly input: SessionInput;
   /** The page's audio engine: every match plays through it. */
   readonly audio: AudioCore;
-  /** The main menu (the gate is open); null: the page opens the match of its address, and has no menu to go back to. */
+  /** The main menu; null: the page has none — it opens the match of its address, and has no menu to go back to. */
   readonly menu: MenuPort | null;
-  /** The match the page opens without a menu: its address's options. */
+  /**
+   * The page opens on its main menu (the gate: ui/shell/gate.ts; default true). False: on the match of its address
+   * (`first`), and the menu is the way back from it.
+   */
+  readonly menuFirst?: boolean;
+  /** The match the page opens when it does not open on the menu: its address's options. */
   readonly first: MatchPlan;
   readonly curtain: CurtainPort;
   /** The curtain lifts once the GPU has drawn the new world's first frame (none: once the frame is asked for). */
@@ -143,7 +149,7 @@ export class Session implements MatchHost {
   private landing: { readonly game: Game; readonly fence: FencePort; frames: number } | null = null;
 
   constructor(private readonly o: SessionOptions) {
-    this.state = initialSession(o.menu !== null);
+    this.state = initialSession(o.menu !== null, o.menuFirst === false ? "playing" : "menu");
     o.input.enabled = false;
   }
 
@@ -171,7 +177,7 @@ export class Session implements MatchHost {
   /** Open the page's first world, under the page's own loading screen: the menu's backdrop, or the match of its address. */
   boot(): void {
     if (this.current) return;
-    this.build(this.o.menu ? null : specOf(this.o.first));
+    this.build(this.state.to === "menu" ? null : specOf(this.o.first));
   }
 
   /** A match in the place of whatever runs (the menu's Start). */
@@ -184,7 +190,7 @@ export class Session implements MatchHost {
     const game = this.current;
     if (!game || !this.plan || game.backdrop) return;
     const teams = game.sim.state.teams.length;
-    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && s.team === t && s.id !== game.homeId).length);
+    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
     this.send({ type: "play", spec: restartSpec(this.plan, { settings: game.settings, bots }) });
   }
 

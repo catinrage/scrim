@@ -101,6 +101,9 @@ export interface SoldierLook {
   // appended (Phase 6: equipment)
   /** What it wears, as drawn (client/kit-worn.ts packKit: its two floats in [2] and [3] → uP[2].z, uP[3].w); null: nothing. */
   kit: readonly number[] | null;
+  // appended (the actors' looks: bare bones)
+  /** How thin its limbs are drawn (its row's kit: rig/skins.ts BONE_THIN for bare bones): its shadow's capsules are as thin. Absent: 1. */
+  thin?: number;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -149,7 +152,13 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
-  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
+  if (shadow) {
+    const n = packShadow(pose, buf.shadow);
+    // Bare bones throw thin shadows (each capsule's radius is its fourth float).
+    const thin = look.thin ?? 1;
+    if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
+    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
+  }
   packPose(pose, buf.pose);
   if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX);
@@ -208,14 +217,18 @@ export function keepLightOut(map: HeightQuery, x: number, y: number, light: { x:
   light.y = y + (light.y - y) * t;
 }
 
+/** A weapon's light sits this far behind its muzzle (m). */
+const LIGHT_BACK = 0.25;
+
 /**
- * A flashlight's cone from `muzzle` (the weapon's light) along the barrel, into the body's own light; with `map`
- * and the body's centre (x, y), kept out of the walls the barrel pokes into (keepLightOut).
+ * A flashlight's cone from `muzzle` (the weapon's light, `back` m behind its muzzle; 0: the lens of a torch itself)
+ * along the barrel, into the body's own light; with `map` and the body's centre (x, y), kept out of the walls the
+ * barrel pokes into (keepLightOut).
  */
-export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight, map?: HeightQuery, x = 0, y = 0): void {
+export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight, map?: HeightQuery, x = 0, y = 0, back = LIGHT_BACK): void {
   const d = Math.hypot(muzzle.dirX, muzzle.dirY) || 1;
-  light.x = muzzle.x - (muzzle.dirX / d) * 0.25;
-  light.y = muzzle.y - (muzzle.dirY / d) * 0.25;
+  light.x = muzzle.x - (muzzle.dirX / d) * back;
+  light.y = muzzle.y - (muzzle.dirY / d) * back;
   light.z = muzzle.z;
   light.cone.x = muzzle.dirX / d;
   light.cone.y = muzzle.dirY / d;

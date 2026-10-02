@@ -59,7 +59,7 @@ import type { LootDef, SafeDef } from "../heist/types";
 import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
 import type { GuardDef } from "../guards/types";
 import { GUARD_DEFS } from "./guards";
-import { ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
+import { ARCANA_ACTORS, ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 import type { BuildingDef } from "../build/types";
 import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES, BUILDING_STATUSES } from "./buildings";
 
@@ -183,6 +183,7 @@ PROFILES.add(...ARCANA_PROFILES);
 STATUSES.add(...ARCANA_STATUSES);
 PROJECTILES.add(...ARCANA_PROJECTILES);
 AREAS.add(...ARCANA_AREAS);
+ACTORS.add(...ARCANA_ACTORS);
 
 // appended (Heist: the guards' brain, content/guards.ts)
 /** How well a guard watches, searches and arrests, by bot difficulty (sim/guards/). */
