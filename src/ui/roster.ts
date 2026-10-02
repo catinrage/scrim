@@ -9,6 +9,7 @@
  */
 import type { Dispatch } from "../sim/actions";
 import { MAX_BOTS_PER_TEAM } from "../sim/recipe";
+import type { Soldier } from "../sim/state";
 import type { SimView } from "../sim/view";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
@@ -22,7 +23,10 @@ export interface RosterHost {
   dispatch: Dispatch;
 }
 
-export const botCount = (sim: Pick<RosterHost, "state">, team: TeamId, home = -1): number => sim.state.soldiers.filter((s) => s.isBot && s.team === team && s.id !== home).length;
+/** A team's bots: the roster's own — what one of them summoned is not one (sim/summons/summon.ts). */
+const botsOf = (sim: Pick<RosterHost, "state">, team: TeamId, home: number): Soldier[] => sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === team && s.id !== home);
+
+export const botCount = (sim: Pick<RosterHost, "state">, team: TeamId, home = -1): number => botsOf(sim, team, home).length;
 
 /** Add a bot to `team` (its roster's first free name, the next gun in turn). Returns its id, or -1 at the cap (or where it is not known yet). */
 export function addBot(sim: RosterHost, team: TeamId, home = -1): number {
@@ -37,7 +41,7 @@ export function addBot(sim: RosterHost, team: TeamId, home = -1): number {
 
 /** Remove the newest bot of `team` (never the player's own soldier `home`). Returns its id, or -1 when the team has none. */
 export function removeBot(sim: RosterHost, team: TeamId, home = -1): number {
-  const bots = sim.state.soldiers.filter((s) => s.isBot && s.team === team && s.id !== home);
+  const bots = botsOf(sim, team, home);
   const last = bots[bots.length - 1];
   if (!last) return -1;
   sim.dispatch({ type: "removeSoldier", id: last.id });

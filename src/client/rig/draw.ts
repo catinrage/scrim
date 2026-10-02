@@ -101,6 +101,9 @@ export interface SoldierLook {
   // appended (Phase 6: equipment)
   /** What it wears, as drawn (client/kit-worn.ts packKit: its two floats in [2] and [3] → uP[2].z, uP[3].w); null: nothing. */
   kit: readonly number[] | null;
+  // appended (the actors' looks: bare bones)
+  /** How thin its limbs are drawn (its row's kit: rig/skins.ts BONE_THIN for bare bones): its shadow's capsules are as thin. Absent: 1. */
+  thin?: number;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -149,7 +152,13 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
-  if (shadow) drawShadow(out, cam, buf.shadow, packShadow(pose, buf.shadow), x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
+  if (shadow) {
+    const n = packShadow(pose, buf.shadow);
+    // Bare bones throw thin shadows (each capsule's radius is its fourth float).
+    const thin = look.thin ?? 1;
+    if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
+    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
+  }
   packPose(pose, buf.pose);
   if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX);

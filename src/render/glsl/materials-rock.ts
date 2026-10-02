@@ -7,7 +7,11 @@
  *    its exposed edges rounded off (no mortar, no coping, no roof);
  *  - concrete: precast panels between dark seams, tie holes, rust streaks
  *    running down from them, a sand-splashed foot; plain cast tops with a
- *    chamfer.
+ *    chamfer;
+ *  - hedge (what grows: sim/areas/raise.ts): a thicket of thorn — clumps of
+ *    deep green leaf, the dark of the thicket between them, brown canes
+ *    winding through and pale thorns along them, on its sides and its top
+ *    alike; its top's open edges ragged, the clumps thinning out there.
  * One function each for faces and tops (q: surface coordinates in metres,
  * nIn: its normal, T and B the directions q runs in; e, eg: a top's distance
  * to its exposed edge and its gradient), one call site each in solidMat().
@@ -118,6 +122,29 @@ Mat concreteSurface(bool isTop, vec2 q, vec3 nIn, vec3 T, vec3 B, float e, vec2 
   m.spec = 0.05;
   m.gloss = 14.0;
   m.ao = 1.0 - seam * 0.3 - hole * 0.3;
+  return m;
+}
+
+// ------------------------------------------------------------------ hedge ---
+
+Mat hedgeSurface(vec2 q, vec3 nIn, vec3 T, vec3 B, float e) {
+  // Leaves in clumps: their own greens, the dark of the thicket where there are none — and along a top's open
+  // edge (e: how far in from it, m), where the clumps thin out raggedly: no ruled line round a thicket.
+  vec3 l = vnoiseD(q * 13.0);
+  float fine = vnoise(q * 37.0 + 11.0);
+  float leaf = smoothstep(0.3, 0.6, l.x * 0.75 + fine * 0.25) * smoothstep(0.0, 0.16, e + (fine - 0.5) * 0.2);
+  vec3 c = mix(vec3(0.012, 0.022, 0.01), mix(vec3(0.045, 0.11, 0.028), vec3(0.13, 0.2, 0.05), fine), leaf);
+  // Canes: two sets of stems winding through; pale thorns along them.
+  float w = vnoise(q * 2.3);
+  float cane = 1.0 - smoothstep(0.035, 0.07, abs(fract(q.x * 1.6 + q.y * 0.9 + w * 0.9) - 0.5));
+  cane = max(cane, 1.0 - smoothstep(0.03, 0.06, abs(fract(q.x * 0.7 - q.y * 1.9 + w * 1.3) - 0.5)));
+  c = mix(c, vec3(0.16, 0.09, 0.05), cane * 0.85);
+  c = mix(c, vec3(0.62, 0.55, 0.4), cane * step(0.8, vnoise(q * 55.0)));
+  Mat m = matBase(c);
+  m.n = normalize(nIn - (T * l.y + B * l.z) * 0.35 * leaf);
+  m.spec = 0.08 * leaf;
+  m.gloss = 22.0;
+  m.ao = mix(0.45, 1.0, max(leaf, cane));
   return m;
 }
 `;

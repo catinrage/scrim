@@ -136,7 +136,11 @@ export type CueName =
   // appended (sound: a horn's scream — audio/synth-scream.ts): the scream itself, and the slap of a thing it bats back
   | "scream"
   // appended (light and shadow): a spirit's orb let go, and settling over a head
-  | "wisp";
+  | "wisp"
+  // appended (what is raised — audio/synth-raise.ts): the call over a body, it standing up, it falling apart
+  | "raise"
+  // appended (what an area raises — audio/synth-hedge.ts): a hedge growing, withering, burning away
+  | "hedge";
 
 export interface Cue {
   name: CueName;
@@ -334,6 +338,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   scream: { kind: "blast", reach: r(14, 130), dur: 1.7, reverb: 0.5 },
   // (light and shadow) A spirit's orb: a small glassy voice, heard about as far as a grenade's pin and a little more.
   wisp: { kind: "foley", reach: r(4, 32), dur: 1.6, reverb: 0.3 },
+  // (what is raised) A call over a body and the bones that answer it: heard about as far as a blow on a body, the
+  // clatter of them falling a little further.
+  raise: { kind: "foley", reach: r(4.5, 38), dur: 1.6, reverb: 0.3 },
+  // (what an area raises) A hedge forcing its way up, or going: wood and leaves, heard across a yard.
+  hedge: { kind: "foley", reach: r(5, 40), dur: 1.9, reverb: 0.18 },
 };
 
 export interface Point {

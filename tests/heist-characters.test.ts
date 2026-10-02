@@ -14,6 +14,7 @@ import { LOOT_LOOKS, SAFE_LOOKS } from "../src/client/looks/heist/looks";
 import { TORCH_LENS } from "../src/client/looks/heist/kit-models";
 import { MATERIALS, modelRow, MODELS } from "../src/client/looks/models";
 import { STATUS_LOOKS } from "../src/client/looks/status-looks";
+import { ACTOR_LOOKS } from "../src/client/looks/actor-looks";
 import { paletteBase, paletteRows, TEAM_LOOKS } from "../src/client/looks/team-looks";
 import { handleOf } from "../src/client/renderers/door";
 import { workPoint } from "../src/client/renderers/work-points";
@@ -59,10 +60,11 @@ describe("the heist's two characters as data", () => {
       expect(s.torsoSize[1]).toBeLessThan(0.26);
     }
     for (const s of GUARDS.skins) expect({ id: s.id, head: s.head, torso: s.torso, pack: s.pack, patch: s.patch, soft: s.soft }).toEqual({ id: s.id, head: HEAD.Peak, torso: TORSO.Jacket, pack: PACK.None, patch: 0, soft: undefined });
-    // The palette's rows stay where they were (appended looks: no row of another team moved).
-    expect([paletteBase(THIEVES), paletteBase(GUARDS), paletteRows().length]).toEqual([20, 22, 24]);
-    // Nobody else wears these parts, patches or shoes: every other row is as it was.
-    for (const { look, skin } of paletteRows()) {
+    // The palette's rows stay where they were (appended looks: no row of another team moved; the actors' own looks
+    // come after every team's).
+    expect([paletteBase(THIEVES), paletteBase(GUARDS), paletteRows().length]).toEqual([20, 22, 24 + ACTOR_LOOKS.all.length]);
+    // Nobody else wears these parts, patches or shoes: every other team's row is as it was.
+    for (const { look, skin } of paletteRows().slice(0, 24)) {
       if (look === THIEVES || look === GUARDS) continue;
       expect({ id: skin.id, own: skin.head < HEAD.Balaclava && skin.torso < TORSO.Sneak && skin.patch === undefined && skin.soft === undefined }).toEqual({ id: skin.id, own: true });
       expect({ id: look.id, plain: look.bearing === undefined && look.wears === undefined && look.rim === undefined }).toEqual({ id: look.id, plain: true });

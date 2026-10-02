@@ -2,10 +2,10 @@
  * Arcana's looks (docs/plan/milestones/arcana.md), batch by batch as the definitions are (sim/content/arcana/): a
  * batch is one file here that says what it adds to the presentation registries (an `ArcanaLooks`) — its items' looks
  * and icons, their models, what they fly as, its areas' and statuses' looks — and one line in ARCANA_LOOKS; the
- * registries' own files append the lot (looks/index.ts, models.ts, area-looks.ts, status-looks.ts). A batch too long
+ * registries' own files append the lot (looks/index.ts, models.ts, area-looks.ts, status-looks.ts, actor-looks.ts). A batch too long
  * for one file keeps its models or icons in files beside it (`<batch>-models.ts` …); only its own file is listed here.
  *
- * Those four files import this one, so a batch's files import nothing of theirs but types (looks are plain data, and
+ * Those five files import this one, so a batch's files import nothing of theirs but types (looks are plain data, and
  * the model parts' helpers, looks/model-parts.ts). Nothing else imports Arcana's looks, and no system names an Arcana
  * id: what a system draws or sounds is a style and numbers in a look (tests/arcana.test.ts).
  *
@@ -15,6 +15,7 @@
  *
  * APPEND ONLY: a new batch at the end of ARCANA_LOOKS, a new look at the end of its batch's lists.
  */
+import type { ActorLook } from "../actor-looks";
 import type { AreaLook } from "../area-looks";
 import type { MaterialDef, ModelDef } from "../model-types";
 import type { StatusLook } from "../status-looks";
@@ -39,6 +40,9 @@ export interface ArcanaLooks {
   readonly statusLooks?: readonly StatusLook[];
   // appended (the atlas holds more than its first 64: a batch may bring the materials its models need)
   readonly materials?: readonly MaterialDef[];
+  // appended (batch 3: what is raised is drawn in a look of its own)
+  /** By the actor's id (client/looks/actor-looks.ts). */
+  readonly actorLooks?: readonly ActorLook[];
 }
 
 /** The batches, in the order they are registered: one line each. */
@@ -58,4 +62,5 @@ export const ARCANA_PROJECTILE_LOOKS: readonly ProjectileLook[] = all((b) => b.p
 export const ARCANA_MODELS: readonly ModelDef[] = all((b) => b.models);
 export const ARCANA_STATUS_LOOKS: readonly StatusLook[] = all((b) => b.statusLooks);
 export const ARCANA_MATERIALS: readonly MaterialDef[] = all((b) => b.materials);
+export const ARCANA_ACTOR_LOOKS: readonly ActorLook[] = all((b) => b.actorLooks);
 export const ARCANA_AREA_LOOKS: Readonly<Record<string, AreaLook>> = Object.assign({}, ...ARCANA_LOOKS.map((b) => b.areaLooks ?? {}));

@@ -73,10 +73,12 @@ export function refusedCalloutOf(e: SimEventMap["warpFail"], localId: number): M
   return { label, icon: lookOf(e.item)?.icon ?? null };
 }
 
-/** What a call that could not be made says, by its reason (sim/items/call.ts). */
+/** What a call that could not be made says, by its reason (sim/items/call.ts; a raise's: sim/items/raise.ts). */
 const UNCALLED: Readonly<Record<string, string>> = {
   unseen: "Out of sight",
   range: "Out of reach",
+  body: "No body there",
+  blocked: "Something stands on it",
 };
 
 /** The callout for a `callRefused` of `localId`'s (null: someone else's, or a reason that needs no words). */

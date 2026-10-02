@@ -13,12 +13,22 @@
  *  - boonie: a wide floppy brim in camo bound in the team's colour, round a crown in it (Recon);
  *  - balaclava: a tight black knit, a head torch's strap round it in the crew's colour and its lamp at the brow (the thieves);
  *  - peak: a peaked cap, its glossy visor, its flat crown piped in the firm's colour, a badge (the guards).
+ *  - skull: no headgear at all — a bare skull, its sockets dark (an actor's look: a skeleton).
  *
  * fh / rh / uh: the head's axes (forward, right, up); bob: the head's scale pulse.
  */
 export const SOLDIER_HEADS = /* glsl */ `
 void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float time, float seed, float px) {
   float k = 1.0 + bob;
+  if (HEADGEAR == HEAD_SKULL) {
+    // A bare skull, its face turned well up to the camera overhead (level, the dome would hide it): the dome, two
+    // sockets dark under the brow, the nose's hole between and under them.
+    Hit d = ellipsoid(head + uh * 0.014, fh, rh, uh, vec3(0.102, 0.094, 0.1) * k, px);
+    float socket = 1.0 - smoothstep(0.13, 0.2, length(vec2(abs(d.q.y) - 0.33, d.q.z - 0.62)));
+    float nose = 1.0 - smoothstep(0.05, 0.1, length(vec2(d.q.y, d.q.z - 0.34)));
+    layHit(s, d, FACE * (1.0 - 0.9 * step(0.0, d.q.x) * max(socket, nose)), vec3(0.0), 0.3, 24.0);
+    return;
+  }
   if (HEADGEAR == HEAD_SHEMAGH) {
     // The tail hangs down the back of the neck (from above: a fold behind the head, not a spike).
     Hit tail = tube(head - fh * 0.09 - uh * 0.05, head - fh * 0.13 - uh * 0.26 + rh * (0.025 * sin(time * 2.1 + seed * 6.0)), 0.04, 0.03, px);

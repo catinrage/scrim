@@ -25,7 +25,7 @@ import type { WarnLook } from "./types-shell";
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
-export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
+export type { CallLook, CraterLook, FallLook, HedgeLook, LeechLook, MirrorLook, NatureLooks, RaiseLook } from "./types-nature";
 export type { WarnLook } from "./types-shell";
 import type { LightLooks } from "./light-looks";
 // A beam's and a stream's looks and voices (types-beams.ts: this file is as long as a module may be), under their names here.
@@ -79,7 +79,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `sonic.pulse` draws the wave, client/systems/arcana/pulse-fx.ts). `scream` a horn blown (its look's `sonic.scream`,
  * client/systems/arcana/scream-fx.ts: nothing leaves a muzzle, nobody is struck by a round).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain" | "pulse" | "scream";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain" | "pulse" | "scream" | "raise";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -674,7 +674,7 @@ export interface WireLook {
  * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`); a scroll
  * held open in both hands before the chest and, at the last, thrust up at the sky (`read`).
  */
-export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work" | "read";
+export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work" | "read" | "raise";
 
 /** How a channel on an item is named on the channel bar, and how the hands work it. */
 export interface ChannelLook {

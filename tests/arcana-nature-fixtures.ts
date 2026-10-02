@@ -38,6 +38,22 @@ export function drawn(b: ParticleBatch, kind: number): Drawn[] {
   return out;
 }
 
+/**
+ * The particles of `kind` a system drew for this frame alone (`emit`) in batch `b` of a pool that held `pool` live
+ * ones as the frame was built: they come after the pool's own, among those under the overhead layer.
+ */
+export function emitted(pool: number, b: ParticleBatch, kind: number): Drawn[] {
+  const out: Drawn[] = [];
+  const n = b.count - pool;
+  const end = b.low ?? b.count;
+  for (let i = Math.max(0, end - n); i < end; i++) {
+    const k = i * 12;
+    if (Math.floor(b.data[k + 11]! + 0.001) !== kind) continue;
+    out.push({ x: b.data[k]!, y: b.data[k + 1]!, z: b.data[k + 2]!, size: b.data[k + 3]!, color: [b.data[k + 4]!, b.data[k + 5]!, b.data[k + 6]!], alpha: b.data[k + 7]! });
+  }
+  return out;
+}
+
 export const near = (p: { x: number; y: number }, x: number, y: number, r = 0.05): boolean => Math.hypot(p.x - x, p.y - y) <= r;
 
 /** An open yard with a covered strip (x 14–17, y 6: a roof over it) and a wall (x 20, y 2–6). The local player (A) in the west, its enemy (B) in the east. */

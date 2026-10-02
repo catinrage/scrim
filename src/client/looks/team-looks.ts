@@ -19,6 +19,7 @@
  */
 import { Registry } from "../../sim/registry";
 import type { TeamsView } from "../../sim/teams/teams";
+import { ACTOR_LOOKS } from "./actor-looks";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
 import type { BearingId, WornLook } from "./manner-types";
 
@@ -170,30 +171,56 @@ export function pickedSkin(picks: Readonly<Record<KitPick, string>>, look: TeamL
 
 // --------------------------------------------------------------- the palette
 
-/** One row of the soldier palette: a team look and one of its kits. */
+/**
+ * What a palette row takes from its look: whose it is, its colour on the body, its sleeves' shade — and, a team
+ * look's own, how its members carry themselves, what they wear and their rim (an actor's look has none of these).
+ */
+export type PaletteLook = Pick<TeamLook, "id" | "color" | "sleeve"> & Partial<Pick<TeamLook, "bearing" | "wears" | "rim">>;
+
+/** One row of the soldier palette: a team look and one of its kits — or an actor's look and its own (client/looks/actor-looks.ts). */
 export interface PaletteRow {
-  readonly look: TeamLook;
+  readonly look: PaletteLook;
   readonly skin: SkinLook;
 }
 
-/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones). */
+/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones); each actor look's row. */
 const bases = new Map<string, number>();
+const actorRows = new Map<string, number>();
 let rows: PaletteRow[] = [];
 
 function paletteOf(): readonly PaletteRow[] {
-  if (bases.size !== TEAM_LOOKS.all.length) {
+  if (bases.size !== TEAM_LOOKS.all.length || actorRows.size !== ACTOR_LOOKS.all.length) {
     rows = [];
     bases.clear();
+    actorRows.clear();
     for (const look of TEAM_LOOKS.all) {
       bases.set(look.id, rows.length);
       for (const skin of look.skins) rows.push({ look, skin });
+    }
+    // The actors' own looks after the teams' rows: a team look added later would move them, so the tables are made
+    // once every look is registered (the shader's are: render/glsl/entity-soldier-skins.ts).
+    for (const look of ACTOR_LOOKS.all) {
+      actorRows.set(look.id, rows.length);
+      rows.push({ look, skin: look.skin });
     }
   }
   return rows;
 }
 
-/** Every palette row in order — each look's kits, looks in registry order: what the soldier shader's tables hold. */
+/** Every palette row in order — each team look's kits, looks in registry order, then each actor look's: what the soldier shader's tables hold. */
 export const paletteRows = (): readonly PaletteRow[] => paletteOf();
+
+/** The palette row of actor `actor`'s own look, or -1: it has none (its team dresses it). */
+export function actorRow(actor: string): number {
+  paletteOf();
+  return actorRows.get(actor) ?? -1;
+}
+
+/** The palette row a body is drawn with: its actor's own look's, else its team look's first row + its skin (`paletteRow`). */
+export function bodyRow(t: TeamsView, s: { readonly team: number; readonly skin: number; readonly actor: string }): number {
+  const own = actorRow(s.actor);
+  return own >= 0 ? own : paletteRow(t, s.team, s.skin);
+}
 
 /** The first palette row of a look (its kits' rows follow). */
 export function paletteBase(look: TeamLook): number {

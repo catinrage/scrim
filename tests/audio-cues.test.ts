@@ -122,6 +122,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   scream: { soldierId: BOT, item: "banshee-horn", x: 15.5, y: 5, z: 1.2, angle: 0, arc: 0.52, length: 10, time: 0.4, soldiers: 1 },
   bat: { by: BOT, targetId: 44, def: "he", x: 18, y: 5, z: 1, vx: 9, vy: 0, vz: 1, taken: true },
   mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
+  raise: { soldierId: ME, item: "bonecaller", summonId: 9, bodyId: BOT, life: 1, x: 14, y: 5, angle: 0, rise: 0.9 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -254,6 +255,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   scream: ["scream"],
   bat: ["scream"],
   mark: [],
+  raise: ["raise"],
 };
 
 describe("sim events → sound cues", () => {

@@ -13,7 +13,8 @@
  * (Urban SWAT), a snow-camo parka under a light rig (Arctic), a light rig
  * over woodland camo (Recon). On the back: a satchel, a small pack with a
  * rolled blanket across its top, an assault pack with its cobalt ID panel,
- * a big ruck with a roll on top, or nothing.
+ * a big ruck with a roll on top, or nothing. And, for a body that wears
+ * nothing (an actor's look: a skeleton), its ribs.
  *
  * Readability (PLAN §10): from above at play zoom a soldier is ~30 px, so the
  * team colour covers what the camera sees most — head, shoulders, often the
@@ -184,6 +185,13 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     c = mix(c, VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0)) * (1.0 - 0.5 * pouchSeams(q, 2.8)), rig);
     c = mix(c, STRAP, strap * step(0.1, q.z) * (1.0 - rig));
     return c;
+  }
+  if (TORSO_STYLE == TORSO_RIBS) {
+    // A ribcage (an actor's look: a skeleton): hoops of bone round the chest, dark between them; the spine down
+    // the back and the breastbone down the front whole.
+    float rib = smoothstep(-0.35, 0.2, sin(q.z * 24.0));
+    float keel = 1.0 - smoothstep(0.07, 0.13, abs(q.y));
+    return VEST * mix(0.14, 1.0, max(rib, keel));
   }
   // Plate carrier over slate fatigues: padded shoulder straps, three mag pouches along the front edge.
   vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
