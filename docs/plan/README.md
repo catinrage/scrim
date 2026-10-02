@@ -102,11 +102,13 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ☑ |
 | | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ◐ |
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
-| | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ◐ |
+| | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
+| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ◐ |
+| | Buildings, batch 3: walls and ground (owned tile changes; Sandbag Line, Blast Wall, Team Gate, Barbed Wire, Watchtower, Teleporter Pads) | `track/build-ground` | [Buildings](milestones/buildings.md) | ◐ |
 | **Next** | The shell, the rest, after the owner's yes on the menu's look: settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
 | | Arcana, batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp) | `track/arcana-light` | [Arcana](milestones/arcana.md) | ◐ |
 | | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ◐ |
-| | Buildings, batches 2–5 once the system has landed: sentries; walls and ground (the tile buildings, which Thornseed also needs); eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
+| | Buildings, batches 4–5 once the items they name have landed: eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
 | | The client/server split in one process (M7): starts when `track/shell-session` has landed | | [M7](milestones/m07-client-server.md) | ☐ |
 | **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
