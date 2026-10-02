@@ -12,15 +12,15 @@
  */
 import { SAFE } from "../sim/heist/safe";
 import { alarmOn, heistOf, heistOn } from "../sim/heist/state";
-import type { SimState } from "../sim/state";
 import type { SimView } from "../sim/view";
 import type { Point } from "./cue-table";
 import type { NightBedDef } from "./night-bed";
 import type { SirenVoice } from "./siren";
 import type { Reach } from "./spatial";
+import type { KnownState } from "../sim/known";
 
 /** What an alarm is read from: the sim's state. */
-export type AlarmView = Readonly<Pick<SimState, "mode" | "time">>;
+export type AlarmView = Readonly<Pick<KnownState, "mode" | "time">>;
 
 export interface ModeSiren {
   readonly voice: SirenVoice;

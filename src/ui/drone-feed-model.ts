@@ -20,10 +20,11 @@ import { CONTROLLER_Z } from "../sim/drone/flight";
 import { linkOf, linkView } from "../sim/drone/link";
 import { droneSees } from "../sim/drone/spot";
 import type { DroneEntity } from "../sim/drone/types";
-import type { SimView } from "../sim/view";
+import { ownSoldier, type SimView } from "../sim/view";
 import { bodyTop } from "../sim/stance";
 import { hostile } from "../sim/teams/teams";
 import { PROJECTILE, predictStrike } from "../sim/projectiles/projectile";
+import type { Known } from "../sim/known";
 
 /** A point on the screen (CSS px). */
 export interface ScreenPoint {
@@ -95,7 +96,7 @@ const EDGE = 46;
 
 const link = linkView();
 const seen: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-const probe = { x: 0, y: 0, z: 0 } as DroneEntity;
+const probe = { x: 0, y: 0, z: 0 } as Known<DroneEntity>;
 
 /** The feed's HUD for `f` on a `w` × `h` view (CSS px), or null when there is no feed. */
 export function droneFeedModel(sim: SimView, f: FeedState | null, localId: number, camera: Camera, aspect: number, w: number, h: number, interp: Interpolator, alpha: number): DroneFeedModel | null {
@@ -103,7 +104,7 @@ export function droneFeedModel(sim: SimView, f: FeedState | null, localId: numbe
   const e = f.e;
   const def = DRONES.get(e.def);
   const p = f.pose;
-  const me = sim.soldier(localId);
+  const me = ownSoldier(sim, localId);
   const toScreen = (x: number, y: number, z: number): ScreenPoint => {
     const s = camera.worldToScreen(x, y, aspect, z);
     return { x: s.x * w, y: s.y * h };

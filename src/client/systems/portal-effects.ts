@@ -27,6 +27,8 @@ import { endLook } from "../looks/portal/looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import type { ClientContext } from "../system";
 import { budgeted, TIER, type TimedLights, type TimedShocks } from "./effects-core";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** What the effects draw with: the context, their timed lights and screen ripples. */
 export interface PortalFx {
@@ -43,7 +45,7 @@ const scaled = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 function seen(ctx: ClientContext, owner: number, x: number, y: number, z: number): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   const o = ctx.sim.soldier(owner);
   if (!me || (o && friendly(ctx.sim.state, me, o))) return true;
   return vis.canSee(x, y, z);
@@ -94,7 +96,7 @@ const sheath: FrameParticle = { x: 0, y: 0, z: 0, size: BOLT.sheath, color: [0, 
 const head: FrameParticle = { x: 0, y: 0, z: 0, size: BOLT.head, color: [0, 0, 0], alpha: 1, kind: GLOW_KIND.Glow };
 
 /** A bolt of end `end` in flight, drawn at its interpolated pose: its streak along its flight, the glow round its head, its light. */
-export function drawBolt(fx: PortalFx, out: DrawLists, p: ProjectileEntity, pose: Pose, end: number): void {
+export function drawBolt(fx: PortalFx, out: DrawLists, p: Known<ProjectileEntity>, pose: Pose, end: number): void {
   const look = endLook(end);
   if (!seen(fx.ctx, p.owner, pose.x, pose.y, pose.z)) return;
   const speed = Math.hypot(p.vx, p.vy);

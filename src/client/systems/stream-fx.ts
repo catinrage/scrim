@@ -24,10 +24,9 @@ import { Rng } from "../../core/rng";
 import { DECAL_KIND } from "../../render/decals";
 import type { ShockView } from "../../render/frame";
 import { ITEMS } from "../../sim/content";
-import { held } from "../../sim/items/inventory";
+import { held, spent } from "../../sim/items/inventory";
 import { arcAt, castStream, streamRay } from "../../sim/items/stream-arc";
 import type { StreamAction } from "../../sim/items/types";
-import type { Soldier } from "../../sim/state";
 import { windAt, type WindNow } from "../../sim/weather";
 import { registerDebug } from "../debug-ext";
 import type { DrawLists } from "../frame-builder";
@@ -43,6 +42,7 @@ import { SCORCH } from "./effects-palette";
 import { sootStamps } from "./effects-wall-marks";
 import { blobAt, lifeOf, smokeAt, wallSoot, type Blob, type BlobAt, type SmokeAt } from "./stream-blobs";
 import { streamKey, streamSources } from "./stream-source";
+import type { KnownSoldier } from "../../sim/known";
 
 /** The stream is on while its last pulse is this recent (s: a pulse, and a tick for the frame's timing). */
 const POURING = 0.08;
@@ -368,10 +368,11 @@ export function streamsSystem(): ClientSystem {
   };
 
   /** The pilot light at the nozzle of a stream item in hand with fuel, not pouring. */
-  const pilot = (ctx: ClientContext, s: Soldier, out: DrawLists): boolean => {
+  const pilot = (ctx: ClientContext, s: KnownSoldier, out: DrawLists): boolean => {
     const it = held(s);
     const look = it ? lookOf(it.def)?.stream : undefined;
-    if (!it || !look || it.mag <= 0 || s.drawTimer > 0 || s.reloadStage !== "idle") return false;
+    // (Its fuel and its draw are its bearer's to know: of anyone else's a client takes the tank to hold some, the gun to be up.)
+    if (!it || !look || spent(it) || (s.drawTimer ?? 0) > 0 || s.reloadStage !== "idle") return false;
     const st = streams.get(s.id);
     if (st && ctx.sim.state.time - st.last <= POURING) return false;
     if (!seenByEye(ctx, s.id, s.team, s.x, s.y, 1)) return false;

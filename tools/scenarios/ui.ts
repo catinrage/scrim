@@ -5,6 +5,7 @@
  * prompt, sound pings. Each checks through the page that what it did took
  * effect, and fails the run (common.ts `fail`) when it did not.
  */
+import { OWN_DROP_WAIT } from "../../src/sim/pickup";
 import { run, viewport, type Scenarios } from "./common";
 import { UI_LIVE_SCENARIOS } from "./ui-live";
 import { UI_SANDBOX_SCENARIOS } from "./ui-sandbox";
@@ -74,12 +75,14 @@ export const UI_SCENARIOS: Scenarios = patient({
     check((await text(page, ".chip.is-selected .chip-label")) === "Flash", "4 again: the flashbang");
     await shot(page, snap, "grenade");
 
-    // A gun on the floor: G tosses the Carbine, walking up to it the hint offers it, E takes it.
+    // A gun on the floor: G tosses the Carbine, walking up to it the hint offers it, E takes it — once the gun has lain
+    // OWN_DROP_WAIT s: until then whoever let go of it cannot take it back (sim/pickup.ts), and E is not offered.
     await press(page, "Digit1");
     await step(page, 0.8);
     await press(page, "KeyG");
     await step(page, 1.2);
     check(!(await text(page, '[data-ui="hint"]')).includes("Pick up"), "G tosses the Carbine out of reach: no pickup hint");
+    await step(page, OWN_DROP_WAIT - 1.2 + 0.1);
     await run(page, `(() => { const d = __scrim.game.sim.state.entities.find((x) => x.kind === "pickup" && x.rack < 0); __scrim.teleport(d.x - 0.8, d.y); })()`);
     await step(page, 0.2);
     check((await text(page, '[data-ui="hint"]')).includes("Pick up Carbine"), `a gun within reach: ${await text(page, '[data-ui="hint"]')}`);

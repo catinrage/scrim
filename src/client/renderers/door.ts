@@ -27,6 +27,7 @@ import { modelRow } from "../looks/models";
 import type { ClientContext } from "../system";
 import { nearView } from "./fog";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Draw orders: with the props on the floor, the leaf over its frame, its top over both. */
 export const DOOR_ORDER = { frame: 2.5, leaf: 2.6, top: 2.7 } as const;
@@ -43,7 +44,7 @@ const place = placeOf();
 export const swingEase = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 
 /** Where a door's hinge is (world), on the side `side` of its tile (1: its front, the way it faces; -1: its back). */
-export function hingeOf(e: Readonly<Pick<DoorEntity, "x" | "y" | "angle">>, side: number, out: { x: number; y: number }): { x: number; y: number } {
+export function hingeOf(e: Readonly<Pick<Known<DoorEntity>, "x" | "y" | "angle">>, side: number, out: { x: number; y: number }): { x: number; y: number } {
   const nx = Math.cos(e.angle);
   const ny = Math.sin(e.angle);
   const along = side * (0.5 + LEAF.rail);
@@ -59,7 +60,7 @@ const hinge = { x: 0, y: 0 };
  * Where a shut door's handle is (world, into `out`; its lock is under it), on the side `side` of its tile (1: its
  * front, -1: its back): along the leaf from that side's hinge, standing off the leaf's face.
  */
-export function handleOf(e: Readonly<Pick<DoorEntity, "x" | "y" | "angle">>, side: number, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+export function handleOf(e: Readonly<Pick<Known<DoorEntity>, "x" | "y" | "angle">>, side: number, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
   hingeOf(e, side, hinge);
   const nx = Math.cos(e.angle);
   const ny = Math.sin(e.angle);
@@ -71,7 +72,7 @@ export function handleOf(e: Readonly<Pick<DoorEntity, "x" | "y" | "angle">>, sid
   return out;
 }
 
-export function doorRenderer(): EntityRenderer<DoorEntity> {
+export function doorRenderer(): EntityRenderer<Known<DoorEntity>> {
   /** How far each door's leaf is shown swung (the sim's `swing`, followed between ticks). */
   const shown = new Map<number, number>();
 

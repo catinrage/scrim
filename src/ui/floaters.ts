@@ -10,10 +10,10 @@
 import type { Point } from "../client/camera";
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import { blindness } from "../sim/damage/status";
-import type { Soldier } from "../sim/state";
 import { MAX_HP } from "../sim/types";
 import { el } from "./dom";
 import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
+import type { KnownSoldier } from "../sim/known";
 
 /**
  * Where a tag sits: just north ("up the screen": the camera looks straight
@@ -108,13 +108,13 @@ export class Floaters {
    * (`color`: the look's).
    */
   renderTags(
-    soldiers: readonly Soldier[],
-    show: (s: Soldier) => boolean,
-    pose: (s: Soldier) => Point,
+    soldiers: readonly KnownSoldier[],
+    show: (s: KnownSoldier) => boolean,
+    pose: (s: KnownSoldier) => Point,
     proj: Projector,
-    opacity: (s: Soldier, at: Point) => number = () => 1,
+    opacity: (s: KnownSoldier, at: Point) => number = () => 1,
     vitals: VitalsView = SIM_VITALS,
-    color: (s: Soldier) => string | null = () => null,
+    color: (s: KnownSoldier) => string | null = () => null,
   ): void {
     const seen = new Set<number>();
     for (const s of soldiers) {
@@ -185,7 +185,7 @@ export class Floaters {
     this.numbers.clear();
   }
 
-  private tagFor(s: Soldier, color: string | null): Tag {
+  private tagFor(s: KnownSoldier, color: string | null): Tag {
     let tag = this.tags.get(s.id);
     if (!tag) {
       const node = el("div", "nametag");

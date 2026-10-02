@@ -33,6 +33,7 @@ import { moveCircle } from "./collision";
 import type { SimContext } from "./context";
 import type { Soldier } from "./state";
 import { spacing } from "./teams/actors";
+import type { KnownSoldier } from "./known";
 
 export const SEPARATE = {
   /** Most one soldier is moved apart from another in a tick (m): 2.56 m/s, two on one spot (0.8 m) in ten or so ticks. */
@@ -43,7 +44,7 @@ export const SEPARATE = {
   tries: 8,
 } as const;
 
-type Body = Pick<Soldier, "x" | "y" | "radius" | "actor">;
+type Body = Pick<KnownSoldier, "x" | "y" | "radius" | "actor">;
 
 /**
  * How big living soldier `o` is to `s` moving (its circle's radius, `s`'s own being its body's): what keeps the two

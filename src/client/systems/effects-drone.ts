@@ -17,6 +17,7 @@ import type { DroneEntity } from "../../sim/drone/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { scale, SPARK } from "./effects-palette";
+import type { Known } from "../../sim/known";
 
 /** How low (m over the ground) the downwash reaches the ground, and how much dust it raises a second at its lowest. */
 export const WASH = { reach: 5.5, dust: 26 } as const;
@@ -89,7 +90,7 @@ export function droneEffectsSystem(): ClientSystem {
 }
 
 /** Dust kicked up under it and thrown out in a ring (in rain, splashes instead of dust). */
-function wash(ctx: ClientContext, rng: Rng, e: DroneEntity, ground: number, h: number, power: number, n: number, rain: number): void {
+function wash(ctx: ClientContext, rng: Rng, e: Known<DroneEntity>, ground: number, h: number, power: number, n: number, rain: number): void {
   const push = (1 - h / WASH.reach) * power;
   for (let i = 0; i < n; i++) {
     const a = rng.range(0, Math.PI * 2);
@@ -118,7 +119,7 @@ function wash(ctx: ClientContext, rng: Rng, e: DroneEntity, ground: number, h: n
 }
 
 /** Spray flung off the rotors' tips in rain. */
-function spray(ctx: ClientContext, rng: Rng, e: DroneEntity, n: number): void {
+function spray(ctx: ClientContext, rng: Rng, e: Known<DroneEntity>, n: number): void {
   for (let i = 0; i < n; i++) {
     const a = rng.range(0, Math.PI * 2);
     const r = rng.range(0.3, 0.45);
@@ -128,7 +129,7 @@ function spray(ctx: ClientContext, rng: Rng, e: DroneEntity, n: number): void {
 }
 
 /** Dark smoke trailing it as it falls, and the odd spark. */
-function fallSmoke(ctx: ClientContext, rng: Rng, e: DroneEntity, n: number): void {
+function fallSmoke(ctx: ClientContext, rng: Rng, e: Known<DroneEntity>, n: number): void {
   for (let i = 0; i < n; i++) {
     ctx.lit.spawn({ x: e.x + rng.range(-0.1, 0.1), y: e.y + rng.range(-0.1, 0.1), z: e.z, vx: rng.range(-0.3, 0.3), vy: rng.range(-0.3, 0.3), vz: rng.range(0.2, 0.8), life: rng.range(1.2, 2.2), size: rng.range(0.1, 0.18), sizeEnd: rng.range(0.6, 1.0), color: scale(SMOKE, rng.range(0.8, 1.3)), alpha: rng.range(0.55, 0.75), drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.05, fadeOut: 1 });
     if (rng.chance(0.3)) ctx.glow.spawn({ x: e.x, y: e.y, z: e.z, vx: rng.range(-2, 2), vy: rng.range(-2, 2), vz: rng.range(-1, 2), life: rng.range(0.15, 0.35), size: 0.02, color: scale(SPARK, rng.range(0.8, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.04, gravity: 7 });
@@ -136,7 +137,7 @@ function fallSmoke(ctx: ClientContext, rng: Rng, e: DroneEntity, n: number): voi
 }
 
 /** A thin wisp off the wreck, now and then a spark. */
-function wreckWisp(ctx: ClientContext, rng: Rng, e: DroneEntity, n: number): void {
+function wreckWisp(ctx: ClientContext, rng: Rng, e: Known<DroneEntity>, n: number): void {
   for (let i = 0; i < n; i++) {
     ctx.lit.spawn({ x: e.x + rng.range(-0.15, 0.15), y: e.y + rng.range(-0.15, 0.15), z: e.z + 0.05, vx: rng.range(-0.1, 0.1), vy: rng.range(-0.1, 0.1), vz: rng.range(0.3, 0.7), life: rng.range(2, 3.2), size: rng.range(0.08, 0.14), sizeEnd: rng.range(0.5, 0.9), color: scale(SMOKE, rng.range(0.9, 1.4)), alpha: rng.range(0.3, 0.45), drag: 0.8, kind: LIT_KIND.Smoke, fadeIn: 0.2, fadeOut: 1.4 });
     if (rng.chance(0.25)) sparks(ctx, rng, e.x, e.y, e.z + 0.05, rng.range(0, Math.PI * 2), 2);

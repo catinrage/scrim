@@ -6,11 +6,11 @@
 import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
 import type { SimContext, SimRead } from "../context";
-import type { Soldier } from "../state";
 import { SOLDIER_RADIUS } from "../types";
 import { LAYER, type Entity } from "./entity";
 import { kindOf } from "./kinds";
 import { circleOut, obb, type Obb, type Push } from "./obb";
+import type { KnownSoldier } from "../known";
 
 const ids: number[] = [];
 const scratch = obb();
@@ -33,7 +33,7 @@ export function solidBox(e: Entity, out: Obb): boolean {
  * boxes reused) and returned as its first n — `out` is set to them. Ids ascending. With a `walker`, the boxes that
  * stop that soldier alone as well (`EntityKindDef.bars`: a gate open to its own side).
  */
-export function solidBoxesNear(ctx: SimRead, x: number, y: number, r: number, pool: Obb[], out: Obb[], skip = -1, walker?: Readonly<Soldier>): Obb[] {
+export function solidBoxesNear(ctx: SimRead, x: number, y: number, r: number, pool: Obb[], out: Obb[], skip = -1, walker?: Readonly<KnownSoldier>): Obb[] {
   out.length = 0;
   for (const id of ctx.world.near(x, y, r, LAYER.Blocker, ids)) {
     if (id === skip) continue;

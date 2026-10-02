@@ -29,6 +29,7 @@ import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { circleOut, FACE, obb, obbDistance, obbNearest, obbOverlap, tileOut, type Obb, type Push } from "../world/obb";
 import type { VehicleDef, VehicleEntity } from "./types";
+import type { Known } from "../known";
 
 /** Passes over the solids each tick: a hull in a corner meets two faces. */
 const TILE_PASSES = 4;
@@ -242,7 +243,7 @@ function friendOf(ctx: SimContext, e: VehicleEntity, s: Soldier): boolean {
 }
 
 /** Who drives it (else the first of its crew; -1 nobody): credited with what it hits. */
-export function crewOrOwner(e: Readonly<VehicleEntity>): number {
+export function crewOrOwner(e: Readonly<Known<VehicleEntity>>): number {
   for (const id of e.seats) if (id >= 0) return id;
   return -1;
 }

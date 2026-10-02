@@ -36,6 +36,7 @@ import { firesDirect, loaded, releaseGun, stepGun } from "./sentry-gun";
 import { sense, type Quarry, type Watch } from "./sentry-senses";
 import { SENTRY, type SentryWork } from "./sentry-types";
 import type { BuildingEntity, WorkState } from "./types";
+import type { Known } from "../known";
 
 /** A sentry's state in its building's record (plain numbers and switches). */
 export interface SentryState extends WorkState {
@@ -81,7 +82,7 @@ export function seesHeat(work: SentryWork, mods: number): boolean {
 }
 
 /** Where a sentry's gun lies at rest now: sweeping its sector (its `scan`), or along its building's facing. */
-export function restHeading(time: number, e: Readonly<BuildingEntity>, work: SentryWork): number {
+export function restHeading(time: number, e: Readonly<Known<BuildingEntity>>, work: SentryWork): number {
   const scan = work.scan;
   if (!scan || scan.share <= 0 || scan.period <= 0) return e.angle;
   const arc = Math.min(work.mount.arc, Math.PI);
@@ -90,7 +91,7 @@ export function restHeading(time: number, e: Readonly<BuildingEntity>, work: Sen
 }
 
 /** A living friend of building `e`'s side stands in the line from (x, y) along `yaw`, within `reach` m: nothing is fired through it. */
-function friendInLine(ctx: SimContext, e: Readonly<BuildingEntity>, x: number, y: number, yaw: number, reach: number): boolean {
+function friendInLine(ctx: SimContext, e: Readonly<Known<BuildingEntity>>, x: number, y: number, yaw: number, reach: number): boolean {
   const side = { id: e.owner, team: e.team };
   const dx = smath.cos(yaw);
   const dy = smath.sin(yaw);

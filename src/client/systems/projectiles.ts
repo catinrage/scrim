@@ -44,6 +44,8 @@ import { shellSize } from "../renderers/shell";
 import type { ClientContext, ClientSystem } from "../system";
 import { drift } from "./effects-blasts";
 import { budgeted, TIER } from "./effects-core";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** P4's plain motor, for what flies without a look of its own (a test rocket). */
 const PLAIN_MOTOR: MotorLook = {
@@ -74,7 +76,7 @@ const glint: FrameParticle = { x: 0, y: 0, z: 0, size: GLINT.size, color: [...GL
  * no projectile look of its own — or it falls out of the sky as a picture of its own (a meteor: its look's `fall`,
  * client/systems/arcana/fall-fx.ts); else these effects are its.
  */
-const thrown = (p: ProjectileEntity): boolean => {
+const thrown = (p: Known<ProjectileEntity>): boolean => {
   const flies = projectileLookOf(p.def);
   if (flies) return flies.fall !== undefined;
   const look = lookOf(p.item);
@@ -104,7 +106,7 @@ export function projectilesSystem(): ClientSystem {
         // Through a portal (the portal gun): its trail ends at the face it went into and starts afresh at the other.
         ctx.sim.events.on("transit", (e) => {
           const p = ctx.sim.world.get(e.id);
-          if (p?.kind === PROJECTILE.id && trails.has(e.id)) breakTrail(ctx, p as ProjectileEntity, e, trails);
+          if (p?.kind === PROJECTILE.id && trails.has(e.id)) breakTrail(ctx, p as Known<ProjectileEntity>, e, trails);
         }),
       );
       registerDebug("projectiles", {
@@ -147,15 +149,15 @@ export function projectilesSystem(): ClientSystem {
 }
 
 /** A projectile of anyone but the local player's friends (sim/teams/teams.ts `friendly`) that the local eye cannot see at its height. */
-function hidden(ctx: ClientContext, p: ProjectileEntity, x: number, y: number, z: number): boolean {
+function hidden(ctx: ClientContext, p: Known<ProjectileEntity>, x: number, y: number, z: number): boolean {
   const vis = ctx.visibility;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!vis.enabled || !me || friendly(ctx.sim.state, me, { id: p.owner, team: p.team })) return false;
   return !vis.canSee(x, y, z);
 }
 
 /** Its motor's look while it burns (none when it has a look without a motor, or is a dud). */
-const motorOf = (p: ProjectileEntity, look: ProjectileLook | undefined): MotorLook | undefined => (p.dudAt >= 0 ? undefined : look ? look.motor : PLAIN_MOTOR);
+const motorOf = (p: Known<ProjectileEntity>, look: ProjectileLook | undefined): MotorLook | undefined => (p.dudAt >= 0 ? undefined : look ? look.motor : PLAIN_MOTOR);
 
 /** How far behind the point drawn its tail is (m), and how far above the sim's point its axis runs. */
 function bodyOf(def: ProjectileDef, look: ProjectileLook | undefined): { tail: number; lift: number } {
@@ -165,7 +167,7 @@ function bodyOf(def: ProjectileDef, look: ProjectileLook | undefined): { tail: n
 }
 
 /** What shows on it at the interpolated pose (its body is the projectile renderer's): a glint when it is fast, a burning motor's light. */
-function drawOn(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def: ProjectileDef, look: ProjectileLook | undefined): void {
+function drawOn(ctx: ClientContext, out: DrawLists, p: Known<ProjectileEntity>, def: ProjectileDef, look: ProjectileLook | undefined): void {
   const { tail, lift } = bodyOf(def, look);
   // A glint on anything fast: a round in flight is a bright point the eye follows.
   if (Math.hypot(p.vx, p.vy, p.vz) >= TRAIL_SPEED) {
@@ -184,7 +186,7 @@ function drawOn(ctx: ClientContext, out: DrawLists, p: ProjectileEntity, def: Pr
 const tailAt = { x: 0, y: 0, z: 0 };
 
 /** The back end of it, `back` m behind the drawn pose along its flight. */
-function tailOf(p: ProjectileEntity, back: number): { x: number; y: number; z: number } {
+function tailOf(p: Known<ProjectileEntity>, back: number): { x: number; y: number; z: number } {
   const speed = Math.hypot(p.vx, p.vy, p.vz);
   const k = speed > 1e-6 ? back / speed : 0;
   tailAt.x = pose.x - p.vx * k;
@@ -197,7 +199,7 @@ function tailOf(p: ProjectileEntity, back: number): { x: number; y: number; z: n
  * A burning motor's flame at the tail, its smoke along the path flown since the last frame, and a glow behind anything
  * fast — laid at the height its body is shown at under a camera `camHeight` up (client/altitude.ts).
  */
-function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trail>, camHeight: number): void {
+function trail(ctx: ClientContext, p: Known<ProjectileEntity>, trails: Map<number, Trail>, camHeight: number): void {
   const def = PROJECTILES.get(p.def);
   const look = projectileLookOf(p.def);
   const speed = Math.hypot(p.vx, p.vy, p.vz);
@@ -230,7 +232,7 @@ function trail(ctx: ClientContext, p: ProjectileEntity, trails: Map<number, Trai
  * it went into, then the trail — smoke and exhaust — taken up again at the face it came out of, so nothing is strung
  * across the ground between the two ends.
  */
-function breakTrail(ctx: ClientContext, p: ProjectileEntity, e: SimEventMap["transit"], trails: Map<number, Trail>): void {
+function breakTrail(ctx: ClientContext, p: Known<ProjectileEntity>, e: SimEventMap["transit"], trails: Map<number, Trail>): void {
   const def = PROJECTILES.get(p.def);
   const look = projectileLookOf(p.def);
   const { lift } = bodyOf(def, look);
@@ -253,7 +255,7 @@ const EXHAUST = { every: 0.3, most: 10 } as const;
  * The flame at its tail this frame: a glow for the bloom (strong at night), a small ball of fire that keeps its colour
  * by day, and its exhaust streaked back along the way it came since the last frame, cooling as it goes.
  */
-function flame(ctx: ClientContext, p: ProjectileEntity, motor: MotorLook, x: number, y: number, z: number, trails: Map<number, Trail>): void {
+function flame(ctx: ClientContext, p: Known<ProjectileEntity>, motor: MotorLook, x: number, y: number, z: number, trails: Map<number, Trail>): void {
   const speed = Math.hypot(p.vx, p.vy, p.vz);
   const ux = speed > 1e-6 ? p.vx / speed : 0;
   const uy = speed > 1e-6 ? p.vy / speed : 0;
@@ -285,7 +287,7 @@ function flame(ctx: ClientContext, p: ProjectileEntity, motor: MotorLook, x: num
  * is spent): born thin and swelling, lingering, drifting on the wind, a little turbulence spreading the trail; thicker
  * in its first metres out of the tube.
  */
-function smoke(ctx: ClientContext, p: ProjectileEntity, m: TrailSmoke, share: number, burning: boolean, x: number, y: number, z: number, trails: Map<number, Trail>): void {
+function smoke(ctx: ClientContext, p: Known<ProjectileEntity>, m: TrailSmoke, share: number, burning: boolean, x: number, y: number, z: number, trails: Map<number, Trail>): void {
   let t = trails.get(p.id);
   if (!t) {
     t = { x, y, z, laid: 0, fx: x, fy: y, fz: z };

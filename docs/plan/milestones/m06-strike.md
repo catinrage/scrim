@@ -4,11 +4,50 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
-**Lead's notes (2026-10-01).** Later, after Heist. A first test of it by another agent (`codex/dust2-defusal`) was
-discarded by the owner the same day ("it was just a test"); nothing of it is in the tree. Strike will be built on
-today's code when its turn comes, as the competitive game for networked play; rounds, economy and objectives are then
-extracted from it as kits (D17). Decided by the owner: competitive Strike has no sandbox tools; they exist only in
-practice mode (D22, M6.8).
+**Lead's notes (2026-10-02): the design note, waiting for the owner's go.** A first test of it by another agent
+(`codex/dust2-defusal`) was discarded by the owner on 2026-10-01 ("it was just a test"); nothing of it is in the tree.
+Strike is built on today's code (D17), single player against bots first; it becomes the competitive game for networked
+play as M8 and M9 land, and rounds, economy and objectives are extracted from it as kits afterwards.
+
+*What it stands on already:* 43 guns on CS2's numbers, hand grenades (HE, flash, smoke that bullets carve, molotov),
+armour, walking and crouching in silence, dropped weapons picked up, hearing cut by walls, shared team sight, bots
+that fight on what they saw and heard, Team Deathmatch's match clock and results, the menu and its setup screen, the
+HUD kit, and Heist's channel actions (a lock picked over seconds is a bomb planted over seconds).
+
+*What is new:* rounds, money, the buy menu, the bomb, a two-site map, bots that play the objective, the Strike HUD,
+watching a teammate while dead.
+
+*Three choices the owner can change:*
+1. **The map is our own**, in the family everyone knows: a desert town, three lanes, two sites, a long flank, a mid
+   with a door, a short way up and tunnels — scaled to the overhead camera. Not a tracing of de_dust2 and not its
+   name: both are Valve's, harmless in a private test and a liability the day the game is public. Working name:
+   Dust Strike.
+2. **CS2's rules as data** (M6.1, M6.2 below): first to 13 with a swap at half, freeze 15 s, round 1:55, fuse 40 s,
+   plant 3.2 s, defuse 10 s (5 s with a kit), start $800. The setup screen also offers a short match (first to 7).
+3. **Competitive Strike has no sandbox tools** (D22); a practice mode keeps them.
+
+*Pieces, as tracks:*
+- **A. Rules** (`track/strike-rules`, first): the mode — sides, the round machine in the sim's state (freeze and buy →
+  live → planted → over, and why a round ended), the swap at half, the match's end; money and its rewards as data;
+  the round's reset (everyone back, survivors keep their weapons, the round's debris cleared); the dead watch until
+  the next round. Hooks for the bomb.
+- **B. The bomb** (`track/strike-bomb`, with A): carried by one attacker, dropped on death, picked up; planted only in
+  a site; beeps that quicken; the defuse channel and the kit; the blast. Its model on the back and on the ground, its
+  light, its sounds.
+- **C. The map** (`track/strike-map`, beside A): built with the map builder in Dust Yard's materials; spawns, buy
+  zones, sites, named places (the bots' plans and the HUD's place line read them). Five or six stills.
+- **D. Buying** (`track/strike-buy`, after A): a catalogue as a registry (what is sold, its price, its side, its kill
+  reward), buy zones and buy time, refunds, grenade limits, kevlar, helmet and kit; the buy menu in the shell's look.
+- **E. Bots** (`track/strike-bots`, after A and B): eco, force and full buys; roles; default, rush and split;
+  the carrier; plant and post-plant; holds, rotations on what was seen and heard, retake, defuse, save. By difficulty.
+  The largest piece, and what makes single player good.
+- **F. HUD and sound** (`track/strike-hud`, after A and B): money, the round's clock, rounds won, who is alive, the
+  bomb's state, the scoreboard with money and K/A/D, round banners, the spectator's view; the stings and the beeps.
+- **G. Practice against competitive** (small, with D or F).
+
+*Order:* A and C first (they do not touch the network code); then B; then D, E and F together. A first playable
+(rounds, the bomb, the map, bots that plant and defuse) is about a day of agent work at Heist's pace; the whole of
+single-player Strike two to three days. Five against five over the network follows M8b and M9.
 
 ---
 

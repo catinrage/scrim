@@ -27,8 +27,9 @@
  * it lives (`absent`).
  */
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
-import type { RosterRow, Sighting, Soldier } from "../sim/state";
+import type { RosterRow, Sighting } from "../sim/state";
 import type { TeamId } from "../sim/types";
+import type { KnownSoldier } from "../sim/known";
 
 /** Seconds a last-seen mark takes to fade out. */
 export const LAST_SEEN_FADE = 3;
@@ -59,16 +60,16 @@ export interface RadarGhost {
 export type SeenRecord = Readonly<Pick<Sighting, "seen" | "x" | "y" | "at" | "life">>;
 
 export interface ContactInput {
-  readonly soldiers: readonly Soldier[];
+  readonly soldiers: readonly KnownSoldier[];
   readonly localId: number;
   /** A friend of the local player's (sim/teams/teams.ts `friendly`: its team, an ally): shown whether seen or not. */
-  friendly(s: Soldier): boolean;
+  friendly(s: KnownSoldier): boolean;
   /** Sim time now (s): marks fade on it, so they stop with the sim. */
   readonly now: number;
   /** What the local player's team knows of enemy `id` (sim/team-sight.ts `sightingOf`). */
   sighting(id: number): SeenRecord | undefined;
   /** The local eye sees this enemy on screen right now. */
-  mine(s: Soldier): boolean;
+  mine(s: KnownSoldier): boolean;
   /** Life as shown (a blow counts when its tracer lands). */
   readonly vitals?: VitalsView;
   /**
@@ -82,7 +83,7 @@ export interface ContactInput {
  * The rows of `roster` whose soldiers are not among `soldiers`, into `out` (cleared first): who is in the match and
  * out of the state. `roster` undefined (a state that is whole: its soldiers are everyone): nobody.
  */
-export function absentRows(roster: readonly RosterRow[] | undefined, soldiers: readonly Soldier[], out: RosterRow[]): readonly RosterRow[] {
+export function absentRows(roster: readonly RosterRow[] | undefined, soldiers: readonly KnownSoldier[], out: RosterRow[]): readonly RosterRow[] {
   out.length = 0;
   if (!roster) return out;
   for (const row of roster) {
@@ -149,7 +150,7 @@ export class RadarContacts {
   }
 
   /** The local eye's record of `s` after this frame: kept for its present life only (a respawn is a new body). */
-  private remember(s: Soldier, sees: boolean, now: number, gen: number): SeenRecord | undefined {
+  private remember(s: KnownSoldier, sees: boolean, now: number, gen: number): SeenRecord | undefined {
     let r = this.own.get(s.id);
     // A new life (a respawn), or the sim went back in time (a restart: the same ids again).
     if (r && (r.at > now || (s.alive && r.life !== s.deaths))) {
@@ -180,11 +181,11 @@ function latest(a: SeenRecord | undefined, b: SeenRecord | undefined): SeenRecor
 }
 
 /** Seen right now — or killed in sight a moment ago, its killing round still in flight (it shows alive until it lands). */
-function seenNow(s: Soldier, team: SeenRecord | undefined, own: SeenRecord | undefined, last: SeenRecord | undefined, now: number): boolean {
+function seenNow(s: KnownSoldier, team: SeenRecord | undefined, own: SeenRecord | undefined, last: SeenRecord | undefined, now: number): boolean {
   if (s.alive) return !!team?.seen || !!own?.seen;
   return !!last && now - last.at <= DEATH_GRACE;
 }
 
-function blip(s: Soldier, alive: boolean): RadarBlip {
+function blip(s: KnownSoldier, alive: boolean): RadarBlip {
   return { x: s.x, y: s.y, aim: s.aim, team: s.team, alive };
 }

@@ -21,9 +21,10 @@
  */
 import type { Shadow } from "../net/delta";
 import type { LinkEnd } from "../net/link";
-import type { ActionAnswer, ClientMessage, CommandsMessage, ServerMessage, WireEvent } from "../net/protocol";
-import type { SimRead } from "../sim/context";
+import type { ActionAnswer, ClientMessage, ServerMessage, WireEvent } from "../net/protocol";
+import type { SimWhole } from "../sim/context";
 import type { SimState } from "../sim/state";
+import { CommandBuffer } from "./command-buffer";
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -33,6 +34,14 @@ export interface SeatView {
   readonly soldier: number;
   /** It runs the match (single player's client, a host): its actions are taken, its commands may drive any soldier, the clock is its to set. */
   readonly operator: boolean;
+  // appended (M8a: joining a server elsewhere)
+  /**
+   * Its player is not in the match yet (the ready step: it is still loading its map and its programs): it is sent what
+   * anyone may know of the match, once, and nothing more until it says it is ready. Absent: it has its seat.
+   */
+  readonly waiting?: boolean;
+  /** Its player's name, where it gave one (a server's door asks: server/door.ts). */
+  readonly name?: string;
 }
 
 /** What a client is sent of a match: the state it may have, and the events it may hear, in order. */
@@ -46,7 +55,7 @@ export interface ClientShare {
  * What of the whole a client may be sent (see the header). `whole.state` is the sim's own state: read it, never write
  * it — a cut is a copy (`projectState`); `sim` answers what the cut needs (who sees whom).
  */
-export type ShareFilter = (seat: SeatView, whole: ClientShare, sim: SimRead) => ClientShare;
+export type ShareFilter = (seat: SeatView, whole: ClientShare, sim: SimWhole) => ClientShare;
 
 /** Everything: the whole state and every event. */
 export const SHARE_ALL: ShareFilter = (_seat, whole) => whole;
@@ -57,19 +66,24 @@ export interface SeatInit {
   readonly soldier?: number;
   /** It runs the match (default false). */
   readonly operator?: boolean;
+  /** Its player comes into the match only once it says it is ready (`SeatView.waiting`; default false: it is in it now). */
+  readonly waiting?: boolean;
+  /** Its player's name. */
+  readonly name?: string;
 }
 
 /** The server's own record of a client. */
 export class Seat implements SeatView {
   soldier: number;
   readonly operator: boolean;
+  waiting: boolean;
+  readonly name: string;
+  /** The soldier it was last told it is (its hello, a state's `you`): another now is said with its next state. */
+  told: number;
   /** The state as the client last had it (net/delta.ts: what the next patch is made against); null: it is sent whole next. */
   shadow: Shadow | null = null;
-  /** Its commands that no tick has taken yet, oldest first. */
-  readonly commands: CommandsMessage[] = [];
-  /** The client's tick of the last commands a tick took (-1: none yet), and of the last it sent. */
-  ack = -1;
-  newest = -1;
+  /** Its commands that wait for their ticks, and how they have been arriving (server/command-buffer.ts). */
+  readonly commands = new CommandBuffer();
   /** Answers to its actions, not sent yet. */
   answers: ActionAnswer[] = [];
   /** The pace it was last told. */
@@ -84,5 +98,8 @@ export class Seat implements SeatView {
   ) {
     this.soldier = init.soldier ?? -1;
     this.operator = init.operator === true;
+    this.waiting = init.waiting === true;
+    this.name = init.name ?? "";
+    this.told = this.soldier;
   }
 }

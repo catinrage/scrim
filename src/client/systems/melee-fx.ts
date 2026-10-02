@@ -19,8 +19,7 @@
 import { actorLookOf } from "../looks/actor-looks";
 import { DAMAGE_TYPES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
-import { held } from "../../sim/items/inventory";
-import type { Soldier } from "../../sim/state";
+import { held, spent } from "../../sim/items/inventory";
 import { eyeHeight } from "../../sim/stance";
 import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
@@ -35,6 +34,8 @@ import { DRAW_SCALE } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { budgeted, TIER } from "./effects-core";
 import { BLOOD, scale, SPARK } from "./effects-palette";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** How long after a swing its tip is followed (s): the machete's sweep is over by then. */
 const SWING_FOLLOW = 0.4;
@@ -135,9 +136,9 @@ export function meleeFxSystem(): ClientSystem {
   }
 
   /** The local player, friends, and whoever the local eye sees (the soldiers' fog of war). */
-  function seen(ctx: ClientContext, s: Soldier): boolean {
+  function seen(ctx: ClientContext, s: KnownSoldier): boolean {
     if (s.id === ctx.localId) return true;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
   }
 
@@ -188,12 +189,12 @@ export function meleeFxSystem(): ClientSystem {
       const look = it ? lookOf(it.def) : undefined;
       if (!it || !look) continue;
       if (look.trail) follow(s, it.def);
-      if (look.saw && it.mag > 0 && seen(ctx, s)) exhaust(ctx, s, it.def, look.saw.exhaust, it.spin, frame.dt);
+      if (look.saw && !spent(it) && seen(ctx, s)) exhaust(ctx, s, it.def, look.saw.exhaust, it.spin, frame.dt);
     }
   }
 
   /** While a swing is on, the tip's place now. */
-  function follow(s: Soldier, item: string): void {
+  function follow(s: KnownSoldier, item: string): void {
     const b = blades.get(s.id);
     if (!b || now > b.until) return;
     const pose = livePose(s.id);
@@ -205,7 +206,7 @@ export function meleeFxSystem(): ClientSystem {
   }
 
   /** Two-stroke smoke out of the muffler: `rate` puffs a second from idling to full revs. */
-  function exhaust(ctx: ClientContext, s: Soldier, item: string, rate: readonly [number, number], revs: number, dt: number): void {
+  function exhaust(ctx: ClientContext, s: KnownSoldier, item: string, rate: readonly [number, number], revs: number, dt: number): void {
     const b = blade(s.id);
     b.smoke += dt * (rate[0] + (rate[1] - rate[0]) * revs);
     const pose = livePose(s.id);

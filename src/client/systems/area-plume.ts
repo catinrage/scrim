@@ -22,6 +22,7 @@ import type { PlumeLook } from "../looks/area-looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { floodSoft } from "../smoke-flood";
 import type { AreaEnv } from "./area-env";
+import type { Known } from "../../sim/known";
 
 const TAU = Math.PI * 2;
 /** The height (m over the floor) a drift is traced at: over low cover, into walls and tall blocks. */
@@ -57,7 +58,7 @@ const smoothstep = (a: number, b: number, x: number): number => {
  * Area a's plume this frame: its puffs leaving within `spread` m of its heart, over the floor at `ground`, as
  * thick as `s` (0..1: how hard it burns) on the wind `wind`. How many it drew.
  */
-export function drawPlume(env: AreaEnv, a: AreaEntity, P: PlumeLook, spread: number, s: number, ground: number, wind: WindNow, fx?: PlumeExtras): number {
+export function drawPlume(env: AreaEnv, a: Known<AreaEntity>, P: PlumeLook, spread: number, s: number, ground: number, wind: WindNow, fx?: PlumeExtras): number {
   const { ctx, time } = env;
   const map = ctx.sim.map;
   const speed = Math.hypot(wind.x, wind.y);

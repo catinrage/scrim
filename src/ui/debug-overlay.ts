@@ -21,12 +21,12 @@ import type { FrameStats } from "../client/system";
 import { DUMMY, type DummyEntity } from "../sim/dummies";
 import { PROJECTILE } from "../sim/projectiles/projectile";
 import type { GameMap } from "../sim/game-map";
-import type { SimState, Soldier } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
 import { el, show } from "./dom";
 import { gpuLines, type GpuState } from "./gpu-readout";
 import { teamCss } from "../client/looks/team-looks";
 import type { Ray } from "./ui-events";
+import type { Known, KnownSoldier, KnownState } from "../sim/known";
 
 export interface DebugFlags {
   hitboxes: boolean;
@@ -38,7 +38,7 @@ export interface DebugFlags {
 export interface DebugFrame {
   flags: DebugFlags;
   /** The state the client holds: its teams (their colours) and its entities (the dummies, what is in flight). */
-  state: SimState;
+  state: KnownState;
   /** The living soldiers to outline and label (see the header). */
   bodies: readonly DebugBody[];
   map: GameMap;
@@ -179,7 +179,7 @@ export class DebugOverlay {
     }
     for (const e of f.state.entities) {
       if (e.kind !== DUMMY.id) continue;
-      const d = e as DummyEntity;
+      const d = e as Known<DummyEntity>;
       if (d.resetTimer > 0) continue;
       const c = f.project(d.x, d.y, AIM_HEIGHT);
       const edge = f.project(d.x + d.radius, d.y, AIM_HEIGHT);
@@ -350,9 +350,9 @@ export class DebugOverlay {
  * The living soldiers of a state as a client holds it, as the overlay labels them: those its player knows, with no
  * mind's word — what a debug view shows where the game has no debug channel.
  */
-export function bodiesOf(soldiers: readonly Readonly<Soldier>[]): DebugBody[] {
+export function bodiesOf(soldiers: readonly Readonly<KnownSoldier>[]): DebugBody[] {
   const out: DebugBody[] = [];
-  for (const s of soldiers) if (s.alive) out.push({ id: s.id, name: s.name, team: s.team, x: s.x, y: s.y, aim: s.aim, radius: s.radius, hp: s.hp, armour: s.armour, mode: "" });
+  for (const s of soldiers) if (s.alive) out.push({ id: s.id, name: s.name, team: s.team, x: s.x, y: s.y, aim: s.aim, radius: s.radius, hp: s.hp, armour: s.armour ?? 0, mode: "" });
   return out;
 }
 

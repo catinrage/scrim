@@ -13,10 +13,10 @@ import { BUTTON } from "../sim/command";
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
 import { held } from "../sim/items/inventory";
-import type { Soldier } from "../sim/state";
 import { el, replay } from "./dom";
 import { modeName } from "./format";
 import { glyphSvg } from "./glyphs";
+import type { OwnSoldier } from "../sim/known";
 
 /** What the callout shows. */
 export interface ModeCalloutModel {
@@ -50,7 +50,7 @@ export function modeCalloutOf(e: SimEventMap["toggle"], localId: number): ModeCa
  * The callout for soldier `s` pulling the trigger (Fire down now, `wasDown` before) while the shield in its hand
  * stands where its pistol cannot fire (its stance's `stopsFire`): the stance's name again (null: nothing to say).
  */
-export function stoppedCalloutOf(s: Soldier, wasDown: boolean): ModeCalloutModel | null {
+export function stoppedCalloutOf(s: OwnSoldier, wasDown: boolean): ModeCalloutModel | null {
   if (wasDown || (s.buttons & BUTTON.Fire) === 0 || !s.alive || s.busy !== null) return null;
   const it = held(s);
   const def = it ? ITEMS.get(it.def) : undefined;
@@ -129,7 +129,7 @@ export class ModeCallout {
   }
 
   /** Once a frame with the local soldier: a trigger pulled behind a shield up in front flashes its stance. */
-  watch(s: Soldier): void {
+  watch(s: OwnSoldier): void {
     const m = stoppedCalloutOf(s, this.fireWasDown);
     this.fireWasDown = (s.buttons & BUTTON.Fire) !== 0;
     if (m) this.show(m);

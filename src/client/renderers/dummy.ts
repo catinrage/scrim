@@ -12,6 +12,7 @@ import { DummyRig } from "../rig/dummy";
 import { drawDummy } from "../rig/draw";
 import { TracerClock } from "../tracer";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 interface Rigged {
   rig: DummyRig;
@@ -20,7 +21,7 @@ interface Rigged {
   seed: number;
 }
 
-export function dummyRenderer(): EntityRenderer<DummyEntity> {
+export function dummyRenderer(): EntityRenderer<Known<DummyEntity>> {
   const rigs = new Map<number, Rigged>();
   /** Wobbles and falls wait for the tracer (key: the dummy's id). */
   const tracers = new TracerClock();

@@ -12,6 +12,7 @@ import type { MarkLook } from "../looks/area-looks";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import type { AreaEnv } from "./area-env";
+import type { Known } from "../../sim/known";
 
 /** Its draw order: on the ground, under the props, the dropped weapons and the bodies. */
 export const MARK_ORDER = 1.5;
@@ -19,7 +20,7 @@ export const MARK_ORDER = 1.5;
 const place = placeOf();
 
 /** Draw area `a`'s mark and its light. Returns 1 (one mark drawn). */
-export function drawMark(env: AreaEnv, a: Readonly<AreaEntity>, L: MarkLook, out: DrawLists): number {
+export function drawMark(env: AreaEnv, a: Readonly<Known<AreaEntity>>, L: MarkLook, out: DrawLists): number {
   const ground = env.ctx.sim.map.groundAt(a.originX, a.originY);
   place.x = a.x;
   place.y = a.y;

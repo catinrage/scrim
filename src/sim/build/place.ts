@@ -19,7 +19,6 @@ import * as smath from "../../core/smath";
 import { BUILDINGS } from "../content";
 import type { SimContext, SimRead } from "../context";
 import { FLOOR, type FloorName } from "../map-types";
-import type { Soldier } from "../state";
 import { SOLDIER_RADIUS } from "../types";
 import { solidBox } from "../world/blockers";
 import { LAYER } from "../world/entity";
@@ -30,6 +29,7 @@ import { boxAt, boxOf, reachOf, snapSpot, SNUG, tilesIn, turnAngle } from "./geo
 import { RUIN } from "./ruin";
 import { say } from "./say";
 import { SITE, type BuildingDef, type BuildingEntity, type BuildRefusal, type BuildSpot, type LinePiece } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** How far clear of its builder's body a plan's near edge is held at least (m). */
 const CLEAR = 0.12;
@@ -74,11 +74,11 @@ export function planSpotAt(def: BuildingDef, turn: number, x: number, y: number,
 }
 
 /** Where soldier `s`'s plan of `def`, turned `turn` steps, stands now (its aim, as its last command gave it). */
-export const planSpot = (s: Readonly<Pick<Soldier, "x" | "y" | "radius" | "aim" | "aimDist">>, def: BuildingDef, turn: number, hold: number): BuildSpot =>
+export const planSpot = (s: Readonly<Pick<KnownSoldier, "x" | "y" | "radius" | "aim" | "aimDist">>, def: BuildingDef, turn: number, hold: number): BuildSpot =>
   planSpotAt(def, turn, s.x, s.y, s.radius, s.aim, s.aimDist, hold);
 
 /** Why soldier `s` cannot put a building of `def` up at `spot`, or null: it can. See the file's comment. */
-export function planRefusal(ctx: SimRead, s: Readonly<Pick<Soldier, "id">>, def: BuildingDef, spot: BuildSpot): BuildRefusal | null {
+export function planRefusal(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "id">>, def: BuildingDef, spot: BuildSpot): BuildRefusal | null {
   const rules = ctx.state.rules;
   if (!rules.building) return "off";
   if (rules.buildCaps && def.cap > 0 && ownedOf(ctx, s.id, def.id) >= def.cap) return "cap";
@@ -157,7 +157,7 @@ function tooClose(ctx: SimRead, def: BuildingDef): boolean {
  * built — or, `staked`, a plan not begun: nothing built, nothing raised —, its own and its team's, from this moment a
  * thing in the world (`building` "site", or "staked", follows its `entity`). Rubble lying where it goes is cleared away.
  */
-export function placeSite(ctx: SimContext, by: Readonly<Pick<Soldier, "id" | "team">>, def: BuildingDef, spot: BuildSpot, staked = false): BuildingEntity {
+export function placeSite(ctx: SimContext, by: Readonly<Pick<KnownSoldier, "id" | "team">>, def: BuildingDef, spot: BuildSpot, staked = false): BuildingEntity {
   boxAt(def, spot.x, spot.y, spot.angle, box);
   for (const r of [...ctx.world.all(RUIN)]) {
     if (smath.hypot(r.x - box.x, r.y - box.y) <= reachOf(def) + reachOf(BUILDINGS.get(r.def))) ctx.world.remove(r, "cleared");
@@ -174,7 +174,7 @@ export function placeSite(ctx: SimContext, by: Readonly<Pick<Soldier, "id" | "te
  * says why it may not stand (`planRefusal`; past the builder's cap: "cap"). The line ends at a wall or the map's
  * edge: nothing is staked beyond what the builder could walk along. Into `out` (emptied first), from `from` on.
  */
-export function planLine(ctx: SimRead, s: Readonly<Pick<Soldier, "id">>, def: BuildingDef, turn: number, from: Readonly<{ x: number; y: number }>, toX: number, toY: number, out: LinePiece[] = []): LinePiece[] {
+export function planLine(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "id">>, def: BuildingDef, turn: number, from: Readonly<{ x: number; y: number }>, toX: number, toY: number, out: LinePiece[] = []): LinePiece[] {
   out.length = 0;
   const most = Math.max(1, Math.floor(def.line ?? 1));
   const dx = toX - from.x;

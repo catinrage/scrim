@@ -25,14 +25,18 @@
  * **A server elsewhere** (a link that delivers later: a socket) is the same
  * driver with nothing to pace: its states are shown as they arrive, the
  * commands go out at the client's own 64 Hz, and an action's answer is not
- * known when `dispatch` returns (`undefined`). What a fair picture over a
- * real network still needs — prediction reconciled with a late server, an
- * interpolation buffer, lag compensation — is not here (docs/plan M8).
+ * known when `dispatch` returns (`undefined`): whoever needs it asks by
+ * `request`, and hears it when the server's word comes. Such a server lets
+ * the client in to wait (`waiting`): its player is put in the match once the
+ * game says it is shown (`enter`: the ready step), and the server says who
+ * it is (`you`, as it changes). What a fair picture over a real network still
+ * needs — prediction reconciled with a late server, an interpolation buffer,
+ * lag compensation — is not here (docs/plan M8).
  */
 import type { LinkEnd } from "../net/link";
 import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type StateMessage } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
-import type { ActionResult, Dispatch, SimAction } from "../sim/actions";
+import type { ActionResult, Answer, Dispatch, Request, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import type { MapData } from "../sim/map-types";
@@ -79,17 +83,21 @@ const WRITTEN =
 
 export class ReplicaDriver implements SimDriver {
   private replica: ReplicaSim | null = null;
-  /** The soldier the server says this client's player is (-1: it watches), and whether it runs the match. */
+  /** The soldier the server says this client's player is (-1: none — it watches, or waits), and whether it runs the match. */
   you = -1;
   operator = false;
-  /** The client's tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
+  /** The server let the client in to wait (net/protocol.ts `HelloMessage.waiting`): its player is put in the match once it says it is ready (`enter`). */
+  waiting = false;
+  /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
   ack = -1;
+  /** The server's count of its ticks, as of the last state shown (net/protocol.ts `step`): the next tick's commands are stamped one more. */
+  step = 0;
   /** The match's pace, as the server last said it. */
   private scale = 1;
   /** The client's own ticks, with a server elsewhere: one tick's commands sent for each. */
   private readonly loop = new FixedStep();
-  /** The client's tick: how many ticks' commands it has sent, counted from the tick it joined at. */
-  private clientTick = 0;
+  /** The last tick it sent commands for (a tick's commands are sent once). */
+  private sentFor = 0;
   /** Messages taken from the server (they are numbered). */
   private seen = 0;
   /** A message is being applied: one that arrives meanwhile waits its turn. */
@@ -101,6 +109,8 @@ export class ReplicaDriver implements SimDriver {
   private asked = 0;
   private readonly awaited = new Set<number>();
   private readonly answers = new Map<number, ActionAnswer>();
+  /** Who asked to hear an action's answer (`request`), by the action's number, until it comes. */
+  private readonly hearers = new Map<number, Answer>();
   /** Server ticks shown since the last `advance` (a server elsewhere). */
   private arrived = 0;
   /** The authoritative sim was handed out: whoever holds it may write to it, so every frame looks for what changed. */
@@ -153,10 +163,10 @@ export class ReplicaDriver implements SimDriver {
     return this.scale;
   }
 
-  /** Ask the server for another pace (1, slow motion's ½ or ¼, 0: paused): it is the match's once the server says so. */
+  /** Ask the server for another pace (1, slow motion's ½ or ¼, 0: paused): it is the match's once the server says so. (Its operator's to ask: nobody else is heard.) */
   set timeScale(scale: number) {
-    if (scale === this.scale || this.ended) return;
-    this.link.send({ t: "clock", tick: this.clientTick, scale });
+    if (scale === this.scale || this.ended || !this.operator) return;
+    this.link.send({ t: "clock", tick: this.step, scale });
   }
 
   /**
@@ -194,11 +204,12 @@ export class ReplicaDriver implements SimDriver {
     return made;
   }
 
-  /** The commands of one tick, on their way. */
+  /** The commands of one tick, on their way: stamped for the tick after the last one shown — the one the server makes next. */
   private send(given: CommandSet): void {
     const commands: [number, Command][] = [];
     for (const [id, command] of given) commands.push([id, command]);
-    this.link.send({ t: "cmd", tick: ++this.clientTick, commands }, "unreliable");
+    this.sentFor = Math.max(this.sentFor + 1, this.step + 1);
+    this.link.send({ t: "cmd", tick: this.sentFor, commands }, "unreliable");
   }
 
   dispatch: Dispatch = <A extends SimAction>(action: A): ActionResult<A> | undefined => {
@@ -206,7 +217,7 @@ export class ReplicaDriver implements SimDriver {
     const seq = ++this.asked;
     this.awaited.add(seq);
     try {
-      this.link.send({ t: "act", tick: this.clientTick, seq, action });
+      this.link.send({ t: "act", tick: this.step, seq, action });
     } finally {
       this.awaited.delete(seq);
     }
@@ -220,9 +231,28 @@ export class ReplicaDriver implements SimDriver {
     return answer.result as ActionResult<A> | undefined;
   };
 
+  /**
+   * Ask for an action and hear what it did when that is known (`SimDriver.request`): before this returns from a server
+   * in this process; with the server's word — after the state that shows it, and its events — from one elsewhere.
+   */
+  request: Request = <A extends SimAction>(action: A, answer?: Answer<A>): void => {
+    if (this.ended) return;
+    const seq = ++this.asked;
+    if (answer) this.hearers.set(seq, answer as Answer);
+    this.link.send({ t: "act", tick: this.step, seq, action });
+    this.rethrow();
+  };
+
+  /** The game is shown and its player at the controls: a server that let the client in to wait is told it is ready (`SimDriver.enter`). */
+  enter(): void {
+    if (!this.waiting || this.ended) return;
+    this.waiting = false;
+    this.link.send({ t: "ready" });
+  }
+
   resync(): void {
     this.loop.reset();
-    if (!this.ended) this.link.send({ t: "clock", tick: this.clientTick, resync: true });
+    if (!this.ended && this.operator) this.link.send({ t: "clock", tick: this.step, resync: true });
   }
 
   /**
@@ -251,6 +281,7 @@ export class ReplicaDriver implements SimDriver {
     }
     this.inbox.length = 0;
     this.answers.clear();
+    this.hearers.clear();
     this.link.close();
     this.o.server?.close();
   }
@@ -294,8 +325,9 @@ export class ReplicaDriver implements SimDriver {
     this.replica = replica;
     this.you = message.you;
     this.operator = message.operator;
+    this.waiting = message.waiting === true;
     this.scale = this.loop.timeScale = message.scale;
-    this.clientTick = snapshot.state.tick;
+    this.step = message.step;
   }
 
   /** A state: the replica holds it, then its listeners hear what happened on the way to it. */
@@ -310,10 +342,21 @@ export class ReplicaDriver implements SimDriver {
     else if (message.patch) applyState(replica, message.patch);
     if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
+    this.step = message.step;
     const fresh = replica.state.tick !== before;
     if (replica.state.tick > before) this.arrived++;
+    if (message.you !== undefined) this.you = message.you;
     if (message.answers) for (const answer of message.answers) if (this.awaited.has(answer.seq)) this.answers.set(answer.seq, answer);
     hearEvents(replica, message.events, fresh);
+    // Whoever asked to hear an answer hears it now: the state that shows what the action did is here, and its events were heard.
+    if (message.answers && this.hearers.size > 0) {
+      for (const answer of message.answers) {
+        const hear = this.hearers.get(answer.seq);
+        if (!hear) continue;
+        this.hearers.delete(answer.seq);
+        hear(answer.error === undefined ? answer.result : undefined, answer.error);
+      }
+    }
   }
 
   private rethrow(): void {

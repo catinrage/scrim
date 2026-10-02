@@ -15,6 +15,20 @@
   picture about 190 ms; the datagram model stays near 60 ms.
 - **The netcode never needs bit-exact maths:** it reconciles by state. `smath` is for replays and the golden master.
 
+**Status (2026-10-02).** M8a is under way as three pieces:
+- ◐ **The server and the connection** (`track/net-server`): a headless server process (`server/ws-host.ts`), a
+  WebSocket link, joining with a ready step and seats, "Join a server" in the menu.
+- ◐ **The client's timing** (`track/net-timing`): on `main` so far, a loopback that takes time (latency, jitter and
+  loss each way: `src/net/conditions.ts`) and commands that are for a tick, buffered by the server and taken as that
+  tick is made (`src/server/command-buffer.ts`). To come: clock sync, redundancy, others drawn in the past, the
+  player's own soldier predicted and reconciled.
+- ◐ **The wire** (`track/net-codec`): a binary format for every message (lossless unless a field declares a
+  precision; a dictionary of the state's names; a refusal on a mismatch), the counters that tick taken out of the
+  delta, the server's walk of the state made cheaper, and `unpack` proven against garbage (S.2). Budget: 64 kbit/s
+  down per client at 5v5, events included.
+- Messages are plain data on two lanes (`src/net/link.ts`); states travel on the reliable lane as patches against
+  the state last sent (`src/net/delta.ts`), so M8a needs no acknowledged baseline. That comes with datagrams (M8b).
+
 ---
 
 - [ ] **M8.1** `Transport` interface; WebSocket implementation (Bun server, browser client).

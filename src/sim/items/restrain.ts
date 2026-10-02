@@ -28,6 +28,7 @@ import type { ActionBehaviour } from "./behaviours";
 import { startChannel } from "./channel";
 import type { ItemInstance } from "./inventory";
 import type { ItemDef, RestrainAction } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** The hold a restraint's status is dosed with (s): longer than any match — it lasts until something takes it off. */
 export const RESTRAINED_HOLD = 1e6;
@@ -41,8 +42,8 @@ export const restrainOf = (def: ItemDef): RestrainAction | null => (def.fire?.ki
  * Whom `s` could restrain now under `action`: the nearest living enemy within its reach (centre to centre), held by
  * the status it needs and not yet restrained, with nothing solid between them. Null: nobody.
  */
-export function restrainTarget(ctx: Pick<SimRead, "state" | "map">, s: Readonly<Soldier>, action: RestrainAction): Soldier | null {
-  let best: Soldier | null = null;
+export function restrainTarget<C extends Pick<SimRead, "state" | "map">>(ctx: C, s: Readonly<KnownSoldier>, action: RestrainAction): C["state"]["soldiers"][number] | null {
+  let best: C["state"]["soldiers"][number] | null = null;
   let bestD = action.reach;
   for (const o of ctx.state.soldiers) {
     if (!o.alive || o.id === s.id || !hostile(ctx.state, s, o)) continue;

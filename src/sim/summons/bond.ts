@@ -6,9 +6,10 @@
 import type { DamageInfo } from "../damage/types";
 import type { ItemId } from "../items/types";
 import type { SimState, Soldier } from "../state";
+import type { KnownSoldier } from "../known";
 
 /** Is `s` a summon — not a player (see the header)? */
-export const summoned = (s: Pick<Soldier, "summon">): boolean => s.summon !== null;
+export const summoned = (s: Pick<KnownSoldier, "summon">): boolean => s.summon !== null;
 
 /** The players of a roster: everyone but the summons. */
 export const players = (state: Pick<SimState, "soldiers">): Soldier[] => state.soldiers.filter((s) => s.summon === null);
@@ -17,7 +18,7 @@ export const players = (state: Pick<SimState, "soldiers">): Soldier[] => state.s
 export const summonsOf = (state: Pick<SimState, "soldiers">, master: number, item: ItemId): Soldier[] => state.soldiers.filter((s) => s.alive && s.summon?.master === master && s.summon.item === item);
 
 /** Still standing up (its first `rise` seconds): it does nothing yet. */
-export const rising = (s: Readonly<Soldier>): boolean => s.summon !== null && s.summon.age < s.summon.rise;
+export const rising = (s: Readonly<KnownSoldier>): boolean => s.summon !== null && s.summon.age < s.summon.rise;
 
 /**
  * Whose a blow by `info.attackerId` is, for the kill, its score and its assist: a summon's are its master's, with the

@@ -17,6 +17,7 @@ import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import type { AreaEnv } from "./area-env";
 import { drawPlume, type PlumeExtras } from "./area-plume";
 import { budgeted, TIER } from "./effects-core";
+import type { Known } from "../../sim/known";
 
 const TAU = Math.PI * 2;
 const ext: SmokeExtent = { radius: 0, density: 0 };
@@ -35,7 +36,7 @@ export function flareSputter(t: number, id: number): number {
 }
 
 /** Its core, glow, smoke and light this frame. How many particles it drew. */
-export function drawFlare(env: AreaEnv, a: AreaEntity, L: FlareLook, out: DrawLists): number {
+export function drawFlare(env: AreaEnv, a: Known<AreaEntity>, L: FlareLook, out: DrawLists): number {
   const { ctx, time } = env;
   areaExtent(a, ext);
   const s = a.strength * ext.density;
@@ -75,7 +76,7 @@ export function drawFlare(env: AreaEnv, a: AreaEntity, L: FlareLook, out: DrawLi
 }
 
 /** Its sparks this frame (pool particles). */
-export function stepFlare(env: AreaEnv, a: AreaEntity, L: FlareLook, dt: number): void {
+export function stepFlare(env: AreaEnv, a: Known<AreaEntity>, L: FlareLook, dt: number): void {
   const { ctx, rng } = env;
   areaExtent(a, ext);
   const s = a.strength * ext.density;

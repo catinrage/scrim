@@ -28,9 +28,9 @@
  */
 import { ITEMS } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
-import { wielded, type ItemInstance } from "../sim/items/inventory";
-import type { Soldier } from "../sim/state";
+import { spent, wielded } from "../sim/items/inventory";
 import { lookOf } from "./looks";
+import type { KnownItem, KnownSoldier } from "../sim/known";
 
 /** Rad a second the barrels turn at full spin (almost 4 turns a second: 23° a 60 Hz frame), and the most a frame may turn them. */
 export const SPIN_RATE = 24;
@@ -64,7 +64,7 @@ export class Barrels {
   private readonly chambers = new Map<number, number>();
 
   /** A shot: the gun it came from heats, if its look glows, and a revolver's cylinder turns on (the gun in the shooter's hands). */
-  onShot(e: SimEventMap["shot"], shooter: Soldier | undefined): void {
+  onShot(e: SimEventMap["shot"], shooter: KnownSoldier | undefined): void {
     const it = shooter ? wielded(shooter) : null;
     if (!it || it.def !== e.weapon) return;
     if (chambersOf(it.def) > 0) this.chambers.set(it.uid, (this.chambers.get(it.uid) ?? 0) + 1);
@@ -76,7 +76,7 @@ export class Barrels {
   }
 
   /** One frame (`dt` s of game time): the shown heats cool, every soldier's hands show their gun's heat and spin. */
-  update(soldiers: readonly Soldier[], dt: number): void {
+  update(soldiers: readonly KnownSoldier[], dt: number): void {
     for (const [uid, h] of this.heats) {
       h.heat -= h.cool * dt;
       if (h.heat <= 0) this.heats.delete(uid);
@@ -106,7 +106,7 @@ export class Barrels {
       b.spin = ITEMS.find(it.def)?.spin ? it.spin : 0;
       // A flamethrower's pilot (its look's `stream`): its igniter's element glows while there is fuel to light.
       if (lookOf(it.def)?.stream) {
-        b.heat = it.mag > 0 ? PILOT_GLOW : 0;
+        b.heat = spent(it) ? 0 : PILOT_GLOW;
         continue;
       }
       const saw = lookOf(it.def)?.saw;
@@ -144,14 +144,15 @@ function chambersOf(item: string): number {
 }
 
 /** How far soldier `s`'s hammer is back on `item` (0..1: its Fire's charge built, of the charge's time; 0 with none). */
-function hammerBack(s: Soldier, item: string): number {
+function hammerBack(s: KnownSoldier, item: string): number {
   const fire = ITEMS.find(item)?.fire;
   const time = fire && "trigger" in fire ? (fire.trigger.charge?.time ?? 0) : 0;
-  return time > 0 ? Math.min(1, Math.max(0, s.charge / time)) : 0;
+  // (How long a trigger has been held is its bearer's to know: of anyone else's the hammer shows down.)
+  return time > 0 ? Math.min(1, Math.max(0, (s.charge ?? 0) / time)) : 0;
 }
 
 /** An item's heat as shown: the sim's for one that heats, else the shown heat its shots built. */
-function heatOf(it: ItemInstance, shown: number): number {
+function heatOf(it: Pick<KnownItem, "def" | "heat">, shown: number): number {
   return ITEMS.find(it.def)?.heat ? it.heat : shown;
 }
 

@@ -45,6 +45,7 @@ import { DM } from "./mode-dm";
 import { HEIST } from "./mode-heist";
 import { SANDBOX } from "./mode-sandbox";
 import { TDM } from "./mode-tdm";
+import type { KnownSoldier } from "../known";
 
 /** Plain JSON: what a mode keeps in the state. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -97,7 +98,7 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   /** Where a soldier joins (`joining`) or comes back (null: nowhere — it stays down). */
   spawnAt(ctx: SimContext, s: Soldier, st: S, joining: boolean): SpawnSpot | null;
   /** Seconds a soldier who just died waits before it comes back (null: until the mode brings it back — the next round). */
-  respawnDelay(ctx: SimRead, s: Soldier, st: S): number | null;
+  respawnDelay(ctx: SimRead, s: Readonly<KnownSoldier>, st: S): number | null;
   /**
    * A soldier died (it is down, its `deaths` counted): what it scores, and for whom — the killer, its team, the
    * assister who helped (sim/assists.ts; null: nobody). Before the `death` event.
@@ -194,7 +195,7 @@ export const loadoutFor = (ctx: SimContext, s: Soldier): readonly LoadoutEntry[]
 export const spawnFor = (ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null => modeOf(ctx).spawnAt(ctx, s, ctx.state.mode.state, joining);
 
 /** How long soldier `s`, down, waits under the mode in play (null: until the mode brings it back). The HUD's prompt asks it too. */
-export const respawnDelayOf = (ctx: SimRead, s: Soldier): number | null => modeOf(ctx).respawnDelay(ctx, s, ctx.state.mode.state);
+export const respawnDelayOf = (ctx: SimRead, s: Readonly<KnownSoldier>): number | null => modeOf(ctx).respawnDelay(ctx, s, ctx.state.mode.state);
 
 /** Play is held this tick (sim/sim.ts: soldiers stand, bots wait, the dead stay down). */
 export const isFrozen = (ctx: SimContext): boolean => modeOf(ctx).frozen?.(ctx, ctx.state.mode.state) ?? false;

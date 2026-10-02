@@ -3,7 +3,7 @@
  * together because each needs the other — what came into the player's replica with this state is said by an event,
  * and an event is judged by what the player knows now.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { PlayerView } from "../perception/player";
 import { eventsFor, type Held, type TickEvent } from "./events-for";
 import { createKnowledge, type Knowledge } from "./knowledge";
@@ -23,7 +23,7 @@ export interface ClientFrame extends ClientState {
  * that tick's state is sent. `pass`: what is made once for every player asked for in this pass (sim/interest/pass.ts);
  * absent, nothing is shared.
  */
-export function clientFrame(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge, events: readonly TickEvent[], pass?: Pass): ClientFrame {
+export function clientFrame(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge, events: readonly TickEvent[], pass?: Pass): ClientFrame {
   // A restart: the world is as the map made it again, and so is what the player knows of it.
   if (events.some((e) => e.type === "reset")) Object.assign(k, createKnowledge(ctx));
   const before: Held = { soldiers: k.soldiers, entities: k.entities };

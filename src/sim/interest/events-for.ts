@@ -34,7 +34,7 @@ import * as smath from "../../core/smath";
 import { AREA } from "../areas/area";
 import type { AreaEntity } from "../areas/types";
 import { AREAS } from "../content";
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { SimEventMap, SimEventType } from "../events";
 import { viewHolds, viewSeesPoint } from "../perception/player";
 import type { HeardSound } from "../sounds";
@@ -74,7 +74,7 @@ type Payload = Record<string, unknown>;
 const spot: Spot = { x: 0, y: 0, z: 0 };
 const spotB: Spot = { x: 0, y: 0, z: 0 };
 
-function soldierOf(ctx: SimRead, id: number): Soldier | undefined {
+function soldierOf(ctx: SimWhole, id: number): Soldier | undefined {
   if (id < 0) return undefined;
   for (const s of ctx.state.soldiers) if (s.id === id) return s;
   return undefined;

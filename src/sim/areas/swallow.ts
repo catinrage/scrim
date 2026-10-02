@@ -42,7 +42,7 @@ export function anyDark(ctx: Pick<SimRead, "world">): boolean {
 /** The point (x, y) is in darkness: where a swallowing area is dense now — in its disc and its flood, out of its holes. */
 export function inDark(ctx: Pick<SimRead, "world">, x: number, y: number): boolean {
   for (const a of ctx.world.all(AREA)) {
-    if (!areaDef(a).swallows || a.dead) continue;
+    if (!areaDef(a).swallows) continue;
     if (smokeDensityAt(a, x, y) >= SMOKE_BLOCKS_SIGHT) return true;
   }
   return false;
@@ -52,7 +52,7 @@ export function inDark(ctx: Pick<SimRead, "world">, x: number, y: number): boole
 export function swallowed(ctx: Pick<SimRead, "world">, ax: number, ay: number, bx: number, by: number): boolean {
   for (const a of ctx.world.all(AREA)) {
     const sw = areaDef(a).swallows;
-    if (!sw || a.dead) continue;
+    if (!sw) continue;
     if (denseLength(a, ax, ay, bx, by) > sw.depth) return true;
   }
   return false;

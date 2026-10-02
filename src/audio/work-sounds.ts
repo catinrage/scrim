@@ -11,8 +11,8 @@
  * Its clocks are real seconds (the director's frame); each soldier's its own. Allocates nothing but the cues it plays.
  */
 import { WORK_SOUNDS } from "../client/looks/heist/sounds";
-import type { Soldier } from "../sim/state";
 import { makeCue, type Cue } from "./cue-table";
+import type { KnownSoldier } from "../sim/known";
 
 /** Only hands this close to the listener are heard (m): the `lock` cue's own reach is shorter still. */
 const EARSHOT = 14;
@@ -40,7 +40,7 @@ export class WorkSounds {
   }
 
   /** One frame of `dt` real s: the listener at (lx, ly), `localId` the local soldier's id. */
-  follow(soldiers: readonly Readonly<Soldier>[], localId: number, lx: number, ly: number, dt: number, play: Play): void {
+  follow(soldiers: readonly Readonly<KnownSoldier>[], localId: number, lx: number, ly: number, dt: number, play: Play): void {
     for (const s of soldiers) {
       const b = s.alive ? s.busy : null;
       const sound = b ? WORK_SOUNDS[b.what] : undefined;

@@ -24,12 +24,12 @@ import { AREA, areaExtent } from "../sim/areas/area";
 import type { AreaEntity } from "../sim/areas/types";
 import { AREAS, STATUSES, VEHICLES } from "../sim/content";
 import type { SimEventMap } from "../sim/events";
-import type { SimState } from "../sim/state";
 import { VEHICLE } from "../sim/vehicles/vehicle";
 import { WRECK } from "../sim/vehicles/wreck";
 import { VEHICLE_STATE } from "../sim/vehicles/types";
 import type { WorldRead } from "../sim/context";
 import { GROUND } from "./weather";
+import type { Known, KnownState } from "../sim/known";
 
 /** How the heat sources melt (a melt of 1: bare now; more: bare that many regrowths less one before the snow comes back). */
 export const HEAT = {
@@ -74,7 +74,7 @@ export function beamMelt(e: Readonly<SimEventMap["beam"]>, out: MeltStamp[]): vo
 }
 
 /** Everything in the world hot now — areas, soldiers, vehicles and wrecks on fire — as melt stamps (into `out`). */
-export function heatNow(sim: { readonly state: SimState; readonly world: WorldRead }, out: MeltStamp[]): MeltStamp[] {
+export function heatNow(sim: { readonly state: KnownState; readonly world: WorldRead }, out: MeltStamp[]): MeltStamp[] {
   for (const a of sim.world.all(AREA)) areaMelt(a, out);
   for (const s of sim.state.soldiers) {
     if (!s.alive) continue;
@@ -91,7 +91,7 @@ export function heatNow(sim: { readonly state: SimState; readonly world: WorldRe
 }
 
 /** A hot area's melt round itself, as big as it is now. */
-function areaMelt(a: Readonly<AreaEntity>, out: MeltStamp[]): void {
+function areaMelt(a: Readonly<Known<AreaEntity>>, out: MeltStamp[]): void {
   const heat = AREAS.find(a.def)?.heat ?? 0;
   if (heat <= 0 || a.strength <= 0) return;
   const r = areaExtent(a).radius * heat * Math.min(1, a.strength);

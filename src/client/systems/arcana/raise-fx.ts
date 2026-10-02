@@ -21,7 +21,6 @@ import type { SimEventMap } from "../../../sim/events";
 import { wieldedDef } from "../../../sim/items/inventory";
 import { raiseOf } from "../../../sim/items/raise";
 import type { RaiseAction } from "../../../sim/items/types";
-import type { Soldier } from "../../../sim/state";
 import { bodyOf } from "../../../sim/summons/remains";
 import { hostile } from "../../../sim/teams/teams";
 import type { DrawLists } from "../../frame-builder";
@@ -32,6 +31,8 @@ import { fallenAt, fallenKey } from "../../rig/fallen";
 import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, PRIORITY, TIER, TimedLights } from "../effects-core";
+import type { KnownSoldier } from "../../../sim/known";
+import { ownSoldier } from "../../../sim/view";
 
 const TAU = Math.PI * 2;
 /** Where the item is, off its holder's centre along its aim (m), and how high (m). */
@@ -97,7 +98,7 @@ export function raiseSystem(): ClientSystem {
   const glowScale = (): number => 0.55 + 0.45 * dark;
 
   /** Where the body soldier `o` left lies now (the soldiers system's, as drawn; else where it stood), into `spot`. */
-  function lying(o: Readonly<Soldier>): { x: number; y: number } {
+  function lying(o: Readonly<KnownSoldier>): { x: number; y: number } {
     const f = o.fell!;
     const drawn = fallenAt(fallenKey(o.id, f.life));
     spot.x = drawn ? drawn.px + drawn.dx : f.x;
@@ -106,10 +107,10 @@ export function raiseSystem(): ClientSystem {
   }
 
   /** The body soldier `me`'s aim means with `action` — as the sim finds it (sim/summons/remains.ts `bodyFor`), judged with the local eye. */
-  function meant(ctx: ClientContext, me: Readonly<Soldier>, action: RaiseAction): Soldier | null {
+  function meant(ctx: ClientContext, me: Readonly<KnownSoldier>, action: RaiseAction): KnownSoldier | null {
     const ax = me.x + Math.cos(me.aim) * me.aimDist;
     const ay = me.y + Math.sin(me.aim) * me.aimDist;
-    let best: Soldier | null = null;
+    let best: KnownSoldier | null = null;
     let near = action.reach;
     for (const o of ctx.sim.state.soldiers) {
       const f = bodyOf(ctx.sim, o);
@@ -126,7 +127,7 @@ export function raiseSystem(): ClientSystem {
 
   /** The local player's mark, while an item that raises is up in its hand: round the body its aim means. */
   function mark(ctx: ClientContext): void {
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (!me || !me.alive || me.seat >= 0 || me.drawTimer > 0) return;
     const def = wieldedDef(me);
     const action = raiseOf(def);
@@ -192,7 +193,7 @@ export function raiseSystem(): ClientSystem {
 
   /** Where the item in soldier `s`'s hand is now. */
   const hand = { x: 0, y: 0, z: 0 };
-  function handOf(s: Readonly<Soldier>): typeof hand {
+  function handOf(s: Readonly<KnownSoldier>): typeof hand {
     hand.x = s.x + Math.cos(s.aim) * HANDS.out;
     hand.y = s.y + Math.sin(s.aim) * HANDS.out;
     hand.z = HANDS.z;

@@ -58,7 +58,6 @@ import { held, wielded } from "../../sim/items/inventory";
 import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { friendly as friendlyTo, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
@@ -96,6 +95,8 @@ import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 import { bodyState, restraints, stepBodyState, type BodyState, type Restraint } from "./body-state";
 import { wornLight } from "../worn";
 import { clearCues, cueBody } from "../rig/cues";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** A body nobody saw fall is laid down as one that fell this long ago (s): its fall is over. */
 const LONG_FALLEN = 60;
@@ -105,12 +106,12 @@ const SEEN_RATE = 14;
 const REMAINS_FADE = 1.2;
 
 /** Something has raised the body soldier `s` left at its last death (sim/summons/remains.ts): that body is gone. */
-const raised = (s: Soldier): boolean => s.fell !== null && s.fell.raised && s.fell.life === s.deaths;
+const raised = (s: KnownSoldier): boolean => s.fell !== null && s.fell.raised && s.fell.life === s.deaths;
 /** Soldier `s` is down and its body has been raised since: there is no body of it to draw. */
-const taken = (s: Soldier): boolean => !s.alive && raised(s);
+const taken = (s: KnownSoldier): boolean => !s.alive && raised(s);
 
 /** How thin soldier `s`'s limbs are drawn (its row's kit: bare bones), for its shadow's capsules. */
-const thinOf = (s: Pick<Soldier, "actor">): number => (actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1);
+const thinOf = (s: Pick<KnownSoldier, "actor">): number => (actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1);
 /** Rim light: every soldier's, and the local player's (the shader grows both at night). */
 const RIM = 0.2;
 const RIM_LOCAL = 0.26;
@@ -156,7 +157,7 @@ export interface SoldierStats {
  * with a riot shield in hand, the pistol held with it (the shield is the shields system's, on the off arm). One bound
  * to what it threw (sim/items/throw.ts: a rift dagger out there) is not in the hand until that is gone.
  */
-function inHands(sim: Pick<SimRead, "world">, s: Soldier): ItemId | null {
+function inHands(sim: Pick<SimRead, "world">, s: KnownSoldier): ItemId | null {
   const it = wielded(s);
   if (!it || !lookOf(it.def)) return null;
   const bound = boundThrow(ITEMS.get(it.def));
@@ -164,12 +165,12 @@ function inHands(sim: Pick<SimRead, "world">, s: Soldier): ItemId | null {
 }
 
 /** A switch's item as the rig draws it: a shield's, the pistol held with it (null: the shield alone, empty hands). */
-function drawnFor(sim: Pick<SimRead, "world">, s: Soldier | undefined, id: ItemId): ItemId | null {
+function drawnFor(sim: Pick<SimRead, "world">, s: KnownSoldier | undefined, id: ItemId): ItemId | null {
   return ITEMS.find(id)?.shield ? (s ? inHands(sim, s) : null) : id;
 }
 
 /** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
-function wornRow(s: Soldier): number {
+function wornRow(s: KnownSoldier): number {
   for (const it of s.items) {
     const pack = lookOf(it.def)?.pack;
     if (pack) return modelRow(pack);
@@ -192,14 +193,14 @@ export function soldierSystem(): ClientSystem {
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   /** (An actor with a look of its own — a skeleton — is drawn in that, whatever its side: client/looks/actor-looks.ts.) */
-  const rowOf = (s: Soldier): number => bodyRow(teams, s);
-  const ringOf = (s: Soldier): Rgb => teamRing(teams, s.team) ?? NO_PAINT;
+  const rowOf = (s: KnownSoldier): number => bodyRow(teams, s);
+  const ringOf = (s: KnownSoldier): Rgb => teamRing(teams, s.team) ?? NO_PAINT;
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
   /** Where the flash that last blinded each soldier went off (its head turns away from it). */
   const flashes = new Map<number, { x: number; y: number }>();
-  const towardFlash = (s: Soldier): number | null => {
+  const towardFlash = (s: KnownSoldier): number | null => {
     const f = flashes.get(s.id);
     return f && (f.x !== s.x || f.y !== s.y) ? Math.atan2(f.y - s.y, f.x - s.x) : null;
   };
@@ -225,15 +226,15 @@ export function soldierSystem(): ClientSystem {
 
   /** Who the state held last frame: a soldier may go out of it and come back with no word said (soldier-presence.ts). */
   const presence = new Presence();
-  const left: Soldier[] = [];
+  const left: KnownSoldier[] = [];
   /** Whose bodies left behind were drawn last frame, and whose torches' light (the debug helpers' `corpsesShown`, `torches`). */
   const shownCorpses: number[] = [];
   const shownTorches: number[] = [];
   /** Bodies gone from the state while they still showed: each fades where it stood, as the fog of war fades one. */
-  const fading: { body: Body; soldier: Soldier }[] = [];
+  const fading: { body: Body; soldier: KnownSoldier }[] = [];
 
   const newBody = (rig: SoldierRig, seen: number, judged: boolean): Body => ({ rig, buf: bodyBuffers(), seen, judged, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState() });
-  const bodyOf = (s: Soldier): Body => {
+  const bodyOf = (s: KnownSoldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
       // Back in the state, dead as it was when it went out of it: its own corpse, if that still lies there.
@@ -251,7 +252,7 @@ export function soldierSystem(): ClientSystem {
    * body that lies dead lies on where it fell, that soldier's still (its corpse, once the roster says the soldier is
    * up again: soldier-corpses.ts); one that showed fades where it stood; nothing else of it is kept.
    */
-  function depart(last: Soldier): void {
+  function depart(last: KnownSoldier): void {
     const id = last.id;
     // A fall still waiting for its tracer is shown first.
     tracers.flush(`s${id}`);
@@ -457,7 +458,7 @@ export function soldierSystem(): ClientSystem {
   }
 
   /** How soldier `s`'s body `b` is drawn now (the one `look`, reused). */
-  function lookFor(ctx: ClientContext, s: Soldier, b: Body): SoldierLook {
+  function lookFor(ctx: ClientContext, s: KnownSoldier, b: Body): SoldierLook {
     const local = s.id === ctx.localId;
     look.row = rowOf(s);
     look.ring = ringOf(s);
@@ -485,7 +486,7 @@ export function soldierSystem(): ClientSystem {
   }
 
   /** Body `b` of soldier `s`, fallen, stays where it fell: the corpse takes it whole (the soldier gets another). `down`: its soldier lies dead still. */
-  function keep(b: Body, s: Soldier, down = false): void {
+  function keep(b: Body, s: KnownSoldier, down = false): void {
     keepCorpse(corpses, { key: fallenKey(s.id, s.deaths), side: { id: s.id, team: s.team }, life: s.deaths, body: b, row: rowOf(s), ring: ringOf(s), thin: thinOf(s), at: now, down: down ? s : null });
   }
 
@@ -532,8 +533,8 @@ export function soldierSystem(): ClientSystem {
    * Can the local player see soldier s (itself and its friends always — teammates, allies: sim/teams/teams.ts; others
    * eye to eye, as they see the player)? Fallen, it is judged where it lies (and `b.lie` says where that is).
    */
-  function visible(ctx: ClientContext, s: Soldier, b: Body): boolean {
-    const me = ctx.sim.soldier(ctx.localId);
+  function visible(ctx: ClientContext, s: KnownSoldier, b: Body): boolean {
+    const me = ownSoldier(ctx.sim, ctx.localId);
     const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
     if (b.rig.dead) return lyingPoint(b.shown, canSee, b.lie) || friendly;
     return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
@@ -544,7 +545,7 @@ export function soldierSystem(): ClientSystem {
    * How much of soldier `s` shows now: easing in and out of the fog of war — but taken at once the first time it is
    * judged and as it respawns, so a body the local eye cannot see is never drawn fading out where it appeared.
    */
-  function judge(ctx: ClientContext, s: Soldier, b: Body, dt: number): void {
+  function judge(ctx: ClientContext, s: KnownSoldier, b: Body, dt: number): void {
     const to = visible(ctx, s, b) ? 1 : 0;
     b.seen = b.judged ? damp(b.seen, to, SEEN_RATE, dt) : to;
     b.judged = true;
@@ -556,7 +557,7 @@ export function soldierSystem(): ClientSystem {
    * fall long over; alive with its rig still fallen — it stood up again out of sight —, the fallen body stays as
    * its corpse and it stands in a new one.
    */
-  function settle(ctx: ClientContext, s: Soldier, b: Body): Body {
+  function settle(ctx: ClientContext, s: KnownSoldier, b: Body): Body {
     if (!s.alive && !b.rig.dead && !tracers.pending(`s${s.id}`)) {
       // Along the blow that felled it, as its remains say (sim/summons/remains.ts); with none, back the way it faced.
       const angle = s.fell && s.fell.life === s.deaths ? s.fell.angle : s.aim + Math.PI;
@@ -696,7 +697,7 @@ export function soldierSystem(): ClientSystem {
   function draw(ctx: ClientContext, frame: FrameInfo, out: Parameters<NonNullable<ClientSystem["draw"]>>[2]): void {
     const cam = ctx.camera.view();
     const state = ctx.sim.state;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     stats.drawn = stats.hidden = stats.corpses = stats.flashlights = 0;
     shownCorpses.length = 0;
     shownTorches.length = 0;

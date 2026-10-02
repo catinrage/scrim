@@ -12,6 +12,7 @@ import { SUPPLY, type SupplyEntity } from "../../sim/supply/supply";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** How the crate is drawn (models: client/looks/equipment/models.ts), how large, and at what draw order (a loose weapon's). */
 export const CRATE = { full: "ammo-crate", empty: "ammo-crate-empty", scale: 1.25, order: 3, shadow: 0.85 } as const;
@@ -20,7 +21,7 @@ const ROCK = { roll: 0.09, hop: 0.02, settle: 7 };
 
 const place = placeOf();
 
-export function supplyRenderer(): EntityRenderer<SupplyEntity> {
+export function supplyRenderer(): EntityRenderer<Known<SupplyEntity>> {
   /** How much each crate is still rocking (1 just taken from .. 0 still). */
   const rock = new Map<number, number>();
   const offs: (() => void)[] = [];

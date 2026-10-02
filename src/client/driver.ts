@@ -14,7 +14,7 @@
  * fallback (`GameOptions.local`, `?local=1`) and as what the tests compare
  * the server's path with.
  */
-import type { Dispatch } from "../sim/actions";
+import type { Dispatch, Request } from "../sim/actions";
 import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
@@ -62,6 +62,18 @@ export interface SimDriver {
   sync?(deep?: boolean): void;
   /** The match so far as a replay (sim/replay.ts), when it is being recorded; else null. */
   recording?(): Replay | null;
+  // appended (M8a: a server elsewhere — client/replica-driver.ts)
+  /**
+   * Hand the sim an action and hear what it did when that is known: at once from a sim in this page, with the
+   * server's word from one elsewhere (where `dispatch` answers nothing). Absent: `dispatch`'s answer is all there is.
+   */
+  request?: Request;
+  /** The soldier the match's server says the player is now (-1: none); absent: the game's own to know (a sim stepped in the page). */
+  readonly you?: number;
+  /** The player runs the match (its sandbox tools, its clock); absent: it does (a sim stepped in the page). */
+  readonly operator?: boolean;
+  /** The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing to do otherwise). */
+  enter?(): void;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

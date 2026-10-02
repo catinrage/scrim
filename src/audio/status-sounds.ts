@@ -20,10 +20,10 @@ import { lookOf } from "../client/looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { clamp } from "../core/math";
 import { WORN_SLOTS } from "../sim/items/types";
-import type { Soldier } from "../sim/state";
 import { MAX_HP } from "../sim/types";
 import { wornIn } from "../sim/items/toggle";
 import { makeCue, type Cue } from "./cues";
+import type { KnownSoldier } from "../sim/known";
 
 /** Only bodies this close to the listener crackle and cough (m): the voices go to what can be heard. */
 const EARSHOT = 28;
@@ -52,7 +52,7 @@ export class StatusSounds {
   }
 
   /** One frame of `dt` real s: `me` the local soldier (null: none), the listener at (lx, ly). */
-  follow(soldiers: readonly Soldier[], me: Soldier | null, lx: number, ly: number, dt: number, play: Play): void {
+  follow(soldiers: readonly KnownSoldier[], me: KnownSoldier | null, lx: number, ly: number, dt: number, play: Play): void {
     for (const s of soldiers) {
       if (!s.alive || s.status.length === 0 || Math.hypot(s.x - lx, s.y - ly) > EARSHOT) continue;
       let timers = this.next.get(s.id);
@@ -91,7 +91,7 @@ export class StatusSounds {
   }
 
   /** The local player's heart while a wound (a status whose sound is the heartbeat) bleeds it low. */
-  private heart(me: Soldier | null, dt: number, play: Play): void {
+  private heart(me: KnownSoldier | null, dt: number, play: Play): void {
     const bleeding = !!me && me.alive && me.hp < HEART.below && me.status.some((i) => statusLookOf(i.id)?.sound === "heartbeat");
     if (!bleeding) {
       this.beat = 0;
@@ -105,7 +105,7 @@ export class StatusSounds {
   }
 
   /** The local player's breath through a mask it wears on (the worn item whose look's `wear` is a mask). */
-  private breathe(me: Soldier | null, dt: number, play: Play): void {
+  private breathe(me: KnownSoldier | null, dt: number, play: Play): void {
     const masked = !!me && me.alive && this.maskOn(me);
     if (!masked) {
       this.breathing = false;
@@ -129,7 +129,7 @@ export class StatusSounds {
     }
   }
 
-  private maskOn(s: Soldier): boolean {
+  private maskOn(s: KnownSoldier): boolean {
     for (let slot = 0; slot < WORN_SLOTS.length; slot++) {
       const it = wornIn(s, slot);
       if (it?.on && lookOf(it.def)?.sound.wear === "mask") return true;

@@ -27,6 +27,7 @@ import { LAYER, PHASE, type EntityKindDef } from "../world/entity";
 import { inFrame, newMount } from "./mount";
 import { canSit, freeSeat, seatHeld, takeSeat } from "./seats";
 import type { EmplacementDef, EmplacementEntity } from "./types";
+import type { Known } from "../known";
 
 /** The farthest any emplacement is manned from (m): the kind's reach; each definition's own is tested in `can`. */
 const MAN_REACH = 2.4;
@@ -102,7 +103,7 @@ export const emplacementFor = (placement: string): EmplacementDef | undefined =>
 const foot = { x: 0, y: 0 };
 
 /** Where an emplacement's footprint is (world) and how big: the circle soldiers walk round. */
-export function footprintOf(e: Readonly<EmplacementEntity>): { x: number; y: number; r: number } {
+export function footprintOf(e: Readonly<Known<EmplacementEntity>>): { x: number; y: number; r: number } {
   const def = EMPLACEMENTS.get(e.def);
   inFrame(e.x, e.y, e.angle, def.footprint, foot);
   return { x: foot.x, y: foot.y, r: def.footprint.r };

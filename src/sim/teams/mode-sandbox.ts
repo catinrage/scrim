@@ -32,6 +32,7 @@ import { spawnInTurn } from "../respawn";
 import type { Soldier } from "../state";
 import type { GameModeDef } from "./modes";
 import { hostile, score } from "./teams";
+import type { KnownSoldier } from "../known";
 
 /** The sandbox keeps nothing of its own. */
 export type SandboxState = Record<string, never>;
@@ -51,7 +52,7 @@ export function scoreEnemyKill(ctx: SimContext, victim: Soldier, info: DamageInf
 }
 
 /** The respawn delay the rules give (s): a bot's, or a player's. */
-export const rulesDelay = (ctx: SimRead, s: Soldier): number => (s.isBot ? ctx.state.rules.botRespawnDelay : ctx.state.rules.respawnDelay);
+export const rulesDelay = (ctx: SimRead, s: Readonly<KnownSoldier>): number => (s.isBot ? ctx.state.rules.botRespawnDelay : ctx.state.rules.respawnDelay);
 
 /** The dead soldier's gun flies loose along the killing blow. */
 export const flingGun = (ctx: SimContext, victim: Soldier, info: DamageInfo): void => dropOnDeath(ctx, victim, info.angle);

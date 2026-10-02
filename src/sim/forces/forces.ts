@@ -35,11 +35,12 @@ import { clearLine } from "../los";
 import { blastReaches } from "../projectiles/blast-reach";
 import { PROJECTILE, type ProjectileEntity } from "../projectiles/projectile";
 import type { RoofQuery } from "../roofs";
-import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
+import { gone } from "../world/entity";
 import { coneShare } from "../cone";
 import { FORCE_KIND } from "./held";
 import type { ForceDef, PullForce, PushForce } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** A force that holds now: what exerts it (an entity's id), whose it is, where its point is, which way it faces (rad: a cone's; 0 for one that faces nowhere), and what it is. */
 export interface Field {
@@ -77,7 +78,7 @@ export const REACH = { Wrap: 0, Line: 1, None: 2 } as const;
 export type Reach = (typeof REACH)[keyof typeof REACH];
 
 /** The field `p` holds now (null: none): its definition's, once it is armed. */
-export const fieldOf = (p: Readonly<ProjectileEntity>): ForceDef | null => (p.armed && !p.dead ? (PROJECTILES.get(p.def).field ?? null) : null);
+export const fieldOf = (p: Readonly<Known<ProjectileEntity>>): ForceDef | null => (p.armed && !gone(p) ? (PROJECTILES.get(p.def).field ?? null) : null);
 
 /** Record `n` of `out` filled (made when there is none yet). */
 function fieldAt(out: Field[], n: number, id: number, owner: number, x: number, y: number, z: number, angle: number, def: ForceDef): void {
@@ -104,7 +105,7 @@ export function openFields(ctx: Pick<SimRead, "world">, out: Field[]): Field[] {
   }
   // (One left this very tick holds from the world's phases on — it has aged by then —, so every soldier is carried
   // by it from the next tick, whoever stepped before or after the one that left it.)
-  for (const e of ctx.world.all(FORCE_KIND)) if (!e.dead && e.age > 0) fieldAt(out, n++, e.id, e.owner, e.x, e.y, e.z, e.angle, e.force);
+  for (const e of ctx.world.all(FORCE_KIND)) if (!gone(e) && e.age > 0) fieldAt(out, n++, e.id, e.owner, e.x, e.y, e.z, e.angle, e.force);
   out.length = n;
   return out;
 }
@@ -237,7 +238,7 @@ const draw: Draw = { dx: 0, dy: 0, dz: 0, share: 0, dist: 0 };
  * `drift` × its share there — toward a pull's point and never past it, away from a push's mouth. False: nothing
  * moves it.
  */
-export function soldierDrift(ctx: Pick<SimRead, "world" | "map">, s: Readonly<Soldier>, out: { x: number; y: number }): boolean {
+export function soldierDrift(ctx: Pick<SimRead, "world" | "map">, s: Readonly<KnownSoldier>, out: { x: number; y: number }): boolean {
   out.x = 0;
   out.y = 0;
   if (s.seat >= 0 || s.hidden) return false;

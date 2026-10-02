@@ -5,12 +5,12 @@
  * of the soldier's shader.
  */
 import { veilOf } from "../sim/veil";
-import type { Soldier } from "../sim/state";
 import { lookOf } from "./looks";
 import type { VeilLook } from "./looks/light-looks";
+import type { KnownSoldier } from "../sim/known";
 
 /** The look of the veil soldier `s` has gathered at all (null: none gathered, or what it wears has no look). */
-export function veilLookOf(s: Readonly<Pick<Soldier, "items" | "veil" | "alive">>): VeilLook | null {
+export function veilLookOf(s: Readonly<Pick<KnownSoldier, "items" | "veil" | "alive">>): VeilLook | null {
   if (!s.alive || !(s.veil > 0)) return null;
   const worn = veilOf(s);
   return (worn && lookOf(worn.item)?.light?.veil) || null;

@@ -33,11 +33,11 @@ import { MAG_STAGES, reloadOf, SHELL_PUMP, SHELL_START } from "../items/reload";
 import type { ItemDef, ItemId } from "../items/types";
 import { MOVE } from "../soldiers";
 import { SOUND_OF, type HeardSound } from "../sounds";
-import type { Soldier } from "../state";
 import { AIM_HEIGHT, TICK_DT } from "../types";
 import { PHASE, type EntityKindDef } from "../world/entity";
 import { MUZZLE_DISTANCE } from "../items/wielder";
 import type { DecoyBeat, DecoyDef, DecoyEntity } from "./types";
+import type { KnownSoldier } from "../known";
 
 export type { DecoyBeat, DecoyDef, DecoyEntity } from "./types";
 
@@ -82,7 +82,7 @@ export const DECOY_KIND: EntityKindDef<DecoyEntity> = {
 const isGun = (def: ItemDef, it: Pick<ItemInstance, "mode">): boolean => fireOf(def, it)?.kind === "hitscan" && def.spin === undefined;
 
 /** The gun soldier `s` carries that a decoy of its would sound as: the first in its inventory's order (null: it carries none). */
-export function gunOf(s: Readonly<Pick<Soldier, "items">>): { item: ItemId; mode: number } | null {
+export function gunOf(s: Readonly<Pick<KnownSoldier, "items">>): { item: ItemId; mode: number } | null {
   for (const it of s.items) {
     const def = ITEMS.get(it.def);
     if (isGun(def, it)) return { item: def.id, mode: def.modes ? it.mode : -1 };

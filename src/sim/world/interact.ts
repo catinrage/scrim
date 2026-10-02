@@ -16,13 +16,14 @@
  */
 import * as smath from "../../core/smath";
 import { BUTTON } from "../command";
-import { isPrediction, type SimContext, type SimRead } from "../context";
+import { isPrediction, type SimContext, type SimRead, type SimWhole } from "../context";
 import { cancelChannel, startChannel } from "../items/channel";
 import { itemOf, NO_ITEM, type Busy } from "../items/inventory";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
 import { LAYER, type Entity, type HoldDef, type InteractDef } from "./entity";
 import { entityKinds, kindOf } from "./kinds";
+import type { KnownEntity, KnownSoldier, OwnSoldier } from "../known";
 
 /** A held E stops short when the soldier moves faster than this (m/s: it stands, or shuffles), or is hurt. */
 export const HOLD = { speed: 0.9, hurt: true } as const;
@@ -39,15 +40,20 @@ function reachOfAll(): number {
 }
 
 /** Is the floor clear from `s` to where its hand reaches for `e` (its centre, or the point its kind gives)? */
-function handReaches(ctx: SimRead, s: Soldier, e: Entity, it: InteractDef): boolean {
+function handReaches(ctx: SimRead, s: Readonly<KnownSoldier>, e: KnownEntity, it: InteractDef<Entity, KnownEntity>): boolean {
   if (!it.at) return tilesClear(ctx.map, s.x, s.y, e.x, e.y);
   it.at(s, e, hand);
   return tilesClear(ctx.map, s.x, s.y, hand.x, hand.y);
 }
 
-/** What E would act on now (null: nothing in reach). Among the world's hash under LAYER.Interact, in id order. */
-export function interactable(ctx: SimRead, s: Soldier): Entity | null {
-  let best: Entity | null = null;
+/**
+ * What E would act on now (null: nothing in reach). Among the world's hash under LAYER.Interact, in id order. Asked
+ * of the sim it answers its own record; of what a client knows — for its own soldier: the hint — what it knows of it.
+ */
+export function interactable(ctx: SimWhole, s: Readonly<Soldier>): Entity | null;
+export function interactable(ctx: SimRead, s: Readonly<OwnSoldier>): KnownEntity | null;
+export function interactable(ctx: SimRead, s: Readonly<OwnSoldier>): KnownEntity | null {
+  let best: KnownEntity | null = null;
   let bestD = Infinity;
   for (const id of ctx.world.near(s.x, s.y, reachOfAll(), LAYER.Interact, near)) {
     const e = ctx.world.get(id);

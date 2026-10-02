@@ -20,6 +20,7 @@ import type { GameMap } from "../game-map";
 import type { SimRules } from "../state";
 import { skyClear } from "./sky";
 import type { DroneDef, DroneEntity } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** The status it doses (sim/team-sight.ts SPOTTED: not imported — team sight leads back to the bots' senses). */
 const SPOTTED = "spotted";
@@ -47,7 +48,7 @@ export function spotStep(ctx: SimContext, e: DroneEntity, def: DroneDef, pilot: 
 export const viewReach = (def: DroneDef, z: number): number => Math.min(def.spot.reach, Math.max(0, z) * smath.tan(def.spot.halfAngle));
 
 /** Drone `e` sees soldier `s` now: in its cone, within the weather's visibility, its head clear from the sky. */
-export function droneSees(map: GameMap, clouds: readonly SmokeCloud[], rules: Readonly<Pick<SimRules, "visibility">>, def: DroneDef, e: Readonly<DroneEntity>, s: Readonly<Soldier>): boolean {
+export function droneSees(map: GameMap, clouds: readonly SmokeCloud[], rules: Readonly<Pick<SimRules, "visibility">>, def: DroneDef, e: Readonly<Known<DroneEntity>>, s: Readonly<KnownSoldier>): boolean {
   const dx = s.x - e.x;
   const dy = s.y - e.y;
   const reach = viewReach(def, e.z);

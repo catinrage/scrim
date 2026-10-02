@@ -24,6 +24,8 @@ import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
 import { budgeted, TIER } from "./effects-core";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Sparks and smoke puffs a second off a burning end in the air, and the smoke's share of the wind. */
 const RATE = { sparks: 38, smoke: 7, flying: 60 } as const;
@@ -44,7 +46,7 @@ const extent = { radius: 0, density: 0 };
 const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
 
 /** What a projectile burns as while it flies (its payload's area's look), if anything. */
-function burnOf(p: ProjectileEntity): BurnLook | undefined {
+function burnOf(p: Known<ProjectileEntity>): BurnLook | undefined {
   const payload = PROJECTILES.get(p.def).payload;
   return payload.kind === "area" ? BURN_LOOKS.find(payload.area) : undefined;
 }
@@ -131,7 +133,7 @@ function flicker(look: BurnLook, t: number, id: number): number {
 const tint = (c: readonly number[], k: number): [number, number, number] => [c[0]! * k, c[1]! * k, c[2]! * k];
 
 /** The stick lying where it came to rest, its burning end where the area burns (its origin), lit while it burns. */
-function stick(ctx: ClientContext, out: DrawLists, cam: CameraView, a: AreaEntity, yaw: number, k: number): void {
+function stick(ctx: ClientContext, out: DrawLists, cam: CameraView, a: Known<AreaEntity>, yaw: number, k: number): void {
   const row = itemModelRow(a.item);
   if (row === 0) return;
   const ground = ctx.sim.map.groundAt(a.originX, a.originY);
@@ -199,7 +201,7 @@ const side = { id: -1, team: -1 };
 function hidden(ctx: ClientContext, owner: number, team: number, x: number, y: number, z: number): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled || team < 0) return false;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me) return false;
   side.id = owner;
   side.team = team;

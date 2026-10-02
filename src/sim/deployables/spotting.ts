@@ -15,6 +15,7 @@ import { lineOfSight } from "../los";
 import { eyeHeight } from "../stance";
 import { hostile } from "../teams/teams";
 import type { MineDef, MineEntity } from "./types";
+import type { Known } from "../known";
 
 /** Ticks between two looks at who can see a mine. */
 export const SPOT_EVERY = 8;
@@ -24,8 +25,8 @@ export const SPOT_FAR = 22;
 /** The team bit of team index `team` (none for no team). */
 export const teamBit = (team: number): number => (team >= 0 && team < 30 ? 1 << team : 0);
 
-/** Does team `team` know where mine `m` is? */
-export const knows = (m: Readonly<MineEntity>, team: number): boolean => (m.seen & teamBit(team)) !== 0;
+/** Does team `team` know where mine `m` is? (Of a mine whose `seen` a client was not told — it is a side's own — nobody is known to.) */
+export const knows = (m: Readonly<Pick<Known<MineEntity>, "seen">>, team: number): boolean => ((m.seen ?? 0) & teamBit(team)) !== 0;
 
 /** Look for enemies that see `m` now; a team seeing it for the first time learns where it is. */
 export function spotMine(ctx: SimContext, m: MineEntity, def: MineDef): void {
