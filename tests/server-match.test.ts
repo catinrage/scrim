@@ -297,6 +297,26 @@ describe("what a client is sent", () => {
     expect(hashValue(guest.driver.sim.state)).toBe(hashValue(server.stateFor({ id: 2, soldier: -1, operator: false }).state));
   });
 
+  test("a client joins between two ticks, never inside one: its hello is the match whole, nothing half-told", () => {
+    const { server, driver, replica } = serve(YARD);
+    let refused = "";
+    // (A listener of the first client's runs inside the server's send of the tick: here, as its torch goes on.)
+    replica.events.onAny(() => {
+      if (refused) return;
+      try {
+        server.connect(loopback<ClientMessage, ServerMessage>().server);
+      } catch (err) {
+        refused = (err as Error).message;
+      }
+    });
+    driver.advance(TICK_DT, () => only(driver.you, { buttons: BUTTON.Flashlight }));
+    expect(refused).toContain("joins between two");
+    expect(server.clients).toBe(1);
+    // Between two ticks it is taken, and starts from the state as it stands.
+    const late = join(server, { seat: { soldier: -1, operator: false } });
+    expect(late.driver.sim.state.tick).toBe(1);
+  });
+
   test("two clients: each hears every event once, in order, with the server's stamps; one that joins later hears nothing from before", () => {
     const { server, driver, replica } = serve({ ...YARD, options: { ...YARD.options, rules: { botsAi: true } } }, { link: { copy: "json" } });
     const truth: Heard[] = [];
