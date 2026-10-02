@@ -15,7 +15,10 @@
  *   them down over the eyes (off: up);
  * - `work` (a builder at a building: sim/build/labour.ts): down on one knee,
  *   the left hand steadying the work, the right bringing the wrench down on
- *   it, a blow every WORK_BLOW.every s for as long as the channel runs.
+ *   it, a blow every WORK_BLOW.every s for as long as the channel runs;
+ * - `read` (a scroll): held open before the chest, the left hand taking its
+ *   other end and drawing it open, both lifting it to the eyes — and at the
+ *   last thrusting it up at the sky.
  *
  * Keyed on the channel's own fraction (0..1), so they fit any channel time —
  * but for `work`, whose blows keep their own beat however long it takes.
@@ -145,6 +148,23 @@ const WORK_IN_L: HandKeys = [
   [1, WORK_L_AT],
 ];
 
+/** The scroll: the right hand lifts it before the chest, the left takes its far end; read; then both thrust it up. */
+const READ_R: HandKeys = [
+  [0, REST_R],
+  [0.18, onBody(0.3, 0.13, 1.3)],
+  [0.8, onBody(0.31, 0.13, 1.34)],
+  [0.93, onBody(0.3, 0.14, 1.62)],
+  [1, onBody(0.28, 0.15, 1.55)],
+];
+const READ_L: HandKeys = [
+  [0, REST_L],
+  [0.18, onBody(0.3, -0.02, 1.28)],
+  [0.34, onBody(0.31, -0.13, 1.3)],
+  [0.8, onBody(0.32, -0.13, 1.34)],
+  [0.93, onBody(0.3, -0.14, 1.62)],
+  [1, onBody(0.26, -0.13, 1.5)],
+];
+
 const scratch: KitLayer = { gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, kneel: 0 };
 
 function dip(out: GunOffset, u: number): void {
@@ -205,6 +225,10 @@ export function kitLayer(a: KitAction, u: number, support: WPoint | null): KitLa
       out.right = k < 1 ? keyHand(k, WORK_IN_R) : keyHand(beat, WORK_R);
       break;
     }
+    case "read":
+      out.left = keyHand(u, READ_L);
+      out.right = keyHand(u, READ_R);
+      break;
   }
   return out;
 }

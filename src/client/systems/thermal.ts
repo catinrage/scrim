@@ -32,6 +32,7 @@ import { muzzleAnchor, type Anchor } from "../rig/anchors";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL } from "../thermal-heat";
 import { chillOf } from "./status-ice";
+import { handsOn } from "../mounts";
 
 /** Something hot for a moment, where it was (a blast, a pop, a beam's or a stream's stretch, a footprint). */
 interface Moment {
@@ -109,7 +110,10 @@ export function thermalSystem(): ClientSystem {
           const side = (e.foot === 0 ? 1 : -1) * THERMAL.step.side;
           moment(steps, e.x + Math.sin(heading) * side, e.y - Math.cos(heading) * side, 0, 0, 0, 0, 0, e.soldierId, THERMAL.step.max);
         }),
-        ev.on("shot", (e) => shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot))),
+        ev.on("shot", (e) => {
+          // (Its own gun's barrel: a sentry's rounds, which name their owner, warm nothing in its hands.)
+          if (handsOn(ctx.sim, e.soldierId, e.mountId)) shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot));
+        }),
         ev.on("death", (e) => {
           if (e.victimKind === "soldier") fallen.set(e.victimId, { x: e.x, y: e.y, angle: e.angle, at: ctx.sim.state.time });
         }),

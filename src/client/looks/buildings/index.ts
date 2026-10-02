@@ -15,6 +15,7 @@ import type { ModelDef } from "../model-types";
 import { Registry } from "../../../sim/registry";
 import type { IconDef, ItemLook } from "../types";
 import { BASE_LOOKS } from "./base";
+import { SENTRY_LOOKS } from "./sentries";
 import { GROUND_LOOKS } from "./ground";
 import type { BuildingLook } from "./types";
 
@@ -34,6 +35,7 @@ export interface BuildingLooksBatch {
 /** The batches, in the order they are registered: one line each. */
 export const BUILDING_LOOK_BATCHES: readonly BuildingLooksBatch[] = [
   BASE_LOOKS, // batch 1: the builder's kit; the Floodlight Tower, the Supply Depot, the Med Tent
+  SENTRY_LOOKS, // batch 2: guns that think for themselves
   GROUND_LOOKS, // batch 3: walls and ground
 ];
 

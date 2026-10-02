@@ -4,13 +4,14 @@
  *  - `planHint`: with a plan held up — exactly why it cannot stand where it is held (the sim's own rule, read live:
  *    `planRefusal` — no room, too close to another, the cap reached, not on this ground, building off in this mode),
  *    or how to put it down and turn it (what is laid in lines: how to stake a line out, and how many pieces letting
- *    go lays); with the wrench on a site or a hurt building of its side, what Fire does.
+ *    go lays); with the wrench on a site, a hurt building of its side or one that takes a module, what Fire does.
  *  - `buildingHint`: by a building E would act on (`near`: the sim's own rule, sim/world/interact.ts) — help build a
  *    friend's site, take one down or cancel it with the kit in hand, throw its switch.
  *  - `kitHint`: the kit up with nothing held up: how to open the menu.
  */
 import { BUILDING, eWould, ofSide } from "../sim/build/building";
 import { draggedLine, workUnderAim } from "../sim/build/kit";
+import { fitting } from "../sim/build/labour";
 import { ownedOf, planRefusal, planSpot } from "../sim/build/place";
 import { WORK, type BuildRefusal, type BuildingEntity } from "../sim/build/types";
 import { BUILDINGS } from "../sim/content";
@@ -53,6 +54,7 @@ export function planHint(sim: SimView, s: Readonly<Soldier>): string {
   if (action?.kind !== "build") return "";
   if (!sim.rules.building) return REFUSED.off;
   const work = workUnderAim(sim, s, s.plan === null);
+  if (work?.what === WORK.fit) return `Hold [LMB] Fit ${fitting(work.e, BUILDINGS.get(work.e.def))?.name ?? "module"}`;
   if (work) return work.what === WORK.repair ? "Hold [LMB] Repair" : "Hold [LMB] Build";
   const def = s.plan ? BUILDINGS.all[s.plan.def] : undefined;
   if (!def || !s.plan) return "";

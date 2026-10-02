@@ -209,7 +209,7 @@ export const ENTITY_EXTRA_GROUPS: Readonly<Record<string, FieldGroup>> = { statu
 const PICKUP: Own<PickupEntity> = { item: B, spin: B, rack: B, age: S };
 const RACK: Own<RackEntity> = { prop: B, weapon: B, shelf: B, pickup: B, timer: S };
 const DUMMY: Own<DummyEntity> = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B };
-const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, fuse: S, bounces: S, travelled: S, armed: S, dudAt: S, strike: S };
+const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, fuse: S, bounces: S, travelled: S, armed: S, dudAt: S, strike: S, mirrored: S };
 const AREA: Own<AreaEntity> = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S };
 const PORTAL: Own<PortalEntity> = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B };
 const EMPLACEMENT: Own<EmplacementEntity> = { def: B, seats: B, mounts: B };
@@ -275,7 +275,8 @@ const SAFE: Own<SafeEntity> = { def: B, open: B, by: B, openedAt: B };
 const CUFFS: Own<CuffsEntity> = { item: B, on: B, holds: B };
 // A building shows how far it is built, how hurt it is and what its works are doing (a lamp's switch and warmth); who
 // last hurt it is for the credit of its end.
-const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S };
+// (Its guns, batch 2: where each points and what is left in it show on it, as an emplacement's do.)
+const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S, seats: B, mounts: B };
 const RUIN: Own<RuinEntity> = { def: B, progress: B, age: B };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

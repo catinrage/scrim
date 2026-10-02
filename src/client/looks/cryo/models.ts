@@ -1,6 +1,6 @@
 /**
  * The freeze grenade's model (P7b's parts; Phase 5): a cryo canister held in the right hand, its fuze forward — a
- * white enamel body with frosted-blue bands that glow cold (the portal's blue: the atlas holds its 64 materials), a
+ * white enamel body with frosted-blue bands that glow cold (the portal's blue), a
  * steel shoulder and base, the vent ring at its top with its holes rimed white with frost, and the fuze, spoon and
  * ring the grenades have.
  *
