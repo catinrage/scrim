@@ -117,7 +117,8 @@ function checkFrame(w: Watch, player: number): void {
     const group = (STATE_GROUPS as Readonly<Record<string, FieldGroup>>)[key];
     if (key === "roster" || key === "soldiers" || key === "mode") continue;
     if (group === "public") expect({ tick, key, same: JSON.stringify(mine[key]) === JSON.stringify(from[key]) }).toEqual({ tick, key, same: true });
-    if (group === "server") expect({ tick, key, got: mine[key] }).toEqual({ tick, key, got: Array.isArray(from[key]) ? [] : 0 });
+    // (One the state does not hold — lag compensation's, until a command asks for it: sim/rewind.ts — is in no share either.)
+    if (group === "server") expect({ tick, key, got: mine[key] }).toEqual({ tick, key, got: !(key in from) ? undefined : Array.isArray(from[key]) ? [] : 0 });
   }
   // (The players: something summoned has no row.)
   expect(rosterOf(f.state).map((r) => [r.id, r.name, r.team, r.alive, r.kills, r.deaths])).toEqual(st.soldiers.filter((s) => !s.summon).map((s) => [s.id, s.name, s.team, s.alive, s.kills, s.deaths]));

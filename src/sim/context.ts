@@ -9,6 +9,7 @@ import type { SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import type { SimHooks } from "./hooks";
 import type { Known, KnownEntity, KnownSoldier, KnownState } from "./known";
+import type { Judging } from "./rewind";
 import type { SimState } from "./state";
 import type { Entity, EntityKindDef } from "./world/entity";
 import type { World } from "./world/world";
@@ -71,6 +72,12 @@ export interface SimContext {
    * Absent: the sim's own context, which writes everything.
    */
   readonly predicting?: number;
+  // appended (lag compensation, sim/rewind.ts)
+  /**
+   * The soldier whose command is being stepped with a rewind, and the tick the others are judged at for it: what
+   * strikes at once meets them where they stood then. Null or absent: nobody's — the present.
+   */
+  readonly judging?: Judging | null;
 }
 
 /** Is `ctx` a prediction's: one that must leave everything but its own soldier as it is (`SimContext.predicting`)? */

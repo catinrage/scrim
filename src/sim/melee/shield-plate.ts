@@ -20,6 +20,7 @@ import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { Carrying, ItemInstance, ItemLike } from "../items/inventory";
 import type { PlateDef, PlateStance } from "../items/types";
+import { poseThen, poseThenScratch } from "../rewind";
 import { bodyTop } from "../stance";
 import type { Soldier } from "../state";
 import type { KnownSoldier, OwnSoldier } from "../known";
@@ -100,6 +101,8 @@ export interface PlateHit {
   face: boolean;
 }
 
+const THEN = poseThenScratch();
+
 export const plateHit = (): PlateHit => ({ soldier: null as unknown as Soldier, item: null as unknown as ItemInstance, t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, face: true });
 
 /**
@@ -110,14 +113,19 @@ export const plateHit = (): PlateHit => ({ soldier: null as unknown as Soldier, 
 export function plateAlong(ctx: SimContext, skip: number, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxT: number, out: PlateHit): PlateHit | null {
   let best: PlateHit | null = null;
   let bestT = maxT;
-  for (const s of ctx.state.soldiers) {
-    if (s.id === skip || !s.alive) continue;
+  // Judged for a shooter whose picture was some ticks old (sim/rewind.ts): the others' plates are where they held
+  // them then.
+  const judging = ctx.judging ?? null;
+  for (const bearer of ctx.state.soldiers) {
+    if (bearer.id === skip || !bearer.alive) continue;
+    const then = judging && bearer.id !== judging.id ? poseThen(bearer, judging.at, ctx.state.tick, THEN) : null;
+    const s: Pick<Soldier, "x" | "y" | "aim" | "crouch"> = then ?? bearer;
     const fx = x0 - s.x;
     const fy = y0 - s.y;
     const b = fx * dx + fy * dy;
     // The line's closest approach to the bearer's centre: farther than any plate stands, nothing to meet.
     if (fx * fx + fy * fy - b * b > MAX_REACH * MAX_REACH) continue;
-    const g = guardOf(s);
+    const g = guardOf(bearer);
     if (!g) continue;
     const stance = g.stance;
     const r = stance.reach;
@@ -133,9 +141,9 @@ export function plateAlong(ctx: SimContext, skip: number, x0: number, y0: number
       const py = y0 + dy * t;
       if (Math.abs(angleDiff(middle, smath.atan2(py - s.y, px - s.x))) > stance.arc) continue;
       const z = z0 + rise * t;
-      if (z < plateLow(s, stance) - EDGE_EPS || z > plateTop(s) + EDGE_EPS) continue;
+      if (z < plateLow(s, stance) - EDGE_EPS || z > (then ? bodyTop({ actor: bearer.actor, crouch: then.crouch, lift: bearer.lift }) : plateTop(bearer)) + EDGE_EPS) continue;
       const side = k === 0 ? 1 : -1;
-      out.soldier = s;
+      out.soldier = bearer;
       out.item = g.item;
       out.t = t;
       out.x = px;

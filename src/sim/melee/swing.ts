@@ -117,8 +117,11 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
     tase(ctx, { targetId: t.id, by: w.id, item: def.id, ...at, damage: action.damage, damageType: action.damageType, hold: action.stun, byId: w.mountId, probes: false });
     return;
   }
-  const x = t.x - smath.cos(angle) * t.r;
-  const y = t.y - smath.sin(angle) * t.r;
+  const edgeX = t.x - smath.cos(angle) * t.r;
+  const edgeY = t.y - smath.sin(angle) * t.r;
+  // (A body judged where the one who swings saw it is struck where it stands now: sim/rewind.ts.)
+  const x = t.dx === undefined ? edgeX : edgeX + t.dx;
+  const y = t.dy === undefined ? edgeY : edgeY + t.dy;
   // (A blade that drinks is given back a share of what its blow takes: no more than the body has now.)
   const had = action.leech !== undefined ? healthOf(ctx, t) : 0;
   const dealt = applyDamage(ctx, t.id, {
