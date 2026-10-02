@@ -11,5 +11,8 @@ import type { MapDef } from "../sim/map-types";
 /** The modes an open fighting ground suits: the sandbox and the deathmatches. A new mode fought on any ground joins them here. */
 export const FIGHT_MODES: readonly string[] = ["sandbox", "tdm", "dm"];
 
+/** Strike and its practice (sim/teams/mode-strike.ts): a map that marks out their spawns, buy zones and sites names them (sim/strike/map.ts). */
+export const STRIKE_MODES: readonly string[] = ["strike", "strike-practice"];
+
 /** Does `map` suit game mode `mode`? (One that names no modes suits them all.) */
 export const mapSuits = (map: Pick<MapDef, "modes">, mode: string): boolean => map.modes === undefined || map.modes.includes(mode);

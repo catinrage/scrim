@@ -3,20 +3,22 @@
  * goes back with the state that shows it, and each client's place in the roster through a restart.
  */
 import type { ActionAnswer, ActionMessage } from "../net/protocol";
-import { refused, type SimAction } from "../sim/actions";
+import { OWN_ACTIONS, refused, type ActionType, type SimAction } from "../sim/actions";
 import type { Sim } from "../sim/sim";
 import { players } from "../sim/summons/bond";
 import { isRecord } from "./checks";
 import type { Seat } from "./seat";
 
 /**
- * May `seat` ask for `action`? An operator, anything; a guest, only what is its own and harms nobody: the kit its
- * soldier wears. Nobody while a replay is played (`playing`): its inputs are the recorded ones.
+ * May `seat` ask for `action`? An operator, anything; a guest, only what is its own and harms nobody (sim/actions.ts
+ * OWN_ACTIONS: the kit its soldier wears, what it buys with its own money) — and only of its own soldier. Nobody
+ * while a replay is played (`playing`): its inputs are the recorded ones.
  */
 export function mayAct(seat: Seat, action: SimAction, playing: boolean): boolean {
   if (playing) return false;
   if (seat.operator) return true;
-  return isRecord(action) && action.type === "setSkin" && seat.soldier >= 0 && action.id === seat.soldier;
+  if (!isRecord(action) || typeof action.type !== "string" || !OWN_ACTIONS.has(action.type as ActionType)) return false;
+  return seat.soldier >= 0 && (action as { id?: unknown }).id === seat.soldier;
 }
 
 /** `seat`'s action, taken on `sim` now — between two ticks — and what it answered; `seats`: every client of the match. */

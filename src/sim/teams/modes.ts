@@ -44,6 +44,7 @@ import type { Relation } from "./types";
 import { DM } from "./mode-dm";
 import { HEIST } from "./mode-heist";
 import { SANDBOX } from "./mode-sandbox";
+import { STRIKE, STRIKE_PRACTICE } from "./mode-strike";
 import { TDM } from "./mode-tdm";
 import type { KnownSoldier } from "../known";
 
@@ -174,6 +175,18 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * "side": what the side it watches with knows, and nothing of the other's (no ghosting).
    */
   readonly watchers?: "all" | "side";
+  // appended (Strike: a mode of rounds with an economy — sim/strike/)
+  /**
+   * A soldier joined (it is in the roster, dressed and placed; its `spawn` said): what the mode gives it then and
+   * holds it to — its first money, a round's freeze. Absent: nothing.
+   */
+  onJoin?(ctx: SimContext, s: Soldier, st: S): void;
+  /**
+   * Its shop (the `buy` and `refund` actions: sim/actions.ts): soldier `s` asks to buy entry `item` of its
+   * catalogue, or to give its last purchase of it back — "" when it is done, else why not, in a word (the UI's to
+   * print). Absent: the mode sells nothing.
+   */
+  shop?(ctx: SimContext, s: Soldier, what: "buy" | "refund", item: string, st: S): string;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
@@ -182,7 +195,7 @@ let registry: Record<string, GameModeDef> | null = null;
 export function modes(): Readonly<Record<string, GameModeDef>> {
   // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
   // request — and a word every object answers to, "constructor", names no mode.)
-  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST });
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE });
   return registry;
 }
 
@@ -243,6 +256,15 @@ export const botThinks = (ctx: SimContext, s: Soldier): boolean => modeOf(ctx).t
 
 /** The brain the mode in play names for bot `s` (sim/brains.ts), or undefined: its actor's. */
 export const brainFor = (ctx: SimContext, s: Soldier): string | undefined => modeOf(ctx).brain?.(ctx, s, ctx.state.mode.state);
+
+/** Soldier `s` joined under the mode in play (its `onJoin`: sim/sim.ts, once it is in the roster). */
+export const joinedMode = (ctx: SimContext, s: Soldier): void => modeOf(ctx).onJoin?.(ctx, s, ctx.state.mode.state);
+
+/** What a mode that sells nothing answers a purchase or a refund. */
+export const NO_SHOP = "mode";
+
+/** Soldier `s` asks the shop of the mode in play to sell it `item`, or to take it back: "" — done —, else why not (NO_SHOP: it has none). */
+export const shopOf = (ctx: SimContext, s: Soldier, what: "buy" | "refund", item: string): string => modeOf(ctx).shop?.(ctx, s, what, item, ctx.state.mode.state) ?? NO_SHOP;
 
 /** The mode's phase of the tick (PHASE.Mode). */
 export function stepMode(ctx: SimContext): void {

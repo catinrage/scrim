@@ -18,7 +18,8 @@
  *
  * This file is as long as a module may be (800 lines): a batch's new events
  * go in a file of their own beside it, as an interface the map extends —
- * sim/events-sonic.ts, sim/events-light.ts, sim/events-nature.ts, sim/events-air.ts, sim/events-presence.ts. They are events of the map like any
+ * sim/events-sonic.ts, sim/events-light.ts, sim/events-nature.ts, sim/events-air.ts, sim/events-presence.ts,
+ * sim/events-strike.ts. They are events of the map like any
  * other: `SimEventType` names them, every listener table must hold them.
  */
 import type { InterestEvents } from "./events-interest";
@@ -31,10 +32,11 @@ import type { ReloadStage } from "./state";
 import type { Team } from "./types";
 import type { AirEvents } from "./events-air";
 import type { PresenceEvents } from "./events-presence";
+import type { StrikeEvents } from "./events-strike";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */

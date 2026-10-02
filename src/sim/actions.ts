@@ -78,7 +78,16 @@ export type SimAction =
   /** A watcher comes: a row on the roster (`id` below 0: a watcher is no soldier), of side `team` (-1: none). */
   | { readonly type: "watch"; readonly id: number; readonly name: string; readonly team: number }
   /** Watcher `id` goes. */
-  | { readonly type: "unwatch"; readonly id: number };
+  | { readonly type: "unwatch"; readonly id: number }
+  // appended (Strike: a mode with a shop — sim/strike/buy.ts)
+  /**
+   * Soldier `id` buys entry `item` of the catalogue of the mode in play (a mode with a shop: Strike — sim/strike/buy.ts
+   * judges it: in a buy zone, in buy time, the money, the room, the side). Result: "" — done —, else why not, in a
+   * word ("zone", "time", "money", "room", "side" …; "mode": the mode sells nothing).
+   */
+  | { readonly type: "buy"; readonly id: number; readonly item: string }
+  /** Soldier `id` gives back its last purchase of `item` this round, unused, while buying lasts. Result: as `buy` ("unbought", "used"). */
+  | { readonly type: "refund"; readonly id: number; readonly item: string };
 
 export type ActionType = SimAction["type"];
 
@@ -104,6 +113,8 @@ export interface ActionResults {
   quit: boolean;
   watch: boolean;
   unwatch: boolean;
+  buy: string;
+  refund: string;
 }
 
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
@@ -161,6 +172,8 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   quit: false,
   watch: false,
   unwatch: false,
+  buy: "refused",
+  refund: "refused",
 };
 
 /**
@@ -180,6 +193,14 @@ const watcherId = (v: unknown): v is number => typeof v === "number" && Number.i
 
 /** The longest name a soldier joins under. */
 export const NAME_MAX = 48;
+/** The longest id a purchase may name (a catalogue entry's: no content's is longer). */
+const BUY_ID_MAX = 64;
+
+/**
+ * The actions a player may ask of its own soldier (their `id`) where it does not run the match (a guest of a server:
+ * server/acting.ts): what is its own and harms nobody — the kit it wears, what it buys with its own money.
+ */
+export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund"]);
 
 /** A joining soldier's fields, checked (null: not a soldier that can join). */
 function cleanJoin(raw: unknown): JoinInit | null {
@@ -271,6 +292,10 @@ export function cleanAction(raw: SimAction): SimAction | null {
       return { type: a.type, id: a.id, name: a.name.slice(0, NAME_MAX), team: a.team };
     case "unwatch":
       return watcherId(a.id) ? { type: a.type, id: a.id } : null;
+    case "buy":
+    case "refund":
+      // (Which entries there are is the mode's to say, as it is applied.)
+      return id(a.id) && typeof a.item === "string" && a.item.length <= BUY_ID_MAX ? { type: a.type, id: a.id, item: a.item } : null;
     default:
       return null;
   }

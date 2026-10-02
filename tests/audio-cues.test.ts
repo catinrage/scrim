@@ -79,6 +79,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   transit: { id: BOT, what: "soldier", from: 40, to: 41, x: 12, y: 3.3, z: 0, x2: 20, y2: 8.3, z2: 0, turn: 0 },
   mode: { mode: "tdm", what: "end", winner: 0, match: 1 },
   heist: { what: "phase", phase: "alarm", by: BOT, target: ME, entityId: -1, x: 15, y: 5, value: 1, note: "stealth" },
+  strike: { what: "won", round: 3, team: 1, side: 1, by: -1, value: 2, note: "eliminated" },
+  money: { soldierId: ME, amount: 300, money: 1100, why: "kill", item: "ak47" },
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
@@ -205,6 +207,9 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   mode: [],
   // The alarm raised (the sample's): its sting, in the head (audio/cues-heist.ts; tests/audio-heist.test.ts has the rest).
   heist: ["sting"],
+  // Strike's stings come with its HUD: silent for now.
+  strike: [],
+  money: [],
   backblast: [],
   seat: [],
   supply: ["equip"],

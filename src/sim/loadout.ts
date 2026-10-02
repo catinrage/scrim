@@ -29,6 +29,11 @@ export function setScope(ctx: SimContext, s: Soldier, level: number): void {
 /** A fresh `loadout` (its game mode's: the sandbox's is the spawn primary, a sidearm, a knife, one of each grenade) and every weapon timer at rest. */
 export function resetLoadout(uids: ItemUids, s: Soldier, loadout: readonly LoadoutEntry[]): void {
   fillLoadout(s, uids, loadout);
+  restHands(s);
+}
+
+/** Every weapon timer of `s` at rest, whatever it carries (a spawn's; a survivor's as a new round begins: sim/strike/reset.ts). */
+export function restHands(s: Soldier): void {
   s.drawTimer = 0;
   s.fireCooldown = 0;
   s.reloadTimer = 0;

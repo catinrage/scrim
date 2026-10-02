@@ -68,7 +68,7 @@ import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
 import { stepPings, type PingAsk } from "./pings";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
-import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
+import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, relationsOf, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { restock } from "./items/inventory";
@@ -134,6 +134,9 @@ const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> =
   // The game mode's clocks and win checks (sim/teams/modes.ts), after everything else has moved.
   [PHASE.Mode]: stepMode,
 };
+
+/** What a purchase or a refund answers when no such soldier is in the match. */
+const NOBODY = "nobody";
 
 /** No bot commands: while play is frozen, bots do not think. */
 const NO_COMMANDS: ReadonlyMap<number, Command> = new Map();
@@ -367,6 +370,12 @@ export class Sim implements SimContext {
         return watch(this, a);
       case "unwatch":
         return unwatch(this, a.id);
+      case "buy":
+      case "refund": {
+        // The mode's shop judges it (sim/teams/modes.ts `shop`: Strike's — sim/strike/buy.ts).
+        const s = this.soldier(a.id);
+        return s ? shopOf(this, s, a.type, a.item) : NOBODY;
+      }
     }
   }
 
@@ -445,6 +454,8 @@ export class Sim implements SimContext {
     guardAtSpawn(this, s);
     this.state.soldiers.push(s);
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
+    // What its mode gives one who joins (a mode of rounds: its first money, the freeze's hold).
+    joinedMode(this, s);
     return s.id;
   }
 
