@@ -34,6 +34,14 @@ export interface SeatView {
   readonly soldier: number;
   /** It runs the match (single player's client, a host): its actions are taken, its commands may drive any soldier, the clock is its to set. */
   readonly operator: boolean;
+  // appended (M8a: joining a server elsewhere)
+  /**
+   * Its player is not in the match yet (the ready step: it is still loading its map and its programs): it is sent what
+   * anyone may know of the match, once, and nothing more until it says it is ready. Absent: it has its seat.
+   */
+  readonly waiting?: boolean;
+  /** Its player's name, where it gave one (a server's door asks: server/door.ts). */
+  readonly name?: string;
 }
 
 /** What a client is sent of a match: the state it may have, and the events it may hear, in order. */
@@ -58,12 +66,20 @@ export interface SeatInit {
   readonly soldier?: number;
   /** It runs the match (default false). */
   readonly operator?: boolean;
+  /** Its player comes into the match only once it says it is ready (`SeatView.waiting`; default false: it is in it now). */
+  readonly waiting?: boolean;
+  /** Its player's name. */
+  readonly name?: string;
 }
 
 /** The server's own record of a client. */
 export class Seat implements SeatView {
   soldier: number;
   readonly operator: boolean;
+  waiting: boolean;
+  readonly name: string;
+  /** The soldier it was last told it is (its hello, a state's `you`): another now is said with its next state. */
+  told: number;
   /** The state as the client last had it (net/delta.ts: what the next patch is made against); null: it is sent whole next. */
   shadow: Shadow | null = null;
   /** Its commands that wait for their ticks, and how they have been arriving (server/command-buffer.ts). */
@@ -82,5 +98,8 @@ export class Seat implements SeatView {
   ) {
     this.soldier = init.soldier ?? -1;
     this.operator = init.operator === true;
+    this.waiting = init.waiting === true;
+    this.name = init.name ?? "";
+    this.told = this.soldier;
   }
 }

@@ -1,0 +1,319 @@
+/**
+ * A server's configuration (docs/plan D21: servers are self-hosted): a small
+ * JSON file and the command line over it (`configOf`). Everything has a
+ * default — `bun run server` with nothing else is Team Deathmatch on Dust
+ * Yard, five a side, on port 4477 — and everything given is checked: a mode,
+ * a map or a difficulty the game does not have, a number out of its range or
+ * an option nobody knows is an error, said in one line, and the server does
+ * not start on half of what was meant.
+ *
+ *   {
+ *     "name": "Friday night",       shown to whoever joins
+ *     "port": 4477, "host": "0.0.0.0",
+ *     "mode": "tdm", "map": "dust-yard",   (map: the mode's own when absent)
+ *     "bots": "5v5",                 seats a side; a player takes a bot's place
+ *     "maxPlayers": 10,
+ *     "difficulty": "normal",
+ *     "limit": 25, "minutes": 10,    the mode's score and time limits
+ *     "rules": { "friendlyFire": true },
+ *     "adminToken": "…",             who may use the sandbox's tools; none: nobody
+ *     "origins": ["https://play.example.com"],   pages that may connect, beside the desktop app and a local page
+ *     "compress": true,
+ *     "restartAfter": 15, "logEvery": 60
+ *   }
+ *
+ * The command line: `--port=4477 --mode=tdm --map=dust-yard --bots=5v5
+ * --max-players=10 --name="Friday night"`, and `--config=FILE`, `--host=`,
+ * `--difficulty=`, `--limit=`, `--minutes=`, `--seed=`, `--admin-token=`,
+ * `--origin=` (once for each), `--compress`, `--log-every=`. (`--key value`
+ * works too.)
+ *
+ * Pure: the file's text and the arguments in, the configuration or the
+ * errors out.
+ */
+import { mapById, mapForMode, mapSuits, MAPS } from "../src/maps";
+import { DEFAULT_PORT } from "../src/net/address";
+import { DEFAULT_ORIGINS } from "../src/server/door";
+import { BOT_DIFFICULTIES } from "../src/sim/content";
+import type { MapDef } from "../src/sim/map-types";
+import { MAX_BOTS_PER_TEAM } from "../src/sim/recipe";
+import { cleanRules } from "../src/sim/rules-check";
+import type { SimRules } from "../src/sim/state";
+import { modes } from "../src/sim/teams/modes";
+
+
+export interface ServerConfig {
+  /** Its name, shown to whoever joins. */
+  readonly name: string;
+  readonly port: number;
+  /** The address it listens on (every interface by default). */
+  readonly host: string;
+  /** The game mode (a MODES id). */
+  readonly mode: string;
+  /** The map (a MAPS id): the mode's own unless one is named. */
+  readonly map: string;
+  /** Seats a side, by team: bots until a player takes one's place. */
+  readonly bots: readonly number[];
+  /** Most clients at once. */
+  readonly maxPlayers: number;
+  /** How well the bots fight (a BOT_DIFFICULTIES id). */
+  readonly difficulty: string;
+  /** The mode's knobs over its own (a score limit, a time limit in seconds). */
+  readonly modeOptions: Readonly<Record<string, number>>;
+  /** Rules over the mode's (checked as a `setRules` action is). */
+  readonly rules: Partial<SimRules>;
+  /** The match's seed (null: taken from the clock as the server starts). */
+  readonly seed: number | null;
+  /** The word that makes a client the match's operator ("": nobody is). */
+  readonly adminToken: string;
+  /** The pages a browser may connect from (server/door.ts `originAllowed`). */
+  readonly origins: readonly string[];
+  /** Deflate what is sent (the socket's own compression). */
+  readonly compress: boolean;
+  /** Seconds a match that is over, in a mode that does not begin again by itself, stands before it starts over. */
+  readonly restartAfter: number;
+  /** Seconds between two lines of the log on the ticks' time and the traffic (0: none). */
+  readonly logEvery: number;
+}
+
+export const DEFAULT_CONFIG: ServerConfig = {
+  name: "Scrim server",
+  port: DEFAULT_PORT,
+  host: "0.0.0.0",
+  mode: "tdm",
+  map: mapForMode("tdm").id,
+  bots: [5, 5],
+  maxPlayers: 10,
+  difficulty: "normal",
+  modeOptions: {},
+  rules: {},
+  seed: null,
+  adminToken: "",
+  origins: DEFAULT_ORIGINS,
+  compress: false,
+  restartAfter: 15,
+  logEvery: 60,
+};
+
+/** The options of the command line, by the configuration's key each sets. */
+const FLAGS: Readonly<Record<string, string>> = {
+  "--config": "config",
+  "--name": "name",
+  "--port": "port",
+  "--host": "host",
+  "--mode": "mode",
+  "--map": "map",
+  "--bots": "bots",
+  "--max-players": "maxPlayers",
+  "--difficulty": "difficulty",
+  "--limit": "limit",
+  "--minutes": "minutes",
+  "--seed": "seed",
+  "--admin-token": "adminToken",
+  "--origin": "origin",
+  "--compress": "compress",
+  "--restart-after": "restartAfter",
+  "--log-every": "logEvery",
+};
+/** Those that are said without a value. */
+const SWITCHES: ReadonlySet<string> = new Set(["--compress"]);
+
+export const USAGE = `bun run server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
+               [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress]
+               [--host=0.0.0.0] [--restart-after=SECONDS] [--log-every=SECONDS]`;
+
+export interface ParsedArgs {
+  /** The options given, by the configuration's key (`origin`: every one given). */
+  readonly values: Readonly<Record<string, string | readonly string[]>>;
+  readonly errors: readonly string[];
+  readonly help: boolean;
+}
+
+/** The command line as options (`--key=value`, `--key value`, a switch alone). */
+export function parseArgs(argv: readonly string[]): ParsedArgs {
+  const values: Record<string, string | string[]> = {};
+  const errors: string[] = [];
+  let help = false;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--help" || arg === "-h") {
+      help = true;
+      continue;
+    }
+    const eq = arg.indexOf("=");
+    const flag = eq < 0 ? arg : arg.slice(0, eq);
+    const key = FLAGS[flag];
+    if (!key) {
+      errors.push(`${arg}: not an option of the server`);
+      continue;
+    }
+    let value: string;
+    if (SWITCHES.has(flag)) value = eq < 0 ? "true" : arg.slice(eq + 1);
+    else if (eq >= 0) value = arg.slice(eq + 1);
+    else if (i + 1 < argv.length && !argv[i + 1]!.startsWith("--")) value = argv[++i]!;
+    else {
+      errors.push(`${flag} needs a value: ${flag}=…`);
+      continue;
+    }
+    if (key === "origin") ((values.origin ??= []) as string[]).push(value);
+    else values[key] = value;
+  }
+  return { values, errors, help };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** A whole number from a file's value or an argument's text, within [lo, hi]; null for anything else. */
+function whole(v: unknown, lo: number, hi: number): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+}
+
+/** A number ≥ 0 from a file's value or an argument's text; null for anything else. */
+function amount(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Seats a side from `"5v5"`, `"3"` or `[5, 5]`; null for anything else. */
+export function parseBots(v: unknown): number[] | null {
+  const list = typeof v === "string" && /^\d+(?:v\d+)*$/.test(v) ? v.split("v").map(Number) : Array.isArray(v) ? v : typeof v === "number" ? [v] : null;
+  if (!list || list.length === 0 || !list.every((n) => Number.isInteger(n) && n >= 0)) return null;
+  return list as number[];
+}
+
+export interface ConfigResult {
+  readonly config: ServerConfig;
+  /** What was wrong with what was given (none: the configuration is whole). */
+  readonly errors: readonly string[];
+}
+
+/**
+ * The configuration a file's content (parsed JSON; undefined: no file) and the command line's options make, the
+ * options over the file over the defaults — and what was wrong with either.
+ */
+export function configOf(file: unknown, args: ParsedArgs["values"] = {}): ConfigResult {
+  const errors: string[] = [];
+  const from: Record<string, unknown> = {};
+  if (file !== undefined) {
+    if (!isRecord(file)) errors.push("the configuration file is not a JSON object");
+    else {
+      const known = new Set([...Object.keys(DEFAULT_CONFIG), "limit", "minutes"]);
+      for (const [key, value] of Object.entries(file)) {
+        if (known.has(key)) from[key] = value;
+        else errors.push(`"${key}": not an option of the server's configuration`);
+      }
+    }
+  }
+  // The command line over the file (its `--origin`s join the file's).
+  for (const [key, value] of Object.entries(args)) if (key !== "config" && key !== "origin") from[key] = value;
+  const bad = (key: string, what: string): void => void errors.push(`${key}: ${JSON.stringify(from[key])} is not ${what}`);
+  const d = DEFAULT_CONFIG;
+  const text = (key: "name" | "host" | "adminToken"): string => {
+    if (from[key] === undefined) return d[key];
+    if (typeof from[key] === "string") return from[key] as string;
+    bad(key, "text");
+    return d[key];
+  };
+  const count = (key: "port" | "maxPlayers", lo: number, hi: number): number => {
+    if (from[key] === undefined) return d[key];
+    const n = whole(from[key], lo, hi);
+    if (n === null) bad(key, `a whole number from ${lo} to ${hi}`);
+    return n ?? d[key];
+  };
+  const seconds = (key: "restartAfter" | "logEvery"): number => {
+    if (from[key] === undefined) return d[key];
+    const n = amount(from[key]);
+    if (n === null) bad(key, "a number of seconds");
+    return n ?? d[key];
+  };
+
+  let mode = d.mode;
+  if (from.mode !== undefined) {
+    if (typeof from.mode === "string" && modes()[from.mode]) mode = from.mode;
+    else bad("mode", `a game mode (${Object.keys(modes()).join(", ")})`);
+  }
+  const def = modes()[mode]!;
+  let map: MapDef = mapForMode(mode);
+  if (from.map !== undefined) {
+    const named = typeof from.map === "string" ? MAPS.find((m) => m.id === from.map) : undefined;
+    if (!named) bad("map", `a map (${MAPS.map((m) => m.id).join(", ")})`);
+    else if (!mapSuits(named, mode)) errors.push(`map: ${def.name} is not played on "${named.id}"`);
+    else map = mapById(named.id);
+  }
+  // Seats a side: one count a team in play (a count for every side, or one for all of them). Nobody saying: the
+  // default's five a side for the default mode, another mode's own roster.
+  const teams = def.teams.length;
+  let bots: number[] = mode === d.mode ? [...d.bots] : Array.from({ length: teams }, (_, t) => def.bots?.[t] ?? 0);
+  if (from.bots !== undefined) {
+    const given = parseBots(from.bots);
+    if (!given) bad("bots", 'seats a side ("5v5", "6", [5, 5])');
+    else if (given.length !== teams && given.length !== 1) errors.push(`bots: ${def.name} has ${teams} side${teams === 1 ? "" : "s"}, not ${given.length}`);
+    else if (given.some((n) => n > MAX_BOTS_PER_TEAM)) errors.push(`bots: ${MAX_BOTS_PER_TEAM} a side at most`);
+    else bots = Array.from({ length: teams }, (_, t) => given[given.length === 1 ? 0 : t]!);
+  }
+  let difficulty = d.difficulty;
+  if (from.difficulty !== undefined) {
+    if (typeof from.difficulty === "string" && BOT_DIFFICULTIES.has(from.difficulty)) difficulty = from.difficulty;
+    else bad("difficulty", `a difficulty (${BOT_DIFFICULTIES.all.map((x) => x.id).join(", ")})`);
+  }
+  const modeOptions: Record<string, number> = {};
+  if (from.modeOptions !== undefined) {
+    if (isRecord(from.modeOptions) && Object.values(from.modeOptions).every((v) => typeof v === "number" && Number.isFinite(v))) Object.assign(modeOptions, from.modeOptions);
+    else bad("modeOptions", "an object of numbers");
+  }
+  if (from.limit !== undefined) {
+    const limit = whole(from.limit, 0, 100_000);
+    if (limit === null) bad("limit", "a score (a whole number; 0: none)");
+    else modeOptions.scoreLimit = limit;
+  }
+  if (from.minutes !== undefined) {
+    const minutes = amount(from.minutes);
+    if (minutes === null) bad("minutes", "a number of minutes (0: no time limit)");
+    else modeOptions.timeLimit = minutes * 60;
+  }
+  let rules: Partial<SimRules> = {};
+  if (from.rules !== undefined) {
+    if (isRecord(from.rules)) {
+      rules = cleanRules(from.rules);
+      for (const key of Object.keys(from.rules)) if (!Object.hasOwn(rules, key)) errors.push(`rules.${key}: ${JSON.stringify(from.rules[key])} is not a rule's value`);
+    } else bad("rules", "an object of rules");
+  }
+  let seed: number | null = d.seed;
+  if (from.seed !== undefined && from.seed !== null) {
+    seed = whole(from.seed, 0, 0xffffffff);
+    if (seed === null) bad("seed", "a whole number from 0 to 4294967295");
+  }
+  let origins = [...d.origins];
+  if (from.origins !== undefined) {
+    if (Array.isArray(from.origins) && from.origins.every((x) => typeof x === "string")) origins = [...new Set([...origins, ...(from.origins as string[])])];
+    else bad("origins", "a list of page origins");
+  }
+  const more = args.origin;
+  if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
+  let compress = d.compress;
+  if (from.compress !== undefined) {
+    if (typeof from.compress === "boolean") compress = from.compress;
+    else if (from.compress === "true" || from.compress === "false") compress = from.compress === "true";
+    else bad("compress", "true or false");
+  }
+  const config: ServerConfig = {
+    name: text("name").trim().slice(0, 64) || d.name,
+    port: count("port", 0, 65535),
+    host: text("host") || d.host,
+    mode,
+    map: map.id,
+    bots,
+    maxPlayers: count("maxPlayers", 1, 64),
+    difficulty,
+    modeOptions,
+    rules,
+    seed,
+    adminToken: text("adminToken"),
+    origins,
+    compress,
+    restartAfter: seconds("restartAfter"),
+    logEvery: seconds("logEvery"),
+  };
+  return { config, errors };
+}
