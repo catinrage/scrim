@@ -136,10 +136,10 @@ describe("which programs the game cannot go on without (E2)", () => {
     expect(required(VULKAN).length + optional(VULKAN).length).toBe(rendererPrograms(VULKAN).length);
   });
 
-  test("on FXC's backend: the scene's trace, depth and every part, the soldier's and the model's passes, the bodies' lighting", () => {
+  test("on FXC's backend: the scene's trace, every part and the air over them, the soldier's and the model's passes, the bodies' lighting", () => {
     const parts = SCENE_PART_NAMES.flatMap((name) => both(`scene-${name}`));
     const labels = required(D3D11_RENDERER);
-    for (const label of ["composite", "scene-trace", "scene-depth", ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
+    for (const label of ["composite", "scene-trace", ...both("scene-air"), ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
       expect({ label, required: labels.includes(label) }).toEqual({ label, required: true });
     }
     // The legacy looks cost a pass each there (the one with the custom parts), not a whole body and its copy.

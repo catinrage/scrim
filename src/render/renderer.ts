@@ -142,6 +142,8 @@ export class Renderer {
   private readonly sceneVariants: SceneVariants;
   /** The scene programs this frame draws with, one per part (render: the weather's variants, or the debug override). */
   private readonly scenePrograms: Program[] = [];
+  /** The air pass's program this frame, where the scene is drawn in parts (render/scene-trace.ts); else null. */
+  private sceneAir: Program | null = null;
   /** The entities drawn in one blend pass (reused every frame). */
   private readonly entityList: EntityDraw[] = [];
   /** Entities skipped last frame because their quad misses the view (debug). */
@@ -432,7 +434,10 @@ export class Renderer {
       const p = programs.weatherFree.pick(pair, this.weatherShows);
       if (p) scenes.push(p);
     }
-    const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length);
+    // (The air over the scene's parts, where it is drawn in parts: with the weather's code when they all are.)
+    const fullParts = programs.scenes.every((pair) => programs.weatherFree.picksFull(pair, this.weatherShows));
+    this.sceneAir = !this.sceneOverride && programs.sceneAir ? programs.weatherFree.pick(programs.sceneAir, fullParts) : null;
+    const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length) && (this.sceneOverride !== null || programs.sceneAir === null || this.sceneAir !== null);
     // (The composite is required. The shock pass and the bloom are optional: null when they failed, and skipped.)
     const shock = programs.shock.program;
     const composite = programs.composite.program;
@@ -580,8 +585,7 @@ export class Renderer {
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
     const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.program : null;
-    const sceneDepth = this.programs.sceneDepth?.program;
-    if (trace && sceneDepth) this.drawSceneParts(target, trace, sceneDepth);
+    if (trace && this.sceneAir) this.drawSceneParts(target, trace, this.sceneAir);
     else {
       // The whole scene in one program (every backend but FXC's; or perf-debug's variant): it writes its depth.
       target.bind();
@@ -657,14 +661,15 @@ export class Renderer {
   /**
    * The scene in parts (FXC's backend: render/scene-trace.ts): the trace casts each pixel's ray once, writing its part
    * as its depth and keeping the scene's depth; each part's program is drawn at its part's depth, tested for equality
-   * (only its own pixels are shaded); then the scene's depth is written, colour masked. Leaves `target` bound.
+   * (only its own pixels are shaded), into the view's lit target; then the air pass puts the air over what they lit,
+   * into `target`, and writes the scene's depth. Leaves `target` bound.
    */
-  private drawSceneParts(target: RenderTarget, trace: Program, sceneDepth: Program): void {
+  private drawSceneParts(target: RenderTarget, trace: Program, air: Program): void {
     const { gl } = this;
     const depths = this.sceneTrace.begin(target);
     trace.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    target.bind();
+    const lit = this.sceneTrace.parts(target);
     gl.depthFunc(gl.EQUAL);
     gl.depthMask(false);
     this.scenePrograms.forEach((p, k) => {
@@ -673,14 +678,13 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
     gl.depthRange(0, 1);
+    target.bind();
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
-    gl.colorMask(false, false, false, false);
-    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.sceneTrace);
-    gl.bindTexture(gl.TEXTURE_2D, depths);
-    sceneDepth.use();
+    this.bindTex(TEX_UNIT.sceneTrace, depths);
+    this.bindTex(TEX_UNIT.source, lit);
+    air.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.colorMask(true, true, true, true);
   }
 
   /** Debug (perf experiments): draw the scene with this fragment shader instead, or null for the real one again (render/scene-variants.ts). */

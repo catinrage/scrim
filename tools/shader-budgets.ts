@@ -17,11 +17,13 @@ export const BUDGET_S = 4.5;
 /** The known heavy shaders, each with its own budget (today's estimate and some room), and why they may be. */
 export const NAMED_BUDGETS_S: Readonly<Record<string, number>> = {
   // The scene's parts with the weather's code: drawn only while the weather shows or a light crosses smoke, and
-  // built in the background after the first frame (their clear copies are the first frame's).
-  "scene-ground": 7,
-  "scene-paved": 9,
-  "scene-masonry": 7.5,
-  "scene-works": 9,
+  // built in the background after the first frame (their clear copies are the first frame's). They were 7, 9, 7.5
+  // and 9 s, and full: the air over the scene (the fog of war, the mist, the smoke's glow) is a pass of its own now,
+  // built once and not in each part, and their tile reads are lean — each has more than a quarter of this free.
+  "scene-ground": 5,
+  "scene-paved": 6.5,
+  "scene-masonry": 5.5,
+  "scene-works": 7,
   // The street props' copies with the weather's code: the same.
   "entity:lamp": 6,
   "entity:prop": 6,
@@ -38,7 +40,7 @@ export const budgetFor = (label: string): number => NAMED_BUDGETS_S[label] ?? BU
 export const OVER_BUDGET = [
   "A budget is not raised to let a feature in (the budgets are what keeps Chrome on Windows loading in seconds). Instead:",
   "  1. `bun tools/shader-cost.ts <label>` shows where the program's cost is, by feature and by function;",
-  "  2. what only some matches, maps or looks need is a variant, compiled only into the programs of a match that can show it;",
+  "  2. what only some matches, maps or looks need is a variant (src/render/shader-features.ts: `#ifndef NO_<ID>`), compiled only into the programs of a match that can show it;",
   "  3. what is still too much gets a part or a pass of its own, or its heavy functions one call site (FXC inlines every call).",
   "docs/ARCHITECTURE.md, \"Shader features and the FXC budget\", has the steps.",
 ].join("\n");

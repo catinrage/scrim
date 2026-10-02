@@ -4,8 +4,8 @@
  * can.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { matchContent, matchFeatures, rowFeatures, ShaderNeeds, tileFeatures } from "../src/client/shader-needs";
-import { paletteRows } from "../src/client/looks/team-looks";
+import { mapFeatures, matchContent, matchFeatures, rowFeatures, ShaderNeeds, tileFeatures } from "../src/client/shader-needs";
+import { bodyRow, paletteRows } from "../src/client/looks/team-looks";
 import { HEAD, PACK, TORSO } from "../src/client/rig/skins";
 import { mapById } from "../src/maps";
 import { liveSwitches } from "../src/render/glsl-preprocess";
@@ -16,6 +16,7 @@ import { MATERIALS } from "../src/render/glsl/materials";
 import { SCENE_PART_CLEAR_FS, SCENE_PART_FS } from "../src/render/glsl/scene";
 import { ProgramBuilds } from "../src/render/program-builds";
 import { featureId, featuresRead, featureSwitch, programOf, SHADER_FEATURES, variantOf, withoutFeatures } from "../src/render/shader-features";
+import { parseMap } from "../src/sim/map-parser";
 import { FLOOR, WALL } from "../src/sim/map-types";
 import { fxcSeconds, glslCost } from "../tools/glsl-cost";
 import { fakeRenderer, pumpToIdle } from "./fake-gl";
@@ -242,41 +243,47 @@ describe("the renderer's programs for a match's features", () => {
 
 describe("what a match can show (client/shader-needs.ts)", () => {
   test("its teams' kits, its map's materials, and — with the sandbox's tools — everything its content can raise or leave", () => {
-    const valley = games.make({ map: mapById("dust-valley") });
-    const f = valley.renderer.features!;
+    const yard = games.make({ map: mapById("test-yard") });
+    const f = yard.renderer.features!;
     // The raiders and the task force: the eight classic kits, and a skeleton something may raise — not the heist's.
     for (const id of ["HEAD_SHEMAGH", "HEAD_HELMET", "HEAD_BOONIE", "HEAD_SKULL", "TORSO_RIBS", "TORSO_CARRIER", "PACK_RUCK"]) expect({ id, has: f.has(id) }).toEqual({ id, has: true });
     for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET"]) expect({ id, has: f.has(id) }).toEqual({ id, has: false });
-    // The valley has no planks; a hedge may be grown there, a wall built, ice and water poured.
-    expect(f.has("FLOOR_PLANKS")).toBe(false);
-    for (const id of ["FLOOR_ASPHALT", "WALL_ROCK", "WALL_HEDGE", "WALL_SANDBAG", "TILE_PAINT", "LOW_RUBBLE", "STAMPS"]) expect({ id, has: f.has(id) }).toEqual({ id, has: true });
-    expect(valley.renderer.undeclared).toEqual([]);
+    // The test yard is sand, earth and paving between sandstone, crates and sandbags; a hedge may be grown there, a
+    // wall built, ice and water poured.
+    for (const id of ["FLOOR_EARTH", "FLOOR_PAVING", "WALL_CRATE", "WALL_HEDGE", "WALL_CONCRETE", "WALL_METAL", "STAMPS"]) expect({ id, has: f.has(id) }).toEqual({ id, has: true });
+    for (const id of ["FLOOR_PLANKS", "FLOOR_ASPHALT", "WALL_ROCK", "TILE_PAINT"]) expect({ id, has: f.has(id) }).toEqual({ id, has: false });
+    expect(yard.renderer.undeclared).toEqual([]);
+    // The valley: roads, rock and painted bays, no planks.
+    const valley = mapFeatures(parseMap(mapById("dust-valley")));
+    for (const id of ["FLOOR_ASPHALT", "FLOOR_GRAVEL", "WALL_ROCK", "TILE_PAINT", "LOW_RUBBLE"]) expect({ id, has: valley.has(id) }).toEqual({ id, has: true });
+    expect(valley.has("FLOOR_PLANKS")).toBe(false);
 
-    const heist = games.make({ map: mapById("depot"), mode: "heist" });
+    const heist = games.make({ map: mapById("test-heist"), mode: "heist" });
     const h = heist.renderer.features!;
     for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET", "HEAD_SKULL"]) expect({ id, has: h.has(id) }).toEqual({ id, has: true });
     for (const id of ["HEAD_SHEMAGH", "HEAD_HELMET", "TORSO_CARRIER", "WALL_ROCK"]) expect({ id, has: h.has(id) }).toEqual({ id, has: false });
     // The menu's backdrop: whole programs, whatever it shows.
-    expect(games.make({ map: mapById("dust-yard"), backdrop: true, bots: [] }).renderer.features).toBeNull();
+    expect(games.make({ map: mapById("test-yard"), backdrop: true, bots: [] }).renderer.features).toBeNull();
   });
 
-  test("every kit and every tile is drawn with features the match has said", () => {
-    for (const [map, mode] of [["dust-valley", "sandbox"], ["dust-yard", "tdm"], ["dust-yard", "dm"], ["depot", "heist"], ["test-heist", "heist"], ["test-annex", "sandbox"], ["test-yard", "sandbox"]] as const) {
-      const { game } = games.make({ map: mapById(map), mode });
-      const f = matchFeatures(game.sim, { tools: true });
+  test("every body of a match is drawn in a kit the match has said, in every mode", () => {
+    for (const [map, mode] of [["test-yard", "sandbox"], ["test-yard", "tdm"], ["test-yard", "dm"], ["test-heist", "heist"]] as const) {
+      const { game, renderer } = games.make({ map: mapById(map), mode });
+      const f = renderer.features!;
+      const rows = paletteRows();
+      // Every soldier as it stands, and every kit of its team's look (a kit is picked in the settings, or dealt).
+      for (const s of game.sim.state.soldiers) for (const id of rowFeatures(rows[bodyRow(game.sim.state, s)]!)) expect({ mode, id, has: f.has(id) }).toEqual({ mode, id, has: true });
+      for (const row of rows) {
+        if (game.sim.state.teams.some((t) => t.def === row.look.id)) for (const id of rowFeatures(row)) expect({ mode, id, has: f.has(id) }).toEqual({ mode, id, has: true });
+      }
       const tiles = game.sim.map.tiles;
       for (let i = 0; i < tiles.w * tiles.h; i++) for (const id of tileFeatures(tiles, i)) if (!f.has(id)) throw new Error(`${map}: tile ${i} shows ${id}`);
-      // (Every soldier of the match, in every kit of its team's look.)
-      const rows = paletteRows();
-      for (const row of rows) {
-        const worn = game.sim.state.teams.some((t) => t.def === row.look.id);
-        if (worn) for (const id of rowFeatures(row)) expect({ map, id, has: f.has(id) }).toEqual({ map, id, has: true });
-      }
+      expect(renderer.undeclared).toEqual([]);
     }
   });
 
   test("a match without the tools can show what its teams, its loadouts, its map and its world name — and what those name", () => {
-    const { game } = games.make({ map: mapById("dust-yard") });
+    const { game } = games.make({ map: mapById("test-yard") });
     const ids = (tools: boolean): Set<string> => new Set(matchContent(game.sim, tools).map((d) => d.id));
     const all = ids(true);
     const own = ids(false);
@@ -289,11 +296,11 @@ describe("what a match can show (client/shader-needs.ts)", () => {
     expect(lean.has("WALL_HEDGE")).toBe(false);
     expect(matchFeatures(game.sim, { tools: true }).has("WALL_HEDGE")).toBe(true);
     // Its own walls stay: the yard has crates and sandbags.
-    for (const id of ["WALL_CRATE", "WALL_SANDBAG", "FLOOR_PLANKS"]) expect(lean.has(id)).toBe(true);
+    for (const id of ["WALL_CRATE", "WALL_SANDBAG", "FLOOR_PAVING"]) expect(lean.has(id)).toBe(true);
   });
 
   test("what a match shows that it had not said is said as it appears: a tile, a body, a loadout", () => {
-    const { game } = games.make({ map: mapById("dust-yard") });
+    const { game } = games.make({ map: mapById("test-yard") });
     const asked: string[] = [];
     const said: (ReadonlySet<string> | null)[] = [];
     const needs = new ShaderNeeds({ setFeatures: (has) => void said.push(has), needFeature: (id) => void asked.push(id) }, game.sim, { tools: false });

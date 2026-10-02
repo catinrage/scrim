@@ -122,7 +122,7 @@ int scenePart(Hit h) {
  * The scene trace (FXC's backend, where the scene is drawn in parts: render/scene-trace.ts): each pixel's ray cast
  * once. Its part is written as its depth — (part + 1) / 16, exact in any depth buffer — for the parts' programs to be
  * depth-tested against (only a part's own pixels are shaded by its program), and the scene's own depth, depthOf the
- * hit as the whole scene writes it, to a float target, for SCENE_DEPTH_FS to write once the parts are drawn.
+ * hit as the whole scene writes it, to a float target, for the air pass (sceneAirFs) to write once the parts are drawn.
  */
 export const SCENE_TRACE_FS = /* glsl */ `${HEADER}
 ${WORLD}
@@ -139,19 +139,6 @@ void main() {
 }
 `;
 
-/** After the scene's parts (FXC's backend): the scene's depth the trace kept (render/scene-trace.ts), written. */
-export const SCENE_DEPTH_FS = /* glsl */ `#version 300 es
-precision highp float;
-precision highp sampler2D;
-uniform sampler2D uSceneDepth;
-out vec4 outColor;
-
-void main() {
-  gl_FragDepth = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
-  outColor = vec4(0.0);
-}
-`;
-
 /**
  * The scene's fragment shader, with the weather's code (snow, blowing sand,
  * wet ground, mist: the weather round) or without it (`weather` false:
@@ -163,7 +150,10 @@ void main() {
  * \`part\`: the scene part this program draws (scene-parts.ts SCENE_PART: it holds only its own materials, and is drawn
  * only on the pixels the scene trace gives it, writing no depth: FXC's backend, render/scene-trace.ts), or -1 for the
  * whole scene in one program, writing its depth (every other backend: render/backend.ts; and perf-debug's patched
- * scene).
+ * scene). A part stops at its lit colour — the surface, the weather on it, the sun, the sky and the lamps — and hands
+ * it on (alpha: how sunlit the point is, which the mist's own light needs): the air over it — the fog of war, the
+ * mist, the light the smoke scatters — is the same code for every part, and FXC builds it once, in the pass that
+ * follows them (sceneAirFs), not once in each part.
  */
 export function sceneFs(weather: boolean, part = -1): string {
   const call = (c: string) => (weather ? c : "");
@@ -219,6 +209,13 @@ void main() {
   // Under smoke lit by a lamp (smoke-lights round): the camera sees its pool only through the smoke
   // over it (gLightVeil), and the smoke it lights glows there instead (the cloud's puffs cover this
   // where they are thick; between them, the same light shows).
+#if SCENE_PART >= 0
+#ifndef NO_SMOKE_LIGHT
+  if (SMOKE_LIT > 0) gLightVeil = smokeVeil(h.pos);
+#endif
+  // The lit surface, and how sunlit it is, exactly (a float target): the air pass takes it from here.
+  outColor = vec4(shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive, gSunVis);
+#else
 #ifdef NO_SMOKE_LIGHT
   vec3 col = shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive;
   col = applyFogSurface(col, h.pos, h.n);
@@ -236,6 +233,51 @@ void main() {
   // Alpha 0: the world's own. What is drawn over it adds its coverage (premultiplied), which the composite reads to
   // keep the heat haze off it (post.ts).
   outColor = vec4(col, 0.0);
+#endif
+}
+`;
+}
+
+/**
+ * The air over the scene's parts (FXC's backend, after them: render/scene-trace.ts): each pixel's lit colour as its
+ * part left it (uSceneLit: a float target, so exactly the value the whole scene's program goes on with; alpha: how
+ * sunlit the point is), then what the whole program does with it — the fog of war and the weather's mist where the
+ * ray meets the world (cast again: the same hit), and under smoke lit by a lamp the light the smoke scatters — and
+ * the scene's depth the trace kept, written with it. \`weather\` false: the fog of war alone (NO_WEATHER,
+ * NO_SMOKE_LIGHT: its weather-free copy).
+ */
+export function sceneAirFs(weather: boolean): string {
+  return /* glsl */ `${HEADER}
+${weather ? "" : "#define NO_WEATHER\n#define NO_SMOKE_LIGHT"}
+${NOISE}
+${WORLD}
+${LIGHTING}
+${SMOKE_VEIL}
+${MATERIAL_IDS}
+
+/** The parts' lit colour (rgb) and how sunlit each point is (a): RGBA32F. */
+uniform sampler2D uSceneLit;
+/** The scene's depth the trace kept. */
+uniform sampler2D uSceneDepth;
+in vec2 vNdc;
+out vec4 outColor;
+
+${SCENE_RAY}
+void main() {
+  Hit h = raycast(floorAtNdc(vNdc));
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  vec4 lit = texelFetch(uSceneLit, px, 0);
+  gSunVis = lit.a;
+  vec3 col = applyFogSurface(lit.rgb, h.pos, h.n);
+#ifndef NO_SMOKE_LIGHT
+  if (SMOKE_LIT > 0) {
+    float veil = smokeVeil(h.pos);
+    if (veil < 0.999) col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);
+  }
+#endif
+  gl_FragDepth = texelFetch(uSceneDepth, px, 0).r;
+  // Alpha 0: the world's own (see sceneFs).
+  outColor = vec4(col, 0.0);
 }
 `;
 }
@@ -248,6 +290,9 @@ export const SCENE_PART_CLEAR_FS: readonly string[] = Array.from({ length: SCENE
 export const SCENE_FS = sceneFs(true);
 /** The whole scene in one program, without it. */
 export const SCENE_CLEAR_FS = sceneFs(false);
+/** The air over the scene's parts, with the weather's mist and the smoke's glow; and its weather-free copy. */
+export const SCENE_AIR_FS = sceneAirFs(true);
+export const SCENE_AIR_CLEAR_FS = sceneAirFs(false);
 /** The scene parts' names, in part order (the programs' labels). */
 export const SCENE_PART_NAMES: readonly string[] = Object.entries(SCENE_PART)
   .sort((a, b) => a[1] - b[1])
