@@ -94,6 +94,8 @@ export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge)
   k.soldiers = known;
   k.entities = things;
   const spectator = view.id < 0;
+  // (Whose records a sighting is: its team's — membership, not a relation.)
+  const team = view.team;
   // Field by field, in the state's own order: what is public as it is; what this filter knows how to share, shared;
   // anything else — the server's own, a field no rule here knows yet — as nothing.
   const from = st as unknown as Record<string, unknown>;
@@ -119,7 +121,7 @@ export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge)
         break;
       case "sightings":
         // Its side's: a team that shares what its members see has its own records.
-        out[key] = spectator ? clonePlain(st.sightings) : view.shares ? st.sightings.filter((r) => r.team === view.team).map((r) => ({ ...r })) : [];
+        out[key] = spectator ? clonePlain(st.sightings) : view.shares ? st.sightings.filter((r) => r.team === team).map((r) => ({ ...r })) : [];
         break;
       case "pings":
         out[key] = (spectator ? st.pings : st.pings.filter((p) => pingSeenBy(st, view, p))).map((p) => ({ ...p }));

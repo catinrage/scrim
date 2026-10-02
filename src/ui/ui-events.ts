@@ -22,7 +22,7 @@
 import { silencedShot } from "../sim/bot-senses";
 import { statusMod } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
-import type { SimEventMap } from "../sim/events";
+import type { SimEventMap, SimEventType } from "../sim/events";
 import { rosterRow } from "../sim/interest/roster";
 import { hearsAt, SOUNDS, type Sound } from "../sim/perception/hearing";
 import { pingSeenBy } from "../sim/pings";
@@ -188,8 +188,9 @@ export class UiEvents {
       ev.on("death", (e) => this.onDeath(e)),
       // A death out of sight (a server's word for it: sim/interest/): the kill feed's row, at once.
       ev.on("kill", (e) => this.onKill(e)),
-      // A blast or a noise heard and not seen (a server's `heard`): its ring, as the event itself would have rung.
-      ev.on("heard", (e) => this.onHeard(e)),
+      // A blast or a noise heard and not seen (a server's `heard`): its ring, by the handler the event itself has
+      // here (`on`) — the eye not asked: the server's word is that it was not seen.
+      ev.on("heard", (e) => this.rings.get(e.of)?.(e.event as never, true)),
       ev.on("hit", (e) => this.onHit(e)),
       // A drone shot down (Phase 7): a row in the kill feed, "Viper [carbine] Player's drone".
       ev.on("drone", (e) => {
@@ -198,15 +199,15 @@ export class UiEvents {
       ev.on("bullet", (e) => this.onBullet(e)),
       ev.on("shot", (e) => this.hear(e.soldierId, e.x, e.y, "shot", 0, silencedShot(e) ? PING_REACH_SILENCED : PING_REACH.shot)),
       // The player's own grenades never ping (it knows where it threw them); others' do, once per blast.
-      ev.on("explode", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
-      ev.on("flash", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
+      this.on("explode", (e, unseen) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z, PING_REACH.blast, false, unseen)),
+      this.on("flash", (e, unseen) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z, PING_REACH.blast, false, unseen)),
       ev.on("step", (e) => {
         if (!e.loud) return;
         if (e.soldierId === listener.localId) this.ownStep(e.x, e.y);
         else this.hear(e.soldierId, e.x, e.y, "step");
       }),
       // A noise something made (a door, a switch, a noise maker: sim/noise.ts): its ring, out to its reach.
-      ev.on("noise", (e) => this.hearNoise(e)),
+      this.on("noise", (e) => this.hearNoise(e)),
       // A sound with no body to it (sim/sounds.ts: a decoy's) rings as the event it sounds as does — through the same
       // `hear`, by the same reaches. Its owner's side was told just before that it is false (`decoy`): theirs is marked.
       ev.on("decoy", (e) => this.onDecoy(e)),
@@ -329,10 +330,16 @@ export class UiEvents {
     this.push(this.rowOf(e));
   }
 
-  /** Something heard and not seen (a server's `heard`): a blast or a noise rings as it would have, the eye not asked. */
-  private onHeard(e: SimEventMap["heard"]): void {
-    if (e.of === "explode" || e.of === "flash") this.hear(-1, e.x, e.y, "blast", e.z, PING_REACH.blast, false, true);
-    else if (e.of === "noise") this.hearNoise(e.event as SimEventMap["noise"]);
+  /** The events that ring when they are heard and not seen (a server's `heard` of them), each by its own handler. */
+  private readonly rings = new Map<string, (e: never, unseen: boolean) => void>();
+
+  /**
+   * Take event `type` for its ring: `ring(e, unseen)` runs when it comes whole (`unseen` false: the eye is asked
+   * whether it saw it) and when a server sends a `heard` of it in its place (`unseen` true). The unsubscribe.
+   */
+  private on<K extends SimEventType>(type: K, ring: (e: SimEventMap[K], unseen: boolean) => void): () => void {
+    this.rings.set(type, ring as (e: never, unseen: boolean) => void);
+    return this.sim.events.on(type, (e) => ring(e, false));
   }
 
   /** The weapon that last struck each drone (the kill feed's icon when it is brought down). */

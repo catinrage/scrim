@@ -3,8 +3,9 @@
  * its player may know"; M7's second half): the functions behind a match server's send-side seam. Pure sim-side code:
  * a headless server calls them; nothing here knows a client, a link or a codec.
  *
- * A server keeps one `Interest` a match (filter.ts) and asks it what each client is sent. Under it, one call a player
- * a tick, once the tick is whole (`clientFrame`):
+ * A server keeps one `Interest` a match (filter.ts) and asks it what each client is sent — `interestFilter(sim)` is
+ * it in the shape of a match server's send-side seam. Under it, one call a player a tick, once the tick is whole
+ * (`clientFrame`):
  *
  *   const view = playerView(sim, playerId);                    // who looks, and through what (sim/perception/player.ts)
  *   const frame = clientFrame(sim, view, knowledge, events);    // the tick's events, each with its stamp
@@ -26,7 +27,7 @@ export { earOf, hums, inEarshot, type Ear } from "./ear";
 export { classOf, EVENT_RULES, ruleOf, soundReach, type EventClass, type EventRule, type Spot } from "./event-classes";
 export { eventsFor, type Held, type TickEvent } from "./events-for";
 export { LEFT, leftUnseen } from "./left";
-export { Interest, type Share } from "./filter";
+export { Interest, interestFilter, type SeatOf, type Share } from "./filter";
 export { clientFrame, type ClientFrame } from "./frame";
 export { entityPerceived, entitySeen, HUM, interestOf, KIND_INTEREST, lightSeen, type KindInterest, type Looking } from "./kinds";
 export { copyKnowledge, createKnowledge, learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";

@@ -11,6 +11,13 @@
  * player is now — it may change (a take-over), and -1 is a spectator. The first time a client is asked for, it knows
  * the match as it opened and nothing since (sim/interest/knowledge.ts); `forget` drops a client that has left.
  *
+ * `interestFilter(sim)` is that question in the shape of a match server's send-side seam (server/seat.ts
+ * `ShareFilter`: a seat and the whole in, the share out): `new MatchServer(sim, { filter: interestFilter(sim) })`.
+ *
+ * What a share holds is the filter's own — the copies a player's knowledge keeps, a soldier at rest's lists — and
+ * is made to be read: whoever keeps a share past the next one copies it (a server's shadow of what a seat was
+ * sent, the snapshot a client loads).
+ *
  * Not sim state: a filter writes nothing into the sim it reads.
  */
 import type { SimRead } from "../context";
@@ -62,4 +69,20 @@ export class Interest {
   knowledgeOf(client: number): Knowledge | undefined {
     return this.players.get(client)?.knowledge;
   }
+}
+
+/** A client as a server's seam hands it to its filter (server/seat.ts `SeatView`): the server's number for it, and the soldier its player is now. */
+export interface SeatOf {
+  readonly id: number;
+  readonly soldier: number;
+}
+
+/**
+ * The interest filter of the match `ctx` is, as a match server's send-side seam takes one (server/seat.ts
+ * `ShareFilter`): given a seat and the events since it was last sent anything, what that client may have. One a
+ * match; `filter.interest` is the `Interest` behind it (to `forget` a client that has left).
+ */
+export function interestFilter(ctx: SimRead): ((seat: SeatOf, whole: { readonly events: readonly TickEvent[] }) => Share) & { readonly interest: Interest } {
+  const interest = new Interest(ctx);
+  return Object.assign((seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share => interest.share(seat.id, seat.soldier, whole.events), { interest });
 }
