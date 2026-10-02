@@ -128,7 +128,13 @@ export type CueName =
   // appended (light and shadow): a column of sunlight coming down, and letting go
   | "sun"
   // appended (light and shadow): a veil settling over its wearer, and breaking
-  | "veil";
+  | "veil"
+  // appended (sound made visible — audio/synth-bell.ts): a bell's toll as its wave leaves, the note of each echo it leaves
+  | "bell"
+  // appended (sound: a decoy that speaks — audio/synth-whisper.ts): a stone's whisper as it wakes and as it falls silent
+  | "whisper"
+  // appended (sound: a horn's scream — audio/synth-scream.ts): the scream itself, and the slap of a thing it bats back
+  | "scream";
 
 export interface Cue {
   name: CueName;
@@ -309,6 +315,13 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   sun: { kind: "blast", reach: r(9, 80), dur: 1.7, reverb: 0.4 },
   // (light and shadow) A veil breaking: cloth, heard only close by — nearer than a walking step carries.
   veil: { kind: "foley", reach: r(1.5, 8), dur: 1.1, reverb: 0.06 },
+  // (sound made visible) A bell's toll: made to carry — it is heard as far as the noise it makes is (30 m) and well
+  // beyond — and never muffled by a wall, as that noise is cut by none. Its echoes ride the same voice, quieter.
+  bell: { kind: "grenade", reach: r(13, 90), dur: 4.4, reverb: 0.45, open: true },
+  // (sound) A decoy's whisper as it wakes and fades: its owner's side's, small, heard about as far as a grenade's bounce.
+  whisper: { kind: "foley", reach: r(4, 32), dur: 1.3, reverb: 0.2 },
+  // (sound) A horn's scream carries as a blast's does, and echoes; what it bats back slaps on the same voice, quieter.
+  scream: { kind: "blast", reach: r(14, 130), dur: 1.7, reverb: 0.5 },
 };
 
 export interface Point {
@@ -339,6 +352,9 @@ export interface CueWorld {
   seesSoldier?(id: number): boolean;
   /** The team soldier `id` is on (null: gone); absent: unknown. */
   teamOf?(id: number): number | null;
+  // appended (sound made visible: audio/cues-sonic.ts)
+  /** The local player is soldier `id`, or of its side (`team`: its team then) — the pings' rule (sim/pings.ts `pingSeenBy`); absent: everyone is. */
+  onSide?(id: number, team: number): boolean;
   /** The definition entity `id` is of (a bag's, a safe's; null: gone, or it has none); absent: unknown. */
   defOf?(id: number): string | null;
   /** The lamps on the circuits a `lamp` event names: where each hangs, and whether it burns now; absent: none. */
