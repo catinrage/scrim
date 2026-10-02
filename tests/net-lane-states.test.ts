@@ -103,6 +103,8 @@ describe("states as datagrams, on links that lose them", () => {
 
       // Act + Assert, tick by tick: whoever holds the newest state holds what the server says it does.
       for (let t = 1; t <= ticks; t++) {
+        // (Half way, the match starts over: its tick goes back to nothing, and nobody may be left stepping from the old one.)
+        if (t === ticks >> 1) server.restart();
         tick(t);
         clients.forEach((c, i) => {
           if (c.driver.states.have !== stateCount(c.seat)) return;

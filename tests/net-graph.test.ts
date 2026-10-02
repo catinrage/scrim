@@ -16,13 +16,13 @@ describe("the net graph's lines", () => {
       "world  33 ms   behind      buffer 1.3  ×1.00",
       "you    124 ms  ahead       held 0/s",
       "fix    0       exact 99.8 %  replay 8",
-      "lane   stream                         stood 0/s",
+      "lane   WebSocket · stood 0/s",
     ]);
   });
 
   test("the lane the link is on: datagrams, with what was lost each way and the frames the picture stood", () => {
-    expect(netLines({ ...LINK, lane: "datagram", lossIn: 0.021, lossOut: 0, stood: 2 })[4]).toBe("lane   datagrams   lost 2 % in 0 % out   stood 2/s");
-    expect(netLines({ ...LINK, lane: "datagram" })[4]).toBe("lane   datagrams   lost … in … out   stood 0/s");
+    expect(netLines({ ...LINK, lane: "datagram", lossIn: 0.021, lossOut: 0, stood: 2 })[4]).toBe("lane   UDP · lost 2 % in, 0 % out · stood 2/s");
+    expect(netLines({ ...LINK, lane: "datagram" })[4]).toBe("lane   UDP · lost … in, … out · stood 0/s");
   });
 
   test("before the server has said how the commands come the ping is not known; a correction reads in millimetres, then metres", () => {
