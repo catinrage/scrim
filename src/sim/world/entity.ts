@@ -14,6 +14,7 @@
  */
 import type { SimContext, SimRead } from "../context";
 import type { DamageInfo } from "../damage/types";
+import type { Viewer } from "../perception/viewer";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
 
@@ -208,6 +209,12 @@ export interface EntityKindDef<E extends Entity = Entity> {
   // appended (Buildings: a bot shoots a building that shoots it, sim/bot-buildings.ts)
   /** A bot one of these hurts holds it against it and shoots back (a building that fires). Absent: never. */
   readonly foe?: boolean;
+  // appended (a player's view: sim/perception/player.ts)
+  /**
+   * The eye soldier `s` looks through while it sits in this entity (a tower's glass, a camera's feed), beside its own:
+   * where it is and how high, its arc and range, what it sees by (sim/perception/viewer.ts). Absent, or null: none.
+   */
+  view?(ctx: SimRead, e: E, s: Readonly<Soldier>): Viewer | null;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

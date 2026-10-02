@@ -74,10 +74,11 @@ describe("soldiers are seen eye to eye, as they see the player", () => {
       // The clouds as the world has them: flooded (never past a wall), what the eye and the bots both read.
       const smokes = clouds(sim);
       for (let j = 0; j < 80; j++) {
-        const x = ex + rng.range(-30, 30);
-        const y = ey + rng.range(-20, 20);
+        const x = ex + rng.range(-24, 24);
+        const y = ey + rng.range(-16, 16);
         if (map.isSolid(Math.floor(x), Math.floor(y))) continue;
-        const within = Math.hypot(x - ex, y - ey) <= EYE_SIGHT_MAX;
+        // On its screen (the match's rule: sim/perception/screen.ts) and within its sight.
+        const within = Math.hypot(x - ex, y - ey) <= EYE_SIGHT_MAX && Math.abs(x - v.view!.x) <= v.view!.halfWidth && Math.abs(y - v.view!.y) <= v.view!.halfHeight;
         const theirs = within && soldiersSee(map, smokes, x, y, ex, ey);
         expect(v.canSeeSoldier(x, y)).toBe(within && soldiersSee(map, smokes, ex, ey, x, y));
         expect(v.canSeeSoldier(x, y)).toBe(theirs);

@@ -90,6 +90,26 @@ export interface CrewDef {
   // appended (the vehicles)
   /** The number keys move its crew between seats (`Command.slot` names the seat); absent: they pick a mount's round. */
   readonly seatKeys?: boolean;
+  // appended (a player's view: sim/perception/screen.ts)
+  /** What its crew's screens show while they sit in it; absent: what a soldier on foot has. */
+  readonly screen?: ScreenDef;
+}
+
+/**
+ * How much of the world a crew's screen shows (sim/perception/screen.ts `playerScreen`): a rule of the match, which
+ * the client's camera follows (its looks hold the same numbers; tests/perception-screen.test.ts keeps them equal).
+ */
+export interface ScreenDef {
+  /** How tall the view is on the floor (m) where a soldier's on foot is SCREEN.base: the rules' screen grows with it. Absent: no taller. */
+  readonly height?: number;
+  /** It grows this much taller (m) for every metre its entity is above `from` (a drone's feed widens as it climbs). */
+  readonly widen?: number;
+  readonly from?: number;
+  /** It leads the way its entity goes: `lead` s of travel, `leadMax` m at most (a vehicle's). */
+  readonly lead?: number;
+  readonly leadMax?: number;
+  /** The farthest its camera leans toward the aim (m). Absent: a soldier's on foot (VIEW.lookAheadMax). */
+  readonly lean?: number;
 }
 
 /** A crewed thing that stands where the map put it (an MG nest, a mortar pit). */

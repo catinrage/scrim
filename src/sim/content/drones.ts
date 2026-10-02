@@ -57,6 +57,8 @@ export const QUAD: DroneDef = {
   gravity: 9.8,
   recharge: 25,
   restock: 40,
+  // Its feed: 30 m tall at its cruise height, wider the higher it climbs, leaning up to 6 m toward the pointer.
+  screen: { height: 30, widen: 1.4, from: 10, lean: 6 },
 };
 
 export const DRONE_DEFS: readonly DroneDef[] = [QUAD];
