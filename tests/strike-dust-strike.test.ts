@@ -9,7 +9,8 @@
  * second or two (three at most) after the defenders are on it.
  */
 import { describe, expect, test } from "bun:test";
-import { AREAS, BUY_ZONES, CALLOUTS, ENTRANCES, SIDE, SITES, STRIKE_SPOTS, type AreaName, type SiteName } from "../src/maps/dust-strike";
+import { mapSuits, STRIKE_MODES } from "../src/maps";
+import { AREAS, BUY_ZONES, CALLOUTS, DUST_STRIKE, ENTRANCES, SIDE, SITES, STRIKE_SPOTS, type AreaName, type SiteName } from "../src/maps/dust-strike";
 import { inRegion, placeAt, regionsOf, siteNamed } from "../src/sim/map-regions";
 import { TILE_FLAG } from "../src/sim/map-types";
 import { buyZoneAt, sideSpawns, siteAt, sitesOf, STRIKE_SIDE, strikeMapProblems } from "../src/sim/strike/map";
@@ -67,6 +68,9 @@ describe("what Dust Strike marks out for Strike", () => {
 
   test("all Strike asks of a map: spawns for five a side and more, each side's buy zone under its spawns, two sites, sound regions", () => {
     expect(strikeMapProblems(data)).toEqual([]);
+    // So it names Strike's modes: the menu offers it for a match of Strike and for its practice (and for the deathmatches).
+    for (const mode of STRIKE_MODES) expect({ mode, suits: mapSuits(DUST_STRIKE, mode) }).toEqual({ mode, suits: true });
+    expect([mapSuits(DUST_STRIKE, "tdm"), mapSuits(DUST_STRIKE, "dm"), mapSuits(DUST_STRIKE, "sandbox"), mapSuits(DUST_STRIKE, "heist")]).toEqual([true, true, false, false]);
     expect([sideSpawns(data, STRIKE_SIDE.Attackers).length, sideSpawns(data, STRIKE_SIDE.Defenders).length]).toEqual([10, 10]);
     expect([SIDE.attackers, SIDE.defenders]).toEqual([STRIKE_SIDE.Attackers, STRIKE_SIDE.Defenders]);
     // A buy zone a side, its yard: every spawn of it stands in its own, none in the other's.

@@ -17,6 +17,7 @@
  */
 import type { MapDef } from "../../sim/map-types";
 import { encodeMap, MapBuilder } from "../builder";
+import { STRIKE_MODES } from "../modes";
 import { long, outsideLong, outsideTunnels, sideAlley } from "./flanks";
 import { lanes } from "./lanes";
 import { STRIKE_SIZE } from "./layout";
@@ -35,11 +36,11 @@ export { CALLOUTS, type Callout } from "./places";
 export const STRIKE_RADAR_RANGE = 28;
 
 /**
- * The games Dust Strike is offered for (MapDef.modes): the deathmatches — a two-site town is a ground for them too —
- * and, when its modes are in the game, Strike (it marks out all Strike asks of a map: places.ts). Not the sandbox,
- * which has its yards: an address still opens it in any mode (`?map=dust-strike`).
+ * The games Dust Strike is offered for (MapDef.modes): Strike and its practice — it marks out all they ask of a map
+ * (places.ts) — and the deathmatches: a two-site town is a ground for them too. Not the sandbox, which has its yards:
+ * an address still opens it in any mode (`?map=dust-strike`).
  */
-const SUITS: readonly string[] = ["tdm", "dm"];
+const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm"];
 
 export function buildDustStrike(): MapDef {
   const b = new MapBuilder(STRIKE_SIZE.w, STRIKE_SIZE.h, STRIKE_SIZE.seed, "sand");
