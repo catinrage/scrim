@@ -27,7 +27,7 @@ export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature
 import type { SonicLooks } from "./types-sonic";
 
 // Sound made visible (types-sonic.ts), under its names here.
-export type { EchoLook, PulseLook, SonicLooks } from "./types-sonic";
+export type { DecoyLook, EchoLook, PulseLook, SonicLooks } from "./types-sonic";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;

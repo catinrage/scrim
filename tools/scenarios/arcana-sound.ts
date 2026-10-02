@@ -7,6 +7,11 @@
  *               has just passed, behind that wall
  *   bell-night: the same by night, a moment later and from further off: three echoes behind cover, the ring thinning
  *               toward its reach
+ *   whisper-mine:  a Whisper Stone lying on the sand in front of its thrower, awake and mid-burst: its glow and its
+ *               motes, its voice thrown as a thread to where the shots seem to come from, and their rings there —
+ *               cold and struck through: false, for the thrower's side
+ *   whisper-foe:   the same stone by night through the eyes of an enemy behind a wall: the rings of footsteps and
+ *               shots he cannot see the maker of — warm, plain, the rings of any sound
  *
  * ARCANA_ONLY=bell (…) runs one item's stills; ARCANA_DRY=1 the run and its log, no stills (the shaders built, the
  * systems run: any console error fails it).
@@ -74,8 +79,49 @@ async function bell(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { for (const id of ${js(ids)}) __scrim.game.sim.removeSoldier(id); })()`);
 }
 
+/** A thrown thing of `def` at (x, y), `z` up, falling: it comes to rest there, soldier `by`'s. */
+const drop = (page: Page, by: number, def: string, x: number, y: number, z = 0.4): Promise<unknown> =>
+  run(
+    page,
+    `(() => { const s = __scrim.game.sim.soldier(${by}); __scrim.ext.projectiles.launch({ soldierId: ${by}, def: ${js(def)}, item: ${js(def)}, owner: ${by}, team: s.team, x: ${x}, y: ${y}, z: ${z}, vx: 0.2, vy: 0.05, vz: 0, spinRate: 3 }); })()`,
+  );
+
+/** Count the sounds with no body to them from now on, by what each sounds as (`window.__snd`). */
+const countSounds = (page: Page): Promise<unknown> =>
+  run(page, `(() => { window.__snd = { shot: 0, step: 0, reload: 0 }; if (!window.__sndOn) { window.__sndOn = true; __scrim.game.sim.events.on("sound", (e) => { window.__snd[e.of]++; }); } })()`);
+
+/** The Whisper Stone's stills: awake and mid-burst for its thrower by day, and its rings through an enemy's eyes by night. */
+async function whisper(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay(15)`);
+  await put(page, me, 35.3, 22.7, 0, "whisper-stone");
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  await hold(page, 0.3, { aimAngle: 0, aimDist: 5 });
+  await drop(page, me, "whisper-stone", 39.4, 22.9);
+  await countSounds(page);
+  // Its run up, then its first burst: caught three rounds in.
+  await stepUntil(page, `window.__snd.shot >= 3`, 5, { aimAngle: 0, aimDist: 5 });
+  await hold(page, 0.08, { aimAngle: 0, aimDist: 5 });
+  await logState(page, "whisper-mine");
+  console.log(`[arcana-sound] whisper-mine: ${js(await run(page, "JSON.stringify(window.__snd)"))}`);
+  await frameAt(page, snap, "whisper-mine", [38.6, 22.7, 8]);
+  await run(page, `(() => { for (const e of __scrim.game.sim.state.entities.filter((e) => e.kind === "decoy")) __scrim.game.sim.world.remove(e, "removed"); })()`);
+  // By night, through an enemy's eyes: he stands behind the short wall (x 42), the stone speaks on its far side.
+  await run(page, `__scrim.timeOfDay("night")`);
+  await put(page, me, 33.2, 21.4, 0.4, "carbine");
+  const [foe] = await foes(page, [[44.4, 25.2, Math.PI]]);
+  await hold(page, 0.3);
+  await drop(page, me, "whisper-stone", 39.6, 25.3);
+  await run(page, `__scrim.game.takeControl(${foe})`);
+  await countSounds(page);
+  await stepUntil(page, `window.__snd.shot >= 2`, 5, { aimAngle: Math.PI, aimDist: 5 });
+  await hold(page, 0.1, { aimAngle: Math.PI, aimDist: 5 });
+  await logState(page, "whisper-foe");
+  await frameAt(page, snap, "whisper-foe", [41.6, 24.8, 9]);
+  await run(page, `(() => { __scrim.game.takeControl(${me}); for (const e of __scrim.game.sim.state.entities.filter((e) => e.kind === "decoy")) __scrim.game.sim.world.remove(e, "removed"); __scrim.game.sim.removeSoldier(${foe}); })()`);
+}
+
 /** The items' stills, in the order they are taken. */
-const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { bell };
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { bell, whisper };
 
 export const ARCANA_SOUND_SCENARIOS: Scenarios = {
   async "arcana-sound"(page, shoot) {

@@ -113,6 +113,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   callRefused: { soldierId: ME, item: "starfall-scroll", reason: "unseen", x: 9, y: 5 },
   pulse: { sourceId: 90, soldierId: BOT, item: "echo-bell", x: 15, y: 5, z: 1.2, speed: 12, reach: 15 },
   echo: { sourceId: 90, soldierId: BOT, team: 1, item: "echo-bell", targetId: ME, x: 5, y: 5, hold: 2 },
+  sound: { of: "shot", x: 15, y: 5, z: 1.2, by: BOT, item: "carbine", angle: 0 },
+  decoy: { entityId: 91, ownerId: BOT, team: 1, item: "whisper-stone", what: "start", x: 15, y: 5, z: 0, time: 12 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -231,6 +233,9 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A bell's toll where its wave leaves; the note of each echo, where the wave found someone.
   pulse: ["bell"],
   echo: ["bell"],
+  // A sound with no body to it, as the event it sounds as (a carbine's shot and its casing); a decoy waking, a whisper.
+  sound: ["shot", "casing"],
+  decoy: ["whisper"],
 };
 
 describe("sim events → sound cues", () => {

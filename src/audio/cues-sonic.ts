@@ -1,15 +1,21 @@
 /**
- * Sound made visible, heard (the sim's `pulse` and `echo`, sim/pulse.ts): the handlers audio/cues.ts lists for them.
- * What a wave sounds like is the look of the item that made it (its `sonic.pulse.sound`: a bell — audio/synth-bell.ts);
- * an item without one sends its wave in silence. No item is named here.
+ * Sound made visible, heard (the sim's `pulse` and `echo`, sim/pulse.ts; `sound` and `decoy`, sim/sounds.ts and
+ * sim/decoys/decoy.ts): the handlers audio/cues.ts lists for them. What sounds is the look of the item behind it
+ * (its `sonic`: a bell's wave — audio/synth-bell.ts —, a stone's whisper — audio/synth-whisper.ts); an item without
+ * one is silent. No item is named here.
  *
- * A wave is heard where it leaves (`toll`): by everyone, and through walls — its cue is one no wall muffles, as the
- * noise it makes is one no wall cuts. An echo is heard where the wave found someone (`echo`), by its maker's side
- * alone (the director's `onSide`: the pings' own rule), a small note off the bell's scale.
+ * - A wave is heard where it leaves (`toll`): by everyone, and through walls — its cue is one no wall muffles, as
+ *   the noise it makes is one no wall cuts. An echo is heard where the wave found someone (`echo`), by its maker's
+ *   side alone (the director's `onSide`: the pings' own rule), a small note off the bell's scale.
+ * - A **sound with no body to it** (`sound`) is heard as the event it sounds as, through that event's own handler:
+ *   a gun's shot, its action and its brass; a running step on its floor; a reload's stage. The same cues, the same
+ *   recipes, the same levels — nobody's own (never the local player's priority voice), and placed where it rang out.
+ * - A decoy waking and falling silent is its owner's side's to hear (`decoy` "start" and "end"): a whisper.
  */
 import { lookOf } from "../client/looks";
 import type { SimEventMap } from "../sim/events";
 import { makeCue, type Cue, type CueWorld } from "./cue-table";
+import { cuesOf, reloadCues } from "./cues";
 
 /** The notes an echo may take (audio/synth-bell.ts ECHO_SCALE): which one, by whom the wave found. */
 const ECHO_NOTES = 5;
@@ -26,4 +32,30 @@ export function echoCues(e: SimEventMap["echo"], w: CueWorld, out: Cue[]): void 
   // Its maker's side's to hear (absent: every echo is heard — a world that knows no sides).
   if (!sound || (w.onSide && !w.onSide(e.soldierId, e.team))) return;
   out.push(makeCue(sound, e.x, e.y, { z: BODY_Z, weapon: e.item, variant: "echo", amount: e.targetId % ECHO_NOTES, local: e.soldierId === w.localId, gain: 0.9 }));
+}
+
+/** A world with nobody in it: the cues of a sound that has no body are nobody's own, and no soldier is where it rang out. */
+function bodiless(w: CueWorld): CueWorld {
+  return { localId: NOBODY, floorSurface: (x, y) => w.floorSurface(x, y), soldierAt: () => null, dummyAt: () => null, random: () => w.random() };
+}
+
+/** No soldier's id: what the cues of a bodiless sound take for the local player. */
+const NOBODY = -2;
+
+export function soundCues(e: SimEventMap["sound"], w: CueWorld, out: Cue[]): void {
+  const world = bodiless(w);
+  if (e.of === "shot") {
+    // The gun's shot, its pump or bolt, its casing landing beside where it rang out: the `shot` handler's own.
+    cuesOf("shot", { soldierId: e.by, weapon: e.item ?? "", x: e.x, y: e.y, z: e.z, angle: e.angle ?? 0, burst: 1, mag: 1, ...(e.mode !== undefined ? { mode: e.mode } : {}) }, world, out);
+  } else if (e.of === "step") {
+    cuesOf("step", { soldierId: e.by, x: e.x, y: e.y, foot: e.foot ?? 0, surface: e.surface ?? w.floorSurface(e.x, e.y), speed: e.speed ?? 0, loud: true }, world, out);
+  } else if (e.of === "reload") {
+    reloadCues(e.item ?? "", e.stage ?? "", e, false, world, out);
+  }
+}
+
+export function decoyCues(e: SimEventMap["decoy"], w: CueWorld, out: Cue[]): void {
+  const sound = lookOf(e.item)?.sonic?.decoy?.sound;
+  if (!sound || e.what === "sound" || (w.onSide && !w.onSide(e.ownerId, e.team))) return;
+  out.push(makeCue(sound, e.x, e.y, { z: e.z + 0.1, weapon: e.item, variant: e.what === "start" ? "wake" : "fade", local: e.ownerId === w.localId }));
 }

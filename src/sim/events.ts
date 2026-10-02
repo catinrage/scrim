@@ -743,6 +743,28 @@ export interface SimEventMap {
    * mark gives.
    */
   echo: { sourceId: number; soldierId: number; team: number; item: string; targetId: number; x: number; y: number; hold: number };
+  // appended (sound: what an ear gets of an event it can put no body to — sim/sounds.ts)
+  /**
+   * A sound rang out at (x, y, z) with nobody to be seen making it (sim/sounds.ts): what an ear gets of an event whose
+   * soldier it does not see, and no more. `of` says which event it sounds as, with that event's own fields —
+   * "shot": `item` fired (in `mode`, for an item with modes) along `angle`; "step": a running footstep, `foot` down on
+   * `surface` at `speed` m/s; "reload": `item`'s reload at `stage` — and it is heard, rung and sounded exactly as that
+   * event is: by the bots through the hearing rule, by the HUD as a ring where it rang out, by the audio as that
+   * gun's shot, that step, that reload. `by`: the soldier it is put down to (whose enemies' bots go and look).
+   *
+   * A decoy's sounds are these from the start (sim/decoys/decoy.ts). `heardOf` (sim/sounds.ts) makes the same of the
+   * event itself: what a server sends a client that hears a shot, a step or a reload and may not see who made it — so
+   * what reaches such a client of a real sound and of a false one is one and the same record.
+   */
+  sound: { of: string; x: number; y: number; z: number; by: number; item?: string; mode?: number; angle?: number; stage?: string; foot?: 0 | 1; surface?: Surface; speed?: number };
+  // appended (sound: a decoy — sim/decoys/decoy.ts)
+  /**
+   * Decoy `entityId` (soldier `ownerId`'s, of side `team`; `item` what left it there) did something, at (x, y, z) —
+   * `what`: "start" (it begins: its script runs `time` s), "sound" (the `sound` that follows this event is its own: a
+   * false one), "end" (it has fallen silent: its `entityEnd` follows). Its owner's side's to know, as a ping is
+   * (sim/pings.ts `pingSeenBy`): to everyone else its sounds are sounds, and nothing says otherwise.
+   */
+  decoy: { entityId: number; ownerId: number; team: number; item: string; what: string; x: number; y: number; z: number; time: number };
 }
 
 export type SimEventType = keyof SimEventMap;

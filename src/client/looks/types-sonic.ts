@@ -1,6 +1,7 @@
 /**
  * What sound shows and sounds for an item (sound made visible — a wave that sweeps out and the echoes it leaves: the
- * sim's `pulse` and `echo`, sim/pulse.ts): an item look's `sonic`, read by the systems that draw it
+ * sim's `pulse` and `echo`, sim/pulse.ts; a decoy that speaks: sim/decoys/decoy.ts): an item look's `sonic`, read by
+ * the systems that draw it
  * (client/systems/arcana/) and by the audio (audio/cues-sonic.ts). Its own file beside looks/types.ts, as the
  * elements' and nature's looks are (element-looks.ts, types-nature.ts): that one is long enough.
  *
@@ -53,7 +54,32 @@ export interface EchoLook {
   readonly life: number;
 }
 
+/**
+ * A decoy as it is seen (the sim's `decoy` entity, left by what was thrown: client/renderers/decoy.ts,
+ * client/systems/arcana/decoy-fx.ts): what left it lies there — its item's model, at its thrown scale — and that is
+ * all anyone who is not of its owner's side ever sees of it. Its owner's side, which is told what it does (the sim's
+ * `decoy` events), sees it awake: motes rising off it as it begins, a breath of its light and a small ring off it at
+ * every sound it makes — whose own false ring (the HUD's, marked) rings out where the sound seemed to come from —,
+ * and dust as it falls silent.
+ */
+export interface DecoyLook {
+  /** What it sounds like to its owner's side (the `whisper` cue, audio/synth-whisper.ts): a whisper as it wakes and as it fades. */
+  readonly sound: "whisper";
+  /** Its light (HDR): its motes, the glow and the ring off it as it speaks. */
+  readonly color: RGB;
+  /** Motes off it as it wakes, and one every so often while it goes on (a second). */
+  readonly motes: number;
+  readonly drift: number;
+  /** As it speaks: how big its glow is drawn (m), and how far its ring runs (m). */
+  readonly glow: number;
+  readonly ring: number;
+  /** Puffs of dust as it falls silent. */
+  readonly dust: number;
+}
+
 export interface SonicLooks {
   /** The wave it sends out (its `pulse` events), and the echoes that wave leaves (`echo`). */
   readonly pulse?: PulseLook;
+  /** What it leaves where it lands is a decoy (the sim's `decoy` entity): how that lies, and what its owner's side sees of it. */
+  readonly decoy?: DecoyLook;
 }

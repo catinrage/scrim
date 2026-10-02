@@ -27,4 +27,10 @@ export const SOUND_ICONS: readonly IconDef[] = [
       wave(40.4, 10, 14.8, 1.4, 0.62),
     ].join(""),
   },
+  {
+    // The Whisper Stone: the pebble with its spiral cut out of it (a ring and its bead), and what it says leaving
+    // it — two waves and three dots, the words nobody spoke.
+    id: "whisper-stone",
+    path: ["M6.2 10a10.6 7.4 0 1 0 21.2 0a10.6 7.4 0 1 0 -21.2 0Z", circle(16.8, 10, 4.4), circle(16.8, 10, 2.9), circle(16.8, 10, 1.2), wave(27, 10, 4.6, 1.4, 0.72), wave(27, 10, 9.2, 1.4, 0.62), circle(44.6, 10, 1.5), circle(50.4, 10, 1.5), circle(56.2, 10, 1.5)].join(""),
+  },
 ];

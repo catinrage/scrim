@@ -31,6 +31,7 @@ import { CUFFS } from "../heist/cuffs";
 import { BUILDING } from "../build/building";
 import { RUIN } from "../build/ruin";
 import { PULSE_KIND } from "../pulse";
+import { DECOY_KIND } from "../decoys/decoy";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -78,6 +79,8 @@ function fill(): void {
   add(RUIN);
   // appended (sound: a wave running out from where it was made, stepping with what is deployed)
   add(PULSE_KIND);
+  // appended (sound: a decoy lying where it was left, playing its script with what is deployed)
+  add(DECOY_KIND);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

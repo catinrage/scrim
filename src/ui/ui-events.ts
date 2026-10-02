@@ -15,6 +15,8 @@ import { statusMod } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
 import { hearsAt, SOUNDS } from "../sim/perception/hearing";
+import { pingSeenBy } from "../sim/pings";
+import { soundKind, soundRow } from "../sim/sounds";
 import type { SimView } from "../sim/view";
 import { eyeHeight } from "../sim/stance";
 import { EYE_HEIGHT, type TeamId } from "../sim/types";
@@ -62,6 +64,9 @@ export interface Ping {
   life: number;
   /** A noise's reach (m): its ring runs out to it, so it shows how far the noise carries. Absent for the rest. */
   reach?: number;
+  // appended (sound: a decoy's sounds, sim/decoys/decoy.ts)
+  /** It is a false sound of the local player's own side (its decoy's): drawn marked as false. Absent: a sound. */
+  fake?: boolean;
 }
 
 export interface Ray {
@@ -168,6 +173,10 @@ export class UiEvents {
       }),
       // A noise something made (a door, a switch, a noise maker: sim/noise.ts): its ring, out to its reach.
       ev.on("noise", (e) => this.hearNoise(e)),
+      // A sound with no body to it (sim/sounds.ts: a decoy's) rings as the event it sounds as does — through the same
+      // `hear`, by the same reaches. Its owner's side was told just before that it is false (`decoy`): theirs is marked.
+      ev.on("decoy", (e) => this.onDecoy(e)),
+      ev.on("sound", (e) => this.hearSound(e)),
       ev.on("reset", () => this.clear()),
     );
   }
@@ -222,6 +231,7 @@ export class UiEvents {
     this.rays.length = 0;
     this.lastPing.clear();
     this.lastNoise.clear();
+    this.falseAt = null;
     this.marker = 0;
     this.solid = false;
   }
@@ -325,20 +335,42 @@ export class UiEvents {
    * it (`heard`: its kind's reach, or `reach`: a shot through a suppressor
    * carries less far).
    */
-  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind]): void {
+  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind], fake = false): void {
     const l = this.listener;
-    if (!l.soundPings || sourceId === l.localId) return;
+    // (`fake`: a false sound of the local player's side — its own decoy's too —, shown whether or not the spot is
+    // in sight: there is nobody there to see.)
+    if (!l.soundPings || (sourceId === l.localId && !fake)) return;
     const ear = l.ear();
-    if (!ear || !this.heard(ear, x, y, reach, kind === "step")) return;
-    if (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined)) return;
-    const key = `${sourceId}:${kind}`;
+    if (!ear || !(this.heard(ear, x, y, reach, kind === "step") || (fake && sourceId === l.localId))) return;
+    if (!fake && (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined))) return;
+    const key = fake ? `${sourceId}:${kind}:fake` : `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
     this.lastPing.set(key, this.clock);
-    const ping: Ping = { x, y, kind, age: 0, life: PING_LIFE[kind] };
+    const ping: Ping = fake ? { x, y, kind, age: 0, life: PING_LIFE[kind], fake: true } : { x, y, kind, age: 0, life: PING_LIFE[kind] };
     this.pings.push(ping);
     this.newPings.push(ping);
     if (this.pings.length > PING_MAX) this.pings.shift();
     this.counts.pings++;
+  }
+
+  /** Where the local player's side was last told a sound to come is false (`decoy` "sound": the `sound` that follows it). */
+  private falseAt: { x: number; y: number } | null = null;
+
+  /** A decoy of the local player's side says the next sound, there, is its own (sim/decoys/decoy.ts; a side's event, as a ping is). */
+  private onDecoy(e: SimEventMap["decoy"]): void {
+    if (e.what !== "sound") return;
+    const me = this.sim.soldier(this.listener.localId);
+    this.falseAt = me && pingSeenBy(this.sim.state, me, { by: e.ownerId, team: e.team }) ? { x: e.x, y: e.y } : null;
+  }
+
+  /** A sound with no body to it: heard — and rung — as the event it sounds as (a shot by its gun's reach, a running step). */
+  private hearSound(e: SimEventMap["sound"]): void {
+    const fake = this.falseAt !== null && this.falseAt.x === e.x && this.falseAt.y === e.y;
+    this.falseAt = null;
+    const row = soundRow(e);
+    const kind = soundKind(e);
+    if (!row || (kind !== "shot" && kind !== "step")) return;
+    this.hear(e.by, e.x, e.y, kind, 0, row.audible, fake);
   }
 
   /**
