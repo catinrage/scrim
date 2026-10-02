@@ -92,6 +92,8 @@ export function valueCandidates(def: SettingDef): Candidate[] {
       return def.format === "hour" ? [{ value: "noon", hint: "12:00", help: "" }, { value: "golden", hint: "18:00", help: "" }, { value: "night", hint: "00:00", help: "" }, usual] : [usual];
     case "key":
       return [...BINDABLE_TOKENS.map((t) => ({ value: t, hint: tokenLabel(t), help: "" })), { value: "none", hint: "", help: "No key at all." }, usual];
+    case "text":
+      return [usual];
   }
 }
 

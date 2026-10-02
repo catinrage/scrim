@@ -151,6 +151,19 @@
   --k-field-h: 1.96em;
 }
 
+/* A line to type on (the player's name): the fields' label column, their height and their value's print. */
+.settings .settings-line {
+  grid-template-columns: var(--k-field-label, 12.6em) minmax(0, 1fr);
+  height: 1.96em;
+  pointer-events: auto;
+}
+
+.settings .settings-line .k-input-text {
+  font-size: 1.36em;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 /* The tab's reset: a line of print under the rows (the kit's text button, its chevron pointing on). */
 .settings-reset {
   margin: 0.9em 0 0.2em;

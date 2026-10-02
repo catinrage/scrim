@@ -27,11 +27,11 @@ import type { PreviewBus } from "../../audio/ui-bus";
 import { cleanBinding, slotsOf, tokenLabel } from "../../core/bindings";
 import { Registry, TEST_PREFIX } from "../../sim/registry";
 
-export type SettingType = "toggle" | "choice" | "range" | "key";
+export type SettingType = "toggle" | "choice" | "range" | "key" | "text";
 /** The player's own preference, or a rule of the match (it travels as an action; a server's match has its own). */
 export type SettingScope = "player" | "match";
 export type ApplyKind = "field" | "page" | "bind" | "window";
-/** What a setting holds: a toggle's boolean, a range's number, a choice's value, a binding's tokens. */
+/** What a setting holds: a toggle's boolean, a range's number, a choice's value, a binding's tokens, a line's text. */
 export type SettingValue = boolean | number | string;
 /** How a range's number is printed. */
 export type FormatKind = "percent" | "tiles" | "metres" | "hour" | "degrees" | "speed" | "number";
@@ -83,6 +83,8 @@ export interface SettingDef {
   readonly max?: number;
   readonly step?: number;
   readonly format?: FormatKind;
+  /** A line of text: the most characters it holds. */
+  readonly maxLength?: number;
   /** A choice: what it may be, in order. */
   readonly choices?: readonly SettingChoice[];
   /**
@@ -143,8 +145,14 @@ export function settingValue(def: SettingDef, raw: unknown): SettingValue | unde
       return def.choices?.some((c) => c.value === raw) ? (raw as string | number) : undefined;
     case "key":
       return typeof raw === "string" ? cleanBinding(raw) : undefined;
+    case "text":
+      // As typed (a space at its end too: the line is being written), without what no line holds, and no longer than it may be.
+      return typeof raw === "string" ? raw.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, def.maxLength ?? TEXT_MAX) : undefined;
   }
 }
+
+/** The most characters a line of text holds where its definition does not say. */
+const TEXT_MAX = 64;
 
 const YES = new Set(["1", "on", "true", "yes"]);
 const NO = new Set(["0", "off", "false", "no"]);
@@ -155,6 +163,7 @@ export function parseSetting(def: SettingDef, text: string): SettingValue | unde
   if (def.type === "toggle") return YES.has(t.toLowerCase()) ? true : NO.has(t.toLowerCase()) ? false : undefined;
   if (def.type === "range") return t === "" ? undefined : settingValue(def, Number(t));
   if (def.type === "key") return settingValue(def, t);
+  if (def.type === "text") return settingValue(def, t);
   const lower = t.toLowerCase();
   const hit = def.choices?.find((c) => String(c.value).toLowerCase() === lower) ?? def.choices?.find((c) => c.label.toLowerCase() === lower);
   return hit?.value;
@@ -197,6 +206,8 @@ export function formatSetting(def: SettingDef, value: SettingValue): string {
       const caps = slotsOf(String(value)).filter((t) => t !== "");
       return caps.length > 0 ? caps.map(tokenLabel).join(" · ") : "Not bound";
     }
+    case "text":
+      return String(value);
   }
 }
 

@@ -17,6 +17,15 @@ export const RECENT_MAX = 5;
 /** The name a player has until it gives one. */
 export const DEFAULT_NAME = "Player";
 
+/** A name as a server takes it: one space between words, none at its ends, no longer than a name may be; the usual one when nothing is left. */
+export function cleanName(raw: unknown): string {
+  const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, PLAYER_NAME_MAX) : "";
+  return name === "" ? DEFAULT_NAME : name;
+}
+
+/** The setting that holds the player's name (client/config/defs-page.ts: the settings' Game tab). */
+export const NAME_SETTING = "game.name";
+
 export class RecentServers {
   constructor(private readonly storage: SettingStorage | null) {}
 

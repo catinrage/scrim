@@ -11,7 +11,8 @@ import { TEAM_LOOKS } from "../looks/team-looks";
 import { CROSSHAIR_COLORS, CROSSHAIR_STYLES, DETAILS, TEAM_PALETTES } from "../settings";
 import { TEAMS } from "../../sim/content";
 import { WINDOW_MODES, type WindowMode } from "../desktop-api";
-import { choice, named, pageRange, pageToggle, range, toggle, windowChoice } from "./build";
+import { PLAYER_NAME_MAX } from "../../net/protocol";
+import { choice, named, pageRange, pageToggle, range, text, toggle, windowChoice } from "./build";
 import { CUSTOM, type SettingDef, type SettingValue } from "./registry";
 
 /** The quality's parts, by the field each is: the settings a preset sets. */
@@ -96,6 +97,7 @@ const kits = (): SettingDef[] =>
   });
 
 export const GAME_SETTINGS: readonly SettingDef[] = [
+  text("playerName", { id: "game.name", tab: "game", group: "Player", label: "Name", help: "The name you go by on a server. The join screen starts from it.", max: PLAYER_NAME_MAX }),
   range("viewHeight", { id: "game.view", tab: "game", group: "Camera", label: "View", help: "How much of the ground the screen shows, top to bottom.", min: 9, max: 26, step: 0.5, format: "tiles" }),
   range("cameraHeight", { id: "game.camera_height", tab: "game", group: "Camera", label: "Height", help: "How high the camera hangs: lower, and walls lean further.", min: 12, max: 34, step: 0.2, format: "metres" }),
   toggle("screenShake", { id: "game.shake", tab: "game", group: "Camera", label: "Camera shake", help: "The camera kicks with shots and blasts." }),
