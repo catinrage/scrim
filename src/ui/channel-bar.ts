@@ -56,6 +56,7 @@ export const HELD_LABELS: Readonly<Record<string, string>> = {
   build: "Building",
   repair: "Repairing",
   dismantle: "Dismantling",
+  fit: "Fitting",
 };
 
 /** A wind-up's channel (sim/items/melee.ts: started by a melee action). */

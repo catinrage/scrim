@@ -12,7 +12,9 @@
  */
 import type { FloorName, WallName } from "../map-types";
 import type { BlastPayload } from "../projectiles/types";
+import type { MountState } from "../seats/types";
 import type { Entity } from "../world/entity";
+import type { SentryWork } from "./sentry-types";
 
 // ------------------------------------------------------------------ geometry
 
@@ -110,8 +112,72 @@ export interface ShelterWork {
   readonly cleanse: readonly string[];
 }
 
-/** What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member. */
-export type WorkDef = LightWork | SupplyWork | ShelterWork;
+/**
+ * A gate (WORKS "gate": sim/build/work-gate.ts), of a tile building: its tile stands shut — a wall to everyone — and
+ * slides open over `slide` s for a living friend within `reach` m of it with the floor clear to it, passable from the
+ * moment it starts; `linger` s after the last has gone it slides shut, never on a body. Open, its doorway still stops
+ * whoever is not of its side. Its slide is heard `noise` m off.
+ */
+export interface GateWork {
+  readonly kind: "gate";
+  readonly reach: number;
+  readonly slide: number;
+  readonly linger: number;
+  readonly noise: number;
+}
+
+/**
+ * A snare (WORKS "snare": sim/build/work-snare.ts), of an object bodies walk into: every living body on the floor
+ * inside its box is held back — the `slow` status, kept up while it is in and `hold` s after — and cut as it pushes
+ * on: `dose` of the `wound` status as it steps in and every `pitch` m it moves inside. A bot's path counts each of
+ * its tiles `avoid` tiles longer: it goes round where a way round is about as short.
+ */
+export interface SnareWork {
+  readonly kind: "snare";
+  readonly slow: string;
+  readonly hold: number;
+  readonly wound: string;
+  readonly dose: number;
+  readonly pitch: number;
+  readonly avoid: number;
+}
+
+/**
+ * A platform (WORKS "platform": sim/build/work-platform.ts), of an object building: a deck `z` m up, reached by its
+ * ladder — E held `climb` s within `ladder` m of the back of its box, by anyone — and left by E held `down` s. At
+ * most `room` stand on it, kept `margin` m inside its box; each one's feet, eyes and muzzle are `z` higher
+ * (`Soldier.lift`). The local player's camera reaches `reach` m from it, as at a lookout.
+ */
+export interface PlatformWork {
+  readonly kind: "platform";
+  readonly z: number;
+  readonly climb: number;
+  readonly down: number;
+  readonly ladder: number;
+  readonly room: number;
+  readonly margin: number;
+  readonly reach: number;
+}
+
+/**
+ * A teleporter pad (WORKS "pad": sim/build/work-pad.ts): the entrance (`role` "in") of a pair sends whoever stands
+ * within `radius` m of its middle for `dwell` s — anyone: it does not ask whose it is — to its owner's exit ("out"),
+ * where there is room for a body on it or within `nudge` m (the jumps' room rule), then rests `rest` s.
+ */
+export interface PadWork {
+  readonly kind: "pad";
+  readonly role: "in" | "out";
+  readonly radius: number;
+  readonly dwell: number;
+  readonly rest: number;
+  readonly nudge: number;
+}
+
+/**
+ * What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member.
+ * (`SentryWork`, batch 2: a gun that thinks for itself — sim/build/sentry-types.ts.)
+ */
+export type WorkDef = LightWork | SupplyWork | ShelterWork | SentryWork | GateWork | SnareWork | PlatformWork | PadWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */
@@ -169,6 +235,16 @@ export interface BuildingDef {
   readonly wreck: { readonly life: number; readonly burn: number };
   /** What goes off as it is wrecked (a store of ammunition cooking off). Absent: it just comes down. */
   readonly explosion?: BlastPayload;
+  // appended (batch 3: walls and ground)
+  /**
+   * It is laid in lines (sandbags, a wall, wire): Fire held and dragged stakes out a straight row of plans from where
+   * it went down — as many as this at once, each a plan not begun (`progress` 0: nothing raised, in nobody's way) —
+   * and a builder who finishes one piece goes on to the next in reach (sim/build/kit.ts, labour.ts). Absent: one
+   * press, one site.
+   */
+  readonly line?: number;
+  /** Anyone with a wrench in hand may take it down, not its side alone (wire is cut by whoever gets to it). */
+  readonly cut?: boolean;
 }
 
 // ------------------------------------------------------------------ the records
@@ -187,6 +263,14 @@ export interface BuildingEntity extends Entity {
   lastSource: string;
   /** How tall its tiles stand now (a tile building: m; 0 for an object). */
   raised: number;
+  // appended (batch 2: guns that think for themselves, sim/build/work-sentry.ts)
+  /**
+   * A crewed thing's record (sim/seats/types.ts `CrewedEntity`): nobody sits in a building — no seats —, and its
+   * `mounts` are the guns of its works that have one (a sentry's), in the works' order. What restocks an
+   * emplacement's belts restocks them, and the client finds a round's muzzle on them as it does on a nest's gun.
+   */
+  seats: number[];
+  mounts: MountState[];
 }
 
 /** What a building leaves where it was wrecked: an entity of the `ruin` kind (sim/build/ruin.ts). */
@@ -202,6 +286,12 @@ export interface RuinEntity extends Entity {
 /** Why a plan cannot be put up where it is held (`planRefusal`; the ghost turns red and the HUD says which). */
 export type BuildRefusal = "off" | "cap" | "ground" | "no-room" | "too-close";
 
+/** One piece of a line being staked out (sim/build/place.ts `planLine`): where it would stand, and why it may not (null: it may). */
+export interface LinePiece {
+  readonly spot: BuildSpot;
+  readonly why: BuildRefusal | null;
+}
+
 /** Where a plan would stand: its centre snapped to the tile grid, and the way it faces. */
 export interface BuildSpot {
   readonly x: number;
@@ -209,8 +299,11 @@ export interface BuildSpot {
   readonly angle: number;
 }
 
-/** What a builder's hands do to a building (`Soldier.busy.what`, the `busy` event: the dial names it). */
-export const WORK = { build: "build", repair: "repair", dismantle: "dismantle" } as const;
+/**
+ * What a builder's hands do to a building (`Soldier.busy.what`, the `busy` event: the dial names it). `fit`
+ * (appended, batch 2): a wrench fitting what one of its works takes next (a sentry's module).
+ */
+export const WORK = { build: "build", repair: "repair", dismantle: "dismantle", fit: "fit" } as const;
 export type WorkName = (typeof WORK)[keyof typeof WORK];
 
 /** The numbers every building shares. */

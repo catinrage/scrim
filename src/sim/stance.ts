@@ -10,7 +10,9 @@
  *
  * - **Heights**: the eye 1.6 → 1.1 m, the chest 1.2 → 0.8 (and what is held
  *   there: the muzzle, the blade, the hand a grenade leaves), the body's top
- *   1.8 → 1.2. Sight is eye to eye (sim/los.ts `soldiersSee`), bullets chest
+ *   1.8 → 1.2 — each from where its feet are (`Soldier.lift`: 0 on the floor,
+ *   a deck's height on a platform, a ring's in a hull): `eyeHeight`,
+ *   `chestHeight` and `throwHeight` add it. Sight is eye to eye (sim/los.ts `soldiersSee`), bullets chest
  *   to chest (sim/hitscan.ts `traceShot`), under the one line rule: a
  *   crouched soldier behind a low wall (0.95 m) sees over it and is seen, but
  *   a standing enemy's round comes down into the wall — and his own rises
@@ -48,8 +50,11 @@ export const CROUCH: StanceDef["crouch"] = SOLDIER_STANCE.crouch;
 /** The top of a standing body (m): what a line at its height or below meets (the soldier's). */
 export const BODY_TOP = SOLDIER_STANCE.top;
 
-/** Anything with a stance: how far down it is, and the actor it stands as (absent: a soldier). */
-export type Stanced = Readonly<Pick<Soldier, "crouch">> & HasActor;
+/**
+ * Anything with a stance: how far down it is, the actor it stands as (absent: a soldier) — and how high its feet are
+ * (`Soldier.lift`: on a platform's deck, up in a hull's ring; absent: on the floor).
+ */
+export type Stanced = Readonly<Pick<Soldier, "crouch">> & HasActor & { readonly lift?: number };
 
 /** How far down a soldier is: 0 standing .. 1 crouched. */
 export const crouchOf = (s: Readonly<Pick<Soldier, "crouch">>): number => s.crouch;
@@ -66,8 +71,15 @@ export const topAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.t
 /** How far below its standing height what is held at the chest is (m): the muzzle, the blade, the throwing hand. 0 standing. */
 export const heldDropAt = (c: number, st: StanceDef = SOLDIER_STANCE): number => st.crouch.chestDrop * c;
 
-export const eyeHeight = (s: Stanced): number => eyeAt(s.crouch, stanceOf(s));
-export const chestHeight = (s: Stanced): number => chestAt(s.crouch, stanceOf(s));
+/**
+ * How high its eyes are over the floor under it (m): its stance's, from where its feet are — a soldier on a deck 1.2 m
+ * up looks from 2.8 m, over a 2.2 m wall, and is looked at there (the one line rule, both ways). On the floor a lift
+ * of 0 is added: exactly its stance's.
+ */
+export const eyeHeight = (s: Stanced): number => eyeAt(s.crouch, stanceOf(s)) + (s.lift ?? 0);
+/** How high its chest is over the floor (m): where its rounds leave from, from where its feet are (as `eyeHeight`). */
+export const chestHeight = (s: Stanced): number => chestAt(s.crouch, stanceOf(s)) + (s.lift ?? 0);
+/** How tall its body stands from its feet (m): its stance's alone — what reads it adds where its feet are. */
 export const bodyTop = (s: Stanced): number => topAt(s.crouch, stanceOf(s));
 export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s));
 
@@ -115,7 +127,7 @@ export function steadiness(s: Stanced): number {
  * the stance's drop, so the client's arc (sim/projectiles/projectile.ts throwArc) and the
  * throw agree: pass it as `Thrower.z`.
  */
-export const throwHeight = (s: Stanced, standing: number): number => standing - heldDrop(s);
+export const throwHeight = (s: Stanced, standing: number): number => standing - heldDrop(s) + (s.lift ?? 0);
 
 /** Back on its feet (a respawn). */
 export function resetStance(s: Soldier): void {

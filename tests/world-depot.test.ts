@@ -152,7 +152,12 @@ describe("the Depot", () => {
       const { tx, ty } = tile(p);
       const where = `${p.kind} at ${p.x},${p.y}`;
       if (p.kind === "lantern") expect({ where, underRoof: map.isCovered(tx, ty) && !map.isSolid(tx, ty) }).toEqual({ where, underRoof: true });
-      else expect({ where, openSky: !map.isCovered(tx, ty) && !map.isSolid(tx, ty) }).toEqual({ where, openSky: true });
+      else if (p.kind === "bulkhead") {
+        // On an outside wall's face, looking out of it: a full wall right behind it, open ground under the sky a step before it.
+        const behind = { tx: Math.floor(p.x - Math.cos(p.rot) * 0.3), ty: Math.floor(p.y - Math.sin(p.rot) * 0.3) };
+        const before = { tx: Math.floor(p.x + Math.cos(p.rot) * 1.5), ty: Math.floor(p.y + Math.sin(p.rot) * 1.5) };
+        expect({ where, onFloor: !map.isSolid(tx, ty), wall: map.heightAt(behind.tx, behind.ty) >= 2.2, outside: !map.isSolid(before.tx, before.ty) && !map.isCovered(before.tx, before.ty) }).toEqual({ where, onFloor: true, wall: true, outside: true });
+      } else expect({ where, openSky: !map.isCovered(tx, ty) && !map.isSolid(tx, ty) }).toEqual({ where, openSky: true });
     }
     const switches = placed("switch").filter((s) => s.params?.def !== "fuse-box");
     const named = new Set(switches.map((s) => String(s.params?.circuit)));

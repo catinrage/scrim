@@ -108,10 +108,11 @@ export function bodiesNear(ctx: SimRead, s: Soldier, soldiers = true): CircleObs
   return out;
 }
 
-/** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings: sim/world/blockers.ts); none in a world without. */
+/** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings — and what stops it alone, a gate not its side's: sim/world/blockers.ts); none in a world without. */
 function boxesNear(ctx: SimRead, s: Soldier): readonly BoxObstacle[] {
   if (!ctx.world.hasBlockers()) return NO_BOXES;
-  return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes);
+  // (Not the box whose deck it stands on: sim/build/work-platform.ts.)
+  return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes, s.perch, s);
 }
 
 const drift = { x: 0, y: 0 };
@@ -139,6 +140,11 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   wearGuard(s);
   // The plan it holds up, if any (a builder's kit puts it down: sim/build/kit.ts).
   s.plan = cmd.build ?? null;
+  // The deck it stood on is gone from under it (sim/build/work-platform.ts sets it down as it goes: this is for one that did not).
+  if (s.perch >= 0 && !ctx.world.get(s.perch)) {
+    s.perch = -1;
+    s.lift = 0;
+  }
   // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
   if (isHeld(s)) {
     stepHeld(ctx, s, cmd);

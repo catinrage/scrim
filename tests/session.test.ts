@@ -256,6 +256,11 @@ describe("the match again, and another in its place", () => {
     // The same mode is no change of mode: its roster stays.
     expect(changedSpec(plan, { mode: "tdm" }).plan).toEqual(plan);
     expect(changedSpec(plan, { map: "dust-valley" }).plan).toEqual({ ...plan, map: mapById("dust-valley") });
+    // A map the new mode is not played on goes with the roster (MapDef.modes): a heist opens on its own level, and a
+    // fight after it on its own ground; a map that names no modes (a test's) stays.
+    expect(changedSpec(plan, { mode: "heist" }).plan).toEqual({ mode: "heist", settings: { botsAi: false } });
+    expect(changedSpec({ mode: "heist", map: mapById("depot") }, { mode: "tdm" }).plan).toEqual({ mode: "tdm" });
+    expect(changedSpec({ mode: "tdm", map: mapById("test-yard") }, { mode: "heist" }).plan).toEqual({ mode: "heist", map: mapById("test-yard") });
     expect(() => changedSpec(plan, { mode: "no-such-mode" })).toThrow();
     expect(specOf(plan)).toEqual({ options: plan, plan });
     // What the curtain says: the plan's map, else its mode's own; the mode's name.

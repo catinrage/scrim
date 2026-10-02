@@ -1,11 +1,12 @@
 /**
  * A mounted gun's shot (docs/tracks/emplacements.md): its muzzle is where the drawn gun's is (its model's muzzle anchor
  * on the gun as it points, client/mounts.ts) — not a soldier's hands —, and its brass drops out under the receiver onto
- * the pile below (the mount look's eject point and direction), heavy and bright, bouncing on the floor or the pile.
+ * the pile below (the mount's port: its look's eject point and direction, or a building's head's), heavy and bright,
+ * bouncing on the floor or the pile.
  */
 import type { SimEventMap } from "../../sim/events";
 import { itemAnchors, type GunLook } from "../looks";
-import { eventMount, gunDir, mountFrame, mountLookOf, mountNow, onGun } from "../mounts";
+import { eventMount, gunDir, mountFrame, mountNow, mountPort, onGun } from "../mounts";
 import type { Anchor } from "../rig/anchors";
 import { LIT_KIND } from "../particles";
 import { TIER, type FxEnv } from "./effects-core";
@@ -35,7 +36,7 @@ export function ejectFromMount(fx: FxEnv, e: SimEventMap["shot"], look: GunLook)
   const c = look.casing;
   const { ctx, rng } = fx;
   const at = eventMount(ctx.sim, e.mountId, e.weapon);
-  const mount = at ? mountLookOf(at.e.def, at.index) : undefined;
+  const mount = at ? mountPort(at.e, at.index) : undefined;
   if (!c || !at || !mount || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
   mountNow(at.e, at.index, frame);
   onGun(frame, mount.eject, 0, point);

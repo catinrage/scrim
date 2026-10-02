@@ -268,7 +268,9 @@ describe("what a match was given goes on to the next", () => {
     expect(level()).toBe(yard);
     expect([textures(), fields()]).toEqual([live, sent]);
     // A tile that changes in the new match is marked on them (they are its sim's now): a patch of the field is sent.
-    again.sim.map.tiles.height[5] = 3;
+    // (The textures send only what moved: a tile that is floor where a wall stood, its texel and the field round it.)
+    again.sim.map.tiles.solid[5] = 0;
+    again.sim.map.tiles.height[5] = 0;
     again.sim.events.emit("tile", { tx: 5, ty: 0 } as never);
     const uploads = count("texSubImage2D");
     withWindow(() => again.render());

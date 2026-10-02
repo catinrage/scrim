@@ -12,6 +12,7 @@
  */
 import type { ReloadStage } from "../state";
 import type { CallAction } from "./types-summon";
+import type { PlateReflect } from "../melee/reflect";
 
 // What brings something into the world from elsewhere (types-summon.ts), under its name here.
 export type { CallAction } from "./types-summon";
@@ -354,6 +355,9 @@ export interface MeleeAction {
    * it strikes is stunned this long (s) unless it resists. Absent: a blow.
    */
   readonly stun?: number;
+  // appended (a blade that drinks: sim/melee/leech.ts)
+  /** The share (0..1) of the health its blow takes from a body that its wielder gets back, through the heal path. */
+  readonly leech?: number;
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
@@ -685,6 +689,9 @@ export interface PlateDef {
   readonly hp?: number;
   /** Share of a blast from its side that reaches the body (absent: all of it). */
   readonly blast?: number;
+  // appended (plates that reflect: sim/melee/reflect.ts)
+  /** It reflects: a round or a flying thing that meets its face goes on from it mirrored, its owner's still (absent: it stops them). */
+  readonly reflect?: PlateReflect;
 }
 
 /**

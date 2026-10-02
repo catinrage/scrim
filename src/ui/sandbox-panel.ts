@@ -133,7 +133,7 @@ export class SandboxPanel {
       ]),
       // The game mode and the map (ui/mode-picker.ts): another starts a match in this one's place.
       modeGroup(() => this.sim().state.mode.id, h.change),
-      mapGroup(() => this.sim().map.data.def.id, h.change),
+      mapGroup(() => this.sim().map.data.def.id, h.change, this.sim().state.mode.id),
       group("Bots", [
         ...this.sim().state.teams.map((_, t) => this.team(t)),
         this.difficulty(),

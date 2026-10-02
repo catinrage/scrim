@@ -18,7 +18,7 @@ import { TICK_DT } from "../types";
 import { BUILDING } from "./building";
 import { say } from "./say";
 import type { BuildingEntity, LightWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import { workOf, type WorkBehaviour } from "./works";
 
 /** A lamp's state: its switch, how warm it is (0 dark .. 1 full), and what its head has left. */
 export interface LightState extends WorkState {
@@ -68,6 +68,13 @@ export const LIGHT: WorkBehaviour<LightWork, LightState> = {
     st.hp += took;
     return took;
   },
+  // Its cone along the building's facing, from where its head hangs, while it is warm enough to show a body.
+  lamp(e, _def, work, st) {
+    if (st.warm < LIT.from) return null;
+    const cx = smath.cos(e.angle);
+    const cy = smath.sin(e.angle);
+    return { x: e.x + cx * LIT.out, y: e.y + cy * LIT.out, z: work.z, radius: work.radius, cone: { x: cx, y: cy }, cos: smath.cos(work.outer), warm: st.warm };
+  },
 };
 
 /** A built lamp as the dark rule reads it (sim/dark-sight.ts): where it hangs, how far it shines, its cone. */
@@ -94,8 +101,9 @@ export function lampAt(e: Readonly<Pick<BuildingEntity, "x" | "y" | "angle">>, w
 }
 
 /**
- * The lamps of the buildings that shine now (whole, warm enough to show a body), in id order: what the dark rule
- * adds to the map's own lamps. None where nothing is built (the one empty list: nothing made).
+ * The lamps of the buildings that shine now (whole; a mast's lamp warm enough to show a body, a sentry's spotlight
+ * on: each work's own `lamp`, WORKS), in id order: what the dark rule adds to the map's own lamps. None where nothing
+ * is built (the one empty list: nothing made).
  */
 export function builtLamps(ctx: SimRead): readonly BuiltLamp[] {
   const all = ctx.world.all(BUILDING);
@@ -106,12 +114,9 @@ export function builtLamps(ctx: SimRead): readonly BuiltLamp[] {
     const def = BUILDINGS.get(e.def);
     for (let i = 0; i < def.works.length; i++) {
       const work = def.works[i]!;
-      if (work.kind !== "light") continue;
-      const st = e.work[i] as LightState | undefined;
-      if (!st || st.warm < LIT.from) continue;
-      const cx = smath.cos(e.angle);
-      const cy = smath.sin(e.angle);
-      (out ??= []).push({ x: e.x + cx * LIT.out, y: e.y + cy * LIT.out, z: work.z, radius: work.radius, cone: { x: cx, y: cy }, cos: smath.cos(work.outer), warm: st.warm });
+      const st = e.work[i];
+      const lamp = st ? (workOf(work).lamp?.(e, def, work, st) ?? null) : null;
+      if (lamp) (out ??= []).push(lamp);
     }
   }
   return out ?? NO_LAMPS;
