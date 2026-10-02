@@ -14,8 +14,8 @@ import type { NoisePayload, ProjectileDef } from "../projectiles/types";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./items-legacy";
 import { GRENADE_BOUNCE } from "./projectiles";
 
-/** Its rattle: heard 14 m from where it lies. */
-export const NOISE_MAKER_RATTLE = { kind: "noise", reach: 14 } as const satisfies NoisePayload;
+/** Its rattle: heard 14 m from where it lies by a bot — and made out by an ear as far as the audio carries it (its `rattle` cue: 70 m). */
+export const NOISE_MAKER_RATTLE = { kind: "noise", reach: 14, audible: 70 } as const satisfies NoisePayload;
 
 /** The clacker in flight: a small tin thrown and bouncing as a grenade does, going off where it rests (2.5 s at the latest). */
 export const NOISE_MAKER_PROJECTILE: ProjectileDef = {

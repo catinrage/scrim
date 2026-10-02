@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { CUE_INFO, RICOCHET_CHANCE, cuesFor, type Cue, type CueName, type CueWorld } from "../src/audio/cues";
 import { RECIPES } from "../src/audio/recipes";
 import type { SimEvent, SimEventMap, SimEventType } from "../src/sim/events";
+import { ruleOf, soundReach } from "../src/sim/interest";
+import { distanceGain, type Reach } from "../src/audio/spatial";
+import { PING_HEARD } from "../src/ui/ui-events";
 
 const ME = 1;
 const BOT = 2;
@@ -96,7 +99,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   ping: { pingId: 1, soldierId: BOT, team: 0, kind: "go", x: 12, y: 4, target: -1 },
   pingRefused: { soldierId: ME, kind: "spot", x: 6, y: 5 },
   burst: { grenadeId: 40, ownerId: ME, x: 12, y: 5, z: 0.06, radius: 2, status: "frozen", hold: 2, took: 1, item: "freeze-grenade", def: "freeze-grenade" },
-  noise: { x: 12, y: 5, z: 0.06, reach: 12, by: BOT, source: "noise-maker", sourceId: 41 },
+  noise: { x: 12, y: 5, z: 0.06, reach: 14, by: BOT, source: "noise-maker", sourceId: 41, audible: 70 },
   lamp: { soldierId: BOT, entityId: 70, def: "light-switch", on: false, circuit: "yard", count: 2, x: 15, y: 4, z: 1.25 },
   door: { entityId: 71, def: "wooden-door", soldierId: BOT, what: "open", loud: false, x: 15.5, y: 4.5 },
   alert: { soldierId: BOT, level: 1, was: 0, x: 12, y: 5, why: "noise", target: -1 },
@@ -124,6 +127,9 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
   raise: { soldierId: ME, item: "bonecaller", summonId: 9, bodyId: BOT, life: 1, x: 14, y: 5, angle: 0, rise: 0.9 },
   intercepted: { projectileId: 31, def: "he", item: "he", ownerId: BOT, attackerId: ME, source: "interceptor-gun", x: 12, y: 5, z: 3.2, how: "detonate", mountId: 40 },
+  // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
+  heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
+  kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -259,11 +265,42 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   raise: ["raise"],
   // What is shot out of the air: the round's crack on it, up there.
   intercepted: ["impact"],
+  // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
+  heard: ["pin"],
+  kill: [],
 };
 
 describe("sim events → sound cues", () => {
   test("every event kind is mapped as the plan's effects table says", () => {
     for (const type of Object.keys(SAMPLES) as SimEventType[]) expect({ type, cues: names(event(type)) }).toEqual({ type, cues: [...EXPECTED[type]] });
+  });
+
+  test("a thing heard and not seen plays from where it was heard: its maker is not in this world", () => {
+    const w = world();
+    expect(w.soldierAt(-1)).toBeNull();
+    const [cue] = cues(event("heard"), w);
+    expect(cue).toMatchObject({ name: "pin", x: 22, y: 6 });
+    // Its maker in this world after all (a friend's, a seen one's): from the body, as the event itself would.
+    const known = cues({ type: "heard", of: "pin", x: 22, y: 6, z: 1, event: { soldierId: BOT, kind: "he" } }, w);
+    expect(known[0]).toMatchObject({ name: "pin", x: w.soldierAt(BOT)!.x, y: w.soldierAt(BOT)!.y });
+    // A hearing of a hearing is nothing; nor is one of a type nobody knows.
+    expect(cues({ type: "heard", of: "heard", x: 1, y: 1, z: 1, event: {} }, w)).toEqual([]);
+    expect(cues({ type: "heard", of: "no-such-event", x: 1, y: 1, z: 1, event: {} }, w)).toEqual([]);
+  });
+
+  test("a shot heard with nobody to put it to (a server's `sound`, its `by` nobody) sounds as the shot does, where it rang out", () => {
+    const w = world();
+    const [shot] = cues(event("sound", { by: -1 }), w);
+    expect(shot).toMatchObject({ name: "shot", x: 15, y: 5, weapon: "carbine" });
+    expect(shot!.local).not.toBe(true);
+  });
+
+  test("an area that only left the player's sight ends without a sound", () => {
+    // (A column of light lets go when it ends; one the player merely lost sight of has not ended.)
+    const ended = { areaId: 4, def: "sunbeam", x: 10, y: 5 };
+    expect(names({ type: "areaEnd", ...ended, reason: "spent" } as SimEvent)).toEqual(["sun"]);
+    expect(names({ type: "areaEnd", ...ended, reason: "unseen" } as SimEvent)).toEqual([]);
+    expect(names({ type: "areaEnd", ...ended, reason: "gone" } as SimEvent)).toEqual([]);
   });
 
   test("every cue that can sound has a recipe and a voice budget entry", () => {
@@ -386,3 +423,68 @@ describe("sim events → sound cues", () => {
     expect(cues(event("hit", { source: "scattergun" }))[0]!.gain).toBeLessThan(1);
   });
 });
+
+/** How far a cue of `reach` played at `gain` is still made out (m): where the audio's level falls to PING_HEARD in the open. */
+function madeOut(reach: Reach, gain: number): number {
+  if (distanceGain(0, reach.half, reach.max) * gain < PING_HEARD) return 0;
+  let lo = 0;
+  let hi = reach.max;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (distanceGain(mid, reach.half, reach.max) * gain >= PING_HEARD) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+describe("what a server's filter sends to be heard (sim/interest/event-classes.ts)", () => {
+  test("reaches as far as the audio makes each event out: no sound a player hears today is lost to the filter", () => {
+    const short: string[] = [];
+    for (const type of Object.keys(SAMPLES) as SimEventType[]) {
+      const rule = ruleOf(type);
+      const payload = SAMPLES[type] as never;
+      const to = typeof rule.to === "function" ? rule.to(payload) : rule.to;
+      // Everyone's, a side's, an owner's and the filter's own come whole or not at all: nothing of them is lost by ear.
+      if (to !== "heard" && to !== "seen") continue;
+      const rec = rule.as?.(payload, { x: 0, y: 0, z: 0 });
+      const own = rule.as ? (rec ? soundReach(rec) : 0) : typeof rule.sound === "function" ? rule.sound(null as never, payload) : (rule.sound ?? 0);
+      const reach = to === "heard" ? own : 0;
+      // Somebody else's, as a player who does not see it would have heard it.
+      for (const cue of cues(event(type))) {
+        if (!cue.positional || cue.local) continue;
+        const far = madeOut(CUE_INFO[cue.name].reach, cue.gain);
+        if (far > reach + 0.5) short.push(`${type}: its "${cue.name}" is made out ${far.toFixed(1)} m off; the filter counts it heard ${reach} m off`);
+      }
+    }
+    expect(short).toEqual([]);
+  });
+
+  test("what it sends in an event's place sounds as the event did: the same cues, from the same place", () => {
+    const lost: string[] = [];
+    for (const type of Object.keys(SAMPLES) as SimEventType[]) {
+      const rule = ruleOf(type);
+      const payload = SAMPLES[type] as never;
+      const to = typeof rule.to === "function" ? rule.to(payload) : rule.to;
+      if (to !== "heard" || type === "sound") continue;
+      const whole = cues(event(type)).filter((c) => c.positional);
+      const at = { x: 0, y: 0, z: 0 };
+      rule.at?.(payload, at);
+      let stood: SimEvent;
+      if (rule.as) {
+        const rec = rule.as(payload, at);
+        if (!rec) continue;
+        stood = { type: "sound", ...rec, by: -1 };
+      } else {
+        const hush = typeof rule.hush === "function" ? rule.hush(payload) : rule.hush;
+        stood = { type: "heard", of: type, x: at.x, y: at.y, z: at.z, event: { ...(payload as object), ...(hush as object | undefined) } };
+      }
+      // (Somebody's body in this world stands where the samples' soldier does: an event that names no place sounds from there.)
+      const heard = cues(stood, { ...world(), soldierAt: () => null, dummyAt: () => null }).filter((c) => c.positional);
+      // Each cue by what makes it sound as it does: its recipe, its variant, its level and what it is about.
+      const names = (list: readonly Cue[]): string => list.map((c) => `${c.name}/${c.variant}/${c.weapon}/${c.surface}/${c.amount}/${c.gain}/${c.mode}`).sort().join(",");
+      if (names(heard) !== names(whole)) lost.push(`${type}: whole it makes [${names(whole)}], heard [${names(heard)}]`);
+    }
+    expect(lost).toEqual([]);
+  });
+});
+

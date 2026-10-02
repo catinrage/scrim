@@ -1,61 +1,67 @@
 /**
  * The fog of war in the mortar's targeting view (the gadgets playtest: it showed enemies nobody on the team saw). The
- * view is 64 m tall, far more than the crew sees in play, but the local eye is bound to the crew's own view — its play
- * screen as the sim judges team sight (sim/bot-senses.ts `botView`) — so nothing outside it is drawn (the GPU's fog
- * darkens it too: uEyeView) and what the team knows beyond it is the view's own marks (ui/targeting-model.ts). Only a
- * targeting mount bounds it; an enemy manning a gun out of sight leaves it as it was last seen.
+ * view is 64 m tall, far more than the crew sees in play, but the local eye is bound to its screen — a rule of the
+ * match, the same on every client and what a server sends by (sim/perception/screen.ts) — so nothing outside it is
+ * drawn (the GPU's fog darkens it too: uEyeView) and what the team knows beyond it is the view's own marks
+ * (ui/targeting-model.ts). An enemy manning a gun out of sight leaves it as it was last seen.
  */
 import { describe, expect, test } from "bun:test";
 import { modelRow } from "../src/client/looks/models";
-import { boundEye } from "../src/client/systems/seats";
 import { Visibility } from "../src/client/visibility";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { EntityDraw } from "../src/render/frame";
 import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
-import { botView } from "../src/sim/bot-senses";
+import { playerScreen, SCREEN } from "../src/sim/perception/screen";
+import { VIEW } from "../src/sim/perception/view";
 import { EMPLACEMENT_RANGE_DEF, emplacement, emplacementSim, LONG_PIT, mortarSim, NEST, pressUse } from "./emplacement-fixtures";
 import { harness } from "./effects-fixtures";
-import { addAt, cmd, rangeSim, runTicks } from "./sim-fixtures";
+import { addAt, cmd, rangeSim, runTicks, setRules } from "./sim-fixtures";
 
 const models = (list: readonly EntityDraw[], row: number) => list.filter((e) => e.shader === "model" && e.params[4] === row);
 
-describe("the eye bound to the crew's own view", () => {
-  test("bound, it sees only the play screen round its soldier, leaned toward the aim, as team sight judges it", () => {
+describe("the eye bound to its screen", () => {
+  test("it sees only its screen — the rules' view round its soldier, wider by the lean's cap — however far its aim is", () => {
     const sim = rangeSim();
-    const me = addAt(sim, 20, 4.5, { aim: 0 });
+    const me = addAt(sim, 25, 4.5, { aim: 0 });
     me.aimDist = 100;
     const vis = new Visibility();
     vis.update(sim, me.id);
-    const view = botView(me, sim.rules);
-    // 5 m toward the aim; the play screen's half extents.
+    const view = playerScreen(sim, me);
+    // Round the soldier: every way the camera can lean is inside it.
     expect(view.x).toBeCloseTo(25, 6);
-    const east = view.x + view.halfWidth;
-    expect(vis.canSeeSoldier(east + 3, 4.5)).toBe(true);
-    expect(vis.canSee(east + 3, 4.5)).toBe(true);
-    vis.bound(me, sim.rules);
+    expect(view.halfWidth).toBeCloseTo(sim.rules.botViewHalfWidth + VIEW.lookAheadMax + SCREEN.margin, 6);
+    expect(view.halfHeight).toBeCloseTo(sim.rules.botViewHalfHeight + VIEW.lookAheadMax + SCREEN.margin, 6);
     expect(vis.view).toMatchObject({ x: view.x, halfWidth: view.halfWidth, halfHeight: view.halfHeight });
+    const east = view.x + view.halfWidth;
     expect(vis.canSeeSoldier(east + 3, 4.5)).toBe(false);
     expect(vis.canSee(east + 3, 4.5)).toBe(false);
     expect(vis.canSeeSoldier(east - 3, 4.5)).toBe(true);
-    // Behind it, past the screen's edge the lean pulled in.
+    expect(vis.canSee(east - 3, 4.5)).toBe(true);
     expect(vis.canSeeSoldier(view.x - view.halfWidth - 1, 4.5)).toBe(false);
-    vis.bound(undefined, sim.rules);
+    // With the fog of war off there is no screen to hold it to.
+    setRules(sim, { fogOfWar: false });
+    vis.update(sim, me.id);
     expect(vis.view).toBeNull();
     expect(vis.canSeeSoldier(east + 3, 4.5)).toBe(true);
   });
 
-  test("only a targeting mount bounds it: manning the mortar pit, yes; an MG nest or on foot, no", () => {
+  test("a mortar's targeting view shows no more of the enemy: its crew's screen is a soldier's own; an MG nest's is a little taller", () => {
     const sim = mortarSim({ rules: { infiniteAmmo: true } });
     const me = addAt(sim, LONG_PIT.x - 1.2, LONG_PIT.y);
-    expect(boundEye({ sim, localId: me.id })).toBeUndefined();
+    const onFoot = { ...playerScreen(sim, me) };
     pressUse(sim, me);
     runTicks(sim, 8, () => new Map([[me.id, cmd({ aimAngle: 0, aimDist: 70 })]]));
-    expect(boundEye({ sim, localId: me.id })).toBe(me);
+    expect(sim.soldier(me.id)!.seat).toBeGreaterThanOrEqual(0);
+    const crew = playerScreen(sim, sim.soldier(me.id)!);
+    expect(crew.halfWidth).toBeCloseTo(onFoot.halfWidth, 6);
+    expect(crew.halfHeight).toBeCloseTo(onFoot.halfHeight, 6);
     const mg = emplacementSim();
     const gunner = addAt(mg, NEST.x - 1, NEST.y);
     pressUse(mg, gunner);
     expect(mg.soldier(gunner.id)!.seat).toBe(emplacement(mg).id);
-    expect(boundEye({ sim: mg, localId: gunner.id })).toBeUndefined();
+    const nest = playerScreen(mg, mg.soldier(gunner.id)!);
+    expect(nest.halfHeight).toBeCloseTo((mg.rules.botViewHalfHeight * 19) / SCREEN.base + VIEW.lookAheadMax + SCREEN.margin, 6);
+    expect(nest.halfWidth).toBeGreaterThan(onFoot.halfWidth);
   });
 
   test("the GPU's fog gets the same view (uEyeView), and none when unbound", () => {

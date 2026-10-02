@@ -24,6 +24,8 @@ const goggles: ClientSystem = { name: "goggles-on", draw: (_ctx, _frame, out) =>
 function scene(fog: boolean): { h: Harness; enemy: number; heat(): HeatStamp[] } {
   const h = harness({ map: { ...YARD_DEF, entities: [{ kind: "pickup", x: CAR.x, y: CAR.y, angle: 0 }] }, fog });
   const sim = h.ctx.sim;
+  // A match with a screen that holds the whole yard: what is hidden here is hidden by the wall alone.
+  sim.dispatch({ type: "setRules", rules: { botViewHalfWidth: 48, botViewHalfHeight: 48 } });
   const me = sim.soldier(h.ctx.localId)!;
   const them = sim.state.soldiers.find((s) => s.isBot)!;
   Object.assign(me, EYE);

@@ -249,6 +249,12 @@ export interface AreaDef {
   // appended (what grows: a hedge — sim/areas/raise.ts)
   /** It raises a ring of tiles round its origin while it lasts, and puts them back when it ends. */
   readonly raises?: AreaRaise;
+  // appended (what each client may know: sim/interest/kinds.ts)
+  /**
+   * m: it is heard all along while it lasts — a fire's roar, a column of light's (the audio's loops, as far as they
+   * carry: audio/fire-loops.ts). Whoever is that near knows of it by ear, out of sight too. Absent: it is silent.
+   */
+  readonly heard?: number;
 }
 
 /**

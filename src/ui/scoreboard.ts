@@ -7,7 +7,8 @@
  * own team score, `TeamState.score`, is its HUD's: ui/mode-hud.ts.)
  */
 import { teamCss } from "../client/looks/team-looks";
-import type { SimState, Soldier } from "../sim/state";
+import { rosterOf } from "../sim/interest/roster";
+import type { SimState } from "../sim/state";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 import { el, fromHtml, part, show, Writer } from "./dom";
@@ -32,15 +33,20 @@ export interface TeamScore {
   rows: ScoreRow[];
 }
 
-/** What the scoreboard reads: the soldiers and the teams in play. */
-export type ScoreView = Readonly<Pick<SimState, "soldiers" | "teams" | "relations">>;
+/**
+ * What the scoreboard reads: everyone's row and the teams in play. The rows are the state's roster
+ * (sim/interest/roster.ts): what a server sent with it — everyone in the match, whether or not the state holds
+ * their body — or, in a match that is stepped where it is shown, its soldiers'.
+ */
+export type ScoreView = Readonly<Pick<SimState, "soldiers" | "teams" | "relations" | "roster">>;
 
 /** Every team's rows and totals, best first, in team order. */
 export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
+  const roster = rosterOf(state);
   return state.teams.map((_, team) => {
-    // (The players: something a soldier summoned has no row — sim/summons/summon.ts.)
-    const rows = state.soldiers
-      .filter((s: Soldier) => s.team === team && !s.summon)
+    // (The players — the roster: something a soldier summoned has no row, sim/summons/summon.ts.)
+    const rows = roster
+      .filter((s) => s.team === team)
       .map((s) => ({ id: s.id, name: s.name, kills: s.kills, assists: s.assists, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
       .sort((a, b) => b.kills - a.kills || b.assists - a.assists || a.deaths - b.deaths || a.name.localeCompare(b.name));
     return {
