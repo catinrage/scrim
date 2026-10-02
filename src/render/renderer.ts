@@ -39,7 +39,7 @@ import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
 import { BodyScratch, drawPrePasses, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
-import { partDepth, SceneTrace } from "./scene-trace";
+import { SceneTrace } from "./scene-trace";
 import { SceneVariants } from "./scene-variants";
 import { ContextLostError, GlErrorLog, PassErrors, type GlErrorEntry } from "./gl-errors";
 import { ProgramProbe } from "./program-probe";
@@ -585,7 +585,8 @@ export class Renderer {
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
     const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.program : null;
-    if (trace && this.sceneAir) this.drawSceneParts(target, trace, this.sceneAir);
+    // (FXC's backend: the trace, each part into the view's lit target, the air over them — render/scene-trace.ts.)
+    if (trace && this.sceneAir) this.sceneTrace.draw(target, trace, this.scenePrograms, this.sceneAir);
     else {
       // The whole scene in one program (every backend but FXC's; or perf-debug's variant): it writes its depth.
       target.bind();
@@ -656,35 +657,6 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
-  }
-
-  /**
-   * The scene in parts (FXC's backend: render/scene-trace.ts): the trace casts each pixel's ray once, writing its part
-   * as its depth and keeping the scene's depth; each part's program is drawn at its part's depth, tested for equality
-   * (only its own pixels are shaded), into the view's lit target; then the air pass puts the air over what they lit,
-   * into `target`, and writes the scene's depth. Leaves `target` bound.
-   */
-  private drawSceneParts(target: RenderTarget, trace: Program, air: Program): void {
-    const { gl } = this;
-    const depths = this.sceneTrace.begin(target);
-    trace.use();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const lit = this.sceneTrace.parts(target);
-    gl.depthFunc(gl.EQUAL);
-    gl.depthMask(false);
-    this.scenePrograms.forEach((p, k) => {
-      gl.depthRange(partDepth(k), partDepth(k));
-      p.use();
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    });
-    gl.depthRange(0, 1);
-    target.bind();
-    gl.depthFunc(gl.ALWAYS);
-    gl.depthMask(true);
-    this.bindTex(TEX_UNIT.sceneTrace, depths);
-    this.bindTex(TEX_UNIT.source, lit);
-    air.use();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   /** Debug (perf experiments): draw the scene with this fragment shader instead, or null for the real one again (render/scene-variants.ts). */
