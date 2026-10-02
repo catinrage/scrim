@@ -6,13 +6,13 @@
  *   metres off in 1.3 s, in the dark close by in about two and a half, at the edge of its view twice as slowly
  *   again; a third of the way there it stops and turns ("?"). It looks into what it noticed for a quarter of a
  *   minute before it gives up. Every guard answers an alarm. A thief in its taser's reach has a third of a second.
- *   A lamp of its beat gone dark makes it a third quicker to notice, on its route; after a quarter of a minute of
- *   dark one guard — never one that keeps a post — walks to the switch: with the walk and the fuse box's four
- *   seconds, a pulled fuse is about half a minute of dark on the Depot (20 to 40 s; sim/guards/lamps.ts).
+ *   A lamp of its beat gone dark makes it a third quicker to notice, on its route; after 18 s of dark one guard —
+ *   never one that keeps a post — walks to the switch: with the walk and the fuse box's four seconds, a pulled fuse
+ *   is half a minute of dark on the Depot (23 to 34 s over the patrols' round; sim/guards/lamps.ts).
  * - **Easy**: slower to notice (1.3 s), a narrower view, quicker to forget and to give up; two guards answer an
- *   alarm; a thief in its taser's reach has most of a second; a dark lamp is left 20 s.
+ *   alarm; a thief in its taser's reach has most of a second; a dark lamp is left 24 s.
  * - **Hard**, **Expert**: quicker (0.6 s, 0.4 s), wider, more patient, quicker on the trigger, and sooner on their
- *   way to a dark lamp (10 s, 6 s).
+ *   way to a dark lamp (12 s, 8 s).
  *
  * Every difficulty perceives by the same rules as everyone (sim/perception/): it sees only what is on its screen and
  * lit or near, hears only what reaches its ears, and tases only a thief it clearly sees.
@@ -44,7 +44,7 @@ export const GUARD_EASY: GuardDef = {
   responders: 2,
   search: 1.6,
   lampHands: 1,
-  lampWait: 20,
+  lampWait: 24,
   lampWary: 1.15,
   taseDelay: 0.7,
   turnRate: 3.5,
@@ -73,7 +73,7 @@ export const GUARD_NORMAL: GuardDef = {
   responders: 8,
   search: 1.2,
   lampHands: 1,
-  lampWait: 14,
+  lampWait: 18,
   lampWary: 1.3,
   taseDelay: 0.35,
   turnRate: 6,
@@ -102,7 +102,7 @@ export const GUARD_HARD: GuardDef = {
   responders: 8,
   search: 1.1,
   lampHands: 1,
-  lampWait: 10,
+  lampWait: 12,
   lampWary: 1.4,
   taseDelay: 0.25,
   turnRate: 7.5,
@@ -131,7 +131,7 @@ export const GUARD_EXPERT: GuardDef = {
   responders: 8,
   search: 1,
   lampHands: 1,
-  lampWait: 6,
+  lampWait: 8,
   lampWary: 1.5,
   taseDelay: 0.15,
   turnRate: 9,
