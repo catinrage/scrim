@@ -47,8 +47,10 @@ async function graph(page: Page, snap: (name: string) => Promise<void>): Promise
   check(n.lead > n.ping && n.lead < n.ping + 80, `commands are stamped a round trip and a little ahead (${n.lead.toFixed(1)} ms)`);
   check(n.held <= 2, `the server held hardly a tick (${n.held} in the last second)`);
   check(n.exact > 0.95, `the prediction is exact (${(n.exact * 100).toFixed(1)} %)`);
-  // The player's own body is ahead of the server's: running, by about the lead's worth of ground.
+  // The player's own body is ahead of the server's: on open ground (the courtyard's sand), running east.
   // (`game.sim` is the server's sim here, the stepped one; `game.driver.view` is the replica the picture draws.)
+  await run(page, "__scrim.teleport(24.5, 14.5)");
+  await step(page, 0.5);
   await step(page, 0.5, { moveX: 1, moveY: 0 });
   const ahead = await get<number>(page, `(() => { const g = __scrim.game; const mine = g.driver.view.soldier(g.localId); const truth = g.sim.soldier(g.localId); return mine.x - truth.x; })()`);
   console.log(`[net] running east, the picture's own soldier is ${ahead.toFixed(3)} m ahead of the server's`);
