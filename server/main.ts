@@ -104,6 +104,8 @@ const dedicated = new Dedicated(config, {
   log,
   seed: Date.now() >>> 0,
   now: () => performance.now(),
+  // (The system's dice: what a client must not foresee — an echo's key.)
+  random: () => crypto.getRandomValues(new Uint32Array(1))[0]!,
   later: (fn, ms) => {
     const timer = setTimeout(fn, ms);
     return () => clearTimeout(timer);
