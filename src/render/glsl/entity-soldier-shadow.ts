@@ -13,14 +13,16 @@
  *
  * A thin ring on the ground round the feet helps find a soldier at play
  * zoom (PLAN §10): in its team look's colour, faint, painted rather than added and lit
- * like the floor so it holds its hue on bright sand, glowing a little at
- * night; it fades out in close-ups. The local player's is a little stronger
- * and shows at every zoom. Smoke over the floor hides both (smoke-veil.ts).
+ * like the floor so it holds its hue on bright sand; it fades out in close-ups.
+ * The local player's is a little stronger and shows at every zoom. At night it
+ * is as dim as the ground it is painted on: nothing of it glows — but a marked
+ * body's (the local player's, a friend's: uP[1].z) keeps a little, so its side
+ * can find it. Smoke over the floor hides both (smoke-veil.ts).
  * Round a crouched soldier the ring tightens (the crouch round): a low
  * profile, read at a glance at play zoom where the kneel itself is small.
  *
  * uP[0]: base x, y, contact radius, ring (0 none, 1 team, 2 local player)
- * uP[1]: capsule count (≤ 8), alpha, (free: was the team), crouch (0 standing .. 1 crouched)
+ * uP[1]: capsule count (≤ 8), alpha, how much of its old glow the ring keeps at night (0 none .. 1: client/rig/draw.ts RING_GLOW), crouch (0 standing .. 1 crouched)
  * uP[2]: the ring's paint (linear: its team look's `ring`, client/looks/team-looks.ts)
  * uExtra[2i] = (A.xyz, radius), uExtra[2i + 1] = (B.xyz, 0)
  */
@@ -89,7 +91,8 @@ void main() {
   bool local = kind > 1.5;
   float zoom = local ? 1.0 : smoothstep(0.007, 0.018, px);
   float o = line * zoom * step(0.5, kind) * uP[1].y * (local ? RING_ALPHA_LOCAL : RING_ALPHA);
-  // Painted on the floor and lit like it (so it holds its hue in any light), plus a little glow in the dark.
+  // Painted on the floor and lit like it (so it holds its hue in any light), plus a little glow in the shade of a
+  // roof by day — and at night what a marked body's keeps of it (anyone else's: none).
   vec3 ringCol = vec3(0.0);
   if (o > 0.0) {
     if (sunVis < 0.0) {
@@ -98,7 +101,7 @@ void main() {
     }
     vec3 irr = uSunCol.rgb * max(L.z, 0.0) * sunVis + amb;
     vec3 paint = uP[2].xyz;
-    ringCol = paint * irr + paint * 0.06 * max(night, coveredAt(base) * SHADE_DIM);
+    ringCol = paint * irr + paint * 0.06 * max(night * uP[1].z, coveredAt(base) * SHADE_DIM * (1.0 - night));
   }
   // Under the weather's mist, like the floor they lie on (weather-mist.ts: the shadow darkens the floor, not the mist).
   outColor = mistOver(vec4(ringCol * o, o + a * (1.0 - o)), fp);
