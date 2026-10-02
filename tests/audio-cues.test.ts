@@ -113,6 +113,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   callRefused: { soldierId: ME, item: "starfall-scroll", reason: "unseen", x: 9, y: 5 },
   leech: { soldierId: BOT, targetId: ME, targetKind: "soldier", item: "bloodthirst-blade", taken: 50, healed: 25, x: 5.3, y: 5, z: 1.1 },
   reflect: { soldierId: BOT, attackerId: ME, item: "mirror-ward", source: "carbine", what: "round", x: 14.55, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, out: Math.PI, bounce: 1, damage: 15, hpLeft: 385, broke: false },
+  sear: { areaId: 4, def: "smoke", item: "world", owner: BOT, x: 21, y: 5, radius: 1.5 },
+  veil: { soldierId: BOT, item: "world", on: true, why: "", x: 15, y: 5 },
   pulse: { sourceId: 90, soldierId: BOT, item: "echo-bell", x: 15, y: 5, z: 1.2, speed: 12, reach: 15 },
   echo: { sourceId: 90, soldierId: BOT, team: 1, item: "echo-bell", targetId: ME, x: 5, y: 5, hold: 2 },
   sound: { of: "shot", x: 15, y: 5, z: 1.2, by: BOT, item: "carbine", angle: 0 },
@@ -238,6 +240,9 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   leech: ["leech", "leech"],
   // A mirror's note as it throws a round back.
   reflect: ["reflect"],
+  // Darkness burnt by a searing light hisses when its item's look says so (the sample's has none: tests/arcana-light-audio.test.ts).
+  sear: [],
+  veil: [],
   // A bell's toll where its wave leaves; the note of each echo, where the wave found someone.
   pulse: ["bell"],
   echo: ["bell"],

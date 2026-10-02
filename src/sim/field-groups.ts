@@ -104,6 +104,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   exposure: B,
   alert: B,
   notice: B,
+  veil: B, // how far its veil has gathered: whoever perceives the body sees its shimmer
   spawnGuard: B,
   status: B,
   hand: B,

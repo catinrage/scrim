@@ -9,6 +9,7 @@
  * - within the **weather's visibility** (sim/weather.ts: mist, rain and snow shorten it for everyone alike);
  * - made out in the **dark** (sim/dark-sight.ts: on a dark night, past the dark-sight range, only a `lit` soldier —
  *   unless the viewer wears night vision or thermal goggles, on);
+ * - not hidden by its **veil** (sim/veil.ts: a veiled body is made out only close by — the stealth modifier);
  * - the **line between their eyes** is clear (sim/los.ts: the 2.5D line rule, each eye at its stance's height — over
  *   crates, sandbags and low walls, never through walls, tall blocks or thin posts) and no **dense smoke** hides
  *   one from the other (its carved holes let sight through) — smoke hides nothing from eyes that see **heat**
@@ -39,6 +40,7 @@ import { links, type Link } from "../portals/transit";
 import { eyeHeight } from "../stance";
 import type { SimRules, SimState, SmokeCloud, Soldier } from "../state";
 import { NO_SMOKE } from "../thermal-sight";
+import { veiledFrom } from "../veil";
 import { withinVisibility } from "../weather";
 import { eyeLine, eyeOf, heatOf, onScreen, type Eye } from "./look";
 
@@ -50,7 +52,7 @@ export function makesOut(rules: Readonly<SimRules>, eye: Readonly<Eye>, viewer: 
   if (eye.scale <= 0 || !onScreen(eye, target.x, target.y)) return false;
   const dx = target.x - viewer.x;
   const dy = target.y - viewer.y;
-  return withinVisibility(rules, dx, dy) && seenInDark(rules, viewer, target, dx, dy);
+  return withinVisibility(rules, dx, dy) && seenInDark(rules, viewer, target, dx, dy) && !veiledFrom(target, dx, dy);
 }
 
 /** The line between their eyes is clear to `viewer`'s: no wall, tall block or thin post — nor dense smoke, unless its eyes see heat. */
@@ -79,7 +81,8 @@ export function seesThrough(ctx: SimContext, eye: Eye, viewer: Readonly<Soldier>
   const rules = ctx.state.rules;
   const dx = spotX(l.from) - viewer.x;
   const dy = spotY(l.from) - viewer.y;
-  return withinVisibility(rules, dx, dy) && seenInDark(rules, viewer, target, dx, dy) ? l : null;
+  // (A veiled body is made out no further through a window than straight: from the viewer to it, as the crow flies.)
+  return withinVisibility(rules, dx, dy) && seenInDark(rules, viewer, target, dx, dy) && !veiledFrom(target, target.x - viewer.x, target.y - viewer.y) ? l : null;
 }
 
 /** Soldier `viewer` sees soldier `target` now: the whole rule (see the file's comment), straight or through portals. */

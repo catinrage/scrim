@@ -27,6 +27,7 @@ import { pulseBehaviour } from "./pulse";
 import { restrainBehaviour } from "./restrain";
 import { screamBehaviour } from "./scream";
 import { streamBehaviour } from "./stream";
+import { sustainBehaviour } from "./sustain";
 import { throwBehaviour } from "./throw";
 import { toggleBehaviour } from "./toggle";
 import type { BotPress } from "./trigger";
@@ -104,6 +105,8 @@ const behaviours = (): Behaviours =>
     build: buildBehaviour,
     // appended (what is called down out of the sky: a meteor's scroll)
     call: callBehaviour,
+    // appended (light and shadow: an area held up while its button is held)
+    sustain: sustainBehaviour,
     // appended (sound: a bell's wave, a horn's scream)
     pulse: pulseBehaviour,
     scream: screamBehaviour,
