@@ -64,13 +64,14 @@ not `SimContext`. A match is built by
   each client the state it may have and the events since its last message, each with its `{tick, seq}`. Actions and
   the clock (pause, slow motion) are an *operator's* to ask for: single player's one client is one; a guest's are
   refused. It records the match it steps, or plays a replay for clients that only watch.
-- **The link** (`net/link.ts`): two ends, `send` / `receive` / `close`, a reliable lane (states, events, actions,
-  answers: all arrive, once, in order) and an unreliable one (a tick's commands: the next makes up for a lost one).
-  Messages are plain data (`net/protocol.ts`). `net/loopback.ts` is the first transport, in-process; it can be told
-  to round-trip every message through JSON or a structured clone, to hold deliveries for a later turn, to lose
-  unreliable messages — and to take time (`net/conditions.ts`: latency, jitter and loss, each way its own, on a clock
-  of the link's own; a *stream* loses nothing and stalls behind a lost message, as a WebSocket does, *datagrams* lose
-  the unreliable lane's and let them overtake).
+- **The link** (`net/link.ts`): two ends, `send` / `receive` / `close`, a reliable lane (what must arrive: the
+  hello, actions, answers, a whole state — once, in order) and an unreliable one (what the next message makes up
+  for: a tick's commands, and — on a link whose unreliable lane is one of its own, `LinkEnd.datagrams` — a tick's
+  state: "The lane", below). Messages are plain data (`net/protocol.ts`). `net/loopback.ts` is the first transport,
+  in-process; it can be told to round-trip every message through JSON or a structured clone, to hold deliveries for
+  a later turn, to lose unreliable messages — and to take time (`net/conditions.ts`: latency, jitter and loss, each
+  way its own, on a clock of the link's own; a *stream* loses nothing and stalls behind a lost message, as a
+  WebSocket does, *datagrams* lose the unreliable lane's, let them overtake and may double them).
 - **The state on the wire** (`net/delta.ts`, `net/delta-record.ts`): the server keeps a shadow of what each client
   last had; `diffInto(shadow, state, ticks)` answers a patch (plain data) and `applyPatch` writes it into the client's
   copy in place, so a soldier, an entity or an item that stays is the same object — as in a sim that is stepped.
@@ -80,15 +81,26 @@ not `SimContext`. A match is built by
     not at all (`ServerOptions.known`: every server but a test's that holds a replica against the sim itself);
   - one that **moves by itself** (`sim/field-steps.ts`: a clock, a timer, a place at its speed, a stride along its
     path) is in a patch only when it does anything else: the client takes the step as it applies the tick
-    (`net/delta-steps.ts`), and one that would move and did not is sent once, as the value it has, and **rests** on
-    both ends until it is next sent. A declaration need only be right most of the time — whatever else a field does
-    is found and sent — but must say what the sim does to the bit;
+    (`net/delta-steps.ts`; several ticks one after the other, as the sim took them), and one that would move and
+    did not is sent once, as the value it has with a mark (`{ s: value }`), and **rests** on both ends until it is
+    next sent without it. A declaration need only be right most of the time — whatever else a field does is found
+    and sent — but must say what the sim does to the bit;
   - one with a **precision** (`sim/field-precision.ts`) is sent when the client's has come more than half a step
     from it, rounded: the shadow holds what the client holds (`ServerOptions.precise`: a server elsewhere — the
     player's own soldier stays to the bit, its prediction is put right against it).
   A new counter, a new speed, a new float is covered by declaring it in those tables. `tests/net-steps.test.ts` holds
   every client's replica to what its server holds that it has, tick by tick, over a match in every mode;
   `tests/net-steps-fuzz.test.ts` does it for records that hold anything at all.
+  **A patch against an older state** (`net/delta-since.ts`; what states as datagrams need). The shadow still moves on
+  a state at a time, but each walk is told the number of the state it makes and stamps what it changes — a field, a
+  record made anew, a list whose members changed — and `since(shadow, base)` gathers everything stamped after `base`
+  into one patch, which brings a copy that holds the base *or any state after it* to the state the shadow holds. No
+  older state is kept: the stamps are what is needed of them. A field that moves by itself is said whenever a client
+  at the base could not have stepped there (what it moves by changed in between; an axis of its path was said); a
+  record made since the base goes whole, and a client that has it already keeps the object (`applyPatch` settles a
+  whole value in place). A stream pays nothing for it: nothing is stamped while every client holds the state before.
+  `tests/net-since.test.ts`: records that hold anything, and whole matches, to clients that lose up to 60 % of their
+  states and say late what they hold.
 - **The bytes** (`net/wire/`): `pack(message)` and `unpack(bytes)` for every message of `net/protocol.ts`, both ways.
   Lossless under the hash's equality and general over plain data — a key nobody listed travels inline — with a
   **dictionary** of the strings that repeat (the tables' field names, the event types, the registries' ids, and the
@@ -103,6 +115,61 @@ not `SimContext`. A match is built by
   loopback's suites that way). The same bytes in V8 as in Bun (`tests/net-wire-engines.test.ts`). At 5 v 5 a client
   is sent about 6 KB a second, events included, and sends 2 (`tests/net-budget.test.ts`: under 8;
   `bun tools/net-bytes.ts` says where they go).
+- **The lane** (docs/plan M8b; `net/lane.ts`, `net/lane-server.ts`, `net/datagram.ts`): on one ordered stream a lost
+  packet holds up everything behind it — at 2 % loss the player's commands miss 18 % of the server's ticks and the
+  others stand in 12 % of frames (`bun tools/net-feel.ts 60 60 guest`). So the unreliable lane gets a lane of its
+  own: **UDP beside the WebSocket**, in the desktop app (a page cannot open a UDP socket: the browser build keeps
+  both lanes on the WebSocket, as before).
+  - *The link.* The WebSocket stays for what must arrive and for what proves an end: once the server's hello is
+    through, the client asks for a lane on it and is told a **token** (48 bits of the system's dice, this
+    connection's alone) and the datagram port. Every datagram carries the token and a number; one with no such
+    token, or a number seen before or too old, is dropped with no answer. (No encryption: it stops a blind spoof,
+    not a listener on the path — as the WebSocket beside it.) **The client speaks first** — a probe every quarter of
+    a second, which opens a home router's mapping — and the server answers each once, to where it came from, with no
+    more bytes than it had; it never sends to an address that has not shown the token, and follows the newest valid
+    datagram's address (a client that roams). An end that hears nothing for 2.5 s says so on the WebSocket and both
+    lanes travel there again; the client goes on probing, and a client whose probes are never answered simply plays
+    on the WebSocket. A datagram is 1200 bytes at most; a message that does not fit goes by the WebSocket. Each end
+    counts what the other's datagrams lost (`LinkEnd.lane()`; `NetStats.lane`, `lossIn`, `lossOut`: the corner
+    readout's loss is the lane's own count there, and the net graph says which lane the link is on).
+  - *The states* (`net/protocol.ts` "States as datagrams"; `server/sending.ts`, `net/chain.ts`). Each state has its
+    number (`count`), says the state its patch is against (`from`), and a client's commands say the newest state it
+    holds, the events it has heard, the states that never came and whether one waits (`have`, `heard`, `lost`,
+    `waits`). The server makes each patch against a state the client is **expected to hold** — the state before on a
+    link that has lost nothing (a state then costs what it costs on a stream), one to three states further back on
+    one that loses, as many as make a longer run of losses rare at the share it has been losing (`Seat.spare`,
+    `spareFor`) — and against what the client **said it holds** when it says it waits; `ServerOptions.bases:
+    "acknowledged"` (`--bases=acknowledged`) always does the latter: nothing ever waits, and every change is said
+    again for a whole round trip. The client takes a state when it holds its base or any state since, keeps one
+    whose base is still on its way, drops one no newer than it holds. An event travels as often as a change does,
+    waits on the server until it is heard, and goes again when it is known to be lost: each is heard once, in order.
+    What must arrive goes on the reliable lane, and what follows stands to it: a whole state, an answer, who the
+    client is, a match that started over, a client that has said nothing for 40 states. The world is drawn a tick
+    further behind for ten seconds after a state was lost (`LOSS_CUSHION`): a state lost is a state a whole tick late.
+  - *The sockets.* A server listens on the UDP port of its WebSocket's number (`server/udp-host.ts`: `--udp=PORT|off`;
+    `--udp-loss=SHARE` drops datagrams on purpose, to try a lossy lane; `/status` says the port). The desktop app's
+    main process holds the client's socket (`desktop/lane.ts`, `lane-socket.ts`) and carries datagrams between it and
+    the page over the bridge, as bytes: **the page names no address** — the socket is connected to the server the
+    page's own WebSocket went to (the window watches its requests) at the port that server says in its `/status`
+    (asked by the app) — only bytes of a datagram's size that say they are a lane's cross, 512 a second at most, and
+    the socket goes with the match. **Hosting over the internet** therefore needs the port forwarded for TCP and
+    UDP; with TCP alone every client plays on the WebSocket.
+  - *Measured* (`bun tools/net-feel.ts 60 60 guest`, ping 100 ± 10): the lane at 2 % loss holds 0.1 % of ticks and
+    stands in 0.0 % of frames, at 5 % in 0.1 % (one frame at a time) — against 17.7 % and 12.5 %, 33.4 % and 25.2 %
+    on one stream; the player's own prediction is exact in 98.3 % of states either way (88.6 % and 73.5 % on the
+    stream). Bytes at 5 v 5 (`tests/net-budget.test.ts`; `bun tools/net-bytes.ts`): 5.75 KB a second on the
+    stream; as datagrams 6.6 on a link that loses nothing (the datagram's head and the state's own numbers), 11.2 at
+    2 % loss and 12.0 at 5 % — every change travels two to four times while the link loses; against what was
+    acknowledged 13.4, 16.8 and 20.9 at a round trip of 50, 100 and 200 ms, whatever is lost.
+  - *Proved* by `tests/net-lane.test.ts` (the lane's two ends in one process, `net/lane-loopback.ts`: coming up,
+    blocked, falling back and coming back, roaming, too large; four thousand datagrams of anything at all, probes
+    with tokens nobody has, datagrams heard on the way and sent again whole, cut short or from elsewhere, a flood:
+    nothing changes, nothing is answered, nothing throws), `tests/net-lane-states.test.ts` (real servers and
+    replicas on links that lose up to half of their datagrams, double and reorder them: a replica that takes a state
+    is what its server held for it, every event is heard once and in order), `tests/net-udp.test.ts` (the same over
+    real sockets of this machine), `tests/desktop-lane.test.ts` (the app's relay, the bridge, the page's end), and
+    `bun run desktop:net` with `SCRIM_NET_UDP_LOSS=0.05 SCRIM_NET_LANE=datagram SCRIM_NET_HOST=<WSL's address>`: two
+    apps and a server, each app saying its lane and each one's walk in the other's picture.
 - **The replica** (`net/replica.ts`, `client/replica-driver.ts`): the client's `Sim` is never stepped (`step`
   throws). `ReplicaDriver`, the game's `SimDriver`, loads the hello's snapshot, applies each state, then re-emits its
   events through the replica's emitter with the server's stamps: every client system, the UI and the audio run on it
@@ -273,7 +340,8 @@ one picture, all counted in the server's ticks:
 
 **A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
 process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
-client, its operator too) on WebSockets (`server/ws-host.ts`), stepped at 64 Hz by a drift-corrected loop
+client, its operator too) on WebSockets (`server/ws-host.ts`) and, for each client's unreliable lane, on the UDP
+port of the same number (`server/udp-host.ts`: "The lane"), stepped at 64 Hz by a drift-corrected loop
 (`server/loop.ts`), configured by a small file and the command line (`server/config.ts`). `src/net/ws-link.ts` is
 the client's end of the same `Link`: both lanes on one socket (a frame is the lane's letter and the message's
 JSON), a size limit each way, a rate limit on what a client sends, an origin check for pages
@@ -355,11 +423,13 @@ Seams left for what is not built yet:
   what a guest gets, and `tests/interest-same.test.ts` holds that picture to the whole one's. No client code reads
   what a filtered client is not sent any more ("What a client may read", below); what making it the default still
   waits for is listed there.
-- **Datagrams** for the unreliable lane (D6): both lanes share one WebSocket today (`net/ws-link.ts`), so a lost
-  packet stalls what follows it — and states that need not all arrive (a baseline the client acknowledged): the
-  play-out already blends across a state that is not there. **Reconnecting**, **spectators** (a seat with no soldier
-  is sent everything: on a server that is a choice to make), a **server browser** (`/status` answers what one would
-  list) and **hosting from the desktop app** come later.
+- **The lane's loose ends** ("The lane", above): a state that arrives after a newer one was taken is dropped, though
+  the play-out could still have shown it — on a link whose jitter is more than a tick's length that reads as loss,
+  and is paid for like loss; a record that comes into view is sent whole each time its state is said again (a body
+  seen is 300 bytes: a record's difference from its kind's default would be a third); the browser build has no
+  datagram socket (WebTransport would give it one). **Reconnecting**, **spectators** (a seat with no soldier is sent
+  everything: on a server that is a choice to make) and a **server browser** (`/status` answers what one would list)
+  come later.
 - **What is still late for the player** (after M8b-1): where its round struck and what it did — the impact, the hit
   mark, the harm, the kill — come with the server's word, a round trip and the buffer after the click, and a
   tracer's flight is still counted on top of that for its own rounds (the three tracer clocks — `client/tracer.ts`,
@@ -367,7 +437,7 @@ Seams left for what is not built yet:
   what is launched (stand-ins fly only what is thrown); its first shots after a respawn; seats and portals. An
   impulse — a switch, a reload's key — whose command arrives after its tick is lost with it (`CommandBuffer`: on
   time or not at all): a stalling stream does that to a press now and then (2 of 15 switches in a minute at 2 %
-  loss), and the unreliable lane for commands and states (D6) ends the stalls. **Lag compensation rewinds soldiers'
+  loss) — on the WebSocket alone; the datagram lane ends the stalls ("The lane"). **Lag compensation rewinds soldiers'
   bodies alone** — a drone or a vehicle crossing the picture is still led by the ping — and **its cap is flat**: 200
   ms for every client — exact up to about ping 150, and what a client may claim whatever its link; a cap from each
   link's measured delay would take a liar's reach down to its honest one. **The spread is no secret**: a round's
@@ -528,9 +598,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
-| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes, a close that says why), `loopback.ts` (the in-process transport), `ws-link.ts` (the same on a WebSocket: the client's end, the frames, the close codes), `address.ts` (a server's address as it is typed and as a socket takes it), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
+| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes, a close that says why), `loopback.ts` (the in-process transport), `ws-link.ts` (the same on a WebSocket: the client's end, the frames, the close codes), `address.ts` (a server's address as it is typed and as a socket takes it), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `delta-since.ts` (the patch against an older state, from the shadow's stamps), `chain.ts` (`Chain`: which states a client may take when they come as datagrams, and its events once and in order), `datagram.ts` (a lane's datagram as bytes, and the numbers an end has taken), `lane.ts` (`LaneClient`, the lane's two ends: token, probes, the fall back to the stream, what was lost), `lane-server.ts` (`LaneHub`: a server's one socket for all its clients), `lane-loopback.ts` (the lane whole, in one process, for tests), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
 | `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `server-options.ts` (`ServerOptions`: what it is made with), `sending.ts` (`Sending`: a client's state as it travels — whole or as a patch — and the shadow of what it holds), `acting.ts` (a client's actions: who may ask for what, each player's place through a restart), `playing.ts` (a replay played: its inputs, the hash held against the recorded one; `PlaybackInfo`), `checks.ts` (the shapes a client's messages are held to), `latency.ts` (`Latency`: every client's round trip, measured by an echo and told beside the roster; `Echoes`: a seat's own), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `door.ts` (a hello judged: who is let in, who is told why not), `seating.ts` (which bot's place a player takes, and gives back), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock; how old the picture was that each was sampled on, for lag compensation — `judgedBy`: the command as the sim is given it) |
-| `server/` | The dedicated server's process (Bun; not in the page's bundle): `main.ts` (`bun run server`; `bun run server:build` compiles it: `program.ts`), `config.ts` (the file and the command line), `loop.ts` (the 64 Hz clock, what each tick took), `dedicated.ts` (`Dedicated`: the match a process hosts — the door, the seats, the filter, the next match, the wait while nobody plays), `ws-host.ts` (the listening socket: origins, sizes, rates), `announce.ts` (what it says to whoever started it; the addresses to give), `parent.ts` (ending with whoever started it) |
+| `server/` | The dedicated server's process (Bun; not in the page's bundle): `main.ts` (`bun run server`; `bun run server:build` compiles it: `program.ts`), `config.ts` (the file and the command line), `loop.ts` (the 64 Hz clock, what each tick took), `dedicated.ts` (`Dedicated`: the match a process hosts — the door, the seats, the filter, the next match, the wait while nobody plays), `ws-host.ts` (the listening socket: origins, sizes, rates), `udp-host.ts` (the datagram lane's socket: `Bun.udpSocket`, the tokens, the conditioner's loss), `announce.ts` (what it says to whoever started it; the addresses to give), `parent.ts` (ending with whoever started it) |
 | `src/client/join/` | A server elsewhere, from the client: `join.ts` (`joinServer`: ask, be let in or told why not, hand over the match), `recent.ts` (the addresses and the name the page remembers), `status.ts` (what the page says of its server: `__scrim.ext.server`) |
 | `src/client/net/` | The client's timing on a link that takes time ("The client's timing" above): `tuning.ts` (every number, with what it buys), `server-clock.ts` (the server's clock from when its states arrive), `playout.ts` (the states shown behind it, evenly), `command-clock.ts` (the commands stamped ahead of it), `prediction.ts` (the player's own soldier — body and hands — stepped at once and put right against every state; `OwnPose`), `prediction-record.ts` (what of the copy the replica's record shows: `BODY`, `HANDS`, what is held), `prediction-events.ts` (what it says at once, and which of the server's events are copies of that: `OwnEvents`, `HANDS_EVENTS`, `SERVERS_WORD`), `prediction-stand-ins.ts` (what it throws, flown ahead of the world until the server's own is shown: `StandIns`, `AheadPose`), `timeline.ts` (one frame of the three; `NetStats`), `lag.ts` (`?ping=…`: a loopback that takes time, the server on real time) |
 | `src/net/conditioned.ts` | `conditionedEnd`: a link's end made to take time on a real transport — what it sends and what it is sent wait their way's time (`net/conditions.ts`), nothing overtakes on a stream, a close is heard after what came before it; on the clock and the timers handed in. A join asks for it (`JoinRequest.net`: `?join=…&ping=…`) |
@@ -582,7 +652,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/ui/form.ts`, `src/ui/focus.ts` | A panel's rows on the kit's parts (slider, switch, choice, chevrons), each bound by a getter and a setter (the sandbox panel takes its rows from the registry and sets through `SettingsHost`); the DOM's own focus for the panels that walk it |
 | `src/audio/ui-bus.ts`, `src/audio/previews.ts` | The interface's sound on a chain and — live — an audio context of its own, which runs on while the world's is held (`AudioCore.hold(held, away)`; `ui`, `uiReady`, `uiStart`, `preview(bus)`); a level's preview: a short sound at the level its bus has now |
 | `src/audio/guard.ts`, `src/audio/master-chain.ts`, `src/audio/meter.ts`, `src/ui/sound-notice.ts` | The guard on the master chain: one sample that is no number silences a filter and a compressor for good, so `AudioCore.watch()` (once a frame, from the director's update) reads two taps a few times a second — what the chain is handed, what it gives out — and `ChainWatch.judge` says "not a number" or "runaway" (a level no sound reaches, 32, twice running; from 1e4 on at once). On a fault the mix is cut, the chain made anew (`masterChain`), the director lets its beds and loops go and starts them again; the bus is named a reading later (`nameFault`), kept in `FaultBook` (`stats()`: `restarts`, `fault`, `lastFault`, `silenced`) and said once (`SoundNotice`: a toast, a line in the game's log); a bus that still carried a fault three times in half a minute is left out of the mix until the match ends. The interface's chain has the same guard. `SoundMeter` (`__scrim.ext.audio.meter()`, with `fault`, `guard`, `oldRain`): the buses and the chain's two ends, phase by phase, for `tools/scenarios/sound.ts` and `bun run desktop:sound` — taps on buses and on the chain, never on a source |
-| `src/client/desktop-api.ts`, `src/client/desktop-bridge.ts` | What the desktop app exposes to its page (`window.scrimDesktop`: `quit`, `windowMode`, `setWindowMode`, `onWindowMode`) and the page's side: `desktopBridge()` (null in a browser), `canQuit`, `quitApp`, `DesktopWindow` (the settings' `WindowPort`). The app's side: `desktop/preload.ts`, `desktop/bridge.ts` (`serveBridge`: only the game's own page is answered), `desktop/window-mode.ts` (`WindowModes`) |
+| `src/client/desktop-api.ts`, `src/client/desktop-bridge.ts` | What the desktop app exposes to its page (`window.scrimDesktop`: `quit`, `windowMode`, `setWindowMode`, `onWindowMode`) and the page's side: `desktopBridge()` (null in a browser), `canQuit`, `quitApp`, `DesktopWindow` (the settings' `WindowPort`). The app's side: `desktop/preload.ts`, `desktop/bridge.ts` (`serveBridge`: only the game's own page is answered), `desktop/window-mode.ts` (`WindowModes`). And the datagram socket of the page's link to a server (`lane`: `laneSocket()` is it as a lane takes one; the app's side: `desktop/lane.ts` `LaneRelay` — pinned to the server the page joined, bounded —, `desktop/lane-socket.ts`: "The lane") |
 | `src/client/boot/shader-history.ts` | `ShaderHistory`: has this machine prepared these shaders before (a mark a program, by its sources and the GPU's name, in `scrim:shaders:v1`)? The loading states say so the first time (`ui/loading-screen.ts`, the curtain's `LoadProgress.first`) |
 | `src/client/game-options.ts`, `local-aim.ts`, `match-layer.ts` | `GameOptions` (what a `Game` is built from); the local player's aim point and air target (a match's own: `Game.aiming`); the match's DOM layer `#ui` (`matchLayer()`, emptied by `Game.dispose`) |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |

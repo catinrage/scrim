@@ -187,6 +187,12 @@ export class Sending {
     return out;
   }
 
+  /** `seat` is sent `share` whole, whatever it holds (see `state`). */
+  private again(seat: Seat, share: ClientShare, tick: number, step: number, rounded: Map<WireEvent, WireEvent> | null): void {
+    seat.shadow = null;
+    this.state(seat, share, tick, step, rounded);
+  }
+
   /**
    * Client `seat` is sent `share` — the state of the sim's tick `tick`, the server's `step` — unless it has nothing
    * new to hear: the same state, no event, no answer, the same soldier.
@@ -210,6 +216,9 @@ export class Sending {
     // What this one is made against: what it holds for sure — or, as a datagram, what it is expected to hold by now.
     const base = !datagram || this.acknowledged || seat.stuck ? held : Math.max(held, count - 1 - seat.spare);
     const behind = base < count - 1;
+    // The sim's tick went back (the match started over): a client that is some states behind cannot be told how many
+    // steps its copy is short of — the state goes whole, and everything after stands to it.
+    if (seat.shadow !== null && tick < seat.tick && (datagram || behind)) return this.again(seat, share, tick, step, rounded);
     // What moves by itself has taken its steps in the client's copy for every tick since its last state. (Stamps are
     // kept only where a state may be made against an older one than the last: a stream pays nothing for them.)
     const next = seat.shadow === null ? null : diffInto(seat.shadow, share.state, ticksBetween(seat.tick, tick), seat, datagram || behind ? count : 0, base);

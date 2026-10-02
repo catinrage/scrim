@@ -38,7 +38,8 @@ export function netLines(n: NetStats): string[] {
     `world  ${ms(n.behind).padEnd(7)} behind      buffer ${n.room.toFixed(1)}  ×${n.rate.toFixed(2)}`,
     `you    ${ms(n.lead).padEnd(7)} ahead       held ${n.held}/s`,
     `fix    ${fix(n.correction).padEnd(7)} exact ${(n.exact * 100).toFixed(1)} %  replay ${n.replayed}`,
-    n.lane === "datagram" ? `lane   datagrams   lost ${lost(n.lossIn)} in ${lost(n.lossOut)} out   stood ${n.stood}/s` : `lane   stream                         stood ${n.stood}/s`,
+    // (What carries the unreliable lane: datagrams of its own — UDP — with what the lane lost each way, or the WebSocket.)
+    n.lane === "datagram" ? `lane   UDP · lost ${lost(n.lossIn)} in, ${lost(n.lossOut)} out · stood ${n.stood}/s` : `lane   WebSocket · stood ${n.stood}/s`,
   ];
 }
 

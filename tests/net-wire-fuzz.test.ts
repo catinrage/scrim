@@ -34,6 +34,10 @@ function corpus(): Uint8Array[] {
   // A tick's commands with those before it sent again, as a client's clock sends them.
   const run = { moveX: 1, moveY: -0.5, aimAngle: 1.234, aimDist: 7.5, buttons: 17, slot: -1 };
   out.push(pack({ t: "cmd", tick: 900, commands: [[3, run]], back: [[[3, run]], [[3, { ...run, aimAngle: 1.1, item: 2 }]]], seen: 897.25 }));
+  // A state that travelled as a datagram, and one of the reliable lane that says its numbers; the commands that say what the client holds (net/protocol.ts).
+  out.push(pack({ t: "state", n: 0, tick: 7000, step: 7100, ack: 7099, held: 4, of: 7101, lead: 2.5, patch: { o: { soldiers: { a: [1, { o: { x: { s: 3.5 }, hp: 3 } }] } } }, events: [{ type: "step", tick: 7000, seq: 1, payload: { foot: 1 } }], count: 6400, said: 912, from: 6397 }));
+  out.push(pack({ t: "state", n: 14, tick: 41, step: 42, ack: 40, held: 2, patch: null, events: [], answers: [{ seq: 1 }], you: 3, count: 9, said: 4, from: 5 }));
+  out.push(pack({ t: "cmd", tick: 901, commands: [[3, run]], back: [[[3, run]]], seen: 898.5, have: 6399, heard: 912, lost: 17, waits: true }));
   // A state as a link sends it: the next one after the state before.
   out.push(pack({ t: "state", n: 12, tick: 40, step: 41, ack: 39, held: 2, of: 43, lead: 1.25, patch: { o: { soldiers: { a: [1, { o: { hp: 3 } }] } } }, events: [{ type: "step", tick: 40, seq: 1, payload: { foot: 1 } }] }, { step: 40, n: 11 }));
   return out;

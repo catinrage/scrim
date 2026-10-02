@@ -37,8 +37,9 @@ players and the port (4477), press Host; Windows asks once whether the server ma
 allow it. The pause menu (Esc) then shows the address to give — the PC's own on its network, with a Copy (several,
 when it is on several networks). The friend opens Main menu › **Join
 a server**, types that address, and picks the same side. Leaving the match, or closing the app, ends the game for
-everyone in it. Over the internet the friend needs the host's public address, and the port (TCP) forwarded to the
-host's PC on its router.
+everyone in it. Over the internet the friend needs the host's public address, and the port forwarded to the
+host's PC on its router, TCP and UDP (with TCP alone the game still plays: without its datagram lane, less smoothly
+when the connection loses).
 
 ```bash
 bun run server                                   # Team Deathmatch on Dust Yard, five seats a side, port 4477
@@ -54,8 +55,10 @@ bun run server:build                             # the server as a program: rele
   starts it for Host a game. Its options are the command line's (`bun run server --help`) over a `server.json`
   in the folder it is started from (`--config=FILE` names another): the rules, the score and time limits, an
   `adminToken`, `origins`, `compress` — `server/config.ts` lists them. `http://host:port/status` answers what it runs,
-  as JSON. Another machine reaches it once the port (TCP) is open to it. A server started in WSL is behind Windows:
-  Windows itself reaches it at `localhost` and at WSL's own address (`hostname -I`); another machine needs the port
+  as JSON. Another machine reaches it once the port is open to it: TCP for its WebSocket, and UDP of the same number
+  for the datagrams of each desktop client's unreliable lane (`--udp=PORT` names another, `--udp=off` none: a client
+  whose datagrams do not get through plays on the WebSocket alone). A server started in WSL is behind Windows:
+  Windows itself reaches it at `localhost` (TCP alone) and at WSL's own address (`hostname -I`); another machine needs the port
   forwarded from Windows (`netsh interface portproxy add v4tov4 listenport=4477 connectaddress=<WSL's address>
   connectport=4477`) and let through its firewall.
 - **Join.** Main menu › **Join a server**: the address (`192.168.1.20`, `my-host:4500`; port 4477 unless it names one)
