@@ -113,7 +113,7 @@ describe("the pick, as it is printed", () => {
 
   test("auto first, then each side under its name and colour, with the people and the bots on it", () => {
     expect(pickOptions(view())).toEqual([
-      { side: null, title: "Auto", count: "Where a player is missing", color: null, full: false },
+      { side: null, title: "Auto", count: "The smaller side", color: null, full: false },
       { side: 0, title: "Raiders", count: "2 players · 1 bot", color: "#ff7556", full: false },
       { side: 1, title: "Task Force", count: "No players · 3 bots", color: "#7eaaff", full: false },
     ]);
@@ -126,7 +126,9 @@ describe("the pick, as it is printed", () => {
   test("a side that is full says so and is passed over; what the server refused is said in its place", () => {
     const full = view({ sides: [{ team: 0, people: 3, bots: 0, seats: 3 }, { team: 1, people: 1, bots: 2, seats: 3 }], refused: "Raiders is full: 3 of 3 are playing for it. Pick another side." });
     const options = pickOptions(full);
-    expect(options.map((o) => [o.count, o.full])).toEqual([["Where a player is missing", false], ["Full · 3 players · No bots", true], ["1 player · 2 bots", false]]);
+    expect(options.map((o) => [o.count, o.full])).toEqual([["The smaller side", false], ["Full · 3 players", true], ["1 player · 2 bots", false]]);
+    // (A tile's line is short enough for its tile: a k-label of twenty letters at most.)
+    expect(options.every((o) => o.count.length <= 20)).toBe(true);
     expect([pickStep(options, 0, 1), pickStep(options, 2, -1), pickStep(options, 2, 1), pickStep(options, 0, -1)]).toEqual([2, 0, 2, 0]);
     expect(pickModal(full, 0)).toMatchObject({ text: "Raiders is full: 3 of 3 are playing for it. Pick another side.", alarm: true });
     // A match with no sides to pick: auto alone.

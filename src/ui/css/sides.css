@@ -6,25 +6,25 @@
  *
  * Sized in em of the kit's unit (ui/kit/tokens.css --k-u), on the confirm's own margins (ui/kit/overlays.css).
  */
-.pick-card {
+.sides-card {
   width: 52em;
 }
 
-.pick-text {
+.sides-text {
   min-height: 1.45em;
 }
 
-.pick.is-alarm .pick-text {
+.sides.is-alarm .sides-text {
   color: var(--k-alarm);
 }
 
-.pick-sides {
+.sides-row {
   display: flex;
   gap: 1em;
   margin-top: 1.7em;
 }
 
-.pick-side {
+.side-tile {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -49,7 +49,7 @@
 }
 
 /* The side's colour: a stroke down the tile's edge (none for "auto": a plain one). */
-.pick-side::before {
+.side-tile::before {
   content: "";
   position: absolute;
   left: 0;
@@ -59,14 +59,14 @@
   background: var(--team, var(--k-bone-dim));
 }
 
-.pick-side-index {
+.side-tile-index {
   position: absolute;
   left: 1.5em;
   top: 1.05em;
   color: var(--k-bone-dim);
 }
 
-.pick-side-name {
+.side-tile-name {
   font-family: var(--k-display);
   font-stretch: 75%;
   font-size: 2.3em;
@@ -78,46 +78,46 @@
   transition: color var(--k-fast) ease;
 }
 
-.pick-side-count {
+.side-tile-count {
   margin-top: 0.75em;
   white-space: nowrap;
 }
 
-.pick-side.is-focus {
+.side-tile.is-focus {
   border-color: var(--k-gold);
   background: rgba(252, 193, 55, 0.13);
   transform: translateY(-0.18em);
 }
 
-.pick-side.is-focus .pick-side-name {
+.side-tile.is-focus .side-tile-name {
   color: var(--k-gold);
 }
 
-.pick-side.is-focus .pick-side-index {
+.side-tile.is-focus .side-tile-index {
   color: var(--k-gold);
 }
 
-.pick-side:active:not(:disabled) {
+.side-tile:active:not(:disabled) {
   background: rgba(252, 193, 55, 0.3);
   transform: translateY(-0.06em);
   transition-duration: 60ms;
 }
 
-.pick-side:disabled {
+.side-tile:disabled {
   cursor: default;
 }
 
 /* A side that takes nobody more stands back; so does every tile while the server is asked. */
-.pick-side.is-full {
+.side-tile.is-full {
   border-color: var(--k-bone-faint);
   opacity: 0.46;
 }
 
-.pick.is-pending .pick-side:not(.is-focus) {
+.sides.is-pending .side-tile:not(.is-focus) {
   opacity: 0.4;
 }
 
-.pick-hints {
+.sides-hints {
   display: flex;
   align-items: center;
   margin: 1.9em 0 0 -2.2em;

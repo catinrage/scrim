@@ -9,6 +9,7 @@ import type { SideCount } from "../../net/protocol";
 import type { Screen } from "../session/machine";
 import type { PickView } from "../session/pick";
 import { rosterOf } from "../../sim/interest/roster";
+import { giveAddresses, type Hosted } from "./host";
 import type { JoinFailure } from "./join";
 
 export interface NetBody {
@@ -45,6 +46,11 @@ export interface NetStatus {
   // appended (M9: the team pick)
   /** The team pick, while the player is asked which side to play for: how the sides stand, and why the last one asked for was not given. */
   readonly pick: { readonly sides: readonly SideCount[]; readonly refused: string | null; readonly pending: boolean } | null;
+  // appended (M9: a game hosted from the desktop app)
+  /** The game this page hosts, while its match runs: its port and the addresses to give, each with the port (null: it hosts none). */
+  readonly hosting: { readonly port: number; readonly addresses: readonly string[] } | null;
+  /** What the player was last told as it was put back at the menu: the game it was a guest of went with its host (null: nothing). */
+  readonly notice: Pick<JoinFailure, "kind" | "title" | "message"> | null;
 }
 
 /** What `net.status()` reads of the session. */
@@ -55,6 +61,8 @@ export interface NetSession {
   readonly server: string | null;
   readonly failed: JoinFailure | null;
   readonly picking?: PickView | null;
+  readonly hosting?: Hosted | null;
+  readonly noticed?: JoinFailure | null;
 }
 
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
@@ -78,5 +86,7 @@ export function netStatus(session: NetSession): NetStatus {
     bots: roster.filter((r) => r.isBot).length,
     failure: failure ? { kind: failure.kind, title: failure.title, message: failure.message } : null,
     pick: session.picking ? { sides: session.picking.sides, refused: session.picking.refused, pending: session.picking.pending } : null,
+    hosting: session.hosting ? { port: session.hosting.port, addresses: giveAddresses(session.hosting) } : null,
+    notice: session.noticed ? { kind: session.noticed.kind, title: session.noticed.title, message: session.noticed.message } : null,
   };
 }
