@@ -39,7 +39,7 @@ export function vehicleHint(_sim: SimView, s: Readonly<OwnSoldier>, e: KnownEnti
 export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): HudModel | null {
   const e = s.seat >= 0 ? sim.world.get(s.seat) : undefined;
   // (The hull it sits in: its crew knows its hit points.)
-  const v = e?.kind === VEHICLE.id ? ownThing<VehicleEntity>(e as Known<VehicleEntity>, s.id) : undefined;
+  const v = e?.kind === VEHICLE.id ? ownThing<VehicleEntity>(e as Known<VehicleEntity>, s) : undefined;
   if (!v) return null;
   const def = VEHICLES.get(v.def);
   const kmh = Math.round(Math.abs(forwardSpeed(v)) * 3.6);

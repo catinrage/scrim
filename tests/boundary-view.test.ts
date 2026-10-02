@@ -18,7 +18,6 @@
  * (a bot's mind, the dice): tests/boundary-known.test.ts.
  */
 import { describe, expect, test } from "bun:test";
-import { Glob } from "bun";
 import type { ClientContext } from "../src/client/system";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { PICKUP } from "../src/sim/drops";
@@ -31,9 +30,8 @@ import type { SimContext, SimRead } from "../src/sim/context";
 import { ownSoldier, type SimView } from "../src/sim/view";
 import { interactable } from "../src/sim/world/interact";
 import type { World } from "../src/sim/world/world";
+import { clientSide, code, DRIVERS, ROOT, simImports } from "./boundary-fixtures";
 import { headlessGame } from "./game-fixtures";
-
-const ROOT = `${import.meta.dir}/..`;
 
 // ------------------------------------------------------------------ 1. the type
 
@@ -217,32 +215,6 @@ describe("the client's sim is read-only", () => {
 });
 
 // ------------------------------------------------------------------ 2. and 3. the lint
-
-/**
- * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's, the
- * local one, a replay's; where a match is opened; the debug channel — the operator's way to the sim that is
- * stepped — and the debug API that reads through it).
- */
-const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replica-driver.ts", "src/client/listen.ts", "src/client/replay-driver.ts", "src/client/debug.ts", "src/client/debug-channel.ts"]);
-
-/** The source with its comments blanked (a name in a comment is not a use). */
-const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-
-async function clientSide(): Promise<{ path: string; text: string }[]> {
-  const out: { path: string; text: string }[] = [];
-  for (const pattern of ["src/client/**/*.ts", "src/ui/**/*.ts", "src/audio/**/*.ts"]) {
-    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) out.push({ path, text: code(await Bun.file(`${ROOT}/${path}`).text()) });
-  }
-  return out;
-}
-
-/** What a module imports from the sim: [module, names]. */
-function simImports(text: string): { from: string; names: string[] }[] {
-  return [...text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"((?:\.\.\/)+sim\/[^"]*)"/g)].map((m) => ({
-    from: m[2]!.replace(/^(\.\.\/)+/, ""),
-    names: m[1]!.split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter((n) => n !== ""),
-  }));
-}
 
 /**
  * The sim's functions that write what they are handed (a soldier, an item, an entity, the state) without asking for

@@ -16,7 +16,7 @@
  */
 import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { canSeePoint } from "../perception";
 import { launchProjectile } from "../projectiles/launch";
 import type { Soldier } from "../state";
@@ -41,7 +41,7 @@ export interface CallPoint {
 }
 
 /** Where `s`'s hands aim now: the point a call would come down on (written into `out`). */
-export function callPoint(ctx: Pick<SimContext, "map">, s: Readonly<Pick<OwnSoldier, "x" | "y" | "aim" | "aimDist" | "punch">>, out: CallPoint = { x: 0, y: 0, z: 0 }): CallPoint {
+export function callPoint(ctx: Pick<SimRead, "map">, s: Readonly<Pick<OwnSoldier, "x" | "y" | "aim" | "aimDist" | "punch">>, out: CallPoint = { x: 0, y: 0, z: 0 }): CallPoint {
   const aim = s.aim + s.punch;
   out.x = s.x + smath.cos(aim) * s.aimDist;
   out.y = s.y + smath.sin(aim) * s.aimDist;

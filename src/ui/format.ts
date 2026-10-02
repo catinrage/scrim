@@ -9,7 +9,7 @@ import { lookOf, type IconId } from "../client/looks";
 import type { ArmourOf, VitalsView } from "../client/shown-vitals";
 import { FULL_MOON } from "../client/sky";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, HANDS, handCategory, held, heldDef, inCategory, owns, wieldedDef, type Holding, type ItemInstance } from "../sim/items/inventory";
+import { categoryAt, HANDS, handCategory, held, heldDef, inCategory, owns, wieldedDef, type Holding } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
@@ -19,7 +19,7 @@ import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
 import type { SimRules } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
-import type { KnownSoldier, OwnSoldier } from "../sim/known";
+import type { KnownItem, KnownSoldier, OwnSoldier } from "../sim/known";
 
 // (A team's name is its definition's, sim/content/teams.ts; its colours its look's, client/looks/team-looks.ts.)
 
@@ -27,7 +27,7 @@ import type { KnownSoldier, OwnSoldier } from "../sim/known";
 export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
 
 /** The icon of what is in hand, in the mode it is in (its look's; null: nothing, or an item without a look). */
-export function heldIcon(s: Holding<Pick<ItemInstance, "uid" | "def" | "mode">>): IconId | null {
+export function heldIcon(s: Holding<KnownItem>): IconId | null {
   const it = held(s);
   return it ? (lookOf(it.def, it.mode)?.icon ?? null) : null;
 }
@@ -130,7 +130,7 @@ export function modeName(def: ItemDef, index: number): string {
 }
 
 /** The mode of what is in hand as the HUD's chip names it ("Burst", "Suppressor off"); "" for an item with one mode or none. */
-export function modeLabel(s: Holding<Pick<ItemInstance, "uid" | "def" | "mode">>): string {
+export function modeLabel(s: Holding<KnownItem>): string {
   const it = held(s);
   const def = it ? ITEMS.get(it.def) : undefined;
   if (!it || !def?.modes || def.modes.length < 2) return "";

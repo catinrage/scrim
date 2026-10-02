@@ -21,20 +21,19 @@ import type { SimEventMap } from "../../sim/events";
 import { PROP_INFO } from "../../sim/map-types";
 import { lookOf } from "../looks";
 import { drawLying, MAG_OUT_ANIM2, NO_ANIM2 } from "../looks/model-draw";
-import type { ItemInstance } from "../../sim/items/inventory";
 import { itemModelRow } from "../looks/model-items";
 import { DropLag } from "../rig/drop-lag";
 import { ORDER } from "../rig/draw";
 import type { ClientContext } from "../system";
 import { TracerClock } from "../tracer";
 import type { EntityRenderer } from "./types";
-import type { Known } from "../../sim/known";
+import type { Known, LyingItem } from "../../sim/known";
 
 /** Entity draw order of a racked gun: over its rack (props.ts ORDER.ground 2), under the loose weapons (rig/draw.ts ORDER.drop 3). */
 export const RACKED_ORDER = 2.5;
 
 /** How a weapon lies: a launcher that shows its load (its look's `showsLoad`) with its mouth empty when nothing is in it. */
-export const lyingAnim2 = (item: Pick<ItemInstance, "def" | "mag">): Float32Array => (item.mag <= 0 && lookOf(item.def)?.showsLoad ? MAG_OUT_ANIM2 : NO_ANIM2);
+export const lyingAnim2 = (item: Pick<LyingItem, "def" | "mag">): Float32Array => (item.mag <= 0 && lookOf(item.def)?.showsLoad ? MAG_OUT_ANIM2 : NO_ANIM2);
 
 /** A lagged gun's interpolated pose (scratch). */
 const at = { x: 0, y: 0, z: 0, angle: 0 };

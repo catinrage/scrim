@@ -15,7 +15,7 @@
  *
  * Pure: nothing is written, and what it answers is to be read now, never written (the knowledge's own lists).
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { STATE_GROUPS, type FieldGroup } from "../field-groups";
 import type { RosterRow, SimState } from "../state";
 import { modeById } from "../teams/modes";
@@ -25,7 +25,7 @@ import { rowOf } from "./roster";
 import { nothing } from "./state-for";
 
 /** Everyone's row as nobody in particular may know it: where the mode hides who is dead, everyone alive and no score told. */
-function lobbyRoster(ctx: Pick<SimRead, "state">): RosterRow[] {
+function lobbyRoster(ctx: Pick<SimWhole, "state">): RosterRow[] {
   const st = ctx.state;
   const hides = modeById(st.mode.id).hidesDead === true;
   const out: RosterRow[] = [];
@@ -44,7 +44,7 @@ function lobbyRoster(ctx: Pick<SimRead, "state">): RosterRow[] {
 }
 
 /** The state anyone may have of the match (see the file's comment). `opened`: the world as the match opened it. */
-export function lobbyState(ctx: SimRead, opened: Readonly<Knowledge>): SimState {
+export function lobbyState(ctx: SimWhole, opened: Readonly<Knowledge>): SimState {
   const st = ctx.state;
   const mode = modeById(st.mode.id);
   const from = st as unknown as Record<string, unknown>;
