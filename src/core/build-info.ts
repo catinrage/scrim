@@ -12,7 +12,7 @@
 export interface BuildInfo {
   /** package.json's `version`. */
   readonly version: string;
-  /** The short commit it was built from; with "+changes" when the tree held changes not committed. */
+  /** The short commit it was built from; a "+" after it when the tree held changes not committed ("2bbbe544+"). */
   readonly commit: string;
   /** When it was built, UTC, to the minute: "2026-10-02 11:08". */
   readonly built: string;

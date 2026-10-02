@@ -19,14 +19,16 @@
 import { describe, expect, test } from "bun:test";
 import { shares } from "../src/client/listen";
 import type { LagOptions } from "../src/client/net/lag";
+import { BODY_EVENTS } from "../src/client/net/prediction";
 import { PLAY_FASTER, PLAY_KEEP, SNAP } from "../src/client/net/tuning";
+import { PREDICTED } from "../src/client/replica-driver";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
 import { NetWorld, type NetClient } from "./lag-fixtures";
-import { hear, type Heard } from "./server-fixtures";
+import type { Heard } from "./server-fixtures";
 
 /** Team Deathmatch on Dust Yard: the player among bots that fight (nobody dies of it: what is measured is the player's own step). */
 const FIGHT: MatchRecipe = { mode: "tdm", map: DUST_YARD, bots: [2, 3], seed: 8, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: true, godMode: true } } };
@@ -224,11 +226,24 @@ function watch(lag: LagOptions, seconds: number, fps = 60) {
     top = Math.max(top, Math.hypot(s.x - x, s.y - y) * 64);
   };
   path.set(0, { x: sim.soldier(b.you)!.x, y: sim.soldier(b.you)!.y });
+  /** What the server said, less what `a`'s own soldier said of its body (its steps, its stance, its torch: `a` hears those as it predicts them); and those. */
   const truth: Heard[] = [];
+  const said: Heard[] = [];
+  sim.events.onAny((type, payload, stamp) => {
+    const own = BODY_EVENTS.has(type) && (payload as { soldierId: number }).soldierId === a.you;
+    (own ? said : truth).push({ type, payload, tick: stamp.tick, seq: stamp.seq });
+  });
   const heard: Heard[] = [];
-  hear(sim, () => truth);
+  const mine: Heard[] = [];
   let early = 0;
+  let behind = 0;
   a.replica.events.onAny((type, payload, stamp) => {
+    if (stamp.seq === PREDICTED) {
+      mine.push({ type, payload, tick: stamp.tick, seq: stamp.seq });
+      // Its own body's: said ahead of the world's timeline, never behind it.
+      if (stamp.tick <= a.replica.state.tick) behind++;
+      return;
+    }
     heard.push({ type, payload, tick: stamp.tick, seq: stamp.seq });
     // Heard before the state it belongs to was shown?
     if (stamp.tick > a.replica.state.tick) early++;
@@ -261,7 +276,9 @@ function watch(lag: LagOptions, seconds: number, fps = 60) {
       if (Math.hypot(p.x - x, p.y - y) > 1e-9) off++;
     }
   });
-  const out = { top, fastest, stood, frames, off, back, early, heard, truth, net: a.driver.net()!, world, a, b };
+  /** What `a` heard from the server, less its own soldier's body (the few its server told before the prediction began, or while it was away). */
+  const others = (): Heard[] => heard.filter((e) => !(BODY_EVENTS.has(e.type) && (e.payload as { soldierId: number }).soldierId === a.you));
+  const out = { top, fastest, stood, frames, off, back, early, behind, heard, others, truth, mine, said, net: a.driver.net()!, world, a, b };
   return out;
 }
 
@@ -299,6 +316,32 @@ describe("the others, in the past", () => {
     w.world.close();
   }, 60_000);
 
+  test("the player's own footsteps are heard as its picture makes them: once each, ahead of the world's timeline, and they are the server's own", () => {
+    const w = watch({ ping: 100, jitter: 10 }, 20);
+    w.world.server.pace(0);
+    w.world.run(1500);
+    const steps = (list: readonly Heard[]): Heard[] => list.filter((e) => e.type === "step");
+    const mine = steps(w.mine);
+    const theirs = steps(w.said);
+    expect(theirs.length).toBeGreaterThan(40);
+    // Heard before the state of their tick was shown (a round trip and the buffer before the server's word)…
+    expect(w.behind).toBe(0);
+    // … each once: none of the server's own copies came through again (but those of the first ticks, before its first command was predicted).
+    expect(w.heard.length - w.others().length).toBeLessThanOrEqual(2);
+    expect(w.heard.filter((e) => !w.others().includes(e)).every((e) => e.tick < 20)).toBe(true);
+    expect(new Set(mine.map((e) => e.tick)).size).toBe(mine.length);
+    // And what was heard is what the server's soldier did, tick for tick and foot for foot (but the last, still ahead of it).
+    const key = (e: Heard): string => `${e.tick} ${JSON.stringify(e.payload)}`;
+    const made = new Set(theirs.map(key));
+    const matched = mine.filter((e) => made.has(key(e))).length;
+    expect(matched).toBeGreaterThan(mine.length - 3);
+    expect(Math.abs(mine.length - theirs.length)).toBeLessThanOrEqual(2);
+    // The other player's footsteps are the world's: heard with the state they belong to.
+    expect(steps(w.heard).length).toBeGreaterThan(40);
+    expect(w.early).toBe(0);
+    w.world.close();
+  }, 60_000);
+
   test("a client whose frames stop (a hidden tab) still hears its server: no more than two seconds wait to be shown, and it is back in a moment", () => {
     const w = watch({ ping: 100, jitter: 10 }, 6);
     const playout = w.a.driver.timing!.playout;
@@ -318,7 +361,10 @@ describe("the others, in the past", () => {
     expect(w.world.server.steps - playout.shown).toBeLessThan(12);
     w.world.server.pace(0);
     w.world.run(1500);
-    expect(w.heard.map((e) => `${e.tick}.${e.seq} ${e.type}`)).toEqual(w.truth.map((e) => `${e.tick}.${e.seq} ${e.type}`));
+    // (While it was away its soldier ran on a held command a moment: those steps were the server's to tell, and it told them.)
+    const others = w.others();
+    expect(w.heard.length).toBeGreaterThan(others.length);
+    expect(others.map((e) => `${e.tick}.${e.seq} ${e.type}`)).toEqual(w.truth.map((e) => `${e.tick}.${e.seq} ${e.type}`));
     // Its commands come for their ticks again (the server held its soldier's last, then let it stand, while it was away).
     expect(w.a.driver.net()!.held).toBe(0);
     w.world.close();
@@ -335,8 +381,9 @@ describe("the others, in the past", () => {
       w.world.server.pace(0);
       w.world.run(1500);
       const stamps = (list: readonly Heard[]): string[] => list.map((e) => `${e.tick}.${e.seq} ${e.type}`);
-      expect(w.heard.length).toBeGreaterThan(100);
-      expect(stamps(w.heard)).toEqual(stamps(w.truth));
+      expect(w.heard.length).toBeGreaterThan(60);
+      // (Its own soldier's footsteps it hears as it predicts them: the test above.)
+      expect(stamps(w.others())).toEqual(stamps(w.truth));
       expect(w.early).toBe(0);
       expect(w.a.replica.state.tick).toBe(w.world.server.sim.state.tick);
       w.world.close();

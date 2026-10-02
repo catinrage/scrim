@@ -31,7 +31,7 @@ import type { CommandSet } from "../../sim/sim";
 import { TICK_DT } from "../../sim/types";
 import { CommandClock } from "./command-clock";
 import { playBehind, Playout } from "./playout";
-import type { OwnPose, Prediction } from "./prediction";
+import type { OwnPose, Prediction, Said } from "./prediction";
 import { ServerClock } from "./server-clock";
 import { REPEATS } from "./tuning";
 
@@ -74,6 +74,8 @@ export interface TimelineHost {
   /** The commands of the tick about to be sent, sampled now. */
   commands(): CommandSet;
   send(message: CommandsMessage): void;
+  /** What the player's own predicted steps said of its body (client/net/prediction.ts `said`): to the replica's listeners, now. */
+  hear(said: readonly Said[]): void;
 }
 
 export class Timeline {
@@ -171,6 +173,11 @@ export class Timeline {
     if (prediction) {
       prediction.ease(realSeconds, commands.alpha);
       prediction.show();
+      // Its own feet, heard as they land (the record shows the body they belong to).
+      if (prediction.said.length > 0) {
+        host.hear(prediction.said);
+        prediction.said.length = 0;
+      }
     }
     if (now - this.since >= 1000) {
       this.lately.states = this.arrived;
