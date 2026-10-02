@@ -7,7 +7,8 @@
 import { describe, expect, test } from "bun:test";
 import { CUE_INFO } from "../src/audio/cues";
 import { statusLookOf } from "../src/client/looks/status-looks";
-import { STATUSES } from "../src/sim/content";
+import { areaVoice } from "../src/audio/fire-loops";
+import { AREAS, STATUSES } from "../src/sim/content";
 import { bodyHum, earOf, hums, inEarshot } from "../src/sim/interest";
 import { hearsAt } from "../src/sim/perception/hearing";
 import { playerView } from "../src/sim/perception/player";
@@ -69,6 +70,14 @@ describe("what sounds on a body all along", () => {
     // 28 m is the audio's earshot for them (audio/status-sounds.ts EARSHOT), within every such cue's reach but the creak's.
     for (const d of sounding) expect({ id: d.id, heard: d.heard }).toEqual({ id: d.id, heard: 28 });
     expect(CUE_INFO.cough.reach.max).toBeLessThanOrEqual(28);
+  });
+
+  test("an area says how far it is heard (`heard`): exactly those the audio keeps a loop for, as far as that carries", () => {
+    const sounding = AREAS.all.filter((d) => areaVoice(d.id) !== undefined).map((d) => d.id);
+    expect(sounding.length).toBeGreaterThan(2);
+    expect(AREAS.all.filter((d) => d.heard !== undefined).map((d) => d.id)).toEqual(sounding);
+    // 45 m is the audio's reach for a burning area's roar (audio/fire-loops.ts AREA_REACH).
+    for (const d of AREAS.all) if (d.heard !== undefined) expect({ id: d.id, heard: d.heard }).toEqual({ id: d.id, heard: 45 });
   });
 
   test("a body with a silent status makes no sound; one that burns is heard", () => {

@@ -8,17 +8,23 @@
  *   by its team (sim/team-sight.ts: the radar's sightings): its presence;
  * - **heard**: one that makes a sound all along (`bodyHum`: a barrel spinning, an engine idling, fuel pouring, hands
  *   at work, a body burning or coughing) within the player's earshot (sim/interest/ear.ts) — its presence, so that
- *   it can sound; the client's own fog keeps it undrawn.
+ *   it can sound; the client's own fog keeps it undrawn;
+ * - known by **its light** (`lightShows`): one whose flashlight's beam falls on a place the player sees, or who
+ *   carries a light (a spirit's glow) that does — its presence, so that the light can be drawn: the client has
+ *   always let a hidden body's light spill, and an enemy's beam sweeping a wall is seen before the enemy is.
  * Anyone else is a row of the roster (sim/interest/roster.ts) and nothing more.
  *
  * A known soldier is sent whole (`bodyCopy`): every field of a `Soldier` there, those of its groups as they are and
  * the rest as a soldier at rest has them — never the truth —, so nothing on a client reads a hole.
  */
+import * as smath from "../../core/smath";
 import { ITEMS, STATUSES } from "../content";
 import type { SimRead } from "../context";
+import { DARK_SIGHT } from "../dark-sight";
 import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
-import { viewSeesSoldier, type PlayerView } from "../perception/player";
+import { clearLine } from "../los";
+import { viewReaches, viewSeesPoint, viewSeesSoldier, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
 import { createSoldier, type Soldier } from "../state";
 import { sightingOf } from "../team-sight";
@@ -28,8 +34,11 @@ import { hums, type Ear } from "./ear";
 const ONLOOKER = GROUPS.public | GROUPS.presence;
 const SIDE = ONLOOKER | GROUPS.team;
 const OWN = SIDE | GROUPS.owner;
-/** Beside the groups `bodyGroups` answers: the body is known by ear alone (no field group's bit). */
+/** Beside the groups `bodyGroups` answers: the body is known by ear alone, or by its light alone (no field group's bit). */
 export const BY_EAR = 1 << 16;
+export const BY_LIGHT = 1 << 17;
+/** Known, and not by anybody's eyes: what happens on such a body is not seen with it. */
+export const UNSEEN = BY_EAR | BY_LIGHT;
 
 /**
  * How far the sounds a body makes all along carry (m): the audio's own reaches (src/audio/*-loops.ts, work-sounds).
@@ -56,8 +65,60 @@ export function bodyHum(s: Readonly<Soldier>): number {
 }
 
 /**
+ * How a flashlight's beam is judged (sim/dark-sight.ts DARK_SIGHT.beam: its reach and its cone): along its axis and
+ * either side of it, a point of the floor every `step` m out to its reach or the first wall — and, at the wall, the
+ * face it lights.
+ */
+const BEAM = { rays: [0, -0.3, 0.3], step: 2, from: 1.2, floor: 0.1, face: 1 } as const;
+/** A light carried over a head is judged on the floor round its bearer: this many points at its rim and half way. */
+const GLOW = { points: 6, rings: [0.5, 0.95] } as const;
+
+/** The light soldier `s` carries by its statuses (m; 0: none): `StatusDef.light`. */
+function statusLight(s: Readonly<Soldier>): number {
+  let r = 0;
+  for (const inst of s.status) if (inst.amount > 0) r = Math.max(r, STATUSES.find(inst.id)?.light ?? 0);
+  return r;
+}
+
+/**
+ * The view sees where living soldier `s`'s light falls: its flashlight's beam on the floor or on a wall, or the light
+ * it carries round it. (Its own lines are traced for the beam — a beam stops at the first wall —, not for a glow.)
+ */
+export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
+  if (!s.alive || s.hidden) return false;
+  const glow = statusLight(s);
+  if (glow > 0 && viewReaches(ctx, view, s.x, s.y, glow)) {
+    for (const share of GLOW.rings) {
+      for (let i = 0; i < GLOW.points; i++) {
+        const a = (i / GLOW.points) * Math.PI * 2 + share;
+        if (viewSeesPoint(ctx, view, s.x + smath.cos(a) * glow * share, s.y + smath.sin(a) * glow * share, BEAM.floor)) return true;
+      }
+    }
+  }
+  if (!s.flashlight) return false;
+  const range = DARK_SIGHT.beam.range;
+  if (!viewReaches(ctx, view, s.x, s.y, range)) return false;
+  for (const off of BEAM.rays) {
+    const ux = smath.cos(s.aim + off);
+    const uy = smath.sin(s.aim + off);
+    for (let d = BEAM.step; d <= range; d += BEAM.step) {
+      const px = s.x + ux * d;
+      const py = s.y + uy * d;
+      if (!clearLine(ctx.map, s.x, s.y, BEAM.from, px, py, BEAM.floor)) {
+        // The beam ends here: what it lights is the face of what stopped it, seen from the beam's side.
+        const back = d - BEAM.step * 0.5;
+        if (viewSeesPoint(ctx, view, s.x + ux * back, s.y + uy * back, BEAM.face)) return true;
+        break;
+      }
+      if (viewSeesPoint(ctx, view, px, py, BEAM.floor)) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The field groups the view gets of soldier `s` (0: it does not know its body), with BY_EAR when it knows it by ear
- * alone. `ear`: where the player hears from (null: nowhere).
+ * alone and BY_LIGHT when by its light alone. `ear`: where the player hears from (null: nowhere).
  */
 export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readonly<Ear> | null, s: Readonly<Soldier>): number {
   if (view.id < 0) return OWN;
@@ -68,7 +129,7 @@ export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readon
   if (view.shares && sightingOf(st, view.team, s.id)?.seen === true) return ONLOOKER;
   if (viewSeesSoldier(ctx, view, s)) return ONLOOKER;
   if (ear && !s.hidden && hums(ear, s.x, s.y, bodyHum(s))) return ONLOOKER | BY_EAR;
-  return 0;
+  return lightShows(ctx, view, s) ? ONLOOKER | BY_LIGHT : 0;
 }
 
 /** A soldier's field as a copy makes it: its group's bit, what a soldier at rest has in it, whether that is a list. */

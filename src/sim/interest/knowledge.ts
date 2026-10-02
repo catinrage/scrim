@@ -179,8 +179,8 @@ function copyOf(at: Looking, e: Readonly<Entity>, friend: boolean): Entity | nul
   return rec as Entity | null;
 }
 
-/** How far round a thing's middle the cheap half of "is it seen" looks (m): as far as its kind says it reaches, and a little. */
-const padOf = (e: Readonly<Entity>): number => kindOf(e).extent(e) + 1;
+/** How far round a thing's middle the cheap half of "is it seen" looks (m): as far as its kind says it reaches and a little, or as far as it throws light. */
+const padOf = (ctx: SimRead, e: Readonly<Entity>): number => Math.max(kindOf(e).extent(e) + 1, interestOf(e.kind).light?.(ctx, e) ?? 0);
 
 /**
  * The world's things as the player's replica holds them this tick, into `out` (cleared first), in id order: its own
@@ -204,7 +204,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
     if (view.all || friend || e.owner === view.id) rec = copyOf(at, e, friend);
     else {
       const had = things.get(e.id);
-      if (viewReaches(ctx, view, e.x, e.y, padOf(e))) {
+      if (viewReaches(ctx, view, e.x, e.y, padOf(ctx, e))) {
         // Kept and unchanged: there is nothing to learn, whether it is in sight or not.
         const now = keeps && had ? copyOf(at, e, false) : null;
         if (now && same(now, had)) rec = had!;
@@ -226,7 +226,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
   let ghosts = false;
   for (const [id, rec] of things) {
     if (ctx.world.get(id)) continue;
-    if (viewReaches(ctx, view, rec.x, rec.y, padOf(rec)) && entitySeen(at, rec)) things.delete(id);
+    if (viewReaches(ctx, view, rec.x, rec.y, padOf(ctx, rec)) && entitySeen(at, rec)) things.delete(id);
     else {
       out.push(rec);
       ghosts = true;

@@ -7,8 +7,11 @@
  *   always showed a friend's things;
  * - it **sees** it (`sees`: a point of it in the player's view, sim/perception/player.ts — its middle by default; a
  *   hull by its corners, a cloud by its rim, a door by its tile);
- * - it **hears** it (`hum`: the sound it makes all along — an engine, rotors, a fire — reaches the player's ear by the
- *   hearing rule): it is sent so that it can sound, and the client's own fog keeps it undrawn;
+ * - it sees **its light** (`light`: what throws light — a fire, a flare, a portal, a spirit's orb — shows on the
+ *   floor and the walls round it where the thing itself is hidden: the client has always drawn that spill): a lit
+ *   place round it is in the player's view;
+ * - it **hears** it (`hum`: the sound it makes all along — an engine, rotors, a fire — is in the player's earshot,
+ *   sim/interest/ear.ts): it is sent so that it can sound, and the client's own fog keeps it undrawn;
  * - it **kept** it (`keeps`): what stands or lies still is remembered as it was last seen — a door, a rack, a
  *   wreck, a gun on the floor — until the place is seen again (sim/interest/knowledge.ts). What moves or burns out
  *   (a grenade, a cloud, a drone) is known only while perceived.
@@ -24,7 +27,7 @@ import type { AreaEntity } from "../areas/types";
 import { BUILDING } from "../build/building";
 import { RUIN } from "../build/ruin";
 import type { BuildingEntity } from "../build/types";
-import { AREAS, BUILDINGS, MINES, VEHICLES } from "../content";
+import { AREAS, BUILDINGS, MINES, PROJECTILES, VEHICLES } from "../content";
 import type { SimRead } from "../context";
 import { MINE } from "../deployables/mine";
 import { knows, teamBit } from "../deployables/spotting";
@@ -47,7 +50,7 @@ import { viewReaches, viewSeesPoint, type PlayerView } from "../perception/playe
 import { PULSE_KIND, type PulseEntity } from "../pulse";
 import { PORTAL } from "../portals/portal";
 import type { PortalEntity } from "../portals/types";
-import { PROJECTILE } from "../projectiles/projectile";
+import { PROJECTILE, type ProjectileEntity } from "../projectiles/projectile";
 import { EMPLACEMENT } from "../seats/emplacement";
 import type { CrewedEntity } from "../seats/types";
 import { SUPPLY } from "../supply/supply";
@@ -79,12 +82,16 @@ export interface KindInterest<E extends Entity = Entity> {
   readonly keeps?: (e: E) => boolean;
   /** How far the sound it makes all along carries now (m, in the open; 0: it makes none). Absent: none. */
   readonly hum?: (ctx: SimRead, e: E) => number;
+  /** How far it throws light now (m; 0: none): it is known where a place within that is seen (`lightSeen`). Absent: none. */
+  readonly light?: (ctx: SimRead, e: E) => number;
   /** What its `team` fields are to a side that is not its own, written over the copy `out` (a mine's `seen`: that side's bit). */
   readonly shape?: (view: Readonly<PlayerView>, e: E, out: Record<string, unknown>) => void;
 }
 
-/** How far the sounds things make all along carry (m): the audio's own reaches (src/audio/*-loops.ts). */
-export const HUM = { vehicle: 90, drone: 60, fire: 45 } as const;
+/** How far the sounds things make all along carry (m): the audio's own reaches (src/audio/*-loops.ts). An area that sounds says how far itself (`AreaDef.heard`). */
+export const HUM = { vehicle: 90, drone: 60 } as const;
+/** How far a portal's light spills (m: client/renderers/portal.ts LIGHT.radius). */
+const PORTAL_LIGHT = 4.5;
 
 /** A thing's own point is judged this far above where it lies (m): a grenade on the floor is seen over the lip of a kerb. */
 const MID = 0.1;
@@ -100,6 +107,8 @@ const CORNERS: readonly (readonly [number, number])[] = [
 const RINGS = [0.5, 0.95] as const;
 const RING_POINTS = 6;
 const CLOUD_Z = 1;
+/** Where a light falls is judged on the floor: its heart and round it, as a cloud is. */
+const LIT_Z = 0.1;
 
 const always = (): boolean => true;
 const point = (at: Looking, x: number, y: number, z: number): boolean => viewSeesPoint(at.ctx, at.view, x, y, z);
@@ -115,16 +124,25 @@ function boxSeen(at: Looking, x: number, y: number, angle: number, length: numbe
   return false;
 }
 
-/** A disc of radius `r` at (x, y): its heart or a point of its rings in view. */
-function discSeen(at: Looking, x: number, y: number, r: number): boolean {
-  if (point(at, x, y, CLOUD_Z)) return true;
+/** A disc of radius `r` at (x, y): its heart or a point of its rings in view, `z` up. */
+function discSeen(at: Looking, x: number, y: number, r: number, z: number = CLOUD_Z): boolean {
+  if (point(at, x, y, z)) return true;
   for (const share of RINGS) {
     for (let i = 0; i < RING_POINTS; i++) {
       const a = (i / RING_POINTS) * Math.PI * 2 + share;
-      if (point(at, x + smath.cos(a) * r * share, y + smath.sin(a) * r * share, CLOUD_Z)) return true;
+      if (point(at, x + smath.cos(a) * r * share, y + smath.sin(a) * r * share, z)) return true;
     }
   }
   return false;
+}
+
+/**
+ * The player sees where a light at (x, y) that reaches `r` m falls: a place on the floor within it is in its view.
+ * (Generous by a wall's shadow: the light's own lines are not traced — what stands in a light's shadow and in the
+ * player's view is rare, and the light is drawn with its shadows by the client.)
+ */
+export function lightSeen(at: Looking, x: number, y: number, r: number): boolean {
+  return r > 0 && viewReaches(at.ctx, at.view, x, y, r) && discSeen(at, x, y, r, LIT_Z);
 }
 
 const hasCrew = (e: CrewedEntity): boolean => e.seats.some((id) => id >= 0);
@@ -158,19 +176,25 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [PICKUP.id]: kind<PickupEntity>({ keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z + 0.15) }),
   [RACK.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 1) },
   [DUMMY.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 1) },
-  [PROJECTILE.id]: { sees: (at, e) => point(at, e.x, e.y, e.z + kindOf(e).extent(e)) },
-  // A cloud, a fire: by any part of it; a fire is heard.
+  // (A spirit's orb is a light in flight.)
+  [PROJECTILE.id]: kind<ProjectileEntity>({
+    sees: (at, e) => point(at, e.x, e.y, e.z + kindOf(e).extent(e)),
+    light: (_ctx, e) => (e.dudAt < 0 ? (PROJECTILES.find(e.def)?.light ?? 0) : 0),
+  }),
+  // A cloud, a fire: by any part of it; a fire, a flare and a column of light by what they light; a fire is heard.
   [AREA.id]: kind<AreaEntity>({
     sees: (at, e) => discSeen(at, e.x, e.y, areaExtent(e).radius),
-    hum: (_ctx, e) => ((AREAS.find(e.def)?.light ?? 0) > 0 ? HUM.fire : 0),
+    hum: (_ctx, e) => AREAS.find(e.def)?.heard ?? 0,
+    light: (_ctx, e) => (AREAS.find(e.def)?.light ?? 0) * Math.min(1, e.strength),
   }),
-  // A window shows the other end: a pair is known together.
+  // A window shows the other end: a pair is known together. Its light spills on the floor before it.
   [PORTAL.id]: kind<PortalEntity>({
     sees: (at, e) => {
       if (portalFace(at, e)) return true;
       const other = partnerOf(at.ctx, e);
       return other !== undefined && portalFace(at, other);
     },
+    light: () => PORTAL_LIGHT,
   }),
   [EMPLACEMENT.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 1) },
   [SUPPLY.id]: { sees: (at, e) => point(at, e.x, e.y, 0.3) },
@@ -229,10 +253,11 @@ const NO_RULE: KindInterest = {};
 /** The rule of entity kind `id` (an unknown kind: seen by its point, never kept). */
 export const interestOf = (id: string): KindInterest => KIND_INTEREST[id] ?? NO_RULE;
 
-/** The player sees entity `e` now, by its kind's rule. */
+/** The player sees entity `e` now, by its kind's rule: the thing itself, or where its light falls. */
 export function entitySeen(at: Looking, e: Entity): boolean {
-  const sees = interestOf(e.kind).sees;
-  return sees ? sees(at, e) : point(at, e.x, e.y, e.z + MID);
+  const rule = interestOf(e.kind);
+  if (rule.sees ? rule.sees(at, e) : point(at, e.x, e.y, e.z + MID)) return true;
+  return rule.light !== undefined && lightSeen(at, e.x, e.y, rule.light(at.ctx, e));
 }
 
 /** The player may know entity `e` and sees it now: what something happening to it is seen by. */

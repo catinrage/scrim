@@ -21,14 +21,14 @@
  * those (state-for.ts) and the roster beside it (roster.ts); every event's class (event-classes.ts) and the filter
  * (events-for.ts).
  */
-export { bodyCopy, bodyGroups, bodyHum, BODY_HUM, BY_EAR } from "./bodies";
+export { bodyCopy, bodyGroups, bodyHum, BODY_HUM, BY_EAR, BY_LIGHT, lightShows, UNSEEN } from "./bodies";
 export { earOf, hums, inEarshot, type Ear } from "./ear";
 export { classOf, EVENT_RULES, ruleOf, soundReach, type EventClass, type EventRule, type Spot } from "./event-classes";
 export { eventsFor, type Held, type TickEvent } from "./events-for";
 export { LEFT, leftUnseen } from "./left";
 export { Interest, type Share } from "./filter";
 export { clientFrame, type ClientFrame } from "./frame";
-export { entityPerceived, entitySeen, HUM, interestOf, KIND_INTEREST, type KindInterest, type Looking } from "./kinds";
+export { entityPerceived, entitySeen, HUM, interestOf, KIND_INTEREST, lightSeen, type KindInterest, type Looking } from "./kinds";
 export { copyKnowledge, createKnowledge, learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
 export { rosterFor, rosterOf, rosterRow, rowOf, type RosterRow } from "./roster";
 export { stateFor, type ClientState } from "./state-for";

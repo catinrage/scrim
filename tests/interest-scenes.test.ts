@@ -10,7 +10,9 @@ import { doorAt, openDoor } from "../src/sim/doors/door";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { ARCADE, droneSim, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
-import { got, inFrame, serve, VIEW_YARD } from "./interest-fixtures";
+import { bodyGroups, BY_LIGHT, lightShows } from "../src/sim/interest";
+import { viewSeesSoldier } from "../src/sim/perception/player";
+import { EAST, got, inFrame, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { BUTTON } from "../src/sim/command";
 import { addAt, arm, cmd, setRules } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
@@ -64,6 +66,56 @@ describe("the dark", () => {
     dark.flashlight = true;
     served.step();
     expect(inFrame(served.frame(me.id), dark.id)).toBeDefined();
+  });
+});
+
+describe("light", () => {
+  test("an enemy out of sight is known by its torch's beam where I see it fall — its light can be drawn, and nothing it does is seen", () => {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
+    // Behind the tall wall, its torch pointing south past the wall's end: the beam's far half lies in my sight.
+    const foe = addAt(sim, EAST.x, EAST.y, { team: 0, aim: Math.PI / 2 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    foe.flashlight = true;
+    served.step();
+    const view = served.view(me.id);
+    expect(viewSeesSoldier(sim, view, foe)).toBe(false);
+    expect(lightShows(sim, view, foe)).toBe(true);
+    expect(bodyGroups(sim, view, null, foe) & BY_LIGHT).toBe(BY_LIGHT);
+    expect(inFrame(served.frame(me.id), foe.id)).toMatchObject({ x: foe.x, y: foe.y, aim: foe.aim, flashlight: true });
+    // What it does is not seen with it: out of sight, it is its sound.
+    sim.emit("dryfire", { soldierId: foe.id, weapon: "carbine" });
+    sim.emit("scope", { soldierId: foe.id, level: 1 });
+    served.step();
+    expect(got(served.frame(me.id), "dryfire")).toEqual([]);
+    expect(got(served.frame(me.id), "scope")).toEqual([]);
+    expect(got(served.frame(me.id), "heard")).toMatchObject([{ of: "dryfire", event: { soldierId: foe.id } }]);
+    // Turned east, away into ground I do not see: nothing of it reaches me.
+    foe.aim = 0;
+    served.step();
+    expect(lightShows(sim, served.view(me.id), foe)).toBe(false);
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    // Its torch off, pointing where I would see it: nothing either.
+    foe.aim = Math.PI / 2;
+    foe.flashlight = false;
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+  });
+
+  test("a flare burning out of sight is known by the ground it lights where I see it; a thing that throws no light is not", () => {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    // Both just behind the wall, their own discs hidden by it.
+    const flare = addCloud(sim, { def: "flare", x: 26.5, y: 18.5, age: 1, duration: 30 });
+    const gas = addCloud(sim, { def: "gas", x: 26.5, y: 14.5, age: 0.05, duration: 30 });
+    served.step();
+    const things = served.frame(me.id).state.entities.map((e) => e.id);
+    expect(things).toContain(flare.id);
+    expect(things).not.toContain(gas.id);
   });
 });
 

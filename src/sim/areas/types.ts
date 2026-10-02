@@ -224,6 +224,12 @@ export interface AreaDef {
   readonly follow?: AreaFollow;
   /** A second status it doses on the bodies in it, at `apply`'s beat and by its rule (a column that burns also spots). */
   readonly also?: Omit<AreaApply, "every">;
+  // appended (what each client may know: sim/interest/kinds.ts)
+  /**
+   * m: it is heard all along while it lasts — a fire's roar, a column of light's (the audio's loops, as far as they
+   * carry: audio/fire-loops.ts). Whoever is that near knows of it by ear, out of sight too. Absent: it is silent.
+   */
+  readonly heard?: number;
 }
 
 /**

@@ -4,7 +4,7 @@
  * filter that a server uses (sim/interest/), so a test can hold the one against the other tick by tick.
  *
  * - `eyesSee(sim, me, s)`: the player who is `me` sees soldier `s` with its own eyes — the exact rule.
- * - `knows(sim, me, ear, s)`: it knows `s`'s body: its own, a friend's, its eyes', its team's, its ears'.
+ * - `knows(sim, me, s)`: it knows `s`'s body: its own, a friend's, its eyes', its team's, its ears', or by its light.
  * - `maySee(sim, me, x, y, r)`: could it see anything at all within `r` m of (x, y)? A generous answer — smoke and the
  *   dark hide nothing from it, any height counts — so what it denies is surely unseen: a change that reaches a player
  *   where even this says no is a leak.
@@ -12,7 +12,9 @@
 import { darkSightRange, seesInDark } from "../src/sim/dark-sight";
 import { skyClear } from "../src/sim/drone/sky";
 import { bodyHum } from "../src/sim/interest";
-import { lineOfSight } from "../src/sim/los";
+import * as smath from "../src/core/smath";
+import { STATUSES } from "../src/sim/content";
+import { clearLine, lineOfSight } from "../src/sim/los";
 import { sightReach } from "../src/sim/perception/player";
 import { flownBy, playerScreen } from "../src/sim/perception/screen";
 import { heardThrough } from "../src/sim/portals/hearing";
@@ -78,6 +80,54 @@ export function eyesSee(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): 
   return false;
 }
 
+/** The player who is `me` sees the point (x, y), `z` up, with its own eyes: on its screen, within sight, the line clear — or through a pair of portals. */
+export function pointSeen(sim: Sim, me: Readonly<Soldier>, x: number, y: number, z: number): boolean {
+  const eye = eyeOf(sim, me);
+  const screen = playerScreen(sim, me);
+  const sight = sightReach(sim.rules);
+  const smokes = eye.heat ? NO_SMOKE : sim.world.sightBlockers();
+  if (onScreen(screen, x, y) && Math.hypot(x - eye.x, y - eye.y) <= sight) {
+    if (eye.sky ? z >= eye.z || skyClear(sim.map, smokes, eye.x, eye.y, eye.z, x, y, z) : lineOfSight(sim.map, smokes, eye.x, eye.y, x, y, eye.z, z)) return true;
+  }
+  if (eye.sky) return false;
+  for (const l of links(sim.world)) {
+    if (!inWindow(l.to, x, y)) continue;
+    if (!onScreen(screen, spotX(l.from), spotY(l.from)) || !seesWindow(sim.map, smokes, l.from, eye.x, eye.y, eye.z, sight)) continue;
+    if (lineOfSight(sim.map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z)) return true;
+  }
+  return false;
+}
+
+/**
+ * The player who is `me` sees where living soldier `s`'s light falls: its flashlight's beam — along its aim and 0.3 rad
+ * either side, on the floor every 2 m out to the beam's 14 m or the first wall, and on that wall's face — or the
+ * light a status hangs over it, on the floor round it at half its reach and at its rim.
+ */
+export function lightSeen(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
+  if (!s.alive || s.hidden) return false;
+  let glow = 0;
+  for (const inst of s.status) if (inst.amount > 0) glow = Math.max(glow, STATUSES.get(inst.id).light ?? 0);
+  for (const share of glow > 0 ? [0.5, 0.95] : []) {
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + share;
+      if (pointSeen(sim, me, s.x + smath.cos(a) * glow * share, s.y + smath.sin(a) * glow * share, 0.1)) return true;
+    }
+  }
+  if (!s.flashlight) return false;
+  for (const off of [0, -0.3, 0.3]) {
+    const ux = smath.cos(s.aim + off);
+    const uy = smath.sin(s.aim + off);
+    for (let d = 2; d <= 14; d += 2) {
+      if (!clearLine(sim.map, s.x, s.y, 1.2, s.x + ux * d, s.y + uy * d, 0.1)) {
+        if (pointSeen(sim, me, s.x + ux * (d - 1), s.y + uy * (d - 1), 1)) return true;
+        break;
+      }
+      if (pointSeen(sim, me, s.x + ux * d, s.y + uy * d, 0.1)) return true;
+    }
+  }
+  return false;
+}
+
 /** Nothing is hidden from the player who is `me` (undefined: a spectator): the match's rule is off. */
 export const lifted = (sim: Sim, me: Readonly<Soldier> | undefined): boolean => !me || !sim.rules.fogOfWar;
 
@@ -96,14 +146,15 @@ export function hears(sim: Sim, me: Readonly<Soldier>, x: number, y: number, z: 
 }
 
 /** How the player who is `me` knows soldier `s`'s body: "" for not at all. */
-export function knows(sim: Sim, me: Readonly<Soldier> | undefined, s: Readonly<Soldier>): "" | "own" | "friend" | "open" | "team" | "eyes" | "ears" {
+export function knows(sim: Sim, me: Readonly<Soldier> | undefined, s: Readonly<Soldier>): "" | "own" | "friend" | "open" | "team" | "eyes" | "ears" | "light" {
   if (!me) return "own";
   if (s.id === me.id) return "own";
   if (friendly(sim.state, me, s)) return "friend";
   if (lifted(sim, me)) return "open";
   if (sharesSight(sim.state, me.team) && sightingOf(sim.state, me.team, s.id)?.seen === true) return "team";
   if (eyesSee(sim, me, s)) return "eyes";
-  return !s.hidden && hums(me, s.x, s.y, bodyHum(s)) ? "ears" : "";
+  if (!s.hidden && hums(me, s.x, s.y, bodyHum(s))) return "ears";
+  return lightSeen(sim, me, s) ? "light" : "";
 }
 
 const HEIGHTS = [0.1, 1, 1.6, 2] as const;

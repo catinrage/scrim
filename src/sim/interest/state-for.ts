@@ -9,8 +9,8 @@
  * - **public** fields as they are: the clock, the rules, the teams and their scores, the environment;
  * - the **mode's state** as its side may know it (`GameModeDef.project`: a heist's guards keep what they know);
  * - the **soldiers** whose bodies it knows (sim/interest/bodies.ts) — its own, its friends', those it or its team
- *   sees, those it hears — each by its groups, whole; **nobody else is in the list**: they are rows of the roster
- *   in it (`state.roster`: sim/interest/roster.ts);
+ *   sees, those it hears, those whose light it sees — each by its groups, whole; **nobody else is in the list**:
+ *   they are rows of the roster in it (`state.roster`: sim/interest/roster.ts);
  * - the **entities** it knows (sim/interest/kinds.ts), and the **tiles** and **lamps**, as it last saw each
  *   (sim/interest/knowledge.ts: what changed out of its sight is still as it was, for it);
  * - its side's **sightings** and **pings**;
@@ -31,7 +31,7 @@ import { clonePlain } from "../snapshot";
 import type { SimState, Soldier } from "../state";
 import { modeById, type ModeState } from "../teams/modes";
 import type { Entity } from "../world/entity";
-import { BY_EAR, bodyCopy, bodyGroups } from "./bodies";
+import { bodyCopy, bodyGroups, UNSEEN } from "./bodies";
 import { earOf } from "./ear";
 import type { Looking } from "./kinds";
 import { learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
@@ -65,7 +65,7 @@ function nothing(v: unknown): unknown {
 export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge): ClientState {
   const st = ctx.state;
   const ear = earOf(ctx, view);
-  // Who it knows: its own body, its friends', those it or its team sees, those it hears.
+  // Who it knows: its own body, its friends', those it or its team sees, those it hears, those whose light it sees.
   const soldiers: Soldier[] = [];
   const known = new Set<number>();
   const eyes = new Set<number>();
@@ -74,7 +74,7 @@ export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge)
     if (groups === 0) continue;
     soldiers.push(bodyCopy(s, groups));
     known.add(s.id);
-    if ((groups & BY_EAR) === 0) eyes.add(s.id);
+    if ((groups & UNSEEN) === 0) eyes.add(s.id);
   }
   // The world as it last saw each place.
   const at: Looking = { ctx, view, soldiers: known, eyes };

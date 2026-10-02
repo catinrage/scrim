@@ -18,6 +18,7 @@ import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { HEIST_TEST } from "../src/maps/heist-test";
 import type { Command } from "../src/sim/command";
+import { ITEMS } from "../src/sim/content";
 import { entityFieldGroup, GROUPS, ITEM_GROUPS, projectEntity, SOLDIER_GROUPS, STATE_GROUPS, type FieldGroup } from "../src/sim/field-groups";
 import { hashValue } from "../src/sim/hash";
 import { heistOf } from "../src/sim/heist/state";
@@ -149,7 +150,7 @@ function checkFrame(w: Watch, player: number): void {
       expect({ tick, id: got.id, gone: !truth && !spectator && !open }).toEqual({ tick, id: got.id, gone: false });
       continue;
     }
-    const seen = maySee(sim, me, truth.x, truth.y, sizeOf(truth)) || hums(me!, truth.x, truth.y, interestOf(truth.kind).hum?.(sim, truth) ?? 0) || knownCarrier(f, truth);
+    const seen = maySee(sim, me, truth.x, truth.y, sizeOf(sim, truth)) || hums(me!, truth.x, truth.y, interestOf(truth.kind).hum?.(sim, truth) ?? 0) || knownCarrier(f, truth);
     if (!seen) expect({ tick, player, changedUnseen: `${truth.kind} ${truth.id}`, at: [truth.x, truth.y] }).toEqual({ tick, player, changedUnseen: "", at: [] });
   }
   // What it kept and is no more goes from its state only when it sees the place.
@@ -157,7 +158,7 @@ function checkFrame(w: Watch, player: number): void {
     for (const before of prev.state.entities) {
       if (recordOf(f, before.id) || sim.world.get(before.id) || !interestOf(before.kind).keeps?.(before)) continue;
       const real = w.served.events.some((e) => e.type === "entityEnd" && (e.payload as { entityId: number }).entityId === before.id);
-      if (!real && !maySee(sim, me, before.x, before.y, sizeOf(before))) expect({ tick, player, forgotUnseen: `${before.kind} ${before.id}` }).toEqual({ tick, player, forgotUnseen: "" });
+      if (!real && !maySee(sim, me, before.x, before.y, sizeOf(sim, before))) expect({ tick, player, forgotUnseen: `${before.kind} ${before.id}` }).toEqual({ tick, player, forgotUnseen: "" });
     }
   }
 
@@ -236,11 +237,11 @@ function checkFrame(w: Watch, player: number): void {
     // (What hands on a mount did is seen with the mount.)
     const mount = (src.payload as { mountId?: number }).mountId;
     const mounted = rule.body && mount !== undefined ? sim.world.get(mount) : undefined;
-    if (mounted && (maySee(sim, me, mounted.x, mounted.y, sizeOf(mounted)) || side(mounted))) seen = true;
+    if (mounted && (maySee(sim, me, mounted.x, mounted.y, sizeOf(sim, mounted)) || side(mounted))) seen = true;
     if (rule.body && !mounted && known.has(rule.body(src.payload as never))) seen = true;
     if (rule.thing) {
       const thing = sim.world.get(rule.thing(src.payload as never));
-      if (thing && (maySee(sim, me, thing.x, thing.y, sizeOf(thing)) || side(thing))) seen = true;
+      if (thing && (maySee(sim, me, thing.x, thing.y, sizeOf(sim, thing)) || side(thing))) seen = true;
     }
     if (rule.at) {
       rule.at(src.payload as never, spot);
@@ -277,8 +278,8 @@ function checkFrame(w: Watch, player: number): void {
 /** Is one of the soldiers `ids` the player `me`, or a friend of its? */
 const ownOrFriends = (sim: Sim, me: Readonly<Soldier>, ids: readonly number[]): boolean => ids.some((id) => id === me.id || (id >= 0 && !!sim.soldier(id) && friendly(sim.state, me, sim.soldier(id)!)));
 
-/** How far round its middle a thing's parts lie (m): what its kind's index buckets it by, and a little. */
-const sizeOf = (e: Entity): number => kindOf(e).extent(e) + 0.75;
+/** How far round its middle a thing's parts lie (m): what its kind's index buckets it by and a little — or, further, how far it throws light. */
+const sizeOf = (sim: Sim, e: Entity): number => Math.max(kindOf(e).extent(e) + 0.75, interestOf(e.kind).light?.(sim, e) ?? 0);
 
 /** The carried thing's carrier (loot on a back, cuffs on wrists) is a body the player knows. */
 function knownCarrier(f: ClientFrame, e: Entity): boolean {
@@ -380,12 +381,12 @@ interface MatchPlan {
 }
 
 /** Play `plan`, holding every watched player's every tick to the rule; how often each was sent an enemy's body, a sound, a kill row. */
-function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number; hiddenTicks: number; sim: Sim } {
+function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number; hiddenTicks: number; byLight: number; sim: Sim } {
   const { sim } = createMatch(plan.recipe);
   plan.setup?.(sim);
   const players = plan.watch.map((i) => (i < 0 ? -1 : sim.state.soldiers[i]!.id));
   const w: Watch = { served: serve(sim, players), prev: new Map() };
-  const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, sim };
+  const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, byLight: 0, sim };
   for (let t = 0; t < plan.ticks; t++) {
     w.served.step(plan.drive?.(sim, t));
     for (const player of players) {
@@ -396,6 +397,7 @@ function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number
       const f = w.served.frame(player);
       tally.enemies += f.state.soldiers.filter((s) => !friendly(sim.state, me, s)).length;
       tally.hiddenTicks += sim.state.soldiers.length - f.state.soldiers.length;
+      tally.byLight += f.state.soldiers.filter((s) => knows(sim, me, sim.soldier(s.id)!) === "light").length;
       tally.sounds += f.events.filter((e) => e.type === "sound").length;
       tally.kills += f.events.filter((e) => e.type === "kill").length;
     }
@@ -435,6 +437,28 @@ describe("who sees what, tick by tick", () => {
     expect(truth.alarms).toBeGreaterThan(0);
     expect(truth.seenAt).toBeGreaterThan(0);
     expect(tally.hiddenTicks).toBeGreaterThan(50);
+  }, 120_000);
+
+  test("a dark night, every torch on: a body out of sight is known by the beam it throws where the player sees it fall", () => {
+    let torches = 0;
+    const tally = play({
+      // Midnight, no moon: the darkest night, and every bot's torch on.
+      recipe: { mode: "tdm", map: DUST_YARD, bots: [3, 3], seed: 33, options: { hour: 0, moonlight: 0 } },
+      ticks: 64 * 12,
+      watch: [0, 1],
+      // Nobody has night vision to wear instead (a bot with goggles down carries no light): every tick, as they respawn with them.
+      drive: (sim) => {
+        for (const s of sim.state.soldiers) {
+          if (s.items.some((it) => ITEMS.get(it.def).worn?.passive?.darkSight)) s.items = s.items.filter((it) => !ITEMS.get(it.def).worn?.passive?.darkSight);
+          if (s.flashlight) torches++;
+        }
+        return new Map();
+      },
+    });
+    expect(torches).toBeGreaterThan(64 * 12);
+    expect(tally.hiddenTicks).toBeGreaterThan(100);
+    // The dark hid some who stood in the open; a beam gave some away who stood out of sight.
+    expect(tally.byLight).toBeGreaterThan(0);
   }, 120_000);
 
   test("the big map, the fog of war off for everyone: every body, still nobody's ammunition", () => {

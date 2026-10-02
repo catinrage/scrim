@@ -54,6 +54,7 @@ export const FIRE_AREA = {
   max: 8,
   light: 5,
   heat: 1.25,
+  heard: 45,
 } as const satisfies AreaDef;
 
 /**
@@ -77,6 +78,7 @@ export const FIRE_PATCH_AREA = {
   max: 32,
   light: 2.5,
   heat: 1.4,
+  heard: 45,
 } as const satisfies AreaDef;
 
 /**
