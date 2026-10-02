@@ -14,6 +14,9 @@
  * - **The pilot light**, while it is in hand with fuel and not pouring: a small flame at the nozzle, and a faint
  *   light by night.
  *
+ * A stream poured from a mount (its pulses name it: `mountId` — a sentry's nozzle on its building, sim/build/) is
+ * the same stream, from the mount's nozzle instead of a soldier's hands (client/systems/stream-source.ts).
+ *
  * An enemy's stream is drawn where the local eye can see it (blob by blob); its light never hides. Cosmetic: its own
  * RNG; it only reads the sim (the blobs' casts are the sim's read-only `castStream`).
  */
@@ -39,6 +42,7 @@ import { budgeted, TIER } from "./effects-core";
 import { SCORCH } from "./effects-palette";
 import { sootStamps } from "./effects-wall-marks";
 import { blobAt, lifeOf, smokeAt, wallSoot, type Blob, type BlobAt, type SmokeAt } from "./stream-blobs";
+import { streamKey, streamSources } from "./stream-source";
 
 /** The stream is on while its last pulse is this recent (s: a pulse, and a tick for the frame's timing). */
 const POURING = 0.08;
@@ -59,6 +63,8 @@ const SPLASH = { gap: 0.16, every: 0.1, size: [0.16, 0.3], stretch: [1.25, 1.8],
 
 interface Stream {
   item: string;
+  /** The mount it pours from (the entity's id: a sentry's nozzle on its building), or -1: the hands of the soldier it is kept under. */
+  mount: number;
   /** Sim time of its last pulse, and that pulse's arc: where it comes down. */
   last: number;
   land: number;
@@ -81,6 +87,9 @@ export function streamsSystem(): ClientSystem {
   const offs: (() => void)[] = [];
   const anchor: Anchor = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
   const ray = streamRay();
+  /** Who pours the stream at hand, and from where (`sources.find` fills `src`: read it at once). */
+  const sources = streamSources();
+  const src = sources.src;
   const at: BlobAt = { x: 0, y: 0, z: 0, size: 0, heat: 0, soot: 0, alpha: 1, dirX: 1, dirY: 0, stretch: 0, along: 0, splash: false };
   const flame: Emitted = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: LIT_KIND.Fire, seed: 0 };
   const blob: Emitted & { dirX: number; dirY: number; stretch: number } = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: LIT_KIND.Stream, seed: 0, dirX: 1, dirY: 0, stretch: 0 };
@@ -100,8 +109,9 @@ export function streamsSystem(): ClientSystem {
     return action?.kind === "stream" && look ? { action, look } : null;
   };
 
-  const newStream = (item: string): Stream => ({
+  const newStream = (item: string, mount = -1): Stream => ({
     item,
+    mount,
     last: -Infinity,
     land: 0,
     flare: false,
@@ -117,13 +127,13 @@ export function streamsSystem(): ClientSystem {
     ],
   });
 
-  /** A new blob leaving soldier `s`'s nozzle now, cast through the world. */
-  const launch = (ctx: ClientContext, s: Soldier, st: Stream, action: StreamAction): void => {
-    muzzleAnchor(s, st.item, s.aim, undefined, anchor);
+  /** A new blob leaving the nozzle of the stream's source (`src`) now, cast through the world. */
+  const launch = (ctx: ClientContext, st: Stream, action: StreamAction): void => {
+    sources.nozzle(st.item, anchor);
     const flat = Math.hypot(anchor.dirX, anchor.dirY) || 1;
     const heading = Math.atan2(anchor.dirY / flat, anchor.dirX / flat) + rng.range(-1, 1) * action.cone * 0.55;
     const land = st.land;
-    castStream(ctx.sim, s, anchor.x, anchor.y, anchor.z, heading, land, action, ray);
+    castStream(ctx.sim, src.side, anchor.x, anchor.y, anchor.z, heading, land, action, ray);
     if (st.blobs.length >= MAX_BLOBS) st.blobs.shift();
     st.blobs.push({
       born: time,
@@ -148,16 +158,17 @@ export function streamsSystem(): ClientSystem {
   };
 
   /** One frame of a stream's life: new blobs while it pours, old ones gone; its smoke, drops, embers and marks. */
-  const step = (ctx: ClientContext, s: Soldier | undefined, st: Stream, dt: number, out: { scorch: DrawLists["decals"] }): void => {
+  const step = (ctx: ClientContext, key: number, st: Stream, dt: number, out: { scorch: DrawLists["decals"] }): void => {
     const def = streamOf(st.item);
     if (!def) return;
     const { action, look } = def;
-    const pouring = s !== undefined && s.alive && ctx.sim.state.time - st.last <= POURING && held(s)?.def === st.item;
+    const there = sources.find(ctx, key, st.mount, st.item);
+    const pouring = there && src.ready && ctx.sim.state.time - st.last <= POURING;
     if (pouring) {
       st.due += look.rate * dt;
       while (st.due >= 1) {
         st.due -= 1;
-        launch(ctx, s, st, action);
+        launch(ctx, st, action);
       }
     } else st.due = 0;
     // The spent ones go (their lives differ: the smoke's is longer).
@@ -165,8 +176,8 @@ export function streamsSystem(): ClientSystem {
     for (const b of st.blobs) if (time - b.born <= lifeOf(b, look)) st.blobs[kept++] = b;
     st.blobs.length = kept;
     if (kept === 0) return;
-    const owner = s?.id ?? -1;
-    const team = s?.team ?? -1;
+    const owner = there ? src.owner : -1;
+    const team = there ? src.team : -1;
     // Burning drops falling off the flight (the smoke is the blobs' own: stream-blobs.ts smokeAt).
     st.drips += (pouring ? look.drips : 0) * dt;
     const drops = budgeted(ctx.lit, Math.floor(st.drips), TIER.Cosmetic);
@@ -230,12 +241,13 @@ export function streamsSystem(): ClientSystem {
   };
 
   /** Draw a stream's blobs, its jet, its lights and haze. How many particles it drew. */
-  const drawStream = (ctx: ClientContext, s: Soldier | undefined, st: Stream, out: DrawLists): number => {
+  const drawStream = (ctx: ClientContext, key: number, st: Stream, out: DrawLists): number => {
     const def = streamOf(st.item);
     if (!def || st.blobs.length === 0) return 0;
     const { action, look } = def;
-    const owner = s?.id ?? -1;
-    const team = s?.team ?? -1;
+    const there = sources.find(ctx, key, st.mount, st.item);
+    const owner = there ? src.owner : -1;
+    const team = there ? src.team : -1;
     const fl = fireFlicker(time * 1.4, owner + 11);
     const I = look.bright * (0.85 + 0.3 * fl);
     const g = 0.35 + 0.65 * dark;
@@ -305,8 +317,8 @@ export function streamsSystem(): ClientSystem {
       n++;
     }
     // The jet out of the nozzle while it pours: small, white-hot, not yet spread.
-    if (s && s.alive && ctx.sim.state.time - st.last <= POURING && seenByEye(ctx, owner, team, s.x, s.y, 1)) {
-      muzzleAnchor(s, st.item, s.aim, undefined, anchor);
+    if (there && src.ready && ctx.sim.state.time - st.last <= POURING && seenByEye(ctx, owner, team, src.x, src.y, 1)) {
+      sources.nozzle(st.item, anchor);
       for (let k = 0; k < 3; k++) {
         const d = look.jet * (k + 0.5) / 3;
         flame.x = anchor.x + anchor.dirX * d;
@@ -402,17 +414,24 @@ export function streamsSystem(): ClientSystem {
       const ev = ctx.sim.events;
       offs.push(
         ev.on("stream", (e) => {
-          let st = streams.get(e.soldierId);
-          if (!st || st.item !== e.item) streams.set(e.soldierId, (st = newStream(e.item)));
+          const key = streamKey(e.soldierId, e.mountId);
+          let st = streams.get(key);
+          if (!st || st.item !== e.item) streams.set(key, (st = newStream(e.item, e.mountId ?? -1)));
           st.last = ctx.sim.state.time;
           st.land = e.land;
         }),
         ev.on("shot", (e) => {
           // A burst's first pulse flares at the nozzle.
           if (e.burst !== 0 || !streamOf(e.weapon)) return;
-          const st = streams.get(e.soldierId);
+          const key = streamKey(e.soldierId, e.mountId);
+          const st = streams.get(key);
           if (st) st.flare = true;
-          else streams.set(e.soldierId, { ...newStream(e.weapon), flare: true });
+          else streams.set(key, { ...newStream(e.weapon, e.mountId ?? -1), flare: true });
+        }),
+        // (A mount's stream goes with its mount: its blobs burn out, then nothing keeps it.)
+        ev.on("entityEnd", (e) => {
+          const st = streams.get(streamKey(-1, e.entityId));
+          if (st && st.blobs.length === 0) streams.delete(streamKey(-1, e.entityId));
         }),
         ev.on("leave", (e) => streams.delete(e.soldierId)),
         ev.on("reset", () => streams.clear()),
@@ -427,7 +446,7 @@ export function streamsSystem(): ClientSystem {
       windAt(ctx.sim.rules, time, wind);
       if (frame.dt <= 0) return;
       // Marks wait for the next draw (several updates may come between two: a paused frame, a stepped scenario).
-      for (const [id, st] of streams) step(ctx, ctx.sim.soldier(id), st, frame.dt, { scorch: pendingMarks });
+      for (const [key, st] of streams) step(ctx, key, st, frame.dt, { scorch: pendingMarks });
     },
     draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists) {
       time = frame.time;
@@ -437,8 +456,8 @@ export function streamsSystem(): ClientSystem {
       drawn.pilots = 0;
       for (const d of pendingMarks) out.decals.push(d);
       pendingMarks.length = 0;
-      for (const [id, st] of streams) {
-        const n = drawStream(ctx, ctx.sim.soldier(id), st, out);
+      for (const [key, st] of streams) {
+        const n = drawStream(ctx, key, st, out);
         if (n > 0) drawn.streams++;
         drawn.particles += n;
         drawn.blobs += st.blobs.length;

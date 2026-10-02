@@ -11,6 +11,9 @@
  *    tripwire's light (client/renderers/mine-beam.ts): faint by day, bright at night, caught by smoke and mist.
  *  - **Its spotlight** (the module): a shadowed cone along the gun, its lens burning (the model's `light`) and its
  *    glare.
+ *  - **Its pilot light** (a gun whose item look pours a stream: a flame sentry's nozzle): a small flame at the
+ *    nozzle's mouth while it has fuel and is not pouring, a faint warm light by night — the stream itself is the
+ *    stream system's (client/systems/stream-fx.ts), from the same nozzle.
  *  - **Its lamps**: on the head, what it is doing — green at rest, amber as it reacts or holds on a lost target,
  *    red on a target, a slow red blink when its belt is empty —; on the control box, alive or not.
  *  - **Hurt**, sparks now and then out of the head.
@@ -27,16 +30,19 @@ import { spotOf } from "../../sim/build/work-sentry";
 import { mountIndexOf } from "../../sim/build/works";
 import { traceLine } from "../../sim/hitscan";
 import type { LightInput } from "../frame-builder";
+import { itemAnchors, lookOf } from "../looks";
 import type { HeadLook } from "../looks/buildings/types";
 import { itemModelRow } from "../looks/model-items";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelAt, modelRow } from "../looks/models";
 import { teamLook } from "../looks/team-looks";
 import { mountAt, mountFrame, type Crewed } from "../mounts";
-import { GLOW_KIND, type FrameParticle } from "../particles";
+import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { laserBeam } from "../renderers/mine-beam";
 import { drawShadow, NO_PAINT, RING } from "../rig/draw";
+import { DRAW_SCALE } from "../rig/space";
 import { darkness } from "../sky";
+import { fireFlicker } from "../systems/area-fire";
 import { budgeted, TIER } from "../systems/effects-core";
 import { SPARK, scale } from "../systems/effects-palette";
 import { planLine } from "./ghost";
@@ -82,12 +88,17 @@ interface Show {
   /** Sparks owed (hurt). */
   owed: number;
   spot: ConeLight | null;
+  pilot: (LightInput & { color: Rgb }) | null;
 }
 
 const head = placeOf();
 const mf = mountFrame();
 const glow: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: [1, 1, 1], alpha: 1, kind: GLOW_KIND.Glow };
 const tint: Rgb = [1, 1, 1];
+const flameTint: Rgb = [1, 1, 1];
+const flame: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: flameTint, alpha: 0.95, kind: LIT_KIND.Fire, seed: 0 };
+/** A nozzle's pilot light shows once its last pulse is this old (s): while it pours, the stream is at its mouth. */
+const PILOT_AFTER = 0.12;
 
 export function sentryDrawer(): WorkDrawer<SentryWork> {
   const shows = new Map<number, Show>();
@@ -96,7 +107,7 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
   const showOf = (id: number): Show => {
     let s = shows.get(id);
     if (!s) {
-      s = { extra: new Float32Array(12), anim: [0, 0, 0, 0], lit: [0, 0, 0, 0], shadow: new Float32Array(64), kick: 0, alert: 0, owed: 0, spot: null };
+      s = { extra: new Float32Array(12), anim: [0, 0, 0, 0], lit: [0, 0, 0, 0], shadow: new Float32Array(64), kick: 0, alert: 0, owed: 0, spot: null, pilot: null };
       shows.set(id, s);
     }
     return s;
@@ -238,6 +249,35 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
         const night = 0.3 + 0.7 * dark;
         light(ctx, x, y, z, look.spot.glare * SPOT.core, spot.color, night * SPOT.coreAlpha);
         light(ctx, x, y, z, look.spot.glare, spot.color, night * SPOT.haloAlpha);
+      }
+      // Its pilot light, at its nozzle's mouth.
+      const pilot = live ? lookOf(m.item.def)?.stream?.pilot : undefined;
+      if (pilot && m.item.mag > 0 && m.sinceShot > PILOT_AFTER) {
+        const reach = (itemAnchors(m.item.def)?.muzzle ?? 0) * DRAW_SCALE.xy;
+        const x = mf.x + c * (reach - 0.02);
+        const y = mf.y + n * (reach - 0.02);
+        const fl = fireFlicker(frame.time * 2.2, v.e.id + 5);
+        flame.x = x;
+        flame.y = y;
+        flame.z = mf.z + 0.012;
+        flame.size = pilot.size * (0.85 + 0.3 * fl);
+        flameTint[0] = pilot.color[0] * (0.85 + 0.3 * fl);
+        flameTint[1] = pilot.color[1];
+        flameTint[2] = pilot.color[2];
+        flame.seed = (frame.time * 3.1) % 1;
+        ctx.lit.emit(flame);
+        light(ctx, x, y, mf.z + 0.02, pilot.size * 2.4, [0.9, 0.5, 0.35], 0.3 + 0.7 * dark);
+        if (dark > 0.2) {
+          const l = (s.pilot ??= { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: pilot.reach, shadows: false, priority: 1 });
+          const k = dark * (0.75 + 0.25 * fl);
+          l.x = x;
+          l.y = y;
+          l.z = mf.z + 0.06;
+          l.color[0] = pilot.light[0] * k;
+          l.color[1] = pilot.light[1] * k;
+          l.color[2] = pilot.light[2] * k;
+          out.lights.add(l);
+        }
       }
       // Hurt: sparks out of the head, now and then.
       if (live && v.hurt > HURT.from) {
