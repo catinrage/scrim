@@ -69,7 +69,8 @@ describe("what a player's state holds", () => {
     // Its row is in the roster all the same: who it is and its score — no place.
     const row = rosterOf(f.state).find((r) => r.id === hidden.id)!;
     expect(row).toEqual({ id: hidden.id, name: "hidden", team: 1, isBot: false, alive: true, kills: hidden.id, deaths: 0, assists: 0, skin: hidden.skin, actor: hidden.actor, radius: hidden.radius });
-    expect(Object.keys(row).sort()).toEqual(keysOf(SOLDIER_GROUPS, "public").sort());
+    // (Every public field a soldier has: `away` is there only while its player is — tests/interest-presence.test.ts.)
+    expect(Object.keys(row).sort()).toEqual(keysOf(SOLDIER_GROUPS, "public").filter((k) => k !== "away").sort());
     expect(rosterOf(f.state).map((r) => r.name)).toEqual(["me", "mate", "seen", "hidden"]);
   });
 

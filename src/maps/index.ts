@@ -5,20 +5,22 @@
  * test yard for the tests that use it, the test annex for the doors, the
  * lamps and their switches (`?map=test-annex`). The Depot (`depot`: a walled
  * depot at night) is Heist's level, the map `?mode=heist` opens; the heist's
- * test map (`test-heist`) stays for the tests written on it. A map may name
- * the modes it suits (`MapDef.modes`, ./modes.ts): the hosts offer it for
- * those only.
+ * test map (`test-heist`) stays for the tests written on it. Dust Strike
+ * (`dust-strike`: a two-site desert town) is Strike's first map. A map may
+ * name the modes it suits (`MapDef.modes`, ./modes.ts): the hosts offer it
+ * for those only.
  */
 import type { MapDef } from "../sim/map-types";
 import { modeById } from "../sim/teams/modes";
 import { DUST_VALLEY } from "./dust-valley";
 import { DEPOT } from "./depot";
+import { DUST_STRIKE } from "./dust-strike";
 import { DUST_YARD } from "./dust-yard";
 import { HEIST_TEST } from "./heist-test";
 import { TEST_ANNEX } from "./test-annex";
 import { TEST_YARD } from "./test-yard";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 

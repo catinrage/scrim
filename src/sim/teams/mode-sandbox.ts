@@ -72,4 +72,7 @@ export const SANDBOX: GameModeDef<SandboxState> = {
   onKill: (ctx, victim, info, _st, assist) => scoreEnemyKill(ctx, victim, info, assist),
   onDeath: flingGun,
   link: true,
+  // A player away: its body stands where it was left; gone, it goes.
+  away: "stands",
+  gone: "out",
 };

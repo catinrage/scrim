@@ -180,6 +180,7 @@ export const SOLDIER_GROUPS = {
   lastCommand: S,
   missed: S,
   trail: S, // where it stood a few ticks ago (sim/rewind.ts): what a shot is judged against, never a client's to know
+  away: P, // its player's link is down, its seat held (sim/presence.ts): the roster's news
 } as const satisfies Groups<Soldier>;
 
 /**
@@ -234,6 +235,8 @@ export const STATE_GROUPS = {
   nextPingId: S,
   roster: P, // in a state made for one player: everyone's row (sim/interest/roster.ts)
   trailsFrom: S, // since when the soldiers' trails are kept (sim/rewind.ts)
+  bench: S, // the bodies taken out while their players are away (sim/presence.ts): nobody's to see
+  watchers: P, // who watches: on the roster, as watchers
 } as const satisfies Groups<SimState>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */

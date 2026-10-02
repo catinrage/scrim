@@ -146,6 +146,7 @@ const HANDLERS: Handlers = {
   smokeEnd: silent,
   leave: silent,
   control: silent,
+  presence: silent,
   reset: silent,
   smokeCarve: silent,
   push: silent,
