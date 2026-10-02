@@ -19,9 +19,15 @@
  *
  * Sound pings keep their own rules (ui/ui-events.ts). The sim remembers the
  * team's sightings; this remembers the local eye's own (`RadarContacts`).
+ *
+ * Behind a server the state holds only the bodies the local player may know
+ * (sim/interest/): an enemy that goes out of sight goes out of `soldiers`.
+ * Its mark where it was last seen is drawn all the same — from the eye's own
+ * record and the team's, with its row of the roster for its team and whether
+ * it lives (`absent`).
  */
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
-import type { Sighting, Soldier } from "../sim/state";
+import type { RosterRow, Sighting, Soldier } from "../sim/state";
 import type { TeamId } from "../sim/types";
 
 /** Seconds a last-seen mark takes to fade out. */
@@ -65,6 +71,30 @@ export interface ContactInput {
   mine(s: Soldier): boolean;
   /** Life as shown (a blow counts when its tracer lands). */
   readonly vitals?: VitalsView;
+  /**
+   * Who is in the match and not among `soldiers` (their rows of the roster: a state a server sent holds only the
+   * bodies its player may know). Each keeps its last-seen mark while that fades. Absent: nobody — `soldiers` is everyone.
+   */
+  readonly absent?: readonly RosterRow[];
+}
+
+/**
+ * The rows of `roster` whose soldiers are not among `soldiers`, into `out` (cleared first): who is in the match and
+ * out of the state. `roster` undefined (a state that is whole: its soldiers are everyone): nobody.
+ */
+export function absentRows(roster: readonly RosterRow[] | undefined, soldiers: readonly Soldier[], out: RosterRow[]): readonly RosterRow[] {
+  out.length = 0;
+  if (!roster || roster.length === soldiers.length) return out;
+  for (const row of roster) {
+    let held = false;
+    for (const s of soldiers) {
+      if (s.id !== row.id) continue;
+      held = true;
+      break;
+    }
+    if (!held) out.push(row);
+  }
+  return out;
 }
 
 /** Friends, the enemies seen now, and where the others were last seen; the local eye's own sightings kept between frames. */
@@ -95,6 +125,23 @@ export class RadarContacts {
       const last = latest(team, own);
       if (seenNow(s, team, own, last, input.now)) this.enemies.push(blip(s, true));
       else if (last && input.now - last.at < LAST_SEEN_FADE) this.ghosts.push({ x: last.x, y: last.y, team: s.team, fade: 1 - (input.now - last.at) / LAST_SEEN_FADE });
+    }
+    // Out of the state, still in the match (out of sight): a mark where it was last seen, while that fades.
+    for (const row of input.absent ?? []) {
+      if (row.id === input.localId) continue;
+      let own = this.own.get(row.id);
+      // (A new life since the eye last had it: that sighting was of another body.)
+      if (own && (own.at > input.now || own.life !== row.deaths)) {
+        this.own.delete(row.id);
+        own = undefined;
+      }
+      if (own) {
+        own.gen = gen;
+        own.seen = false;
+      }
+      if (!row.alive) continue;
+      const last = latest(input.sighting(row.id), own);
+      if (last && input.now - last.at < LAST_SEEN_FADE) this.ghosts.push({ x: last.x, y: last.y, team: row.team, fade: 1 - (input.now - last.at) / LAST_SEEN_FADE });
     }
     // A soldier who left the game is forgotten.
     for (const [id, r] of this.own) if (r.gen !== gen) this.own.delete(id);

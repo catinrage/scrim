@@ -368,10 +368,19 @@ export class AudioDirector implements CueWorld {
     if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
-      this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
-      this.legs.forget(e.soldierId);
+      // (A shot seen by its place alone names nobody — a server's word, sim/interest/ —: nobody's muzzle is kept.)
+      if (e.soldierId >= 0) {
+        this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
+        this.legs.forget(e.soldierId);
+      }
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
+    }
+    // A shot heard and not seen (a `sound`: sim/sounds.ts), put to a body the ear knows: a spinning gun's rounds drive
+    // that body's roar as the shot itself would — its loop is the only voice such a gun's fire has.
+    if (type === "sound") {
+      const e = payload as SimEventMap["sound"];
+      if (e.of === "shot" && e.by >= 0 && e.item !== undefined && spinVoiceOf(e.item)) this.spins.onShot(e.by, this.game?.sim.state.time ?? 0);
     }
     // A running saw's teeth in a body or a wall: its engine bogs and chatters.
     if (type === "hit" || type === "impact") this.bite(type, payload as SimEventMap["hit"] | SimEventMap["impact"]);

@@ -7,6 +7,7 @@
  * read the sim's match (sim/teams/match.ts `matchOf`), never compare two
  * sides' teams, and take colours from the team looks.
  */
+import { rosterOf, rosterRow } from "../../sim/interest/roster";
 import { MATCH, matchOf, nextMatchIn, timeLeft, type MatchState } from "../../sim/teams/match";
 import { teamDef } from "../../sim/teams/teams";
 import type { ModeBanner, ModeHudModel, ModeScore, ModeView } from "./mode-huds";
@@ -51,9 +52,9 @@ function clockOf(v: ModeView, st: MatchState): ModeHudModel["clock"] {
 /** Is `value` alone at the top of `values`? */
 const alone = (value: number, values: readonly number[]): boolean => values.filter((o) => o >= value).length === 1;
 
-/** The soldiers by kills (then fewest deaths, then roster order), as scores. */
+/** The soldiers by kills (then fewest deaths, then roster order), as scores: everyone in the match (its roster). */
 function players(v: ModeView, localId: number): ModeScore[] {
-  const list = [...v.soldiers].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const list = [...rosterOf(v)].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
   const kills = list.map((s) => s.kills);
   const places = ranks(kills);
   return list.map((s, i) => ({
@@ -109,7 +110,7 @@ export function dmHud(v: ModeView, localId: number): ModeHudModel | null {
   if (mine && mine.rank > PODIUM) board.push(mine);
   let top: ModeBanner | null = null;
   if (st.phase === MATCH.Over) {
-    const winner = v.soldiers.find((s) => s.id === st.winner);
+    const winner = rosterRow(v, st.winner);
     const outcome = !winner ? "draw" : winner.id === localId ? "win" : "loss";
     const title = !winner ? "Draw" : winner.id === localId ? "You win" : `${winner.name} wins`;
     const tally = winner ? kills(winner.kills) : `${kills(all[0]?.value ?? 0)} each`;

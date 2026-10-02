@@ -9,11 +9,21 @@
  * row wait for it (the counters count the sim's events at once), and so do
  * the health, armour and life the views print (`vitals`: the HUD's, a name
  * tag's bar, the radar's blips).
+ *
+ * Behind a server (docs/plan principle 6: a client is sent what its player may
+ * know — sim/interest/) the same lists are kept from what arrives instead: a
+ * `kill` is a death out of sight (its row, at once: no tracer was seen); a
+ * `sound` whose maker is nobody (`by` −1) and a `heard` blast or noise ring as
+ * the shot, the step, the blast or the noise would have — unseen by the
+ * server's word, so the eye is not asked again; and who is who is read off the
+ * state's roster (sim/interest/roster.ts), which holds everyone's name and
+ * team whether or not their body is in the state.
  */
 import { silencedShot } from "../sim/bot-senses";
 import { statusMod } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
+import { rosterRow } from "../sim/interest/roster";
 import { hearsAt, SOUNDS, type Sound } from "../sim/perception/hearing";
 import { pingSeenBy } from "../sim/pings";
 import { soundKind, soundRow } from "../sim/sounds";
@@ -110,6 +120,8 @@ export const PING_REACH: Readonly<Record<PingKind, number>> = {
 export const PING_REACH_SILENCED = SOUNDS.silenced.audible;
 /** One ping per source and kind at most this often (s): a carbine burst is one ring, not ten. */
 export const PING_GAP = 0.3;
+/** Sounds nobody is put to (a server's: `by` −1) that ring out this near each other (m) within a gap are one thing's: one ring. */
+export const PING_NEAR = 3;
 export const PING_MAX = 48;
 
 /** What the pings need to know about the listener. */
@@ -174,6 +186,10 @@ export class UiEvents {
       this.tracers.follow(ev),
       this.vitals.follow(ev),
       ev.on("death", (e) => this.onDeath(e)),
+      // A death out of sight (a server's word for it: sim/interest/): the kill feed's row, at once.
+      ev.on("kill", (e) => this.onKill(e)),
+      // A blast or a noise heard and not seen (a server's `heard`): its ring, as the event itself would have rung.
+      ev.on("heard", (e) => this.onHeard(e)),
       ev.on("hit", (e) => this.onHit(e)),
       // A drone shot down (Phase 7): a row in the kill feed, "Viper [carbine] Player's drone".
       ev.on("drone", (e) => {
@@ -205,9 +221,9 @@ export class UiEvents {
     return s ? eyeHeight(s) : EYE_HEIGHT;
   }
 
-  /** A body's display name: soldiers by name, dummies as "Dummy N". */
+  /** A body's display name: soldiers by name (the roster's: whether or not its body is in the state), dummies as "Dummy N". */
   nameOf(id: number): string | null {
-    const s = this.sim.soldier(id);
+    const s = rosterRow(this.sim.state, id);
     if (s) return s.name;
     const i = this.sim.world.all(DUMMY).findIndex((d) => d.id === id);
     return i >= 0 ? `Dummy ${i + 1}` : null;
@@ -261,14 +277,16 @@ export class UiEvents {
     this.unsub.length = 0;
   }
 
-  private teamOf(id: number): TeamId | -1 {
-    return this.sim.soldier(id)?.team ?? -1;
+  /** A soldier's team, off the roster (−1: no such soldier — a dummy, one who left). */
+  teamOf(id: number): TeamId | -1 {
+    return rosterRow(this.sim.state, id)?.team ?? -1;
   }
 
-  private onDeath(e: SimEventMap["death"]): void {
+  /** The kill feed's row for a death (`death`, or the `kill` a server sends of one out of sight: the same names). */
+  private rowOf(e: SimEventMap["kill"]): FeedEntry {
     const local = this.listener.localId;
     // Names and teams as they are now (a bot may leave before the row shows).
-    const entry: FeedEntry = {
+    return {
       killer: e.killerId === e.victimId ? "" : (this.nameOf(e.killerId) ?? ""),
       killerTeam: this.teamOf(e.killerId),
       victim: this.nameOf(e.victimId) ?? "?",
@@ -281,13 +299,34 @@ export class UiEvents {
       self: e.killerId === e.victimId,
       age: 0,
     };
+  }
+
+  private push(entry: FeedEntry): void {
+    this.feed.push(entry);
+    while (this.feed.length > FEED_MAX) this.feed.shift();
+  }
+
+  private onDeath(e: SimEventMap["death"]): void {
+    const local = this.listener.localId;
+    const entry = this.rowOf(e);
     if (e.victimKind === "soldier") this.counts.kills++;
     const marker = e.killerId === local && e.victimId !== local;
     this.tracers.when(`k${e.victimId}`, e.killerId, e.source, e.x, e.y, () => {
-      this.feed.push(entry);
-      while (this.feed.length > FEED_MAX) this.feed.shift();
+      this.push(entry);
       if (marker) this.raise(2);
     });
+  }
+
+  /** A death the local player did not see: its row, now (there is no tracer to wait for). */
+  private onKill(e: SimEventMap["kill"]): void {
+    if (e.victimKind === "soldier") this.counts.kills++;
+    this.push(this.rowOf(e));
+  }
+
+  /** Something heard and not seen (a server's `heard`): a blast or a noise rings as it would have, the eye not asked. */
+  private onHeard(e: SimEventMap["heard"]): void {
+    if (e.of === "explode" || e.of === "flash") this.hear(-1, e.x, e.y, "blast", e.z, PING_REACH.blast, false, true);
+    else if (e.of === "noise") this.hearNoise(e.event as SimEventMap["noise"]);
   }
 
   /** The weapon that last struck each drone (the kill feed's icon when it is brought down). */
@@ -310,8 +349,7 @@ export class UiEvents {
       age: 0,
     };
     this.droneHits.delete(e.droneId);
-    this.feed.push(entry);
-    while (this.feed.length > FEED_MAX) this.feed.shift();
+    this.push(entry);
   }
 
   private onHit(e: SimEventMap["hit"]): void {
@@ -355,16 +393,19 @@ export class UiEvents {
    * it (`heard`: its kind's reach, or `reach`: a shot through a suppressor
    * carries less far).
    */
-  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind], fake = false): void {
+  private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind], fake = false, unseen = false): void {
     const l = this.listener;
     // (`fake`: a false sound of the local player's side — its own decoy's too —, shown whether or not the spot is
-    // in sight: there is nobody there to see.)
+    // in sight: there is nobody there to see. `unseen`: a server's word that the local player did not see it — it
+    // sent the sound in the event's place —, so the eye is not asked again.)
     if (!l.soundPings || (sourceId === l.localId && !fake)) return;
     const ear = l.ear();
     if (!ear || !(this.heard(ear, x, y, reach, kind === "step") || (fake && sourceId === l.localId))) return;
-    if (!fake && (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined))) return;
+    if (!fake && !unseen && (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined))) return;
     const key = fake ? `${sourceId}:${kind}:fake` : `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
+    // A shot or a step nobody is put to: what rings out of one place within a gap is one thing's, and one ring.
+    if (sourceId < 0 && unseen && kind !== "blast" && this.rangNear(kind, x, y)) return;
     this.lastPing.set(key, this.clock);
     const ping: Ping = fake ? { x, y, kind, age: 0, life: PING_LIFE[kind], fake: true } : { x, y, kind, age: 0, life: PING_LIFE[kind] };
     this.pings.push(ping);
@@ -383,14 +424,29 @@ export class UiEvents {
     this.falseAt = me && pingSeenBy(this.sim.state, me, { by: e.ownerId, team: e.team }) ? { x: e.x, y: e.y } : null;
   }
 
-  /** A sound with no body to it: heard — and rung — as the event it sounds as (a shot by its gun's reach, a running step). */
+  /**
+   * A sound with no body to it: heard — and rung — as the event it sounds as (a shot by its gun's reach, a running
+   * step). One whose maker is nobody (`by` −1: a server's word that the local player sees nobody make it — a shot out
+   * of sight, a decoy's) rings whether or not the spot is in sight.
+   */
   private hearSound(e: SimEventMap["sound"]): void {
     const fake = this.falseAt !== null && this.falseAt.x === e.x && this.falseAt.y === e.y;
     this.falseAt = null;
     const row = soundRow(e);
     const kind = soundKind(e);
     if (!row || (kind !== "shot" && kind !== "step")) return;
-    this.hear(e.by, e.x, e.y, kind, 0, row.audible, fake);
+    this.hear(e.by, e.x, e.y, kind, 0, row.audible, fake, e.by < 0);
+  }
+
+  /** Did a sound of `kind` nobody was put to ring within PING_NEAR m of (x, y) less than a gap ago? */
+  private rangNear(kind: PingKind, x: number, y: number): boolean {
+    for (const p of this.pings) {
+      if (p.kind !== kind || p.fake || p.age >= PING_GAP) continue;
+      const dx = p.x - x;
+      const dy = p.y - y;
+      if (dx * dx + dy * dy <= PING_NEAR * PING_NEAR) return true;
+    }
+    return false;
   }
 
   /**

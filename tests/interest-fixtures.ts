@@ -32,7 +32,8 @@ function viewYard(): MapDef {
   }
   return { id: "test-view", name: "View yard", map: rows, legend: { c: { tile: { covered: true, floor: "paving" } } } };
 }
-export const VIEW_YARD = parseMap(viewYard());
+export const VIEW_YARD_DEF = viewYard();
+export const VIEW_YARD = parseMap(VIEW_YARD_DEF);
 
 /** Either side of the yard's tall wall (x 24), level with its middle: out of each other's sight. */
 export const WEST = { x: 18.5, y: 16.5 } as const;
