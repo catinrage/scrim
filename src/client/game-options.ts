@@ -91,10 +91,11 @@ export interface GameOptions {
   /** A replay to play (client/replay-driver.ts `replayOptions`): its server's ticks take the recorded inputs, and the game only watches. */
   replay?: Replay;
   /**
-   * What every message between the game and its server goes through (`?wire=json|clone`, net/loopback.ts): nothing
-   * by default; a JSON round trip or a structured clone show that the two share nothing (tests, a debug page).
+   * What every message between the game and its server goes through (`?wire=json|clone|wire`, net/loopback.ts): nothing
+   * by default; a JSON round trip or a structured clone show that the two share nothing, and `wire` packs every
+   * message to the bytes a socket carries and back (tests, a debug page).
    */
-  wire?: "none" | "json" | "clone";
+  wire?: "none" | "json" | "clone" | "wire";
   /**
    * Another way to open the match (client/listen.ts `MatchOpener`): where a link to a server elsewhere plugs in.
    * Default: the page's own server, behind a loopback link.
