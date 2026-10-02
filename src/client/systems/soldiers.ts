@@ -38,6 +38,7 @@
  * along it, as its item's look has them (rig/ghosts.ts). The forces that
  * hold (sim/forces/forces.ts: a pull) drag the fallen too (rig/corpse-pull.ts).
  */
+import { climbOf } from "../build/climb";
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
@@ -476,8 +477,14 @@ export function soldierSystem(): ClientSystem {
       const local = s.id === ctx.localId;
       // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
       const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
-      // Standing up in a hull's ring (a Humvee's gunner): posed as if on the floor, then raised (rig/lift.ts).
-      const lift = s.alive ? s.lift / DRAW_SCALE.z : 0;
+      // On a ladder (a watchtower's: client/build/climb.ts): drawn on its way up it, or down, while its dial fills.
+      const climb = s.alive ? climbOf(ctx.sim, s) : null;
+      if (climb) {
+        interp.x += climb.dx;
+        interp.y += climb.dy;
+      }
+      // Standing up in a hull's ring (a Humvee's gunner), on a deck: posed as if on the floor, then raised (rig/lift.ts).
+      const lift = s.alive ? Math.max(0, s.lift + (climb?.lift ?? 0)) / DRAW_SCALE.z : 0;
       if (seated && lift > 0) {
         seated.left.z -= lift;
         seated.right.z -= lift;

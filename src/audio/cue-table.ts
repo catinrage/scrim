@@ -134,7 +134,9 @@ export type CueName =
   // appended (sound: a decoy that speaks — audio/synth-whisper.ts): a stone's whisper as it wakes and as it falls silent
   | "whisper"
   // appended (sound: a horn's scream — audio/synth-scream.ts): the scream itself, and the slap of a thing it bats back
-  | "scream";
+  | "scream"
+  // appended (light and shadow): a spirit's orb let go, and settling over a head
+  | "wisp";
 
 export interface Cue {
   name: CueName;
@@ -181,6 +183,12 @@ export interface CueInfo {
   readonly gap?: number;
   /** Heard over walls, never muffled by them (appended, team pings: a signal placed in the world, not a sound in it). */
   readonly open?: boolean;
+  /**
+   * Its gap merges only repeats of the same variant (appended, Buildings: one name, many sounds). A shell's pellets
+   * on a building still make one knock — but that knock never swallows the break-up it brings on, nor one pad's
+   * send-off the other's arrival.
+   */
+  readonly byVariant?: boolean;
 }
 
 const r = (half: number, max: number): Reach => ({ half, max });
@@ -298,8 +306,10 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (the elements) A fan's beat: a rush of air heard close by, about as far as a blade's swing and a little more.
   gust: { kind: "foley", reach: r(4, 30), dur: 0.7, reverb: 0.12 },
   // (Buildings) Hammering carries across a yard — a builder is heard at work —, as a round off a building and its
-  // break-up do; a ratchet's clicks and a refusal's knock ride the same voice, quieter by their own levels.
-  build: { kind: "impact", reach: r(5, 46), dur: 1.4, reverb: 0.22, gap: 0.02 },
+  // break-up do; a ratchet's clicks and a refusal's knock ride the same voice, quieter by their own levels. What a
+  // building does (a gate's slide and clang, wire catching, a pad's hum and its jump) rides it too: each of its
+  // variants merges by itself.
+  build: { kind: "impact", reach: r(5, 46), dur: 1.4, reverb: 0.22, gap: 0.02, byVariant: true },
   // (calls) A scroll read and cast: heard about as far as a reload, its bell a little further. What comes down is
   // heard by everyone it could reach and more, for as long as it falls.
   call: { kind: "foley", reach: r(4, 34), dur: 1.7, reverb: 0.3 },
@@ -322,6 +332,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   whisper: { kind: "foley", reach: r(4, 32), dur: 1.3, reverb: 0.2 },
   // (sound) A horn's scream carries as a blast's does, and echoes; what it bats back slaps on the same voice, quieter.
   scream: { kind: "blast", reach: r(14, 130), dur: 1.7, reverb: 0.5 },
+  // (light and shadow) A spirit's orb: a small glassy voice, heard about as far as a grenade's pin and a little more.
+  wisp: { kind: "foley", reach: r(4, 32), dur: 1.6, reverb: 0.3 },
 };
 
 export interface Point {

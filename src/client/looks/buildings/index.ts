@@ -6,8 +6,9 @@
  * append the lot (looks/index.ts, models.ts). A batch too long for one file keeps its models in files beside it; only
  * its own file is listed here.
  *
- * The model atlas holds its 64 materials: a building is built from the ones there are (canvas and cloth, wood and
- * birch, the paints, steel and gunmetal, the glowing ones).
+ * A batch whose models need a material of their own adds it (looks/README.md: the atlas holds thousands). The first
+ * batch was built from the ones there were then (canvas and cloth, wood and birch, the paints, steel and gunmetal, the
+ * glowing ones).
  *
  * APPEND ONLY: a new batch at the end of BUILDING_LOOK_BATCHES, a new look at the end of its batch's lists.
  */

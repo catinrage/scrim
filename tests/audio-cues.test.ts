@@ -124,6 +124,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   decoy: { entityId: 91, ownerId: BOT, team: 1, item: "whisper-stone", what: "start", x: 15, y: 5, z: 0, time: 12 },
   scream: { soldierId: BOT, item: "banshee-horn", x: 15.5, y: 5, z: 1.2, angle: 0, arc: 0.52, length: 10, time: 0.4, soldiers: 1 },
   bat: { by: BOT, targetId: 44, def: "he", x: 18, y: 5, z: 1, vx: 9, vy: 0, vz: 1, taken: true },
+  mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
   // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
   heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
   kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
@@ -258,6 +259,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A horn's scream at its mouth; the slap of what a push bats back.
   scream: ["scream"],
   bat: ["scream"],
+  mark: [],
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],
   kill: [],
@@ -450,6 +452,34 @@ describe("what a server's filter sends to be heard (sim/interest/event-classes.t
       }
     }
     expect(short).toEqual([]);
+  });
+
+  test("what it sends in an event's place sounds as the event did: the same cues, from the same place", () => {
+    const lost: string[] = [];
+    for (const type of Object.keys(SAMPLES) as SimEventType[]) {
+      const rule = ruleOf(type);
+      const payload = SAMPLES[type] as never;
+      const to = typeof rule.to === "function" ? rule.to(payload) : rule.to;
+      if (to !== "heard" || type === "sound") continue;
+      const whole = cues(event(type)).filter((c) => c.positional);
+      const at = { x: 0, y: 0, z: 0 };
+      rule.at?.(payload, at);
+      let stood: SimEvent;
+      if (rule.as) {
+        const rec = rule.as(payload, at);
+        if (!rec) continue;
+        stood = { type: "sound", ...rec, by: -1 };
+      } else {
+        const hush = typeof rule.hush === "function" ? rule.hush(payload) : rule.hush;
+        stood = { type: "heard", of: type, x: at.x, y: at.y, z: at.z, event: { ...(payload as object), ...(hush as object | undefined) } };
+      }
+      // (Somebody's body in this world stands where the samples' soldier does: an event that names no place sounds from there.)
+      const heard = cues(stood, { ...world(), soldierAt: () => null, dummyAt: () => null }).filter((c) => c.positional);
+      // Each cue by what makes it sound as it does: its recipe, its variant, its level and what it is about.
+      const names = (list: readonly Cue[]): string => list.map((c) => `${c.name}/${c.variant}/${c.weapon}/${c.surface}/${c.amount}/${c.gain}/${c.mode}`).sort().join(",");
+      if (names(heard) !== names(whole)) lost.push(`${type}: whole it makes [${names(whole)}], heard [${names(heard)}]`);
+    }
+    expect(lost).toEqual([]);
   });
 });
 

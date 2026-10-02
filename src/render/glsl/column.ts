@@ -27,7 +27,7 @@ export const COLUMN_REACH = 1.25;
 /** The footprint's quad reaches this far (× the radius): its pool of light on the ground. */
 export const COLUMN_FOOT_REACH = 3.2;
 /** A sheet's share of the shaft's light (so the whole of it, looked up along, is COLUMN_SLICES × this). */
-export const COLUMN_SHEET = 0.12;
+export const COLUMN_SHEET = 0.055;
 
 const f = (v: number): string => v.toFixed(4);
 
@@ -94,8 +94,9 @@ void main() {
     float rays = 0.3 + 0.7 * ray * ray * 1.6;
     // Faint where it stands on its footprint (which blazes by itself), fullest some way up, gone at its top.
     float thin = 3.2 * vH * pow(1.0 - vH, 1.4) + 0.08 * (1.0 - vH);
-    float mote = vnoise(vOff * 9.0 + vec2(seed * 17.0 + vH * 31.0, t * 0.5 + vH * 13.0));
-    float dust = pow(mote, 7.0) * 9.0 * uColD.y;
+    // (Fine: a mote is a few centimetres across — a glitter in the shaft, not a pattern on it.)
+    float mote = vnoise(vOff * 18.0 + vec2(seed * 17.0 + vH * 31.0, t * 0.9 + vH * 13.0));
+    float dust = smoothstep(0.8, 0.97, mote) * 2.4 * uColD.y;
     col = uColB.rgb * thin * ${f(COLUMN_SHEET)} * (body * (axis * rays + dust) + wall * 0.55);
   }
   outColor = vec4(col * strength, 0.0);

@@ -76,6 +76,14 @@ export interface AreaSear {
 }
 
 /**
+ * A searing light that is no area (a spirit's orb in flight, the glow it leaves on whoever it settles on: a
+ * projectile's or a status's `sears`): as an area's, `radius` m wide round where it is.
+ */
+export interface SearDef extends AreaSear {
+  readonly radius: number;
+}
+
+/**
  * It follows its owner's aim point (a column dragged across the ground: sim/areas/follow.ts): toward where its owner
  * aims, at most `speed` m/s, never further than `range` m from it. Its owner gone or dead, it stays where it is.
  */

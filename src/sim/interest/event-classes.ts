@@ -131,7 +131,8 @@ export const EVENT_RULES: Rules = {
     of: (e) => (e.targetKind === "soldier" ? [e.targetId, e.attackerId] : [e.attackerId]),
     at: (e, o) => put(o, e.x, e.y, e.z),
     sound: 40,
-    hush: { targetId: NOBODY, attackerId: NOBODY, damage: 0, armourDamage: 0, hpLeft: 0, headshot: false, distance: undefined, zone: undefined, punch: undefined },
+    // (How hard it landed and whether it landed solid are in its sound: the ear's to know.)
+    hush: { targetId: NOBODY, attackerId: NOBODY, armourDamage: 0, hpLeft: 0, headshot: false, distance: undefined, punch: undefined },
   },
   // Who does not see it is told of it all the same (`kill`: sim/interest/events-for.ts).
   death: { to: "heard", of: (e) => [e.victimId, e.killerId, e.assisterId ?? NOBODY], at: (e, o) => put(o, e.x, e.y, 1), sound: 30 },
@@ -259,7 +260,7 @@ export const EVENT_RULES: Rules = {
     sound: 80,
     hush: { soldierId: NOBODY, angle: 0, land: 0, reach: 0, ex: 0, ey: 0, ez: 0, fuel: 0, patch: false },
   },
-  tase: { to: "heard", of: (e) => [e.soldierId, e.targetId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 32, hush: { soldierId: NOBODY, targetId: NOBODY, hold: 0 } },
+  tase: { to: "heard", of: (e) => [e.soldierId, e.targetId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 32, hush: { soldierId: NOBODY, targetId: NOBODY } },
   deflect: { to: "heard", of: (e) => [e.soldierId, e.attackerId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 50, hush: { soldierId: NOBODY, attackerId: NOBODY } },
   ping: { to: "team", side: (e) => ({ id: e.soldierId, team: e.team }) },
   pingRefused: { to: "owner", of: (e) => [e.soldierId] },
@@ -315,9 +316,9 @@ export const EVENT_RULES: Rules = {
     sound: 150,
     hush: { soldierId: NOBODY, fromId: NOBODY, targetId: NOBODY, damage: 0, hold: 0 },
   },
-  gust: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 30, hush: { soldierId: NOBODY, soldiers: 0, loose: 0, areas: 0, mountId: undefined } },
+  gust: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 30, hush: { soldierId: NOBODY, angle: 0, mountId: undefined } },
   building: { to: "heard", of: (e) => [e.by], thing: (e) => e.entityId, at: (e, o) => put(o, e.x, e.y, 0.6), sound: 46, hush: { entityId: NOBODY, by: NOBODY, value: 0 } },
-  buildingHit: { to: "heard", of: (e) => [e.attackerId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 46, hush: { entityId: NOBODY, attackerId: NOBODY, damage: 0, hpLeft: 0 } },
+  buildingHit: { to: "heard", of: (e) => [e.attackerId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 46, hush: { entityId: NOBODY, attackerId: NOBODY, hpLeft: 0 } },
   buildingWrecked: { to: "heard", of: (e) => [e.by], at: (e, o) => put(o, e.x, e.y, 1), glow: 6, sound: 46, hush: { entityId: NOBODY, by: NOBODY } },
   buildRefused: { to: "owner", of: (e) => [e.soldierId] },
   callRefused: { to: "owner", of: (e) => [e.soldierId] },
@@ -326,7 +327,7 @@ export const EVENT_RULES: Rules = {
     of: (e) => (e.targetKind === "soldier" ? [e.soldierId, e.targetId] : [e.soldierId]),
     at: (e, o) => put(o, e.x, e.y, e.z),
     sound: 28,
-    hush: { soldierId: NOBODY, targetId: NOBODY, taken: 0, healed: 0 },
+    hush: { soldierId: NOBODY, targetId: NOBODY },
   },
   reflect: {
     to: "heard",
@@ -365,6 +366,15 @@ export const EVENT_RULES: Rules = {
     hush: { soldierId: NOBODY, angle: 0, arc: 0, length: 0, time: 0, soldiers: 0, mountId: undefined },
   },
   bat: { to: "heard", of: (e) => [e.by], at: (e, o) => put(o, e.x, e.y, e.z), sound: 130, hush: { by: NOBODY, targetId: NOBODY, vx: 0, vy: 0, vz: 0, taken: false } },
+  // A spirit's orb settling over someone: seen on that body, heard where it stands as far as its voice carries.
+  mark: {
+    to: "heard",
+    of: (e) => [e.targetId, e.owner],
+    body: (e) => e.targetId,
+    at: (e, o) => put(o, e.x, e.y, e.z),
+    sound: 32,
+    hush: { sourceId: NOBODY, targetId: NOBODY, owner: NOBODY, hold: 0 },
+  },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

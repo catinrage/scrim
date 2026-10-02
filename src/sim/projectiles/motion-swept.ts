@@ -16,6 +16,9 @@
  * feet. Blasts do not shove them in flight (a rocket is not a grenade), but do
  * once they are duds.
  *
+ * One that homes (`homing`: a spirit's orb — sim/projectiles/homing.ts) steers before it flies, and strikes the body
+ * it steers for once it is within reach of it.
+ *
  * One on a wire (`tether`: a taser's probes) flies only as far as its wire pays
  * out: the tick's flight is cut short where the wire runs out, and there the
  * wire stops it dead — a dud, dropping to the floor (`wireOut`).
@@ -24,6 +27,7 @@ import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { armedBy, flightStop, predictFlight, sweptTick, type FlightSkip, type FlightStop, type Integrate } from "./flight";
+import { homeIn } from "./homing";
 import { bounceOf, isAudible, STRIKE_GAP, stepGrenadeBody, strikePoint, type Contact } from "./motion-bounce";
 import { wobblePhase } from "./motion-rocket";
 import type { Motion, Strike } from "./motions";
@@ -52,6 +56,20 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
       skips.length = 0;
       // Through a linked portal it flies on out of the other end (sim/portals/transit.ts): `transit`.
       const gate = gateFor(ctx, p.id, "projectile");
+      // One that homes steers first (sim/projectiles/homing.ts) — and, within reach of what it steers for, has it:
+      // it strikes that body where it is.
+      if (def.homing) {
+        const body = homeIn(ctx, p, def.homing);
+        if (body >= 0) {
+          gate?.announce(ctx);
+          strike.struck = true;
+          strike.nx = 0;
+          strike.ny = 0;
+          strike.nz = 1;
+          strike.body = body;
+          return;
+        }
+      }
       // On a wire, no further than it pays out.
       const dt = def.tether === undefined ? TICK_DT : wireLeft(def.tether, p);
       // A plate that reflects in its way throws it back, its owner's still (sim/melee/reflect.ts).
