@@ -8,7 +8,9 @@
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
+import { rosterRow } from "../../sim/interest/roster";
 import { friendly, type Side } from "../../sim/teams/teams";
+import { NO_TEAM } from "../../sim/types";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
@@ -18,6 +20,9 @@ import { Fireballs } from "./fireballs";
 
 /** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
+
+/** Somebody the local player was not told of (a server's filter): on no team, nobody's friend. */
+const STRANGER: Side = { id: -1, team: NO_TEAM };
 
 /**
  * Light priorities: above the lamps (0), so a flash is never the one dropped. A blast's burning bits (`embers`) burn
@@ -333,9 +338,15 @@ export class FxEnv {
     this.captureAfterimage = false;
   }
 
-  /** A soldier as a side (null when there is none: a dummy, a departed bot): whose an effect is, for the fog of war. */
+  /**
+   * A soldier as a side (null when there is none: a dummy, a departed bot): whose an effect is, for the fog of war.
+   * Behind a server's filter (sim/interest/: the state has its roster) a soldier the state does not hold — or nobody
+   * at all: a doer the player was not told of — is no friend of the player's: its row's side, or a stranger's, so
+   * the fog hides what it does out of sight as it hides an enemy's.
+   */
   sideOf(soldierId: number): Side | null {
-    return this.ctx.sim.soldier(soldierId) ?? null;
+    const st = this.ctx.sim.state;
+    return this.ctx.sim.soldier(soldierId) ?? (st.roster ? (rosterRow(st, soldierId) ?? STRANGER) : null);
   }
 
   /** What a world object fights for — its owner and team (a thrown grenade's thrower): a scratch side, read at once. */
