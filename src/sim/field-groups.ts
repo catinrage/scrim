@@ -42,6 +42,7 @@ import type { PortalEntity } from "./portals/types";
 import type { ProjectileEntity } from "./projectiles/projectile";
 import type { PulseEntity } from "./pulse";
 import type { DecoyEntity } from "./decoys/types";
+import type { ForceEntity } from "./forces/held";
 import type { EmplacementEntity } from "./seats/types";
 import { clonePlain } from "./snapshot";
 import type { SimState, Soldier } from "./state";
@@ -281,6 +282,8 @@ const PULSE: Own<PulseEntity> = { item: B, speed: B, reach: B, mark: B, hold: B,
 // A decoy shows what it is drawn as, and nothing else: what it plays, where it is in it, the gun it sounds as and where
 // its phantom runs are the server's alone — a client that read them would know which sounds are false.
 const DECOY: Own<DecoyEntity> = { item: B, age: S, life: S, script: S, beat: S, left: S, wait: S, gun: S, mode: S, speed: S, axis: S, lo: S, hi: S, at: S, way: S, foot: S };
+// A force left standing is felt by whoever stands in it: what it is and how long it has held are as plain as the thing.
+const FORCE: Own<ForceEntity> = { item: B, force: B, age: B, time: B };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */
 export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldGroup>>>> = {
@@ -306,6 +309,7 @@ export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldG
   ruin: RUIN,
   pulse: PULSE,
   decoy: DECOY,
+  force: FORCE,
 };
 
 /** The group of field `key` of an entity of kind `kind`: its header's, its kind's, or — unknown — the server's. */

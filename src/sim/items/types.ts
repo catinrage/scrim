@@ -11,10 +11,10 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
-import type { PulseAction } from "./types-sonic";
+import type { PulseAction, ScreamAction } from "./types-sonic";
 
 // Sound's actions (types-sonic.ts: this file is long enough), under their names here.
-export type { PulseAction, PulseDef } from "./types-sonic";
+export type { PulseAction, PulseDef, ScreamAction } from "./types-sonic";
 import type { CallAction } from "./types-summon";
 
 // What brings something into the world from elsewhere (types-summon.ts), under its name here.
@@ -531,8 +531,9 @@ export type ActionDef =
   | BuildAction
   // appended (what is called down out of the sky: sim/items/call.ts)
   | CallAction
-  // appended (sound: a bell's wave)
-  | PulseAction;
+  // appended (sound: a bell's wave, a horn's scream)
+  | PulseAction
+  | ScreamAction;
 
 export type ActionKind = ActionDef["kind"];
 

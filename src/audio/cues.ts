@@ -25,7 +25,7 @@ import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
-import { decoyCues, echoCues, pulseCues, soundCues } from "./cues-sonic";
+import { batCues, decoyCues, echoCues, pulseCues, screamCues, soundCues } from "./cues-sonic";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
@@ -569,6 +569,10 @@ const HANDLERS: Handlers = {
   // decoy waking and falling silent, for its owner's side (audio/cues-sonic.ts).
   sound: soundCues,
   decoy: decoyCues,
+  // appended (sound: sim/items/scream.ts; forces: sim/forces/forces.ts) — a scream, as its item sounds, and the slap of
+  // what a push bats back (audio/cues-sonic.ts).
+  scream: screamCues,
+  bat: batCues,
 };
 
 /**

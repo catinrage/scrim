@@ -77,9 +77,60 @@ export interface DecoyLook {
   readonly dust: number;
 }
 
+/**
+ * A scream as it is seen (client/systems/arcana/scream-fx.ts, on the sim's `scream`): the air torn in a fan — fronts
+ * of pale light racing down its cone one after another, each an arc from edge to edge, broken where a wall stops the
+ * scream, and threads of the same light racing down it among them —, streaks of air driven down it, the dust of the
+ * floor lifted as the first front passes over it and thrown along, a pale light thrown down the cone, the picture
+ * bent along rings that race down it and shimmering over it after, and the camera shaken: a little for whoever blew
+ * it, hard for whoever stands in it. (What it throws is the sim's push, which the client's own loose things obey:
+ * brass, chips, the fallen.)
+ */
+export interface ScreamLook {
+  /** What it sounds like (the `scream` cue, audio/synth-scream.ts): a horn's blare under a banshee's shriek. */
+  readonly sound: "banshee";
+  /**
+   * Its fronts: how many leave one after another while it holds, their halo's colour (HDR) and the white-hot line at
+   * each one's heart (HDR), their half width at the mouth (m: twice that at the cone's end), and how fast they race
+   * down the cone (m/s).
+   */
+  readonly fronts: number;
+  readonly glow: RGB;
+  readonly core: RGB;
+  readonly width: number;
+  readonly speed: number;
+  /** Its tears: threads of the fronts' light racing down the cone among them — how many at once, and about how long each is (m). */
+  readonly tears: number;
+  readonly tear: number;
+  /** Streaks of driven air: how many, their colour (lit albedo) and opacity. */
+  readonly streaks: number;
+  readonly color: RGB;
+  readonly alpha: number;
+  /** Puffs of dust lifted off the floor under the cone. */
+  readonly dust: number;
+  /** Its light: what it throws down the cone while it holds (HDR, by night: a quarter of it by day), and how big the flare at its mouth is drawn (m). */
+  readonly light: RGB;
+  readonly flare: number;
+  /**
+   * The ripple: rings of bent picture racing down the cone — how many, how hard each bends it at the mouth (as a
+   * blast's ring: 0..1) and how wide it is (m) —, and the shimmer left over the cone (0..1) for `linger` s after.
+   */
+  readonly ripples: number;
+  readonly warp: number;
+  readonly bend: number;
+  readonly haze: number;
+  readonly linger: number;
+  /** The camera: its kick back and shake for the local player who blew it, and its shake for one who stands in it (at the mouth). */
+  readonly kick: number;
+  readonly shake: number;
+  readonly struck: number;
+}
+
 export interface SonicLooks {
   /** The wave it sends out (its `pulse` events), and the echoes that wave leaves (`echo`). */
   readonly pulse?: PulseLook;
   /** What it leaves where it lands is a decoy (the sim's `decoy` entity): how that lies, and what its owner's side sees of it. */
   readonly decoy?: DecoyLook;
+  /** Its scream (its `scream` events): the air torn down its cone, the dust, the ripple. */
+  readonly scream?: ScreamLook;
 }

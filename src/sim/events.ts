@@ -765,6 +765,20 @@ export interface SimEventMap {
    * (sim/pings.ts `pingSeenBy`): to everyone else its sounds are sounds, and nothing says otherwise.
    */
   decoy: { entityId: number; ownerId: number; team: number; item: string; what: string; x: number; y: number; z: number; time: number };
+  // appended (sound: a scream — sim/items/scream.ts)
+  /**
+   * Soldier `soldierId` screamed through `item` (a horn blown): a cone from its mouth at (x, y, z) along `angle`, `arc`
+   * rad either side and `length` m long. `soldiers` stood in it and were deafened and dazed (their `status` events
+   * follow); a push holds down it for `time` s (its `field` follows: sim/forces/held.ts) — whoever stands in it is
+   * carried away from the mouth, what lies loose is thrown, what flies into it is batted back (`bat`).
+   */
+  scream: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; arc: number; length: number; time: number; soldiers: number; mountId?: number };
+  // appended (forces: a push that bats back what flies into it — sim/forces/forces.ts)
+  /**
+   * Projectile `targetId` (of definition `def`), flying into a push soldier `by` holds, was batted back at (x, y, z):
+   * it flies on at (vx, vy, vz) m/s — and is `by`'s from now, unless it waits for its own thrower's press (`taken`).
+   */
+  bat: { by: number; targetId: number; def: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; taken: boolean };
 }
 
 export type SimEventType = keyof SimEventMap;

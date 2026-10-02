@@ -33,4 +33,20 @@ export const SOUND_ICONS: readonly IconDef[] = [
     id: "whisper-stone",
     path: ["M6.2 10a10.6 7.4 0 1 0 21.2 0a10.6 7.4 0 1 0 -21.2 0Z", circle(16.8, 10, 4.4), circle(16.8, 10, 2.9), circle(16.8, 10, 1.2), wave(27, 10, 4.6, 1.4, 0.72), wave(27, 10, 9.2, 1.4, 0.62), circle(44.6, 10, 1.5), circle(50.4, 10, 1.5), circle(56.2, 10, 1.5)].join(""),
   },
+  {
+    // The Banshee Horn, its bell right: the mouthpiece, the horn swelling in three lengths (the gaps its bands), the
+    // flared bell and its rim — and the scream leaving it: three jagged tongues.
+    id: "banshee-horn",
+    path: [
+      "M2.4 11.6H7.6V13.4H2.4Z",
+      "M8.4 11.2L17 10.2V14.6L8.4 13.8Z",
+      "M18 10.1L27 8.2V15.6L18 14.7Z",
+      "M28 8L35.6 5.2V17.2L28 15.8Z",
+      "M36.6 4.8L42.4 1.2V19.4L36.6 17.6Z",
+      R(43.2, 0.4, 1.8, 19.2),
+      "M47 3.4L53.2 4.4L50.6 6L59.8 5.2L49.2 8.2L51.4 6.6L47 6.4Z",
+      "M47.4 8.9L55 9.2L52.6 10.2L63 10.4L52.6 11.4L55 11.8L47.4 12Z",
+      "M47 17.4L53.2 16.4L50.6 14.8L59.8 15.6L49.2 12.6L51.4 14.2L47 14.4Z",
+    ].join(""),
+  },
 ];

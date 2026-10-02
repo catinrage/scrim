@@ -25,6 +25,7 @@ import { meleeBehaviour } from "./melee";
 import { projectileBehaviour } from "./projectile";
 import { pulseBehaviour } from "./pulse";
 import { restrainBehaviour } from "./restrain";
+import { screamBehaviour } from "./scream";
 import { streamBehaviour } from "./stream";
 import { throwBehaviour } from "./throw";
 import { toggleBehaviour } from "./toggle";
@@ -94,8 +95,9 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   build: buildBehaviour,
   // appended (what is called down out of the sky: a meteor's scroll)
   call: callBehaviour,
-  // appended (sound: a bell's wave)
+  // appended (sound: a bell's wave, a horn's scream)
   pulse: pulseBehaviour,
+  scream: screamBehaviour,
 };
 
 /** The behaviour that runs `action`. */

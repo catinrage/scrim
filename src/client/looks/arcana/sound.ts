@@ -1,5 +1,5 @@
 /**
- * Arcana, batch 5 — sound: the looks of the Echo Bell and the Whisper Stone (their definitions:
+ * Arcana, batch 5 — sound: the looks of the Echo Bell, the Whisper Stone and the Banshee Horn (their definitions:
  * sim/content/arcana/sound.ts; their models and icons beside this file). A nod to the game's old name and to its
  * sister game: sound here is sight.
  *
@@ -18,13 +18,20 @@
  *   client/systems/arcana/decoy-fx.ts): motes of its light rising off it, a breath of light and a small ring at each
  *   sound it makes, its voice thrown as a thread to where the sound seems to come from, and that sound's ring
  *   marked as false (the HUD's); they hear it whisper as it wakes, and sigh as it falls silent.
+ * - **Banshee Horn**: a black war horn bound in silver, held in both hands as a rifle is, a pale green light in the
+ *   dark of its bell; blown, it kicks in the hands as a gun does. Its scream is seen (`sonic.scream`,
+ *   client/systems/arcana/scream-fx.ts): the air torn in a fan — fronts of pale light racing down its cone one after
+ *   another, broken where a wall stops them, threads of the same light among them —, streaks of driven air, the
+ *   floor's dust lifted as the first front passes and thrown along, a pale light down the cone, the picture bent
+ *   along rings racing down it; the camera kicks for whoever blew it and shakes hard for whoever stands in it. What it throws — brass, chips, the fallen — goes by the sim's own push. It sounds a horn's blare under a
+ *   shriek that leaps and falls, and a flat slap for each thing it bats back.
  *
  * APPEND ONLY.
  */
-import type { DecoyLook, GrenadeLook, ItemLook, PulseLook } from "../types";
+import type { DecoyLook, GrenadeLook, ItemLook, PulseLook, ScreamLook } from "../types";
 import type { ArcanaLooks } from "./index";
 import { SOUND_ICONS } from "./sound-icons";
-import { ECHO_BELL_MODEL, SOUND_MATERIALS, SOUND_MODELS, WHISPER_STONE_MODEL } from "./sound-models";
+import { BANSHEE_HORN_MODEL, ECHO_BELL_MODEL, SOUND_MATERIALS, SOUND_MODELS, WHISPER_STONE_MODEL } from "./sound-models";
 
 // ------------------------------------------------------------------ the Echo Bell
 
@@ -97,10 +104,56 @@ const WHISPER_STONE_LOOK: ItemLook = {
   short: "Whisper",
 };
 
+// ------------------------------------------------------------------ the Banshee Horn
+
+/**
+ * Its scream: eight fronts of pale green-white light leaving one after another at 30 m/s, two dozen tears racing
+ * among them, four dozen streaks of air, seven dozen puffs of dust; a pale light down the cone; three rings of bent
+ * picture racing down it, as hard as a grenade's and half as wide, and the air shimmering over it for half a second after; a
+ * kick and a shake for whoever blew it, a hard shake for whoever stands at its mouth.
+ */
+const BANSHEE_SCREAM: ScreamLook = {
+  sound: "banshee",
+  fronts: 8,
+  glow: [0.42, 0.98, 0.72],
+  core: [1.25, 2.1, 1.7],
+  width: 0.1,
+  speed: 30,
+  tears: 26,
+  tear: 1.5,
+  streaks: 44,
+  color: [0.9, 0.97, 0.93],
+  alpha: 0.5,
+  dust: 84,
+  light: [0.85, 2.3, 1.6],
+  flare: 0.5,
+  ripples: 3,
+  warp: 0.6,
+  bend: 0.6,
+  haze: 0.9,
+  linger: 0.5,
+  kick: 0.16,
+  shake: 0.07,
+  struck: 0.2,
+};
+
+const BANSHEE_HORN_LOOK: ItemLook = {
+  id: "banshee-horn",
+  model: BANSHEE_HORN_MODEL.id,
+  hold: "rifle",
+  holdOffset: { forward: 0.03, up: 0.02 },
+  reload: "none",
+  fire: "scream",
+  sonic: { scream: BANSHEE_SCREAM },
+  sound: { draw: "rifle", clatter: 0.8 },
+  icon: "banshee-horn",
+  short: "Banshee",
+};
+
 export const SOUND_LOOKS: ArcanaLooks = {
   id: "sound",
   icons: SOUND_ICONS,
-  looks: [ECHO_BELL_LOOK, WHISPER_STONE_LOOK],
+  looks: [ECHO_BELL_LOOK, WHISPER_STONE_LOOK, BANSHEE_HORN_LOOK],
   models: SOUND_MODELS,
   materials: SOUND_MATERIALS,
 };

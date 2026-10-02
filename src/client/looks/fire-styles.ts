@@ -85,4 +85,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // (sound) A bell rung, a wave sent out: the rig swings it as a blade (rig/actions.ts), nothing leaves a muzzle and
   // nobody is struck; the wave is its look's (`sonic.pulse`, client/systems/arcana/pulse-fx.ts).
   pulse: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (sound) A horn blown, a scream: nothing leaves a muzzle and no round strikes anybody; the air it tears is its
+  // look's (`sonic.scream`, client/systems/arcana/scream-fx.ts).
+  scream: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

@@ -9,6 +9,10 @@
  * - **Whisper Stone**: a river pebble, dark slate worn smooth, flat enough to sit in a palm — and cut into its upper
  *   face a spiral of three turns and a row of small marks along its rim, alight in a cold pale blue: the ear and
  *   the words. In the hand, in flight and lying where it speaks it is the same stone.
+ * - **Banshee Horn**: a great war horn held in both hands as a rifle is, its bell forward: a bone mouthpiece at the
+ *   lips' end, then the horn itself — black, polished, amber where it is worn — swelling and curving a little to the
+ *   right in three lengths, each joint bound in a band of silver, out to a wide flared bell with a silver rim; and in
+ *   the dark of its mouth a pale green light, the thing that screams.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { ball, box, P, ring, tube } from "../model-parts";
@@ -27,6 +31,10 @@ export const SOUND_MATERIALS: readonly MaterialDef[] = [
   // The stone: river slate, blue-black, a soft sheen, paler where it is worn; and the cold light of what is cut in it.
   { id: "whisper-slate", albedo: [0.075, 0.085, 0.105], spec: 0.55, gloss: 38, finish: "plain", wear: 0.35, wearTo: [0.26, 0.29, 0.33], glow: [0, 0, 0], grain: 0 },
   { id: "glow-whisper", albedo: [0.1, 0.16, 0.3], spec: 0.6, gloss: 40, finish: "emissive", wear: 0, wearTo: [0.1, 0.16, 0.3], glow: [1.0, 1.9, 3.3], grain: 0 },
+  // The horn: black horn, polished, worn to amber at its edges; the bone of its mouthpiece; and the pale light in its mouth.
+  { id: "horn-black", albedo: [0.055, 0.04, 0.03], spec: 0.75, gloss: 52, finish: "polymer", wear: 0.5, wearTo: [0.44, 0.29, 0.13], glow: [0, 0, 0], grain: 0 },
+  { id: "horn-bone", albedo: [0.66, 0.6, 0.47], spec: 0.35, gloss: 24, finish: "plain", wear: 0.25, wearTo: [0.8, 0.76, 0.66], glow: [0, 0, 0], grain: 0 },
+  { id: "glow-banshee", albedo: [0.1, 0.24, 0.18], spec: 0.6, gloss: 40, finish: "emissive", wear: 0, wearTo: [0.1, 0.24, 0.18], glow: [1.1, 3.0, 2.0], grain: 0 },
 ];
 
 /** The bell: where its shoulder starts, where its lip ends, and its mouth's radius (m). */
@@ -90,5 +98,45 @@ export const WHISPER_STONE_MODEL: ModelDef = {
   ],
 };
 
+/**
+ * The horn's lengths: where each starts and ends along the hand's x, its radius at each end, how far it is turned to
+ * the right (rad) and where its middle sits (m to the right) so that each begins where the last ended.
+ */
+const HORN = [
+  { x0: -0.2, x1: 0.06, r0: 0.014, r1: 0.027, yaw: 0, y: 0 },
+  { x0: 0.06, x1: 0.3, r0: 0.027, r1: 0.046, yaw: 0.1, y: 0.012 },
+  { x0: 0.3, x1: 0.5, r0: 0.046, r1: 0.074, yaw: 0.22, y: 0.046 },
+] as const;
+
+/** A band of silver round the joint at `x`, `y` to the right, `r` round. */
+const band = (x: number, y: number, r: number, yaw: number): ReturnType<typeof tube> => tube(x - 0.009, x + 0.009, { mat: "steel", r, solid: true, bevel: 0.002, y, turn: { yaw } });
+
+/**
+ * The horn: the mouthpiece, its three lengths and the bands at their joints, the flared bell with its silver rim and
+ * its dark mouth, the light in it, and the strap's two rings.
+ */
+export const BANSHEE_HORN_MODEL: ModelDef = {
+  id: "banshee-horn",
+  anchors: { butt: -0.29, muzzle: 0.66, bore: 0, support: P(0.3, 0.02, -0.02), port: P(0.6, 0.09, 0), magWell: P(0.3, 0, 0), handle: P(0.02, -0.03, 0.02), travel: 0, kick: 0.045 },
+  rest: { roll: 0 },
+  parts: [
+    // The mouthpiece: bone, a cup at the lips' end.
+    tube(-0.29, -0.2, { mat: "horn-bone", r: 0.0085, r1: 0.013, solid: true, bevel: 0.002 }),
+    tube(-0.298, -0.284, { mat: "horn-bone", r: 0.015, r1: 0.011, solid: true, bevel: 0.003 }),
+    // Its lengths, each a little more to the right than the last.
+    ...HORN.map((h) => tube(h.x0, h.x1, { mat: "horn-black", r: h.r0, r1: h.r1, solid: true, bevel: 0.003, y: h.y, turn: { yaw: h.yaw } })),
+    band(-0.2, 0, 0.0165, 0),
+    band(0.06, 0.001, 0.0295, 0.05),
+    band(0.3, 0.025, 0.049, 0.16),
+    // The bell: flaring wide, its rim silver, its mouth dark — and the light in it.
+    tube(0.5, 0.62, { mat: "horn-black", r: 0.074, r1: 0.112, solid: true, bevel: 0.004, y: 0.079, turn: { yaw: 0.3 } }),
+    tube(0.618, 0.642, { mat: "steel", r: 0.114, r1: 0.118, solid: true, bevel: 0.004, y: 0.098, turn: { yaw: 0.3 }, detail: "bore", param: 0.1 }),
+    ball(P(0.6, 0.091, 0), { mat: "glow-banshee", r: 0.034, ry: 0.05, rz: 0.05 }),
+    // The strap's rings.
+    ring(P(-0.1, -0.022, -0.004), { mat: "steel", r: 0.009, tube: 0.002 }),
+    ring(P(0.38, 0.0, -0.004), { mat: "steel", r: 0.01, tube: 0.002 }),
+  ],
+};
+
 /** The batch's models, in the atlas's order (append only). */
-export const SOUND_MODELS: readonly ModelDef[] = [ECHO_BELL_MODEL, WHISPER_STONE_MODEL];
+export const SOUND_MODELS: readonly ModelDef[] = [ECHO_BELL_MODEL, WHISPER_STONE_MODEL, BANSHEE_HORN_MODEL];

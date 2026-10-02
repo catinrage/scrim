@@ -11,6 +11,8 @@
  *   a gun's shot, its action and its brass; a running step on its floor; a reload's stage. The same cues, the same
  *   recipes, the same levels — nobody's own (never the local player's priority voice), and placed where it rang out.
  * - A decoy waking and falling silent is its owner's side's to hear (`decoy` "start" and "end"): a whisper.
+ * - A scream is heard where it leaves its horn's mouth (its look's `sonic.scream.sound`), echoing off the walls round
+ *   it; what a push bats back slaps where it was turned (`bat`: whatever held the push).
  */
 import { lookOf } from "../client/looks";
 import type { SimEventMap } from "../sim/events";
@@ -58,4 +60,13 @@ export function decoyCues(e: SimEventMap["decoy"], w: CueWorld, out: Cue[]): voi
   const sound = lookOf(e.item)?.sonic?.decoy?.sound;
   if (!sound || e.what === "sound" || (w.onSide && !w.onSide(e.ownerId, e.team))) return;
   out.push(makeCue(sound, e.x, e.y, { z: e.z + 0.1, weapon: e.item, variant: e.what === "start" ? "wake" : "fade", local: e.ownerId === w.localId }));
+}
+
+export function screamCues(e: SimEventMap["scream"], w: CueWorld, out: Cue[]): void {
+  const sound = lookOf(e.item)?.sonic?.scream?.sound;
+  if (sound) out.push(makeCue("scream", e.x, e.y, { z: e.z, weapon: e.item, variant: sound, echo: true, local: e.soldierId === w.localId, source: e.soldierId }));
+}
+
+export function batCues(e: SimEventMap["bat"], w: CueWorld, out: Cue[]): void {
+  out.push(makeCue("scream", e.x, e.y, { z: e.z, variant: "bat", local: e.by === w.localId, gain: 0.9 }));
 }

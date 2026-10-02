@@ -27,7 +27,7 @@ export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature
 import type { SonicLooks } from "./types-sonic";
 
 // Sound made visible (types-sonic.ts), under its names here.
-export type { DecoyLook, EchoLook, PulseLook, SonicLooks } from "./types-sonic";
+export type { DecoyLook, EchoLook, PulseLook, ScreamLook, SonicLooks } from "./types-sonic";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -70,9 +70,10 @@ export type CycleStyleId = "pump" | "bolt";
  * `call` something called down out of the sky over a channel (a scroll: its look's `call`,
  * client/systems/arcana/call-fx.ts — nothing leaves the hand).
  Sound: `pulse` a wave sent out (a bell rung: the rig swings it as a blade; its look's
- * `sonic.pulse` draws the wave, client/systems/arcana/pulse-fx.ts).
+ * `sonic.pulse` draws the wave, client/systems/arcana/pulse-fx.ts). `scream` a horn blown (its look's `sonic.scream`,
+ * client/systems/arcana/scream-fx.ts: nothing leaves a muzzle, nobody is struck by a round).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "pulse";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "pulse" | "scream";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */

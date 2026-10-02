@@ -12,6 +12,12 @@
  *               cold and struck through: false, for the thrower's side
  *   whisper-foe:   the same stone by night through the eyes of an enemy behind a wall: the rings of footsteps and
  *               shots he cannot see the maker of — warm, plain, the rings of any sound
+ *   horn-day:   the Banshee Horn blown east across the north of the courtyard at two soldiers, a fallen body and a
+ *               grenade lying on the sand, a third of a second in: its fronts racing down the cone in a fan with the
+ *               tears among them, the dust lifted, the picture bent along its rings — the corner of the wall north of
+ *               the road cutting the fan's left side off — and what stood in it on its way back
+ *   horn-night: by night, a grenade thrown at the blower caught in the scream and batted back: the fan in its own
+ *               pale light, the grenade going home
  *
  * ARCANA_ONLY=bell (…) runs one item's stills; ARCANA_DRY=1 the run and its log, no stills (the shaders built, the
  * systems run: any console error fails it).
@@ -120,8 +126,67 @@ async function whisper(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { __scrim.game.takeControl(${me}); for (const e of __scrim.game.sim.state.entities.filter((e) => e.kind === "decoy")) __scrim.game.sim.world.remove(e, "removed"); __scrim.game.sim.removeSoldier(${foe}); })()`);
 }
 
+/** Kill soldier `id` where it stands, the blow travelling along `angle` (the sim's state and its death event). */
+const kill = (page: Page, id: number, angle: number): Promise<unknown> =>
+  run(
+    page,
+    `(() => { const g = __scrim.game; const s = g.sim.soldier(${id}); s.hp = 0; s.alive = false; s.respawnTimer = 99; s.deaths++;
+      g.sim.events.emit("death", { victimId: s.id, victimKind: "soldier", killerId: g.localId, source: "carbine", x: s.x, y: s.y, angle: ${angle}, headshot: false }); })()`,
+  );
+
+/** A projectile of `def` at (x, y, z) flying at (vx, vy, vz), soldier `by`'s, its fuse `fuse` s. */
+const fling = (page: Page, by: number, def: string, at: readonly [number, number, number], v: readonly [number, number, number], fuse: number): Promise<unknown> =>
+  run(
+    page,
+    `(() => { const s = __scrim.game.sim.soldier(${by}); __scrim.ext.projectiles.launch({ soldierId: ${by}, def: ${js(def)}, item: ${js(def)}, owner: ${by}, team: s.team, x: ${at[0]}, y: ${at[1]}, z: ${at[2]}, vx: ${v[0]}, vy: ${v[1]}, vz: ${v[2]}, fuse: ${fuse}, spinRate: 9 }); })()`,
+  );
+
+/** One scream of the horn in the local player's hands along `aim`, then `after` s of it. */
+async function blowHorn(page: Page, aim: number, after: number, label: string): Promise<void> {
+  await countEvents(page, ["scream", "bat", "status", "field"]);
+  await stepUntil(page, `window.__sig.scream >= 1`, 1.5, { buttons: FIRE, aimAngle: aim, aimDist: 5 });
+  await hold(page, after, { aimAngle: aim, aimDist: 5 });
+  console.log(`[arcana-sound] ${label}: ${js(await counted(page))}`);
+}
+
+/** The way the horn is blown in its stills (rad): east, a little south. */
+const HORN_AIM = 0.1;
+
+/** The Banshee Horn's stills: its cone by day with what stood in it thrown back, and a grenade batted home by night. */
+async function horn(page: Page, snap: Snap, me: number): Promise<void> {
+  const aim = { aimAngle: HORN_AIM, aimDist: 5 };
+  await run(page, `__scrim.timeOfDay(15)`);
+  // In the north of the courtyard, blowing east: the wall's corner north of the road (x 38–40, y 13–15) stands in
+  // the left of the cone, 4–5 m out; the rest of it runs free over the sand and the road.
+  await put(page, me, 33.5, 15.5, HORN_AIM, "banshee-horn");
+  const ids = await foes(page, [
+    [37.3, 16.3, Math.PI],
+    [39.8, 17.3, Math.PI],
+    [36.6, 15.3, Math.PI],
+  ]);
+  // One of them down already, lying in the cone; a grenade on the sand beside the first.
+  await kill(page, ids[2]!, 0.3);
+  await fling(page, ids[1]!, "he", [36.9, 16.0, 0.1], [0, 0, 0], 30);
+  await hold(page, 1.6, aim);
+  await blowHorn(page, HORN_AIM, 0.3, "horn-day");
+  await logState(page, "horn-day");
+  await frameAt(page, snap, "horn-day", [39.4, 15.9, 10.5]);
+  await hold(page, 1.5, aim);
+  // By night: a grenade coming in along the cone, the scream meeting it four metres out.
+  await run(page, `(() => { __scrim.timeOfDay("night"); for (const p of __scrim.game.sim.state.entities.filter((e) => e.kind === "projectile")) __scrim.game.sim.world.remove(p, "removed"); })()`);
+  await put(page, ids[0]!, 44.6, 16.6, Math.PI);
+  await put(page, ids[1]!, 43.6, 17.9, Math.PI);
+  await hold(page, 2.6, aim);
+  await fling(page, ids[0]!, "he", [44.0, 16.5, 1.5], [-12.9, -1.2, 2.2], 4);
+  await hold(page, 0.42, aim);
+  await blowHorn(page, HORN_AIM, 0.27, "horn-night");
+  await logState(page, "horn-night");
+  await frameAt(page, snap, "horn-night", [39.6, 15.9, 12]);
+  await run(page, `(() => { for (const id of ${js(ids)}) __scrim.game.sim.removeSoldier(id); })()`);
+}
+
 /** The items' stills, in the order they are taken. */
-const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { bell, whisper };
+const ITEMS: Readonly<Record<string, (page: Page, snap: Snap, me: number) => Promise<void>>> = { bell, whisper, horn };
 
 export const ARCANA_SOUND_SCENARIOS: Scenarios = {
   async "arcana-sound"(page, shoot) {

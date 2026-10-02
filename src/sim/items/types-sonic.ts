@@ -1,9 +1,11 @@
 /**
- * Sound's item actions (docs/plan/milestones/arcana.md, batch 5): the shapes content fills for a wave sent out —
- * part of `ActionDef` (sim/items/types.ts, which names them too). Their own file: that one is long enough.
+ * Sound's item actions (docs/plan/milestones/arcana.md, batch 5): the shapes content fills for a wave sent out and
+ * for a scream — parts of `ActionDef` (sim/items/types.ts, which names them too). Their own file: that one is long
+ * enough.
  *
  * APPEND ONLY.
  */
+import type { PushForce } from "../forces/types";
 import type { StatusId, TriggerDef } from "./types";
 
 /**
@@ -27,5 +29,26 @@ export interface PulseAction {
   readonly kind: "pulse";
   readonly trigger: TriggerDef;
   readonly wave: PulseDef;
+  readonly heard: number;
+}
+
+/**
+ * A scream (sim/items/scream.ts: a horn blown): one press of its trigger, a round of its magazine. From its mouth —
+ * the wielder's reach ahead of it, at the height of its hands — down the cone of its `force` (a push: `arc` either
+ * side of the aim, `radius` long; walls stop it as they stop a blast):
+ *
+ * - whoever stands in it — friend or foe, not the wielder — is deafened and dazed, at `deafen` and `daze` × how much
+ *   of the cone reaches it (sim/cone.ts);
+ * - the push holds there for `hold` s (sim/forces/held.ts, by the forces' rules: sim/forces/forces.ts): soldiers
+ *   carried away from the mouth, loose things thrown, what flies into it batted back;
+ * - and it is a noise heard `heard` m away, put down to the wielder (sim/noise.ts).
+ */
+export interface ScreamAction {
+  readonly kind: "scream";
+  readonly trigger: TriggerDef;
+  readonly force: PushForce;
+  readonly hold: number;
+  readonly deafen: number;
+  readonly daze: number;
   readonly heard: number;
 }
