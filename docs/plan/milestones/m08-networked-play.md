@@ -16,8 +16,23 @@
 - **The netcode never needs bit-exact maths:** it reconciles by state. `smath` is for replays and the golden master.
 
 **Status (2026-10-02).** M8a is under way as three pieces:
-- ◐ **The server and the connection** (`track/net-server`): a headless server process (`server/ws-host.ts`), a
-  WebSocket link, joining with a ready step and seats, "Join a server" in the menu.
+- ☑ **The server and the connection** (`track/net-server`): a headless server process (`bun run server`: its
+  configuration, its clock, its match — `server/main.ts`, `server/ws-host.ts`), a WebSocket link behind a door (its
+  limits, a hello waited for), joining with a ready step (a client waits without a body, then takes a bot's place),
+  seats dealt again at a restart, a guest's actions refused except its own skin, "Join a server" in the menu and
+  `Session.join` (`?join=ws://HOST:4477`, `Scrim.exe --query=join=…`; `--admin-token` on the server and `&admin=` make
+  a player its operator). Two packaged apps and a headless client played one Team Deathmatch on one PC
+  (`bun run desktop:net`): both within 7 ticks of the server, and each one's two-second walk ends on the same spot in
+  the other's replica. An address that is not localhost works from `app://scrim`; a dead one says "No answer" in
+  about 2 s. As JSON at 5v5 with ten players: 42.7 KB/s down and 26.9 up per client (the wire is not on the socket
+  yet). A ten-minute soak with ten clients: the heap flat, nobody lost; its tick times were taken at load 12–16 and
+  want a rerun on a quiet machine (`bun tools/net-soak.ts`).
+  - **Not observed by anyone yet:** two people at two machines. The owner and a friend are that test.
+  - **Decided by the lead:** the wire goes on the socket with `track/net-codec`. A team pick belongs to the ready
+    step (by default the side with fewer people) and comes with hosting: today two players are always dealt to
+    opposite sides. A mode says whether a late joiner plays at once or watches until the next round (Heist and Strike:
+    watches) — with spectators (M8b). An empty server pauses its match unless told to run on (M9). Join and leave
+    lines stay the client's reading of the roster until chat and spectators bring a notice from the server.
 - ◐ **The client's timing** (`track/net-timing`): on `main` so far, a loopback that takes time (latency, jitter and
   loss each way: `src/net/conditions.ts`) and commands that are for a tick, buffered by the server and taken as that
   tick is made (`src/server/command-buffer.ts`). To come: clock sync, redundancy, others drawn in the past, the

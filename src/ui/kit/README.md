@@ -10,7 +10,7 @@ take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands
 
 | File | What |
 | --- | --- |
-| `tokens.css` | Colours, faces, the unit (times the player's interface scale), timings: custom properties on `.kit`; small print (`.k-label`), key caps (`.k-key`), `--k-legible` for print that lies over the scene; `--k-alarm`, a warning's red. |
+| `tokens.css` | Colours, faces, the unit (times the player's interface scale), timings: custom properties on `.kit`; small print (`.k-label`), key caps (`.k-key`), `--k-legible` for print that lies over the scene; `--k-alarm`, a warning's red; `--k-mono`, the face of what is typed and answered (Martian Mono: the console's lines). |
 | `controls.css` | The controls' looks and states: list and entry, option row, slab, text button, the focus ring. |
 | `fields.css` | A setting on a line (the field: stepped, switch, range), the slider, the switch, the choice, the tabs, the key slots. |
 | `overlays.css` | What lies over a screen: the confirm, the toast, the tooltip, and the plate (a small framed button). |
@@ -18,7 +18,7 @@ take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands
 | `button.ts` | `entryButton`, `slabButton`, `textButton`, `keyCap`, `keyHint`, `setFocusMark`. |
 | `list.ts` | `KitList`: a column of large entries, one in focus, a marker that travels to it. |
 | `option.ts` | `KitOption`: a value to step through (a select, a stepper), its two arrows at the row's end. |
-| `nav.ts` | The actions (up, down, left, right, accept, back; the tab before and after, reset, clear) and how the keyboard, a gamepad and its stick give them; `NavDevices`: all of it for a screen — its keys heard before the game's, the device in hand; `claims(e)`: would this key be the screen's now — what the game's input asks before it reads one (`Input.claimKeys`), so a menu's key is never also the game's. |
+| `nav.ts` | The actions (up, down, left, right, accept, back; the tab before and after, reset, clear) and how the keyboard, a gamepad and its stick give them; `NavDevices`: all of it for a screen — its keys heard before the game's, the device in hand; `claims(e)`: would this key be the screen's now — what the game's input asks before it reads one (`Input.claimKeys`), so a menu's key is never also the game's; `holdNav()`: every screen's devices held while something lies over them all (the console). |
 | `tabs.ts` | `KitTabs`: a screen's sections as words under their numbers, a gold bar travelling to the open one, the keys that turn them at the row's ends. |
 | `field.ts` | `KitField`: one setting on one line — a value stepped through, a switch, or a range with its slider; a value may have a small picture before it (`figure`: a kit as worn, the crosshair as drawn), and its row then stands taller. |
 | `slider.ts` | `KitSlider`: a ruled track and a stroke for its thumb; reports where the pointer pressed and dragged to. |
@@ -70,6 +70,13 @@ sounds.play("move");
 `shell.ts` (the devices, the effects). `src/ui/settings/` is the second: tabs, fields, key slots and the confirm, over
 the registry of settings (`src/client/config`). `src/ui/pause/` and `src/ui/results.ts` are the smallest: a list and a
 row of plates over a match (`src/ui/match-screens.ts` is their glue).
+
+## The console
+
+`src/ui/console/` is not a screen but a sheet over every screen (the backquote; `ui/css/console.css`): the same model,
+view and glue, the kit's rule, small print, chevron, marker and key caps — and one text field, the line being typed,
+which is the browser's own. While it is up it holds the game's devices (`Input.hold`) and every screen's (`holdNav`).
+What it runs is `src/client/console/`: commands as definitions, the settings as variables.
 
 ## A panel that lays itself out
 

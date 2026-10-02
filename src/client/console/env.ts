@@ -13,15 +13,16 @@
  * D22), whether it is a replay being watched. What the console refuses, it
  * refuses by that.
  */
+import type { Request } from "../../sim/actions";
 import type { Replay } from "../../sim/replay";
-import { modeById } from "../../sim/teams/modes";
+import { modeById, modeHasTools } from "../../sim/teams/modes";
 import type { SettingsHost } from "../config/host";
 import type { Screen } from "../session/machine";
 import type { MatchPlan } from "../session/spec";
 import type { ClientContext, MatchChange } from "../system";
 
 /** A world as the console's commands use it: a game's own context (client/system.ts) is one. */
-export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "takeControl">>;
+export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "takeControl" | "remote">>;
 
 /** The page's session, as the console asks it (client/session/session.ts `Session` is one). */
 export interface ConsoleSession {
@@ -39,7 +40,7 @@ export interface ConsoleSession {
   change(to: MatchChange): void;
   /** Back to the main menu. */
   leave(): void;
-  /** Join a server by its address, and leave it again; absent: this build has no way to. */
+  /** Join a server by its address, and leave it again (client/session `join`, `disconnect`); absent: this build has no way to. */
   join?(address: string): void;
   disconnect?(): void;
   /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
@@ -55,6 +56,11 @@ export interface ConsoleEnv {
   world(): ConsoleWorld | null;
   /** Does the player run the match (its server takes its actions)? */
   operator(): boolean;
+  /**
+   * Ask the match that runs for an action and hear what it did when that is known (sim/actions.ts `Request`): at
+   * once from a server in the page, with its word from one elsewhere. Nothing where no world runs.
+   */
+  request: Request;
   /** The match so far as a replay, when it is being recorded; else null. */
   recording(): Replay | null;
   /** The replays kept for the page's life, by name (`record`, `replay`). */
@@ -75,17 +81,10 @@ export interface Standing {
   readonly tools: boolean;
   /** The match is a replay being watched: its inputs are the recorded ones. */
   readonly replaying: boolean;
+  /** The match's server is elsewhere: another match in its place is that server's to start. */
+  readonly remote: boolean;
   /** The match's mode, by its name ("": no match). */
   readonly mode: string;
-}
-
-/** Does game mode `id` have the sandbox's tools (docs/plan D22: a competitive mode has none)? An unknown mode has. */
-export function modeHasTools(id: string): boolean {
-  try {
-    return modeById(id).tools !== false;
-  } catch {
-    return true;
-  }
 }
 
 export function standing(env: ConsoleEnv): Standing {
@@ -98,5 +97,5 @@ export function standing(env: ConsoleEnv): Standing {
   } catch {
     mode = id;
   }
-  return { world, match, operator: env.operator(), tools: match === null || modeHasTools(id), replaying: match !== null && env.session?.replaying === true, mode };
+  return { world, match, operator: env.operator(), tools: match === null || modeHasTools(id), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode };
 }

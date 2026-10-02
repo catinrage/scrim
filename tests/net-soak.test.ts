@@ -77,7 +77,7 @@ describe("a server under ten clients", () => {
       const result = await soak({ minutes, clients: 10, bots: "5v5", port: 4590 + Math.floor(Math.random() * 400), log: (line) => (lines.push(line), console.log(line)) });
       console.log(JSON.stringify({ ...result, samples: result.samples.length }));
       expect(result.problems).toEqual([]);
-      expect(result.cpuOver).toBe(0);
+      expect(result.ownOver).toBe(0);
       expect(result.lost).toBe(0);
     },
     (minutes + 2) * 60_000,

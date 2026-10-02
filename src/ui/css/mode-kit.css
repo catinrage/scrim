@@ -229,6 +229,202 @@
   min-width: 11.5em;
 }
 
+/* ---------------------------------------------------------- the final score */
+
+/*
+ * The match's bar over its result (ui/mode-hud.ts sets its look with the banner's): no longer the HUD's tiles and
+ * pills, but a line of the same print — what was played and to what in small print, each side's name in its colour
+ * over a hairline, its score in the display face, the winner's in gold; the clock between two rules. While the
+ * match is played the bar keeps the HUD's own (css/mode.css).
+ */
+.mode-bar[data-look="kit"],
+.mode-bar[data-look="caption"] {
+  gap: 0.62em;
+  font-size: 1rem;
+  text-shadow: var(--k-legible);
+  isolation: isolate;
+}
+
+/* A pool of shade under it: it lies over the frame the match ended on. */
+.mode-bar[data-look]::before {
+  content: "";
+  position: absolute;
+  inset: -1.6em -6em -2.2em;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(var(--k-ink-rgb), 0.74), rgba(var(--k-ink-rgb), 0.42) 60%, rgba(var(--k-ink-rgb), 0));
+}
+
+.mode-bar[data-look] .mode-caption {
+  gap: 0;
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: var(--k-gold);
+}
+
+.mode-bar[data-look] .mode-goal {
+  letter-spacing: 0.3em;
+  color: var(--k-bone-soft);
+}
+
+.mode-bar[data-look] .mode-goal::before {
+  margin: 0 0.9em 0 0.6em;
+  color: var(--k-bone-dim);
+}
+
+.mode-bar[data-look] .mode-scores {
+  align-items: center;
+  gap: 0;
+  padding: 0.5em 0 0.42em;
+  border-top: var(--k-hair) solid var(--k-rule);
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.mode-bar[data-look] .mode-tile {
+  align-items: baseline;
+  gap: 1.1em;
+  min-width: 13.5em;
+  padding: 0 1.5em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.mode-bar[data-look] .mode-tile-name {
+  font-family: var(--k-text);
+  font-size: 0.76em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  color: color-mix(in srgb, var(--team) 72%, var(--k-bone));
+}
+
+/* The tile before the clock reads toward it: its name ends where its score begins. */
+.mode-bar[data-look] .mode-tile:not(.mode-clock ~ .mode-tile) .mode-tile-name {
+  text-align: right;
+}
+
+.mode-bar[data-look] .mode-tile-note {
+  margin-left: 0.8em;
+  font-family: var(--k-text);
+  font-size: 0.92em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+
+.mode-bar[data-look] .mode-tile-score {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 2.7em;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  color: var(--k-bone-soft);
+  text-shadow: var(--k-legible);
+}
+
+.mode-bar[data-look] .mode-tile.is-lead .mode-tile-score {
+  color: var(--k-gold);
+  text-shadow:
+    0 0 0.45em rgba(252, 193, 55, 0.3),
+    var(--k-legible);
+}
+
+/* The player's own side: the kit's small gold tick before its name. */
+.mode-bar[data-look] .mode-tile.is-mine .mode-tile-name::before {
+  content: "";
+  display: inline-block;
+  width: 0.56em;
+  height: 0.56em;
+  margin-right: 0.8em;
+  background: var(--k-gold);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+.mode-bar[data-look] .mode-clock,
+.mode-bar[data-look] .mode-clock.is-urgent {
+  align-self: stretch;
+  min-width: 5.4em;
+  padding: 0 1.1em;
+  border: 0;
+  border-left: var(--k-hair) solid var(--k-rule);
+  border-right: var(--k-hair) solid var(--k-rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.36em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--k-bone-dim);
+  text-shadow: var(--k-legible);
+  animation: none;
+}
+
+.mode-bar[data-look] .mode-clock--none {
+  min-width: 2.2em;
+  color: var(--k-bone-faint);
+}
+
+/* A deathmatch's short board under it: three names in small print, their scores in the display face. */
+.mode-bar[data-look] .mode-board {
+  gap: 1.9em;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 1em;
+  letter-spacing: 0;
+}
+
+.mode-bar[data-look] .mode-board .mode-place {
+  align-items: baseline;
+  gap: 0.7em;
+}
+
+.mode-bar[data-look] .mode-board .mode-rank {
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: var(--k-bone-dim);
+}
+
+.mode-bar[data-look] .mode-board .mode-rank::before {
+  content: "0";
+}
+
+.mode-bar[data-look] .mode-board .mode-place-name {
+  font-family: var(--k-text);
+  font-size: 0.76em;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--team) 70%, var(--k-bone));
+  text-shadow: var(--k-legible);
+}
+
+.mode-bar[data-look] .mode-board .mode-place.is-mine .mode-place-name {
+  color: var(--k-bone);
+}
+
+.mode-bar[data-look] .mode-board .mode-place-score {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--k-bone-soft);
+}
+
+.mode-bar[data-look] .mode-board .mode-place:first-child .mode-place-score {
+  color: var(--k-gold);
+}
+
 /* ------------------------------------------------------------ the caption */
 
 .mode-banner[data-look="caption"] {

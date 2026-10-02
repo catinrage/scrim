@@ -26,7 +26,10 @@
  *
  * A match asks for what only the session can do through `MatchHost`
  * (client/system.ts): itself again, another mode or map, the way back to the
- * menu. The menu asks for a match through `play`.
+ * menu. The menu asks for a match through `play` — and for another scene
+ * behind itself through `restage`: the backdrop's match ends and one on
+ * another stage is made on the same renderer, the menu staying up, behind
+ * the dip to black a camera's cut goes through.
  *
  * **A server elsewhere** (docs/plan M8a) is joined through `join` — the one
  * way in, whoever asks: the menu's Join, the page's address
@@ -56,20 +59,30 @@ export interface SessionInput extends GameInput {
   enabled: boolean;
 }
 
-/** The menu over a backdrop, for as long as that backdrop runs (it is one of its game's systems and ends with it). */
+/** The menu over a backdrop, for as long as a backdrop runs behind it (it ends with the last of them: a match takes their place). */
 export interface MenuHandle {
   /** The menu comes in (its backdrop has drawn). */
   enter(): void;
   /** The menu goes (a match is starting): its parts leave, its devices are let go. */
   leave(): void;
+  /**
+   * Its backdrop's match is about to end for one on another stage (`Session.restage`): the menu stays up, with no
+   * world behind it, until `stage` hands it the next. Absent (with `stage`): a menu that stands on one stage.
+   */
+  unstage?(): void;
+  /** The match that runs behind the menu from now on. */
+  stage?(game: Game): void;
 }
 
 /** The main menu, as the session opens it (ui/shell/open.ts). */
 export interface MenuPort {
-  /** The options of the match behind the menu. */
-  backdrop(): GameOptions;
-  /** Open the menu on its backdrop's game; `play` is how it starts a match. */
-  open(game: Game, play: (plan: MatchPlan) => void): MenuHandle;
+  /** The options of the match behind the menu: its own stage's — or stage `stage`'s (a map's id: client/looks/backdrops.ts `STAGES`). */
+  backdrop(stage?: string): GameOptions;
+  /**
+   * Open the menu on its backdrop's game; `play` is how it starts a match, `restage` how it asks for another stage
+   * behind itself (false: not now).
+   */
+  open(game: Game, play: (plan: MatchPlan) => void, restage?: (stage: string) => boolean): MenuHandle;
 }
 
 /** The curtain between two worlds (ui/shell/curtain.ts). */
@@ -152,6 +165,15 @@ export interface SessionOptions {
 
 /** A match comes up out of black as the curtain lifts. */
 export const MATCH_FADE_IN: FadeCut = { from: 1, seconds: 0.9 };
+/**
+ * The menu's scene on another stage: black at once, held while the stage is made (`STAGE_DARK`: a fade that never
+ * clears by itself), then up out of it as a camera's cut comes up (client/backdrop/director.ts `DIRECTOR.cut`, from
+ * full black).
+ */
+export const STAGE_FADE_IN: FadeCut = { from: 1, seconds: 0.6 };
+const STAGE_DARK: FadeCut = { from: 1, seconds: Number.POSITIVE_INFINITY };
+/** Frames the old scene is drawn dark before the stages are changed: the black is on the screen by then. */
+const STAGE_DARK_FRAMES = 2;
 /** The world's sound goes down this long (s) as the curtain comes down. */
 const SOUND_OUT = 0.3;
 /**
@@ -191,6 +213,8 @@ export class Session implements MatchHost {
   private built = false;
   /** The world whose first frame is asked for and not yet drawn, the fence put after it, the frames waited (null: none waits). */
   private landing: { readonly game: Game; readonly fence: FencePort; frames: number } | null = null;
+  /** The menu's backdrop gone dark for another stage (`restage`): the stage asked for, and the frames it has been dark (null: none). */
+  private staging: { readonly game: Game; stage: string; frames: number } | null = null;
   /** The world last shown (a world that is made and lost before it shows is not one the player ever saw). */
   private shown: Game | null = null;
   /** The server being joined, or the one whose match runs (null: none). */
@@ -307,6 +331,63 @@ export class Session implements MatchHost {
   /** Back to the main menu (nothing on a page without one). */
   leave(): void {
     this.send({ type: "leave" });
+  }
+
+  /**
+   * The menu's backdrop on another stage (`stage`: a map's id; the menu asks when the game in focus has its scene on
+   * another ground): the match behind the menu ends and that stage's is made on the same renderer — no curtain, the
+   * menu staying up. The scene goes black with this frame, as at a camera's cut; the stages are changed once that
+   * black frame is on the screen (`STAGE_DARK_FRAMES`: whatever making a match costs is spent in the dark), and the
+   * new scene comes up out of black once a frame of it is whole. False, and nothing changes, unless the menu shows
+   * over a backdrop; asked again before the change is made, it is the last stage asked for that is made.
+   */
+  restage(stage: string): boolean {
+    const old = this.current;
+    if (this.state.screen !== "menu" || !old?.backdrop || !this.o.menu || !this.handle?.stage) return false;
+    if (this.o.manual) return this.changeStage(stage);
+    if (this.staging?.game === old) {
+      this.staging.stage = stage;
+      return true;
+    }
+    old.fade.cut(STAGE_DARK);
+    this.staging = { game: old, stage, frames: 0 };
+    return true;
+  }
+
+  /** The stage is changed now: the backdrop that runs ends, the menu left standing, and `stage`'s is made and handed to it. */
+  private changeStage(stage: string): boolean {
+    const menu = this.o.menu;
+    const handle = this.handle;
+    const staging = this.staging;
+    const old = this.current;
+    this.staging = null;
+    if (this.state.screen !== "menu" || !old?.backdrop || !menu || !handle?.stage) {
+      // Not now (the menu has gone on: a server is being asked, a match is being made): the scene that went dark
+      // for the change comes back as it was.
+      if (staging && staging.game === old && !old.disposed) old.fade.cut(STAGE_FADE_IN);
+      return false;
+    }
+    handle.unstage?.();
+    const game = this.make({ ...menu.backdrop(stage), backdrop: true });
+    if (!game) return false;
+    game.onReady = () => this.staged(game);
+    handle.stage(game);
+    this.o.onMatch?.(game);
+    if (this.o.manual) this.drawStill(game, () => this.staged(game));
+    else {
+      // (Black while it is made and until a frame of it is whole.)
+      game.fade.cut(STAGE_DARK);
+      game.fade.update(0, game.post);
+      game.start();
+    }
+    return true;
+  }
+
+  /** The stage just made has drawn its first whole frame: it comes up out of black behind the menu. */
+  private staged(game: Game): void {
+    if (game !== this.current || game.disposed) return;
+    if (!this.o.manual) game.fade.cut(STAGE_FADE_IN);
+    game.fade.update(0, game.post);
   }
 
   /** The page's renderer lost its context, or stopped some other way outside a frame: the world that runs halts on it. */
@@ -428,41 +509,54 @@ export class Session implements MatchHost {
   /** End the world that runs and build the next on the same renderer: a match (`spec`), or the menu's backdrop (null). */
   private build(spec: MatchSpec | null): void {
     const o = this.o;
+    const game = this.make(spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true }, spec !== null);
+    if (!game) return;
+    this.plan = spec ? spec.plan : this.plan;
+    game.onReady = () => this.ready(game);
+    if (!spec) this.handle = o.menu!.open(game, (plan) => this.play(plan), (stage) => this.restage(stage));
+    o.onMatch?.(game);
+    if (o.manual) this.drawStill(game, () => this.ready(game));
+    else game.start();
+  }
+
+  /**
+   * End the world that runs and make a game of `options` in its place, on the same renderer: the settings apply to it
+   * from now on, nobody plays it yet, and the session watches it once a frame. `played`: it is a match that is played.
+   * Null when it could not be made (the page has stopped on its error screen).
+   */
+  private make(options: GameOptions, played = false): Game | null {
+    const o = this.o;
     const old = this.current;
     this.current = null;
     this.landing = null;
+    this.staging = null;
+    this.built = false;
     if (old) for (const line of old.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
     // A match that is played waits for every program where a build would block a frame (nothing builds during play).
-    if (spec) o.renderer.requireAll();
+    if (played) o.renderer.requireAll();
     let game: Game;
     try {
-      const options = spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true };
       game = new Game(o.renderer, o.input, { ...options, host: this, audio: o.audio, deferLevel: !o.manual, ...(o.profile ? { profile: o.profile } : {}), ...(this.first && o.timeline ? { timeline: o.timeline } : {}) });
     } catch (err) {
       this.fatal(messageOf(err), err);
-      return;
+      return null;
     }
     this.current = game;
     this.built = true;
     // The settings apply to this world from now on.
     o.profile?.attach(game);
-    this.plan = spec ? spec.plan : this.plan;
     game.onFatal = (message, cause) => this.fatal(message, cause);
-    game.onReady = () => this.ready(game);
     // Nobody plays a world that is still being made (the machine hands the input over when it shows).
     game.setControlsEnabled(false);
     game.addSystem({ name: "session", update: () => this.watch(game) });
-    if (!spec) this.handle = o.menu!.open(game, (plan) => this.play(plan));
-    o.onMatch?.(game);
-    if (o.manual) this.drawStill(game);
-    else game.start();
+    return game;
   }
 
   /**
    * The shot harness's page: every program built (the renderer builds them all there), one whole frame drawn, the
    * clock never started — at once when the programs are built already (every world but the page's first).
    */
-  private drawStill(game: Game): void {
+  private drawStill(game: Game, ready: () => void): void {
     const r = this.o.renderer;
     const next = this.o.raf ?? ((cb: () => void) => void requestAnimationFrame(cb));
     const poll = (): void => {
@@ -473,7 +567,7 @@ export class Session implements MatchHost {
           game.render();
           if (r.frameWhole) {
             r.markBooted();
-            this.ready(game);
+            ready();
             return;
           }
         }
@@ -537,6 +631,12 @@ export class Session implements MatchHost {
    */
   private watch(game: Game): void {
     if (game !== this.current) return;
+    // A backdrop gone dark for another stage: changed once its black frame is on the screen.
+    const staging = this.staging;
+    if (staging?.game === game && ++staging.frames > STAGE_DARK_FRAMES) {
+      this.changeStage(staging.stage);
+      return;
+    }
     const landing = this.landing;
     if (landing?.game === game && (landing.fence.passed || ++landing.frames >= FENCE_PATIENCE)) {
       this.landing = null;

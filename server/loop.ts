@@ -13,9 +13,11 @@
  * `TickTimes` keeps what each wake cost and how late it came, for the log and
  * the status page: a server is within its budget while a tick takes less than
  * its period. A wake is timed twice: by the clock (what a player waits for)
- * and by the processor's time the process used (what the server's own work
- * was) — on a machine that is busy with other things the first grows and the
- * second does not, and which of the two went over says whose doing it was.
+ * and by the processor's time the process used meanwhile. Which went over
+ * says whose doing it was: on a machine busy with other things the clock's
+ * time grows and the processor's does not; the engine's own helper threads
+ * (its compiler, its collector) use the processor beside a tick that was
+ * quick by the clock. A wake over its period by both is the server's own.
  */
 import { TICK_DT } from "../src/sim/types";
 
@@ -96,12 +98,15 @@ export class TickTimes {
   private took: number[] = [];
   private late: number[] = [];
   private cpu: number[] = [];
-  /** Since the server started: wakes, those over the budget by the clock and by the processor's time, and the worst of each. */
+  /** Wakes over the budget by the clock and by the processor's time both, since the last `take`. */
+  private own = 0;
+  /** Since the server started: wakes, those over the budget by the clock, by the processor's time and by both (the server's own), and the worst of each. */
   total = 0;
   totalOver = 0;
   worst = 0;
   cpuOver = 0;
   cpuWorst = 0;
+  ownOver = 0;
 
   add(tookMs: number, lateMs: number, cpuMs = 0): void {
     this.took.push(tookMs);
@@ -112,14 +117,22 @@ export class TickTimes {
     if (tookMs > this.worst) this.worst = tookMs;
     if (cpuMs > TICK_MS) this.cpuOver++;
     if (cpuMs > this.cpuWorst) this.cpuWorst = cpuMs;
+    if (tookMs > TICK_MS && cpuMs > TICK_MS) {
+      this.own++;
+      this.ownOver++;
+    }
   }
 
-  /** The summaries of what was added since the last call — what the wakes took by the clock, how late they came, the processor's time they took — and a fresh start. */
-  take(): { readonly took: TimeSummary; readonly late: TimeSummary; readonly cpu: TimeSummary } {
-    const out = { took: summarise(this.took, TICK_MS), late: summarise(this.late, Number.POSITIVE_INFINITY), cpu: summarise(this.cpu, TICK_MS) };
+  /**
+   * The summaries of what was added since the last call — what the wakes took by the clock, how late they came, the
+   * processor's time they took, and how many were over the budget by both (`own`) — and a fresh start.
+   */
+  take(): { readonly took: TimeSummary; readonly late: TimeSummary; readonly cpu: TimeSummary; readonly own: number } {
+    const out = { took: summarise(this.took, TICK_MS), late: summarise(this.late, Number.POSITIVE_INFINITY), cpu: summarise(this.cpu, TICK_MS), own: this.own };
     this.took = [];
     this.late = [];
     this.cpu = [];
+    this.own = 0;
     return out;
   }
 }

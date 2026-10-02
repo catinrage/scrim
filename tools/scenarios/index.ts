@@ -63,6 +63,7 @@ import { ARCANA_NATURE_SCENARIOS } from "./arcana-nature";
 import { BUILD_GROUND_SCENARIOS } from "./build-ground";
 import { DIET_SCENARIOS } from "./diet";
 import { SETTINGS_SCENARIOS } from "./settings";
+import { CONSOLE_SCENARIOS } from "./console";
 import { JOIN_SCENARIOS } from "./join";
 import { NET_SCENARIOS } from "./net";
 
@@ -75,6 +76,8 @@ ALL.push(DIET_SCENARIOS);
 
 // appended (the settings page, the pause menu and the results: tools/scenarios/settings.ts)
 ALL.push(SETTINGS_SCENARIOS);
+// appended (the console: tools/scenarios/console.ts)
+ALL.push(CONSOLE_SCENARIOS);
 // appended (the client's timing on a link that takes time: tools/scenarios/net.ts)
 ALL.push(NET_SCENARIOS);
 // appended (joining a server: tools/scenarios/join.ts)

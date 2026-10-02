@@ -155,6 +155,41 @@ one picture, all counted in the server's ticks:
   more than alone (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net
   graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
 
+**A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
+process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
+client, its operator too) on WebSockets (`server/ws-host.ts`), stepped at 64 Hz by a drift-corrected loop
+(`server/loop.ts`), configured by a small file and the command line (`server/config.ts`). `src/net/ws-link.ts` is
+the client's end of the same `Link`: both lanes on one socket (a frame is the lane's letter and the message's
+JSON), a size limit each way, a rate limit on what a client sends, an origin check for pages
+(`src/server/door.ts` `originAllowed`), and closes that say why (`CLOSE`).
+
+- **Joining** is three steps. *Hello*: the client's first message (`JoinMessage`: protocol, content hash, name, an
+  admin token or none) is judged at the door (`door.ts` `judgeHello`); a client that may not come in is told why in
+  words it can show (`RefusedMessage`) and the link closes. *A seat that waits*: let in, the client gets the
+  server's hello (`HelloMessage.waiting`, `.server`: its name, its map's hash) with the match as nobody's player
+  may see it (`sim/interest/lobby.ts`: the public fields, the world as it opened, the roster — no body), and is sent
+  nothing more. *Ready*: once its map and programs are loaded and its match is shown the client says so
+  (`ReadyMessage`; `SimDriver.enter`), the server puts its player in (`ServerOptions.seated`) and its next state is
+  whole and says who it is (`StateMessage.you`). Until then it has no body: nothing can hurt what is not there.
+- **Seats** (`src/server/seating.ts`): the match is its recipe's bots; a player takes the newest bot's place on the
+  side with the fewest players and gives it back on leaving, by the sim's own `removeSoldier` / `addSoldier`
+  between two ticks. A restart deals the seats again by the roster's order and says `you` anew.
+- **Who may do what**: the match's operator is whoever joined with the server's admin token, nobody without one.
+  A guest's actions are refused by the server (all but its own skin), and so are its clock requests; the client's
+  side hides what it may not use (`ClientContext.guest`: no sandbox panel, no Restart, its settings follow the
+  match's rules).
+- **The client** joins through one function, `Session.join(request)` (`client/session/session.ts`; the menu's Join
+  a server, `?join=ws://host:port`, the console's `connect`): `client/join/join.ts` `joinServer` asks the server and
+  answers a `JoinedMatch` whose `open` a `Game` is built on like any match (`GameOptions.open`), or a `JoinFailure`
+  (unreachable, refused, version, closed) the join screen shows. `connecting` and `failed` are screens of the
+  session's machine (`client/session/machine.ts`); a link lost while the match loads or is played ends there too.
+- **An answer later**: over a socket `dispatch` answers `undefined`; whoever needs what an action did asks by
+  `ClientContext.request(action, answer)` (`sim/actions.ts` `Request`), heard when the server's word is shown —
+  before the call returns in a match stepped in the page.
+- `tools/net-client.ts` is a client with no page (the tests of the server play through it, on real sockets:
+  `tests/net-server.test.ts`); `tools/net-soak.ts` a server under ten of them; `bun run desktop:net` two desktop
+  apps in one match (`desktop/net-check.ts`).
+
 Seams left for what is not built yet:
 
 - **The per-client filter** (who may know what: `sim/interest/`): one function on the server's send side,
@@ -173,11 +208,11 @@ Seams left for what is not built yet:
   what a guest gets, and `tests/interest-same.test.ts` holds that picture to the whole one's. No client code reads
   what a filtered client is not sent any more ("What a client may read", below); what making it the default still
   waits for is listed there.
-- **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
-  game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
-  the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
-  64 Hz and answers `undefined` from `dispatch` (`tests/replica-driver.test.ts`: a loopback that delivers later).
-  A join by message (name, team), a "ready" once the page has its shaders, and late joiners' catch-up come with it.
+- **Datagrams** for the unreliable lane (D6): both lanes share one WebSocket today (`net/ws-link.ts`), so a lost
+  packet stalls what follows it — and states that need not all arrive (a baseline the client acknowledged): the
+  play-out already blends across a state that is not there. **Reconnecting**, **spectators** (a seat with no soldier
+  is sent everything: on a server that is a choice to make), a **server browser** (`/status` answers what one would
+  list) and **hosting from the desktop app** come later.
 - **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
   as deadline ticks would halve them (M8a).
 - **The hands and the player's own shots, predicted** (M8b): `predictSoldier(…, hands)` already steps them on the
@@ -185,11 +220,10 @@ Seams left for what is not built yet:
   predicted events heard at once and the server's own copies of them swallowed (matched by type and tick: a predicted
   event carries no stamp today), and something to draw for what a prediction would put into the world (a grenade
   thrown). **Lag compensation**: a command already says what its player saw of the others (`CommandsMessage.seen`);
-  the server needs a short history of bodies to rewind to it. **Datagrams** for the unreliable lane, and states that
-  need not all arrive (a baseline the client acknowledged): the play-out already blends across a state that is not
-  there.
-- **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
-  operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
+  the server needs a short history of bodies to rewind to it.
+- **Permissions**: what the operator may do (`Seat.operator`) is whole today — every action, the clock, the debug
+  operations; a set of them (a moderator's kick without the sandbox's tools) would be named in the server's
+  configuration.
 
 **What a client may read** (docs/plan principle 6; M7's closing): only what a client is sent, and that is a fact
 of the types.
@@ -340,8 +374,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
-| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes), `loopback.ts` (the in-process transport), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
-| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock) |
+| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes, a close that says why), `loopback.ts` (the in-process transport), `ws-link.ts` (the same on a WebSocket: the client's end, the frames, the close codes), `address.ts` (a server's address as it is typed and as a socket takes it), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
+| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `door.ts` (a hello judged: who is let in, who is told why not), `seating.ts` (which bot's place a player takes, and gives back), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock) |
+| `server/` | The dedicated server's process (Bun; not in the page's bundle): `main.ts` (`bun run server`), `config.ts` (the file and the command line), `loop.ts` (the 64 Hz clock, what each tick took), `dedicated.ts` (`Dedicated`: the match a process hosts — the door, the seats, the filter, the next match), `ws-host.ts` (the listening socket: origins, sizes, rates) |
+| `src/client/join/` | A server elsewhere, from the client: `join.ts` (`joinServer`: ask, be let in or told why not, hand over the match), `recent.ts` (the addresses and the name the page remembers), `status.ts` (what the page says of its server: `__scrim.ext.server`) |
 | `src/client/net/` | The client's timing on a link that takes time ("The client's timing" above): `tuning.ts` (every number, with what it buys), `server-clock.ts` (the server's clock from when its states arrive), `playout.ts` (the states shown behind it, evenly), `command-clock.ts` (the commands stamped ahead of it), `prediction.ts` (the player's own soldier, stepped at once and put right against every state; `OwnPose`), `timeline.ts` (one frame of the three; `NetStats`), `lag.ts` (`?ping=…`: a loopback that takes time, the server on real time) |
 | `src/net/conditions.ts` | What a way of a link does to its messages: latency, jitter, loss; a stream that stalls, or datagrams that are lost (`LinkConditions`, `Way`) |
 | `src/ui/net-graph.ts`, `src/client/systems/net-graph.ts` | The net graph: ping, jitter, states a second, how far behind the world is drawn and how much is known ahead, the commands' lead, ticks the server held, the last correction, a trace of the buffer; `__scrim.ext.net` |
@@ -378,10 +414,12 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/client/overhead.ts` | The overhead layer (overhead round, [tracks/overhead.md](tracks/overhead.md)): `OVERHEAD` (on / off: the perf A/B), `OVERHEAD_ORDER`, `overheadDraw` (marks an entity overhead, raises `DrawLists.overheadTop`); the roof layer's tiles — `roofTiles` (covered, no taller than the roof, no awning), `roofRects` (non-overlapping rectangles with their region's material `ROOF_OF_FLOOR` / `ROOF_MATERIAL`, beam direction and origin, outline `edges`), `roofsInView` |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
 | `src/core/scope.ts` | `Scope`: what a match must let go of when it ends, collected as it is attached (`add`, `listen`, `timeout`) and released last-in first-out by `dispose()`, which reports every failure instead of stopping at the first; `Releasable` (a function, a `{ dispose() }`, a list of them, or nothing) |
-| `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain) |
+| `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain; `restart(over)` — the match again, with options changed: the console's `record`; `replaying`; `restage(map)` — the menu's backdrop on another stage, `client/looks/backdrops.ts STAGES`, the menu staying up: dark with a frame, changed in the dark, up as a camera's cut) |
 | `src/render/frame-fence.ts` | `FrameFence`: has the GPU drawn what it was asked to? (`mark()` a sync object after the frame, `passed` read once a frame, never waited on) |
 | `src/ui/shell/curtain.ts`, `ui/css/curtain.css` | The curtain between two worlds (the session's `CurtainPort`): down while one match ends and the next is made, printing what is really waited for (`Session.progress`: the level, the programs a backend still builds, the first frame) |
 | `src/client/config/` | The registry of settings (shell SH.4): `registry.ts` (`SettingDef`: id, type — toggle, choice, range, key —, range or choices, default, label, help, tab, `scope` player or match, `apply` kind; `SETTINGS`, `SETTING_TABS`, `settingValue`, `formatSetting`), `defs-*.ts` (every setting, tab by tab), `store.ts` (`SettingsStore`: what the player keeps, by id, in `scrim:settings:v2`; `migrateV1`), `apply.ts` (`applySetting`: a field of the world's settings and `applySettings`, a property or flag on the page's root, the devices' bindings, the app's window), `host.ts` (`SettingsHost`: `get`, `set`, `reset`, `on`, `fields`, `bindings` — the one way a setting is read and changed live). Nothing is a setting outside it (`tests/settings-registry.test.ts`) |
+| `src/client/console/` | The console without a page (shell SH.5): `parse.ts` (a line as words: quotes, numbers, the caret's word), `defs.ts` (`COMMANDS`: a command is a definition — `id`, `group`, `may` anyone or operator, typed `args`, one line of `help`, a behaviour looked up by name in `COMMAND_RUNS`; `define(def, run)`, `refusalOf`), `commands/*.ts` (the definitions, group by group; `index.ts` registers them in one order), `args.ts` (`ARG_KINDS`: what an argument is — an item, a map, a mode, a vehicle, a weather, a team, a soldier, a key … — how it is read and what the completion offers, from the game's registries), `variables.ts` (every setting is a variable by its id: printed alone, set with a value through `SettingsHost`; `readValue`), `complete.ts` (`completionsFor`, ranks, `putWord`), `history.ts` (`scrim:console:history:v1`), `log.ts` (`ConsoleLog`, `GAME_LOG`: the scrollback and the game's own log), `env.ts` (`ConsoleEnv`: the settings, the session, the world that runs, `request`; `standing`: is a match played, does the player run it, has its mode the sandbox's tools — `GameModeDef.tools` —, is it a replay), `core.ts` (`ConsoleCore.run(line)`, `.complete(line, caret)`), `page-env.ts` (the env over the page's `Session`). Commands change the game by the paths everything else takes: an action (`request`), a setting (`SettingsHost.set`), the session (`play`, `restart`, `change`, `leave`) |
+| `src/ui/console/`, `ui/css/console.css` | The page's console: `model.ts` (pure: the line, its caret, the candidates, Tab's walk, the ghost; `reduce`), `view.ts` (the sheet: head, scrollback, list, entry, foot), `console.ts` (`GameConsole`: the backquote brings it down over anything; while it is up the page under it gets nothing — `Input.hold`, `holdNav`, a veil for the pointer; `__scrim.ext.console`). The lines are set in Martian Mono (`--k-mono`) |
 | `src/core/bindings.ts` | The input bindings as data: `BINDABLE` actions, `DEFAULT_BINDINGS` (tokens: `KeyW`, `Mouse1`, `Alt+Mouse1`, `WheelUp`, `Pad7`; two keys and a gamepad button an action), `compileBindings` → `BindingTable` (what `Input.setBindings` reads), `conflictsOf`, `withSlot`, `tokenLabel`; `FIXED` and `RESERVED` (Esc, Enter: never rebound) |
 | `src/ui/settings/` | The settings page (SH.4) over the registry: `model.ts` (pure: tabs, the focus on each, a key waited for, a question asked; `reduce` → effects `set`, `reset`, `preview`, `capture`, `close`), `rows.ts` (a tab's rows and how each prints), `figures.ts` (the pictures beside a value: a kit as worn, the crosshair as drawn), `view.ts`, `screen.ts` (`SettingsScreen`, `__scrim.ext.settings`), `gpu.ts` (the Video tab's small print) |
 | `src/ui/pause/`, `src/ui/results.ts`, `src/ui/match-screens.ts` | The pause menu and the way on from a match's end (SH.6), each a pure model and the kit's parts; `MatchScreens`: their glue over a match — one `NavDevices`, their sounds, and how far the frame behind them is held (`PostParams.hold`: the bloom chain reused as the blur, `render/bloom.ts heldChain`); the game's input stands back from a key they take, however it reached the page (`Input.claimKeys`) |
@@ -1305,8 +1343,9 @@ actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_AC
 arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, C crouch, V the gadget (the d-pad's right; the
 arm slot's action, unread until the riot shield), 1–7 the categories (`SLOT_ACTIONS`: 1–4 the
 primary, sidearm, knife, grenades — 4 again cycles the grenade kind —; 5–7 heavy, deployables, consumables),
-wheel / Q next, previous, last, Space respawn; Tab, M (the radar's zoom), F1 / `` ` `` and Esc are the ui track's (scoreboard, radar, panel,
-pause). The sampler also carries a vertical aim when the aim has one (`Aim.z` → `Command.aimZ`), and one-tick
+wheel / Q next, previous, last, Space respawn; Tab, M (the radar's zoom), F1 and Esc are the ui track's (scoreboard, radar, panel,
+pause); the backquote is the console's on every screen (`RESERVED`: no action takes it), and while the console is up
+the devices are held (`Input.hold()`: what was down comes up, and nothing is pressed until it is let go). The sampler also carries a vertical aim when the aim has one (`Aim.z` → `Command.aimZ`), and one-tick
 requests with no key yet (foundation P3c): `holdItem(uid)` (`Command.item`), `toggleWorn(slot)` (`Command.equip`),
 `takeSeat(index)` (`Command.seat`). Holding fire with a grenade up pulls the pin and releasing throws it at the cursor (`Command.aimDist` is the
 throw's distance); alt does nothing with a grenade in hand. At an emplacement (Phase 7) E mans it and E again leaves
@@ -1342,9 +1381,12 @@ nothing drops; `id` defaults to the local player, `fields` sets `mag` / `reserve
 instance a category's key raises), `ext.<track>` (per-track helpers: `world` `stats()` /
 `props()` / `cpuRows(lights)`, `soldier` `stats()` / `pose(id?)` / `corpses()`, `effects` `stats()` / `arc(x, y, lob?)`,
 `audio`, `ui` `stats()` / `feed()` / `layer()` / `key()` / `debug()` / `radarContacts()` / `radarGlare()`, `perf` `gpu(on)` / `timings()` / `reset()` (the stats card reads these), `bench()`, `cpu()`, `stress()`, `settle()`, `sceneVariant()`: [tracks/perf.md](tracks/perf.md), `weather` `set(fields)` / `settle(ground?)` / `strike(distance?, angle?)` / `lightning(auto)` / `state()`), and
-`ext.session` `screen()` / `play(query)` / `restart()` / `leave()` / `hold(on)` (a match by its address's options in
-the page, the way back to the menu, the curtain held down for a look), `screen` (the session's: `boot`, `menu`,
-`loading`, `playing`, `paused`, `results`, `halted`),
+`ext.session` `screen()` / `play(query)` / `restart()` / `leave()` / `join(address, name?)` / `hold(on)` (a match by
+its address's options in the page, the way back to the menu, a server joined as the menu's Join a server does, the
+curtain held down for a look), `ext.server` `status()` / `screen()` (the server the page is on: where the session
+stands, who its player is, every body its client holds — a page that opened with a server's address answers it
+before any game is there; what the join screen says), `screen` (the session's: `boot`, `menu`, `connecting`,
+`failed`, `loading`, `playing`, `paused`, `results`, `halted`),
 `game` for anything else — the world that runs **now** (the API follows the session's current match; `ready` is
 false while one is being made) — e.g. `game.puppets` (a `Map` of soldier id → partial `Command`: a bot with one follows it,
 its other fields idle; scenarios drive bots exactly with it). An error thrown by a frame, a shader program the game

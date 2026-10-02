@@ -87,16 +87,31 @@ describe("GLSL without its comments (tools/glsl-strip.ts stripGlsl)", () => {
     expect(stripGlsl(lines("float a; // ends in a backslash \\  ", "float b;"))).toBe(lines("float a;", "float b;"));
     // A // comment that ends in a backslash goes on with the next line, as the compiler reads it.
     expect(stripGlsl(lines("float a; // goes on \\", "float hidden;", "float b;"))).toBe(lines("float a;", "float b;"));
+    // A comment right after a backslash kept it from joining the next line: a space does so in its place.
+    const stray = lines("#define A 1 \\// a note", "float kept;", "");
+    expect(stripGlsl(stray)).toBe(lines("#define A 1 \\ ", "float kept;", ""));
+    expect(stripGlsl(lines("#define B 2 \\/* a note */", "float kept;", ""))).toBe(lines("#define B 2 \\ ", "float kept;", ""));
   });
 
-  test("where the text meets what it is put between: its first line end stays, its last line is left as written", () => {
-    // A piece that starts on a new line ends the line it is put after — a directive's, say.
-    expect(stripGlsl("\n  // what a is\n  float a;\n  ")).toBe("\n  float a;\n");
-    expect(stripGlsl("  \n\n\n")).toBe("\n");
+  test("where the text meets what it is put between: a blank first line and the last line are left as written", () => {
+    // A piece that starts on a new line ends the line it is put after — and if that line ends in a backslash, the
+    // piece's next line is the rest of its directive: blank or not, it stays a line.
+    expect(stripGlsl("\n  // what a is\n  float a;\n  ")).toBe("\n\n  float a;\n  ");
+    expect(stripGlsl("\n\n\n// a\n\nfloat a;\n")).toBe("\n\nfloat a;\n");
+    // (Spaces before the first line end: no backslash stands right before it, and nothing more is owed.)
+    expect(stripGlsl("  \n\n\n")).toBe("  \n");
     // The last line goes on with whatever follows the text: its trailing space parts two tokens.
     expect(stripGlsl("#define COUNT ")).toBe("#define COUNT ");
     expect(stripGlsl("float a;\nreturn ")).toBe("float a;\nreturn ");
-    expect(stripGlsl("")).toBe("");
+    // A text that is one line is both: a space, or a comment alone, still parts what it is put between.
+    expect([stripGlsl(""), stripGlsl(" "), stripGlsl("/* between two tokens */")]).toEqual(["", " ", " "]);
+  });
+
+  test("a blank line after an interpolation stays: what the interpolation makes may end in a backslash", () => {
+    const hole = String.fromCharCode(0xe000);
+    expect(stripGlsl(`float a;\n${hole}\n// about b\n\nfloat b;\n`)).toBe(`float a;\n${hole}\n\nfloat b;\n`);
+    // (Elsewhere a comment's line goes whole.)
+    expect(stripGlsl(`float a;\nfloat c; ${hole} c\n// about b\n\nfloat b;\n`)).toBe(`float a;\nfloat c; ${hole} c\nfloat b;\n`);
   });
 
   test("a comment still open where the text ends is left: what follows is part of it", () => {
@@ -134,6 +149,44 @@ describe("a module's shader templates (stripGlslTemplates)", () => {
     expect(GLSL_TAG).toBe("/* glsl */");
   });
 
+  test("the mark named in a comment, a string or another template's text marks nothing; a regular expression is not a string", () => {
+    const named = lines(
+      "// Shader templates are marked `/* glsl */` for the production build.",
+      "export const DIGITS = /\\d+/; // a run of digits",
+      "export const NAME = `scrim`;",
+      'const IN_A_STRING = "/* glsl */ `// kept`";',
+      "const IN_A_TEMPLATE = `the mark, /* glsl */ \\`// kept\\`, in passing: ${NAME} // kept`;",
+      "",
+    );
+    expect(stripGlslTemplates(named)).toBe(named);
+    // A quote in a regular expression opens no string: the template after it is still found, and the division is none.
+    const code = lines("const QUOTES = /[\"'`]/g;", "const HALF = total / 2; // of \"it\"", "const S = /* glsl */ `float a; // gone", "`;", "");
+    expect(stripGlslTemplates(code)).toBe(lines("const QUOTES = /[\"'`]/g;", "const HALF = total / 2; // of \"it\"", "const S = /* glsl */ `float a;", "`;", ""));
+    // A marked template inside a plain template's interpolation is a shader all the same.
+    expect(stripGlslTemplates("const P = `${on ? /* glsl */ `float a; // gone\n` : \"\"} // kept`;")).toBe("const P = `${on ? /* glsl */ `float a;\n` : \"\"} // kept`;");
+  });
+
+  test("pieces put together: a directive that ends one piece is not run into the next, and a piece that is a space still parts two tokens", () => {
+    // Each constant as its module writes it, stripped, then made with the ones before it in reach.
+    const piece = (source: string, scope: Readonly<Record<string, unknown>> = {}): [dev: string, prod: string] => [made(source, scope), made(stripGlslTemplates(source), scope)];
+    // A piece that ends in a backslash, then one that starts with a comment's line.
+    const [aDev, aProd] = piece("/* glsl */ `#define X \\\\`");
+    const [bDev, bProd] = piece("/* glsl */ `\n// what y is\nfloat y;\n`");
+    for (const whole of ["/* glsl */ `${A}${B}`", "/* glsl */ `${A}\n// what y is\nfloat y;\n`"]) {
+      const dev = made(whole, { A: aDev, B: bDev });
+      const prod = made(stripGlslTemplates(whole), { A: aProd, B: bProd });
+      expect(tokens(prod)).toBe(tokens(dev));
+      expect(tokens(prod)).toBe("float y ;");
+    }
+    // A piece that is one space, and one that is a comment alone.
+    for (const sep of ["/* glsl */ ` `", "/* glsl */ `/* a gap */`"]) {
+      const [sepDev, sepProd] = piece(sep);
+      const fn = "/* glsl */ `float${SEP}f(void) { return 1.0; }`";
+      expect(tokens(made(stripGlslTemplates(fn), { SEP: sepProd }))).toBe(tokens(made(fn, { SEP: sepDev })));
+      expect(made(stripGlslTemplates(fn), { SEP: sepProd })).toBe("float f(void) { return 1.0; }");
+    }
+  });
+
   test("interpolations stay as written — a nested template, a brace in a string — and a marked template inside one is stripped too", () => {
     const source = lines(
       "/* glsl */ `",
@@ -156,7 +209,7 @@ describe("a module's shader templates (stripGlslTemplates)", () => {
       expect(stripGlsl(prod)).toBe(stripGlsl(dev));
       expect(prod).not.toMatch(/\/\/|\/\*/);
     }
-    expect(made(out, { A: "float a;", B: "float b;", n: 2, surface: true, custom: true })).toBe(lines("", "float a;", "#define SIZE 2.0", "#define SURF_OUT", "float b;", "", "float custom() { return 1.0; }", "", "float z;", ""));
+    expect(made(out, { A: "float a;", B: "float b;", n: 2, surface: true, custom: true })).toBe(lines("", "", "float a;", "#define SIZE 2.0", "#define SURF_OUT", "float b;", "", "float custom() { return 1.0; }", "", "float z;", ""));
   });
 
   test("a comment an interpolation sits in is left as written: what the interpolation makes may end it", () => {
@@ -172,7 +225,7 @@ describe("a module's shader templates (stripGlslTemplates)", () => {
     const source = "/* glsl */ `/** How lit \\`p\\` is. */\\nfloat lit(vec3 p) { return 1.0; } // \\${not} one\n#define A 1 \\\\\n  + 2\n`";
     const out = stripGlslTemplates(source);
     expect(made(out)).toBe(stripGlsl(made(source)));
-    expect(made(out)).toBe("\nfloat lit(vec3 p) { return 1.0; }\n#define A 1 \\\n  + 2\n");
+    expect(made(out)).toBe(" \nfloat lit(vec3 p) { return 1.0; }\n#define A 1 \\\n  + 2\n");
     for (const text of ["a\\b", "`tick`", "${x}", "$ {x}", "line\r\nend", "tab\tbed", "\u00e9\u{1f600}"]) expect(made(`\`${writeTemplate(text)}\``)).toBe(text);
     expect(cookTemplate("a\\n\\x41\\u0042\\u{43}\\`\\$\\\\\\\nb")).toBe("a\nABC`$\\b");
     expect(() => cookTemplate("\\u12")).toThrow(/escape/);
