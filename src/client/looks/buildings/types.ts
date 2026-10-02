@@ -77,6 +77,22 @@ export interface HeadLook {
   readonly droop: number;
   /** Its own sun shadow (its frame, m): capsules that turn with it. */
   readonly shadow: readonly ShadowCapsule[];
+  // appended (a tube: the Spotter Mortar)
+  /**
+   * It stands at the pitch the arc to its aim point calls for (a mortar's tube: the sim's solved high arc), about its
+   * origin — its trunnions: its mount's frame is then drawn there too (client/mounts.ts), so its muzzle is its
+   * model's, up the pitched bore. Level when absent.
+   */
+  readonly arc?: boolean;
+  /** What turns with it and never pitches (a tube's cradle on its turntable): a model in the head's frame. */
+  readonly cradle?: ModelId;
+  /** Its launch (a tube's: client/systems/effects-mortar.ts): puffs of smoke up out of its muzzle, a ring of dust round its foot, the flash's light. */
+  readonly launch?: { readonly smoke: number; readonly dust: number; readonly light: number };
+  /**
+   * The rounds standing ready on what it turns on: one model each, nose up, at a spot of the building's frame (m) —
+   * as many as its gun has left, the first spots kept longest.
+   */
+  readonly rounds?: { readonly model: ModelId; readonly spots: readonly WPoint[] };
 }
 
 export interface BuildingLook {
