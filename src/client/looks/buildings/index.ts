@@ -13,7 +13,7 @@
  */
 import type { ModelDef } from "../model-types";
 import { Registry } from "../../../sim/registry";
-import type { IconDef, ItemLook } from "../types";
+import type { IconDef, ItemLook, ProjectileLook } from "../types";
 import { BASE_LOOKS } from "./base";
 import { SENTRY_LOOKS } from "./sentries";
 import { GROUND_LOOKS } from "./ground";
@@ -30,6 +30,8 @@ export interface BuildingLooksBatch {
   readonly models?: readonly ModelDef[];
   /** How each of its buildings is drawn, by the building's id. */
   readonly buildings?: readonly BuildingLook[];
+  /** How what its guns launch flies (a shell). */
+  readonly projectiles?: readonly ProjectileLook[];
 }
 
 /** The batches, in the order they are registered: one line each. */
@@ -44,6 +46,7 @@ const all = <T>(pick: (b: BuildingLooksBatch) => readonly T[] | undefined): read
 export const BUILDING_ICONS: readonly IconDef[] = all((b) => b.icons);
 export const BUILDING_ITEM_LOOKS: readonly ItemLook[] = all((b) => b.looks);
 export const BUILDING_MODELS: readonly ModelDef[] = all((b) => b.models);
+export const BUILDING_PROJECTILE_LOOKS: readonly ProjectileLook[] = all((b) => b.projectiles);
 
 /** How each building is drawn, by its definition's id (BUILDINGS): every building has one (tests/build-looks.test.ts). */
 export const BUILDING_LOOKS = new Registry<BuildingLook>("building look").add(...all((b) => b.buildings));
