@@ -5,9 +5,12 @@ import { GROUND } from "../../../sim/content/buildings/ground";
 import type { IconDef } from "../types";
 import type { BuildingLooksBatch } from "./index";
 import { siteModel } from "./model-kit";
+import { GATE_MODEL, GATE_MODELS, GATE_WRECK } from "./gate-models";
 import { PAD_ENTRANCE_MODEL, PAD_EXIT_MODEL, PAD_WRECK } from "./pad-models";
+import { SANDBAG_DAMAGE, SANDBAG_GHOST, SANDBAG_MODELS, SANDBAG_TOP_A, SANDBAG_TOP_B, SANDBAG_TOP_C, SANDBAG_WRECK } from "./sandbag-models";
 import { TOWER_MODEL, TOWER_WRECK } from "./tower-models";
 import type { BuildingLook } from "./types";
+import { WALL_DAMAGE, WALL_GHOST, WALL_MODELS, WALL_SITE, WALL_TOP, WALL_WRECK } from "./wall-models";
 import { WIRE_MODEL, WIRE_WRECK } from "./wire-models";
 
 const P = (x: number, y: number, z: number) => ({ x, y, z });
@@ -110,13 +113,58 @@ const ICONS: readonly IconDef[] = [
   },
 ];
 
-const SITES = GROUND.buildings.map((d) => siteModel(`${d.id}-site`, d.geometry.length, d.geometry.width));
+/** The site of each: stakes and tape round its footprint — but the wall's, which is its shuttering (wall-models.ts). */
+const SITES = GROUND.buildings.filter((d) => d.id !== "blast-wall").map((d) => siteModel(`${d.id}-site`, d.geometry.length, d.geometry.width));
 
 const BUILDING_LOOKS: readonly BuildingLook[] = [
   // (in the buildings' order: tests/build-looks.test.ts)
-  { id: "sandbags", icon: "sandbags", site: "sandbags-site", shadow: [], contact: 0, surface: "sand", char: 0, flames: 0 },
-  { id: "blast-wall", icon: "blast-wall", site: "blast-wall-site", shadow: [], contact: 0, surface: "concrete", char: 0, flames: 0 },
-  { id: "team-gate", icon: "team-gate", site: "team-gate-site", shadow: [], contact: 0, surface: "metal", char: 0, flames: 0 },
+  {
+    id: "sandbags",
+    icon: "sandbags",
+    // Its tiles are the level's own sandbags: what is drawn of it is what lies on them.
+    dress: "top",
+    model: SANDBAG_TOP_A.id,
+    variants: [SANDBAG_TOP_B.id, SANDBAG_TOP_C.id],
+    damage: SANDBAG_DAMAGE.id,
+    ghost: SANDBAG_GHOST.id,
+    site: "sandbags-site",
+    wreck: SANDBAG_WRECK.id,
+    shadow: [],
+    contact: 0.3,
+    surface: "sand",
+    char: 0,
+    flames: 0,
+  },
+  {
+    id: "blast-wall",
+    icon: "blast-wall",
+    dress: "top",
+    model: WALL_TOP.id,
+    damage: WALL_DAMAGE.id,
+    ghost: WALL_GHOST.id,
+    site: WALL_SITE.id,
+    wreck: WALL_WRECK.id,
+    shadow: [],
+    contact: 0.3,
+    surface: "concrete",
+    char: 0.15,
+    flames: 0,
+  },
+  {
+    id: "team-gate",
+    icon: "team-gate",
+    // Its tile is the level's own steel; the frame stands round it, its leaves slide along the wall.
+    dress: "frame",
+    yaw: Math.PI / 2,
+    model: GATE_MODEL.id,
+    site: "team-gate-site",
+    wreck: GATE_WRECK.id,
+    shadow: [],
+    contact: 0.3,
+    surface: "metal",
+    char: 0.45,
+    flames: 0,
+  },
   {
     id: "barbed-wire",
     icon: "barbed-wire",
@@ -124,8 +172,12 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     site: "barbed-wire-site",
     wreck: WIRE_WRECK.id,
     // The coils, low and long.
-    shadow: [{ a: P(-0.45, 0, 0.35), b: P(0.45, 0, 0.35), r: 0.3 }],
-    contact: 0.25,
+    shadow: [
+      { a: P(-0.48, -0.22, 0.3), b: P(0.48, -0.22, 0.3), r: 0.07 },
+      { a: P(-0.48, 0.22, 0.3), b: P(0.48, 0.22, 0.3), r: 0.07 },
+      { a: P(-0.48, 0, 0.7), b: P(0.48, 0, 0.7), r: 0.06 },
+    ],
+    contact: 0.2,
     surface: "metal",
     char: 0.1,
     flames: 0,
@@ -171,6 +223,6 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
 export const GROUND_LOOKS: BuildingLooksBatch = {
   id: "ground",
   icons: ICONS,
-  models: [...SITES, WIRE_MODEL, WIRE_WRECK, TOWER_MODEL, TOWER_WRECK, PAD_ENTRANCE_MODEL, PAD_EXIT_MODEL, PAD_WRECK],
+  models: [...SITES, ...SANDBAG_MODELS, ...WALL_MODELS, ...GATE_MODELS, WIRE_MODEL, WIRE_WRECK, TOWER_MODEL, TOWER_WRECK, PAD_ENTRANCE_MODEL, PAD_EXIT_MODEL, PAD_WRECK],
   buildings: BUILDING_LOOKS,
 };
