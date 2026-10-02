@@ -51,6 +51,14 @@ export interface NetStatus {
   readonly hosting: { readonly port: number; readonly addresses: readonly string[] } | null;
   /** What the player was last told as it was put back at the menu: the game it was a guest of went with its host (null: nothing). */
   readonly notice: Pick<JoinFailure, "kind" | "title" | "message"> | null;
+  // appended (M8b: a lane of its own)
+  /**
+   * How the page's link to its server is doing (client/net/timeline.ts `NetStats`; null: it has no link that takes
+   * time): what its unreliable lane travels on — datagrams of its own, or the stream —, the share the lane lost each
+   * way (null: not known), the round trip (ms; null: not known yet), and of the last second the states that arrived
+   * and the frames in which the picture of the others stood.
+   */
+  readonly link: { readonly lane: "datagram" | "stream"; readonly lossIn: number | null; readonly lossOut: number | null; readonly ping: number | null; readonly states: number; readonly stood: number } | null;
 }
 
 /** What `net.status()` reads of the session. */
@@ -72,6 +80,8 @@ export function netStatus(session: NetSession): NetStatus {
   const state = game?.sim.state;
   const roster = state ? rosterOf(state) : [];
   const failure = session.failed;
+  const net = game?.net() ?? null;
+  const known = (v: number): number | null => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
   return {
     screen: session.screen,
     server: session.server,
@@ -88,5 +98,6 @@ export function netStatus(session: NetSession): NetStatus {
     pick: session.picking ? { sides: session.picking.sides, refused: session.picking.refused, pending: session.picking.pending } : null,
     hosting: session.hosting ? { port: session.hosting.port, addresses: giveAddresses(session.hosting) } : null,
     notice: session.noticed ? { kind: session.noticed.kind, title: session.noticed.title, message: session.noticed.message } : null,
+    link: net ? { lane: net.lane, lossIn: known(net.lossIn), lossOut: known(net.lossOut), ping: known(net.ping), states: net.states, stood: net.stood } : null,
   };
 }

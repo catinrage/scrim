@@ -5,11 +5,14 @@
  * the window; the dev build keeps trying until the server answers.
  *
  * The page is sandboxed, its context isolated, with no Node; its preload (preload.ts) gives it the bridge
- * (bridge.ts): quit, the window's mode, a game hosted, and the player's replays.
+ * (bridge.ts): quit, the window's mode, a game hosted, the player's replays, and the datagram socket of its link to a
+ * server (lane.ts) — which goes to the server the page's own WebSocket went to: the window watches its requests for
+ * that, so the page never says.
  */
 import { app, BrowserWindow, dialog, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { APP_NAME } from "./args";
 import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
+import type { LaneRelay } from "./lane";
 import type { ReplayFolder } from "./replays";
 import { ORIGIN_ARG } from "./channels";
 import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
@@ -58,6 +61,12 @@ export interface GameWindowOptions {
   readonly host?: { start(setup: HostSetup): Promise<HostAnswer>; stop(): unknown };
   /** The player's replays: the folder in the profile (main.ts; desktop/replays.ts). Absent: this window keeps none. */
   readonly replays?: ReplayFolder;
+  /**
+   * The datagram socket of the page's link to a server (main.ts; desktop/lane.ts): the relay for this window, made
+   * with the way to hand the page what it hears. Absent: this window has none, and its page's lanes stay on the
+   * WebSocket.
+   */
+  readonly lane?: (deliver: (bytes: Uint8Array) => void) => LaneRelay;
 }
 
 const sameSite = (a: string, b: string): boolean => {
@@ -199,6 +208,34 @@ function replayKeeper(win: BrowserWindow, folder: ReplayFolder, o: GameWindowOpt
   };
 }
 
+/**
+ * The datagram socket of the page's link to a server (lane.ts), for this window: what it hears goes to the game's own
+ * page alone; where it sends is where the page's newest WebSocket went, which the window sees go out; and it goes
+ * with the page — left, reloaded, gone, its window closed.
+ */
+function laneRelay(win: BrowserWindow, o: GameWindowOptions): LaneRelay | null {
+  if (!o.lane) return null;
+  const contents = win.webContents;
+  const relay = o.lane((bytes) => {
+    if (win.isDestroyed() || contents.isDestroyed()) return;
+    if (originOf(contents.mainFrame.url) === originOf(o.url)) contents.send(CHANNEL.laneData, bytes);
+  });
+  // (One listener a session: the window's own. Every request goes on as it was.)
+  contents.session.webRequest.onBeforeRequest({ urls: ["ws://*/*", "wss://*/*"] }, (details, callback) => {
+    callback({});
+    if (win.isDestroyed() || contents.isDestroyed() || details.webContentsId !== contents.id) return;
+    // The game's own page, its main frame: no other page's socket says where this window's datagrams go.
+    if (details.frame !== undefined && details.frame !== null && details.frame !== contents.mainFrame) return;
+    if (originOf(contents.mainFrame.url) === originOf(o.url)) relay.joined(details.url);
+  });
+  contents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) relay.left();
+  });
+  contents.on("render-process-gone", () => relay.left());
+  win.on("close", () => relay.left());
+  return relay;
+}
+
 /** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
 function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowState): WindowModes {
   const modes = new WindowModes(win, {
@@ -212,6 +249,7 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
     },
   });
   const host = o.host;
+  const relay = laneRelay(win, o);
   const release = serveBridge(bridgeIpc(win), {
     origin: o.url,
     mode: () => modes.mode,
@@ -220,6 +258,7 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
     log: o.log,
     ...(host ? { host: (setup: HostSetup) => host.start(setup), stopHost: () => void host.stop() } : {}),
     ...(o.replays ? { replays: replayKeeper(win, o.replays, o) } : {}),
+    ...(relay ? { lane: relay } : {}),
   });
   win.on("close", release);
   if (host) {

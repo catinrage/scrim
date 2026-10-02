@@ -1,21 +1,23 @@
 /**
  * The bridge between the app and its page, the app's side (docs/plan/milestones/shell.md SH.7): what the preload
  * (desktop/preload.ts) asks over IPC is answered here — quit, the window's mode read and set, a game hosted and
- * stopped (desktop/host.ts starts the server program), the player's replays kept as files (desktop/replays.ts) — and
- * a change of the mode is sent to the page. Nothing else crosses: the page stays sandboxed, its context isolated,
- * with no Node.
+ * stopped (desktop/host.ts starts the server program), the player's replays kept as files (desktop/replays.ts), the
+ * datagram socket of the page's link to a server opened, written to and let go (desktop/lane.ts) — and a change of
+ * the mode is sent to the page. Nothing else crosses: the page stays sandboxed, its context isolated, with no Node.
  *
  * Only the game's own page is answered: a message from any other frame or page that found its way into the window is
  * dropped and logged. A mode that is not one is refused; so is a game to host that is no setup (each value held to
  * its shape and range once more here: src/client/desktop-api.ts `cleanHostSetup`) — the page names no program, no
  * path and no option of its own. A replay is reached by the name the app gave its file, and by no other word: what
  * is not such a name (src/replay/header.ts `isTapeName`: no separator, nothing that leaves the folder) is refused
- * before the folder is asked, and what is kept is a replay's size at most.
+ * before the folder is asked, and what is kept is a replay's size at most. A datagram is bytes of a datagram's size
+ * that say they are a lane's (src/client/desktop-api.ts `isLaneDatagram`), and goes where the app knows the page's
+ * server to be: the page names no address.
  *
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { cleanHostSetup, isWindowMode, type HostAnswer, type HostSetup, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { cleanHostSetup, isLaneDatagram, isWindowMode, type HostAnswer, type HostSetup, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
 import { CHANNEL } from "./channels";
 import type { Log } from "./log";
@@ -75,6 +77,15 @@ export interface BridgeOptions {
   stopHost?(): void;
   /** The player's replays (desktop/replays.ts): files in the profile, by the names the app gave them. Absent: this app keeps none. */
   readonly replays?: ReplayKeeper;
+  /** The datagram socket of the page's link to a server (desktop/lane.ts). Absent: this app has none. */
+  readonly lane?: LaneKeeper;
+}
+
+/** The page's datagram socket, as the bridge asks it (desktop/lane.ts `LaneRelay`): every datagram it is handed has been held to a datagram's shape. */
+export interface LaneKeeper {
+  open(): Promise<boolean>;
+  send(bytes: Uint8Array): void;
+  close(): void;
 }
 
 /** The folder of replays, as the bridge asks it: every name it is handed has been held to the app's own pattern, every buffer to a replay's size. */
@@ -95,6 +106,8 @@ export const MODE_GAP_MS = 250;
 export const HOST_GAP_MS = 1000;
 /** The dialog that picks a replay opens at most this often (ms), and one at a time. */
 export const PICK_GAP_MS = 1000;
+/** The datagram socket is asked for at most this often (ms): each asking asks the server for its port. */
+export const LANE_GAP_MS = 500;
 /** Lines of the log one kind of message may write in a run: a page that repeats itself fills no disk. */
 const LOG_CAP = 16;
 
@@ -243,7 +256,32 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       picking = false;
     }
   });
+  // The datagram socket of the page's link to a server (desktop/lane.ts): where it goes is the app's to know. A
+  // datagram is 64 a second's business: nothing of it is logged but the first that is none.
+  const lane = o.lane;
+  let laneAt = Number.NEGATIVE_INFINITY;
+  ipc.handle(CHANNEL.laneOpen, async (sender): Promise<boolean> => {
+    if (!trusted(sender, CHANNEL.laneOpen) || !lane) return false;
+    const at = now();
+    if (at - laneAt < LANE_GAP_MS) return false;
+    laneAt = at;
+    try {
+      return (await lane.open()) === true;
+    } catch (err) {
+      log("lane open", `bridge: lane: open failed (${err instanceof Error ? err.name : typeof err})`);
+      return false;
+    }
+  });
+  ipc.on(CHANNEL.laneSend, (sender, bytes) => {
+    if (!lane || !ours(sender)) return;
+    if (!isLaneDatagram(bytes)) return log("bad datagram", `bridge: the page sent a datagram that is none (a ${bytes === null ? "null" : typeof bytes})`);
+    lane.send(bytes);
+  });
+  ipc.on(CHANNEL.laneClose, (sender) => {
+    if (lane && ours(sender)) lane.close();
+  });
   return () => {
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick]) ipc.remove(channel);
+    lane?.close();
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose]) ipc.remove(channel);
   };
 }

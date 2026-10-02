@@ -116,5 +116,5 @@ export function hostSetup(draft: HostDraft, player: string): { readonly setup: H
 /** What stands beside the rows: before a game is hosted, what the host should know. */
 export const HOST_NOTES: readonly { readonly title: string; readonly text: string }[] = [
   { title: "Windows will ask", text: "The first time, Windows asks whether the game's server may be reached through its firewall. Allow it, or friends cannot join." },
-  { title: "Your address", text: "It is shown in the pause menu once the game is up. Friends on your network type it under Join a server; over the internet, the port must be forwarded to this PC on your router." },
+  { title: "Your address", text: "It is shown in the pause menu once the game is up. Friends on your network type it under Join a server; over the internet, the port must be forwarded to this PC on your router, TCP and UDP (TCP alone will do: the game then plays on it, less smoothly when the connection loses)." },
 ];

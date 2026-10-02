@@ -228,7 +228,15 @@ export class ReplicaDriver implements SimDriver {
 
   /** How the link is doing (`SimDriver.net`); null: nothing waits on it. */
   net(): NetStats | null {
-    return this.timeline?.stats() ?? null;
+    const stats = this.timeline?.stats() ?? null;
+    // What the link says of its unreliable lane, where it has one of its own: what it travels on, and what was lost.
+    const lane = stats ? this.link.lane?.() : undefined;
+    if (stats && lane?.datagrams) {
+      stats.lane = "datagram";
+      stats.lossIn = lane.lossIn;
+      stats.lossOut = lane.lossOut;
+    }
+    return stats;
   }
 
   /** The driver's own time on a link that takes time (tests, a measuring tool); null: nothing waits. */

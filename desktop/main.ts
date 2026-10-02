@@ -6,7 +6,8 @@
  * on Vulkan (the discrete GPU; gpu-config.ts has the switches that takes, and gpu-watch.ts the way back to Chromium's
  * own backend on a machine where Vulkan does not work), one window (window.ts) whose page — sandboxed, with no Node —
  * reaches the app through a small bridge alone (preload.ts, bridge.ts: quit, the window's mode, a game hosted for
- * friends — the app starts the server program beside it as a child: host.ts), and the game:
+ * friends — the app starts the server program beside it as a child: host.ts —, and the datagram socket of the page's
+ * link to a server, which the app holds and pins to that server: lane.ts), and the game:
  *
  *  - by default the bundled build (`bun run build`, packaged in the app) on app://scrim/ (bundle.ts): the stable
  *    build, changed only by rebuilding the app, on an origin that does not change, so its settings persist;
@@ -33,6 +34,8 @@ import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-con
 import { GameHost } from "./host";
 import { startChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
+import { LaneRelay } from "./lane";
+import { askUdpPort, connectUdp } from "./lane-socket";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
 import { urlForLog } from "./log-url";
@@ -165,6 +168,8 @@ function start(): void {
     host: gameHost,
     // The player's replays: files in the profile, beside its settings (replays.ts).
     replays: new ReplayFolder(join(userData, REPLAYS_DIR), NODE_REPLAY_FS, join),
+    // The datagram socket of the page's link to a server (lane.ts): the app's, pinned to the server the page joined.
+    lane: (deliver) => new LaneRelay({ connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
   });
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {
