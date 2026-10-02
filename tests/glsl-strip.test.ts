@@ -176,6 +176,8 @@ describe("a module's shader templates (stripGlslTemplates)", () => {
     for (const text of ["a\\b", "`tick`", "${x}", "$ {x}", "line\r\nend", "tab\tbed", "\u00e9\u{1f600}"]) expect(made(`\`${writeTemplate(text)}\``)).toBe(text);
     expect(cookTemplate("a\\n\\x41\\u0042\\u{43}\\`\\$\\\\\\\nb")).toBe("a\nABC`$\\b");
     expect(() => cookTemplate("\\u12")).toThrow(/escape/);
+    // The character the scan stands an interpolation in for is refused in a shader's own text, written out or escaped.
+    for (const held of [String.fromCharCode(0xe000), "\\uE000"]) expect(() => stripGlslTemplates(`${GLSL_TAG} \`float a; // ${held}\n\``)).toThrow(/U\+E000/);
   });
 
   test("every module of src/render/glsl still parses once stripped, keeps its marks, and is stripped once and for all", async () => {
