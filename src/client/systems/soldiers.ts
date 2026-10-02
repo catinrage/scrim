@@ -284,6 +284,8 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     // A fan's beat (a gust) is swung as a blade is.
     on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A bell rung (a pulse) too: a flick of the wrist.
+    on("pulse", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
     // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
     on("beam", (e) => {
       const fire = ITEMS.find(e.item)?.fire;

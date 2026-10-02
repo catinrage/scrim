@@ -305,6 +305,13 @@ export class AudioDirector implements CueWorld {
     return !!st && !!me && pingSeenBy(st, me, { by: e.soldierId, team: e.team });
   }
 
+  /** The local player is soldier `id`, or of its side (`team`, its team then): what is its side's to hear (the pings' rule). */
+  onSide(id: number, team: number): boolean {
+    const st = this.game?.sim.state;
+    const me = st ? this.game!.sim.soldier(this.localId) : undefined;
+    return !!st && !!me && pingSeenBy(st, me, { by: id, team });
+  }
+
   /** The local eye sees soldier `id` now: the fog of war's rule (client/visibility.ts). */
   seesSoldier(id: number): boolean {
     const game = this.game;

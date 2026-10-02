@@ -207,7 +207,8 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     // appended (Heist's world pieces: sim/noise.ts) A noise something made — a noise maker landing, a door, a switch:
     // heard within its own reach. A place to go and look at, like every sound: never a sighting.
     case "noise":
-      noise(ctx, e.by, e.x, e.y, e.reach, "noise", true);
+      // (appended: one that says how much of what stands between it defies — a bell's toll, all of it — is cut that much less.)
+      noise(ctx, e.by, e.x, e.y, e.loud === undefined ? e.reach : { reach: e.reach, audible: e.reach, loud: e.loud }, "noise", true);
       return;
   }
 }

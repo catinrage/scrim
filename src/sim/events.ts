@@ -597,7 +597,17 @@ export interface SimEventMap {
    * its entity (-1: none). Bots within its reach who are not fighting go and look there (heard, never seen:
    * sim/bot-senses.ts); the client draws its ring, out to its reach.
    */
-  noise: { x: number; y: number; z: number; reach: number; by: number; source: string; sourceId: number };
+  noise: {
+    x: number;
+    y: number;
+    z: number;
+    reach: number;
+    by: number;
+    source: string;
+    sourceId: number;
+    /** The share of what stands between that it defies (appended: sim/perception/hearing.ts `loud`; absent: none — walls cut it whole). */
+    loud?: number;
+  };
   // appended (Heist's world pieces: lamps as state, sim/lamps/)
   /**
    * Soldier `soldierId` threw switch `entityId` (of definition `def`: a light switch, a fuse box) at (x, y, z): the
@@ -719,6 +729,20 @@ export interface SimEventMap {
    * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
    */
   callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // appended (sound: a pulse — sim/pulse.ts)
+  /**
+   * A wave left (x, y, z): entity `sourceId`, made by soldier `soldierId` with `item` (a bell rung). Its front runs out
+   * from there at `speed` m/s to `reach` m, through whatever stands in its way, and marks each enemy of its maker's
+   * that it passes (`echo`). Its sound is its own `noise`.
+   */
+  pulse: { sourceId: number; soldierId: number; item: string; x: number; y: number; z: number; speed: number; reach: number; mountId?: number };
+  /**
+   * The front of pulse `sourceId` (soldier `soldierId`'s, of side `team`, by `item`) passed enemy `targetId`, who stood
+   * at (x, y): he wears its mark for `hold` s (a status its maker dosed: his side's sight has him — sim/team-sight.ts).
+   * Its maker's side's to know, as a ping is (sim/pings.ts `pingSeenBy`): where he stood, never more of him than the
+   * mark gives.
+   */
+  echo: { sourceId: number; soldierId: number; team: number; item: string; targetId: number; x: number; y: number; hold: number };
 }
 
 export type SimEventType = keyof SimEventMap;

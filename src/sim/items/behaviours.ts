@@ -23,6 +23,7 @@ import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { projectileBehaviour } from "./projectile";
+import { pulseBehaviour } from "./pulse";
 import { restrainBehaviour } from "./restrain";
 import { streamBehaviour } from "./stream";
 import { throwBehaviour } from "./throw";
@@ -93,6 +94,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   build: buildBehaviour,
   // appended (what is called down out of the sky: a meteor's scroll)
   call: callBehaviour,
+  // appended (sound: a bell's wave)
+  pulse: pulseBehaviour,
 };
 
 /** The behaviour that runs `action`. */

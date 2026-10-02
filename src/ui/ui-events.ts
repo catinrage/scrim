@@ -344,11 +344,11 @@ export class UiEvents {
   /**
    * Does the local ear hear a sound at (x, y) that carries `reach` m in the open? The hearing service's rule, as for
    * every listener (sim/perception/hearing.ts): cut by the walls and shut doors between, by the local soldier's
-   * deafness, and — `masked`: a footstep — by rain and wind.
+   * deafness, and — `masked`: a footstep — by rain and wind; `loud`: the share of the walls' cut it defies (a noise's own).
    */
-  private heard(ear: { x: number; y: number }, x: number, y: number, reach: number, masked = false): boolean {
+  private heard(ear: { x: number; y: number }, x: number, y: number, reach: number, masked = false, loud?: number): boolean {
     const me = this.sim.soldier(this.listener.localId);
-    return hearsAt(this.sim, ear.x, ear.y, { x, y, reach, masked }, me ? statusMod(me, "hearing") : 1) > 0;
+    return hearsAt(this.sim, ear.x, ear.y, { x, y, reach, masked, ...(loud !== undefined ? { loud } : {}) }, me ? statusMod(me, "hearing") : 1) > 0;
   }
 
   /**
@@ -362,7 +362,7 @@ export class UiEvents {
     if (!l.soundPings) return;
     const ear = l.ear();
     if (!ear) return;
-    if (e.by !== l.localId && !this.heard(ear, e.x, e.y, e.reach + PING_REACH.noise)) return;
+    if (e.by !== l.localId && !this.heard(ear, e.x, e.y, e.reach + PING_REACH.noise, false, e.loud)) return;
     const key = `${e.sourceId}:${e.source}:noise`;
     const last = this.lastNoise.get(key);
     if (last && this.clock - last.at < PING_GAP) {

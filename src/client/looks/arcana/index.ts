@@ -15,12 +15,13 @@
  * APPEND ONLY: a new batch at the end of ARCANA_LOOKS, a new look at the end of its batch's lists.
  */
 import type { AreaLook } from "../area-looks";
-import type { ModelDef } from "../model-types";
+import type { MaterialDef, ModelDef } from "../model-types";
 import type { StatusLook } from "../status-looks";
 import type { IconDef, ItemLook, ProjectileLook } from "../types";
 import { ELEMENTS_LOOKS } from "./elements";
 import { SPACE_LOOKS } from "./space";
 import { NATURE_LOOKS } from "./nature";
+import { SOUND_LOOKS } from "./sound";
 
 /** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface ArcanaLooks {
@@ -31,6 +32,8 @@ export interface ArcanaLooks {
   readonly looks?: readonly ItemLook[];
   readonly projectileLooks?: readonly ProjectileLook[];
   readonly models?: readonly ModelDef[];
+  /** Materials that are its models' alone (appended to MATERIALS after the game's: client/looks/models.ts). */
+  readonly materials?: readonly MaterialDef[];
   /** By the area definition's id. */
   readonly areaLooks?: Readonly<Record<string, AreaLook>>;
   readonly statusLooks?: readonly StatusLook[];
@@ -41,6 +44,7 @@ export const ARCANA_LOOKS: readonly ArcanaLooks[] = [
   SPACE_LOOKS, // batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl)
   ELEMENTS_LOOKS, // batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan)
   NATURE_LOOKS, // batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed)
+  SOUND_LOOKS, // batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn)
 ];
 
 const all = <T>(pick: (b: ArcanaLooks) => readonly T[] | undefined): readonly T[] => ARCANA_LOOKS.flatMap((b) => pick(b) ?? []);
@@ -49,5 +53,6 @@ export const ARCANA_ICONS: readonly IconDef[] = all((b) => b.icons);
 export const ARCANA_ITEM_LOOKS: readonly ItemLook[] = all((b) => b.looks);
 export const ARCANA_PROJECTILE_LOOKS: readonly ProjectileLook[] = all((b) => b.projectileLooks);
 export const ARCANA_MODELS: readonly ModelDef[] = all((b) => b.models);
+export const ARCANA_MATERIALS: readonly MaterialDef[] = all((b) => b.materials);
 export const ARCANA_STATUS_LOOKS: readonly StatusLook[] = all((b) => b.statusLooks);
 export const ARCANA_AREA_LOOKS: Readonly<Record<string, AreaLook>> = Object.assign({}, ...ARCANA_LOOKS.map((b) => b.areaLooks ?? {}));

@@ -30,6 +30,7 @@ import { SAFE } from "../heist/safe";
 import { CUFFS } from "../heist/cuffs";
 import { BUILDING } from "../build/building";
 import { RUIN } from "../build/ruin";
+import { PULSE_KIND } from "../pulse";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -75,6 +76,8 @@ function fill(): void {
   // appended (Buildings: what a builder's kit puts up, stepping with the deployed things; the ruin a wrecked one leaves)
   add(BUILDING);
   add(RUIN);
+  // appended (sound: a wave running out from where it was made, stepping with what is deployed)
+  add(PULSE_KIND);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

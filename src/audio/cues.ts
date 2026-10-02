@@ -25,6 +25,7 @@ import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
+import { echoCues, pulseCues } from "./cues-sonic";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
@@ -553,6 +554,9 @@ const HANDLERS: Handlers = {
   buildRefused: buildRefusedCues,
   // appended (what is called down out of the sky, sim/items/call.ts) — a call refused, in its caller's ears (audio/cues-calls.ts).
   callRefused: callRefusedCues,
+  // appended (sound made visible, sim/pulse.ts) — a wave leaving, as its item sounds, and each echo it leaves (audio/cues-sonic.ts).
+  pulse: pulseCues,
+  echo: echoCues,
 };
 
 /**

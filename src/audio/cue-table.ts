@@ -118,7 +118,9 @@ export type CueName =
   | "build"
   // appended (what is called down out of the sky — audio/synth-call.ts): the call itself, and what comes down
   | "call"
-  | "meteor";
+  | "meteor"
+  // appended (sound made visible — audio/synth-bell.ts): a bell's toll as its wave leaves, the note of each echo it leaves
+  | "bell";
 
 export interface Cue {
   name: CueName;
@@ -288,6 +290,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // heard by everyone it could reach and more, for as long as it falls.
   call: { kind: "foley", reach: r(4, 34), dur: 1.7, reverb: 0.3 },
   meteor: { kind: "blast", reach: r(16, 120), dur: 3.4, reverb: 0.35 },
+  // (sound made visible) A bell's toll: made to carry — it is heard as far as the noise it makes is (30 m) and well
+  // beyond — and never muffled by a wall, as that noise is cut by none. Its echoes ride the same voice, quieter.
+  bell: { kind: "grenade", reach: r(13, 90), dur: 4.4, reverb: 0.45, open: true },
 };
 
 export interface Point {
@@ -318,6 +323,9 @@ export interface CueWorld {
   seesSoldier?(id: number): boolean;
   /** The team soldier `id` is on (null: gone); absent: unknown. */
   teamOf?(id: number): number | null;
+  // appended (sound made visible: audio/cues-sonic.ts)
+  /** The local player is soldier `id`, or of its side (`team`: its team then) — the pings' rule (sim/pings.ts `pingSeenBy`); absent: everyone is. */
+  onSide?(id: number, team: number): boolean;
   /** The definition entity `id` is of (a bag's, a safe's; null: gone, or it has none); absent: unknown. */
   defOf?(id: number): string | null;
   /** The lamps on the circuits a `lamp` event names: where each hangs, and whether it burns now; absent: none. */

@@ -82,4 +82,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   build: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Arcana) Something called down out of the sky over a channel: nothing out of a muzzle; what it strikes, its blast says.
   call: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (sound) A bell rung, a wave sent out: the rig swings it as a blade (rig/actions.ts), nothing leaves a muzzle and
+  // nobody is struck; the wave is its look's (`sonic.pulse`, client/systems/arcana/pulse-fx.ts).
+  pulse: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

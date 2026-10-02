@@ -40,6 +40,7 @@ import { pairOf, type ItemInstance } from "./items/inventory";
 import type { SwitchEntity } from "./lamps/types";
 import type { PortalEntity } from "./portals/types";
 import type { ProjectileEntity } from "./projectiles/projectile";
+import type { PulseEntity } from "./pulse";
 import type { EmplacementEntity } from "./seats/types";
 import { clonePlain } from "./snapshot";
 import type { SimState, Soldier } from "./state";
@@ -274,6 +275,8 @@ const CUFFS: Own<CuffsEntity> = { item: B, on: B, holds: B };
 // last hurt it is for the credit of its end.
 const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S };
 const RUIN: Own<RuinEntity> = { def: B, progress: B, age: B };
+// A wave is seen and heard by whoever perceives it; whom its front has passed is its maker's side's to know (their marks say so).
+const PULSE: Own<PulseEntity> = { item: B, speed: B, reach: B, mark: B, hold: B, radius: B, touched: O };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */
 export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldGroup>>>> = {
@@ -297,6 +300,7 @@ export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldG
   cuffs: CUFFS,
   building: BUILDING,
   ruin: RUIN,
+  pulse: PULSE,
 };
 
 /** The group of field `key` of an entity of kind `kind`: its header's, its kind's, or — unknown — the server's. */

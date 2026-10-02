@@ -24,6 +24,10 @@ import type { FallLook, NatureLooks } from "./types-nature";
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
 export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature";
+import type { SonicLooks } from "./types-sonic";
+
+// Sound made visible (types-sonic.ts), under its names here.
+export type { EchoLook, PulseLook, SonicLooks } from "./types-sonic";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -65,8 +69,10 @@ export type CycleStyleId = "pump" | "bolt";
  * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade;
  * `call` something called down out of the sky over a channel (a scroll: its look's `call`,
  * client/systems/arcana/call-fx.ts — nothing leaves the hand).
+ Sound: `pulse` a wave sent out (a bell rung: the rig swings it as a blade; its look's
+ * `sonic.pulse` draws the wave, client/systems/arcana/pulse-fx.ts).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "pulse";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -674,6 +680,9 @@ export interface ItemLook {
   // appended (nature and death — a call down out of the sky …: looks/types-nature.ts)
   /** What nature and death show and sound for it: a call's mark, reading and cast (the `call` fire style). */
   readonly nature?: NatureLooks;
+  // appended (sound made visible — a wave that sweeps out and its echoes …: looks/types-sonic.ts)
+  /** What sound shows and sounds for it: the wave it sends out and the echoes that wave leaves. */
+  readonly sonic?: SonicLooks;
 }
 
 /**
