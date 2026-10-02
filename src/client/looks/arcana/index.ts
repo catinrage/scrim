@@ -9,8 +9,8 @@
  * the model parts' helpers, looks/model-parts.ts). Nothing else imports Arcana's looks, and no system names an Arcana
  * id: what a system draws or sounds is a style and numbers in a look (tests/arcana.test.ts).
  *
- * The model atlas holds its 64 materials: an Arcana model is built from the ones there are (the glowing ones of the
- * laser, the flare and the portal among them).
+ * A batch whose models need a material of their own adds it (looks/README.md: the atlas holds thousands). The first
+ * batches were built from the ones there were then (the glowing ones of the laser, the flare and the portal among them).
  *
  * APPEND ONLY: a new batch at the end of ARCANA_LOOKS, a new look at the end of its batch's lists.
  */

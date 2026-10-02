@@ -67,7 +67,7 @@ MODELS.add(...HEIST_MODELS);
 MODELS.add(...DOOR_MODELS).add(...SWITCH_MODELS);
 // appended (Heist's world pieces: the noise maker, client/looks/noise/models.ts)
 MODELS.add(...NOISE_MODELS);
-// appended (Arcana: client/looks/arcana/, batch by batch — from the materials there are: the atlas holds its 64)
+// appended (Arcana: client/looks/arcana/, batch by batch)
 MODELS.add(...ARCANA_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */

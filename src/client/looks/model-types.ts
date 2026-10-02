@@ -20,7 +20,10 @@
  *
  * The numbers in SHAPE, ANIM, DETAIL, FINISH and PART_FLAG are the atlas's:
  * the GLSL reads the same values (render/glsl/model-defs.ts generates its
- * #defines from these tables). Append only.
+ * #defines from these tables). Append only. Each table has a field of a
+ * part's code to grow in (render/model-code.ts CODE: 32 shapes, 128
+ * animations, 64 patterns, 10 flags), and a number past its field throws
+ * as the atlas is packed.
  */
 import type { WeaponGeometry } from "../rig/holds";
 
@@ -163,7 +166,7 @@ export interface Pivots {
 
 export interface ModelDef {
   readonly id: ModelId;
-  /** ≤ 32 for items, ≤ MAX_PARTS (64) for vehicles and emplacements. */
+  /** ≤ ITEM_PARTS (32) for items, ≤ MAX_PARTS (256) for vehicles, emplacements and buildings (render/model-atlas.ts). */
   readonly parts: readonly PartDef[];
   /** An item's grips and the effects' anchors (today's WEAPON_GEOMETRY; the rig and the effects read the item's). */
   readonly anchors?: WeaponGeometry;
