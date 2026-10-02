@@ -21,6 +21,11 @@
  *   operator. The token is made here for that one run, handed to the page in
  *   the answer, and written to no log — neither is anything of the child's
  *   own output that could hold it (the child never prints it).
+ * - **the app's log** holds the options the server was started with — not
+ *   the game's name, the page's own words: how long it is —, the first lines
+ *   of what the child says, each one line of the log and cut where it runs
+ *   on, and no more of the host's lines in one run of the app than
+ *   `HOST_LOG_LINES`: a page that asks for game after game fills no disk.
  * - **what the child says** (server/announce.ts) is the answer: once it
  *   listens, its port and the addresses to give; or why it could not — the
  *   port is taken, its options were wrong. A child that says neither in time
@@ -28,7 +33,9 @@
  * - **stop**: the child is asked on its standard input (`stop`), which the
  *   app holds open for as long as it lives — so a child whose app is gone,
  *   however it went, ends by itself (server/parent.ts) — and ended if it has
- *   not gone a moment later.
+ *   not gone a moment later. A game asked for while another is still ending
+ *   waits for that; of several askings that wait, one starts its server and
+ *   the others are told to wait: never two servers, never one left behind.
  *
  * No Electron and no process in here: the child, the timer and the token are
  * handed in (`HostOptions`), so the flow is tested with a child that only
@@ -36,6 +43,7 @@
  */
 import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
 import { readAnnounce } from "../server/announce";
+import { oneLine } from "../server/log-line";
 import type { Log } from "./log";
 
 /** A started child, as far as the host reads it and speaks to it. */
@@ -77,6 +85,10 @@ export const STOP_WAIT_MS = 2000;
 export const TOKEN_ENV = "SCRIM_ADMIN_TOKEN";
 /** Lines of a child's output the app's log keeps for one run: its start, and what went wrong with it — not a match's whole log. */
 const LOG_LINES = 60;
+/** The most of one of those lines it keeps (characters). */
+const LOG_LINE_MOST = 300;
+/** Lines the host writes to the app's log in one run of the app, all its games together: a long evening's worth. */
+export const HOST_LOG_LINES = 2000;
 /** The most of an unfinished line kept while its end is waited for. */
 const LINE_MAX = 4096;
 
@@ -121,8 +133,17 @@ interface Run {
 export class GameHost {
   private phase: Phase = "idle";
   private run: Run | null = null;
+  /** Lines logged so far, of the host's share of the app's log. */
+  private logged = 0;
 
   constructor(private readonly o: HostOptions) {}
+
+  /** A line of the app's log, while the host has not used up its share of it (`HOST_LOG_LINES`). */
+  private log(line: string): void {
+    if (this.logged >= HOST_LOG_LINES) return;
+    this.logged++;
+    this.o.log(this.logged === HOST_LOG_LINES ? `${line} (the host logs no more until the app starts again)` : line);
+  }
 
   /** A game is up, or on its way up or down. */
   get busy(): boolean {
@@ -139,16 +160,20 @@ export class GameHost {
    * first (the page that asks again has let go of it); one that is still starting is not: the page is told to wait.
    */
   async start(setup: HostSetup): Promise<HostAnswer> {
-    if (this.phase === "starting") return { ok: false, reason: "busy", message: "A game is being started already." };
-    if (this.phase !== "idle") await this.stop();
+    // (Looked at again after every wait: another asking may have started its game meanwhile.)
+    while (this.phase !== "idle") {
+      if (this.phase === "starting") return { ok: false, reason: "busy", message: "A game is being started already." };
+      await this.stop();
+    }
     const o = this.o;
     if (!o.exists(o.program)) {
-      o.log(`host: no server program at ${o.program}`);
+      this.log(`host: no server program at ${o.program}`);
       return { ok: false, reason: "missing", message: "The server program is missing from this installation (scrim-server.exe). Install the game again." };
     }
     const token = o.token();
     const args = hostArgs(setup, o.bind);
-    o.log(`host: starting the server: ${args.join(" ")}`);
+    // (The game's name is the page's own words: the log says how long it is, not what it says.)
+    this.log(`host: starting the server: ${args.map((arg) => (arg.startsWith("--name=") ? `--name=(${setup.name.length} characters)` : arg)).join(" ")}`);
     this.phase = "starting";
     return new Promise<HostAnswer>((resolve) => {
       let child: HostChild;
@@ -156,7 +181,7 @@ export class GameHost {
         child = o.spawn(o.program, args, { [TOKEN_ENV]: token });
       } catch (err) {
         this.phase = "idle";
-        o.log(`host: the server could not be started: ${err instanceof Error ? err.message : String(err)}`);
+        this.log(`host: the server could not be started: ${oneLine(err instanceof Error ? err.message : String(err), LOG_LINE_MOST)}`);
         return resolve({ ok: false, reason: "start", message: "The server could not be started. Windows, or a security program, may be keeping it from running." });
       }
       const run: Run = { child, token, answer: resolve, cancel: () => {}, gone: [], lastError: "", logged: 0 };
@@ -181,7 +206,7 @@ export class GameHost {
       if (this.phase === "stopping") return;
       // (One that was still starting: whoever asked for it is told it will not come.)
       this.answer(run, { ok: false, reason: "start", message: "The game was stopped before it started." });
-      this.o.log("host: stopping the server");
+      this.log("host: stopping the server");
       this.end(run, this.o.stopWaitMs ?? STOP_WAIT_MS);
     });
   }
@@ -196,11 +221,11 @@ export class GameHost {
     run.child.say("stop\n");
     run.cancel = this.o.later(() => {
       if (this.run !== run) return;
-      this.o.log("host: the server did not end when asked: ended");
+      this.log("host: the server did not end when asked: ended");
       run.child.kill();
       run.cancel = this.o.later(() => {
         if (this.run !== run) return;
-        this.o.log("host: the server is still there: left behind");
+        this.log("host: the server is still there: left behind");
         this.run = null;
         this.phase = "idle";
         for (const done of run.gone.splice(0)) done();
@@ -215,7 +240,8 @@ export class GameHost {
     const said = from === "out" ? readAnnounce(line) : null;
     if (run.logged < LOG_LINES && !line.includes(run.token)) {
       run.logged++;
-      this.o.log(`host: server: ${line}${run.logged === LOG_LINES ? " (no more of its lines are logged)" : ""}`);
+      // (One line of the log, whatever the child wrote in it — some of it its clients' words — and no longer than a line should be.)
+      this.log(`host: server: ${oneLine(line, LOG_LINE_MOST)}${run.logged === LOG_LINES ? " (no more of its lines are logged)" : ""}`);
     }
     if (!said || this.phase !== "starting") return;
     if (said.listening) {
@@ -237,15 +263,15 @@ export class GameHost {
     const was = this.phase;
     this.phase = "idle";
     if (error?.code === "ENOENT") {
-      this.o.log(`host: no server program at ${this.o.program}`);
+      this.log(`host: no server program at ${this.o.program}`);
       this.answer(run, { ok: false, reason: "missing", message: "The server program is missing from this installation (scrim-server.exe). Install the game again." });
     } else if (error) {
-      this.o.log(`host: the server could not be started: ${error.message}`);
+      this.log(`host: the server could not be started: ${oneLine(error.message, LOG_LINE_MOST)}`);
       this.answer(run, { ok: false, reason: "start", message: "The server could not be started. Windows, or a security program, may be keeping it from running." });
     } else {
-      this.o.log(`host: the server ended (${code === null ? "by a signal" : `exit ${code}`})${was === "up" ? " while its game was up" : ""}`);
+      this.log(`host: the server ended (${code === null ? "by a signal" : `exit ${code}`})${was === "up" ? " while its game was up" : ""}`);
       // (Before it listened, and without a word of why: its last line of errors is all there is.)
-      this.answer(run, { ok: false, reason: "start", message: `The server stopped before the game was up${run.lastError !== "" && !run.lastError.includes(run.token) ? ` (${run.lastError.slice(0, 200)})` : ""}.` });
+      this.answer(run, { ok: false, reason: "start", message: `The server stopped before the game was up${run.lastError !== "" && !run.lastError.includes(run.token) ? ` (${oneLine(run.lastError, 200)})` : ""}.` });
     }
     for (const done of run.gone.splice(0)) done();
   }
@@ -253,7 +279,7 @@ export class GameHost {
   /** A child that will not come up: whoever asked is told why, and it is ended. */
   private fail(run: Run, answer: HostAnswer, why: string): void {
     if (this.run !== run) return;
-    this.o.log(`host: the server did not start (${why})`);
+    this.log(`host: the server did not start (${why})`);
     this.answer(run, answer);
     // (One that said why is on its way out by itself; one that said nothing is given no time.)
     this.end(run, 0);

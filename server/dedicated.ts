@@ -50,7 +50,9 @@ import { matchOf } from "../src/sim/teams/match";
 import { isFrozen, modeById } from "../src/sim/teams/modes";
 import { teamDef } from "../src/sim/teams/teams";
 import { PRESET_WIND } from "../src/sim/weather-mix";
+import { CLOSE } from "../src/net/ws-link";
 import type { ServerConfig } from "./config";
+import { oneLine } from "./log-line";
 
 export interface DedicatedOptions {
   /** A line of the server's log. */
@@ -91,13 +93,20 @@ export interface ServerStatus {
 
 const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
 
+/**
+ * How long a guest that was let in may take to say it is ready — to load the match and to pick its side (ms). One
+ * that never does would hold one of the server's places for as long as its link stays open: it is closed, and may
+ * join again. Generous: a slow machine builds its programs for a minute or two, and a player reads the pick.
+ */
+export const READY_WAIT_MS = 5 * 60_000;
+
 export class Dedicated {
   readonly match: MatchServer;
   private readonly seating: Seating;
   private readonly content = contentHash();
   private readonly mapHash: number;
-  /** Each client's link, by the server's number for it (for the log): where it came from, and why it closed once it has. */
-  private readonly links = new Map<number, { readonly from: string; why: Closing | null }>();
+  /** Each client's link, by the server's number for it: where it came from and why it closed once it has (for the log), and the way to call off the wait for its word that it is ready (null: none is timed). */
+  private readonly links = new Map<number, { readonly from: string; why: Closing | null; awaited: (() => void) | null }>();
   /** Real seconds the match has stood over, in a mode that does not begin again by itself. */
   private stood = 0;
   /** The match waited at the last `advance` (the log says when it stops and when it goes on). */
@@ -159,14 +168,32 @@ export class Dedicated {
       { content: this.content, adminToken: this.config.adminToken, room: () => this.match.clients < this.config.maxPlayers, closing: () => this.closing || this.match.ended, ...(this.o.later ? { later: this.o.later } : {}) },
       (who) => {
         // (Heard before the match hears it: the log says why a client left as it says that it did.)
-        const link = { from, why: null as Closing | null };
+        const link = { from, why: null as Closing | null, awaited: null as (() => void) | null };
         end.onClose((why) => void (link.why = why));
         const seat = this.match.connect(end as LinkEnd<ServerMessage, ClientMessage>, { soldier: -1, operator: who.operator, waiting: true, name: who.name });
         this.links.set(seat.id, link);
-        this.o.log(`join: "${who.name}" from ${from} (client ${seat.id})${who.operator ? ", the match's operator" : ""}; loading`);
+        this.o.log(`join: "${who.name}" from ${oneLine(from)} (client ${seat.id})${who.operator ? ", the match's operator" : ""}; loading`);
+        // (The operator is never put out of its own match: a hosted game goes with its host.)
+        if (!who.operator) link.awaited = this.expectReady(seat, end);
       },
-      (why) => this.o.log(`refused: ${from}: ${why.reason}`),
+      (why) => this.o.log(`refused: ${oneLine(from)}: ${why.reason}`),
     );
+  }
+
+  /**
+   * A guest that waits has `READY_WAIT_MS` to say it is ready: past that its link is closed, and its place is free
+   * again. Timed by the host's timer (with none, nothing is); returns the way to call the wait off — its player is
+   * seated, its link has closed.
+   */
+  private expectReady(seat: SeatView, end: DoorEnd): (() => void) | null {
+    const cancel = this.o.later?.(() => {
+      if (!end.open || seat.waiting !== true) return;
+      this.o.log(`slow: "${seat.name}" (client ${seat.id}) did not say it was ready in ${READY_WAIT_MS / 1000} s: its place is free again`);
+      end.close({ code: CLOSE.Silent, reason: "Not ready in time" });
+    }, READY_WAIT_MS);
+    if (!cancel) return null;
+    end.onClose(cancel);
+    return cancel;
   }
 
   /** A client is ready: its player takes a bot's place on the side it asked for, or on the smaller one (src/server/seating.ts). */
@@ -183,6 +210,7 @@ export class Dedicated {
     }
     const plays = teamDef(sim.state, seated.team).name;
     this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${this.seating.count} playing`);
+    this.links.get(seat.id)?.awaited?.();
     // (The first player: the match goes on — its clock is told to run before the player's first state says who it is.)
     this.settle();
     return seated.soldier;
@@ -194,7 +222,8 @@ export class Dedicated {
     const why = this.links.get(seat.id)?.why;
     this.links.delete(seat.id);
     if (this.closing) return;
-    const said = why ? ` (${why.code}${why.reason ? `: ${why.reason}` : ""})` : "";
+    // (The words a link closed with are its client's own: one line of the log, whatever they hold.)
+    const said = why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
     this.o.log(`leave: "${seat.name}" (client ${seat.id})${said}${back ? `; ${back} is back` : ""}; ${this.seating.count} playing`);
     // (The last player: the match waits.)
     this.settle();

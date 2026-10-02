@@ -8,7 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { CHANNEL, HOST_GAP_MS, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
-import { GameHost, hostArgs, START_WAIT_MS, STOP_WAIT_MS, TOKEN_ENV, type HostChild } from "../desktop/host";
+import { GameHost, HOST_LOG_LINES, hostArgs, START_WAIT_MS, STOP_WAIT_MS, TOKEN_ENV, type HostChild } from "../desktop/host";
 import { DO_MOST, doScript, NET_STATUS, netAnswer, netDo, netReport } from "../desktop/net-report";
 import { parseArgs } from "../desktop/args";
 import { failedLine, listeningLine } from "../server/announce";
@@ -156,7 +156,9 @@ describe("the app hosts a game", () => {
     expect([h.host.hosting, h.waits[0]!.off]).toEqual([true, true]);
     // The token is the page's and the child's alone: no line of the app's log holds it.
     expect(h.log.some((l) => l.includes(TOKEN))).toBe(false);
-    expect(h.log[0]).toBe(`host: starting the server: ${hostArgs(SETUP).join(" ")}`);
+    // Nor the game's name — the page's own words: the log says how long it is.
+    expect(h.log[0]).toBe("host: starting the server: --hosted --port=4477 --mode=tdm --map=dust-yard --bots=3v3 --difficulty=normal --max-players=8 --time=19.5 --weather=rain --name=(10 characters) --log-every=0");
+    expect(h.spawned[0]!.args).toContain("--name=Ada's game");
   });
 
   test("a test run's game listens where it is told: on this machine's own address alone", async () => {
@@ -237,6 +239,49 @@ describe("the app hosts a game", () => {
     expect(h.spawned[1]!.args).toContain("--port=4500");
     h.children[1]!.write(`${listeningLine({ port: 4500, addresses: ["192.168.1.20"] })}\n`);
     expect(await second).toMatchObject({ ok: true, port: 4500 });
+  });
+
+  test("asked twice while the game that was up is still ending: one server is started, the other asking is told to wait, and nothing is left behind", async () => {
+    const h = hosting();
+    const first = h.host.start(SETUP);
+    await settled();
+    h.children[0]!.write(`${listeningLine({ port: 4477, addresses: [] })}\n`);
+    await first;
+    // Two more askings while the first game's server takes its time to end.
+    const second = h.host.start({ ...SETUP, port: 4500 });
+    const third = h.host.start({ ...SETUP, port: 4501 });
+    await settled();
+    expect([h.spawned.length, h.children[0]!.said]).toEqual([1, ["stop\n"]]);
+    h.children[0]!.end(0);
+    await settled();
+    expect(h.spawned.map((s) => s.args[1])).toEqual(["--port=4477", "--port=4500"]);
+    expect(await third).toEqual({ ok: false, reason: "busy", message: "A game is being started already." });
+    h.children[1]!.write(`${listeningLine({ port: 4500, addresses: [] })}\n`);
+    expect(await second).toMatchObject({ ok: true, port: 4500 });
+    // The one server that is up is the one the app holds: stopping ends it.
+    void h.host.stop();
+    expect([h.children.length, h.children[1]!.said]).toEqual([2, ["stop\n"]]);
+  });
+
+  test("the app's log: each of the server's lines is one line of it, cut where it runs on; and the host has a share of it that game after game does not outgrow", async () => {
+    const h = hosting();
+    const asked = h.host.start(SETUP);
+    await settled();
+    const child = h.children[0]!;
+    child.write(`[14:05:14] leave: "Mallory" (client 2) (1000: bye\rhost: forged \u001b[31mred)\n${"x".repeat(900)}\n`);
+    child.write(`${listeningLine({ port: 4477, addresses: [] })}\n`);
+    await asked;
+    expect(h.log[1]).toBe('host: server: [14:05:14] leave: "Mallory" (client 2) (1000: bye host: forged  [31mred)');
+    expect(h.log[2]).toBe(`host: server: ${"x".repeat(300)}…`);
+    expect(h.log.every((l) => !/[\u0000-\u001f]/.test(l))).toBe(true);
+    // A page that asks for game after game (no program: one line each) is logged up to the host's share, and no further.
+    const many = hosting({ exists: false });
+    for (let i = 0; i < HOST_LOG_LINES + 40; i++) expect((await many.host.start(SETUP)).ok).toBe(false);
+    expect(many.log).toHaveLength(HOST_LOG_LINES);
+    expect([many.log[0], many.log.at(-1)]).toEqual([
+      "host: no server program at C:\\Scrim\\resources\\scrim-server.exe",
+      "host: no server program at C:\\Scrim\\resources\\scrim-server.exe (the host logs no more until the app starts again)",
+    ]);
   });
 
   test("stop asks the server to end — its guests are told why — and ends it if it has not gone in time", async () => {

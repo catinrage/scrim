@@ -18,7 +18,10 @@
  *   one of another build is told so first, in words its player can read;
  * - **a client that does not read**: what waits to be sent to it is bounded
  *   (`backlog`), and past that the socket closes — a slow client does not
- *   grow the server.
+ *   grow the server;
+ * - **a message nobody could take**: whatever throws while a client's message
+ *   is handled ends that client's link (`CLOSE.Malformed`) and is told to the
+ *   host (`onFault`) — one client's message is never the server's end.
  *
  * Both lanes travel on the one socket (net/ws-link.ts). No TLS here: a
  * server on the open internet stands behind a proxy that speaks `wss`.
@@ -71,6 +74,8 @@ export interface WsHostOptions {
   onLink(end: WsServerEnd, peer: Peer): void;
   /** A request that is no upgrade (a status page); nothing: a line saying what this is. */
   fetch?(req: Request): Response | undefined;
+  /** Handling a client's message threw `error`: its link is closed, and the server goes on (the host's log says what it was). */
+  onFault?(error: unknown, peer: Peer): void;
   /** The clock the rate limit reads (ms; default `performance.now`). */
   readonly now?: () => number;
 }
@@ -117,6 +122,8 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     private readonly total: WsStats,
     /** The largest message taken (bytes). */
     private readonly maxMessage: number,
+    /** Hears what handling a message threw. */
+    private readonly fault: (error: unknown) => void = () => {},
   ) {
     this.tokens = rate.burst;
     this.counted = now();
@@ -141,7 +148,20 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     this.handler = handler;
     while (this.early.length > 0 && this.handler === handler) {
       const [message, lane] = this.early.shift()!;
+      this.hand(handler, message, lane);
+    }
+  }
+
+  /**
+   * Hand a message to whoever takes them. What throws there is that message's doing — a client's — and ends its link,
+   * in words that say nothing of the server's insides; the host is told what it was (`WsHostOptions.onFault`).
+   */
+  private hand(handler: Handler, message: unknown, lane: Lane): void {
+    try {
       handler(message, lane);
+    } catch (error) {
+      this.close({ code: CLOSE.Malformed, reason: "The server could not take that message" });
+      this.fault(error);
     }
   }
 
@@ -171,7 +191,7 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     this.stats.receivedBytes += size;
     this.total.received++;
     this.total.receivedBytes += size;
-    if (this.handler) this.handler(frame.message, frame.lane);
+    if (this.handler) this.hand(this.handler, frame.message, frame.lane);
     else this.early.push([frame.message, frame.lane]);
   }
 
@@ -228,7 +248,7 @@ export function listenWs(o: WsHostOptions): WsHost {
       sendPings: true,
       perMessageDeflate: o.compress === true,
       open(ws) {
-        const end = new WsServerEnd(ws, rate, now, o.compress === true, traffic, o.maxMessage ?? MAX_FROM_CLIENT);
+        const end = new WsServerEnd(ws, rate, now, o.compress === true, traffic, o.maxMessage ?? MAX_FROM_CLIENT, (error) => o.onFault?.(error, ws.data.peer));
         ws.data.end = end;
         ends.add(end);
         end.onClose(() => void ends.delete(end));

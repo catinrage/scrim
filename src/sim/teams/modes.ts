@@ -156,7 +156,9 @@ export interface GameModeDef<S extends ModeState = ModeState> {
 let registry: Record<string, GameModeDef> | null = null;
 
 export function modes(): Readonly<Record<string, GameModeDef>> {
-  registry ??= { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST };
+  // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
+  // request — and a word every object answers to, "constructor", names no mode.)
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST });
   return registry;
 }
 

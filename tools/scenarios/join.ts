@@ -187,13 +187,14 @@ export const JOIN_SCENARIOS: Scenarios = {
         const layer = (await run(page, "__scrim.ext.ui.layer()")) as string;
         const sandboxKey = (await run(page, `document.querySelector('[data-ui="keys-sandbox"]').hidden`)) as boolean;
         check(layer === "none" && sandboxKey, `F1 opens no sandbox panel for a guest, and its key is off the reminder (layer ${layer})`);
-        // Both clients move in the one match: the page walks, and the server has her where the page has her.
+        // Both clients move in the one match: the page walks, and the match goes on at it — waited for by its own ticks,
+        // not by the clock (a busy machine draws few frames, and a state is shown by the frame that draws it).
         await page.keyboard.down("KeyD");
-        await page.waitForTimeout(1500);
+        await until(page, `__scrim.ext.server.status().tick > ${mine.tick + 60}`, 120_000);
         await page.keyboard.up("KeyD");
         const after = await status(page);
         const truth = real.dedicated.match.sim.soldier(after.you);
-        check(after.tick > mine.tick + 60 && truth !== undefined && truth.name === "Ada", `the match goes on at the page (tick ${mine.tick} → ${after.tick})`);
+        check(after.tick > mine.tick + 60 && truth !== undefined && truth.name === "Ada", `the match goes on at the page (tick ${mine.tick} → ${after.tick}; the server's ${real.dedicated.match.sim.state.tick})`);
         await page.keyboard.down("Tab");
         await page.waitForTimeout(700);
         await still("match");

@@ -68,7 +68,7 @@ import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
-import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
+import { controlsOn, isPausedLayer, layerOnBlur, nextLayer, type Layer, type LayerKey } from "./layers";
 import { moveFocus, nudge } from "./focus";
 import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { MatchScreens } from "./match-screens";
@@ -654,10 +654,20 @@ export class GameUi {
     return null;
   }
 
-  /** Leaving the window (alt-tab) pauses, so nobody is shot while away (the drawer does not stop the world). */
+  /**
+   * Leaving the window (alt-tab) pauses a match played alone in a window that fills the screen; a framed window, or a
+   * match on a server, goes on in view (ui/layers.ts `layerOnBlur`).
+   */
   private onBlur = (): void => {
-    if (this.layer === "none" || this.layer === "panel" || this.layer === "pick") this.setLayer("pause");
+    const layer = layerOnBlur(this.layer, { remote: this.ctx.remote === true, filled: this.fillsScreen() });
+    if (layer !== this.layer) this.setLayer(layer);
   };
+
+  /** The window fills the screen: the desktop app says its mode (fullscreen, borderless); a browser's page is asked itself. */
+  private fillsScreen(): boolean {
+    if (this.profile.get("video.window") !== "windowed") return true;
+    return document.fullscreenElement !== null || (window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height);
+  }
 
   /**
    * Keyboard in the sandbox panel and the picker (Input cancels the browser's own handling of these keys): ↑ ↓ move

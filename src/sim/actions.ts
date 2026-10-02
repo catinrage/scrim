@@ -139,8 +139,15 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   debug: undefined,
 };
 
-/** The answer of an action that was refused (malformed, or naming what is not there). */
-export const refused = <A extends SimAction>(action: A): ActionResult<A> | undefined => (REFUSED as Record<string, unknown>)[(action as { type?: unknown })?.type as string] as ActionResult<A> | undefined;
+/**
+ * The answer of an action that was refused (malformed, or naming what is not there). What is no action's type answers
+ * nothing — a word every object answers to as well (`constructor`, `toString`: a client's message names the type, and
+ * the answer travels back to it as plain data).
+ */
+export const refused = <A extends SimAction>(action: A): ActionResult<A> | undefined => {
+  const type = (action as { type?: unknown } | null | undefined)?.type;
+  return typeof type === "string" && Object.hasOwn(REFUSED, type) ? ((REFUSED as Record<string, unknown>)[type] as ActionResult<A>) : undefined;
+};
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;

@@ -15,6 +15,7 @@
 import { cleanHostSetup, isWindowMode, type HostAnswer, type HostSetup, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL } from "./channels";
 import type { Log } from "./log";
+import { urlForLog } from "./log-url";
 
 export { CHANNEL };
 
@@ -127,7 +128,7 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   ipc.on(CHANNEL.hello, (sender) => {
     if (!ours(sender) || greeted.has(sender.url) || greeted.size >= LOG_CAP) return;
     greeted.add(sender.url);
-    o.log(`bridge: the preload is in the page (${sender.url})`);
+    o.log(`bridge: the preload is in the page (${urlForLog(sender.url)})`);
   });
   ipc.on(CHANNEL.quit, (sender) => {
     if (!trusted(sender, CHANNEL.quit) || quitting) return;

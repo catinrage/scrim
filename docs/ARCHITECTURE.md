@@ -280,14 +280,17 @@ JSON), a size limit each way, a rate limit on what a client sends, an origin che
   recipe gave it seats, and never fewer than an even share of the players the server lets in. A restart deals the
   seats again by the roster's order — each on the side it was on — and says `you` anew.
 - **An empty server waits** (`ServerConfig.idle`): with nobody playing `Dedicated.advance` makes no tick, and the
-  match goes on from where it stood with the first player who is in it; `--idle=run` plays on. A test or a tool
-  that counts an empty server's ticks says `idle: "run"`.
+  match goes on from where it stood with the first player who is in it; `--idle=run` plays on. The wait is a pause
+  of the match's clock (`Dedicated.settle`: `MatchServer.pace(0)`, and 1 again), said to every client — those that
+  wait too —, so the time a client keeps of the server's clock stands with it however long its player takes to
+  load and to pick. A test or a tool that counts an empty server's ticks says `idle: "run"`.
 - **A game hosted from the desktop app** (D2, M9) is the same server as a child process: `server/main.ts` compiled
   to a program (`tools/server-build.ts`; `server/program.ts`), started by `desktop/host.ts` with an argument list
   made from a setup the bridge has checked (`src/client/desktop-api.ts` `cleanHostSetup`), `--hosted` and a fresh
-  admin token in its environment. The server says one line once it listens (`server/announce.ts`: its port, the
-  addresses to give) and ends when its standard input closes or says `stop` (`server/parent.ts`), or when its host
-  has left — its clients are closed with `CLOSE.HostEnded`. The page's session has it hosted and joins it as its
+  admin token in its environment (one server at a time: an asking that finds another still ending waits for it).
+  The server says one line once it listens (`server/announce.ts`: its port, the addresses to give) and ends when
+  its standard input closes or says `stop` (`server/parent.ts`), or when its host has left — its clients are closed
+  with `CLOSE.HostEnded`. The page's session has it hosted and joins it as its
   host (`client/join/host.ts`; `Session.hosting` is what the pause menu's addresses are read from). A mode says as
   data whether it can be hosted (`GameModeDef.link`).
 - **Who may do what**: the match's operator is whoever joined with the server's admin token, nobody without one.
@@ -295,6 +298,12 @@ JSON), a size limit each way, a rate limit on what a client sends, an origin che
   side hides what it may not use (`ClientContext.guest`: no sandbox panel, no Restart, its settings follow the
   match's rules). A player's own menu never pauses a server's match — its operator's neither; the pace an operator
   sets on purpose is still honoured.
+- **What a server does not trust** (track S; `tests/server-hardening.test.ts`): an action whose type is none — a
+  word every object answers to as well — answers nothing (`sim/actions.ts` `refused`; `modes()` has no prototype);
+  whatever throws while a client's message is handled closes that client's link and is logged, never the server's
+  end (`ws-host.ts` `onFault`); the admin token is judged before the room, so guests that fill a server do not keep
+  its operator out; a guest that waits has `READY_WAIT_MS` to say it is ready, then its place is free again; and a
+  line of the log is one line whatever a client's words hold (`server/log-line.ts`).
 - **The client** joins through one function, `Session.join(request)` (`client/session/session.ts`; the menu's Join
   a server, `?join=ws://host:port`, the console's `connect`): `client/join/join.ts` `joinServer` asks the server and
   answers a `JoinedMatch` whose `open` a `Game` is built on like any match (`GameOptions.open`), or a `JoinFailure`
