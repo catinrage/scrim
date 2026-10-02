@@ -16,6 +16,7 @@ import { FIRE_GAS_SOUNDS } from "./catalog-fire-gas";
 import { CRYO_SOUNDS } from "./catalog-cryo";
 import { HEIST_SOUNDS } from "./catalog-heist";
 import { SURFACE_SOUNDS } from "./catalog-surfaces";
+import { BUILD_SOUNDS } from "./catalog-build";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -158,6 +159,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...HEIST_SOUNDS,
   // Surfaces and the elements: water bursting, a fire hissing out (catalog-surfaces.ts).
   ...SURFACE_SOUNDS,
+  // Buildings, batch 3 — walls and ground: sandbags, concrete, a gate, wire, a ladder, the pads (catalog-build.ts).
+  ...BUILD_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);
