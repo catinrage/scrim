@@ -9,10 +9,15 @@
 import { MODELS } from "./models";
 
 let rows: ReadonlySet<number> | null = null;
+/** How many models `rows` was found among (the registry grows: a scenario's own models). */
+let among = -1;
 
 /** The atlas rows (index + 1) of the models with a custom part. */
 function customRows(): ReadonlySet<number> {
-  if (!rows) rows = new Set(MODELS.all.flatMap((m, i) => (m.parts.some((p) => p.shape === "custom") ? [i + 1] : [])));
+  if (!rows || among !== MODELS.size) {
+    rows = new Set(MODELS.all.flatMap((m, i) => (m.parts.some((p) => p.shape === "custom") ? [i + 1] : [])));
+    among = MODELS.size;
+  }
   return rows;
 }
 
