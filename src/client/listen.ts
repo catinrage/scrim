@@ -24,6 +24,11 @@ import { ReplicaDriver } from "./replica-driver";
 
 /** How a match is opened: what of `GameOptions` decides it. */
 export interface OpenOptions {
+  /**
+   * Another way to open the match, whole (`MatchOpener`): a link to a server elsewhere, a tool's own wiring. Default:
+   * the page's server behind a loopback link, as below.
+   */
+  readonly open?: MatchOpener;
   /** Step the sim in the page, with no server. */
   readonly local?: boolean;
   /** A driver for a sim made in the page (a test's). */
@@ -44,8 +49,16 @@ export interface OpenedMatch {
   readonly you: number;
 }
 
+/**
+ * Opens the match a recipe makes: where a server elsewhere plugs in (its opener connects, waits for the hello and
+ * answers the replica's driver; the recipe is then the server's own and this one only names the map), and how a tool
+ * wires a server its own way (tools/loopback-bench.ts).
+ */
+export type MatchOpener = (recipe: MatchRecipe & { readonly map: MapData }) => OpenedMatch;
+
 /** Open the match `recipe` makes, on its parsed map (see the header). */
 export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: OpenOptions = {}): OpenedMatch {
+  if (o.open) return o.open(recipe);
   const mapId = recipe.map.def.id;
   const recorded: ReplayRecipe = { ...recipe, map: mapId };
   if (o.driver || o.local) {

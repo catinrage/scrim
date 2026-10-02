@@ -13,6 +13,7 @@ import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
+import type { MatchOpener } from "./listen";
 import type { SandboxSettings } from "./settings";
 import type { MatchHost } from "./system";
 
@@ -93,4 +94,9 @@ export interface GameOptions {
    * by default; a JSON round trip or a structured clone show that the two share nothing (tests, a debug page).
    */
   wire?: "none" | "json" | "clone";
+  /**
+   * Another way to open the match (client/listen.ts `MatchOpener`): where a link to a server elsewhere plugs in.
+   * Default: the page's own server, behind a loopback link.
+   */
+  open?: MatchOpener;
 }
