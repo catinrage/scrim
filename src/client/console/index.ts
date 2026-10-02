@@ -1,0 +1,26 @@
+/**
+ * The console's commands, registered (client/console/defs.ts): one fixed
+ * order whatever imports it first — the console's own, the keys, the
+ * session's, the sandbox's tools, the debug views, the network's — and the
+ * behaviours several of them share. Everything that runs or lists a command
+ * imports from here.
+ */
+import { CONSOLE_COMMANDS } from "./commands/console";
+import { CONTROL_COMMANDS } from "./commands/controls";
+import { DEBUG_COMMANDS } from "./commands/debug";
+import { NET_COMMANDS } from "./commands/net";
+import { SANDBOX_COMMANDS } from "./commands/sandbox";
+import { SESSION_COMMANDS } from "./commands/session";
+import { SHARED_RUNS } from "./commands/shared";
+import { COMMAND_RUNS, registerCommands } from "./defs";
+
+Object.assign(COMMAND_RUNS, SHARED_RUNS);
+registerCommands([...CONSOLE_COMMANDS, ...CONTROL_COMMANDS, ...SESSION_COMMANDS, ...SANDBOX_COMMANDS, ...DEBUG_COMMANDS, ...NET_COMMANDS]);
+
+export * from "./defs";
+export { ConsoleCore, type CoreOptions } from "./core";
+export { standing, type ConsoleEnv, type ConsoleSession, type ConsoleWorld, type Standing } from "./env";
+export { ConsoleHistory, HISTORY_KEY, HISTORY_MAX } from "./history";
+export { ConsoleLog, GAME_LOG, LOG_MAX, type LineKind, type LogLine } from "./log";
+export { type Candidate } from "./args";
+export { ghostOf, putWord, sharedStart, type Completion } from "./complete";

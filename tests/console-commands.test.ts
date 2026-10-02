@@ -1,0 +1,284 @@
+/**
+ * The console's commands on a running match (src/client/console; shell.md
+ * SH.5): each does what the sandbox panel's own control does — by the same
+ * action, through `dispatch`, or by the same setting through the page's
+ * settings — and what only the page can do it asks of the session. The
+ * refusals: a guest's, a mode's without the sandbox's tools, a value that is
+ * none, a command that needs a match on the main menu.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { COMMANDS, type ConsoleEnv } from "../src/client/console";
+import { ConsoleCore } from "../src/client/console/core";
+import { mapById } from "../src/maps";
+import { heldDef } from "../src/sim/items/inventory";
+import { modeById } from "../src/sim/teams/modes";
+import { VEHICLE } from "../src/sim/vehicles/vehicle";
+import { gameConsole, sessionConsole, type TestConsole } from "./console-fixtures";
+import { endSessions } from "./session-fixtures";
+import { withTestMode } from "./test-kinds";
+
+const games: { dispose(): string[] }[] = [];
+afterEach(() => {
+  endSessions();
+  for (const g of games.splice(0)) g.dispose();
+});
+
+/** A sandbox match on Dust Yard: the player against Viper. */
+const yard = (): ReturnType<typeof sessionConsole> => sessionConsole({ map: mapById("dust-yard") });
+
+/** The match's own sim: what is stepped (the game's is its replica). */
+const truth = (c: ReturnType<typeof sessionConsole>) => c.game().authority;
+const frames = (c: ReturnType<typeof sessionConsole>, n = 2): void => {
+  for (let i = 0; i < n; i++) c.game().advance(1 / 30, false);
+};
+
+describe("the sandbox's tools, by the panel's own actions", () => {
+  test("give puts a fresh item in the player's hands; refill fills it up again", () => {
+    const c = yard();
+    const me = (): NonNullable<ReturnType<ReturnType<typeof truth>["soldier"]>> => truth(c).soldier(c.game().localId)!;
+    expect(c.run("give ak47")).toEqual(["say AK-47 given."]);
+    expect(heldDef(me()).id).toBe("ak47");
+    expect(truth(c).actionLog.at(-1)?.action).toEqual({ type: "give", id: c.game().localId, item: "ak47" });
+    // By its name too, as it is printed.
+    expect(c.run('give "Desert Eagle"')).toEqual(["say Desert Eagle given."]);
+    const gun = me().items.find((it) => it.uid === me().hand)!;
+    const full = gun.mag;
+    gun.mag = 1;
+    gun.reserve = 0;
+    c.game().sync();
+    expect(c.run("refill")).toEqual(["say Ammunition refilled."]);
+    expect([gun.mag, gun.reserve > 0]).toEqual([full, true]);
+    expect(c.run("give tank")).toEqual(['error "tank" is no item.']);
+    expect(c.run("give")).toEqual(["error give needs an item: give <item>"]);
+    expect(c.run("give ak47 awp")).toEqual(["error give takes no more than 1: give <item>"]);
+  });
+
+  test("spawn puts a vehicle down ahead of the player; despawn takes them all away", () => {
+    const c = yard();
+    expect(c.run("spawn pickup")).toEqual(["say Pickup put down ahead of you."]);
+    expect(truth(c).world.all(VEHICLE)).toHaveLength(1);
+    expect(c.run("despawn")).toEqual(["say 1 vehicle removed."]);
+    expect(truth(c).world.all(VEHICLE)).toHaveLength(0);
+    expect(c.run("despawn")).toEqual(["say There was no vehicle to remove."]);
+  });
+
+  test("bots counts them, sets one team's, or every team's at once", () => {
+    const c = yard();
+    const bots = (): number[] => truth(c).state.teams.map((_, t) => truth(c).state.soldiers.filter((s) => s.isBot && s.team === t).length);
+    expect(c.run("bots")).toEqual(["row Raiders | 0 bots", "row Task Force | 1 bot"]);
+    expect(c.run("bots taskforce 3")).toEqual(["row Task Force | 3 bots"]);
+    expect(bots()).toEqual([0, 3]);
+    expect(c.run("bots 2v1")).toEqual(["row Raiders | 2 bots", "row Task Force | 1 bot"]);
+    expect(bots()).toEqual([2, 1]);
+    expect(c.run('bots "Task Force"')).toEqual(["row Task Force | 1 bot"]);
+    expect(c.run("bots 2")).toEqual(["error 2 teams are in play: bots takes a count for each (nvn)."]);
+    expect(c.run("bots militia 2")[0]).toStartWith('error "militia" is no team in play');
+    expect(c.run("bots raiders 99")[0]).toStartWith("error count is 0 to");
+    expect(bots()).toEqual([2, 1]);
+  });
+
+  test("time, moonlight and weather set the match's own through the page's settings: an action each", () => {
+    const c = yard();
+    expect(c.run("time 21:30")).toEqual(["row env.hour | 21:30"]);
+    expect(truth(c).state.env!.hour).toBe(21.5);
+    expect(c.run("time night")).toEqual(["row env.hour | 00:00"]);
+    expect(truth(c).state.env!.hour).toBe(0);
+    expect(c.run("moonlight 30%")).toEqual(["row env.moonlight | 30 %"]);
+    expect(truth(c).state.env!.moonlight).toBeCloseTo(0.3);
+    expect(c.run("weather rain 80%")).toEqual(["row env.weather | Rain", "row env.weather_intensity | 80 %"]);
+    frames(c);
+    expect([c.game().settings.weather, c.game().settings.weatherIntensity]).toEqual(["rain", 0.8]);
+    expect(truth(c).actionLog.some((l) => l.action.type === "setWeatherTarget")).toBe(true);
+    // Alone, each prints what it is.
+    expect(c.run("time")[0]).toStartWith("row env.hour | 00:00");
+    expect(c.run("weather")).toEqual(["row env.weather | rain", "row env.weather_intensity | 80 %"]);
+    expect(c.run("weather hail")).toEqual(['error "hail" is no weather: clear, windy, mist, rain, storm, snow, blizzard.']);
+  });
+
+  test("control takes another soldier's body, and home gives the player's back; slowmo is the match's clock", () => {
+    const c = yard();
+    const home = c.game().localId;
+    const viper = truth(c).state.soldiers.find((s) => s.name === "Viper")!;
+    expect(c.run("control viper")).toEqual(["say You are Viper now."]);
+    expect(c.game().localId).toBe(viper.id);
+    expect(c.run("control viper")).toEqual(["say You are Viper already."]);
+    expect(c.run("control home")).toEqual(["say You are Player now."]);
+    expect(c.game().localId).toBe(home);
+    expect(c.run("control nobody")).toEqual(['error "nobody" is nobody in the match.']);
+    expect(c.run("slowmo half")).toEqual(["row sandbox.slow_motion | ½×"]);
+    expect(c.game().driver.timeScale).toBe(0.5);
+    expect(c.run("slowmo 1")).toEqual(["row sandbox.slow_motion | 1×"]);
+    expect(c.game().driver.timeScale).toBe(1);
+  });
+
+  test("the debug views switch as the panel's switches do; reset starts the yard again in place", () => {
+    const c = yard();
+    expect(c.run("hitboxes")).toEqual(["row debug.hitboxes | On"]);
+    expect(c.game().settings.showHitboxes).toBe(true);
+    expect(c.run("hitboxes off")).toEqual(["row debug.hitboxes | Off"]);
+    expect(c.run("rays on")).toEqual(["row debug.rays | On"]);
+    expect([c.game().settings.showHitboxes, c.game().settings.showBulletRays]).toEqual([false, true]);
+    expect(c.run("stats maybe")).toEqual(['error state is on, off: not "maybe".']);
+    frames(c, 4);
+    expect(truth(c).state.tick).toBeGreaterThan(0);
+    const game = c.game();
+    expect(c.run("reset")).toEqual(["say The yard starts again."]);
+    expect([truth(c).state.tick, c.game()]).toEqual([0, game]);
+    expect(truth(c).actionLog.at(-1)?.action.type).toBe("reset");
+  });
+});
+
+describe("what only the session can do", () => {
+  test("map and mode put another match in this one's place, restart the same again — and the console steps aside", () => {
+    const c = yard();
+    const first = c.game();
+    expect(c.run("map dust-valley")).toEqual(["say Dust Valley."]);
+    expect([c.game() === first, first.disposed, c.game().sim.map.data.def.id, c.closed]).toEqual([false, true, "dust-valley", 1]);
+    expect(c.run("map dust-valley")).toEqual(["say The match is on Dust Valley already."]);
+    expect(c.run("mode tdm")).toEqual(["say Team Deathmatch."]);
+    expect([c.game().sim.state.mode.id, c.closed]).toEqual(["tdm", 2]);
+    const before = c.game();
+    expect(c.run("restart")).toEqual(["say The match starts again."]);
+    expect([c.game() === before, c.game().sim.state.mode.id, c.h.session.screen]).toEqual([false, "tdm", "playing"]);
+    expect(c.run("map atlantis")).toEqual(['error "atlantis" is no map.']);
+    expect(c.run("mode chess")).toEqual(['error "chess" is no game mode.']);
+  });
+
+  test("menu leaves for the main menu, where map and mode start a match; quit is the desktop app's", () => {
+    const c = sessionConsole({ map: mapById("dust-yard") }, { menu: true, menuFirst: false });
+    expect(c.h.session.screen).toBe("playing");
+    expect(c.run("menu")).toEqual([]);
+    expect([c.h.session.screen, c.game().backdrop, c.closed]).toEqual(["menu", true, 1]);
+    expect(c.run("menu")).toEqual(["say This is the main menu."]);
+    // No match: a tool has nothing to act on, and says so; the match's own start from here.
+    expect(c.run("give ak47")).toEqual(["error give needs a match: none is being played."]);
+    expect(c.run("restart")).toEqual(["error restart needs a match: none is being played."]);
+    expect(c.run("mode dm")).toEqual(["say Deathmatch."]);
+    expect([c.h.session.screen, c.game().sim.state.mode.id]).toEqual(["playing", "dm"]);
+    c.run("menu");
+    // A ground one game alone is played on opens in that game.
+    expect(c.run("map depot")).toEqual(["say Depot."]);
+    expect([c.game().sim.state.mode.id, c.game().sim.map.data.def.id]).toEqual(["heist", "depot"]);
+    expect(c.run("quit")).toEqual(["warn Only the desktop app can close itself: a browser's tab is yours to close."]);
+  });
+
+  test("record starts the match again, recorded; record stop keeps the tape; replay plays it in the page", () => {
+    const c = yard();
+    expect(c.run("record stop")).toEqual(["error This match is not being recorded: record starts one that is."]);
+    expect(c.run("replay")).toEqual(["error No tape is kept: record starts a match that is recorded."]);
+    const first = c.game();
+    expect(c.run("record")).toEqual(["say The match starts again, recorded from its first tick."]);
+    expect([c.game() === first, c.env.recording()?.steps, c.closed]).toEqual([false, 0, 1]);
+    c.game().forced = { moveX: 1 };
+    frames(c, 30);
+    const steps = c.env.recording()!.steps;
+    expect(steps).toBeGreaterThan(30);
+    expect(c.run("record")[0]).toStartWith("say Recording: ");
+    expect(c.run("record stop demo")[0]).toStartWith('say Kept as "demo": ');
+    expect(c.env.tapes.get("demo")?.steps).toBe(steps);
+    const end = truth(c).stateHash();
+    // The tape, played: the session's own match, watched — and it comes to the state it was recorded at.
+    expect(c.run("replay demo")[0]).toStartWith('say Playing "demo": Sandbox on Dust Yard, ');
+    expect([c.h.session.replaying, c.h.session.screen, c.closed]).toEqual([true, "playing", 2]);
+    frames(c, 60);
+    expect([truth(c).state.tick, truth(c).stateHash()]).toEqual([steps, end]);
+    // A replay takes no tool, and records nothing.
+    expect(c.run("give ak47")).toEqual(["error give changes the match: a replay only plays what was recorded."]);
+    expect(c.run("record")).toEqual(["error This is a replay: there is nothing to record in it."]);
+    expect(c.run("replay nothing")).toEqual(['error No tape is kept as "nothing": demo.']);
+  });
+
+  test("replay alone plays the match being recorded as far as it has come", () => {
+    const c = yard();
+    c.run("record");
+    frames(c, 10);
+    const steps = c.env.recording()!.steps;
+    expect(c.run("replay")[0]).toStartWith("say Playing last: ");
+    expect([c.h.session.replaying, c.env.tapes.get("last")?.steps]).toEqual([true, steps]);
+  });
+
+  test("connect and disconnect say that this build has no way to a server; a game on its own has no session", () => {
+    const c = yard();
+    expect(c.run("connect 10.0.0.2:4433")).toEqual(["error connect is not available in this build."]);
+    expect(c.run("disconnect")).toEqual(["error disconnect is not available in this build."]);
+    const alone = gameConsole({ map: mapById("dust-yard") });
+    games.push(alone.game);
+    expect(alone.run("map dust-valley")).toEqual(["error map is the page's session's to do: this game has none."]);
+    expect(alone.run("give ak47")).toEqual(["say AK-47 given."]);
+  });
+});
+
+describe("what is refused", () => {
+  /** The same console, its player a guest of the match: not its operator. */
+  const asGuest = (c: TestConsole): ConsoleCore => new ConsoleCore({ ...c.env, operator: () => false } as ConsoleEnv, { log: c.core.log });
+
+  test("a guest of the match runs no tool, sets no rule of the match and asks for no other match: nothing is dispatched", () => {
+    const c = yard();
+    const guest = asGuest(c);
+    const actions = truth(c).actionLog.length;
+    const said = (line: string): string => {
+      guest.run(line);
+      const last = c.core.log.lines.at(-1)!;
+      return `${last.kind} ${last.text}`;
+    };
+    expect(said("give ak47")).toBe("error give is for whoever runs the match: you are a guest in it.");
+    expect(said("time 12")).toBe("error time is for whoever runs the match: you are a guest in it.");
+    expect(said("hitboxes")).toBe("error hitboxes is for whoever runs the match: you are a guest in it.");
+    expect(said("rules.god on")).toBe("error rules.god is a rule of the match: only who runs the match sets it.");
+    expect(said("rules.fog off")).toBe("error rules.fog is a rule of the match: only who runs the match sets it.");
+    expect(said("debug.stats on")).toBe("error debug.stats is one of the sandbox's tools: only who runs the match sets it.");
+    expect(said("map dust-valley")).toBe("error map is for whoever runs the match: you are a guest in it.");
+    expect([truth(c).actionLog.length, c.game().settings.godMode, c.game().settings.showStats, c.game().sim.map.data.def.id]).toEqual([actions, false, false, "dust-yard"]);
+    // Its own preferences are its own.
+    expect(said("audio.master 50%")).toBe("row 50 %");
+    expect(c.game().settings.volumeMaster).toBe(0.5);
+  });
+
+  describe("in a mode without the sandbox's tools", () => {
+    const STRICT = withTestMode({ ...modeById("sandbox"), id: "test-strict", name: "Strict", tools: false });
+
+    test("the tools are absent — no command of them runs, help does not list them, no variable of them is there —, and the rest is as ever", () => {
+      const c = sessionConsole({ map: mapById("dust-yard"), mode: STRICT.id });
+      const actions = truth(c).actionLog.length;
+      expect(c.run("give ak47")).toEqual(["error give is not part of Strict: it has no sandbox tools."]);
+      expect(c.run("hitboxes")).toEqual(["error hitboxes is not part of Strict: it has no sandbox tools."]);
+      expect(c.run("env.hour 3")).toEqual(["error env.hour is not part of Strict: it has no sandbox tools."]);
+      expect(c.run("rules.god")).toEqual(["error rules.god is not part of Strict: it has no sandbox tools."]);
+      expect(truth(c).actionLog.length).toBe(actions);
+      const help = c.run("help").join("\n");
+      for (const d of COMMANDS.all) expect({ id: d.id, listed: help.includes(`row ${d.id}`) }).toEqual({ id: d.id, listed: d.group !== "sandbox" && d.group !== "debug" && !d.id.startsWith("test-") });
+      expect(c.run("find hour")).toEqual(['warn Nothing mentions "hour".']);
+      expect(c.run("audio.master 0.25")).toEqual(["row audio.master | 25 %"]);
+      expect(c.run("restart")).toEqual(["say The match starts again."]);
+    });
+  });
+
+  test("a line that names nothing is said so, with the nearest name; a quote left open runs nothing", () => {
+    const c = yard();
+    expect(c.run("giv ak47")).toEqual(['error "giv" is no command and no variable. The nearest is give.']);
+    expect(c.run("zzz")).toEqual(['error "zzz" is no command and no variable. help lists them.']);
+    expect(c.run('give "ak47')).toEqual(["error A quote is opened and never closed."]);
+    expect(c.run("   ")).toEqual([]);
+  });
+});
+
+describe("help and find", () => {
+  test("help lists every command under its group's heading, and says what one command or variable does", () => {
+    const c = yard();
+    const all = c.run("help");
+    expect(all.filter((l) => l.startsWith("head "))).toEqual(["head Console", "head Controls", "head Match", "head Sandbox", "head Debug views", "head Network", "head Variables"]);
+    expect(all).toContain("row give <item> | A fresh item into your hands.");
+    expect(all).toContain("row weather [kind] [amount] | The sky's preset, with its own wind — and how much of it: weather rain 80%.");
+    expect(c.run("help give")).toEqual(["row give <item> | A fresh item into your hands."]);
+    expect(c.run("help audio.master")).toEqual(["row audio.master | 80 % (0.8)  ·  default 80 %  ·  0 % to 100 %", "row  | Everything."]);
+    expect(c.run("help nothing")).toEqual(['error "nothing" is no command and no variable.']);
+  });
+
+  test("find lists what mentions a word: commands by their help, variables with what they are now", () => {
+    const c = yard();
+    expect(c.run("find moon")).toEqual(["row moonlight [share] | The moon's light at night: 0 to 1, or 0% to 100%.", "row env.moonlight | 100 %  ·  The moon's light at night: none, and only lamps and fires show the world."]);
+    expect(c.run("find xyzzy")).toEqual(['warn Nothing mentions "xyzzy".']);
+    expect(c.run("clear")).toEqual([]);
+    expect(c.core.log.lines).toHaveLength(0);
+  });
+});
