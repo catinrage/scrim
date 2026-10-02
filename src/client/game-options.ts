@@ -105,6 +105,13 @@ export interface GameOptions {
    * is stepped (client/replica-driver.ts `watch`; tests/game-fixtures.ts turns it on).
    */
   watchReplica?: boolean;
+  // appended (what each client may know: sim/interest/)
+  /**
+   * The page's own client is sent only what its player may know, as a guest of its match would be (`?filtered=1`,
+   * client/listen.ts): its sim then holds the bodies and things its player knows and everyone's roster row
+   * (`rosterOf(state)`), and `game.authority` is the whole match. Default: it runs the match and is sent all of it.
+   */
+  filtered?: boolean;
   // appended (the registry of settings, shell.md SH.4: client/config)
   /**
    * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless

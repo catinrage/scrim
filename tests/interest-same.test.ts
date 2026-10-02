@@ -1,9 +1,10 @@
 /**
  * What a player sees and hears does not change behind the filter (docs/plan M7: "an enemy that leaves sight is
  * removed as the fog of war removes it today, with its fade; one that enters appears as today"; "sounds of unseen
- * things still play from where they were heard"): the same match played twice by the real `Game` — on a sim stepped
- * in the page, whole (the way it was), and on a replica that holds only what its player may know
- * (tests/interest-replica.ts) — with the same commands tick for tick, so the two matches are one.
+ * things still play from where they were heard"): the same match played twice by the real `Game` through its own
+ * server (client/listen.ts) — sent the whole, as single player is, and sent only what its player may know
+ * (`GameOptions.filtered`: the interest filter, sim/interest/) — with the same commands tick for tick, so the two
+ * matches are one.
  *
  * - **The living**: frame for frame, how much of every soldier's body shows is the same — the client's own fog hid
  *   before what the server now leaves out, and a body fades out and in as it did. (To a frame: the client's fog looks
@@ -32,12 +33,11 @@ import type { Game, GameOptions } from "../src/client/game";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, type Command } from "../src/sim/command";
 import { DUMMY } from "../src/sim/dummies";
-import type { SimEvent } from "../src/sim/events";
+import type { SimEvent, SimEventMap, SimEventType } from "../src/sim/events";
 import type { Sim } from "../src/sim/sim";
 import { PING_HEARD, UiEvents, type Listener } from "../src/ui/ui-events";
 import { gamesToEnd } from "./game-fixtures";
 import { knows } from "./interest-oracle";
-import { filteredDriver, type FilteredDriver } from "./interest-replica";
 
 setDefaultTimeout(180_000);
 const games = gamesToEnd();
@@ -127,16 +127,26 @@ function wholeWorld(sim: Sim, localId: number): CueWorld {
 
 const cues: Cue[] = [];
 
-/** The events of the last send that the client was not given, and the sounds of them its ear would have made out: into `run`. */
-function listen(run: Run, driver: FilteredDriver, localId: number): void {
-  const me = driver.server.soldier(localId);
+/** An event as a sim hands it out, with its stamp. */
+interface Stamped {
+  readonly type: SimEventType;
+  readonly payload: SimEventMap[SimEventType];
+  readonly tick: number;
+  readonly seq: number;
+}
+const stampOf = (tick: number, seq: number): string => `${tick}:${seq}`;
+
+/**
+ * The match's events since the last frame (`raw`: its server's sim's) against what the client was given of them
+ * (`got`: its replica's, by stamp): the sounds of those it was not given that its ear would have made out, into `run`.
+ */
+function listen(run: Run, truth: Sim, raw: readonly Stamped[], got: ReadonlyMap<string, string>, localId: number): void {
+  const me = truth.soldier(localId);
   if (!me) return;
-  const got = new Map<number, string>();
-  for (const e of driver.last!.events) got.set(e.seq, e.type);
-  const world = wholeWorld(driver.server, localId);
-  for (const e of driver.raw) {
+  const world = wholeWorld(truth, localId);
+  for (const e of raw) {
     run.raw++;
-    const as = got.get(e.seq);
+    const as = got.get(stampOf(e.tick, e.seq));
     if (as === e.type) run.whole++;
     if (as === "sound" || as === "heard") run.heard++;
     if (as !== undefined) continue;
@@ -152,28 +162,30 @@ function listen(run: Run, driver: FilteredDriver, localId: number): void {
   }
 }
 
-/** One run: `frames` frames of the session; whole, or on a filtered replica. */
+/** One run: `frames` frames of the session; its client sent the whole, or what its player may know. */
 function play(c: Case, filtered: boolean): Run {
-  const made: { driver: FilteredDriver | null } = { driver: null };
-  const { game } = games.make({ ...c.options, ...(filtered ? { driver: (sim) => (made.driver = filteredDriver(sim)) } : {}) });
-  const driver = made.driver;
-  const truth = () => (driver ? driver.server : game.sim);
+  const { game } = games.make({ ...c.options, ...(filtered ? { filtered: true } : {}) });
+  // The match as it is: the server's own sim. Its events, and the ones the client's replica hands on, by their stamps.
+  const truth = game.authority;
+  const raw: Stamped[] = [];
+  const got = new Map<string, string>();
+  truth.events.onAny((type, payload, stamp) => void raw.push({ type, payload, tick: stamp.tick, seq: stamp.seq }));
+  game.sim.events.onAny((type, _payload, stamp) => void got.set(stampOf(stamp.tick, stamp.seq), type));
   game.teleport(c.from.x, c.from.y);
   const run: Run = { frames: [], feed: [], rings: {}, hits: 0, markers: 0, hidden: 0, lost: [], heard: 0, raw: 0, whole: 0 };
   const ui = hud(game);
   const rows = new Set<unknown>();
-  let sent: readonly unknown[] = [];
   const deadSince = new Map<number, number>();
   for (let f = 0; f < c.frames; f++) {
     game.forced = hands(f);
     game.advance(1 / 60, true);
-    const sim = truth();
-    // (A frame may make no tick: what was sent last has been listened to already.)
-    if (driver && driver.raw !== sent) {
-      sent = driver.raw;
-      listen(run, driver, game.localId);
+    const sim = truth;
+    if (filtered) {
+      listen(run, truth, raw, got, game.localId);
+      holes(run, game.sim, truth, f, deadSince);
     }
-    if (driver) holes(run, game.sim, driver, f, deadSince);
+    raw.length = 0;
+    got.clear();
     // How much of each soldier shows: its body in the state, or one gone from it that still shows.
     const shown = new Map<number, number>();
     for (const s of sim.state.soldiers) shown.set(s.id, ext().seen(s.id) ?? 0);
@@ -189,7 +201,7 @@ function play(c: Case, filtered: boolean): Run {
     const me = sim.soldier(game.localId);
     const torches = ext()
       .torches()
-      .filter((id) => filtered || !me || knows(sim, me, sim.soldier(id)!) !== "")
+      .filter((id) => filtered || !me || !sim.soldier(id) || knows(sim, me, sim.soldier(id)!) !== "")
       .sort((a, b) => a - b)
       .join();
     const fx = flashes();
@@ -212,12 +224,13 @@ function play(c: Case, filtered: boolean): Run {
 }
 
 /** A frame of a replica with holes (see the file's comment): the client stands by what it was sent. */
-function holes(run: Run, replica: Sim, driver: FilteredDriver, f: number, deadSince: Map<number, number>): void {
+function holes(run: Run, replica: Sim, truth: Sim, f: number, deadSince: Map<number, number>): void {
   const st = replica.state;
-  expect(st.tick).toBe(driver.server.state.tick);
-  // The replica is what was sent, and nothing else.
-  expect(st.soldiers.map((s) => s.id)).toEqual(driver.last!.state.soldiers.map((s) => s.id));
-  run.hidden += driver.server.state.soldiers.length - st.soldiers.length;
+  expect(st.tick).toBe(truth.state.tick);
+  // Everyone's row, whoever's body is not there; nothing of the server's own.
+  expect(st.roster?.length).toBe(truth.state.soldiers.filter((s) => !s.summon).length);
+  expect([st.rng, st.nextId]).toEqual([0, 0]);
+  run.hidden += truth.state.soldiers.length - st.soldiers.length;
   const held = new Set(st.soldiers.map((s) => s.id));
   // What still shows of a body gone from the state: one on its way out, or one that lies dead.
   for (const fd of ext().fading()) {

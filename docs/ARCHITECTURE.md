@@ -99,13 +99,15 @@ Seams left for what is not built yet:
   changes on either end. It is asked once a client a send: after every tick, after anything else that changed the
   match (an action between two ticks), and as the client joins (no events then) — a filter with a memory (what a
   player has seen) is moved on every tick, keeps it under `seat.id`, and drops it when the server says the client
-  has left (`ServerOptions.left`). The match's interest filter is that function: `new MatchServer(recipe, { filter,
-  left: filter.left })` with `filter = interestFilter()` (`tests/server-interest.test.ts`: three clients on
-  round-tripping links, each replica exactly its share; `tests/interest-wired.test.ts`: the real `Game` on it).
-  **Single player is not filtered yet**: `client/listen.ts` makes its server with the default, `SHARE_ALL`
-  (everything, to its one client, an operator). Turning the filter on there is a decision — the fog of war becomes
-  the server's, and what the page's own tools read of the server's own goes (Heist's HUD reads `bot.guard`, the debug
-  overlay `bot.mode`; `interestFilter`'s `exempt` leaves chosen seats their whole).
+  has left (`ServerOptions.left`). The match's interest filter is that function, and the page's server is made with
+  it (`client/listen.ts` `shares()`: `filter = interestFilter(undefined, exempt)`, `left: filter.left`): every
+  client is sent its own player's share — but one that runs the match (an operator: single player's own client),
+  which is sent the whole (`tests/server-interest.test.ts`: three clients on round-tripping links, each replica
+  exactly its share; `tests/interest-wired.test.ts`: a guest beside the host, and the real `Game` filtered).
+  **Single player is not filtered by default**: `GameOptions.filtered` (`?filtered=1`) sends the page's own client
+  what a guest gets, and `tests/interest-same.test.ts` holds that picture to the whole one's. Making it the default
+  is a decision — the fog of war becomes the server's, and what the page's own tools read of the server's own goes
+  (Heist's HUD reads `bot.guard`, the debug overlay `bot.mode`; they read `game.authority` or lose it).
 - **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
   game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
   the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
@@ -194,7 +196,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
 | `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes), `loopback.ts` (the in-process transport), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
 | `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam) |
-| `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |
+| `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`), its server made with the match's interest filter (`shares(filtered)`: every client its player's share, an operator the whole unless `GameOptions.filtered`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |

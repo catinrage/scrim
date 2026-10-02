@@ -29,6 +29,7 @@ import { parseMap } from "../sim/map-parser";
 import type { MapData } from "../sim/map-types";
 import { addBots, MAX_BOTS_PER_TEAM, type BotRoster, type MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
+import { rosterOf } from "../sim/interest/roster";
 import type { CommandSet, Sim } from "../sim/sim";
 import { DEFAULT_MODE, isFrozen, modeById } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
@@ -385,12 +386,14 @@ export class Game implements ClientContext {
 
   /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster; fades in from black unless `fade` is false (debug stills). */
   restart(fade = true): void {
-    const index = this.sim.state.soldiers.findIndex((s) => s.id === this.localId);
-    const home = this.sim.state.soldiers.findIndex((s) => s.id === this.homeId);
+    // (By the roster: a state a server filtered holds everyone's row, not everyone's body.)
+    const index = rosterOf(this.sim.state).findIndex((r) => r.id === this.localId);
+    const home = rosterOf(this.sim.state).findIndex((r) => r.id === this.homeId);
     this.dispatch({ type: "reset" });
     this.puppets.clear();
-    this.localId = this.sim.state.soldiers[index]?.id ?? -1;
-    this.homeId = this.sim.state.soldiers[home]?.id ?? this.localId;
+    const rows = rosterOf(this.sim.state);
+    this.localId = rows[index]?.id ?? -1;
+    this.homeId = rows[home]?.id ?? this.localId;
     this.interp.reset();
     this.driver.resync();
     this.glow.clear();
