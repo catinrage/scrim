@@ -1,0 +1,136 @@
+/**
+ * A server's door (docs/plan M8a "Joining"): what stands between a link that
+ * has just opened and a seat in the match (server/match-server.ts). A server
+ * elsewhere trusts nothing that knocks:
+ *
+ * - **From where** (`originAllowed`): a browser says which page opened the
+ *   socket (its `Origin`), and only the pages the server's operator named may
+ *   — the desktop app's and a local page's by default (`DEFAULT_ORIGINS`).
+ *   What is no browser sends none, and is let through: this keeps a stranger's
+ *   web page from using a visitor's browser to reach a server, nothing more.
+ * - **Who** (`judgeHello`, `knock`): the client's first message must be its
+ *   hello (net/protocol.ts `JoinMessage`), in time, speaking this server's
+ *   protocol and holding its content; there must be room. Otherwise it is
+ *   told why in words its player can read (`RefusedMessage`) and the link is
+ *   closed. A hello that carries the server's admin token makes its client
+ *   the match's operator; with no token configured nobody is.
+ *
+ * Plain TypeScript, no socket: a link's end in, a verdict out (the tests
+ * knock over a loopback).
+ */
+import type { LinkEnd } from "../net/link";
+import { PROTOCOL, type ClientMessage, type JoinMessage, type RefusalReason, type RefusedMessage, type ServerMessage } from "../net/protocol";
+import { CLOSE } from "../net/ws-link";
+import { cleanName } from "./seating";
+
+/** The pages that may connect unless the operator says otherwise: the desktop app's own, and a page served on this machine (the dev server). */
+export const DEFAULT_ORIGINS: readonly string[] = ["app://scrim", "http://localhost:*", "http://127.0.0.1:*"];
+
+/**
+ * May a socket opened by the page at `origin` connect? `allowed`: origins as a browser sends them (`scheme://host`,
+ * `scheme://host:port`), `scheme://host:*` for any port of a host, `*` for any page. No origin (null: not a browser)
+ * is let through.
+ */
+export function originAllowed(origin: string | null, allowed: readonly string[]): boolean {
+  if (origin === null) return true;
+  for (const pattern of allowed) {
+    if (pattern === "*" || pattern === origin) return true;
+    if (pattern.endsWith(":*")) {
+      const host = pattern.slice(0, -2);
+      if (origin === host || (origin.startsWith(`${host}:`) && /^\d+$/.test(origin.slice(host.length + 1)))) return true;
+    }
+  }
+  return false;
+}
+
+/** How long a client has to say hello (ms). */
+export const HELLO_WAIT_MS = 10_000;
+
+export interface DoorOptions {
+  /** The content this server's build holds (sim/content `contentHash`). */
+  readonly content: number;
+  /** The word that makes a client the match's operator; "" or absent: nobody is. */
+  readonly adminToken?: string;
+  /** Is there room for another client? */
+  readonly room: () => boolean;
+  /** The server is closing: nobody is let in. */
+  readonly closing?: () => boolean;
+  /** How long a client has to say hello (ms; default HELLO_WAIT_MS). */
+  readonly helloWaitMs?: number;
+  /** How a wait is timed (tests; default `setTimeout`): returns the way to call it off. */
+  readonly later?: (fn: () => void, ms: number) => () => void;
+}
+
+/** A client let in: its player's name, and whether it runs the match. */
+export interface Admitted {
+  readonly name: string;
+  readonly operator: boolean;
+}
+
+export type Verdict = { readonly admitted: Admitted; readonly refused?: undefined } | { readonly refused: RefusedMessage; readonly admitted?: undefined };
+
+const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
+const refuse = (reason: RefusalReason, message: string): Verdict => ({ refused: { t: "refused", reason, message } });
+
+/** Are the two words the same? Compared whole whatever they hold, so the time it takes says nothing of where they differ. */
+function sameWord(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i % Math.max(1, b.length));
+  return diff === 0;
+}
+
+/** What a server makes of a client's first message (see the header). */
+export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "adminToken" | "room" | "closing">): Verdict {
+  const m = message as Partial<JoinMessage> | null;
+  if (!m || typeof m !== "object" || m.t !== "hello" || typeof m.protocol !== "number") return refuse("hello", "The server did not understand this game: it is not a version it knows.");
+  if (o.closing?.()) return refuse("closing", "The server is shutting down.");
+  if (m.protocol !== PROTOCOL) {
+    const older = m.protocol < PROTOCOL ? "Your game is the older one: update it." : "The server is the older one: it needs an update.";
+    return refuse("protocol", `The server and your game are different versions (protocol ${PROTOCOL} there, ${m.protocol} here). ${older}`);
+  }
+  if (m.content !== o.content) {
+    return refuse("content", `The server and your game hold different content (${hex(o.content)} there, ${typeof m.content === "number" ? hex(m.content) : "none"} here): one of them is another version.`);
+  }
+  if (!o.room()) return refuse("full", "The server is full.");
+  const token = o.adminToken ?? "";
+  const operator = token !== "" && typeof m.token === "string" && sameWord(m.token, token);
+  return { admitted: { name: cleanName(m.name), operator } };
+}
+
+const timeout = (fn: () => void, ms: number): (() => void) => {
+  const timer = setTimeout(fn, ms);
+  return () => clearTimeout(timer);
+};
+
+/** What a client may say at the door, and what it is answered there. */
+export type DoorEnd = LinkEnd<ServerMessage | RefusedMessage, ClientMessage | JoinMessage>;
+
+/**
+ * Stand at the door of a link that has just opened: its client's first message is judged (`judgeHello`). Let in,
+ * `admit` gets who it is — the link is then the match's (`MatchServer.connect`, which takes over what it receives);
+ * refused, the client is told why (`refused` hears it too) and the link is closed. One that says nothing in time is
+ * closed without a word.
+ */
+export function knock(end: DoorEnd, o: DoorOptions, admit: (who: Admitted) => void, refused: (why: RefusedMessage) => void = () => {}): void {
+  let judged = false;
+  const cancel = (o.later ?? timeout)(() => {
+    if (judged || !end.open) return;
+    judged = true;
+    end.close({ code: CLOSE.Silent, reason: "No hello" });
+  }, o.helloWaitMs ?? HELLO_WAIT_MS);
+  end.onClose(cancel);
+  end.receive((message) => {
+    // (One message is the door's; whatever follows it is the match's, once the client is let in.)
+    if (judged) return;
+    judged = true;
+    cancel();
+    const verdict = judgeHello(message, o);
+    if (verdict.refused) {
+      refused(verdict.refused);
+      end.send(verdict.refused);
+      end.close({ code: CLOSE.Refused, reason: verdict.refused.reason });
+      return;
+    }
+    admit(verdict.admitted);
+  });
+}

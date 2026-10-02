@@ -4,6 +4,16 @@
  * clone (net/link.ts), so the same messages go over the loopback today and a
  * socket later. Not a wire format: a binary codec packs these (M8).
  *
+ * **Joining a server elsewhere** (M8a; a server in the page needs none of it:
+ * its one client is made with its seat). A client first says who it is —
+ * `hello` (`JoinMessage`: its protocol, the content its build holds, its
+ * player's name) — and the server's door (server/door.ts) answers `refused`,
+ * with words the player can read, and closes; or it lets the client in: the
+ * server's own `hello` follows, with the match as anyone may know it and no
+ * soldier yet (`waiting`). The client loads the map and its programs, then
+ * says `ready`: its player is put in the match, and the next `state` brings
+ * the match whole as that player may know it, and who it is (`you`).
+ *
  * **Client → server.** A client says what its player does, each message
  * stamped with the client's own tick (its count of the ticks it has asked
  * for, which never goes back — not the sim's, which a restart starts again):
@@ -17,6 +27,7 @@
  * - `clock` (reliable): the match's pace — slow motion, pause — and a fresh
  *   start of its tick count's remainder. A server honours it from an operator
  *   (single player's one client), and from nobody else.
+ * - `ready` (reliable), once, from a client that was let in `waiting`.
  *
  * **Server → client**, all on the reliable lane, numbered per client from 1
  * (`n`: a client that is handed one out of turn knows its link is broken):
@@ -35,8 +46,8 @@ import type { SimEventMap, SimEventType } from "../sim/events";
 import type { SimSnapshot } from "../sim/snapshot";
 import type { StatePatch } from "./delta";
 
-/** Raised when a message's shape changes. */
-export const PROTOCOL = 1;
+/** Raised when a message's shape changes. (2: joining a server elsewhere — `hello`, `ready`, `you`.) */
+export const PROTOCOL = 2;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -69,7 +80,59 @@ export interface ClockRequest {
   readonly resync?: boolean;
 }
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest;
+/** The client's map and programs are loaded: its player may be put in the match (see the header). */
+export interface ReadyMessage {
+  readonly t: "ready";
+}
+
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage;
+
+/** The longest name a player joins under (characters). */
+export const PLAYER_NAME_MAX = 24;
+
+/** A client says who it is, before anything else, to a server elsewhere (see the header). */
+export interface JoinMessage {
+  readonly t: "hello";
+  /** The protocol it speaks (`PROTOCOL`): another's is refused. */
+  readonly protocol: number;
+  /** The content its build holds (sim/content `contentHash`): another's is refused. */
+  readonly content: number;
+  /** Its player's name. */
+  readonly name: string;
+  /** The word that makes it the match's operator, on a server that has one (its config's admin token). */
+  readonly token?: string;
+}
+
+/** Why a server would not let a client in. */
+export type RefusalReason =
+  /** Another protocol: one of the two is another build's. */
+  | "protocol"
+  /** Other content (definitions): one of the two is another build's. */
+  | "content"
+  /** No room for another player. */
+  | "full"
+  /** What it said first was no hello. */
+  | "hello"
+  /** The server is closing. */
+  | "closing";
+
+/** A server's door would not let the client in: why, in words the player can read. The link closes after it. */
+export interface RefusedMessage {
+  readonly t: "refused";
+  readonly reason: RefusalReason;
+  readonly message: string;
+}
+
+/** What a server says of itself as it lets a client in. */
+export interface ServerInfo {
+  /** Its name, as its operator gave it. */
+  readonly name: string;
+  /** Its map's hash (sim/hash.ts `hashValue` of the map's definition): a client whose own copy differs holds another version of it. */
+  readonly mapHash: number;
+  /** Players in it now, and at most. */
+  readonly players: number;
+  readonly maxPlayers: number;
+}
 
 /** What an action did (sim/actions.ts `ActionResults`; absent: nothing to say yet — it waits for the next tick), or why it could not be taken. */
 export interface ActionAnswer {
@@ -91,6 +154,13 @@ export interface HelloMessage {
   readonly scale: number;
   /** The state the client may have, whole, as a snapshot its replica loads (sim/snapshot.ts): it names the map and the mode. */
   readonly snapshot: SimSnapshot;
+  /**
+   * The client's player is not in the match yet (a server elsewhere: see the header): `snapshot` is the match as anyone
+   * may know it, and nothing more is sent until the client says `ready`. Absent: it has its seat already.
+   */
+  readonly waiting?: boolean;
+  /** The server itself, when it is one elsewhere. */
+  readonly server?: ServerInfo;
 }
 
 /** The match after a tick, or after something else changed it (see the header). */
@@ -108,6 +178,11 @@ export interface StateMessage {
   readonly events: readonly WireEvent[];
   /** Answers to the client's own actions. */
   readonly answers?: readonly ActionAnswer[];
+  /**
+   * The soldier the client's player is from now on (-1: none), when the server put it there itself — its player came
+   * into the match (`ready`), a restart dealt the ids again. (A take-over is told by its `control` event.)
+   */
+  readonly you?: number;
 }
 
 /** The match's pace changed. */
