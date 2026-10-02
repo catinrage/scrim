@@ -58,7 +58,11 @@ ${ints("SK_STYLE", (s) => [s.head, s.torso, s.pack, s.camo])}
 ${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.soft ? 1 : 0])}
 
 vec3 TEAM;
-/** What the team colour gives off by itself (reflective ID cloth): a trace by day, more at night. */
+/**
+ * What the team colour gives off by itself (reflective ID cloth): a trace by day, more in the shade of a roof. The
+ * night does not raise it: at night a marked body (the local player's, a friend's) keeps the day's trace, and anyone
+ * else's gives off nothing — it is lit by the world alone (entity-soldier-light.ts soldierDress).
+ */
 vec3 TEAM_EMI;
 /**
  * The palette row (its team look's first row + its skin). Its colours and
@@ -98,11 +102,15 @@ int SKIN_K;
 /** The sleeves' shade against the cloth (the raiders' a shade darker, the task force's lighter). */
 #define SLEEVE SK_SLEEVE[SKIN_K]
 
-/** Dress the body in a palette row (its team look's first row + its skin: client/looks/team-looks.ts paletteRow). */
-void palette(float row, float night) {
+/**
+ * Dress the body in a palette row (its team look's first row + its skin: client/looks/team-looks.ts paletteRow), for
+ * the shade of a roof it stands in by day (\`shade\`) and the share of its team colour's own trace it keeps (\`keep\`:
+ * all of it by day).
+ */
+void palette(float row, float shade, float keep) {
   SKIN_K = clamp(int(row + 0.5), 0, PALETTE_ROWS - 1);
   TEAM = SK_TEAM[SKIN_K];
-  TEAM_EMI = TEAM * mix(0.025, 0.15, night);
+  TEAM_EMI = TEAM * mix(0.025, 0.15, shade) * keep;
 }
 
 /** Each pattern's scale (round, along the cloth) and where its two layers start (A, B): tiger, woodland, snow, denim. */

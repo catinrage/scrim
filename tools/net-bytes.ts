@@ -10,6 +10,10 @@
  * One line a step: the JSON of plain patches (what travelled before the wire), the same patches packed (the format),
  * the patches with what moves by itself left out (the steps: sim/field-steps.ts), and with others' bodies at their
  * precision (sim/field-precision.ts). States travel 64 times a second, events with them.
+ *
+ * Then the same match with its states as datagrams (the lane: net/protocol.ts, server/sending.ts) — each client
+ * saying what it holds a round trip late, ten bytes before each datagram — on a link that loses nothing, on ones
+ * that lose 2 % and 5 % of what comes down, and with each state made against what its client acknowledged.
  */
 import { measure, type Measured } from "../tests/wire-bytes";
 import { HEIST_DEPOT, TDM_2V2, TDM_5V5 } from "../tests/wire-matches";
@@ -41,6 +45,13 @@ for (const [name, recipe] of [
   line("packed, what moves by itself left out", exact);
   line("… and others' bodies at their precision", precise);
   console.log(`  the hello: ${kb(exact.hello)} KB`);
+  if (!whole) {
+    // (Ticks a client's word of what it holds is late: a round trip of 50, 100 and 200 ms, and the tick it waits to be sent.)
+    for (const acks of [4, 7, 13]) {
+      for (const loss of [0, 0.02, 0.05]) line(`as datagrams, acks ${acks} ticks late, ${loss * 100} % lost`, measure(recipe, { seconds, server: { precise: true }, lane: { acks, header: 10, loss } }));
+      line(`… against what was acknowledged, ${acks} ticks late`, measure(recipe, { seconds, server: { precise: true, bases: "acknowledged" }, lane: { acks, header: 10 } }));
+    }
+  }
   if (detail) {
     for (const [label, m] of [
       ["to the bit", exact],

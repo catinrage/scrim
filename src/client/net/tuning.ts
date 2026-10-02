@@ -25,6 +25,13 @@ export const STALL = 4;
 export const PLAY_BEHIND = 2;
 /** Room kept over the latest arrival the link has shown lately, in ticks: half of one. */
 export const PLAY_SPARE = 0.5;
+/**
+ * On a link that loses states (they come as datagrams, and one never came: net/chain.ts) the world is drawn this many
+ * ticks further behind, for `CUSHION_FOR` ms after the last loss: a state lost is a state a whole tick late, which
+ * `PLAY_BEHIND` alone meets with a picture that eases for a frame — one tick more (16 ms) and nothing shows.
+ */
+export const LOSS_CUSHION = 1;
+export const CUSHION_FOR = 10_000;
 /** How fast the play-out follows its target: a tick behind, a tenth faster. */
 export const PLAY_GAIN = 0.1;
 /** It never runs slower than this much under real time to let the buffer fill, nor faster than this much over it to catch up (a body is never drawn half as fast again as it moved). */

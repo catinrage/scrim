@@ -5,7 +5,10 @@
  * soldier, an entity or an item that is still there is the same object
  * afterwards (matched by its `id` or `uid` when the list's members or their
  * order changed, by its place when they did not), as it is in a sim that is
- * stepped — so what a client system keeps a hold of stays current.
+ * stepped — so what a client system keeps a hold of stays current. A record
+ * brought **whole** that the copy has already (the same `id` or `uid`, the
+ * same keys: a patch against an older state says again what came since) is
+ * settled in place too, and so is every record under it.
  *
  * With a plan (net/delta-plan.ts) and the ticks gone by since the copy's own
  * state, it also takes the **steps** the server left out of the patch
@@ -25,16 +28,61 @@ type Fields = { [key: string]: PatchNode };
  */
 let touched: Map<object, Fields | null> | null = null;
 const marks = new Map<object, Fields | null>();
-/**
- * The fields a patch set to the value they had already, by record: no patch says that of a field but one that moves
- * by itself and did not move (net/delta.ts) — it rests from then on.
- */
-const same = new Map<object, string[]>();
 
 /** `target` holds exactly what `whole` holds, key for key in its order, and is still the object it was. */
 function refill(target: Rec, whole: Rec): void {
   for (const k in target) delete target[k];
   for (const k in whole) if (whole[k] !== undefined) target[k] = whole[k]!;
+}
+
+/** Are `a` and `b` the same thing, as far as their own numbers say (a record with another `id` or `uid` is another record)? */
+const sameThing = (a: Rec, b: Rec): boolean => a.id === b.id && a.uid === b.uid;
+
+/**
+ * `whole` — a value a patch brought whole — settled into `current`, what the copy has in its place: a record with the
+ * same number and the same keys in the same order stays the object it was and takes the new values, and so do the
+ * records under it (a list's by their own number, or by their place); anything else is `whole` itself.
+ */
+function settle(current: Plain | undefined, whole: Plain): Plain {
+  if (whole === null || typeof whole !== "object" || current === null || current === undefined || typeof current !== "object") return whole;
+  if (Array.isArray(whole)) return Array.isArray(current) ? settleList(current, whole) : whole;
+  if (Array.isArray(current) || !sameThing(current, whole)) return whole;
+  const keys = Object.keys(current);
+  let i = 0;
+  for (const k in whole) {
+    if (whole[k] === undefined) continue;
+    if (keys[i++] !== k) return whole;
+  }
+  if (i !== keys.length) return whole;
+  for (const k in whole) {
+    const v = whole[k];
+    if (v !== undefined) current[k] = settle(current[k], v);
+  }
+  return current;
+}
+
+/** A list brought whole, settled into the one the copy has (see `settle`): the same array, its records matched by their number where they have one. */
+function settleList(current: Plain[], whole: Plain[]): Plain[] {
+  const n = whole.length;
+  const first = whole[0];
+  const key = first !== null && typeof first === "object" && !Array.isArray(first) ? (typeof first.id === "number" ? "id" : typeof first.uid === "number" ? "uid" : null) : null;
+  if (key !== null) {
+    const by = new Map<Plain, Plain>();
+    for (const r of current) if (r !== null && typeof r === "object" && !Array.isArray(r)) by.set(r[key] ?? null, r);
+    for (let j = 0; j < n; j++) {
+      const w = whole[j]!;
+      const had = w !== null && typeof w === "object" && !Array.isArray(w) ? by.get(w[key] ?? null) : undefined;
+      whole[j] = had === undefined ? w : settle(had, w);
+    }
+    current.length = n;
+    for (let j = 0; j < n; j++) current[j] = whole[j]!;
+    return current;
+  }
+  const common = Math.min(n, current.length);
+  for (let j = 0; j < common; j++) current[j] = settle(current[j], whole[j]!);
+  current.length = n;
+  for (let j = common; j < n; j++) current[j] = whole[j]!;
+  return current;
 }
 
 const misfit = (what: string): Error => new Error(`A state patch that does not fit (${what}): the copy it is applied to is not the one it was made against`);
@@ -43,8 +91,9 @@ function applySlot(current: Plain | undefined, node: PatchNode): Plain {
   if (node === null || typeof node !== "object") return node;
   const p = node as Partial<SetNode & ObjectPatch & ArrayPatch & KeyedPatch>;
   if (p.s !== undefined) {
-    if (touched !== null && p.s !== null && typeof p.s === "object") touched.set(p.s, null);
-    return p.s;
+    const held = settle(current, p.s);
+    if (touched !== null && held !== null && typeof held === "object") touched.set(held, null);
+    return held;
   }
   if (current === null || current === undefined || typeof current !== "object") throw misfit("a part to change that is not there");
   if (p.o !== undefined) {
@@ -63,16 +112,7 @@ function applyObject(target: Rec, patch: ObjectPatch): void {
   if (touched === null) for (const k in o) target[k] = applySlot(target[k], o[k]!);
   else {
     touched.set(target, o);
-    for (const k in o) {
-      const node = o[k]!;
-      const was = target[k];
-      // (Set to what it was: see `same`.)
-      if (node === was && typeof node === "number") {
-        const held = same.get(target);
-        if (held) held.push(k);
-        else same.set(target, [k]);
-      } else target[k] = applySlot(was, node);
-    }
+    for (const k in o) target[k] = applySlot(target[k], o[k]!);
   }
   if (patch.d) for (const k of patch.d) delete target[k];
 }
@@ -130,11 +170,10 @@ export function applyPatch(target: object, patch: StatePatch | null, plan?: Plan
     // What the steps read as it was, kept aside; the patch; then the steps of everything it did not name.
     recall(target as Rec, plan, whose);
     if (patch !== null) applyObject(target as Rec, patch as ObjectPatch);
-    step(target as Rec, plan, gone, whose, marks, same);
+    step(target as Rec, plan, gone, whose, marks);
   } finally {
     touched = null;
     marks.clear();
-    same.clear();
   }
 }
 

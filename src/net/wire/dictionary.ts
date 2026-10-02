@@ -42,8 +42,8 @@ import { entityKinds } from "../../sim/world/kinds";
 import { stepsSignature } from "../state-plan";
 import { SHAPES, WORDS } from "./words";
 
-/** The format's version: raised when the bytes of a value, a patch or a message change. */
-export const FORMAT = 1;
+/** The format's version: raised when the bytes of a value, a patch or a message change. (2: a numbered state's frame, and that of commands that say what is held.) */
+export const FORMAT = 2;
 
 export interface Dictionary {
   /** The words, by place. */
