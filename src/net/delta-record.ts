@@ -17,6 +17,12 @@
  * (a stride) adds each tick's own distance — its axes where the patch says from the first tick on, or a step of
  * their own further each tick.
  *
+ * **For a client that may be some states behind** (`walk.now`, `walk.base`: net/delta.ts) every field said is
+ * stamped, and a field that moves by itself is said, whatever its step makes of it, when a client at the base could
+ * not take the same steps: what it moves by or while changed after the state that follows the base (the client
+ * would step all the ticks since with the newest speed), or — along a path — one of its axes was said since the base
+ * (the client's axis leaps there in its first tick). One that rests takes no step, and needs none of this.
+ *
  * Reading a record's fields by their names instead — a function made ahead for each plan from the sim's tables —
  * was built and measured (M8a): two to four times quicker on one record walked over and over, and no quicker, or
  * slower, in a game's frame (JavaScriptCore: the walk a fifth to a third slower; V8: a seventh quicker, the frame no
@@ -24,7 +30,7 @@
  * hundred kilobytes of code run once a tick costs more of that than the one loop here.
  */
 import { along1, held, NO_VIEW, OP, pathOf, stepped, type Layout, type View } from "./delta-plan";
-import { diffSlot, REORDERED, rounded, setAt, type Kept, type ObjectPatch, type PatchNode, type Plain } from "./delta";
+import { diffSlot, REORDERED, rounded, setAt, stamp, type Kept, type ObjectPatch, type PatchNode, type Plain } from "./delta";
 
 type Rec = { [key: string]: Plain };
 type Fields = { [key: string]: PatchNode };
@@ -37,6 +43,9 @@ export const walk = {
   view: NO_VIEW as View,
   /** The top of the stepping fields' stack. */
   top: 0,
+  /** The number of the state being made, when what it changes is stamped (0: it is not); and of the newest state its client is known to hold. */
+  now: 0,
+  base: 0,
 };
 
 /**
@@ -117,11 +126,27 @@ function alongTicks(kept: Kept, layout: Layout, base: number, of: readonly [numb
   return v;
 }
 
+/**
+ * Could a client that holds state `since` not take stepping field `j`'s steps as the shadow took them (see the
+ * header)? `t`: the record's stamps.
+ */
+function behind(layout: Layout, j: number, t: readonly number[], since: number): boolean {
+  const by = layout.stepBy[j]!;
+  if (by >= 0 && t[by]! > since + 1) return true;
+  const on = layout.stepWhile[j]!;
+  if (on >= 0 && t[on]! > since + 1) return true;
+  const of = layout.stepOf[j]!;
+  return of !== null && (t[layout.stepAt[of[0]]!]! > since || t[layout.stepAt[of[1]]!]! > since);
+}
+
 /** The second pass (see the header): the record's stepping fields, their live values on the stack from `base`. */
 function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined): Fields | undefined {
   const at = layout.stepAt;
   const vals = kept.v;
   const ticks = walk.ticks;
+  // (A client some states behind: see the header.)
+  const since = walk.base;
+  const lag = walk.now - since > 1;
   for (let j = 0; j < at.length; j++) {
     const p = at[j]!;
     const n = live64[base + j]!;
@@ -150,28 +175,37 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
     }
     // What the client had here before the tick, for a step that follows and reads it.
     was64[base + j] = typeof a === "number" ? a : Number.NaN;
-    if (want === b || (want !== want && b !== b)) {
-      if (a !== b) {
-        vals[p] = b;
-        kept.q &= ~(bit | layout.stepDeps[j]!);
-      } else if (asked) kept.q |= bit;
-      continue;
-    }
     const slack = layout.slack[p]!;
+    // (Only a record of which something was said since the base has a field to force.)
+    const forced = lag && kept.m > since && (kept.r & bit) === 0 && kept.t !== null && behind(layout, j, kept.t, since);
     let sent: PatchNode;
-    if (slack !== 0 && typeof b === "number" && typeof want === "number" && b === b) {
-      // Where the client's own step takes it is near enough: it holds that.
-      if (Math.abs(b - want) <= slack) {
-        if (a !== want) {
-          vals[p] = want;
+    if (forced) {
+      // (Said whatever its step makes of it: at its precision, like anything said.)
+      if (slack !== 0 && typeof b === "number" && b === b) sent = vals[p] = rounded(b, layout.scale[p]!);
+      else sent = setAt(vals, p, b, undefined);
+    } else {
+      if (want === b || (want !== want && b !== b)) {
+        if (a !== b) {
+          vals[p] = b;
           kept.q &= ~(bit | layout.stepDeps[j]!);
         } else if (asked) kept.q |= bit;
         continue;
       }
-      sent = vals[p] = rounded(b, layout.scale[p]!);
-    } else sent = setAt(vals, p, b, undefined);
+      if (slack !== 0 && typeof b === "number" && typeof want === "number" && b === b) {
+        // Where the client's own step takes it is near enough: it holds that.
+        if (Math.abs(b - want) <= slack) {
+          if (a !== want) {
+            vals[p] = want;
+            kept.q &= ~(bit | layout.stepDeps[j]!);
+          } else if (asked) kept.q |= bit;
+          continue;
+        }
+        sent = vals[p] = rounded(b, layout.scale[p]!);
+      } else sent = setAt(vals, p, b, undefined);
+    }
     kept.q &= ~(bit | layout.stepDeps[j]!);
     flag8[base + j] = flag8[base + j]! | SENT;
+    if (walk.now !== 0) stamp(kept, p);
     // Sent where the client had it already: its step would have moved it, and it did not move. It rests from here
     // on, on both sides, until it is sent anywhere else. (What is no number never rests: no step moves it.)
     if (typeof sent !== "number") kept.r &= ~bit;
@@ -198,7 +232,10 @@ function byKeys(kept: Kept, layout: Layout, live: Rec, base: number): Fields | t
       const a = vals[i];
       if (a !== b) {
         const node = field(kept, layout, i, a, b);
-        if (node !== undefined) (o ??= {})[k] = node;
+        if (node !== undefined) {
+          (o ??= {})[k] = node;
+          if (walk.now !== 0) stamp(kept, i);
+        }
       }
     }
     i++;
