@@ -109,10 +109,13 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | The shell: one registry of settings, the settings page (Video, Audio, Controls with rebinding, Game, Accessibility), pause and results in the look, the desktop bridge (SH.4, SH.6, SH.7) | `track/shell-settings` | [Shell](milestones/shell.md) | ◐ |
 | **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
 | | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
-| | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
+| | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it, with the same input delay as before and 165 fps in the app | `track/loopback` | [M7](milestones/m07-client-server.md) | ☑ |
 | | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ☑ |
 | | M7, closing: client code can only read what a client is sent (no bot minds in the HUD or overlays) | `track/client-fair` | [M7](milestones/m07-client-server.md) | ◐ |
-| **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
+| | Networked play, first part (M8a): a headless server process, a WebSocket link, joining with a ready step, "Join a server" in the menu | `track/net-server` | [M8](milestones/m08-networked-play.md) | ◐ |
+| | Networked play, the client's timing (M8a): clock sync, inputs that survive loss, others drawn in the past, one's own soldier predicted and reconciled | `track/net-timing` | [M8](milestones/m08-networked-play.md) | ◐ |
+| | Networked play (M8a), when an agent frees up: the binary delta codec, timers as deadline ticks, the cheaper state walk | | [M8](milestones/m08-networked-play.md) | ☐ |
+| **Later** | Networked play on a bad link (M8b), the dedicated server and hosting (M9) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |
