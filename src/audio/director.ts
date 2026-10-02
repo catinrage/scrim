@@ -33,6 +33,7 @@
  * itself is closed only when it was this director's own.
  */
 import type { ClientContext } from "../client/system";
+import type { EventStamp } from "../core/events";
 import { deafness } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import { TILES_ONLY } from "../sim/hitscan";
@@ -245,7 +246,7 @@ export class AudioDirector implements CueWorld {
     // Every event the sim emits (the cue handlers list them all): a hand-kept list fell behind once, and the
     // bang's ringing (it comes with the `deafened` status) and the crouch's rustle (`stance`) were never heard.
     const events = game.sim.events;
-    for (const type of CUE_EVENTS) this.off.push(events.on(type, (payload) => this.onEvent(type, payload)));
+    for (const type of CUE_EVENTS) this.off.push(events.on(type, (payload, at) => this.onEvent(type, payload, at)));
   }
 
   detach(): void {
@@ -364,7 +365,7 @@ export class AudioDirector implements CueWorld {
   }
 
   // -------------------------------------------------------------------- events
-  private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
+  private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K], at?: EventStamp): void {
     this.events++;
     if (type === "reset") return this.reset();
     if (type === "leave") {
@@ -378,7 +379,7 @@ export class AudioDirector implements CueWorld {
     if (type === "heard") {
       const heard = payload as SimEventMap["heard"];
       if (heard.of !== "heard") this.follow(heard.of as SimEventType, heard.event as SimEventMap[SimEventType]);
-    } else this.follow(type, payload);
+    } else this.follow(type, payload, at);
     if (!this.core.ready || !this.game) return;
     this.localId = this.game.localId;
     this.cues.length = 0;
@@ -386,8 +387,11 @@ export class AudioDirector implements CueWorld {
     for (const cue of this.cues) this.play(cue);
   }
 
-  /** What the director keeps of an event besides its cues: where a muzzle was, a round's leg, a loop's beat. */
-  private follow<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
+  /**
+   * What the director keeps of an event besides its cues: where a muzzle was, a round's leg, a loop's beat. `at`: the
+   * event's stamp, where it has one of its own (the event a `heard` is the sound of has none).
+   */
+  private follow<K extends SimEventType>(type: K, payload: SimEventMap[K], at?: EventStamp): void {
     if (type === "bullet") this.legs.onBullet(payload as SimEventMap["bullet"]);
     // Through a portal (the portal gun): a rocket flies a new way, and may pass the listener after all.
     if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
@@ -397,7 +401,8 @@ export class AudioDirector implements CueWorld {
       if (e.soldierId >= 0) {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
-        this.heard.onShot(e.soldierId);
+        // (Said by the client's own prediction — its stamp's `seq` is under 0 —, its blows come later: client/tracer.ts.)
+        this.heard.onShot(e.soldierId, at !== undefined && at.seq < 0);
       }
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);

@@ -25,6 +25,7 @@
  * across the link.
  */
 import type { TickCommands } from "../net/protocol";
+import type { Command } from "../sim/command";
 
 /** Commands stamped further ahead of the tick being made than this are refused (half a second). */
 export const AHEAD_MOST = 32;
@@ -145,4 +146,16 @@ export class CommandBuffer {
     this.of = -1;
     return out;
   }
+}
+
+/**
+ * A client's command as the sim is given it: with how old the picture was that it was given by (`Command.rewind`,
+ * sim/rewind.ts) — `age` ticks, when that is one at least; the sim holds it to its cap — or without,
+ * whatever the client wrote there itself.
+ */
+export function judgedBy(command: Command, age: number): Command {
+  if (age >= 1) return { ...command, rewind: age };
+  if (command === null || typeof command !== "object" || !("rewind" in command)) return command;
+  const { rewind: _claimed, ...rest } = command;
+  return rest;
 }

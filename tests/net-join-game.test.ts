@@ -18,6 +18,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { configOf } from "../server/config";
 import { Dedicated } from "../server/dedicated";
+import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game } from "../src/client/game";
 import { joinServer, type JoinFailure, type JoinedMatch } from "../src/client/join/join";
 import { LagHost, lagLink } from "../src/client/net/lag";
@@ -179,5 +180,63 @@ describe("a game that joined a server over a link of ping 100 ± 10", () => {
     w.frames(90);
     expect(game.net()!.held).toBe(0);
     expect(w.log.some((l) => l.startsWith('ready: "Ada"'))).toBe(true);
+  }, 60_000);
+
+  test("what her own round struck shows as its tracer gets there from her own muzzle — whoever she cannot see fires in the frame the server's word comes", () => {
+    const w = joined();
+    const { game, input, sim } = w;
+    game.enter();
+    expect(w.framesUntil(() => game.localId >= 0)).toBeLessThan(20);
+    w.frames(40);
+    const me = game.localId;
+    // On the yard's sand, its south wall five and a half metres off; an enemy behind that wall: out of her sight, in earshot.
+    const foe = sim.state.soldiers.find((s) => s.team !== sim.soldier(me)!.team)!;
+    sim.dispatch({ type: "teleport", id: me, x: 22.5, y: 21.5 });
+    sim.dispatch({ type: "teleport", id: foe.id, x: 48.5, y: 30.5 });
+    game.aimOverride = { x: 19.5, y: 27 };
+    w.frames(60);
+    expect(game.sim.soldier(foe.id)).toBeUndefined();
+    // It fires before every tick from here on (said by hand): every state she is sent brings a shot heard and not seen,
+    // ahead of whatever the tick itself did — her own round's impact among it.
+    const step = sim.step.bind(sim);
+    sim.step = (commands, actions) => {
+      sim.emit("shot", { soldierId: foe.id, weapon: "carbine", x: 47.9, y: 30.5, z: 1.2, angle: Math.PI, burst: 0, mag: 20 });
+      step(commands, actions);
+    };
+    let frame = 0;
+    let heard = 0;
+    let struck = -1;
+    let unseen = -1;
+    game.sim.events.on("sound", (e) => {
+      if (e.of === "shot") unseen = frame;
+    });
+    game.sim.events.on("shot", (e) => {
+      if (e.soldierId === me) heard++;
+    });
+    game.sim.events.on("impact", (e) => {
+      if (e.soldierId === me && struck < 0) struck = frame;
+    });
+    const marks = (): number => (DEBUG_EXT.effects as unknown as { stats(): { wallMarks: number } }).stats().wallMarks;
+    w.frames(20);
+    expect(unseen).toBe(frame);
+    expect(marks()).toBe(0);
+    // One round: heard at the click, once.
+    input.down.add("fire");
+    w.frames(1);
+    frame++;
+    input.down.delete("fire");
+    expect(heard).toBe(1);
+    // The server's word of it: a round trip and the buffer later — in a frame that brings the other's shot too.
+    let shown = -1;
+    for (; frame < 40 && shown < 0; frame++) {
+      w.frames(1);
+      if (marks() > 0) shown = frame;
+    }
+    expect(heard).toBe(1);
+    expect(struck).toBeGreaterThanOrEqual(6);
+    expect(unseen).toBeGreaterThanOrEqual(struck);
+    // Its hole is on the wall as the tracer gets there from her muzzle (6 m: under two frames) — not from the unseen
+    // shooter's place, thirty metres off (six frames more).
+    expect(shown - struck).toBeLessThanOrEqual(2);
   }, 60_000);
 });

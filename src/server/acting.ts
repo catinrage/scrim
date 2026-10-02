@@ -1,0 +1,50 @@
+/**
+ * A client's actions as its match's server takes them (server/match-server.ts): who may ask for what, the answer that
+ * goes back with the state that shows it, and each client's place in the roster through a restart.
+ */
+import type { ActionAnswer, ActionMessage } from "../net/protocol";
+import { refused, type SimAction } from "../sim/actions";
+import type { Sim } from "../sim/sim";
+import { players } from "../sim/summons/bond";
+import { isRecord } from "./checks";
+import type { Seat } from "./seat";
+
+/**
+ * May `seat` ask for `action`? An operator, anything; a guest, only what is its own and harms nobody: the kit its
+ * soldier wears. Nobody while a replay is played (`playing`): its inputs are the recorded ones.
+ */
+export function mayAct(seat: Seat, action: SimAction, playing: boolean): boolean {
+  if (playing) return false;
+  if (seat.operator) return true;
+  return isRecord(action) && action.type === "setSkin" && seat.soldier >= 0 && action.id === seat.soldier;
+}
+
+/** `seat`'s action, taken on `sim` now — between two ticks — and what it answered; `seats`: every client of the match. */
+export function act(sim: Sim, seats: Iterable<Seat>, seat: Seat, message: ActionMessage, playing: boolean): ActionAnswer {
+  const seq = typeof message.seq === "number" ? message.seq : -1;
+  if (!mayAct(seat, message.action, playing)) return { seq, result: refused(message.action) };
+  // A restart deals the soldiers' ids again: each client's player is where it was in the roster.
+  const places = isRecord(message.action) && message.action.type === "reset" ? placesOf(sim, seats) : null;
+  try {
+    return { seq, result: sim.dispatch(message.action) };
+  } catch (err) {
+    // (A debug operation may throw half way: what it did before that happened, and goes out with the state.)
+    return { seq, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    if (places) deal(sim, places);
+  }
+}
+
+/** Where each client's player stands in the roster (-1: it has none). */
+export function placesOf(sim: Sim, seats: Iterable<Seat>): Map<Seat, number> {
+  const roster = players(sim.state);
+  const out = new Map<Seat, number>();
+  for (const seat of seats) out.set(seat, seat.soldier < 0 ? -1 : roster.findIndex((s) => s.id === seat.soldier));
+  return out;
+}
+
+/** After a restart: each client's player is the soldier at its place in the roster (its next state says so, if that is another). */
+export function deal(sim: Sim, places: ReadonlyMap<Seat, number>): void {
+  const roster = players(sim.state);
+  for (const [seat, place] of places) if (place >= 0) seat.soldier = roster[place]?.id ?? -1;
+}

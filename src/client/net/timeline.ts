@@ -25,7 +25,7 @@
  * is shown, the prediction is put right against the last of them; every
  * tick now due is sampled, sent and predicted.
  */
-import type { CommandsMessage, StateMessage, TickCommands } from "../../net/protocol";
+import type { CommandsMessage, StateMessage, TickCommands, WireEvent } from "../../net/protocol";
 import type { Command } from "../../sim/command";
 import type { CommandSet } from "../../sim/sim";
 import { TICK_DT } from "../../sim/types";
@@ -210,6 +210,25 @@ export class Timeline {
   /** How far the picture stands between the state shown before and the one shown, 0..1. */
   get alpha(): number {
     return this.playout.alpha;
+  }
+
+  /**
+   * A state's events, less what the player's own predicted steps have said already (client/net/prediction-events.ts:
+   * its footsteps, its shots, its reload — heard as its picture made them, not again a round trip later). Each is
+   * asked about once, in order: an answer is given once.
+   */
+  unsaid(message: StateMessage): readonly WireEvent[] {
+    const prediction = this.prediction;
+    const events = message.events;
+    if (!prediction || events.length === 0) return events;
+    let kept: WireEvent[] | null = null;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i]!;
+      // (An event's tick is the sim's; the prediction counts the server's: the state names both.)
+      if (prediction.swallows(e.type, e.payload as Readonly<Record<string, unknown>>, message.step - (message.tick - e.tick))) kept ??= events.slice(0, i);
+      else kept?.push(e);
+    }
+    return kept ?? events;
   }
 
   /** What the picture draws ahead of the world besides the player's soldier — what its hands threw — by entity id; null: nothing. */

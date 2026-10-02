@@ -95,15 +95,27 @@ export class RoundLegs {
  * shown. Such a blow waits for a tracer from where the shot was heard: as long as it always has.
  *
  * Good for one turn of the clock (`turn()`, each frame): a shot's blows come with it, in its tick.
+ *
+ * But for the client's own soldier where it is predicted (client/net/prediction-events.ts): its shot is said at the
+ * click, ahead of the server's word, and what its round struck comes a round trip later — in a turn that shows no
+ * shot of its, the server's copy being swallowed. Such a blow is never an unseen shooter's: a client is shown its own
+ * muzzle always (`own`).
  */
 export class HeardShots {
   private readonly at = { x: 0, y: 0 };
   private any = false;
   /** Whose shots were shown this turn: their rounds fly from their own muzzles. */
   private readonly shown = new Set<number>();
+  /**
+   * The shooter whose shots are said ahead of the server's word — the client's own soldier, as of its last predicted
+   * shot (-1: none was): its rounds fly from its own muzzle in every turn.
+   */
+  private own = -1;
 
-  onShot(shooterId: number): void {
+  /** `shooterId`'s shot is shown. `ahead`: said by the client's own prediction (an event's stamp says so: its `seq` is under 0), not the server. */
+  onShot(shooterId: number, ahead = false): void {
     this.shown.add(shooterId);
+    if (ahead) this.own = shooterId;
   }
 
   onSound(e: SimEventMap["sound"]): void {
@@ -115,7 +127,7 @@ export class HeardShots {
 
   /** Where a round of `shooterId`'s flies from when its own shot was not shown this turn and one was heard; else null (the muzzle the clock knows). */
   from(shooterId: number): { readonly x: number; readonly y: number } | null {
-    return this.any && !this.shown.has(shooterId) ? this.at : null;
+    return this.any && shooterId !== this.own && !this.shown.has(shooterId) ? this.at : null;
   }
 
   /** The turn is over: what was heard and shown in it is past. */
@@ -160,10 +172,10 @@ export class TracerClock {
   /** Track muzzles from the sim's events; returns the unsubscribe. */
   follow(events: SimEvents): () => void {
     const offs = [
-      events.on("shot", (e) => {
+      events.on("shot", (e, at) => {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
-        this.heard.onShot(e.soldierId);
+        this.heard.onShot(e.soldierId, at.seq < 0);
       }),
       events.on("sound", (e) => this.heard.onSound(e)),
       events.on("bullet", (e) => this.legs.onBullet(e)),
