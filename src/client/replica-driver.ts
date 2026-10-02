@@ -418,7 +418,7 @@ export class ReplicaDriver implements SimDriver {
   private apply(message: ServerMessage): void {
     if (message.n !== this.seen + 1) throw new Error(`The server's message ${message.n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
     this.seen = message.n;
-    if (message.t === "state") return this.timeline ? this.timeline.arrive(message, this.now()) : this.show(message);
+    if (message.t === "state") return this.timeline ? this.timeline.arrive(message, this.now(), this.host) : this.show(message);
     if (message.t === "clock") {
       this.scale = this.loop.timeScale = message.scale;
       this.timeline?.pace(message.scale, this.now());

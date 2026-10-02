@@ -17,8 +17,9 @@
  *   in order.
  */
 import { describe, expect, test } from "bun:test";
+import { shares } from "../src/client/listen";
 import type { LagOptions } from "../src/client/net/lag";
-import { PLAY_FASTER, SNAP } from "../src/client/net/tuning";
+import { PLAY_FASTER, PLAY_KEEP, SNAP } from "../src/client/net/tuning";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
@@ -70,9 +71,9 @@ interface Played {
   readonly resent: number;
 }
 
-/** A twitchy player's `seconds` on a link: its own soldier predicted, against the server's. */
-function play(lag: LagOptions, seconds: number, fps = 60): Played {
-  const world = new NetWorld(FIGHT);
+/** A twitchy player's `seconds` on a link: its own soldier predicted, against the server's. `filtered`: it is sent only what its player may know (a guest's share: nothing of the server's own). */
+function play(lag: LagOptions, seconds: number, fps = 60, filtered = false): Played {
+  const world = new NetWorld(FIGHT, filtered ? shares(true) : {});
   const sim = world.server.sim;
   const truth = new Map<number, { x: number; y: number }>();
   const marks: number[] = [];
@@ -180,6 +181,18 @@ describe("the player's own soldier, predicted, against the server's", () => {
     expect(p99(p.corrections)).toBeLessThan(0.15);
   }, 60_000);
 
+  test("a guest, sent only what its player may know: as exact — the command the server holds for it is the one it sent last", () => {
+    // (A guest's state has no `lastCommand`: the server's own. On a link that loses datagrams some ticks are held all the same.)
+    const lag = { ping: 100, jitter: 10, loss: 0.05, lanes: "datagram" } as const;
+    const whole = play(lag, 30);
+    const guest = play(lag, 30, 60, true);
+    expectOnceInOrder(guest);
+    expect(guest.held).toBeGreaterThan(0);
+    expect(guest.exact / guest.predicted).toBeGreaterThan(0.97);
+    expect(guest.exact / guest.predicted).toBeGreaterThan(whole.exact / whole.predicted - 0.02);
+    expect(p99(guest.corrections)).toBeLessThan(0.02);
+  }, 60_000);
+
   test("at 165 frames a second as at 60: the same exactness, with less lead (a command waits less for its frame)", () => {
     const slow = play({ ping: 100, jitter: 10 }, 20, 60);
     const fast = play({ ping: 100, jitter: 10 }, 20, 165);
@@ -283,6 +296,31 @@ describe("the others, in the past", () => {
     expect(w.fastest).toBeLessThanOrEqual(w.top * (1 + PLAY_FASTER) + 1e-6);
     // The buffer is not sized for the stalls: still about two states behind.
     expect(w.net.behind).toBeLessThan(50);
+    w.world.close();
+  }, 60_000);
+
+  test("a client whose frames stop (a hidden tab) still hears its server: no more than two seconds wait to be shown, and it is back in a moment", () => {
+    const w = watch({ ping: 100, jitter: 10 }, 6);
+    const playout = w.a.driver.timing!.playout;
+    w.a.hidden = true;
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      w.world.run(100);
+      most = Math.max(most, playout.waiting);
+    }
+    // Ten seconds on: what waited beyond two seconds' worth was shown as it came — in order, each event once.
+    expect(most).toBe(PLAY_KEEP);
+    expect(w.world.server.steps - playout.shown).toBeLessThan(PLAY_KEEP + 16);
+    expect(w.early).toBe(0);
+    w.a.hidden = false;
+    w.world.run(1000);
+    expect(playout.waiting).toBeLessThanOrEqual(4);
+    expect(w.world.server.steps - playout.shown).toBeLessThan(12);
+    w.world.server.pace(0);
+    w.world.run(1500);
+    expect(w.heard.map((e) => `${e.tick}.${e.seq} ${e.type}`)).toEqual(w.truth.map((e) => `${e.tick}.${e.seq} ${e.type}`));
+    // Its commands come for their ticks again (the server held its soldier's last, then let it stand, while it was away).
+    expect(w.a.driver.net()!.held).toBe(0);
     w.world.close();
   }, 60_000);
 

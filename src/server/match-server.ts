@@ -45,7 +45,7 @@
 import { diffInto, shadowOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerInfo, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
+import { COMMANDS_MOST, PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerInfo, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
 import { refused, type SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -116,7 +116,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typ
 
 /** Is `v` a tick's commands as a message carries them: pairs of a soldier's id and a record? (What the record holds is the sim's to check.) */
 function isCommands(v: unknown): v is TickCommands {
-  if (!Array.isArray(v)) return false;
+  if (!Array.isArray(v) || v.length > COMMANDS_MOST) return false;
   for (const pair of v) if (!Array.isArray(pair) || !Number.isInteger(pair[0]) || !isRecord(pair[1])) return false;
   return true;
 }

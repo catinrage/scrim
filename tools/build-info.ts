@@ -1,6 +1,6 @@
 /**
  * A build's number at the time it is made (src/core/build-info.ts reads it back in the bundle): package.json's
- * `version`, the short commit the tree is at ("+changes" when it holds changes not committed) and the time, UTC.
+ * `version`, the short commit the tree is at (with a "+" when it holds changes not committed) and the time, UTC.
  * tools/build-game.ts defines it into the page's bundle and writes it beside it (dist/build.json), where the desktop
  * app's packaging takes it from: the app and the game in it say the same.
  */
@@ -27,13 +27,13 @@ export const readPackage = async (root = ROOT): Promise<PackageInfo> => (await B
 /** A moment as a build writes it: UTC, to the minute ("2026-10-02 11:08"). */
 export const builtAt = (now: Date): string => now.toISOString().slice(0, 16).replace("T", " ");
 
-/** The commit of the tree at `root`, short; "+changes" with changes not committed; "unknown" outside a repository. */
+/** The commit of the tree at `root`, short; with a "+" when it holds changes not committed; "unknown" outside a repository. */
 export async function treeCommit(root = ROOT): Promise<string> {
   const git = (...args: string[]): Promise<string> => Bun.$`git ${args}`.cwd(root).quiet().nothrow().text();
   const commit = (await git("rev-parse", "--short", "HEAD")).trim();
   if (!commit) return "unknown";
   const dirty = (await git("status", "--porcelain", "--untracked-files=no")).trim() !== "";
-  return `${commit}${dirty ? "+changes" : ""}`;
+  return `${commit}${dirty ? "+" : ""}`;
 }
 
 /** The number of a build made now from the tree at `root`. */
