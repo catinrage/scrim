@@ -10,7 +10,7 @@
  *    - *alert*: it has made a new target out (`building` "alert") and reacts — `react` s before a round goes. Its
  *      gun turns to it meanwhile.
  *    - *track*: its gun follows the target at its traverse; laid on it (within `laid` and the target's own width),
- *      its trigger is pulled.
+ *      its trigger is pulled — unless its sense has it only from afar (`far`: made out, not yet in reach).
  *    - *lost*: its sense no longer has the target: its gun holds on where it last had it for `linger` s — back on
  *      it at once if it shows again, reacting anew to anyone else —, then it rests.
  * 3. **Lay the gun**: toward what it decided, inside its arc, no faster than its traverse (sim/seats/mount.ts).
@@ -56,10 +56,12 @@ export interface SentryState extends WorkState {
   dry: boolean;
   /** It works: it has the power it needs (what burns only then: its spotlight). */
   live: boolean;
+  /** Its target is made out but not yet in its reach (a sense that sees further than it fires: the sky's): laid on, not fired at. */
+  far: boolean;
 }
 
 /** A fresh sentry: at rest, on nothing, nothing fitted. */
-export const newSentry = (): SentryState => ({ mode: SENTRY.rest, target: -1, clock: 0, tx: 0, ty: 0, tz: -1, tr: 0, mods: 0, dry: false, live: false });
+export const newSentry = (): SentryState => ({ mode: SENTRY.rest, target: -1, clock: 0, tx: 0, ty: 0, tz: -1, tr: 0, mods: 0, dry: false, live: false, far: false });
 
 /** A friend this near the line of a gun's fire holds it (m beyond its body), with friendly fire on. */
 const LINE_MARGIN = 0.25;
@@ -67,7 +69,7 @@ const LINE_MARGIN = 0.25;
 const NEAR = 0.3;
 
 const pivot = { x: 0, y: 0 };
-const quarry: Quarry = { id: -1, x: 0, y: 0, z: null, r: 0 };
+const quarry: Quarry = { id: -1, x: 0, y: 0, z: null, r: 0, far: false };
 const watch: Watch = { e: null as unknown as BuildingEntity, work: null as unknown as SentryWork, mount: null as unknown as MountDef, index: 0, x: 0, y: 0, thermal: false };
 
 /** Has one of the modules fitted to a sentry (`mods` of them, in order) given its eye heat? */
@@ -133,7 +135,7 @@ export function stepSentry(ctx: SimContext, e: BuildingEntity, work: SentryWork,
   if (!resting) m.aimDist = Math.max(NEAR, dist);
   // Its trigger: on its target, laid on it, nothing of its own in the way.
   const def = ITEMS.get(m.item.def);
-  let pull = st.mode === SENTRY.track && Math.abs(angleDiff(m.yaw, want)) <= work.laid + smath.atan2(st.tr, Math.max(NEAR, dist));
+  let pull = st.mode === SENTRY.track && !st.far && Math.abs(angleDiff(m.yaw, want)) <= work.laid + smath.atan2(st.tr, Math.max(NEAR, dist));
   if (pull && ctx.state.rules.friendlyFire && firesDirect(def, m) && friendInLine(ctx, e, pivot.x, pivot.y, m.yaw, dist)) pull = false;
   stepGun(ctx, e, mount, index, pull, resting || st.tz < 0 ? null : st.tz);
   const has = loaded(ctx, m, def);
@@ -157,6 +159,7 @@ function decide(ctx: SimContext, e: BuildingEntity, work: SentryWork, st: Sentry
     st.ty = quarry.y;
     st.tz = quarry.z ?? -1;
     st.tr = quarry.r;
+    st.far = quarry.far;
     if (st.mode === SENTRY.alert) {
       st.clock -= TICK_DT;
       if (st.clock <= 1e-9) st.mode = SENTRY.track;

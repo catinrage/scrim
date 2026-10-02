@@ -109,6 +109,8 @@ export const RPG_ROCKET: ProjectileDef = {
   tumble: 7,
   payload: RPG_BLAST,
   incoming: 0.4,
+  // Shot in the air (by what looks for what flies: sim/projectiles/intercept.ts), its warhead goes off there.
+  intercept: "detonate",
 };
 
 /** The 40 mm HE round: a low ballistic arc, armed after 5 m (a dud before, bouncing off harmlessly), no fuse of its own. */
@@ -125,6 +127,7 @@ export const ROUND_40MM_HE: ProjectileDef = {
   hitsBodies: true,
   tumble: 14,
   payload: GRENADE_40MM_BLAST,
+  intercept: "detonate",
 };
 
 export const LAUNCHER_PROJECTILES: readonly ProjectileDef[] = [RPG_ROCKET, ROUND_40MM_HE];

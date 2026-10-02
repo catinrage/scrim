@@ -125,7 +125,17 @@ export interface ProjectileDef {
    * (sim/forces/forces.ts: a pull on the soldiers and loose things round it; `field` and `fieldEnd` announce it).
    */
   readonly field?: ForceDef;
+  // appended (Buildings: what shoots things out of the air — sim/projectiles/intercept.ts)
+  /**
+   * What a round that strikes it in the air does to it — only what looks for what flies strikes it (a gun whose
+   * action has `flak`: sim/items/hitscan.ts): "detonate": it goes off where it is, in the air; "destroy": it is
+   * knocked out of the air, spent, without going off. Absent: rounds pass it by, as ever.
+   */
+  readonly intercept?: InterceptKind;
 }
+
+/** What becomes of a projectile shot in the air (`ProjectileDef.intercept`). */
+export type InterceptKind = "detonate" | "destroy";
 
 // ------------------------------------------------------------------ payloads
 

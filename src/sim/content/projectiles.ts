@@ -61,14 +61,14 @@ export const FLASHBANG_POP = {
   bang: { near: 2, far: 16, throughWall: 0.5, dazeFrom: 0.4, min: 0.05, z: 1 },
 } as const satisfies FlashPayload;
 
-/** The HE grenade: it goes off 1.6 s after the throw. */
-export const HE_PROJECTILE: ProjectileDef = { id: "he", ...GRENADE_BODY, fuse: 1.6, trigger: "fuse", payload: HE_BLAST };
+/** The HE grenade: it goes off 1.6 s after the throw. (What a round that meets it in the air does: `intercept`, sim/projectiles/intercept.ts.) */
+export const HE_PROJECTILE: ProjectileDef = { id: "he", ...GRENADE_BODY, fuse: 1.6, trigger: "fuse", payload: HE_BLAST, intercept: "detonate" };
 
 /** The flashbang: it pops 1.4 s after the throw. */
-export const FLASH_PROJECTILE: ProjectileDef = { id: "flash", ...GRENADE_BODY, fuse: 1.4, trigger: "fuse", payload: FLASHBANG_POP };
+export const FLASH_PROJECTILE: ProjectileDef = { id: "flash", ...GRENADE_BODY, fuse: 1.4, trigger: "fuse", payload: FLASHBANG_POP, intercept: "detonate" };
 
 /** The smoke grenade: its cloud starts once the canister rests, or 1.5 s after the throw at the latest. */
-export const SMOKE_PROJECTILE: ProjectileDef = { id: "smoke", ...GRENADE_BODY, fuse: 1.5, trigger: "rest-or-fuse", payload: { kind: "area", area: "smoke" } };
+export const SMOKE_PROJECTILE: ProjectileDef = { id: "smoke", ...GRENADE_BODY, fuse: 1.5, trigger: "rest-or-fuse", payload: { kind: "area", area: "smoke" }, intercept: "destroy" };
 
 /** Today's three, in the grenade belt's order. */
 export const GRENADE_PROJECTILES: readonly ProjectileDef[] = [HE_PROJECTILE, FLASH_PROJECTILE, SMOKE_PROJECTILE];

@@ -20,10 +20,11 @@ import type { Surface } from "./map-types";
 import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
 import type { Team } from "./types";
+import type { AirEvents } from "./events-air";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap {
+export interface SimEventMap extends AirEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */

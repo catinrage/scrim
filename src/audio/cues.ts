@@ -571,6 +571,11 @@ const HANDLERS: Handlers = {
   sear: searCues,
   // A veil gathered whole, or broken (audio/cues-light.ts): a whisper for whoever is near enough to make it out.
   veil: veilCues,
+  // appended (Buildings: what is shot out of the air) — the round's hard, hollow crack on its casing, up where it
+  // flew; one that goes off there sounds through its own `explode`.
+  intercepted(e, _w, out) {
+    out.push(cue("impact", e.x, e.y, { z: e.z, surface: "metal", weapon: e.source, gain: 0.9 }));
+  },
 };
 
 /**

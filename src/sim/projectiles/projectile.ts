@@ -213,13 +213,23 @@ function goesOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): bool
   return def.proximity !== undefined && p.armed && bodyNear(ctx, p, def.proximity);
 }
 
-/** `p` goes off: out of the world, then its payload where it is (`struck`: the surface it went off on, if it struck one). */
-export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def), struck: Readonly<Strike> | null = null): void {
+/**
+ * `p` goes off: out of the world, then its payload where it is (`struck`: the surface it went off on, if it struck
+ * one; `air`: shot out of the air — sim/projectiles/intercept.ts —, it goes off up there).
+ */
+export function goOff(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef = PROJECTILES.get(p.def), struck: Readonly<Strike> | null = null, air = false): void {
   closeField(ctx, p, def);
   ctx.world.remove(p, "went-off");
   // Struck: the surface's normal, and the body when it was one (a taser's probes: whose body the current goes through).
   const body = struck && struck.body >= 0 ? { body: struck.body } : NO_BODY;
-  setOff(ctx, struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, def: p.def, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz, ...body } : p, def.payload);
+  const at = struck ? { id: p.id, owner: p.owner, team: p.team, item: p.item, def: p.def, x: p.x, y: p.y, z: p.z, nx: struck.nx, ny: struck.ny, nz: struck.nz, ...body } : air ? { id: p.id, owner: p.owner, team: p.team, item: p.item, def: p.def, x: p.x, y: p.y, z: p.z, air } : p;
+  setOff(ctx, at, def.payload);
+}
+
+/** `p` is gone without going off, and why (`reason`: its `entityEnd`'s — "shot-down": knocked out of the air). */
+export function endProjectile(ctx: SimContext, p: ProjectileEntity, reason: string, def: ProjectileDef = PROJECTILES.get(p.def)): void {
+  closeField(ctx, p, def);
+  ctx.world.remove(p, reason);
 }
 
 const NO_BODY = {} as const;

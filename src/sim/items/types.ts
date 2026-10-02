@@ -19,6 +19,9 @@ export type { CallAction } from "./types-summon";
 // (light and shadow: an area held up while its button is held; a veil — their own file, this one is long enough)
 import type { SustainAction, VeilDef } from "./types-light";
 export type { SustainAction, VeilDef } from "./types-light";
+// (what a launcher's round and a gun's may carry: a scatter, a backblast, a fuze for what flies — their own file too)
+import type { BackblastDef, DispersionDef, FlakDef } from "./types-launch";
+export type { BackblastDef, DispersionDef, FlakDef } from "./types-launch";
 
 // ------------------------------------------------------------------- ids
 
@@ -180,6 +183,9 @@ export interface HitscanAction extends Aimed {
    * Desert Eagle 0.93). Absent: the wearer's profile decides (a soldier's kevlar takes half: today's guns).
    */
   readonly armourPierce?: number;
+  // appended (Buildings: what shoots things out of the air — types-launch.ts `FlakDef`)
+  /** Its rounds meet what flies (sim/projectiles/intercept.ts). Absent: they pass it, as every gun's do. */
+  readonly flak?: FlakDef;
 }
 
 export interface ProjectileAction extends Aimed {
@@ -199,37 +205,6 @@ export interface ProjectileAction extends Aimed {
    * Absent: it goes where it is aimed (its cone aside).
    */
   readonly dispersion?: DispersionDef;
-}
-
-/** How far off its aim point a round may land, by the range (m): `base` + `perMetre` × the range. */
-export interface DispersionDef {
-  readonly base: number;
-  readonly perMetre: number;
-}
-
-/**
- * A recoilless launcher's backblast (sim/items/backblast.ts): a cone of hot gas and dust blown out of the back of the
- * tube as it fires, hurting and shoving whoever stands in it — and thrown back at the shooter by a wall close behind.
- */
-export interface BackblastDef {
-  /** m it reaches behind the tube's rear end. */
-  readonly length: number;
-  /** Half-angle of its cone (rad). */
-  readonly arc: number;
-  /** Damage right at the tube's end, falling off to none at `length` (and toward the cone's edge). */
-  readonly damage: number;
-  // appended (Phase 5: the RPG makes the backblast real)
-  /** m behind the soldier's centre the tube's rear end is, where the gas leaves (0 when absent). */
-  readonly back?: number;
-  /** m/s it shoves a body right at the tube's end, along the cone (falling off as the damage does; 0 when absent). */
-  readonly push?: number;
-  /**
-   * A wall within `reach` m behind the tube's end throws the blast back at the shooter: `damage` and `push` (m/s,
-   * forward) with the wall touching the end, falling off to none at `reach`.
-   */
-  readonly reflect?: { readonly reach: number; readonly damage: number; readonly push: number };
-  /** Its bang: `deafened` at this dose on whoever it reaches (× how hard it reaches them; none when absent). */
-  readonly deafen?: number;
 }
 
 /**
