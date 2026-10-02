@@ -92,6 +92,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   foot: B,
   crouch: B,
   lift: B,
+  perch: B, // the deck it stands on: as seen as its lift
   hidden: B,
   seat: B,
   seatIndex: B,

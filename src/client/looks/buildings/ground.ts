@@ -5,6 +5,8 @@ import { GROUND } from "../../../sim/content/buildings/ground";
 import type { IconDef } from "../types";
 import type { BuildingLooksBatch } from "./index";
 import { siteModel } from "./model-kit";
+import { PAD_ENTRANCE_MODEL, PAD_EXIT_MODEL, PAD_WRECK } from "./pad-models";
+import { TOWER_MODEL, TOWER_WRECK } from "./tower-models";
 import type { BuildingLook } from "./types";
 import { WIRE_MODEL, WIRE_WRECK } from "./wire-models";
 
@@ -64,6 +66,39 @@ const ICONS: readonly IconDef[] = [
     ].join(""),
   },
   {
+    // A watchtower side on: four legs braced corner to corner, the deck, the boarded parapet on its posts, the
+    // ladder up its left, a pennant on its right post.
+    id: "watchtower",
+    path: [
+      "M22 8.4H24V19.4H22ZM40 8.4H42V19.4H40Z",
+      "M24.4 18.6L39.2 10.2L39.9 11.4L25.1 19.8ZM39.6 18.6L24.8 10.2L24.1 11.4L38.9 19.8Z",
+      "M20.4 7H43.6V8.6H20.4Z",
+      "M21.4 1.6H42.6V6.4H21.4ZM23 3.2V4.8H41V3.2Z",
+      "M14.2 19.4L19 4.4H20.4L15.6 19.4ZM16.3 15.4H19.6V16.4H16ZM17.6 11.4H20.4V12.4H17.3ZM18.9 7.4H20.6V8.4H18.6Z",
+      "M43.4 0H44.4V2.4H43.4ZM44.4 0H49.6L47.6 1.2L49.6 2.4H44.4Z",
+    ].join(""),
+  },
+  {
+    // A teleporter's entrance side on: the plate on its feet, two pylons leaning in, three arrows coming down into it.
+    id: "pad-entrance",
+    path: [
+      "M12 15.4H52V17.8H12ZM14 17.8H19V19.6H14ZM45 17.8H50V19.6H45Z",
+      "M14.6 15.4L19.6 6.4L21.4 7.4L17 15.4ZM49.4 15.4L44.4 6.4L42.6 7.4L47 15.4Z",
+      "M24 13.2H40V14.6H24Z",
+      ...[25, 32, 39].map((x, i) => `M${x - 0.9} ${0.4 + (i === 1 ? 0 : 1.6)}H${x + 0.9}V${6.4 + (i === 1 ? 0 : 1.6)}H${x + 2.6}L${x} ${10.2 + (i === 1 ? 0 : 1.6)}L${x - 2.6} ${6.4 + (i === 1 ? 0 : 1.6)}H${x - 0.9}Z`),
+    ].join(""),
+  },
+  {
+    // Its exit: the same pad, the arrows going up out of it.
+    id: "pad-exit",
+    path: [
+      "M12 15.4H52V17.8H12ZM14 17.8H19V19.6H14ZM45 17.8H50V19.6H45Z",
+      "M14.6 15.4L19.6 6.4L21.4 7.4L17 15.4ZM49.4 15.4L44.4 6.4L42.6 7.4L47 15.4Z",
+      "M24 13.2H40V14.6H24Z",
+      ...[25, 32, 39].map((x, i) => `M${x} ${0.4 + (i === 1 ? 0 : 1.6)}L${x + 2.6} ${4.2 + (i === 1 ? 0 : 1.6)}H${x + 0.9}V${10.2 + (i === 1 ? 0 : 1.6)}H${x - 0.9}V${4.2 + (i === 1 ? 0 : 1.6)}H${x - 2.6}Z`),
+    ].join(""),
+  },
+  {
     // Concertina wire side on: five loops overlapping between two pickets, barbs on the loops.
     id: "barbed-wire",
     path: [
@@ -95,12 +130,47 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     char: 0.1,
     flames: 0,
   },
+  {
+    id: "watchtower",
+    icon: "watchtower",
+    model: TOWER_MODEL.id,
+    site: "watchtower-site",
+    wreck: TOWER_WRECK.id,
+    // The four posts, and the deck and its parapet as two slabs.
+    shadow: [
+      { a: P(-0.92, -0.92, 0.1), b: P(-0.92, -0.92, 2.15), r: 0.07 },
+      { a: P(-0.92, 0.92, 0.1), b: P(-0.92, 0.92, 2.15), r: 0.07 },
+      { a: P(0.92, -0.92, 0.1), b: P(0.92, -0.92, 2.15), r: 0.07 },
+      { a: P(0.92, 0.92, 0.1), b: P(0.92, 0.92, 2.15), r: 0.07 },
+      { a: P(-0.5, 0, 1.2), b: P(0.5, 0, 1.2), r: 0.62 },
+      { a: P(-0.5, 0, 1.75), b: P(0.5, 0, 1.75), r: 0.6 },
+    ],
+    contact: 0.3,
+    surface: "wood",
+    char: 0.8,
+    flames: 1.4,
+  },
+  ...[PAD_ENTRANCE_MODEL, PAD_EXIT_MODEL].map(
+    (m): BuildingLook => ({
+      id: m.id,
+      icon: m.id,
+      model: m.id,
+      site: `${m.id}-site`,
+      wreck: PAD_WRECK.id,
+      // Low: the plate.
+      shadow: [{ a: P(-0.25, 0, 0.04), b: P(0.25, 0, 0.04), r: 0.25 }],
+      contact: 0.6,
+      surface: "metal",
+      char: 0.7,
+      flames: 0.4,
+    }),
+  ),
 ];
 
 /** Batch 3: walls and ground. */
 export const GROUND_LOOKS: BuildingLooksBatch = {
   id: "ground",
   icons: ICONS,
-  models: [...SITES, WIRE_MODEL, WIRE_WRECK],
+  models: [...SITES, WIRE_MODEL, WIRE_WRECK, TOWER_MODEL, TOWER_WRECK, PAD_ENTRANCE_MODEL, PAD_EXIT_MODEL, PAD_WRECK],
   buildings: BUILDING_LOOKS,
 };

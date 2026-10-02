@@ -9,7 +9,7 @@
  *    friend's site, take one down or cancel it with the kit in hand, throw its switch.
  *  - `kitHint`: the kit up with nothing held up: how to open the menu.
  */
-import { BUILDING, eWould } from "../sim/build/building";
+import { BUILDING, eWould, ofSide } from "../sim/build/building";
 import { draggedLine, workUnderAim } from "../sim/build/kit";
 import { ownedOf, planRefusal, planSpot } from "../sim/build/place";
 import { WORK, type BuildRefusal, type BuildingEntity } from "../sim/build/types";
@@ -34,6 +34,9 @@ const E_DOES: Readonly<Record<string, string>> = {
   dismantle: "Hold [E] Dismantle",
   "switch-on": "[E] Switch on",
   "switch-off": "[E] Switch off",
+  // (batch 3: a platform's ladder)
+  climb: "Hold [E] Climb",
+  "climb-down": "Hold [E] Climb down",
 };
 
 /** The refusal of `why` for a plan of the building at BUILDINGS index `def`, in words (the cap with its numbers). */
@@ -72,6 +75,8 @@ export function buildingHint(sim: SimView, s: Readonly<Soldier>, near: Entity | 
   const would = eWould(sim, s, e);
   if (would === null) return "";
   if (would === "dismantle" && e.progress < 1) return "Hold [E] Cancel the site";
+  // (What anyone may cut — wire — is cut, not taken down, by one who is not of its side.)
+  if (would === "dismantle" && BUILDINGS.get(e.def).cut && !ofSide(sim, e, s)) return "Hold [E] Cut the wire";
   return E_DOES[would] ?? "";
 }
 

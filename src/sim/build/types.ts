@@ -140,8 +140,39 @@ export interface SnareWork {
   readonly avoid: number;
 }
 
+/**
+ * A platform (WORKS "platform": sim/build/work-platform.ts), of an object building: a deck `z` m up, reached by its
+ * ladder — E held `climb` s within `ladder` m of the back of its box, by anyone — and left by E held `down` s. At
+ * most `room` stand on it, kept `margin` m inside its box; each one's feet, eyes and muzzle are `z` higher
+ * (`Soldier.lift`). The local player's camera reaches `reach` m from it, as at a lookout.
+ */
+export interface PlatformWork {
+  readonly kind: "platform";
+  readonly z: number;
+  readonly climb: number;
+  readonly down: number;
+  readonly ladder: number;
+  readonly room: number;
+  readonly margin: number;
+  readonly reach: number;
+}
+
+/**
+ * A teleporter pad (WORKS "pad": sim/build/work-pad.ts): the entrance (`role` "in") of a pair sends whoever stands
+ * within `radius` m of its middle for `dwell` s — anyone: it does not ask whose it is — to its owner's exit ("out"),
+ * where there is room for a body on it or within `nudge` m (the jumps' room rule), then rests `rest` s.
+ */
+export interface PadWork {
+  readonly kind: "pad";
+  readonly role: "in" | "out";
+  readonly radius: number;
+  readonly dwell: number;
+  readonly rest: number;
+  readonly nudge: number;
+}
+
 /** What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member. */
-export type WorkDef = LightWork | SupplyWork | ShelterWork | GateWork | SnareWork;
+export type WorkDef = LightWork | SupplyWork | ShelterWork | GateWork | SnareWork | PlatformWork | PadWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */

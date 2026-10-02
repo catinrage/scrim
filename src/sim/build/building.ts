@@ -32,8 +32,8 @@ import { BUILDING_TILES, damageBuilding } from "./harm";
 import { dismantle, gatherCrews, isLabour, labouring, stepLabour, workLeft, workTime } from "./labour";
 import { powered } from "./power";
 import { syncTiles } from "./tiles";
-import { SITE, WORK, type BuildingDef, type BuildingEntity, type BuildSpot } from "./types";
-import { initWorks, workOf } from "./works";
+import { SITE, WORK, type BuildingDef, type BuildingEntity, type BuildSpot, type WorkDef, type WorkState } from "./types";
+import { initWorks, workOf, type WorkBehaviour } from "./works";
 
 /** The farthest any building is worked from, centre to soldier (m): each one's own reach is tested in `can`. */
 const KIND_REACH = 6;
@@ -87,9 +87,7 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
     use: useBuilding,
     at: handAt,
     channel: holdFor,
-    done: (ctx, s, e, what) => {
-      if (what === WORK.dismantle) dismantle(ctx, e, s.id);
-    },
+    done: heldDone,
   },
 };
 
@@ -125,14 +123,40 @@ export const hasWrench = (s: Readonly<Pick<Soldier, "items" | "hand">>): boolean
  */
 export function eWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>): string | null {
   const def = BUILDINGS.get(e.def);
+  const mine = ofSide(ctx, e, s);
+  // What E at it means before anything else, kit in hand or not, for whoever may work it (a ladder).
+  const first = e.progress >= 1 ? workWould(ctx, s, e, def, mine, true) : null;
+  if (first !== null) return first;
   // Not of its side: nothing — but what anyone may cut (wire), with a wrench in hand.
-  if (!ofSide(ctx, e, s)) return def.cut && hasWrench(s) ? WORK.dismantle : null;
+  if (!mine) return def.cut && hasWrench(s) ? WORK.dismantle : null;
   if (hasWrench(s)) return WORK.dismantle;
   if (e.progress < 1) return WORK.build;
+  return workWould(ctx, s, e, def, mine, false);
+}
+
+/**
+ * What E would do to one of whole building `e`'s works for `s` (`mine`: `s` is of its side — one who is not works
+ * only what anyone may), among those whose E comes `first` or among the rest; null: nothing.
+ */
+function workWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>, def: BuildingDef, mine: boolean, first: boolean): string | null {
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
-    const would = workOf(work).usable?.(ctx, s, e, def, work, e.work[i]!);
+    const b = workOf(work);
+    if ((b.first === true) !== first || (!mine && !b.anyone)) continue;
+    const would = b.usable?.(ctx, s, e, def, work, e.work[i]!);
     if (would) return would;
+  }
+  return null;
+}
+
+/** The work of whole building `e` whose E `would` is for `s` now — with its state —, or null. */
+function workFor(ctx: SimRead, s: Readonly<Soldier>, e: BuildingEntity, def: BuildingDef, would: string): { b: WorkBehaviour; work: WorkDef; state: WorkState } | null {
+  const mine = ofSide(ctx, e, s);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    const b = workOf(work);
+    if (!mine && !b.anyone) continue;
+    if (b.usable?.(ctx, s, e, def, work, e.work[i]!) === would) return { b, work, state: e.work[i]! };
   }
   return null;
 }
@@ -144,19 +168,42 @@ function holdFor(ctx: SimContext, s: Soldier, e: BuildingEntity): HoldDef | null
   // At work on it already (a wrench's Fire, or this very hold): the same work, while there is any left of it.
   if (b && labouring(s, e) && isLabour(b.what) && workLeft(e, def, b.what) && (ofSide(ctx, e, s) || (b.what === WORK.dismantle && def.cut === true))) return { what: b.what, time: b.left, tool: b.ref };
   const would = eWould(ctx, s, e);
+  if (would === null) return null;
   if (would === WORK.dismantle) return { what: WORK.dismantle, time: workTime(e, def, WORK.dismantle), tool: held(s)?.uid ?? NO_ITEM };
   if (would === WORK.build) return { what: WORK.build, time: workTime(e, def, WORK.build), tool: NO_ITEM };
-  return null;
+  // A work's own held E (a ladder climbed): for as long as it says — kept, once under way, for what is left of it.
+  const w = e.progress >= 1 ? workFor(ctx, s, e, def, would) : null;
+  const hold = w?.b.hold?.(ctx, s, e, def, w.work, w.state) ?? null;
+  if (!hold) return null;
+  return { what: hold.what, time: b && b.entity === e.id && b.what === hold.what ? b.left : hold.time, tool: NO_ITEM };
+}
+
+/** A held E ran its time on building `e`: it is taken down, or one of its works does what its hold was for. */
+function heldDone(ctx: SimContext, s: Soldier, e: BuildingEntity, what?: string): void {
+  if (what === WORK.dismantle) {
+    dismantle(ctx, e, s.id);
+    return;
+  }
+  if (what === undefined || isLabour(what) || e.progress < 1) return;
+  const def = BUILDINGS.get(e.def);
+  const mine = ofSide(ctx, e, s);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    const b = workOf(work);
+    if (!b.held || (!mine && !b.anyone)) continue;
+    b.held(ctx, s, e, def, work, e.work[i]!, what);
+  }
 }
 
 /** E pressed on a building that stands whole: its works' own (a lamp's switch). */
 function useBuilding(ctx: SimContext, s: Soldier, e: BuildingEntity): void {
-  if (e.progress < 1 || !ofSide(ctx, e, s)) return;
+  if (e.progress < 1) return;
   const def = BUILDINGS.get(e.def);
+  const mine = ofSide(ctx, e, s);
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
     const b = workOf(work);
-    if (!b.use || !b.usable?.(ctx, s, e, def, work, e.work[i]!)) continue;
+    if ((!mine && !b.anyone) || !b.use || !b.usable?.(ctx, s, e, def, work, e.work[i]!)) continue;
     b.use(ctx, s, e, def, work, e.work[i]!);
     return;
   }

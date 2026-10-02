@@ -21,6 +21,19 @@
  *   metre it pushes on (about a wound a tile: 1.5 a second for 10 s, up to three). Rounds and eyes pass over it.
  *   Anyone with a wrench cuts it (1.2 s); a grenade blows away what lies within some three metres. Twelve a player.
  *
+ * - **Watchtower**: a timber tower, 2 × 2 m, 9 s to build: a deck 1.2 m up behind a plank parapet (2.1 m), its ladder
+ *   at the back. E held 0.8 s at the ladder climbs it — anyone's E: a ladder is a ladder — and up there your eyes are
+ *   at 2.8 m and your muzzle at 2.4: over a 2.2 m wall you see whoever stands at least as far behind it as it is
+ *   from you, and shoot whoever stands five times as far. The rule works both ways: they see you, and their rounds
+ *   come back along the same lines. Crouched on the deck you are behind the parapet for whoever is close below.
+ *   Two stand on it. Rounds chip it; two rockets or three grenades bring it down, and whoever stood on it with it.
+ *   One a player.
+ *
+ * - **Teleporter Pads**: an entrance and an exit, a pad a tile each (4 s to build), one pair a player. Stand
+ *   on the entrance for a second and you are on the exit — whoever you are: an enemy who finds the entrance uses
+ *   it too. One at a time, and the pad rests 1.5 s after each. No room on the exit, no jump. Rounds pass over
+ *   them; a grenade on one wrecks it.
+ *
  * The balance rules: each can be destroyed from any side, with what its armour says; each is built kneeling, in
  * the open, by a builder who cannot shoot — and a line staked out is nothing until somebody has knelt at every
  * tile of it.
@@ -126,10 +139,47 @@ export const BARBED_WIRE: BuildingDef = {
   cut: true,
 };
 
+export const WATCHTOWER: BuildingDef = {
+  id: "watchtower",
+  name: "Watchtower",
+  blurb: "Climb it and see — and shoot — over walls. Whoever is behind them sees you too.",
+  geometry: { kind: "object", length: 2, width: 2, height: 2.1 },
+  hp: 400,
+  profile: "structure",
+  buildTime: 9,
+  dismantle: 3,
+  cap: 1,
+  price: 1500,
+  turns: 4,
+  spacing: 0.8,
+  ground: { sky: true },
+  works: [{ kind: "platform", z: 1.2, climb: 0.8, down: 0.45, ladder: 1, room: 2, margin: 0.35, reach: 24 }],
+  damaged: 0.5,
+  wreck: { life: 75, burn: 7 },
+};
+
+const PAD = { geometry: { kind: "object", length: 1, width: 1, height: 0.14, open: true }, hp: 110, profile: "structure", buildTime: 4, dismantle: 1.5, cap: 1, price: 900, turns: 4, spacing: 0.4, damaged: 0.5, wreck: { life: 45, burn: 3 } } as const;
+
+export const PAD_ENTRANCE: BuildingDef = {
+  ...PAD,
+  id: "pad-entrance",
+  name: "Teleporter Entrance",
+  blurb: "Stand on it for a second and you are on your exit pad. So is an enemy who finds it.",
+  works: [{ kind: "pad", role: "in", radius: 0.45, dwell: 1, rest: 1.5, nudge: 0.7 }],
+};
+
+export const PAD_EXIT: BuildingDef = {
+  ...PAD,
+  id: "pad-exit",
+  name: "Teleporter Exit",
+  blurb: "Where your entrance pad sends whoever stands on it. It needs room to arrive.",
+  works: [{ kind: "pad", role: "out", radius: 0.45, dwell: 1, rest: 1.5, nudge: 0.7 }],
+};
+
 /** Batch 3: walls and ground. */
 export const GROUND: BuildingBatch = {
   id: "ground",
   profiles: [CONCRETE, PLATE, WIRE],
   statuses: [SNARED],
-  buildings: [SANDBAGS, BLAST_WALL, TEAM_GATE, BARBED_WIRE],
+  buildings: [SANDBAGS, BLAST_WALL, TEAM_GATE, BARBED_WIRE, WATCHTOWER, PAD_ENTRANCE, PAD_EXIT],
 };
