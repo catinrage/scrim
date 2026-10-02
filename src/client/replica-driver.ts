@@ -61,7 +61,21 @@ export interface ReplicaOptions {
   readonly map: (id: string) => MapData;
   /** The server, when it runs in this process: the frame makes its time pass, and the driver ends it as it closes. */
   readonly server?: ListenServer;
+  /**
+   * Tests: check that nothing wrote to the replica between the server's words (its hash, taken after a state is
+   * shown, is still its hash when the next arrives — every state at first, then every few). Whoever did is told: a
+   * scene is set in the sim that is stepped.
+   */
+  readonly watch?: boolean;
 }
+
+/** With `watch`: every one of the first states is checked, then one in this many. */
+const WATCH_ALL = 48;
+const WATCH_EVERY = 8;
+
+const WRITTEN =
+  "The game's sim was written to. It is a replica of its server's (client/replica-driver.ts): what is written into it is overwritten by the server's next state, or left wrong. " +
+  "A test sets its scene in the sim that is stepped — `game.authority` (its soldiers, its `step`, sim functions handed it) — and the game asks for a change by action (`dispatch`).";
 
 export class ReplicaDriver implements SimDriver {
   private replica: ReplicaSim | null = null;
@@ -93,6 +107,8 @@ export class ReplicaDriver implements SimDriver {
   private touched = false;
   /** `sync` has run since the last `advance` (the game's own, at its frame's start): the frame's ticks need not look again. */
   private synced = false;
+  /** The replica's hash as the last state left it, when it is watched (`ReplicaOptions.watch`); null: not taken. */
+  private sealed: number | null = null;
   private ended = false;
 
   constructor(
@@ -281,8 +297,13 @@ export class ReplicaDriver implements SimDriver {
   private show(message: StateMessage): void {
     const replica = this.sim;
     const before = replica.state.tick;
+    if (this.sealed !== null && replica.stateHash() !== this.sealed) {
+      this.sealed = null;
+      throw new Error(WRITTEN);
+    }
     if (message.snapshot) loadWhole(replica, message.snapshot);
     else if (message.patch) applyState(replica, message.patch);
+    if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
     const fresh = replica.state.tick !== before;
     if (replica.state.tick > before) this.arrived++;

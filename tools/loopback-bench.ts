@@ -77,7 +77,8 @@ function openWhole(recipe: MatchRecipe & { readonly map: MapData }): OpenedMatch
 }
 
 function optionsOf(way: Way, s: Setup): GameOptions {
-  const base: GameOptions = { map: mapById(s.map), mode: s.mode, bots: s.bots, seed: 0xbe7c4, prefs: {}, settings: { botsAi: true, godMode: true } };
+  // (The tests' watch on the replica — a hash of it after every state — is off: it is not the game's.)
+  const base: GameOptions = { map: mapById(s.map), mode: s.mode, bots: s.bots, seed: 0xbe7c4, prefs: {}, settings: { botsAi: true, godMode: true }, watchReplica: false };
   if (way === "local") return { ...base, local: true };
   if (way === "full") return { ...base, open: openWhole };
   if (way === "json") return { ...base, wire: "json" };

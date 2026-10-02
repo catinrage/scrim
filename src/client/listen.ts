@@ -39,6 +39,8 @@ export interface OpenOptions {
   readonly replay?: Replay;
   /** What every message between the game and its server goes through (net/loopback.ts): nothing by default. */
   readonly wire?: "none" | "json" | "clone";
+  /** Tests: fail when something writes to the replica (client/replica-driver.ts `watch`). */
+  readonly watchReplica?: boolean;
 }
 
 /** A match opened: the sim the game reads (a replica, unless it is stepped in the page), what advances it, and who the player is. */
@@ -74,7 +76,7 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;
   };
-  const driver = new ReplicaDriver(link.client, { map, server });
+  const driver = new ReplicaDriver(link.client, { map, server, ...(o.watchReplica ? { watch: true } : {}) });
   // The page's one client runs its match: its panel's actions are taken, its commands may drive any soldier.
   server.connect(link.server, { soldier: server.players[0] ?? -1, operator: true });
   return { sim: driver.sim, driver, you: driver.you };

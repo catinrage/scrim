@@ -100,6 +100,11 @@ export interface GameOptions {
    * Default: the page's own server, behind a loopback link.
    */
   open?: MatchOpener;
+  /**
+   * Tests: fail, saying what to do, when something writes to the game's sim — a replica — instead of the sim that
+   * is stepped (client/replica-driver.ts `watch`; tests/game-fixtures.ts turns it on).
+   */
+  watchReplica?: boolean;
   // appended (the registry of settings, shell.md SH.4: client/config)
   /**
    * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless
