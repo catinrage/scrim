@@ -14,6 +14,20 @@ in M1 (probe draws, GL errors read, `desktop:check` failing on them): the primar
 (D16), and no GLSL validator is installed here. The rest (M0.6–M0.14) waits until a milestone needs it; M0.14 (hiding the
 debug API) goes with the client/server split.
 
+**Build hygiene (`track/build-clean`, done 2026-10-02).** M0.7 in part, and what the owner's question about shipping
+the source asked for: the packaged app holds its minified bundle and nothing else (no source, tests, tools, docs or
+maps; `main.js` and `preload.js` are minified too; `tools/shipped.ts` lists what may ship and a build fails on anything
+else); GLSL comments are stripped from production bundles (every program keeps the same tokens, features and variants:
+a test); `bun run build` type-checks first and `bun run start` serves `dist/`. `THIRD-PARTY-NOTICES.md` (fdlibm, the
+fonts, Electron and Chromium, the runtime dependencies) ships and is held against the bundled fonts by a test. One
+copyright line: `package.json`'s `author` (empty: "© 2026 the Scrim authors" until the owner fills it in);
+`"license": "UNLICENSED"`, no LICENSE file. A build number (`0.1.0 (commit, date)`; "dev" on the dev server). A content
+security policy on every `app://` response and in `dist/index.html` (scripts from self only; style attributes, `data:`
+images and fonts, and sockets to any address allowed). **Left:** assets compressed ahead of time, source maps kept
+outside `dist/`, Electron's 55 locale packs (49 MB), and M0.14 (no `window.__scrim` in a production page — with the
+hardening of M8b; note that the shot harness cannot drive a production page under the policy and runs on the dev
+server).
+
 ---
 
 **Goal:** the project carries its new name everywhere, and "green" is reproducible and enforced, so every later change is protected.
