@@ -190,7 +190,10 @@ one picture, all counted in the server's ticks:
   can emit to one list or the other). The predicted tracer is for show: the count of its rounds that a round's
   scatter is drawn by (`shotCount`) is the server's field, never sent, and the prediction counts its own — the same
   number from a fresh soldier's first round until one side makes a round the other did not, and from then the
-  tracer's scatter is its own, within the cone.
+  tracer's scatter is its own, within the cone. What its round struck comes in a later frame than its shot, one that
+  shows no shot of its: the tracer clocks know a predicted shot by its stamp (`HeardShots.onShot(…, ahead)`:
+  `client/tracer.ts`, the effects' and the audio's) and time such a blow from the player's own muzzle — never from
+  where an unseen shooter's shot rang out in that frame (`tests/tracer-own-shot.test.ts`).
 - **What it throws** (`prediction-stand-ins.ts`). The predicted step makes the grenade and keeps it out of the world
   (`InertContext.spawned`); what flies as a thrown thing does gets a stand-in: a projectile record of the client's
   own, under an id no server gives (`STAND_IN_IDS`), flown by the sim's bounce physics against the map at three

@@ -55,7 +55,7 @@ export function effectsSystem(): ClientSystem {
       const ev = ctx.sim.events;
       offs.push(
         shown.follow(ev),
-        ev.on("shot", (e) => onShot(env, e)),
+        ev.on("shot", (e, at) => onShot(env, e, at.seq < 0)),
         ev.on("sound", (e) => env.heard.onSound(e)),
         ev.on("bullet", (e) => onBullet(env, e)),
         ev.on("whizz", (e) => onWhizz(env, e)),
