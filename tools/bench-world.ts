@@ -38,7 +38,7 @@ import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { BUTTON, type Command } from "../src/sim/command";
 import { reportSight } from "../src/sim/heist/alarm";
 import { HEIST_MODE, HEIST_SIDE } from "../src/sim/heist/types";
-import { copyKnowledge, createKnowledge, earOf, eventsFor, stateFor, type Held, type TickEvent } from "../src/sim/interest";
+import { beginPass, copyKnowledge, createKnowledge, earOf, eventsFor, newPass, stateFor, type Held, type TickEvent } from "../src/sim/interest";
 import { parseMap } from "../src/sim/map-parser";
 import { newPlayerView, playerView } from "../src/sim/perception/player";
 import { Sim } from "../src/sim/sim";
@@ -131,6 +131,8 @@ function interestChild(seconds: number, bots: number): void {
   sim.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
   const base = createKnowledge(sim);
   const clients = sim.state.soldiers.map((s) => ({ id: s.id, k: copyKnowledge(base), view: newPlayerView() }));
+  // What a server's filter makes once for every client of a tick (sim/interest/pass.ts).
+  const pass = newPass();
   const warm = 3 * TICK_RATE;
   const ticks = seconds * TICK_RATE;
   let step = 0;
@@ -150,11 +152,12 @@ function interestChild(seconds: number, bots: number): void {
     const t1 = performance.now();
     const tick = pending.splice(0);
     let sum = 0;
+    beginPass(pass);
     for (const c of clients) {
       const a = performance.now();
       const before: Held = { soldiers: c.k.soldiers, entities: c.k.entities };
       const view = playerView(sim, c.id, c.view);
-      const made = stateFor(sim, view, c.k);
+      const made = stateFor(sim, view, c.k, pass);
       const b = performance.now();
       const out = eventsFor(made.looking, earOf(sim, view), before, c.k, made.state.entities, tick);
       const d = performance.now();
