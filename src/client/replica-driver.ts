@@ -82,14 +82,16 @@ export class ReplicaDriver implements SimDriver {
   /** The soldier the server says this client's player is (-1: it watches), and whether it runs the match. */
   you = -1;
   operator = false;
-  /** The client's tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
+  /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
   ack = -1;
+  /** The server's count of its ticks, as of the last state shown (net/protocol.ts `step`): the next tick's commands are stamped one more. */
+  step = 0;
   /** The match's pace, as the server last said it. */
   private scale = 1;
   /** The client's own ticks, with a server elsewhere: one tick's commands sent for each. */
   private readonly loop = new FixedStep();
-  /** The client's tick: how many ticks' commands it has sent, counted from the tick it joined at. */
-  private clientTick = 0;
+  /** The last tick it sent commands for (a tick's commands are sent once). */
+  private sentFor = 0;
   /** Messages taken from the server (they are numbered). */
   private seen = 0;
   /** A message is being applied: one that arrives meanwhile waits its turn. */
@@ -156,7 +158,7 @@ export class ReplicaDriver implements SimDriver {
   /** Ask the server for another pace (1, slow motion's ½ or ¼, 0: paused): it is the match's once the server says so. */
   set timeScale(scale: number) {
     if (scale === this.scale || this.ended) return;
-    this.link.send({ t: "clock", tick: this.clientTick, scale });
+    this.link.send({ t: "clock", tick: this.step, scale });
   }
 
   /**
@@ -194,11 +196,12 @@ export class ReplicaDriver implements SimDriver {
     return made;
   }
 
-  /** The commands of one tick, on their way. */
+  /** The commands of one tick, on their way: stamped for the tick after the last one shown — the one the server makes next. */
   private send(given: CommandSet): void {
     const commands: [number, Command][] = [];
     for (const [id, command] of given) commands.push([id, command]);
-    this.link.send({ t: "cmd", tick: ++this.clientTick, commands }, "unreliable");
+    this.sentFor = Math.max(this.sentFor + 1, this.step + 1);
+    this.link.send({ t: "cmd", tick: this.sentFor, commands }, "unreliable");
   }
 
   dispatch: Dispatch = <A extends SimAction>(action: A): ActionResult<A> | undefined => {
@@ -206,7 +209,7 @@ export class ReplicaDriver implements SimDriver {
     const seq = ++this.asked;
     this.awaited.add(seq);
     try {
-      this.link.send({ t: "act", tick: this.clientTick, seq, action });
+      this.link.send({ t: "act", tick: this.step, seq, action });
     } finally {
       this.awaited.delete(seq);
     }
@@ -222,7 +225,7 @@ export class ReplicaDriver implements SimDriver {
 
   resync(): void {
     this.loop.reset();
-    if (!this.ended) this.link.send({ t: "clock", tick: this.clientTick, resync: true });
+    if (!this.ended) this.link.send({ t: "clock", tick: this.step, resync: true });
   }
 
   /**
@@ -295,7 +298,7 @@ export class ReplicaDriver implements SimDriver {
     this.you = message.you;
     this.operator = message.operator;
     this.scale = this.loop.timeScale = message.scale;
-    this.clientTick = snapshot.state.tick;
+    this.step = message.step;
   }
 
   /** A state: the replica holds it, then its listeners hear what happened on the way to it. */
@@ -310,6 +313,7 @@ export class ReplicaDriver implements SimDriver {
     else if (message.patch) applyState(replica, message.patch);
     if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
+    this.step = message.step;
     const fresh = replica.state.tick !== before;
     if (replica.state.tick > before) this.arrived++;
     if (message.answers) for (const answer of message.answers) if (this.awaited.has(answer.seq)) this.answers.set(answer.seq, answer);
