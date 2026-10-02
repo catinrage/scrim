@@ -115,7 +115,9 @@ export type CueName =
   // appended (the elements — audio/synth-gust.ts): a fan's beat and the rush of air it drives off
   | "gust"
   // appended (light and shadow — audio/synth-light.ts): a darkness breaking out, burnt through, burnt away
-  | "dark";
+  | "dark"
+  // appended (light and shadow): a column of sunlight coming down, and letting go
+  | "sun";
 
 export interface Cue {
   name: CueName;
@@ -280,6 +282,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (light and shadow) A darkness breaking out of its lantern carries as a small blast does; its hiss as a light
   // burns it and the rush as it goes up, with it.
   dark: { kind: "blast", reach: r(7, 60), dur: 2.2, reverb: 0.4 },
+  // (light and shadow) A column of sunlight coming down: heard across the yard, as a small blast is.
+  sun: { kind: "blast", reach: r(9, 80), dur: 1.7, reverb: 0.4 },
 };
 
 export interface Point {

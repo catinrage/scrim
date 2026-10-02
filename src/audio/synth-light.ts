@@ -10,6 +10,13 @@
  *   thin ring of the light getting through;
  * - "burnt" — the last of it going up: a rush that rises as it goes, a crackle of embers after it, and the air let
  *   back in — a soft low thump.
+ *
+ * `sun` — a column of sunlight, by variant (its roar while it stands is a loop: audio/fire-loops.ts):
+ *
+ * - "call" — it comes down: a bright chord that falls out of the sky — three glassy tones sliding down a fifth as
+ *   they swell —, the air torn before it (a hiss sweeping down), and where it lands a deep soft blow and the first
+ *   crackle of what it burns;
+ * - "gone" — it lets go: the roar drawn up and away, thinning, a last few ticks of the ground cooling.
  */
 import { between, wobble, type Recipe } from "./synth-kit";
 
@@ -47,4 +54,26 @@ export const dark: Recipe = (c, out, t, cue) => {
       c.burst(out, t + 0.58, { type: "lowpass", freq: 180, q: 0.6, attack: 0.02, decay: 0.5, gain: 0.22 * g, brown: true });
     }
   }
+};
+
+export const sun: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  const w = wobble(0.03);
+  if (cue.variant === "gone") {
+    c.burst(out, t, { freq: 1500 * w, freq1: 4200, q: 1.2, attack: 0.03, decay: 0.42, gain: 0.55 * g });
+    c.burst(out, t, { type: "lowpass", freq: 300, freq1: 120, q: 0.6, attack: 0.02, decay: 0.3, gain: 0.6 * g, brown: true });
+    c.tone(out, t, { f0: 880 * w, f1: 1760 * w, glide: 0.35, attack: 0.02, decay: 0.36, gain: 0.06 * g, detune: 6 });
+    for (let i = 0; i < 5; i++) c.click(out, t + 0.25 + Math.pow(Math.random(), 0.7) * 0.8, between(1800, 4200), between(0.06, 0.14) * g, between(0.006, 0.014), 4);
+    return;
+  }
+  // "call". The chord falling out of the sky: a fifth, an octave and a twelfth over its root, sliding down as they swell.
+  for (const [ratio, level] of [[1, 0.1], [1.5, 0.075], [2, 0.055], [3, 0.03]] as const) {
+    c.tone(out, t, { f0: 1320 * ratio * w, f1: 880 * ratio * w, glide: 0.42, attack: 0.3, decay: 0.5, gain: level * g, detune: 4 * ratio });
+  }
+  // The air torn before it, sweeping down; then where it lands: a deep soft blow, the ground's first crackle.
+  c.burst(out, t, { type: "highpass", freq: 7200, freq1: 1500, q: 0.8, attack: 0.32, decay: 0.22, gain: 0.22 * g });
+  c.tone(out, t + 0.34, { f0: 128 * w, f1: 46, glide: 0.2, attack: 0.012, decay: 0.55, gain: 0.5 * g });
+  c.burst(out, t + 0.34, { type: "lowpass", freq: 900, freq1: 220, q: 0.7, attack: 0.008, decay: 0.4, gain: 0.5 * g, brown: true });
+  c.burst(out, t + 0.35, { freq: 2600 * w, freq1: 1400, q: 0.9, attack: 0.01, decay: 0.5, gain: 0.2 * g });
+  for (let i = 0; i < 9; i++) c.click(out, t + 0.4 + Math.pow(Math.random(), 0.8) * 0.9, between(2000, 5600), between(0.04, 0.1) * g, between(0.006, 0.02), 3);
 };

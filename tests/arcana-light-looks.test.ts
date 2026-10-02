@@ -7,23 +7,30 @@
 import { describe, expect, test } from "bun:test";
 import { CUE_INFO, cuesFor, type Cue, type CueWorld } from "../src/audio/cues";
 import { soundByName } from "../src/audio/catalog";
+import { areaVoice } from "../src/audio/fire-loops";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { ICONS, lookOf } from "../src/client/looks";
 import { areaLookOf } from "../src/client/looks/area-looks";
 import { itemModelRow } from "../src/client/looks/model-items";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
+import { LightShadows, thrownEnd } from "../src/client/light-shadows";
 import { createPost } from "../src/client/post";
 import { angleTexel, occlusionRows, type RowLight } from "../src/client/sight";
 import { smokeDisc } from "../src/client/sight-carve";
 import { smokeMask } from "../src/client/smoke-light";
+import { columnFxSystem } from "../src/client/systems/arcana/column-fx";
 import { darkFxSystem } from "../src/client/systems/arcana/dark-fx";
 import { soldierSystem } from "../src/client/systems/soldiers";
 import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
+import { DECAL_KIND } from "../src/render/decals";
+import { COLUMN_FS, COLUMN_SLICES, COLUMN_VS } from "../src/render/glsl/column";
 import { DARK_FS, DARK_SLICES, DARK_VS } from "../src/render/glsl/dark";
+import { LIGHT_SHADOW_FS, LIGHT_SHADOW_THROW, LIGHT_SHADOW_WIDE } from "../src/render/glsl/entity-light-shadow";
 import { OCC_ANGLES, SMOKE_SEE_INTO } from "../src/render/occlusion-layout";
 import { sear } from "../src/sim/areas/swallow";
 import { AREAS } from "../src/sim/content";
-import { DUSK, DUSK_LANTERN } from "../src/sim/content/arcana/light";
+import { DUSK, DUSK_LANTERN, SUNBEAM, SUNLANCE } from "../src/sim/content/arcana/light";
+import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
 import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
 import { heard, soundProblems } from "./arcana-audio-kit";
@@ -32,10 +39,12 @@ import { harness, kinds } from "./effects-fixtures";
 import { addCloud } from "./world-fixtures";
 
 const LANTERN = DUSK_LANTERN.id;
+const LANCE = SUNLANCE.id;
 
 function setup(fog = false) {
   const h = harness({ map: LIGHT_YARD_DEF, fog, glow: 4000, lit: 4000 });
-  const systems = [soldierSystem(), darkFxSystem()];
+  // (The soldiers' system first: it publishes the bodies' poses, which the lights' shadows are cast from.)
+  const systems = [soldierSystem(), darkFxSystem(), columnFxSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(1 / 60), systems);
@@ -196,5 +205,162 @@ describe("the Dusk Lantern's look", () => {
     expect(CUE_INFO.dark.reach.max).toBeGreaterThan(40);
     for (const name of ["darkness-open", "darkness-sear", "darkness-burnt"]) expect(soundByName(name)).toBeDefined();
     expect(AREAS.get(DUSK.id).swallows).toBeDefined();
+  });
+});
+
+describe("the Sunlance's look", () => {
+  test("a long gun in the atlas, an icon, held as a rifle; its column's look and its voice", () => {
+    const look = lookOf(LANCE)!;
+    expect(look).toMatchObject({ model: "sunlance", hold: "rifle", reload: "mag-rifle", fire: "sustain", icon: "sunlance", sound: { draw: "rifle", overheat: "vent" } });
+    expect(itemModelRow(LANCE)).toBeGreaterThan(0);
+    expect(ICONS.get("sunlance").path.length).toBeGreaterThan(40);
+    const area = areaLookOf(SUNBEAM.id);
+    expect(area.style).toBe("column");
+    expect(area.column).toMatchObject({ height: 11, reach: 13, lightZ: 2.3, shadow: 0.92, motes: 46, sparks: 34, step: 0.55 });
+    // Its light hangs over a standing body's head, barely: the shadows it throws are long.
+    expect(area.column!.lightZ).toBeGreaterThan(1.9);
+    expect(area.column!.lightZ).toBeLessThan(2.6);
+    // Heard while it stands by its own voice — the fire loops' — and a fire by a fire's; smoke by none.
+    expect(areaVoice(SUNBEAM.id)).toBe(area.voice!);
+    expect(areaVoice("fire")).toBeDefined();
+    expect(areaVoice("fire")).not.toBe(area.voice!);
+    expect([areaVoice("smoke"), areaVoice(DUSK.id)]).toEqual([undefined, undefined]);
+  });
+
+  test("the frame carries the column — where it stands, as wide and as strong as it is, landing on the floor or on a roof — and its light", () => {
+    const { h, build } = setup();
+    const L = areaLookOf(SUNBEAM.id).column!;
+    const whole = addCloud(h.ctx.sim, { def: SUNBEAM.id, x: 12.5, y: 5.5, age: 0.82 });
+    const frame = build();
+    expect(frame.columns!.length).toBe(1);
+    expect(frame.columns![0]).toMatchObject({ x: 12.5, y: 5.5, radius: 1.5, ground: 0, strength: 1, height: L.height, dust: L.dust, shaft: L.shaft, heart: L.heart });
+    const light = frame.lights.find((l) => Math.abs(l.x - 12.5) < 0.01 && Math.abs(l.y - 5.5) < 0.01)!;
+    expect(light).toMatchObject({ z: L.lightZ, radius: L.reach, falloff: L.falloff });
+    expect(light.shadowRow).toBeGreaterThan(0);
+    expect(light.color[0]).toBeCloseTo(L.light[0], 5);
+    // The air shimmers over it.
+    expect(frame.shocks.some((x) => x.kind === 1 && Math.abs(x.x - 12.5) < 0.01)).toBe(true);
+    // Coming down — a quarter of a second old — it is smaller, and its light dimmer by its disc's share.
+    whole.age = 0.25;
+    const young = build();
+    expect(young.columns![0]!.radius).toBeLessThan(1.3);
+    expect(young.lights.find((l) => Math.abs(l.x - 12.5) < 0.01)!.color[0]).toBeLessThan(L.light[0] * 0.8);
+    // Over the roofed strip it lands on the roof: its footprint and its light up there.
+    whole.age = 0.82;
+    Object.assign(whole, { x: 20.5, y: 10.5, originX: 20.5, originY: 10.5 });
+    const onRoof = build();
+    expect(onRoof.columns![0]!.ground).toBe(COVERED_ROOF_HEIGHT);
+    expect(onRoof.lights.find((l) => Math.abs(l.x - 20.5) < 0.01)!.z).toBeCloseTo(COVERED_ROOF_HEIGHT + L.lightZ, 6);
+    // Its shader: sheets stacked up it, added to the picture — it reads no light and covers nothing.
+    expect(COLUMN_SLICES).toBeGreaterThan(16);
+    expect(COLUMN_VS).toContain("gl_InstanceID");
+    expect(COLUMN_FS).toContain("outColor = vec4(col * strength, 0.0)");
+    expect(COLUMN_FS.slice(COLUMN_FS.indexOf("float turnNoise"))).not.toContain("uLight");
+  });
+
+  test("a body's shadow from a light: thrown away from it, longer and wider the higher the body stands under it", () => {
+    const l = { x: 0, y: 0, z: 2 };
+    const end = { x: 0, y: 0, r: 0 };
+    // A point 1 m up, 3 m from a light 2 m up, lands twice as far and twice as wide.
+    expect(thrownEnd(l, 3, 0, 1, 0.1, end)).toEqual({ x: 6, y: 0, r: 0.2 });
+    // On the floor it lands where it is.
+    expect(thrownEnd(l, 3, 4, 0, 0.1, end)).toEqual({ x: 3, y: 4, r: 0.1 });
+    // As high as the light or higher: as far as a shadow is ever thrown, as wide as one ever is.
+    expect(thrownEnd(l, 1, 0, 2.5, 0.2, end)).toEqual({ x: LIGHT_SHADOW_THROW, y: 0, r: LIGHT_SHADOW_WIDE });
+    for (const used of ["uExtra[i * 2]", "uSunCol", "uSky", "smokeVeil("]) expect(LIGHT_SHADOW_FS).toContain(used);
+    // It lights nothing: the lighting module's lights are not asked.
+    expect(LIGHT_SHADOW_FS.slice(LIGHT_SHADOW_FS.indexOf("float lsLuma"))).not.toContain("pointLights(");
+  });
+
+  test("the bodies round the column throw their shadows outward: those the eye sees, within its light's reach, never the one standing in it", () => {
+    const { h, build, run, me, them } = setup(true);
+    const sim = h.ctx.sim;
+    const L = areaLookOf(SUNBEAM.id).column!;
+    Object.assign(me, { x: 9.5, y: 5.5 });
+    Object.assign(them, { x: 15.5, y: 5.5 });
+    run(0.1, true);
+    const col = addCloud(sim, { def: SUNBEAM.id, x: 12.5, y: 5.5, age: 0.82 });
+    const shadowsOf = () => build().entities.filter((e) => e.shader === "light-shadow");
+    const two = shadowsOf();
+    expect(two.length).toBe(2);
+    for (const e of two) {
+      // The light it is thrown from, and how dark it may be.
+      expect([e.params[0], e.params[1], e.params[2], e.params[3]]).toEqual([12.5, 5.5, Math.fround(L.lightZ), L.reach]);
+      expect(e.params[11]).toBeCloseTo(L.shadow, 6);
+      expect(e.params[4]).toBeGreaterThanOrEqual(7);
+      expect(e.extra).toBeInstanceOf(Float32Array);
+      // Under the bodies.
+      expect(e.order).toBeLessThan(5);
+    }
+    // Each runs out from its body away from the light: its quad's middle lies beyond the body.
+    const west = two.find((e) => e.params[8]! < 12.5)!;
+    const east = two.find((e) => e.params[8]! > 12.5)!;
+    expect(west.x).toBeLessThan(9.5 - 1);
+    expect(east.x).toBeGreaterThan(15.5 + 1);
+    expect(west.hw).toBeGreaterThan(1.5);
+    // Their buffers are their own (a draw holds its buffer until the frame is drawn).
+    expect(west.extra).not.toBe(east.extra);
+    // Out of its reach: none. In it (at its middle): none.
+    Object.assign(them, { x: 12.5 + L.reach + 1, y: 5.5 });
+    Object.assign(me, { x: 12.5, y: 5.5 });
+    run(0.05, true);
+    expect(shadowsOf().length).toBe(0);
+    // An enemy the eye cannot see throws none (behind the wall, north of the roofed strip's wall).
+    Object.assign(me, { x: 9.5, y: 5.5 });
+    Object.assign(them, { x: 20.5, y: 9.6 });
+    Object.assign(col, { x: 20.5, y: 6.5, originX: 20.5, originY: 6.5 });
+    run(0.05, true);
+    expect(h.ctx.visibility.canSeeSoldier(them.x, them.y)).toBe(false);
+    expect(Math.hypot(them.x - col.x, them.y - col.y)).toBeLessThan(L.reach);
+    // (The eye's own body, 11 m off, still throws its own.)
+    expect(shadowsOf().map((e) => e.params[8])).toEqual([9.5]);
+    // The helper keeps a buffer a draw.
+    expect(new LightShadows()).toBeDefined();
+  });
+
+  test("what it burns: dust in the shaft, sparks and smoke off the ground, a scorch every half metre it is dragged — none on a roof", () => {
+    const { h, build, run } = setup();
+    const sim = h.ctx.sim;
+    const L = areaLookOf(SUNBEAM.id).column!;
+    // As it comes down: a ring of light racing out, a first spit of sparks.
+    h.emit("area", { areaId: 700, def: SUNBEAM.id, item: LANCE, sourceId: -1, owner: -1, x: 12.5, y: 5.5, radius: 1.5, duration: 1.25 });
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Ring)).toBe(1);
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBe(Math.round(L.sparks * 0.4));
+    // Something else starting: nothing of it.
+    const before = h.ctx.glow.count;
+    h.emit("area", { areaId: 701, def: "smoke", item: "smoke", sourceId: -1, owner: -1, x: 20.5, y: 5.5, radius: 5, duration: 18 });
+    expect(h.ctx.glow.count).toBe(before);
+    // Standing (held whole by the test: nobody keeps it up here).
+    const col = addCloud(sim, { def: SUNBEAM.id, x: 12.5, y: 5.5, age: 0.82 });
+    const glow0 = h.ctx.glow.count;
+    const lit0 = h.ctx.lit.count;
+    run(1, true);
+    expect(h.ctx.glow.count - glow0).toBeGreaterThan((L.motes + L.sparks) * 0.3);
+    expect(h.ctx.lit.count - lit0).toBeGreaterThan(L.smoke * 0.3);
+    // Its first frame leaves a scorch where it stands; standing still, no more.
+    const scorches = () => build().decals.filter((d) => d.kind === DECAL_KIND.Scorch);
+    expect(scorches().length).toBe(1);
+    expect(scorches().length).toBe(0);
+    // Dragged 0.3 m: not yet; 0.6 m: another.
+    Object.assign(col, { x: 12.8, originX: 12.8 });
+    expect(scorches().length).toBe(0);
+    Object.assign(col, { x: 13.1, originX: 13.1 });
+    expect(scorches().map((d) => [d.x, d.y])).toEqual([[13.1, 5.5]]);
+    // Over the roofed strip: it marks nothing below.
+    Object.assign(col, { x: 20.5, y: 10.5, originX: 20.5, originY: 10.5 });
+    expect(scorches().length).toBe(0);
+  });
+
+  test("heard: coming down where it lands, as a small blast carries; letting go; no other area says so", () => {
+    expect(cues({ type: "area", areaId: 1, def: SUNBEAM.id, item: LANCE, sourceId: -1, owner: 1, x: 12, y: 4, radius: 1.5, duration: 1.25 }).map((c) => [c.name, c.variant, c.weapon, c.local, c.echo])).toEqual([["sun", "call", LANCE, true, true]]);
+    expect(cues({ type: "areaEnd", areaId: 1, def: SUNBEAM.id, reason: "expired", x: 12, y: 4 }).map((c) => [c.name, c.variant])).toEqual([["sun", "gone"]]);
+    expect(cues({ type: "area", areaId: 1, def: "smoke", item: "smoke", sourceId: -1, owner: 1, x: 12, y: 4, radius: 5, duration: 18 }).some((c) => c.name === "sun")).toBe(false);
+    for (const variant of ["call", "gone"]) expect({ variant, problems: soundProblems("sun", { variant, gain: 1 }) }).toEqual({ variant, problems: [] });
+    // The call: its chord from the first instant, the blow where it lands a third of a second later.
+    const call = heard("sun", { variant: "call", gain: 1 });
+    expect(call.filter((x) => x.kind === "tone" && x.at === 0).length).toBeGreaterThanOrEqual(3);
+    expect(call.some((x) => x.kind === "tone" && x.freq < 200 && x.at > 0.3)).toBe(true);
+    expect(CUE_INFO.sun.reach.max).toBeGreaterThan(60);
+    for (const name of ["sunlight-called", "sunlight-gone"]) expect(soundByName(name)).toBeDefined();
   });
 });

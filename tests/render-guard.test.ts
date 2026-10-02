@@ -98,6 +98,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     "occlusion",
     "gas",
     "dark", // darkness that swallows light: without it what stands in it is hidden and nothing shows why
+    "column", // a column of light that burns whoever stands in it
   ];
   /** What is cosmetic: the game goes on without it, and says so once (the notice). */
   const COSMETIC = [
@@ -109,6 +110,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     ...both("entity:roof-layer"),
     ...both("entity:soldier-custom"), // the legacy looks
     ...both("entity:soldier-shadow"),
+    ...both("entity:light-shadow"),
     ...both("entity:pool"),
     ...both("entity:model-custom"),
     "faceDecals",

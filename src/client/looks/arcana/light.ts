@@ -9,11 +9,18 @@
  *   whatever shines there, its tendrils crawling out along the ground, the light round its rim eaten in streaks and
  *   motes of it drawn in to die there. A searing light burns holes through it whose rims glow and spit. It sounds
  *   its glass and a breath drawn in (`shatter: "dark"`).
+ * - **Sunlance**: a long gun of ivory and brass, held as a rifle, its cell lifted off the stock in a reload; its
+ *   collars glow as it heats and it vents when it overheats. What it calls down is its area's look (`column`:
+ *   render/column.ts, client/systems/arcana/column-fx.ts): a shaft of warm white light from the sky with dust
+ *   glinting in it, a footprint with a white-hot heart and a rim that spits, a light hung low over it so that
+ *   everything round it throws a long shadow outward, the heat's shimmer, sparks and smoke off what it burns and the
+ *   scorch it drags along the ground. It is heard coming down, searing while it stands (a fire's loop in its own
+ *   voice) and letting go.
  *
  * APPEND ONLY.
  */
-import type { AreaLook, DarkLook } from "../area-looks";
-import type { GrenadeLook, ItemLook } from "../types";
+import type { AreaLook, ColumnLook, DarkLook } from "../area-looks";
+import type { GrenadeLook, ItemLook, StreamVoice } from "../types";
 import type { ArcanaLooks } from "./index";
 import { LIGHT_ICONS } from "./light-icons";
 import { LIGHT_MATERIALS, LIGHT_MODELS } from "./light-models";
@@ -63,6 +70,42 @@ const DUSK_DARK: DarkLook = {
 
 const DUSK_LOOK: AreaLook = { style: "dark", dark: DUSK_DARK };
 
+// ------------------------------------------------------------------ the Sunlance
+
+/**
+ * Its column: a shaft of warm white drawn 11 m up, dust in it; a white-hot heart; a light hung 2.3 m over where it
+ * lands, reaching 13 m and falling off slowly (so the ground under it is not burnt out of the picture while the yard
+ * round it is lit) — low enough that a body 3 m off throws a shadow to the edge of it —, the shadows all but black;
+ * 46 motes, 34 sparks and 9 wisps of smoke a second; a strong shimmer; a scorch every half metre it is dragged; a
+ * ring of light out to 3.4 of its radius as it comes down.
+ */
+const SUN_COLUMN: ColumnLook = {
+  shaft: [1.5, 1.28, 0.85],
+  heart: [1.3, 1.15, 0.8],
+  height: 11,
+  dust: 0.8,
+  light: [2.8, 2.35, 1.5],
+  reach: 13,
+  lightZ: 2.3,
+  falloff: 0.05,
+  shadow: 0.92,
+  penumbra: 0.035,
+  motes: 46,
+  sparks: 34,
+  smoke: 9,
+  spark: [3.6, 2.2, 0.6],
+  haze: 0.75,
+  scorch: 0.5,
+  step: 0.55,
+  flash: [3.2, 2.7, 1.7],
+  ring: 3.4,
+};
+
+/** Its voice while it stands: a searing roar, higher and drier than a fire's, crackling fast (no pilot's hiss). */
+const SUN_VOICE: StreamVoice = { pilot: { freq: 4000, gain: 0 }, roar: { low: 150, freq: 1850, q: 1.3, gain: 0.42 }, crackle: { rate: 23, gain: 0.2 } };
+
+const SUNBEAM_LOOK: AreaLook = { style: "column", column: SUN_COLUMN, voice: SUN_VOICE };
+
 const ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "dusk-lantern",
@@ -75,6 +118,16 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     icon: "dusk-lantern",
     short: "Dusk",
   },
+  {
+    id: "sunlance",
+    model: "sunlance",
+    hold: "rifle",
+    holdOffset: { forward: 0.03, up: 0 },
+    reload: "mag-rifle",
+    fire: "sustain",
+    sound: { draw: "rifle", clatter: 1.2, reload: { light: 1.2, bolt: "handle" }, overheat: "vent" },
+    icon: "sunlance",
+  },
 ];
 
 export const LIGHT_LOOKS: ArcanaLooks = {
@@ -83,5 +136,5 @@ export const LIGHT_LOOKS: ArcanaLooks = {
   looks: ITEM_LOOKS,
   models: LIGHT_MODELS,
   materials: LIGHT_MATERIALS,
-  areaLooks: { dusk: DUSK_LOOK },
+  areaLooks: { dusk: DUSK_LOOK, sunbeam: SUNBEAM_LOOK },
 };

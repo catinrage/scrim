@@ -11,6 +11,7 @@ import type {
   FrameView,
   LightView,
   PostParams,
+  ColumnView,
   ShockView,
   SkyView,
   SmokeView,
@@ -156,6 +157,9 @@ export interface DrawLists {
   // appended (the freeze grenade)
   /** Frost on the ground this frame (client/systems/area-frost.ts fills it; render/frost.ts draws it). */
   frosts: FrostView[];
+  // appended (light and shadow)
+  /** Columns of light drawn as volumes this frame (client/systems/arcana/column-fx.ts fills it; render/column.ts draws it). */
+  columns: ColumnView[];
 }
 
 /**
@@ -236,6 +240,7 @@ export class FrameBuilder {
       gases: [],
       heat: [],
       frosts: [],
+      columns: [],
     };
   }
 
@@ -251,6 +256,7 @@ export class FrameBuilder {
     L.gases.length = 0;
     L.heat.length = 0;
     L.frosts.length = 0;
+    L.columns.length = 0;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -283,6 +289,7 @@ export class FrameBuilder {
       gases: L.gases,
       heat: L.heat,
       frosts: L.frosts,
+      columns: L.columns,
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;

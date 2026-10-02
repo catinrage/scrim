@@ -14,12 +14,24 @@
  *   and no light shines through it. Eyes that see heat see through it (thermal goggles). A searing light burns holes
  *   through it that close again in 2.5 s, and wears it away, the faster the more of it the light covers: a column of
  *   sunlight standing at its heart is the end of it in a second and a half. Three at once.
+ * - **Sunlance** (heavy, key 5): Fire held calls a column of sunlight down on the aim point (the `sustain` behaviour:
+ *   its area stands for as long as Fire is held, a tick of its cell and of its heat a tick) — a disc 1.5 m in radius
+ *   that takes 0.8 s to come down whole, within 22 m of its wielder — and from then on it goes after the aim at a
+ *   walk, 2.4 m/s (the area's `follow`), over walls and roofs alike. It comes from the sky (`sky`): it stands on both
+ *   sides of a wall, and under a roof it stops at the roof — nobody below is touched. Whoever stands in it burns
+ *   (`burning` at 6, 48 a second, dosed eight times a second, 0.6 s past the last: its wielder too, its friends only
+ *   where friends can hurt each other) and is spotted for its wielder's team (1.5 s past the last); it is light
+ *   (bodies within 6.5 m of it that a line from it reaches are lit on a dark night: a searchlight), it melts the
+ *   lying snow, and its light sears: it burns holes through a darkness and wears it away. Let go, it fades in 0.4 s.
+ *   Its cell holds 7 s of it (two spare; a reload 2.8 s), and 6 s on end overheat it (it frees at a quarter, 2.5 s
+ *   later).
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
-import type { ItemDef } from "../../items/types";
+import type { AmmoDef, ItemDef, SustainAction } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
+import { speed } from "../arsenal/cs2";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
 import { GRENADE_BOUNCE } from "../projectiles";
 import type { ArcanaBatch } from "./index";
@@ -84,10 +96,68 @@ export const DUSK_LANTERN: ItemDef = {
   fire: { kind: "throw", projectile: DUSK_LANTERN_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };
 
+// ------------------------------------------------------------------ the Sunlance
+
+/** What the lance holds: a tick of its column a unit. */
+export const SUN_CELL: AmmoDef = { id: "sun-cell", name: "Sun cell", penetration: 0 };
+
+/** s the column takes to come down whole, and s it takes to fade once it is let go. */
+export const SUNBEAM_CALL = 0.8;
+export const SUNBEAM_FADE = 0.4;
+
+/**
+ * Its column: a disc 1.5 m in radius from the sky — on both sides of a wall, never under a roof —, whole 0.8 s after
+ * it is called, gone 0.4 s after it is let go (its life is held short of its fade while its wielder keeps it up). It
+ * goes after its owner's aim at 2.4 m/s, never further than 22 m from it. In it: `burning` at 6 (48 a second) eight
+ * times a second, held 0.6 s, to everyone — and `spotted`, held 1.5 s, to its owner's enemies. It lights what stands
+ * within 6.5 m of it, melts the snow out to 1.6 of its radius, and sears a darkness at full power, a hole every
+ * quarter second. Four at once.
+ */
+export const SUNBEAM = {
+  id: "sunbeam",
+  radius: 1.5,
+  duration: SUNBEAM_CALL + SUNBEAM_FADE + 0.05,
+  swell: SUNBEAM_CALL,
+  fade: SUNBEAM_FADE,
+  pool: false,
+  sky: true,
+  follow: { speed: 2.4, range: 22 },
+  apply: { status: "burning", dose: 6, hold: 0.6, every: 0.125, z0: 0, z1: 4, who: "all" },
+  also: { status: "spotted", dose: 1, hold: 1.5, z0: 0, z1: 4, who: "hostile" },
+  sears: { power: 1, every: 0.25 },
+  light: 6.5,
+  heat: 1.6,
+  max: 4,
+} as const satisfies AreaDef;
+
+/** Its call: the column kept up a tick a tick while Fire is held. */
+export const SUNLANCE_CALL = { kind: "sustain", trigger: { press: "hold", rpm: 3840 }, area: SUNBEAM.id } as const satisfies SustainAction;
+
+/**
+ * The lance: 448 ticks of column in its cell (7 s), two cells spare, a reload 2.8 s; 384 ticks on end (6 s) overheat
+ * it, and it frees at a quarter of that, 2.5 s later. 4.2 kg, a rifle's run speed (CS2's 225 units: 4.7 m/s).
+ */
+export const SUNLANCE: ItemDef = {
+  id: "sunlance",
+  name: "Sunlance",
+  category: "heavy",
+  tags: ["energy", ARCANA],
+  weight: 4.2,
+  runSpeed: speed(225),
+  drawTime: 0.9,
+  stack: 1,
+  droppable: true,
+  aim: "floor",
+  ammo: { types: [SUN_CELL.id], magazine: 448, reserve: 896, reload: { kind: "mag", time: 2.8 } },
+  heat: { perShot: 1 / 384, coolPerSecond: 0.3, lockAt: 1, unlockAt: 0.25 },
+  fire: SUNLANCE_CALL,
+};
+
 /** What the batch adds to the registries, each list in its registry's order. */
 export const LIGHT: ArcanaBatch = {
   id: "light",
-  items: [DUSK_LANTERN],
+  ammo: [SUN_CELL],
+  items: [DUSK_LANTERN, SUNLANCE],
   projectiles: [DUSK_LANTERN_PROJECTILE],
-  areas: [DUSK],
+  areas: [DUSK, SUNBEAM],
 };

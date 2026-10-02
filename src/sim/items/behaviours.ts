@@ -24,6 +24,7 @@ import { meleeBehaviour } from "./melee";
 import { projectileBehaviour } from "./projectile";
 import { restrainBehaviour } from "./restrain";
 import { streamBehaviour } from "./stream";
+import { sustainBehaviour } from "./sustain";
 import { throwBehaviour } from "./throw";
 import { toggleBehaviour } from "./toggle";
 import type { BotPress } from "./trigger";
@@ -87,6 +88,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   restrain: restrainBehaviour,
   // appended (the elements: a fan's beat)
   gust: gustBehaviour,
+  // appended (light and shadow: an area held up while its button is held)
+  sustain: sustainBehaviour,
 };
 
 /** The behaviour that runs `action`. */

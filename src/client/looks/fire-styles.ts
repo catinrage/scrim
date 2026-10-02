@@ -78,4 +78,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // (the elements) A fan's beat, a gust of wind: the rig swings it as a blade (rig/actions.ts), nothing leaves a
   // muzzle and nobody is struck; the wind is its look's (`elements.gust`, client/systems/arcana/gust-fx.ts).
   gust: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (light and shadow) An area held up while Fire is held (a column of sunlight called down): nothing leaves a muzzle
+  // and no blow is struck; what is seen is its area's look (client/systems/arcana/column-fx.ts), what burns, its dose.
+  sustain: { muzzleSparks: 0, pellets: false, strike: "none", continuous: true },
 };

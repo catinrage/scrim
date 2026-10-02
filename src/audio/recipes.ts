@@ -34,6 +34,7 @@ import { water } from "./synth-water";
 import { thunder } from "./synth-thunder";
 import { gust } from "./synth-gust";
 import { dark } from "./synth-light";
+import { sun } from "./synth-light";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -149,6 +150,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   gust,
   // appended (light and shadow: a darkness)
   dark,
+  // appended (light and shadow: a column of sunlight)
+  sun,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

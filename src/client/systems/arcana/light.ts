@@ -4,8 +4,11 @@
  *
  * - `dark-fx`: what moves round a darkness — its breaking out, the motes of light dying at its rim, the sparks where a
  *   light sears it (dark-fx.ts; the dome of black itself is the renderer's: render/dark.ts).
+ * - `column-fx`: a column of light from the sky — its light and the long shadows it throws, its dust, the sparks,
+ *   smoke and scorch where it burns (column-fx.ts; the shaft and the footprint are the renderer's: render/column.ts).
  */
 import type { SystemFactory } from "../../system";
+import { columnFxSystem } from "./column-fx";
 import { darkFxSystem } from "./dark-fx";
 
-export const LIGHT_SYSTEMS: readonly SystemFactory[] = [darkFxSystem];
+export const LIGHT_SYSTEMS: readonly SystemFactory[] = [darkFxSystem, columnFxSystem];

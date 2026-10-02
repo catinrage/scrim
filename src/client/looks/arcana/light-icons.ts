@@ -32,4 +32,25 @@ export const LIGHT_ICONS: readonly IconDef[] = [
       crescent(52.6, 10, 2.2, 1.7),
     ].join(""),
   },
+  {
+    // The Sunlance, muzzle to the right: its stock with the cell on top, the receiver and its grip, the long lance with
+    // its three collars, and the dish at its end — a disc with the lens cut out of it and four rays off its rim.
+    id: "sunlance",
+    path: [
+      "M2 8.6H13.4L14.6 7.4H22V12.6H15L13 15.2H10.6L11.4 12.6H4.2L2 13.6Z",
+      R(4.6, 5.6, 8.4, 2),
+      "M17 12.6H20.4L19.4 17.2H16.4Z",
+      R(22, 8.9, 26.4, 2.2),
+      R(25.4, 7.9, 2.6, 4.2),
+      R(32.6, 7.9, 2.6, 4.2),
+      R(39.8, 7.9, 2.6, 4.2),
+      "M48.4 8.4L50.6 5.8V14.2L48.4 11.6Z",
+      `${circle(54.4, 10, 3.9)}${circle(54.4, 10, 1.7)}`,
+      "M53.7 1.4H55.1V4.7H53.7Z",
+      "M53.7 15.3H55.1V18.6H53.7Z",
+      "M59.6 9.3H62.9V10.7H59.6Z",
+      "M57.6 5.8L59.9 3.5L60.9 4.5L58.6 6.8Z",
+      "M57.6 14.2L58.6 13.2L60.9 15.5L59.9 16.5Z",
+    ].join(""),
+  },
 ];

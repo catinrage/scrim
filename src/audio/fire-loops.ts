@@ -1,8 +1,8 @@
 /**
  * Fire heard (Phases 4–5): what keeps sounding while something burns, followed once a frame by the audio director.
  *
- * - **A burning area's roar** (the fire look's areas: a Molotov's pool, a flamethrower's patches): the nearest
- *   MAX_AREAS each a loop — brown rumble under a breathy band of noise that swells and ebbs with the flames' flicker —
+ * - **A burning area's roar** (the fire look's areas: a Molotov's pool, a flamethrower's patches — and any area whose
+ *   look has a voice of its own: a column of sunlight's searing roar): the nearest MAX_AREAS each a loop — brown rumble under a breathy band of noise that swells and ebbs with the flames' flicker —
  *   as loud as it burns (its size, strength and density), placed like any sound (distance, walls, pan); and crackles
  *   (the status looks' `crackle` cue) popping round every fire within earshot, the bigger the more often.
  * - **A flamethrower's loops** (its look's `sound.stream`, a StreamVoice): while it is in hand with fuel, the
@@ -161,6 +161,12 @@ const AREA_VOICE: StreamVoice = {
   crackle: { rate: 13, gain: 0.16 },
 };
 
+/** The loop an area of definition `def` is heard by: its look's own voice, a fire's roar for the fire style, else none. */
+export function areaVoice(def: string): StreamVoice | undefined {
+  const look = areaLookOf(def);
+  return look.voice ?? (look.style === "fire" ? AREA_VOICE : undefined);
+}
+
 interface Heard {
   key: number;
   x: number;
@@ -196,8 +202,9 @@ export class FireLoops {
     const heard = this.heard;
     heard.length = 0;
     let areas = 0;
-    // Burning areas: the nearest few roar; every one within earshot crackles.
-    const fires = sim.world.all(AREA).filter((a) => areaLookOf(a.def).style === "fire");
+    // Burning areas — and whatever else stands with a loop of its own (an area look's `voice`: a column of light) —:
+    // the nearest few roar; every one within earshot crackles.
+    const fires = sim.world.all(AREA).filter((a) => areaVoice(a.def) !== undefined);
     fires.sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly));
     for (const a of fires) {
       areaExtent(a, ext);
@@ -206,7 +213,7 @@ export class FireLoops {
       if (level <= 0.01) continue;
       const d = Math.hypot(a.x - lx, a.y - ly);
       if (areas < MAX_AREAS) {
-        heard.push({ key: -(a.id + 1), x: a.x, y: a.y, d, voice: AREA_VOICE, roar: level, hiss: 0 });
+        heard.push({ key: -(a.id + 1), x: a.x, y: a.y, d, voice: areaVoice(a.def)!, roar: level, hiss: 0 });
         areas++;
       }
       if (d < CRACKLE.far) this.crackleAt(a.id, a.x, a.y, level, now, play);

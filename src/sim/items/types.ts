@@ -11,6 +11,9 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
+// (light and shadow: an area held up while its button is held — its own file, this one is long enough)
+import type { SustainAction } from "./types-light";
+export type { SustainAction } from "./types-light";
 
 // ------------------------------------------------------------------- ids
 
@@ -507,7 +510,9 @@ export type ActionDef =
   // appended (Heist: handcuffs)
   | RestrainAction
   // appended (the elements: a fan's beat)
-  | GustAction;
+  | GustAction
+  // appended (light and shadow: an area held up while its button is held)
+  | SustainAction;
 
 export type ActionKind = ActionDef["kind"];
 

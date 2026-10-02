@@ -185,6 +185,27 @@ export interface DarkView {
 }
 
 /**
+ * A column of light as the renderer draws it (render/column.ts, glsl/column.ts): a shaft from where it lands up into
+ * the sky, and its footprint.
+ */
+export interface ColumnView {
+  x: number;
+  y: number;
+  /** Its radius now (m), and where it lands (m: the floor, a block's top, a roof). */
+  radius: number;
+  ground: number;
+  /** How strong it is now (0..1: coming down, fading). */
+  strength: number;
+  /** The shaft's light and its footprint's heart (HDR), how high the shaft is drawn (m), how much dust shows in it (0..1). */
+  shaft: RGB;
+  heart: RGB;
+  height: number;
+  dust: number;
+  /** Its own random (its rays, its flicker). */
+  seed: number;
+}
+
+/**
  * The tiles a cloud fills (sim/areas/flood.ts `Flood`): a window `w` × `h` of
  * the map's tiles from (x0, y0), `rows[j]` holding bit i for tile
  * (x0 + i, y0 + j); at most FLOOD_SIDE (15) across.
@@ -498,6 +519,9 @@ export interface FrameView {
   // appended (the freeze grenade — client/systems/area-frost.ts, render/frost.ts)
   /** Frost on the ground and the foot of the walls; absent or empty: none. */
   frosts?: readonly FrostView[];
+  // appended (light and shadow — client/systems/arcana/column-fx.ts, render/column.ts)
+  /** Columns of light drawn as volumes; absent or empty: none. */
+  columns?: readonly ColumnView[];
 }
 
 /**

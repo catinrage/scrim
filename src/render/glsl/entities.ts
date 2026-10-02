@@ -73,6 +73,7 @@ export const COSMETIC_ENTITY_SHADERS: ReadonlyMap<string, string> = new Map<Enti
   ["roof-layer", "the roofs over covered ground"],
   // A body's shadow and a pool still spreading (the pool's mark stays in the decal map, cosmetic too).
   ["soldier-shadow", "soldiers' shadows"],
+  ["light-shadow", "soldiers' shadows from a light"],
   ["pool", "spreading blood pools"],
   // The legacy looks: no shipped item is drawn with them (ON_DEMAND_ENTITY_SHADERS).
   ["soldier-custom", "the legacy weapon looks"],
