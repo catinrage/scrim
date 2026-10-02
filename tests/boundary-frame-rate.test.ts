@@ -71,7 +71,8 @@ function play(fps: number): Run {
   return {
     hashes: hashes.slice(0, TICKS + 1),
     frames,
-    actions: sim.actionLog.map((l) => `${l.tick} ${l.action.type}`),
+    // (The log of what was asked is the server's: its sim is the one that takes actions.)
+    actions: game.authority.actionLog.map((l) => `${l.tick} ${l.action.type}`),
     end: { rain: env.mix.rain, wet: env.ground.wet, dark: sim.rules.dark, visibility: sim.rules.visibility, vehicles: sim.world.all(VEHICLE).length + sim.world.all(WRECK).length, soldiers: sim.state.soldiers.length },
   };
 }
@@ -118,13 +119,13 @@ describe("the sim does not depend on the frame rate", () => {
 
   test("nothing is asked of the sim per frame: a second of idle frames adds no action", () => {
     const { game } = headlessGame({ map: DUST_YARD, bots: [0, 1], settings: { weather: "rain", timeOfDay: 21 } });
-    const logged = game.sim.actionLog.length;
+    const logged = game.authority.actionLog.length;
     for (let i = 0; i < 144; i++) game.advance(1 / 144, false);
-    expect(game.sim.actionLog.length).toBe(logged);
+    expect(game.authority.actionLog.length).toBe(logged);
     // A setting written without a word is asked for once, at the next frame — not on every frame after.
     game.settings.weather = "mist";
     game.settings.timeOfDay = 3;
     for (let i = 0; i < 30; i++) game.advance(1 / 144, false);
-    expect(game.sim.actionLog.slice(logged).map((l) => l.action.type).sort()).toEqual(["setTimeOfDay", "setWeatherTarget"]);
+    expect(game.authority.actionLog.slice(logged).map((l) => l.action.type).sort()).toEqual(["setTimeOfDay", "setWeatherTarget"]);
   });
 });

@@ -35,7 +35,10 @@
  *    its weather, with that weather's own wind, over the remembered one (the
  *    main menu's setup starts a match with them: ui/shell/setup.ts);
  *  - `?record=1` — the match is recorded as it is played (sim/replay.ts): `__scrim.game.replay()` gives the replay so
- *    far, to save as a file that `?replay=<file>` plays back (src/main.ts, client/replay-driver.ts).
+ *    far, to save as a file that `?replay=<file>` plays back (src/main.ts, client/replay-driver.ts);
+ *  - `?local=1` — the sim is stepped in the page, with no server (client/listen.ts): the fallback of one release;
+ *    `?wire=json|clone` — every message between the game and its server goes through a JSON round trip or a
+ *    structured clone (debug: net/loopback.ts).
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
@@ -95,5 +98,8 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   // A preset brings its own wind, as picking it in the sandbox panel does.
   if (WEATHER_KINDS.includes(weather)) opts.settings = { ...opts.settings, weather, windStrength: PRESET_WIND[weather] };
   if (params.get("record") === "1") opts.record = true;
+  if (params.get("local") === "1") opts.local = true;
+  const wire = params.get("wire");
+  if (wire === "json" || wire === "clone") opts.wire = wire;
   return opts;
 }

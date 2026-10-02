@@ -2,6 +2,13 @@
  * A headless Game for integration tests (not a test file itself): the real
  * Game, its sim, systems and FrameBuilder, over a fake renderer whose GL is a
  * no-op proxy and an idle input. No DOM, no WebGL, no audio device.
+ *
+ * The game's match is stepped by a server, as in the page (client/listen.ts),
+ * and `game.sim` is the game's replica of it: read it as a system does. A
+ * test that sets a scene by hand — a soldier moved or armed, a blow dealt, a
+ * sim function called with the sim — writes to the sim that is stepped:
+ * `game.authority`. Writing to `game.sim` gets nowhere, and a headless game
+ * says so (`watchReplica`: the next frame throws, naming this).
  */
 import { Game, type GameInput, type GameOptions } from "../src/client/game";
 import type { Action } from "../src/core/input";
@@ -108,8 +115,9 @@ export function fakeGameRenderer(): FakeRenderer {
 export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: FakeRenderer; input: ScriptedInput } {
   const renderer = fakeGameRenderer();
   const input = new ScriptedInput();
-  // A headless game fights at once, as a bare sim does: no spawn protection unless the test asks for it.
-  const game = new Game(renderer as unknown as Renderer, input, { spawnProtection: 0, ...opts });
+  // A headless game fights at once, as a bare sim does: no spawn protection unless the test asks for it. Its replica
+  // is watched: a test that writes to `game.sim` is told to write to `game.authority`.
+  const game = new Game(renderer as unknown as Renderer, input, { spawnProtection: 0, watchReplica: true, ...opts });
   return { game, renderer, input };
 }
 

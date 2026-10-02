@@ -87,13 +87,15 @@ describe("a setting of the world", () => {
     const { game } = headlessGame({ map: DUST_YARD, prefs: {} });
     const host = standaloneHost(game, null);
     game.advance(1 / 60, false);
-    const before = game.sim.actionLog.length;
+    // (The log of what was asked is the stepped sim's — the match's server's —: the game's own sim is its replica.)
+    const log = game.authority.actionLog;
+    const before = log.length;
     expect(host.set("rules.fog", false)).toBe(false);
-    expect(game.sim.actionLog.slice(before).map((l) => l.action)).toEqual([{ type: "setRules", rules: { fogOfWar: false } }]);
+    expect(log.slice(before).map((l) => l.action)).toEqual([{ type: "setRules", rules: { fogOfWar: false } }]);
     expect(game.sim.rules.fogOfWar).toBe(false);
     host.set("rules.friendly_fire", true);
     host.set("env.hour", 3);
-    expect(game.sim.actionLog.slice(before + 1).map((l) => l.action.type)).toEqual(["setRules", "setTimeOfDay"]);
+    expect(log.slice(before + 1).map((l) => l.action.type)).toEqual(["setRules", "setTimeOfDay"]);
     expect([game.sim.rules.friendlyFire, game.sim.state.env?.hour]).toEqual([true, 3]);
     game.dispose();
   });

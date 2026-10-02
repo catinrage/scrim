@@ -7,10 +7,12 @@ How the code is laid out, how a frame flows, the contracts between parts, and wh
 
 ```
  Input ──► CommandSampler ──► Command (one per soldier per 1/64 s tick)
-                                  │
+                                  │  the link (net/): commands and actions up
                                   ▼
-                   Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
-                                  │                                           SimEvents (typed emitter + per-step log)
+          MatchServer: Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
+                                  │  the link: the state (a patch) and the events, stamped, down
+                                  ▼
+          the client's replica Sim (never stepped): SimState, SimEvents (typed emitter + per-step log)
                                   │ events (after each tick, read-only)
              ┌────────────────────┼─────────────────────┬──────────────────────┐
              ▼                    ▼                     ▼                      ▼
@@ -27,9 +29,11 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
 3. what the settings ask of the match is dispatched as actions, once per change (`client/match-settings.ts`); then
-   the driver (`client/driver.ts`: `LocalDriver`, the fixed-step loop) makes the N ticks due; each tick:
-   `Interpolator.capture(state)`, build the local command, `sim.step(commands)` (bots build their own commands
-   inside the step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`);
+   the driver (`client/replica-driver.ts`: the game's sim is a replica of its server's, and single player's server
+   runs in the page — see "Client and server" below) makes the N ticks due; each tick: `Interpolator.capture(state)`,
+   build the local command and send it, the server's `sim.step(commands)` (bots build their own commands inside the
+   step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`), the replica patched
+   to the new state, the tick's events re-emitted to the client's listeners;
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
@@ -47,6 +51,73 @@ the rules that follow from them are the sim's to write. Client systems, the UI a
 sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
 `createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
 `rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
+
+**Client and server** (docs/plan principle 1, D1, D2, M7: single player runs through the same path as online play).
+
+- **The server** (`server/match-server.ts` `MatchServer`; plain TypeScript — no DOM, no clock, nothing of the client:
+  `tests/conventions.test.ts`) owns the authoritative `Sim` and is the only thing that steps it. It takes its
+  clients' commands (stamped with the client's own tick) and actions, makes the ticks due from the time it is fed
+  (`advance`, 64 Hz: `sim/fixed-step.ts`), and after every tick — and after an action taken between two — sends
+  each client the state it may have and the events since its last message, each with its `{tick, seq}`. Actions and
+  the clock (pause, slow motion) are an *operator's* to ask for: single player's one client is one; a guest's are
+  refused. It records the match it steps, or plays a replay for clients that only watch.
+- **The link** (`net/link.ts`): two ends, `send` / `receive` / `close`, a reliable lane (states, events, actions,
+  answers: all arrive, once, in order) and an unreliable one (a tick's commands: the next makes up for a lost one).
+  Messages are plain data (`net/protocol.ts`). `net/loopback.ts` is the first transport, in-process; it can be told
+  to round-trip every message through JSON or a structured clone, to hold deliveries for a later turn, and to lose
+  unreliable messages.
+- **The state on the wire** (`net/delta.ts`): the server keeps a shadow of what each client last had;
+  `diffInto(shadow, state)` answers a patch (plain data, 2–4 KB of JSON a tick at 5 v 5 against 60 KB of state) and
+  `applyPatch` writes it into the client's copy in place, so a soldier, an entity or an item that stays is the same
+  object — as in a sim that is stepped. Equality is the canonical hash's, key order included.
+- **The replica** (`net/replica.ts`, `client/replica-driver.ts`): the client's `Sim` is never stepped (`step`
+  throws). `ReplicaDriver`, the game's `SimDriver`, loads the hello's snapshot, applies each state, then re-emits its
+  events through the replica's emitter with the server's stamps: every client system, the UI and the audio run on it
+  unchanged. Commands and every `ctx.dispatch` action go up the link.
+- **Single player** (`client/listen.ts`): the game makes a `MatchServer` in the page, a loopback link and a
+  `ReplicaDriver`, and the server is stepped *inside the client's frame*, tick by tick: the tick's commands are
+  sampled, sent, stepped, and its state and events are back before the frame goes on. Nothing waits: a command
+  sampled in a frame is in that frame's picture, and an action is answered before `dispatch` returns. Decided by
+  measurement against predicting the local soldier (`bun tools/loopback-bench.ts [--node]`: the same picture frame
+  for frame and no frame of delay, where prediction with the server on its own clock shows everything but the
+  soldier's own movement a frame late and costs more). What it costs is one walk of the state a tick (the diff).
+  `tests/loopback-game.test.ts` plays a session in every mode both ways: the same picture, state, events and sounds,
+  frame for frame. The sim stepped in the page (`LocalDriver`) stays for one release behind `GameOptions.local`
+  (`?local=1`); `?wire=json|clone` round-trips every message.
+- **Tests and the debug API** write to the sim that is stepped, never the replica: `Game.authority` (the server's
+  sim; `__scrim.game.sim` is that one), and `Game.sync()` shows the replica what was written (the game does it at
+  each frame's start once the sim was handed out). A test that sets its scene by hand — a soldier armed or moved,
+  `applyDamage(sim, …)` — does it in `game.authority`; a headless game's replica is watched
+  (`tests/game-fixtures.ts`: `watchReplica`), and a frame after `game.sim` was written to throws, naming this.
+
+Seams left for what is not built yet:
+
+- **The per-client filter** (who may know what: `sim/interest/`): one function on the server's send side,
+  `ShareFilter` (`server/seat.ts`), reached through `MatchServer.stateFor(seat, events)`. Given the seat (whose eyes:
+  `soldier`, which follows a take-over) and the whole (the sim's own state, the events since the last send) it
+  answers the share that client is sent; the share is diffed against that client's own shadow, so nothing else
+  changes on either end. It is asked once a client a send: after every tick, after anything else that changed the
+  match (an action between two ticks), and as the client joins (no events then) — a filter with a memory (what a
+  player has seen) is moved on every tick, keeps it under `seat.id`, and drops it when the server says the client
+  has left (`ServerOptions.left`). The match's interest filter is that function: `new MatchServer(recipe, { filter,
+  left: filter.left })` with `filter = interestFilter()` (`tests/server-interest.test.ts`: three clients on
+  round-tripping links, each replica exactly its share; `tests/interest-wired.test.ts`: the real `Game` on it).
+  **Single player is not filtered yet**: `client/listen.ts` makes its server with the default, `SHARE_ALL`
+  (everything, to its one client, an operator). Turning the filter on there is a decision — the fog of war becomes
+  the server's, and what the page's own tools read of the server's own goes (Heist's HUD reads `bot.guard`, the debug
+  overlay `bot.mode`; `interestFilter`'s `exempt` leaves chosen seats their whole).
+- **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
+  game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
+  the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
+  64 Hz and answers `undefined` from `dispatch` (`tests/replica-driver.test.ts`: a loopback that delivers later).
+  A join by message (name, team), a "ready" once the page has its shaders, and late joiners' catch-up come with it.
+- **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
+  as deadline ticks would halve them (M8a).
+- **Prediction reconciled with a late server** (`sim/predict.ts`; `StateMessage.ack` names the last commands a tick
+  took): `tools/loopback-predict.ts` is a measuring prototype only — no hands, no smoothing, no matching of
+  predicted events (M8). **Lag compensation** needs the server to keep a short history of bodies (M8b).
+- **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
+  operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -121,6 +192,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
+| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes), `loopback.ts` (the in-process transport), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
+| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam) |
+| `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
@@ -241,9 +315,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   several ticks. A snapshot is only as old as its build (the state's fields grow); what lasts is a replay (inputs).
 - **Replays** (`sim/replay.ts`, D23): a match as its inputs — the engine's fingerprint and the content hash, the recipe
   and seed, the commands (one entry where a soldier's changes) and the actions by step, the state's hash every second.
-  `ReplayRecorder` is told each step by whoever steps the sim (`LocalDriver.recorder`; `?record=1`,
+  `ReplayRecorder` is told each step by whoever steps the sim (the page's `MatchServer`; `?record=1`,
   `__scrim.game.replay()`); `playReplay` runs one headless and checks its hashes (`bun tools/replay.ts record|check`);
-  `?replay=<file>` plays one in the page through `client/replay-driver.ts`, with everything a live match shows. The
+  `?replay=<file>` plays one in the page — its server's ticks take the recorded inputs and the game watches
+  (`client/replay-driver.ts` `replayOptions`) —, with everything a live match shows. The
   same hashes in Bun and V8 (`tests/sim-replay.test.ts`).
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
   `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
@@ -1075,6 +1150,12 @@ while the controls are away, and back in play until the player presses Fire agai
 weapons puts the pin back, as any switch does).
 
 ### Debug API (`window.__scrim`, `client/debug.ts`)
+
+The API is the operator's hand on the match: `game.sim` is the sim that is stepped — the page's server's
+(`Game.authority`), not the replica the game shows — so a scenario reads the truth and what it writes there lands in
+the match (a soldier added, a field set by hand, `sim.step` wrapped, an event emitted for the client's effects: it
+travels down the link like any other). The game's picture follows at the API's next call, at `ext`, and at the next
+step or frame (`Game.sync`).
 
 `ready`, `debugStep(seconds, fps?, command?)`, `hold(command | null)`, `teleport(x, y, id?)`, `setAim(x, y)` /
 `setAim(null)`, `camera({ x, y, viewHeight, height } | null)` (pins fields in `Camera.view()`; null shows the

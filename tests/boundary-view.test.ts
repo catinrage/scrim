@@ -172,14 +172,29 @@ describe("the client's sim is read-only", () => {
     expect(typeof typeChecks).toBe("function");
   });
 
-  test("a system handed the game's context reads the very sim the game steps", () => {
+  test("a system handed the game's context reads the game's sim — a replica of the one its server steps — and what it asks by action shows there at once", () => {
     const { game } = headlessGame({ map: DUST_YARD });
     const ctx: ClientContext = game;
     expect(ctx.sim.state).toBe(game.sim.state);
+    // The sim a system reads is not the one that is stepped: it shares nothing with it, and is its equal.
+    expect(ctx.sim).not.toBe(game.authority);
+    expect(ctx.sim.state.soldiers[0]).not.toBe(game.authority.state.soldiers[0]);
+    expect(ctx.sim.stateHash()).toBe(game.authority.stateHash());
     expect(ctx.sim.soldier(game.localId)?.name).toBe("Player");
     const before = ctx.sim.state.soldiers.length;
     expect(ctx.dispatch({ type: "addSoldier", init: { name: "Late", team: 1, isBot: true } })).toBeGreaterThan(0);
     expect(ctx.sim.state.soldiers.length).toBe(before + 1);
+    expect(game.authority.state.soldiers.length).toBe(before + 1);
+    // The action was the server's to take: its sim logged it.
+    expect(game.authority.actionLog.at(-1)?.action.type).toBe("addSoldier");
+    expect(ctx.sim.actionLog).toEqual([]);
+  });
+
+  test("stepped in the page (the local fallback), the sim a system reads is the very sim that is stepped", () => {
+    const { game } = headlessGame({ map: DUST_YARD, local: true });
+    const ctx: ClientContext = game;
+    expect(ctx.sim).toBe(game.authority);
+    expect(ctx.dispatch({ type: "addSoldier", init: { name: "Late", team: 1, isBot: true } })).toBeGreaterThan(0);
     expect(ctx.sim.actionLog.at(-1)?.action.type).toBe("addSoldier");
   });
 
@@ -193,8 +208,11 @@ describe("the client's sim is read-only", () => {
 
 // ------------------------------------------------------------------ 2. and 3. the lint
 
-/** The client-side modules that drive the sim: they hold the mutable `Sim` (the game, its drivers — the local one, a replay's — and the debug API). */
-const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replay-driver.ts", "src/client/debug.ts"]);
+/**
+ * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's, the
+ * local one, a replay's; where a match is opened; and the debug API).
+ */
+const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replica-driver.ts", "src/client/listen.ts", "src/client/replay-driver.ts", "src/client/debug.ts"]);
 
 /** The source with its comments blanked (a name in a comment is not a use). */
 const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
@@ -253,8 +271,8 @@ describe("client systems, the UI and the audio cannot mutate the sim", () => {
   test("none of the sim's writers is imported on the client side (the debug API dispatches the sim's own operations)", async () => {
     const offenders: string[] = [];
     for (const { path, text } of await clientSide()) {
-      // The game passes the recipe's names on for the code written against them; it calls none of the writers.
-      for (const { from, names } of simImports(text)) for (const n of names) if (WRITERS.has(n) && !(path === "src/client/game.ts" && n === "createMatch")) offenders.push(`${path} imports ${n} from ${from}`);
+      // Where a match is opened (client/listen.ts), a match stepped in the page is made in the page: the local fallback's.
+      for (const { from, names } of simImports(text)) for (const n of names) if (WRITERS.has(n) && !(path === "src/client/listen.ts" && n === "createMatch")) offenders.push(`${path} imports ${n} from ${from}`);
     }
     expect(offenders).toEqual([]);
   });

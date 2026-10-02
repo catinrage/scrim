@@ -158,7 +158,8 @@ describe("where hands work (client/renderers/work-points.ts)", () => {
 function heist() {
   const opts = optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist"));
   const made = headlessGame({ ...opts, settings: { ...opts.settings, botsAi: false, fogOfWar: false } });
-  const sim = made.game.sim;
+  // (The scene is set by hand: in the sim that is stepped, the server's — `game.sim` is the game's replica of it.)
+  const sim = made.game.authority;
   const me = sim.soldier(made.game.localId)!;
   const guard = sim.state.soldiers.find((s) => s.team === HEIST_SIDE.Guards)!;
   const run = (seconds: number, forced: { buttons?: number; moveX?: number; moveY?: number } | null = null): void => {
