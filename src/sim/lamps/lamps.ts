@@ -1,7 +1,7 @@
 /**
  * Lamps as sim state (docs/plan M14: "lamps become sim state, read by the dark rule and by the renderer").
  *
- * A lamp is a map prop that carries a light (PROP_INFO.light: a lantern, a floodlight, a street lamp). The map says
+ * A lamp is a map prop that carries a light (PROP_INFO.light: a lantern, a floodlight, a street lamp, a bulkhead). The map says
  * where each hangs and which circuit it is on (`PropPlacement.circuit`); the state says whether it burns:
  * `state.lamps`, one number per lamp in the map's order (`mapLamps`), 0 lit, else LAMP bits — `Off`, its switch is
  * off; `Cut`, its power is cut at a fuse box. A lamp burns only with neither. Plain numbers: hashed, snapshotted,
@@ -14,7 +14,7 @@
 import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
-import { PROP_INFO, STREET_ARM } from "../map-types";
+import { BULKHEAD_OUT, PROP_INFO, STREET_ARM } from "../map-types";
 import type { SimState } from "../state";
 
 /** Why a lamp is dark (bits of its number in `state.lamps`; 0: it burns). */
@@ -68,8 +68,9 @@ function indexOf(map: GameMap): LampIndex {
     const street = p.kind === "streetlight";
     const flood = p.kind === "floodlight";
     // Where the light hangs: a street lamp at its arm's end, a floodlight's head out from its pole (whose stem would
-    // stop every line from the pole's centre) — as client/systems/map-lights.ts places them.
-    const arm = street ? STREET_ARM * p.scale : flood ? FLOOD_HEAD : 0;
+    // stop every line from the pole's centre), a bulkhead's out from its wall — as client/systems/map-lights.ts
+    // places them.
+    const arm = street ? STREET_ARM * p.scale : flood ? FLOOD_HEAD : p.kind === "bulkhead" ? BULKHEAD_OUT : 0;
     ofProp[p.id] = lamps.length;
     lamps.push({
       prop: p.id,
