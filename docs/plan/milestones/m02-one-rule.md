@@ -20,7 +20,8 @@ reduced to the three high-severity leaks (C1–C3, in M1): once the server stops
 - ☑ **M2.3** (bots: seen against heard): `src/sim/bot-memory.ts`, read through `seenOf`, `lastSeen`, `foeSeen`,
   `lastHeard`, `ageOf`, `doubtOf`, `leadOf`. A guard brain's reaction to a sound goes in `heardBy` in
   `src/sim/bot-senses.ts` (a comment marks the seam). Only the `fight` golden script was re-recorded.
-- ☐ **M2.2** (the hearing service: reach cut by walls and closed doors) comes with Heist's guards.
+- ☑ **M2.2** (the hearing service): `hearsAt` in `src/sim/perception/hearing.ts`, with one table of reaches; walls and
+  closed doors cut a sound's reach. Landed with Heist's guards.
 
 ---
 
