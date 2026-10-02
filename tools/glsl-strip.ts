@@ -14,15 +14,21 @@
  *
  * - a comment goes only when the whole of it is in the template's own text: one that an interpolation sits in, or
  *   that is still open where the template ends, stays as it is written (what follows it is someone else's text);
- * - a `/* *\/` comment leaves a space behind (it parts two tokens), a `//` comment nothing; a line left blank goes
- *   with its line end — but the template's first line keeps its line end (it ends whatever line the template is put
- *   after), and a blank line after a `\` stays (it is the rest of a directive);
+ * - a `/* *\/` comment leaves a space behind (it parts two tokens), a `//` comment nothing — but a space after a
+ *   backslash, which it kept from joining the next line;
+ * - a line left blank goes with its line end, unless it may be the rest of a directive: after a line that ends in a
+ *   backslash or in an interpolation (which may end in one), and after the template's own first line end (which ends
+ *   whatever line the template is put after);
+ * - the template's first line, when blank, and its last line stay as written: they are parts of the lines the
+ *   template is put between (a template that is one space parts two tokens);
  * - preprocessor lines are lines like any other: `#version`, `#define` (a `//` after its body is a comment, as the
  *   compiler reads it), `#ifndef NO_<ID>` (the shader features: render/shader-features.ts) all stay where they are;
- * - nothing outside a marked template is touched: a string that is not a shader keeps its `//`.
+ * - nothing outside a marked template is touched: a string that is not a shader keeps its `//`, and the mark named
+ *   in a comment, a string or another template's text marks nothing.
  *
- * The scan of a template's `${…}` knows strings, templates and comments, not regular expression literals: one
- * holding a quote or a brace inside an interpolation of a shader template would end the build with a syntax error.
+ * The scan tells a module's code from its comments, strings, templates and regular expression literals — those by
+ * what stands before the `/` (an operator: a literal; a value: a division), which is right for code as it is written
+ * here and not for every program: a module the scan misreads fails the tests of the bundled shaders, or the build.
  */
 import type { BunPlugin } from "bun";
 
@@ -46,23 +52,24 @@ function withoutComments(src: string): string {
       i++;
       continue;
     }
+    const block = src[i + 1] === "*";
     let end: number;
-    let open: boolean;
-    if (src[i + 1] === "/") {
+    if (block) {
+      const close = src.indexOf("*/", i + 2);
+      end = close < 0 ? n + 1 : close + 2;
+    } else {
       // To the end of its line; a line that ends in a backslash goes on with the next.
       end = i + 2;
       while (end < n && !(src[end] === "\n" && src[end - 1] !== "\\")) end++;
-      open = end >= n;
-    } else {
-      const close = src.indexOf("*/", i + 2);
-      open = close < 0;
-      end = open ? n : close + 2;
+      if (end >= n) end = n + 1;
     }
-    if (open || src.slice(i, end).includes(HOLE)) {
-      i = end;
+    // Still open where the text ends, or an interpolation sits in it: left as written.
+    if (end > n || src.slice(i, end).includes(HOLE)) {
+      i = Math.min(end, n);
       continue;
     }
-    out += src.slice(from, i) + (src[i + 1] === "*" ? " " : "");
+    // (A backslash the comment stood right after must not come to stand before the line's end.)
+    out += src.slice(from, i) + (block || src[i - 1] === "\\" ? " " : "");
     from = end;
     i = end;
   }
@@ -76,16 +83,16 @@ export function stripGlsl(src: string): string {
   const last = lines.length - 1;
   const kept: string[] = [];
   lines.forEach((line, k) => {
-    if (line.trim() === "") {
-      // The first line's end ends the line the text is put after; the last line is the start of what follows it.
-      // A blank line after a backslash is the rest of that directive.
-      if (k === 0 || k === last || kept[kept.length - 1]!.endsWith("\\")) kept.push("");
-      return;
-    }
-    // (The last line has no end of its own: what follows the text goes on it. And spaces after a backslash keep it
-    // from joining the next line.)
+    const blank = line.trim() === "";
+    const before = kept[kept.length - 1] ?? "";
     const trimmed = line.trimEnd();
-    kept.push(k === last || trimmed.endsWith("\\") ? line : trimmed);
+    // The first line, when blank, and the last: parts of the lines the text is put between.
+    if (k === last || (k === 0 && blank)) kept.push(line);
+    // A blank line that may be the rest of a directive: after a backslash, after an interpolation (it may end in one),
+    // after the text's own first line end (the line before that is not the text's to read).
+    else if (blank && (before.endsWith("\\") || before.endsWith(HOLE) || (k === 1 && before === ""))) kept.push("");
+    // (Spaces after a backslash keep it from joining the next line.)
+    else if (!blank) kept.push(trimmed.endsWith("\\") ? line : trimmed);
   });
   return kept.join("\n");
 }
@@ -104,6 +111,55 @@ export function cookTemplate(raw: string): string {
 /** A string as a template's text that makes it. */
 export function writeTemplate(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${").replace(/\r/g, "\\r");
+}
+
+/** The words a `/` after which starts a regular expression literal, not a division. */
+const BEFORE_REGEX = /(?:^|[^\w$.])(?:return|typeof|case|in|of|void|delete|throw|new|else|do|instanceof|yield|await)$/;
+
+/** Does a regular expression literal start at the `/` at `i`? By what stands before it: a value divides, anything else does not. */
+function regexStarts(source: string, i: number): boolean {
+  let k = i - 1;
+  while (k >= 0 && /\s/.test(source[k]!)) k--;
+  if (k < 0) return true;
+  const before = source[k]!;
+  if (/[\w$]/.test(before)) return BEFORE_REGEX.test(source.slice(Math.max(0, k - 12), k + 1));
+  return !/[)\]}"'`]/.test(before);
+}
+
+/** Just past the regular expression literal that starts at `i`; past its `/` alone when its line ends first (a division after all). */
+function pastRegex(source: string, i: number): number {
+  let inClass = false;
+  for (let k = i + 1; k < source.length && source[k] !== "\n"; k++) {
+    const c = source[k];
+    if (c === "\\") k++;
+    else if (c === "[") inClass = true;
+    else if (c === "]") inClass = false;
+    else if (c === "/" && !inClass) return k + 1;
+  }
+  return i + 1;
+}
+
+/**
+ * Just past what starts at `i` and is not code — a comment, a string, a regular expression literal; `i` itself when
+ * code does (or a template: its text is not code, its interpolations are, and the caller reads both).
+ */
+function pastProse(source: string, i: number): number {
+  const c = source[i];
+  const next = source[i + 1];
+  if (c === "/" && next === "/") {
+    const end = source.indexOf("\n", i);
+    return end < 0 ? source.length : end;
+  }
+  if (c === "/" && next === "*") {
+    const end = source.indexOf("*/", i + 2);
+    return end < 0 ? source.length : end + 2;
+  }
+  if (c === '"' || c === "'") {
+    let k = i + 1;
+    while (k < source.length && source[k] !== c) k += source[k] === "\\" ? 2 : 1;
+    return Math.min(source.length, k + 1);
+  }
+  return c === "/" && regexStarts(source, i) ? pastRegex(source, i) : i;
 }
 
 interface Template {
@@ -138,22 +194,25 @@ function readTemplate(source: string, tick: number): Template {
 /** Where the `}` is that closes the interpolation whose code starts at `from`. */
 function endOfInterpolation(source: string, from: number): number {
   let depth = 0;
-  for (let i = from; i < source.length; i++) {
+  let i = from;
+  while (i < source.length) {
     const c = source[i];
-    if (c === "{") depth++;
-    else if (c === "}") {
-      if (depth === 0) return i;
-      depth--;
-    } else if (c === '"' || c === "'") {
-      for (i++; i < source.length && source[i] !== c; i++) if (source[i] === "\\") i++;
-    } else if (c === "`") i = readTemplate(source, i).end - 1;
-    else if (c === "/" && (source[i + 1] === "/" || source[i + 1] === "*")) {
-      // A comment of the code's own: to its line's end, or to its closing mark.
-      const end = source[i + 1] === "/" ? source.indexOf("\n", i) : source.indexOf("*/", i + 2) + 1;
-      i = end <= 0 ? source.length : end;
+    const past = c === "`" ? readTemplate(source, i).end : pastProse(source, i);
+    if (past > i) {
+      i = past;
+      continue;
     }
+    if (c === "}" && depth === 0) return i;
+    if (c === "{") depth++;
+    else if (c === "}") depth--;
+    i++;
   }
   throw new Error("stripGlsl: an interpolation that does not end");
+}
+
+/** A template as it is written again, each text through `text`; the marked templates inside its interpolations stripped. */
+function writeBack(t: Template, text: (k: number) => string): string {
+  return `\`${text(0)}${t.exprs.map((e, k) => `\${${stripGlslTemplates(e)}}${text(k + 1)}`).join("")}\``;
 }
 
 /** A marked template, stripped: its text between the interpolations, and the marked templates inside those. */
@@ -162,25 +221,33 @@ function stripTemplate(t: Template): string {
   if (cooked.some((q) => q.includes(HOLE))) throw new Error("stripGlsl: a shader template holds U+E000, which the scan keeps for itself");
   const stripped = stripGlsl(cooked.join(HOLE)).split(HOLE);
   // (A text left as it was keeps its own spelling.)
-  const text = (k: number): string => (stripped[k] === cooked[k] ? t.quasis[k]! : writeTemplate(stripped[k]!));
-  return `\`${text(0)}${t.exprs.map((e, k) => `\${${stripGlslTemplates(e)}}${text(k + 1)}`).join("")}\``;
+  return writeBack(t, (k) => (stripped[k] === cooked[k] ? t.quasis[k]! : writeTemplate(stripped[k]!)));
 }
 
-/** TypeScript source with every template literal marked `/* glsl *\/` stripped of its GLSL comments and blank lines. */
+/**
+ * TypeScript source with every template literal marked `/* glsl *\/` stripped of its GLSL comments and blank lines.
+ * The mark counts where it stands in the module's code, a template right after it — not in a comment, a string or
+ * another template's text, where it is only named.
+ */
 export function stripGlslTemplates(source: string): string {
   let out = "";
   let from = 0;
-  for (;;) {
-    const at = source.indexOf(GLSL_TAG, from);
-    if (at < 0) break;
-    let tick = at + GLSL_TAG.length;
-    while (tick < source.length && /\s/.test(source[tick]!)) tick++;
-    out += source.slice(from, tick);
-    from = tick;
-    if (source[tick] !== "`") continue;
-    const template = readTemplate(source, tick);
-    out += stripTemplate(template);
-    from = template.end;
+  let i = 0;
+  while (i < source.length) {
+    let tick = i;
+    if (source.startsWith(GLSL_TAG, i)) {
+      tick += GLSL_TAG.length;
+      while (tick < source.length && /\s/.test(source[tick]!)) tick++;
+    }
+    if (source[tick] === "`") {
+      // A template: marked (the mark stood at `i`), or one of the module's own, whose interpolations may hold marked ones.
+      const template = readTemplate(source, tick);
+      out += source.slice(from, tick) + (tick > i ? stripTemplate(template) : writeBack(template, (k) => template.quasis[k]!));
+      from = i = template.end;
+      continue;
+    }
+    const past = pastProse(source, i);
+    i = past > i ? past : i + 1;
   }
   return out + source.slice(from);
 }
