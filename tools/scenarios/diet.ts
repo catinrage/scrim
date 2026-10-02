@@ -16,9 +16,14 @@
  * Run it on a build before the work and after it (`SHOT_QUERY=fxc=1` for FXC's program set: the scene in parts, the
  * bodies in passes, the variants of the match's features), and compare the two with tools/perf-diff.ts: two runs of
  * one build match exactly.
+ *
+ * `diet-variants` (no stills) compiles every variant a match's features can ask of a program: a shader feature
+ * (render/shader-features.ts) that only compiles with another one in fails there.
  */
 import type { Page } from "playwright-core";
-import { reopen, run, warmUp, type Scenarios } from "./common";
+import { featuresRead, withoutFeatures } from "../../src/render/shader-features";
+import { D3D11_RENDERER, rendererPrograms } from "../../tests/null-renderer";
+import { fail, reopen, run, warmUp, type Scenarios } from "./common";
 import { hold, js } from "./effects-kit";
 import { put, recruit, stage } from "./signature-kit";
 
@@ -137,11 +142,47 @@ async function heist(page: Page, snap: Snap): Promise<void> {
   await shoot(page, snap, "heist-yard", [lamp[0], lamp[1] + 1.4, 14]);
 }
 
+/** Compile fragment shader `fs` in the page's context: "" when it compiles, else the compiler's log. */
+const compile = (page: Page, fs: string): Promise<string> =>
+  run(
+    page,
+    `(() => { const gl = __scrim.game.renderer.gl; const sh = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(sh, ${js(fs)}); gl.compileShader(sh);
+      const log = gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? "" : (gl.getShaderInfoLog(sh) || "failed to compile"); gl.deleteShader(sh); return log; })()`,
+  ) as Promise<string>;
+
+/**
+ * Every variant a match's features can ask of every program FXC's backend builds (render/shader-features.ts): each
+ * program without each one of its features, with only each one of them, and without them all — compiled by the
+ * browser's GLSL compiler. A feature whose code another needs (a variable declared in one block and read in the
+ * next) compiles whole and fails here.
+ */
+async function variants(page: Page): Promise<void> {
+  let compiled = 0;
+  const bad: string[] = [];
+  for (const { label, fs } of rendererPrograms(D3D11_RENDERER)) {
+    const reads = featuresRead(fs);
+    if (reads.length === 0) continue;
+    const sets: (readonly string[])[] = [reads, ...reads.map((f) => [f]), ...(reads.length > 2 ? reads.map((f) => reads.filter((x) => x !== f)) : [])];
+    for (const lacks of sets) {
+      const log = await compile(page, withoutFeatures(fs, lacks));
+      compiled++;
+      if (log !== "") bad.push(`${label} without ${lacks.join(", ")}: ${log.replace(/\s+/g, " ").slice(0, 200)}`);
+    }
+    console.log(`[diet] ${label}: ${reads.length} features, ${sets.length} variants`);
+  }
+  console.log(`[diet] ${compiled} variants compiled, ${bad.length} failed`);
+  for (const line of bad) fail(line);
+}
+
 export const DIET_SCENARIOS: Scenarios = {
   async "diet-pixels"(page, snap) {
     const only = (process.env.DIET_ONLY ?? "yard,valley,heist").split(",");
     if (only.includes("yard")) await yard(page, snap);
     if (only.includes("valley")) await valley(page, snap);
     if (only.includes("heist")) await heist(page, snap);
+  },
+  /** No stills: every variant of every program compiles (see `variants`). */
+  async "diet-variants"(page) {
+    await variants(page);
   },
 };
