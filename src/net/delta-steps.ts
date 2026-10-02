@@ -5,10 +5,12 @@
  * server's walk read it.
  *
  * - A record the patch brought **whole** is as the server has it already, and takes none.
- * - A field the patch sets to the very value it had is one that did not move though its step says it would: it
- *   **rests** from then on, as it does in the server's shadow, and takes no step until a patch next names it.
+ * - A field the patch names with the mark that it **rests** (`{ s: value }`: one that did not move though its step
+ *   says it would) takes no step from then on, as in the server's shadow, until a patch names it without the mark.
+ * - **Several ticks** gone by are taken one by one, each reading the record as the one before left it: a field that
+ *   moves along a path adds each tick's own distance, as the sim does.
  * - What a step reads as it was before the tick (a path's axes: `Plan.olds`) is kept aside before the patch is
- *   applied (`recall`).
+ *   applied (`recall`), and again after each tick taken.
  *
  * Most of a state stands still — a rack, a door, a body at rest — and a record that stands still is at a fixed
  * point of its steps: they will not move it until a patch does, since they read nothing but the record itself. So
@@ -35,8 +37,8 @@ interface Entry {
   rest: number;
   /** Its steps that may move their fields at the next tick (a bit each): all of them once a patch has named the record, then those that moved. */
   live: number;
-  /** What its steps read as it was before the patch (`Plan.olds`). */
-  readonly was: Plain[];
+  /** What its steps read as it was before the patch (`Plan.olds`): a number, or NaN for what is none. */
+  readonly was: number[];
   /** The pass (`passes`) in which it was dealt with already: brought whole, or stepped with what the patch named. */
   done: number;
 }
@@ -63,8 +65,15 @@ export function forget(target: object): void {
 
 function keepOlds(entry: Entry): void {
   const olds = entry.plan.olds;
-  for (let i = 0; i < olds.length; i++) entry.was[i] = entry.record[olds[i]!] ?? null;
+  for (let i = 0; i < olds.length; i++) {
+    const v = entry.record[olds[i]!];
+    // (What is no number is none to move from: as the server's walk keeps it — net/delta-record.ts.)
+    entry.was[i] = typeof v === "number" ? v : Number.NaN;
+  }
 }
+
+/** Does a patch's node say its field rests (see the header)? */
+const rests = (node: PatchNode): boolean => node !== null && typeof node === "object" && typeof (node as { s?: unknown }).s === "number";
 
 const moves = (pick: PlanPick | undefined): boolean => pick !== undefined && (typeof pick === "function" || pick.moves);
 
@@ -79,7 +88,8 @@ function find(target: Rec, plan: Plan, view: View, before: Moving | undefined, s
     const whole = fresh || (seen !== null && seen.get(record) === null);
     if (its.steps.length > 0) {
       const had = before?.all.get(record);
-      const entry: Entry = { record, plan: its, rest: had?.rest ?? 0, live: -1, was: had?.was ?? [], done: whole ? pass : 0 };
+      // (One brought whole is as the server's shadow keeps a record made anew: nothing of it rests.)
+      const entry: Entry = { record, plan: its, rest: whole ? 0 : (had?.rest ?? 0), live: -1, was: had?.was ?? [], done: whole ? pass : 0 };
       if (!had) keepOlds(entry);
       moving.all.set(record, entry);
       moving.awake.add(entry);
@@ -115,51 +125,58 @@ export function recall(target: Rec, plan: Plan, view: View): void {
   else for (const entry of moving.recalling) keepOlds(entry);
 }
 
+/** The stepping fields of `entry`'s record a patch named (`named`: its fields), a bit each — and which of them rest from here on, written into the entry. */
+function said(entry: Entry, named: Fields): number {
+  const index = entry.plan.stepIndex;
+  let bits = 0;
+  let rest = entry.rest;
+  // (A patch names few fields, a record has many steps: the patch's own keys are the ones looked up.)
+  for (const key in named) {
+    const i = index.get(key);
+    const node = named[key];
+    if (i === undefined || node === undefined) continue;
+    bits |= 1 << i;
+    rest = rests(node) ? rest | (1 << i) : rest & ~(1 << i);
+  }
+  entry.rest = rest;
+  return bits;
+}
+
 /**
- * The steps of `ticks` ticks, taken by every field of a record that moves by itself and the patch did not name
- * (`named`: what it did; undefined: nothing of this record). True when the record may move again next tick: the
- * patch named it, or a step moved it.
+ * The steps of `ticks` ticks, one tick after the other, taken by every field of a record that moves by itself and the
+ * patch did not name (`named`: what it did; undefined: nothing of this record). True when the record may move again
+ * next tick: the patch named it, or a step moved it.
  */
-function advance(entry: Entry, ticks: number, named: Fields | undefined, same: ReadonlyMap<object, string[]>): boolean {
+function advance(entry: Entry, ticks: number, named: Fields | undefined): boolean {
   const { record, plan, was } = entry;
   const steps = plan.steps;
   const olds = plan.olds;
-  const held = named === undefined ? undefined : same.get(record);
-  let rest = entry.rest;
-  // (Named by a patch, any of its steps may move from here; not named, only those that moved the tick before.)
-  const live = named !== undefined ? -1 : entry.live;
-  // The stepping fields the patch named (a bit each: a patch names few fields, a record has many steps).
-  let said = 0;
-  if (named !== undefined) {
-    const index = plan.stepIndex;
-    for (const key in named) {
-      const i = index.get(key);
-      if (i !== undefined && named[key] !== undefined) said |= 1 << i;
+  // Named by the patch, a field is where the server has it; and any of the record's steps may move from here. Not
+  // named, only those that moved the tick before.
+  const told = named !== undefined ? said(entry, named) : 0;
+  const still = told | entry.rest;
+  let live = named !== undefined ? -1 : entry.live;
+  for (let k = 0; k < ticks && live !== 0; k++) {
+    let moving = 0;
+    for (let i = 0; i < steps.length; i++) {
+      const bit = 1 << i;
+      if ((live & bit) === 0 || (still & bit) !== 0) continue;
+      const { key, step, of } = steps[i]!;
+      const a = record[key];
+      if (typeof a !== "number") continue;
+      // (Along a path: its axes as they were before the tick, and as they are now — they have stepped already.)
+      const by = of ? pathOf(was[of[0]], was[of[1]], record[olds[of[0]]!], record[olds[of[1]]!]) : step.by === undefined ? undefined : record[step.by];
+      const next = stepped(step, a, by, step.while === undefined ? true : record[step.while], 1) as number;
+      if (next === a) continue;
+      record[key] = next;
+      moving |= bit;
     }
+    // (A step that did not move its field will not at the next tick either: it reads what stands as it stood.)
+    live = moving;
+    if (olds.length > 0 && k + 1 < ticks) keepOlds(entry);
   }
-  let moving = 0;
-  for (let i = 0; i < steps.length; i++) {
-    const bit = 1 << i;
-    if ((live & bit) === 0) continue;
-    const { key, step, of } = steps[i]!;
-    if ((said & bit) !== 0) {
-      // Named by the patch: it is where the server has it — and rests from now on if that is where it was already.
-      rest = held !== undefined && held.includes(key) ? rest | bit : rest & ~bit;
-      continue;
-    }
-    if ((rest & bit) !== 0) continue;
-    const a = record[key];
-    if (typeof a !== "number") continue;
-    // (Along a path: its axes as they were before the patch, and as they are now — they have stepped already.)
-    const by = of ? pathOf(was[of[0]], was[of[1]], record[olds[of[0]]!], record[olds[of[1]]!]) : step.by === undefined ? undefined : record[step.by];
-    const next = stepped(step, a, by, step.while === undefined ? true : record[step.while], ticks) as number;
-    if (next === a) continue;
-    record[key] = next;
-    moving |= bit;
-  }
-  entry.rest = rest;
-  entry.live = named !== undefined ? -1 : moving;
-  return named !== undefined || moving !== 0;
+  entry.live = named !== undefined ? -1 : live;
+  return named !== undefined || live !== 0;
 }
 
 /** Did the patch change which records a list that holds records with steps has — so that they must be found again? */
@@ -184,11 +201,12 @@ function reshaped(moving: Moving, seen: Touched): boolean {
 export function stir(target: Rec, plan: Plan, view: View, seen: Touched): void {
   let moving = movings.get(target);
   if (!moving) return;
-  if (reshaped(moving, seen)) movings.set(target, (moving = find(target, plan, view, moving, null, 0)));
+  if (reshaped(moving, seen)) movings.set(target, (moving = find(target, plan, view, moving, seen, 0)));
   for (const [touched, named] of seen) {
     const entry = named === null ? undefined : moving.all.get(touched as Rec);
     if (!entry) continue;
-    // (What it changed may set any of the record's steps moving.)
+    // (What it changed may set any of the record's steps moving — and what it names rests, or does not, as it says.)
+    said(entry, named!);
     entry.live = -1;
     moving.awake.add(entry);
   }
@@ -196,9 +214,9 @@ export function stir(target: Rec, plan: Plan, view: View, seen: Touched): void {
 
 /**
  * After a patch was applied to the copy at `target`: the steps of `ticks` ticks (see the header). `seen`: what the
- * patch touched; `same`: the fields it set to the value they had.
+ * patch touched.
  */
-export function step(target: Rec, plan: Plan, ticks: number, view: View, seen: Touched, same: ReadonlyMap<object, string[]>): void {
+export function step(target: Rec, plan: Plan, ticks: number, view: View, seen: Touched): void {
   const pass = ++passes;
   let moving = movings.get(target);
   if (!moving || reshaped(moving, seen)) movings.set(target, (moving = find(target, plan, view, moving, seen, pass)));
@@ -209,12 +227,12 @@ export function step(target: Rec, plan: Plan, ticks: number, view: View, seen: T
     const entry = all.get(touched as Rec);
     if (!entry || entry.done === pass) continue;
     entry.done = pass;
-    if (advance(entry, ticks, named, same)) awake.add(entry);
+    if (advance(entry, ticks, named)) awake.add(entry);
     else awake.delete(entry);
   }
   // What is awake besides takes its steps, and sleeps once they no longer move it.
   for (const entry of awake) {
     if (entry.done === pass) continue;
-    if (!advance(entry, ticks, undefined, same)) awake.delete(entry);
+    if (!advance(entry, ticks, undefined)) awake.delete(entry);
   }
 }

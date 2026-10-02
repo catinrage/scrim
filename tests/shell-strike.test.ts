@@ -82,8 +82,8 @@ describe("Strike's setup", () => {
     expect([setup.variant, adjustSetup(setup, "variant", 1, c)]).toEqual(["match", setup]);
     // A form it does not know is the game's own.
     expect(variantOf({ variant: "no-such" }, g)!.id).toBe("match");
-    // Strike is played where its zones are marked: the yard alone, until its own map lands.
-    expect(mapsOf(c, STRIKE_MODE).map((m) => m.id)).toEqual(["dust-yard"]);
+    // Strike is played where its zones are marked: the yard, and its own map.
+    expect(mapsOf(c, STRIKE_MODE).map((m) => m.id)).toEqual(["dust-yard", "dust-strike"]);
   });
 
   test("what each form starts: the address and the plan agree — the match as it is, the short one by its limit, practice as its own mode", () => {

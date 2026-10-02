@@ -9,7 +9,10 @@
  *
  *   bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5
  *
- * It listens for WebSockets (server/ws-host.ts), hosts the match
+ * It listens for WebSockets (server/ws-host.ts) and, on the UDP port of the
+ * same number, for the datagrams of each client's unreliable lane
+ * (server/udp-host.ts: `--udp=PORT|off`; a client whose datagrams do not get
+ * through plays on the WebSocket alone), hosts the match
  * (server/dedicated.ts: the door, the seats, the interest filter for every
  * client, the next match), steps it at 64 Hz in a drift-corrected loop
  * (server/loop.ts), and logs to its standard output: who came and went, when
@@ -42,6 +45,7 @@ import { Dedicated } from "./dedicated";
 import { oneLine } from "./log-line";
 import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
+import { listenUdp, type UdpHost } from "./udp-host";
 import { listenWs, type WsHost } from "./ws-host";
 
 const stamp = (): string => new Date().toISOString().slice(11, 19);
@@ -115,6 +119,8 @@ const dedicated = new Dedicated(config, {
 });
 const times = new TickTimes();
 const started = performance.now();
+/** The datagram lane's socket, once it listens (null: there is none — it was not asked for, or its port could not be had). */
+let udp: UdpHost | null = null;
 
 function listen(): WsHost {
   try {
@@ -124,7 +130,8 @@ function listen(): WsHost {
       origins: config.origins,
       compress: config.compress,
       // (What a socket brings is not trusted to be a message: the door and the match check each one.)
-      onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address),
+      // (Its link gets a lane of its own for what may be lost, where the server has one: src/net/lane.ts.)
+      onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end) : end) as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address),
       // (Its link is closed and the match goes on: the log says what it was, for whoever maintains the server.)
       onFault: (error, peer) => log(`fault: a message from ${peer.address} could not be taken (${error instanceof Error ? error.message : String(error)})`),
       fetch: (req) => {
@@ -138,6 +145,9 @@ function listen(): WsHost {
           uptime: Math.round((performance.now() - started) / 1000),
           ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000, cpuOver: times.cpuOver, cpuWorstMs: Math.round(times.cpuWorst * 1000) / 1000, ownOver: times.ownOver },
           traffic: host.traffic,
+          // The datagram lane: its port (0: none — a client plays on the WebSocket alone), and what went over it.
+          udp: udp?.port ?? 0,
+          datagrams: udp ? { ...udp.traffic, strangers: udp.hub.counts.strangers, flood: udp.hub.counts.flood } : null,
           memory: { rss: memory.rss, heapUsed: memory.heapUsed },
         });
       },
@@ -151,11 +161,23 @@ function listen(): WsHost {
 }
 
 const host: WsHost = listen();
+// The datagram lane, beside it: the UDP port of the same number unless another was named. A server that cannot have
+// it plays on: every client's lanes then travel on its WebSocket.
+if (config.udp !== null) {
+  const port = config.udp === 0 ? host.port : config.udp;
+  try {
+    udp = await listenUdp({ port, hostname: config.host, loss: config.udpLoss, onFault: (error) => log(`fault: a datagram could not be taken (${error instanceof Error ? error.message : String(error)})`) });
+  } catch (err) {
+    log(`no datagram lane: UDP port ${port} could not be had (${err instanceof Error ? err.message : String(err)}); players play on the WebSocket alone`);
+  }
+}
 const addresses = reachAddresses(config.host, networkInterfaces());
-log(`listening on ws://${config.host}:${host.port}${config.adminToken ? "; an admin token is set" : ""}${config.compress ? "; compressing" : ""}`);
-log(`players join it at ${addresses.map((a) => withPort(a, host.port)).join(", ")}; over the internet, by this network's public address with port ${host.port} forwarded to this machine`);
+const lane = udp ? `; datagrams on UDP ${udp.port}${config.udpLoss > 0 ? ` (${(config.udpLoss * 100).toFixed(1)} % of them dropped on purpose)` : ""}${config.bases === "acknowledged" ? ", states against what was acknowledged" : ""}` : "; no datagram lane";
+log(`listening on ws://${config.host}:${host.port}${lane}${config.adminToken ? "; an admin token is set" : ""}${config.compress ? "; compressing" : ""}`);
+const forward = !udp ? `port ${host.port} (TCP)` : udp.port === host.port ? `port ${host.port} (TCP and UDP)` : `TCP port ${host.port} and UDP port ${udp.port}`;
+log(`players join it at ${addresses.map((a) => withPort(a, host.port)).join(", ")}; over the internet, by this network's public address with ${forward} forwarded to this machine${udp ? " (TCP alone will do: the game then plays without its datagram lane)" : ""}`);
 // For whoever started it (server/announce.ts): one line that is read, not looked for.
-console.log(listeningLine({ port: host.port, addresses }));
+console.log(listeningLine({ port: host.port, addresses, ...(udp ? { udp: udp.port } : {}) }));
 
 const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds), timed: (took, late, cpu) => times.add(took, late, cpu) });
 
@@ -167,10 +189,12 @@ const report =
     ? setInterval(() => {
         const t = times.take();
         const status = dedicated.status();
-        const out = (host.traffic.sentBytes - sent) / config.logEvery / 1024;
-        const into = (host.traffic.receivedBytes - received) / config.logEvery / 1024;
-        sent = host.traffic.sentBytes;
-        received = host.traffic.receivedBytes;
+        // (Both sockets': the WebSocket's messages and the lane's datagrams.)
+        const [sentNow, receivedNow] = [host.traffic.sentBytes + (udp?.traffic.sentBytes ?? 0), host.traffic.receivedBytes + (udp?.traffic.receivedBytes ?? 0)];
+        const out = (sentNow - sent) / config.logEvery / 1024;
+        const into = (receivedNow - received) / config.logEvery / 1024;
+        sent = sentNow;
+        received = receivedNow;
         const each = status.players > 0 ? ` (${(out / status.players).toFixed(1)} a player)` : "";
         log(
           `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER (${t.own} the server's own)` : ""}; ` +
@@ -189,6 +213,7 @@ function stop(why: string): void {
   if (report) clearInterval(report);
   dedicated.close(BYE);
   host.stop(BYE);
+  udp?.stop();
   // (The close frames go out before the process does.)
   setTimeout(() => process.exit(0), 100);
 }

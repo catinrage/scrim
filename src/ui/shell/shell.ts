@@ -151,10 +151,10 @@ export class Shell implements MenuHandle {
       act: (a) => this.act(a),
       device: (d) => this.setDevice(d),
       live: () => !this.leaving && !this.disposed && this.atMenu && this.settings?.capturing !== true,
-      takes: (_action, device) => !(device === "keys" && this.view.typing),
+      takes: (_action, device) => !(device === "keys" && (this.view.typing || this.settings?.typing === true)),
     });
     // (The devices are the page's: the same for every stage's game.)
-    this.offClaim = game.input.claimKeys?.(() => !this.disposed && this.view.typing) ?? (() => {});
+    this.offClaim = game.input.claimKeys?.(() => !this.disposed && (this.view.typing || this.settings?.typing === true)) ?? (() => {});
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     // Reduce motion, set on the settings page over this very menu: the camera stands still at once (and travels again).
     this.offProfile = opts.profile.on((def) => {

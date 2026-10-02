@@ -22,7 +22,11 @@
  *   holds the link moves on (`advance`): a message is handed over once its
  *   time has come, in the order of arrival — on a stream nothing overtakes
  *   and a lost message stalls what follows; as datagrams the unreliable
- *   lane's may overtake, and its lost ones are gone (`lanes`).
+ *   lane's may overtake, come twice, and its lost ones are gone (`lanes`);
+ * - `datagrams`: both ends say their unreliable lane is one of its own
+ *   (net/link.ts): a match's server then sends its states by it, each made
+ *   against what its client holds (net/protocol.ts) — the whole of M8b's
+ *   lane, played in one process.
  */
 import { RESEND_AFTER, Way, type LaneModel, type LinkConditions } from "./conditions";
 import { GOODBYE, type Closing, type Lane, type Link, type LinkEnd } from "./link";
@@ -67,6 +71,8 @@ export interface LoopbackOptions {
   readonly resend?: number;
   /** The seed of the link's dice (its jitter and its losses): the same link, the same delays. */
   readonly seed?: number;
+  /** The ends say their unreliable lane is one of its own (`LinkEnd.datagrams`); default: they say nothing, and a server sends its states on the reliable lane. */
+  readonly datagrams?: boolean;
 }
 
 /** What went over a loopback: messages each way, and their size as JSON text or as the wire's bytes when they went through either. */
@@ -117,6 +123,10 @@ class End implements LinkEnd<unknown, unknown> {
 
   get open(): boolean {
     return this.hub.open;
+  }
+
+  get datagrams(): boolean {
+    return this.hub.datagrams;
   }
 
   send(message: unknown, lane: Lane = "reliable"): void {
@@ -181,8 +191,10 @@ class Hub {
   private readonly flying: Parcel[] = [];
   private sent = 0;
   now = 0;
+  readonly datagrams: boolean;
 
   constructor(private readonly options: LoopbackOptions) {
+    this.datagrams = options.datagrams === true;
     this.client.peer = this.server;
     this.server.peer = this.client;
     this.copy = options.copy ?? usual;
@@ -231,7 +243,11 @@ class Hub {
   /** A message sets out on a way that takes time. */
   private fly(way: Way, to: End, message: unknown, lane: Lane): void {
     const due = way.schedule(this.now, lane);
-    if (due !== null) this.flying.push({ due, order: this.sent++, to, message, lane });
+    if (due === null) return;
+    this.flying.push({ due, order: this.sent++, to, message, lane });
+    // (A datagram may come twice.)
+    const twice = lane === "unreliable" && way.duplicate > 0 ? way.again(due) : null;
+    if (twice !== null) this.flying.push({ due: twice, order: this.sent++, to, message, lane });
   }
 
   get waiting(): number {

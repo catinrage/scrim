@@ -74,6 +74,8 @@ export type SettingsAction =
   | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 }
   /** A slider pressed on, or dragged to, this far along (0..1). */
   | { readonly type: "drag"; readonly row: number; readonly fraction: number }
+  /** A line of text as it stands after a key, a paste or a cut. */
+  | { readonly type: "type"; readonly row: number; readonly text: string }
   /** A right click on a slot: it is emptied. */
   | { readonly type: "clear"; readonly row: number; readonly slot: number }
   /** The key waited for was pressed (its token: core/bindings.ts), or the wait was given up. */
@@ -183,7 +185,8 @@ function turn(state: SettingsState, tab: number, data: SettingsData, onTabs: boo
 function adjust(state: SettingsState, dir: 1 | -1, data: SettingsData): SettingsStep {
   if (focusOf(state) === TABS) return turn(state, state.tab + dir, data, true);
   const row = rowOf(state, data);
-  if (!row || row.kind === "reset") return same(state);
+  // (A line of text has nothing to step: left and right are its caret's.)
+  if (!row || row.kind === "reset" || row.kind === "text") return same(state);
   if (row.kind === "keys") {
     const slot = Math.min(SLOTS.length - 1, Math.max(0, state.slot + dir));
     return slot === state.slot ? same(state, sound("deny")) : { state: { ...state, slot }, effects: [sound("move")] };
@@ -199,6 +202,8 @@ function accept(state: SettingsState, data: SettingsData): SettingsStep {
   if (!row) return same(state);
   if (row.kind === "reset") return { state: { ...state, modal: { kind: "reset", focus: 1 } }, effects: [sound("confirm")] };
   if (row.kind === "keys") return { state: { ...state, capture: { row: focusOf(state), slot: state.slot } }, effects: [sound("confirm"), { type: "capture", on: true }] };
+  // (Enter on a line of text accepts what is typed: it is set as it is typed, so there is nothing more to do.)
+  if (row.kind === "text") return same(state, sound("confirm"));
   const def = row.def;
   const now = data.get(def.id);
   if (def.type === "toggle") return changed(state, def, now !== true);
@@ -323,6 +328,12 @@ export function reduce(state: SettingsState, action: SettingsAction, data: Setti
       return same(state);
     case "tab":
       return turn(state, action.tab, data, false);
+    case "type": {
+      const row = data.rows(state.tab)[action.row];
+      if (!row || row.kind !== "text") return same(state);
+      // Set as it is typed (the registry keeps it within what the line may hold): no sound a key would repeat.
+      return action.text === data.get(row.def.id) ? same(state) : same(state, { type: "set", id: row.def.id, value: action.text });
+    }
     case "point": {
       const n = data.rows(state.tab).length;
       if (!Number.isInteger(action.row) || action.row < 0 || action.row >= n) return same(state);

@@ -67,7 +67,7 @@ describe("the scoreboard's PING column", () => {
     expect(tones).toEqual(["ok", "ok", "warn", "warn", "bad", "bad"]);
     // The same figure reads the same tone in the corner (ui/net-info.ts) as on the board.
     for (const ms of [0, 119, 120, 199, 200, 999]) {
-      const corner = netInfo(60, { ping: ms, jitter: 0, states: 64, behind: 0, room: 0, waiting: 0, rate: 1, lead: 0, correction: 0, exact: 1, replayed: 0, held: 0 }, 1)[0].values[1].tone;
+      const corner = netInfo(60, { ping: ms, jitter: 0, states: 64, behind: 0, room: 0, waiting: 0, rate: 1, lead: 0, correction: 0, exact: 1, replayed: 0, held: 0, lane: "stream", lossIn: Number.NaN, lossOut: Number.NaN, stood: 0 }, 1)[0].values[1].tone;
       expect([ms, pingCell(false, ms).tone]).toEqual([ms, corner]);
       expect(pingTone(ms)).toBe(corner);
     }

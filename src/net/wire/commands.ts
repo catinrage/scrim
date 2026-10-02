@@ -13,6 +13,9 @@
  * - **`seen`** — the instant of the match the player's picture showed, in ticks — is written as it stands to the
  *   message's tick, in 256ths, when it is a whole number of them (two bytes; the client rounds it so:
  *   client/net/timeline.ts); any other number as the number it is.
+ * - **`have`, `heard`, `lost`, `waits`** — the newest state the client holds, the events it has heard, the states
+ *   that never came, and whether one waits (net/protocol.ts: its states come as datagrams) — are three counts after
+ *   the rest, the first with a bit for the last, in a frame of their own kind.
  *
  * Everything comes back as it was sent, key for key. The reader holds every count against the bytes left.
  */
@@ -20,8 +23,9 @@ import { folds, WireFault } from "./bytes";
 import { count, fit, FRAME, packExtras, plain, unfit, unpackExtras, type Rec } from "./messages";
 import type { Packer, Unpacker } from "./values";
 
-const COMMANDS_KEYS = ["t", "tick", "commands", "back", "seen"] as const;
-const C = { t: 1, tick: 2, commands: 4, back: 8, seen: 16 } as const;
+const COMMANDS_KEYS = ["t", "tick", "commands", "back", "seen", "have", "heard", "lost", "waits"] as const;
+const C = { t: 1, tick: 2, commands: 4, back: 8, seen: 16, have: 32, heard: 64, lost: 128, waits: 256 } as const;
+const C_HOLDS = C.have | C.heard | C.lost;
 const COMMANDS_NEEDS = C.t | C.tick | C.commands;
 /** A commands message's flags: it repeats earlier ticks' (`back`); it has keys of its own; it says what was seen — as a number, or (`Near`) as 256ths of a tick from its own. */
 const CF = { Back: 1, Extras: 2, Seen: 4, Near: 8 } as const;
@@ -115,10 +119,13 @@ export function packCommands(p: Packer, m: Rec): boolean {
   if (!f || (f.mask & COMMANDS_NEEDS) !== COMMANDS_NEEDS || m.t !== "cmd" || !count(m.tick) || !isTick(m.commands)) return false;
   const back = m.back;
   if ((f.mask & C.back) !== 0 && !(Array.isArray(back) && back.every(isTick))) return false;
+  // (What it holds of its states: all three counts — and, when it waits, that it does — or the message is no frame's.)
+  const holds = (f.mask & (C_HOLDS | C.waits)) !== 0;
+  if (holds && !((f.mask & C_HOLDS) === C_HOLDS && count(m.have) && m.have < 2 ** 52 && count(m.heard) && count(m.lost) && ((f.mask & C.waits) === 0 || m.waits === true))) return false;
   const w = p.w;
   const d = (f.mask & C.seen) !== 0 ? near(m.seen, m.tick) : null;
   const flags = ((f.mask & C.back) !== 0 ? CF.Back : 0) | (f.extras ? CF.Extras : 0) | ((f.mask & C.seen) !== 0 ? CF.Seen : 0) | (d !== null ? CF.Near : 0);
-  w.u8(FRAME.Commands | (flags << 4));
+  w.u8((holds ? FRAME.CommandsHeld : FRAME.Commands) | (flags << 4));
   w.varuint(m.tick);
   packed.clear();
   try {
@@ -133,11 +140,16 @@ export function packCommands(p: Packer, m: Rec): boolean {
   }
   if (d !== null) w.fold(d);
   else if ((f.mask & C.seen) !== 0) p.value(m.seen, 1);
+  if (holds) {
+    w.varuint((m.have as number) * 2 + ((f.mask & C.waits) !== 0 ? 1 : 0));
+    w.varuint(m.heard as number);
+    w.varuint(m.lost as number);
+  }
   if (f.extras) packExtras(p, f.extras);
   return true;
 }
 
-export function unpackCommands(u: Unpacker, flags: number): Rec {
+export function unpackCommands(u: Unpacker, flags: number, holds = false): Rec {
   const r = u.r;
   const values = new Array<unknown>(COMMANDS_KEYS.length);
   let mask = COMMANDS_NEEDS;
@@ -161,5 +173,13 @@ export function unpackCommands(u: Unpacker, flags: number): Rec {
     mask |= C.seen;
     values[4] = (flags & CF.Near) !== 0 ? tick + r.fold() / SEEN_STEPS : u.value(1);
   } else if ((flags & CF.Near) !== 0) throw new WireFault("a frame that says what is not there");
+  if (holds) {
+    const have = r.varuint();
+    mask |= C_HOLDS | (have % 2 === 1 ? C.waits : 0);
+    values[5] = Math.floor(have / 2);
+    values[6] = r.varuint();
+    values[7] = r.varuint();
+    values[8] = true;
+  }
   return unfit(COMMANDS_KEYS, mask, values, (flags & CF.Extras) !== 0 ? unpackExtras(u) : null);
 }

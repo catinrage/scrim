@@ -40,12 +40,20 @@
  * changes). Lag compensation is the server's (sim/rewind.ts): each command
  * message says which tick the player's picture showed (`seen`).
  *
+ * **States that come as datagrams** (a link whose unreliable lane is one of
+ * its own: net/protocol.ts) may be lost, late or out of order: each is held
+ * against what the replica has taken so far (net/chain.ts) — taken, kept
+ * until the state it stands to is here, or dropped — and the commands say
+ * what was taken (`have`, `heard`), so that the server makes the next state
+ * against it.
+ *
  * (A server elsewhere without `timed` is a link that delivers at once, in
  * tests: states are shown as they arrive, and each tick's commands are
  * stamped for the tick after the last one shown.)
  */
-import type { LinkEnd } from "../net/link";
-import { LATENCY_NONE, PROTOCOL, type ClientMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
+import { Chain } from "../net/chain";
+import type { Lane, LaneStats, LinkEnd } from "../net/link";
+import { LATENCY_NONE, PROTOCOL, type ClientMessage, type CommandsMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Answer, Dispatch, Request, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -106,11 +114,17 @@ export class ReplicaDriver implements SimDriver {
   private readonly loop = new FixedStep();
   /** The last tick it sent commands for (a tick's commands are sent once). */
   private sentFor = 0;
-  /** Messages taken from the server (they are numbered). */
+  /** Messages taken from the server on the reliable lane (they are numbered). */
   private seen = 0;
+  /** The states taken, and their events (net/chain.ts): what a state that comes as a datagram is held against. */
+  private readonly chain = new Chain();
+  /** The last state came as a datagram: the commands say what the replica holds (`CommandsMessage.have`). */
+  private acking = false;
+  /** The number of the state the replica shows (net/protocol.ts `StateMessage.count`; the hello's is 0): tests hold the replica against what the server kept for that state. */
+  shown = 0;
   /** A message is being applied: one that arrives meanwhile waits its turn. */
   private applying = false;
-  private readonly inbox: ServerMessage[] = [];
+  private readonly inbox: [ServerMessage, Lane][] = [];
   /** The first thing that went wrong applying the server's word (a listener that threw), until the game's own call is told. */
   private failed: { readonly error: unknown } | null = null;
   /** The actions asked of the server, and their answers (client/replica-asks.ts). */
@@ -159,10 +173,10 @@ export class ReplicaDriver implements SimDriver {
         }
       },
       commands: () => this.sample!(),
-      send: (message) => this.link.send(message, "unreliable"),
+      send: (message) => this.link.send(this.acked(message), "unreliable"),
       hear: (said) => this.hearOwn(said),
     };
-    link.receive((message) => this.take(message));
+    link.receive((message, lane) => this.take(message, lane));
   }
 
   /** The replica. Throws before the server's hello has arrived (a game is made once it has) — with what was wrong with the hello, when it came and could not be taken. */
@@ -214,7 +228,15 @@ export class ReplicaDriver implements SimDriver {
 
   /** How the link is doing (`SimDriver.net`); null: nothing waits on it. */
   net(): NetStats | null {
-    return this.timeline?.stats() ?? null;
+    const stats = this.timeline?.stats() ?? null;
+    // What the link says of its unreliable lane, where it has one of its own: what it travels on, and what was lost.
+    const lane = stats ? this.link.lane?.() : undefined;
+    if (stats && lane?.datagrams) {
+      stats.lane = "datagram";
+      stats.lossIn = lane.lossIn;
+      stats.lossOut = lane.lossOut;
+    }
+    return stats;
   }
 
   /** The driver's own time on a link that takes time (tests, a measuring tool); null: nothing waits. */
@@ -301,7 +323,24 @@ export class ReplicaDriver implements SimDriver {
     const commands: [number, Command][] = [];
     for (const [id, command] of given) commands.push([id, command]);
     this.sentFor = Math.max(this.sentFor + 1, this.step + 1);
-    this.link.send({ t: "cmd", tick: this.sentFor, commands }, "unreliable");
+    this.link.send(this.acked({ t: "cmd", tick: this.sentFor, commands }), "unreliable");
+  }
+
+  /** A tick's commands, with what the replica holds of the server's states when they come as datagrams (see the header). */
+  private acked(message: CommandsMessage): CommandsMessage {
+    if (!this.acking) return message;
+    const chain = this.chain;
+    return { ...message, have: chain.have, heard: chain.heard, lost: chain.skipped, ...(chain.stuck ? { waits: true as const } : {}) };
+  }
+
+  /** How the link's unreliable lane is doing, where the link can tell (net/link.ts `LaneStats`: a lane of its own — net/lane.ts); null: it cannot. */
+  lane(): LaneStats | null {
+    return this.link.lane?.() ?? null;
+  }
+
+  /** The states as they have been taken (net/chain.ts: tests, a measuring tool, the net graph). */
+  get states(): Pick<Chain, "have" | "heard" | "stale" | "skipped" | "gaps" | "waiting" | "stuck"> {
+    return this.chain;
   }
 
   dispatch: Dispatch = <A extends SimAction>(action: A): ActionResult<A> | undefined => {
@@ -399,15 +438,16 @@ export class ReplicaDriver implements SimDriver {
   // ------------------------------------------------------------------ the server's word
 
   /** A message from the server: applied now, or once the one being applied is done — never inside it. */
-  private take(message: ServerMessage): void {
+  private take(message: ServerMessage, lane: Lane): void {
     if (this.ended) return;
-    this.inbox.push(message);
+    this.inbox.push([message, lane]);
     if (this.applying) return;
     this.applying = true;
     try {
       while (this.inbox.length > 0 && !this.ended) {
         try {
-          this.apply(this.inbox.shift()!);
+          const [next, on] = this.inbox.shift()!;
+          this.apply(next, on);
         } catch (error) {
           // The game's own call is told (its frame, its dispatch): the server that sent this is not the one to hear it.
           this.failed ??= { error };
@@ -418,10 +458,21 @@ export class ReplicaDriver implements SimDriver {
     }
   }
 
-  private apply(message: ServerMessage): void {
-    if (message.n !== this.seen + 1) throw new Error(`The server's message ${message.n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
-    this.seen = message.n;
-    if (message.t === "state") return this.timeline ? this.timeline.arrive(message, this.now(), this.host) : this.show(message);
+  private apply(message: ServerMessage, lane: Lane): void {
+    if (message.t === "state") {
+      // A state that came as a datagram has no place among the reliable lane's messages; any other is the next of them.
+      const loose = lane === "unreliable";
+      if (!loose) this.numbered(message.n);
+      this.acking = loose;
+      // (However it fares, its arrival tells of the server's clock.)
+      this.timeline?.hears(message, this.now());
+      const skipped = this.chain.skipped;
+      this.chain.take(message, this.taken);
+      // (States that never came: the picture keeps a little more in hand for a while.)
+      if (this.chain.skipped > skipped) this.timeline?.lost(this.now());
+      return;
+    }
+    this.numbered(message.n);
     if (message.t === "clock") {
       this.scale = this.loop.timeScale = message.scale;
       this.timeline?.pace(message.scale, this.now());
@@ -460,6 +511,18 @@ export class ReplicaDriver implements SimDriver {
     if (this.timed) this.timeline = new Timeline(this.o.predict !== false ? new Prediction(replica) : null, message.step, message.scale, this.now());
   }
 
+  /** A message of the reliable lane: the next one, or the link is broken. */
+  private numbered(n: number): void {
+    if (n !== this.seen + 1) throw new Error(`The server's message ${n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
+    this.seen = n;
+  }
+
+  /** A state the replica may take now (net/chain.ts): it waits for its time on a link that takes time, or is shown at once. */
+  private readonly taken = (state: StateMessage): void => {
+    if (this.timeline) this.timeline.arrive(state, this.host);
+    else this.show(state);
+  };
+
   /** A state: the replica holds it, then its listeners hear what happened on the way to it. */
   private show(message: StateMessage): void {
     const replica = this.sim;
@@ -470,7 +533,8 @@ export class ReplicaDriver implements SimDriver {
     }
     if (message.snapshot) loadWhole(replica, message.snapshot);
     else applyState(replica, message.patch ?? null, message.tick);
-    if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
+    this.shown = message.count ?? this.shown + 1;
+    if (this.o.watch) this.sealed = this.chain.have < WATCH_ALL || this.chain.have % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
     this.step = message.step;
     const fresh = replica.state.tick !== before;

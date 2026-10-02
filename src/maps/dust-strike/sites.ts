@@ -28,14 +28,19 @@ const LETTERS = {
 } as const;
 
 /**
- * Lay a site's square: dark setts in the pale paving (so the square, and the white of its letter, read from above), the
- * yellow line round it, its letter with its top-left tile at (x, y).
+ * Lay a site's square: dark setts in the pale paving (so the square reads from above), the yellow line round it, and
+ * its letter — its top-left tile at (x, y) — in pale slabs painted white.
  */
 function mark(b: MapBuilder, zone: Rect, letter: keyof typeof LETTERS, x: number, y: number): void {
   b.paint(zone, "stone");
   parkingBay(b, zone);
+  // The letter: pale slabs among the setts, painted white — so it reads where the paint has worn, too.
   LETTERS[letter].forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) if (row[i] === "#") b.flag(rect(x + i, y + j, 1, 1), TILE_FLAG.Paint, true, (tx, ty) => b.isOpen(tx, ty));
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] !== "#") continue;
+      b.paint(rect(x + i, y + j, 1, 1), "paving");
+      b.flag(rect(x + i, y + j, 1, 1), TILE_FLAG.Paint, true, (tx, ty) => b.isOpen(tx, ty));
+    }
   });
 }
 

@@ -18,6 +18,7 @@ import type { Bindings } from "../../core/bindings";
 import { el, Writer } from "../dom";
 import { keyHint, setFocusMark, textButton } from "../kit/button";
 import { KitField } from "../kit/field";
+import { KitInput } from "../kit/input";
 import { KitKeys } from "../kit/keys";
 import { KitModal } from "../kit/modal";
 import { focusQuietly, type NavDevice } from "../kit/nav";
@@ -46,6 +47,7 @@ interface Built {
   /** The heading over it (its group's, where the group changes). */
   readonly heading: HTMLElement | null;
   readonly field?: KitField;
+  readonly input?: KitInput;
   readonly keys?: KitKeys;
   readonly label?: HTMLElement;
 }
@@ -135,6 +137,11 @@ export class SettingsView {
       if (b.field && b.row.kind === "field") {
         b.field.render(fieldView(b.row.def, data.get(b.row.def.id), data.get), on ? stepped : 0);
         b.field.setFocus(on);
+      } else if (b.input && b.row.kind === "text") {
+        // A line takes the keyboard with the focus, whatever device moved it there; what it holds is set as it is typed.
+        b.input.render({ label: b.row.def.label, text: String(data.get(b.row.def.id)), hint: String(b.row.def.default) });
+        b.input.setFocus(on, !state.modal);
+        b.node.classList.toggle("is-changed", data.get(b.row.def.id) !== b.row.def.default);
       } else if (b.keys && b.row.kind === "keys") {
         bindings ??= data.bindings();
         const capturing = state.capture?.row === i;
@@ -188,6 +195,11 @@ export class SettingsView {
     return !this.root.hidden;
   }
 
+  /** A line of the tab shown has the keyboard: what is typed is the line's, not the page's keys nor the game's. */
+  get typing(): boolean {
+    return this.tab >= 0 && this.rowsOf(this.tab).some((b) => b.input?.typing === true);
+  }
+
   dispose(): void {
     this.root.remove();
   }
@@ -228,6 +240,15 @@ export class SettingsView {
       });
       field.root.dataset.setting = row.def.id;
       return { row, node: field.root, heading, field };
+    }
+    if (row.kind === "text") {
+      const input = new KitInput(
+        { point: () => act({ type: "point", row: i }), change: (text) => act({ type: "type", row: i, text }), key: (action) => act({ type: "nav", action }) },
+        row.def.maxLength,
+      );
+      input.root.classList.add("settings-line");
+      input.root.dataset.setting = row.def.id;
+      return { row, node: input.root, heading, input };
     }
     if (row.kind === "keys") {
       const node = el("div", "k-field k-field--keys");
@@ -320,6 +341,7 @@ export class SettingsView {
       if (what === "field" || what === "tabs") hints.push(keyHint(pad && what === "field" ? ["D-pad"] : ["left", "right"], what === "tabs" ? "Tab" : "Change"));
       if (what === "keys") hints.push(keyHint([pad ? "A" : "Enter"], "Rebind"), keyHint([pad ? "X" : "Del"], "Clear"));
       if (what === "reset") hints.push(keyHint([pad ? "A" : "Enter"], "Reset"));
+      if (what === "text") hints.push(keyHint([], "Type"));
       if (what === "field" || what === "keys") hints.push(keyHint([pad ? "Y" : "R"], "Default"));
       hints.push(keyHint([pad ? "B" : "Esc"], "Back"));
     }

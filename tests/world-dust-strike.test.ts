@@ -1,84 +1,26 @@
 /**
  * Dust Strike (src/maps/dust-strike): Strike's first map as a map — registered,
- * closed and whole (every floor reached on foot round every prop, no squeeze
- * of a tile's width, every gate three tiles or more but the window), built
- * the same every time, in Dust Yard's materials; ten spawns a side on open
- * ground of their own, staggered, none in a line of fire from the middle;
- * the sites a screen wide, their squares painted and open; every named place
- * reached from every spawn; lamps wherever a body can stand; nothing placed
- * on anything else. And its timings, measured by the path the bots plan
- * (`botGrid` + A*) at a rifle's run: the defenders at either site in 6–8 s,
- * 9–11 s between the sites, the attackers at a site's nearest way in a
- * second or two (three at most) after the defenders are on it.
+ * closed and whole (every floor reached on foot round every prop, no cage a
+ * body cannot walk out of, no squeeze of a tile's width, every gate three
+ * tiles or more but the window), built the same every time, in Dust Yard's
+ * materials; ten spawns a side on open ground of their own, staggered, none
+ * in a line of fire from the far side of the middle's doors; lamps wherever
+ * a body can stand; nothing placed on anything else. (What it marks out for
+ * Strike, and its timings: tests/strike-dust-strike.test.ts.)
  */
 import { describe, expect, test } from "bun:test";
+import { mapFeatures } from "../src/client/shader-needs";
 import { mapById, MAPS } from "../src/maps";
-import { AREAS, buildDustStrike, BUY_ZONES, DUST_STRIKE, ENTRANCES, GATES, SIDE, SITES, SPAWNS, STRIKE_SIZE, STRIKE_SPOTS, type AreaName, type SiteName } from "../src/maps/dust-strike";
+import { AREAS, buildDustStrike, BUY_ZONES, DUST_STRIKE, GATES, SITES, SPAWNS, STRIKE_SIZE, type AreaName } from "../src/maps/dust-strike";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { botGrid, roomFor } from "../src/sim/bot-nav";
+import { roomFor } from "../src/sim/bot-nav";
 import { GameMap } from "../src/sim/game-map";
 import { clearLine } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { footprintPoints, PLACEMENT_KINDS, type PlacementKind } from "../src/sim/map-placements";
-import { BULKHEAD_OUT, PROP_INFO, STREET_ARM, TILE_FLAG, type MapData, type PropPlacement } from "../src/sim/map-types";
-import { findPath } from "../src/sim/pathfinding";
+import { BULKHEAD_OUT, PROP_INFO, STREET_ARM, type MapData, type PropPlacement } from "../src/sim/map-types";
 import { AIM_HEIGHT, SOLDIER_RADIUS } from "../src/sim/types";
-
-const data: MapData = parseMap(DUST_STRIKE);
-const map = new GameMap(data);
-const grid = botGrid(map);
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-interface Box {
-  readonly x0: number;
-  readonly y0: number;
-  readonly x1: number;
-  readonly y1: number;
-}
-
-/** A rifle's run (m/s): what the timings are counted at. */
-const RUN = 4.7;
-/** What a timing may be off its window by (s). */
-const TOLERANCE = 0.5;
-
-const tile = (p: Point) => ({ tx: Math.floor(p.x), ty: Math.floor(p.y) });
-const within = (p: Point, r: Box): boolean => p.x >= r.x0 && p.x < r.x1 && p.y >= r.y0 && p.y < r.y1;
-const centre = (r: Box): Point => ({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
-const spawnsOf = (team: number) => data.spawns.filter((s) => s.team === team);
-const attackers = spawnsOf(SIDE.attackers);
-const defenders = spawnsOf(SIDE.defenders);
-/** Is (x, y) inside a blocking prop's circle, grown by `pad`? */
-const inProp = (x: number, y: number, pad = 0): boolean => map.obstacles.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + pad);
-const tilesOf = (r: Box): Point[] => {
-  const out: Point[] = [];
-  for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) out.push({ x, y });
-  return out;
-};
-
-/** The way a bot would go from a to b (m): its A* path's length, or NaN when there is none. */
-function walk(a: Point, b: Point): number {
-  const path = findPath(grid, tile(a).tx, tile(a).ty, tile(b).tx, tile(b).ty, data.w * data.h);
-  if (!path) return NaN;
-  let length = 0;
-  let px = tile(a).tx + 0.5;
-  let py = tile(a).ty + 0.5;
-  for (const p of path) {
-    length += Math.hypot(p.x - px, p.y - py);
-    px = p.x;
-    py = p.y;
-  }
-  return length;
-}
-
-/** Seconds from a to b at a run. */
-const run = (a: Point, b: Point): number => walk(a, b) / RUN;
-const mean = (xs: readonly number[]): number => xs.reduce((n, x) => n + x, 0) / xs.length;
-/** A side's time to a point: the mean over its spawns. */
-const sideTo = (side: readonly Point[], to: Point): number => mean(side.map((s) => run(s, to)));
-const siteCentre = (s: SiteName): Point => centre(SITES[s]);
+import { attackers, centre, data, defenders, grid, inProp, map, mean, things, tile, tilesOf, within, type Point } from "./dust-strike-kit";
 
 /** Where a lamp's light hangs. */
 function lightAt(p: PropPlacement): Point {
@@ -128,6 +70,32 @@ describe("Dust Strike", () => {
     expect(stuck).toEqual([]);
   });
 
+  test("no cage: wherever a body can stand — between a pole, a drum and a wall — it can walk out", () => {
+    // Where a body fits, eight points a tile; the ones walked to from a spawn, a step at a time through places it fits.
+    const N = 8;
+    const W = data.w * N;
+    const H = data.h * N;
+    const fits = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) fits[j * W + i] = roomFor(map, (i + 0.5) / N, (j + 0.5) / N) ? 1 : 0;
+    const s = attackers[0]!;
+    const start = Math.floor(s.y * N) * W + Math.floor(s.x * N);
+    const reached = new Uint8Array(W * H);
+    reached[start] = 1;
+    const stack = [start];
+    while (stack.length > 0) {
+      const k = stack.pop()!;
+      for (const d of [1, -1, W, -W]) {
+        const n = k + d;
+        if (n < 0 || n >= W * H || !fits[n] || reached[n] || (Math.abs(d) === 1 && Math.floor(n / W) !== Math.floor(k / W))) continue;
+        reached[n] = 1;
+        stack.push(n);
+      }
+    }
+    const caged = new Set<string>();
+    for (let k = 0; k < W * H; k++) if (fits[k] && !reached[k]) caged.add(`${Math.floor((k % W) / N)},${Math.floor(k / W / N)}`);
+    expect([...caged]).toEqual([]);
+  });
+
   test("passages are two tiles wide or more: no floor tile pinched between two solids", () => {
     const pinched: string[] = [];
     for (let y = 0; y < data.h; y++) {
@@ -162,6 +130,11 @@ describe("Dust Strike", () => {
     };
     for (const f of used(data, data.floor, false)) expect({ floor: f, inYard: used(yard, yard.floor, false).has(f) }).toEqual({ floor: f, inYard: true });
     for (const w of used(data, data.wall, true)) expect({ wall: w, inYard: used(yard, yard.wall, true).has(w) }).toEqual({ wall: w, inYard: true });
+    // So its shaders are the yard's, and one feature more that other maps already have: paint on the ground (the
+    // sites' lines and letters) — nothing the budget has not paid for.
+    const features = mapFeatures(map.tiles);
+    const yards = mapFeatures(new GameMap(yard).tiles);
+    expect([...features].filter((f) => !yards.has(f))).toEqual(["TILE_PAINT"]);
   });
 });
 
@@ -170,7 +143,7 @@ describe("Dust Strike's spawns", () => {
     expect([attackers.length, defenders.length]).toEqual([SPAWNS.attackers.at.length, SPAWNS.defenders.at.length]);
     expect(attackers.length).toBeGreaterThanOrEqual(8);
     expect(defenders.length).toBeGreaterThanOrEqual(8);
-    const parked = data.entities.flatMap((e) => footprintPoints(e, 0.5));
+    const parked = things.flatMap((e) => footprintPoints(e, 0.5));
     for (const s of [...attackers, ...defenders]) {
       const at = `${s.x},${s.y}`;
       expect({ at, open: grid.isWalkable(tile(s).tx, tile(s).ty) && !inProp(s.x, s.y, SOLDIER_RADIUS + 0.3) }).toEqual({ at, open: true });
@@ -208,99 +181,8 @@ describe("Dust Strike's spawns", () => {
       areas.flatMap((a) => tilesOf(AREAS[a]).filter((t) => map.isWalkable(t.x, t.y)).flatMap((t) => [0.17, 0.5, 0.83].flatMap((u) => [0.17, 0.5, 0.83].map((v) => ({ x: t.x + u, y: t.y + v })))));
     const seen = (spawns: readonly Point[], points: readonly Point[]): string[] =>
       spawns.flatMap((s) => points.filter((p) => clearLine(map, p.x, p.y, AIM_HEIGHT, s.x, s.y, AIM_HEIGHT)).map((p) => `${s.x},${s.y} from ${p.x.toFixed(2)},${p.y.toFixed(2)}`));
-    expect(seen(defenders, from(["mid", "midNeck", "sideAlley", "shortStairs", "lowerTunnels"]))).toEqual([]);
+    expect(seen(defenders, from(["mid", "sideAlley", "shortStairs", "lowerTunnels", "tYard"]))).toEqual([]);
     expect(seen(attackers, from(["ctMid", "crossStreet", "ctStreet"]))).toEqual([]);
-  });
-});
-
-describe("Dust Strike's sites and places", () => {
-  test("each site's square lies inside its site, a screen wide, open floor nearly all of it, painted with its line and its letter", () => {
-    const home: Record<SiteName, Box> = { A: AREAS.aSite, B: AREAS.bCourt };
-    for (const name of Object.keys(SITES) as SiteName[]) {
-      const zone = SITES[name];
-      const site = home[name];
-      // The whole site fits the default view (27 × 15 tiles); the square is ten tiles or more each way.
-      expect({ name, w: site.x1 - site.x0, h: site.y1 - site.y0 }).toEqual({ name, w: 15, h: 15 });
-      expect({ name, inside: zone.x0 >= site.x0 && zone.y0 >= site.y0 && zone.x1 <= site.x1 && zone.y1 <= site.y1 }).toEqual({ name, inside: true });
-      expect(Math.min(zone.x1 - zone.x0, zone.y1 - zone.y0)).toBeGreaterThanOrEqual(10);
-      const tiles = tilesOf(zone);
-      const open = tiles.filter((t) => grid.isWalkable(t.x, t.y));
-      expect({ name, open: open.length >= tiles.length * 0.75 }).toEqual({ name, open: true });
-      for (const t of tiles.filter((u) => map.isWalkable(u.x, u.y))) expect({ name, at: `${t.x},${t.y}`, line: (map.flagsAt(t.x, t.y) & TILE_FLAG.Bay) !== 0 }).toEqual({ name, at: `${t.x},${t.y}`, line: true });
-      const letter = tiles.filter((t) => (map.flagsAt(t.x, t.y) & TILE_FLAG.Paint) !== 0).length;
-      expect({ name, letter }).toEqual({ name, letter: name === "A" ? 14 : 16 });
-      // A way in for each side, and more than one for the attackers' foe to watch.
-      expect(Object.keys(ENTRANCES[name]).length).toBeGreaterThanOrEqual(3);
-      for (const [way, p] of Object.entries(ENTRANCES[name])) expect({ name, way, inside: within(p, site) && grid.isWalkable(tile(p).tx, tile(p).ty) }).toEqual({ name, way, inside: true });
-    }
-    // The sites do not touch, nor a buy zone.
-    expect(SITES.A.x0).toBeGreaterThan(SITES.B.x1 + 20);
-    for (const z of Object.values(BUY_ZONES)) for (const s of Object.values(SITES)) expect(z.x0 < s.x1 && s.x0 < z.x1 && z.y0 < s.y1 && s.y0 < z.y1).toBe(false);
-  });
-
-  test("every named place is open floor, and reached from every spawn of both sides", () => {
-    const places: [string, Point][] = [
-      ...Object.entries(STRIKE_SPOTS),
-      ...(Object.keys(SITES) as SiteName[]).map((s): [string, Point] => [`site ${s}`, siteCentre(s)]),
-      ...(Object.keys(ENTRANCES) as SiteName[]).flatMap((s) => Object.entries(ENTRANCES[s]).map(([way, p]): [string, Point] => [`${s} ${way}`, p])),
-    ];
-    for (const [name, p] of places) {
-      expect({ name, open: grid.isWalkable(tile(p).tx, tile(p).ty) }).toEqual({ name, open: true });
-      for (const s of [...attackers, ...defenders]) expect({ name, from: `${s.x},${s.y}`, reached: Number.isFinite(walk(s, p)) }).toEqual({ name, from: `${s.x},${s.y}`, reached: true });
-    }
-    // Every ground of the plan holds a waypoint or a spawn: the bots go everywhere.
-    for (const name of Object.keys(AREAS) as AreaName[]) {
-      const visited = [...data.waypoints, ...data.spawns].some((w) => within(w, AREAS[name]));
-      expect({ name, visited }).toEqual({ name, visited: true });
-    }
-    for (const w of data.waypoints) expect({ at: `${w.x},${w.y}`, open: grid.isWalkable(tile(w).tx, tile(w).ty) }).toEqual({ at: `${w.x},${w.y}`, open: true });
-  });
-});
-
-describe("Dust Strike's timings (the bots' paths, at a run)", () => {
-  const toA = sideTo(defenders, siteCentre("A"));
-  const toB = sideTo(defenders, siteCentre("B"));
-
-  test("a defender is on either site in 6–8 s, and goes from one to the other in 9–11 s", () => {
-    for (const t of [toA, toB]) {
-      expect(t).toBeGreaterThanOrEqual(6 - TOLERANCE);
-      expect(t).toBeLessThanOrEqual(8 + TOLERANCE);
-    }
-    const between = run(siteCentre("A"), siteCentre("B"));
-    expect(between).toBeGreaterThanOrEqual(9 - TOLERANCE);
-    expect(between).toBeLessThanOrEqual(11 + TOLERANCE);
-    // Each way: the same road.
-    expect(run(siteCentre("B"), siteCentre("A"))).toBeCloseTo(between, 6);
-  });
-
-  test("an attacker reaches a site's nearest way in a second or two after a defender is on it — three at most, never before", () => {
-    const first = (site: SiteName): number => Math.min(...Object.values(ENTRANCES[site]).map((p) => sideTo(attackers, p)));
-    for (const [site, defended] of [["A", toA], ["B", toB]] as const) {
-      const lead = first(site) - defended;
-      expect({ site, soon: lead >= 1 - TOLERANCE, late: lead <= 3 }).toEqual({ site, soon: true, late: true });
-    }
-    // The nearest ways are the attackers' own: the short way's head, the tunnels' mouth.
-    expect(sideTo(attackers, ENTRANCES.A.short)).toBeLessThan(sideTo(attackers, ENTRANCES.A.ramp));
-    expect(sideTo(attackers, ENTRANCES.A.short)).toBeLessThan(sideTo(attackers, ENTRANCES.A.street));
-    expect(sideTo(attackers, ENTRANCES.B.tunnels)).toBeLessThan(sideTo(attackers, ENTRANCES.B.doors));
-  });
-
-  test("Long is the long way: the attackers come through its doors as a defender reaches the ramp's foot; the middle's doors are the defenders' first", () => {
-    const doors = sideTo(attackers, STRIKE_SPOTS.beforeLongDoors);
-    const foot = sideTo(defenders, STRIKE_SPOTS.aLong);
-    expect(doors - foot).toBeGreaterThanOrEqual(-TOLERANCE);
-    expect(doors - foot).toBeLessThanOrEqual(2 + TOLERANCE);
-    expect(sideTo(attackers, ENTRANCES.A.ramp) - sideTo(attackers, ENTRANCES.A.short)).toBeGreaterThan(3);
-    expect(sideTo(defenders, STRIKE_SPOTS.ctMid)).toBeLessThan(sideTo(attackers, STRIKE_SPOTS.midDoors));
-  });
-
-  test("no spawn is a head start: each side's slowest to a site is within three seconds of its quickest", () => {
-    for (const site of Object.keys(SITES) as SiteName[]) {
-      const d = defenders.map((s) => run(s, siteCentre(site)));
-      expect(Math.max(...d) - Math.min(...d)).toBeLessThan(3);
-      const a = attackers.map((s) => Math.min(...Object.values(ENTRANCES[site]).map((p) => run(s, p))));
-      expect(Math.max(...a) - Math.min(...a)).toBeLessThan(3.5);
-    }
   });
 });
 
@@ -343,7 +225,7 @@ describe("what stands on Dust Strike", () => {
     });
     expect(clash).toEqual([]);
     const bad: string[] = [];
-    for (const e of data.entities) {
+    for (const e of things) {
       const def = PLACEMENT_KINDS[e.kind as PlacementKind];
       for (const p of footprintPoints(e)) {
         const { tx, ty } = tile(p);
@@ -354,7 +236,8 @@ describe("what stands on Dust Strike", () => {
     }
     expect(bad).toEqual([]);
     // What is parked stands in a yard, off every lane and out of both sites.
-    for (const e of data.entities.filter((p) => PLACEMENT_KINDS[p.kind as PlacementKind].category === "vehicle")) {
+    expect(things.length).toBeGreaterThan(0);
+    for (const e of things.filter((p) => PLACEMENT_KINDS[p.kind as PlacementKind].category === "vehicle")) {
       expect({ at: `${e.x},${e.y}`, yard: within(e, AREAS.tYard) || within(e, AREAS.ctYard) || within(e, AREAS.outsideLong) }).toEqual({ at: `${e.x},${e.y}`, yard: true });
     }
     // No weapon lies about, on a rack or on the ground: Strike's are bought.

@@ -15,8 +15,7 @@
  *   │ upper      ├── lower tunnels ──── MID ── short stairs ─┘               │
  *   │ tunnels    │                       │                                   │
  *   └──(stairs)──┘                    top mid ── side alley ──┐         [long doors]
- *    outside tunnels ──┐                 │                    │              │
- *                      └──── ATTACKERS' SPAWN ── street ──── outside long (the market)
+ *    outside tunnels ──────── ATTACKERS' SPAWN ── street ──── outside long (the market)
  *
  * What the camera decides (15 tiles tall by default, 26 at the widest, the
  * view leaning 5 more toward the cursor): the middle is twenty tiles from
@@ -56,22 +55,21 @@ export const AREAS = {
   upperTunnels: { x0: 10, y0: 31, x1: 25, y1: 46, floor: "stone", covered: true },
   tunnelStairs: { x0: 20, y0: 46, x1: 24, y1: 51, floor: "stone", covered: true },
   lowerTunnels: { x0: 25, y0: 43, x1: 36, y1: 46, floor: "stone", covered: true },
-  outsideTunnels: { x0: 16, y0: 51, x1: 30, y1: 59, floor: "sand" },
+  outsideTunnels: { x0: 16, y0: 51, x1: 30, y1: 57, floor: "sand" },
   // ---- the middle
   mid: { x0: 36, y0: 37, x1: 43, y1: 57, floor: "paving" },
-  midNeck: { x0: 37, y0: 57, x1: 42, y1: 60, floor: "earth" },
   shortStairs: { x0: 43, y0: 40, x1: 46, y1: 43, floor: "stone" },
   catwalk: { x0: 46, y0: 40, x1: 52, y1: 43, floor: "planks" },
   catwalkNorth: { x0: 49, y0: 32, x1: 52, y1: 40, floor: "planks" },
-  sideAlley: { x0: 43, y0: 52, x1: 57, y1: 56, floor: "earth" },
+  sideAlley: { x0: 43, y0: 49, x1: 57, y1: 53, floor: "earth" },
   // ---- A and Long
   aSite: { x0: 53, y0: 21, x1: 68, y1: 36, floor: "paving" },
   aLong: { x0: 69, y0: 21, x1: 84, y1: 32, floor: "sand" },
   long: { x0: 75, y0: 32, x1: 84, y1: 46, floor: "sand" },
   outsideLong: { x0: 57, y0: 49, x1: 84, y1: 66, floor: "earth" },
   // ---- the attackers' side
-  tYard: { x0: 26, y0: 60, x1: 49, y1: 74, floor: "sand" },
-  tStreet: { x0: 49, y0: 60, x1: 57, y1: 66, floor: "earth" },
+  tYard: { x0: 26, y0: 57, x1: 49, y1: 71, floor: "sand" },
+  tStreet: { x0: 49, y0: 57, x1: 57, y1: 63, floor: "earth" },
 } as const satisfies Record<string, Ground>;
 
 export type AreaName = keyof typeof AREAS;
@@ -97,8 +95,6 @@ export const GATES = {
   ctMidLink: { x0: 37, y0: 26, x1: 41, y1: 27, floor: "stone" },
   /** The middle's doors: the line of sight from the middle to the defenders' side runs through them. */
   midDoors: { x0: 38, y0: 36, x1: 41, y1: 37, floor: "stone" },
-  /** From outside the tunnels into the attackers' yard. */
-  tunnelsGate: { x0: 26, y0: 59, x1: 30, y1: 60, floor: "sand" },
   /** The top of the short way: off the catwalk onto the site. */
   shortTop: { x0: 52, y0: 32, x1: 53, y1: 35, floor: "planks" },
   /** Long's doors: a pair, a pier between them (three rows deep: two of masonry, one of the leaves folded back). */
@@ -154,16 +150,18 @@ export const SIDE = { attackers: 0, defenders: 1 } as const;
 
 /**
  * Where each side starts (tiles, each facing its way out): ten a side in staggered rows, three metres or more apart, so
- * nobody stands in the line the one behind looks along.
+ * nobody stands in the line the one behind looks along. No spawn is a bad one: from the worst of the defenders' a
+ * site is 8.3 s away, from the best 5.7 (the map's tests hold the spread). (The map's order is the grid's, north to
+ * south, whatever the order here.)
  */
 export const SPAWNS = {
   attackers: {
     angle: NORTH,
-    at: [[31, 63], [35, 63], [39, 63], [43, 63], [47, 63], [29, 67], [33, 67], [37, 67], [41, 67], [45, 67]],
+    at: [[31, 60], [35, 60], [39, 60], [43, 60], [47, 60], [29, 64], [33, 64], [37, 64], [41, 64], [45, 64]],
   },
   defenders: {
     angle: SOUTH,
-    at: [[37, 6], [40, 6], [43, 6], [46, 6], [38, 9], [41, 9], [44, 9], [36, 12], [39, 12], [42, 12]],
+    at: [[37, 6], [40, 6], [43, 6], [35, 9], [38, 9], [41, 9], [44, 9], [36, 12], [39, 12], [42, 12]],
   },
 } as const;
 
@@ -172,8 +170,8 @@ export const BUY_ZONES = { attackers: AREAS.tYard, defenders: AREAS.ctYard } as 
 
 /** Places the tests, the timings and the shot scenario use (m). */
 export const STRIKE_SPOTS = {
-  attackers: { x: 38.5, y: 65.5 },
-  defenders: { x: 41.1, y: 9.3 },
+  attackers: { x: 38.5, y: 62.5 },
+  defenders: { x: 40, y: 9.6 },
   siteA: { x: 60.5, y: 28.5 },
   siteB: { x: 16.5, y: 22.5 },
   /** The middle, by its crates; the top of it, where the attackers first see down it; behind its doors. */

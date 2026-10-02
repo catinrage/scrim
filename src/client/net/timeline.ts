@@ -34,7 +34,7 @@ import { playBehind, Playout } from "./playout";
 import type { OwnPose, Prediction, Said } from "./prediction";
 import type { AheadPose } from "./prediction-stand-ins";
 import { ServerClock } from "./server-clock";
-import { REPEATS } from "./tuning";
+import { CUSHION_FOR, LOSS_CUSHION, REPEATS } from "./tuning";
 
 /** A tick in ms. */
 const TICK_MS = TICK_DT * 1000;
@@ -60,6 +60,18 @@ export interface NetStats {
   replayed: number;
   /** Ticks in the last second the server made without the player's commands: each held the soldier's last. */
   held: number;
+  // appended (M8b: a lane of its own for what may be lost)
+  /** What the link's unreliable lane travels on: datagrams of its own (net/lane.ts), or the stream — both lanes on the WebSocket. */
+  lane: "datagram" | "stream";
+  /**
+   * On a datagram lane, what was truly lost: the share of the server's datagrams of the last second that never came,
+   * and of this client's own as the server last told (0..1). NaN: not known — the lane is on the stream, where
+   * nothing is lost for good; or nothing was sent.
+   */
+  lossIn: number;
+  lossOut: number;
+  /** Frames of the last second in which the picture of the others stood: nothing was known ahead of what was drawn. */
+  stood: number;
 }
 
 /** What the timeline asks of whoever holds the replica and the link (client/replica-driver.ts). */
@@ -86,8 +98,9 @@ export class Timeline {
   /** The player's own soldier, predicted; null: it is not (everything is the server's, in the past). */
   readonly prediction: Prediction | null;
   private scale: number;
-  /** The clock's own count of ticks at the last frame. */
+  /** The clock's own count of ticks at the last frame, and when that was (ms). */
   private local: number;
+  private at: number;
   /** The last ticks' commands, the newest first: what the next message repeats. */
   private readonly recent: { tick: number; commands: TickCommands }[] = [];
   /** The second being counted: when it began (ms), the states that have arrived in it, and what the server's count of held ticks was as it began. */
@@ -95,8 +108,12 @@ export class Timeline {
   private arrived = 0;
   private heldThen = 0;
   private held = 0;
+  /** When a state last turned out lost (ms): the world is drawn a little further behind for a while after (`LOSS_CUSHION`). */
+  private lostAt = Number.NEGATIVE_INFINITY;
+  /** Frames of the second being counted in which nothing was known ahead of what was drawn. */
+  private stood = 0;
   /** The last whole second's counts. */
-  private readonly lately = { states: 0, held: 0 };
+  private readonly lately = { states: 0, held: 0, stood: 0 };
 
   /**
    * `step`, `scale`: the server's tick and the match's pace as the client joined (its hello's), which arrived at `now`
@@ -110,19 +127,32 @@ export class Timeline {
     this.commands = new CommandClock(this.local, step);
     this.prediction = prediction;
     this.scale = scale;
-    this.since = now;
+    this.since = this.at = now;
   }
 
   /**
-   * A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have
-   * been coming. Should more wait than are kept — no frame has shown them for a while —, the oldest are shown at once.
+   * A state arrived at `now` (ms), whatever becomes of it — taken, kept waiting for another, or dropped as one that
+   * came too late (net/chain.ts): it tells of the server's clock and of how the commands have been coming.
    */
-  arrive(message: StateMessage, now: number, host: TimelineHost): void {
+  hears(message: StateMessage, now: number): void {
     this.clock.arrive(message.step, now);
-    this.playout.push(message);
     if (message.of !== undefined && message.lead !== undefined) this.commands.heard(message.of, message.lead);
-    this.held = message.held;
+    // (The server's count never goes back: an older one came late.)
+    if (message.held > this.held) this.held = message.held;
     this.arrived++;
+  }
+
+  /** States that came as datagrams were lost on the way — passed over for a newer one (net/chain.ts) —, as known at `now` (ms). */
+  lost(now: number): void {
+    this.lostAt = now;
+  }
+
+  /**
+   * A state was taken: it waits for its time. Should more wait than are kept — no frame has shown them for a while —,
+   * the oldest are shown at once.
+   */
+  arrive(message: StateMessage, host: TimelineHost): void {
+    this.playout.push(message);
     for (let m = this.playout.spill(); m; m = this.playout.spill()) {
       this.prediction?.restore();
       if (this.playout.fresh) host.capture();
@@ -145,10 +175,11 @@ export class Timeline {
     const local = clock.move(now);
     const passed = local - this.local;
     this.local = local;
+    this.at = now;
     const server = clock.time(now);
     // The others: behind the server's clock. (A match that stands still has nothing to run behind: all that came is shown.)
     if (this.scale === 0) playout.drain();
-    else playout.advance(passed, server - playBehind(clock.late));
+    else playout.advance(passed, server - this.behind(now));
     let shown = 0;
     let last: StateMessage | null = null;
     for (let m = playout.next(); m; m = playout.next()) {
@@ -182,14 +213,23 @@ export class Timeline {
         prediction.said.length = 0;
       }
     }
+    // (The picture stood this frame: a match that is paused stands by itself, and is not counted.)
+    if (this.scale !== 0 && playout.room <= 0) this.stood++;
     if (now - this.since >= 1000) {
       this.lately.states = this.arrived;
       this.lately.held = this.held - this.heldThen;
+      this.lately.stood = this.stood;
+      this.stood = 0;
       this.arrived = 0;
       this.heldThen = this.held;
       this.since = now;
     }
     return shown;
+  }
+
+  /** How far behind the server's clock the world is drawn at `now` (ms), in ticks: what the link's jitter asks (playout.ts), and a tick more while it loses states. */
+  private behind(now: number): number {
+    return playBehind(this.clock.late) + (now - this.lostAt < CUSHION_FOR ? LOSS_CUSHION : 0);
   }
 
   /** A tick's commands as they travel: with those of the ticks just before it, sent again. */
@@ -250,7 +290,7 @@ export class Timeline {
       ping: (commands.quickest - clock.offset) * TICK_MS,
       jitter: clock.late * TICK_MS,
       states: this.lately.states,
-      behind: playBehind(clock.late) * TICK_MS,
+      behind: this.behind(this.at) * TICK_MS,
       room: playout.room,
       waiting: playout.waiting,
       rate: playout.rate,
@@ -259,6 +299,11 @@ export class Timeline {
       exact: prediction && prediction.rebased > 0 ? prediction.exact / prediction.rebased : 1,
       replayed: prediction?.replayed ?? 0,
       held: this.lately.held,
+      // (What the link itself says of its lane is the driver's to add: client/replica-driver.ts.)
+      lane: "stream",
+      lossIn: Number.NaN,
+      lossOut: Number.NaN,
+      stood: this.lately.stood,
     };
   }
 }

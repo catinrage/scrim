@@ -18,6 +18,7 @@ import { DEPOT } from "../src/maps/depot";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { HEIST_TEST } from "../src/maps/heist-test";
+import { Chain } from "../src/net/chain";
 import { loopback, type LoopbackOptions } from "../src/net/loopback";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
 import { MatchServer, type ServerOptions } from "../src/server/match-server";
@@ -66,8 +67,8 @@ export interface PlayOptions {
   readonly seats?: readonly number[];
   /** Each client is sent what its player may know (the default), or everything the server has. */
   readonly whole?: boolean;
-  /** The links (net/loopback.ts): what every message goes through. */
-  readonly link?: LoopbackOptions;
+  /** The links (net/loopback.ts): what every message goes through — one way for all, or each client's own (by its place in `seats`). */
+  readonly link?: LoopbackOptions | ((seat: number) => LoopbackOptions);
   readonly server?: ServerOptions;
   /** A human's commands, as `WireMatch.drive`. */
   readonly drive?: WireMatch["drive"];
@@ -77,6 +78,11 @@ export interface PlayOptions {
    * how its commands arrived (`of`, `lead`), as a real client's does.
    */
   readonly talk?: boolean;
+  /**
+   * With `talk`, on links whose unreliable lane is one of its own (`link.datagrams`): each client says what it holds
+   * of its states (`CommandsMessage.have`, `heard`) as that stood this many ticks ago — what a round trip does to it.
+   */
+  readonly acks?: number;
   /** A message has reached client `seat` (its place in `seats`). */
   readonly onDown?: (seat: number, message: ServerMessage) => void;
   /** A client's message is on its way up. */
@@ -102,9 +108,17 @@ export function play(recipe: MatchRecipe, o: PlayOptions = {}): Played {
   const seats: SeatView[] = [];
   const ups: ((message: ClientMessage) => void)[] = [];
   const of = new Map<number, number>();
+  /** What each client holds of its states, and what it held at each tick so far. */
+  const chains: Chain[] = [];
+  const held: (readonly [have: number, heard: number, lost: number, waits: boolean])[][] = [];
   places.forEach((place, seat) => {
-    const link = loopback<ClientMessage, ServerMessage>(o.link);
-    link.client.receive((message) => o.onDown?.(seat, message));
+    const link = loopback<ClientMessage, ServerMessage>(typeof o.link === "function" ? o.link(seat) : o.link);
+    const chain = (chains[seat] = new Chain());
+    held[seat] = [];
+    link.client.receive((message) => {
+      if (message.t === "state") chain.take(message, () => undefined);
+      o.onDown?.(seat, message);
+    });
     const soldier = place < 0 ? -1 : roster[place]!.id;
     seats.push(server.connect(link.server, { soldier, operator: false }));
     ups.push((message) => {
@@ -122,7 +136,14 @@ export function play(recipe: MatchRecipe, o: PlayOptions = {}): Played {
     // A part of the tick passes, the clients speak, the rest passes: the tick is made with their word in hand.
     const early = 0.2 + 0.6 * (((beat++ * 7919) % 97) / 97);
     ms += TICK_DT * 1000 * early;
-    for (const [seat, up] of ups.entries()) if (!driven || ![...driven.keys()].some((id) => of.get(id) === seat)) up({ t: "cmd", tick, commands: [] });
+    for (const [seat, up] of ups.entries()) {
+      if (driven && [...driven.keys()].some((id) => of.get(id) === seat)) continue;
+      const history = held[seat]!;
+      const chain = chains[seat]!;
+      history.push([chain.have, chain.heard, chain.skipped, chain.stuck]);
+      const then = o.acks === undefined ? undefined : history[history.length - 1 - o.acks];
+      up(then ? { t: "cmd", tick, commands: [], have: then[0], heard: then[1], lost: then[2], ...(then[3] ? { waits: true as const } : {}) } : { t: "cmd", tick, commands: [] });
+    }
     ms += TICK_DT * 1000 * (1 - early);
     server.advance(TICK_DT);
   };

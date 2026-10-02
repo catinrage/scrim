@@ -150,6 +150,7 @@ export class Plan {
         if (of) {
           // A path's axes are fields that step themselves, and that have stepped before it does (they come first).
           for (const axis of of) if (!steps.some((s) => s.key === axis)) throw new Error(`The plan of a ${name}: "${key}" steps along "${axis}", which must be a field that steps, declared before it`);
+          for (const axis of of) if (fields[axis]!.step!.kind === "path") throw new Error(`The plan of a ${name}: "${key}" steps along "${axis}", which steps along a path itself`);
           for (const axis of of) if (!olds.includes(axis)) olds.push(axis);
           steps.push({ key, step: rule.step, of: [olds.indexOf(of[0]), olds.indexOf(of[1])] });
         } else steps.push({ key, step: rule.step });

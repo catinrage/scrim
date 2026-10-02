@@ -21,7 +21,7 @@ import { pageReplays } from "./client/replays";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
 import { SettingsHost } from "./client/config/host";
-import { canHost, desktopBridge, DesktopWindow, hostGame, stopHosting } from "./client/desktop-bridge";
+import { canHost, desktopBridge, DesktopWindow, hostGame, laneSocket, stopHosting } from "./client/desktop-bridge";
 import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
@@ -200,7 +200,8 @@ async function boot(): Promise<void> {
     audio,
     menu: prepareShell(params, profile, servers),
     // (Inside the desktop app a game can be hosted too: the app starts its server — client/desktop-bridge.ts.)
-    join: joinPort(joinScreen, servers, {}, canHost() ? { start: hostGame, stop: stopHosting } : undefined),
+    // (In the desktop app a link to a server gets the app's datagram socket for what may be lost: net/lane.ts.)
+    join: joinPort(joinScreen, servers, { datagrams: () => laneSocket() }, canHost() ? { start: hostGame, stop: stopHosting } : undefined),
     // The game the player was a guest of went with its host: back at the menu, it is told so.
     notice: (what) => {
       toasts.show({ title: what.title, text: what.message, seconds: 9 });

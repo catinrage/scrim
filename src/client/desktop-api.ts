@@ -5,9 +5,12 @@
  * the window's mode — read it, ask for another, hear it change — and, since
  * a browser's tab cannot accept connections (docs/plan D2), hosting a game:
  * the page asks the app to start the server program with a setup, and to
- * stop it (desktop/host.ts) — and the player's replays, kept as files in the
+ * stop it (desktop/host.ts) — the player's replays, kept as files in the
  * app's profile (desktop/replays.ts): listed, read, kept, removed, shown in
- * the file manager, one brought in by the app's own dialog. Nothing else.
+ * the file manager, one brought in by the app's own dialog — and a datagram
+ * socket for the link the page has to a server (desktop/lane.ts): a page
+ * cannot open one, and what may be lost travels far better on one
+ * (net/lane.ts). Nothing else.
  *
  * What the page may ask to host is a setup of plain values, each held to a
  * shape and a range here (`cleanHostSetup`: the preload checks it before it
@@ -153,6 +156,32 @@ export interface ReplayBridge {
   pick(): Promise<ReplayPicked>;
 }
 
+/** The most bytes a datagram that crosses the bridge has (net/datagram.ts `DATAGRAM_MOST`: held equal by tests/desktop-lane.test.ts), and the least: its head and a number. */
+export const LANE_BYTES_MOST = 1200;
+export const LANE_BYTES_LEAST = 8;
+/** The high half of a lane's datagram's first byte (net/datagram.ts): what is none is not sent. */
+export const LANE_MARK = 0xa0;
+
+/** Is `bytes` what may cross the bridge as a datagram: bytes, of a datagram's size, that say they are a lane's? */
+export const isLaneDatagram = (bytes: unknown): bytes is Uint8Array => bytes instanceof Uint8Array && bytes.length >= LANE_BYTES_LEAST && bytes.length <= LANE_BYTES_MOST && (bytes[0]! & 0xf0) === LANE_MARK;
+
+/**
+ * The app's datagram socket for the page's link to a server (desktop/lane.ts), as the page reaches it. The page
+ * names no address and no port: the socket goes to the server the page's own WebSocket went to — the app saw it —
+ * and to the datagram port that server says it has, asked by the app. Bytes cross, a datagram's size at most, and
+ * no more of them a second than a game sends.
+ */
+export interface LaneBridge {
+  /** Open the socket to the server this page joined: true once datagrams can go (false: the page is on no server, or that server has no datagram port). */
+  open(): Promise<boolean>;
+  /** One datagram to that server (dropped: none is open, it is no datagram, too many). */
+  send(bytes: Uint8Array): void;
+  /** Hear what that server sends; returns the way to stop. */
+  onDatagram(listener: (bytes: Uint8Array) => void): () => void;
+  /** Let go of the socket. */
+  close(): void;
+}
+
 export interface DesktopBridge {
   /** Close the app. */
   quit(): void;
@@ -170,4 +199,7 @@ export interface DesktopBridge {
   // appended (replays kept as files: docs/plan D23 — an app that keeps none has none)
   /** The app's folder of replays. */
   readonly replays?: ReplayBridge;
+  // appended (M8b: a lane of its own — an app without the socket has none)
+  /** The app's datagram socket for the page's link to a server. */
+  readonly lane?: LaneBridge;
 }

@@ -33,6 +33,28 @@ describe("what a client is sent, a second", () => {
     expect(m.mean.events).toBeGreaterThan(200);
   }, 180_000);
 
+  test("5 v 5 with the states as datagrams (the lane): under the budget on a link that loses nothing; a lossy link is paid for with changes said again", () => {
+    // Each client says what it holds seven ticks late (a round trip of 100 ms); ten bytes before each datagram (net/lane.ts).
+    const lane = { acks: 7, header: 10 };
+    const clean = measure(TDM_5V5, { seconds: 20, server: { precise: true }, lane });
+    expect(clean.clients).toBe(10);
+    expect(clean.loose).toBeGreaterThan(0.99);
+    // What a datagram costs over the stream's next state: its header, its own numbers. Nothing is said twice.
+    expect(clean.mean.down).toBeLessThan(HELD);
+    expect(clean.worst).toBeLessThan(BUDGET);
+    expect(clean.mean.envelope).toBeLessThan(1.5 * 1024);
+    // At 2 % loss every change travels two or three times, and so do the events: half as much again, and more.
+    const lossy = measure(TDM_5V5, { seconds: 20, server: { precise: true }, lane: { ...lane, loss: 0.02 } });
+    expect(lossy.mean.down).toBeGreaterThan(clean.mean.down * 1.3);
+    expect(lossy.mean.down).toBeLessThan(13 * 1024);
+    // Against what the client acknowledged, a change is said for a whole round trip: more still, whatever the link loses.
+    const acknowledged = measure(TDM_5V5, { seconds: 20, server: { precise: true, bases: "acknowledged" }, lane });
+    expect(acknowledged.mean.down).toBeGreaterThan(lossy.mean.down);
+    expect(acknowledged.mean.down).toBeLessThan(18 * 1024);
+    // A state that does not fit a datagram is rare (the link sends it on its stream).
+    expect(clean.largest).toBeLessThan(2400);
+  }, 240_000);
+
   test("2 v 2, at precision: half of that", () => {
     const m = measure(TDM_2V2, { seconds: 20, server: { precise: true } });
     expect(m.clients).toBe(4);

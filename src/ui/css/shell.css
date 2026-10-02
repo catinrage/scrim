@@ -26,8 +26,10 @@ body.shell-on #view {
   position: absolute;
 }
 
+/* (A text line too: a click into it gives it the keyboard — the join screen's address and name, a host's port.) */
 .shell button,
-.shell .k-option {
+.shell .k-option,
+.shell .k-input {
   pointer-events: auto;
 }
 
