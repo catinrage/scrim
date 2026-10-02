@@ -56,7 +56,10 @@ describe("what a player's state holds", () => {
     // A friend, wherever it is: where, and how hurt, its armour — not its timers, nor what is in its magazines.
     const friend = inFrame(f, mate.id)!;
     expect([friend.x, friend.y, friend.hp, friend.armour]).toEqual([mate.x, mate.y, 73, 40]);
-    expect([friend.fireCooldown, friend.lastHand, friend.picks]).toEqual([0, -1, []]);
+    // (As a soldier at rest has them: nothing picked, nothing held before.)
+    const atRest = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []);
+    expect([friend.fireCooldown, friend.lastHand, friend.picks]).toEqual([0, atRest.lastHand, atRest.picks]);
+    expect(friend.picks).not.toEqual(mate.picks);
     // An enemy in sight: its body, the bar over its head — not its armour.
     const foe = inFrame(f, seen.id)!;
     expect([foe.x, foe.y, foe.aim, foe.hp, foe.hand]).toEqual([seen.x, seen.y, seen.aim, 73, seen.hand]);
