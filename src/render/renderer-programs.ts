@@ -205,28 +205,31 @@ export class RendererPrograms implements ProgramRegistry {
    */
   private assemble(): void {
     const live = new Set<ProgramBuild<Program>>();
-    const pair = (p: PlannedProgram, vs: string, clearFs: string): WeatherPair<Program> => {
-      const full = variantOf(p.label, vs, p.fs, this.features);
-      const clear = variantOf(clearLabel(p.label), vs, clearFs, this.features);
-      let made = this.pairs.get(full.label);
-      if (!made) {
-        made = this.pair(full.label, full.vs, full.fs, clear.vs, clear.fs, p.when, p.required ? "required" : "optional", p.effect, clear.label);
-        this.pairs.set(full.label, made);
-        this.assembled.set(full.label, made.full as ProgramBuild<Program>).set(clear.label, made.clear as ProgramBuild<Program>);
-      }
-      live.add(made.full as ProgramBuild<Program>).add(made.clear as ProgramBuild<Program>);
-      return made;
-    };
-    const pass = (p: PlannedProgram): ProgramBuild<Program> => {
-      const v = variantOf(p.label, ENTITY_VS, p.fs, this.features);
+    // A program's variant for the features, made once (two programs of a pair need not differ by the same features:
+    // what an area leaves on the ground is in a scene part, not in its weather-free copy).
+    const build = (label: string, vs: string, fs: string, p: PlannedProgram): ProgramBuild<Program> => {
+      const v = variantOf(label, vs, fs, this.features);
       let made = this.assembled.get(v.label);
       if (!made) {
-        made = this.request(v.label, v.vs, v.fs, () => {}, p.when, p.required ? "required" : "optional", p.effect);
+        made = this.request(v.label, v.vs, v.fs, () => {}, p.when, p.required ? "required" : "optional", p.effect ?? p.label);
         this.assembled.set(v.label, made);
       }
       live.add(made);
       return made;
     };
+    const pair = (p: PlannedProgram, vs: string, clearFs: string): WeatherPair<Program> => {
+      const full = build(p.label, vs, p.fs, p);
+      const clear = build(clearLabel(p.label), vs, clearFs, p);
+      // (Each is the other's alternative while they are the pair in use.)
+      full.alternative = clear;
+      clear.alternative = full;
+      this.clearCopies.add(clear);
+      const key = `${full.label}|${clear.label}`;
+      let made = this.pairs.get(key);
+      if (!made) this.pairs.set(key, (made = { full, clear }));
+      return made;
+    };
+    const pass = (p: PlannedProgram): ProgramBuild<Program> => build(p.label, ENTITY_VS, p.fs, p);
     const scene = (label: string, fs: string, clearFs: string): WeatherPair<Program> => pair({ label, fs, when: "use", required: true, effect: undefined }, FULLSCREEN_VS, clearFs);
     this.scenes = this.fxc ? SCENE_PART_NAMES.map((name, k) => scene(`scene-${name}`, SCENE_PART_FS[k]!, SCENE_PART_CLEAR_FS[k]!)) : [scene("scene", SCENE_FS, SCENE_CLEAR_FS)];
     // (The air over the parts: the parts' lit colour on the bloom source's unit, free while the scene is drawn, and

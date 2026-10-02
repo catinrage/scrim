@@ -200,6 +200,7 @@ describe("the renderer's programs for a match's features", () => {
     renderer.setFeatures(without("WALL_ROCK"));
     expect(renderer.features).toBeNull();
     expect(labels(renderer).length).toBe(whole.length + added.length);
+    expect(new Set(labels(renderer)).size).toBe(labels(renderer).length);
   });
 
   test("a feature the match shows after all is added to the programs that hold it, and said once", () => {
@@ -221,6 +222,10 @@ describe("the renderer's programs for a match's features", () => {
     expect(renderer.features?.has("STAMPS")).toBe(true);
     expect(renderer.features?.has("WALL_HEDGE")).toBe(false);
     expect(labels(renderer)).toContain("scene-works!wall_hedge");
+    // No program is registered twice: a part's weather-free copy holds nothing of what an area leaves, so it is the
+    // same program with the feature and without.
+    expect(new Set(labels(renderer)).size).toBe(labels(renderer).length);
+    expect(labels(renderer).filter((l) => l === "scene-ground:clear").length).toBe(1);
     pumpToIdle(renderer);
     expect(new Map(renderer.programTimings().map((t) => [t.label, t.readyAt])).get("scene-works!wall_hedge")).toBeGreaterThanOrEqual(0);
   });
