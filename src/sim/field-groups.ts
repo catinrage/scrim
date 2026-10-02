@@ -160,6 +160,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
   planFrom: O, // the line it is staking out: its own until it is laid
+  noticedBy: O, // the guards noticing it, each with its notice of it: what the noticed may know — a guard's mind stays the server's
   // (What is raised, sim/summons/: seen with the body, as the rest of it is. Where a body fell is not everyone's to
   // know — a death out of sight is told with no place —, and something summoned is in no roster to be public in.)
   fell: B, // where its body lies and whether it has been raised: whoever sees the body may raise it, and predicts its own raise by it
