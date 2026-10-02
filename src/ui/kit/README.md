@@ -18,7 +18,7 @@ take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands
 | `button.ts` | `entryButton`, `slabButton`, `textButton`, `keyCap`, `keyHint`, `setFocusMark`. |
 | `list.ts` | `KitList`: a column of large entries, one in focus, a marker that travels to it. |
 | `option.ts` | `KitOption`: a value to step through (a select, a stepper), its two arrows at the row's end. |
-| `nav.ts` | The actions (up, down, left, right, accept, back; the tab before and after, reset, clear) and how the keyboard, a gamepad and its stick give them; `NavDevices`: all of it for a screen — its keys heard before the game's, the device in hand. |
+| `nav.ts` | The actions (up, down, left, right, accept, back; the tab before and after, reset, clear) and how the keyboard, a gamepad and its stick give them; `NavDevices`: all of it for a screen — its keys heard before the game's, the device in hand; `claims(e)`: would this key be the screen's now — what the game's input asks before it reads one (`Input.claimKeys`), so a menu's key is never also the game's. |
 | `tabs.ts` | `KitTabs`: a screen's sections as words under their numbers, a gold bar travelling to the open one, the keys that turn them at the row's ends. |
 | `field.ts` | `KitField`: one setting on one line — a value stepped through, a switch, or a range with its slider; a value may have a small picture before it (`figure`: a kit as worn, the crosshair as drawn), and its row then stands taller. |
 | `slider.ts` | `KitSlider`: a ruled track and a stroke for its thumb; reports where the pointer pressed and dragged to. |
