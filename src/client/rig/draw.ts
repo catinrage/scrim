@@ -32,6 +32,19 @@ export const RING = { None: 0, Team: 1, Local: 2 } as const;
 /** No ring's paint (a dummy's shadow has no ring). */
 export const NO_PAINT: Rgb = [0, 0, 0];
 
+/**
+ * Whose a body is, for what it keeps at night (the shaders: render/glsl/entity-soldier-light.ts,
+ * entity-soldier-shadow.ts). In the dark a soldier is lit by the world's light like everything else: its team colour
+ * gives off nothing of its own, its rim is no stronger than by day and as faint as the moon is, its ring is as dim
+ * as the ground it is painted on — so an enemy a few metres off under a low moon is hard to make out, because it is
+ * dark. The local player's own body (its hand in the world) and a friend's (the side knows where its own are) keep a
+ * quiet mark: the trace their team colour gives off by day, a faint edge in it, a ring that still shows — toned so
+ * that none of it lights the scene. By day nobody's differs.
+ */
+export const MARK = { None: 0, Own: 1, Friend: 2 } as const;
+/** How much of the ring's old glow in the dark each keeps (× the shader's): none, the local player's, a friend's. */
+export const RING_GLOW: readonly number[] = [0, 0.4, 0.3];
+
 /** A flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
 export const FLASHLIGHT = {
   color: [2.3, 2.15, 1.85] as const,
@@ -104,6 +117,9 @@ export interface SoldierLook {
   // appended (the actors' looks: bare bones)
   /** How thin its limbs are drawn (its row's kit: rig/skins.ts BONE_THIN for bare bones): its shadow's capsules are as thin. Absent: 1. */
   thin?: number;
+  // appended (no glow at night)
+  /** Whose it is, for the quiet mark it keeps at night (MARK; the local player's is always its own). Absent: anyone's — lit by the world alone. */
+  mark?: number;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -125,9 +141,10 @@ function set4(a: number[], x: number, y: number, z: number, w: number): number[]
 
 /**
  * The sun shadow and contact shadow of the `n` capsules packed in `buf`
- * (world) for a body standing at (x, y), and its ground ring (`ring`: RING's kind, painted `paint`).
+ * (world) for a body standing at (x, y), and its ground ring (`ring`: RING's kind, painted `paint`; `glow`: how much
+ * of its old glow in the dark it keeps — RING_GLOW: none, and it is as dim as the ground it is painted on).
  */
-export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, paint: Rgb, crouch = 0): void {
+export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, paint: Rgb, crouch = 0, glow = 0): void {
   const sun = out.sky.sunDir;
   const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
   quad.begin(Math.atan2(-sun[1], -sun[0]), cam.x, cam.y, cam.height).point(x, y, 0, pad);
@@ -144,12 +161,13 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
     }
   }
   quad.end();
-  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, 0, crouch), set4(P2, paint[0], paint[1], paint[2], 0), undefined, buf);
+  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, glow, crouch), set4(P2, paint[0], paint[1], paint[2], 0), undefined, buf);
 }
 
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
   const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
+  const mark = look.local ? MARK.Own : (look.mark ?? MARK.None);
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
   if (shadow) {
@@ -157,7 +175,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     // Bare bones throw thin shadows (each capsule's radius is its fourth float).
     const thin = look.thin ?? 1;
     if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
-    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch);
+    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
   }
   packPose(pose, buf.pose);
   if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
@@ -176,7 +194,7 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     quad.hw,
     quad.hh,
     order,
-    set4(P0, x, y, look.row, look.local ? 1 : 0),
+    set4(P0, x, y, look.row, mark),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
     set4(P2, look.rim, look.flashlight ? 1 : 0, look.kit?.[2] ?? 0, look.crouch),
     set4(P3, look.spin, look.heat, look.worn, look.kit?.[3] ?? 0),

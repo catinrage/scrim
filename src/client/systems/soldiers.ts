@@ -31,6 +31,9 @@
  * respawns: an enemy added or respawned out of sight starts hidden. A
  * flashlight's light is kept (like explosion light, it spills). Each body is
  * drawn in its team look's palette row and ring (client/looks/team-looks.ts).
+ * At night a body is lit by the world's light like everything else — nothing
+ * of it glows —; the local player's own and its friends' keep a quiet mark
+ * (rig/draw.ts MARK: whose each body is, for the shaders).
  *
  * A state with holes (a server sends a client only what its player may know:
  * sim/interest/): a soldier may go out of the state and come back into it
@@ -76,7 +79,7 @@ import { rosterRow } from "../../sim/interest/roster";
 import { ageCorpses, corpseFade, keepCorpse, takeCorpse, type Corpse } from "./soldier-corpses";
 import { Presence } from "./soldier-presence";
 import { Ghosts, ghostSpots } from "../rig/ghosts";
-import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
+import { addFlashlight, bodyBuffers, drawSoldier, MARK, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
 import { BONE_THIN, type Rgb } from "../rig/skins";
 import { actorLookOf } from "../looks/actor-looks";
@@ -112,7 +115,7 @@ const taken = (s: KnownSoldier): boolean => !s.alive && raised(s);
 
 /** How thin soldier `s`'s limbs are drawn (its row's kit: bare bones), for its shadow's capsules. */
 const thinOf = (s: Pick<KnownSoldier, "actor">): number => (actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1);
-/** Rim light: every soldier's, and the local player's (the shader grows both at night). */
+/** Rim light: every soldier's, and the local player's (a faint sheen by day; at night no stronger, and as faint as the moon is: the shader's). */
 const RIM = 0.2;
 const RIM_LOCAL = 0.26;
 
@@ -183,7 +186,7 @@ export function soldierSystem(): ClientSystem {
   const corpses: Corpse<Body>[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0, kit: null, thin: 1 };
+  const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0, kit: null, thin: 1, mark: MARK.None };
   /** The guns' barrels as shown: their heat and their rotary barrels' turn (client/barrels.ts). */
   const barrels = new Barrels();
   /** What each soldier wears, as drawn (client/kit-worn.ts: a mask, goggles, a bandage's wrap), and its scratch. */
@@ -460,9 +463,13 @@ export function soldierSystem(): ClientSystem {
   /** How soldier `s`'s body `b` is drawn now (the one `look`, reused). */
   function lookFor(ctx: ClientContext, s: KnownSoldier, b: Body): SoldierLook {
     const local = s.id === ctx.localId;
+    const me = ownSoldier(ctx.sim, ctx.localId);
     look.row = rowOf(s);
     look.ring = ringOf(s);
     look.local = local;
+    // Whose it is (rig/draw.ts MARK): the player's own, a friend's — and anyone's to a watcher with no soldier, who
+    // is on every side — keep a quiet mark at night; an enemy's is lit by the world alone.
+    look.mark = local ? MARK.Own : !me || friendlyTo(ctx.sim.state, me, s) ? MARK.Friend : MARK.None;
     look.seed = b.rig.seed;
     // A veil gathered over it (sim/veil.ts): what is left of it to see, and its edge (client/veil-body.ts).
     const veil = veilLookOf(s);
@@ -717,6 +724,8 @@ export function soldierSystem(): ClientSystem {
       look.ring = c.ring;
       look.thin = c.thin;
       look.local = false;
+      // (A body left behind is part of the world: lit by it alone.)
+      look.mark = MARK.None;
       look.seed = body.rig.seed;
       look.alpha = fade;
       look.rim = RIM * 0.5;
