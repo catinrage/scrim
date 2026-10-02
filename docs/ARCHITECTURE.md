@@ -1321,6 +1321,13 @@ in estimated seconds, and a budget is never raised to let a feature in. Before w
 A page opened on a match builds its variants behind its loading state; nothing is built for a feature in the middle of
 play unless the content failed to declare it (`Renderer.needFeature`: built then, and said in the console).
 
+**Shader comments ship nowhere** (`tools/glsl-strip.ts`). A production build takes the comments and the blank lines
+out of every template marked `/* glsl */` as it bundles it; the dev server and the tests keep them, so a shader error
+there points at a readable line. Write them freely, then — and mark every GLSL template, keep an interpolation out of a
+comment (one with a `${…}` in it is left in: what the interpolation makes may end it), and put a note that is not GLSL
+in a TypeScript comment, not in a string (a string ships: the frame block's notes were strings once).
+`tests/glsl-strip.test.ts` holds every program of both backends to the same tokens with its comments gone.
+
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 
 | Option | Effect |
