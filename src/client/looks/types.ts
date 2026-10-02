@@ -23,7 +23,7 @@ import type { FallLook, NatureLooks } from "./types-nature";
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
-export type { CallLook, CraterLook, FallLook, LeechLook, NatureLooks } from "./types-nature";
+export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;

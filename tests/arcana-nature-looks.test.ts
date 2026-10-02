@@ -5,98 +5,31 @@
  * placed and synthesized.
  */
 import { describe, expect, test } from "bun:test";
-import { CUE_INFO, cuesFor, type Cue, type CueName, type CueWorld } from "../src/audio/cues";
-import type { AudioCore } from "../src/audio/engine";
-import { RECIPES } from "../src/audio/recipes";
+import { CUE_INFO } from "../src/audio/cues";
 import { fallHeight, FALL_CEILING, shownHeight } from "../src/client/altitude";
-import { FrameBuilder } from "../src/client/frame-builder";
 import { ICONS, lookOf, projectileLookOf, strikeOf } from "../src/client/looks";
 import { areaLookOf } from "../src/client/looks/area-looks";
 import { itemModelRow } from "../src/client/looks/model-items";
 import { MODELS } from "../src/client/looks/models";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
-import { createPost } from "../src/client/post";
-import { callSystem } from "../src/client/systems/arcana/call-fx";
-import { fallSystem, GROUND_LIGHT } from "../src/client/systems/arcana/fall-fx";
-import { HEART, leechSystem, MAX_MOTES, motesFor } from "../src/client/systems/arcana/leech-fx";
+import { GROUND_LIGHT } from "../src/client/systems/arcana/fall-fx";
+import { HEART, MAX_MOTES, motesFor } from "../src/client/systems/arcana/leech-fx";
 import { swingPose } from "../src/client/rig/swings";
 import { blastLookOf } from "../src/client/systems/effects-blasts";
 import { DECAL_KIND } from "../src/render/decal-layout";
 import type { ParticleBatch } from "../src/render/frame";
 import { BUTTON } from "../src/sim/command";
 import { BLOODTHIRST_BLADE, STARFALL_BLAST, STARFALL_FALL, STARFALL_FIRE, STARFALL_METEOR, STARFALL_SCROLL } from "../src/sim/content/arcana/nature";
-import type { SimEvent, SimEventMap } from "../src/sim/events";
+import type { SimEventMap } from "../src/sim/events";
 import { callOf } from "../src/sim/items/call";
-import type { MapDef } from "../src/sim/map-types";
 import { TICK_DT } from "../src/sim/types";
 import { uncalledCalloutOf } from "../src/ui/mode-callout";
-import { harness } from "./effects-fixtures";
+import { cues, drawn, near, setup, soundsRight, type Drawn } from "./arcana-nature-fixtures";
 import { cmd, raise } from "./sim-fixtures";
 
 const SCROLL = STARFALL_SCROLL.id;
 const METEOR = STARFALL_METEOR.id;
 const BLADE = BLOODTHIRST_BLADE.id;
-
-/** A particle of a frame's batch. */
-interface Drawn {
-  x: number;
-  y: number;
-  z: number;
-  size: number;
-  color: [number, number, number];
-  alpha: number;
-}
-
-/** The particles of `kind` in a frame's batch (the pool's and the frame's own). */
-function drawn(b: ParticleBatch, kind: number): Drawn[] {
-  const out: Drawn[] = [];
-  for (let i = 0; i < b.count; i++) {
-    const k = i * 12;
-    if (Math.floor(b.data[k + 11]! + 0.001) !== kind) continue;
-    out.push({ x: b.data[k]!, y: b.data[k + 1]!, z: b.data[k + 2]!, size: b.data[k + 3]!, color: [b.data[k + 4]!, b.data[k + 5]!, b.data[k + 6]!], alpha: b.data[k + 7]! });
-  }
-  return out;
-}
-
-const near = (p: { x: number; y: number }, x: number, y: number, r = 0.05): boolean => Math.hypot(p.x - x, p.y - y) <= r;
-
-/** An open yard with a covered strip (x 14–17, y 6: a roof over it) and a wall (x 20, y 2–6). The local player (A) in the west, its enemy (B) in the east. */
-const YARD: MapDef = {
-  id: "test-arcana-nature",
-  name: "Nature yard",
-  map: [
-    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
-    "H............................H",
-    "H...................#........H",
-    "H...................#........H",
-    "H.A.................#......B.H",
-    "H...................#........H",
-    "H.............----..#........H",
-    "H............................H",
-    "H............................H",
-    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
-  ],
-};
-
-function setup(fog = false) {
-  const h = harness({ map: YARD, fog, glow: 6000, lit: 6000 });
-  const systems = [callSystem(), fallSystem(), leechSystem()];
-  for (const s of systems) s.attach?.(h.ctx);
-  const builder = new FrameBuilder(createPost());
-  const build = () => builder.build(h.ctx, h.frame(0), systems);
-  const [me, them] = h.ctx.sim.state.soldiers;
-  /** `seconds` of the sim and the systems, the local player holding `c`. */
-  const run = (seconds: number, c: Parameters<typeof cmd>[0] = {}) => {
-    for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
-      h.ctx.sim.step(new Map([[me!.id, cmd({ aimAngle: me!.aim, aimDist: me!.aimDist, ...c })]]));
-      h.ctx.visibility.update(h.ctx.sim, h.ctx.localId);
-      for (const s of systems) s.update?.(h.ctx, h.frame(TICK_DT));
-      h.ctx.lit.update(TICK_DT);
-      h.ctx.glow.update(TICK_DT);
-    }
-  };
-  return { h, build, run, me: me!, them: them! };
-}
 
 /** The local player with a scroll up, standing at (x, y). */
 function withScroll(s: ReturnType<typeof setup>, x = 6.5, y = 4.5): void {
@@ -104,40 +37,6 @@ function withScroll(s: ReturnType<typeof setup>, x = 6.5, y = 4.5): void {
   s.me.y = y;
   s.h.ctx.sim.give(s.me.id, SCROLL);
   raise(s.me, SCROLL);
-}
-
-const world: CueWorld = { localId: 1, floorSurface: () => "sand", soldierAt: () => ({ x: 5, y: 5 }), dummyAt: () => null, random: () => 0 };
-const cues = (e: SimEvent): Cue[] => {
-  const out: Cue[] = [];
-  cuesFor(e, world, out);
-  return out;
-};
-
-/** A sound engine that records what a recipe schedules. */
-function fakeCore() {
-  const calls: { kind: string; t: number; gain: number; dur: number }[] = [];
-  const core = {
-    tone: (_o: unknown, t: number, o: { gain: number; attack?: number; decay: number }) => calls.push({ kind: "tone", t, gain: o.gain, dur: (o.attack ?? 0.004) + o.decay }),
-    burst: (_o: unknown, t: number, o: { gain: number; attack?: number; decay: number }) => calls.push({ kind: "burst", t, gain: o.gain, dur: (o.attack ?? 0.002) + o.decay }),
-    click: (_o: unknown, t: number, _f: number, gain: number, decay = 0.012) => calls.push({ kind: "click", t, gain, dur: decay }),
-    ring: (_o: unknown, t: number, _f: number, _p: unknown, decay: number, gain: number) => calls.push({ kind: "ring", t, gain, dur: decay }),
-  };
-  return { core: core as unknown as AudioCore, calls };
-}
-
-/** Cue `name` in each `variants`: what it schedules is finite, audible and over within the cue's time. */
-function soundsRight(name: CueName & keyof typeof RECIPES, variants: readonly string[], amount = 0): void {
-  for (const variant of variants) {
-    const { core, calls } = fakeCore();
-    RECIPES[name](core, {} as AudioNode, 2, { name, x: 0, y: 0, z: 1, positional: true, delay: 0, gain: 1, local: false, weapon: null, surface: null, variant, amount, pan: 0, echo: false, source: -1 });
-    expect({ name, variant, sources: calls.length > 0 }).toEqual({ name, variant, sources: true });
-    for (const c of calls) {
-      expect(Number.isFinite(c.t) && Number.isFinite(c.gain) && c.gain > 0 && c.gain <= 1).toBe(true);
-      expect(c.t).toBeGreaterThanOrEqual(2);
-      expect(c.dur).toBeGreaterThan(0);
-      expect(c.t - 2 + c.dur).toBeLessThanOrEqual(CUE_INFO[name].dur);
-    }
-  }
 }
 
 describe("the Starfall Scroll's look", () => {

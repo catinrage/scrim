@@ -133,4 +133,9 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   // blood alight in its fuller and its stone.
   mat("blood-steel", rgb(0.2, 0.03, 0.038), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.5, wearTo: rgb(0.62, 0.14, 0.13), grain: 380 }),
   mat("glow-blood", rgb(0.28, 0.012, 0.02), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(3.0, 0.1, 0.12) }),
+  // A ward that reflects: silvered glass — a hard, cool sheen, the sky in it —, the gilt of its frame, brighter and
+  // yellower than brass, and the moonlight in its eye.
+  mat("mirror", rgb(0.6, 0.69, 0.78), { spec: 2.8, gloss: 210, finish: "glass", glow: rgb(0.3, 0.4, 0.54) }),
+  mat("gilt", rgb(0.62, 0.43, 0.12), { spec: 1.3, gloss: 85, finish: "metal", wear: 0.25, wearTo: rgb(0.86, 0.68, 0.3), grain: 520 }),
+  mat("glow-ward", rgb(0.1, 0.16, 0.32), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.5, 0.95, 2.2) }),
 ];

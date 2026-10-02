@@ -13,8 +13,13 @@
  *   black steel swept forward into two horns, and a blade of blood-red steel 58 cm long that swells to its belly
  *   and hooks back to its point: a bright honed edge down its belly, three barbs cut into its spine, and down its
  *   flat a fuller in which the blood it has drunk is alight.
+ * - **Mirror Ward**: a tower shield in a riot shield's lines (its frame: the grip at the origin, x out of its face;
+ *   looks/melee/shield-model.ts — the marks blades leave on it are placed by those lines) — three panes of silvered
+ *   glass bent round its bearer, framed and hinged in gilt, a leather grip and strap behind; on its face an eye: a
+ *   rim of gilt, an iris of moonlight, a bead of mirror for its pupil.
  */
 import type { WeaponGeometry } from "../../rig/holds";
+import { SHIELD_PLATE } from "../melee/shield-model";
 import { ball, box, disc, P, ring, tube, type TubeOpts } from "../model-parts";
 import type { ModelDef, PartDef } from "../model-types";
 
@@ -156,5 +161,64 @@ export const BLOODTHIRST_BLADE_MODEL: ModelDef = {
     barb(0.3),
     // The fuller, alight, tapering toward the point.
     box(0.05, 0.46, { mat: "glow-blood", w: 0.005, w1: 0.0018, y: BB.drop + 0.008, z: 0.0016, bevel: 0.001 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Mirror Ward
+
+/** The ward's plate: a riot shield's own (its face 9 cm in front of the grip, 1.34 m tall, a centre pane and two bent back). */
+const WP = SHIELD_PLATE;
+/** Its face (x), and how far its gilt stands proud of the glass. */
+const WARD_FACE = WP.x + WP.t;
+const PROUD = 0.003;
+/**
+ * The eye: how far up the face its middle is, and its half width and half height — three times as tall as it is wide:
+ * the plate is carried leaning back under a camera overhead, which sees it round.
+ */
+const EYE = { z: 0.22, wide: 0.1, tall: 0.3 } as const;
+
+/** A lens of the eye: `k` of its size, standing `out` m out of the face at its middle. */
+const lens = (mat: string, k: number, out: number): PartDef => ball(P(WARD_FACE, 0, EYE.z), { mat, r: out, ry: EYE.wide * k, rz: EYE.tall * k });
+
+/** A pane of the plate (thin along x): `w` half wide and `h` half tall, turned `yaw`, its middle at (x, y, z), `t` half thick. */
+function pane(x: number, y: number, w: number, yaw: number, mat: string, h: number = WP.half, z: number = WP.z, t: number = WP.t): PartDef {
+  const p = box(x - t, x + t, { mat, w, h, y, z, bevel: 0.002 });
+  return yaw === 0 ? p : { ...p, turn: { yaw, pitch: 0, roll: 0 } };
+}
+
+/** A side pane's middle (hinged at the centre pane's edge, bent back), and its outer edge: `side` +1 the right, −1 the left. */
+const wing = (side: number, out: number): { x: number; y: number } => ({ x: WP.x - Math.sin(WP.bend) * WP.side * out, y: side * (WP.centre + Math.cos(WP.bend) * WP.side * out) });
+
+/** The gilt along the top (`up` +1) or the foot (−1) of the three panes. */
+function rail(up: number): PartDef[] {
+  const z = WP.z + up * WP.half;
+  return [
+    pane(WP.x, 0, WP.centre + 0.004, 0, "gilt", 0.017, z, WP.t + PROUD),
+    ...[1, -1].map((side) => pane(wing(side, 1).x, wing(side, 1).y, WP.side + 0.004, side * WP.bend, "gilt", 0.017, z, WP.t + PROUD)),
+  ];
+}
+
+export const MIRROR_WARD_MODEL: ModelDef = {
+  id: "mirror-ward",
+  anchors: { ...held(-0.03, WP.x), port: P(WP.x, 0, 0.3) },
+  // On the floor it lies on its back, the mirror up.
+  rest: { roll: 0, pitch: Math.PI / 2 },
+  parts: [
+    // Behind the plate: the grip, and the forearm's strap above it.
+    box(-0.012, 0.012, { mat: "leather", w: 0.012, h: 0.055, z: 0, bevel: 0.006 }),
+    box(0.035, 0.07, { mat: "leather", w: 0.05, h: 0.022, z: 0.24, bevel: 0.006 }),
+    // The glass: the centre pane and the two bent back.
+    pane(WP.x, 0, WP.centre, 0, "mirror"),
+    ...[1, -1].map((side) => pane(wing(side, 1).x, wing(side, 1).y, WP.side, side * WP.bend, "mirror")),
+    // Its frame of gilt: along the top and the foot, down the outer edges, and the two hinges.
+    ...rail(1),
+    ...rail(-1),
+    ...[1, -1].map((side) => pane(wing(side, 2).x, wing(side, 2).y, 0.011, side * WP.bend, "gilt", WP.half + 0.017, WP.z, WP.t + PROUD)),
+    ...[1, -1].map((side) => pane(WP.x + 0.001, side * WP.centre, 0.007, (side * WP.bend) / 2, "gilt", WP.half, WP.z, WP.t + 0.002)),
+    // The eye: its rim of gilt, its iris of light, its pupil a bead of mirror — each standing a little further out
+    // of the face, so each shows round the next.
+    lens("gilt", 1, 0.007),
+    lens("glow-ward", 0.8, 0.0105),
+    lens("mirror", 0.42, 0.015),
   ],
 };
