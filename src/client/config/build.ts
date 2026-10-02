@@ -56,6 +56,9 @@ export const range = (field: FieldOf<number>, row: Row & { readonly min: number;
 export const choice = (field: FieldOf<string | number>, row: Row & { readonly choices: readonly SettingChoice[]; readonly presets?: SettingDef["presets"]; readonly sets?: SettingDef["sets"] }): SettingDef =>
   base(row, { type: "choice", apply: "field", field, default: DEFAULT_SETTINGS[field], choices: row.choices, presets: row.presets, sets: row.sets });
 
+/** A line of text that is a field of the world's settings, of `max` characters at most. */
+export const text = (field: FieldOf<string>, row: Row & { readonly max: number }): SettingDef => base(row, { type: "text", apply: "field", field, default: DEFAULT_SETTINGS[field], maxLength: row.max });
+
 /** A number the page itself takes: a custom property on its root. */
 export const pageRange = (css: string, row: Row & { readonly value: number; readonly min: number; readonly max: number; readonly step: number; readonly format: FormatKind }): SettingDef =>
   base(row, { type: "range", apply: "page", css, default: row.value, min: row.min, max: row.max, step: row.step, format: row.format });

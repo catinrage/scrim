@@ -109,10 +109,11 @@ export class MatchScreens {
       // (While the settings page waits for a key to bind, the keys are its alone.)
       live: () => isKitLayer(host.layer()) && this.settings?.capturing !== true,
       // Escape over the results is the game's own: it pauses (the gamepad's B leaves them where they are).
-      takes: (action, device) => !(host.layer() === "results" && action === "back" && device === "keys"),
+      // (And what is typed on a line of the settings page is the line's.)
+      takes: (action, device) => !(host.layer() === "results" && action === "back" && device === "keys") && !(device === "keys" && this.settings?.typing === true),
     });
-    // A screen's key — and every key while one is waited for to be bound — is not the game's, however it reached the page.
-    this.offClaim = ctx.input.claimKeys?.((e) => (isKitLayer(host.layer()) && this.settings?.capturing === true) || this.nav.claims(e)) ?? (() => {});
+    // A screen's key — and every key while one is waited for to be bound, or typed on a line — is not the game's, however it reached the page.
+    this.offClaim = ctx.input.claimKeys?.((e) => (isKitLayer(host.layer()) && (this.settings?.capturing === true || this.settings?.typing === true)) || this.nav.claims(e)) ?? (() => {});
   }
 
   /** How far the frame is held now (PostParams.hold). */

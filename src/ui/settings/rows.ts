@@ -13,9 +13,10 @@ import type { FieldKind, FieldView } from "../kit/field";
 import type { KeySlotView } from "../kit/keys";
 import { figureOf, type ValueOf } from "./figures";
 
-/** A row of a tab: a setting on a line, an action's keys, or the tab's reset. */
+/** A row of a tab: a setting on a line, a line to type on, an action's keys, or the tab's reset. */
 export type SettingsRow =
   | { readonly kind: "field"; readonly def: SettingDef }
+  | { readonly kind: "text"; readonly def: SettingDef }
   | { readonly kind: "keys"; readonly def: SettingDef }
   | { readonly kind: "reset"; readonly label: string };
 
@@ -29,7 +30,7 @@ export interface PageEnv {
 export function rowsOf(tab: PageTab, env: PageEnv): SettingsRow[] {
   const rows: SettingsRow[] = settingsOf(tab)
     .filter((d) => env.desktop || d.desktop !== true)
-    .map((def) => ({ kind: def.type === "key" ? "keys" : "field", def }));
+    .map((def) => ({ kind: def.type === "key" ? "keys" : def.type === "text" ? "text" : "field", def }));
   const title = SETTING_TABS.find((t) => t.id === tab)?.title ?? tab;
   rows.push({ kind: "reset", label: tab === "controls" ? "Reset all controls" : `Reset ${title.toLowerCase()}` });
   return rows;
