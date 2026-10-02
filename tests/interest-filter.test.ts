@@ -90,8 +90,9 @@ describe("the filter behind a server's seam", () => {
     const [seenIt, joined] = round([early, late]);
     expect([open(seenIt!), open(joined!)]).toEqual([true, false]);
     expect(filter.interest.knowledgeOf(1)).toBeDefined();
-    // Forgotten, the watcher's seat would start from the match as it opened — and sees the door at once, as it stands.
-    filter.interest.forget(1);
+    // Left (a server says so of a client whose link closed), the watcher's seat would start from the match as it
+    // opened — and sees the door at once, as it stands.
+    filter.left(early);
     expect(filter.interest.knowledgeOf(1)).toBeUndefined();
     const [again] = round([early]);
     expect(open(again!)).toBe(true);

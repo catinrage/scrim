@@ -12,7 +12,10 @@
  * the match as it opened and nothing since (sim/interest/knowledge.ts); `forget` drops a client that has left.
  *
  * `interestFilter(sim)` is that question in the shape of a match server's send-side seam (server/seat.ts
- * `ShareFilter`: a seat and the whole in, the share out): `new MatchServer(sim, { filter: interestFilter(sim) })`.
+ * `ShareFilter`: a seat and the whole in, the share out), with what the server calls when a client has left:
+ *
+ *   const filter = interestFilter(sim);
+ *   new MatchServer(sim, { filter, left: filter.left });
  *
  * What a share holds is the filter's own — the copies a player's knowledge keeps, a soldier at rest's lists — and
  * is made to be read: whoever keeps a share past the next one copies it (a server's shadow of what a seat was
@@ -77,12 +80,21 @@ export interface SeatOf {
   readonly soldier: number;
 }
 
+/** A match's interest filter in the shape of a server's seam: the filter itself, what to call when a client has left, and the `Interest` behind both. */
+export interface InterestFilter {
+  (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share;
+  /** Client `seat` has left (a server's `left`): what it knew is dropped. */
+  readonly left: (seat: SeatOf) => void;
+  readonly interest: Interest;
+}
+
 /**
  * The interest filter of the match `ctx` is, as a match server's send-side seam takes one (server/seat.ts
  * `ShareFilter`): given a seat and the events since it was last sent anything, what that client may have. One a
- * match; `filter.interest` is the `Interest` behind it (to `forget` a client that has left).
+ * match (see the file's comment for how a server is made with it).
  */
-export function interestFilter(ctx: SimRead): ((seat: SeatOf, whole: { readonly events: readonly TickEvent[] }) => Share) & { readonly interest: Interest } {
+export function interestFilter(ctx: SimRead): InterestFilter {
   const interest = new Interest(ctx);
-  return Object.assign((seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share => interest.share(seat.id, seat.soldier, whole.events), { interest });
+  const filter = (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share => interest.share(seat.id, seat.soldier, whole.events);
+  return Object.assign(filter, { interest, left: (seat: SeatOf): void => interest.forget(seat.id) });
 }
