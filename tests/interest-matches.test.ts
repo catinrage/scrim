@@ -17,7 +17,7 @@ import { describe, expect, test } from "bun:test";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { HEIST_TEST } from "../src/maps/heist-test";
-import type { Command } from "../src/sim/command";
+import { BUTTON, type Command } from "../src/sim/command";
 import { ITEMS } from "../src/sim/content";
 import { entityFieldGroup, GROUPS, ITEM_GROUPS, projectEntity, SOLDIER_GROUPS, STATE_GROUPS, type FieldGroup } from "../src/sim/field-groups";
 import { hashValue } from "../src/sim/hash";
@@ -393,13 +393,16 @@ interface MatchPlan {
   readonly setup?: (sim: Sim) => void;
 }
 
-/** Play `plan`, holding every watched player's every tick to the rule; how often each was sent an enemy's body, a sound, a kill row. */
-function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number; hiddenTicks: number; byLight: number; sim: Sim } {
+/**
+ * Play `plan`, holding every watched player's every tick to the rule; how often each was sent an enemy's body, a
+ * sound, a kill row — and how often its own body came with who is noticing it (a heist's guards: sim/guards/noticed.ts).
+ */
+function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number; hiddenTicks: number; byLight: number; noticed: number; sim: Sim } {
   const { sim } = createMatch(plan.recipe);
   plan.setup?.(sim);
   const players = plan.watch.map((i) => (i < 0 ? -1 : sim.state.soldiers[i]!.id));
   const w: Watch = { served: serve(sim, players), prev: new Map(), falls: new Map() };
-  const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, byLight: 0, sim };
+  const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, byLight: 0, noticed: 0, sim };
   for (let t = 0; t < plan.ticks; t++) {
     w.served.step(plan.drive?.(sim, t));
     for (const e of w.served.events) {
@@ -418,6 +421,11 @@ function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number
       tally.byLight += f.state.soldiers.filter((s) => knows(sim, me, sim.soldier(s.id)!) === "light").length;
       tally.sounds += f.events.filter((e) => e.type === "sound").length;
       tally.kills += f.events.filter((e) => e.type === "kill").length;
+      // Who is noticing it: its own to know — the truth, in its own body —, and in nobody else's copy of that body.
+      const own = f.state.soldiers.find((s) => s.id === player)!;
+      expect(own.noticedBy).toEqual(me.noticedBy);
+      if (own.noticedBy.length > 0) tally.noticed++;
+      for (const s of f.state.soldiers) if (s.id !== player) expect({ tick: sim.state.tick, of: s.id, noticedBy: s.noticedBy }).toEqual({ tick: sim.state.tick, of: s.id, noticedBy: [] });
     }
   }
   return tally;
@@ -442,6 +450,32 @@ describe("who sees what, tick by tick", () => {
     expect(tally.kills).toBeGreaterThan(0);
   }, 120_000);
 
+  test("the sandbox: a player among its bots at war, the racks and the dummies, and what the panel is asked for on the way — a gun, a truck", () => {
+    let player = -1;
+    const tally = play({
+      recipe: { mode: "sandbox", map: DUST_YARD, bots: [2, 3], seed: 9, options: { players: [{ name: "Player", team: 0 }] } },
+      ticks: 64 * 12,
+      // The player, one of the other side, a spectator.
+      watch: [0, 1, -1],
+      setup: (sim) => {
+        player = sim.state.soldiers[0]!.id;
+        expect(sim.state.soldiers.slice(0, 2).map((s) => [s.isBot, s.team])).toEqual([[false, 0], [true, 1]]);
+      },
+      drive: (sim, t) => {
+        const me = sim.soldier(player)!;
+        if (t === 40) sim.dispatch({ type: "give", id: player, item: "scattergun" });
+        if (t === 90) expect(sim.dispatch({ type: "spawnVehicle", def: "pickup", x: me.x + 6, y: me.y, angle: 0.4 })).toBeGreaterThan(0);
+        return new Map([[player, cmd({ moveX: Math.cos(t * 0.007), moveY: Math.sin(t * 0.013), aimAngle: t * 0.011, aimDist: 9, buttons: t % 90 < 30 ? BUTTON.Fire : 0 })]]);
+      },
+    });
+    // It hid and showed, and sounded: the other side in and out of sight, shots and steps heard unseen.
+    expect(tally.enemies).toBeGreaterThan(100);
+    expect(tally.hiddenTicks).toBeGreaterThan(200);
+    expect(tally.sounds).toBeGreaterThan(0);
+    // The sandbox's own things were there to be sent, or not: racks, dummies, the truck.
+    expect(new Set(tally.sim.state.entities.map((e) => e.kind)).size).toBeGreaterThan(2);
+  }, 120_000);
+
   test("a heist: the thief never gets a guard it cannot perceive, nor what the guards know — and the guards not what the thief has done", () => {
     let thief = -1;
     const tally = play({
@@ -459,6 +493,8 @@ describe("who sees what, tick by tick", () => {
     expect(truth.alarms).toBeGreaterThan(0);
     expect(truth.seenAt).toBeGreaterThan(0);
     expect(tally.hiddenTicks).toBeGreaterThan(50);
+    // The thief was told who was noticing it, tick by tick (what its HUD's fans are drawn from) — nobody else was.
+    expect(tally.noticed).toBeGreaterThan(30);
   }, 120_000);
 
   test("a dark night, every torch on: a body out of sight is known by the beam it throws where the player sees it fall", () => {
