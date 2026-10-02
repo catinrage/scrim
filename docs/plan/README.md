@@ -70,6 +70,7 @@ downloaded to clients.
 | D21 | **Servers are self-hosted only, for now:** a dedicated server, or a game hosted from the desktop app; players connect by address. No official servers and no master server list yet. *Owner, 2026-10-01.* |
 | D22 | **Competitive Strike has no sandbox tools;** they exist only in practice mode. *Owner, 2026-10-01.* |
 | D24 | **The desktop app runs Chromium's GPU process without its sandbox on Windows** (`disable-gpu-sandbox`, with `use-angle=vulkan`). Measured 2026-10-02: inside the sandbox ANGLE's Vulkan swapchain cannot attach to the window, Chromium falls back to software compositing in silence, and the app presents at 24–30 fps with laggy DOM overlays and an idle GPU; without it, 165 fps on a 165 Hz panel and a first frame in 2–4 s. The page itself stays sandboxed and isolated. `desktop:check` fails on software compositing or a frame rate far under the refresh. Revisit before clients connect to strangers' servers (track S). *Lead; the owner can veto.* |
+| D25 | **The main menu is the first screen** (*owner, 2026-10-02: "yes"*). A page opened without game options shows it; a URL that names a mode, a map or bots opens that match; `menu=0` forces the match. The menu's look (Tektur, the logo's gold, print on kit) is approved and carries the settings page, the console and the pause and results screens. |
 | D23 | **Spectating and replay sharing are in scope for the first servers:** spectators join as viewers, and a server records every match as a small replay file (inputs, seed, content hash) that plays on any machine, which D18 makes possible. *Owner, 2026-10-01.* |
 
 ## 4. Order of work
@@ -109,7 +110,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
 | | Heist's art pass: furniture, fences, containers and vehicles as props, windows that spill light, alarm beacons, the cuffs seen | | [M14](milestones/m14-heist.md) | ☐ |
 | | Arcana, batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp) | `track/arcana-light` | [Arcana](milestones/arcana.md) | ◐ |
-| | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
 | | Buildings, batches 4–5 once the items they name have landed: eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
 | | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
 | | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ◐ |
