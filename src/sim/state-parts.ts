@@ -85,6 +85,17 @@ export interface Sighting {
   life: number;
 }
 
+/**
+ * A guard noticing a soldier (`Soldier.noticedBy`; sim/guards/noticed.ts): who, and how far its meter has filled on
+ * that soldier. Every field is always present.
+ */
+export interface Noticing {
+  /** The guard (a soldier id). */
+  by: number;
+  /** Its notice of this soldier, 0..1 (the guard's `Soldier.notice`). */
+  notice: number;
+}
+
 /** A team in play (sim/teams/teams.ts). Every field is always present. */
 export interface TeamState {
   /** Its definition's id (TEAMS, content/teams.ts). */

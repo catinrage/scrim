@@ -26,13 +26,13 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+import type { HitInfo, Noticing, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+export type { HitInfo, Noticing, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 
 // A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
 export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
@@ -295,6 +295,14 @@ export interface Soldier {
    * with one is not a player — in no score, never respawned, counted by no mode. Null for everyone else.
    */
   summon: Summon | null;
+
+  // ------------------------------------------------------------- appended (what each client may know: sim/guards/noticed.ts)
+  /**
+   * The guards noticing it now, in roster order, each with how far its meter has filled on this soldier: its own to
+   * know (sim/field-groups.ts: an owner field) — the fan a thief's HUD draws from a guard it sees is read here, never
+   * off the guard's mind. Written as each tick ends (sim/guards/noticed.ts); empty for anyone nobody is noticing.
+   */
+  noticedBy: Noticing[];
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -654,6 +662,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     veil: 0,
     fell: null,
     summon: null,
+    noticedBy: [],
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);
