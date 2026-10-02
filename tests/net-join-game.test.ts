@@ -36,8 +36,9 @@ const FPS = 60;
 
 /** A dedicated server's match, and a page's game that joined it as "Ada" over a link of ping 100 ± 10: made on the server's hello, and not ready yet (`game.enter()`). */
 function joined(rules: Readonly<Record<string, unknown>> = {}) {
-  // (Nobody fights, and a soldier can be hurt from the tick it stands up: what is asked here is the player's own body.)
-  const made = configOf({ port: 0, logEvery: 0, seed: 5, bots: "2v2", rules: { botsAi: false, spawnProtection: 0, ...rules } });
+  // (Nobody fights, and a soldier can be hurt from the tick it stands up: what is asked here is the player's own body.
+  // The server runs on while nobody plays: its ticks are counted from before the player is in.)
+  const made = configOf({ port: 0, logEvery: 0, seed: 5, bots: "2v2", idle: "run", rules: { botsAi: false, spawnProtection: 0, ...rules } });
   if (made.errors.length > 0) throw new Error(made.errors.join("; "));
   // (Every message as the wire's bytes: what a socket's link does to them.)
   const link = loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>({ ...lagLink({ ping: 100, jitter: 10, seed: 11 }), copy: "wire" });

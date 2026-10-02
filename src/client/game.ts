@@ -434,9 +434,12 @@ export class Game implements ClientContext {
     this.settleOn(FADE.respawn);
   }
 
-  /** The match is shown and its player at the controls: a server that waits for this client to be ready is told (`SimDriver.enter`: M8a's ready step). */
-  enter(): void {
-    this.driver.enter?.();
+  /**
+   * The match is shown and its player at the controls: a server that waits for this client to be ready is told
+   * (`SimDriver.enter`: M8a's ready step) — `side`: the side the player asks to play for (none: the server's choice).
+   */
+  enter(side?: number): void {
+    this.driver.enter?.(side);
   }
 
   /**

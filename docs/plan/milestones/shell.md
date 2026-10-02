@@ -43,7 +43,7 @@
   read by the settings page and by the console as cvars. Tabs: Video, Audio, Controls (rebinding from the input map),
   Game, Accessibility. Changes apply live to the scene behind. While paused the world's sound is held but a UI bus
   stays live, and moving a volume slider plays a short preview on that channel.
-- [ ] **SH.5 Console** (the backquote key; `track/shell-console`, under way): commands and cvars as definitions, autocomplete, history, scrollback, the
+- [x] **SH.5 Console** (the backquote key; `track/shell-console`): commands and cvars as definitions, autocomplete, history, scrollback, the
   game log. Sandbox actions are commands (give, bots, time, weather, map, mode, restart…) that go through the same
   path as the sandbox panel, and through `SimAction`s once M3.1 lands; later `connect` and `rcon`. No sandbox commands
   in competitive modes (D22).
@@ -103,9 +103,27 @@
     small task.
   - **Left:** the results' score bar keeps the old HUD face (with the console's branch); the build number in the
     version line; a gamepad was never tried on hardware.
-- **Under way** (`track/shell-console`): the console (SH.5) on the settings registry; Heist's own scene behind its
-  menu entry (the director changes the backdrop's match when a mode's camera is on another map).
-- **After it:** a replay screen (a list of recorded matches, play, scrub, share a file), with spectating (D23).
+- **The console is on `main`** (`track/shell-console`, 2026-10-02): the backquote key drops it from the top over
+  anything, in the look (the face for its lines is Martian Mono, SIL OFL, one 10.5 KB woff2; gold for what was typed;
+  an answer, a warning and an error are three prints; the list of completions is part of the same sheet).
+  - **Every setting is a variable** by its id, read and set through the settings host; a match's setting travels as
+    an action and is refused to whoever is not the match's operator.
+  - **A command is a definition** (`src/client/console/commands/`, one `define({ id, group, may, args, help }, run)`
+    in its group's file): arguments are read by their kinds (`args.ts`), which also give the completions; a command
+    changes the game only by an action (`c.ask`), the settings or the session. The groups `sandbox` and `debug` are
+    the operator's alone and absent where the mode has `tools: false`.
+  - **Commands:** help, find, clear · bind, unbind · map, mode, restart, menu, quit, record, replay · give, refill,
+    spawn, despawn, bots, control, reset, time, moonlight, slowmo, weather · hitboxes, rays, occlusion, stats ·
+    connect, disconnect.
+  - **Heist's own scene** stands behind its menu entry: the director changes the backdrop's match when the
+    highlighted mode's camera is on another map (the Depot at night, a guard in a lamp's pool).
+  - **The final score** over the results wears the look (names in team colours, Tektur figures, the winner in gold).
+  - **Decided by the lead:** every match is recorded from its first tick, and `record` keeps the tape (today it
+    restarts the match, because a replay begins at tick 0) — with the replay screen. The server itself must refuse a
+    sandbox action where the mode has `tools: false`, whoever asks: today only the console and the panel honour it —
+    before Strike's competitive mode, with M8b's hardening. `src/client/session/session.ts` (666 lines since joining
+    landed) is split with the replay screen.
+- **Next:** a replay screen (the tapes kept as files, a list, play, scrub, share), with spectating (D23).
 
 ## Order
 

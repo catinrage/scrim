@@ -83,9 +83,9 @@ export class HeadlessClient {
     return this.you >= 0 ? this.sim.soldier(this.you) : undefined;
   }
 
-  /** The map and the programs are "loaded": the server is told the client is ready, and puts its player in the match. */
-  enter(): void {
-    this.driver.enter?.();
+  /** The map and the programs are "loaded": the server is told the client is ready, and puts its player in the match — on side `side`, when it asks for one. */
+  enter(side?: number): void {
+    this.driver.enter?.(side);
   }
 
   /** `seconds` of the client's time pass: for each of its ticks now due, the script's command for its soldier goes out. Returns the server ticks shown since the last call. */

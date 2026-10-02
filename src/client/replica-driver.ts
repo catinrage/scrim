@@ -44,7 +44,7 @@
  * stamped for the tick after the last one shown.)
  */
 import type { LinkEnd } from "../net/link";
-import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type StateMessage, type WireEvent } from "../net/protocol";
+import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Answer, Dispatch, Request, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -120,6 +120,13 @@ export class ReplicaDriver implements SimDriver {
   operator = false;
   /** The server let the client in to wait (net/protocol.ts `HelloMessage.waiting`): its player is put in the match once it says it is ready (`enter`). */
   waiting = false;
+  /**
+   * How the server's match's sides stand, as it last said while this client waits (`SimDriver.sides`: the team pick) —
+   * with `refused`, why the side asked for was not given: the client waits on. Null: it said nothing of them.
+   */
+  sides: (SidesInfo & { readonly refused?: string }) | null = null;
+  /** How often the server has said how the sides stand (whoever shows them sees a new word by it). */
+  sidesSaid = 0;
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
   ack = -1;
   /** The server's count of its ticks, as of the last state shown (net/protocol.ts `step`): the next tick's commands are stamped one more. */
@@ -354,11 +361,15 @@ export class ReplicaDriver implements SimDriver {
     this.rethrow();
   };
 
-  /** The game is shown and its player at the controls: a server that let the client in to wait is told it is ready (`SimDriver.enter`). */
-  enter(): void {
+  /**
+   * The game is shown and its player at the controls: a server that let the client in to wait is told it is ready
+   * (`SimDriver.enter`) — for side `side`, when the player asked for one (none: the server chooses). A side that is not
+   * given leaves the client waiting (`sides.refused` says why), and it may ask again.
+   */
+  enter(side?: number): void {
     if (!this.waiting || this.ended) return;
     this.waiting = false;
-    this.link.send({ t: "ready" });
+    this.link.send({ t: "ready", ...(side === undefined ? {} : { side }) });
   }
 
   resync(): void {
@@ -428,6 +439,13 @@ export class ReplicaDriver implements SimDriver {
       this.timeline?.pace(message.scale, this.now());
       return;
     }
+    if (message.t === "sides") {
+      // How the sides stand now — and, the side asked for refused, the client waits on: it may say it is ready again.
+      this.sides = { pick: message.pick, sides: message.sides, ...(message.refused !== undefined ? { refused: message.refused } : {}) };
+      this.sidesSaid++;
+      if (message.refused !== undefined) this.waiting = true;
+      return;
+    }
     // The hello: the replica is made on the map it names, and goes on from the state it brings.
     if (message.protocol !== PROTOCOL) throw new Error(`The server speaks protocol ${message.protocol}, this client ${PROTOCOL} (net/protocol.ts): one of them is another build's`);
     const snapshot = message.snapshot;
@@ -438,6 +456,7 @@ export class ReplicaDriver implements SimDriver {
     this.you = message.you;
     this.operator = message.operator;
     this.waiting = message.waiting === true;
+    this.sides = message.sides ?? null;
     this.scale = this.loop.timeScale = message.scale;
     this.step = message.step;
     if (this.timed) this.timeline = new Timeline(this.o.predict !== false ? new Prediction(replica) : null, message.step, message.scale, this.now());

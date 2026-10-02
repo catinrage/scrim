@@ -33,7 +33,8 @@
  * - `clock` (reliable): the match's pace — slow motion, pause — and a fresh
  *   start of its tick count's remainder. A server honours it from an operator
  *   (single player's one client), and from nobody else.
- * - `ready` (reliable), once, from a client that was let in `waiting`.
+ * - `ready` (reliable), from a client that was let in `waiting`: once, or
+ *   again after the side it asked for was not given (`sides`, `refused`).
  *
  * **Server → client**, all on the reliable lane, numbered per client from 1
  * (`n`: a client that is handed one out of turn knows its link is broken):
@@ -47,6 +48,16 @@
  *   been arriving (`ack`, `of` and `lead`, `held`): what the client steers
  *   its own clock by (client/net/).
  * - `clock`: the match's pace changed.
+ * - `sides`, to a client that waits: how the match's sides stand — when
+ *   that changes, and when the side it asked for was not given, with why.
+ *
+ * **The team pick** (M9) is part of the ready step: the server's hello to a
+ * client that waits says how the sides stand (`sides`: the people and the
+ * bots on each, and the room it has), and `ready` may name the side to play
+ * for — none named, the server chooses (server/seating.ts: the side with
+ * fewer people, then fewer bodies). A side that is full, or a pick in a match
+ * with no sides, is refused in words the player can read: the client waits
+ * on, and says `ready` again.
  */
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -56,9 +67,10 @@ import type { StatePatch } from "./delta";
 
 /**
  * Raised when a message's shape changes. (2: ticks counted by the server, commands for a tick and repeated, how they
- * arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`.)
+ * arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team pick — a `ready` names a
+ * side, `sides`.)
  */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -111,6 +123,12 @@ export interface ClockRequest {
 /** The client's map and programs are loaded: its player may be put in the match (see the header). */
 export interface ReadyMessage {
   readonly t: "ready";
+  // appended (M9: the team pick)
+  /**
+   * The side its player asks to play for (a team in play: its index in the state's teams). Absent: the server's
+   * choice — the side with fewer people, then fewer bodies.
+   */
+  readonly side?: number;
 }
 
 export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage;
@@ -162,6 +180,24 @@ export interface ServerInfo {
   readonly maxPlayers: number;
 }
 
+/** How a side of a match stands, as a client that waits is told it (the team pick: see the header). */
+export interface SideCount {
+  /** The team (its index in the state's teams). */
+  readonly team: number;
+  /** The people on it, and the bots. */
+  readonly people: number;
+  readonly bots: number;
+  /** The most people it takes: it is full once `people` is that many. */
+  readonly seats: number;
+}
+
+/** The sides of a match, for the ready step. */
+export interface SidesInfo {
+  /** A side may be asked for (`ReadyMessage.side`): the match has more than one. False: the server seats whoever is ready (a free-for-all). */
+  readonly pick: boolean;
+  readonly sides: readonly SideCount[];
+}
+
 /** What an action did (sim/actions.ts `ActionResults`; absent: nothing to say yet — it waits for the next tick), or why it could not be taken. */
 export interface ActionAnswer {
   readonly seq: number;
@@ -191,6 +227,9 @@ export interface HelloMessage {
   readonly waiting?: boolean;
   /** The server itself, when it is one elsewhere. */
   readonly server?: ServerInfo;
+  // appended (M9: the team pick)
+  /** How the match's sides stand, to a client that waits (see the header); absent: the server says nothing of them — it seats whoever is ready. */
+  readonly sides?: SidesInfo;
 }
 
 /** The match after a tick, or after something else changed it (see the header). */
@@ -233,4 +272,14 @@ export interface ClockMessage {
   readonly scale: number;
 }
 
-export type ServerMessage = HelloMessage | StateMessage | ClockMessage;
+/**
+ * How the sides stand now, to a client that waits: sent when that changed since it was last told, and — with
+ * `refused` — when the side it asked for was not given (why, in words its player can read): it waits on.
+ */
+export interface SidesMessage extends SidesInfo {
+  readonly t: "sides";
+  readonly n: number;
+  readonly refused?: string;
+}
+
+export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage;

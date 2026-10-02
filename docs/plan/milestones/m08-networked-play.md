@@ -33,14 +33,45 @@
     opposite sides. A mode says whether a late joiner plays at once or watches until the next round (Heist and Strike:
     watches) — with spectators (M8b). An empty server pauses its match unless told to run on (M9). Join and leave
     lines stay the client's reading of the roster until chat and spectators bring a notice from the server.
-- ◐ **The client's timing** (`track/net-timing`): on `main` so far, a loopback that takes time (latency, jitter and
-  loss each way: `src/net/conditions.ts`) and commands that are for a tick, buffered by the server and taken as that
-  tick is made (`src/server/command-buffer.ts`). To come: clock sync, redundancy, others drawn in the past, the
-  player's own soldier predicted and reconciled.
+- ☑ **The client's timing** (`track/net-timing`): on a link that takes time the driver keeps time of its own
+  (`src/client/net/`). The others are shown at the server's beat, two ticks behind its clock, and never past the
+  newest state (the picture slows, stands, then catches up at 1.5× at most). Each tick's commands are stamped for a
+  server tick ahead by the measured round trip, with the last three repeated; the server takes each once, in order,
+  on its tick (`src/server/command-buffer.ts`). The player's own body, aim and stance are predicted at once and
+  replayed against every state shown; corrections ease over about 50 ms and snap at 1 m. Alone, nothing changed (the
+  same path, the same input-to-picture delay). Measured over 60 s with two twitchy players among fighting bots
+  (`bun tools/net-feel.ts 60 60 guest`):
+
+  | Link | Prediction exact | Correction p99 (worst) | Ticks on a held command | Another's body |
+  | --- | --- | --- | --- | --- |
+  | ping 50 | 98.6 % | 4.9 mm (43) | 0 % | at its speed, never stands |
+  | 100 ± 10 | 98.4 % | 9.4 mm (93) | 0 % | the same |
+  | 200 ± 40 | 97.9 % | 11 mm (94) | 0 % | the same |
+  | 100 ± 10, 2 % loss, one stream | 88.6 % | 120 mm (293) | 17.7 % | stands in 12.5 % of frames |
+  | the same, commands as datagrams | 98.1 % | 15 mm (89) | 0 % | stands in 12.5 % (states still on the stream) |
+
+  To feel it alone: `?ping=100&jitter=10&mode=tdm&map=dust-yard&bots=3v3` (then `&loss=2`, `&lanes=datagram`);
+  `&netgraph=1` shows the link. Still late for the player, about 140 ms at ping 100: its own muzzle flash, tracer,
+  reload and hit marks (the next piece). Rubbing against a moving body feels soft; one stands about 150 ms at a
+  portal's mouth.
+  - **Decided by the lead:** the spread's seed stays the server's (the player's own tracer is drawn for show along
+    the aim); the net graph is off by default; the soak's clients keep time by default; `replica-driver.ts` and
+    `match-server.ts`, both over the size guideline after three tracks, are split by whoever is last in them.
 - ◐ **The wire** (`track/net-codec`): a binary format for every message (lossless unless a field declares a
   precision; a dictionary of the state's names; a refusal on a mismatch), the counters that tick taken out of the
   delta, the server's walk of the state made cheaper, and `unpack` proven against garbage (S.2). Budget: 64 kbit/s
   down per client at 5v5, events included.
+- **M8b, as pieces** (the lead, 2026-10-02):
+  1. ◐ **The player's own hands and shots, and lag compensation** (`track/net-timing`, the same agent): item timers
+     predicted and the player's own shot, reload and throw shown at once (never damage or hits); the server judges
+     what strikes at once against the others as the shooter saw them, not further back than 200 ms, with the history
+     kept by the sim so that a replay gives the same hash, and nothing changed where there is no delay.
+  2. ☐ **An unreliable lane of its own** (the wire's author, once the binary format is on the socket): a UDP socket
+     in the desktop app (the browser keeps the WebSocket), states as deltas against an acknowledged baseline. It is
+     the only thing that mends the loss rows above.
+  3. ☐ **Reconnect, late joiners by the mode's rule, spectators** (D23), what happens to a body whose player left.
+  4. ☐ **Hardening:** the leaks listed in M7, no `window.__scrim` in a production page, every input and action
+     validated, limits, the protocol fuzzed.
 - Messages are plain data on two lanes (`src/net/link.ts`); states travel on the reliable lane as patches against
   the state last sent (`src/net/delta.ts`), so M8a needs no acknowledged baseline. That comes with datagrams (M8b).
 

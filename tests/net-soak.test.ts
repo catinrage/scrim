@@ -62,7 +62,8 @@ describe("a server under ten clients", () => {
     expect([match.sim.state.soldiers.length, match.sim.state.soldiers.filter((x) => x.isBot).length]).toEqual([10, 10]);
     expect(s.host.links).toBe(0);
     // What a tick of the server costs with ten clients on it, measured apart from the sockets: well inside its period.
-    const again = testServer({ bots: "5v5", maxPlayers: 10 });
+    // (Told to run on: nobody plays it here, and its ticks are what is timed.)
+    const again = testServer({ bots: "5v5", maxPlayers: 10, idle: "run" });
     for (let i = 0; i < 300; i++) again.dedicated.advance(TICK_MS / 1000);
     const t0 = performance.now();
     for (let i = 0; i < 640; i++) again.dedicated.advance(TICK_MS / 1000);
