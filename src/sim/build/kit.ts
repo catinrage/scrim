@@ -30,6 +30,7 @@ import { boxOf } from "./geometry";
 import { fitting, startWork, wornOf } from "./labour";
 import { placeSite, planLine, planRefusal, planSpot } from "./place";
 import { SITE, WORK, type BuildingEntity, type LinePiece, type WorkName } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** The aim point is on a building when it is within this of its box (m). */
 const AIM_ON = 0.45;
@@ -42,7 +43,7 @@ const ids: number[] = [];
  * What a wrench's Fire would do to building `e` now: build its site, mend it, fit what one of its works takes next
  * (a sentry's module: whole and unhurt first) — or nothing (it stands whole, with nothing more to fit).
  */
-export function fireWork(e: Readonly<BuildingEntity>): WorkName | null {
+export function fireWork(e: Readonly<Known<BuildingEntity>>): WorkName | null {
   if (e.progress < 1) return WORK.build;
   const def = BUILDINGS.get(e.def);
   if (wornOf(e, def) > 0) return WORK.repair;
@@ -54,7 +55,7 @@ export function fireWork(e: Readonly<BuildingEntity>): WorkName | null {
  * work, which its aim point is on — or which it faces, when `facing` is asked for (no plan held up). The nearest to
  * the aim point; null: none.
  */
-export function workUnderAim(ctx: SimRead, s: Readonly<Soldier>, facing: boolean): { e: BuildingEntity; what: WorkName } | null {
+export function workUnderAim(ctx: SimRead, s: Readonly<KnownSoldier>, facing: boolean): { e: BuildingEntity; what: WorkName } | null {
   const dx = smath.cos(s.aim);
   const dy = smath.sin(s.aim);
   const ax = s.x + dx * s.aimDist;
@@ -131,7 +132,7 @@ const pieces: LinePiece[] = [];
  * The line soldier `s` is staking out, as far as its aim point has been dragged from where Fire went down (into
  * `out`; empty: it is staking none): what its ghost shows, piece by piece, and what letting Fire go lays.
  */
-export function draggedLine(ctx: SimRead, s: Readonly<Soldier>, out: LinePiece[] = []): LinePiece[] {
+export function draggedLine(ctx: SimRead, s: Readonly<KnownSoldier>, out: LinePiece[] = []): LinePiece[] {
   out.length = 0;
   const plan = s.plan ? BUILDINGS.all[s.plan.def] : undefined;
   if (!s.planFrom || !plan?.line || !s.plan) return out;

@@ -3,12 +3,13 @@
  * sight rule — the dark's and the veil's tests in it. What an effect that belongs to a body asks before it draws.
  */
 import { eyeHeight } from "../sim/stance";
-import type { Soldier } from "../sim/state";
 import { friendly } from "../sim/teams/teams";
 import type { ClientContext } from "./system";
+import type { KnownSoldier } from "../sim/known";
+import { ownSoldier } from "../sim/view";
 
-export function seenByLocal(ctx: Pick<ClientContext, "sim" | "localId" | "visibility">, s: Readonly<Soldier>): boolean {
+export function seenByLocal(ctx: Pick<ClientContext, "sim" | "localId" | "visibility">, s: Readonly<KnownSoldier>): boolean {
   if (s.id === ctx.localId) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
 }

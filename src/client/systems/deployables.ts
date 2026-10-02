@@ -33,6 +33,8 @@ import type { ClientContext, ClientSystem } from "../system";
 import { deployableBlast } from "./deployables-blasts";
 import { FxEnv, TIER } from "./effects-core";
 import { CHIPS, DUST, scale } from "./effects-palette";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Dust while planting: puffs every `every` s at the spot. */
 const DIG = { every: 0.11, puffs: 2, clods: 1 } as const;
@@ -101,9 +103,9 @@ export function deployablesSystem(): ClientSystem {
 }
 
 /** Is mine `id` shown to the local player (its own side's; else seen, and a hidden one known to its team)? */
-function shown(ctx: ClientContext, m: MineEntity | undefined, x: number, y: number, z: number): boolean {
+function shown(ctx: ClientContext, m: Known<MineEntity> | undefined, x: number, y: number, z: number): boolean {
   if (!m) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   side.id = m.owner;
   side.team = m.team;
   if (!me || friendly(ctx.sim.state, me, side)) return true;
@@ -111,9 +113,9 @@ function shown(ctx: ClientContext, m: MineEntity | undefined, x: number, y: numb
   return !ctx.visibility.enabled || ctx.visibility.canSee(x, y, z);
 }
 
-const mineOf = (ctx: ClientContext, id: number): MineEntity | undefined => {
+const mineOf = (ctx: ClientContext, id: number): Known<MineEntity> | undefined => {
   const e = ctx.sim.world.get(id);
-  return e?.kind === MINE.id ? (e as MineEntity) : undefined;
+  return e?.kind === MINE.id ? (e as Known<MineEntity>) : undefined;
 };
 
 /** Planting: dust kicked up where it goes, as long as the channel runs. */
@@ -219,7 +221,7 @@ const MARK_COLOR: [number, number, number] = [0, 0, 0];
 const mark: FrameParticle = { x: 0, y: 0, z: 0, size: MARK.size, color: MARK_COLOR, alpha: 0.8, kind: GLOW_KIND.Ring };
 
 function marker(ctx: ClientContext, time: number): void {
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me || !me.alive) return;
   const action = heldDef(me).fire;
   if (action?.kind !== "deploy") return;
@@ -245,7 +247,7 @@ function satchelLeds(ctx: ClientContext, time: number): void {
   for (const p of ctx.sim.world.all(PROJECTILE)) {
     if (!p.resting || PROJECTILES.get(p.def).trigger !== "command") continue;
     if (((time + (p.id % 5) * 0.21) % SATCHEL_LED.every) >= SATCHEL_LED.on) continue;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     side.id = p.owner;
     side.team = p.team;
     if (me && !friendly(ctx.sim.state, me, side) && ctx.visibility.enabled && !ctx.visibility.canSee(p.x, p.y, p.z + 0.1)) continue;
@@ -265,13 +267,13 @@ function debugApi(ctx: ClientContext, stats: DeployableStats) {
       debugOp(ctx, "mines.plant", def, o.owner ?? ctx.localId, x, y, o.angle ?? 0, { arming: o.arming === true, ...(o.item !== undefined ? { item: o.item } : {}) }),
     wall: (def: string, x: number, y: number, aim: number, o: { owner?: number; arming?: boolean; item?: string } = {}): number =>
       debugOp(ctx, "mines.wall", def, o.owner ?? ctx.localId, x, y, aim, { arming: o.arming === true, ...(o.item !== undefined ? { item: o.item } : {}) }),
-    list: () => sim.world.all(MINE).map((m) => JSON.parse(JSON.stringify(m)) as MineEntity),
+    list: () => sim.world.all(MINE).map((m) => JSON.parse(JSON.stringify(m)) as Known<MineEntity>),
     /** Take every mine out of the world (a sandbox action). */
     clear: (): number => debugOp(ctx, "mines.clear"),
     stats: () => ({ ...stats }),
     /** What the local player has in hand, and whether it is planting. */
     busy: () => {
-      const s = sim.soldier(ctx.localId);
+      const s = ownSoldier(sim, ctx.localId);
       return s ? { item: held(s)?.def ?? null, busy: s.busy } : null;
     },
   };

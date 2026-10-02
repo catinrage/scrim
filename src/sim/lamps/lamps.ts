@@ -12,7 +12,7 @@
  * the switches (sim/lamps/switch.ts), through `setLamps`, which says so with a `lamp` event.
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import type { GameMap } from "../game-map";
 import { BULKHEAD_OUT, PROP_INFO, STREET_ARM } from "../map-types";
 import type { SimState } from "../state";
@@ -124,7 +124,7 @@ export function resetLamps(ctx: Pick<SimContext, "state" | "map">): void {
 export const lampLit = (state: Readonly<Pick<SimState, "lamps">>, i: number): boolean => (state.lamps?.[i] ?? 0) === 0;
 
 /** Does the lamp that is prop `id` burn? (A prop that is no lamp: false.) */
-export function propLit(ctx: Pick<SimContext, "state" | "map">, id: number): boolean {
+export function propLit(ctx: Pick<SimRead, "state" | "map">, id: number): boolean {
   const i = lampOfProp(ctx.map, id);
   return i >= 0 && lampLit(ctx.state, i);
 }

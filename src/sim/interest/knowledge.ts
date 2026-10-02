@@ -26,7 +26,7 @@
  * Not sim state: nothing here is hashed, saved or read by the sim. `learn…` write the knowledge handed in and nothing
  * else.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { TileChange } from "../damage/types";
 import { entityUnchanged, GROUPS, projectEntity, sameValue } from "../field-groups";
 import { mapLamps } from "../lamps/lamps";
@@ -65,7 +65,7 @@ const OWN = SIDE | GROUPS.owner;
  * The knowledge of a player who knows the world as it is now and nothing of what comes: every lasting thing as an
  * onlooker sees it, every tile and lamp as it is (see the file's comment).
  */
-export function createKnowledge(ctx: SimRead): Knowledge {
+export function createKnowledge(ctx: SimWhole): Knowledge {
   const things = new Map<number, Entity>();
   for (const e of ctx.state.entities) {
     const rule = interestOf(e.kind);
@@ -96,7 +96,7 @@ function sameTiles(a: readonly TileChange[], b: readonly TileChange[]): boolean 
  * The tiles: each changed tile whose place the player sees now becomes what it is (`k.news`: their indices); the rest
  * stay as the player last saw them — or as the map was made, where it never saw them changed.
  */
-export function learnTiles(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge): void {
+export function learnTiles(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge): void {
   k.news.length = 0;
   const truth = ctx.state.tiles;
   const known = k.tiles;
@@ -137,7 +137,7 @@ export function learnTiles(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledg
 }
 
 /** The lamps: each one whose state the player sees now becomes what it is; the rest stay as it last saw them. */
-export function learnLamps(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge): void {
+export function learnLamps(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge): void {
   const truth = ctx.state.lamps;
   if (k.lamps.length !== truth.length) k.lamps = truth.slice();
   let lamps: ReturnType<typeof mapLamps> | null = null;
@@ -184,7 +184,7 @@ function same(at: Looking, pass: Pass, b: Brief, had: Entity): Entity | null {
 }
 
 /** How far round a thing's middle the cheap half of "is it seen" looks (m): as far as its kind says it reaches and a little, or as far as it throws light. */
-const padOf = (ctx: SimRead, e: Readonly<Entity>): number => Math.max(kindOf(e).extent(e) + 1, interestOf(e.kind).light?.(ctx, e) ?? 0);
+const padOf = (ctx: SimWhole, e: Readonly<Entity>): number => Math.max(kindOf(e).extent(e) + 1, interestOf(e.kind).light?.(ctx, e) ?? 0);
 
 /** The side an entity is of (reused: `learnThings` asks it of every thing every tick). */
 const side = { id: -1, team: -1 };

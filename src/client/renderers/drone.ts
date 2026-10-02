@@ -27,7 +27,6 @@ import { DRONE, flying, LEG } from "../../sim/drone/drone";
 import { CLEAR_HEIGHT } from "../../sim/drone/flight";
 import type { DroneEntity, DroneMode } from "../../sim/drone/types";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import type { CameraView } from "../../render/frame";
 import type { DrawLists } from "../frame-builder";
@@ -42,6 +41,8 @@ import { darkness } from "../sky";
 import type { ClientContext, FrameInfo } from "../system";
 import { feedShows } from "../systems/drone-view";
 import type { EntityRenderer } from "./types";
+import type { Known, KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Draw orders: its shadow on the ground (with the soldiers' shadows), the airframe and its grenades over the soldiers. */
 export const DRONE_ORDER = { shadow: 4.2, body: 6.4, grenade: 6.39, controller: 6.1, glow: 6.5 } as const;
@@ -71,7 +72,7 @@ const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
 const P2 = [0, 0, 0, 0];
 
-export function droneRenderer(): EntityRenderer<DroneEntity> {
+export function droneRenderer(): EntityRenderer<Known<DroneEntity>> {
   const draws = new Map<number, DroneDraw>();
   const drawOf = (id: number): DroneDraw => {
     let d = draws.get(id);
@@ -155,25 +156,25 @@ export function droneAloft(mode: DroneMode, z: number, overheadTop: number): boo
 }
 
 /** Its pilot is drawn for the local player (itself, a friend; an enemy only where the eye sees it, eye to eye). */
-function pilotShown(ctx: ClientContext, s: Soldier): boolean {
+function pilotShown(ctx: ClientContext, s: KnownSoldier): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled || s.id === ctx.localId) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me || friendly(ctx.sim.state, me, s)) return true;
   return vis.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
 }
 
 /** An enemy's drone is drawn where the local eye sees it; a friend's always. */
-function seenOrFriendly(ctx: ClientContext, e: DroneEntity, pose: Pose): boolean {
+function seenOrFriendly(ctx: ClientContext, e: Known<DroneEntity>, pose: Pose): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me || e.team < 0 || friendly(ctx.sim.state, me, e)) return true;
   return vis.canSee(pose.x, pose.y, pose.z);
 }
 
 /** The airframe where it is: its lean, its rotors (spinning or stopped), its strobe's blink. */
-function drawAirframe(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
+function drawAirframe(out: DrawLists, cam: CameraView, e: Known<DroneEntity>, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   const spinning = d.power > 0.04;
   place.x = pose.x;
   place.y = pose.y;
@@ -197,7 +198,7 @@ function drawAirframe(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pos
 }
 
 /** Its grenades in the clamp's two jaws, as many as it still carries up to two (left first), turned and tipped with it. */
-function drawGrenades(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
+function drawGrenades(out: DrawLists, cam: CameraView, e: Known<DroneEntity>, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   if (e.bombs <= 0 || e.mode === "wreck") return;
   const row = modelRow(look.grenade);
   const c = Math.cos(pose.angle);
@@ -228,7 +229,7 @@ function drawGrenades(out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pos
 }
 
 /** Its nav lights (red left, green right) and the strobe's blink: halos, strongest at night. */
-function drawLights(ctx: ClientContext, out: DrawLists, e: DroneEntity, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
+function drawLights(ctx: ClientContext, out: DrawLists, e: Known<DroneEntity>, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   const night = darkness(ctx.settings.timeOfDay);
   // By day a small LED barely shows against the sun; at night it is what shows of it.
   const strength = (0.06 + 0.94 * night * night) * Math.min(1, d.power * 1.5 + (flying(e.mode) ? 0.3 : 0));
@@ -265,7 +266,7 @@ function glow(out: DrawLists, x: number, y: number, z: number, col: readonly [nu
 }
 
 /** Its shadow cast by the sun on the ground under it (none at night, none when it lies there: its skids'). */
-function drawShadow(ctx: ClientContext, out: DrawLists, cam: CameraView, e: DroneEntity, pose: Pose, look: DroneLook): void {
+function drawShadow(ctx: ClientContext, out: DrawLists, cam: CameraView, e: Known<DroneEntity>, pose: Pose, look: DroneLook): void {
   const sun = out.sky.sunDir;
   if (sun[2] < 0.05 || e.mode === "wreck" || e.mode === "idle") return;
   const ground = ctx.sim.map.groundAt(pose.x, pose.y);
@@ -291,7 +292,7 @@ function drawShadow(ctx: ClientContext, out: DrawLists, cam: CameraView, e: Dron
 const hands = { x: 0, y: 0, z: 0 };
 
 /** Its pilot's controller, in the pilot's hands (the soldier system's pose this frame), tipped up toward its face. */
-function drawController(ctx: ClientContext, _f: FrameInfo, out: DrawLists, cam: CameraView, e: DroneEntity, look: DroneLook): void {
+function drawController(ctx: ClientContext, _f: FrameInfo, out: DrawLists, cam: CameraView, e: Known<DroneEntity>, look: DroneLook): void {
   const pilot = e.seats[0] ?? -1;
   if (pilot < 0) return;
   const rig = livePose(pilot);

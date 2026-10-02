@@ -13,11 +13,11 @@ import { MINES } from "../sim/content";
 import { MINE } from "../sim/deployables/mine";
 import { knows } from "../sim/deployables/spotting";
 import { wieldedDef } from "../sim/items/inventory";
-import type { Soldier } from "../sim/state";
 import { friendly } from "../sim/teams/teams";
 import type { Camera } from "./camera";
 import { MINE_LOOKS } from "./looks";
 import type { ClientContext } from "./system";
+import type { KnownSoldier } from "../sim/known";
 
 /** How far from a mine's drawn edge (m) the cursor still counts as on it. */
 const SLACK = 0.12;
@@ -35,7 +35,7 @@ const aim: MineAim = { angle: 0, dist: 0, z: 0 };
  * The aim at the mine under the cursor (screen u, v in 0..1) for soldier `me`, or null: no gun in hand, or no mine
  * a round can strike that it may see there (never a land mine). The nearest to the cursor wins.
  */
-export function aimAtMine(ctx: ClientContext, camera: Camera, me: Soldier, u: number, v: number, aspect: number): MineAim | null {
+export function aimAtMine(ctx: ClientContext, camera: Camera, me: KnownSoldier, u: number, v: number, aspect: number): MineAim | null {
   if (wieldedDef(me).fire?.kind !== "hitscan") return null;
   let best = Infinity;
   for (const m of ctx.sim.world.all(MINE)) {
@@ -55,10 +55,10 @@ export function aimAtMine(ctx: ClientContext, camera: Camera, me: Soldier, u: nu
 }
 
 /** Can the local player see mine `m` to shoot it: its own side's, or in sight and (a hidden one) known to its team? */
-function shownTo(ctx: ClientContext, me: Soldier, m: { owner: number; team: number; def: string; x: number; y: number; z: number; seen: number }): boolean {
+function shownTo(ctx: ClientContext, me: KnownSoldier, m: { owner: number; team: number; def: string; x: number; y: number; z: number; seen?: number }): boolean {
   side.id = m.owner;
   side.team = m.team;
   if (friendly(ctx.sim.state, me, side)) return true;
-  if (MINES.get(m.def).hidden && !knows(m as Parameters<typeof knows>[0], me.team)) return false;
+  if (MINES.get(m.def).hidden && !knows(m, me.team)) return false;
   return !ctx.visibility.enabled || ctx.visibility.canSee(m.x, m.y, m.z + 0.05);
 }

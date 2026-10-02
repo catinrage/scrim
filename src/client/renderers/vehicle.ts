@@ -32,6 +32,7 @@ import { spring1, stepSpring1, type Spring1 } from "../rig/torso";
 import type { ClientContext } from "../system";
 import { hullSeenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Draw orders: its shadow under the soldiers' (4), the wheels and the body among the bodies, the gun over them. */
 export const VEHICLE_ORDER = { shadow: 3.9, wheels: 4.8, body: 4.9, gun: 5.8 } as const;
@@ -96,7 +97,7 @@ const frame = mountFrame();
 const at = { x: 0, y: 0, z: 0 };
 
 /** The livery of `e`: its home team's paint, else a civilian's colour picked by its id. */
-export function liveryOf(ctx: ClientContext, look: VehicleLook, e: Readonly<VehicleEntity>): readonly [number, number, number] {
+export function liveryOf(ctx: ClientContext, look: VehicleLook, e: Readonly<Known<VehicleEntity>>): readonly [number, number, number] {
   const team = e.home >= 0 ? ctx.sim.state.teams[e.home]?.def : undefined;
   const paint = team ? look.liveries[team] : undefined;
   if (paint) return paint;
@@ -105,12 +106,12 @@ export function liveryOf(ctx: ClientContext, look: VehicleLook, e: Readonly<Vehi
 }
 
 /** Is it lit (its headlamps on)? After dark, with someone aboard. */
-export const lightsOn = (ctx: ClientContext, e: Readonly<VehicleEntity>): boolean => ctx.sim.rules.dark >= LIGHTS_FROM && e.seats.some((id) => id >= 0);
+export const lightsOn = (ctx: ClientContext, e: Readonly<Known<VehicleEntity>>): boolean => ctx.sim.rules.dark >= LIGHTS_FROM && e.seats.some((id) => id >= 0);
 
-export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
+export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
   const shows = new Map<number, Show>();
   const offs: (() => void)[] = [];
-  const showOf = (e: VehicleEntity): Show => {
+  const showOf = (e: Known<VehicleEntity>): Show => {
     let s = shows.get(e.id);
     if (!s) {
       const def = VEHICLES.get(e.def);
@@ -140,7 +141,7 @@ export function vehicleRenderer(): EntityRenderer<VehicleEntity> {
       offs.push(
         ctx.sim.events.on("shot", (ev) => {
           if (ev.mountId === undefined) return;
-          const e = ctx.sim.world.get(ev.mountId) as VehicleEntity | undefined;
+          const e = ctx.sim.world.get(ev.mountId) as Known<VehicleEntity> | undefined;
           if (e?.kind !== VEHICLE.id) return;
           const i = e.mounts.findIndex((m) => m.item.def === ev.weapon);
           if (i >= 0) showOf(e).kick[i] = 1;
@@ -271,7 +272,7 @@ function shadowOf(out: DrawLists, cam: CameraView, look: VehicleLook, s: Show, x
 }
 
 /** Its mounts' guns (the emplacements' models, the soldiers' scale): where they point, kicked, their barrels hot. */
-function drawMounts(interp: Parameters<typeof mountAt>[2], alpha: number, time: number, e: VehicleEntity, def: VehicleDef, s: Show, out: DrawLists, cam: CameraView): void {
+function drawMounts(interp: Parameters<typeof mountAt>[2], alpha: number, time: number, e: Known<VehicleEntity>, def: VehicleDef, s: Show, out: DrawLists, cam: CameraView): void {
   for (let i = 0; i < def.mounts.length; i++) {
     const look = mountLookOf(e.def, i);
     if (!look) continue;

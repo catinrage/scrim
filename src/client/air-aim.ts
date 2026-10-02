@@ -9,7 +9,7 @@
  * of it is kept here.
  */
 import { DRONE, flying } from "../sim/drone/drone";
-import type { SimView } from "../sim/view";
+import { ownSoldier, type SimView } from "../sim/view";
 import { friendly } from "../sim/teams/teams";
 import type { Camera } from "./camera";
 import type { Interpolator, Pose } from "./interpolate";
@@ -38,7 +38,7 @@ const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
  */
 export function pickAirTarget(sim: SimView, camera: Camera, vis: VisibilityQuery, localId: number, px: number, py: number, w: number, h: number, interp: Interpolator, alpha: number): AirAim | null {
   let current: AirAim | null = null;
-  const me = sim.soldier(localId);
+  const me = ownSoldier(sim, localId);
   if (!me?.alive || me.seat >= 0) return null;
   const aspect = w / Math.max(1, h);
   let best = Infinity;

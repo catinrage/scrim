@@ -50,6 +50,7 @@ import { calm, createGuardMind, errand, guardDef, lead, suspect } from "./mind";
 import { answers, NO_SPOT } from "./search";
 import { giveUp, hunt, look, patrol, type Step } from "./tasks";
 import { TASK, type GuardDef, type GuardMind } from "./types";
+import type { KnownSoldier } from "../known";
 
 export { GUARD_BRAIN_ID } from "./types";
 
@@ -103,7 +104,7 @@ function wary(ctx: SimContext, g: GuardMind): boolean {
 }
 
 /** A clear sight of thief `t`: into its memory, and reported — the alarm is raised, or its clock starts again. */
-function sighted(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<Soldier>): void {
+function sighted(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<KnownSoldier>): void {
   const now = ctx.state.time;
   g.clearAt = now;
   see(b.memory, t.id, t.x, t.y, now);
@@ -137,7 +138,7 @@ function standDown(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): void
  * (the nearest, and whoever sees the thief: `seen`, in its clear sight this tick) and says it is alarmed; answering,
  * it arrests the thief it sees, or hunts from where the thief was last seen.
  */
-function answer(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, on: Alarm | null, seen: Readonly<Soldier> | null): void {
+function answer(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, on: Alarm | null, seen: Readonly<KnownSoldier> | null): void {
   if (!on) {
     if (g.alarmNo !== 0) standDown(ctx, s, b, g);
     return;
@@ -173,7 +174,7 @@ function listen(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: Gua
 }
 
 /** A press: the button down this tick only if it was up last tick. */
-const edge = (s: Readonly<Soldier>, bit: number): number => (hasButton(s.buttons, bit) ? 0 : bit);
+const edge = (s: Readonly<Pick<Soldier, "buttons">>, bit: number): number => (hasButton(s.buttons, bit) ? 0 : bit);
 
 /** Turn from one angle toward another by at most `max` radians. */
 function turn(from: number, to: number, max: number): number {
@@ -226,7 +227,7 @@ function noticing(ctx: SimContext, g: GuardMind, def: GuardDef, alarmed: boolean
 }
 
 /** This tick's step, by its task. */
-function stepOf(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, seen: Readonly<Soldier> | null): Step {
+function stepOf(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, seen: Readonly<KnownSoldier> | null): Step {
   if (g.task === TASK.Arrest && seen) return arrest(ctx, s, b, g, def, seen);
   if (g.task === TASK.Arrest || g.task === TASK.Hunt) {
     // (The thief out of its sight: the moment it had in its taser's reach is gone.)

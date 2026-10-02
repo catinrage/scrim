@@ -38,6 +38,7 @@ import { armedBy } from "./flight";
 import { MOTIONS, motionOf, type Strike } from "./motions";
 import { ready, setOff } from "./payloads";
 import type { ProjectileDef } from "./types";
+import type { Known } from "../known";
 
 /**
  * A projectile in the world: the header's `angle` is how the renderer turns
@@ -260,7 +261,7 @@ export function endProjectile(ctx: SimContext, p: ProjectileEntity, reason: stri
 const NO_BODY = {} as const;
 
 /** Where and when (its age) a projectile will strike, the map alone; null if its motion predicts none or it would not strike soon. */
-export function predictStrike(ctx: SimRead, p: Readonly<ProjectileEntity>, def: ProjectileDef = PROJECTILES.get(p.def)): { t: number; x: number; y: number; z: number } | null {
+export function predictStrike(ctx: SimRead, p: Readonly<Known<ProjectileEntity>>, def: ProjectileDef = PROJECTILES.get(p.def)): { t: number; x: number; y: number; z: number } | null {
   const flight = motionOf(p, def).predict?.(ctx.map, p, def, STRIKE_HORIZON);
   return flight?.struck ? { t: p.age + flight.t, x: flight.x, y: flight.y, z: flight.z } : null;
 }

@@ -27,6 +27,7 @@ import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
 import { ClosingRings } from "./closing-rings";
+import type { Known } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 /** How far out of its rim a mote starts (shares of its radius), and how long it takes to die (s). */
@@ -76,7 +77,7 @@ export function darkFxSystem(): ClientSystem {
   }
 
   /** A mote of light drawn in from round `a`'s rim, dying as it reaches it. */
-  function mote(ctx: ClientContext, a: Readonly<AreaEntity>, L: DarkLook, radius: number, k: number): void {
+  function mote(ctx: ClientContext, a: Readonly<Known<AreaEntity>>, L: DarkLook, radius: number, k: number): void {
     const map = ctx.sim.map;
     const at = rng.range(0, TAU);
     const r0 = radius * rng.range(MOTE_FROM[0], MOTE_FROM[1]);

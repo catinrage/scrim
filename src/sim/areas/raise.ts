@@ -29,6 +29,7 @@ import { TICK_DT } from "../types";
 import { AREA, areaDef, areaExtent, endArea } from "./area";
 import { floodHas } from "./flood";
 import type { AreaDef, AreaEntity, AreaRaise } from "./types";
+import type { Known } from "../known";
 
 /** The share of the growing (and of the sinking) over which the tiles start, one after another; each then takes the rest. */
 export const STAGGER = 0.5;
@@ -72,7 +73,7 @@ const staggered = (u: number, k: number, n: number): number => Math.min(1, Math.
  * How many steps tall the `k`-th of area `a`'s `n` tiles should stand now: growing over the area's swell, sinking
  * over its fade, and no taller than its strength lets it.
  */
-export function stepsWanted(a: Readonly<AreaEntity>, def: AreaDef, r: AreaRaise, k: number, n: number): number {
+export function stepsWanted(a: Readonly<Known<AreaEntity>>, def: AreaDef, r: AreaRaise, k: number, n: number): number {
   const grown = def.swell > 0 ? staggered(a.age / def.swell, k, n) : 1;
   const left = a.duration < 0 ? Infinity : a.duration - a.age;
   const standing = def.fade > 0 && left < def.fade ? 1 - staggered(1 - left / def.fade, k, n) : 1;
@@ -81,7 +82,7 @@ export function stepsWanted(a: Readonly<AreaEntity>, def: AreaDef, r: AreaRaise,
 }
 
 /** How many steps tall tile index `i` stands as area `a`'s own (0: not its own, or flat). */
-function stepsStanding(ctx: SimContext, a: Readonly<AreaEntity>, r: AreaRaise, i: number): number {
+function stepsStanding(ctx: SimContext, a: Readonly<Known<AreaEntity>>, r: AreaRaise, i: number): number {
   if (ownedAt(ctx, i)?.owner !== a.id) return 0;
   const w = ctx.map.w;
   const tx = i % w;

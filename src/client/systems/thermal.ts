@@ -16,7 +16,6 @@ import { AREAS, ITEMS, STATUSES, VEHICLES } from "../../sim/content";
 import { skyClear } from "../../sim/drone/sky";
 import { wielded } from "../../sim/items/inventory";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { NO_SMOKE } from "../../sim/thermal-sight";
 import { VEHICLE_STATE } from "../../sim/vehicles/types";
@@ -33,6 +32,8 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL } from "../thermal-heat";
 import { chillOf } from "./status-ice";
 import { handsOn } from "../mounts";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Something hot for a moment, where it was (a blast, a pop, a beam's or a stream's stretch, a footprint). */
 interface Moment {
@@ -156,9 +157,9 @@ export function thermalSystem(): ClientSystem {
       // From a drone's camera, nothing under a roof or a crown shows (as nothing does to it by day).
       const open = (x: number, y: number, z: number): boolean => !eye || z >= eye.z || skyClear(map, NO_SMOKE, eye.x, eye.y, eye.z, x, y, z);
       const vis = ctx.visibility;
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const st = ctx.sim.state;
-      const ours = (s: Soldier): boolean => s.id === ctx.localId || (me !== undefined && friendly(st, me, s));
+      const ours = (s: KnownSoldier): boolean => s.id === ctx.localId || (me !== undefined && friendly(st, me, s));
       for (const s of st.soldiers) {
         if (!s.alive) {
           corpse(s);
@@ -232,7 +233,7 @@ export function thermalSystem(): ClientSystem {
       }
 
       /** A fallen soldier's body, cooling along its fall — where the local eye sees it. */
-      function corpse(s: Soldier): void {
+      function corpse(s: KnownSoldier): void {
         const f = fallen.get(s.id);
         const heat = f ? corpseHeat(st.time - f.at) : 0;
         if (!f || heat <= 0) return;
@@ -245,7 +246,7 @@ export function thermalSystem(): ClientSystem {
       }
 
       /** The barrel of the gun in `s`'s hands, hot from its shots (or the sim's heat, or a machine gun's shown heat). */
-      function barrel(s: Soldier): void {
+      function barrel(s: KnownSoldier): void {
         const it = wielded(s);
         if (!it) return;
         const sim = ITEMS.find(it.def)?.heat ? it.heat : 0;

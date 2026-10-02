@@ -37,6 +37,7 @@ import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
 import { DUST } from "../effects-palette";
+import { ownSoldier } from "../../../sim/view";
 
 /** The fan as it is drawn. */
 export const FAN = {
@@ -163,7 +164,7 @@ export function screamFxSystem(): ClientSystem {
     const team = ctx.sim.soldier(e.soldierId)?.team ?? -1;
     const seen = seenByEye(ctx, e.soldierId, team, e.x, e.y, e.z);
     // The camera: whoever blew it is kicked back; whoever stands in it is shaken, by how much of it reaches him.
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     let struck = false;
     if (me && me.id === e.soldierId) {
       ctx.camera.kick(-ux * look.kick, -uy * look.kick);

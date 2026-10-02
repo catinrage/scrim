@@ -14,6 +14,7 @@ import { VEHICLE_LOOKS } from "../looks/vehicle-looks";
 import { drawShadow, NO_PAINT, RING } from "../rig/draw";
 import type { EntityRenderer } from "./types";
 import { VEHICLE_ORDER } from "./vehicle";
+import type { Known } from "../../sim/known";
 
 /** Its rims are this share of its wheels' radius: it sits that much lower with the tyres burnt off. */
 const RIM = 0.62;
@@ -29,9 +30,9 @@ interface Kept {
 const body = placeOf();
 const wheels = placeOf();
 
-export function wreckRenderer(): EntityRenderer<WreckEntity> {
+export function wreckRenderer(): EntityRenderer<Known<WreckEntity>> {
   const kept = new Map<number, Kept>();
-  const keptOf = (e: WreckEntity): Kept => {
+  const keptOf = (e: Known<WreckEntity>): Kept => {
     let k = kept.get(e.id);
     if (!k) {
       const h = (Math.imul(e.id, 2654435761) >>> 0) / 4294967296;

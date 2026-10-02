@@ -11,7 +11,6 @@ import { blindness } from "../../sim/damage/status";
 import { PICKUP, type PickupEntity } from "../../sim/drops";
 import type { SimEventMap } from "../../sim/events";
 import { pingSeenBy } from "../../sim/pings";
-import type { Soldier } from "../../sim/state";
 import { eyeHeight } from "../../sim/stance";
 import { teamSees } from "../../sim/team-sight";
 import { AIM_HEIGHT } from "../../sim/types";
@@ -29,6 +28,8 @@ import { matchLayer } from "../match-layer";
 import { PingControl, type PingPick } from "../pinging";
 import { pingSpot } from "../ping-target";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import type { Known, KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** The rings a new ping sends across the floor: how far (m) and how long (s); a ping on something rings smaller. */
 const RING = { reach: 2.6, life: 0.9, echoReach: 1.7, echoLife: 1.25, onThing: 0.7, z: 0.06 } as const;
@@ -83,7 +84,7 @@ export function pingsSystem(): ClientSystem {
       const w = ctx.input.viewWidth;
       const h = ctx.input.viewHeight;
       const aspect = ctx.aspect();
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const project = (x: number, y: number): Point => {
         const p = ctx.camera.worldToScreen(x, y, aspect, 0);
         return { x: p.x * w, y: p.y * h };
@@ -105,7 +106,7 @@ export function pingsSystem(): ClientSystem {
 
 /** A pick made a command's ping: the screen point on the floor and at chest height (or the aim's, a gamepad's), what it is on. */
 function send(ctx: ClientContext, frame: FrameInfo, pick: PingPick): void {
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me || !ctx.sendPing) return;
   const w = ctx.input.viewWidth;
   const h = ctx.input.viewHeight;
@@ -115,14 +116,14 @@ function send(ctx: ClientContext, frame: FrameInfo, pick: PingPick): void {
   const chest = atPointer ? ctx.camera.screenToWorld(pick.x / w, pick.y / h, aspect, AIM_HEIGHT) : floor;
   const st = ctx.sim.state;
   // An enemy the player's side sees (the sim checks it again), or one the local eye sees on this screen.
-  const sees = (s: Soldier): boolean => teamSees(st, me.team, s.id) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+  const sees = (s: KnownSoldier): boolean => teamSees(st, me.team, s.id) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
   const spot = pingSpot(ctx.sim, me, floor, chest, sees);
   ctx.sendPing({ kind: PINGS.index(pick.kind), x: spot.x, y: spot.y, target: spot.target });
 }
 
 /** The pings the local player's side sees, measured from its eye (none while it has no soldier). */
 function visible(ctx: ClientContext, frame: FrameInfo, icons: Map<number, IconId | null>, pose: Pose): PingMark[] {
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me) return [];
   const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
   return pingMarks(ctx.sim.state, me, eye, frame.time, (target) => {
@@ -139,14 +140,14 @@ function visible(ctx: ClientContext, frame: FrameInfo, icons: Map<number, IconId
 function thingIcon(ctx: ClientContext, id: number): IconId | null {
   const e = ctx.sim.world.get(id);
   if (!e) return null;
-  const source = e.kind === PICKUP.id ? (e as PickupEntity).item.def : "def" in e ? String((e as { def: unknown }).def) : e.kind;
+  const source = e.kind === PICKUP.id ? (e as Known<PickupEntity>).item.def : "def" in e ? String((e as { def: unknown }).def) : e.kind;
   const icon = iconOf(source);
   return icon === WORLD_ICON ? null : icon;
 }
 
 /** A new ping the local player's side sees: two rings run out across the floor from its spot, in its colour. */
 function rings(ctx: ClientContext, e: SimEventMap["ping"]): void {
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me || !pingSeenBy(ctx.sim.state, me, { by: e.soldierId, team: e.team })) return;
   const look = pingLookOf(e.kind);
   const k = e.target >= 0 ? RING.onThing : 1;

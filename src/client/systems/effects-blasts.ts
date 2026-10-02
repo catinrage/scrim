@@ -29,7 +29,6 @@ import type { GameMap } from "../../sim/game-map";
 import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
 import { onRoof, roofBetween } from "../../sim/roofs";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { blastReachAlong } from "../../sim/projectiles/blast-reach";
 import type { SimEventMap } from "../../sim/events";
 import { windAt, type WindNow } from "../../sim/weather";
@@ -44,6 +43,8 @@ import { pushParticles } from "./effects-push";
 import { CHIPS, DUST, SCORCH, scale } from "./effects-palette";
 import { sootStamps } from "./effects-wall-marks";
 import { sootMarks } from "../face-marks";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Wisps and blast smoke drift at this share of the wind (sim/weather.ts windAt: 0.26 m/s in the default breeze). */
 const DRIFT_SHARE = 0.13;
@@ -105,7 +106,7 @@ export interface BlastShake {
  * every blast shakes a little and a near one hard, with a kick away from it and a flash; one on a roof the player
  * stands under only a little, by distance.
  */
-export function blastShake(map: GameMap, e: SimEventMap["explode"], me: Readonly<Soldier> | undefined, from: { x: number; y: number }, k: number): BlastShake {
+export function blastShake(map: GameMap, e: SimEventMap["explode"], me: Readonly<KnownSoldier> | undefined, from: { x: number; y: number }, k: number): BlastShake {
   const at = me ?? from;
   const d = Math.hypot(at.x - e.x, at.y - e.y);
   const near = Math.max(0, 1 - d / (18 * k));
@@ -142,7 +143,7 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   if (!roof && !aloft && fire) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
   // And on the wall faces round it that it reaches: soot climbing them.
   if (fire) for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   const cam = ctx.camera;
   const shake = blastShake(map, e, me, cam, k);
   cam.shake(shake.shake);
@@ -295,7 +296,7 @@ export function onFlash(fx: FxEnv, e: SimEventMap["flash"]): void {
   // (With the player's weaker flashes the pop is a dimmer light: the same reach, without the glare.)
   const gain = flashGain(ctx.settings);
   fx.lights.add({ x: e.x, y: e.y, z: e.z + 1, color: gain < 1 ? scale(FLASH_LIGHT, gain) : FLASH_LIGHT, radius: 14, shadows: true, priority: PRIORITY.flash, life: 0.32, hold: 0.25 });
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : 99;
   if (d < 14) fx.screenFlashes.push({ color: [1, 1, 1.05], amount: 0.25 * (1 - d / 14), age: 0, life: 0.12 });
   ctx.camera.shake(0.12 * Math.max(0, 1 - d / 14));

@@ -34,6 +34,7 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER, TimedLights } from "../effects-core";
 import { ClosingRings } from "./closing-rings";
 import { scaled, top } from "./warp-fx";
+import { ownSoldier } from "../../../sim/view";
 
 const TAU = Math.PI * 2;
 /** The height of a body's middle (m): where its light and its glow are. */
@@ -200,7 +201,7 @@ export function rewindSystem(): ClientSystem {
 
   /** Does the local player carry something charged whose jump dissolves? (Then each frame is kept for it.) */
   function armed(ctx: ClientContext): boolean {
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (!me?.alive || blindness(me) > 0.01) return false;
     for (const it of me.items) {
       if (!lookOf(it.def)?.warp?.dissolve) continue;

@@ -27,7 +27,7 @@
  * How far each is heard is the audio's own reach for its loudest cue (src/audio/cue-table.ts); a shot's, a step's and
  * a blast's the hearing service's `audible` (sim/perception/hearing.ts SOUNDS: where the audio still makes them out).
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { SimEventMap, SimEventType } from "../events";
 import { HEIST_SIDE } from "../heist/types";
 import { SOUNDS } from "../perception/hearing";
@@ -72,7 +72,7 @@ export interface EventRule<K extends SimEventType> {
   /** Nobody sees it happen: it is a sound and nothing else (a decoy's). */
   readonly bodiless?: boolean;
   /** How far it is heard (m: the audio's reach for it); 0 (or absent): it makes no sound. */
-  readonly sound?: number | ((ctx: SimRead, e: SimEventMap[K]) => number);
+  readonly sound?: number | ((ctx: SimWhole, e: SimEventMap[K]) => number);
   /**
    * Heard and not seen, it is a `sound` (sim/sounds.ts): the record of it an ear gets, made where it was heard (`at`)
    * — null: it makes none (a walking step, a reload's end). Its reach is the record's own (`soundReach`).

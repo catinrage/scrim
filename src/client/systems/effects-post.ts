@@ -26,6 +26,7 @@ import { livePunch, punchedPoint } from "../shown-punch";
 import { SIM_VITALS, type VitalsView } from "../shown-vitals";
 import type { ClientContext, FrameInfo } from "../system";
 import type { FxEnv } from "./effects-core";
+import { ownSoldier } from "../../sim/view";
 
 /** Seconds a damage arc takes to fade. */
 export const ARC_LIFE = 0.9;
@@ -94,7 +95,7 @@ export class PostFx {
       if (a.age >= ARC_LIFE) this.arcs.splice(i, 1);
     }
     const { ctx } = fx;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     const level = me?.alive ? Math.min(2, me.scope) : 0;
     this.scope = damp(this.scope, level > 0 ? 1 : 0, 22, dt);
     ctx.camera.scopePush = damp(ctx.camera.scopePush, SCOPE_PUSH[level] ?? 0, 6, dt);
@@ -108,7 +109,7 @@ export class PostFx {
   /** `vitals`: the local player's health and life as shown (a blow counts when its tracer lands). */
   draw(fx: FxEnv, frame: FrameInfo, post: PostParams, vitals: VitalsView = SIM_VITALS): void {
     const { ctx } = fx;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     // Damage: every live arc, the strongest also as the general pulse.
     for (const a of this.arcs) {
       const k = a.amount * Math.pow(1 - a.age / ARC_LIFE, 1.5);

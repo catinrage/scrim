@@ -36,6 +36,7 @@ import { leaveSeat, moveSeat, placeInSeat, seatedIn, stowHand } from "./seats";
 import { driveControl, releaseDrive } from "../vehicles/drive-control";
 import type { VehicleEntity } from "../vehicles/types";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
+import type { Known } from "../known";
 
 /** Past this far down, a gunner at a "stand" seat is ducked behind the parapet: its gun does not fire. */
 export const DUCKED = 0.5;
@@ -149,7 +150,7 @@ function stepMountHands(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: Crew
 }
 
 /** Whether a mount of `crew` can bear on (x, y) from `e`: inside its arc (the bots' test for a target). */
-export function bears(e: Readonly<CrewedEntity>, crew: CrewDef, index: number, x: number, y: number): boolean {
+export function bears(e: Readonly<Known<CrewedEntity>>, crew: CrewDef, index: number, x: number, y: number): boolean {
   const def = crew.mounts[index]!;
   pivotOf(e, def, pivot);
   const want = smath.atan2(y - pivot.y, x - pivot.x);

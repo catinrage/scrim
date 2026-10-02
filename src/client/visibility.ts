@@ -30,7 +30,7 @@ import type { BotView } from "../sim/bot-senses";
 import { newPlayerView, playerView, sightReach, viewSeesBody, viewSeesPoint, type PlayerView } from "../sim/perception/player";
 import { eyeAt } from "../sim/stance";
 import { veilReach } from "../sim/veil";
-import type { SimView } from "../sim/view";
+import { ownSoldier, type SimView } from "../sim/view";
 import type { SimRules } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { EYE_SIGHT_MAX, type SmokeDisc } from "./sight";
@@ -103,7 +103,7 @@ export class Visibility implements VisibilityQuery {
     const first = v.count > 0 ? v.eyes[0]! : null;
     // The eye between two ticks: the picture's. (A drone taken up or let go a frame ago: the rule's own place stands.)
     if (first && eye && first.sky === (sky && eye.z !== undefined)) {
-      const me = sim.soldier(localId);
+      const me = ownSoldier(sim, localId);
       first.x = eye.x;
       first.y = eye.y;
       // (From where its feet are: on a platform's deck its eye is that much higher — sim/stance.ts `eyeHeight`.)

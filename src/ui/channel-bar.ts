@@ -20,10 +20,10 @@ import { lookOf, type IconId } from "../client/looks";
 import { clamp01 } from "../core/math";
 import type { SimEventMap } from "../sim/events";
 import { ITEMS } from "../sim/content";
-import type { Soldier } from "../sim/state";
 import { TICK_DT } from "../sim/types";
 import { fromHtml, part, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
+import type { OwnSoldier } from "../sim/known";
 
 /** What the dial shows of a channel under way. */
 export interface ChannelModel {
@@ -71,7 +71,7 @@ export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Inter
  * The channel's name: a toggle into a mode, the mode's look's (the next mode: a toggle steps to it); its item's
  * look's, the look's `off` when it takes worn equipment off; else a verb and the name.
  */
-export function channelLabel(s: Pick<Soldier, "items">, what: string, item: string, ref: number): string {
+export function channelLabel(s: Pick<OwnSoldier, "items">, what: string, item: string, ref: number): string {
   const held = HELD_LABELS[what];
   if (held) return held;
   if (what === "toggle") {
@@ -94,7 +94,7 @@ export function channelLabel(s: Pick<Soldier, "items">, what: string, item: stri
  * interpolation from the tick before the sim's state, 0, to it, 1 — the dial
  * fills smoothly between ticks); null when its hands are free.
  */
-export function channelOf(s: Soldier, alpha = 1): ChannelModel | null {
+export function channelOf(s: OwnSoldier, alpha = 1): ChannelModel | null {
   const b = s.busy;
   // A blade's wind-up (a machete's chop, Phase 4) is a swing, not something to wait on, nor is a flick (a shield swung
   // round: the mode callout says where it went): the dial stays out of them.
@@ -160,7 +160,7 @@ export class ChannelBar {
   }
 
   /** The dial for the local soldier `me` this frame (`alpha`: the frame's share of the next tick). */
-  render(me: Soldier | undefined, alpha: number): void {
+  render(me: OwnSoldier | undefined, alpha: number): void {
     const m = me ? channelOf(me, alpha) : null;
     if (m) {
       this.phase = "running";

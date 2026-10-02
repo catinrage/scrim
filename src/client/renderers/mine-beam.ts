@@ -23,6 +23,8 @@ import type { MineLook } from "../looks";
 import { GLOW_KIND, type FrameParticle } from "../particles";
 import { darkness } from "../sky";
 import type { ClientContext } from "../system";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** The lens's height and reach out of the box over its mount point (m, life size: the model's laser housing). */
 const LENS = { z: 0.052, out: 0.052 } as const;
@@ -44,7 +46,7 @@ const side = { id: -1, team: -1 };
 const cloud = { radius: 0, density: 0 };
 
 /** Draw mine `m`'s beam (armed, with a beam) as its look says; `time` flickers its dot. */
-export function drawBeam(ctx: ClientContext, m: MineEntity, look: MineLook, time: number): void {
+export function drawBeam(ctx: ClientContext, m: Known<MineEntity>, look: MineLook, time: number): void {
   const beam = look.beam;
   if (!beam) return;
   const s = look.scale;
@@ -147,10 +149,10 @@ function hazeAt(ctx: ClientContext, x: number, y: number): number {
 }
 
 /** An enemy's beam is drawn only where the local eye sees one of its ends (its lens or its dot). */
-function seen(ctx: ClientContext, m: MineEntity, x0: number, y0: number, x1: number, y1: number, z: number): boolean {
+function seen(ctx: ClientContext, m: Known<MineEntity>, x0: number, y0: number, x1: number, y1: number, z: number): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   side.id = m.owner;
   side.team = m.team;
   if (!me || friendly(ctx.sim.state, me, side)) return true;

@@ -20,6 +20,7 @@ import type { SimEvent, SimEventType } from "./events";
 import type { Soldier } from "./state";
 import type { GameModeDef } from "./teams/modes";
 import { TICK_DT } from "./types";
+import type { KnownSoldier } from "./known";
 
 /** Seconds of spawn protection a game gives when its mode does not say (the playtest: "a short duration"). */
 export const SPAWN_PROTECTION = 3;
@@ -31,7 +32,7 @@ export const gameSpawnProtection = (mode: Pick<GameModeDef, "rules">): number =>
 export const ENDS_GUARD: ReadonlySet<SimEventType> = new Set<SimEventType>(["shot", "melee", "beam", "stream", "launch", "throw", "use", "deploy", "detonate"]);
 
 /** Is soldier `s` protected now? */
-export const guarded = (s: Readonly<Soldier>): boolean => s.spawnGuard > 0;
+export const guarded = (s: Readonly<KnownSoldier>): boolean => s.spawnGuard > 0;
 
 /** It (re)spawned: protected for the rules' time. */
 export function guardAtSpawn(ctx: Pick<SimContext, "state">, s: Soldier): void {

@@ -13,6 +13,9 @@
  * 3. a tripwire for the hole the types leave (a frozen value still passes as
  *    its plain type): none of the sim's functions that write a soldier or an
  *    entity handed to them is imported on the client side.
+ *
+ * What the view shows is what a client may know — nothing of the server's
+ * (a bot's mind, the dice): tests/boundary-known.test.ts.
  */
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
@@ -22,10 +25,10 @@ import { PICKUP } from "../src/sim/drops";
 import { held } from "../src/sim/items/inventory";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import type { SimState, Soldier } from "../src/sim/state";
+import type { KnownSoldier, KnownState } from "../src/sim/known";
 import { friendly } from "../src/sim/teams/teams";
 import type { SimContext, SimRead } from "../src/sim/context";
-import type { SimView } from "../src/sim/view";
+import { ownSoldier, type SimView } from "../src/sim/view";
 import { interactable } from "../src/sim/world/interact";
 import type { World } from "../src/sim/world/world";
 import { headlessGame } from "./game-fixtures";
@@ -91,7 +94,9 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
   // @ts-expect-error
   s.status.splice(0, 1);
   // @ts-expect-error
-  s.bot!.path[0]!.x = 3;
+  s.status[0]!.amount = 3;
+  // @ts-expect-error
+  s.busy!.left = 3;
   // @ts-expect-error
   view.state.soldiers[0]!.x = 1;
   // @ts-expect-error
@@ -141,20 +146,25 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
 
   // A function that may change the sim takes its whole context: a view is not one.
   // @ts-expect-error
-  const whole: SimContext = view;
-  void whole;
+  const context: SimContext = view;
+  void context;
 
-  // What reads is called as before: the view is all a query asks for, and a frozen value passes as its plain type.
+  // What reads is called as before: the view is all a query asks for, and a frozen value passes as its plain type —
+  // the plain type of what a client may know (sim/known.ts), which the sim's own record passes as too.
   const read: SimRead = view;
-  const plain: Soldier = s;
-  const state: SimState = view.state;
+  const plain: KnownSoldier = s;
+  const state: KnownState = view.state;
+  const truth: KnownSoldier = sim.soldier(1)!;
+  const whole: KnownState = sim.state;
   void read;
   void plain;
   void state;
+  void truth;
+  void whole;
   void friendly(view.state, s, s);
   void held(s);
-  void interactable(view, s);
-  for (const it of s.items) void it.mag;
+  void interactable(view, ownSoldier(view, 1)!);
+  for (const it of s.items) void it.def;
   void view.state.soldiers.filter((x) => x.alive).map((x) => x.id);
   void view.world.all(PICKUP).map((p) => p.item.def);
   view.events.on("reset", () => {});

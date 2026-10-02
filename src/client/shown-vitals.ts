@@ -12,18 +12,22 @@ import { MAX_HP } from "../sim/types";
 import { TracerClock } from "./tracer";
 import type { SimEvents } from "../sim/view";
 
-/** What a view needs of a soldier's health. */
+/** What a view needs of a soldier's health: what whoever perceives the body knows (the bar over its head). */
 export interface VitalsOf {
-  id: number;
-  hp: number;
-  armour: number;
-  alive: boolean;
+  readonly id: number;
+  readonly hp: number;
+  readonly alive: boolean;
+}
+
+/** … and of its armour, which is its side's to know: its own soldier's, a friend's (sim/field-groups.ts). */
+export interface ArmourOf extends VitalsOf {
+  readonly armour: number;
 }
 
 /** Health, armour and life as shown: the sim's own (no blow in flight) or ShownVitals'. */
 export interface VitalsView {
   hp(s: VitalsOf): number;
-  armour(s: VitalsOf): number;
+  armour(s: ArmourOf): number;
   alive(s: VitalsOf): boolean;
 }
 
@@ -102,7 +106,7 @@ export class ShownVitals implements VitalsView {
     return f ? s.hp + f.hp : s.hp;
   }
 
-  armour(s: VitalsOf): number {
+  armour(s: ArmourOf): number {
     const f = this.owed.get(s.id);
     return f ? s.armour + f.armour : s.armour;
   }

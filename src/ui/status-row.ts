@@ -19,9 +19,9 @@ import { canSwitchOn } from "../sim/items/regen";
 import { wornIn } from "../sim/items/toggle";
 import { useReady } from "../sim/items/worn-use";
 import { WORN_SLOTS } from "../sim/items/types";
-import type { Soldier } from "../sim/state";
 import { el, Writer } from "./dom";
 import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
+import type { OwnSoldier } from "../sim/known";
 
 /** A status as its chip shows it. */
 export interface StatusChip {
@@ -49,7 +49,7 @@ export function statusLeft(id: string, amount: number, hold: number): number {
 }
 
 /** The chips of the statuses `s` carries that the row shows, in the order they began. */
-export function statusChips(s: Pick<Soldier, "status" | "alive">): StatusChip[] {
+export function statusChips(s: Pick<OwnSoldier, "status" | "alive">): StatusChip[] {
   const out: StatusChip[] = [];
   if (!s.alive) return out;
   for (const inst of s.status) {
@@ -84,7 +84,7 @@ export interface WornChip {
 export const WORN_KEYS: readonly string[] = ["X", "N", "T"];
 
 /** The chips of what `s` wears, by slot. */
-export function wornChips(s: Pick<Soldier, "items"> & Partial<Pick<Soldier, "veil">>): WornChip[] {
+export function wornChips(s: Pick<OwnSoldier, "items"> & Partial<Pick<OwnSoldier, "veil">>): WornChip[] {
   const out: WornChip[] = [];
   for (let slot = 0; slot < WORN_SLOTS.length; slot++) {
     const it = wornIn(s, slot);

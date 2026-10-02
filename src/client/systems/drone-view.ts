@@ -27,11 +27,13 @@ import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { registerDebug } from "../debug-ext";
 import { NV_BLOOM_THRESHOLD } from "./kit-view";
+import type { Known, Own } from "../../sim/known";
+import { ownSoldier, ownThing } from "../../sim/view";
 
 /** What the local player's drone feed is now (null: it flies none). */
 export interface FeedState {
-  /** Its drone, and how it looks. */
-  e: DroneEntity;
+  /** Its drone — its pilot's: its battery, its link and its camera with it (sim/known.ts `Own`) —, and how it looks. */
+  e: Own<DroneEntity>;
   look: DroneLook;
   /** Where it is between ticks. */
   pose: Pose;
@@ -64,16 +66,16 @@ let cutLeft = 0;
 /** Seconds left of the snow after the local player's link was lost (0: none): the HUD's "signal lost". */
 export const feedCutOf = (): number => cutLeft;
 
-/** The drone the local player flies now, seated (null: none). */
-export function pilotedDrone(ctx: Pick<ClientContext, "sim" | "localId">): DroneEntity | null {
-  const me = ctx.sim.soldier(ctx.localId);
+/** The drone the local player flies now, seated (null: none): as its pilot knows it. */
+export function pilotedDrone(ctx: Pick<ClientContext, "sim" | "localId">): Own<DroneEntity> | null {
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me?.alive || me.seat < 0) return null;
   const e = ctx.sim.world.get(me.seat);
-  return e?.kind === DRONE.id ? (e as DroneEntity) : null;
+  return e?.kind === DRONE.id ? (ownThing<DroneEntity>(e as Known<DroneEntity>, me.id) ?? null) : null;
 }
 
 /** The drone is up where its feed shows (flying, or climbing clear of the blocks). */
-export const feedShows = (e: Readonly<DroneEntity>): boolean => e.mode === "fly" || (e.mode === "launch" && e.z > CLEAR_HEIGHT);
+export const feedShows = (e: Readonly<Known<DroneEntity>>): boolean => e.mode === "fly" || (e.mode === "launch" && e.z > CLEAR_HEIGHT);
 
 export function droneViewSystem(): ClientSystem {
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };

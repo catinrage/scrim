@@ -20,6 +20,7 @@ import { GLOW_KIND } from "../particles";
 import type { ClientContext, FrameInfo } from "../system";
 import { budgeted, TIER } from "../systems/effects-core";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Seconds a portal takes to open, and to close. */
 export const OPEN = 0.28;
@@ -92,7 +93,7 @@ function drawPortal(out: DrawLists, s: Shown, id?: number): void {
   });
 }
 
-export function portalRenderer(): EntityRenderer<PortalEntity> {
+export function portalRenderer(): EntityRenderer<Known<PortalEntity>> {
   /** How much each portal flares (by id), from things going through. */
   const flares = new Map<number, number>();
   /** Portals closing: where they were, and when they closed (frame time). */
@@ -102,7 +103,7 @@ export function portalRenderer(): EntityRenderer<PortalEntity> {
   let now = 0;
   let dt = 0;
 
-  const show = (e: PortalEntity, time: number): Shown => {
+  const show = (e: Known<PortalEntity>, time: number): Shown => {
     shown.x = e.x;
     shown.y = e.y;
     shown.nx = e.nx;

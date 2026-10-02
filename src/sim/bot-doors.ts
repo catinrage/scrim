@@ -23,6 +23,7 @@ import { TASK } from "./guards/types";
 import type { WalkGrid } from "./pathfinding";
 import type { BotBrain, Soldier } from "./state";
 import { interactable } from "./world/interact";
+import type { Known } from "./known";
 
 export const DOORS_NAV = {
   /** What a shut door costs a path, in tiles: a way round up to this much longer is taken instead. */
@@ -48,7 +49,7 @@ export function keysOf(s: Readonly<Soldier>): KeyUse {
  * Could bot `s` open door `d` now, and would it: not locked — or it carries keys, and is not a guard off its rounds
  * (see the header).
  */
-export function opensNow(s: Readonly<Soldier>, d: Readonly<DoorEntity>): boolean {
+export function opensNow(s: Readonly<Soldier>, d: Readonly<Known<DoorEntity>>): boolean {
   return !d.locked || (keysOf(s) !== KEYS.None && opensFor(s, d));
 }
 

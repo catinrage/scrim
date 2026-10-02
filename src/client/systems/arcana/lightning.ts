@@ -29,6 +29,7 @@ import type { Anchor } from "../../rig/anchors";
 import type { ClientContext, ClientSystem } from "../../system";
 import { beamStart } from "../beams";
 import { budgeted, TIER, TimedShocks } from "../effects-core";
+import { ownSoldier } from "../../../sim/view";
 
 /** Light priority: a flash's (client/systems/effects-core.ts PRIORITY.flash): never the one dropped. */
 const PRIORITY = 4;
@@ -130,7 +131,7 @@ export function lightningSystem(): ClientSystem {
     },
     draw(ctx, _frame, out) {
       shocks.draw(out.shocks);
-      const eye = ctx.sim.soldier(ctx.localId);
+      const eye = ownSoldier(ctx.sim, ctx.localId);
       const lit = DAY_LIGHT + (1 - DAY_LIGHT) * darkness(ctx.settings.timeOfDay);
       for (const b of bolts) {
         const L = b.look;

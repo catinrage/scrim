@@ -21,6 +21,7 @@ import { startChannel } from "./channel";
 import type { ItemInstance } from "./inventory";
 import { spendRound } from "./reload";
 import type { ItemDef, RaiseAction } from "./types";
+import type { OwnSoldier } from "../known";
 
 /** An item's raise action, if Fire or Alt is one. */
 export const raiseOf = (def: ItemDef): RaiseAction | null => (def.fire?.kind === "raise" ? def.fire : def.alt?.kind === "raise" ? def.alt : null);
@@ -28,13 +29,13 @@ export const raiseOf = (def: ItemDef): RaiseAction | null => (def.fire?.kind ===
 const found: BodyFound = { soldier: null, why: null };
 
 /** The body `s` means now with `action` (where its hands aim), or why none: into the one record (read at once). */
-export function bodyAimed(ctx: SimContext, s: Readonly<Soldier>, action: RaiseAction): BodyFound {
+export function bodyAimed(ctx: SimContext, s: Readonly<OwnSoldier>, action: RaiseAction): BodyFound {
   const aim = s.aim + s.punch;
   return bodyFor(ctx, s, s.x + smath.cos(aim) * s.aimDist, s.y + smath.sin(aim) * s.aimDist, action.reach, action.range, found);
 }
 
 /** Nothing to raise where `s` aims: say why. */
-function refuse(ctx: SimContext, s: Readonly<Soldier>, def: ItemDef, why: string): void {
+function refuse(ctx: SimContext, s: Readonly<OwnSoldier>, def: ItemDef, why: string): void {
   const aim = s.aim + s.punch;
   ctx.emit("callRefused", { soldierId: s.id, item: def.id, reason: why, x: s.x + smath.cos(aim) * s.aimDist, y: s.y + smath.sin(aim) * s.aimDist });
 }

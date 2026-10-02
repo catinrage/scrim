@@ -14,7 +14,6 @@
 import { Rng } from "../../../core/rng";
 import type { ShockView } from "../../../render/frame";
 import { eyeHeight } from "../../../sim/stance";
-import type { Soldier } from "../../../sim/state";
 import type { Pose } from "../../interpolate";
 import { lookOf } from "../../looks";
 import type { VeilLook } from "../../looks/light-looks";
@@ -23,6 +22,7 @@ import { seenByLocal } from "../../seen";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { veilLookOf } from "../../veil-body";
 import { budgeted, TIER } from "../effects-core";
+import type { KnownSoldier } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 /** At most this many veils shimmer at once (the shock pass's slots are few: the nearest to the camera win). */
@@ -37,14 +37,14 @@ export function veilFxSystem(): ClientSystem {
   /** Glints owed to each veiled body (fractions of one), by soldier id. */
   const owed = new Map<number, number>();
   const hazes: ShockView[] = [];
-  const shown: { s: Soldier; look: VeilLook; d: number }[] = [];
+  const shown: { s: KnownSoldier; look: VeilLook; d: number }[] = [];
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 
   /** The local eye makes soldier `s` out (itself and its friends always; anyone else by the sight rule, the veil's own test in it). */
   const seen = seenByLocal;
 
   /** A glint on soldier `s`: a point of cold light at (`r`, `at`) round it, going (`vr` outward, `vz` up). */
-  function glint(ctx: ClientContext, s: Soldier, L: VeilLook, r: number, vr: number, vz: number, life: number, k: number): void {
+  function glint(ctx: ClientContext, s: KnownSoldier, L: VeilLook, r: number, vr: number, vz: number, life: number, k: number): void {
     const at = rng.range(0, TAU);
     const z = ctx.sim.map.groundAt(s.x, s.y) + eyeHeight(s) * rng.range(GLINT_UP[0], GLINT_UP[1]);
     const c = L.glint;
@@ -52,7 +52,7 @@ export function veilFxSystem(): ClientSystem {
   }
 
   /** A glint that stays on the body: a four-pointed twinkle, there and gone. */
-  function twinkle(ctx: ClientContext, s: Soldier, L: VeilLook): void {
+  function twinkle(ctx: ClientContext, s: KnownSoldier, L: VeilLook): void {
     const at = rng.range(0, TAU);
     const r = rng.range(0.05, GLINT_ROUND);
     const life = rng.range(0.22, 0.5);

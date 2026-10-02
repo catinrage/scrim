@@ -28,6 +28,7 @@ import { GLOW_KIND, LIT_KIND } from "../../particles";
 import { seenByLocal } from "../../seen";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
+import type { Known } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 /** From how high something would come down on what is there (m): over every roof. */
@@ -59,10 +60,10 @@ export function columnFxSystem(): ClientSystem {
   const offs: (() => void)[] = [];
 
   /** Where column `a` lands (m): the floor, a block's top, a roof. */
-  const landing = (ctx: ClientContext, a: Readonly<AreaEntity>): number => groundUnder(ctx.sim.map, Math.floor(a.x), Math.floor(a.y), SKY);
+  const landing = (ctx: ClientContext, a: Readonly<Known<AreaEntity>>): number => groundUnder(ctx.sim.map, Math.floor(a.x), Math.floor(a.y), SKY);
 
   /** A mote of dust in the shaft, glinting as it sinks. */
-  function mote(ctx: ClientContext, a: Readonly<AreaEntity>, L: ColumnLook, radius: number, ground: number): void {
+  function mote(ctx: ClientContext, a: Readonly<Known<AreaEntity>>, L: ColumnLook, radius: number, ground: number): void {
     const at = rng.range(0, TAU);
     const r = radius * Math.sqrt(rng.range(0, 0.8));
     const life = rng.range(0.7, 1.5);
@@ -70,7 +71,7 @@ export function columnFxSystem(): ClientSystem {
   }
 
   /** A spark spat off the ground at its rim. */
-  function spark(ctx: ClientContext, a: Readonly<AreaEntity>, L: ColumnLook, radius: number, ground: number): void {
+  function spark(ctx: ClientContext, a: Readonly<Known<AreaEntity>>, L: ColumnLook, radius: number, ground: number): void {
     const at = rng.range(0, TAU);
     const r = radius * rng.range(0.82, 1.06);
     const v = rng.range(0.5, 2.6);
@@ -79,7 +80,7 @@ export function columnFxSystem(): ClientSystem {
   }
 
   /** A wisp of smoke off what it scorches, carried up. */
-  function wisp(ctx: ClientContext, a: Readonly<AreaEntity>, radius: number, ground: number): void {
+  function wisp(ctx: ClientContext, a: Readonly<Known<AreaEntity>>, radius: number, ground: number): void {
     const at = rng.range(0, TAU);
     const r = radius * Math.sqrt(rng.range(0.2, 1));
     const life = rng.range(0.9, 1.7);

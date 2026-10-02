@@ -24,10 +24,10 @@ import type { SimRead } from "../context";
 import { DARK_SIGHT, darkSightRange } from "../dark-sight";
 import { clearLine, smokeClear } from "../los";
 import { eyeHeight } from "../stance";
-import type { Soldier } from "../state";
 import { hostile } from "../teams/teams";
 import { veiledFrom } from "../veil";
 import { withinVisibility } from "../weather";
+import type { KnownSoldier } from "../known";
 
 export interface Viewer {
   /** Where its eye is (m), and how high over the floor. */
@@ -60,7 +60,7 @@ export function inArc(v: Readonly<Viewer>, x: number, y: number): boolean {
 }
 
 /** Viewer `v` makes `target` out, a line aside: alive and in the open, in its arc and range, within the weather's visibility, shown by the dark. */
-export function viewerMakesOut(ctx: Pick<SimRead, "state">, v: Readonly<Viewer>, target: Readonly<Soldier>): boolean {
+export function viewerMakesOut(ctx: Pick<SimRead, "state">, v: Readonly<Viewer>, target: Readonly<KnownSoldier>): boolean {
   if (!target.alive || target.hidden || !inArc(v, target.x, target.y)) return false;
   const rules = ctx.state.rules;
   const dx = target.x - v.x;
@@ -73,7 +73,7 @@ export function viewerMakesOut(ctx: Pick<SimRead, "state">, v: Readonly<Viewer>,
 }
 
 /** Viewer `v` sees soldier `target` now: the whole rule (see the file's comment). */
-export function viewerSees(ctx: SimRead, v: Readonly<Viewer>, target: Readonly<Soldier>): boolean {
+export function viewerSees(ctx: SimRead, v: Readonly<Viewer>, target: Readonly<KnownSoldier>): boolean {
   if (!viewerMakesOut(ctx, v, target)) return false;
   if (!clearLine(ctx.map, v.x, v.y, v.z, target.x, target.y, eyeHeight(target))) return false;
   return v.thermal === true || smokeClear(ctx.world.sightBlockers(), v.x, v.y, target.x, target.y);
@@ -90,7 +90,7 @@ export function viewerSeesPoint(ctx: SimRead, v: Readonly<Viewer>, x: number, y:
  * The soldiers hostile to viewer `v`'s side that it sees now, in roster order, into `out` (cleared first): what a
  * turret picks its target from, what a camera spots for its team.
  */
-export function viewerFoes(ctx: SimRead, v: Readonly<Viewer>, out: Soldier[] = []): Soldier[] {
+export function viewerFoes<C extends SimRead>(ctx: C, v: Readonly<Viewer>, out: C["state"]["soldiers"][number][] = []): C["state"]["soldiers"][number][] {
   out.length = 0;
   const side = { id: v.owner, team: v.team };
   for (const s of ctx.state.soldiers) if (hostile(ctx.state, side, s) && viewerSees(ctx, v, s)) out.push(s);

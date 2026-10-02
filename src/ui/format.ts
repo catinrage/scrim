@@ -6,10 +6,10 @@
  * definition (ITEMS) and the soldier's inventory (sim/items/inventory.ts).
  */
 import { lookOf, type IconId } from "../client/looks";
-import type { VitalsOf, VitalsView } from "../client/shown-vitals";
+import type { ArmourOf, VitalsView } from "../client/shown-vitals";
 import { FULL_MOON } from "../client/sky";
 import { CATEGORIES, ITEMS } from "../sim/content";
-import { categoryAt, HANDS, handCategory, held, heldDef, inCategory, owns, wieldedDef, type Carrier } from "../sim/items/inventory";
+import { categoryAt, HANDS, handCategory, held, heldDef, inCategory, owns, wieldedDef, type Holding, type ItemInstance } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { MAG_STAGES, reloadOf, stageDuration } from "../sim/items/reload";
 import type { SpreadDef } from "../sim/items/types";
@@ -17,8 +17,9 @@ import { heldItem } from "../sim/loadout";
 import { letGoFor } from "../sim/pickup";
 import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
-import type { SimRules, Soldier } from "../sim/state";
+import type { SimRules } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
+import type { KnownSoldier, OwnSoldier } from "../sim/known";
 
 // (A team's name is its definition's, sim/content/teams.ts; its colours its look's, client/looks/team-looks.ts.)
 
@@ -26,7 +27,7 @@ import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 export const shortName = (item: string): string => lookOf(item)?.short ?? ITEMS.get(item).name;
 
 /** The icon of what is in hand, in the mode it is in (its look's; null: nothing, or an item without a look). */
-export function heldIcon(s: Carrier): IconId | null {
+export function heldIcon(s: Holding<Pick<ItemInstance, "uid" | "def" | "mode">>): IconId | null {
   const it = held(s);
   return it ? (lookOf(it.def, it.mode)?.icon ?? null) : null;
 }
@@ -115,7 +116,7 @@ export interface HudModel {
  * E's hint by a weapon `item` (the HUD's): "[E] Pick up Longshot", or — its category full, so E swaps them —
  * "[E] Replace AK-47 with Longshot" (sim/pickup.ts `letGoFor`: what taking it lets go of).
  */
-export function pickupText(s: Soldier, item: string): string {
+export function pickupText(s: OwnSoldier, item: string): string {
   const name = ITEMS.get(item).name;
   const out = letGoFor(s, item);
   return out ? `[E] Replace ${ITEMS.get(out.def).name} with ${name}` : `[E] Pick up ${name}`;
@@ -129,7 +130,7 @@ export function modeName(def: ItemDef, index: number): string {
 }
 
 /** The mode of what is in hand as the HUD's chip names it ("Burst", "Suppressor off"); "" for an item with one mode or none. */
-export function modeLabel(s: Carrier): string {
+export function modeLabel(s: Holding<Pick<ItemInstance, "uid" | "def" | "mode">>): string {
   const it = held(s);
   const def = it ? ITEMS.get(it.def) : undefined;
   if (!it || !def?.modes || def.modes.length < 2) return "";
@@ -137,7 +138,7 @@ export function modeLabel(s: Carrier): string {
 }
 
 /** Progress 0..1 of the reload in progress (-1 when idle). */
-export function reloadProgress(s: Soldier): number {
+export function reloadProgress(s: OwnSoldier): number {
   if (s.reloadStage === "idle") return -1;
   const def = wieldedDef(s);
   const reload = reloadOf(def);
@@ -164,7 +165,7 @@ export function ammoState(mag: number, magSize: number, reserve: number, hasAmmo
 }
 
 /** The strip: every category a key selects, keys 1–4 always and the rest while they hold something. */
-function stripOf(s: Soldier, rules: SimRules): StripKey[] {
+function stripOf(s: OwnSoldier, rules: SimRules): StripKey[] {
   const out: StripKey[] = [];
   for (const c of CATEGORIES.all) {
     if (c.worn) continue;
@@ -175,13 +176,13 @@ function stripOf(s: Soldier, rules: SimRules): StripKey[] {
 }
 
 /** The key of the belt in hand (null: nothing from a belt in hand, or it has no key). */
-function beltKey(s: Soldier): string | null {
+function beltKey(s: OwnSoldier): string | null {
   const c = categoryAt(handCategory(s));
   return c?.cycles && c.key ? c.key : null;
 }
 
 /** The belts carried: each category that cycles through kinds and holds any, its kinds as chips. */
-function beltsOf(s: Soldier, rules: SimRules): Belt[] {
+function beltsOf(s: OwnSoldier, rules: SimRules): Belt[] {
   const out: Belt[] = [];
   for (const c of CATEGORIES.all) {
     if (!c.cycles) continue;
@@ -197,7 +198,7 @@ function beltsOf(s: Soldier, rules: SimRules): Belt[] {
   return out;
 }
 
-export function hudModel(s: Soldier, rules: SimRules): HudModel {
+export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
   const def = heldDef(s);
   // What the hands fire — what is in hand, or the pistol held with a riot shield: its magazine, reload, heat, spin.
   const gun = wieldedDef(s);
@@ -253,7 +254,7 @@ export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel
  * blow's tracer lands (`v`, client/shown-vitals.ts). While the killing round
  * is in flight the player still shows alive, at the health it had.
  */
-export function shownVitals(m: HudModel, s: VitalsOf, v: VitalsView): HudModel {
+export function shownVitals(m: HudModel, s: ArmourOf, v: VitalsView): HudModel {
   const hp = v.hp(s);
   const armour = v.armour(s);
   const alive = v.alive(s);
@@ -297,7 +298,7 @@ export interface RespawnModel {
  * The respawn prompt of dead soldier `s`, who waits `delay` s in all: its game mode's (sim/teams/modes.ts
  * `respawnDelayOf`: the sandbox's is the rules' respawn delay, a bot's its own).
  */
-export function respawnModel(s: Soldier, delay: number): RespawnModel {
+export function respawnModel(s: OwnSoldier, delay: number): RespawnModel {
   const left = Math.max(0, s.respawnTimer);
   return {
     seconds: Math.ceil(left * 10) / 10,
@@ -320,7 +321,7 @@ export interface Killer {
 /** Who a body is: its name, its team, and the team's colour (its look's) when it has one. */
 export type WhoIs = (id: number) => { name: string; team: TeamId | -1; color?: string | null } | null;
 
-export function killedBy(victim: Soldier, who: WhoIs): Killer | null {
+export function killedBy(victim: KnownSoldier, who: WhoIs): Killer | null {
   const hit = victim.lastHit;
   if (!hit) return null;
   if (hit.attackerId === victim.id) return { name: "yourself", source: hit.source, team: -1 };
