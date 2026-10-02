@@ -6,7 +6,8 @@
  * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
  *
  * Per frame: occlusion rows → decal stamps → scene → frost on the ground (render/frost.ts) → entities (alpha) →
- * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → the overhead layer
+ * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → darkness (render/dark.ts) →
+ * the overhead layer
  * (canopies and roofs, over the particles under them) and the particles above
  * it → entities aloft (a drone in the air, over all of it) → weather (rain, splashes, snow) → afterimage capture →
  * shock → bloom → (the thermal view's heat) → composite.
@@ -31,6 +32,8 @@ import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
 import { GasPass } from "./gas";
+import { DarkPass } from "./dark";
+import { ColumnPass } from "./column";
 import { FrostPass } from "./frost";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
@@ -105,6 +108,10 @@ export class Renderer {
   private readonly melt: MeltMap;
   /** Toxic clouds as thin lit volumes (the gas round: render/gas.ts). */
   private readonly gas: GasPass;
+  /** Darkness as volumes of black over the clouds that swallow light (light and shadow: render/dark.ts). */
+  private readonly dark: DarkPass;
+  /** Columns of light as volumes: a shaft from the sky and its footprint (light and shadow: render/column.ts). */
+  private readonly column: ColumnPass;
   /** Frost on the ground and the foot of the walls (the freeze grenade: render/frost.ts). */
   private readonly frost: FrostPass;
   /** What is hot this frame, for the thermal view (thermal goggles: render/heat.ts). */
@@ -213,6 +220,8 @@ export class Renderer {
     this.portals = new PortalViews(gl, registry);
     this.melt = new MeltMap(gl, registry);
     this.gas = new GasPass(gl, registry);
+    this.dark = new DarkPass(gl, registry);
+    this.column = new ColumnPass(gl, registry);
     this.frost = new FrostPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, MODELS.all, MATERIALS.all);
@@ -467,7 +476,9 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     this.pass("bloom");
-    this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, this.bloomLevels, this.bloomThreshold);
+    // (No levels — the settings' bloom is off —: the chain is not drawn, and the composite adds none of it.)
+    const bloomOn = this.bloomLevels > 0;
+    if (bloomOn) this.bloom.draw(this.hdr, programs.bloomDown.program, programs.bloomUp.program, this.bloomLevels, this.bloomThreshold);
 
     // 8. Composite to screen — with the thermal view, its heat first (render/heat.ts; it waits, whole, until built).
     this.pass("composite");
@@ -483,7 +494,7 @@ export class Renderer {
     this.bindTex(TEX_UNIT.heat, this.heat.texture);
     composite
       .use()
-      .f4("uPost", p.exposure, p.bloom, p.chromatic, p.grain)
+      .f4("uPost", p.exposure, bloomOn ? p.bloom : 0, p.chromatic, p.grain)
       .f4("uPost2", p.vignette, p.fade, p.lowHp, p.damage)
       .f4("uPost3", p.flash[0], p.flash[1], p.flash[2], p.flash[3])
       .f4("uPost4", p.whiteout, p.afterimage, p.damageDir, p.scope)
@@ -585,6 +596,10 @@ export class Renderer {
     pass("glow");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, target, main, view.hide);
     drawParticles(gl, this.glowStream, glow, 0, glowLow);
+    // Darkness over whatever stands, burns or glows in it (light and shadow: render/dark.ts), under the overhead layer.
+    this.dark.draw(view.smokes);
+    // Columns of light over that: the one light a darkness does not swallow (render/column.ts).
+    this.column.draw(view.columns);
     alpha();
     pass("overhead");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, target, main, view.hide);

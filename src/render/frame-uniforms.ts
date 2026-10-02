@@ -59,7 +59,7 @@ const LAYOUT = [
   ["uLightB", "MAX_LIGHTS", "colour rgb (HDR), occlusion row (-1 = unshadowed)"],
   ["uLightC", "MAX_LIGHTS", "cone dir xy, cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT"],
   ["uShockA", "MAX_SHOCKS", "centre xy, radius, strength"],
-  ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), 0, 0"],
+  ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), a fan's direction over the cosine of its half angle (zero: the whole ring)"],
   ["uSmoke", "MAX_SMOKES", "centre xy, radius (m), density 0..1"],
   ["uWorld", null, "sun-shadow caster count, 0, 0, 0"],
   ["uCasterA", "MAX_CASTERS", "caster base xy, top height (m), body radius (m)"],
@@ -74,7 +74,7 @@ const LAYOUT = [
   ["uWeather3", null, "blowing sand, blowing snow (0..1), lightning flash (0..~1.5), storm (0..1)"],
   ["uWeather4", null, "lightning: unit vector toward the strike (xyz, z up), overcast (0..1)"],
   ["uWeather5", null, "drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)"],
-  ["uSmokeLit", null, "lights whose light crosses smoke (their smoke rows: uLightD.y), 0, 0, 0"],
+  ["uSmokeLit", null, "lights whose light crosses smoke (their smoke rows: uLightD.y), the clouds that swallow light (bits of uSmoke), 0, 0"],
   ["uSmokeFloodA", "MAX_SMOKES", "smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)"],
   ["uSmokeFloodB", "MAX_FLOOD_ROWS", "smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number"],
   ["uMelt", null, "heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted; frost and water stamped on the ground: their clock, 1 if any lies"],
@@ -149,10 +149,16 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     d.set([l.falloff ?? LIGHT_FALLOFF, mask !== 0 ? 1 : 0, l.smokeGround ?? 0, mask], o.uLightD + i * 4);
   }
   d[o.uSmokeLit] = smokeLit;
+  // The clouds that swallow light (darkness): every light's row is cut at them (glsl/occlusion.ts).
+  let swallowing = 0;
+  for (let i = 0; i < smokes; i++) if (view.smokes[i]!.swallows) swallowing |= 1 << i;
+  d[o.uSmokeLit + 1] = swallowing;
   for (let i = 0; i < shocks; i++) {
     const s = view.shocks[i]!;
     d.set([s.x, s.y, s.radius, s.strength], o.uShockA + i * 4);
-    d.set([s.width, s.kind, 0, 0], o.uShockB + i * 4);
+    // A ring cut down to a fan: the way it points, over the cosine of its half angle (the shock pass tests one dot).
+    const fan = s.arc !== undefined && s.angle !== undefined ? 1 / Math.cos(s.arc) : 0;
+    d.set([s.width, s.kind, fan * Math.cos(s.angle ?? 0), fan * Math.sin(s.angle ?? 0)], o.uShockB + i * 4);
   }
   for (let i = 0; i < smokes; i++) {
     const s = view.smokes[i]!;

@@ -6,7 +6,10 @@
  *   one with every module fitted and firing, one hurt, and a wreck.
  *   The Flame Sentry inside a doorway at dusk, pouring on whoever comes through it, its patches burning either side;
  *   and by day, close: as it is built, at rest with its pilot lit, hurt, and its wreck burning.
- *   `SENTRIES_ONLY` (comma-separated: sentry-night, sentry-day, flame-door, flame-day) runs a part of it.
+ *   The Spotter Mortar in the courtyard: its shell coming down on an enemy the player has spotted, the warning
+ *   ring closing under it, the tube still laid on it; and close, as it fires — beside one going up, one hurt, a wreck.
+ *   `SENTRIES_ONLY` (comma-separated: sentry-night, sentry-day, flame-door, flame-day, mortar-shell, mortar-day) runs
+ *   a part of it.
  *
  * The page is Dust Yard's: the player is a raider (team 0), and the sentries are its own.
  */
@@ -152,7 +155,72 @@ async function flameDay(page: Page, snap: (name: string) => Promise<void>): Prom
   await snap("flame-day-close");
 }
 
-const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = { "sentry-night": sentryNight, "sentry-day": sentryDay, "flame-door": flameDoor, "flame-day": flameDay };
+/** The shells of `def` in the air: each one's height and how fast it climbs (m, m/s). */
+const shells = async (page: Page, def: string): Promise<{ z: number; vz: number }[]> =>
+  JSON.parse((await run(page, `JSON.stringify(__scrim.game.sim.state.entities.filter((e) => e.kind === "projectile" && e.def === ${js(def)}).map((e) => ({ z: e.z, vz: e.vz })))`)) as string);
+
+async function mortarShell(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, AFTERNOON, { infiniteAmmo: true });
+  // The player, ten metres off, has the trooper in sight: its team's radar shows it, and the mortar shells it.
+  // (The picture is centred on where it lands: what is high is drawn out from the view's middle.)
+  const target = { x: 36.5, y: 19.5 };
+  await run(page, `__scrim.teleport(${target.x - 10}, ${target.y + 1})`);
+  await run(page, `__scrim.setAim(${target.x}, ${target.y})`);
+  await run(page, `__scrim.camera(${js({ x: target.x, y: target.y, viewHeight: 11.5 })})`);
+  await hold(page, 0.3);
+  await warmUp(page);
+  const id = await place(page, "spotter-mortar", target.x + 7.6, target.y - 3.2, 2);
+  await stand(page, "Trooper", 1, target.x, target.y, Math.PI);
+  // Until its first shell is in its last metres, the ring almost closed under it.
+  let down = false;
+  for (let t = 0; t < 9 && !down; t += 1 / 64) {
+    await hold(page, 1 / 64);
+    down = (await shells(page, "spotter-shell")).some((p) => p.vz < 0 && p.z < 12);
+  }
+  const b = await one(page, id);
+  console.log(`[build-sentries] the mortar's shell: ${js(await shells(page, "spotter-shell"))}; its brain ${js(b?.work[0])}, shells left ${b?.mounts[0]?.mag}`);
+  if (!down) fail("the mortar should have shelled the enemy the player sees within 9 s");
+  await snap("mortar-shell");
+}
+
+async function mortarDay(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await still(page, AFTERNOON, { infiniteAmmo: false });
+  // Open ground north of the well; what they shell is 35 m off in the grenade yard, where a raider has it in sight.
+  const x = 34;
+  const y = 14.5;
+  await run(page, `__scrim.teleport(${x - 4.4}, ${y + 3.6})`);
+  await run(page, `__scrim.setAim(${x + 6}, ${y})`);
+  // As it is built; whole; hurt; wrecked, its shells spilled.
+  await place(page, "spotter-mortar", x - 2.8, y - 1, 0, 0.78);
+  const whole = await place(page, "spotter-mortar", x, y - 1, 0);
+  const worn = await place(page, "spotter-mortar", x + 2.8, y - 1, 1);
+  await hurt(page, worn, 125);
+  const dead = await place(page, "spotter-mortar", x - 0.6, y + 2.4, 2);
+  await run(page, `__scrim.camera(${js({ x: x - 0.1, y: y + 0.5, viewHeight: 7.4 })})`);
+  await hold(page, 0.2);
+  await warmUp(page);
+  await hurt(page, dead, 100000);
+  // (Its wreck burns out before the picture.)
+  await hold(page, 9);
+  await stand(page, "Raider", 0, YARD.x, YARD.y + 1.3, 0);
+  await stand(page, "Trooper", 1, YARD.x + 8.4, YARD.y + 1.3, Math.PI);
+  // Their tubes laid on it, a moment before the first shell goes.
+  await hold(page, 1.3);
+  const all = await listed(page);
+  const brain = all.find((b) => b.id === whole)?.work[0];
+  console.log(`[build-sentries] mortars by day: ${all.length} standing; the whole one ${js(brain)}, shells left ${all.find((b) => b.id === whole)?.mounts[0]?.mag}`);
+  if (brain?.target === -1) fail("the mortar should be laid on the enemy its side sees");
+  await snap("mortar-day-close");
+}
+
+const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = {
+  "sentry-night": sentryNight,
+  "sentry-day": sentryDay,
+  "flame-door": flameDoor,
+  "flame-day": flameDay,
+  "mortar-shell": mortarShell,
+  "mortar-day": mortarDay,
+};
 
 export const BUILD_SENTRIES_SCENARIOS: Scenarios = {
   async "build-sentries"(page, snap) {

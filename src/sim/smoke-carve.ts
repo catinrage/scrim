@@ -204,10 +204,29 @@ function present(c: Readonly<SmokeCloud>): boolean {
 }
 
 function addCarve(ctx: SimContext, c: SmokeCloud, source: "bullet" | "blast", ax: number, ay: number, bx: number, by: number, kind: CarveKind, max: number): void {
+  pushCarve(ctx, c, ax, ay, bx, by, kind, max);
+  ctx.emit("smokeCarve", { smokeId: c.id, source, ax, ay, bx, by, radius: kind.radius, refill: kind.refill });
+}
+
+/** A hole into cloud `c`'s list, the most filled-in one giving way at its `max` (or, at CARVE.total over all the clouds, anywhere). */
+function pushCarve(ctx: SimContext, c: SmokeCloud, ax: number, ay: number, bx: number, by: number, kind: CarveKind, max: number): void {
   if (c.carves.length >= max) c.carves.splice(mostFilled(c), 1);
   else makeRoom(ctx);
   c.carves.push({ ax, ay, bx, by, radius: kind.radius, at: c.age, refill: kind.refill });
-  ctx.emit("smokeCarve", { smokeId: c.id, source, ax, ay, bx, by, radius: kind.radius, refill: kind.refill });
+}
+
+/**
+ * A searing light at (x, y) burns a disc of `radius` m through cloud `c` (light and shadow: sim/areas/swallow.ts) — one
+ * that light carves (its definition's `carve.light`: that refill), where the light stands in it. No `smokeCarve`: a
+ * bullet's and a blast's holes are announced for their looks; what sears says so itself (`sear`). True when it carved.
+ */
+export function carveLight(ctx: SimContext, c: SmokeCloud & { readonly def: string }, x: number, y: number, radius: number): boolean {
+  if (isPrediction(ctx)) return false;
+  const carve = AREAS.get(c.def).carve;
+  const light = carve?.light;
+  if (!light || !present(c) || !floodsPoint(c.flood, x, y) || smath.hypot(x - c.x, y - c.y) >= ext.radius + radius) return false;
+  pushCarve(ctx, c, x, y, x, y, { radius, refill: light.refill }, carve.max);
+  return true;
 }
 
 /** With CARVE.total holes over all the clouds already, the one closest to filled in anywhere gives way (the first of equals, the clouds in id order). */

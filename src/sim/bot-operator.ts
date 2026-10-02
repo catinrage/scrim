@@ -21,23 +21,21 @@ import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
 import { leadOf } from "./bot-memory";
 import { visibleEnemy } from "./bot-senses";
 import { BUTTON, type Command } from "./command";
-import { AMMO, ITEMS, PROJECTILES } from "./content";
+import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { blindness } from "./damage/status";
-import { dispersionAt } from "./items/dispersion";
-import { arcRange } from "./projectiles/arc";
 import { botRange } from "./random";
 import { bears } from "./seats/control";
 import { pivotOf } from "./seats/mount";
 import { crewOf, seatedIn } from "./seats/seats";
-import type { CrewedEntity, EmplacementDef, MountDef } from "./seats/types";
+import { newTube, shellSpot, tubeOf } from "./seats/shelling";
+import type { CrewedEntity, EmplacementDef } from "./seats/types";
 import { eyeOf, type Eye } from "./perception/look";
 import { eyeToEye } from "./perception/sight";
 import type { BotBrain, Soldier } from "./state";
 import { sightingOf } from "./team-sight";
-import { friendly, hostile } from "./teams/teams";
+import { hostile } from "./teams/teams";
 import { TICK_DT } from "./types";
-import { underRoof } from "./roofs";
 
 export const OPERATOR = {
   /** A gunner opens up on what its team sees this far into its arc (m), in line of sight from its gun. */
@@ -67,50 +65,23 @@ export function shells(def: EmplacementDef): boolean {
   return fire?.kind === "projectile" && fire.pitch !== "level";
 }
 
-/** The least and most range of each launcher (by what it fires, how fast, from how high): solved once (costly). */
-const reaches = new Map<string, { min: number; max: number }>();
-
-/** How near and how far mount `m` of `crew` puts its shells down (m, round its pivot). */
-export function reachOf(mount: MountDef, ammo: string): { min: number; max: number } {
-  const fire = ITEMS.get(mount.item).fire;
-  if (fire?.kind !== "projectile") return { min: 0, max: 0 };
-  const projectile = AMMO.find(ammo)?.projectile ?? fire.projectile;
-  const key = `${projectile}|${fire.speed}|${mount.at.z}`;
-  let r = reaches.get(key);
-  if (!r) {
-    r = arcRange(PROJECTILES.get(projectile), fire.speed, mount.at.z);
-    reaches.set(key, r);
-  }
-  return r;
-}
-
+const tube = newTube();
 const pivot = { x: 0, y: 0 };
 
 /**
  * What a mortar at `e` (its mount `index`) could shell for `s`'s team, nearest first: enemies its team sees now or saw
  * within OPERATOR.memory s, inside the tube's reach, not under a roof (a shell bursts up on it: sim/roofs.ts), with
- * none of `s`'s friends within its blast and dispersion.
+ * none of `s`'s friends within its blast and dispersion — the tubes' one rule (sim/seats/shelling.ts).
  */
 export function mortarTargets(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number): Vec2[] {
   const mount = crewOf(e)?.mounts[index];
   const m = e.mounts[index];
   if (!mount || !m) return [];
-  const fire = ITEMS.get(mount.item).fire;
-  const st = ctx.state;
-  const reach = reachOf(mount, m.item.ammo);
-  pivotOf(e, mount, pivot);
-  const projectile = PROJECTILES.get(AMMO.find(m.item.ammo)?.projectile ?? (fire?.kind === "projectile" ? fire.projectile : ""));
-  const blast = projectile.payload.kind === "blast" ? projectile.payload.radius : 3;
+  tubeOf(e, mount, m.item.ammo, tube);
   const out: (Vec2 & { d: number })[] = [];
-  for (const o of st.soldiers) {
-    if (!o.alive || !hostile(st, s, o)) continue;
-    const seen = sightingOf(st, s.team, o.id);
-    if (!seen || (!seen.seen && st.time - seen.at > OPERATOR.memory)) continue;
-    const d = smath.hypot(seen.x - pivot.x, seen.y - pivot.y);
-    if (d < reach.min + 2 || d > reach.max - 2 || underRoof(ctx.map, seen.x, seen.y)) continue;
-    const safe = blast + (fire?.kind === "projectile" && fire.dispersion ? dispersionAt(fire.dispersion, d) : 0);
-    if (st.soldiers.some((f) => f.alive && f.id !== o.id && friendly(st, s, f) && smath.hypot(f.x - seen.x, f.y - seen.y) < safe)) continue;
-    out.push({ x: seen.x, y: seen.y, d });
+  for (const o of ctx.state.soldiers) {
+    const seen = shellSpot(ctx, s, tube, o, OPERATOR.memory);
+    if (seen) out.push({ x: seen.x, y: seen.y, d: smath.hypot(seen.x - tube.x, seen.y - tube.y) });
   }
   return out.sort((a, b) => a.d - b.d);
 }

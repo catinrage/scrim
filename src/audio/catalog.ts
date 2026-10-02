@@ -17,6 +17,8 @@ import { CRYO_SOUNDS } from "./catalog-cryo";
 import { HEIST_SOUNDS } from "./catalog-heist";
 import { SURFACE_SOUNDS } from "./catalog-surfaces";
 import { BUILD_SOUNDS } from "./catalog-build";
+import { LIGHT_SOUNDS } from "./catalog-light";
+import { SONIC_SOUNDS } from "./catalog-sonic";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -159,6 +161,10 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...HEIST_SOUNDS,
   // Surfaces and the elements: water bursting, a fire hissing out (catalog-surfaces.ts).
   ...SURFACE_SOUNDS,
+  // Light and shadow: a darkness breaking out, burnt through, burnt away (catalog-light.ts).
+  ...LIGHT_SOUNDS,
+  // Sound made visible: a bell's toll and the echoes its wave leaves (catalog-sonic.ts).
+  ...SONIC_SOUNDS,
   // Buildings, batch 3 — walls and ground: sandbags, concrete, a gate, wire, a ladder, the pads (catalog-build.ts).
   ...BUILD_SOUNDS,
 ];
