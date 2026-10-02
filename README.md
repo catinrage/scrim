@@ -62,6 +62,13 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   app sees it as it starts (`desktop/gpu-watch.ts`), writes `gpu-fallback.json` in its profile and starts again on
   Chromium's own backend (D3D11: composited on the GPU, with FXC's slow load at every start); the next build of the
   app tries Vulkan again. `--gpu=vulkan` or `--gpu=default` insists on one.
+- What is in it: Electron, and in `resources\app.asar` the game's production build — minified, the shaders'
+  comments taken out — with the app's own code, minified too: no source, no source map (`tools/shipped.ts` lists
+  what may ship; a build fails on anything else). The page is held to a content security policy
+  (`src/client/page-policy.ts`): its own script and files, nothing inline but a style attribute, a socket to the
+  server a player names. `resources\THIRD-PARTY-NOTICES.md` lists what the game is built with, and Electron's and
+  Chromium's licences are beside the exe. Which build it is — `0.1.0 (commit, day)` — is in the menu's version line,
+  in `main.log` and in what `desktop:check` prints.
 - Files: the app lives in `%USERPROFILE%\Scrim\`; its data in `%APPDATA%\Scrim\` (the dev build's in
   `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and mode
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
