@@ -2,11 +2,35 @@
  * The engine's generated buffers and curves: white and brown noise for the
  * bursts, the courtyard reverb's impulse response, and the soft clipper's
  * transfer curve (pure, tested in tests/audio-buffers.test.ts).
+ *
+ * Every buffer made for the audio takes its length from `loopLength`: one of
+ * another length can silence the game when it is looped (see `loopsWhole`).
  */
+
+/**
+ * Does a buffer of `frames` at `sampleRate` loop whole? The desktop app's
+ * browser (Chromium 152) finds a loop's end from the buffer's duration in
+ * seconds; where that, taken back to frames, comes to more than the frames
+ * there are (2.7 s at 48 kHz: 129600 / 48000 * 48000 is 129600.00000000001),
+ * it plays one frame past the end as it wraps. A source that feeds a filter
+ * alone renders into the filter's own block, so that frame is the filter's
+ * last output: the filter hears itself and runs away — full scale within a
+ * second, then not a number, which the master's compressor never recovers
+ * from. The rain's texture did this (measured in the app: every length whose
+ * product lands above it ran away at its first wrap, no other did).
+ */
+export const loopsWhole = (frames: number, sampleRate: number): boolean => (frames / sampleRate) * sampleRate <= frames;
+
+/** The length (frames) of a buffer of `seconds` at `sampleRate` that loops whole: the length asked for, or the first after it that does. */
+export function loopLength(sampleRate: number, seconds: number): number {
+  let frames = Math.floor(seconds * sampleRate);
+  while (!loopsWhole(frames, sampleRate)) frames++;
+  return frames;
+}
 
 /** Three seconds of white noise, or brown (a leaky random walk: rumble). */
 export function makeNoise(ctx: BaseAudioContext, brown: boolean): AudioBuffer {
-  const len = ctx.sampleRate * 3;
+  const len = loopLength(ctx.sampleRate, 3);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
   let last = 0;
@@ -28,7 +52,7 @@ export function makeNoise(ctx: BaseAudioContext, brown: boolean): AudioBuffer {
  */
 export function makeImpulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   const rate = ctx.sampleRate;
-  const len = Math.floor(rate * seconds);
+  const len = loopLength(rate, seconds);
   const buf = ctx.createBuffer(2, len, rate);
   for (let ch = 0; ch < 2; ch++) {
     const data = buf.getChannelData(ch);
