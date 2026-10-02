@@ -94,12 +94,12 @@ function ours(at: Looking, ids: readonly number[] | undefined): boolean {
 }
 
 /**
- * The player sees the place: by the line to it — or, whatever stands between, on its screen (`glow`: a bright thing)
- * or within `wide` m of it (what spreads that far: a wave, a cone).
+ * The player sees the place: by the line to it — or, whatever stands between, where its light falls on its screen
+ * (`glow` m: a bright thing) or within `wide` m of it (what spreads that far: a wave, a cone).
  */
 function placeSeen(at: Looking, p: Readonly<Spot>, glow: number | undefined, wide: number): boolean {
   if (viewSeesPoint(at.ctx, at.view, p.x, p.y, p.z)) return true;
-  if (glow !== undefined && viewHolds(at.view, p.x, p.y, 0)) return true;
+  if (glow !== undefined && viewHolds(at.view, p.x, p.y, glow)) return true;
   return wide > 0 && viewHolds(at.view, p.x, p.y, wide);
 }
 

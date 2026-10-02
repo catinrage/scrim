@@ -258,7 +258,7 @@ function checkFrame(w: Watch, player: number): void {
     }
     if (rule.at) {
       rule.at(src.payload as never, spot);
-      if (maySee(sim, me, spot.x, spot.y) || (rule.glow !== undefined && viewHolds(playerView(sim, player), spot.x, spot.y))) seen = true;
+      if (maySee(sim, me, spot.x, spot.y) || (rule.glow !== undefined && viewHolds(playerView(sim, player), spot.x, spot.y, rule.glow))) seen = true;
       if (rule.wide && viewHolds(playerView(sim, player), spot.x, spot.y, rule.wide(src.payload as never))) seen = true;
     }
     if (rule.at2) {
