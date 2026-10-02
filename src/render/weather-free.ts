@@ -67,6 +67,13 @@ export class WeatherFreePrograms {
     return pair;
   }
 
+  /** Would `pick` draw the pair's full program, as its builds stand (nothing is asked for)? */
+  picksFull<P>(pair: WeatherPair<P>, weatherShows: boolean): boolean {
+    const { full, clear } = pair;
+    if (weatherShows || !this.enabled) return !full.failed;
+    return clear.failed || (!clear.ready && full.ready);
+  }
+
   /** The pairs in use are `n` (the renderer's, as it assembles the programs of a match: render/renderer-programs.ts). */
   counted(n: number): void {
     this.pairs = n;
