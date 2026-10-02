@@ -15,7 +15,7 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
 | `labour.ts` | building, repairing and dismantling: the hands' channels and the crew's speed |
 | `harm.ts`, `ruin.ts` | blows, a work's weak spot, the wreck and what it leaves |
 | `works.ts`, `work-*.ts` | `WORKS` and its mechanics: `light`, `supply`, `shelter` |
-| `tiles.ts` | a tile building's tiles, an object's roof — through the sim's one tile-change path |
+| `tiles.ts` | a tile building's tiles (owned: `../damage/owned-tiles.ts`), an object's roof — through the sim's one tile-change path |
 | `power.ts` | does a building have the power it needs |
 | `../bot-buildings.ts` | bots path round buildings, and shoot one that shoots them |
 | `../perception/viewer.ts` | the eye of a thing that watches by itself (below) |
@@ -69,6 +69,32 @@ and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts t
 3. **What batch 1 left for the batch that ships walls**: tiles that take blows — give the material hit points
    (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); and a line of
    pieces laid by dragging (a client gesture over `planSpot`).
+
+## Owned tiles — for whatever raises the map for a while
+
+`sim/damage/owned-tiles.ts` is the one way to raise a tile that is not the map's own: a building's (`tiles.ts` here),
+a timed effect's (a hedge that grows and withers). The owner is an entity, by its id.
+
+```ts
+raiseTile(ctx, owner.id, tx, ty, { height: 1.4, wall: "crate", hp: 80, profile: "structure" }); // null, or why not
+raiseRefusal(ctx, owner.id, tx, ty); // "off" | "solid" | "owned" | "taken" | null — the same question, asked first
+lowerTile(ctx, tx, ty);              // down, still the owner's (a gate open)
+releaseTile(ctx, tx, ty);            // exactly what it was: the map's layers and the state's own record of it
+releaseTiles(ctx, owner.id);         // all of them (an owner that leaves the world is swept up as the tick ends)
+tilesOf(ctx, owner.id); ownerOf(ctx, tx, ty); setOwnedHp(ctx, tx, ty, hp);
+```
+
+- It is never raised through a living body, a dummy, a hull, a tripod, an object building's box, a door or a prop,
+  nor on a solid or another owner's tile; its owner raising it again (higher) is asked nothing.
+- It takes blows through `damageTile` — rounds that strike it, blasts with a `tiles` share — with the hit points and
+  the armour profile it was raised with, and breaks by itself: it is what it was again, `tile` says `broke`.
+- The owner's kind may have a say (`EntityKindDef.tiles`, a `TileOwner`): `counts` (a friend's blow does not) and
+  `struck` (what it took, what is left; at 0 the tile is already the map's again).
+- Everything that reads the grid follows each change with no rule of its own: bodies, lines, floods, the bots' A\*
+  (a bot on a path plans again when a raised tile stands across it: `bot-buildings.ts tilesBlock`), light, shadow,
+  the fog of war. The level's textures send one texel for a tile that rises within its solid class, the 5 × 5 patch
+  of the distance field only when its class or its roof moves, and nothing for a change of its hit points (which
+  no longer moves `map.version` either): the cost of a change is the same on Dust Valley as on a yard.
 
 ## Rules a batch must keep
 

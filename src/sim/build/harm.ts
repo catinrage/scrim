@@ -12,12 +12,13 @@
  */
 import { BUILDINGS } from "../content";
 import type { SimContext } from "../context";
+import type { TileOwner } from "../damage/owned-tiles";
 import type { DamageInfo } from "../damage/types";
 import { setOff } from "../projectiles/payloads";
 import { friendly } from "../teams/teams";
 import { release } from "./labour";
 import { placeRuin } from "./ruin";
-import { clearTiles } from "./tiles";
+import { clearTiles, syncTiles } from "./tiles";
 import type { BuildingDef, BuildingEntity } from "./types";
 import { workOf } from "./works";
 
@@ -55,6 +56,30 @@ export function damageBuilding(ctx: SimContext, e: BuildingEntity, info: DamageI
   if (e.hp <= 0) wreck(ctx, e, def);
   return dealt;
 }
+
+/**
+ * A tile building's tiles are its body (sim/damage/owned-tiles.ts `TileOwner`): a friend's blow on one does not count
+ * without friendly fire; one that counts is the building's — its hit points are the tile's, every tile of it the
+ * same —, and a tile that breaks brings it down.
+ */
+export const BUILDING_TILES: TileOwner<BuildingEntity> = {
+  counts: (ctx, e, info) => ctx.state.rules.friendlyFire || !fromFriend(ctx, e, info.attackerId),
+  struck(ctx, e, _tx, _ty, info, dealt, left) {
+    if (e.dead) return;
+    const def = BUILDINGS.get(e.def);
+    if (dealt > 0) {
+      e.hp = left;
+      if (info.attackerId >= 0) {
+        e.lastBy = info.attackerId;
+        e.lastSource = info.source;
+      }
+    }
+    hit(ctx, e, info, dealt);
+    if (dealt <= 0) return;
+    if (left <= 0) wreck(ctx, e, def);
+    else syncTiles(ctx, e, def);
+  },
+};
 
 function hit(ctx: SimContext, e: Readonly<BuildingEntity>, info: DamageInfo, dealt: number): void {
   ctx.emit("buildingHit", { entityId: e.id, def: e.def, attackerId: info.attackerId, source: info.source, damage: dealt, hpLeft: e.hp, x: info.x, y: info.y, z: info.z, angle: info.angle, damageType: info.type, head: false });

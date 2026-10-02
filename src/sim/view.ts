@@ -81,7 +81,8 @@ export interface SimEvents {
 export interface GameMapView extends GameMap {
   readonly version: number;
   applyTiles(this: never, changes: readonly TileChange[]): void;
-  setTile(this: never, c: TileChange): void;
+  setTile(this: never, c: TileChange): boolean;
+  resetTile(this: never, i: number): boolean;
 }
 
 // (`any`: the kind's own entity type is read off it below.)

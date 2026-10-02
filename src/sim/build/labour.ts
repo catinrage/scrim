@@ -25,7 +25,7 @@ import { TICK_DT } from "../types";
 import { HOLD } from "../world/interact";
 import { endBuilding } from "./harm";
 import { say } from "./say";
-import { syncTiles } from "./tiles";
+import { riseRefusal, syncTiles } from "./tiles";
 import { SITE, WORK, type BuildingDef, type BuildingEntity, type WorkName } from "./types";
 import { workOf } from "./works";
 
@@ -118,7 +118,14 @@ export function stepLabour(ctx: SimContext, e: BuildingEntity, def: BuildingDef)
 function raise(ctx: SimContext, e: BuildingEntity, def: BuildingDef, crew: readonly Soldier[], n: number): void {
   const speed = crewSpeed(n);
   const before = e.progress;
-  e.progress = Math.min(1, e.progress + (speed * TICK_DT) / def.buildTime);
+  const total = def.buildTime / speed;
+  const next = Math.min(1, before + (speed * TICK_DT) / def.buildTime);
+  // Its tiles rise through nothing that stands on them (sim/build/tiles.ts): until the way is clear the work waits.
+  if (riseRefusal(ctx, e, def, next) !== null) {
+    keep(crew, WORK.build, (1 - before) * total, total);
+    return;
+  }
+  e.progress = next;
   e.hp = Math.min(def.hp, e.hp + (e.progress - before) * def.hp);
   if (e.progress >= 1) {
     const by = crew.find((s) => s.busy!.what === WORK.build)!.id;
@@ -127,7 +134,6 @@ function raise(ctx: SimContext, e: BuildingEntity, def: BuildingDef, crew: reado
     return;
   }
   syncTiles(ctx, e, def);
-  const total = def.buildTime / speed;
   keep(crew, WORK.build, (1 - e.progress) * total, total);
 }
 
@@ -151,6 +157,8 @@ function mend(ctx: SimContext, e: BuildingEntity, def: BuildingDef, crew: readon
     points -= workOf(work).mend?.(ctx, e, def, work, e.work[i]!, points) ?? 0;
   }
   if (points > 0) e.hp = Math.min(def.hp, e.hp + points);
+  // (A tile building's tiles carry its hit points.)
+  syncTiles(ctx, e, def);
   const worn = wornOf(e, def);
   if (worn <= 1e-9) {
     e.hp = def.hp;
