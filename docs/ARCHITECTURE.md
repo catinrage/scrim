@@ -217,11 +217,12 @@ one picture, all counted in the server's ticks:
   crouch and aim as each of the last 16 ticks ended; the server's group, and in the state — the hash, a snapshot and
   a replay carry it, so a recorded match judges the same shots the same way). The shooter's own body is where the
   server has it; what is hit is hurt now, and the blow lands on the body as it stands now (`Target.dx`, `dy`);
-  hearing, sight and everything that flies are the present's. Never further back than 200 ms (`REWIND_MOST`, the
-  command's own check: a client that claims an older picture gets the cap), than the trail holds, than the body's
-  present life or across a jump of it; never for a bot, nor where the picture is under a tick old — alone, with the
-  server in the frame, no command says what it saw. No trail is kept until a command first asks
-  (`SimState.trailsFrom`), so a match without delay is the same bits as before: single player, and every golden
+  hearing, sight and everything that flies are the present's — and so is every thing that is not a soldier's body: a
+  dummy, a drone, a vehicle's hull have no trail, and are judged where they are. Never further back than 200 ms
+  (`REWIND_MOST`, the command's own check: a client that claims an older picture gets the cap), than the trail
+  holds, than the body's present life or across a jump of it; never for a bot, nor where the picture is under a tick
+  old — alone, with the server in the frame, no command says what it saw. No trail is kept until a command first
+  asks (`SimState.trailsFrom`), so a match without delay is the same bits as before: single player, and every golden
   script. `ServerOptions.compensate: false` turns it off.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
   server on its own clock; `tests/net-hands.test.ts`, `tests/net-throw.test.ts`, `tests/net-rewind.test.ts`: the
@@ -350,12 +351,13 @@ Seams left for what is not built yet:
   what is launched (stand-ins fly only what is thrown); its first shots after a respawn; seats and portals. An
   impulse — a switch, a reload's key — whose command arrives after its tick is lost with it (`CommandBuffer`: on
   time or not at all): a stalling stream does that to a press now and then (2 of 15 switches in a minute at 2 %
-  loss), and the unreliable lane for commands and states (D6) ends the stalls. **Lag compensation's cap is flat**:
-  200 ms for every client — exact up to about ping 150, and what a client may claim whatever its link; a cap from
-  each link's measured delay would take a liar's reach down to its honest one. **The spread is no secret**: a
-  round's scatter is a hash of its soldier's id and the count of its rounds (`shotJitter`), and whoever fires can
-  count — the prediction does. Hiding it takes a number only the server has in that hash, which changes every
-  recorded shot (the golden master re-recorded).
+  loss), and the unreliable lane for commands and states (D6) ends the stalls. **Lag compensation rewinds soldiers'
+  bodies alone** — a drone or a vehicle crossing the picture is still led by the ping — and **its cap is flat**: 200
+  ms for every client — exact up to about ping 150, and what a client may claim whatever its link; a cap from each
+  link's measured delay would take a liar's reach down to its honest one. **The spread is no secret**: a round's
+  scatter is a hash of its soldier's id and the count of its rounds (`shotJitter`), and whoever fires can count —
+  the prediction does. Hiding it takes a number only the server has in that hash, which changes every recorded shot
+  (the golden master re-recorded).
 - **Permissions**: what the operator may do (`Seat.operator`) is whole today — every action, the clock, the debug
   operations; a set of them (a moderator's kick without the sandbox's tools) would be named in the server's
   configuration.
