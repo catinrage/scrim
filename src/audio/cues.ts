@@ -34,6 +34,7 @@ import { hedgeEndCues, hedgeGrowCues } from "./cues-hedge";
 import { leechCues } from "./cues-leech";
 import { reflectCues } from "./cues-reflect";
 import { columnCues, columnEndCues, darkEndCues, darkOpenCues, searCues, veilCues } from "./cues-light";
+import { markCues, orbThrowCues } from "./cues-light";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -503,6 +504,8 @@ const HANDLERS: Handlers = {
   },
   throw(e, w, out) {
     out.push(cue("throw", e.x, e.y, { z: e.z, weapon: e.kind, local: e.soldierId === w.localId, gain: e.lob ? 0.6 : 1, variant: e.lob ? "lob" : "full" }));
+    // (light and shadow) A spirit's orb let go has a voice of its own over the swing (audio/cues-light.ts).
+    orbThrowCues(e, w, out);
   },
   bounce(e, _w, out) {
     out.push(cue("bounce", e.x, e.y, { z: e.z, weapon: e.kind, surface: e.surface, amount: e.speed, gain: bounceGain(e.speed) }));
@@ -604,6 +607,8 @@ const HANDLERS: Handlers = {
   // what a push bats back (audio/cues-sonic.ts).
   scream: screamCues,
   bat: batCues,
+  // A spirit's orb settled over someone (audio/cues-light.ts).
+  mark: markCues,
   raise: raiseCues,
 };
 

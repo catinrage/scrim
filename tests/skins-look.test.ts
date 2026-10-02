@@ -54,7 +54,7 @@ describe("the skin table (client/rig/skins.ts)", () => {
     const n = rows.length;
     const styles = [...SKIN_GLSL.matchAll(/ivec4\((\d+), (\d+), (\d+), (\d+)\)/g)].map((m) => m.slice(1, 5).map(Number));
     expect(styles.slice(0, n)).toEqual(rows.map((s) => [s.head, s.torso, s.pack, s.camo]));
-    expect(styles.slice(n, 2 * n)).toEqual(rows.map((s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.bones ? 1 : 0]));
+    expect(styles.slice(n, 2 * n)).toEqual(rows.map((s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.soft ? 1 : 0]));
     const cloth = SKIN_GLSL.match(new RegExp(`const vec3 SK_CLOTH\\[${n}\\] = vec3\\[${n}\\]\\((.*)\\);`))![1]!;
     const values = [...cloth.matchAll(/vec3\(([^)]*)\)/g)].map((m) => m[1]!.split(",").map(Number));
     expect(values).toEqual(rows.map((s) => [...s.cloth]));

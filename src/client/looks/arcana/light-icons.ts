@@ -66,4 +66,31 @@ export const LIGHT_ICONS: readonly IconDef[] = [
       R(55.6, 14.2, 2.4, 1.7),
     ].join(""),
   },
+  {
+    // The Will-o'-Wisp: the orb with its heart cut out of it, four short rays off it, and the motes it sheds trailing
+    // away behind it: three dots, each smaller.
+    id: "will-o-wisp",
+    path: [
+      `${circle(38, 10, 5.2)}${circle(38, 10, 2.3)}`,
+      "M37.3 1H38.7V3.6H37.3Z",
+      "M37.3 16.4H38.7V19H37.3Z",
+      "M44.4 9.3H47V10.7H44.4Z",
+      "M42.9 4.1L44.7 2.3L45.7 3.3L43.9 5.1Z",
+      "M42.9 15.9L43.9 14.9L45.7 16.7L44.7 17.7Z",
+      circle(27.4, 11.2, 2.3),
+      circle(20.6, 12.4, 1.6),
+      circle(15.4, 13.2, 1.05),
+    ].join(""),
+  },
+  {
+    // Marked by a wisp (a status: the frame's middle square, x 22–42): a head and shoulders, the orb over it, its rays.
+    id: "status-wisp",
+    path: [
+      `${circle(32, 4.6, 2.9)}${circle(32, 4.6, 1.2)}`,
+      "M26.2 3.9H28V5.3H26.2Z",
+      "M36 3.9H37.8V5.3H36Z",
+      circle(32, 11.6, 2.6),
+      "M25.4 19.4C25.4 16.4 28 14.8 32 14.8C36 14.8 38.6 16.4 38.6 19.4Z",
+    ].join(""),
+  },
 ];

@@ -1,0 +1,91 @@
+/**
+ * What the bodies wear and carry that their hands do not hold (Heist: the
+ * thief and the guard as characters; a team look's `wears`,
+ * client/looks/types.ts WornLook): each soldier's worn things drawn where
+ * its rig has them (client/worn.ts) with the `model` entity shader, just
+ * after its body — a guard's torch in his off hand, its lens lit; his
+ * sidearm in its holster until the rig draws it; his keys and his cuffs on
+ * the belt; the tins of a thief's noise makers, one fewer for each thrown.
+ *
+ * A soldier the fog of war hides (the soldiers system's rule: friends
+ * always, enemies eye to eye) hides what it wears; the dead wear nothing
+ * (their kit is the sim's to drop). `__scrim.ext.worn.stats()`.
+ */
+import { eyeHeight } from "../../sim/stance";
+import type { Soldier } from "../../sim/state";
+import { friendly } from "../../sim/teams/teams";
+import { registerDebug } from "../debug-ext";
+import { drawModel, placeOf } from "../looks/model-draw";
+import { modelRow } from "../looks/models";
+import { teamLook } from "../looks/team-looks";
+import { livePose } from "../rig/anchors";
+import { ORDER } from "../rig/draw";
+import { DRAW_SCALE } from "../rig/space";
+import type { ClientContext, ClientSystem, FrameInfo } from "../system";
+import { wornNow, wornPlace, type WornPlace } from "../worn";
+
+export interface WornStats {
+  drawn: number;
+}
+
+/** Drawn just after its wearer, each a little after the one before (a look's `wears` are in draw order). */
+const AFTER = 0.012;
+const STEP = 0.001;
+
+export function wornKitSystem(): ClientSystem {
+  const stats: WornStats = { drawn: 0 };
+  const place = placeOf();
+  const at: WornPlace = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+  /** A torch's lens lit (the model's `light` channel), and nothing lit. */
+  const lit: [number, number, number, number] = [0, 1, 0, 0];
+  const unlit: [number, number, number, number] = [0, 0, 0, 0];
+
+  /** The soldiers system's fog of war: the local player and friends always, anyone else seen eye to eye. */
+  function visible(ctx: ClientContext, s: Soldier): boolean {
+    if (s.id === ctx.localId) return true;
+    const me = ctx.sim.soldier(ctx.localId);
+    return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+  }
+
+  function draw(ctx: ClientContext, _frame: FrameInfo, out: Parameters<NonNullable<ClientSystem["draw"]>>[2]): void {
+    stats.drawn = 0;
+    const cam = ctx.camera.view();
+    for (const s of ctx.sim.state.soldiers) {
+      if (s.hidden) continue;
+      const wears = teamLook(ctx.sim.state, s.team)?.wears;
+      const pose = wears ? livePose(s.id) : undefined;
+      // (Down in the sim, its fall not shown yet, it still stands in its kit; a fallen body's is not drawn.)
+      if (!wears || !pose || pose.fallen > 0 || !visible(ctx, s)) continue;
+      const order = (s.id === ctx.localId ? ORDER.local : ORDER.soldier) + AFTER;
+      for (let i = 0; i < wears.length; i++) {
+        const w = wears[i]!;
+        const model = wornNow(w, s, pose.weapon.id);
+        if (model === null) continue;
+        wornPlace(w, pose, at);
+        place.x = at.x;
+        place.y = at.y;
+        place.z = at.z;
+        place.yaw = at.yaw;
+        place.pitch = at.pitch;
+        place.roll = at.roll;
+        // At the body's own draw scale, larger by the look's.
+        place.scale = w.scale === undefined || w.scale === 1 ? -1 : w.scale * DRAW_SCALE.xy;
+        place.anim = w.light && s.flashlight ? lit : unlit;
+        place.baseX = s.x;
+        place.baseY = s.y;
+        place.floor = eyeHeight(s);
+        place.shadow = 0;
+        drawModel(out, cam, modelRow(model), place, order + i * STEP);
+        stats.drawn++;
+      }
+    }
+  }
+
+  return {
+    name: "worn-kit",
+    attach() {
+      registerDebug("worn", { stats: () => ({ ...stats }) });
+    },
+    draw,
+  };
+}

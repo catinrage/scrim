@@ -8,11 +8,12 @@
 import { describe, expect, test } from "bun:test";
 import { box, cluster, tube } from "../src/client/looks/model-parts";
 import { MATERIALS, MODELS } from "../src/client/looks/models";
-import type { MaterialDef, ModelDef, PartDef } from "../src/client/looks/model-types";
+import { ANIM, DETAIL, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "../src/client/looks/model-types";
 import {
   atlasRows,
   atlasUse,
   BIN_TEXEL,
+  CLUSTER_TUBES,
   CUSTOM_PARTS,
   ITEM_PARTS,
   MAT_PER_ROW,
@@ -22,21 +23,24 @@ import {
   MAX_MATERIALS,
   MAX_PARTS,
   MAX_ROWS,
+  MODEL_BINS,
   MODEL_HEADER,
   modelBins,
+  modelBounds,
   modelPages,
   modelSteps,
   packAtlas,
   PAGE_PARTS,
   PAGE_SHIFT,
   PART_TEXELS,
+  partBox,
   partCodes,
   partExtent,
   partRadius,
   turnQuat,
   type AtlasData,
 } from "../src/render/model-atlas";
-import { assertCodeTables, CODE, codeLayoutProblem, fieldMax, packCode, unpackCode, WORD_BITS } from "../src/render/model-code";
+import { assertCodeTables, CODE, codeLayoutProblem, codeUse, fieldMax, packCode, unpackCode, WORD_BITS } from "../src/render/model-code";
 
 /** The share of a limit the game's content may take before this test asks for the limit to be raised. */
 const SHARE = 0.75;
@@ -119,8 +123,17 @@ describe("the part code (render/model-code.ts)", () => {
   });
 
   test("a table that outgrew its field throws as the atlas is packed, before a part uses its new entry", () => {
-    expect(() => assertCodeTables(CUSTOM_PARTS)).not.toThrow();
+    // What the first atlas let through (J6): one animation more than its field held landed in the next field's bits.
+    const tables = { shape: SHAPE, anim: ANIM, detail: DETAIL, flags: PART_FLAG };
+    expect(() => assertCodeTables(CUSTOM_PARTS, tables)).not.toThrow();
+    expect(() => assertCodeTables(CUSTOM_PARTS, { ...tables, anim: { ...ANIM, wobble: fieldMax("anim") } })).not.toThrow();
+    expect(() => assertCodeTables(CUSTOM_PARTS, { ...tables, anim: { ...ANIM, wobble: 128 } })).toThrow("the anim table reaches 128, its field's 7 bits hold 0 to 127");
+    expect(() => assertCodeTables(CUSTOM_PARTS, { ...tables, detail: { ...DETAIL, dots: 64 } })).toThrow("the detail table reaches 64, its field's 6 bits hold 0 to 63");
+    expect(() => assertCodeTables(CUSTOM_PARTS, { ...tables, shape: { ...SHAPE, cone: 32 } })).toThrow("the shape table reaches 32, its field's 5 bits hold 0 to 31");
+    expect(() => assertCodeTables(CUSTOM_PARTS, { ...tables, flags: { ...PART_FLAG, mirrored: 1 << CODE.flags.bits } })).toThrow(/the flags table reaches 1039, its field's 10 bits hold 0 to 1023/);
     expect(() => assertCodeTables(fieldMax("custom") + 1)).toThrow(/the custom table reaches 32, its field's 5 bits hold 0 to 31/);
+    // How full: the codes a table has (a code is free whatever its number), the highest it reaches.
+    expect(codeUse(CUSTOM_PARTS, { ...tables, anim: { none: 0, far: 100 } }).find((u) => u.what === "anim")).toEqual({ what: "anim", used: 2, limit: 128, top: 100 });
   });
 });
 
@@ -135,6 +148,23 @@ describe("packing past a limit", () => {
     expect(bad({ detail: "dots" as PartDef["detail"] })).toThrow('model "test-bad" part 0: unknown pattern "dots"');
     const odd = { ...steel[0]!, id: "test-odd", finish: "chrome" as MaterialDef["finish"] };
     expect(() => packAtlas([], [odd])).toThrow('material "test-odd": unknown finish "chrome"');
+    // A name every object answers to is no name of a table.
+    expect(bad({ shape: "constructor" as PartDef["shape"] })).toThrow('unknown shape "constructor"');
+    expect(bad({ anim: "toString" as PartDef["anim"] })).toThrow('unknown animation "toString"');
+    expect(() => packAtlas([], [{ ...odd, finish: "__proto__" as MaterialDef["finish"] }])).toThrow('unknown finish "__proto__"');
+  });
+
+  test("a tuple one number short, or a cluster with no whole number of tubes, throws: nothing slides a place along", () => {
+    const short = [0.1, 0.2] as unknown as MaterialDef["albedo"];
+    expect(() => packAtlas([], [{ ...steel[0]!, id: "test-short", albedo: short }])).toThrow('material "test-short": its albedo must be 3 numbers');
+    expect(() => packAtlas([], [{ ...steel[0]!, id: "test-short", glow: short }])).toThrow('material "test-short": its glow must be 3 numbers');
+    expect(() => packAtlas([], [{ ...steel[0]!, id: "test-short", wearTo: short }])).toThrow('material "test-short": what it wears to must be 3 numbers');
+    const one = long("test-held", 1);
+    expect(() => packAtlas([{ ...one, held: { len: 0.1, color: short } }], steel)).toThrow('model "test-held": its held magazine\'s colour must be 3 numbers');
+    expect(() => packAtlas([{ ...one, rest: { roll: 0, legacy: { mid: 0.1, shadow: [0.4] as unknown as [number, number] } } }], steel)).toThrow('model "test-held": its legacy shadow must be 2 numbers');
+    const tubes = (n: number): ModelDef => ({ id: "test-tubes", parts: [box(0, 1, { mat: "steel", w: 0.1 }), { ...cluster(0, 1, { mat: "steel", count: 4, r: 0.01, radius: 0.03 }), n }] });
+    for (const n of [1, 6, CLUSTER_TUBES]) expect(() => packAtlas([tubes(n)], steel)).not.toThrow();
+    for (const n of [0, 2.5, -1, CLUSTER_TUBES + 1]) expect(() => packAtlas([tubes(n)], steel)).toThrow(`model "test-tubes" part 1: a cluster of ${n} tubes (a whole number, 1 to ${CLUSTER_TUBES})`);
   });
 
   test("too many parts, materials or rows throw with their limit", () => {
@@ -196,10 +226,23 @@ describe("a model of more than PAGE_PARTS parts", () => {
     const { more } = atlasRows(models);
     models.forEach((m, at) => {
       let seen = 0;
+      const b = modelBounds(m);
+      const w = (b.max[0] - b.min[0]) / MODEL_BINS;
       for (let page = 0; page < modelPages(m); page++) {
         const row = page === 0 ? at + 1 : more[at]! + page - 1;
         const bins = modelBins(m, page);
         bins.forEach((words, k) => expect(texel(a, row, BIN_TEXEL + k)).toEqual(words));
+        // As the atlas holds them, each bin has the page's parts that reach into its slice of x (within the bins' 2 mm), and no other.
+        m.parts.slice(page * PAGE_PARTS, (page + 1) * PAGE_PARTS).forEach((p, slot) => {
+          const pb = partBox(p, m);
+          for (let k = 0; k < MODEL_BINS; k++) {
+            const x0 = b.min[0] + k * w;
+            const reaches = (pad: number): boolean => pb.max[0] >= x0 - pad && pb.min[0] <= x0 + w + pad;
+            const has = ((texel(a, row, BIN_TEXEL + k)[slot >> 4]! >> (slot & 15)) & 1) === 1;
+            if (reaches(0.0019) && !has) throw new Error(`${m.id} part ${page * PAGE_PARTS + slot} missing from bin ${k} of page ${page}`);
+            if (!reaches(0.0021) && has) throw new Error(`${m.id} part ${page * PAGE_PARTS + slot} in bin ${k} of page ${page}, which it does not reach`);
+          }
+        });
         // Every part of the page is in a bin (it reaches into one slice at least), and no part of another page is.
         const inPage = Math.min(PAGE_PARTS, m.parts.length - page * PAGE_PARTS);
         for (let slot = 0; slot < PAGE_PARTS; slot++) {

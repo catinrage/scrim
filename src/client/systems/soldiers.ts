@@ -38,6 +38,7 @@
  * along it, as its item's look has them (rig/ghosts.ts). The forces that
  * hold (sim/forces/forces.ts: a pull) drag the fallen too (rig/corpse-pull.ts).
  */
+import { climbOf } from "../build/climb";
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/projectiles/blast-push";
@@ -54,7 +55,7 @@ import type { Soldier } from "../../sim/state";
 import { friendly as friendlyTo, type Side, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
-import { bodyRow, teamRing } from "../looks/team-looks";
+import { bodyRow, teamLook, teamRing } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
@@ -82,6 +83,9 @@ import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
 import { stillOf } from "./status-ice";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
+import { bodyState, restraints, stepBodyState, type BodyState, type Restraint } from "./body-state";
+import { wornLight } from "../worn";
+import { clearCues, cueBody } from "../rig/cues";
 
 /** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
 const MAX_CORPSES = 10;
@@ -144,6 +148,9 @@ interface Body {
   // appended (the freeze grenade)
   /** Frozen solid (an ice look's `still`): the frame time its rig's clock stopped at (null: running). */
   stillAt: number | null;
+  // appended (Heist: the thief and the guard as characters)
+  /** Its bearing, the work its hands are at, its load and its bonds (systems/body-state.ts). */
+  state: BodyState;
 }
 
 export interface SoldierStats {
@@ -218,6 +225,8 @@ export function soldierSystem(): ClientSystem {
   const aimAt = { x: 0, y: 0 };
   /** A seated soldier's hands on its mount's grips (reused). */
   const mountHands = seatedHands();
+  /** Whom cuffs are going on this frame, how far they have got and from which side (systems/body-state.ts `restraints`). */
+  const bound = new Map<number, Restraint>();
   /** The ghosts soldiers left along a way they came back (rig/ghosts.ts). */
   const ghosts = new Ghosts();
   /** The forces that hold this frame (they drag the fallen). */
@@ -227,7 +236,7 @@ export function soldierSystem(): ClientSystem {
     let b = bodies.get(s.id);
     if (!b) {
       const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-      b = { rig, buf: bodyBuffers(), seen: 0, judged: false, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null };
+      b = { rig, buf: bodyBuffers(), seen: 0, judged: false, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState() };
       bodies.set(s.id, b);
     }
     return b;
@@ -244,6 +253,8 @@ export function soldierSystem(): ClientSystem {
     unsub.push(kitWorn.follow((type, fn) => ev.on(type, fn)));
     publishPunches(punches);
     publishBarrels(barrels);
+    // The rigs' cues are this game's from here on (a match before it in the page may have left some: rig/cues.ts).
+    clearCues();
     on("spawn", (e) => {
       const s = soldier(e.soldierId);
       if (!s) return;
@@ -362,6 +373,7 @@ export function soldierSystem(): ClientSystem {
       flashes.delete(e.soldierId);
       barrels.forget(e.soldierId);
       publishPose(e.soldierId, null);
+      cueBody(e.soldierId, null);
     });
     on("reset", () => {
       punches.clear();
@@ -373,6 +385,7 @@ export function soldierSystem(): ClientSystem {
       flashes.clear();
       clearPoses();
       clearFallen();
+      clearCues();
     });
     registerDebug("soldier", {
       stats: () => ({ ...stats }),
@@ -403,7 +416,8 @@ export function soldierSystem(): ClientSystem {
     const fade = s.summon && !s.alive ? Math.min(1, Math.max(0, s.summon.bones / REMAINS_FADE)) : 1;
     look.alpha = (veil ? b.seen * veiledAlpha(veil, s.veil) : b.seen) * fade;
     look.thin = thinOf(s);
-    look.rim = (local ? RIM_LOCAL : RIM) * (veil ? veiledRim(veil, s.veil) : 1);
+    // (A side dressed in black takes a stronger rim: its team look's.)
+    look.rim = (local ? RIM_LOCAL : RIM) * (teamLook(teams, s.team)?.rim ?? 1) * (veil ? veiledRim(veil, s.veil) : 1);
     look.flashlight = s.alive && s.flashlight;
     look.lie = b.rig.dead ? b.lie : null;
     look.held = wieldedRow(s.id);
@@ -490,10 +504,13 @@ export function soldierSystem(): ClientSystem {
     punches.step(frame.dt);
     tracers.advance(frame.dt, frame.time);
     barrels.update(ctx.sim.state.soldiers, frame.dt);
+    restraints(ctx.sim, bound);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
+      // How it carries itself, what its hands work at, its load and its bonds (systems/body-state.ts).
+      const st = stepBodyState(ctx.sim, s, b.state, bound.get(s.id), up);
       if (s.alive) {
         b.hand = inHands(ctx.sim, s);
         b.mode = wielded(s)?.mode ?? 0;
@@ -503,8 +520,14 @@ export function soldierSystem(): ClientSystem {
       const local = s.id === ctx.localId;
       // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
       const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
-      // Standing up in a hull's ring (a Humvee's gunner): posed as if on the floor, then raised (rig/lift.ts).
-      const lift = s.alive ? s.lift / DRAW_SCALE.z : 0;
+      // On a ladder (a watchtower's: client/build/climb.ts): drawn on its way up it, or down, while its dial fills.
+      const climb = s.alive ? climbOf(ctx.sim, s) : null;
+      if (climb) {
+        interp.x += climb.dx;
+        interp.y += climb.dy;
+      }
+      // Standing up in a hull's ring (a Humvee's gunner), on a deck: posed as if on the floor, then raised (rig/lift.ts).
+      const lift = s.alive ? Math.max(0, s.lift + (climb?.lift ?? 0)) / DRAW_SCALE.z : 0;
       if (seated && lift > 0) {
         seated.left.z -= lift;
         seated.right.z -= lift;
@@ -544,6 +567,14 @@ export function soldierSystem(): ClientSystem {
         shield: stepMeleeRig(b.melee, s).shield,
         shake: b.melee.shake,
         shieldTurn: b.melee.turn,
+        bearing: st.bearing,
+        alert: st.alert,
+        lit: st.lit,
+        work: st.work,
+        cue: st.cue,
+        burden: st.burden,
+        bound: st.bound,
+        boundFacing: st.boundFacing,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);
@@ -609,7 +640,10 @@ export function soldierSystem(): ClientSystem {
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);
       if (s.alive && s.flashlight) {
-        addFlashlight(out, muzzleAnchor(s, inHands(ctx.sim, s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+        // From the light its team look wears — a torch in the off hand, a head torch (client/worn.ts) —, else from
+        // the weapon's own, a little behind its muzzle.
+        if (wornLight(teamLook(teams, s.team), s, b.rig.pose, b.buf.muzzle)) addFlashlight(out, b.buf.muzzle, b.buf.light, ctx.sim.map, s.x, s.y, 0);
+        else addFlashlight(out, muzzleAnchor(s, inHands(ctx.sim, s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
       }
       if (b.seen < 0.02) {

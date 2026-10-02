@@ -37,6 +37,10 @@ ${defines("CAMO", CAMO)}
 /** Each row's team colour (its look's: headgear, shoulders, ID panels) and its sleeves' shade against the cloth. */
 const vec3 SK_TEAM[${N}] = vec3[${N}](${ROWS.map((r) => vec3(r.look.color)).join(", ")});
 const float SK_SLEEVE[${N}] = float[${N}](${ROWS.map((r) => n(r.look.sleeve)).join(", ")});
+/** How much of the team's colour each row's shoulders wear (a patch on each; none: plain sleeves). */
+const float SK_PATCH[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.patch ?? 1)).join(", ")});
+/** How thin each row's limbs are drawn: 1, or — bare bones (an actor's look: a skeleton) — BONE_THIN. */
+const float SK_THIN[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.bones ? BONE_THIN : 1)).join(", ")});
 ${table("SK_CLOTH", (s) => s.cloth)}
 ${table("SK_PANTS", (s) => s.pants)}
 ${table("SK_VEST", (s) => s.vest)}
@@ -51,7 +55,7 @@ ${table("SK_GEAR", (s) => s.gear)}
 ${table("SK_NECK", (s) => s.neck)}
 ${table("SK_TORSO", (s) => s.torsoSize)}
 ${ints("SK_STYLE", (s) => [s.head, s.torso, s.pack, s.camo])}
-${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.bones ? 1 : 0])}
+${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.soft ? 1 : 0])}
 
 vec3 TEAM;
 /** What the team colour gives off by itself (reflective ID cloth): a trace by day, more at night. */
@@ -86,8 +90,11 @@ int SKIN_K;
 #define CAMO_LEGS SK_STYLE2[SKIN_K].x
 #define ROLLED (SK_STYLE2[SKIN_K].y != 0)
 #define KNEES (SK_STYLE2[SKIN_K].z != 0)
+/** Soft shoes (slim, laceless), and how much of the team's colour the shoulders wear. */
+#define SOFT_SHOES (SK_STYLE2[SKIN_K].w != 0)
+#define PATCH SK_PATCH[SKIN_K]
 /** Bare bones (an actor's look: a skeleton): how thin its limbs, shoulders and hands are drawn (1: a body in its clothes). */
-#define THIN (SK_STYLE2[SKIN_K].w != 0 ? ${n(BONE_THIN)} : 1.0)
+#define THIN SK_THIN[SKIN_K]
 /** The sleeves' shade against the cloth (the raiders' a shade darker, the task force's lighter). */
 #define SLEEVE SK_SLEEVE[SKIN_K]
 

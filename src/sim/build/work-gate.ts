@@ -11,7 +11,8 @@
  *   of its side — they cannot follow a friend through, nor stand in it to hold it open. Rounds, grenades and eyes
  *   pass an open gate both ways: whoever opens it is exposed through it.
  * - Bots: a way through for its own side, a wall for the rest, open or shut (sim/bot-buildings.ts).
- * - `building` says "open" as it starts to slide and "shut" as it is home; each is heard (sim/noise.ts).
+ * - `building` says "open" as it starts to slide, "closing" as its leaf starts back and "shut" as it is home; its
+ *   opening and its shutting are heard (sim/noise.ts).
  */
 import type { SimRead } from "../context";
 import { tilesClear } from "../los";
@@ -78,6 +79,8 @@ export const GATE: WorkBehaviour<GateWork, GateState> = {
       return;
     }
     if (st.open <= 0 || st.alone < work.linger) return;
+    // Its leaf starts back: the tick its wait is over.
+    if (st.alone - TICK_DT < work.linger) say(ctx, e, "closing", st.by);
     const next = st.open - step;
     if (next > 0) {
       st.open = next;

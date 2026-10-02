@@ -140,6 +140,24 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("mirror", rgb(0.6, 0.69, 0.78), { spec: 2.8, gloss: 210, finish: "glass", glow: rgb(0.3, 0.4, 0.54) }),
   mat("gilt", rgb(0.62, 0.43, 0.12), { spec: 1.3, gloss: 85, finish: "metal", wear: 0.25, wearTo: rgb(0.86, 0.68, 0.3), grain: 520 }),
   mat("glow-ward", rgb(0.1, 0.16, 0.32), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.5, 0.95, 2.2) }),
+  // (Buildings, batch 3 — walls and ground: client/looks/buildings/) A sandbag's burlap in the tones the level's own
+  // sandbags have — matte, a coarse weave —, an olive army bag among them, and the sand that runs out of a torn one.
+  mat("burlap", rgb(0.6, 0.5, 0.34), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.3, wearTo: rgb(0.46, 0.37, 0.25), grain: 90 }),
+  mat("burlap-pale", rgb(0.74, 0.63, 0.45), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.3, wearTo: rgb(0.55, 0.45, 0.31), grain: 90 }),
+  mat("burlap-olive", rgb(0.44, 0.45, 0.31), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.25, wearTo: rgb(0.33, 0.33, 0.23), grain: 90 }),
+  mat("burlap-torn", rgb(0.3, 0.24, 0.16), { spec: 0.02, gloss: 4, finish: "plain" }),
+  mat("loose-sand", rgb(0.78, 0.63, 0.42), { spec: 0.02, gloss: 4, finish: "plain", wear: 0.5, wearTo: rgb(0.86, 0.72, 0.5) }),
+  // Cast concrete as the level's T-walls are — a warm grey, chipped pale at its edges —, a broken face of it (darker,
+  // the aggregate showing), and reinforcing bar: ribbed steel gone to rust.
+  mat("concrete", rgb(0.6, 0.58, 0.54), { spec: 0.06, gloss: 16, finish: "plain", wear: 0.4, wearTo: rgb(0.74, 0.72, 0.68) }),
+  mat("concrete-broken", rgb(0.4, 0.38, 0.35), { spec: 0.04, gloss: 8, finish: "plain", wear: 0.6, wearTo: rgb(0.62, 0.6, 0.56) }),
+  mat("rebar", rgb(0.3, 0.14, 0.07), { spec: 0.35, gloss: 20, finish: "metal", wear: 0.5, wearTo: rgb(0.46, 0.27, 0.16), grain: 240 }),
+  // A gate's plate: galvanised steel sheet, duller and paler than bare steel; and the black and yellow of its
+  // warning stripes is "paint-black" and "paint-yellow".
+  mat("galvanised", rgb(0.5, 0.52, 0.53), { spec: 0.5, gloss: 34, finish: "metal", wear: 0.35, wearTo: rgb(0.42, 0.25, 0.13), grain: 150 }),
+  // Site timber, rough sawn and left in the sun: a pale grey-brown board, and the darker heartwood of a post.
+  mat("timber", rgb(0.47, 0.37, 0.24), { spec: 0.08, gloss: 8, finish: "wood", wear: 0.35, wearTo: rgb(0.62, 0.52, 0.38), grain: 38 }),
+  mat("timber-dark", rgb(0.3, 0.215, 0.13), { spec: 0.08, gloss: 8, finish: "wood", wear: 0.35, wearTo: rgb(0.47, 0.37, 0.25), grain: 34 }),
   // A wand of the dead: old ivory — bone gone yellow, matte, paler where hands have worn it —, and the light that
   // burns in its skull's eyes.
   mat("ivory", rgb(0.6, 0.55, 0.4), { spec: 0.22, gloss: 18, finish: "plain", wear: 0.3, wearTo: rgb(0.78, 0.75, 0.62) }),
