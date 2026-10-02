@@ -135,9 +135,18 @@ export const ARCANA_SPACE_SCENARIOS: Scenarios = {
     await warmUp(page);
     await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
     const only = process.env.ARCANA_ITEM;
-    if (!only || only === "rift") await riftDagger(page, snap, me!);
-    if (!only || only === "changeling") await changelingBolt(page, snap, me!);
-    if (!only || only === "backstep") await backstepHourglass(page, snap, me!);
-    if (!only || only === "void") await voidPearl(page, snap, me!);
+    // Each item has the yard to itself: the soldiers the one before it brought are taken off the map.
+    const alone = () => run(page, `(() => { const g = __scrim.game; for (const b of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(b.id); })()`);
+    const items: readonly (readonly [string, (page: Page, snap: Snap, me: number) => Promise<void>])[] = [
+      ["rift", riftDagger],
+      ["changeling", changelingBolt],
+      ["backstep", backstepHourglass],
+      ["void", voidPearl],
+    ];
+    for (const [id, shoot] of items) {
+      if (only && only !== id) continue;
+      await alone();
+      await shoot(page, snap, me!);
+    }
   },
 };

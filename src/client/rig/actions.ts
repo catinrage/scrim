@@ -276,9 +276,9 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
     const layer = t < CYCLE_TIME[look.cycle] ? shotCycle(look, t) : null;
     if (layer) takeLayer(out, layer);
   }
-  // A blade in hand swings (a melee fire style; a thrown blade's), as its look's swing says; a wind-up raises it first
-  // (rig/swings.ts).
-  if (look?.fire === "melee" || look?.fire === "thrown-blade") {
+  // A blade in hand swings (a melee fire style; a thrown blade's; a fan beaten: a gust's), as its look's swing says; a
+  // wind-up raises it first (rig/swings.ts).
+  if (look?.fire === "melee" || look?.fire === "thrown-blade" || look?.fire === "gust") {
     const wu = st.windup;
     const m = st.melee;
     const k = wu && (!m || m.at < wu.at) && now < wu.at + wu.dur + 0.1 ? windupPose(look.swing, (now - wu.at) / Math.max(wu.dur, 1e-3)) : m ? swingPose(look.swing, m.heavy, now - m.at) : null;

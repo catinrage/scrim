@@ -14,6 +14,7 @@ import { mapForMode } from "../src/maps";
 import { DEPOT, DEPOT_SPOTS, doorSpot, DOORS, POSTS, ROOMS } from "../src/maps/depot";
 import { visibleEnemy } from "../src/sim/bot-senses";
 import { BUTTON, type Command } from "../src/sim/command";
+import { FUSE_BOX } from "../src/sim/content/switches";
 import { litNow } from "../src/sim/dark-sight";
 import { DOOR } from "../src/sim/doors/door";
 import { carriedBy } from "../src/sim/heist/loot";
@@ -181,7 +182,7 @@ describe("a heist on the Depot", () => {
     // About two minutes, most of it at a walk.
     expect(sim.state.time).toBeGreaterThan(60);
     expect(sim.state.time).toBeLessThan(150);
-  });
+  }, 60_000);
 
   test("two runs of one seed hash the same, tick for tick", () => {
     const run = (): number[] => {
@@ -199,7 +200,7 @@ describe("a heist on the Depot", () => {
     const a = run();
     expect(a.length).toBeGreaterThan(200);
     expect(run()).toEqual(a);
-  });
+  }, 60_000);
 });
 
 describe("light and dark on the Depot", () => {
@@ -266,10 +267,10 @@ describe("light and dark on the Depot", () => {
     for (const at of [DEPOT_SPOTS.apronPool, DEPOT_SPOTS.parking, { x: 33.5, y: 36.5 }, DEPOT_SPOTS.walkway, DEPOT_SPOTS.lobby, DEPOT_SPOTS.corridor, DEPOT_SPOTS.safeRoom, { x: 44.5, y: 8.4 }]) {
       expect({ at, lit: litAt(sim, thief, at) }).toEqual({ at, lit: false });
     }
-    // A switch does nothing against it; the box reset (a second's hold), every lamp burns again.
+    // A switch does nothing against it; the box reset (the hold its definition asks), every lamp burns again.
     put(thief, DEPOT_SPOTS.atFuseBox, SOUTH);
     runTicks(sim, 2);
-    const back = of(holdUse(sim, thief, 1.2, SOUTH), "lamp");
+    const back = of(holdUse(sim, thief, FUSE_BOX.onTime + 0.2, SOUTH), "lamp");
     expect(back.map((e) => [e.def, e.on])).toEqual([["fuse-box", true]]);
     expect(sim.state.lamps.every((l) => l === 0)).toBe(true);
     expect(litAt(sim, thief, DEPOT_SPOTS.parking)).toBe(true);

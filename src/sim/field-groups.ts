@@ -28,6 +28,7 @@
  * — is the interest filter's to say (M7), with the perception service.
  */
 import type { AreaEntity } from "./areas/types";
+import type { BuildingEntity, RuinEntity } from "./build/types";
 import { ITEMS } from "./content";
 import type { MineEntity } from "./deployables/types";
 import type { DoorEntity } from "./doors/types";
@@ -131,6 +132,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   picks: O,
   putAway: O,
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
+  plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
   // The server's alone.
   bot: S,
   shotCount: S,
@@ -268,6 +270,10 @@ const DOOR: Own<DoorEntity> = { def: B, tx: B, ty: B, open: B, swing: B, locked:
 const LOOT: Own<LootEntity> = { def: B, carrier: B, safe: B, taken: B, foot: B, dropHeld: S, quietUntil: S };
 const SAFE: Own<SafeEntity> = { def: B, open: B, by: B, openedAt: B };
 const CUFFS: Own<CuffsEntity> = { item: B, on: B, holds: B };
+// A building shows how far it is built, how hurt it is and what its works are doing (a lamp's switch and warmth); who
+// last hurt it is for the credit of its end.
+const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S };
+const RUIN: Own<RuinEntity> = { def: B, progress: B, age: B };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */
 export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldGroup>>>> = {
@@ -289,6 +295,8 @@ export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldG
   loot: LOOT,
   safe: SAFE,
   cuffs: CUFFS,
+  building: BUILDING,
+  ruin: RUIN,
 };
 
 /** The group of field `key` of an entity of kind `kind`: its header's, its kind's, or — unknown — the server's. */

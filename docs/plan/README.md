@@ -91,20 +91,24 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | M3, the boundary: actions, weather and time in the sim, a read-only sim for the client, the match recipe out of the client, a driver seam. Done; the golden master unchanged | `track/sim-boundary` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | Network spike: a real server and two clients on today's code. Reported: keep D1; the split is smaller than planned | `spike/net` | [spikes/net.md](spikes/net.md) | ☑ |
 | | Heist, second piece: the mode (thieves, guards, safe, loot, extraction, cuffs, the alarm). Done: `?mode=heist`; guards stand still until they get a brain | `track/heist-mode` | [M14](milestones/m14-heist.md) | ☑ |
-| **Now** (the second wave, started 2026-10-02 after WSL got 16 cores) | Heist: hearing cut by walls and doors (M2.2), then the guards' brain (patrol, suspicion, alarm, taser and cuffs, doors closed behind them) | `track/heist-guards` | [M14](milestones/m14-heist.md) | ◐ |
+| **Now** (the second wave, started 2026-10-02 after WSL got 16 cores) | Heist: hearing cut by walls and doors (M2.2), then the guards' brain. Done: Heist is playable end to end (`?mode=heist`) (patrol, suspicion, alarm, taser and cuffs, doors closed behind them) | `track/heist-guards` | [M14](milestones/m14-heist.md) | ☑ |
 | | Heist: the level, a night depot (doors, lamps on circuits, a fuse box, the safe, guard posts and routes, two ways in) | `track/heist-level` | [M14](milestones/m14-heist.md) | ◐ |
-| | Heist: the thief and the guard as characters, with their animations (sneaking, lockpicking, carrying, cuffing); the noise maker in the thief's kit | `track/heist-looks` | [M14](milestones/m14-heist.md) | ◐ |
+| | Heist: the thief and the guard as characters, with their animations (sneaking, lockpicking, carrying, cuffing); the noise maker in the thief's kit | `track/heist-looks` | [M14](milestones/m14-heist.md) | ☑ |
 | | Heist: the HUD (light gem, noise ring, suspicion marks, objectives) and sound (alarm, locks, guards) | `track/heist-hud` | [M14](milestones/m14-heist.md) | ◐ |
 | | Build hygiene: shader comments stripped, a third-party notices file (fdlibm, the fonts), a licence line, a build number, the last `__echo` scenario | | [M0](milestones/m00-guardrails.md) | ☐ |
 | | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step, replays. Done: M3 is complete | `track/sim-state` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | The model atlas widened (M4.7): more than 64 materials, so new models stop reusing old ones | `track/atlas-v2` | [M4](milestones/m04-packages.md) | ◐ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3) | `track/shell-session` | [Shell](milestones/shell.md) | ◐ |
-| | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ◐ |
-| | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ◐ |
-| | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ◐ |
+| | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ☑ |
+| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
+| | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
+| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ◐ |
+| | Buildings, batch 3: walls and ground (owned tile changes; Sandbag Line, Blast Wall, Team Gate, Barbed Wire, Watchtower, Teleporter Pads) | `track/build-ground` | [Buildings](milestones/buildings.md) | ◐ |
 | **Next** | The shell, the rest, after the owner's yes on the menu's look: settings, console, pause and results, the desktop bridge | | [Shell](milestones/shell.md) | ☐ |
-| | Arcana, batches 3–5 as agents free up: nature and death; light and shadow; sound | | [Arcana](milestones/arcana.md) | ☐ |
-| | Buildings, batches 2–5 once the system has landed: sentries; walls and ground (the tile buildings, which Thornseed also needs); eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
+| | Arcana, batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp) | `track/arcana-light` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ◐ |
+| | Buildings, batches 4–5 once the items they name have landed: eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
 | | The client/server split in one process (M7): starts when `track/shell-session` has landed | | [M7](milestones/m07-client-server.md) | ☐ |
 | **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |

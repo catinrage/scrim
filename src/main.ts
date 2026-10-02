@@ -12,8 +12,10 @@ import { BOOT, heapBytes } from "./client/boot/start";
 import { AudioCore } from "./audio/engine";
 import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
+import { registerDebug } from "./client/debug-ext";
 import { registerPerfDebug } from "./client/perf-debug";
 import { replayFromQuery, replayOptions } from "./client/replay-driver";
+import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
@@ -140,13 +142,15 @@ async function boot(): Promise<void> {
   const replay = await replayFromQuery(params);
   // The session: one match at a time on the renderer, the input and the audio above. `?menu=1`: the main menu over
   // a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
+  const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual });
   const session: Session = new Session({
     renderer: r,
     input,
     audio,
     menu: prepareShell(params),
     first: replay ? replayOptions(replay) : optionsFromQuery(params),
-    curtain: new Curtain(document.body, { progress: () => session.progress(), still: manual }),
+    curtain,
+    fence: new FrameFence(r.gl),
     manual,
     timeline: BOOT,
     onFatal: showFatal,
@@ -183,6 +187,23 @@ async function boot(): Promise<void> {
   const bootShot = Number(params.get("bootshot") ?? 0);
   if (bootPost && bootShot > 0) postBootShot(r, bootPost, bootShot);
   registerPerfDebug(() => session.game, r);
+  // `__scrim.ext.session`: the page's own way from one match to the next, for the scenarios and the console.
+  registerDebug("session", {
+    /** What is on screen: boot, menu, loading, playing, paused, results — or halted. */
+    screen: () => session.screen,
+    /** A match by its address's options, in the page: `play("mode=tdm&map=dust-yard&bots=2v3")`. */
+    play: (query: string = "") => {
+      const asked = new URLSearchParams(query);
+      // (On the shot harness's page a match is the harness's: a still world, its bots idle, unless the query says otherwise.)
+      if (manual && !asked.has("manual")) asked.set("manual", "");
+      session.play(optionsFromQuery(asked));
+    },
+    restart: () => session.restart(),
+    /** Back to the main menu (a page opened with one). */
+    leave: () => session.leave(),
+    /** Hold the curtain down when it next closes (true), or let it go on (false): the loading state, to look at. */
+    hold: (on: boolean) => curtain.hold(on),
+  });
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on

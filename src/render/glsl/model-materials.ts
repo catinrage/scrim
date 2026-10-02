@@ -11,21 +11,26 @@ export const MODEL_MATERIALS = /* glsl */ `
 /** A part's surface where the ray met it. */
 struct MLook { vec3 alb; vec3 emi; float spec; float gloss; float a; };
 
+/** Material m's finish (FINISH_*). */
+int mFinish(int m) { return int(mdl(m >> MAT_ROW_SHIFT, MAT_X + (m & (MAT_PER_ROW - 1)) * MAT_TEXELS + 1).y + 0.5); }
+
 /**
  * Material m at hit h: n the world normal (glass reads its angle), anim the part's animation and animA the draw's
  * (action, light, spin, heat); px a pixel in the drawing space.
  */
 MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
-  int at = m * MAT_TEXELS;
-  vec4 m0 = mdl(0, at);
-  vec4 m1 = mdl(0, at + 1);
+  // Its texels: the atlas's material columns, MAT_PER_ROW materials a row.
+  int mr = m >> MAT_ROW_SHIFT;
+  int at = MAT_X + (m & (MAT_PER_ROW - 1)) * MAT_TEXELS;
+  vec4 m0 = mdl(mr, at);
+  vec4 m1 = mdl(mr, at + 1);
   MLook l;
   l.alb = m0.rgb;
   l.spec = m0.a;
   l.gloss = m1.x;
   l.emi = vec3(0.0);
   // How much of it is there: a clear plate (polycarbonate) lets most of what is behind it through.
-  l.a = 1.0 - mdl(0, at + 2).w;
+  l.a = 1.0 - mdl(mr, at + 2).w;
   int finish = int(m1.y + 0.5);
   vec3 q = h.q;
   float grain = m1.w;
@@ -62,9 +67,9 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
   } else if (finish == FINISH_GLASS) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);
-    l.emi = mdl(0, at + 3).rgb * (0.35 + 1.3 * glance) * (0.25 + dot(uSky.rgb, vec3(0.3, 0.5, 0.2)));
+    l.emi = mdl(mr, at + 3).rgb * (0.35 + 1.3 * glance) * (0.25 + dot(uSky.rgb, vec3(0.3, 0.5, 0.2)));
   } else if (finish == FINISH_EMISSIVE) {
-    l.emi = mdl(0, at + 3).rgb;
+    l.emi = mdl(mr, at + 3).rgb;
   } else if (finish == FINISH_LIVERY) {
     // Paint in the draw's colour (a vehicle's livery: the material's albedo tints it).
     l.alb *= gLivery;
@@ -80,12 +85,12 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
 #endif
     float w = wear * e * smoothstep(0.2, 0.8, nz * 0.8 + e * 0.5);
     if (finish == FINISH_PAINT || finish == FINISH_LIVERY) w = smoothstep(0.3, 0.42, w);
-    l.alb = mix(l.alb, mdl(0, at + 2).rgb, w);
+    l.alb = mix(l.alb, mdl(mr, at + 2).rgb, w);
     l.spec = mix(l.spec, max(l.spec, 0.7), w);
   }
-  if (anim == ANIM_LIGHT) l.emi = mdl(0, at + 3).rgb * animA.y;
+  if (anim == ANIM_LIGHT) l.emi = mdl(mr, at + 3).rgb * animA.y;
   // A tail lamp (a vehicle's): bright under the brakes, a dim running light with the lights on.
-  else if (anim == ANIM_BRAKE) l.emi = mdl(0, at + 3).rgb * max(animA.x, animA.y * 0.28);
+  else if (anim == ANIM_BRAKE) l.emi = mdl(mr, at + 3).rgb * max(animA.x, animA.y * 0.28);
   else if ((anim == ANIM_HEAT || anim == ANIM_SPIN) && animA.w > 0.12) {
     // Hot steel (a barrel after a long burst; rotary barrels heat as they spin): a dull red that brightens to orange.
     float heat = animA.w;
@@ -109,6 +114,14 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
       float f = 0.75 + 0.25 * sin(uCam2.y * 7.0 + q.x * 13.0);
       l.emi += vec3(2.8, 0.75, 0.12) * gEmbers * smoothstep(0.6, 0.9, e) * f;
     }
+  }
+  if (gGhost > 0.5) {
+    // A plan held up (a builder's): no surface of its own — light in the plan's colour, green where it may stand
+    // and red where it may not, brighter where it turns from the eye, breathing.
+    vec3 tint = gGhost > 1.5 ? vec3(1.0, 0.13, 0.08) : vec3(0.16, 1.0, 0.4);
+    l.alb = tint * 0.04;
+    l.emi = tint * (0.2 + 0.55 * (1.0 - clamp(n.z, 0.0, 1.0))) * (0.85 + 0.15 * sin(uCam2.y * 4.5));
+    l.spec = 0.0;
   }
 #endif
   return l;

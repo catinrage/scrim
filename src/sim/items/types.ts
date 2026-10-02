@@ -11,6 +11,10 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
+import type { CallAction } from "./types-summon";
+
+// What brings something into the world from elsewhere (types-summon.ts), under its name here.
+export type { CallAction } from "./types-summon";
 
 // ------------------------------------------------------------------- ids
 
@@ -251,6 +255,13 @@ export interface BeamAction {
   readonly wander?: number;
   /** How far bots hear it hum (m; absent: silent). */
   readonly heard?: number;
+  // appended (the elements: a storm's bolt — a beam of one tick a press; sim/damage/chain.ts)
+  /** s: a pulse on a soldier stuns it this long (a taser's stun: sim/damage/stun.ts `jolt`), unless it resists. Absent: none. */
+  readonly stun?: number;
+  /** A pulse on a body arcs on from it to the bodies near it (chain targeting: sim/damage/chain.ts). Absent: none. */
+  readonly chain?: ChainDef;
+  /** m: every discharge is a report bots hear this far, and through walls as they hear a blast (a storm's thunder). Absent: its hum only. */
+  readonly report?: number;
 }
 
 /** A beam kept on one body `after` s doses `status` (burning) at `dose` for `hold` s, every pulse it stays on. */
@@ -259,6 +270,20 @@ export interface BeamBurn {
   readonly status: StatusId;
   readonly dose: number;
   readonly hold: number;
+}
+
+/**
+ * Chain targeting (sim/damage/chain.ts): what has struck one body arcs on to the nearest body it has not struck yet
+ * within `range` m of the last (edge to edge) — up to `jumps` times, each arc needing a clear line from chest to
+ * chest. Each arc deals `keep` of what the one before dealt, and stuns a soldier `stun` s. Across wet ground an arc
+ * reaches `wet` × as far (× less on ground less wet: sim/areas/ground.ts `wetAt`, the least along the arc).
+ */
+export interface ChainDef {
+  readonly jumps: number;
+  readonly range: number;
+  readonly wet: number;
+  readonly keep: number;
+  readonly stun: number;
 }
 
 /**
@@ -454,29 +479,32 @@ export interface RestrainAction {
 }
 
 /**
- * Called down out of the sky (sim/items/call.ts: a scroll that calls a meteor): Fire pressed with one up in hand, on a
- * point its user sees (the perception service's `canSeePoint`: its screen, the weather, walls and smoke) no further
- * than `range` m off, starts a channel of `time` s — the button held all along —; done, the point still seen, what
- * `projectile` names is put `height` m over it and `slant` m back along the user's aim, flying straight at it so as to
- * strike its ground `fall` s later, the user's (the kill is its), and one of the stack is used up. What it does on
- * the way and where it lands is its projectile's: its whistle (`incoming`), the roofs and walls in its way, its blast.
- * A press on a point it cannot be called on starts nothing, and `callRefused` says why.
+ * A gust of wind (appended, the elements — sim/items/gust.ts: a fan's beat): a cone from the wielder along its aim,
+ * `arc` rad either side and `length` m long, that walls stop as they stop a blast. What it reaches it pushes — harder
+ * the nearer it is and the nearer the cone's axis (sim/items/backblast.ts `coneShare`): a soldier by `push` m/s, away
+ * from the wielder (friend or foe: it hurts nobody); a loose projectile or a weapon on the floor by `loose` m/s, with
+ * a little lift; an area by `areas` m/s along the aim, as its definition takes a push (sim/areas/push.ts: a cloud is
+ * blown along, a burning pool fanned). One beat a trigger's cycle; nothing is spent.
  */
-export interface CallAction {
-  readonly kind: "call";
-  /** What comes down. */
-  readonly projectile: ProjectileId;
-  /** s the channel takes, its button held all along (0: at once). */
-  readonly time: number;
-  /** m: the farthest point it can be called on (centre to point). */
-  readonly range: number;
-  /** s from the call until it strikes the ground it was called on. */
-  readonly fall: number;
-  /** m over that ground it starts, and m back from it along the caller's aim: the slant it comes in on. */
-  readonly height: number;
-  readonly slant: number;
-  /** What else stops its channel short: a run, a blow landing. */
-  readonly breaks?: ChannelBreaks;
+export interface GustAction {
+  readonly kind: "gust";
+  readonly trigger: TriggerDef;
+  readonly arc: number;
+  readonly length: number;
+  readonly push: number;
+  readonly loose: number;
+  readonly areas: number;
+}
+
+/**
+ * A builder's kit (sim/build/kit.ts; docs/plan/milestones/buildings.md): Fire pressed puts the plan the command
+ * holds up (`Command.build`) down as a site where it is held — its near edge within `hold` m of the builder's body —
+ * and, held, builds it; pressed on a site or a damaged building of its side, it builds or mends that. Never used up.
+ */
+export interface BuildAction {
+  readonly kind: "build";
+  /** How far from the builder's body a plan's near edge may be held (m). */
+  readonly hold: number;
 }
 
 export type ActionDef =
@@ -493,6 +521,10 @@ export type ActionDef =
   | DetonateAction
   // appended (Heist: handcuffs)
   | RestrainAction
+  // appended (the elements: a fan's beat)
+  | GustAction
+  // appended (Buildings: the builder's kit)
+  | BuildAction
   // appended (what is called down out of the sky: sim/items/call.ts)
   | CallAction;
 

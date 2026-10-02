@@ -21,19 +21,25 @@
  *  - arsenal-smgs: the Phase 3 SMGs in both teams' hands, on the floor, reloading and firing (arsenal-smgs.ts).
  *  - arsenal-heavy: the M249, the Negev and the M134 in hand, on the floor, firing, the minigun spinning, hot and
  *            overheated, their belt reloads, the Give panel (arsenal-heavy.ts).
+ *  - atlas-spread: every shipped model in a still world, to compare an atlas change before and after, pixel for
+ *            pixel (looks-atlas.ts).
+ *  - atlas-pages: a model of 150 parts — more than a row of the atlas holds — against the same parts as three
+ *            models: the same picture (looks-pages.ts).
  */
 import { MATERIAL_DEFS } from "../../src/client/looks/model-materials";
-import { SHOW_STEP } from "../../src/client/looks/model-showcase";
+import { SHOW_STEP, SHOWCASE_MODELS } from "./looks-showcase";
 import { fail, run, type Scenarios } from "./common";
 import { arsenalHeavy } from "./arsenal-heavy";
 import { arsenalSmgs } from "./arsenal-smgs";
 import { arsenal } from "./looks-arsenal";
+import { atlasSpread } from "./looks-atlas";
+import { atlasPages } from "./looks-pages";
 import { arsenalLong } from "./looks-arsenal-long";
 import { familyArsenal } from "./looks-family";
 import { familyPerf } from "./looks-family-perf";
 import { arsenalPerf } from "./looks-perf";
 import { renderers, renderersPerf } from "./looks-renderers";
-import { drawn, look, show, studio, type Display } from "./looks-kit";
+import { addModels, drawn, look, show, studio, type Display } from "./looks-kit";
 import { js, place, warmUp } from "./soldier-kit";
 
 /** The grid's corner on Dust Yard's open sand (east of the L wall), and its rows' spacing. */
@@ -62,12 +68,16 @@ export const LOOKS_SCENARIOS: Scenarios = {
   "arsenal-shotguns": familyArsenal("shotguns", "shotgun"),
   "arsenal-smgs": arsenalSmgs,
   "arsenal-heavy": arsenalHeavy,
+  "atlas-spread": atlasSpread,
+  "atlas-pages": atlasPages,
   async models(page, snap) {
     const ids = await studio(page, "noon");
     // The player beside the grid, its flashlight toward it (on by night).
     await place(page, ids[0]!, GRID.x - 0.9, GRID.y + 1.2, 0);
     await run(page, `__scrim.setAim(${GRID.x + 3}, ${GRID.y + 1.2})`);
     await place(page, ids[1]!, 30, 6, 0);
+    // The showcase is the scenario's own: the page's atlas takes it in after the game's models.
+    await addModels(page, SHOWCASE_MODELS);
     await show(page, gallery());
     await run(page, `__scrim.debugStep(0.3)`);
     await warmUp(page);

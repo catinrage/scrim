@@ -18,6 +18,7 @@ import { callBehaviour } from "./call";
 import { consumeBehaviour } from "./consume";
 import { deployBehaviour } from "./deploy";
 import { detonateBehaviour } from "./detonate";
+import { gustBehaviour } from "./gust";
 import { hitscanBehaviour } from "./hitscan";
 import type { ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
@@ -30,6 +31,7 @@ import type { BotPress } from "./trigger";
 import type { ActionDef, ActionKind, ItemDef } from "./types";
 import type { Wielder } from "./wielder";
 import { zoomBehaviour } from "./zoom";
+import { buildBehaviour } from "../build/kit";
 
 /** The button an action is on, this tick. */
 export interface ButtonState {
@@ -85,6 +87,10 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   stream: streamBehaviour,
   // appended (Heist: handcuffs)
   restrain: restrainBehaviour,
+  // appended (the elements: a fan's beat)
+  gust: gustBehaviour,
+  // appended (Buildings: the builder's kit, sim/build/kit.ts)
+  build: buildBehaviour,
   // appended (what is called down out of the sky: a meteor's scroll)
   call: callBehaviour,
 };

@@ -1,11 +1,14 @@
 /**
  * The model registries (P7b): MATERIALS and MODELS, filled here in one fixed
  * order whatever imports this first, deep-frozen (sim/registry.ts). A model's
- * row in the atlas is its index + 1 (row 0 holds the materials, and "no
- * model"). What each item is drawn with is model-items.ts.
+ * row in the atlas is its index + 1 (row 0 is "no model"). What each item is
+ * drawn with is model-items.ts. How to add a material or a model, and how
+ * many the atlas holds: README.md here.
  *
  * APPEND ONLY: a new model at the end of its family's list, a new family at
- * the end of MODELS.
+ * the end of MODELS. (A scenario's own models — the showcase,
+ * tools/scenarios/looks-showcase.ts — are not here: the page they are shown
+ * on is handed them, client/systems/looks.ts `add`.)
  */
 import { Registry } from "../../sim/registry";
 import { ARSENAL_MODELS } from "./arsenal/models";
@@ -13,7 +16,6 @@ import { GRENADE_MODELS } from "./model-grenades";
 import { GUN_MODELS } from "./model-guns";
 import { LEGACY_MODELS } from "./model-legacy";
 import { MATERIAL_DEFS } from "./model-materials";
-import { SHOWCASE_MODELS } from "./model-showcase";
 import { PORTAL_MODELS } from "./portal/model";
 import { DEPLOYABLE_MATERIALS, DEPLOYABLE_MODELS } from "./deployables/models";
 import { EMPLACEMENT_MODELS } from "./emplacements/models";
@@ -31,11 +33,12 @@ import { DOOR_MODELS } from "./fixtures/door-models";
 import { SWITCH_MODELS } from "./fixtures/switch-models";
 import { NOISE_MODELS } from "./noise/models";
 import { ARCANA_MODELS } from "./arcana";
+import { BUILDING_MODELS } from "./buildings";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
 
-export const MODELS = new Registry<ModelDef>("model").add(...LEGACY_MODELS).add(...SHOWCASE_MODELS).add(...GUN_MODELS).add(...GRENADE_MODELS).add(...ARSENAL_MODELS);
+export const MODELS = new Registry<ModelDef>("model").add(...LEGACY_MODELS).add(...GUN_MODELS).add(...GRENADE_MODELS).add(...ARSENAL_MODELS);
 // appended (the portal gun: client/looks/portal/model.ts)
 MODELS.add(...PORTAL_MODELS);
 // appended (the emplacements: client/looks/emplacements/)
@@ -67,6 +70,8 @@ MODELS.add(...DOOR_MODELS).add(...SWITCH_MODELS);
 MODELS.add(...NOISE_MODELS);
 // appended (Arcana: client/looks/arcana/, batch by batch — from the materials there are: the atlas holds its 64)
 MODELS.add(...ARCANA_MODELS);
+// appended (Buildings: client/looks/buildings/, batch by batch — from the materials there are)
+MODELS.add(...BUILDING_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

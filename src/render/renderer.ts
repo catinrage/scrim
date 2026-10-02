@@ -24,7 +24,7 @@ import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import { RendererPrograms, type ProgramRegistry, type RendererOptions } from "./renderer-programs";
 import type { BuildFailure, ProgramBuild } from "./program-builds";
 import { GpuTimer, type GpuPass } from "./gpu-timer";
-import { ModelAtlas, packAtlas } from "./model-atlas";
+import { ModelAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
 import { ENTITY_GROUP, entityGroup as entityGroupOf, visibleEntities, type EntityGroup } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -215,7 +215,7 @@ export class Renderer {
     this.gas = new GasPass(gl, registry);
     this.frost = new FrostPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
-    this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
+    this.models = new ModelAtlas(gl, MODELS.all, MATERIALS.all);
     this.bodyScratch = new BodyScratch(gl);
     this.sceneVariants = new SceneVariants(gl, (p) => this.bindWorldSamplers(p));
     this.sceneTrace = new SceneTrace(gl);
@@ -376,6 +376,8 @@ export class Renderer {
     const decals = this.decals;
     this.frameWhole = false;
     if (!level) return;
+    // (A model added since the last frame — a scenario's own — is in the atlas before anything draws it.)
+    this.models.sync(MODELS.all, MATERIALS.all);
     const programs = this.programs;
     const misses = programs.misses;
     // Nothing is drawn until the frame's core programs (the post chain, the hooks' passes) and a scene are built.
@@ -384,6 +386,9 @@ export class Renderer {
     // then it waits, whole (the weather-free programs draw the frame).
     const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
+    // What is stamped on the ground (an ice sheet, standing water: render/melt.ts) lies in the weather's layers: its
+    // programs draw it, under any sky.
+    if (!weather && view.melt?.frostAny === true) this.weatherShows = programs.weatherReady(view, this.weather.programsFor(view.weather));
     // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
     const scenes = this.scenePrograms;
     scenes.length = 0;

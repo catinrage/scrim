@@ -30,10 +30,15 @@ export const DEPOT_SPOTS = {
   yardSwitch: { x: 14.5, y: 8.4 },
   /** The fuse box, on the hall's west wall outside: every lamp is its. */
   fuseBox: { x: 4.6, y: 5.5 },
-  /** The posts: `door` walks the route "round" — into the hall and out again, through the door; `watch` stands looking east; `idle` has no route. */
+  /**
+   * The posts: `door` walks the route "round" — into the hall and out again, through the door; `watch` stands looking
+   * east; `idle` has no route; `beat` has the route "yard" — past the yard's lantern and back —, of which it keeps the
+   * first stop for as long as a test runs: a guard that walks a route, standing where a test knows.
+   */
   doorPost: { x: 11.5, y: 10.5 },
   watchPost: { x: 20.5, y: 10.5 },
   idlePost: { x: 32.5, y: 4.5 },
+  beatPost: { x: 22.5, y: 14.5 },
   /** The stop of "round" inside the hall. */
   inHall: { x: 8.5, y: 5.5 },
   /** Where the thieves start. */
@@ -93,6 +98,10 @@ export const DEPOT: MapDef = {
     { kind: "waypoint", x: DEPOT_SPOTS.doorPost.x, y: DEPOT_SPOTS.doorPost.y, angle: 0, params: { route: "round", order: 2, wait: 0.5, look: -Math.PI / 2 } },
     // "watch": one stop at its post, looking east for as long as a test runs.
     { kind: "waypoint", x: DEPOT_SPOTS.watchPost.x, y: DEPOT_SPOTS.watchPost.y, angle: 0, params: { route: "watch", wait: 1000, look: true } },
+    // "yard": from its post past the yard's lantern to the yard's far side and back — the first stop kept, looking east.
+    { kind: "guard-post", x: DEPOT_SPOTS.beatPost.x, y: DEPOT_SPOTS.beatPost.y, angle: 0, params: { route: "yard" } },
+    { kind: "waypoint", x: DEPOT_SPOTS.beatPost.x, y: DEPOT_SPOTS.beatPost.y, angle: 0, params: { route: "yard", order: 1, wait: 1000, look: true } },
+    { kind: "waypoint", x: 28.5, y: 18.5, angle: 0, params: { route: "yard", order: 2 } },
   ],
 };
 
