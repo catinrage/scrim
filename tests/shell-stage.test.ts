@@ -7,22 +7,40 @@
  * player is still running down the list.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { AudioCore } from "../src/audio/engine";
 import { backdropOptions } from "../src/client/backdrop/director";
+import type { PageRoot } from "../src/client/config/apply";
+import { SettingsHost } from "../src/client/config/host";
+import { SettingsStore } from "../src/client/config/store";
+import { DEBUG_EXT } from "../src/client/debug-ext";
 import { BACKDROPS, DEPOT_STAGE, MENU_STAGE, stageOf, STAGES } from "../src/client/looks/backdrops";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
-import { STAGE_FADE_IN } from "../src/client/session/session";
+import { Session, STAGE_FADE_IN, type MenuPort } from "../src/client/session/session";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { Input } from "../src/core/input";
 import { mapById, mapSuits } from "../src/maps";
 import { HEIST_NIGHT } from "../src/sim/teams/mode-heist";
 import { modeById } from "../src/sim/teams/modes";
+import { Curtain } from "../src/ui/shell/curtain";
 import { FEED_REST, FeedSwitch, STAGE_REST } from "../src/ui/shell/feed";
+import { menuGames } from "../src/ui/shell/games";
+import { prepareShell } from "../src/ui/shell/open";
+import { installFakeDom, type FakeDom } from "./fake-dom";
+import { fakeRenderer, pumpToIdle } from "./fake-gl";
 import { endSessions, headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
 
 let raf: ManualRaf | null = null;
+let dom: FakeDom | null = null;
+/** The session of a test's own page (the real menu on the fake page): its world ends with the test. */
+let paged: Session | null = null;
 afterEach(() => {
   endSessions();
+  if (paged?.started) paged.game.dispose();
+  paged = null;
   raf?.restore();
   raf = null;
+  dom?.restore();
+  dom = null;
 });
 
 describe("the stages", () => {
@@ -126,5 +144,58 @@ describe("the session changes the menu's stage", () => {
     h.menu!.start({ map: mapById("dust-yard"), mode: "tdm" });
     for (let i = 0; i < 600 && h.session.screen !== "playing"; i++) raf.frames(1);
     expect([h.session.screen, h.session.game.backdrop, h.games.length, h.menu!.staged.length]).toEqual(["playing", false, 3, 1]);
+  });
+});
+
+describe("the menu asks for its stage", () => {
+  test("a stage asked for and never made — the change given up on its way — is asked for again, each time the focus has rested as long", () => {
+    // The real menu on the fake page, as main.ts makes it — its session's `restage` behind a hand that may withhold it.
+    const d = (dom = installFakeDom("?manual&menu=1"));
+    const { renderer } = fakeRenderer({ eager: true });
+    pumpToIdle(renderer);
+    const input = new Input(d.document.getElementById("view") as unknown as HTMLElement);
+    const profile = new SettingsHost(new SettingsStore(null), { input, root: d.document.documentElement as unknown as PageRoot });
+    profile.start();
+    const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile);
+    const asked: string[] = [];
+    let made = false;
+    const menu: MenuPort = {
+      backdrop: (stage) => shell.backdrop(stage),
+      // (Taken — the scene goes dark for it — and, while `made` is off, never made: a server was asked in the dark.)
+      open: (game, play, restage) => shell.open(game, play, (stage) => (asked.push(stage), made ? restage!(stage) : true)),
+    };
+    const fatal: string[] = [];
+    const session: Session = (paged = new Session({
+      renderer,
+      input,
+      audio: new AudioCore(),
+      menu,
+      first: {},
+      curtain: new Curtain(d.document.body as unknown as HTMLElement, { progress: () => session.progress(), still: true }),
+      manual: true,
+      profile,
+      onFatal: (message) => void fatal.push(message),
+    }));
+    session.boot();
+    const menuDebug = DEBUG_EXT.shell!;
+    const act = menuDebug.act as (action: string) => void;
+    const state = (): { stage: string; focus: number } => (menuDebug.state as () => { stage: string; focus: number })();
+    const frames = (n: number): void => {
+      for (let i = 0; i < n; i++) session.game.advance(1 / 30);
+    };
+    const rest = Math.ceil(STAGE_REST * 30) + 2;
+    const heist = menuGames().findIndex((g) => g.id === "heist");
+    act("accept");
+    for (let i = 0; i < menuGames().length && state().focus !== heist; i++) act("down");
+    frames(rest);
+    expect([asked, state().stage]).toEqual([["depot"], "dust-yard"]);
+    frames(rest);
+    expect([asked, state().stage]).toEqual([["depot", "depot"], "dust-yard"]);
+    // Made at last, it is the scene behind Heist's entry — and is asked for no more.
+    made = true;
+    frames(rest);
+    expect([asked.length, state().stage, session.game.sim.map.data.def.id, fatal]).toEqual([3, "depot", "depot", []]);
+    frames(rest * 2);
+    expect(asked.length).toBe(3);
   });
 });

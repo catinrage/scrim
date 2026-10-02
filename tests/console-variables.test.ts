@@ -35,7 +35,9 @@ describe("a value, as it is written", () => {
   test("a range: a number on its step, a share as a percentage, an hour by the clock or by name; out of its bounds it is brought in, and said", () => {
     const master = def("audio.master");
     expect([readValue(master, "0.5", 1), readValue(master, "50%", 1), readValue(master, "50 %", 1), readValue(master, ".333", 1)]).toEqual([{ value: 0.5 }, { value: 0.5 }, { value: 0.5 }, { value: 0.33 }]);
-    expect(readValue(master, "5", 1)).toEqual({ value: 1, note: "audio.master takes 0 % to 100 %: 5 was brought to 100 %." });
+    // A bare number past a share's top is a percentage too: 80 is 80 %, never 8000 % brought down to 100 %.
+    expect([readValue(master, "80", 1), readValue(master, "5", 1), readValue(master, "1", 0), readValue(master, "0", 1)]).toEqual([{ value: 0.8 }, { value: 0.05 }, { value: 1 }, { value: 0 }]);
+    expect(readValue(master, "150", 1)).toEqual({ value: 1, note: "audio.master takes 0 % to 100 %: 150 was brought to 100 %." });
     expect(readValue(master, "-20%", 1)).toEqual({ value: 0, note: "audio.master takes 0 % to 100 %: -20% was brought to 0 %." });
     expect(readValue(master, "loud", 1)).toEqual({ error: 'audio.master takes a number, 0 % to 100 %: "loud" is none.' });
     const hour = def("env.hour");
@@ -77,6 +79,7 @@ describe("a variable in the console", () => {
 
   test("with a value it is set through the page's settings: applied to the world at once, kept when it is remembered", () => {
     const c = yard();
+    expect(c.run("audio.master 60")).toEqual(["row audio.master | 60 %"]);
     expect(c.run("audio.master 35%")).toEqual(["row audio.master | 35 %"]);
     expect([c.game().settings.volumeMaster, c.settings.get("audio.master"), kept(c)["audio.master"]]).toEqual([0.35, 0.35, 0.35]);
     expect(c.run("video.quality low")).toEqual(["row video.quality | Low"]);

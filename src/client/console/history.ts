@@ -2,7 +2,8 @@
  * The console's history (docs/plan/milestones/shell.md SH.5): the lines the
  * player ran, the newest last, walked with the arrow keys — back toward the
  * oldest, on toward the line that was being typed, which is kept while they
- * walk. It outlives the page: the last `HISTORY_MAX` lines are in the page's
+ * walk. Typing ends the walk: what stands in the input is then the line
+ * being typed, and the next step back is the newest line. It outlives the page: the last `HISTORY_MAX` lines are in the page's
  * storage (never on the shot harness's page, which remembers nothing).
  *
  * Storage can be missing or throw (a private window, blocked site data): a
@@ -52,6 +53,8 @@ export class ConsoleHistory {
    * the input holds now. Returns the line to show, or null: there is no further that way.
    */
   step(dir: -1 | 1, shown: string): string | null {
+    // The input no longer holds the line the walk stood on: the player typed, and that walk is over.
+    if (this.at < this.list.length && shown !== this.list[this.at]) this.rest();
     if (this.at >= this.list.length) this.draft = shown;
     const to = this.at + dir;
     if (to < 0 || to > this.list.length) return null;
@@ -59,7 +62,7 @@ export class ConsoleHistory {
     return to === this.list.length ? this.draft : this.list[to]!;
   }
 
-  /** The walk is over (the player typed, or ran a line): the next step back starts from the newest. */
+  /** The walk is over (a line was run; the player typed: `step` sees it): the next step back starts from the newest. */
   rest(): void {
     this.at = this.list.length;
     this.draft = "";

@@ -9,6 +9,11 @@
  * the moon, the weather and the clock's speed, which are settings and are set
  * as the panel sets them: through the page's settings (`set`).
  *
+ * What an action did is said once the match has answered it (`c.ask`): at
+ * once from a match stepped in the page, with its server's word from one
+ * elsewhere — where several are asked in a row (`bots`), each once the one
+ * before it is answered, as the state it reads then shows it.
+ *
  * The rest of the panel is variables already: every rule (`rules.god`,
  * `rules.infinite_ammo` …), the bots' wits (`bots.difficulty`, `bots.think`,
  * `bots.fire`), the wind (`env.wind`, `env.wind_from`).
@@ -36,19 +41,30 @@ function me(c: ConsoleContext, match: ConsoleWorld): number {
   return match.localId;
 }
 
-/** Bring team `team`'s bots to `want`, one action a bot (the panel's own: ui/roster.ts). Returns how many it has after. */
-function setBots(match: ConsoleWorld, team: number, want: number): number {
+/**
+ * Bring team `team`'s bots to `want`, one action a bot (the panel's own: ui/roster.ts), each asked once the match has
+ * answered the one before it. `done` hears how many the team has then; a match that refuses one ends it there.
+ */
+function setBots(c: ConsoleContext, match: ConsoleWorld, team: number, want: number, done: (now: number) => void): void {
   const home = match.homeId ?? match.localId;
-  // (The match as the roster asks it: its state as it stands at each step, and the way to dispatch.)
+  // (The match as the roster asks it: its state as it stands at each step, and the console's own way to ask.)
   const host: RosterHost = {
     get state() {
       return match.sim.state;
     },
     dispatch: (action) => match.dispatch(action),
+    request: (action, answer) => c.ask(action, answer),
   };
-  for (let n = botCount(host, team, home); n < want; n++) if (addBot(host, team, home) < 0) break;
-  for (let n = botCount(host, team, home); n > want; n--) if (removeBot(host, team, home) < 0) break;
-  return botCount(match.sim, team, home);
+  const count = (): number => botCount(host, team, home);
+  // (No more asks than bots to add or remove: an answer that changes nothing ends it.)
+  let left = Math.abs(want - count());
+  const step = (): void => {
+    const n = count();
+    if (n === want || left-- <= 0 || (n < want && n >= MAX_BOTS_PER_TEAM)) return done(n);
+    if (n < want) addBot(host, team, home, (id) => (id < 0 ? done(count()) : step()));
+    else removeBot(host, team, home, step);
+  };
+  step();
 }
 
 export const SANDBOX_COMMANDS: readonly DefinedCommand[] = [
@@ -101,14 +117,17 @@ export const SANDBOX_COMMANDS: readonly DefinedCommand[] = [
         const wants = side.split("v").map(Number);
         if (wants.length !== st.teams.length) return c.fail(`${st.teams.length} team${st.teams.length === 1 ? " is" : "s are"} in play: bots takes a count for each (${st.teams.map(() => "n").join("v")}).`);
         if (wants.some((n) => n > MAX_BOTS_PER_TEAM)) return c.fail(`A team takes ${MAX_BOTS_PER_TEAM} bots at most.`);
-        wants.forEach((n, t) => setBots(match, t, n));
-        return print();
+        if (count !== undefined) return c.fail(`${def.id} ${side} sets every team's: it takes no count after it.`);
+        // One team after the other; the count once the last is answered.
+        const team = (t: number): void => (t < wants.length ? setBots(c, match, t, wants[t]!, () => team(t + 1)) : print());
+        return team(0);
       }
       const team = Number(side);
       if (count === undefined) return c.row(teamDef(st, team).name, bots(botCount(match.sim, team, home)));
-      const now = setBots(match, team, Number(count));
-      c.row(teamDef(match.sim.state, team).name, bots(now));
-      if (now !== Number(count)) c.warn(`${def.id}: the match took ${now}, not ${count}.`);
+      setBots(c, match, team, Number(count), (now) => {
+        c.row(teamDef(match.sim.state, team).name, bots(now));
+        if (now !== Number(count)) c.warn(`${def.id}: the match took ${now}, not ${count}.`);
+      });
     },
   ),
   define({ ...tool, id: "control", args: [{ name: "soldier", type: "soldier" }], help: "Play as another soldier of the match; control home goes back to your own." }, (c, [soldier]) => {
@@ -117,9 +136,8 @@ export const SANDBOX_COMMANDS: readonly DefinedCommand[] = [
     const id = Number(soldier);
     const name = rosterRow(match.sim.state, id)?.name ?? `soldier ${id}`;
     if (id === match.localId) return c.say(`You are ${name} already.`);
-    if (!match.takeControl) return c.fail("This game cannot hand a body over.");
-    if (match.takeControl(id)) c.say(`You are ${name} now.`);
-    else c.fail(`${name} cannot be taken: it is down, or gone.`);
+    // (The panel's own action — client/game.ts `takeControl` —; the game follows the match's `control` event.)
+    askAndSay(c, { type: "takeControl", from: match.localId, to: id }, (ok) => ok, `You are ${name} now.`, `${name} cannot be taken: it is down, or gone.`);
   }),
   define({ ...tool, id: "reset", args: [], help: "The yard again from its first tick, in place: same roster, rules and weather." }, (c) => {
     c.match()?.restart();
