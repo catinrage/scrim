@@ -26,7 +26,7 @@ take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands
 | `choice.ts` | `KitChoice`: a few options side by side as words, the chosen one struck under in gold. |
 | `keys.ts` | `KitKeys`: an action's keys as slots of caps; `KeyCapture`: the next key, mouse button, wheel notch or gamepad button, heard before anything else on the page. |
 | `modal.ts` | `KitModal`: a question over the screen — its answers as plates, the one in focus in gold. |
-| `toast.ts` | `KitToasts`: a short word at the page's edge that stays a few seconds and asks for nothing. |
+| `toast.ts` | `KitToasts`: a short word at the page's edge that stays a few seconds and asks for nothing — under the radar in a match, at the right edge over a screen of the kit. The page has one (`src/main.ts`): the notice of effects that are off is its first user (`ui/skipped-notice.ts`). |
 | `tooltip.ts` | `attachTooltips`: a line beside what the pointer rests on (`data-tip`). |
 | `transitions.ts` | `swapPanels`: one level of a screen for another, the motion saying which way; `prefersReducedMotion`. |
 | `sounds.ts` | `UiSounds`: move, adjust, confirm, back, deny, start — synthesized, through the game's audio engine. |

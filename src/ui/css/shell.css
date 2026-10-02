@@ -8,24 +8,9 @@
  * resolution, so nothing overflows or reflows from 1280 × 720 to 3840 × 2160.
  */
 
-/*
- * While the shell is up the pointer is the system's, and the game's own layer holds no HUD (a backdrop builds none):
- * only the notice of effects that are off (ui/skipped-notice.ts), which must still be seen — so that layer lies over
- * the shell, and the notice moves from under the radar's place to the right, under the feed. (The kit's unit, written
- * out: the notice is outside `.kit`.)
- */
+/* While the shell is up the pointer is the system's (the game's own layer holds no HUD: a backdrop builds none). */
 body.shell-on #view {
   cursor: default;
-}
-
-body.shell-on #ui {
-  z-index: 31;
-}
-
-body.shell-on .notice {
-  top: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * 11.4);
-  right: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * 5.6);
-  left: auto;
 }
 
 .shell {

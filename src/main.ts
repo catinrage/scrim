@@ -26,6 +26,7 @@ import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
 import { fatalView, showFatalScreen } from "./ui/fatal-screen";
+import { KitToasts } from "./ui/kit/toast";
 import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { ShaderHistory } from "./client/boot/shader-history";
@@ -146,12 +147,11 @@ async function boot(): Promise<void> {
   const profile: SettingsHost = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement, window: appWindow });
   profile.start();
   registerTestDefs(params);
-  // In the HUD's layer (`#ui`: a match's own, cleared as it ends), put back there for each match.
-  const ui = document.getElementById("ui");
-  const notice = ui ? new SkippedNotice(ui) : null;
+  // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
+  const notice = new SkippedNotice(new KitToasts(document.body));
   let loaded = false;
   announceSkipped = () => {
-    if (loaded) notice?.show(r.skippedEffects());
+    if (loaded) notice.show(r.skippedEffects());
   };
   // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
   const replay = await replayFromQuery(params);
@@ -173,9 +173,6 @@ async function boot(): Promise<void> {
     manual,
     timeline: BOOT,
     onFatal: showFatal,
-    onMatch: () => {
-      if (ui && notice) ui.append(notice.root);
-    },
     onReady: (first) => {
       if (!first) return;
       loaded = true;

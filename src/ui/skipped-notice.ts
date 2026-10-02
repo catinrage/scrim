@@ -1,19 +1,18 @@
 /**
  * The notice of what is off (plan principle 7: fail visible). When an optional shader program failed to build or to
  * draw, the game goes on without its effect (render/renderer-programs.ts, defect E2) — and the player is told, once:
- * a short card under the radar for about 8 seconds as the game starts (or when a program built later in the
- * background fails), which names the effects that are off in the player's words (the renderer's `skippedEffects`)
- * and points to the console, where each failed program has its line. An effect already named is not named again.
+ * one of the kit's toasts (ui/kit/toast.ts) for about 8 seconds as the game starts (or when a program built later in
+ * the background fails), which names the effects that are off in the player's words (the renderer's
+ * `skippedEffects`) and points to the console, where each failed program has its line. An effect already named is
+ * not named again.
  *
- * The model and the markup are pure (`skippedNotice`, `newlySkipped`, `skippedNoticeHtml`: escaped); the view only
- * shows them, in the HUD's layer (`#ui`).
+ * The model is pure (`skippedNotice`, `newlySkipped`, `skippedToast`); the toasts show it — the page's own, over
+ * whatever screen is up: the menu, a match, the pause menu.
  */
-import { el, escapeHtml, replay } from "./dom";
+import type { KitToasts, Toast } from "./kit/toast";
 
 /** How long the notice stays (s). */
 export const NOTICE_SECONDS = 8;
-/** Its fade out, after that (ms; ui/css/notice.css). */
-const LEAVE_MS = 700;
 /** Effects named at most (the rest: "and N more"; the console has them all). */
 const NAMED = 5;
 /** The key that opens the console, in the browser and in the desktop app (desktop/window.ts). */
@@ -50,47 +49,24 @@ export function newlySkipped(told: Set<string>, effects: readonly string[]): str
   return fresh;
 }
 
-/** The notice's markup (everything escaped). */
-export function skippedNoticeHtml(n: SkippedNoticeModel): string {
-  return [
-    `<p class="notice-title">${escapeHtml(n.title)}</p>`,
-    `<p class="notice-effects">${escapeHtml(n.effects)}</p>`,
-    `<p class="notice-hint">${escapeHtml(n.hint)} <kbd>${escapeHtml(n.key)}</kbd></p>`,
-  ].join("");
+/** The notice as one of the kit's toasts: a warning (its stroke is the alarm's), its text the toast's own to escape. */
+export function skippedToast(n: SkippedNoticeModel): Toast {
+  return { title: n.title, text: n.effects, hint: n.hint, key: n.key, seconds: NOTICE_SECONDS, alarm: true };
 }
 
 export class SkippedNotice {
-  readonly root: HTMLElement;
   private readonly told = new Set<string>();
-  private timer: ReturnType<typeof setTimeout> | null = null;
   /** The last notice shown (scenarios, the console). */
   last: SkippedNoticeModel | null = null;
 
-  constructor(mount: HTMLElement) {
-    this.root = el("aside", "notice");
-    this.root.setAttribute("role", "status");
-    this.root.hidden = true;
-    mount.append(this.root);
-  }
+  /** `toasts`: where it is shown (the page's). */
+  constructor(private readonly toasts: Pick<KitToasts, "show">) {}
 
   /** Tell the player which of `effects` are off that it has not been told yet; nothing new: nothing is shown. */
   show(effects: readonly string[]): void {
     const model = skippedNotice(newlySkipped(this.told, effects));
     if (!model) return;
     this.last = model;
-    const { root } = this;
-    root.innerHTML = skippedNoticeHtml(model);
-    root.hidden = false;
-    root.classList.remove("is-leaving");
-    replay(root, "is-shown");
-    if (this.timer !== null) clearTimeout(this.timer);
-    // A timer, not the animation's end: reduced motion cuts every animation short, and the words must still stay.
-    this.timer = setTimeout(() => {
-      root.classList.add("is-leaving");
-      this.timer = setTimeout(() => {
-        root.hidden = true;
-        this.timer = null;
-      }, LEAVE_MS);
-    }, NOTICE_SECONDS * 1000);
+    this.toasts.show(skippedToast(model));
   }
 }
