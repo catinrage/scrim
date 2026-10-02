@@ -277,14 +277,23 @@ export class NavDevices {
     this.sink.device(device);
   }
 
+  /**
+   * Would this key be the screen's now? No side effects: for whoever must stand back from such a key (the game's own
+   * input: core/input.ts `claimKeys`).
+   */
+  claims(e: Pick<KeyboardEvent, "code" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">): boolean {
+    if (!this.sink.live() || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const action = keyAction(e.code, e.shiftKey);
+    return action !== null && this.sink.takes?.(action, "keys") !== false;
+  }
+
   private onKey = (e: KeyboardEvent): void => {
     if (!this.sink.live()) {
       this.down.clear();
       return;
     }
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const action = keyAction(e.code, e.shiftKey);
-    if (!action || this.sink.takes?.(action, "keys") === false) return;
+    const action = this.claims(e) ? keyAction(e.code, e.shiftKey) : null;
+    if (!action) return;
     // A key held since before the screen came up (running with W, then Escape) keeps repeating: it is the screen's
     // to swallow, never to act on — only a key that went down here moves anything.
     if (!e.repeat) this.down.add(e.code);

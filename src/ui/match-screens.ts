@@ -77,6 +77,8 @@ export class MatchScreens {
   private readonly previews: Previews;
   /** How far the frame is held behind the layer that is up, eased (0: not at all). */
   private held = 0;
+  /** Gives the game's input its keys back. */
+  private readonly offClaim: () => void;
 
   constructor(
     private readonly root: HTMLElement,
@@ -99,6 +101,8 @@ export class MatchScreens {
       // Escape over the results is the game's own: it pauses (the gamepad's B leaves them where they are).
       takes: (action, device) => !(host.layer() === "results" && action === "back" && device === "keys"),
     });
+    // A screen's key — and every key while one is waited for to be bound — is not the game's, however it reached the page.
+    this.offClaim = ctx.input.claimKeys?.((e) => (isKitLayer(host.layer()) && this.settings?.capturing === true) || this.nav.claims(e)) ?? (() => {});
   }
 
   /** How far the frame is held now (PostParams.hold). */
@@ -143,6 +147,7 @@ export class MatchScreens {
   }
 
   dispose(): void {
+    this.offClaim();
     this.nav.dispose();
     this.settings?.dispose();
     this.settings = null;
