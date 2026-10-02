@@ -4,7 +4,8 @@
  *
  * - **on a site or a damaged building of its side** — one within reach (SITE.reach from its box) that the aim point
  *   is on, or, with no plan held up, that the builder faces — it sets to work on it: builds the site, or mends the
- *   building (sim/build/labour.ts: a channel with Fire held, the builder on a knee);
+ *   building (sim/build/labour.ts: a channel with Fire held, the builder on a knee); on one that stands whole and
+ *   takes something more (a sentry's next module), it fits that;
  * - **else, with a plan held up** (`Command.build` → `Soldier.plan`): where the plan stands (sim/build/place.ts
  *   `planSpot`) its site is laid, and the builder sets to work on it with the same press. Where it may not stand,
  *   nothing is laid and `buildRefused` says why.
@@ -22,7 +23,7 @@ import { LAYER } from "../world/entity";
 import { obb, obbDistance, rayObb, type Span } from "../world/obb";
 import { BUILDING, ofSide } from "./building";
 import { boxOf } from "./geometry";
-import { startWork, wornOf } from "./labour";
+import { fitting, startWork, wornOf } from "./labour";
 import { placeSite, planRefusal, planSpot } from "./place";
 import { SITE, WORK, type BuildingEntity, type WorkName } from "./types";
 
@@ -33,10 +34,15 @@ const box = obb();
 const span: Span = { enter: 0, exit: 0 };
 const ids: number[] = [];
 
-/** What a wrench's Fire would do to building `e` now: build its site, mend it — or nothing (it stands whole). */
+/**
+ * What a wrench's Fire would do to building `e` now: build its site, mend it, fit what one of its works takes next
+ * (a sentry's module: whole and unhurt first) — or nothing (it stands whole, with nothing more to fit).
+ */
 export function fireWork(e: Readonly<BuildingEntity>): WorkName | null {
   if (e.progress < 1) return WORK.build;
-  return wornOf(e, BUILDINGS.get(e.def)) > 0 ? WORK.repair : null;
+  const def = BUILDINGS.get(e.def);
+  if (wornOf(e, def) > 0) return WORK.repair;
+  return fitting(e, def) ? WORK.fit : null;
 }
 
 /**

@@ -19,7 +19,7 @@
  */
 import * as smath from "../../core/smath";
 import { wetAt } from "../areas/ground";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import type { Target } from "../hitscan";
 import { targetsFor, type Shooter } from "../items/targets";
 import type { ChainDef } from "../items/types";
@@ -49,7 +49,7 @@ const near: number[] = [];
 const struck: number[] = [];
 
 /** How far an arc of chain `c` reaches from (ax, ay) to (bx, by), and how wet the ground it crosses is (into `out`). */
-export function arcReach(ctx: SimContext, c: ChainDef, ax: number, ay: number, bx: number, by: number): { reach: number; wet: number } {
+export function arcReach(ctx: SimRead, c: Pick<ChainDef, "range" | "wet">, ax: number, ay: number, bx: number, by: number): { reach: number; wet: number } {
   const wet = Math.min(wetAt(ctx, ax, ay), wetAt(ctx, (ax + bx) / 2, (ay + by) / 2), wetAt(ctx, bx, by));
   return { reach: c.range * (1 + (c.wet - 1) * wet), wet };
 }

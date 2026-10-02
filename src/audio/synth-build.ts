@@ -6,7 +6,8 @@
  * - **blow** — a builder's wrench coming down on the work: a ring off steel, a knock on timber, a mallet on a peg
  *   and the cloth's slap;
  * - **site** — the first of it set down; **built** — the last bolts run home with a ratchet, and a knock to say so;
- *   **repaired** — the same, shorter; **dismantled** — the ratchet the other way, and its pieces dropped;
+ *   **repaired** — the same, shorter; **fitted** — a module bolted on; **dismantled** — the ratchet the other way,
+ *   and its pieces dropped;
  * - **hit** — a round off it: a ping, a thock, a snap through canvas (`amount`: how hard, 0..1);
  * - **glass** — a lamp's head shot out: the tube's pop, its glass, the fizz of what was burning in it;
  * - **wreck** — it coming down: a mast and its housings on the ground, crates split, a tent's poles and its cloth
@@ -16,6 +17,7 @@
 import type { AudioCore } from "./engine";
 import type { Recipe } from "./synth-kit";
 import { between, wobble } from "./synth-kit";
+import { SENTRY_SOUNDS } from "./synth-sentry";
 
 type Made = "metal" | "wood" | "cloth";
 const madeOf = (surface: string | null): Made => (surface === "metal" ? "metal" : surface === "cloth" ? "cloth" : "wood");
@@ -50,6 +52,9 @@ function ratchet(c: AudioCore, out: AudioNode, t: number, g: number, n: number, 
 }
 
 export const build: Recipe = (c, out, t, cue) => {
+  // What a sentry says of itself (appended, batch 2: audio/synth-sentry.ts).
+  const sentry = SENTRY_SOUNDS[cue.variant];
+  if (sentry) return sentry(c, out, t, cue);
   const g = cue.gain;
   const made = madeOf(cue.surface);
   switch (cue.variant) {
@@ -70,6 +75,12 @@ export const build: Recipe = (c, out, t, cue) => {
     case "repaired":
       ratchet(c, out, t, g, 3, 0.045, true);
       knock(c, out, t + 0.2, g * 0.8, made, 0.7);
+      return;
+    case "fitted":
+      // A module bolted on: the ratchet, a firm knock, the catch snapping shut.
+      ratchet(c, out, t, g, 4, 0.05, true);
+      knock(c, out, t + 0.26, g * 0.8, made, 0.6);
+      c.click(out, t + 0.38, 3600, 0.22 * g, 0.008, 6);
       return;
     case "dismantled":
       ratchet(c, out, t, g, 5, 0.04, false);

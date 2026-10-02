@@ -104,7 +104,23 @@ export function buildPlanSystem(): ClientSystem {
         place: (def: string, x: number, y: number, turn = 0, progress = 1, owner = ctx.localId) => debugOp(ctx, "build.place", def, owner, x, y, turn, progress),
         hurt: (id: number, damage: number, z = 1) => debugOp(ctx, "build.hurt", id, damage, z),
         clear: () => debugOp(ctx, "build.clear"),
-        list: () => buildings(ctx.sim).map((e) => ({ id: e.id, def: e.def, x: e.x, y: e.y, angle: e.angle, progress: e.progress, hp: e.hp, owner: e.owner, team: e.team, work: e.work.map((w) => ({ ...w })) })),
+        /** Fit building `id` with what a wrench would fit to it next (a sentry's module), `times` over. How many were fitted. */
+        fit: (id: number, times = 1) => debugOp(ctx, "build.fit", id, times),
+        list: () =>
+          buildings(ctx.sim).map((e) => ({
+            id: e.id,
+            def: e.def,
+            x: e.x,
+            y: e.y,
+            angle: e.angle,
+            progress: e.progress,
+            hp: e.hp,
+            owner: e.owner,
+            team: e.team,
+            work: e.work.map((w) => ({ ...w })),
+            // Its guns: where each points, what is left in it, its mode, how long since its last round (s).
+            mounts: e.mounts.map((m) => ({ yaw: m.yaw, mag: m.item.mag, mode: m.item.mode, sinceShot: m.sinceShot, charge: m.charge })),
+          })),
         /** Hold a plan of `def` up, turned `turn` steps (null: none). */
         plan: (def: string | null, turn = 0) => {
           control.def = def === null ? -1 : BUILDINGS.index(def);

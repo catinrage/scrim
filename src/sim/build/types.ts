@@ -12,7 +12,9 @@
  */
 import type { FloorName, WallName } from "../map-types";
 import type { BlastPayload } from "../projectiles/types";
+import type { MountState } from "../seats/types";
 import type { Entity } from "../world/entity";
+import type { SentryWork } from "./sentry-types";
 
 // ------------------------------------------------------------------ geometry
 
@@ -110,8 +112,11 @@ export interface ShelterWork {
   readonly cleanse: readonly string[];
 }
 
-/** What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member. */
-export type WorkDef = LightWork | SupplyWork | ShelterWork;
+/**
+ * What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member.
+ * (`SentryWork`, batch 2: a gun that thinks for itself — sim/build/sentry-types.ts.)
+ */
+export type WorkDef = LightWork | SupplyWork | ShelterWork | SentryWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */
@@ -187,6 +192,14 @@ export interface BuildingEntity extends Entity {
   lastSource: string;
   /** How tall its tiles stand now (a tile building: m; 0 for an object). */
   raised: number;
+  // appended (batch 2: guns that think for themselves, sim/build/work-sentry.ts)
+  /**
+   * A crewed thing's record (sim/seats/types.ts `CrewedEntity`): nobody sits in a building — no seats —, and its
+   * `mounts` are the guns of its works that have one (a sentry's), in the works' order. What restocks an
+   * emplacement's belts restocks them, and the client finds a round's muzzle on them as it does on a nest's gun.
+   */
+  seats: number[];
+  mounts: MountState[];
 }
 
 /** What a building leaves where it was wrecked: an entity of the `ruin` kind (sim/build/ruin.ts). */
@@ -209,8 +222,11 @@ export interface BuildSpot {
   readonly angle: number;
 }
 
-/** What a builder's hands do to a building (`Soldier.busy.what`, the `busy` event: the dial names it). */
-export const WORK = { build: "build", repair: "repair", dismantle: "dismantle" } as const;
+/**
+ * What a builder's hands do to a building (`Soldier.busy.what`, the `busy` event: the dial names it). `fit`
+ * (appended, batch 2): a wrench fitting what one of its works takes next (a sentry's module).
+ */
+export const WORK = { build: "build", repair: "repair", dismantle: "dismantle", fit: "fit" } as const;
 export type WorkName = (typeof WORK)[keyof typeof WORK];
 
 /** The numbers every building shares. */
