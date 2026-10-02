@@ -164,29 +164,92 @@ one picture, all counted in the server's ticks:
   (`ServerOptions.now`) says the latest a command may have arrived, so the client errs toward a tick more lead,
   never less.
 - **The player's own soldier, now** (`prediction.ts`, on `sim/predict.ts`). The soldier's own step — aim, stance,
-  movement — is taken on a copy for every command as it is sampled; every state shown, the copy is made afresh from
-  the server's soldier and stepped through the commands sampled since (eight or nine at ping 100). The copy's body
-  is written into the replica's record (and taken out before the next state is applied), so the camera, the
-  crosshair, the fog's eye and every system read the predicted body unchanged; the picture blends it between its
-  own two ticks (`Interpolator.own`). A correction is eased in (what is left falls to a third every 50 ms); one of
-  1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. What the body says of itself —
-  a footstep, a change of stance, the torch — is heard as it is predicted (stamped `seq` −1), and the server's own
-  copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
-  late: the hands and the player's own shots, being hit, death and respawn, seats — and a portal's transit: the
-  body waits at the mouth for the server's word (`LEAP`; `tests/net-portal.test.ts`), and its held keys turn then.
+  movement, and its hands: the item's timers, a switch, a reload, a round fired, a pin pulled and a throw — is taken
+  on a copy for every command as it is sampled; every state shown, the copy is made afresh from the server's soldier
+  and stepped through the commands sampled since (eight or nine at ping 100). The copy's body and hands are written
+  into the replica's record and taken out before the next state is applied (`prediction-record.ts`: the flat fields
+  `BODY` and `HANDS` by value; what is held — its items, its picks, a channel — as records of the prediction's own,
+  so the server's lists stay the very objects the next patch is applied to), so the camera, the crosshair and its
+  bloom, the HUD's rounds and reload, the rig and every system read the predicted soldier unchanged; the picture
+  blends the body between its own two ticks (`Interpolator.own`). A correction of the body is eased in (what is left
+  falls to a third every 50 ms); one of 1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at
+  once. The hands need no easing: every replay starts from the server's own count and timers, so a round the server
+  never fired is back in the magazine when its state is shown — a count that corrects — and a reload goes on from
+  where the server has it, never one that starts again.
+- **What it says, at once** (`prediction-events.ts`). What the predicted step says of the soldier's own body and
+  hands — a footstep, a change of stance, the torch; a shot (its flash, its sound, the casing, the kick) and its
+  rounds' lines, a dry click, a reload's stages, a switch, a pin and a throw, a swing, the scope, a charge, a
+  channel — is handed to the replica's listeners the first time its tick is stepped (stamped `seq` −1: `PREDICTED`),
+  and the server's own copies, a round trip later, are not heard again (`ReplicaDriver.unsaid`): the body's by their
+  tick; the hands' each paired with the oldest of its kind the prediction said within a few ticks of it
+  (`HANDS_EVENTS`: up to 6 ticks after or 2 before for a round, 16 either way for what comes once in a while), a
+  round's line with its shot. So a shot the server never made passes — nothing answers it, no hit comes — and one
+  the client never predicted (the server fired a held command) is heard from the server's word, as before. Where a
+  round went — its impact, the hit, the harm, the kill — and everything else a step does to the world or to another
+  body is the server's word, late (`SERVERS_WORD`; `tests/sim-predict.test.ts` holds every event a predicted step
+  can emit to one list or the other). The predicted tracer is for show: the count of its rounds that a round's
+  scatter is drawn by (`shotCount`) is the server's field, never sent, and the prediction counts its own — the same
+  number from a fresh soldier's first round until one side makes a round the other did not, and from then the
+  tracer's scatter is its own, within the cone.
+- **What it throws** (`prediction-stand-ins.ts`). The predicted step makes the grenade and keeps it out of the world
+  (`InertContext.spawned`); what flies as a thrown thing does gets a stand-in: a projectile record of the client's
+  own, under an id no server gives (`STAND_IN_IDS`), flown by the sim's bounce physics against the map at three
+  quarters of its true pace. Until the server's `throw` answers the prediction's it is an entity in the replica's
+  world like any other (put in as the copy is shown, taken out before a state is applied); from then its flight is
+  shown in the server's own record of the grenade, which the picture draws as it stands (`Interpolator.ahead`),
+  slowing by how far ahead it is until the server's has flown as long — then the record is the server's again, and
+  the centimetre or two between them is eased in. One grenade is drawn throughout, never going back, with no step in
+  its pace; a throw the server never made is gone after 0.75 s. What is launched (a rocket, a launcher's grenade)
+  has no stand-in: `launch` is the server's word.
+- **Still the server's, a round trip and the buffer late**: being hit, death and respawn (the prediction begins
+  again with the state that shows the soldier up: its first shots after a respawn are heard from the server's word),
+  seats, a beam or a stream, what is launched — and a portal's transit: the body waits at the mouth for the server's
+  word (`LEAP`; `tests/net-portal.test.ts`), and its held keys turn then.
+- **What it aimed at is what is judged** (lag compensation, docs/plan M8.7: `sim/rewind.ts`; the server's part in
+  `MatchServer`'s `gather`). Every command message says which tick of the server's its player's picture showed
+  (`CommandsMessage.seen`, to 1/256 of a tick); the server writes the picture's age into the command it hands the
+  sim (`Command.rewind`: the command's tick less `seen`, in ticks with their fraction — a `rewind` a client wrote
+  itself is struck out), and for that soldier's step what strikes at once — a round, a beam, a blade — is judged
+  against the other bodies where each stood that long ago, between two ticks of its trail (`Soldier.trail`: x, y,
+  crouch and aim as each of the last 16 ticks ended; the server's group, and in the state — the hash, a snapshot and
+  a replay carry it, so a recorded match judges the same shots the same way). The shooter's own body is where the
+  server has it; what is hit is hurt now, and the blow lands on the body as it stands now (`Target.dx`, `dy`);
+  hearing, sight and everything that flies are the present's. Never further back than 200 ms (`REWIND_MOST`, the
+  command's own check: a client that claims an older picture gets the cap), than the trail holds, than the body's
+  present life or across a jump of it; never for a bot, nor where the picture is under a tick old — alone, with the
+  server in the frame, no command says what it saw. No trail is kept until a command first asks
+  (`SimState.trailsFrom`), so a match without delay is the same bits as before: single player, and every golden
+  script. `ServerOptions.compensate: false` turns it off.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
-  server on its own clock; `tests/net-join-game.test.ts`: the real `Game`, a guest of a dedicated server;
+  server on its own clock; `tests/net-hands.test.ts`, `tests/net-throw.test.ts`, `tests/net-rewind.test.ts`: the
+  hands, a throw, lag compensation; `tests/net-join-game.test.ts`: the real `Game`, a guest of a dedicated server;
   `tests/net-socket-timing.test.ts`: through a real socket — all on clocks the tests hand in, none the machine's;
-  `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the predicted body is the
-  server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks; corrections under 10 mm
-  at the 99th percentile), no command late, a remote body drawn on the server's path at its own speed, never
+  `bun tools/net-feel.ts` prints the tables, link by link): at ping 50, 100 ± 10 and 150 the predicted body is the
+  server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks; corrections under
+  10 mm at the 99th percentile), no command late, a remote body drawn on the server's path at its own speed, never
   standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message stalls what follows: a
   sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th percentile (eased), the
   picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing (D6), not mended by a
-  bigger buffer, which would delay the player's own shots by as much. Input to picture for the player's own soldier:
-  as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms more than alone
-  (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net graph
-  (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
+  bigger buffer, which would delay the player's own hits by as much. *The hands* (a busy player: bursts on the run,
+  reloads, the sidearm, a grenade): at ping 50, 100 ± 10, 150 and 200 ± 40, and with 2 % loss as datagrams, the item
+  in hand, its rounds and its reload are the server's on every tick, and every shot, reload, switch and throw the
+  server made was heard once, at once — none late, none twice, none the server never made. On one stream with 2 %
+  loss the rounds agree on 98.9 % of the ticks, never more than one off, and a press whose command came after its
+  tick is lost with it (a shot and two switches in a minute: heard, and taken back). A grenade at 100 ± 10 leaves
+  the hand 150 ms before the server's own is shown, and the picture has gone over to that within 1.4 s. *Lag
+  compensation* (single rounds held on a body running across the picture 8 m away — struck with it, and without):
+  ping 50, 100 % and 8 %; 100 ± 10, 100 % and 0 %; 150, 100 % and 0 %; 200, 97–100 % and 0 % (the picture is 256 ms
+  old there: the cap, and the body's width covers the rest); 300, 0 % and 20 % — beyond the cap nothing is gained.
+  The one shot at pays for it: struck up to 0.7 m past the corner it ran behind at ping 100 and 1.14 m at 200 (the
+  cap: 12.8 ticks of running, and its radius); a client that lies about its picture gets what the cap allows (0.92 m
+  on a link whose honest reach is 0.19 m). The fraction is worth its bytes: aimed 0.25 m off a running body's
+  centre, whole ticks strike 91–97 % and the fraction 99 %. Input to picture for the player's own soldier and its
+  own shot: as alone (0 frames at 60 a second, 0.67 at 165). A frame's JavaScript: the prediction's own work — a
+  state's replay is most of it (the soldier copied, the world's index brought up to date, eight ticks stepped) — is
+  0.6 ms a frame at 60 a second and 0.25 at 165 under V8 on a busy machine, the hands 0.1 ms a state shown of it
+  (`bun tools/loopback-bench.ts [--node]`, the `lag` way against alone, is the whole frame's). The net graph
+  (`ui/net-graph.ts`, `?netgraph=1`) shows the link; `bun tools/shot.ts net-hands` is the hands seen, frame by frame
+  at ping 150.
 
 **A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
 process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
@@ -277,15 +340,19 @@ Seams left for what is not built yet:
   play-out already blends across a state that is not there. **Reconnecting**, **spectators** (a seat with no soldier
   is sent everything: on a server that is a choice to make), a **server browser** (`/status` answers what one would
   list) and **hosting from the desktop app** come later.
-- **The hands and the player's own shots, predicted** (M8b): `predictSoldier(…, hands)` already steps them on the
-  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read), as
-  its body is; their events heard at once and the server's own copies not again, as the body's are (`BODY_EVENTS`,
-  told apart by soldier and tick) — with a shot the server never made let be, and one the client never predicted
-  heard late; and something to draw for what a shot puts into the world. The spread's dice are the server's alone
-  (`shotCount`), so a predicted tracer is the aim's, for show: where it struck, the hit and the harm stay the
-  server's, and a thrown grenade needs a stand-in until the server's own is shown. **Lag compensation**: a command
-  already says what its player saw of the others (`CommandsMessage.seen`); the server needs a short history of
-  bodies to rewind to it.
+- **What is still late for the player** (after M8b-1): where its round struck and what it did — the impact, the hit
+  mark, the harm, the kill — come with the server's word, a round trip and the buffer after the click, and a
+  tracer's flight is still counted on top of that for its own rounds (the three tracer clocks — `client/tracer.ts`,
+  `effects-core.ts`, `audio/cues.ts` — would start a predicted round's flight at its click); a beam, a stream and
+  what is launched (stand-ins fly only what is thrown); its first shots after a respawn; seats and portals. An
+  impulse — a switch, a reload's key — whose command arrives after its tick is lost with it (`CommandBuffer`: on
+  time or not at all): a stalling stream does that to a press now and then (2 of 15 switches in a minute at 2 %
+  loss), and the unreliable lane for commands and states (D6) ends the stalls. **Lag compensation's cap is flat**:
+  200 ms for every client — exact up to about ping 150, and what a client may claim whatever its link; a cap from
+  each link's measured delay would take a liar's reach down to its honest one. **The spread is no secret**: a
+  round's scatter is a hash of its soldier's id and the count of its rounds (`shotJitter`), and whoever fires can
+  count — the prediction does. Hiding it takes a number only the server has in that hash, which changes every
+  recorded shot (the golden master re-recorded).
 - **Permissions**: what the operator may do (`Seat.operator`) is whole today — every action, the clock, the debug
   operations; a set of them (a moderator's kick without the sandbox's tools) would be named in the server's
   configuration.
@@ -396,6 +463,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/sim/projectiles/bang.ts` | How a bang deafens (the flashbang's, a blast's: each payload's own `BangDef`): `bangAt` (by distance, a share through a wall), `deafen` (one soldier: `deafened`), `deafenAround` (every living soldier in earshot) |
 | `src/sim/teams/` | Teams as data (foundation F6, P6a; [design/foundation.md](design/foundation.md) §3.9, §5.2 P6a): `types.ts` (`TeamDef`, `REL` — Self −1, Ally 0, Enemy 1, Neutral 2 —, `Relation`, `Side`), `teams.ts` (`relation` / `friendly` / `hostile` / `teamRelation` / `sharesSight` over a `TeamsView`: the state's `teams` and `relations`; the setups `versus(n)`, `freeForAll(n)`, `teamStates(defs)`, `checkRelations`; `isTeam`, `teamDef`, `skinsOf`, `spawnGroupOf`, `teamOfGroup`, `score`); P6b: `modes.ts` (`GameModeDef`, `ModeState`, the registry `modes()` = MODES, `modeOf`, `addTestMode`; what the sim asks: `loadoutFor`, `spawnFor`, `respawnDelayOf`, `isFrozen`, `stepMode`), `mode-sandbox.ts` (the Sandbox: today's rules; `scoreEnemyKill`, `rulesDelay`, `flingGun`), `match.ts` (matches to a score or a clock: `MatchState`, `tickMatch`, the end, the freeze, the next match; `matchOf`, `timeLeft`), `mode-tdm.ts` (Team Deathmatch), `mode-dm.ts` (Deathmatch, `spawnAway`), `actors.ts` (`actorOf`, `stanceOf`, `SOLDIER_ACTOR`) |
 | `src/sim/assists.ts` | Assists (the playtest round; CS2's rules, every mode): the damage ledger of a soldier's present life (`Soldier.ledger`: its enemies' hit points, `noteDamage`; their solid assist-earning doses, `noteDose` — `StatusDef.assist`: the flashbang's whiteout at 0.5), emptied at every spawn and death; `assistOf` at a kill (41+ from another enemy, the most; else the flash it died blinded by; never the killer's, none for a teamkill, a suicide or the world); `ASSIST` |
+| `src/sim/rewind.ts` | Lag compensation (plan M8.7; "The client's timing"): `Soldier.trail` (each living soldier's pose as each of the last `TRAIL_TICKS` ticks ended; the server's group; kept from the first command that asks: `SimState.trailsFrom`), `recordTrails` (once a tick, after everything has moved; a jump or a death begins it again), `poseThen` (a body's pose so many ticks ago, between two of them), `judgingFor` (`SimContext.judging`: whose command is stepped with a rewind, and the tick the others are judged at — read by `items/targets.ts` and `melee/shield-plate.ts`); `Command.rewind` and `REWIND_MOST` are `command.ts`'s |
 | `src/sim/perception/` | The perception service (plan M2.1): the one rule for who sees what. `sight.ts`: `canSee(ctx, viewer, target)` (the screen shrunk by a whiteout, the weather's visibility, the dark and `lit`, the line between their eyes, smoke and its holes, heat, portals), `canSeePoint(ctx, viewer, x, y, z)` (the same to a point at its height; at or over the roofs' height by the sky's rule: roofs, canopies), and the parts callers ask in their own order (`makesOut`: all but the line; `eyeToEye`: the line; `seesDirect`, `seesThrough`, `inView`). `look.ts`: the per-tick cache — between `openLook` and `closeLook` (the bots thinking; the teams' sight) a soldier's eyes are made once (`eyeOf`: its screen's lean, whiteout, eye height, heat) and each pair's line is traced once (`eyeLine`, from the lower id to the higher); outside a look nothing is kept. `view.ts`: the screen (`botView`, `inBotView`, `sightScale`, `VIEW`, `BLIND_LIMIT`). `index.ts`: the API, with `seenBy(state, team, id)` (team sight's records). **A player's view** (plan M7; `player.ts`, `screen.ts`): `playerView(ctx, soldierId)` — who looks and through what: its soldier's eyes (dead: from where it fell; where the mode lets the dead watch, `GameModeDef.dead`, its living friends' eyes, or everything), the drone's camera it flies (the sky's rule), a device it sits at (`EntityKindDef.view`: a `Viewer`), each with its **screen** as a rule of the match (`playerScreen`: the rules' rectangle, wider by the lean's cap and `SCREEN.margin`, pushed by a scope, a lookout or a platform's deck, a seat's own `CrewDef.screen` — never a client's zoom) — and `viewSeesPoint`, `viewSeesBody(…, lit, veilReach)`, `viewSeesSoldier` (one lying dead where it lies: `viewSeesFallen`, where it stood and a body's length along the blow), `viewReaches`, `viewHolds` (on a screen, whatever stands between): the weather's reach, the dark, a veil, smoke and heat, portal windows; `all` lifts the fog (the rule off, a spectator), `blind` shuts every eye (a whole whiteout: `WHITEOUT`). The client's fog (`client/visibility.ts`) and a server's interest filter (`sim/interest/`) both ask it. Not behind it yet: a drone's spotting (`drone/spot.ts`), who knows of a mine (`deployables/spotting.ts`) |
 | `src/sim/perception/hearing.ts` | The hearing service (plan M2.2): the one rule for who hears what. `hears(ctx, listener, sound, keen)` — how well, 0 for not at all — and `hearsAt(ctx, x, y, sound, ear, keen)` for an ear that is no soldier's. A `Sound` is a place and its reach in the open (`masked`: less in rain and wind — `rules.stepHearing`; `loud`: the share of what stands between that it defies). `SOUNDS` is the one table of reaches for sounds without their own: `shot`, `silenced`, `step`, `blast`, each with `reach` (a bot acts on it) and `audible` (the HUD rings it: held to the audio's range by a test). `soundThrough(map, ax, ay, bx, by)`: every metre of wall-high solid (`HEARING.over`) on the straight line leaves its material's share (`MATERIALS` `sound`: plaster 0.5, a wooden door's leaf 0.7, rock 0.35), never under `HEARING.least`; the tiles the two ends are in do not count; a shut door is a tile like any other. A deafened listener's `hearing` mod and a bot's difficulty scale the reach. Asked by the bots (`bot-senses.ts`) and the HUD's sound pings and noise rings (`ui/ui-events.ts`); not the audio's loudness, nor a drone's buzz |
 | `src/sim/team-sight.ts` | Team sight (the radar's spotting): `stepTeamSight` once a tick, after the world's phases, in one look of the perception service — the enemies any living member sees by eye (`makesOut` then `eyeToEye`: one line per enemy pair; then through portals), or wearing a `spotted` status a member dosed — into `state.sightings` (seen now; where, when and by whom last seen; for the enemy's present life), each change a `sighting` event; `sightingOf`, `teamSees`, `SPOTTED`; `inView` re-exported |
@@ -440,10 +508,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
 | `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes, a close that says why), `loopback.ts` (the in-process transport), `ws-link.ts` (the same on a WebSocket: the client's end, the frames, the close codes), `address.ts` (a server's address as it is typed and as a socket takes it), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
-| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `door.ts` (a hello judged: who is let in, who is told why not), `seating.ts` (which bot's place a player takes, and gives back), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock) |
+| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `door.ts` (a hello judged: who is let in, who is told why not), `seating.ts` (which bot's place a player takes, and gives back), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock; how old the picture was that each was sampled on, for lag compensation) |
 | `server/` | The dedicated server's process (Bun; not in the page's bundle): `main.ts` (`bun run server`; `bun run server:build` compiles it: `program.ts`), `config.ts` (the file and the command line), `loop.ts` (the 64 Hz clock, what each tick took), `dedicated.ts` (`Dedicated`: the match a process hosts — the door, the seats, the filter, the next match, the wait while nobody plays), `ws-host.ts` (the listening socket: origins, sizes, rates), `announce.ts` (what it says to whoever started it; the addresses to give), `parent.ts` (ending with whoever started it) |
 | `src/client/join/` | A server elsewhere, from the client: `join.ts` (`joinServer`: ask, be let in or told why not, hand over the match), `recent.ts` (the addresses and the name the page remembers), `status.ts` (what the page says of its server: `__scrim.ext.server`) |
-| `src/client/net/` | The client's timing on a link that takes time ("The client's timing" above): `tuning.ts` (every number, with what it buys), `server-clock.ts` (the server's clock from when its states arrive), `playout.ts` (the states shown behind it, evenly), `command-clock.ts` (the commands stamped ahead of it), `prediction.ts` (the player's own soldier, stepped at once and put right against every state; `OwnPose`), `timeline.ts` (one frame of the three; `NetStats`), `lag.ts` (`?ping=…`: a loopback that takes time, the server on real time) |
+| `src/client/net/` | The client's timing on a link that takes time ("The client's timing" above): `tuning.ts` (every number, with what it buys), `server-clock.ts` (the server's clock from when its states arrive), `playout.ts` (the states shown behind it, evenly), `command-clock.ts` (the commands stamped ahead of it), `prediction.ts` (the player's own soldier — body and hands — stepped at once and put right against every state; `OwnPose`), `prediction-record.ts` (what of the copy the replica's record shows: `BODY`, `HANDS`, what is held), `prediction-events.ts` (what it says at once, and which of the server's events are copies of that: `OwnEvents`, `HANDS_EVENTS`, `SERVERS_WORD`), `prediction-stand-ins.ts` (what it throws, flown ahead of the world until the server's own is shown: `StandIns`, `AheadPose`), `timeline.ts` (one frame of the three; `NetStats`), `lag.ts` (`?ping=…`: a loopback that takes time, the server on real time) |
 | `src/net/conditions.ts` | What a way of a link does to its messages: latency, jitter, loss; a stream that stalls, or datagrams that are lost (`LinkConditions`, `Way`) |
 | `src/ui/net-graph.ts`, `src/client/systems/net-graph.ts` | The net graph: ping, jitter, states a second, how far behind the world is drawn and how much is known ahead, the commands' lead, ticks the server held, the last correction, a trace of the buffer; `__scrim.ext.net` |
 | `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`), its server made with the match's interest filter (`shares(filtered)`: every client its player's share, an operator the whole unless `GameOptions.filtered`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |

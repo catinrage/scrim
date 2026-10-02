@@ -4,10 +4,10 @@
  * sims given the same inputs hold the same past bit for bit.
  *
  * Only a soldier that needs one keeps one (`historyNeed`: it carries something that goes back along it — an item
- * whose worn use rewinds, sim/items/worn-use.ts); for everyone else the field is null and nothing is recorded. Lag
- * compensation will need the same thing for every soldier — where each stood a few ticks ago, to judge a shot as its
- * shooter saw it: it asks for it the same way (a need: how far back, on what beat — every tick, over a shorter span)
- * and reads it with `sampleBack`; the buffer's beat and span are its own (`every`, `size`), not constants.
+ * whose worn use rewinds, sim/items/worn-use.ts); for everyone else the field is null and nothing is recorded. (Lag
+ * compensation's past is not this one: where every soldier stood in each of the last few ticks is the server's own to
+ * know, never its owner's — `Soldier.trail`, sim/rewind.ts.) The buffer's beat and span are its own (`every`, `size`),
+ * not constants.
  *
  * - **Recorded** (`recordHistories`, once a tick after everything has moved: sim/sim.ts): on ticks that are a multiple
  *   of its beat, the living soldier's sample is appended and the oldest beyond its span dropped. A dead soldier's past

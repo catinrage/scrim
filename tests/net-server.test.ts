@@ -42,7 +42,8 @@ afterEach(() => {
 
 /** A client joined to `s` as `name`, and — `enter` — ready and in the match. */
 async function joined(s: TestServer, name: string, enter = true, token?: string): Promise<HeadlessClient> {
-  const c = await HeadlessClient.join(s.url, name, token ? { token } : {});
+  // (In step: the test makes the server's ticks and the clients' by hand, and each state is shown as it arrives.)
+  const c = await HeadlessClient.join(s.url, name, { env: { timed: false }, ...(token ? { token } : {}) });
   clients.push(c);
   if (enter) {
     c.enter();
