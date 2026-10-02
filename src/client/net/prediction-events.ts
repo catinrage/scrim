@@ -116,6 +116,8 @@ interface Told {
   key: string;
   tick: number;
   answered: boolean;
+  /** What a throw put into the world, as the prediction names it (its stand-in's id: client/net/prediction-stand-ins.ts; -1: nothing). */
+  thing: number;
 }
 
 export class OwnEvents {
@@ -131,6 +133,8 @@ export class OwnEvents {
   private shotSwallowed = false;
   /** Rounds the prediction has fired: the server's own counter is not a client's to know, and a tracer's turn comes by this one. */
   shots = 0;
+  /** Told when the server's `throw` answers one of the prediction's: the thing the prediction named, and the server's own (its entity's id). */
+  onThrown: ((thing: number, real: number) => void) | null = null;
 
   /** The prediction begins (or begins again, for another soldier) at the server's tick `tick`: what was said before is the server's. */
   begin(tick: number): void {
@@ -157,7 +161,7 @@ export class OwnEvents {
       this.said.push({ type, payload: payload as SimEventMap[SimEventType], tick: simTick });
       const pairing = HANDS_EVENTS.get(type);
       if (!pairing) continue;
-      this.told.push({ type, key: pairing.key?.(fields) ?? "", tick, answered: false });
+      this.told.push({ type, key: pairing.key?.(fields) ?? "", tick, answered: false, thing: type === "throw" ? (fields.grenadeId as number) : -1 });
       if (this.told.length > REMEMBERED) this.told.shift();
     }
   }
@@ -172,23 +176,29 @@ export class OwnEvents {
     if (WITH_SHOT.has(type)) return this.shotAt === tick && this.shotSwallowed;
     const pairing = HANDS_EVENTS.get(type);
     if (!pairing) return false;
-    const swallowed = this.answer(type, pairing, pairing.key?.(fields) ?? "", tick);
+    const answered = this.answer(type, pairing, pairing.key?.(fields) ?? "", tick);
     if (type === "shot") {
       this.shotAt = tick;
-      this.shotSwallowed = swallowed;
+      this.shotSwallowed = answered !== null;
     }
-    return swallowed;
+    if (answered && answered.thing >= 0 && typeof fields.grenadeId === "number") this.onThrown?.(answered.thing, fields.grenadeId);
+    return answered !== null;
   }
 
   /** The oldest event of this kind the prediction said within reach of the server's tick `tick`, not answered yet: answered now. */
-  private answer(type: SimEventType, pairing: Pairing, key: string, tick: number): boolean {
+  private answer(type: SimEventType, pairing: Pairing, key: string, tick: number): Told | null {
     for (const t of this.told) {
       if (t.answered || t.type !== type || t.key !== key) continue;
       // (The server's came `tick − t.tick` ticks after the prediction's.)
       if (tick - t.tick > pairing.after || t.tick - tick > pairing.before) continue;
       t.answered = true;
-      return true;
+      return t;
     }
-    return false;
+    return null;
+  }
+
+  /** Something the prediction itself has to say to the replica's listeners (a stand-in come or gone): of the sim's tick `simTick`. */
+  tell(type: SimEventType, payload: SimEventMap[SimEventType], simTick: number): void {
+    this.said.push({ type, payload, tick: simTick });
   }
 }

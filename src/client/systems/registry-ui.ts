@@ -5,16 +5,19 @@
  * debug views and the sound pings in the world (systems/hud.ts); the team
  * pings — the wheel, the markers, the rings (systems/pings.ts); the net
  * graph — how the link is doing, on a link that takes time
- * (systems/net-graph.ts).
+ * (systems/net-graph.ts); the network information — frames a second, the
+ * ping and the loss, small, in a corner, when the player's setting asks
+ * (systems/net-info.ts).
  */
 import type { SystemFactory } from "../system";
 import { consoleLogSystem } from "./console-log";
 import { hudSystem } from "./hud";
 import { netGraphSystem } from "./net-graph";
+import { netInfoSystem } from "./net-info";
 import { pingsSystem } from "./pings";
 
 /**
  * The team pings (systems/pings.ts) after the HUD: its markers and wheel go over the HUD's tags and numbers. The
  * game's log (systems/console-log.ts) draws nothing: the console prints it.
  */
-export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, consoleLogSystem];
+export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, netInfoSystem, consoleLogSystem];

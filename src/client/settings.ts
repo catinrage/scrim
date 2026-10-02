@@ -114,6 +114,8 @@ export interface SandboxSettings {
   teamColours: TeamPalette;
   /** Accessibility: a weapon that fires once a press keeps firing while Fire is held (client/controls.ts). */
   holdToFire: boolean;
+  /** Game: frames a second, the ping and what is lost on the way in and out, small, in the HUD's corner (ui/net-info.ts). */
+  netInfo: boolean;
 }
 
 /** A detail level of one part of the picture. */
@@ -184,4 +186,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   reduceFlashes: false,
   teamColours: "standard",
   holdToFire: false,
+  netInfo: false,
 };

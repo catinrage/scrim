@@ -84,3 +84,29 @@ export const EASED = 0.0005;
 export const LEAP = 0.75;
 /** Commands kept behind the state shown (ticks: a second): the one the server took last is among them, for a soldier whose held command the state does not bring. */
 export const HISTORY = 64;
+
+// ------------------------------------------------------------------ what the player's own hands throw (stand-ins)
+
+/**
+ * How fast a stand-in flies before the server's own grenade is shown, as a share of its true speed: three quarters.
+ * The server's own is shown a round trip and the buffer after the throw, that far behind the stand-in on the same
+ * arc; a stand-in at full speed would never be caught up with, and one much slower looks thrown underarm.
+ */
+export const STAND_IN_PACE = 0.75;
+/**
+ * Once the server's own is shown the stand-in lets it catch up: it flies slower by a share of how far ahead it is —
+ * at first exactly `STAND_IN_PACE`, so its pace does not step as the server's word arrives — and the gap falls away
+ * by itself, the pace coming back to the true one as it does. The picture goes over where the two are this many
+ * seconds of flight apart: half a frame.
+ */
+export const STAND_IN_MET = 0.008;
+/** The least a stand-in flies at while it waits to be caught up with: half its speed. */
+export const STAND_IN_SLOWEST = 0.5;
+/** Seconds a stand-in flies with no word of the server's own: a throw the server never made is taken back then. */
+export const STAND_IN_WAIT = 0.75;
+/** What is left between a stand-in and the server's own as the picture goes over (a body it bounced off) is eased in: it falls to a third every this many seconds. */
+export const STAND_IN_EASE = 0.06;
+/** A stand-in further than this (m) from where its lead puts it on the server's arc has gone astray (the server's grenade met a body the stand-in knows nothing of): the picture goes over to the server's own. */
+export const STAND_IN_ASTRAY = 0.35;
+/** Further apart than this (m) as they meet, the two were never the same throw: the picture goes over at once. */
+export const STAND_IN_APART = 2;

@@ -628,6 +628,7 @@ export class Game implements ClientContext {
     const ticks = this.driver.advance(realSeconds, this.tick);
     // The player's own soldier, when its driver predicts it: drawn on its own timeline, ahead of the world's.
     this.interp.own = this.driver.own ?? null;
+    this.interp.ahead = this.driver.ahead ?? null;
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;

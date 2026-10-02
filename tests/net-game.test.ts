@@ -17,6 +17,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Game } from "../src/client/game";
+import { STAND_IN_IDS } from "../src/client/net/prediction-stand-ins";
 import { PREDICTED } from "../src/client/replica-driver";
 import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
@@ -154,6 +155,45 @@ describe("a game on a link of ping 100 ± 10", () => {
     expect(mag()).toBe(full - made);
     expect(game.authority.soldier(me)!.items.find((it) => it.uid === game.authority.soldier(me)!.hand)!.mag).toBe(full - made);
     expect(game.net()!.exact).toBeGreaterThan(0.98);
+  }, 60_000);
+
+  test("a grenade leaves the hand in the frame of the throw: a stand-in in the game's world, drawn with everything else, until the server's own takes its place", () => {
+    const { game, renderer, input } = lagged();
+    frames(game, 90, renderer);
+    const me = game.localId;
+    const mine = (): number[] => game.sim.state.entities.filter((e) => e.kind === "projectile" && e.owner === me).map((e) => e.id);
+    // Key 4, then the pin (held half a second) and the throw.
+    input.pressedNow.add("slot4");
+    frames(game, 40, renderer);
+    input.down.add("fire");
+    frames(game, 30, renderer);
+    expect(mine()).toEqual([]);
+    input.down.delete("fire");
+    const left = framesUntil(game, renderer, () => mine().length > 0);
+    // The frame the hand lets go, or the one after: and the server has thrown nothing yet.
+    expect(left).toBeLessThanOrEqual(1);
+    expect(mine()[0]).toBeGreaterThanOrEqual(STAND_IN_IDS);
+    expect(game.authority.state.entities.some((e) => e.kind === "projectile")).toBe(false);
+    // The game draws on, frame after frame, with one grenade of the player's in its world: the stand-in, then the
+    // server's own under its own id — drawn ahead of the world for a while, then as it is.
+    const ids = new Set<number>();
+    let ahead = 0;
+    for (let f = 0; f < 110; f++) {
+      frames(game, 1, renderer);
+      const now = mine();
+      if (now.length === 0) break;
+      expect(now.length).toBe(1);
+      ids.add(now[0]!);
+      if (game.interp.ahead?.has(now[0]!)) ahead++;
+    }
+    const real = [...ids].filter((id) => id < STAND_IN_IDS);
+    expect([ids.size, real.length]).toEqual([2, 1]);
+    expect(game.authority.world.get(real[0]!)?.kind ?? "gone").toMatch(/projectile|gone/);
+    expect(ahead).toBeGreaterThan(20);
+    // It goes off by the server's word, and nothing of it is left in the picture.
+    frames(game, 200, renderer);
+    expect(mine()).toEqual([]);
+    expect(game.interp.ahead).toBeNull();
   }, 60_000);
 
   test("down, the body is the server's; standing up again, and in a body taken over, it is predicted again", () => {

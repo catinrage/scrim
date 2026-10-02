@@ -1,0 +1,71 @@
+/*
+ * The network information (ui/net-info.ts; the settings' Game tab): two small lines in the top right corner — frames
+ * a second and the ping, what is lost on the way in and out. Print, not a card: it stays over play all match long.
+ * The kill feed starts under it.
+ */
+.net-info {
+  position: absolute;
+  top: var(--gutter);
+  right: var(--gutter);
+  display: grid;
+  gap: 0.15rem;
+  justify-items: end;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-soft);
+  text-shadow: var(--legible);
+  pointer-events: none;
+}
+
+.net-info-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.net-info-label {
+  opacity: 0.55;
+}
+
+.net-info-figures {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 5.6rem;
+  justify-content: flex-end;
+}
+
+.net-info-sep {
+  opacity: 0.4;
+}
+
+.net-info-value {
+  min-width: 2.4ch;
+  text-align: right;
+  color: var(--bone);
+}
+
+.net-info-value[data-tone="none"] {
+  opacity: 0.5;
+}
+
+.net-info-value[data-tone="warn"] {
+  color: var(--amber);
+}
+
+.net-info-value[data-tone="bad"] {
+  color: #ff6b6b;
+}
+
+#ui.has-net-info .killfeed {
+  top: calc(var(--gutter) + 2.1rem);
+}
+
+#ui.has-panel .net-info {
+  right: calc(var(--panel-w) + var(--gutter));
+}

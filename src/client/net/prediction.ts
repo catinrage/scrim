@@ -49,6 +49,7 @@ import { clonePlain } from "../../sim/snapshot";
 import type { Soldier } from "../../sim/state";
 import { OwnEvents, type Said } from "./prediction-events";
 import { ShownSoldier } from "./prediction-record";
+import { StandIns, type AheadPose, type StandInHost } from "./prediction-stand-ins";
 import { EASE, EASED, HISTORY, LEAP, SNAP } from "./tuning";
 
 export { BODY_EVENTS, type Said } from "./prediction-events";
@@ -100,14 +101,20 @@ export class Prediction {
   onCorrection: ((metres: number) => void) | null = null;
   /** What the copy says of itself, and what of the server's it answers (client/net/prediction-events.ts). */
   private readonly events = new OwnEvents();
+  /** What its hands threw, flying ahead of the world until the server's own is shown (client/net/prediction-stand-ins.ts). */
+  private readonly standIns: StandIns;
+  /** The sim's tick of the step being taken (what a stand-in says of itself is of that tick). */
+  private simNow = 0;
 
   /**
-   * `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in one
-   * place, the record of the player's soldier (`show`). Taken whole, as the sim's own step takes it: what a server cut
-   * out of it for its player is there at rest.
+   * `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in two
+   * places: the record of the player's soldier, and what its hands threw (`show`). Taken whole, as the sim's own step
+   * takes it: what a server cut out of it for its player is there at rest.
    */
-  constructor(private readonly replica: SimWhole) {
+  constructor(private readonly replica: SimWhole & StandInHost) {
     this.ctx = new InertContext(replica);
+    this.standIns = new StandIns(replica, (type, payload) => this.events.tell(type, payload, this.simNow));
+    this.events.onThrown = (thing, real) => this.standIns.link(thing, real);
   }
 
   /** The working copy (tests: the predicted soldier at tick `tick`); null: nothing is predicted. */
@@ -128,6 +135,16 @@ export class Prediction {
   /** What the copy's newest steps said of itself, not handed out yet: whoever keeps the timeline hands them to the replica's listeners and empties this. */
   get said(): Said[] {
     return this.events.said;
+  }
+
+  /** How the picture draws what is ahead of the world — what the player's hands threw — by entity id (client/interpolate.ts `Interpolator.ahead`). */
+  get ahead(): ReadonlyMap<number, AheadPose> {
+    return this.standIns.ahead;
+  }
+
+  /** What stands in for the entity with this id, if anything does (tests: where its flight is). */
+  standIn(id: number): ReturnType<StandIns["at"]> {
+    return this.standIns.at(id);
   }
 
   /**
@@ -221,13 +238,22 @@ export class Prediction {
     // (The server's count of its rounds is not a client's to know: a tracer's turn and a round's scatter come by this one.)
     if (fresh) copy.shotCount = events.shots;
     predictSoldier(this.ctx, copy.id, this.history.get(tick) ?? null, simTick, true);
-    // What it said of itself, the first time this tick is stepped (a replay says nothing twice).
+    // What it said of itself, and what it threw, the first time this tick is stepped (a replay says nothing twice).
     const heard = this.ctx.events;
+    const made = this.ctx.spawned;
     if (fresh) {
       events.shots = copy.shotCount;
+      this.simNow = simTick;
+      for (const e of made) {
+        // A thrown thing flies as a stand-in from now, and the throw names it.
+        const id = this.standIns.add(e);
+        if (id < 0) continue;
+        for (const said of heard) if (said.type === "throw" && said.grenadeId === e.id) said.grenadeId = id;
+      }
       events.say(copy.id, tick, simTick, heard);
     }
     heard.length = 0;
+    made.length = 0;
     // Carried further than a step goes (a portal took it): not the prediction's to show — it waits where it stood for the server's word.
     const dx = copy.x - x;
     const dy = copy.y - y;
@@ -273,14 +299,21 @@ export class Prediction {
     return this.own.id >= 0 && this.events.swallows(this.own.id, type, fields, step);
   }
 
-  /** The copy's body and hands into the replica's record, in place of the server's (which are kept for `restore`). */
+  /** The copy's body and hands into the replica's record, in place of the server's (which are kept for `restore`) — and what its hands threw into the replica's world. */
   show(): void {
     if (this.copy && this.record) this.shown.show(this.copy, this.record);
+    this.standIns.show();
   }
 
-  /** The record as the server sent it again: before a state is applied to the replica. */
+  /** The replica as the server sent it again: before a state is applied to it. */
   restore(): void {
     this.shown.restore();
+    this.standIns.restore();
+  }
+
+  /** `seconds` of the match pass (`realSeconds` of the clock): what its hands threw flies on; `alpha`: how far the picture stands between the last two states. */
+  fly(seconds: number, realSeconds: number, alpha: number): void {
+    this.standIns.advance(seconds, realSeconds, alpha);
   }
 
   /** `dt` real seconds pass: what is left of the corrections falls away; `alpha`: the command clock's blend. */
