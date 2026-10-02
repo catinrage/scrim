@@ -62,6 +62,7 @@
 import { clonePlain } from "../sim/snapshot";
 import { NO_VIEW, OP, planOf, type Layout, type Nest, type Plan, type View } from "./delta-plan";
 import { diffRecord, walk } from "./delta-record";
+import { fast } from "./fast";
 
 export { applyPatch, rosterChanged } from "./delta-apply";
 
@@ -195,7 +196,8 @@ export function plainOf(shadow: unknown): unknown {
   const { k, v } = shadow;
   // (A field kept as `undefined` is one the client does not have at all.)
   for (let i = 0; i < k.length; i++) if (v[i] !== undefined) out[k[i]!] = plainOf(v[i]);
-  return out;
+  // (What a client keeps and reads all day: an ordinary object, however it was made — net/fast.ts.)
+  return fast(out, k.length);
 }
 
 /** What `diffObject` answers for a live object the shadow cannot take in place (its keys came in another order; a record with a plan whose keys changed): it goes whole. */
