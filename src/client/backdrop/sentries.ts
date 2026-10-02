@@ -4,7 +4,8 @@
  * lights on after dark. Nobody fights — there is one team — and nobody runs:
  * a menu's scene is quiet.
  *
- * They join through the sim's own `addSoldier` action (at their posts) and are
+ * They join through the sim's own `addSoldier` action (at their posts) — each
+ * is a guard here once the match has answered with who it is — and are
  * driven by commands, like any soldier: the game's puppet commands
  * (`Game.puppets`, the scenarios' hook), written here once a frame. A guard
  * walks (the Walk button, at a stroll) straight to the next point of its
@@ -13,7 +14,7 @@
  */
 import { angleDiff, wrapAngle } from "../../core/math";
 import { BUTTON, type Command } from "../../sim/command";
-import type { Dispatch } from "../../sim/actions";
+import { requestBy, type Dispatch, type Request } from "../../sim/actions";
 import type { SimView } from "../../sim/view";
 import { teamDef } from "../../sim/teams/teams";
 import type { GuardPost } from "../looks/backdrops";
@@ -59,6 +60,8 @@ interface Sentry {
 export interface SentryHost {
   readonly sim: SimView;
   readonly dispatch: Dispatch;
+  /** The way to ask and hear the answer when it is known (absent: `dispatch`'s, at once). */
+  readonly request?: Request;
   readonly puppets: Map<number, Partial<Command>>;
 }
 
@@ -71,17 +74,20 @@ export class Sentries {
     posts: readonly GuardPost[],
   ) {
     const { names, primaries } = teamDef(host.sim.state, GUARD_TEAM).roster;
+    const request: Request = host.request ? (action, answer) => host.request!(action, answer) : requestBy((action) => host.dispatch(action));
     posts.forEach((post, i) => {
       const [x, y] = post.beat[0]!;
       const to = post.beat[1];
       const facing = post.facing ?? (to ? Math.atan2(to[1] - y, to[0] - x) : 0);
       const primary = primaries[i % Math.max(1, primaries.length)];
-      const id = host.dispatch({ type: "addSoldier", init: { name: names[i % Math.max(1, names.length)] ?? `Guard ${i + 1}`, team: GUARD_TEAM, isBot: true, x, y, aim: facing, ...(primary ? { primary } : {}) } });
-      if (id === undefined || id < 0) throw new Error(`The backdrop's guard ${i + 1} could not join at (${x}, ${y})`);
-      const command: Partial<Command> = { moveX: 0, moveY: 0, aimAngle: facing, aimDist: SENTRY.reach, buttons: BUTTON.Walk };
-      host.puppets.set(id, command);
-      // Each starts somewhere else in its sweep and its wait, so they never move as one.
-      this.list.push({ id, post, next: post.beat.length > 1 ? 1 : 0, step: 1, waiting: (i * 2.3) % (post.wait ?? SENTRY.wait), facing, phase: i * 1.7, aim: facing, command });
+      // It is a guard once the match says who it is (a match stepped in the page: before this returns).
+      request({ type: "addSoldier", init: { name: names[i % Math.max(1, names.length)] ?? `Guard ${i + 1}`, team: GUARD_TEAM, isBot: true, x, y, aim: facing, ...(primary ? { primary } : {}) } }, (id) => {
+        if (id === undefined || id < 0) throw new Error(`The backdrop's guard ${i + 1} could not join at (${x}, ${y})`);
+        const command: Partial<Command> = { moveX: 0, moveY: 0, aimAngle: facing, aimDist: SENTRY.reach, buttons: BUTTON.Walk };
+        host.puppets.set(id, command);
+        // Each starts somewhere else in its sweep and its wait, so they never move as one.
+        this.list.push({ id, post, next: post.beat.length > 1 ? 1 : 0, step: 1, waiting: (i * 2.3) % (post.wait ?? SENTRY.wait), facing, phase: i * 1.7, aim: facing, command });
+      });
     });
   }
 

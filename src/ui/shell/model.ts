@@ -9,22 +9,32 @@
  *
  *   main ──Play──► games ──a game──► setup ──Start──► (the match's address)
  *     ▲               │                │
- *     └────back───────┴─────back───────┘
+ *     ├────back───────┴─────back───────┘
+ *     └──Join a server──► join ──Connect──► (a server's match)
  *
  * What it lists is data handed in (`ShellData`): the main entries, the games
  * from the mode registry (games.ts), a setup's rows from the maps, the
- * difficulties and the weathers (setup.ts).
+ * difficulties and the weathers (setup.ts), and for Join a server the last
+ * few addresses the page connected to and the name the player goes by
+ * (client/join/recent.ts).
+ *
+ * **Join a server** (docs/plan M8a): two lines to type on — the server's
+ * address, the player's name —, Connect, and under it the addresses
+ * remembered, each a row that connects at once. What is typed is checked
+ * before anything is asked of the session: an address that is none is said
+ * under the lines, and nothing starts.
  */
+import { serverUrl, shownAddress } from "../../net/address";
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
 import { menuGames, type GameEntry } from "./games";
 import { adjustSetup, baselineOf, defaultSetup, setupChoices, setupRows, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupRow } from "./setup";
 
-export type Level = "main" | "games" | "setup";
-export const LEVELS: readonly Level[] = ["main", "games", "setup"];
+export type Level = "main" | "games" | "setup" | "join";
+export const LEVELS: readonly Level[] = ["main", "games", "setup", "join"];
 
 /** What an entry of the main list does. */
-export type MainAction = "play" | "settings" | "quit";
+export type MainAction = "play" | "join" | "settings" | "quit";
 
 export interface MainEntry {
   readonly id: MainAction;
@@ -35,9 +45,10 @@ export interface MainEntry {
   readonly desktopOnly?: boolean;
 }
 
-/** The main list. Later entries come as they exist (shell.md: "Join a server", "Replays"). */
+/** The main list. Later entries come as they exist (shell.md: "Replays"). */
 export const MAIN_ENTRIES: readonly MainEntry[] = [
   { id: "play", label: "Play", blurb: "Pick a game, set the ground and go." },
+  { id: "join", label: "Join a server", blurb: "Play on a server, by its address." },
   { id: "settings", label: "Settings", blurb: "Sound, sight, the camera and your kit." },
   { id: "quit", label: "Quit", blurb: "Close Scrim.", desktopOnly: true },
 ];
@@ -52,15 +63,42 @@ export interface ShellData {
   readonly choices: SetupChoices;
   /** What a match opens with by itself: where a setup starts. */
   readonly baseline: SetupBaseline;
+  /** The servers last connected to (socket addresses: net/address.ts), newest first; absent: none. */
+  readonly recent?: readonly string[];
+  /** The name the player goes by on a server; absent: none kept yet. */
+  readonly name?: string;
 }
 
-/** The game's own data: the registries', for a page inside the desktop app or not. */
-export const shellData = (desktop: boolean, baseline: SetupBaseline = baselineOf()): ShellData => ({
+/** What the page remembers of joining servers (client/join/recent.ts), as the menu lists it. */
+export interface JoinMemory {
+  readonly recent: readonly string[];
+  readonly name: string;
+}
+
+/** The game's own data: the registries', for a page inside the desktop app or not; `join`: what the page remembers of servers. */
+export const shellData = (desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory): ShellData => ({
   main: mainEntries(desktop),
   games: menuGames(),
   choices: setupChoices(),
   baseline,
+  ...(join ? { recent: join.recent, name: join.name } : {}),
 });
+
+/** What is typed under Join a server. */
+export interface JoinDraft {
+  /** The server's address, as typed. */
+  readonly address: string;
+  /** The player's name, as typed (null: not touched — the one the page remembers). */
+  readonly name: string | null;
+  /** What was wrong with it when Connect was last pressed ("": nothing). */
+  readonly error: string;
+}
+
+/** The rows of Join a server, in the order the focus walks them: the two lines, Connect, then the addresses remembered. */
+export const JOIN_ROW = { address: 0, name: 1, connect: 2, recent: 3 } as const;
+
+/** Under the lines while nothing is wrong: what goes on the first. */
+export const JOIN_HINT = "A server's address: its name or number, and its port when it is not the usual one.";
 
 export interface ShellState {
   readonly level: Level;
@@ -68,9 +106,19 @@ export interface ShellState {
   readonly focus: Readonly<Record<Level, number>>;
   /** The match being set up (its `mode` is the game picked); null before a game is picked. */
   readonly setup: MatchSetup | null;
+  /** What is typed under Join a server (absent: nothing yet). */
+  readonly join?: JoinDraft;
 }
 
-export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0 }, setup: null });
+export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0, join: 0 }, setup: null });
+
+const NO_DRAFT: JoinDraft = { address: "", name: null, error: "" };
+/** What is typed under Join a server (nothing, before anything was). */
+export const draftOf = (state: ShellState): JoinDraft => state.join ?? NO_DRAFT;
+/** The name the player joins under: what is typed, else the one the page remembers. */
+export const joinName = (state: ShellState, data: ShellData): string => draftOf(state).name ?? data.name ?? "";
+/** The addresses remembered, as they are shown and connected to. */
+export const recentOf = (data: ShellData): readonly string[] => data.recent ?? [];
 
 export type ShellAction =
   /** A device's action (ui/kit/nav.ts). */
@@ -80,7 +128,9 @@ export type ShellAction =
   /** A click on row `row`. */
   | { readonly type: "press"; readonly row: number }
   /** A click on a setup row's step back (−1) or on (1). */
-  | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 };
+  | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 }
+  /** Something was typed on a line of Join a server: the line's text as it stands. */
+  | { readonly type: "type"; readonly field: "address" | "name"; readonly text: string };
 
 export type ShellEffect =
   | { readonly type: "sound"; readonly sound: UiSound }
@@ -89,7 +139,9 @@ export type ShellEffect =
   /** Close the app. */
   | { readonly type: "quit" }
   /** Start the match `setup` describes, of game `game`. */
-  | { readonly type: "start"; readonly setup: MatchSetup; readonly game: GameEntry };
+  | { readonly type: "start"; readonly setup: MatchSetup; readonly game: GameEntry }
+  /** Join the server at `address` (a socket's address: net/address.ts) as `name`. */
+  | { readonly type: "join"; readonly address: string; readonly name: string };
 
 export interface Step {
   readonly state: ShellState;
@@ -109,16 +161,19 @@ export function rowsOf(state: ShellState, data: ShellData): SetupRow[] {
 export function rowCount(state: ShellState, data: ShellData): number {
   if (state.level === "main") return data.main.length;
   if (state.level === "games") return data.games.length;
+  if (state.level === "join") return JOIN_ROW.recent + recentOf(data).length;
   return rowsOf(state, data).length + 1;
 }
 
 /** The row in focus at the state's level. */
-export const focusOf = (state: ShellState): number => state.focus[state.level];
+export const focusOf = (state: ShellState): number => state.focus[state.level] ?? 0;
 
 /** Where the player is, as print: the level's number, its title, and the levels behind it (the last: where Back goes). */
 export function sectionOf(state: ShellState, data: ShellData): { readonly mark: string; readonly title: string; readonly trail: readonly string[] } {
   if (state.level === "main") return { mark: "00", title: "Main", trail: [] };
   if (state.level === "games") return { mark: "01", title: "Play", trail: ["Main"] };
+  // (Its number is its entry's in the main list, as the settings page's is.)
+  if (state.level === "join") return { mark: String(data.main.findIndex((e) => e.id === "join") + 1).padStart(2, "0"), title: "Join a server", trail: ["Main"] };
   return { mark: "02", title: gameOf(state, data)?.title ?? "Setup", trail: ["Main", "Play"] };
 }
 
@@ -126,6 +181,7 @@ export function sectionOf(state: ShellState, data: ShellData): { readonly mark: 
 export function blurbOf(state: ShellState, data: ShellData): string {
   if (state.level === "main") return data.main[focusOf(state)]?.blurb ?? "";
   if (state.level === "games") return data.games[focusOf(state)]?.blurb ?? "";
+  if (state.level === "join") return draftOf(state).error || JOIN_HINT;
   return "";
 }
 
@@ -150,13 +206,33 @@ function adjust(state: ShellState, dir: 1 | -1, data: ShellData): Step {
   return setup === state.setup ? same(state, sound("deny")) : { state: { ...state, setup }, effects: [sound("adjust")] };
 }
 
+/** Connect: to `address` when one is given (a remembered row's), else to what is typed — which must be an address. */
+function connect(state: ShellState, data: ShellData, address?: string): Step {
+  const draft = draftOf(state);
+  const typed = address ?? draft.address;
+  const url = serverUrl(typed);
+  if (!url) {
+    const error = typed.trim() === "" ? "Type the server's address first." : `"${typed.trim()}" is not an address. Try a name or a number, and a port after a colon: 192.168.1.20:4500.`;
+    return { state: { ...withFocus(state, JOIN_ROW.address), join: { ...draft, error } }, effects: [sound("deny")] };
+  }
+  // (What was connected to stands on the line: a failure brings the player back to it.)
+  const next: ShellState = { ...state, join: { ...draft, address: address ? shownAddress(url) : draft.address, error: "" } };
+  return { state: next, effects: [sound("start"), { type: "join", address: url, name: joinName(state, data) }] };
+}
+
 function accept(state: ShellState, data: ShellData): Step {
   const row = focusOf(state);
   if (state.level === "main") {
     const entry = data.main[row];
     if (!entry) return same(state);
     if (entry.id === "play") return data.games.length > 0 ? { state: { ...state, level: "games" }, effects: [sound("confirm")] } : same(state, sound("deny"));
+    if (entry.id === "join") return { state: { ...state, level: "join" }, effects: [sound("confirm")] };
     return same(state, sound("confirm"), { type: entry.id });
+  }
+  if (state.level === "join") {
+    // A remembered address connects at once; the lines and Connect, to what is typed.
+    const recent = recentOf(data)[row - JOIN_ROW.recent];
+    return connect(state, data, recent);
   }
   if (state.level === "games") {
     const game = data.games[row];
@@ -178,6 +254,13 @@ function accept(state: ShellState, data: ShellData): Step {
 function back(state: ShellState): Step {
   if (state.level === "main") return same(state);
   return { state: { ...state, level: state.level === "setup" ? "games" : "main" }, effects: [sound("back")] };
+}
+
+/** Something was typed on a line of Join a server: the draft holds it, and what was wrong before is no longer said. */
+function typed(state: ShellState, field: "address" | "name", text: string): Step {
+  const draft = draftOf(state);
+  if (draft[field] === text && draft.error === "") return same(state);
+  return { state: { ...state, join: { ...draft, [field]: text, error: "" } }, effects: [] };
 }
 
 /** Put the focus on `row` (the pointer's): nothing for a row that is not there, or the one in focus. */
@@ -207,9 +290,12 @@ export function reduce(state: ShellState, action: ShellAction, data: ShellData):
         return same(state);
     }
   }
+  if (action.type === "type") return state.level === "join" ? typed(state, action.field, action.text) : same(state);
   if (action.row < 0 || action.row >= rowCount(state, data)) return same(state);
   // The pointer's row takes the focus without a tick of its own, then the click acts on it.
   const at = withFocus(state, action.row);
   if (action.type === "point") return point(state, action.row, data);
+  // (A click on a line to type on is the caret's: it takes the focus, and connects nothing.)
+  if (action.type === "press" && state.level === "join" && action.row < JOIN_ROW.connect) return point(state, action.row, data);
   return action.type === "press" ? accept(at, data) : adjust(at, action.dir, data);
 }

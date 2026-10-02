@@ -8,6 +8,7 @@ import { DEFAULT_MAP_ID, mapById, mapSuits } from "../../maps";
 import { MAX_BOTS_PER_TEAM } from "../../sim/recipe";
 import { DEFAULT_MODE, modeById } from "../../sim/teams/modes";
 import type { GameOptions } from "../game-options";
+import type { JoinedMatch } from "../join/join";
 import { modeHudOf } from "../looks/mode-huds";
 import type { SandboxSettings } from "../settings";
 import type { MatchChange } from "../system";
@@ -26,6 +27,12 @@ export interface MatchSpec {
 
 /** A plan as it is: the match is built with it, and the next starts from it. */
 export const specOf = (plan: MatchPlan): MatchSpec => ({ options: plan, plan });
+
+/**
+ * A server's match, joined (client/join/join.ts): the game is built on the server's own map and mode, opened by the
+ * way the join hands over; the plan — whom to join — is what a retry starts from.
+ */
+export const joinedSpec = (plan: MatchPlan, match: Pick<JoinedMatch, "map" | "mode" | "open">): MatchSpec => ({ options: { ...plan, map: match.map, mode: match.mode, open: match.open }, plan });
 
 /** A match as it stands, for the one that takes its place on a restart. */
 export interface MatchNow {

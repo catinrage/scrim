@@ -595,3 +595,80 @@
 .kit:not([data-nav="pointer"]) .k-field.is-focus::after {
   opacity: 1;
 }
+
+/* ------------------------------------------------------------------ input */
+
+/* A line to type on (input.ts): its label in small print, the text in the display face, on a rule that turns gold. */
+.k-input {
+  position: relative;
+  display: grid;
+  grid-template-columns: 9.4em minmax(0, 1fr);
+  align-items: center;
+  height: 2.34em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  cursor: text;
+}
+
+.k-input::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k-hair) * -1);
+  width: 100%;
+  height: var(--k-hair);
+  background: var(--k-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.k-input-label {
+  transition: color var(--k-fast) ease;
+}
+
+.k-input-text {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0 0.3em 0 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.62em;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+  caret-color: var(--k-gold);
+  opacity: 0.84;
+  text-shadow: inherit;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease;
+}
+
+.k-input-text::placeholder {
+  color: var(--k-bone-faint);
+  opacity: 1;
+}
+
+.k-input-text::selection {
+  background: var(--k-gold);
+  color: var(--k-ink);
+}
+
+.k-input.is-focus::before {
+  transform: scaleX(1);
+}
+
+.k-input.is-focus .k-input-text {
+  opacity: 1;
+  color: var(--k-gold);
+}
+
+.k-input.is-focus .k-input-label {
+  color: var(--k-bone);
+}

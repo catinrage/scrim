@@ -42,6 +42,8 @@ export interface ConsoleSession {
   /** Join a server by its address, and leave it again; absent: this build has no way to. */
   join?(address: string): void;
   disconnect?(): void;
+  /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
+  readonly server?: string | null;
 }
 
 export interface ConsoleEnv {

@@ -18,6 +18,11 @@
  * server's word, so the eye is not asked again; and who is who is read off the
  * state's roster (sim/interest/roster.ts), which holds everyone's name and
  * team whether or not their body is in the state.
+ *
+ * On a server elsewhere (docs/plan M8a) the roster also says who came and who
+ * went: a player's row that is new, or gone, is a line of the feed — "Ada
+ * joined", "Ada left" (`Listener.joins`; a match of the page's own has no such
+ * line: its roster is the player's to change).
  */
 import { silencedShot } from "../sim/bot-senses";
 import { statusMod } from "../sim/damage/status";
@@ -50,6 +55,9 @@ export interface FeedEntry {
   /** The killer is the victim (own grenade). */
   self: boolean;
   age: number;
+  // appended (M8a: who came into a server's match, and who went)
+  /** No kill: `victim` is a player who came into the match, or went from it. Absent: a kill. */
+  note?: "joined" | "left";
 }
 
 export interface DamageNumber {
@@ -140,6 +148,9 @@ export interface Listener {
    * rule shapes (`newOwn`) instead of plain ones. Absent: no.
    */
   readonly ownNoise?: boolean;
+  // appended (M8a: a match on a server elsewhere)
+  /** The match is a server's elsewhere: a player who comes into it or leaves is a line of the feed. Absent: no such line. */
+  readonly joins?: boolean;
 }
 
 /** The local player's own loud steps ring once in this many (a ring a stride, not a ring a footfall). */
@@ -174,12 +185,17 @@ export class UiEvents {
   /** Hits and kills wait for their tracer. */
   private readonly tracers: TracerClock;
   private readonly unsub: (() => void)[] = [];
+  /** The players in the match as last looked at, by their soldier (`Listener.joins`): who came and who went is told off it. */
+  private readonly present = new Map<number, { readonly name: string; readonly team: TeamId }>();
+  private presentKnown = false;
 
   constructor(
     private readonly sim: SimView,
     private readonly listener: Listener,
   ) {
     const ev = sim.events;
+    // (A restart deals the soldiers again: who is there is looked at afresh, and nobody is said to have come or gone.)
+    this.unsub.push(ev.on("reset", () => void (this.presentKnown = false)));
     this.tracers = new TracerClock();
     this.vitals = new ShownVitals();
     this.unsub.push(
@@ -239,6 +255,7 @@ export class UiEvents {
    * tracers have arrived.
    */
   update(dt: number, gameDt = dt): void {
+    if (this.listener.joins) this.roll();
     this.tracers.advance(gameDt);
     this.vitals.update(gameDt, this.sim.state.soldiers);
     this.clock += dt;
@@ -308,6 +325,41 @@ export class UiEvents {
   private push(entry: FeedEntry): void {
     this.feed.push(entry);
     while (this.feed.length > FEED_MAX) this.feed.shift();
+  }
+
+  /**
+   * Call the roll (a server's match): a player's row that was not there before came into the match, one that is
+   * gone left it — each a line of the feed. The local player's own coming is not said (it knows), nor is anyone's
+   * the first time the roll is called (they were there already).
+   */
+  private roll(): void {
+    const state = this.sim.state;
+    const present = this.present;
+    const first = !this.presentKnown;
+    this.presentKnown = true;
+    if (first) present.clear();
+    // (The roster a server sent, else the state's own soldiers: both have what a row needs.)
+    const rows = state.roster ?? state.soldiers;
+    let players = 0;
+    for (const r of rows) {
+      if (r.isBot || (r as { summon?: unknown }).summon) continue;
+      players++;
+      if (present.has(r.id)) continue;
+      present.set(r.id, { name: r.name, team: r.team });
+      if (!first && r.id !== this.listener.localId) this.note("joined", r.name, r.team);
+    }
+    if (present.size === players) return;
+    for (const [id, who] of present) {
+      let here = false;
+      for (const r of rows) if (r.id === id && !r.isBot) here = true;
+      if (here) continue;
+      present.delete(id);
+      this.note("left", who.name, who.team);
+    }
+  }
+
+  private note(note: "joined" | "left", name: string, team: TeamId): void {
+    this.push({ killer: "", killerTeam: -1, victim: name, victimTeam: team, assister: "", assisterTeam: -1, flashAssist: false, source: "", local: false, self: false, age: 0, note });
   }
 
   private onDeath(e: SimEventMap["death"]): void {

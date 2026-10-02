@@ -12,7 +12,7 @@
  * release `registerDebug` returns.
  */
 import { debugAction, type DebugArgs, type DebugOp, type DebugResult } from "../sim/debug-ops";
-import type { ClientContext } from "./system";
+import { requestOf, type ClientContext } from "./system";
 
 export type DebugHelpers = Readonly<Record<string, (...args: never[]) => unknown>>;
 
@@ -55,10 +55,34 @@ export function collectDebug(fn: () => void): () => void {
 }
 
 /**
- * Run one of the sim's debug operations (sim/debug-ops.ts) from a helper: the `debug` action, dispatched through the
- * context like everything the client asks of the sim, and what it answered (the local sim takes it at once).
+ * What a helper answers: the value itself where the match is stepped in this page, and a promise of it where its
+ * server is elsewhere — its answer comes with the server's word. `await` reads either (so a scenario's
+ * `page.evaluate` does).
  */
-export function debugOp<K extends DebugOp>(ctx: Pick<ClientContext, "dispatch">, op: K, ...args: DebugArgs<K>): DebugResult<K> {
-  return ctx.dispatch(debugAction(op, ...args)) as DebugResult<K>;
+export type Answered<T> = T | Promise<T>;
+
+/**
+ * Run one of the sim's debug operations (sim/debug-ops.ts) from a helper: the `debug` action, asked through the
+ * context like everything the client asks of the sim, and what it answered — at once from a match stepped in this
+ * page (an operation that throws there throws here), as a promise from a server elsewhere (`Answered`).
+ */
+export function debugOp<K extends DebugOp>(ctx: Pick<ClientContext, "dispatch" | "request">, op: K, ...args: DebugArgs<K>): Answered<DebugResult<K>> {
+  let known = false;
+  let result: DebugResult<K> | undefined;
+  let failed: string | undefined;
+  let later: { readonly resolve: (value: DebugResult<K>) => void; readonly reject: (why: Error) => void } | null = null;
+  requestOf(ctx)(debugAction(op, ...args), (answer, error) => {
+    known = true;
+    result = answer as DebugResult<K>;
+    failed = error;
+    if (!later) return;
+    if (error !== undefined) later.reject(new Error(error));
+    else later.resolve(answer as DebugResult<K>);
+  });
+  if (known) {
+    if (failed !== undefined) throw new Error(failed);
+    return result as DebugResult<K>;
+  }
+  return new Promise<DebugResult<K>>((resolve, reject) => (later = { resolve, reject }));
 }
 

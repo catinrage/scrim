@@ -22,7 +22,8 @@
     "shot": "bun tools/shot.ts",
     "desktop:build": "bun run build && bun desktop/build.ts",
     "desktop:install": "bun desktop/install.ts",
-    "desktop:check": "bun desktop/boot-check.ts"
+    "desktop:check": "bun desktop/boot-check.ts",
+    "desktop:net": "bun desktop/net-check.ts"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

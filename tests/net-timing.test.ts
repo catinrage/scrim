@@ -17,6 +17,7 @@
  *   in order.
  */
 import { describe, expect, test } from "bun:test";
+import { shares } from "../src/client/listen";
 import type { LagOptions } from "../src/client/net/lag";
 import { PLAY_FASTER, PLAY_KEEP, SNAP } from "../src/client/net/tuning";
 import { Rng } from "../src/core/rng";
@@ -70,9 +71,9 @@ interface Played {
   readonly resent: number;
 }
 
-/** A twitchy player's `seconds` on a link: its own soldier predicted, against the server's. */
-function play(lag: LagOptions, seconds: number, fps = 60): Played {
-  const world = new NetWorld(FIGHT);
+/** A twitchy player's `seconds` on a link: its own soldier predicted, against the server's. `filtered`: it is sent only what its player may know (a guest's share: nothing of the server's own). */
+function play(lag: LagOptions, seconds: number, fps = 60, filtered = false): Played {
+  const world = new NetWorld(FIGHT, filtered ? shares(true) : {});
   const sim = world.server.sim;
   const truth = new Map<number, { x: number; y: number }>();
   const marks: number[] = [];
@@ -178,6 +179,18 @@ describe("the player's own soldier, predicted, against the server's", () => {
     expect(p.exact / p.predicted).toBeGreaterThan(0.8);
     // The spike's corrections were 0.6 m at the 99th percentile here: each state brings a small one now, eased as it comes.
     expect(p99(p.corrections)).toBeLessThan(0.15);
+  }, 60_000);
+
+  test("a guest, sent only what its player may know: as exact — the command the server holds for it is the one it sent last", () => {
+    // (A guest's state has no `lastCommand`: the server's own. On a link that loses datagrams some ticks are held all the same.)
+    const lag = { ping: 100, jitter: 10, loss: 0.05, lanes: "datagram" } as const;
+    const whole = play(lag, 30);
+    const guest = play(lag, 30, 60, true);
+    expectOnceInOrder(guest);
+    expect(guest.held).toBeGreaterThan(0);
+    expect(guest.exact / guest.predicted).toBeGreaterThan(0.97);
+    expect(guest.exact / guest.predicted).toBeGreaterThan(whole.exact / whole.predicted - 0.02);
+    expect(p99(guest.corrections)).toBeLessThan(0.02);
   }, 60_000);
 
   test("at 165 frames a second as at 60: the same exactness, with less lead (a command waits less for its frame)", () => {

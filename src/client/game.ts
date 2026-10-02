@@ -23,17 +23,14 @@ import { ContextLostError } from "../render/gl-errors";
 import type { LevelTextures } from "../render/level-textures";
 import { ProgramFailedError } from "../render/program-builds";
 import type { Renderer } from "../render/renderer";
-import type { ActionResult, SimAction } from "../sim/actions";
+import { requestBy, type ActionResult, type Answer, type SimAction } from "../sim/actions";
 import { idleCommand, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
-import type { MapData } from "../sim/map-types";
-import { addBots, MAX_BOTS_PER_TEAM, type BotRoster, type MatchRecipe } from "../sim/recipe";
+import { addBots, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
-import { rosterOf } from "../sim/interest/roster";
 import type { CommandSet, Sim } from "../sim/sim";
-import { DEFAULT_MODE, isFrozen, modeById } from "../sim/teams/modes";
+import { DEFAULT_MODE, isFrozen } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
-import { teamStates } from "../sim/teams/teams";
 import { TICK_DT } from "../sim/types";
 import { Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
@@ -42,7 +39,7 @@ import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, firesPerPress, pinOut } from "./controls";
 import { debugChannelOf, type DebugChannel } from "./debug-channel";
 import { collectDebug } from "./debug-ext";
-import { FADE, ScreenFade } from "./fade";
+import { FADE, ScreenFade, type FadeCut } from "./fade";
 import { FrameCap } from "./frame-cap";
 import { SubViews } from "./sub-views";
 import { PortalSteer } from "./portal-steer";
@@ -52,6 +49,8 @@ import { ShaderNeeds } from "./shader-needs";
 import { Interpolator, type Pose } from "./interpolate";
 import type { SimDriver } from "./driver";
 import { openMatch } from "./listen";
+import { MatchFollow } from "./match-follow";
+import { recipeOf } from "./match-recipe";
 import type { NetStats } from "./net/timeline";
 import { LocalAim } from "./local-aim";
 import { aimAtBuilding } from "./build/aim";
@@ -63,7 +62,7 @@ import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, setTeamPalette, teamLook } from "./looks/team-looks";
 import { aimAtMine } from "./aim-deployed";
-import { matchOptions, MatchRequests, rulesFrom, startingSettings } from "./match-settings";
+import { MatchRequests, rulesFrom, startingSettings } from "./match-settings";
 import type { SandboxSettings } from "./settings";
 import type { SettingsHost } from "./config/host";
 import { savedFields } from "./config/store";
@@ -115,6 +114,14 @@ export class Game implements ClientContext {
   homeId = -1;
   /** A match with no local player, behind the shell's menus (GameOptions.backdrop). */
   readonly backdrop: boolean;
+  /**
+   * The player does not run its match (`ClientContext.guest`: a server's elsewhere, where only its operator does): the
+   * game asks nothing of the match for its settings — they follow the match's — and the UI offers none of the
+   * sandbox's tools.
+   */
+  readonly guest: boolean;
+  /** The match's server is elsewhere (`SimDriver.remote`): nothing of it is stepped in this page, and what it does is heard when it arrives. */
+  readonly remote: boolean;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
@@ -174,6 +181,8 @@ export class Game implements ClientContext {
   private pausedFlag = false;
   /** What the settings ask of the match, as actions (client/match-settings.ts). */
   private readonly requests: MatchRequests;
+  /** A restart, and who the player is by its server's word (client/match-follow.ts). */
+  private readonly followed: MatchFollow;
   private readyFired = false;
   /** The quality preset last applied (client/quality.ts `settleQuality`: one newly named sets its parts); null: none yet. */
   private quality: GraphicsQuality | null = null;
@@ -203,41 +212,26 @@ export class Game implements ClientContext {
     // (A backdrop takes the player's own alone — the volumes, the quality —: its rules, hour and weather are its stage's.)
     this.settings = startingSettings(mode, opts.prefs ?? opts.profile?.fields(this.backdrop) ?? (this.backdrop ? {} : savedFields()), opts.settings);
     const data = timed.run("map-parse", () => parseMap(def));
-    // The match (sim/recipe.ts): the mode's teams unless the page names others, the settings' rules, hour and weather,
-    // the player in its picked kit, then the mode's own roster unless the page asks for one (the sandbox's: Viper).
-    const teams = opts.teams ?? modeById(mode).teams;
-    const skin = pickedSkin(this.settings, teamLook({ teams: teamStates(teams), relations: [] }, 0));
-    // (A replay brings its match whole — `opts.match`, the recorded recipe —: nothing of the settings goes into it.)
-    const recipe: MatchRecipe & { map: MapData } = opts.match
-      ? { ...opts.match, map: data }
-      : {
-          mode,
-          map: data,
-          bots: opts.bots ?? modeHudOf(mode).bots,
-          seed: opts.seed,
-          options: {
-            ...matchOptions(this.settings),
-            ...(opts.teams ? { teams: opts.teams } : {}),
-            ...(opts.freeForAll ? { freeForAll: true } : {}),
-            ...(opts.modeOptions ? { modeOptions: opts.modeOptions } : {}),
-            ...(opts.spawnProtection !== undefined ? { spawnProtection: opts.spawnProtection } : {}),
-            players: this.backdrop ? [] : [{ name: "Player", team: 0, skin }],
-          },
-        };
+    // The match (client/match-recipe.ts): what the page asks for, or the one it brings whole (a replay's, a server's).
+    const recipe = recipeOf(opts, mode, data, this.settings, this.backdrop);
     // The match is its server's to make and to step (client/listen.ts: in the page, behind a loopback link); the game's
     // sim is the replica its driver keeps — or, asked to, the match itself, stepped here.
     const opened = timed.run("sim", () => openMatch(recipe, opts));
     this.sim = opened.sim;
     this.driver = opened.driver;
     this.debug = debugChannelOf(this.driver);
+    this.guest = this.driver.operator === false;
+    this.remote = this.driver.remote === true;
     // The player's soldier; with none (a replay of a match nobody played), the one the options ask to watch.
     const me = this.sim.soldier(opened.you >= 0 ? opened.you : (this.sim.state.soldiers[opts.spectate ?? -1]?.id ?? -1)) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
     this.localId = me?.id ?? -1;
     this.homeId = this.localId;
     // The settings ask the match for what they hold from now on, as actions; the weather shown is the sim's.
-    this.requests = new MatchRequests(this.settings, { rules: () => this.sim.rules, env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) });
-    this.weather.bind({ env: () => this.sim.state.env, dispatch: (a) => this.dispatch(a) }, this.settings);
+    // (A guest asks nothing: its settings follow the match's rules, and the weather shown is the server's.)
+    const ask = this.guest ? (): undefined => undefined : <A extends SimAction>(a: A): ActionResult<A> | undefined => this.dispatch(a);
+    this.requests = new MatchRequests(this.settings, { rules: () => this.sim.rules, env: () => this.sim.state.env, dispatch: ask, guest: this.guest });
+    this.weather.bind({ env: () => this.sim.state.env, dispatch: ask }, this.settings);
     // On a link that takes time the driver shows the server's states on a timeline of its own (client/net/timeline.ts):
     // it says when a new tick's state is about to be shown, which is where the picture takes the one before.
     if (this.driver.buffered) this.driver.capture = () => this.interp.capture(this.sim.state);
@@ -296,6 +290,7 @@ export class Game implements ClientContext {
       tiles = this.sim.map.version;
     });
     this.builder = new FrameBuilder(this.post);
+    this.followed = new MatchFollow(this);
     this.perf = new AdaptiveResolution(renderer);
     this.camera.snap(start.x, start.y);
     this.aiming.face(start.x, start.y, start.aim);
@@ -395,6 +390,12 @@ export class Game implements ClientContext {
     return this.driver.dispatch(action);
   }
 
+  /** An action for the sim, and what it did once that is known (ClientContext.request): at once in this page, with the server's word from one elsewhere. */
+  request<A extends SimAction>(action: A, answer?: Answer<A>): void {
+    if (this.driver.request) this.driver.request(action, answer);
+    else requestBy(this.driver.dispatch)(action, answer);
+  }
+
   /** Debug: pin camera fields, or null to see the following camera again. */
   set cameraOverride(o: CameraOverride | null) {
     this.camera.override = o;
@@ -404,16 +405,19 @@ export class Game implements ClientContext {
     return this.camera.override;
   }
 
-  /** Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster; fades in from black unless `fade` is false (debug stills). */
+  /**
+   * Sandbox restart (see ClientContext.restart): the local player keeps its place in the roster; fades in from black
+   * unless `fade` is false (debug stills). What is local starts afresh once the match's `reset` has been heard
+   * (client/match-follow.ts): before this returns in a match stepped in this page, as the server's word arrives from
+   * one elsewhere.
+   */
   restart(fade = true): void {
-    // (By the roster: a state a server filtered holds everyone's row, not everyone's body.)
-    const index = rosterOf(this.sim.state).findIndex((r) => r.id === this.localId);
-    const home = rosterOf(this.sim.state).findIndex((r) => r.id === this.homeId);
-    this.dispatch({ type: "reset" });
+    this.followed.restart(fade);
     this.puppets.clear();
-    const rows = rosterOf(this.sim.state);
-    this.localId = rows[index]?.id ?? -1;
-    this.homeId = rows[home]?.id ?? this.localId;
+  }
+
+  /** After a restart (`FollowedGame.afresh`): the interpolation, the particles and the decals start afresh, the camera is on the player, and the scene comes up through a fade. */
+  afresh(fade: boolean): void {
     this.interp.reset();
     this.driver.resync();
     this.glow.clear();
@@ -425,14 +429,24 @@ export class Game implements ClientContext {
     else this.fade.clear(this.post);
   }
 
+  /** The server put the player in soldier `localId` itself (`FollowedGame.landed`: it came into the match; a restart dealt the ids again): the camera cuts to it through the dip of a spawn. */
+  landed(): void {
+    this.settleOn(FADE.respawn);
+  }
+
+  /** The match is shown and its player at the controls: a server that waits for this client to be ready is told (`SimDriver.enter`: M8a's ready step). */
+  enter(): void {
+    this.driver.enter?.();
+  }
+
   /**
    * Sandbox (F1 › Bots › Take control): play as soldier `id`, enemy or ally. The sim moves the bot brain (the body left
-   * is its team's bot: Sim.takeControl) and its `control` event moves everything local here (`follow`). True when the
-   * player is soldier `id` now.
+   * is its team's bot: Sim.takeControl) and its `control` event moves everything local here (`follow`). False when it
+   * is refused at once; true when the player is soldier `id` now, or a server elsewhere was asked (its word follows).
    */
   takeControl(id: number): boolean {
     if (id === this.localId) return true;
-    return this.dispatch({ type: "takeControl", from: this.localId, to: id }) === true;
+    return this.dispatch({ type: "takeControl", from: this.localId, to: id }) !== false;
   }
 
   /**
@@ -443,13 +457,18 @@ export class Game implements ClientContext {
    */
   private follow(id: number): void {
     this.localId = id;
-    this.puppets.delete(id);
+    this.settleOn(FADE.control);
+  }
+
+  /** Everything local settles on soldier `localId`, the camera cutting to it through the dip `cut`. */
+  private settleOn(cut: FadeCut): void {
+    this.puppets.delete(this.localId);
     this.controls.standUp();
     this.steer.clear();
-    const s = this.sim.soldier(id);
+    const s = this.sim.soldier(this.localId);
     if (!s) return;
     this.camera.snap(s.x, s.y);
-    this.fade.cut(FADE.control);
+    this.fade.cut(cut);
     this.aiming.face(s.x, s.y, s.aim);
   }
 
@@ -570,6 +589,8 @@ export class Game implements ClientContext {
           this.renderer.markBooted();
           // The first frame is drawn (the boot timeline's; the loading screen goes).
           this.onReady();
+          // (A game on its own is shown as it is ready; one in a session, when the session shows it.)
+          if (!this.host) this.enter();
         }
         requestAnimationFrame(this.frame);
         return;
@@ -590,6 +611,8 @@ export class Game implements ClientContext {
     if (this.disposedFlag) return;
     // What was written into the server's sim behind the driver's back (a test, the debug API) is in the frame from its start.
     this.driver.sync?.();
+    // What a server elsewhere said since the last frame of a restart, and of who the player is, is followed now.
+    this.followed.follow();
     const input = this.input;
     input.pollGamepad();
     this.aiming.update(this, realSeconds, this.localPose(), this.driver.alpha);
@@ -699,8 +722,9 @@ export class Game implements ClientContext {
       if (s?.alive && id !== this.localId) this.commands.set(id, { ...idleCommand(s.aim), ...c });
     }
     // A human soldier nobody is at the controls of idles, and is told so: the sim would hold its last command for a
-    // while (sim/sim.ts `CommandSet`), which is for commands lost on the way, not for bodies nobody drives.
-    for (const s of this.sim.state.soldiers) if (!s.isBot && !this.commands.has(s.id)) this.commands.set(s.id, idleCommand(s.aim));
+    // while (sim/sim.ts `CommandSet`), which is for commands lost on the way, not for bodies nobody drives. (In a match
+    // this client runs in its own page: on a server elsewhere another human's soldier is another client's.)
+    if (!this.remote && !this.guest) for (const s of this.sim.state.soldiers) if (!s.isBot && !this.commands.has(s.id)) this.commands.set(s.id, idleCommand(s.aim));
     return this.commands;
   };
 
