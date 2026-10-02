@@ -1,0 +1,76 @@
+/**
+ * What a build may hold, file by file — a list of what ships, so that nothing else does: the minified bundle, its
+ * assets and the app's own code; no source, no test, no tool, no doc, no source map, no `.env`, no module folder. A
+ * build checks itself against it and fails on a file the list does not name (tools/build-game.ts: dist/;
+ * desktop/stage.ts: what goes into the app's asar; desktop/build.ts: the packaged folder), and a test holds the lists
+ * to what a build makes today (tests/shipped-files.test.ts).
+ *
+ * A file that is meant to ship and is new — another kind of asset, a file a new Electron brings — is added here, on
+ * purpose, by whoever adds it.
+ */
+import { readdir } from "node:fs/promises";
+import { resolve } from "node:path";
+
+/** The game's build (dist/; the app's asar holds it as game/). */
+export const GAME_FILES: readonly RegExp[] = [
+  // The page, and the bundle it loads: one script, one stylesheet, named after their content.
+  /^index\.html$/,
+  /^chunk-[a-z0-9]{8}\.(?:js|css)$/,
+  // What the page and the stylesheet name that is not inlined: an image, by its content's hash (the faces are inlined).
+  /^[\w.-]+-[a-z0-9]{8}\.(?:png|jpg|webp|svg|woff2)$/,
+  // The build's number (tools/build-info.ts) and the third-party notices (tools/notices.ts).
+  /^build\.json$/,
+  /^THIRD-PARTY-NOTICES\.md$/,
+];
+
+/** `list`, each under the folder `dir`. */
+const under = (dir: string, list: readonly RegExp[]): RegExp[] => list.map((r) => new RegExp(`^${dir}/${r.source.replace(/^\^/, "")}`));
+
+/** The app's own files (desktop/stage.ts: the asar's content): the main process, the preload, what Electron starts from, the game. */
+export const APP_FILES: readonly RegExp[] = [/^main\.js$/, /^preload\.js$/, /^package\.json$/, ...under("game", GAME_FILES)];
+
+/** The packaged folder (release/Scrim-win32-x64): Electron for Windows as it is downloaded, the app in its resources. */
+export const PACKAGE_FILES: readonly RegExp[] = [
+  /^Scrim\.exe$/,
+  // Electron's and Chromium's licences (THIRD-PARTY-NOTICES.md says where they are), and Electron's version.
+  /^LICENSE$/,
+  /^LICENSES\.chromium\.html$/,
+  /^version$/,
+  // Electron's runtime: its libraries (ffmpeg, the Vulkan loader, SwiftShader, the D3D compilers), Chromium's
+  // resources and locales, V8's snapshots, ICU's data.
+  /^[\w.-]+\.dll$/,
+  /^(?:chrome_100_percent|chrome_200_percent|resources)\.pak$/,
+  /^locales\/[\w-]+\.pak$/,
+  /^(?:snapshot_blob|v8_context_snapshot)\.bin$/,
+  /^icudtl\.dat$/,
+  /^vk_swiftshader_icd\.json$/,
+  // The app: its asar, its icon (the window's and the shortcuts'), the notices.
+  /^resources\/app\.asar$/,
+  /^resources\/scrim\.ico$/,
+  /^resources\/THIRD-PARTY-NOTICES\.md$/,
+];
+
+/** What the packaged folder cannot go without: the app, and the licences of what it is built on. */
+export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md"];
+
+/** The files of `files` that `allowed` does not name: what must not ship. */
+export const strangers = (files: readonly string[], allowed: readonly RegExp[]): string[] => files.filter((f) => !allowed.some((r) => r.test(f)));
+
+/** What `files` lacks of `required`. */
+export const lacking = (files: readonly string[], required: readonly string[]): string[] => required.filter((f) => !files.includes(f));
+
+/** Every file under `dir`, by its path from it (forward slashes), sorted. */
+export async function filesUnder(dir: string): Promise<string[]> {
+  const root = resolve(dir);
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((e) => !e.isDirectory())
+    .map((e) => `${e.parentPath}/${e.name}`.slice(root.length + 1).replaceAll("\\", "/"))
+    .sort();
+}
+
+/** Fail on a file of `files` that `allowed` does not name, saying which (`what`: the build it was found in). */
+export function refuseStrangers(what: string, files: readonly string[], allowed: readonly RegExp[]): void {
+  const odd = strangers(files, allowed);
+  if (odd.length > 0) throw new Error(`${what} holds ${odd.length === 1 ? "a file" : "files"} no build ships: ${odd.join(", ")} (tools/shipped.ts lists what may; a file meant to ship is added there)`);
+}

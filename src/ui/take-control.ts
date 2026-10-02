@@ -15,14 +15,14 @@
  */
 import type { ClientContext, FrameInfo } from "../client/system";
 import { teamCss } from "../client/looks/team-looks";
-import { rosterOf } from "../sim/interest/roster";
+import { rosterOf, rosterRow } from "../sim/interest/roster";
 import { eyeHeight } from "../sim/stance";
 import { friendly, teamDef } from "../sim/teams/teams";
 import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { el } from "./dom";
 import type { Control } from "./form";
 import type { KnownSoldier, KnownState } from "../sim/known";
-import { ownSoldier } from "../sim/view";
+import { ownSoldier, type SimView } from "../sim/view";
 
 /** How near the pointer's point (at chest height) must come to a soldier's centre to pick it (m). */
 export const PICK_REACH = 0.9;
@@ -79,6 +79,16 @@ export function soldierAt(soldiers: readonly KnownSoldier[], x: number, y: numbe
 
 /** "Back to Player": the player's own soldier's name. */
 export const backLabel = (name: string): string => `Back to ${name}`;
+
+/**
+ * The player's own soldier's name while it plays another's body (null: it plays its own, or has none): the way back
+ * is named off the roster — its own body, left to its team's AI, may stand where the body it plays cannot know of it,
+ * and then its client holds none.
+ */
+export function homeName(view: Pick<SimView, "state" | "soldier">, home: number, localId: number): string | null {
+  if (home < 0 || home === localId) return null;
+  return (rosterRow(view.state, home) ?? view.soldier(home))?.name ?? null;
+}
 
 export interface PickerHandlers {
   /** Take control of soldier `id` (then the picker closes). */
@@ -170,9 +180,9 @@ export class ControlPicker {
         return box;
       }),
     );
-    const own = ctx.sim.soldier(home);
-    this.back.hidden = !own || home === ctx.localId;
-    this.back.textContent = own ? backLabel(own.name) : "";
+    const own = homeName(ctx.sim, home, ctx.localId);
+    this.back.hidden = own === null;
+    this.back.textContent = own === null ? "" : backLabel(own);
   }
 
   /** Each frame while open: the soldier under the pointer (the world moves under it), ringed and named. */

@@ -1,10 +1,14 @@
 /**
  * The bundled game (`bun run build`'s dist/, packaged in the app as game/) served on the app's own scheme,
- * app://scrim/ (desktop/main.ts registers it): a stable origin, so the game's settings (localStorage) persist.
- * Only files under the bundle are served, only by GET.
+ * app://scrim/ (desktop/main.ts registers it): a stable origin, so the game's settings (localStorage) persist. The
+ * production web server serves the same files the same way, under whatever name it is reached by (index.ts).
+ * Only files under the bundle are served, only by GET, and every response carries the page's content security
+ * policy (src/client/page-policy.ts: `withPageHeaders`): the page may run its own script and load its own files,
+ * and nothing else.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { PAGE_HEADERS } from "../src/client/page-policy";
 
 /** The parts of node:path used (tests pass path.win32 to check Windows paths). */
 type PathApi = Pick<typeof path, "resolve" | "relative" | "isAbsolute" | "sep">;
@@ -17,6 +21,7 @@ const TYPES: Readonly<Record<string, string>> = {
   ".json": "application/json",
   ".map": "application/json",
   ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -51,24 +56,46 @@ export function resolveBundleFile(root: string, pathname: string, p: PathApi = p
   return file;
 }
 
+/** What answers a request for one of the page's files. */
+export type PageHandler = (req: { readonly url: string; readonly method: string }) => Response | Promise<Response>;
+
+/**
+ * `next`, with the page's policy on everything it answers (src/client/page-policy.ts PAGE_HEADERS): the page, its
+ * files, and what is refused — whatever a response holds, the window is held to the policy for it.
+ */
+export function withPageHeaders(next: PageHandler): (req: { readonly url: string; readonly method: string }) => Promise<Response> {
+  return async (req) => {
+    const res = await next(req);
+    for (const [name, value] of Object.entries(PAGE_HEADERS)) res.headers.set(name, value);
+    return res;
+  };
+}
+
+/** A file the bundler named after its content's hash (`chunk-ngj6xk3k.js`, `scrim-256-kabn9d08.png`): under that name it never changes. */
+const HASHED = /-[a-z0-9]{8}\.[a-z0-9]+$/;
+
+/** How long a file may be kept: for good when its name is its content's, else asked for anew each time (the page, the build's number). */
+export const cacheControl = (file: string): string => (HASHED.test(file) ? "public, max-age=31536000, immutable" : "no-cache");
+
 const text = (status: number, body: string): Response => new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 /**
- * The protocol handler: the file a GET for `host` names, with its type; 404 for anything else (`onMiss` hears why),
- * 405 for other methods (the dev-only `/__bench` POSTs among them).
+ * The protocol handler: the file a GET for `host` names (null: for any host — a web server's), with its type and how
+ * long it may be kept; 404 for anything else (`onMiss` hears why), 405 for other methods (the dev-only `/__bench`
+ * POSTs among them).
  */
-export function bundleHandler(root: string, host: string, onMiss: (message: string) => void = () => {}): (req: { readonly url: string; readonly method: string }) => Promise<Response> {
+export function bundleHandler(root: string, host: string | null, onMiss: (message: string) => void = () => {}): (req: { readonly url: string; readonly method: string }) => Promise<Response> {
   return async (req) => {
     const url = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "Method not allowed");
-    const file = url.host === host ? resolveBundleFile(root, url.pathname) : null;
+    const file = host === null || url.host === host ? resolveBundleFile(root, url.pathname) : null;
     if (!file) {
       onMiss(`not served: ${req.url}`);
       return text(404, "Not found");
     }
     try {
       const body = await readFile(file);
-      return new Response(req.method === "HEAD" ? null : new Uint8Array(body), { headers: { "content-type": contentType(file) } });
+      return new Response(req.method === "HEAD" ? null : new Uint8Array(body), { headers: { "content-type": contentType(file), "cache-control": cacheControl(file) } });
     } catch (err) {
       onMiss(`not found: ${req.url} (${err instanceof Error ? err.message : String(err)})`);
       return text(404, "Not found");

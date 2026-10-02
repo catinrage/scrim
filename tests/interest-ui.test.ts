@@ -2,7 +2,9 @@
  * The HUD behind a server's interest filter (docs/plan M7 "a replica with holes must work"): what the views show of
  * a state that holds only the bodies its player may know — the kill feed and the scoreboard keep everyone's row (the
  * roster), a death out of sight is its row at once, the sound rings come from what the server sends in an unseen
- * event's place, and the radar keeps an enemy's last-seen mark after its body has gone out of the state.
+ * event's place, the radar keeps an enemy's last-seen mark after its body has gone out of the state, and whoever
+ * plays another's body is shown the way back to its own by its row. (The whole HUD's print, in every mode:
+ * tests/interest-whole.test.ts.)
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Game } from "../src/client/game";
@@ -13,6 +15,7 @@ import { sightingOf } from "../src/sim/team-sight";
 import { friendly } from "../src/sim/teams/teams";
 import { absentRows, LAST_SEEN_FADE, RadarContacts } from "../src/ui/radar-contacts";
 import { scoreRows } from "../src/ui/scoreboard";
+import { controlList, homeName } from "../src/ui/take-control";
 import { PING_GAP, UiEvents, type Listener } from "../src/ui/ui-events";
 import { EAST, NEAR, WEST } from "./interest-fixtures";
 import { filteredGames, kill, type FilteredDriver } from "./interest-replica";
@@ -77,6 +80,42 @@ describe("the kill feed and the scoreboard", () => {
     const model = dmHud(game.sim.state, game.localId)!;
     expect(model.board[0]).toMatchObject({ label: top.name, value: 7, rank: 1 });
     expect(model.board.length).toBeGreaterThan(game.sim.state.soldiers.length > 3 ? 2 : 0);
+  });
+});
+
+describe("take control", () => {
+  test("another side's body taken, the player's own is not one its client need hold: the way back is named off the roster, and the camera cuts to the body taken", () => {
+    const { game, driver } = yard();
+    // A bot of the other side behind the wall, standing still (nobody thinks for it, nor for the body the player leaves).
+    driver.dispatch({ type: "setRules", rules: { botsAi: false } });
+    const foe = driver.server.soldier(driver.dispatch({ type: "addSoldier", init: { name: "Viper", team: 1, x: EAST.x, y: EAST.y, isBot: true } }) as number)!;
+    frames(game, 4);
+    const home = game.localId;
+    expect(game.sim.soldier(foe.id)).toBeUndefined();
+    expect(homeName(game.sim, game.homeId, game.localId)).toBeNull();
+    // (The picker lists it off the roster: a body out of the state is taken by its row.)
+    expect(controlList(game.sim.state, game.localId, game.homeId).flatMap((t) => t.soldiers.map((r) => r.name))).toEqual(["Player", "Viper"]);
+    expect(game.takeControl(foe.id)).toBe(true);
+    frames(game, 1);
+    expect([game.localId, game.homeId]).toEqual([foe.id, home]);
+    // The body taken is the player's now, whole; the camera cut to it — no pan across the yard.
+    expect(game.sim.soldier(foe.id)?.items.length).toBeGreaterThan(0);
+    expect(Math.hypot(game.camera.x - foe.x, game.camera.y - foe.y)).toBeLessThan(1.5);
+    frames(game, 20);
+    // Its own body stands behind the wall, on the other side now: out of the state.
+    expect(driver.server.soldier(home)!.isBot).toBe(true);
+    expect(game.sim.soldier(home)).toBeUndefined();
+    expect(homeName(game.sim, game.homeId, game.localId)).toBe("Player");
+    expect(controlList(game.sim.state, game.localId, game.homeId).flatMap((t) => t.soldiers.map((r) => [r.name, r.local, r.home]))).toEqual([
+      ["Player", false, true],
+      ["Viper", true, false],
+    ]);
+    // … and back.
+    expect(game.takeControl(home)).toBe(true);
+    frames(game, 2);
+    expect(game.localId).toBe(home);
+    expect(homeName(game.sim, game.homeId, game.localId)).toBeNull();
+    expect(Math.hypot(game.camera.x - WEST.x, game.camera.y - WEST.y)).toBeLessThan(1.5);
   });
 });
 

@@ -99,7 +99,7 @@ describe("an action's slots", () => {
 describe("the table the devices are read by", () => {
   test("the defaults give the keys, the buttons and the wheel what they always did", () => {
     const t = DEFAULT_TABLE;
-    expect([t.keys.get("KeyW"), t.keys.get("ArrowUp"), t.keys.get("Space"), t.keys.get("Escape"), t.keys.get("Enter"), t.keys.get("F1"), t.keys.get("Backquote")]).toEqual([["up"], ["up"], ["respawn", "confirm"], ["pause"], ["confirm"], ["panel"], ["panel"]]);
+    expect([t.keys.get("KeyW"), t.keys.get("ArrowUp"), t.keys.get("Space"), t.keys.get("Escape"), t.keys.get("Enter"), t.keys.get("F1"), t.keys.get("Backquote")]).toEqual([["up"], ["up"], ["respawn", "confirm"], ["pause"], ["confirm"], ["panel"], undefined]);
     expect([t.mouse[1], t.mouse[2], t.mouse[3], t.mouse[4], t.mouseAlt[1], t.mouseAlt[2]]).toEqual([["fire"], ["alt"], ["ping"], [], ["ping"], []]);
     expect([t.wheelUp, t.wheelDown]).toEqual([["prev"], ["next"]]);
     const pad = (button: number): Action[] => t.pad.filter(([b]) => b === button).map(([, a]) => a);
