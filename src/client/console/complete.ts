@@ -35,12 +35,16 @@ export interface Completion {
 
 const NONE: readonly Candidate[] = [];
 
+/** Letters typed before a part of a name is looked at, and before a name is searched through: one letter finds only what begins with it. */
+const PART_FROM = 2;
+const HOLDS_FROM = 3;
+
 /** How well `c` fits `typed` (lower case): 0 it begins with it, 1 a part of its name does, 2 it holds it, 3 not at all. */
 function rank(c: Candidate, typed: string): number {
   const value = c.value.toLowerCase();
   if (value.startsWith(typed)) return 0;
-  if (value.split(/[._\-+ ]/).some((part) => part.startsWith(typed))) return 1;
-  return value.includes(typed) || c.hint.toLowerCase().includes(typed) ? 2 : 3;
+  if (typed.length >= PART_FROM && value.split(/[._\-+ ]/).some((part) => part.startsWith(typed))) return 1;
+  return typed.length >= HOLDS_FROM && (value.includes(typed) || c.hint.toLowerCase().includes(typed)) ? 2 : 3;
 }
 
 /** Of `all`, those that fit `typed`, the best first (each rank in the order given), and how many begin with it. */
