@@ -69,7 +69,10 @@ ${from > 0 ? BODY_SCRATCH_IN : ""}
 ${pass < 0 ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
+// (Only in the pass that lays it: a pass holds none of the kits' switches of another's — render/shader-features.ts.)
+#if SEG(5)
 ${SOLDIER_HEADS}
+#endif
 ${SOLDIER_KIT}
 ${SOLDIER_WORN}
 ${SOLDIER_LIGHT}
