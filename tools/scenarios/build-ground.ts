@@ -10,8 +10,12 @@ const js = (v: unknown): string => JSON.stringify(v);
 /** Open sand in the courtyard's south-west, in the afternoon sun. */
 const SUNNY = { x: 17.5, y: 15.5 } as const;
 
+/** Run the game `seconds` on (the local player's command overridden by `cmd`); nobody keeps a spawn's shield: it is no part of a still. */
 const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
-  run(page, `(() => { const g = __scrim.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) g.advance(1 / 64, false); } finally { g.forced = before; } g.render(); })()`);
+  run(
+    page,
+    `(() => { const g = __scrim.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) { for (const s of g.sim.state.soldiers) s.spawnGuard = 0; g.advance(1 / 64, false); } } finally { g.forced = before; } g.render(); })()`,
+  );
 
 async function still(page: Page, time: string | number, settings: Record<string, unknown> = {}): Promise<void> {
   await run(
@@ -136,11 +140,11 @@ async function bagsShot(page: Page, snap: (name: string) => Promise<void>): Prom
   await run(page, `__scrim.ext.build.hurt(${bags[4]!}, 9999)`);
   const def = await stand(page, "Raider", 0, 30.6, 23.45, north);
   await puppet(page, def, { aimAngle: north, aimDist: 4, buttons: CROUCH });
-  const foe = await stand(page, "Trooper", 1, 30.2, 18.3, south);
+  const foe = await stand(page, "Trooper", 1, 30.1, 19.5, south);
   await run(page, `__scrim.arm("ak47", null, ${foe})`);
   await hold(page, 0.5);
-  await puppet(page, foe, { aimAngle: Math.atan2(23.45 - 18.3, 30.6 - 30.2), aimDist: 5.2, buttons: FIRE });
-  await run(page, `__scrim.camera(${js({ x: 30.8, y: 22.2, viewHeight: 6 })})`);
+  await puppet(page, foe, { aimAngle: Math.atan2(23.45 - 19.5, 30.6 - 30.1), aimDist: 4, buttons: FIRE });
+  await run(page, `__scrim.camera(${js({ x: 30.8, y: 21.9, viewHeight: 6.4 })})`);
   await hold(page, 0.42);
   await warmUp(page);
   await snap("sandbags-shot-up");
@@ -152,13 +156,14 @@ async function wallBlast(page: Page, snap: (name: string) => Promise<void>): Pro
   await run(page, `__scrim.teleport(27.3, 25)`);
   await run(page, `__scrim.setAim(31, 22)`);
   for (let tx = 27; tx <= 35; tx++) await place(page, "blast-wall", tx + 0.5, ROW);
-  await stand(page, "Raider", 0, 33.4, 24.2, north);
+  await stand(page, "Raider", 0, 29.4, 24.7, north);
   await run(page, `__scrim.camera(${js({ x: 31.4, y: 22.3, viewHeight: 7 })})`);
   await hold(page, 0.3);
-  await run(page, `__scrim.ext.areas.blast(31.2, 21.85, "rpg-rocket", 0.6)`);
-  await hold(page, 0.5);
-  await run(page, `__scrim.ext.areas.blast(31.6, 21.9, "rpg-rocket", 0.6)`);
-  await hold(page, 0.3);
+  // A rocket into one tile, then one into the next: a gap two tiles wide, its neighbours cracked.
+  await run(page, `__scrim.ext.areas.blast(31.5, 21.9, "rpg-rocket", 0.6)`);
+  await hold(page, 0.7);
+  await run(page, `__scrim.ext.areas.blast(32.5, 21.9, "rpg-rocket", 0.6)`);
+  await hold(page, 0.42);
   const left = (await run(page, "__scrim.ext.build.list().length")) as number;
   console.log(`[build-ground] the wall: ${left} of 9 tiles stand`);
   await warmUp(page);
@@ -168,8 +173,8 @@ async function wallBlast(page: Page, snap: (name: string) => Promise<void>): Pro
 /** The wall by night: a floodlight on one side of it, its shadow on the other — and what is cast, in its shuttering. */
 async function wallNight(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, "night", { moonlight: 0.5, buildCaps: false });
-  await run(page, `__scrim.teleport(33.6, 24.3)`);
-  await run(page, `__scrim.setAim(33, 26)`);
+  await run(page, `__scrim.teleport(31.8, 24.7)`);
+  await run(page, `__scrim.setAim(30.6, 26.4)`);
   for (let tx = 29; tx <= 33; tx++) await place(page, "blast-wall", tx + 0.5, ROW);
   await place(page, "blast-wall", 34.5, ROW, 0, 0.55);
   await place(page, "blast-wall", 35.5, ROW, 0, 0);
@@ -189,7 +194,7 @@ async function gateHalf(page: Page, snap: (name: string) => Promise<void>): Prom
   await run(page, `__scrim.setAim(31.5, 22)`);
   for (let tx = 28; tx <= 35; tx++) if (tx !== 31) await place(page, "blast-wall", tx + 0.5, ROW);
   await place(page, "team-gate", 31.5, ROW, 1);
-  await stand(page, "Trooper", 1, 33.2, 19.2, 2.2);
+  await stand(page, "Trooper", 1, 33.5, 20.5, 2.45);
   const mate = await stand(page, "Raider", 0, 31.5, 25.2, north);
   await run(page, `__scrim.camera(${js({ x: 31.5, y: 22.4, viewHeight: 6.2 })})`);
   await hold(page, 0.3);
@@ -240,38 +245,47 @@ async function wire(page: Page, snap: (name: string) => Promise<void>): Promise<
   await snap("wire-snared");
 }
 
-/** The tower with the player on it, the fog of war on: over the wall, what he gains — and the strip behind it he does not. */
+/**
+ * The tower with the player on it, the fog of war on: a wall 2.2 m tall a metre in front of it, and what he gains
+ * over it, looking down the yard — the floor beyond the 8.6 m the wall still hides of it, and whoever stands further
+ * than 2.4 m behind the wall: three seen, a fourth close under the wall who is not.
+ */
 async function towerFog(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, 15.2, { fogOfWar: true, buildCaps: false });
-  // The tower south of a wall along y 21; the player on its deck at the north rail.
-  const tower = (await place(page, "watchtower", 21, 25, 3)) as number;
-  for (let tx = 15; tx <= 27; tx++) await place(page, "blast-wall", tx + 0.5, 21.5);
-  await run(page, `__scrim.teleport(21, 24.4)`);
+  // The tower in the yard's west, facing east; the wall north to south a metre in front of it.
+  const tower = (await place(page, "watchtower", 16, 15, 0)) as number;
+  for (let ty = 11; ty <= 17; ty++) await place(page, "blast-wall", 18.5, ty + 0.5, 1);
+  await run(page, `__scrim.teleport(16.6, 15)`);
   await run(page, `(() => { const me = __scrim.game.sim.soldier(__scrim.game.localId); me.perch = ${tower}; me.lift = 1.2; })()`);
-  await run(page, `__scrim.setAim(21.5, 15)`);
-  // Beyond the wall: two far enough behind it to be seen over it, one close behind it who is not.
-  await stand(page, "Trooper", 1, 22.4, 15.4, south);
-  await stand(page, "Trooper", 1, 18.4, 14.2, 1.2);
-  await stand(page, "Trooper", 1, 20.2, 19.6, south);
-  await run(page, `__scrim.camera(${js({ x: 21, y: 19.6, viewHeight: 13.5 })})`);
+  await run(page, `__scrim.setAim(31, 15.4)`);
+  const west = Math.PI;
+  await stand(page, "Trooper", 1, 23.6, 16.3, west);
+  await stand(page, "Trooper", 1, 30.4, 13.4, 2.8);
+  await stand(page, "Trooper", 1, 36.2, 16.8, west);
+  await stand(page, "Trooper", 1, 20.4, 14.4, west);
+  await run(page, `__scrim.camera(${js({ x: 27.2, y: 15.2, viewHeight: 16.2 })})`);
   await hold(page, 0.6);
-  const eye = (await run(page, "__scrim.game.visibility.eyeZ")) as number;
-  console.log(`[build-ground] on the tower: the eye at ${eye} m`);
+  const seen = JSON.parse((await run(page, `JSON.stringify((() => { const g = __scrim.game; const me = g.sim.soldier(g.localId); return { eye: g.visibility.eyeZ, sees: g.sim.state.soldiers.filter((s) => s.team !== me.team).map((s) => [s.x, g.visibility.canSeeSoldier(s.x, s.y, undefined, s.id)]) }; })())`)) as string);
+  console.log(`[build-ground] on the tower: ${js(seen)}`);
   await warmUp(page);
   await snap("tower-sees-over-wall-fog");
 }
 
-/** The tower close by day: a man on its deck, another on its ladder. */
+/**
+ * The tower close, at golden hour: a man on its deck, another on its ladder; its shadow — four legs, the deck, the
+ * parapet, the ladder — on the sand beside it.
+ */
 async function towerClose(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, "golden", { buildCaps: false });
-  const tower = (await place(page, "watchtower", 31, 23, 0)) as number;
-  await run(page, `__scrim.teleport(31.3, 22.8)`);
+  // Facing west: its ladder on the east, toward the picture's middle.
+  const tower = (await place(page, "watchtower", 28, 22, 2)) as number;
+  await run(page, `__scrim.teleport(27.7, 21.8)`);
   await run(page, `(() => { const me = __scrim.game.sim.soldier(__scrim.game.localId); me.perch = ${tower}; me.lift = 1.2; })()`);
-  await run(page, `__scrim.setAim(36, 21.5)`);
-  const mate = await stand(page, "Raider", 0, 29.45, 23.1, 0);
-  await run(page, `__scrim.camera(${js({ x: 31.2, y: 22.9, viewHeight: 5.6 })})`);
+  await run(page, `__scrim.setAim(23, 20.5)`);
+  const mate = await stand(page, "Raider", 0, 29.55, 22.05, Math.PI);
+  await run(page, `__scrim.camera(${js({ x: 29.7, y: 23.3, viewHeight: 6.6 })})`);
   await hold(page, 0.3);
-  await puppet(page, mate, { aimAngle: 0, aimDist: 3, buttons: USE });
+  await puppet(page, mate, { aimAngle: Math.PI, aimDist: 3, buttons: USE });
   await hold(page, 0.45);
   await warmUp(page);
   await snap("tower-close-golden");
