@@ -172,11 +172,13 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     model: WIRE_MODEL.id,
     site: "barbed-wire-site",
     wreck: WIRE_WRECK.id,
-    // The coils, low and long.
+    // The coils, low and long: wire throws little shade — a line each, and its pickets'.
     shadow: [
-      { a: P(-0.48, -0.22, 0.3), b: P(0.48, -0.22, 0.3), r: 0.07 },
-      { a: P(-0.48, 0.22, 0.3), b: P(0.48, 0.22, 0.3), r: 0.07 },
-      { a: P(-0.48, 0, 0.7), b: P(0.48, 0, 0.7), r: 0.06 },
+      { a: P(-0.5, -0.24, 0.3), b: P(0.5, -0.24, 0.3), r: 0.03 },
+      { a: P(-0.5, 0.24, 0.3), b: P(0.5, 0.24, 0.3), r: 0.03 },
+      { a: P(-0.5, 0, 0.72), b: P(0.5, 0, 0.72), r: 0.03 },
+      { a: P(-0.47, 0, 0.05), b: P(-0.47, 0, 0.98), r: 0.03 },
+      { a: P(0.47, 0, 0.05), b: P(0.47, 0, 0.98), r: 0.03 },
     ],
     contact: 0.2,
     surface: "metal",
@@ -189,7 +191,7 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     model: TOWER_MODEL.id,
     site: "watchtower-site",
     wreck: TOWER_WRECK.id,
-    // The four posts, and the deck and its parapet as two slabs.
+    // The four posts, the deck and its parapet as two slabs, and the ladder leaning on its back.
     shadow: [
       { a: P(-0.92, -0.92, 0.1), b: P(-0.92, -0.92, 2.15), r: 0.07 },
       { a: P(-0.92, 0.92, 0.1), b: P(-0.92, 0.92, 2.15), r: 0.07 },
@@ -197,6 +199,7 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
       { a: P(0.92, 0.92, 0.1), b: P(0.92, 0.92, 2.15), r: 0.07 },
       { a: P(-0.5, 0, 1.2), b: P(0.5, 0, 1.2), r: 0.62 },
       { a: P(-0.5, 0, 1.75), b: P(0.5, 0, 1.75), r: 0.6 },
+      { a: P(-1.6, 0, 0.1), b: P(-0.96, 0, 1.95), r: 0.2 },
     ],
     contact: 0.3,
     surface: "wood",

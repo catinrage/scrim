@@ -17,6 +17,9 @@ import { bag } from "./sandbag-models";
 /** The deck's height (the sim's: its definition's `platform.z`), the parapet's top, the posts' half spacing (m). */
 export const TOWER = { deck: 1.2, rail: 2.1, half: 0.92 } as const;
 
+/** The ladder: how far out from the back posts its foot stands, its half width, and where its rails end (m). */
+export const LADDER = { out: 0.74, half: 0.27, top: TOWER.rail - 0.1 } as const;
+
 const H = TOWER.half;
 const CORNERS: readonly (readonly [number, number])[] = [
   [-1, -1],
@@ -50,10 +53,11 @@ export const TOWER_MODEL: ModelDef = {
     box(-H, H, { mat: "timber-dark", w: 0.05, y: H - 0.06, h: 0.06, z: TOWER.deck - 0.11, bevel: 0.01 }),
     // The deck: planks across, a gap between each.
     box(-H - 0.03, H + 0.03, { mat: "timber", w: H + 0.03, h: 0.025, z: TOWER.deck - 0.025, bevel: 0.006, detail: "ribs", n: 9 }),
-    // The ladder up the back: two rails leaning in to the deck's edge, six rungs.
-    rod(P(-H - 0.48, -0.26, 0), P(-H - 0.04, -0.26, TOWER.rail - 0.1), 0.03, "timber-dark"),
-    rod(P(-H - 0.48, 0.26, 0), P(-H - 0.04, 0.26, TOWER.rail - 0.1), 0.03, "timber-dark"),
-    ...[0.25, 0.5, 0.75, 1.0, 1.25, 1.5].map((z) => rod(P(-H - 0.48 + (z / (TOWER.rail - 0.1)) * 0.44, -0.26, z), P(-H - 0.48 + (z / (TOWER.rail - 0.1)) * 0.44, 0.26, z), 0.02, "timber")),
+    // The ladder up the back: two rails leaning in to the deck's edge from well out — it is what says, from above,
+    // how tall the tower stands —, seven rungs.
+    rod(P(-H - LADDER.out, -LADDER.half, 0), P(-H - 0.04, -LADDER.half, LADDER.top), 0.032, "timber-dark"),
+    rod(P(-H - LADDER.out, LADDER.half, 0), P(-H - 0.04, LADDER.half, LADDER.top), 0.032, "timber-dark"),
+    ...[0.24, 0.5, 0.76, 1.02, 1.28, 1.54, 1.8].map((z) => rod(P(-H - LADDER.out + (z / LADDER.top) * (LADDER.out - 0.04), -LADDER.half, z), P(-H - LADDER.out + (z / LADDER.top) * (LADDER.out - 0.04), LADDER.half, z), 0.022, "timber")),
     // The parapet: three boards a side, the back's either side of the ladder's gap.
     ...BOARDS.flatMap((z, i) => [boardY(-1, -H, H, z, i === 1 ? "timber-dark" : "timber"), boardY(1, -H, H, z, i === 1 ? "timber" : "timber-dark")]),
     ...BOARDS.map((z, i) => boardX(H - 0.02, -H, H, z, i === 1 ? "timber-dark" : "timber")),
