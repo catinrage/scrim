@@ -128,12 +128,21 @@ function advance(entry: Entry, ticks: number, named: Fields | undefined, same: R
   let rest = entry.rest;
   // (Named by a patch, any of its steps may move from here; not named, only those that moved the tick before.)
   const live = named !== undefined ? -1 : entry.live;
+  // The stepping fields the patch named (a bit each: a patch names few fields, a record has many steps).
+  let said = 0;
+  if (named !== undefined) {
+    const index = plan.stepIndex;
+    for (const key in named) {
+      const i = index.get(key);
+      if (i !== undefined && named[key] !== undefined) said |= 1 << i;
+    }
+  }
   let moving = 0;
   for (let i = 0; i < steps.length; i++) {
     const bit = 1 << i;
     if ((live & bit) === 0) continue;
     const { key, step, of } = steps[i]!;
-    if (named !== undefined && named[key] !== undefined) {
+    if ((said & bit) !== 0) {
       // Named by the patch: it is where the server has it — and rests from now on if that is where it was already.
       rest = held !== undefined && held.includes(key) ? rest | bit : rest & ~bit;
       continue;
