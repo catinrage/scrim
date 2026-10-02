@@ -40,7 +40,7 @@ import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, type HudModel } from "./format";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { respawnDelayOf } from "../sim/teams/modes";
+import { modeById, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
 import { deployHint } from "./deploy-hint";
@@ -57,7 +57,7 @@ import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
-import { Menus, moveFocus, nudge } from "./menus";
+import { Menus, moveFocus, nudge, type MenuHandlers } from "./menus";
 import { browserStore, savePrefs } from "./prefs";
 import { Radar } from "./radar";
 import { RadarContacts } from "./radar-contacts";
@@ -165,7 +165,7 @@ export class GameUi {
     });
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
     const host = ctx.host;
-    this.menus = new Menus(root, ctx.settings, mapName, {
+    const handlers: MenuHandlers = {
       resume: () => this.setLayer("none"),
       restart: () => this.restartMatch(),
       openSettings: () => this.setLayer("settings"),
@@ -173,7 +173,8 @@ export class GameUi {
       back: () => this.key("back"),
       changed: () => this.settingsChanged(),
       ...(host?.menu ? { leave: () => host.leave() } : {}),
-    });
+    };
+    this.menus = new Menus(root, ctx.settings, mapName, handlers, modeById(ctx.sim.state.mode.id).name);
     // The way on from a match's end, where the page has a main menu to go back to.
     if (host?.menu) {
       this.mode.offer([
@@ -552,8 +553,10 @@ export class GameUi {
     }
     const screen = this.layerRoot();
     if (!screen) return;
-    if (input.pressed("menuUp")) moveFocus(screen, -1);
-    if (input.pressed("menuDown")) moveFocus(screen, 1);
+    // (The results' actions stand in a row: left and right move between them too.)
+    const row = this.layer === "results";
+    if (input.pressed("menuUp") || (row && input.pressed("menuLeft"))) moveFocus(screen, -1);
+    if (input.pressed("menuDown") || (row && input.pressed("menuRight"))) moveFocus(screen, 1);
     const active = document.activeElement as HTMLElement | null;
     if (!active || !screen.contains(active)) return;
     if (input.pressed("menuLeft")) nudge(active, -1);
@@ -590,8 +593,15 @@ export class GameUi {
       if (!e.repeat) active!.click();
       return;
     }
-    if ((e.code === "ArrowLeft" || e.code === "ArrowRight") && inside) {
-      if (nudge(active!, e.code === "ArrowRight" ? 1 : -1)) e.preventDefault();
+    const side = e.code === "ArrowLeft" ? -1 : e.code === "ArrowRight" ? 1 : 0;
+    if (side !== 0 && this.layer === "results") {
+      // The results' actions stand in a row: ← → move between them.
+      e.preventDefault();
+      moveFocus(screen, side);
+      return;
+    }
+    if (side !== 0 && inside) {
+      if (nudge(active!, side)) e.preventDefault();
       return;
     }
     const letters = this.layer !== "panel" && this.layer !== "results";

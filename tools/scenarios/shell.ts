@@ -1,6 +1,7 @@
 /**
- * The shell's scenario (docs/plan/milestones/shell.md SH.2): the main menu
- * over its live backdrop, opened as a player's page asks for it (`?menu=1`).
+ * The shell's scenario (docs/plan/milestones/shell.md SH.2, SH.3): the main
+ * menu over its live backdrop, opened as a player's page asks for it
+ * (`?menu=1`), and the matches it starts and comes back from inside the page.
  *
  *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts shell [outDir]
  *
@@ -8,23 +9,34 @@
  * checks through the page what a player would do — the keyboard down the main
  * list, into the games, into a game's setup, a row stepped, the address Start
  * would open — and the page's layout: every part inside the screen, nothing
- * over anything else, the display face loaded. A check that fails, fails the
- * run. Stills: `main` (the main menu) and `setup` (a game's setup);
- * SHELL_STILLS=main limits them, SHELL_STILLS=none takes none (the checks
- * alone, at any SHOT_W × SHOT_H).
+ * over anything else, the display face loaded. Then the session: Start makes
+ * the match in the page (no reload: a mark left on the window is still
+ * there), the pause menu offers the way back, the menu opens again where it
+ * was left, and a match that ends offers it from its results. A check that
+ * fails, fails the run. Stills: `main` (the main menu), `setup` (a game's
+ * setup), `loading` (the curtain between the menu and the match, held down
+ * for the look), `match` (the match that follows), `pause` (its pause menu),
+ * `back` (the menu after leaving) and `results` (a match's end, with its way
+ * on); SHELL_STILLS=main,loading limits them, SHELL_STILLS=none takes none
+ * (the checks alone, at any SHOT_W × SHOT_H).
  *
  * The page is opened as the desktop app's (the primary client: its main list
  * has Quit) by naming Electron in the browser's user agent; SHELL_AS=web
  * leaves the browser as it is.
  *
- * `shell-live` is the same menu on the real-time loop (no stills): the
+ * `shell-live` is the same loop on the real-time clock (no stills): the
  * entrance, the scene coming up out of black, a level's panels swapped, the
  * feed's cut once the focus has rested, the setup's hour eased in and out
- * again — each waited for, however slow the frames are.
+ * again — each waited for, however slow the frames are — and then the
+ * transitions themselves, frame by frame: Start, the curtain down before the
+ * worlds are swapped, the match's clock held until it lifts, its fade in
+ * from black; the pause menu's way back; three rounds of it with the page's
+ * nodes and listeners counted.
  */
 import type { Page } from "playwright-core";
 import { MENU_STAGE } from "../../src/client/looks/backdrops";
 import { fail, reopen, reopenLive, run, viewport, warmUp, type Scenarios } from "./common";
+import { settle } from "./ui-kit";
 
 interface ShellState {
   level: string;
@@ -92,7 +104,7 @@ async function checkLayout(page: Page, label: string): Promise<void> {
 
 export const SHELL_SCENARIOS: Scenarios = {
   async shell(page, snap) {
-    const stills = (process.env.SHELL_STILLS ?? "main,setup").split(",");
+    const stills = (process.env.SHELL_STILLS ?? "main,setup,loading,match,pause,back,results").split(",");
     const { w, h } = viewport();
     const size = `${w}x${h}`;
     const desktop = process.env.SHELL_AS !== "web";
@@ -122,6 +134,8 @@ export const SHELL_SCENARIOS: Scenarios = {
 
     let s = await state(page);
     check(s.level === "main" && s.focus === 0, "the menu opens on its main list, Play in focus");
+    // (What the page holds with the menu as it opens: its settings page, built when first asked for, not among it.)
+    const opened = JSON.parse((await run(page, "JSON.stringify({ nodes: document.querySelectorAll('*').length, ext: Object.keys(__scrim.ext).length })")) as string) as { nodes: number; ext: number };
     await checkLayout(page, `main ${size}`);
     if (stills.includes("main")) await snap(`main-${size}`);
 
@@ -180,6 +194,95 @@ export const SHELL_SCENARIOS: Scenarios = {
     await page.mouse.move(play[0], play[1]);
     s = await state(page);
     check(s.focus === 0 && (await run(page, "document.getElementById('shell').dataset.nav")) === "pointer", "the pointer over Play takes the focus");
+
+    // ------------------------------------------------------------ the session (SH.3): matches inside the page
+    const screen = (): Promise<unknown> => run(page, "__scrim.screen");
+    const world = async (): Promise<{ screen: string; backdrop: boolean; mode: string; map: string; local: number; tick: number; ready: boolean }> =>
+      JSON.parse((await run(page, "JSON.stringify({ screen: __scrim.screen, backdrop: __scrim.game.backdrop, mode: __scrim.game.sim.state.mode.id, map: __scrim.game.sim.map.data.def.id, local: __scrim.game.localId, tick: __scrim.game.sim.state.tick, ready: __scrim.ready })")) as string);
+    const curtain = async (): Promise<{ state: string; note: string; title: string; step: string }> =>
+      JSON.parse((await run(page, "(() => { const c = document.getElementById('curtain'); const t = (q) => c.querySelector(q).textContent; return JSON.stringify({ state: c.dataset.state, note: t('.curtain-note'), title: t('.curtain-title'), step: t('.curtain-step') }); })()")) as string);
+    /** What the page holds: its elements, and the helpers registered for the match that runs. */
+    const held = async (): Promise<{ nodes: number; ext: number }> => JSON.parse((await run(page, "JSON.stringify({ nodes: document.querySelectorAll('*').length, ext: Object.keys(__scrim.ext).length })")) as string);
+    await run(page, "window.__shellMark = 'never reloaded'");
+    check((await screen()) === "menu", "the session is on the menu");
+    // Play → Team Deathmatch (where the games' focus was left) → its setup as it was left, Start in focus.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    s = await state(page);
+    check(s.level === "setup" && s.setup?.mode === "tdm" && s.setup.weather === "clear", "back in Team Deathmatch's setup, as it was left");
+    const plan = JSON.parse((await run(page, "JSON.stringify(__scrim.ext.shell.startPlan())")) as string) as { mode: string; map: string | null; bots: number[] | null };
+    check(plan.mode === "tdm" && plan.map === null && plan.bots === null, `Start would hand the session the game's own plan (${JSON.stringify(plan)})`);
+    // Start, the curtain held down for a look at the loading state: the menu has left, nothing is swapped yet.
+    await run(page, "__scrim.ext.session.hold(true)");
+    await page.keyboard.press("Enter");
+    let now = await world();
+    let c = await curtain();
+    check(now.screen === "loading" && now.backdrop && !now.ready, "Start: loading, the backdrop still behind the curtain, the page not ready");
+    check(c.state === "closed" && c.title === "Dust Yard" && c.note === "Team Deathmatch" && c.step === "Loading", `the curtain is down and says where to (${JSON.stringify(c)})`);
+    check((await run(page, "document.getElementById('shell').dataset.state")) === "out", "the menu has left");
+    await run(page, "document.fonts.ready.then(() => true)");
+    if (stills.includes("loading")) await snap(`loading-${size}`);
+    await run(page, "__scrim.ext.session.hold(false)");
+    now = await world();
+    c = await curtain();
+    check(now.screen === "playing" && !now.backdrop && now.mode === "tdm" && now.map === "dust-yard" && now.local >= 0 && now.ready, `the match is made in the page (${JSON.stringify(now)})`);
+    check(c.state === "open" && (await run(page, "window.__shellMark")) === "never reloaded" && !(await run(page, "!!document.getElementById('shell')")), "the curtain is up, the page was never reloaded, the menu is gone");
+    check((await run(page, "!!document.querySelector('#ui .hud') && __scrim.game.controlsLive && !document.body.classList.contains('shell-on')")) === true, "the match has its HUD and the player's controls");
+    check((await run(page, "__scrim.game.sim.state.soldiers.filter((s) => s.isBot).length")) === 5, "its roster is the game's own: two with the player, three against");
+    await step(page, 1.5);
+    await warmUp(page);
+    if (stills.includes("match")) await snap(`match-${size}`);
+
+    // Esc: the pause menu, with the way back.
+    await page.keyboard.press("Escape");
+    await step(page, 0.1);
+    const items = (await run(page, "[...document.querySelectorAll('[data-ui=pause] .menu-item')].map((n) => n.dataset.action)")) as string[];
+    check((await screen()) === "paused" && items.join() === "resume,settings,sandbox,restart,leave", `the pause menu offers the way back (${items.join(", ")})`);
+    // (A page on the manual clock draws no frames of its own: the menu's entrance is finished by hand.)
+    await settle(page);
+    if (stills.includes("pause")) await snap(`pause-${size}`);
+    // Restart from it: the match again, a new one.
+    const before = (await world()).tick;
+    await page.click('[data-ui="pause"] [data-action="restart"]');
+    now = await world();
+    check(now.screen === "playing" && now.mode === "tdm" && now.tick === 0 && before > 0, "Restart: the match again, from its first tick");
+    await step(page, 0.5);
+    // Main menu: the match ends, the backdrop is back and the menu opens where it was left.
+    await page.keyboard.press("Escape");
+    await step(page, 0.1);
+    await page.click('[data-ui="pause"] [data-action="leave"]');
+    now = await world();
+    s = await state(page);
+    check(now.screen === "menu" && now.backdrop && now.local === -1 && now.map === MENU_STAGE.map, `Main menu: the backdrop again (${JSON.stringify(now)})`);
+    check(s.level === "main" && s.setup?.mode === "tdm" && (await run(page, "document.getElementById('shell').dataset.state")) === "in", "the menu is back on its main list, the setup kept");
+    check((await run(page, "!document.querySelector('#ui .hud, #ui [data-ui=pause]') && document.body.classList.contains('shell-on') && !document.body.classList.contains('ui-cursor')")) === true, "nothing of the match is left on the page");
+    const again = await held();
+    check(again.nodes === opened.nodes && again.ext === opened.ext, `the page holds what it held when the menu first opened (${JSON.stringify(again)} / ${JSON.stringify(opened)})`);
+    await step(page, 9);
+    await warmUp(page);
+    await checkLayout(page, `back ${size}`);
+    if (stills.includes("back")) await snap(`back-${size}`);
+
+    // A match that ends offers the way back from its results: one enemy, the first point wins it.
+    await run(page, '__scrim.ext.session.play("mode=tdm&limit=1&bots=0v1&map=dust-yard")');
+    now = await world();
+    check(now.screen === "playing" && now.mode === "tdm" && (await run(page, "__scrim.game.settings.botsAi")) === false, "a match by its options, in the page (on this page's clock: its bots stand still)");
+    // (Past the spawn's protection, then the enemy stood in front of the muzzle.)
+    await step(page, 3.5);
+    await run(page, "(() => { const g = __scrim.game; const me = g.sim.soldier(g.localId); const e = g.sim.state.soldiers.find((s) => s.team !== me.team); const x = me.x + Math.cos(me.aim) * 4; const y = me.y + Math.sin(me.aim) * 4; __scrim.teleport(x, y, e.id); __scrim.setAim(x, y); })()");
+    for (let i = 0; i < 12 && (await screen()) !== "results"; i++) await run(page, "__scrim.debugStep(0.5, 60, { buttons: __scrim.BUTTON.Fire })");
+    check((await screen()) === "results", "the match is over: the session shows its results");
+    await run(page, "__scrim.setAim(null)");
+    await step(page, 0.2);
+    const actions = (await run(page, "[...document.querySelectorAll('[data-ui=mode-actions]:not([hidden]) button')].map((n) => n.textContent)")) as string[];
+    check(actions.join() === "Play again,Main menu" && (await run(page, "__scrim.ext.ui.layer()")) === "results", `the results offer the way on (${actions.join(", ")})`);
+    check((await run(page, "document.activeElement?.dataset.action")) === "again", "Play again has the focus: Enter plays again");
+    await settle(page);
+    if (stills.includes("results")) await snap(`results-${size}`);
+    await page.click('[data-ui="mode-actions"] [data-action="leave"]');
+    now = await world();
+    check(now.screen === "menu" && now.backdrop && (await held()).nodes === opened.nodes, "from the results, back at the menu");
+    check((await run(page, "window.__shellMark")) === "never reloaded", "and the page was never reloaded");
   },
 
   async "shell-live"(page) {
@@ -220,5 +323,136 @@ export const SHELL_SCENARIOS: Scenarios = {
     check(await until(`${panels} === 'main' && __scrim.ext.shell.state().backdrop === '${MENU_STAGE.backdrop}' && Math.abs(__scrim.game.settings.timeOfDay - ${MENU_STAGE.hour}) < 0.01 && __scrim.game.settings.weather === '${MENU_STAGE.weather}'`), "back on the main list: the stage's own camera, hour and weather");
     check((await run(page, "__scrim.game.halted")) === false, "the game behind never stopped");
     console.log(`[shell] live: ${await run(page, "JSON.stringify({ frameMs: +(__scrim.game.stats.frameTime * 1000).toFixed(1), simTime: +__scrim.game.sim.state.time.toFixed(1), audio: __scrim.ext.audio.stats().state })")}`);
+
+    // ------------------------------------------------------------ the transitions, frame by frame (SH.3)
+    interface Sample {
+      t: number;
+      screen: string;
+      /** Which game runs (numbered as they are first seen). */
+      game: number;
+      curtain: string;
+      /** How much of the curtain's ink is over the page (0..1). */
+      ink: number;
+      /** The match's own fade to black (0: clear). */
+      fade: number;
+      tick: number;
+      shell: string;
+      input: boolean;
+      /** The longest any frame callback worked since the sample before (ms): the game's own frame. */
+      work: number;
+    }
+    /** Sample the page once a frame from now on; `take` hands the samples back and starts afresh. */
+    await run(
+      page,
+      `(() => {
+        const ids = new WeakMap(); let id = 0; window.__shellLog = [];
+        // (Every frame callback is timed: what the page's main thread spent on a frame, apart from what the GPU did.)
+        const raf = window.requestAnimationFrame.bind(window); let work = 0;
+        window.requestAnimationFrame = (cb) => raf((now) => { const t = performance.now(); try { cb(now); } finally { work = Math.max(work, performance.now() - t); } });
+        const step = () => {
+          const g = __scrim.game;
+          if (!ids.has(g)) ids.set(g, ++id);
+          const c = document.getElementById("curtain");
+          window.__shellLog.push({ t: performance.now(), screen: __scrim.screen, game: ids.get(g), curtain: c.dataset.state, ink: c.dataset.state === "open" ? 0 : Number(getComputedStyle(c).opacity),
+            fade: g.post.fade, tick: g.sim.state.tick, shell: document.getElementById("shell")?.dataset.state ?? "", input: g.input.enabled, work });
+          work = 0;
+          raf(step);
+        };
+        raf(step);
+      })()`,
+    );
+    const take = async (): Promise<Sample[]> => JSON.parse((await run(page, "(() => { const log = window.__shellLog; window.__shellLog = []; return JSON.stringify(log); })()")) as string) as Sample[];
+    // (Settled, and seen settled: the sampler's last frame is of the clear picture too.)
+    const settled = "__scrim.screen !== 'loading' && document.getElementById('curtain').dataset.state === 'open' && !__scrim.game.fade.active && (() => { const l = window.__shellLog.at(-1); return !!l && l.screen === __scrim.screen && l.curtain === 'open' && l.fade <= 0.001; })()";
+    /**
+     * What a transition looked like, frame by frame; fails the run where a frame showed what it must not. `smooth`:
+     * its pace is judged too — the lift seen, the scene coming up out of black. (Not on the first round: this
+     * harness's driver finishes a program at its first draw, seconds each, so the first match's first frames stall
+     * however they are made; the curtain waits for the first of them — "made in" says how long — and from the second
+     * round on every program has been drawn.)
+     */
+    const judge = (log: Sample[], label: string, to: "playing" | "menu", smooth: boolean): void => {
+      const swap = log.findIndex((f, i) => i > 0 && f.game !== log[i - 1]!.game);
+      // (The lift: the first frame the ink is no longer down — "opening", or "open" already where a frame took longer than the lift.)
+      const lift = log.findIndex((f, i) => i > swap && f.curtain !== "closing" && f.curtain !== "closed");
+      const clear = log.findIndex((f, i) => i >= lift && f.curtain === "open" && f.fade <= 0.001);
+      const ms = (a: number, b: number): number => Math.round(log[b]!.t - log[a]!.t);
+      // (The story in short, a line per change: what was on screen, which game ran, where the curtain was, and when.)
+      const story = log.flatMap((f, i) => (i === 0 || f.screen !== log[i - 1]!.screen || f.game !== log[i - 1]!.game || f.curtain !== log[i - 1]!.curtain ? [`${i}@${ms(0, i)}ms:${f.screen}/game ${f.game}/${f.curtain}`] : []));
+      check(swap > 0 && lift > swap && clear > lift, `${label}: the curtain came down, the worlds were swapped under it, it lifted (${log.length} frames)`);
+      console.log(`[shell] ${label}, frame@ms: ${story.join(", ")}`);
+      if (!(swap > 0 && lift > swap && clear > lift)) return;
+      // The lift was seen: frames of the ink thinning over a picture that moved, not one long frame it was over in.
+      const lifting = log.filter((f) => f.curtain === "opening").length;
+      const slowest = log.slice(lift, clear + 1).reduce((worst, _f, i) => (ms(lift + i - 1, lift + i) > ms(worst - 1, worst) ? lift + i : worst), lift);
+      const pace = `${lifting} frames of the lift; the longest frame from the lift on ${ms(slowest - 1, slowest)} ms (${Math.round(log[slowest]!.work)} ms of it the page's own work), ${slowest - lift} frames in`;
+      if (smooth) check(lifting >= 4, `${label}: the lift was seen (${pace})`);
+      else console.log(`[shell] ${label}: ${pace}`);
+      const start = log.findIndex((f) => f.screen === "loading");
+      // Not a frame of the new world before it was ready (the old one ended as the new one was made, and drew its
+      // last frame before that): the ink was whole from the swap until the lift began.
+      const covered = log.slice(swap, lift).every((f) => f.ink >= 0.99);
+      check(covered, `${label}: the ink was whole from the swap until the lift (${log.slice(swap - 1, lift).map((f) => f.ink.toFixed(2)).join(" ").slice(0, 80)})`);
+      check(log.slice(start, lift).every((f) => !f.input && f.screen === "loading"), `${label}: nobody had the input while the world was made`);
+      // The new world's clock was held until the curtain lifted; then it ran.
+      const held = log.slice(swap, lift).every((f) => f.tick === 0);
+      check(held && log.at(-1)!.tick > 0, `${label}: its clock waited for the curtain (tick ${log[lift - 1]!.tick} at the lift, ${log.at(-1)!.tick} after)`);
+      // It came up out of black as the ink thinned: the fade whole at the lift (less the lift's own frame: at most a
+      // quarter second of it, the longest a frame counts for), never rising, clear at the end.
+      const fades = log.slice(lift, clear + 1).map((f) => f.fade);
+      const faded = fades[0]! >= (smooth ? 0.9 : 0.8) && fades.every((v, i) => i === 0 || v <= fades[i - 1]! + 1e-6);
+      check(faded, `${label}: the ${to === "menu" ? "scene" : "match"} faded in from black (${fades.filter((_, i) => i % 6 === 0).map((v) => v.toFixed(2)).join(" ")})`);
+      check(log[lift]!.screen === to && log[lift]!.input, `${label}: the screen is "${to}" and has the input as the curtain lifts`);
+      console.log(`[shell] ${label}: down in ${ms(start, swap)} ms, made in ${ms(swap, lift)} ms (held down at least its moment), clear ${ms(lift, clear)} ms after the lift; ${ms(start, clear)} ms in all`);
+    };
+    /** The page's weight: its elements, the listeners on its window and document, its GPU memory. */
+    const cdp = await page.context().newCDPSession(page);
+    const listenersOn = async (expression: string): Promise<number> => {
+      const { result } = (await cdp.send("Runtime.evaluate", { expression })) as { result: { objectId?: string } };
+      if (!result.objectId) return -1;
+      const { listeners } = (await cdp.send("DOMDebugger.getEventListeners", { objectId: result.objectId })) as { listeners: unknown[] };
+      return listeners.length;
+    };
+    const weight = async (): Promise<{ nodes: number; listeners: number; ext: number; gpuMB: number; drawn: string }> => ({
+      nodes: (await run(page, "document.querySelectorAll('*').length")) as number,
+      listeners: (await listenersOn("window")) + (await listenersOn("document")),
+      ext: (await run(page, "Object.keys(__scrim.ext).length")) as number,
+      gpuMB: (await run(page, "__scrim.boot.gpu ? __scrim.boot.gpu.totalMB : -1")) as number,
+      // (The render targets are as large as the drawing buffer, which the adaptive resolution resizes.)
+      drawn: (await run(page, "(() => { const i = __scrim.ext.perf.info(); return i.width + 'x' + i.height; })()")) as string,
+    });
+
+    const weights: Awaited<ReturnType<typeof weight>>[] = [];
+    for (let round = 1; round <= 3; round++) {
+      // Start: Play → the game in focus → its setup, the focus brought to Start → Start.
+      await take();
+      await act("accept");
+      await act("accept");
+      check(await until(`${panels} === 'setup'`), `round ${round}: the setup is shown`);
+      const startRow = (await run(page, "document.querySelectorAll('.shell-rows .k-option').length")) as number;
+      for (let i = 0; i <= startRow && (await run(page, "__scrim.ext.shell.state().focus")) !== startRow; i++) await act("down");
+      await act("accept");
+      check(await until(settled), `round ${round}: the match is on screen`);
+      if (round <= 2) judge(await take(), `round ${round}, menu → match`, "playing", round > 1);
+      check((await run(page, "__scrim.screen === 'playing' && !__scrim.game.backdrop && __scrim.game.controlsLive && !document.getElementById('shell')")) === true, `round ${round}: it is played, and the menu is gone`);
+      check(await until("__scrim.game.sim.state.time > 0.8"), `round ${round}: it runs`);
+      // Esc, then Main menu.
+      await run(page, "__scrim.ext.ui.key('pause')");
+      check(await until("__scrim.screen === 'paused'"), `round ${round}: paused`);
+      await take();
+      await page.click('[data-ui="pause"] [data-action="leave"]');
+      check(await until(`${settled} && __scrim.screen === 'menu' && document.getElementById('shell')?.dataset.state === 'in'`), `round ${round}: back at the menu`);
+      if (round <= 2) judge(await take(), `round ${round}, match → menu`, "menu", round > 1);
+      check(await until("getComputedStyle(document.querySelector('.shell-foot')).opacity === '1'"), `round ${round}: the menu's entrance finished`);
+      weights.push(await weight());
+    }
+    console.log(`[shell] the page after each round: ${weights.map((x) => JSON.stringify(x)).join(" ")}`);
+    const [, second, third] = weights;
+    check(second!.nodes === third!.nodes && second!.listeners === third!.listeners && second!.ext === third!.ext, "the page's elements, listeners and helpers do not grow from the second round on");
+    // Its GPU memory: compared only at the same drawing size (the targets follow it); a particle buffer may still
+    // have grown to a fuller fight's size.
+    if (second!.drawn === third!.drawn) check(third!.gpuMB - second!.gpuMB < 1, `nor its GPU memory (${second!.gpuMB} MB, ${third!.gpuMB} MB at ${third!.drawn})`);
+    else console.log(`[shell] the drawing buffer changed between the rounds (${second!.drawn}, ${third!.drawn}): GPU memory not compared (${second!.gpuMB} MB, ${third!.gpuMB} MB)`);
+    check((await run(page, "__scrim.game.halted")) === false, "nothing stopped on the way");
   },
 };

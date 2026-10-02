@@ -17,10 +17,11 @@ import { applyDamage } from "../src/sim/damage/damage";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
-import { actionsHtml, barHtml, bannerHtml, clockText } from "../src/ui/mode-hud";
+import { actionsHtml, barHtml, bannerHtml, clockText, ModeHudView } from "../src/ui/mode-hud";
 import { mapChoices, mapUrl, modeUrl } from "../src/ui/mode-picker";
 import { SANDBOX_FOOT } from "../src/ui/scoreboard";
 import { blow } from "./damage-fixtures";
+import { installFakeDom } from "./fake-dom";
 import { headlessGame } from "./game-fixtures";
 import { addAt, RANGE, RANGE_DEF, runTicks } from "./sim-fixtures";
 
@@ -190,6 +191,44 @@ describe("the page and the Game in a mode", () => {
       { id: "leave", label: "Main <menu>" },
     ]);
     expect(html).toBe('<button class="text-button mode-action" type="button" data-action="again">Play again</button><button class="text-button mode-action" type="button" data-action="leave">Main &lt;menu&gt;</button>');
+  });
+
+  test("the way on takes the focus as soon as it can: asked for before the banner is up, its first action is focused as the banner comes up", () => {
+    const dom = installFakeDom();
+    try {
+      const view = new ModeHudView(dom.document.getElementById("ui") as unknown as HTMLElement);
+      const acted: string[] = [];
+      view.offer([
+        { id: "again", label: "Play again", act: () => void acted.push("again") },
+        { id: "leave", label: "Main menu", act: () => void acted.push("leave") },
+      ]);
+      const active = (): string => dom.document.activeElement.dataset.action ?? dom.document.activeElement.tagName.toLowerCase();
+      // A match over: the layer changes in the frame's update, the banner is drawn after it — nothing hidden takes the focus.
+      const sim = new Sim(RANGE, { mode: "tdm", modeOptions: { scoreLimit: 1 } });
+      const me = addAt(sim, 5.5, 3.5, { name: "Player" });
+      const viper = addAt(sim, 20.5, 3.5, { team: 1, name: "Viper" });
+      view.render(tdmHud(sim.state, me.id));
+      view.showActions(true);
+      expect([view.bannerShown, view.actions.hidden, active()]).toEqual([false, false, "body"]);
+      kill(sim, viper, me);
+      runTicks(sim, 2);
+      view.render(tdmHud(sim.state, me.id));
+      expect([view.bannerShown, active()]).toEqual([true, "again"]);
+      // Focused once: a player who moved on to "Main menu" is not pulled back by the next frame.
+      dom.document.querySelector('[data-action="leave"]')!.focus();
+      view.render(tdmHud(sim.state, me.id));
+      view.showActions(true);
+      expect(active()).toBe("leave");
+      dom.document.querySelector('[data-action="leave"]')!.click();
+      expect(acted).toEqual(["leave"]);
+      // Taken away and shown again (the pause menu was up in between): the first action has it again.
+      view.showActions(false);
+      dom.document.body.focus();
+      view.showActions(true);
+      expect(active()).toBe("again");
+    } finally {
+      dom.restore();
+    }
   });
 
   test("a Game in each mode: its teams and roster (TDM 2 v 3 with the player, DM five bots on everyone), its knobs", () => {
