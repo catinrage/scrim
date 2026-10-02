@@ -126,6 +126,16 @@ export interface ReplayFileInfo {
 export type ReplayPicked = { readonly name: string } | { readonly refused: string } | null;
 
 /**
+ * What crosses the bridge for a replay, as the preload checks it before it does (the app checks again on its side,
+ * with the file format's own words: src/replay/header.ts `isTapeName`, `TAPE_FILE_MOST` — the same, held equal by
+ * tests/replays-store.test.ts): a name the app made — a date, a time, ids of lower-case letters, digits and hyphens,
+ * the extension; no separator, no dot but the extension's — and bytes no larger than a replay is.
+ */
+export const REPLAY_NAME = /^[0-9]{8}-[0-9]{6}-[a-z0-9][a-z0-9-]{0,68}\.scrim-replay$/;
+export const REPLAY_BYTES_MOST = 32 * 1024 * 1024;
+export const isReplayName = (v: unknown): v is string => typeof v === "string" && v.length <= 100 && REPLAY_NAME.test(v);
+
+/**
  * The app's folder of replays (its profile's `replays/`: desktop/replays.ts), as the page reaches it: files by the
  * names the app gave them — never a path, never a name of the page's own — and bytes no larger than a replay is.
  */

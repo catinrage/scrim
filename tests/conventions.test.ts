@@ -70,13 +70,14 @@ describe("project conventions", () => {
     }
   });
 
-  test("the server and the link are plain TypeScript: they import the sim, the pure core and each other — nothing of the client, the page or Bun", async () => {
-    const files = [...(await sources("src/server/**/*.ts")), ...(await sources("src/net/**/*.ts"))];
-    expect(files.length).toBeGreaterThanOrEqual(6);
+  // (The replay file — src/replay: what the server's recorder writes and whoever keeps tapes reads — is held to the same.)
+  test("the server, the link and the replay file are plain TypeScript: they import the sim, the pure core and each other — nothing of the client, the page or Bun", async () => {
+    const files = [...(await sources("src/server/**/*.ts")), ...(await sources("src/net/**/*.ts")), ...(await sources("src/replay/**/*.ts"))];
+    expect(files.length).toBeGreaterThanOrEqual(11);
     for (const { path, text } of files) {
       for (const spec of importsOf(text)) {
         const target = resolveImport(path, spec);
-        const ok = target !== null && (target.startsWith("src/sim/") || target.startsWith("src/net/") || target.startsWith("src/server/") || PURE_CORE.has(target));
+        const ok = target !== null && (["src/sim/", "src/net/", "src/server/", "src/replay/"].some((dir) => target.startsWith(dir)) || PURE_CORE.has(target));
         if (!ok) throw new Error(`${path} imports "${spec}"`);
       }
       const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");

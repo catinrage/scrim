@@ -15,12 +15,12 @@ import { join } from "node:path";
 import { CHANNEL, PICK_GAP_MS, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "../desktop/bridge";
 import { NODE_REPLAY_FS } from "../desktop/replay-fs";
 import { FOLDER_BYTES, FOLDER_FILES, ReplayFolder, type ReplayFs } from "../desktop/replays";
-import type { ReplayBridge } from "../src/client/desktop-api";
+import { isReplayName, REPLAY_BYTES_MOST, REPLAY_NAME, type ReplayBridge } from "../src/client/desktop-api";
 import { browserTapes, FOLDER_MOST, StoredTapes, type StoredFile, type StoredFolder } from "../src/client/replays/browser";
 import { BridgeTapes, replayBridge } from "../src/client/replays/desktop";
 import { MemoryTapes, ReplayStore, type TapeFiles } from "../src/client/replays/store";
 import { mapById } from "../src/maps";
-import { headerOf, headText, TAPE_FILE_MOST } from "../src/replay/header";
+import { headerOf, headText, isTapeName, TAPE_FILE_MOST, TAPE_NAME } from "../src/replay/header";
 import { TapeRecorder } from "../src/replay/recorder";
 import { encodeTape, reheadTape, type TapeMeta } from "../src/replay/tape";
 import { createMatch } from "../src/sim/recipe";
@@ -433,6 +433,16 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
     // Its lines in the log are few, however often it asks.
     for (let i = 0; i < 200; i++) s.ipc.invoke(CHANNEL.replaySave, PAGE, "junk");
     expect(s.log.length).toBeLessThan(80);
+  });
+
+  test("what the preload lets cross is what the app takes: the contract's name and size are the file format's own", async () => {
+    expect([REPLAY_NAME.source, REPLAY_NAME.flags, REPLAY_BYTES_MOST]).toEqual([TAPE_NAME.source, TAPE_NAME.flags, TAPE_FILE_MOST]);
+    const names = ["20261002-202100-tdm-dust-yard.scrim-replay", "20261002-202100-tdm-dust-yard-2.scrim-replay", "../x.scrim-replay", "a/20261002-202100-tdm-dust-yard.scrim-replay", "20261002-202100-TDM-dust-yard.scrim-replay", `20261002-202100-${"a".repeat(80)}.scrim-replay`, "", null, 7, ["20261002-202100-tdm-dust-yard.scrim-replay"]];
+    expect(names.map(isReplayName)).toEqual(names.map(isTapeName));
+    expect(names.map(isReplayName)).toEqual([true, true, false, false, false, false, false, false, false, false]);
+    // The preload checks with the contract's words alone (tests/desktop-bridge.test.ts holds its imports to three).
+    const src = await Bun.file(new URL("../desktop/preload.ts", import.meta.url)).text();
+    expect([src.match(/isReplayName\(name\) \?/g)?.length, src.includes("bytes instanceof Uint8Array && bytes.length <= REPLAY_BYTES_MOST ?")]).toEqual([3, true]);
   });
 
   test("the dialog that picks a file is the app's: one at a time, not in a stream, its answer a name of the app's making", async () => {

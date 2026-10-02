@@ -11,8 +11,7 @@
  * on the page's command line: desktop/window.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
-import { BRIDGE_GLOBAL, cleanHostSetup, isWindowMode, type DesktopBridge, type HostAnswer, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
-import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
+import { BRIDGE_GLOBAL, cleanHostSetup, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type DesktopBridge, type HostAnswer, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL, ORIGIN_ARG } from "./channels";
 
 /** The origin of the game's own page, as the app says it on this page's command line (`ORIGIN_ARG`); "": not said. */
@@ -48,10 +47,10 @@ const bridge: DesktopBridge = {
   // what is neither is answered here.
   replays: {
     list: () => ipcRenderer.invoke(CHANNEL.replays) as Promise<readonly ReplayFileInfo[]>,
-    read: (name) => (isTapeName(name) ? (ipcRenderer.invoke(CHANNEL.replayRead, name) as Promise<Uint8Array | null>) : Promise.resolve(null)),
-    save: (bytes) => (bytes instanceof Uint8Array && bytes.length <= TAPE_FILE_MOST ? (ipcRenderer.invoke(CHANNEL.replaySave, bytes) as Promise<string | null>) : Promise.resolve(null)),
-    remove: (name) => (isTapeName(name) ? (ipcRenderer.invoke(CHANNEL.replayRemove, name) as Promise<boolean>) : Promise.resolve(false)),
-    reveal: (name) => (isTapeName(name) ? (ipcRenderer.invoke(CHANNEL.replayReveal, name) as Promise<boolean>) : Promise.resolve(false)),
+    read: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayRead, name) as Promise<Uint8Array | null>) : Promise.resolve(null)),
+    save: (bytes) => (bytes instanceof Uint8Array && bytes.length <= REPLAY_BYTES_MOST ? (ipcRenderer.invoke(CHANNEL.replaySave, bytes) as Promise<string | null>) : Promise.resolve(null)),
+    remove: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayRemove, name) as Promise<boolean>) : Promise.resolve(false)),
+    reveal: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayReveal, name) as Promise<boolean>) : Promise.resolve(false)),
     pick: () => ipcRenderer.invoke(CHANNEL.replayPick) as Promise<ReplayPicked>,
   },
 };
