@@ -42,8 +42,9 @@ function served() {
     answered.set(seat.id, { state: hashValue(share.state), events: share.events.map(heardOf) });
     return share;
   };
-  const server = new MatchServer({ sim, players: [me.id] }, { filter, left: (seat) => interest.interest.forget(seat.id) });
-  return { sim, me, seen, hidden, interest: interest.interest, answered, server };
+  const server = new MatchServer({ sim, players: [me.id] }, { filter, left: interest.left });
+  // (Made of the sim itself: the `Interest` behind it is there from the start.)
+  return { sim, me, seen, hidden, interest: interest.interest!, answered, server };
 }
 
 /** A guest at the other end of a link that round-trips every message, its server elsewhere: nothing paces it but the test. */
