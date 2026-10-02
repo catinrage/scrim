@@ -13,6 +13,7 @@ import { Interpolator, type Pose } from "../src/client/interpolate";
 import { lagLink, type LagOptions } from "../src/client/net/lag";
 import { ReplicaDriver } from "../src/client/replica-driver";
 import type { LinkEnd } from "../src/net/link";
+import { laneLoopback, type LaneLoopback, type LaneLoopbackOptions } from "../src/net/lane-loopback";
 import { loopback, type Loopback, type LoopbackOptions } from "../src/net/loopback";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
 import { MatchServer, type ServerOptions } from "../src/server/match-server";
@@ -38,6 +39,12 @@ export interface JoinOptions {
   readonly tamper?: (message: ClientMessage) => ClientMessage;
   /** Every message the server sends this client, as it is sent (before the link has it). */
   readonly down?: (message: ServerMessage) => void;
+  /**
+   * Its link has a lane of its own for what may be lost, with its two real ends (net/lane.ts, net/lane-loopback.ts):
+   * the stream as `up` and `down` say, the datagrams as `datagramsUp` and `datagramsDown` do. (`lag` and `link` are
+   * not read.)
+   */
+  readonly lane?: LaneLoopbackOptions;
 }
 
 export class NetClient {
@@ -47,6 +54,8 @@ export class NetClient {
   at = 0;
   /** Its frames have stopped (a hidden tab): time passes and its link still brings what the server sends, but nothing is drawn. */
   hidden = false;
+  /** Its link's lane, when it has one of its own (`JoinOptions.lane`). */
+  lane: LaneLoopback<ClientMessage, ServerMessage> | null = null;
   /** The tick the commands being sampled are for (as the server took the last ones: the driver's own count). */
   private readonly commands = new Map<number, Command>();
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
@@ -113,7 +122,21 @@ export class NetWorld {
 
   /** A client joins: its hello is handed over at once (a game is made on the match it brings), everything after takes the link's time. */
   join(o: JoinOptions = {}): NetClient {
-    const link = loopback<ClientMessage, ServerMessage>({ ...(o.lag ? lagLink(o.lag) : {}), ...o.link });
+    const laned = o.lane ? laneLoopback<ClientMessage, ServerMessage>(o.lane) : null;
+    // (A link with a lane keeps time for its stream and its datagrams alike: seen from here it is a loopback.)
+    const link: Loopback<ClientMessage, ServerMessage> = laned
+      ? {
+          client: laned.client,
+          server: laned.server,
+          stats: { up: 0, down: 0, upChars: 0, downChars: 0, upBytes: 0, downBytes: 0, lost: 0, resent: 0 },
+          waiting: 0,
+          flush: () => laned.flush(),
+          get now() {
+            return laned.now;
+          },
+          advance: (ms) => laned.advance(ms),
+        }
+      : loopback<ClientMessage, ServerMessage>({ ...(o.lag ? lagLink(o.lag) : {}), ...o.link });
     let client: NetClient | null = null;
     const tamper = o.tamper;
     const real = link.client;
@@ -158,6 +181,7 @@ export class NetWorld {
     link.flush();
     const dt = 1000 / (o.fps ?? 60);
     client = new NetClient(this, link, driver, seat, dt, this.ms + (o.phase ?? 0) + dt, o.play);
+    client.lane = laned;
     this.clients.push(client);
     return client;
   }

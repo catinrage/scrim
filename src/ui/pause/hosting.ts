@@ -22,8 +22,8 @@ export interface HostingView {
 /** The most addresses shown: a machine with more adapters than that has its likeliest first. */
 export const ADDRESSES_SHOWN = 4;
 
-/** The one sentence on the internet. */
-export const internetNote = (port: number): string => `Over the internet, friends need your public address, and port ${port} (TCP) forwarded to this PC on your router.`;
+/** The one sentence on the internet: the game's port carries a WebSocket (TCP) and the datagrams of each link's unreliable lane (UDP, the same number: net/lane.ts); a link whose datagrams do not get through plays on the WebSocket alone. */
+export const internetNote = (port: number): string => `Over the internet, friends need your public address, and port ${port} (TCP and UDP) forwarded to this PC on your router. With TCP alone the game still plays.`;
 
 export interface HostingHandlers {
   /** The pointer moved over address `index`. */

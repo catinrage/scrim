@@ -229,3 +229,74 @@ describe("states as datagrams, on links that take time", () => {
     }, 240_000);
   }
 });
+
+// ---------------------------------------------------------------- the lane's own two ends
+
+describe("a match over a link with a lane of its own", () => {
+  const stream = { latency: 40, jitter: 8 };
+  const lossy = { latency: 40, jitter: 8, loss: 0.05, duplicate: 0.02 };
+  for (const [name, lane] of [
+    ["datagrams that lose a twentieth each way beside a stream that loses nothing", { up: stream, down: stream, datagramsUp: lossy, datagramsDown: lossy }],
+    ["a network that lets no datagram through", { up: stream, down: stream, blocked: true }],
+  ] as const) {
+    test(`${name}: both players play, each replica is what its server held, and each link says what it is on`, () => {
+      // Arrange
+      const world = new NetWorld(DUEL, { ...shares(true), known: true, precise: true });
+      const players = [busy(5), busy(6)];
+      const clients = players.map((play, i) => {
+        const held = new Map<number, number>();
+        let last = 0;
+        const c = world.join({
+          lane: { ...lane, seed: 77 + i },
+          phase: i * 7,
+          predict: false,
+          play: (tick) => play(tick),
+          down: (m) => {
+            if (m.t !== "state") return;
+            last = m.count ?? last + 1;
+            held.set(last, hashValue(world.server.heldBy(c.seat)));
+          },
+        });
+        return { c, held, frames: 0, stood: 0, checked: 0 };
+      });
+      const blocked = "blocked" in lane;
+
+      // Act + Assert
+      world.run(10_000, (drawn) => {
+        const client = clients.find((x) => x.c === drawn)!;
+        if (world.ms > 4000) {
+          client.frames++;
+          if (drawn.driver.timing!.playout.room === 0) client.stood++;
+        }
+        const want = client.held.get(drawn.driver.shown);
+        if (want === undefined) return;
+        client.checked++;
+        if (hashValue(drawn.replica.state) !== want) throw new Error(`the replica that shows state ${drawn.driver.shown} is not what the server held for it`);
+      });
+
+      // Assert
+      const moved = world.server.sim.state.soldiers.filter((s) => clients.some((x) => x.c.you === s.id));
+      expect(moved.length).toBe(2);
+      for (const { c, frames, stood, checked } of clients) {
+        const lane = c.lane!;
+        expect(checked).toBeGreaterThan(400);
+        expect(stood / frames).toBeLessThan(0.01);
+        expect(c.driver.states.have).toBeGreaterThan(550);
+        // The server took the player's commands all along (none held but the odd one).
+        expect(world.server.commandsOf(c.seat)!.held).toBeLessThan(12);
+        // What each end says its unreliable lane travels on, and what the client's lane counted.
+        expect([lane.client.datagrams, lane.server.datagrams]).toEqual(blocked ? [false, false] : [true, true]);
+        if (blocked) {
+          expect(lane.stats.reachedClient + lane.stats.reachedServer).toBe(0);
+          expect(c.driver.states.skipped).toBe(0);
+        } else {
+          expect(lane.client.lane().lossIn).toBeLessThan(0.2);
+          expect(c.driver.states.skipped).toBeGreaterThan(10);
+          // (A state's datagram, with the lane's head, at 2 v 2: a hundred bytes or so.)
+          expect(lane.stats.downBytes / lane.stats.down).toBeLessThan(220);
+        }
+      }
+      world.close();
+    }, 240_000);
+  }
+});

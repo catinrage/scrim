@@ -23,6 +23,11 @@ export const CHANNEL = {
   replayRemove: "scrim:replay-remove",
   replayReveal: "scrim:replay-reveal",
   replayPick: "scrim:replay-pick",
+  /** The datagram socket of the page's link to a server (desktop/lane.ts): open it (invoke: is there one?), a datagram out, let go of it; and a datagram in (the app to the page). */
+  laneOpen: "scrim:lane-open",
+  laneSend: "scrim:lane-send",
+  laneClose: "scrim:lane-close",
+  laneData: "scrim:lane-data",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */

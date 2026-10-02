@@ -13,6 +13,8 @@
 import { joinServer, type JoinEnv, type JoinFailure, type JoinedMatch } from "../src/client/join/join";
 import type { SimDriver } from "../src/client/driver";
 import type { LagOptions } from "../src/client/net/lag";
+import type { LaneStats } from "../src/net/link";
+import { udpSocket } from "./udp-socket";
 import type { OpenedMatch } from "../src/client/listen";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { CommandSet, Sim } from "../src/sim/sim";
@@ -55,7 +57,13 @@ export class HeadlessClient {
    * of its own — it shows each state as it arrives and sends one tick's command for each of its own ticks, in step
    * with whoever makes the server's (a test that steps both by hand).
    */
-  static join(address: string, name: string, o: { readonly token?: string; readonly env?: JoinEnv; /** Its link is made to take time (client/net/lag.ts). */ readonly net?: LagOptions } = {}): Promise<HeadlessClient> {
+  static join(
+    address: string,
+    name: string,
+    o: { readonly token?: string; readonly env?: JoinEnv; /** Its link is made to take time (client/net/lag.ts). */ readonly net?: LagOptions; /** Its link has a datagram socket to give its unreliable lane (net/lane.ts; tools/udp-socket.ts): as the desktop app's has. */ readonly udp?: boolean } = {},
+  ): Promise<HeadlessClient> {
+    // (Its datagrams go to the host its WebSocket goes to: an address, or a name the system knows.)
+    const env: JoinEnv = o.udp ? { ...o.env, datagrams: (url) => udpSocket(new URL(url).hostname.replace(/^\[|\]$/g, "")) } : (o.env ?? {});
     return new Promise((resolve, reject) => {
       let client: HeadlessClient | null = null;
       const joining = joinServer(
@@ -72,9 +80,14 @@ export class HeadlessClient {
             else reject(new JoinError(why));
           },
         },
-        o.env ?? {},
+        env,
       );
     });
+  }
+
+  /** How its link's unreliable lane is doing (net/link.ts `LaneStats`); null: the link cannot tell. */
+  get lane(): LaneStats | null {
+    return (this.driver as { lane?: () => LaneStats | null }).lane?.() ?? null;
   }
 
   /** The soldier the server says this client's player is (-1: none yet). */
