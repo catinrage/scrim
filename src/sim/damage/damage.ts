@@ -41,6 +41,7 @@ import { hurtChannel } from "../items/channel";
 import { kickPunch } from "../punch";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
+import { creditedId } from "../summons/bond";
 import { kindOf } from "../world/kinds";
 import { actorOf } from "../teams/actors";
 import { guardBlow } from "../melee/shield";
@@ -124,8 +125,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   if (!Number.isFinite(split.hp) || !Number.isFinite(split.armour)) return 0;
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
-  // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts).
-  noteDamage(ctx, victim, blow.attackerId, split.hp);
+  // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts): a summon's is its master's.
+  noteDamage(ctx, victim, creditedId(ctx.state, blow.attackerId), split.hp);
   const headshot = blow.headshot ?? false;
   const source = blow.source;
   victim.lastHit = { attackerId: blow.attackerId, source, angle: blow.angle, damage: split.hp, tick: ctx.state.tick, headshot };

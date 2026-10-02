@@ -10,13 +10,25 @@
  *  - helmet: a helmet with a night-vision mount and side rails (Task Force);
  *  - visor: a bigger riot helmet, its smoked shield raised across the brow (Urban SWAT);
  *  - fur hood: a parka hood framing the face in a white fur ruff (Arctic);
- *  - boonie: a wide floppy brim in camo bound in the team's colour, round a crown in it (Recon).
+ *  - boonie: a wide floppy brim in camo bound in the team's colour, round a crown in it (Recon);
+ *  - balaclava: a tight black knit, a head torch's strap round it in the crew's colour and its lamp at the brow (the thieves);
+ *  - peak: a peaked cap, its glossy visor, its flat crown piped in the firm's colour, a badge (the guards).
+ *  - skull: no headgear at all — a bare skull, its sockets dark (an actor's look: a skeleton).
  *
  * fh / rh / uh: the head's axes (forward, right, up); bob: the head's scale pulse.
  */
 export const SOLDIER_HEADS = /* glsl */ `
 void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float time, float seed, float px) {
   float k = 1.0 + bob;
+  if (HEADGEAR == HEAD_SKULL) {
+    // A bare skull, its face turned well up to the camera overhead (level, the dome would hide it): the dome, two
+    // sockets dark under the brow, the nose's hole between and under them.
+    Hit d = ellipsoid(head + uh * 0.014, fh, rh, uh, vec3(0.102, 0.094, 0.1) * k, px);
+    float socket = 1.0 - smoothstep(0.13, 0.2, length(vec2(abs(d.q.y) - 0.33, d.q.z - 0.62)));
+    float nose = 1.0 - smoothstep(0.05, 0.1, length(vec2(d.q.y, d.q.z - 0.34)));
+    layHit(s, d, FACE * (1.0 - 0.9 * step(0.0, d.q.x) * max(socket, nose)), vec3(0.0), 0.3, 24.0);
+    return;
+  }
   if (HEADGEAR == HEAD_SHEMAGH) {
     // The tail hangs down the back of the neck (from above: a fold behind the head, not a spike).
     Hit tail = tube(head - fh * 0.09 - uh * 0.05, head - fh * 0.13 - uh * 0.26 + rh * (0.025 * sin(time * 2.1 + seed * 6.0)), 0.04, 0.03, px);
@@ -124,6 +136,35 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     float band = smoothstep(-0.2, -0.4, cr.q.z);
     vec3 c = mix(TEAM * (0.84 + 0.1 * vnoise(cr.q.xy * 20.0)), STRAP, band);
     layHit(s, cr, c, TEAM_EMI * (1.0 - band), 0.05, 10.0);
+    return;
+  }
+  if (HEADGEAR == HEAD_BALACLAVA) {
+    // A tight black knit over the whole head, open on the eyes; a head torch's strap round it in the crew's colour,
+    // and its lamp at the brow, lit while the light is on.
+    Hit h = ellipsoid(head + uh * 0.008, fh, rh, uh, vec3(0.106, 0.098, 0.1) * k, px);
+    float slit = smoothstep(0.55, 0.68, h.q.x) * (1.0 - smoothstep(0.08, 0.14, abs(h.q.z + 0.1))) * (1.0 - smoothstep(0.5, 0.62, abs(h.q.y)));
+    float harness = 1.0 - smoothstep(0.06, 0.1, abs(h.q.z - 0.46));
+    vec3 c = mix(FACE * (0.85 + 0.3 * sin(h.q.y * 46.0)), SKIN * 0.7, slit);
+    layHit(s, h, mix(c, TEAM * 0.8, harness), TEAM_EMI * harness, 0.05, 10.0);
+    Hit lamp = ellipsoid(head + fh * 0.1 * k + uh * 0.036, fh, rh, uh, vec3(0.024, 0.032, 0.026) * k, px);
+    float lens = step(0.35, lamp.q.x);
+    layHit(s, lamp, mix(STRAP, GEAR, lens), vec3(3.0, 2.8, 2.2) * lens * uP[2].y, mix(0.3, 2.0, lens), 90.0);
+    return;
+  }
+  if (HEADGEAR == HEAD_PEAK) {
+    // A peaked cap: its visor's gloss out over the brow, a hand's width past the crown, its edge bound in the firm's
+    // braid (from above the peak is a crescent in front of the crown: the braid is what shows of it against a dark
+    // coat, and in the dark — which way the head is turned); the flat round crown in the collar's dark cloth, wider
+    // than the head, piped at its edge in the firm's colour, the cap badge at its front.
+    Hit peak = ellipsoid(head + fh * 0.122 + uh * 0.02, fh, rh, uh, vec3(0.076, 0.1, 0.012) * k, px);
+    float braid = smoothstep(0.72, 0.88, length(peak.q.xy));
+    layHit(s, peak, mix(vec3(0.012), TEAM, braid), TEAM_EMI * braid, 1.2, 80.0);
+    Hit cr = ellipsoid(head + uh * 0.052 - fh * 0.004, fh, rh, uh, vec3(0.13, 0.126, 0.05) * k, px);
+    float ring = length(cr.q.xy);
+    float piping = smoothstep(0.78, 0.84, ring) * (1.0 - smoothstep(0.92, 0.98, ring));
+    float badge = 1.0 - smoothstep(0.1, 0.15, length(cr.q.xy - vec2(0.6, 0.0)));
+    vec3 c = mix(VEST * (0.86 + 0.14 * vnoise(cr.q.xy * 14.0)), TEAM, piping);
+    lay(s, cr.a, cr.z, cr.n, mix(c, vec3(0.62, 0.6, 0.5), badge), TEAM_EMI * piping, mix(0.08, 1.4, badge), mix(12.0, 90.0, badge));
     return;
   }
   // The task force's helmet: the team's colour, a dark rim and side rails, a night-vision mount on the brow.

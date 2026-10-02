@@ -53,7 +53,8 @@ const alone = (value: number, values: readonly number[]): boolean => values.filt
 
 /** The soldiers by kills (then fewest deaths, then roster order), as scores. */
 function players(v: ModeView, localId: number): ModeScore[] {
-  const list = [...v.soldiers].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  // (The players: a summon is in no standing.)
+  const list = v.soldiers.filter((s) => !s.summon).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
   const kills = list.map((s) => s.kills);
   const places = ranks(kills);
   return list.map((s, i) => ({

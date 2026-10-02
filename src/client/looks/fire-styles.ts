@@ -91,4 +91,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   // (sound) A horn blown, a scream: nothing leaves a muzzle and no round strikes anybody; the air it tears is its
   // look's (`sonic.scream`, client/systems/arcana/scream-fx.ts).
   scream: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Arcana) The dead raised over a channel: nothing out of a muzzle, nobody struck — what was raised does the striking.
+  raise: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

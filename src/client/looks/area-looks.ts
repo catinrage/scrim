@@ -27,6 +27,7 @@
 import type { RGB } from "../../core/math";
 import type { ModelId } from "./model-types";
 import type { StreamVoice } from "./types";
+import type { HedgeLook } from "./types-nature";
 import { ARCANA_AREA_LOOKS } from "./arcana";
 
 export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark" | "dark" | "column";
@@ -283,6 +284,8 @@ export interface AreaLook {
    * fire's own roar for the `fire` style, silence for the rest.
    */
   readonly voice?: StreamVoice;
+  // appended (what grows: an area that raises tiles — client/systems/arcana/hedge-fx.ts)
+  readonly hedge?: HedgeLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

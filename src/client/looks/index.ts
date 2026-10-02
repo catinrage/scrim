@@ -175,4 +175,5 @@ export { FIRE_STYLES, type FireStyle } from "./fire-styles";
 export { casingDelay, casingLandDelay, cycleScale, cycleSoundDelay, CYCLE_REFERENCE } from "./cycle";
 export { FLASH_ASSIST_ICON, WORLD_ICON } from "./icons";
 export type * from "./types";
+export type * from "./manner-types";
 export type { BlastExtra, BurnLook, MineLook } from "./deployables/looks";

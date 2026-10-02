@@ -77,6 +77,12 @@ function torso(look: SkinLook, team: Rgb): string {
     case TORSO.Parka:
     case TORSO.LightRig:
       return base + camo(look.camoA, look.camoB) + inside(`<rect x="6" y="-10" width="8" height="20" fill="${vest}"/>`);
+    case TORSO.Sneak:
+      // A close knit, the sling across it stitched in the crew's colour.
+      return base + inside(line(-10, -14, 8, 14, strap, 3.4) + line(-9, -14.6, 9, 13.4, t, 0.7));
+    case TORSO.Jacket:
+      // The reflective braces over the shoulders, the pale panel across the back.
+      return base + inside(line(-rx, -9.5, rx, -9.5, t, 3) + line(-rx, 9.5, rx, 9.5, t, 3) + `<rect x="${f(-rx)}" y="-6" width="${f(rx - 3)}" height="12" fill="${swatch(look.gear)}"/>`);
     default:
       return ellipse(0, 0, rx, ry, vest) + inside(`<rect x="8" y="-11" width="6" height="22" fill="${strap}"/>`);
   }
@@ -102,6 +108,12 @@ function head(look: SkinLook, team: Rgb): string {
       return circle(1, 0, 10, t) + `<path d="M 6 -8 A 9.5 9.5 0 0 1 6 8" stroke="${gear}" stroke-width="4.2" fill="none" stroke-linecap="round"/>`;
     case HEAD.Boonie:
       return circle(2, 0, 12.5, gear, ` stroke="${t}" stroke-width="1.6"`) + circle(2, 0, 7, t);
+    case HEAD.Balaclava:
+      // A black knit, the head torch's band round it, its lamp at the brow.
+      return circle(2, 0, 7, swatch(look.face)) + circle(2, 0, 5.4, "none", ` stroke="${t}" stroke-width="1.1"`) + circle(9, 0, 1.6, gear);
+    case HEAD.Peak:
+      // The flat crown piped in the firm's colour, the visor out ahead — its edge bound in the same braid —, the badge.
+      return ellipse(10.5, 0, 5, 6.8, "#0b0c0f", ` stroke="${t}" stroke-width="0.9"`) + circle(2, 0, 8.6, swatch(look.vest), ` stroke="${t}" stroke-width="1.2"`) + circle(7, 0, 1.3, "#c9c4ad");
     default:
       return circle(2, 0, 9, t, ` stroke="${swatch(shade(team, 0.45))}" stroke-width="1.4"`) + `<rect x="9" y="-2" width="3.5" height="4" rx="1" fill="#15171a"/>`;
   }

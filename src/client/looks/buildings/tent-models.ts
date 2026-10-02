@@ -1,5 +1,5 @@
 /**
- * The Med Tent's models (the model atlas, P7b; life size; made of the materials there are): what stands under its
+ * The Med Tent's models (the model atlas, P7b; life size): what stands under its
  * canvas — the canvas itself is the tent shader's (render/glsl/entity-tent.ts), over this frame. A groundsheet; six
  * poles to the eaves and two to the ridge, the ridge pole and the two eave poles along them; two field cots with a
  * pillow and a folded blanket each; a white chest with the red cross on its lid, an IV stand beside a cot, a lantern

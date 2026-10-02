@@ -23,7 +23,7 @@ import type { Soldier } from "../state";
 import { LAYER, type EntityKindDef, type HoldDef } from "../world/entity";
 import { spawnLoot } from "./loot";
 import { announce } from "./state";
-import type { SafeDef, SafeEntity } from "./types";
+import type { LootEntity, SafeDef, SafeEntity } from "./types";
 
 /** How near a soldier's centre must be to a safe's (m) to work its lock. */
 export const SAFE_REACH = 1.3;
@@ -77,10 +77,19 @@ export function openSafe(ctx: SimContext, s: Soldier, e: SafeEntity): void {
   e.openedAt = ctx.state.time;
   announce(ctx, "safe", { by: s.id, entityId: e.id, x: e.x, y: e.y, note: def.id });
   makeNoise(ctx, { x: e.x, y: e.y, z: 0.6, reach: def.noise, by: s.id, source: def.id, sourceId: e.id });
+  fillMouth(ctx, e, s.id, s.team);
+}
+
+/**
+ * What safe `e` holds laid in its mouth — `owner`'s side's to take —: a bag of its definition's loot, on the safe's
+ * own floor, most of it out of the door's opening. Null: its definition holds nothing.
+ */
+export function fillMouth(ctx: SimContext, e: SafeEntity, owner: number, team: number): LootEntity | null {
+  const def = safeDef(e);
   const loot = LOOTS.find(def.loot);
-  if (!loot) return;
+  if (!loot) return null;
   const out = def.radius - MOUTH.inside;
-  spawnLoot(ctx, loot, { x: e.x + smath.cos(e.angle) * out, y: e.y + smath.sin(e.angle) * out, z: MOUTH.z, angle: e.angle, owner: s.id, team: s.team, safe: e.id });
+  return spawnLoot(ctx, loot, { x: e.x + smath.cos(e.angle) * out, y: e.y + smath.sin(e.angle) * out, z: MOUTH.z, angle: e.angle, owner, team, safe: e.id });
 }
 
 /** A safe where placement `p` stands, its door facing the placement's angle: its `params.def` (SAFES; the first when absent), shut. */

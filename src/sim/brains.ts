@@ -9,7 +9,8 @@
  *   into its memory (sim/bot-senses.ts `heardBy`; the memory itself, sim/bot-memory.ts, is every brain's).
  *
  * "soldier" is the bots as they always were (sim/bots.ts: patrol, engage, search, blind). "guard" is Heist's
- * (sim/guards/brain.ts: patrol a route, notice, look into things, raise the alarm, arrest).
+ * (sim/guards/brain.ts: patrol a route, notice, look into things, raise the alarm, arrest). "hunter" is a summon's
+ * (sim/summons/brain.ts: straight for the nearest enemy, and strike).
  */
 import type { BotBrain } from "./bot-brain";
 import { SOLDIER_BRAIN } from "./bots";
@@ -17,6 +18,7 @@ import type { Command } from "./command";
 import type { SimContext } from "./context";
 import { GUARD_BRAIN_ID, guardHeard, guardThink } from "./guards/brain";
 import type { Soldier } from "./state";
+import { HUNTER_BRAIN_ID, hunterThink } from "./summons/brain";
 import { actorOf } from "./teams/actors";
 import { brainFor } from "./teams/modes";
 
@@ -33,11 +35,14 @@ export interface BrainDef {
 /** The guard brain (sim/guards/brain.ts). */
 export const GUARD_BRAIN: BrainDef = { id: GUARD_BRAIN_ID, think: guardThink, heard: guardHeard };
 
+/** The hunter brain (sim/summons/brain.ts): a sound means nothing to it. */
+export const HUNTER_BRAIN: BrainDef = { id: HUNTER_BRAIN_ID, think: hunterThink, heard() {} };
+
 /** Every brain by id (filled on first use: the brains' modules lead back here through the bots'). */
 let registry: Record<string, BrainDef> | null = null;
 
 export function brains(): Readonly<Record<string, BrainDef>> {
-  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN };
+  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN };
   return registry;
 }
 

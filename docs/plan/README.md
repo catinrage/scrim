@@ -101,7 +101,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | The model atlas widened (M4.7): more than 64 materials, so new models stop reusing old ones | `track/atlas-v2` | [M4](milestones/m04-packages.md) | ◐ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3). Done: with `?menu=1` the loop menu → match → menu works without a reload | `track/shell-session` | [Shell](milestones/shell.md) | ☑ |
 | | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ☑ |
-| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ☑ |
+| | Shader diet: the scene and soldier programs are at their Windows compile budgets (8.63 of 9 s; 51.4 of 52 s). Features only some content needs become variants; a quarter of each limit free again, the picture unchanged | `track/shader-diet` | [tracks](milestones/tracks.md) | ◐ |
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
 | | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
 | | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ◐ |

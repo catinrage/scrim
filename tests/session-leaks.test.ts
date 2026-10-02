@@ -102,7 +102,7 @@ function page() {
   // The page's settings, live, as main.ts makes them (nothing remembered: the harness's page).
   const profile = new SettingsHost(new SettingsStore(null), { input, root: d.document.documentElement as unknown as PageRoot });
   profile.start();
-  const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile)!;
+  const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile);
   const menu: MenuPort = {
     backdrop: () => shell.backdrop(),
     open(game, play) {
