@@ -14,7 +14,10 @@
  *   it back;
  * - **an empty server waits** (`config.idle`): while nobody plays, no tick
  *   is made — the match stands where it was and goes on with the first
- *   player who is in it — unless it is told to run on;
+ *   player who is in it — unless it is told to run on. It is the match's
+ *   own clock that stands (its pace is 0, said to every client as any pause
+ *   is): a client let in to wait keeps time with a server that stood still,
+ *   however long it took to load and to pick its side;
  * - **the next match**: a mode that plays match after match begins the next
  *   by itself (sim/teams/match.ts); one that ends and stands (a heist) is
  *   started over after `restartAfter` seconds;
@@ -143,6 +146,8 @@ export class Dedicated {
     this.match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     const mode = modeById(config.mode);
     this.o.log(`"${config.name}": ${mode.name} on ${map.name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
+    // (Nobody plays yet: a server that waits starts with its clock standing.)
+    this.settle();
   }
 
   // ------------------------------------------------------------------ clients
@@ -178,6 +183,8 @@ export class Dedicated {
     }
     const plays = teamDef(sim.state, seated.team).name;
     this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${this.seating.count} playing`);
+    // (The first player: the match goes on — its clock is told to run before the player's first state says who it is.)
+    this.settle();
     return seated.soldier;
   }
 
@@ -189,6 +196,8 @@ export class Dedicated {
     if (this.closing) return;
     const said = why ? ` (${why.code}${why.reason ? `: ${why.reason}` : ""})` : "";
     this.o.log(`leave: "${seat.name}" (client ${seat.id})${said}${back ? `; ${back} is back` : ""}; ${this.seating.count} playing`);
+    // (The last player: the match waits.)
+    this.settle();
     // A hosted game goes with its host.
     if (this.config.hosted && seat.operator) this.o.hostLeft?.();
   }
@@ -205,18 +214,28 @@ export class Dedicated {
   }
 
   /**
+   * The match waits, or goes on, as its players come and go: its clock stands (pace 0) while nobody plays and runs
+   * again with the first player in it — each said to every client, those that wait too (`MatchServer.pace`), so that
+   * the time a client keeps of the server's clock (client/net/server-clock.ts) stands and runs with it. (Whatever
+   * pace an operator had set is not kept through an empty match: the next player finds it at its own.)
+   */
+  private settle(): void {
+    const paused = this.paused;
+    if (paused === this.waited || this.match.ended) return;
+    this.waited = paused;
+    this.match.pace(paused ? 0 : 1);
+    // (A server that starts empty says nothing: it has not begun.)
+    if (this.match.steps > 0) this.o.log(paused ? "nobody is playing: the match waits" : "the match goes on");
+  }
+
+  /**
    * Real seconds have passed: the ticks due are made, and a match that stands over is started again in time — none
    * while the match waits for a player (that time is not made up for: it goes on from where it stood). Returns the
    * ticks made.
    */
   advance(realSeconds: number): number {
-    const paused = this.paused;
-    if (paused !== this.waited) {
-      this.waited = paused;
-      // (A server that starts empty says nothing: it has not begun.)
-      if (this.match.steps > 0) this.o.log(paused ? "nobody is playing: the match waits" : "the match goes on");
-    }
-    if (paused) return 0;
+    this.settle();
+    if (this.paused) return 0;
     const made = this.match.advance(realSeconds);
     const sim = this.match.sim;
     // (A mode that plays match after match begins the next by itself: its intermission is its own.)

@@ -44,6 +44,8 @@ describe("an empty server", () => {
     // A client is let in and loads its map: it has no body yet, and the match still waits for it.
     const a = s.join("Ada");
     expect([s.pass(1), s.sim.state.tick, a.got.length]).toEqual([0, 0, 1]);
+    // What stands is the match's own clock, and the client is told so: the time it keeps of the server's stands with it.
+    expect([(a.got[0] as { scale: number }).scale, s.dedicated.match.timeScale]).toEqual([0, 0]);
     // (It has not begun: there is nothing to say of its waiting.)
     expect(s.log.filter((l) => l.includes("waits") || l.includes("goes on"))).toEqual([]);
   });
@@ -53,13 +55,19 @@ describe("an empty server", () => {
     const a = s.join("Ada");
     a.ready();
     expect(s.dedicated.paused).toBe(false);
+    // Told that the clock runs before the state that says who she is.
+    expect(a.got.map((m) => m.t)).toEqual(["hello", "clock", "state"]);
+    expect([(a.got[1] as { scale: number }).scale, s.dedicated.match.timeScale]).toEqual([1, 1]);
     expect([s.pass(1), s.sim.state.tick]).toEqual([64, 64]);
     const b = s.join("Bo");
     b.ready();
     a.leave();
     expect(s.pass(0.5)).toBe(32);
+    // (One who waits meanwhile is told when the clock stops, as when it runs again.)
+    const w = s.join("Wim");
     b.leave();
     expect([s.dedicated.paused, s.pass(3), s.sim.state.tick]).toEqual([true, 0, 96]);
+    expect([s.dedicated.match.timeScale, w.got.filter((m) => m.t === "clock").map((m) => (m as { scale: number }).scale)]).toEqual([0, [0]]);
     expect(s.log.at(-1)).toBe("nobody is playing: the match waits");
     // The time it waited is not made up for: the next player finds the match as it stood.
     const c = s.join("Cy");
@@ -70,7 +78,7 @@ describe("an empty server", () => {
 
   test("told to run on, it plays with nobody in it, as it always did", () => {
     const s = served({ idle: "run" });
-    expect([s.dedicated.paused, s.pass(1), s.sim.state.tick]).toEqual([false, 64, 64]);
+    expect([s.dedicated.paused, s.dedicated.match.timeScale, s.pass(1), s.sim.state.tick]).toEqual([false, 1, 64, 64]);
     expect(s.sim.state.soldiers.every((x) => x.isBot)).toBe(true);
   });
 
