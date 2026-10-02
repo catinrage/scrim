@@ -131,4 +131,8 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("parchment", rgb(0.76, 0.68, 0.48), { spec: 0.05, gloss: 6, finish: "plain", wear: 0.35, wearTo: rgb(0.5, 0.4, 0.24) }),
   mat("ink", rgb(0.03, 0.024, 0.03), { spec: 0.12, gloss: 10, finish: "plain" }),
   mat("magma-rock", rgb(0.04, 0.032, 0.03), { spec: 0.1, gloss: 8, finish: "plain", wear: 0.45, wearTo: rgb(0.17, 0.11, 0.08) }),
+  // A blade that drinks: steel gone the deep red of old blood, polished, worn to a raw red at its edges; and the
+  // blood alight in its fuller and its stone.
+  mat("blood-steel", rgb(0.2, 0.03, 0.038), { spec: 1.1, gloss: 70, finish: "metal", wear: 0.5, wearTo: rgb(0.62, 0.14, 0.13), grain: 380 }),
+  mat("glow-blood", rgb(0.28, 0.012, 0.02), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(3.0, 0.1, 0.12) }),
 ];

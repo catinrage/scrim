@@ -18,12 +18,14 @@ import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { createPost } from "../src/client/post";
 import { callSystem } from "../src/client/systems/arcana/call-fx";
 import { fallSystem, GROUND_LIGHT } from "../src/client/systems/arcana/fall-fx";
+import { HEART, leechSystem, MAX_MOTES, motesFor } from "../src/client/systems/arcana/leech-fx";
+import { swingPose } from "../src/client/rig/swings";
 import { blastLookOf } from "../src/client/systems/effects-blasts";
 import { DECAL_KIND } from "../src/render/decal-layout";
 import type { ParticleBatch } from "../src/render/frame";
 import { BUTTON } from "../src/sim/command";
-import { STARFALL_BLAST, STARFALL_FALL, STARFALL_FIRE, STARFALL_METEOR, STARFALL_SCROLL } from "../src/sim/content/arcana/nature";
-import type { SimEvent } from "../src/sim/events";
+import { BLOODTHIRST_BLADE, STARFALL_BLAST, STARFALL_FALL, STARFALL_FIRE, STARFALL_METEOR, STARFALL_SCROLL } from "../src/sim/content/arcana/nature";
+import type { SimEvent, SimEventMap } from "../src/sim/events";
 import { callOf } from "../src/sim/items/call";
 import type { MapDef } from "../src/sim/map-types";
 import { TICK_DT } from "../src/sim/types";
@@ -33,6 +35,7 @@ import { cmd, raise } from "./sim-fixtures";
 
 const SCROLL = STARFALL_SCROLL.id;
 const METEOR = STARFALL_METEOR.id;
+const BLADE = BLOODTHIRST_BLADE.id;
 
 /** A particle of a frame's batch. */
 interface Drawn {
@@ -77,7 +80,7 @@ const YARD: MapDef = {
 
 function setup(fog = false) {
   const h = harness({ map: YARD, fog, glow: 6000, lit: 6000 });
-  const systems = [callSystem(), fallSystem()];
+  const systems = [callSystem(), fallSystem(), leechSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(0), systems);
@@ -377,5 +380,118 @@ describe("the Starfall Scroll's sounds", () => {
     soundsRight("call", ["scroll-cast", "scroll-deny"]);
     soundsRight("meteor", [""], STARFALL_FALL);
     soundsRight("meteor", [""], 0.2);
+  });
+});
+
+describe("the Bloodthirst Blade's look", () => {
+  const L = () => lookOf(BLADE)!.nature!.leech!;
+  const leech = (soldierId: number, targetId: number, x: number, y: number, patch: Partial<SimEventMap["leech"]> = {}): SimEventMap["leech"] => ({ soldierId, targetId, targetKind: "soldier", item: BLADE, taken: 50, healed: 25, x, y, z: 1.1, ...patch });
+  /** Hearts of motes in the frame (the lit cores; what trails behind each is fainter). */
+  const hearts = (b: ParticleBatch): Drawn[] => drawn(b, LIT_KIND.Core).filter((p) => Math.abs(p.alpha - HEART) < 1e-6);
+
+  test("a model for the hand, an icon, a blade's blows swung as a sword, a crimson arc off its edge, a leech's look and sound", () => {
+    const look = lookOf(BLADE)!;
+    expect(look).toMatchObject({ model: "bloodthirst-blade", hold: "blade", fire: "melee", swing: "sword", icon: "bloodthirst-blade", nature: { leech: { sound: "blood" } } });
+    expect(itemModelRow(BLADE)).toBeGreaterThan(0);
+    expect(MODELS.get("bloodthirst-blade").parts.length).toBeLessThanOrEqual(32);
+    expect(ICONS.get("bloodthirst-blade").path.length).toBeGreaterThan(40);
+    expect(strikeOf(BLADE)).toBe("blade");
+    expect(look.trail!.color[0]).toBeGreaterThan(look.trail!.color[1] * 5);
+    // A sword's sweep is a machete's; its heavy blow a lunge of its own — further out along the aim than a knife's stab, and held.
+    expect(swingPose("sword", false, 0.2)).toEqual(swingPose("machete", false, 0.2));
+    const lunge = swingPose("sword", true, 0.27)!;
+    expect(lunge).not.toEqual(swingPose("knife", true, 0.27));
+    expect(swingPose("sword", true, 0.6)).not.toBeNull();
+    expect(swingPose("sword", true, 0.8)).toBeNull();
+  });
+
+  test("so many motes a blow, by what it took: five at least, eighteen at most", () => {
+    expect(motesFor(L(), 50)).toBe(12);
+    expect(motesFor(L(), 4)).toBe(L().least);
+    expect(motesFor(L(), 80)).toBe(L().most);
+    expect(motesFor(L(), 400)).toBe(L().most);
+  });
+
+  test("a blow that drank: motes leave the wound in a stream, cross to the wielder wherever it goes, and are gone as they arrive", () => {
+    const s = setup();
+    s.me.x = 6.5;
+    s.me.y = 4.5;
+    s.them.x = 7.6;
+    s.them.y = 4.5;
+    s.run(2 / 64);
+    s.h.emit("leech", leech(s.me.id, s.them.id, 7.3, 4.5));
+    // The first of them is out at once; all of them a moment later, near the wound still.
+    s.run(1 / 64);
+    const first = hearts(s.build().lit).length;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(motesFor(L(), 50));
+    s.run(0.31);
+    const early = hearts(s.build().lit);
+    expect(early).toHaveLength(motesFor(L(), 50));
+    const dist = (list: Drawn[], x: number, y: number): number => list.reduce((a, p) => a + Math.hypot(p.x - x, p.y - y), 0) / list.length;
+    // Strung out along the way: the first of them well on, the last barely out.
+    const along = early.map((p) => Math.hypot(p.x - 7.3, p.y - 4.5));
+    expect(Math.max(...along) - Math.min(...along)).toBeGreaterThan(0.25);
+    // The wielder walks off meanwhile: they follow it.
+    s.me.x = 5.2;
+    s.me.y = 5.3;
+    s.run(0.25);
+    const late = hearts(s.build().lit);
+    expect(late.length).toBeGreaterThan(0);
+    expect(dist(late, s.me.x, s.me.y)).toBeLessThan(dist(early, s.me.x, s.me.y));
+    // Each trails its light behind it.
+    expect(drawn(s.build().lit, LIT_KIND.Core).length).toBeGreaterThan(late.length * 2);
+    s.run(L().time * 1.3 + 0.3);
+    expect(hearts(s.build().lit)).toEqual([]);
+  });
+
+  test("as they arrive its wielder pulses with their colour, and a little light; then it dies away", () => {
+    const s = setup();
+    s.me.x = 6.5;
+    s.me.y = 4.5;
+    s.h.emit("leech", leech(s.me.id, s.them.id, 7.3, 4.5));
+    s.run(0.2);
+    expect(drawn(s.build().glow, GLOW_KIND.Ring).some((p) => near(p, s.me.x, s.me.y))).toBe(false);
+    s.run(L().time + 0.1);
+    const view = s.build();
+    const ring = drawn(view.glow, GLOW_KIND.Ring).find((p) => near(p, s.me.x, s.me.y))!;
+    expect(ring.color[0]).toBeGreaterThan(ring.color[1] * 5);
+    expect(view.lights.some((l) => near(l, s.me.x, s.me.y) && l.radius === L().reach)).toBe(true);
+    s.run(L().pulse * 2.2 + L().time + 0.3);
+    expect(drawn(s.build().glow, GLOW_KIND.Ring).some((p) => near(p, s.me.x, s.me.y))).toBe(false);
+  });
+
+  test("an enemy's, out of sight: nothing of it is drawn; a wielder that is gone takes its motes with it; never more than the cap", () => {
+    const s = setup(true);
+    // The enemy strikes a third soldier behind the wall (x 20), east of it.
+    s.them.x = 24.5;
+    s.them.y = 4.5;
+    s.run(0.1);
+    s.h.emit("leech", leech(s.them.id, 99, 25.3, 4.5));
+    s.run(0.2);
+    const view = s.build();
+    expect(hearts(view.lit)).toEqual([]);
+    expect(drawn(view.glow, GLOW_KIND.Glow)).toEqual([]);
+    // The local player's own are, and are gone the moment it is.
+    const mine = setup();
+    for (let i = 0; i < 12; i++) mine.h.emit("leech", leech(mine.me.id, mine.them.id, 3.3, 4.5, { taken: 100 }));
+    mine.run(0.32);
+    expect(hearts(mine.build().lit).length).toBe(MAX_MOTES);
+    mine.h.ctx.sim.removeSoldier(mine.me.id);
+    mine.run(1 / 64);
+    expect(hearts(mine.build().lit)).toEqual([]);
+  });
+
+  test("heard: the life torn out at the wound, and — when something came back — its wielder filled as the motes arrive", () => {
+    const both = cues({ type: "leech", ...leech(2, 1, 9, 5) });
+    expect(both.map((c) => [c.name, c.variant])).toEqual([["leech", "blood-take"], ["leech", "blood-fill"]]);
+    expect(both[0]).toMatchObject({ x: 9, y: 5, z: 1.1, amount: 50, delay: 0, local: true });
+    expect(both[1]).toMatchObject({ x: 5, y: 5, delay: L().time, local: false });
+    // At full health nothing came back: the tear alone.
+    expect(cues({ type: "leech", ...leech(2, 3, 9, 5, { healed: 0 }) }).map((c) => c.variant)).toEqual(["blood-take"]);
+    // A blade without the look drinks in silence.
+    expect(cues({ type: "leech", ...leech(2, 3, 9, 5, { item: "knife" }) })).toEqual([]);
+    soundsRight("leech", ["blood-take", "blood-fill"], 50);
+    soundsRight("leech", ["blood-take", "blood-fill"], 4);
   });
 });

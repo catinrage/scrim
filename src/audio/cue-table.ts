@@ -118,7 +118,9 @@ export type CueName =
   | "build"
   // appended (what is called down out of the sky — audio/synth-call.ts): the call itself, and what comes down
   | "call"
-  | "meteor";
+  | "meteor"
+  // appended (a blade that drinks — audio/synth-leech.ts): the life torn out of a wound, and its wielder filled
+  | "leech";
 
 export interface Cue {
   name: CueName;
@@ -288,6 +290,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // heard by everyone it could reach and more, for as long as it falls.
   call: { kind: "foley", reach: r(4, 34), dur: 1.7, reverb: 0.3 },
   meteor: { kind: "blast", reach: r(16, 120), dur: 3.4, reverb: 0.35 },
+  // (a blade that drinks) A wet draw at the wound, a heartbeat at the wielder: heard about as far as a blow on a body.
+  leech: { kind: "body", reach: r(3.5, 28), dur: 0.6, reverb: 0.14 },
 };
 
 export interface Point {

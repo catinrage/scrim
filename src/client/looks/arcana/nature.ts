@@ -10,13 +10,17 @@
  *   strike and the ground under it starting to glow; the meteor crossing overhead with its tail of fire and smoke,
  *   shedding sparks, its light sweeping the ground; the strike — a blast near twice an HE's, a pillar of fire,
  *   rocks thrown out trailing sparks —, and what is left: seven fires round a crater, its heart molten for a while.
+ * - **Bloodthirst Blade**: held as a blade, swung as a sword — a wide sweep, and a lunge for its thrust —, a crimson
+ *   arc off its edge. Each blow that takes something tears motes of red light out of the wound (`leech`): thrown
+ *   out along the blow, then drawn across into the chest of whoever swung it, which pulses with their colour as
+ *   they arrive.
  *
  * APPEND ONLY.
  */
 import type { AreaLook, FireLook } from "../area-looks";
-import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, ProjectileLook } from "../types";
+import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, LeechLook, ProjectileLook } from "../types";
 import type { ArcanaLooks } from "./index";
-import { STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
+import { BLOODTHIRST_BLADE_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
 
 // ------------------------------------------------------------------ the Starfall Scroll
 
@@ -124,6 +128,43 @@ const STARFALL_FIRE_LOOK: FireLook = {
   scorch: 0.5,
 };
 
+// ------------------------------------------------------------------ the Bloodthirst Blade
+
+/**
+ * The blood it drinks: motes of crimson light, their hearts red too (not white-hot), 4.5 cm each — 2.4 for every ten points a blow
+ * took, five at least and eighteen at most —, thrown 80 cm out of the wound and at the wielder two thirds of a
+ * second later; a red pulse on it as they arrive.
+ */
+const BLOOD: LeechLook = {
+  sound: "blood",
+  color: [3.4, 0.16, 0.12],
+  core: [2.3, 0.1, 0.08],
+  size: 0.045,
+  per10: 2.4,
+  least: 5,
+  most: 18,
+  time: 0.65,
+  burst: 0.8,
+  light: [1.5, 0.1, 0.08],
+  reach: 3.2,
+  pulse: 0.4,
+};
+
+const BLOODTHIRST_BLADE_LOOK: ItemLook = {
+  id: "bloodthirst-blade",
+  model: BLOODTHIRST_BLADE_MODEL.id,
+  hold: "blade",
+  holdOffset: { forward: 0.02, up: 0.02 },
+  reload: "none",
+  fire: "melee",
+  swing: "sword",
+  trail: { color: [3.4, 0.3, 0.26], width: 0.032, life: 0.24 },
+  nature: { leech: BLOOD },
+  sound: { draw: "blade", clatter: 0.9, swing: "machete" },
+  icon: "bloodthirst-blade",
+  short: "Bloodthirst",
+};
+
 const NATURE_AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   "starfall-fire": { style: "fire", fire: STARFALL_FIRE_LOOK },
 };
@@ -152,13 +193,30 @@ const NATURE_ICONS: readonly IconDef[] = [
       circle(43.4, 16.6, 0.95),
     ].join(""),
   },
+  {
+    // The Bloodthirst Blade: its pommel, the grip, the guard and its two horns swept forward, the blade swelling to
+    // its belly and hooked to the point — its fuller cut out —, and three drops of what it drinks running back
+    // under it toward the hilt, each smaller.
+    id: "bloodthirst-blade",
+    path: [
+      circle(5.6, 10, 2.7),
+      "M8.8 8.4H19.2V11.6H8.8Z",
+      "M20 5.6H22.6V14.4H20Z",
+      "M22.6 5.6L27.4 3.2L24.4 7.3Z",
+      "M22.6 14.4L27.4 16.8L24.4 12.7Z",
+      "M23.4 7.6L44 5.2Q54.4 4.6 60.6 8.2Q55 14.4 44 14.2L23.4 12.4ZM27.4 9.4H46L48.2 10L46 10.6H27.4Z",
+      circle(52.6, 17.6, 1.15),
+      circle(45.6, 17.9, 0.9),
+      circle(39.6, 18, 0.7),
+    ].join(""),
+  },
 ];
 
 export const NATURE_LOOKS: ArcanaLooks = {
   id: "nature",
   icons: NATURE_ICONS,
-  looks: [STARFALL_SCROLL_LOOK],
+  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK],
   projectileLooks: [STARFALL_METEOR_LOOK],
-  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL],
+  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL],
   areaLooks: NATURE_AREA_LOOKS,
 };

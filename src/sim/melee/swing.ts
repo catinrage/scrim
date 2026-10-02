@@ -17,7 +17,9 @@
  * A blow a riot shield takes where its plate stands lands on it
  * (sim/melee/shield.ts, through `applyDamage`). A soldier struck is dazed by
  * a blow that dazes (a chop, a bash) unless his shield took it, and shoved
- * along it by one that pushes (a bash: a shield is shoved all the same).
+ * along it by one that pushes (a bash: a shield is shoved all the same). A
+ * blade that drinks (`MeleeAction.leech`) gives its wielder back a share of
+ * the health its blow took (sim/melee/leech.ts).
  */
 import { angleDiff } from "../../core/math";
 import * as smath from "../../core/smath";
@@ -31,6 +33,7 @@ import type { ItemDef, MeleeAction } from "../items/types";
 import { targetsFor } from "../items/targets";
 import { mountOf, type Wielder } from "../items/wielder";
 import { LAYER } from "../world/entity";
+import { drink, healthOf } from "./leech";
 import { shieldCovers } from "./shield-plate";
 
 /** How a swing goes (the `melee` event's `pulse`: a continuous blade's cut, one of many). */
@@ -114,13 +117,17 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
     tase(ctx, { targetId: t.id, by: w.id, item: def.id, ...at, damage: action.damage, damageType: action.damageType, hold: action.stun, byId: w.mountId, probes: false });
     return;
   }
-  applyDamage(ctx, t.id, {
+  const x = t.x - smath.cos(angle) * t.r;
+  const y = t.y - smath.sin(angle) * t.r;
+  // (A blade that drinks is given back a share of what its blow takes: no more than the body has now.)
+  const had = action.leech !== undefined ? healthOf(ctx, t) : 0;
+  const dealt = applyDamage(ctx, t.id, {
     attackerId: w.id,
     source: def.id,
     damage: action.damage,
     angle,
-    x: t.x - smath.cos(angle) * t.r,
-    y: t.y - smath.sin(angle) * t.r,
+    x,
+    y,
     z,
     distance: Math.max(0, d - t.r),
     type: action.damageType,
@@ -128,6 +135,7 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
     byId: w.mountId,
     fromAbove: false,
   });
+  if (action.leech !== undefined) drink(ctx, w, def, action.leech, t, Math.min(dealt, had), x, y, z);
   if (t.kind !== "soldier" || (action.daze === undefined && action.push === undefined)) return;
   const s = ctx.world.soldier(t.id);
   if (!s || !s.alive) return;

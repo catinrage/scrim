@@ -354,6 +354,9 @@ export interface MeleeAction {
    * it strikes is stunned this long (s) unless it resists. Absent: a blow.
    */
   readonly stun?: number;
+  // appended (a blade that drinks: sim/melee/leech.ts)
+  /** The share (0..1) of the health its blow takes from a body that its wielder gets back, through the heal path. */
+  readonly leech?: number;
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */
