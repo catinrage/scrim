@@ -42,8 +42,17 @@ export const BRIDGE_LEAST = 0.1;
 
 // ------------------------------------------------------------------ what the player's commands are stamped (lead)
 
-/** Ticks ahead of the server's clock the first commands are stamped, before the server has said how they arrive (94 ms: a round trip of 80 with room). */
-export const LEAD_START = 6;
+/**
+ * Commands the command clock remembers the needs of: six seconds' worth. Longer than the states' window, because the
+ * two fail differently: a state that comes later than the buffer holds is bridged, a command that does is dropped —
+ * so the clock is slow to forget the worst the link has done, and quick to follow one that turned slower.
+ */
+export const LEAD_WINDOW = 384;
+/** Ticks ahead of the server's clock the first commands are stamped, before the server has said how they arrive (156 ms: a round trip of 140 with room). Too far ahead costs a moment's delay; too little, the commands. */
+export const LEAD_START = 10;
+/** Until the server has told of this many commands (a second's), the clock jumps to its aim whenever it is short of it by `LEAD_SETTLE` ticks, and aims a tick further: it has not seen the link's worst yet. */
+export const LEAD_SETTLING = 64;
+export const LEAD_SETTLE = 0.25;
 /** Room kept over the slowest command the link has shown lately, in ticks: half of one (8 ms). */
 export const LEAD_SPARE = 0.5;
 /** Short of its target by more than this (ticks), the command clock jumps there — those commands were coming late anyway — and by less, it runs up to `LEAD_FASTER` over real time; ahead of it, `LEAD_SLOWER` under. */
@@ -67,5 +76,5 @@ export const EASE = 0.05;
 export const EASED = 0.0005;
 /** A predicted step that carries the body further than this (m) is not a step (a portal took it): it waits for the server's word. */
 export const LEAP = 0.75;
-/** Commands kept for replaying (ticks): two seconds. */
-export const HISTORY = 128;
+/** Commands kept behind the state shown (ticks: a second): the one the server took last is among them, for a soldier whose held command the state does not bring. */
+export const HISTORY = 64;

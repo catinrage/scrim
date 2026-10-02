@@ -1,6 +1,6 @@
 /**
  * Which menu is up, as a small state machine (pure, tested). Esc pauses and
- * backs out; F1 / ` toggles the sandbox panel from anywhere; a gamepad's B
+ * backs out; F1 toggles the sandbox panel from anywhere; a gamepad's B
  * backs out. Pausing freezes the sim; any open layer stops the player's
  * commands and brings the OS cursor back. `pick` is the take-control picker
  * over the running world (ui/take-control.ts: the panel's Bots group opens

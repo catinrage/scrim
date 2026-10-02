@@ -25,7 +25,11 @@ export interface ServeOptions extends ServerOptions {
   readonly link?: LoopbackOptions;
   /** The client's seat (default: the match's first player, an operator). */
   readonly seat?: SeatInit;
-  /** The server is "elsewhere": the driver is not handed it, and nothing paces it but the test. */
+  /**
+   * The server is "elsewhere": the driver is not handed it, and nothing paces it but the test. Its link delivers at
+   * once or when the test flushes it, and the driver keeps no time of its own (states are shown as they arrive) — a
+   * link that takes time is tests/lag-fixtures.ts.
+   */
   readonly remote?: boolean;
 }
 

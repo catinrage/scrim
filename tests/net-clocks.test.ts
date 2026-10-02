@@ -54,6 +54,20 @@ describe("the server's clock, from when its states arrive", () => {
     expect(clock.late).toBeLessThanOrEqual(STALL);
   });
 
+  test("a link that turns slower for good, by more than a stall: a quarter of a second on, the clock is the new link's", () => {
+    const clock = new ServerClock(0, 0);
+    for (let s = 1; s <= 100; s++) clock.arrive(s, s * TICK + 30);
+    // 100 ms more, from here on: six and a half ticks.
+    for (let s = 101; s <= 114; s++) clock.arrive(s, s * TICK + 130);
+    expect(clock.time(114 * TICK + 130)).toBeCloseTo(114 + 100 / TICK, 6);
+    for (let s = 115; s <= 118; s++) clock.arrive(s, s * TICK + 130);
+    expect(clock.time(118 * TICK + 130)).toBeCloseTo(118, 6);
+    expect(clock.late).toBeCloseTo(0, 6);
+    // And quicker again: at once (the quickest state is the clock).
+    clock.arrive(119, 119 * TICK + 30);
+    expect(clock.time(119 * TICK + 30)).toBeCloseTo(119, 6);
+  });
+
   test("a state of a tick already told of says nothing; the count follows the match's pace", () => {
     const clock = new ServerClock(10, 0);
     clock.arrive(11, TICK);
@@ -150,19 +164,19 @@ describe("the play-out, behind the server's clock", () => {
 });
 
 describe("the command clock, ahead of the server's", () => {
-  test("it hands out each tick once, in order, whatever the frames and the server's clock do", () => {
+  test("it hands out each tick once, in order, whatever the frames and the server's word do", () => {
     const rng = new Rng(11);
-    const clock = new CommandClock(500);
+    const clock = new CommandClock(0, 500);
     const ticks: number[] = [];
-    let server = 500;
+    let local = 0;
     for (let f = 0; f < 4000; f++) {
-      // Frames of any length; a server clock that drifts and, now and then, leaps either way.
+      // Frames of any length; a server that says, now and then, that a command came far too late or far too early.
       const d = rng.chance(0.02) ? rng.range(2, 30) : rng.range(0.05, 1.5);
-      server += d + (rng.chance(0.01) ? rng.range(-6, 6) : 0);
-      if (rng.chance(0.2)) clock.heard(clock.last, rng.range(-3, 3));
-      clock.advance(d, server);
+      local += d;
+      if (rng.chance(0.2)) clock.heard(clock.last, rng.range(-6, 6));
+      clock.advance(d, local);
       let n = 0;
-      for (let t = clock.next(server); t !== null; t = clock.next(server)) {
+      for (let t = clock.next(local); t !== null; t = clock.next(local)) {
         ticks.push(t);
         n++;
       }
@@ -174,53 +188,109 @@ describe("the command clock, ahead of the server's", () => {
     expect(ticks.every((t, i) => i === 0 || t > ticks[i - 1]!)).toBe(true);
   });
 
+  /** A frame, in ticks (not a round share of one: a command waits any part of a frame for the next one to send it). */
+  const FRAME = 0.37;
+
+  /** A server whose clock is `ahead` of the client's count, on a link that needs `need(tick)` ticks: it tells of each command a few ticks after it was sent. */
+  function served(clock: CommandClock, ahead: number, need: (tick: number) => number) {
+    let local = 0;
+    const sent: [tick: number, at: number][] = [];
+    return {
+      get local() {
+        return local;
+      },
+      frames(n: number, d = FRAME): number[] {
+        const ticks: number[] = [];
+        for (let f = 0; f < n; f++) {
+          local += d;
+          clock.advance(d, local);
+          for (let t = clock.next(local); t !== null; t = clock.next(local)) {
+            sent.push([t, local]);
+            ticks.push(t);
+          }
+          // (It came when the server's clock was where the client's count was as it was sent, and what the link needed further.)
+          const told = sent[sent.length - 8];
+          if (told) clock.heard(told[0], told[0] - (told[1] + ahead + need(told[0])));
+        }
+        return ticks;
+      },
+    };
+  }
+
   test("it aims ahead by the most the link needed of late and a little over; what a stall needed is not aimed for", () => {
-    const clock = new CommandClock(0);
-    expect(clock.aim).toBe(LEAD_START);
-    let server = 0;
-    const sent: number[] = [];
-    // A link that needs 5 to 6.2 ticks of lead: the server tells of each command as it comes.
-    const need = (tick: number): number => 5 + (tick % 7) * 0.2;
-    for (let f = 0; f < 600; f++) {
-      server += 0.5;
-      clock.advance(0.5, server);
-      for (let t = clock.next(server); t !== null; t = clock.next(server)) sent.push(t);
-      const of = sent[sent.length - 8];
-      // (How early it came: how far ahead the clock ran when it sent it, less what the link needed.)
-      if (of !== undefined) clock.heard(of, clock.time - server - need(of));
-    }
-    expect(clock.least).toBeCloseTo(5, 1);
-    expect(clock.most).toBeCloseTo(6.2, 1);
-    expect(clock.aim).toBeCloseTo(6.2 + LEAD_SPARE, 1);
-    expect(clock.time - server).toBeCloseTo(clock.aim, 1);
-    // One command stuck behind a lost one needed ten ticks more: a stall.
-    clock.heard(sent.at(-1)!, clock.time - server - 16);
-    expect(clock.aim).toBeCloseTo(6.2 + LEAD_SPARE, 1);
+    const clock = new CommandClock(0, 1000);
+    expect(clock.aim).toBe(1000 + LEAD_START);
+    // A link that needs 5 to 6.2 ticks of lead, and a server 1000 ticks into its match.
+    const link = served(clock, 1000, (tick) => 5 + (tick % 7) * 0.2);
+    link.frames(900);
+    // (What the link needed, and up to a frame that a command sat before it was sent.)
+    expect(clock.least - 1000).toBeGreaterThanOrEqual(5);
+    expect(clock.least - 1000).toBeLessThan(5.4);
+    expect(clock.most - 1000).toBeGreaterThan(6.2);
+    expect(clock.most - 1000).toBeLessThanOrEqual(6.2 + FRAME + 1e-9);
+    expect(clock.aim).toBe(clock.most + LEAD_SPARE);
+    expect(clock.time - link.local).toBeCloseTo(clock.aim, 1);
+    // One command stuck behind a lost one needed ten ticks more: a stall, not aimed for.
+    const aim = clock.aim;
+    clock.heard(clock.last, -10);
+    expect(clock.aim).toBe(aim);
+  });
+
+  test("a link that turns slower for good is followed at once, however much slower; one that turns quicker, as fast as it forgets", () => {
+    const clock = new CommandClock(0, 0);
+    let slow = false;
+    const link = served(clock, 0, () => (slow ? 14 : 5));
+    const about = (need: number): void => {
+      expect(clock.aim).toBeGreaterThan(need + LEAD_SPARE);
+      expect(clock.aim).toBeLessThanOrEqual(need + FRAME + LEAD_SPARE + 1e-9);
+    };
+    link.frames(600);
+    about(5);
+    // Nine ticks slower (140 ms): well past a stall's length. A few commands on, the clock is there.
+    slow = true;
+    link.frames(60);
+    about(14);
+    expect(clock.time - link.local).toBeGreaterThan(14);
+    slow = false;
+    link.frames(60);
+    about(5);
   });
 
   test("short of its aim by more than a tick it jumps and passes the late ticks over; ahead of it, it only slows", () => {
-    const clock = new CommandClock(0);
+    const clock = new CommandClock(0, 0);
     clock.advance(1, 1);
     expect(clock.next(1)).toBe(LEAD_START + 1);
-    // The server says that one came four ticks late.
+    // The server says that one came four ticks late. (It has said little yet: the clock aims a tick further still.)
     clock.heard(LEAD_START + 1, -4);
-    expect(clock.aim).toBeCloseTo(LEAD_START + 4 + LEAD_SPARE, 9);
+    expect(clock.aim).toBeCloseTo(LEAD_START + 4 + LEAD_SPARE + 1, 9);
     clock.advance(1, 2);
     expect(clock.time).toBeCloseTo(2 + clock.aim, 9);
     expect(clock.next(2)).toBe(Math.floor(2 + clock.aim));
     expect(clock.next(2)).toBeNull();
-    // Told it has four ticks to spare, it comes back slowly: it never stands, and no tick comes twice.
+    // Told it has six ticks to spare, it comes back slowly: it never stands, and no tick comes twice.
     const from = clock.last;
-    clock.heard(from, 4.5 + LEAD_SPARE);
-    let server = 2;
+    clock.heard(from, 6 + LEAD_SPARE);
+    let local = 2;
     const ticks: number[] = [];
     for (let f = 0; f < 400; f++) {
-      server += 0.25;
-      clock.advance(0.25, server);
-      for (let t = clock.next(server); t !== null; t = clock.next(server)) ticks.push(t);
+      local += 0.25;
+      clock.advance(0.25, local);
+      for (let t = clock.next(local); t !== null; t = clock.next(local)) ticks.push(t);
     }
     expect(ticks).toEqual(Array.from({ length: ticks.length }, (_, i) => from + 1 + i));
-    expect(clock.time - server).toBeCloseTo(clock.aim, 1);
-    expect(clock.aim).toBeLessThan(LEAD_START + 1);
+    expect(clock.time - local).toBeCloseTo(clock.aim, 1);
+    expect(clock.aim).toBeLessThan(LEAD_START + 2);
+  });
+
+  test("as it joins it settles at once: short of its aim by a quarter of a tick it jumps, until the server has told of a second's commands", () => {
+    const clock = new CommandClock(0, 0);
+    const link = served(clock, 0, () => 13);
+    link.frames(40);
+    // (Three ticks past where it started: the first words of the server's were enough.)
+    expect(clock.aim).toBeGreaterThan(13 + LEAD_SPARE + 1);
+    expect(clock.time - link.local).toBeGreaterThan(clock.aim - 0.25 - 1e-9);
+    // Settled, it aims no further than the link needs and a little over.
+    link.frames(400);
+    expect(clock.aim).toBeLessThanOrEqual(13 + FRAME + LEAD_SPARE + 1e-9);
   });
 });

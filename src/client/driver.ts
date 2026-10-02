@@ -19,6 +19,8 @@ import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import { FixedStep } from "./loop";
+import type { OwnPose } from "./net/prediction";
+import type { NetStats } from "./net/timeline";
 
 export interface SimDriver {
   /** The sim as the client reads it: its state and its queries (sim/view.ts). */
@@ -74,6 +76,19 @@ export interface SimDriver {
   readonly operator?: boolean;
   /** The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing to do otherwise). */
   enter?(): void;
+  // appended (the client's timing on a link that takes time: client/net/timeline.ts)
+  /**
+   * The driver shows its states on a timeline of its own, apart from the ticks it asks commands for (a link that takes
+   * time): it calls `capture` before each new tick's state — where whoever blends between two states takes the one
+   * shown until then. Absent or false: a state is shown right after its tick's commands are asked for, and that is
+   * the moment.
+   */
+  readonly buffered?: boolean;
+  capture?: (() => void) | null;
+  /** The player's own soldier as the picture draws it, when the driver predicts it (client/net/prediction.ts); null or absent: as any other body. */
+  readonly own?: OwnPose | null;
+  /** How the link is doing (the net graph: ui/net-graph.ts); null or absent: nothing waits on it. */
+  net?(): NetStats | null;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

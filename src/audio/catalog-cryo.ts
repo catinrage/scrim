@@ -1,5 +1,5 @@
 /**
- * The freeze grenade in the catalog (`__echo.ext.audio.play(name)`, tools/render-sounds.ts): its burst, ice creaking
+ * The freeze grenade in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts): its burst, ice creaking
  * on a frozen body, and the shell shattering off as it thaws.
  */
 import type { SoundSpec } from "./catalog";

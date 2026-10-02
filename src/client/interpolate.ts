@@ -6,6 +6,11 @@
  * it) and every entity whose kind the client interpolates (sim/world:
  * grenades, weapons on the floor), and every crewed entity's mounts (where
  * each points: `mountKey`).
+ *
+ * The player's own soldier may be on a timeline of its own (`own`: a link
+ * that takes time, where it is predicted ahead of the world —
+ * client/net/prediction.ts): it is then blended between its own two ticks
+ * by its own alpha, and what is left of a correction being eased in is added.
  */
 import { angleDiff, lerp } from "../core/math";
 import type { SimEventMap } from "../sim/events";
@@ -13,6 +18,7 @@ import { kindOf } from "../sim/world/kinds";
 import type { CrewedEntity } from "../sim/seats/types";
 import type { SimEvents } from "../sim/view";
 import type { Known, KnownState } from "../sim/known";
+import type { OwnPose } from "./net/prediction";
 
 /** The key a crewed entity's mount `index` is interpolated under (never a soldier's or an entity's id). */
 export const mountKey = (entityId: number, index: number): number => -(entityId * 8 + index + 1);
@@ -30,6 +36,8 @@ export const lerpAngle = (a: number, b: number, t: number): number => a + angleD
 export class Interpolator {
   private prev = new Map<number, Pose>();
   private spare = new Map<number, Pose>();
+  /** The player's own soldier, when it is not drawn as the others are (see the header); null: it is. */
+  own: OwnPose | null = null;
 
   /** Record the state as "previous" — call right before each sim step. */
   capture(state: KnownState): void {
@@ -87,6 +95,8 @@ export class Interpolator {
 
   /** Blend an entity's previous pose toward its current one. */
   pose(id: number, x: number, y: number, z: number, angle: number, alpha: number, out: Pose): Pose {
+    const own = this.own;
+    if (own !== null && own.id === id) return this.ownPose(own, x, y, z, angle, alpha, out);
     const p = this.prev.get(id);
     if (!p) {
       out.x = x;
@@ -99,6 +109,17 @@ export class Interpolator {
     out.y = lerp(p.y, y, alpha);
     out.z = lerp(p.z, z, alpha);
     out.angle = lerpAngle(p.angle, angle, alpha);
+    return out;
+  }
+
+  /** The player's own soldier: predicted, between its own two ticks; else as any body; either way with what is left of a correction. */
+  private ownPose(own: OwnPose, x: number, y: number, z: number, angle: number, alpha: number, out: Pose): Pose {
+    const p = own.predicted ? own : this.prev.get(own.id);
+    const a = own.predicted ? own.alpha : alpha;
+    out.x = (p ? lerp(p.x, x, a) : x) + own.ox;
+    out.y = (p ? lerp(p.y, y, a) : y) + own.oy;
+    out.z = p ? lerp(p.z, z, a) : z;
+    out.angle = p ? lerpAngle(p.angle, angle, a) : angle;
     return out;
   }
 }

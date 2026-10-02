@@ -40,6 +40,7 @@ import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
+import type { NetStats } from "./net/timeline";
 import type { DebugFacts } from "./debug-channel";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
@@ -151,6 +152,14 @@ export interface ClientContext {
    * applied (a rule of the match as an action). Absent: a game on its own (the UI makes one over the page's storage).
    */
   readonly profile?: SettingsHost;
+  /**
+   * How the link to the match's server is doing (appended, the client's timing: client/net/timeline.ts `NetStats`) —
+   * the round trip, the play-out buffer, the last correction; null: nothing waits on it (single player's server is in
+   * the page, stepped by the frame). Absent in tests' bare contexts.
+   */
+  net?(): NetStats | null;
+  /** The page asks for the net graph (appended: `?netgraph=1`; on by itself with `?ping`); absent: with the frame stats. */
+  readonly netGraph?: boolean;
   /**
    * What the debug views are told that the client's own state does not hold (appended: client/debug-channel.ts) — the
    * match's bodies as they are, a bot's with what its mind is at. Its operator's, in a match stepped in this page;
