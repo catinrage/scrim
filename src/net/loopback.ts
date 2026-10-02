@@ -25,7 +25,7 @@
  *   lane's may overtake, and its lost ones are gone (`lanes`).
  */
 import { RESEND_AFTER, Way, type LaneModel, type LinkConditions } from "./conditions";
-import type { Lane, Link, LinkEnd } from "./link";
+import { GOODBYE, type Closing, type Lane, type Link, type LinkEnd } from "./link";
 import { pack, unpack } from "./wire";
 
 /** Which end a message is on its way to. */
@@ -107,7 +107,7 @@ class End implements LinkEnd<unknown, unknown> {
   private handler: Handler | null = null;
   /** What arrived before a handler was set. */
   private readonly early: [unknown, Lane][] = [];
-  private readonly closers: (() => void)[] = [];
+  private readonly closers: ((why: Closing) => void)[] = [];
 
   constructor(
     private readonly hub: Hub,
@@ -131,13 +131,13 @@ class End implements LinkEnd<unknown, unknown> {
     }
   }
 
-  onClose(handler: () => void): void {
+  onClose(handler: (why: Closing) => void): void {
     if (this.hub.open) this.closers.push(handler);
-    else handler();
+    else handler(this.hub.why);
   }
 
-  close(): void {
-    this.hub.close();
+  close(why: Closing = GOODBYE): void {
+    this.hub.close(why);
   }
 
   /** A message has arrived for this end. */
@@ -147,10 +147,10 @@ class End implements LinkEnd<unknown, unknown> {
   }
 
   /** The link closed: tell whoever asked, and let go of everything held. */
-  closed(): void {
+  closed(why: Closing): void {
     this.handler = null;
     this.early.length = 0;
-    for (const closer of this.closers.splice(0)) closer();
+    for (const closer of this.closers.splice(0)) closer(why);
   }
 }
 
@@ -165,6 +165,8 @@ interface Parcel {
 
 class Hub {
   open = true;
+  /** Why it closed, once it has. */
+  why: Closing = GOODBYE;
   readonly stats: LoopbackStats = { up: 0, down: 0, upChars: 0, downChars: 0, upBytes: 0, downBytes: 0, lost: 0, resent: 0 };
   private readonly copy: LoopbackCopy;
   readonly client = new End(this, "client");
@@ -267,13 +269,14 @@ class Hub {
     return n;
   }
 
-  close(): void {
+  close(why: Closing): void {
     if (!this.open) return;
     this.open = false;
+    this.why = why;
     this.held.length = 0;
     this.flying.length = 0;
-    this.client.closed();
-    this.server.closed();
+    this.client.closed(why);
+    this.server.closed(why);
   }
 }
 

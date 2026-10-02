@@ -8,7 +8,6 @@
 import { clamp01 } from "../../../core/math";
 import { Rng } from "../../../core/rng";
 import { eyeHeight } from "../../../sim/stance";
-import type { Soldier } from "../../../sim/state";
 import { friendly } from "../../../sim/teams/teams";
 import { statusLookOf, type WetBody } from "../../looks/status-looks";
 import { GLOW_KIND, LIT_KIND } from "../../particles";
@@ -16,6 +15,8 @@ import type { Pose } from "../../interpolate";
 import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
+import type { KnownSoldier } from "../../../sim/known";
+import { ownSoldier } from "../../../sim/view";
 
 /** A standing body's top (m), how much lower crouched, and its radius for what runs off it (client/systems/status-fx.ts's). */
 const TOP = 1.75;
@@ -28,7 +29,7 @@ const GLINT_SIZE = 0.05;
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 
 /** The wet look soldier `s` carries now and how much of it (0..1), or undefined. */
-export function wetOn(s: Pick<Soldier, "status" | "alive">): { look: WetBody; amount: number } | undefined {
+export function wetOn(s: Pick<KnownSoldier, "status" | "alive">): { look: WetBody; amount: number } | undefined {
   if (!s.alive) return undefined;
   let found: { look: WetBody; amount: number } | undefined;
   for (const inst of s.status) {
@@ -47,7 +48,7 @@ export function wetBodiesSystem(): ClientSystem {
   const owed = new Map<number, number>();
   let dark = 0;
 
-  const seen = (ctx: ClientContext, s: Soldier, me: Soldier | undefined): boolean =>
+  const seen = (ctx: ClientContext, s: KnownSoldier, me: KnownSoldier | undefined): boolean =>
     s.id === ctx.localId || (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
 
   return {
@@ -61,7 +62,7 @@ export function wetBodiesSystem(): ClientSystem {
     update(ctx: ClientContext, frame: FrameInfo) {
       dark = darkness(ctx.settings.timeOfDay);
       if (frame.dt <= 0) return;
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       for (const s of ctx.sim.state.soldiers) {
         if (s.status.length === 0 || s.hidden) continue;
         const wet = wetOn(s);
@@ -80,7 +81,7 @@ export function wetBodiesSystem(): ClientSystem {
       }
     },
     draw(ctx, frame) {
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const k = 0.45 + 0.4 * (1 - dark);
       for (const s of ctx.sim.state.soldiers) {
         if (s.status.length === 0 || s.hidden) continue;

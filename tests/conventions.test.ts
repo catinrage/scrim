@@ -50,6 +50,8 @@ describe("project conventions", () => {
       ["src/sim/items/trigger.ts", "../../core/rng", true],
       ["src/sim/sim.ts", "../core/noise", false],
       ["src/sim/sim.ts", "../core/input", false],
+      // (A build's number is no part of a match: core/build-info.ts.)
+      ["src/sim/sim.ts", "../core/build-info", false],
       ["src/sim/items/trigger.ts", "../../core/input", false],
       ["src/sim/items/trigger.ts", "../../client/aim", false],
       ["src/sim/world/world.ts", "../../render/frame", false],

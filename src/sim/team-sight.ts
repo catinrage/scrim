@@ -39,6 +39,7 @@ import { closeLook, eyeOf, openLook, type Eye } from "./perception/look";
 import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
 import type { Sighting, SimState, Soldier } from "./state";
 import { hostile, REL, sharesSight, teamRelation } from "./teams/teams";
+import type { KnownSoldier } from "./known";
 
 // `a` has `b` in view (its screen, the weather, the dark; the line is the caller's): the perception service's.
 export { inView } from "./perception/sight";
@@ -62,13 +63,13 @@ function find(list: readonly Sighting[], team: number, id: number): number {
 }
 
 /** What `team` knows of soldier `id`: undefined when it has not seen it in its present life. */
-export function sightingOf(state: Readonly<SimState>, team: number, id: number): Readonly<Sighting> | undefined {
+export function sightingOf(state: Readonly<Pick<SimState, "sightings">>, team: number, id: number): Readonly<Sighting> | undefined {
   const i = find(state.sightings, team, id);
   return i >= 0 ? state.sightings[i] : undefined;
 }
 
 /** `team` sees soldier `id` this tick. */
-export const teamSees = (state: Readonly<SimState>, team: number, id: number): boolean => sightingOf(state, team, id)?.seen ?? false;
+export const teamSees = (state: Readonly<Pick<SimState, "sightings">>, team: number, id: number): boolean => sightingOf(state, team, id)?.seen ?? false;
 
 /** The tick's team sight: who sees whom, the `spotted` statuses, then the records' changes announced. */
 export function stepTeamSight(ctx: SimContext): void {
@@ -143,7 +144,7 @@ function markedNow(st: SimState, team: number, id: number, now: number): boolean
 }
 
 /** `team` sees `enemy` now, `by` that member (the first to this tick keeps the credit). */
-function mark(st: SimState, team: number, enemy: Readonly<Soldier>, by: number, now: number): void {
+function mark(st: SimState, team: number, enemy: Readonly<KnownSoldier>, by: number, now: number): void {
   const list = st.sightings;
   const i = find(list, team, enemy.id);
   if (i < 0) {

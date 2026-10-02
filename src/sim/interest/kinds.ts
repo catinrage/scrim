@@ -29,7 +29,7 @@ import { BUILDING } from "../build/building";
 import { RUIN } from "../build/ruin";
 import type { BuildingEntity } from "../build/types";
 import { AREAS, BUILDINGS, MINES, PROJECTILES, VEHICLES } from "../content";
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { MINE } from "../deployables/mine";
 import { knows, teamBit } from "../deployables/spotting";
 import type { MineEntity } from "../deployables/types";
@@ -69,7 +69,7 @@ import { tileSeen } from "./tiles";
  * sees).
  */
 export interface Looking {
-  readonly ctx: SimRead;
+  readonly ctx: SimWhole;
   readonly view: Readonly<PlayerView>;
   readonly soldiers: ReadonlySet<number>;
   readonly eyes: ReadonlySet<number>;
@@ -83,9 +83,9 @@ export interface KindInterest<E extends Entity = Entity> {
   /** Kept as last seen once known, while this holds. Absent: known only while perceived. */
   readonly keeps?: (e: E) => boolean;
   /** How far the sound it makes all along carries now (m, in the open; 0: it makes none). Absent: none. */
-  readonly hum?: (ctx: SimRead, e: E) => number;
+  readonly hum?: (ctx: SimWhole, e: E) => number;
   /** How far it throws light now (m; 0: none): it is known where a place within that is seen (`lightSeen`). Absent: none. */
-  readonly light?: (ctx: SimRead, e: E) => number;
+  readonly light?: (ctx: SimWhole, e: E) => number;
   /** What its `team` fields are to a side that is not its own, written over the copy `out` (a mine's `seen`: that side's bit). */
   readonly shape?: (view: Readonly<PlayerView>, e: E, out: Record<string, unknown>) => void;
 }
@@ -164,7 +164,7 @@ function standsWithin(at: Looking, x: number, y: number, r: number): boolean {
 }
 
 /** The other end of portal `p`'s pair (its owner's portal of the other end), if it is open. */
-function partnerOf(ctx: SimRead, p: PortalEntity): PortalEntity | undefined {
+function partnerOf(ctx: SimWhole, p: PortalEntity): PortalEntity | undefined {
   for (const q of ctx.world.all(PORTAL)) if (q !== p && q.owner === p.owner && q.end !== p.end) return q;
   return undefined;
 }

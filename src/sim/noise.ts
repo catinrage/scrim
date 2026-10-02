@@ -16,7 +16,7 @@
 import * as smath from "../core/smath";
 import type { SimContext } from "./context";
 import { MOVE } from "./soldiers";
-import type { Soldier } from "./state";
+import type { KnownSoldier } from "./known";
 
 /** A noise to make. */
 export interface Noise {
@@ -65,4 +65,4 @@ export function makeNoise(ctx: SimContext, n: Noise): void {
 }
 
 /** Is `s` moving loudly — running, not walking nor creeping: the rule a footstep is loud by (sim/sim.ts `step`)? */
-export const movesLoudly = (s: Readonly<Pick<Soldier, "walking" | "vx" | "vy">>): boolean => !s.walking && smath.hypot(s.vx, s.vy) > MOVE.quietSpeed;
+export const movesLoudly = (s: Readonly<Pick<KnownSoldier, "walking" | "vx" | "vy">>): boolean => !s.walking && smath.hypot(s.vx, s.vy) > MOVE.quietSpeed;

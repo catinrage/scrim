@@ -15,7 +15,6 @@
  */
 import { Rng } from "../../core/rng";
 import { STATUSES } from "../../sim/content";
-import type { Soldier } from "../../sim/state";
 import { eyeHeight } from "../../sim/stance";
 import { friendly } from "../../sim/teams/teams";
 import { lookOf, type BurstLook } from "../looks";
@@ -26,6 +25,8 @@ import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import type { DrawLists } from "../frame-builder";
 import { budgeted, TIER, TimedLights, TimedShocks } from "./effects-core";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 const TAU = Math.PI * 2;
 /** A standing body's top (m), and how much lower crouched (client/systems/status-fx.ts's). */
@@ -122,8 +123,8 @@ export function cryoSystem(): ClientSystem {
   }
 
   /** Soldier `s`'s ice (look `L`) fell away: shards off its shell round it, a breath of frost mist. */
-  function thaw(ctx: ClientContext, s: Soldier, L: IceBody): void {
-    const me = ctx.sim.soldier(ctx.localId);
+  function thaw(ctx: ClientContext, s: KnownSoldier, L: IceBody): void {
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
     const top = TOP - CROUCH_DROP * s.crouch;
     const { x, y } = s;

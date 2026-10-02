@@ -24,13 +24,13 @@
  */
 import * as smath from "../../core/smath";
 import { BUILDINGS } from "../content";
-import type { SimContext, SimRead } from "../context";
+import type { SimContext, SimRead, SimWhole } from "../context";
 import { heldDef, NO_ITEM, held } from "../items/inventory";
 import { newMount } from "../seats/mount";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
-import { LAYER, PHASE, type BodyShape, type EntityKindDef, type HoldDef } from "../world/entity";
+import { gone, LAYER, PHASE, type BodyShape, type EntityKindDef, type HoldDef } from "../world/entity";
 import type { Obb } from "../world/obb";
 import { boxOf, nearestOn, reachOf, toBox } from "./geometry";
 import { BUILDING_TILES, damageBuilding } from "./harm";
@@ -39,6 +39,7 @@ import { powered } from "./power";
 import { syncTiles } from "./tiles";
 import { SITE, WORK, type BuildingDef, type BuildingEntity, type BuildSpot, type WorkDef, type WorkState } from "./types";
 import { initWorks, mountsOf, workOf, type WorkBehaviour } from "./works";
+import type { Known, KnownSoldier } from "../known";
 
 /** The farthest any building is worked from, centre to soldier (m): each one's own reach is tested in `can`. */
 const KIND_REACH = 6;
@@ -51,8 +52,8 @@ const STEPS = 32;
 const shapes = new WeakMap<BuildingDef, (BodyShape | undefined)[]>();
 
 /** What rounds, blasts and bodies meet of building `e`: its box, as tall as it is built; a tile building has none. */
-function bodyOf(e: BuildingEntity): BodyShape | null {
-  if (e.dead) return null;
+function bodyOf(e: Known<BuildingEntity>): BodyShape | null {
+  if (gone(e)) return null;
   const def = BUILDINGS.get(e.def);
   const g = def.geometry;
   // A tile building's tiles are what stands there; a plan staked and not begun is no body yet.
@@ -107,8 +108,8 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
 };
 
 /** Building `e`'s box stops soldier `s` alone (one of its works says so: a gate open to its own side), into `out`. */
-function barsSoldier(ctx: SimRead, e: BuildingEntity, s: Readonly<Soldier>, out: Obb): boolean {
-  if (e.dead || e.progress < 1) return false;
+function barsSoldier(ctx: SimRead, e: Known<BuildingEntity>, s: Readonly<KnownSoldier>, out: Obb): boolean {
+  if (gone(e) || e.progress < 1) return false;
   const def = BUILDINGS.get(e.def);
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
@@ -119,24 +120,28 @@ function barsSoldier(ctx: SimRead, e: BuildingEntity, s: Readonly<Soldier>, out:
   return false;
 }
 
-/** Every building in the world (sites too), in id order. */
-export const buildings = (ctx: Pick<SimRead, "world">): readonly BuildingEntity[] => ctx.world.all(BUILDING);
+/** Every building in the world (sites too), in id order: the sim's own records of the sim, what a client knows of them of a client. */
+export function buildings(ctx: Pick<SimWhole, "world">): readonly BuildingEntity[];
+export function buildings(ctx: Pick<SimRead, "world">): readonly Known<BuildingEntity>[];
+export function buildings(ctx: Pick<SimRead, "world">): readonly Known<BuildingEntity>[] {
+  return ctx.world.all(BUILDING);
+}
 
 /** Is soldier `s` near enough to building `e` to work on it, or to work it (SITE.reach from its box)? */
-export const inReach = (e: Readonly<BuildingEntity>, s: Readonly<Pick<Soldier, "x" | "y">>): boolean => toBox(BUILDINGS.get(e.def), e, s.x, s.y) <= SITE.reach;
+export const inReach = (e: Readonly<Known<BuildingEntity>>, s: Readonly<Pick<KnownSoldier, "x" | "y">>): boolean => toBox(BUILDINGS.get(e.def), e, s.x, s.y) <= SITE.reach;
 
 /** Is `s` of building `e`'s side (its owner, a teammate, an ally)? */
-export const ofSide = (ctx: Pick<SimRead, "state">, e: Readonly<BuildingEntity>, s: Readonly<Pick<Soldier, "id" | "team">>): boolean => friendly(ctx.state, { id: e.owner, team: e.team }, s);
+export const ofSide = (ctx: Pick<SimRead, "state">, e: Readonly<Known<BuildingEntity>>, s: Readonly<Pick<KnownSoldier, "id" | "team">>): boolean => friendly(ctx.state, { id: e.owner, team: e.team }, s);
 
 /** Does `s` have a builder's kit in hand (an item whose Fire builds)? */
-export const hasWrench = (s: Readonly<Pick<Soldier, "items" | "hand">>): boolean => heldDef(s).fire?.kind === "build";
+export const hasWrench = (s: Readonly<Pick<KnownSoldier, "items" | "hand">>): boolean => heldDef(s).fire?.kind === "build";
 
 /**
  * What E would do to building `e` for soldier `s` now, or null: nothing (an enemy's, or a building with nothing to
  * work). "dismantle": a held E with the kit in hand; "build": a held E that helps build its site; else what one of
  * its works makes of a press ("switch-off", "switch-on": WORKS `usable`).
  */
-export function eWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>): string | null {
+export function eWould(ctx: SimRead, s: Readonly<KnownSoldier>, e: Readonly<Known<BuildingEntity>>): string | null {
   const def = BUILDINGS.get(e.def);
   const mine = ofSide(ctx, e, s);
   // What E at it means before anything else, kit in hand or not, for whoever may work it (a ladder).
@@ -153,7 +158,7 @@ export function eWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingE
  * What E would do to one of whole building `e`'s works for `s` (`mine`: `s` is of its side — one who is not works
  * only what anyone may), among those whose E comes `first` or among the rest; null: nothing.
  */
-function workWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>, def: BuildingDef, mine: boolean, first: boolean): string | null {
+function workWould(ctx: SimRead, s: Readonly<KnownSoldier>, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, mine: boolean, first: boolean): string | null {
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
     const b = workOf(work);
@@ -165,7 +170,7 @@ function workWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntit
 }
 
 /** The work of whole building `e` whose E `would` is for `s` now — with its state —, or null. */
-function workFor(ctx: SimRead, s: Readonly<Soldier>, e: BuildingEntity, def: BuildingDef, would: string): { b: WorkBehaviour; work: WorkDef; state: WorkState } | null {
+function workFor(ctx: SimRead, s: Readonly<KnownSoldier>, e: BuildingEntity, def: BuildingDef, would: string): { b: WorkBehaviour; work: WorkDef; state: WorkState } | null {
   const mine = ofSide(ctx, e, s);
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
@@ -231,7 +236,7 @@ function useBuilding(ctx: SimContext, s: Soldier, e: BuildingEntity): void {
 const hand = { x: 0, y: 0 };
 
 /** Where the hand reaches for it: the point of its box nearest the soldier, a little outside it (inside it: where it stands). */
-function handAt(s: Soldier, e: BuildingEntity, out: { x: number; y: number }): void {
+function handAt(s: Pick<KnownSoldier, "x" | "y">, e: Known<BuildingEntity>, out: { x: number; y: number }): void {
   nearestOn(BUILDINGS.get(e.def), e, s.x, s.y, hand);
   const dx = s.x - hand.x;
   const dy = s.y - hand.y;
@@ -258,7 +263,7 @@ function stepBuilding(ctx: SimContext, e: BuildingEntity): void {
  * 0: a plan staked out and not begun) with that share of its hit points: the kind's one factory (the record's keys
  * in a fixed order). Its tiles follow.
  */
-export function spawnBuilding(ctx: SimContext, def: BuildingDef, spot: BuildSpot, by: Readonly<Pick<Soldier, "id" | "team">>, progress: number = SITE.start): BuildingEntity {
+export function spawnBuilding(ctx: SimContext, def: BuildingDef, spot: BuildSpot, by: Readonly<Pick<KnownSoldier, "id" | "team">>, progress: number = SITE.start): BuildingEntity {
   // (Nothing built: a plan staked out, not begun — it raises nothing and is in nobody's way.)
   const built = progress <= 0 ? 0 : Math.min(1, Math.max(SITE.start, progress));
   const e = ctx.world.spawn(BUILDING, {

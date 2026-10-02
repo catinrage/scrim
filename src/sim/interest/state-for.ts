@@ -27,7 +27,7 @@
  * filter's (the copies a knowledge keeps). Whoever keeps a share past the next one copies it (a server's shadow of
  * what a seat was sent, the snapshot a client loads).
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { STATE_GROUPS, type FieldGroup } from "../field-groups";
 import type { PlayerView } from "../perception/player";
 import { pingSeenBy } from "../pings";
@@ -48,7 +48,7 @@ export interface ClientState {
 }
 
 /** The mode's state as the view's side may know it. */
-function modeFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): ModeState {
+function modeFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): ModeState {
   const st = ctx.state;
   const mode = modeById(st.mode.id);
   // (A spectator sees every side's; a player with the fog off still plays for one.)
@@ -57,7 +57,7 @@ function modeFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): ModeS
 }
 
 /** What a field nobody may know is sent as: nothing of what it holds, in its own shape. */
-function nothing(v: unknown): unknown {
+export function nothing(v: unknown): unknown {
   if (typeof v === "number") return 0;
   if (typeof v === "string") return "";
   if (typeof v === "boolean") return false;
@@ -69,7 +69,7 @@ function nothing(v: unknown): unknown {
  * knows now. `pass`: what is made once for every player of this pass (sim/interest/pass.ts: the copies that do not
  * depend on who looks); absent, this player's alone.
  */
-export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge, pass: Pass = newPass()): ClientState {
+export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge, pass: Pass = newPass()): ClientState {
   const st = ctx.state;
   const ear = earOf(ctx, view);
   // Who it knows: its own body, its friends', those it or its team sees, those it hears, those whose light it sees.

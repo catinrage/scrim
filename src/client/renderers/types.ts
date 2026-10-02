@@ -10,12 +10,13 @@
  * goes (`entity`, `entityEnd`) and on a restart (`reset`).
  */
 import type { CameraView } from "../../render/frame";
-import type { Entity, EntityKindId } from "../../sim/world/entity";
+import type { EntityKindId } from "../../sim/world/entity";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import type { ClientContext, FrameInfo } from "../system";
+import type { KnownEntity } from "../../sim/known";
 
-export interface EntityRenderer<E extends Entity = Entity> {
+export interface EntityRenderer<E extends KnownEntity = KnownEntity> {
   /** The entity kind it draws (an ENTITY_KINDS id: "dummy", "pickup", "projectile" …). */
   readonly kind: EntityKindId;
   /** Once, when the game starts: its own events (a dummy's wobble; later a mine's click, a hull going up). */

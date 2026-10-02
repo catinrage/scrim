@@ -24,12 +24,13 @@ import { createSoldier, type Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { summonsOf } from "./bond";
 import type { SummonDef } from "./types";
+import type { KnownSoldier } from "../known";
 
 /**
  * `master` raises what `def` names with `item`, standing at (x, y) and facing `angle`: the new soldier — or null in
  * a prediction, which adds nobody (sim/predict.ts: the server's to do).
  */
-export function raise(ctx: SimContext, master: Readonly<Soldier>, item: ItemId, def: SummonDef, x: number, y: number, angle: number): Soldier | null {
+export function raise(ctx: SimContext, master: Readonly<KnownSoldier>, item: ItemId, def: SummonDef, x: number, y: number, angle: number): Soldier | null {
   if (isPrediction(ctx)) return null;
   const st = ctx.state;
   // Room for it: the oldest of its master's falls first.

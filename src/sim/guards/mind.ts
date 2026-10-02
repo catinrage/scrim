@@ -28,6 +28,7 @@ import { ALERT, ALERT_WHY, setAlert, type AlertWhy } from "./alert";
 import { beatLamps } from "./beat";
 import { postAt, routeOf, routeStops } from "./route";
 import { TASK, type GuardDef, type GuardMind } from "./types";
+import type { KnownSoldier } from "../known";
 
 export const MIND = {
   /** A new suspicion this far (m) from the one it is looking into is reported anew — and no sooner than `every` s after the last. */
@@ -36,7 +37,7 @@ export const MIND = {
 } as const;
 
 /** How well guard `s` does its job: its difficulty's definition (GUARDS; one the table lacks: Normal's). */
-export function guardDef(rules: Pick<SimRules, "botDifficulty" | "teamBotDifficulty">, s: Pick<Soldier, "team">): GuardDef {
+export function guardDef(rules: Pick<SimRules, "botDifficulty" | "teamBotDifficulty">, s: Pick<KnownSoldier, "team">): GuardDef {
   return GUARDS.find(difficultyOf(rules, s).id) ?? GUARDS.get(DEFAULT_DIFFICULTY);
 }
 

@@ -32,6 +32,7 @@ import type { Soldier } from "../state";
 import { hostile } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { rising } from "./bond";
+import type { KnownSoldier, OwnSoldier } from "../known";
 
 export const HUNTER_BRAIN_ID = "hunter";
 
@@ -50,7 +51,7 @@ export const HUNTER = {
  * The nearest living enemy soldier to `s` that a blade could find (not one inside a hull), or null. A summon's
  * master is never its enemy, nor is anything else its master raised.
  */
-export function quarry(ctx: Pick<SimContext, "state">, s: Readonly<Soldier>): Soldier | null {
+export function quarry(ctx: Pick<SimContext, "state">, s: Readonly<KnownSoldier>): Soldier | null {
   let best: Soldier | null = null;
   let near = Infinity;
   const master = s.summon?.master ?? -1;
@@ -73,7 +74,7 @@ function turn(from: number, to: number, max: number): number {
 }
 
 /** The trigger for what is in hand: held for what strikes while held (a blade), pressed afresh for the rest. */
-function trigger(s: Readonly<Soldier>): number {
+function trigger(s: Readonly<OwnSoldier>): number {
   const fire = wieldedDef(s).fire;
   const press = fire ? behaviourOf(fire).botPress(fire) : "tap";
   return press === "hold" || (s.buttons & BUTTON.Fire) === 0 ? BUTTON.Fire : 0;

@@ -10,9 +10,8 @@ import { carriedBy, LOOT } from "../sim/heist/loot";
 import { SAFE, SAFE_REACH } from "../sim/heist/safe";
 import { heistOf, heistOn } from "../sim/heist/state";
 import type { SafeEntity } from "../sim/heist/types";
-import type { Soldier } from "../sim/state";
 import type { SimView } from "../sim/view";
-import type { Entity } from "../sim/world/entity";
+import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 
 /** What the tool a safe asks for is called: the first item tagged so (its name), else the tag. */
 const toolName = (tag: string): string => ITEMS.all.find((d) => d.tags.includes(tag))?.name.toLowerCase() ?? tag;
@@ -21,11 +20,11 @@ const toolName = (tag: string): string => ITEMS.all.find((d) => d.tags.includes(
 const STANDING = 0.5;
 
 /** The hint for `s` (near: what E acts on, if anything), or "" when the heist has nothing to say. */
-export function heistHint(sim: SimView, s: Readonly<Soldier>, near: Entity | null): string {
+export function heistHint(sim: SimView, s: Readonly<OwnSoldier>, near: KnownEntity | null): string {
   const heist = heistOf(sim.state);
   if (s.busy || (heist && !heistOn(heist))) return "";
   if (near?.kind === LOOT.id) return "[E] Take the loot";
-  if (near?.kind === SAFE.id) return `Hold [E] Pick the lock · ${SAFES.get((near as SafeEntity).def).time} s`;
+  if (near?.kind === SAFE.id) return `Hold [E] Pick the lock · ${SAFES.get((near as Known<SafeEntity>).def).time} s`;
   if (carriedBy(sim, s.id)) return Math.hypot(s.vx, s.vy) < STANDING ? "[G] Put the loot down" : "";
   // A shut safe in reach that E does nothing to: it asks for a tool he does not carry.
   for (const e of sim.world.all(SAFE)) {

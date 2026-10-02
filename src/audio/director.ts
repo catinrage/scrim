@@ -33,7 +33,6 @@ import { DUMMY } from "../sim/dummies";
 import { TILES_ONLY } from "../sim/hitscan";
 import { clearLine } from "../sim/los";
 import type { SimEventMap, SimEventType } from "../sim/events";
-import type { Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
@@ -77,6 +76,8 @@ import { BUILDING } from "../sim/build/building";
 import type { BuildingEntity } from "../sim/build/types";
 import { WorkSounds } from "./work-sounds";
 import { BuildSounds } from "./build-sounds";
+import type { Known, KnownSoldier } from "../sim/known";
+import { ownSoldier } from "../sim/view";
 
 /** A spinning gun's loops are judged for walls from its height at the hip (m). */
 const SPIN_Z = 1.0;
@@ -312,14 +313,14 @@ export class AudioDirector implements CueWorld {
   /** The local player sees this ping: it is theirs, or their side's (sim/pings.ts `pingSeenBy`). */
   seesPing(e: SimEventMap["ping"]): boolean {
     const st = this.game?.sim.state;
-    const me = st ? this.game!.sim.soldier(this.localId) : undefined;
+    const me = st ? ownSoldier(this.game!.sim, this.localId) : undefined;
     return !!st && !!me && pingSeenBy(st, me, { by: e.soldierId, team: e.team });
   }
 
   /** The local player is soldier `id`, or of its side (`team`, its team then): what is its side's to hear (the pings' rule). */
   onSide(id: number, team: number): boolean {
     const st = this.game?.sim.state;
-    const me = st ? this.game!.sim.soldier(this.localId) : undefined;
+    const me = st ? ownSoldier(this.game!.sim, this.localId) : undefined;
     return !!st && !!me && pingSeenBy(st, me, { by: id, team });
   }
 
@@ -603,7 +604,7 @@ export class AudioDirector implements CueWorld {
     sounds.length = 0;
     this.vehicleDefs.clear();
     for (let i = 0; i < list.length; i++) {
-      const e = list[i] as VehicleEntity;
+      const e = list[i] as Known<VehicleEntity>;
       const pool = this.vehicleSoundPool;
       const s = pool[i] ?? (pool[i] = { id: 0, x: 0, y: 0, speed: 0, throttle: 0, slip: 0, horn: false, running: false, top: 1 });
       s.id = e.id;
@@ -625,7 +626,7 @@ export class AudioDirector implements CueWorld {
   /** The definition of the building entity `id` (null: gone, or no building). */
   private readonly buildingDef = (id: number): string | null => {
     const e = this.game?.sim.world.get(id);
-    return e && e.kind === BUILDING.id ? (e as BuildingEntity).def : null;
+    return e && e.kind === BUILDING.id ? (e as Known<BuildingEntity>).def : null;
   };
 
   /** A wall between (x, y) (a gunner, its gun at the hip) and the listener's ears. */
@@ -648,7 +649,7 @@ export class AudioDirector implements CueWorld {
   }
 
   /** The local soldier, found without allocating (sim.soldier() takes a closure). */
-  private local(game: ClientContext): Soldier | null {
+  private local(game: ClientContext): KnownSoldier | null {
     for (const s of game.sim.state.soldiers) if (s.id === game.localId) return s;
     return null;
   }

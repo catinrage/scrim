@@ -18,12 +18,12 @@ import { toBox } from "../../sim/build/geometry";
 import { SITE, type BuildingEntity } from "../../sim/build/types";
 import { BUILDINGS } from "../../sim/content";
 import { wieldedDef } from "../../sim/items/inventory";
-import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { AIM_HEIGHT } from "../../sim/types";
 import type { Camera } from "../camera";
 import { BUILDING_LOOKS } from "../looks/buildings";
 import type { ClientContext } from "../system";
+import type { Known, KnownSoldier } from "../../sim/known";
 
 /** How far from a head's middle (m) the cursor still counts as on it, how far from a low body's box; how far under the top a head is struck. */
 const ON = { head: 0.5, body: 0.15, under: 0.15 } as const;
@@ -38,13 +38,13 @@ const aim: BuildingAim = { angle: 0, dist: 0, z: 0 };
 const side = { id: -1, team: -1 };
 
 /** How tall building `e` stands now (m): what is built of it (the sim's body: sim/build/building.ts). */
-const builtHeight = (e: Readonly<BuildingEntity>, height: number): number => Math.max(SITE.low, height * e.progress);
+const builtHeight = (e: Readonly<Known<BuildingEntity>>, height: number): number => Math.max(SITE.low, height * e.progress);
 
 /**
  * The aim at the building under the cursor (screen u, v in 0..1) for soldier `me`, or null: no gun in hand, or
  * nothing there a round should be raised or lowered to. The nearest to the cursor wins.
  */
-export function aimAtBuilding(ctx: ClientContext, camera: Camera, me: Readonly<Soldier>, u: number, v: number, aspect: number): BuildingAim | null {
+export function aimAtBuilding(ctx: ClientContext, camera: Camera, me: Readonly<KnownSoldier>, u: number, v: number, aspect: number): BuildingAim | null {
   if (wieldedDef(me).fire?.kind !== "hitscan") return null;
   let best = Infinity;
   for (const e of buildings(ctx.sim)) {

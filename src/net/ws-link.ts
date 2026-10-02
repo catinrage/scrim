@@ -1,0 +1,219 @@
+/**
+ * A link over a WebSocket (net/link.ts; docs/plan D6 "WebSocket first"): how
+ * its messages travel as frames, and the client's end of one — the page's,
+ * and a headless client's (Bun has the same `WebSocket`). A server's end is
+ * server/ws-host.ts.
+ *
+ * **Frames.** A message is one text frame: a letter for its lane (`r`
+ * reliable, `u` unreliable) and its JSON. Both lanes travel on the one socket
+ * for now, so both arrive, and in order: what the unreliable lane may lose it
+ * does not lose here — and whoever sends on it must not come to count on
+ * that (a datagram transport takes that lane later: D6).
+ *
+ * **Closing.** Either end closes with a code and a few words (`CLOSE`,
+ * net/link.ts `Closing`), and the other end's `onClose` hears them: a plain
+ * goodbye, or why a server would not keep the client. A socket that broke, or
+ * that nobody answered, closes with the socket's own code (`CLOSE.Broken`);
+ * `connected` says whether anybody ever answered.
+ *
+ * **What it does not trust.** A frame larger than `maxMessage`, or one that
+ * is no frame, closes the link: a client keeps nothing of a server it cannot
+ * read. Nothing is tried again: a link that closed stays closed (reconnect is
+ * M8b's).
+ */
+import { GOODBYE, type Closing, type Lane, type LinkEnd } from "./link";
+
+/** Why a link over a socket closes: 1000 and 1006 are the socket's own, the rest this game's (4000–4999). */
+export const CLOSE = {
+  /** A plain goodbye: an end left. */
+  Bye: 1000,
+  /** The link broke, or nobody answered: no close frame came (the socket's own word; nobody sends it). */
+  Broken: 1006,
+  /** The server is shutting down. */
+  Away: 4000,
+  /** Refused at the door: the reason was sent first (net/protocol.ts `RefusedMessage`). */
+  Refused: 4001,
+  /** What arrived was no message. */
+  Malformed: 4002,
+  /** Too many messages. */
+  Flood: 4003,
+  /** Nothing was said in time (no hello). */
+  Silent: 4004,
+  /** A message too large. */
+  TooBig: 4009,
+} as const;
+
+const MARK: Readonly<Record<Lane, string>> = { reliable: "r", unreliable: "u" };
+
+/** A message as a frame: its lane's letter and its JSON. */
+export const encodeFrame = (message: unknown, lane: Lane): string => MARK[lane] + JSON.stringify(message);
+
+/** A frame's message and lane; null for what is no frame (no lane's letter, no JSON). */
+export function decodeFrame(text: string): { readonly message: unknown; readonly lane: Lane } | null {
+  const mark = text.charCodeAt(0);
+  // ("r" 114, "u" 117)
+  const lane: Lane | null = mark === 114 ? "reliable" : mark === 117 ? "unreliable" : null;
+  if (lane === null) return null;
+  try {
+    return { message: JSON.parse(text.slice(1)) as unknown, lane };
+  } catch {
+    return null;
+  }
+}
+
+/** The most a close frame's words may take (bytes: the WebSocket protocol's). */
+const REASON_BYTES = 123;
+
+/** A reason short enough for a close frame (its bytes, not its characters), cut at a whole character. */
+export function closeReason(reason: string): string {
+  const encoder = new TextEncoder();
+  if (encoder.encode(reason).length <= REASON_BYTES) return reason;
+  let out = "";
+  let bytes = 0;
+  for (const ch of reason) {
+    const size = encoder.encode(ch).length;
+    if (bytes + size > REASON_BYTES - 3) break;
+    out += ch;
+    bytes += size;
+  }
+  return `${out}…`;
+}
+
+/** A code a socket may be closed with by its own end (a browser takes 1000 and 3000–4999 alone): any other becomes a plain goodbye. */
+const sendable = (code: number): number => (code === CLOSE.Bye || (code >= 3000 && code <= 4999) ? code : CLOSE.Bye);
+
+export interface WsClientOptions {
+  /** The largest frame taken (characters); a larger one closes the link. Default MAX_FROM_SERVER. */
+  readonly maxMessage?: number;
+}
+
+/** The largest frame a client takes from a server by default: a big map's whole state is a few hundred KB. */
+export const MAX_FROM_SERVER = 8 * 1024 * 1024;
+
+/** What went over a socket's end: frames each way, and their size in characters (JSON: about as many bytes). */
+export interface WsStats {
+  sent: number;
+  received: number;
+  sentChars: number;
+  receivedChars: number;
+}
+
+type Handler<In> = (message: In, lane: Lane) => void;
+
+/** The client's end of a link over a WebSocket (see the header). What is sent before the socket opens waits for it. */
+export class WsClientEnd<Out, In> implements LinkEnd<Out, In> {
+  readonly stats: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
+  /** Somebody answered: the socket opened (false for good when nobody did). */
+  connected = false;
+  private socket: WebSocket | null = null;
+  private handler: Handler<In> | null = null;
+  /** What arrived before a handler was set. */
+  private readonly early: [In, Lane][] = [];
+  /** Frames sent before the socket opened. */
+  private readonly queued: string[] = [];
+  private readonly openers: (() => void)[] = [];
+  private readonly closers: ((why: Closing) => void)[] = [];
+  /** Why it closed (null: it has not). */
+  private ended: Closing | null = null;
+  private readonly maxMessage: number;
+
+  constructor(
+    readonly url: string,
+    o: WsClientOptions = {},
+  ) {
+    this.maxMessage = o.maxMessage ?? MAX_FROM_SERVER;
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(url);
+    } catch (err) {
+      // No socket at all: an address that is none, or one the page may not reach (an insecure socket from a secure page).
+      this.ended = { code: CLOSE.Broken, reason: err instanceof Error ? err.message : String(err) };
+      return;
+    }
+    this.socket = socket;
+    socket.addEventListener("open", () => {
+      if (this.ended) return;
+      this.connected = true;
+      for (const frame of this.queued.splice(0)) socket.send(frame);
+      for (const opener of this.openers.splice(0)) opener();
+    });
+    socket.addEventListener("message", (event: MessageEvent) => this.take(event.data));
+    socket.addEventListener("close", (event: CloseEvent) => this.finish({ code: event.code, reason: event.reason }));
+  }
+
+  get open(): boolean {
+    return this.ended === null;
+  }
+
+  /** Why it closed (null while it is open). */
+  get closed(): Closing | null {
+    return this.ended;
+  }
+
+  send(message: Out, lane: Lane = "reliable"): void {
+    const socket = this.socket;
+    if (this.ended || !socket) return;
+    const frame = encodeFrame(message, lane);
+    this.stats.sent++;
+    this.stats.sentChars += frame.length;
+    if (this.connected) socket.send(frame);
+    else this.queued.push(frame);
+  }
+
+  receive(handler: Handler<In>): void {
+    this.handler = handler;
+    while (this.early.length > 0 && this.handler === handler) {
+      const [message, lane] = this.early.shift()!;
+      handler(message, lane);
+    }
+  }
+
+  /** `handler` is called once, as the socket opens (at once when it has). Never, when nobody answers: `onClose` says so. */
+  onOpen(handler: () => void): void {
+    if (this.connected) handler();
+    else if (!this.ended) this.openers.push(handler);
+  }
+
+  onClose(handler: (why: Closing) => void): void {
+    if (this.ended) handler(this.ended);
+    else this.closers.push(handler);
+  }
+
+  close(why: Closing = GOODBYE): void {
+    if (this.ended) return;
+    const socket = this.socket;
+    this.finish(why);
+    try {
+      socket?.close(sendable(why.code), closeReason(why.reason));
+    } catch {
+      // (A socket that is past closing: there is nothing left to say to it.)
+    }
+  }
+
+  /** A frame from the socket. */
+  private take(data: unknown): void {
+    if (this.ended) return;
+    if (typeof data !== "string") return this.close({ code: CLOSE.Malformed, reason: "The server sent what is not text" });
+    if (data.length > this.maxMessage) return this.close({ code: CLOSE.TooBig, reason: `The server sent a message of ${data.length} characters (${this.maxMessage} at most)` });
+    const frame = decodeFrame(data);
+    if (!frame) return this.close({ code: CLOSE.Malformed, reason: "The server sent what is no message" });
+    this.stats.received++;
+    this.stats.receivedChars += data.length;
+    if (this.handler) this.handler(frame.message as In, frame.lane);
+    else this.early.push([frame.message as In, frame.lane]);
+  }
+
+  /** The link is closed, once: whoever asked is told why, and everything held is let go. */
+  private finish(why: Closing): void {
+    if (this.ended) return;
+    this.ended = why;
+    this.handler = null;
+    this.early.length = 0;
+    this.queued.length = 0;
+    this.openers.length = 0;
+    for (const closer of this.closers.splice(0)) closer(why);
+  }
+}
+
+/** The client's end of a link to the server at `url` (`ws://host:port`). */
+export const wsClient = <Out, In>(url: string, o: WsClientOptions = {}): WsClientEnd<Out, In> => new WsClientEnd<Out, In>(url, o);

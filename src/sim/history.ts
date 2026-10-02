@@ -24,6 +24,7 @@ import { ITEMS } from "./content";
 import type { SimContext } from "./context";
 import type { Soldier } from "./state";
 import { TICK_DT } from "./types";
+import type { KnownSoldier } from "./known";
 
 /** Numbers a sample takes: x, y, crouch, hp, armour. */
 export const HISTORY_STRIDE = 5;
@@ -105,7 +106,7 @@ function record(h: History, tick: number, s: Readonly<Soldier>): void {
  * How far back (s) soldier `s` needs its past kept: the longest any item it carries goes back along it (a worn use
  * that rewinds); 0: none.
  */
-export function historyNeed(s: Readonly<Pick<Soldier, "items">>): number {
+export function historyNeed(s: Readonly<Pick<KnownSoldier, "items">>): number {
   let need = 0;
   for (const it of s.items) {
     const use = ITEMS.find(it.def)?.worn?.use;

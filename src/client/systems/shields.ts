@@ -13,7 +13,6 @@
  */
 import type { SimEventMap } from "../../sim/events";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { shieldOf } from "../../sim/melee/shield-plate";
 import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
@@ -28,6 +27,8 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { TracerClock } from "../tracer";
 import { scale, SPARK } from "./effects-palette";
 import { addMark, faceAt, markOf, onShield, shieldPlace, type Mark, type ShieldPlace } from "./shield-marks";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** What each bearer's shield keeps: which one it is (its uid), its marks. */
 interface Held {
@@ -59,7 +60,7 @@ export function shieldsSystem(): ClientSystem {
   };
 
   /** What `s`'s shield keeps (its marks start over for a new one). */
-  function keep(s: Soldier, uid: number): Held {
+  function keep(s: KnownSoldier, uid: number): Held {
     let h = held.get(s.id);
     if (!h || h.uid !== uid) {
       h = { uid, marks: [] };
@@ -120,9 +121,9 @@ export function shieldsSystem(): ClientSystem {
   }
 
   /** The soldiers system's fog of war: the local player and friends always, anyone else seen eye to eye. */
-  function visible(ctx: ClientContext, s: Soldier): boolean {
+  function visible(ctx: ClientContext, s: KnownSoldier): boolean {
     if (s.id === ctx.localId) return true;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
   }
 
@@ -194,7 +195,7 @@ export function shieldsSystem(): ClientSystem {
 const NO_ANIM = [0, 0, 0, 0] as const;
 
 /** A model place for the shield at `at` on soldier `s` (its fog of war judged at his eyes). */
-function put(p: ModelPlace, at: ShieldPlace, s: Soldier, roll: number): void {
+function put(p: ModelPlace, at: ShieldPlace, s: KnownSoldier, roll: number): void {
   p.x = at.x;
   p.y = at.y;
   p.z = at.z;

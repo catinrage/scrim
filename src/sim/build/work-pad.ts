@@ -18,7 +18,7 @@
  */
 import * as smath from "../../core/smath";
 import { BUILDINGS } from "../content";
-import type { SimContext, SimRead } from "../context";
+import type { SimContext, SimRead, SimWhole } from "../context";
 import { TICK_DT } from "../types";
 import { roomNear, warpFail, warpSoldier } from "../warp";
 import { LAYER } from "../world/entity";
@@ -26,6 +26,7 @@ import { BUILDING } from "./building";
 import { say } from "./say";
 import type { BuildingDef, BuildingEntity, PadWork, WorkState } from "./types";
 import type { WorkBehaviour } from "./works";
+import type { Known } from "../known";
 
 export interface PadState extends WorkState {
   rider: number;
@@ -46,7 +47,9 @@ const padOf = (def: BuildingDef): PadWork | undefined => def.works.find((w): w i
  * The exit entrance `e` sends to: its owner's pad of role "out" standing whole (the first by id), or null: none —
  * the entrance is idle.
  */
-export function exitOf(ctx: SimRead, e: Readonly<BuildingEntity>): BuildingEntity | null {
+export function exitOf(ctx: SimWhole, e: Readonly<Known<BuildingEntity>>): BuildingEntity | null;
+export function exitOf(ctx: SimRead, e: Readonly<Known<BuildingEntity>>): Known<BuildingEntity> | null;
+export function exitOf(ctx: SimRead, e: Readonly<Known<BuildingEntity>>): Known<BuildingEntity> | null {
   for (const o of ctx.world.all(BUILDING)) {
     if (o.owner !== e.owner || o.progress < 1 || o === e) continue;
     if (padOf(BUILDINGS.get(o.def))?.role === "out") return o;

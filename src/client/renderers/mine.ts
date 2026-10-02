@@ -30,6 +30,8 @@ import type { ClientContext } from "../system";
 import { drawBeam } from "./mine-beam";
 import { seenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Draw orders: a mine in the dirt under everything standing on it; a box on a wall over the floor's things. */
 const ORDER = { floor: 2, wall: 3 } as const;
@@ -46,7 +48,7 @@ const RING: [number, number, number] = [0, 0, 0];
 const ring: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: RING, alpha: 1, kind: GLOW_KIND.Ring };
 const side = { id: -1, team: -1 };
 
-export function mineRenderer(): EntityRenderer<MineEntity> {
+export function mineRenderer(): EntityRenderer<Known<MineEntity>> {
   /** When each mine was set off, and when it armed (sim time). */
   const trips = new Map<number, number>();
   const armed = new Map<number, number>();
@@ -64,7 +66,7 @@ export function mineRenderer(): EntityRenderer<MineEntity> {
       const def = MINES.get(m.def);
       if (!seenByEye(ctx, m.owner, m.team, pose.x, pose.y, pose.z + def.body.z1)) return false;
       if (!def.hidden) return true;
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       if (!me) return true;
       side.id = m.owner;
       side.team = m.team;
@@ -77,7 +79,7 @@ export function mineRenderer(): EntityRenderer<MineEntity> {
       const time = frame.time;
       const ground = ctx.sim.map.groundAt(pose.x, pose.y);
       const wall = def.mount === "wall";
-      const leap = leapOf(m, def.bound?.height ?? 0, def.delay, trips.get(m.id), time);
+      const leap = leapOf(def.bound?.height ?? 0, def.delay, trips.get(m.id), time);
       place.x = pose.x;
       place.y = pose.y;
       // In the dirt its body is buried to the top; leaping, it comes out whole and flies up.
@@ -113,8 +115,9 @@ export function mineRenderer(): EntityRenderer<MineEntity> {
 }
 
 /** How far into its leap a bounding charge is (t 0..1) and how high it is (m): the sim's curve, from when it was set off. */
-function leapOf(m: MineEntity, height: number, delay: number, tripped: number | undefined, time: number): { t: number; lift: number } {
-  if (height <= 0 || tripped === undefined || m.by < 0 || delay <= 0) return NO_LEAP;
+function leapOf(height: number, delay: number, tripped: number | undefined, time: number): { t: number; lift: number } {
+  // (`tripped`: when its `mineTrip` came — a body's doing; one that cooks off from a blow says none, and does not leap.)
+  if (height <= 0 || tripped === undefined || delay <= 0) return NO_LEAP;
   const t = Math.min(1, Math.max(0, (time - tripped) / delay));
   LEAP.t = t;
   LEAP.lift = height * (1 - (1 - t) * (1 - t));
@@ -124,7 +127,7 @@ const NO_LEAP = { t: 0, lift: 0 };
 const LEAP = { t: 0, lift: 0 };
 
 /** Is its LED lit now: fast while arming, a short blink now and then once armed, frantic once set off. */
-function ledOn(m: MineEntity, tripped: boolean, armedAt: number | undefined, time: number): boolean {
+function ledOn(m: Known<MineEntity>, tripped: boolean, armedAt: number | undefined, time: number): boolean {
   if (tripped) return Math.sin(time * Math.PI * 2 * LED.tripped) > 0;
   if (m.armIn > 0) return Math.sin(time * Math.PI * 2 * LED.arming) > 0;
   const since = time - (armedAt ?? 0) + (m.id % 7) * 0.23;
@@ -132,8 +135,8 @@ function ledOn(m: MineEntity, tripped: boolean, armedAt: number | undefined, tim
 }
 
 /** The ring round a mine in the dirt: its own side's in its team's colour; an enemy's that its team has found, a pulsing warning. */
-function drawRing(ctx: ClientContext, m: MineEntity, look: MineLook, ground: number, time: number): void {
-  const me = ctx.sim.soldier(ctx.localId);
+function drawRing(ctx: ClientContext, m: Known<MineEntity>, look: MineLook, ground: number, time: number): void {
+  const me = ownSoldier(ctx.sim, ctx.localId);
   side.id = m.owner;
   side.team = m.team;
   const own = !me || friendly(ctx.sim.state, me, side);

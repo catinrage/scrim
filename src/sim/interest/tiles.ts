@@ -10,7 +10,7 @@
  *
  * Pure questions: nothing written.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { DARK_SIGHT } from "../dark-sight";
 import { viewSeesPoint, type PlayerView } from "../perception/player";
 
@@ -29,7 +29,7 @@ const SIDES: readonly (readonly [number, number])[] = [
 ];
 
 /** The view sees tile (tx, ty) as the map has it now. */
-export function tileSeen(ctx: SimRead, view: Readonly<PlayerView>, tx: number, ty: number): boolean {
+export function tileSeen(ctx: SimWhole, view: Readonly<PlayerView>, tx: number, ty: number): boolean {
   if (view.all) return true;
   const map = ctx.map;
   const h = map.heightAt(tx, ty);
@@ -52,7 +52,7 @@ export interface LampPlace {
 }
 
 /** The view sees whether lamp `l` burns: its head, the floor under it, or the middle of its pool on any side. */
-export function lampSeen(ctx: SimRead, view: Readonly<PlayerView>, l: Readonly<LampPlace>): boolean {
+export function lampSeen(ctx: SimWhole, view: Readonly<PlayerView>, l: Readonly<LampPlace>): boolean {
   if (view.all) return true;
   if (viewSeesPoint(ctx, view, l.x, l.y, l.z) || viewSeesPoint(ctx, view, l.x, l.y, SEEN_Z)) return true;
   const out = (l.radius * DARK_SIGHT.lamp) / 2;

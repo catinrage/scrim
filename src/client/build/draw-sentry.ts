@@ -40,6 +40,7 @@ import { darkness } from "../sky";
 import { planLine } from "./ghost";
 import { LAMP_BLINK, sentryLights } from "./sentry-lights";
 import type { BuildingView, WorkDrawer } from "./view";
+import type { Known } from "../../sim/known";
 
 /** The head's draw order: just over what it stands on (client/renderers/building.ts BUILDING_ORDER.body, 4.85). */
 const HEAD_ORDER = 4.87;
@@ -157,7 +158,7 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       const st = state as SentryState;
       const s = showOf(v.e.id);
       const live = v.whole && st.live;
-      mountAt(v.e as BuildingEntity as Crewed, index, frame.interp, frame.alpha, mf);
+      mountAt(v.e as Known<BuildingEntity> as Crewed, index, frame.interp, frame.alpha, mf);
       const yaw = mf.yaw;
       const c = Math.cos(yaw);
       const n = Math.sin(yaw);

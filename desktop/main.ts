@@ -21,6 +21,7 @@
 import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler } from "./bundle";
@@ -32,8 +33,8 @@ import { moveProfile, NODE_FS } from "./profile-move";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
 import { BACKGROUND, bringOnScreen, createGameWindow } from "./window";
 
-/** Which build this is: desktop/build.ts writes in the game's commit and the time it was packaged. */
-const BUILD = process.env.SCRIM_BUILD ?? "unpackaged";
+/** Which build this is: the number of the game's build it was packaged round (core/build-info.ts; desktop/stage.ts stamps it in). */
+const BUILD = PACKAGED ? buildLabel(PACKAGED, true) : "unpackaged";
 /** Chromium's GPU program caches, in memory and on disk (6 MB by default): room for every program the game builds. */
 const GPU_CACHE_KB = 256 * 1024;
 

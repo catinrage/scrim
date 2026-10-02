@@ -21,7 +21,6 @@ import { PROJECTILES } from "../../sim/content";
 import { isHeld } from "../../sim/damage/status";
 import { heldDef } from "../../sim/items/inventory";
 import type { ProjectileEntity } from "../../sim/projectiles/projectile";
-import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import type { Pose } from "../interpolate";
@@ -34,6 +33,8 @@ import { drawHanging, drawLying, lyingWire, LYING_POINTS, type P3 } from "../tas
 import { drawArc } from "./status-shock";
 import { convulsionOf } from "./status-fx";
 import { contactFx, shotFx, spentCartridge } from "./taser-fx";
+import type { Known, KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Probes in flight on their wires: the projectile, whose, what, where the gun was, its wires' bows. */
 interface Flying {
@@ -121,16 +122,16 @@ export function taserSystem(): ClientSystem {
   let now = 0;
 
   /** Can the local eye see (x, y, z) of `s`'s wires? A friend's always show. */
-  const seenBy = (ctx: ClientContext, s: Soldier | undefined) => (p: Readonly<P3>): boolean => {
+  const seenBy = (ctx: ClientContext, s: KnownSoldier | undefined) => (p: Readonly<P3>): boolean => {
     const vis = ctx.visibility;
     if (!vis.enabled || !s) return true;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (!me || friendly(ctx.sim.state, me, s)) return true;
     return vis.canSee(p.x, p.y, p.z);
   };
 
   /** The gun's two bays (the cartridge's face) of `s` holding `item`, drawn this frame, into gunA and gunB; false: not in hand. */
-  const bays = (s: Soldier | undefined, item: string): boolean => {
+  const bays = (s: KnownSoldier | undefined, item: string): boolean => {
     if (!s || !s.alive || heldDef(s).id !== item) return false;
     muzzleAnchor(s, item, s.aim, undefined, at);
     // The upper and lower bays, seen from above a hair apart across the aim.
@@ -198,7 +199,7 @@ export function taserSystem(): ClientSystem {
   };
 
   /** The shot: the camera's kick, the spark, the breath of gas and the confetti tags at the cartridge's face. */
-  const shot = (ctx: ClientContext, s: Soldier, look: WireLook, x: number, y: number, z: number): void => {
+  const shot = (ctx: ClientContext, s: KnownSoldier, look: WireLook, x: number, y: number, z: number): void => {
     if (s.id === ctx.localId) {
       ctx.camera.kick(-Math.cos(s.aim) * look.kick, -Math.sin(s.aim) * look.kick);
       ctx.camera.shake(look.shake);
@@ -289,7 +290,7 @@ export function taserSystem(): ClientSystem {
       // Probes in flight: gone (struck: the `tase` took them), or spent and at rest — their wires lie on the floor.
       for (let i = flying.length - 1; i >= 0; i--) {
         const f = flying[i]!;
-        const p = ctx.sim.world.get(f.id) as ProjectileEntity | undefined;
+        const p = ctx.sim.world.get(f.id) as Known<ProjectileEntity> | undefined;
         if (!p) {
           flying.splice(i, 1);
           continue;
@@ -322,7 +323,7 @@ export function taserSystem(): ClientSystem {
       for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i]!.until <= now) snaps.splice(i, 1);
       while (lying.length > 0 && now - lying[0]!.born > lying[0]!.look.linger) lying.shift();
       // Tased yourself: the view shakes with the current (a body that convulses: not one frozen still).
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       if (me?.alive && isHeld(me) && convulsionOf(me) > 0 && frame.dt > 0) ctx.camera.kick(rng.range(-0.018, 0.018), rng.range(-0.018, 0.018));
     },
     draw(ctx, frame) {
@@ -332,7 +333,7 @@ export function taserSystem(): ClientSystem {
       stats.pieces = 0;
       // In flight: from the gun's bays to the darts' tails, nearly taut.
       for (const f of flying) {
-        const p = ctx.sim.world.get(f.id) as ProjectileEntity | undefined;
+        const p = ctx.sim.world.get(f.id) as Known<ProjectileEntity> | undefined;
         const s = ctx.sim.soldier(f.shooter);
         if (!p) continue;
         frame.interp.pose(p.id, p.x, p.y, p.z, p.angle, frame.alpha, pose);

@@ -14,15 +14,17 @@ import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
 import { registerDebug } from "../debug-ext";
 import { EMPLACEMENT_LOOKS, type EmplacementLook } from "../looks/emplacement-looks";
 import type { ClientContext, ClientSystem } from "../system";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** How far a targeting view leans toward the aim (a share of the way, capped at `max` m): the edge of the screen reaches ~150 m. */
 export const TARGETING_LEAN = { share: 0.62, max: 115 } as const;
 
 /** The look of what the local player mans (undefined: nothing). */
-export function mannedLook(ctx: Pick<ClientContext, "sim" | "localId">): { look: EmplacementLook; e: EmplacementEntity; index: number } | undefined {
-  const me = ctx.sim.soldier(ctx.localId);
+export function mannedLook(ctx: Pick<ClientContext, "sim" | "localId">): { look: EmplacementLook; e: Known<EmplacementEntity>; index: number } | undefined {
+  const me = ownSoldier(ctx.sim, ctx.localId);
   const at = me?.alive ? seatWeapon(ctx.sim, me) : null;
-  const e = at?.e as EmplacementEntity | undefined;
+  const e = at?.e as Known<EmplacementEntity> | undefined;
   const look = e ? EMPLACEMENT_LOOKS.find(e.def) : undefined;
   return look && e && at ? { look, e, index: at.index } : undefined;
 }

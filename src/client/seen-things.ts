@@ -10,10 +10,10 @@
  * restart forgets it.
  */
 import { eyeHeight } from "../sim/stance";
-import type { Soldier } from "../sim/state";
 import type { SimView } from "../sim/view";
 import type { ModeEye } from "./looks/mode-stealth";
 import type { VisibilityQuery } from "./visibility";
+import type { KnownSoldier } from "../sim/known";
 
 /** A thing is made out — a safe for a safe, a bag for a bag — this near the eye (m): about what the screen shows round the player. */
 export const SPOT_RANGE = 13;
@@ -52,7 +52,7 @@ export class SeenThings implements ModeEye {
     }
   }
 
-  sees(s: Readonly<Soldier>): boolean {
+  sees(s: Readonly<KnownSoldier>): boolean {
     return !!this.visibility && this.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
   }
 

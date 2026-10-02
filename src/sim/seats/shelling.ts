@@ -18,11 +18,12 @@ import { dispersionAt } from "../items/dispersion";
 import type { DispersionDef } from "../items/types";
 import { arcRange } from "../projectiles/arc";
 import { underRoof } from "../roofs";
-import type { Sighting, Soldier } from "../state";
+import type { Sighting } from "../state";
 import { sightingOf } from "../team-sight";
 import { friendly, hostile, type Side } from "../teams/teams";
 import { pivotOf } from "./mount";
 import type { CrewedEntity, MountDef } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** A point is shelled only this far (m) inside the tube's least and most range. */
 export const SHELL_MARGIN = 2;
@@ -82,7 +83,7 @@ export function tubeOf(e: CrewedEntity, mount: MountDef, ammo: string, out: Tube
  * or null: no enemy of its, not known of (seen now, or within `memory` s), out of reach, under a roof, or too near
  * one of its own.
  */
-export function shellSpot(ctx: SimRead, side: Readonly<Side>, tube: Readonly<Tube>, o: Readonly<Soldier>, memory: number): Readonly<Sighting> | null {
+export function shellSpot(ctx: SimRead, side: Readonly<Side>, tube: Readonly<Tube>, o: Readonly<KnownSoldier>, memory: number): Readonly<Sighting> | null {
   const st = ctx.state;
   if (!o.alive || !hostile(st, side, o)) return null;
   const seen = sightingOf(st, side.team, o.id);

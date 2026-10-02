@@ -11,6 +11,7 @@ import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import { nearView } from "./fog";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Draw order: with what hangs on walls (a tripwire's box). */
 export const SWITCH_ORDER = 3;
@@ -21,7 +22,7 @@ const MARGIN = 2;
 
 const place = placeOf();
 
-export function switchRenderer(): EntityRenderer<SwitchEntity> {
+export function switchRenderer(): EntityRenderer<Known<SwitchEntity>> {
   return {
     kind: SWITCH.id,
     draw(ctx, _frame, e, _pose, out, cam) {

@@ -10,10 +10,11 @@ import type { BuildSpot, BuildingDef, BuildingEntity, WorkDef, WorkKind, WorkSta
 import type { DrawLists } from "../frame-builder";
 import type { BuildingLook } from "../looks/buildings";
 import type { ClientContext, FrameInfo } from "../system";
+import type { Known } from "../../sim/known";
 
 /** A building as it is drawn this frame (the renderer's scratch: read at once). */
 export interface BuildingView {
-  e: Readonly<BuildingEntity>;
+  e: Readonly<Known<BuildingEntity>>;
   def: BuildingDef;
   look: BuildingLook;
   /** Where it stands and the way it faces. */

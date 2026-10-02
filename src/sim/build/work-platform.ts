@@ -27,6 +27,7 @@ import { boxOf } from "./geometry";
 import { say } from "./say";
 import type { BuildingDef, BuildingEntity, PlatformWork, WorkState } from "./types";
 import type { WorkBehaviour } from "./works";
+import type { Known, KnownSoldier } from "../known";
 
 /** What its held E is called (`Soldier.busy.what`, the `busy` event): up, and down. */
 export const CLIMB = { up: "climb", down: "climb-down" } as const;
@@ -39,13 +40,13 @@ const box = obb();
 const spot = { x: 0, y: 0 };
 
 /** Soldier `s`'s place in building `e`'s frame: along its facing (`u`), and across it (`v`). */
-function inFrame(e: Readonly<BuildingEntity>, def: BuildingDef, s: Readonly<Pick<Soldier, "x" | "y">>): { u: number; v: number } {
+function inFrame(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, s: Readonly<Pick<KnownSoldier, "x" | "y">>): { u: number; v: number } {
   boxOf(def, e, box);
   return { u: localU(box, s.x, s.y), v: localV(box, s.x, s.y) };
 }
 
 /** The point (u, v) of building `e`'s frame in the world, into `out`. */
-function toWorld(e: Readonly<BuildingEntity>, u: number, v: number, out: { x: number; y: number }): { x: number; y: number } {
+function toWorld(e: Readonly<Known<BuildingEntity>>, u: number, v: number, out: { x: number; y: number }): { x: number; y: number } {
   const c = smath.cos(e.angle);
   const n = smath.sin(e.angle);
   out.x = e.x + c * u - n * v;
@@ -54,14 +55,14 @@ function toWorld(e: Readonly<BuildingEntity>, u: number, v: number, out: { x: nu
 }
 
 /** Is `s` at the ladder: behind the back of the box, within the work's `ladder` m of it, between its sides? */
-function atLadder(e: Readonly<BuildingEntity>, def: BuildingDef, work: PlatformWork, s: Readonly<Soldier>): boolean {
+function atLadder(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: PlatformWork, s: Readonly<KnownSoldier>): boolean {
   const g = def.geometry;
   const p = inFrame(e, def, s);
   return p.u <= -g.length / 2 && p.u >= -g.length / 2 - work.ladder && Math.abs(p.v) <= g.width / 2;
 }
 
 /** The soldiers standing on building `e`'s deck now, in roster order. */
-export function onDeck(ctx: Pick<SimRead, "state">, e: Readonly<Pick<BuildingEntity, "id">>): Soldier[] {
+export function onDeck<C extends Pick<SimRead, "state">>(ctx: C, e: Readonly<Pick<BuildingEntity, "id">>): C["state"]["soldiers"][number][] {
   return ctx.state.soldiers.filter((s) => s.perch === e.id);
 }
 
@@ -72,7 +73,7 @@ export function stepOff(s: Soldier): void {
 }
 
 /** The ladder's foot for soldier `s`: behind the back of the box, level with where it stands (into `out`). */
-export function ladderFoot(e: Readonly<BuildingEntity>, def: BuildingDef, s: Readonly<Pick<Soldier, "x" | "y" | "radius">>, out: { x: number; y: number }): { x: number; y: number } {
+export function ladderFoot(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, s: Readonly<Pick<KnownSoldier, "x" | "y" | "radius">>, out: { x: number; y: number }): { x: number; y: number } {
   const g = def.geometry;
   const p = inFrame(e, def, s);
   const v = Math.max(-g.width / 2 + s.radius, Math.min(g.width / 2 - s.radius, p.v));
@@ -80,7 +81,7 @@ export function ladderFoot(e: Readonly<BuildingEntity>, def: BuildingDef, s: Rea
 }
 
 /** The ladder's head for soldier `s`: on the deck at its back rail, level with where it stands (into `out`). */
-export function ladderHead(e: Readonly<BuildingEntity>, def: BuildingDef, work: PlatformWork, s: Readonly<Pick<Soldier, "x" | "y">>, out: { x: number; y: number }): { x: number; y: number } {
+export function ladderHead(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: PlatformWork, s: Readonly<Pick<KnownSoldier, "x" | "y">>, out: { x: number; y: number }): { x: number; y: number } {
   const g = def.geometry;
   const p = inFrame(e, def, s);
   const v = Math.max(-g.width / 2 + work.margin, Math.min(g.width / 2 - work.margin, p.v));
@@ -88,7 +89,7 @@ export function ladderHead(e: Readonly<BuildingEntity>, def: BuildingDef, work: 
 }
 
 /** Where a soldier coming down the ladder is set: its foot, where there is room for it (or near enough). */
-function footOf(ctx: SimContext, e: Readonly<BuildingEntity>, def: BuildingDef, s: Readonly<Soldier>, out: { x: number; y: number }): boolean {
+function footOf(ctx: SimContext, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, s: Readonly<KnownSoldier>, out: { x: number; y: number }): boolean {
   ladderFoot(e, def, s, out);
   return roomNear(ctx, out.x, out.y, s.radius, FOOT.nudge, out);
 }
@@ -184,7 +185,7 @@ export const PLATFORM: WorkBehaviour<PlatformWork, WorkState> = {
 };
 
 /** The platform soldier `s` stands on and its work, or null: it stands on none. */
-export function perchOf(ctx: SimRead, s: Readonly<Pick<Soldier, "perch">>, defOf: (id: string) => BuildingDef): { e: BuildingEntity; work: PlatformWork } | null {
+export function perchOf(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "perch">>, defOf: (id: string) => BuildingDef): { e: BuildingEntity; work: PlatformWork } | null {
   if (s.perch < 0) return null;
   const e = ctx.world.get(s.perch) as BuildingEntity | undefined;
   if (!e) return null;

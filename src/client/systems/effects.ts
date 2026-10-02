@@ -16,7 +16,6 @@ import { groundGrip } from "../../sim/areas/ground";
 import { heldDef, pickOf } from "../../sim/items/inventory";
 import type { ThrowAction } from "../../sim/items/types";
 import { throwHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { registerDebug } from "../debug-ext";
 import { ShownVitals } from "../shown-vitals";
 import { darkness } from "../sky";
@@ -33,6 +32,8 @@ import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impact
 import { onBackblast, onLaunch } from "./effects-launchers";
 import { Pools } from "./effects-pools";
 import { PostFx } from "./effects-post";
+import type { OwnSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 export function effectsSystem(): ClientSystem {
   let fx: FxEnv | null = null;
@@ -93,7 +94,7 @@ export function effectsSystem(): ClientSystem {
         stats: () => ({ ...debugStats(env, ctx), ...drawn, bleeding: pools.counts }),
         /** Where the local player's grenade would end up thrown at (x, y) (one throw, aimed there): end point, bounces, rested. */
         arc: (x: number, y: number) => {
-          const s = ctx.sim.soldier(ctx.localId);
+          const s = ownSoldier(ctx.sim, ctx.localId);
           if (!s) return null;
           // The grenade in hand's, else the belt's selected one (the first throw there is, carrying none).
           const fire = readyThrow(s);
@@ -139,7 +140,7 @@ export function effectsSystem(): ClientSystem {
 }
 
 /** The throw a soldier would make: the one in hand, else a belt's selected throw, else the first throw item there is. */
-function readyThrow(s: Soldier): ThrowAction | null {
+function readyThrow(s: OwnSoldier): ThrowAction | null {
   const inHand = heldDef(s).fire;
   if (inHand?.kind === "throw") return inHand;
   for (const c of CATEGORIES.all) {

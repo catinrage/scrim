@@ -25,6 +25,7 @@ import { seenByEye } from "../../renderers/fog";
 import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER, TimedLights } from "../effects-core";
+import { ownSoldier } from "../../../sim/view";
 
 const TAU = Math.PI * 2;
 /** Where the item is, off its holder's centre along its aim (m), and how high (m). */
@@ -115,7 +116,7 @@ export function callSystem(): ClientSystem {
 
   /** The local player's mark, while an item that calls is up in its hand. */
   function mark(ctx: ClientContext): void {
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (!me || !me.alive || me.seat >= 0 || me.drawTimer > 0) return;
     const def = wieldedDef(me);
     const action = callOf(def);

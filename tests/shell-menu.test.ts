@@ -73,7 +73,7 @@ describe("the gate", () => {
 
   test("the version line says where the page runs: the desktop app (its bridge is there: tests/desktop-page.test.ts), or the web", () => {
     expect([versionLine(true).endsWith("· Desktop"), versionLine(false).endsWith("· Web")]).toEqual([true, true]);
-    expect(versionLine(true)).toMatch(/^Scrim · Pre-alpha · Content [0-9A-F]{8} · Desktop$/);
+    expect(versionLine(true)).toMatch(/^Scrim dev · Pre-alpha · Content [0-9A-F]{8} · Desktop$/);
   });
 
   test("the menu's option changes nothing of a match's options: an address without it reads as before", () => {

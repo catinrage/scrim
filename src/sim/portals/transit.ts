@@ -17,16 +17,16 @@
  * derived from `state.entities`, never stored.
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimContext, WorldRead } from "../context";
 import type { Soldier } from "../state";
-import type { World } from "../world/world";
 import { PORTAL } from "./portal";
 import type { PortalEntity } from "./types";
+import type { Known } from "../known";
 
 /** One way through a linked pair: in at `from`, out of `to`. */
 export interface Link {
-  readonly from: PortalEntity;
-  readonly to: PortalEntity;
+  readonly from: Known<PortalEntity>;
+  readonly to: Known<PortalEntity>;
 }
 
 /** How far out of the other end (m, beyond a body's radius) what comes through is set, clear of the face. */
@@ -43,13 +43,13 @@ const TOUCH = 0.03;
 
 const NO_LINKS: readonly Link[] = [];
 /** The links made from one list of portals (the world's `all(PORTAL)` is a new list after any spawn or removal). */
-const made = new WeakMap<readonly PortalEntity[], readonly Link[]>();
+const made = new WeakMap<readonly Known<PortalEntity>[], readonly Link[]>();
 
 /**
  * Every way through a linked pair now — two links a pair, one each way — in
  * the order of `from`'s id (the world's `all`: id order). Empty with no pair.
  */
-export function links(world: Pick<World, "all">): readonly Link[] {
+export function links(world: Pick<WorldRead, "all">): readonly Link[] {
   const all = world.all(PORTAL);
   if (all.length < 2) return NO_LINKS;
   let out = made.get(all);
@@ -69,12 +69,12 @@ export function links(world: Pick<World, "all">): readonly Link[] {
 }
 
 /** How far along portal p's face (m) the point (x, y) is: along its tangent t = (−ny, nx). */
-export const alongOf = (p: Readonly<PortalEntity>, x: number, y: number): number => (x - p.x) * -p.ny + (y - p.y) * p.nx;
+export const alongOf = (p: Readonly<Known<PortalEntity>>, x: number, y: number): number => (x - p.x) * -p.ny + (y - p.y) * p.nx;
 /** How far out from portal p's face (m) the point (x, y) is (negative: behind it). */
-export const outOf = (p: Readonly<PortalEntity>, x: number, y: number): number => (x - p.x) * p.nx + (y - p.y) * p.ny;
+export const outOf = (p: Readonly<Known<PortalEntity>>, x: number, y: number): number => (x - p.x) * p.nx + (y - p.y) * p.ny;
 /** The world point `u` along portal p's face and `w` out from it. */
-export const pointX = (p: Readonly<PortalEntity>, u: number, w: number): number => p.x - u * p.ny + w * p.nx;
-export const pointY = (p: Readonly<PortalEntity>, u: number, w: number): number => p.y + u * p.nx + w * p.ny;
+export const pointX = (p: Readonly<Known<PortalEntity>>, u: number, w: number): number => p.x - u * p.ny + w * p.nx;
+export const pointY = (p: Readonly<Known<PortalEntity>>, u: number, w: number): number => p.y + u * p.nx + w * p.ny;
 
 /** The turn (rad, −π..π) a heading takes through link `l`: into `from` becomes out of `to`. */
 export function turnOf(l: Link): number {
@@ -103,7 +103,7 @@ export function throughPoint(l: Link, x: number, y: number, out: { x: number; y:
 }
 
 /** Is a point `u` along portal p's face and `z` up inside its opening (the ellipse), `margin` m in from its edge? */
-export function inOpening(p: Readonly<PortalEntity>, u: number, z: number, margin = 0): boolean {
+export function inOpening(p: Readonly<Known<PortalEntity>>, u: number, z: number, margin = 0): boolean {
   const hw = p.half - margin;
   const hz = (p.top - p.bottom) / 2 - margin;
   if (hw <= 0 || hz <= 0) return false;
@@ -118,7 +118,7 @@ export function inOpening(p: Readonly<PortalEntity>, u: number, z: number, margi
  * opening, `margin` in from its edge; null if none (no pair, another face,
  * outside the opening).
  */
-export function portalAt(world: Pick<World, "all">, x: number, y: number, z: number, nx: number, ny: number, margin = 0): Link | null {
+export function portalAt(world: Pick<WorldRead, "all">, x: number, y: number, z: number, nx: number, ny: number, margin = 0): Link | null {
   for (const l of links(world)) {
     const p = l.from;
     if (p.nx !== nx || p.ny !== ny || Math.abs(outOf(p, x, y)) > FACE_EPS) continue;

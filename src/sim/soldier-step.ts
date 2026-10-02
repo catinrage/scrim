@@ -47,6 +47,7 @@ import { solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
 import { kindOf } from "./world/kinds";
 import type { Obb } from "./world/obb";
+import type { KnownSoldier } from "./known";
 
 /**
  * How far round a moving soldier the bodies it may bump are looked for (m):
@@ -80,7 +81,7 @@ function circle(out: CircleObstacle[], x: number, y: number, r: number): void {
  * (sim/world's hash). The list and its circles are reused: use it before the
  * next call.
  */
-export function bodiesNear(ctx: SimRead, s: Soldier, soldiers = true): CircleObstacle[] {
+export function bodiesNear(ctx: SimRead, s: Readonly<KnownSoldier>, soldiers = true): CircleObstacle[] {
   const out = moveBodies;
   out.length = 0;
   const world = ctx.world;
@@ -109,7 +110,7 @@ export function bodiesNear(ctx: SimRead, s: Soldier, soldiers = true): CircleObs
 }
 
 /** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings — and what stops it alone, a gate not its side's: sim/world/blockers.ts); none in a world without. */
-function boxesNear(ctx: SimRead, s: Soldier): readonly BoxObstacle[] {
+function boxesNear(ctx: SimRead, s: Readonly<KnownSoldier>): readonly BoxObstacle[] {
   if (!ctx.world.hasBlockers()) return NO_BOXES;
   // (Not the box whose deck it stands on: sim/build/work-platform.ts.)
   return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes, s.perch, s);

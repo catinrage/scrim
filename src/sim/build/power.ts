@@ -10,6 +10,7 @@ import type { SimRead } from "../context";
 import { friendly } from "../teams/teams";
 import { BUILDING } from "./building";
 import type { BuildingDef, BuildingEntity } from "./types";
+import type { Known } from "../known";
 
 /** Does any building's definition give power (a Generator's)? The registry is asked each time: a few definitions, and a test may add one. */
 const anyGives = (): boolean => BUILDINGS.all.some((d) => (d.power?.gives ?? 0) > 0);
@@ -21,7 +22,7 @@ const anyGives = (): boolean => BUILDINGS.all.some((d) => (d.power?.gives ?? 0) 
  * batch) a need is not held against anything: there is nothing to build that would meet it. From the day a Generator
  * is in the registry, what needs power works only within one's range.
  */
-export function powered(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef): boolean {
+export function powered(ctx: SimRead, e: Readonly<Known<BuildingEntity>>, def: BuildingDef): boolean {
   if (!def.power?.needs || !anyGives()) return true;
   const side = { id: e.owner, team: e.team };
   for (const o of ctx.world.all(BUILDING)) {

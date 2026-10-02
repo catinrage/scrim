@@ -10,10 +10,10 @@
  * and heat.)
  */
 import { ITEMS } from "../../sim/content";
-import { held, type ItemInstance } from "../../sim/items/inventory";
+import { held, spent } from "../../sim/items/inventory";
 import { shieldOf } from "../../sim/melee/shield-plate";
-import type { Soldier } from "../../sim/state";
 import { lookOf } from "../looks";
+import type { KnownItem, KnownSoldier } from "../../sim/known";
 
 /** Share of the full shake an idling engine gives. */
 const IDLE_SHAKE = 0.3;
@@ -30,19 +30,19 @@ export interface MeleeRig {
 export const meleeRig = (): MeleeRig => ({ shield: undefined, turn: 0, shake: 0 });
 
 /** This frame's values for soldier `s` (alive or not). */
-export function stepMeleeRig(m: MeleeRig, s: Soldier): MeleeRig {
+export function stepMeleeRig(m: MeleeRig, s: KnownSoldier): MeleeRig {
   const shield = s.alive ? shieldOf(s) : null;
   m.shield = shield ? (s.hand === shield.uid ? 1 : 0) : undefined;
   m.turn = shield ? turnOf(s, shield) : 0;
   const it = s.alive ? held(s) : null;
   const saw = it ? lookOf(it.def)?.saw : undefined;
   // The engine runs while there is fuel in its tank (the magazine): dry, it is dead still.
-  m.shake = it && saw && it.mag > 0 ? saw.shake * (IDLE_SHAKE + (1 - IDLE_SHAKE) * it.spin) : 0;
+  m.shake = it && saw && !spent(it) ? saw.shake * (IDLE_SHAKE + (1 - IDLE_SHAKE) * it.spin) : 0;
   return m;
 }
 
 /** The plate's turn for shield `it`: its mode's stance's; while its swing runs, eased from it to the next mode's. */
-function turnOf(s: Soldier, it: ItemInstance): number {
+function turnOf(s: KnownSoldier, it: Pick<KnownItem, "uid" | "def" | "mode">): number {
   const modes = ITEMS.get(it.def).modes;
   const now = modes?.[it.mode]?.plate?.at ?? 0;
   const b = s.busy;

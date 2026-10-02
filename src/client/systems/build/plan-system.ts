@@ -16,7 +16,6 @@ import { planRefusal, planSpot } from "../../../sim/build/place";
 import type { LinePiece } from "../../../sim/build/types";
 import { BUILDINGS } from "../../../sim/content";
 import { heldDef } from "../../../sim/items/inventory";
-import type { Soldier } from "../../../sim/state";
 import { BuildMenuView } from "../../../ui/build-menu";
 import { buildRows, type BuildRow } from "../../../ui/build-menu-model";
 import { keyAction, leftStick, padActions, StickRepeat, type NavAction, type NavDevice } from "../../../ui/kit/nav";
@@ -28,12 +27,14 @@ import { debugOp, registerDebug } from "../../debug-ext";
 import { BUILDING_LOOKS } from "../../looks/buildings";
 import { matchLayer } from "../../match-layer";
 import type { ClientContext, ClientSystem } from "../../system";
+import type { KnownSoldier } from "../../../sim/known";
+import { ownSoldier } from "../../../sim/view";
 
 /** What each change of the menu sounds like (the kit's sounds). */
 const SOUNDS: Readonly<Record<PlanChange, UiSound | null>> = { open: "confirm", close: "back", yield: null, move: "move", pick: "confirm", turn: "adjust" };
 
 /** The builder's kit's hold (how far out it holds a plan), when soldier `s` has one up where building is allowed; else -1. */
-function kitHold(ctx: ClientContext, s: Readonly<Soldier> | undefined): number {
+function kitHold(ctx: ClientContext, s: Readonly<KnownSoldier> | undefined): number {
   if (!s || !s.alive || s.seat >= 0 || !ctx.sim.rules.building) return -1;
   const fire = heldDef(s).fire;
   return fire?.kind === "build" ? fire.hold : -1;
@@ -140,7 +141,7 @@ export function buildPlanSystem(): ClientSystem {
       });
     },
     update(ctx, frame) {
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const kit = kitHold(ctx, me) >= 0;
       // The rows: counted afresh while the menu shows them; with the kit only up, made once (the plan's turns).
       if (me && (control.open || (kit && rows.length !== BUILDINGS.all.length))) rows = buildRows(ctx.sim, me.id);
@@ -169,7 +170,7 @@ export function buildPlanSystem(): ClientSystem {
     },
     draw(ctx, _frame, out) {
       view?.render(control.open ? rows : null, control.focus, device);
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const reach = kitHold(ctx, me);
       // The plan held up — or, while the menu is open, the building in focus: what picking it would hold up.
       const browsed = control.open ? rows[control.focus]?.def : undefined;

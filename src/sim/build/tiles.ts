@@ -15,7 +15,7 @@
  *   blow on it (sim/build/harm.ts `tileStruck`), and a tile that breaks brings it down. A work may hold its tiles
  *   down for a while (WORKS `lowered`: a gate open): they stay its own.
  */
-import type { SimContext, SimRead } from "../context";
+import type { SimContext, SimWhole } from "../context";
 import { lowerTile, raiseRefusal, raiseTile, releaseTiles, setOwnedHp, type RaiseRefusal } from "../damage/owned-tiles";
 import { changeTile } from "../damage/tiles";
 import { TILE_FLAG } from "../map-types";
@@ -23,6 +23,7 @@ import { obb } from "../world/obb";
 import { boxOf, tilesIn } from "./geometry";
 import type { BuildingDef, BuildingEntity } from "./types";
 import { workOf } from "./works";
+import type { Known } from "../known";
 
 /** A tile building rises in steps this tall (m): a tile change every step, not every tick. */
 export const TILE_STEP = 0.1;
@@ -38,7 +39,7 @@ export function raisedAt(def: BuildingDef, progress: number): number {
 }
 
 /** Does one of building `e`'s works hold its tiles down now (a gate open)? */
-function lowered(e: Readonly<BuildingEntity>, def: BuildingDef): boolean {
+function lowered(e: Readonly<Known<BuildingEntity>>, def: BuildingDef): boolean {
   if (e.progress < 1) return false;
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
@@ -51,7 +52,7 @@ function lowered(e: Readonly<BuildingEntity>, def: BuildingDef): boolean {
  * Why tile building `e`'s tiles cannot rise to where it would be `progress` built (something stands on one, another
  * owner has one), or null: they can — or need not (they stand that tall already, an object has none).
  */
-export function riseRefusal(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, progress: number): RaiseRefusal | null {
+export function riseRefusal(ctx: SimWhole, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, progress: number): RaiseRefusal | null {
   if (def.geometry.kind !== "tile" || raisedAt(def, progress) <= e.raised) return null;
   let why: RaiseRefusal | null = null;
   tilesIn(boxOf(def, e, box), (tx, ty) => void (why ??= raiseRefusal(ctx, e.id, tx, ty)));

@@ -14,7 +14,7 @@
  * slower, not clumsier.
  */
 import { ITEMS } from "../content";
-import type { Soldier } from "../state";
+import type { Carrying, CountedItem } from "./inventory";
 
 export const LOAD = {
   /** Kilograms carried at no cost to speed: more than any of today's loadouts. */
@@ -26,14 +26,14 @@ export const LOAD = {
 } as const;
 
 /** Kilograms a soldier carries: every item's weight, a stack's times how many are left in it. */
-export function carriedWeight(s: Pick<Soldier, "items">): number {
+export function carriedWeight(s: Carrying<CountedItem>): number {
   let kg = 0;
   for (const it of s.items) kg += ITEMS.get(it.def).weight * it.count;
   return kg;
 }
 
 /** The share of its run speed a soldier's load leaves it: exactly 1 within the allowance, down to LOAD.min. */
-export function load(s: Pick<Soldier, "items">): number {
+export function load(s: Carrying<CountedItem>): number {
   const over = carriedWeight(s) - LOAD.allowance;
   return over <= 0 ? 1 : Math.max(LOAD.min, 1 - LOAD.perKg * over);
 }

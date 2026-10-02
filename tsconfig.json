@@ -23,5 +23,5 @@
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
   },
-  "include": ["index.ts", "src", "tests", "tools"]
+  "include": ["index.ts", "src", "server", "tests", "tools"]
 }

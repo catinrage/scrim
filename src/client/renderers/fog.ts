@@ -9,6 +9,7 @@
 import type { CameraView } from "../../render/frame";
 import { friendly } from "../../sim/teams/teams";
 import type { ClientContext } from "../system";
+import { ownSoldier } from "../../sim/view";
 
 const side = { id: -1, team: -1 };
 
@@ -16,7 +17,7 @@ const side = { id: -1, team: -1 };
 export function seenByEye(ctx: ClientContext, owner: number, team: number, x: number, y: number, z: number): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled || team < 0) return true;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   side.id = owner;
   side.team = team;
   if (!me || friendly(ctx.sim.state, me, side)) return true;

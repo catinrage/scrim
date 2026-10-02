@@ -9,11 +9,11 @@
  */
 import type { CameraView } from "../render/frame";
 import { LIGHT_SHADOW_THROW, LIGHT_SHADOW_WIDE } from "../render/glsl/entity-light-shadow";
-import type { Soldier } from "../sim/state";
 import type { DrawLists } from "./frame-builder";
 import { livePose } from "./rig/anchors";
 import { ORDER } from "./rig/draw";
 import { packShadow, QuadCover } from "./rig/pack";
+import type { KnownSoldier } from "../sim/known";
 
 /** A light that throws the bodies' shadows. */
 export interface ShadowLight {
@@ -59,7 +59,7 @@ export function thrownEnd(l: Pick<ShadowLight, "x" | "y" | "z">, x: number, y: n
 export class LightShadows {
   private readonly bufs: Float32Array[] = [];
   private used = 0;
-  private readonly near: { s: Soldier; d: number }[] = [];
+  private readonly near: { s: KnownSoldier; d: number }[] = [];
   private readonly end = { x: 0, y: 0, r: 0 };
 
   begin(): void {
@@ -70,7 +70,7 @@ export class LightShadows {
    * The shadows light `l` throws from the living soldiers `seen` says the local eye makes out: into `out`, under the
    * bodies. How many.
    */
-  cast(out: DrawLists, cam: CameraView, soldiers: readonly Soldier[], l: ShadowLight, seen: (s: Soldier) => boolean): number {
+  cast(out: DrawLists, cam: CameraView, soldiers: readonly KnownSoldier[], l: ShadowLight, seen: (s: KnownSoldier) => boolean): number {
     if (!(l.dark > 0) || !(l.luma > 0) || !(l.z > 0.05)) return 0;
     const near = this.near;
     near.length = 0;

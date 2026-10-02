@@ -6,11 +6,11 @@
  */
 import type { RGB } from "../../core/math";
 import type { Rng } from "../../core/rng";
-import type { Soldier } from "../../sim/state";
 import type { WireLook } from "../looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import type { Anchor } from "../rig/anchors";
 import type { ClientContext } from "../system";
+import type { KnownSoldier } from "../../sim/known";
 
 /** The tag confetti's colours (paper dots: yellow, white, pink, green). */
 const TAG_COLORS: readonly RGB[] = [
@@ -25,7 +25,7 @@ const CONTACT_SPARKS = 22;
 const GAS: RGB = [0.62, 0.64, 0.66];
 
 /** The shot at the cartridge's face (x, y, z) of `s`'s taser: the spark, the gas, the confetti tags. */
-export function shotFx(ctx: ClientContext, rng: Rng, s: Soldier, look: WireLook, x: number, y: number, z: number): void {
+export function shotFx(ctx: ClientContext, rng: Rng, s: KnownSoldier, look: WireLook, x: number, y: number, z: number): void {
   const dx = Math.cos(s.aim);
   const dy = Math.sin(s.aim);
   ctx.glow.spawn({ x: x + dx * 0.02, y: y + dy * 0.02, z, life: 0.07, size: 0.07, sizeEnd: 0.12, color: look.arc, kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.05 });
@@ -55,7 +55,7 @@ export function contactFx(ctx: ClientContext, rng: Rng, look: WireLook, x: numbe
 }
 
 /** The spent cartridge falling from `s`'s bay (`well`) on a reload: it drops, tumbles and lies a while. */
-export function spentCartridge(ctx: ClientContext, rng: Rng, s: Soldier, look: WireLook, well: Anchor): void {
+export function spentCartridge(ctx: ClientContext, rng: Rng, s: KnownSoldier, look: WireLook, well: Anchor): void {
   ctx.lit.spawn({
     x: well.x,
     y: well.y,

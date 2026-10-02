@@ -24,9 +24,10 @@ import type { SimContext } from "../context";
 import { blindness } from "../damage/status";
 import { clearLine, smokeClear } from "../los";
 import { eyeHeight } from "../stance";
-import type { SimRules, SimState, Soldier } from "../state";
+import type { SimRules, SimState } from "../state";
 import { seesHeat } from "../thermal-sight";
 import { botView, sightScale, type BotView } from "./view";
+import type { KnownSoldier } from "../known";
 
 /** A soldier's eyes for one look: its screen (the `BotView` it is), and what else of it every sight asks. */
 export interface Eye extends BotView {
@@ -98,7 +99,7 @@ export function closeLook(ctx: Pick<SimContext, "state">): void {
 
 const blank = (): Eye => ({ id: -1, x: 0, y: 0, halfWidth: 0, halfHeight: 0, scale: 0, reachX: 0, reachY: 0, z: 0, heat: HEAT_UNASKED });
 
-function fill(e: Eye, rules: Readonly<SimRules>, s: Readonly<Soldier>): Eye {
+function fill(e: Eye, rules: Readonly<SimRules>, s: Readonly<KnownSoldier>): Eye {
   botView(s, rules, e);
   e.id = s.id;
   e.scale = sightScale(blindness(s));
@@ -110,7 +111,7 @@ function fill(e: Eye, rules: Readonly<SimRules>, s: Readonly<Soldier>): Eye {
 }
 
 /** Soldier `s`'s eyes: this look's, made on the first ask; outside a look, made afresh every time. */
-export function eyeOf(ctx: Pick<SimContext, "state">, s: Readonly<Soldier>): Eye {
+export function eyeOf(ctx: Pick<SimContext, "state">, s: Readonly<KnownSoldier>): Eye {
   const l = lookOf(ctx.state);
   if (l.depth === 0) return fill(blank(), ctx.state.rules, s);
   let e = l.eyes.get(s.id);
@@ -130,7 +131,7 @@ export const onScreen = (eye: Readonly<Eye>, x: number, y: number): boolean => M
  * Do the eyes `eye` (soldier `s`'s) see heat, so that smoke hides nothing from them (sim/thermal-sight.ts)? Asked of
  * what it wears only while there is smoke to see through, and once a look.
  */
-export function heatOf(ctx: Pick<SimContext, "world">, eye: Eye, s: Readonly<Soldier>): boolean {
+export function heatOf(ctx: Pick<SimContext, "world">, eye: Eye, s: Readonly<KnownSoldier>): boolean {
   if (eye.heat === HEAT_UNASKED) eye.heat = ctx.world.sightBlockers().length > 0 && seesHeat(s) ? 1 : 0;
   return eye.heat === 1;
 }
@@ -138,16 +139,16 @@ export function heatOf(ctx: Pick<SimContext, "world">, eye: Eye, s: Readonly<Sol
 type LineContext = Pick<SimContext, "state" | "map" | "world">;
 
 /** The line rule between two soldiers' eyes, each at its stance's height: no wall, tall block or thin post in it. */
-const wallClear = (ctx: LineContext, lo: Readonly<Soldier>, hi: Readonly<Soldier>): boolean => clearLine(ctx.map, lo.x, lo.y, eyeHeight(lo), hi.x, hi.y, eyeHeight(hi));
+const wallClear = (ctx: LineContext, lo: Readonly<KnownSoldier>, hi: Readonly<KnownSoldier>): boolean => clearLine(ctx.map, lo.x, lo.y, eyeHeight(lo), hi.x, hi.y, eyeHeight(hi));
 
 /** No dense smoke hides one from the other (sim/los.ts `smokeClear`: its carved holes let sight through). */
-const smokeFree = (ctx: LineContext, lo: Readonly<Soldier>, hi: Readonly<Soldier>): boolean => smokeClear(ctx.world.sightBlockers(), lo.x, lo.y, hi.x, hi.y);
+const smokeFree = (ctx: LineContext, lo: Readonly<KnownSoldier>, hi: Readonly<KnownSoldier>): boolean => smokeClear(ctx.world.sightBlockers(), lo.x, lo.y, hi.x, hi.y);
 
 /**
  * The line between the eyes of `a` and `b` is clear: of walls, tall blocks and thin posts — and, with `smoke`, of
  * dense smoke too (without: what eyes that see heat ask). One trace a pair a look, from the lower id to the higher.
  */
-export function eyeLine(ctx: LineContext, a: Readonly<Soldier>, b: Readonly<Soldier>, smoke: boolean): boolean {
+export function eyeLine(ctx: LineContext, a: Readonly<KnownSoldier>, b: Readonly<KnownSoldier>, smoke: boolean): boolean {
   const lo = a.id <= b.id ? a : b;
   const hi = lo === a ? b : a;
   const l = lookOf(ctx.state);

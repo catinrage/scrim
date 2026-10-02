@@ -110,6 +110,25 @@ export interface ItemUids {
 /** What an inventory is read from: a Soldier. */
 export type Carrier = Pick<Soldier, "items" | "hand">;
 
+/**
+ * What the questions below need of an item: which it is. The sim's own instance has it, and so has what a client
+ * knows of one (sim/known.ts: an item on another's body without its counts, one's own without the server's fields).
+ */
+export type ItemLike = Pick<ItemInstance, "uid" | "def">;
+/** An item whose stack is known too: one's own, or the sim's. */
+export type CountedItem = ItemLike & Pick<ItemInstance, "count">;
+/**
+ * An inventory to read: a soldier's — the sim's own, or what a client knows of one. What a question finds in it is
+ * what it was handed (`I`): the sim's instance of the sim's soldier, a client's of a client's.
+ */
+export interface Carrying<I extends ItemLike = ItemLike> {
+  readonly items: readonly I[];
+}
+/** An inventory and the hand that holds one of it. */
+export interface Holding<I extends ItemLike = ItemLike> extends Carrying<I> {
+  readonly hand: number;
+}
+
 /** Which rules decide whether a stack is usable. */
 type AmmoRules = Pick<SimRules, "infiniteAmmo">;
 
@@ -154,14 +173,14 @@ export const onBelt = (id: ItemId): boolean => categoryOf(id).cycles;
 // --------------------------------------------------------------- queries
 
 /** The instance `uid` a soldier carries (null: none). */
-export function itemOf(s: Pick<Soldier, "items">, uid: number): ItemInstance | null {
+export function itemOf<I extends ItemLike>(s: Carrying<I>, uid: number): I | null {
   if (uid < 0) return null;
   for (const it of s.items) if (it.uid === uid) return it;
   return null;
 }
 
 /** What is in hand (null: nothing — a dead soldier whose gun flew; later seated or busy). */
-export const held = (s: Carrier): ItemInstance | null => itemOf(s, s.hand);
+export const held = <I extends ItemLike>(s: Holding<I>): I | null => itemOf(s, s.hand);
 
 /**
  * Bare hands: what a soldier holding nothing uses — no action, the knife's
@@ -181,13 +200,13 @@ export const HANDS: ItemDef = deepFreeze({
 });
 
 /** The definition of what is in hand (HANDS when nothing is). */
-export function heldDef(s: Carrier): ItemDef {
+export function heldDef(s: Holding): ItemDef {
   const it = held(s);
   return it ? ITEMS.get(it.def) : HANDS;
 }
 
 /** The category index of what is in hand (NO_ITEM: nothing). */
-export function handCategory(s: Carrier): number {
+export function handCategory(s: Holding): number {
   const it = held(s);
   return it ? categoryIndex(it.def) : NO_ITEM;
 }
@@ -196,7 +215,7 @@ export function handCategory(s: Carrier): number {
  * What the other hand holds with a shield `def` (its `pair` category's item carried: the sidearm), or null — none
  * carried, or `def` is no shield.
  */
-export function pairOf(s: Pick<Soldier, "items">, def: ItemDef): ItemInstance | null {
+export function pairOf<I extends ItemLike>(s: Carrying<I>, def: ItemDef): I | null {
   const pair = def.shield?.pair;
   if (pair === undefined) return null;
   const index = CATEGORIES.get(pair).index;
@@ -208,7 +227,7 @@ export function pairOf(s: Pick<Soldier, "items">, def: ItemDef): ItemInstance | 
  * What the hands fight with: what is in hand — or, a shield in hand (the riot shield), what the other hand holds with
  * it (its pair: the sidearm; null: the shield alone). Its Fire, R, magazine, spread and bot hints are the hands'.
  */
-export function wielded(s: Carrier): ItemInstance | null {
+export function wielded<I extends ItemLike>(s: Holding<I>): I | null {
   const it = held(s);
   if (!it) return null;
   const def = ITEMS.get(it.def);
@@ -216,7 +235,7 @@ export function wielded(s: Carrier): ItemInstance | null {
 }
 
 /** The definition of what the hands fight with (`wielded`; HANDS when nothing: a shield alone, empty hands). */
-export function wieldedDef(s: Carrier): ItemDef {
+export function wieldedDef(s: Holding): ItemDef {
   const it = wielded(s);
   return it ? ITEMS.get(it.def) : HANDS;
 }
@@ -225,27 +244,34 @@ export function wieldedDef(s: Carrier): ItemDef {
  * Usable: one left in the stack, or anything while ammo is infinite (a gun or a blade always: its count is 1) —
  * and a detonator (an item one of whose actions detonates) with none left: what it placed is still out there.
  */
-export const carried = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0 || detonates(ITEMS.get(it.def));
+export const carried = (it: Pick<ItemInstance, "count" | "def">, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0 || detonates(ITEMS.get(it.def));
 
 /** One of its actions sets off what it placed (a satchel's Alt: sim/items/detonate.ts). */
 const detonates = (def: ItemDef): boolean => def.fire?.kind === "detonate" || def.alt?.kind === "detonate";
 
+/**
+ * Is nothing left in `it` — as far as is known? How much is in an item is its bearer's to know (sim/field-groups.ts:
+ * of anyone else's a client is told nothing, and takes it to have some): what runs or shows while there is any — an
+ * engine idling on its fuel, a pilot light, a round in a launcher's mouth — asks this.
+ */
+export const spent = (it: Readonly<Partial<Pick<ItemInstance, "mag">>>): boolean => it.mag !== undefined && it.mag <= 0;
+
 /** Some of the stack is left to use up (or ammo is infinite): what a throw, a deploy and a consume need. */
-export const stocked = (it: ItemInstance, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0;
+export const stocked = (it: Pick<ItemInstance, "count">, rules: AmmoRules): boolean => rules.infiniteAmmo || it.count > 0;
 
 /** The items in category `index`, in order. */
-export function inCategory(s: Carrier, index: number): ItemInstance[] {
+export function inCategory<I extends ItemLike>(s: Carrying<I>, index: number): I[] {
   return s.items.filter((it) => categoryIndex(it.def) === index);
 }
 
 /** Whether category `index` holds something to switch to (a belt: any kind still carried). */
-export function owns(s: Carrier, index: number, rules: AmmoRules): boolean {
+export function owns(s: Carrying<CountedItem>, index: number, rules: AmmoRules): boolean {
   for (const it of s.items) if (categoryIndex(it.def) === index && carried(it, rules)) return true;
   return false;
 }
 
 /** What category `index`'s key raises: the one last held in it while still carried, else its first that is (null: none). */
-export function pickOf(s: Pick<Soldier, "items" | "picks">, index: number, rules: AmmoRules): ItemInstance | null {
+export function pickOf<I extends CountedItem>(s: Carrying<I> & { readonly picks: readonly number[] }, index: number, rules: AmmoRules): I | null {
   const last = itemOf(s, s.picks[index] ?? NO_ITEM);
   if (last && categoryIndex(last.def) === index && carried(last, rules)) return last;
   for (const it of s.items) if (categoryIndex(it.def) === index && carried(it, rules)) return it;
@@ -253,7 +279,7 @@ export function pickOf(s: Pick<Soldier, "items" | "picks">, index: number, rules
 }
 
 /** The next kind on `it`'s belt after it that is still carried (null: no other). */
-export function nextOnBelt(s: Carrier, it: ItemInstance, rules: AmmoRules): ItemInstance | null {
+export function nextOnBelt<I extends CountedItem>(s: Carrying<I>, it: I, rules: AmmoRules): I | null {
   const belt = inCategory(s, categoryIndex(it.def));
   const at = belt.indexOf(it);
   for (let k = 1; k <= belt.length; k++) {
