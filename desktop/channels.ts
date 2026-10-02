@@ -16,6 +16,13 @@ export const CHANNEL = {
   host: "scrim:host",
   /** Stop the game the page hosts. */
   stopHost: "scrim:stop-host",
+  /** The player's replays, files in the app's profile (desktop/replays.ts; each an invoke): the files kept; one's bytes; bytes kept as a new file; one removed; one shown in the file manager; one the player picks, brought in. */
+  replays: "scrim:replays",
+  replayRead: "scrim:replay-read",
+  replaySave: "scrim:replay-save",
+  replayRemove: "scrim:replay-remove",
+  replayReveal: "scrim:replay-reveal",
+  replayPick: "scrim:replay-pick",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */
