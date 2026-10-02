@@ -18,7 +18,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { LagOptions } from "../src/client/net/lag";
-import { PLAY_FASTER, SNAP } from "../src/client/net/tuning";
+import { PLAY_FASTER, PLAY_KEEP, SNAP } from "../src/client/net/tuning";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
@@ -283,6 +283,31 @@ describe("the others, in the past", () => {
     expect(w.fastest).toBeLessThanOrEqual(w.top * (1 + PLAY_FASTER) + 1e-6);
     // The buffer is not sized for the stalls: still about two states behind.
     expect(w.net.behind).toBeLessThan(50);
+    w.world.close();
+  }, 60_000);
+
+  test("a client whose frames stop (a hidden tab) still hears its server: no more than two seconds wait to be shown, and it is back in a moment", () => {
+    const w = watch({ ping: 100, jitter: 10 }, 6);
+    const playout = w.a.driver.timing!.playout;
+    w.a.hidden = true;
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      w.world.run(100);
+      most = Math.max(most, playout.waiting);
+    }
+    // Ten seconds on: what waited beyond two seconds' worth was shown as it came — in order, each event once.
+    expect(most).toBe(PLAY_KEEP);
+    expect(w.world.server.steps - playout.shown).toBeLessThan(PLAY_KEEP + 16);
+    expect(w.early).toBe(0);
+    w.a.hidden = false;
+    w.world.run(1000);
+    expect(playout.waiting).toBeLessThanOrEqual(4);
+    expect(w.world.server.steps - playout.shown).toBeLessThan(12);
+    w.world.server.pace(0);
+    w.world.run(1500);
+    expect(w.heard.map((e) => `${e.tick}.${e.seq} ${e.type}`)).toEqual(w.truth.map((e) => `${e.tick}.${e.seq} ${e.type}`));
+    // Its commands come for their ticks again (the server held its soldier's last, then let it stand, while it was away).
+    expect(w.a.driver.net()!.held).toBe(0);
     w.world.close();
   }, 60_000);
 

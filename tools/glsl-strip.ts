@@ -33,7 +33,7 @@ export const GLSL_TAG = "/* glsl */";
  * Stands for an interpolation while a template's text is stripped: opaque code, on a line that is never blank. A
  * private-use character: never in GLSL, and a template that holds one is refused.
  */
-const HOLE = "";
+const HOLE = "\uE000";
 
 /** The comments of `src` taken out: `//` to its line's end, `/* *\/` for a space (see the header for what stays). */
 function withoutComments(src: string): string {

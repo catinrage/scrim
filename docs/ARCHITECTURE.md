@@ -57,16 +57,20 @@ not `SimContext`. A match is built by
 
 - **The server** (`server/match-server.ts` `MatchServer`; plain TypeScript — no DOM, no clock, nothing of the client:
   `tests/conventions.test.ts`) owns the authoritative `Sim` and is the only thing that steps it. It takes its
-  clients' commands (stamped with the client's own tick) and actions, makes the ticks due from the time it is fed
-  (`advance`, 64 Hz: `sim/fixed-step.ts`), and after every tick — and after an action taken between two — sends
+  clients' commands — each stamped with the server tick it is for, and taken as that tick is made
+  (`server/command-buffer.ts`: see "The client's timing") — and actions, makes the ticks due from the time it is fed
+  (`advance`, 64 Hz: `sim/fixed-step.ts`) and counts them (`steps`: the clock both ends speak of; the sim's own tick
+  starts again with a restart), and after every tick — and after an action taken between two — sends
   each client the state it may have and the events since its last message, each with its `{tick, seq}`. Actions and
   the clock (pause, slow motion) are an *operator's* to ask for: single player's one client is one; a guest's are
   refused. It records the match it steps, or plays a replay for clients that only watch.
 - **The link** (`net/link.ts`): two ends, `send` / `receive` / `close`, a reliable lane (states, events, actions,
   answers: all arrive, once, in order) and an unreliable one (a tick's commands: the next makes up for a lost one).
   Messages are plain data (`net/protocol.ts`). `net/loopback.ts` is the first transport, in-process; it can be told
-  to round-trip every message through JSON or a structured clone, to hold deliveries for a later turn, and to lose
-  unreliable messages.
+  to round-trip every message through JSON or a structured clone, to hold deliveries for a later turn, to lose
+  unreliable messages — and to take time (`net/conditions.ts`: latency, jitter and loss, each way its own, on a clock
+  of the link's own; a *stream* loses nothing and stalls behind a lost message, as a WebSocket does, *datagrams* lose
+  the unreliable lane's and let them overtake).
 - **The state on the wire** (`net/delta.ts`): the server keeps a shadow of what each client last had;
   `diffInto(shadow, state)` answers a patch (plain data, 2–4 KB of JSON a tick at 5 v 5 against 60 KB of state) and
   `applyPatch` writes it into the client's copy in place, so a soldier, an entity or an item that stays is the same
@@ -93,6 +97,61 @@ not `SimContext`. A match is built by
   The way to that sim is **the debug channel** (`client/debug-channel.ts`: `Game.debug`), which a game has only as
   the operator of a match stepped in its page — below.
 
+**The client's timing** (docs/plan M8a; `src/client/net/`, kept by the replica's driver when whoever opens the
+match says its link takes time: a join over a socket does, and so does `?ping=…&jitter=…&loss=…`, where the server
+stays in the page but runs on real time behind a loopback that takes time — `client/net/lag.ts`). Alone, with a
+server in the page and no delay, none of it runs: the frame steps the server, as above. Three instants are drawn in
+one picture, all counted in the server's ticks:
+
+```
+   the others, their events          the server's clock            the player's commands,
+   (the replica, shown)              as seen from here             its own soldier (predicted)
+ ────────●───────────────────────────────────●───────────────────────────────●─────────► ticks
+         ◄── 2 ticks + jitter + ½ ──────────►◄── the round trip + ½ tick ───►
+```
+
+- **The server's clock** (`server-clock.ts`) is read off when the states arrive: the client counts ticks of its own
+  from real time, and the quickest state of the last 2 s (128 states) says where the server's clock is as seen from
+  here. Nothing is compared across the link but tick numbers.
+- **The world, a little in the past** (`playout.ts`). States wait as they arrive and are shown at the server's beat,
+  each applied to the replica whole and its events heard then — so bodies, things, shots, hits and steps are on one
+  timeline however unevenly the states came, and no event is heard before its state. *How far behind*: 2 ticks
+  (31 ms: one state to blend toward and one to spare), or 1 tick + the latest a state came of late + ½ tick when the
+  link jitters (40 ms at ± 10 ms). A state more than 4 ticks (62 ms) late is a **stall**, not jitter — a stream
+  sending a lost segment again — and the buffer is not sized for it: with under ½ tick known ahead the play-out slows
+  (the bridge), and at the newest state it stands. Nothing is ever drawn past the newest state: no body is carried
+  on into a wall. When the states come again it runs up to 1.5× until it is back (more than 24 ticks behind: it
+  jumps). `Game` captures for its interpolation when the driver says a new tick's state is about to be shown
+  (`SimDriver.capture`), not when it samples a command.
+- **The commands, a little in the future** (`command-clock.ts`; `server/command-buffer.ts`). Each command is stamped
+  with the server tick it is for and sent with the last two repeated (three ticks a message: two messages lost in a
+  row lose no command). The server keeps each under its tick and takes it as that tick is made — once, in order, on
+  time or not at all: a late one is dropped and the tick holds the soldier's last command (`rules.commandHold`); one
+  stamped more than 32 ticks ahead is refused (`tests/server-commands.test.ts` is the proof). With every state the
+  server says how early the latest command came (`lead`); the client runs its command clock ahead by the most the
+  link needed in the last 6 s (384 commands) and ½ tick — the round trip, the frame a command waited for, a repeat
+  that made up for a loss — stalls left out as above. It starts 10 ticks ahead and settles on the server's first
+  words. A server whose host has no clock (`ServerOptions.now`) says the latest a command may have arrived, so the
+  client errs toward a tick more lead, never less.
+- **The player's own soldier, now** (`prediction.ts`, on `sim/predict.ts`). The soldier's own step — aim, stance,
+  movement — is taken on a copy for every command as it is sampled; every state shown, the copy is made afresh from
+  the server's soldier and stepped through the commands sampled since (eight or nine at ping 100). The copy's body
+  is written into the replica's record (and taken out before the next state is applied), so the camera, the
+  crosshair, the fog's eye and every system read the predicted body unchanged; the picture blends it between its
+  own two ticks (`Interpolator.own`). A correction is eased in (what is left falls to a third every 50 ms); one of
+  1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. **Not predicted yet**, and so
+  the server's, a round trip and the buffer late: the hands and the player's own shots, being hit, death and
+  respawn, seats.
+- **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
+  server on its own clock; `bun tools/loopback-bench.ts`): at ping 50, 100 ± 10 and 150 the predicted body is the
+  server's to the bit but where another body is bumped (> 99 % of ticks; corrections 0 at the 99th percentile), no
+  command late, a remote body drawn on the server's path at its own speed, never standing. At 100 ± 10 with 2 %
+  loss *as datagrams* the same. *On one stream* a lost message stalls what follows: a sixth of the ticks are made on
+  a held command and the corrections reach 0.1 m at the 99th percentile (eased), the picture stands in an eighth to
+  a sixth of the frames and catches up at 1.5× — the transport's doing (D6), not mended by a bigger buffer, which
+  would delay the player's own shots by as much. Input to picture for the player's own soldier: as alone (0 frames
+  at 60 a second, 0.67 at 165); the net graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
+
 Seams left for what is not built yet:
 
 - **The per-client filter** (who may know what: `sim/interest/`): one function on the server's send side,
@@ -118,9 +177,14 @@ Seams left for what is not built yet:
   A join by message (name, team), a "ready" once the page has its shaders, and late joiners' catch-up come with it.
 - **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
   as deadline ticks would halve them (M8a).
-- **Prediction reconciled with a late server** (`sim/predict.ts`; `StateMessage.ack` names the last commands a tick
-  took): `tools/loopback-predict.ts` is a measuring prototype only — no hands, no smoothing, no matching of
-  predicted events (M8). **Lag compensation** needs the server to keep a short history of bodies (M8b).
+- **The hands and the player's own shots, predicted** (M8b): `predictSoldier(…, hands)` already steps them on the
+  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read),
+  predicted events heard at once and the server's own copies of them swallowed (matched by type and tick: a predicted
+  event carries no stamp today), and something to draw for what a prediction would put into the world (a grenade
+  thrown). **Lag compensation**: a command already says what its player saw of the others (`CommandsMessage.seen`);
+  the server needs a short history of bodies to rewind to it. **Datagrams** for the unreliable lane, and states that
+  need not all arrive (a baseline the client acknowledged): the play-out already blends across a state that is not
+  there.
 - **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
   operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
 
@@ -274,7 +338,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
 | `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes), `loopback.ts` (the in-process transport), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
-| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam) |
+| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock) |
+| `src/client/net/` | The client's timing on a link that takes time ("The client's timing" above): `tuning.ts` (every number, with what it buys), `server-clock.ts` (the server's clock from when its states arrive), `playout.ts` (the states shown behind it, evenly), `command-clock.ts` (the commands stamped ahead of it), `prediction.ts` (the player's own soldier, stepped at once and put right against every state; `OwnPose`), `timeline.ts` (one frame of the three; `NetStats`), `lag.ts` (`?ping=…`: a loopback that takes time, the server on real time) |
+| `src/net/conditions.ts` | What a way of a link does to its messages: latency, jitter, loss; a stream that stalls, or datagrams that are lost (`LinkConditions`, `Way`) |
+| `src/ui/net-graph.ts`, `src/client/systems/net-graph.ts` | The net graph: ping, jitter, states a second, how far behind the world is drawn and how much is known ahead, the commands' lead, ticks the server held, the last correction, a trace of the buffer; `__scrim.ext.net` |
 | `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`), its server made with the match's interest filter (`shares(filtered)`: every client its player's share, an operator the whole unless `GameOptions.filtered`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
@@ -1335,6 +1402,13 @@ in estimated seconds, and a budget is never raised to let a feature in. Before w
 
 A page opened on a match builds its variants behind its loading state; nothing is built for a feature in the middle of
 play unless the content failed to declare it (`Renderer.needFeature`: built then, and said in the console).
+
+**Shader comments ship nowhere** (`tools/glsl-strip.ts`). A production build takes the comments and the blank lines
+out of every template marked `/* glsl */` as it bundles it; the dev server and the tests keep them, so a shader error
+there points at a readable line. Write them freely, then — and mark every GLSL template, keep an interpolation out of a
+comment (one with a `${…}` in it is left in: what the interpolation makes may end it), and put a note that is not GLSL
+in a TypeScript comment, not in a string (a string ships: the frame block's notes were strings once).
+`tests/glsl-strip.test.ts` holds every program of both backends to the same tokens with its comments gone.
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 

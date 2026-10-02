@@ -110,13 +110,21 @@ export class Timeline {
     this.since = now;
   }
 
-  /** A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have been coming. */
-  arrive(message: StateMessage, now: number): void {
+  /**
+   * A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have
+   * been coming. Should more wait than are kept — no frame has shown them for a while —, the oldest are shown at once.
+   */
+  arrive(message: StateMessage, now: number, host: TimelineHost): void {
     this.clock.arrive(message.step, now);
     this.playout.push(message);
     if (message.of !== undefined && message.lead !== undefined) this.commands.heard(message.of, message.lead);
     this.held = message.held;
     this.arrived++;
+    for (let m = this.playout.spill(); m; m = this.playout.spill()) {
+      this.prediction?.restore();
+      if (this.playout.fresh) host.capture();
+      host.show(m);
+    }
   }
 
   /** The match's pace changed (the server's word, as it arrives). */
@@ -183,7 +191,9 @@ export class Timeline {
     for (let i = 0; i < recent.length && recent[i]!.tick === tick - 1 - i; i++) back.push(recent[i]!.commands);
     recent.unshift({ tick, commands });
     if (recent.length > REPEATS) recent.length = REPEATS;
-    return back.length > 0 ? { t: "cmd", tick, commands, back } : { t: "cmd", tick, commands };
+    // (With what the picture showed of the others as they were sampled: lag compensation's to rewind to, M8b.)
+    const seen = this.playout.time;
+    return back.length > 0 ? { t: "cmd", tick, commands, back, seen } : { t: "cmd", tick, commands, seen };
   }
 
   /** How far the picture stands between the state shown before and the one shown, 0..1. */

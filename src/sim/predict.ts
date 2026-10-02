@@ -78,6 +78,8 @@ export class InertContext implements SimContext {
   readonly events: SimEvent[] = [];
   /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
   predicting = -1;
+  /** The replica's entities and soldiers as its world was last indexed, record by record (a null between the two lists). */
+  private readonly indexed: (object | null)[] = [];
 
   constructor(private readonly replica: SimWhole) {
     this.state = { ...replica.state };
@@ -95,7 +97,26 @@ export class InertContext implements SimContext {
   refresh(standIn?: Soldier): void {
     Object.assign(this.state, this.replica.state);
     if (standIn) this.state.soldiers = this.replica.state.soldiers.map((s) => (s.id === standIn.id ? standIn : s));
-    this.world.rebuild();
+    // The same records in the same places (a state that only moved them: most): the index follows their moves. Any
+    // other — one came, went, or is another record now — and it is built again.
+    if (this.sameRecords()) this.world.sync();
+    else this.world.rebuild();
+  }
+
+  /** Are the replica's entities and soldiers the records they were when the world was last indexed? (They are remembered as they are now.) */
+  private sameRecords(): boolean {
+    const { entities, soldiers } = this.replica.state;
+    const was = this.indexed;
+    const n = entities.length + 1 + soldiers.length;
+    let same = was.length === n;
+    for (let i = 0; same && i < entities.length; i++) same = was[i] === entities[i];
+    for (let i = 0; same && i < soldiers.length; i++) same = was[entities.length + 1 + i] === soldiers[i];
+    if (same) return true;
+    was.length = 0;
+    for (const e of entities) was.push(e);
+    was.push(null);
+    for (const o of soldiers) was.push(o);
+    return false;
   }
 
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
