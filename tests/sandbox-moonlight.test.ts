@@ -16,7 +16,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { teamSees } from "../src/sim/team-sight";
-import { pickPrefs, sanitizePrefs } from "../src/ui/prefs";
+import { keptFields } from "../src/client/config/store";
 import { sandboxStatus } from "../src/ui/format";
 import { addAt, runTicks, setRules } from "./sim-fixtures";
 import { headlessGame } from "./game-fixtures";
@@ -88,9 +88,9 @@ describe("the moonlight's sky", () => {
   });
 
   test("remembered like the other settings, and shown in the sandbox status only below a full moon", () => {
-    expect(pickPrefs({ ...DEFAULT_SETTINGS, moonlight: 0.35 }).moonlight).toBe(0.35);
-    expect(sanitizePrefs({ moonlight: 3 }).moonlight).toBe(1);
-    expect(sanitizePrefs({ moonlight: -1 }).moonlight).toBe(0);
+    expect(keptFields({ ...DEFAULT_SETTINGS, moonlight: 0.35 }).moonlight).toBe(0.35);
+    expect(keptFields({ moonlight: 3 }).moonlight).toBe(1);
+    expect(keptFields({ moonlight: -1 }).moonlight).toBe(0);
     expect(sandboxStatus(DEFAULT_SETTINGS).some((t) => t.startsWith("Moonlight"))).toBe(false);
     expect(sandboxStatus({ ...DEFAULT_SETTINGS, moonlight: 0.4 })).toContain("Moonlight 40 %");
   });

@@ -54,7 +54,7 @@ import type { Soldier } from "../../sim/state";
 import { friendly as friendlyTo, type Side, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
-import { paletteRow, teamLook } from "../looks/team-looks";
+import { paletteRow, teamRing } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
@@ -70,6 +70,7 @@ import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuff
 import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
+import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
@@ -181,7 +182,7 @@ export function soldierSystem(): ClientSystem {
   /** The teams in play (the sim's, set for its life): a soldier's palette row and ring are its team look's. */
   let teams: TeamsView = { teams: [], relations: [] };
   const rowOf = (s: Soldier): number => paletteRow(teams, s.team, s.skin);
-  const ringOf = (s: Soldier): Rgb => teamLook(teams, s.team)?.ring ?? NO_PAINT;
+  const ringOf = (s: Soldier): Rgb => teamRing(teams, s.team) ?? NO_PAINT;
   /** Where a corpse lies this frame (rig/fallen.ts lyingPoint). */
   const lie = { x: 0, y: 0 };
   const unsub: (() => void)[] = [];
@@ -368,8 +369,10 @@ export function soldierSystem(): ClientSystem {
     look.ring = ringOf(s);
     look.local = local;
     look.seed = b.rig.seed;
-    look.alpha = b.seen;
-    look.rim = local ? RIM_LOCAL : RIM;
+    // A veil gathered over it (sim/veil.ts): what is left of it to see, and its edge (client/veil-body.ts).
+    const veil = veilLookOf(s);
+    look.alpha = veil ? b.seen * veiledAlpha(veil, s.veil) : b.seen;
+    look.rim = (local ? RIM_LOCAL : RIM) * (veil ? veiledRim(veil, s.veil) : 1);
     look.flashlight = s.alive && s.flashlight;
     look.lie = b.rig.dead ? b.lie : null;
     look.held = wieldedRow(s.id);

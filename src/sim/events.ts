@@ -84,6 +84,13 @@ export interface SimEventMap {
     portal?: number;
     from?: number;
     after?: number;
+    // appended (plates that reflect, sim/melee/reflect.ts)
+    /**
+     * It ended on soldier `mirror`'s plate, which threw it back: the round flies on from there — the next `bullet`
+     * of the same round, `off` that soldier, `after` the metres it had flown before it (its tracer follows on then).
+     */
+    mirror?: number;
+    off?: number;
   };
   /** A bullet, pellet or knife struck the world. Normal points out of the surface. */
   impact: {
@@ -726,6 +733,28 @@ export interface SimEventMap {
    * the heal was cancelled). Its `hit` and its `heal` came before it.
    */
   leech: { soldierId: number; targetId: number; targetKind: string; item: string; taken: number; healed: number; x: number; y: number; z: number };
+  // --- appended (plates that reflect: sim/melee/reflect.ts)
+  /**
+   * Soldier `soldierId`'s plate (shield `item`) threw back what met its face at (x, y, z): `what` "round" (a
+   * hitscan round of `source`, fired by `attackerId`) or "projectile" (one launched by `attackerId` from `source`).
+   * It came along `angle` and left along `out`, mirrored about (nx, ny); its `bounce`-th reflection (1: the first).
+   * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
+   */
+  reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
+  // appended (light and shadow: darkness and the light that burns it — sim/areas/swallow.ts)
+  /**
+   * A searing light burnt a hole through area `areaId` (of `def`: one that swallows light) at (x, y), `radius` m wide:
+   * `item`'s light (a column of sunlight, a spirit's glow), `owner`'s. One every beat it stands in it; the area
+   * shrinks as it is worn away, and its end ("burnt") is its `areaEnd`.
+   */
+  sear: { areaId: number; def: string; item: string; owner: number; x: number; y: number; radius: number };
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /**
+   * Soldier `soldierId`'s veil (worn `item`) gathered whole (`on`), or broke (not `on`) where it stands — `why`:
+   * "light" (light fell on it), "stand" (it got up), "move" (it went too fast), "shot" (it fired, swung or threw),
+   * "gone" (it no longer wears one, sits in something, or is dead).
+   */
+  veil: { soldierId: number; item: string; on: boolean; why: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

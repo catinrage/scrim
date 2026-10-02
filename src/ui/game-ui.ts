@@ -64,7 +64,7 @@ import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
 import { Menus, moveFocus, nudge, type MenuHandlers } from "./menus";
-import { browserStore, savePrefs } from "./prefs";
+import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { Radar } from "./radar";
 import { RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
@@ -121,7 +121,8 @@ export class GameUi {
   private viewH = 720;
   /** The HUD model of the last frame the player was alive (the arms block fades out on it while down). */
   private lastAlive: HudModel | null = null;
-  private readonly store = browserStore();
+  /** The page's settings, live (client/config/host.ts): the match's own when the page gave it none. */
+  private readonly profile: SettingsHost;
   private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   /** The aim point turned by the local player's punch (reused). */
@@ -143,7 +144,8 @@ export class GameUi {
   ) {
     // The shot harness (?manual) gets the defaults and a game that never pauses by itself.
     const manual = new URLSearchParams(location.search).has("manual");
-    // (What the page remembers is in the settings already: the game read it before it made its match — ui/prefs.ts savedPrefs.)
+    // (What the page remembers is in the settings already: the game read it before it made its match — client/config/store.ts.)
+    this.profile = ctx.profile ?? standaloneHost(ctx);
     root.replaceChildren();
     root.classList.add("is-live");
     const mapName = ctx.sim.map.data.def.name;
@@ -441,7 +443,7 @@ export class GameUi {
 
   private settingsChanged(): void {
     this.ctx.applySettings();
-    savePrefs(this.store, this.ctx.settings);
+    this.profile.adopt(this.ctx.settings);
   }
 
   /** The sandbox's restart, in place (the panel's "Restart the yard"): the sim goes back to its first tick, its roster and rules as they are. */

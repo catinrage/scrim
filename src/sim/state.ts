@@ -269,6 +269,22 @@ export interface Soldier {
   // ------------------------------------------------------------- appended (Buildings: the builder's kit, sim/build/kit.ts)
   /** The plan its last command held up (`Command.build`), or null: what Fire with a builder's kit in hand puts down. */
   plan: BuildOrder | null;
+  // ------------------------------------------------------------- appended (Buildings, batch 3: lines, sim/build/kit.ts)
+  /**
+   * The line it is staking out, or null: where Fire went down with a plan of what is laid in lines (the first piece's
+   * spot), and the last tick it was still dragging (`tick`: one left over from an earlier tick is dropped).
+   */
+  planFrom: { x: number; y: number; tick: number } | null;
+  // ------------------------------------------------------------- appended (Buildings, batch 3: a platform, sim/build/work-platform.ts)
+  /** The building whose deck it stands on (its entity's id), or -1: its feet are on the floor (or in a seat). Its `lift` is the deck's height while it does. */
+  perch: number;
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /**
+   * How far its veil has gathered, 0 none .. 1 whole (sim/veil.ts: worn equipment whose passive has a `veil`, kept
+   * low, slow and quiet in the dark): others make it out only within its veil's `within` / this m (the sight rule:
+   * sim/perception/sight.ts). 0 for anyone who wears none.
+   */
+  veil: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -613,6 +629,9 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     notice: 0,
     history: null,
     plan: null,
+    planFrom: null,
+    perch: -1,
+    veil: 0,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

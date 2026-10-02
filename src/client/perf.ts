@@ -14,7 +14,9 @@
  * slow soon after it) is undone, and doubles that wait up to ADAPT.retryMax; a
  * raise that holds for a long spell forgets the failures. So near a cliff (a
  * level that barely does not fit) it tries again rarely instead of flapping.
- * The graphics quality sets the ceiling (maxScale).
+ * The graphics quality sets the ceiling (maxScale): lowered, the scale comes
+ * down to it at once; raised, it goes up to it at once (the player asked) and
+ * the frames are judged afresh from there.
  *
  * A drop must pay: if the next judged window is not at least ADAPT.gain
  * faster, frames are not slow for their pixels (the CPU, the driver, another
@@ -81,6 +83,8 @@ export class AdaptiveResolution {
   private probeBefore = 0;
   private noDropUntil = -Infinity;
   private futileWait: number = ADAPT.futile;
+  /** Following the frames (see `adaptive`). */
+  private on = true;
 
   constructor(private readonly target: Scalable) {}
 
@@ -90,12 +94,31 @@ export class AdaptiveResolution {
   }
 
   set maxScale(v: number) {
-    this.ceiling = Math.min(1, Math.max(ADAPT.minScale, v));
-    if (this.target.renderScale > this.ceiling) {
-      this.target.renderScale = this.ceiling;
+    const next = Math.min(1, Math.max(ADAPT.minScale, v));
+    // Raised (the player asked for more): the picture follows at once, and the frames are judged afresh from there.
+    const raised = next > this.ceiling;
+    this.ceiling = next;
+    if (this.target.renderScale > next || raised || !this.on) {
+      this.target.renderScale = next;
       // A drop being judged no longer says anything about the new scale.
       this.probeFrom = -1;
+      if (raised) this.settle(ADAPT.coolDown);
     }
+  }
+
+  /**
+   * Whether the scale follows the frames (the settings' "Adaptive resolution"). Off, it is held at the ceiling whatever
+   * the frames take; the frame time is still measured (the stats overlay reads it).
+   */
+  get adaptive(): boolean {
+    return this.on;
+  }
+
+  set adaptive(on: boolean) {
+    if (on === this.on) return;
+    this.on = on;
+    this.probeFrom = -1;
+    if (!on) this.target.renderScale = this.ceiling;
   }
 
   /** Give the resolution a few seconds to settle (after loading). */
@@ -116,7 +139,7 @@ export class AdaptiveResolution {
     if (this.windowTime < ADAPT.window) return;
     this.judgeWindow();
     this.resetWindow();
-    if (this.cooldown > 0) return;
+    if (!this.on || this.cooldown > 0) return;
     if (this.probeFrom >= 0 && !this.dropPaid()) return;
     const r = this.target;
     if (this.lastJudged > ADAPT.slow && r.renderScale > ADAPT.minScale && this.clock >= this.noDropUntil) this.drop();

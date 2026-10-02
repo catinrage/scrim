@@ -11,8 +11,9 @@
  * for none), `menu(open, focus)`, `state()`.
  */
 import { buildings } from "../../../sim/build/building";
-import { workUnderAim } from "../../../sim/build/kit";
+import { draggedLine, workUnderAim } from "../../../sim/build/kit";
 import { planRefusal, planSpot } from "../../../sim/build/place";
+import type { LinePiece } from "../../../sim/build/types";
 import { BUILDINGS } from "../../../sim/content";
 import { heldDef } from "../../../sim/items/inventory";
 import type { Soldier } from "../../../sim/state";
@@ -54,6 +55,8 @@ export function buildPlanSystem(): ClientSystem {
   let off: (() => void) | null = null;
   /** Debug: the menu held open whatever the input says. */
   let pinned = false;
+  /** The line being staked out this frame, piece by piece (reused). */
+  const pieces: LinePiece[] = [];
 
   const hold = (ctx: ClientContext, on: boolean, mine: boolean): void => {
     if (on === holding) return;
@@ -175,6 +178,12 @@ export function buildPlanSystem(): ClientSystem {
       if (!me || reach < 0 || !def || me.busy) return;
       const look = BUILDING_LOOKS.find(def.id);
       if (!look) return;
+      // A line being staked out (what is laid in lines, Fire held): every piece of it, each green or red by itself —
+      // what letting go would lay, as the sim reads it (sim/build/kit.ts `draggedLine`).
+      if (me.planFrom && def.line && index === control.def) {
+        for (const piece of draggedLine(ctx.sim, me, pieces)) drawGhost(out, ctx.camera.view(), ctx.glow, def, look, piece.spot, piece.why === null);
+        return;
+      }
       // Where it would stand, and whether it may: the sim's own rules, read as the next Fire would find them.
       const spot = planSpot(me, def, index === control.def ? control.turn : 0, reach);
       const ok = planRefusal(ctx.sim, me, def, spot) === null;

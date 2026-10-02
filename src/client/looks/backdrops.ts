@@ -72,6 +72,7 @@ export interface StageDef {
  * menu's dark side is the left 40 % of the screen, so every view keeps what is lit right of its centre.
  */
 const YARD = "dust-yard";
+const DEPOT = "depot";
 
 export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   // The main menu: the whole court — the lantern row, the floodlight's reach, the well's square.
@@ -130,6 +131,23 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
     speed: 0.16,
     viewHeight: 11,
     height: 15,
+  },
+  // Heist: the Depot's yard at night (src/maps/depot) — the dark lane up the drive on the menu's side; right of it
+  // the forecourt's pool under its lamp post, the office's front with its door under a bulkhead and its lit window,
+  // the yard guard's beat round them. (On another map than the stage's: shown once a stage follows its backdrop.)
+  "depot-yard": {
+    id: "depot-yard",
+    name: "Depot yard",
+    map: DEPOT,
+    path: [
+      [32.5, 25.5],
+      [35.5, 25.0],
+      [36.5, 27.5],
+      [33.0, 28.0],
+    ],
+    speed: 0.22,
+    viewHeight: 18,
+    height: 22,
   },
 };
 

@@ -17,12 +17,19 @@
  *    ground after it (client/systems/area-frost.ts);
  *  - mark (appended: Heist's way out): a mark on the ground the size of the area — a model laid at its radius — and a
  *    soft light over it, breathing (client/systems/area-mark.ts).
+ *  - dark (appended: light and shadow): a dome of darkness over an area that swallows light — black at its heart
+ *    whatever shines there, tendrils reaching out of its rim, the light round it eaten (render/dark.ts draws the
+ *    volume, client/systems/arcana/dark-fx.ts what moves round it).
+ *  - column (appended: light and shadow): a column of light from the sky — a shaft with dust in it and a blazing
+ *    footprint (render/column.ts draws the volume), its light and the shadows it throws outward, the sparks, smoke
+ *    and scorch where it burns (client/systems/arcana/column-fx.ts).
  */
 import type { RGB } from "../../core/math";
 import type { ModelId } from "./model-types";
+import type { StreamVoice } from "./types";
 import { ARCANA_AREA_LOOKS } from "./arcana";
 
-export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark";
+export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark" | "dark" | "column";
 
 /** A column of smoke rising off an area (client/systems/area-plume.ts). */
 export interface PlumeLook {
@@ -188,6 +195,72 @@ export interface WaterLook {
   readonly vapour: RGB;
 }
 
+/**
+ * Darkness (appended, light and shadow: an area that swallows light). The volume is the renderer's (render/dark.ts,
+ * glsl/dark.ts: sheets of black stacked up a dome over the area's disc, only where it floods, less the holes a searing
+ * light burns through it); round it, motes of light are drawn in and die at its rim, and where a light sears it its
+ * edge spits embers (client/systems/arcana/dark-fx.ts).
+ */
+export interface DarkLook {
+  /** The little of the sun and the sky its crests give back (an albedo: no lamp lights it). */
+  readonly tint: RGB;
+  /** The glow along the rim of a hole a searing light burns through it (HDR), and the sparks thrown off it each beat. */
+  readonly ember: RGB;
+  readonly sparks: number;
+  /** How far its tendrils reach past its rim (a share of its radius) and how fast they crawl round it (1/s). */
+  readonly tendrils: number;
+  readonly crawl: number;
+  /** The light it eats round itself: how far past its rim (a share of its radius), and how much of it (0..1). */
+  readonly halo: number;
+  readonly dim: number;
+  /** Motes of light drawn in at its rim, a second at its fullest, and their colour (HDR; × the light there is: fewer show at night). */
+  readonly motes: number;
+  readonly mote: RGB;
+  /** As it breaks out: wisps of black flung from where it started, and shards of what held it (their albedo). */
+  readonly wisps: number;
+  readonly shards: number;
+  readonly glass: RGB;
+  /** The glow of its own in the veins over its crests (in the sun's units: what shows of them on a moonless night). */
+  readonly veins: number;
+}
+
+/**
+ * A column of light from the sky (an area that comes down from it: `AreaDef.sky` — sunlight called down): the shaft
+ * and the footprint are the renderer's (render/column.ts, glsl/column.ts); round them, client/systems/arcana/
+ * column-fx.ts puts its light — low over where it lands, so everything round it throws a long shadow outward: the
+ * walls and the props through the light's own row, the bodies through shadows of their own (client/light-shadows.ts)
+ * —, the dust that glints in it, the sparks and the smoke off what it burns, the heat's shimmer and the scorch it
+ * drags over the ground. It is heard as a fire's loop is, in its own voice (its area look's `voice`).
+ */
+export interface ColumnLook {
+  /** The shaft's light and the footprint's heart (HDR), how high the shaft is drawn (m), how much dust shows in it (0..1). */
+  readonly shaft: RGB;
+  readonly heart: RGB;
+  readonly height: number;
+  readonly dust: number;
+  /** Its light (HDR): how far it reaches (m), how high over where it lands it hangs (m), and its fall-off with distance². */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly lightZ: number;
+  readonly falloff: number;
+  /** How dark the shadows the bodies round it throw are, at most (0..1 of the light's share of the floor's light), and their penumbra a metre of throw (m). */
+  readonly shadow: number;
+  readonly penumbra: number;
+  /** Motes of dust glinting in the shaft, sparks off the ground at its rim and wisps of smoke off what it burns: a second, at its full size. */
+  readonly motes: number;
+  readonly sparks: number;
+  readonly smoke: number;
+  readonly spark: RGB;
+  /** The heat's shimmer over it (the shock pass's haze: strength). */
+  readonly haze: number;
+  /** The scorch it leaves (0..1), a stamp every `step` m it is dragged. */
+  readonly scorch: number;
+  readonly step: number;
+  /** As it comes down: a ring of light racing out over the ground (HDR), this far (× its radius). */
+  readonly flash: RGB;
+  readonly ring: number;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
@@ -200,6 +273,16 @@ export interface AreaLook {
   // appended (surfaces: ice and standing water on the ground)
   readonly ice?: IceLook;
   readonly water?: WaterLook;
+  // appended (light and shadow: darkness)
+  readonly dark?: DarkLook;
+  // appended (light and shadow: a column of light)
+  readonly column?: ColumnLook;
+  /**
+   * The loop it is heard by while it stands (audio/fire-loops.ts: a rumble, a rushing band of noise, a crackle — as
+   * loud as it is big, strong and dense), when it has one of its own: a column of light's searing roar. Absent: a
+   * fire's own roar for the `fire` style, silence for the rest.
+   */
+  readonly voice?: StreamVoice;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

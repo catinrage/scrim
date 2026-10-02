@@ -61,7 +61,7 @@ import type { GuardDef } from "../guards/types";
 import { GUARD_DEFS } from "./guards";
 import { ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 import type { BuildingDef } from "../build/types";
-import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES } from "./buildings";
+import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES, BUILDING_STATUSES } from "./buildings";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -194,6 +194,7 @@ AMMO.add(...BUILDING_AMMO);
 ITEMS.add(...BUILDING_ITEMS);
 PROJECTILES.add(...BUILDING_PROJECTILES);
 PROFILES.add(...BUILDING_PROFILES);
+STATUSES.add(...BUILDING_STATUSES);
 /** What a builder's kit puts up: the Floodlight Tower, the Supply Depot, the Med Tent … (sim/build/). */
 export const BUILDINGS = new Registry<BuildingDef>("building").add(...BUILDING_DEFS);
 

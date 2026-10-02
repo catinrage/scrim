@@ -82,4 +82,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   build: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Arcana) Something called down out of the sky over a channel: nothing out of a muzzle; what it strikes, its blast says.
   call: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (light and shadow) An area held up while Fire is held (a column of sunlight called down): nothing leaves a muzzle
+  // and no blow is struck; what is seen is its area's look (client/systems/arcana/column-fx.ts), what burns, its dose.
+  sustain: { muzzleSparks: 0, pellets: false, strike: "none", continuous: true },
 };

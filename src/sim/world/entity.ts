@@ -17,6 +17,7 @@ import type { TileOwner } from "../damage/owned-tiles";
 import type { DamageInfo } from "../damage/types";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
+import type { Obb } from "./obb";
 
 /** A kind's id: "dummy", "pickup", "rack", "projectile" (later "area", "mine", "vehicle" …). */
 export type EntityKindId = string;
@@ -215,6 +216,11 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * break means to it (a building comes down with its tile). Absent: its tiles take every blow, and break by themselves.
    */
   readonly tiles?: TileOwner<E>;
+  /**
+   * A box that stops soldier `s` and not everyone (sim/world/blockers.ts: a team gate's doorway, to those not of its
+   * side), into `out`; false: it does not stop `s`. Asked of what lies under LAYER.Blocker. Absent: never.
+   */
+  bars?(ctx: SimRead, e: E, s: Readonly<Soldier>, out: Obb): boolean;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

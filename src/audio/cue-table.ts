@@ -120,7 +120,15 @@ export type CueName =
   | "call"
   | "meteor"
   // appended (a blade that drinks — audio/synth-leech.ts): the life torn out of a wound, and its wielder filled
-  | "leech";
+  | "leech"
+  // appended (plates that reflect — audio/synth-reflect.ts): a mirror's note as it throws something back; it breaking
+  | "reflect"
+  // appended (light and shadow — audio/synth-light.ts): a darkness breaking out, burnt through, burnt away
+  | "dark"
+  // appended (light and shadow): a column of sunlight coming down, and letting go
+  | "sun"
+  // appended (light and shadow): a veil settling over its wearer, and breaking
+  | "veil";
 
 export interface Cue {
   name: CueName;
@@ -292,6 +300,15 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   meteor: { kind: "blast", reach: r(16, 120), dur: 3.4, reverb: 0.35 },
   // (a blade that drinks) A wet draw at the wound, a heartbeat at the wielder: heard about as far as a blow on a body.
   leech: { kind: "body", reach: r(3.5, 28), dur: 0.6, reverb: 0.14 },
+  // (plates that reflect) A mirror's bright note: it carries as a blow on a shield does; a shell's pellets make one.
+  reflect: { kind: "impact", reach: r(4.5, 44), dur: 1.3, reverb: 0.3, gap: 0.012 },
+  // (light and shadow) A darkness breaking out of its lantern carries as a small blast does; its hiss as a light
+  // burns it and the rush as it goes up, with it.
+  dark: { kind: "blast", reach: r(7, 60), dur: 2.2, reverb: 0.4 },
+  // (light and shadow) A column of sunlight coming down: heard across the yard, as a small blast is.
+  sun: { kind: "blast", reach: r(9, 80), dur: 1.7, reverb: 0.4 },
+  // (light and shadow) A veil breaking: cloth, heard only close by — nearer than a walking step carries.
+  veil: { kind: "foley", reach: r(1.5, 8), dur: 1.1, reverb: 0.06 },
 };
 
 export interface Point {

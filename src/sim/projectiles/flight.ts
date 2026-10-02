@@ -7,7 +7,8 @@
  * strikes bodies — the bodies in the way (sim/world/bodies.ts, through the
  * hash), so nothing tunnels at any speed. A shallow strike skips off (the
  * definition's `skip`, while its skips last) and flies on with the time left;
- * the first other strike ends the tick's flight there (`FlightStop`).
+ * a plate that reflects throws it back (sim/melee/reflect.ts) and it flies on
+ * too; the first other strike ends the tick's flight there (`FlightStop`).
  *
  * `predictFlight` runs the very same code over the map alone (no bodies): the
  * `incoming` announcement's when and where, and the arc a launcher's aim
@@ -20,6 +21,7 @@ import { TICK_DT } from "../types";
 import { bodiesAlong, type BodyHit } from "../world/bodies";
 import { sweepHit, sweepWorld, type SweepMap, type SweepWhat } from "./sweep";
 import type { Gate } from "./motion-bounce";
+import type { Mirror } from "../melee/reflect";
 import type { ProjectileDef } from "./types";
 
 /** What swept flight moves: a point with a velocity, the skips it has made and how far it has flown (a projectile is one). */
@@ -135,6 +137,7 @@ export function sweptTick(
   stop: FlightStop,
   skips: FlightSkip[] | null,
   gate: Gate | null = null,
+  mirror: Mirror | null = null,
 ): boolean {
   let t = t0;
   let left = dt;
@@ -151,6 +154,16 @@ export function sweptTick(
     if (world) f = hit.f;
     const struckBody = ctx !== null && def.hitsBodies && bodiesAlong(ctx, start.x, start.y, start.z, b.x, b.y, b.z, def.radius, body) && body.f < f;
     if (struckBody) f = body.f;
+    // A plate that reflects, met before anything else on this stretch: it is thrown back off it, mirrored, and
+    // flies on with the time left (sim/melee/reflect.ts).
+    if (mirror !== null) {
+      const fm = mirror.off(b, start, f, struckBody ? body.id : -1, def.radius);
+      if (fm >= 0) {
+        t += left * fm;
+        left -= left * fm;
+        continue;
+      }
+    }
     if (f > 1) {
       b.travelled += smath.hypot3(b.x - start.x, b.y - start.y, b.z - start.z);
       return false;

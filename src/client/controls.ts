@@ -63,6 +63,16 @@ export interface Aim {
 /** The soldier holds a grenade with its pin pulled (letting go of Fire would throw it): a throw in hand, pinned. */
 export const pinOut = (s: Soldier | undefined): boolean => !!s && s.alive && s.grenadeHold > 0 && heldDef(s).fire?.kind === "throw";
 
+/**
+ * What the soldier holds fires once for each press of Fire (a pistol, a bolt-action, a burst: sim/items/trigger.ts) —
+ * what a player who cannot press fast holds Fire down for instead (Settings › Accessibility › Hold to fire).
+ */
+export function firesPerPress(s: Soldier | undefined): boolean {
+  if (!s || !s.alive) return false;
+  const fire = heldDef(s).fire as { readonly trigger?: { readonly press: string } } | undefined;
+  return fire?.trigger?.press === "press" || fire?.trigger?.press === "burst";
+}
+
 export class CommandSampler {
   private latched = 0;
   private latchedSlot = -1;
@@ -88,6 +98,17 @@ export class CommandSampler {
   crouchToggle = false;
   /** Toggle mode: crouched now (a press flips it; a death stands the soldier up, `standUp`). */
   crouched = false;
+  /** Walk mode (Settings › Controls), as the crouch's: held, or each press of its key switches walking on and off. */
+  private walkToggle = false;
+  private walking = false;
+  /**
+   * Hold to fire (Settings › Accessibility): while Fire is held with a weapon that fires once a press in hand, the
+   * button is pressed afresh every other tick, so the weapon fires as fast as it cycles — the sim sees presses, as
+   * from quick fingers (its trigger keeps one made while the gun cycles: sim/items/trigger.ts).
+   */
+  holdToFire = false;
+  /** Ticks Fire has been held for its presses to be made (0: not held). */
+  private fireTicks = 0;
   /**
    * The plan a builder's kit holds up (Buildings: `Command.build`, client/systems/build/): sent with every command
    * while there is one — not a one-shot: Fire puts down what the command of its own tick holds up.
@@ -103,6 +124,14 @@ export class CommandSampler {
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
     for (const [action, slot] of WORN_ACTIONS) if (input.pressed(action)) this.latchedEquip = slot;
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
+    if (this.walkToggle && input.pressed("walk")) this.walking = !this.walking;
+  }
+
+  /** How the walk key works: held (false), or pressed on and off; a change of mode starts from not walking. */
+  setWalkToggle(on: boolean): void {
+    if (on === this.walkToggle) return;
+    this.walkToggle = on;
+    this.walking = false;
   }
 
   /** Hold item `uid` on the next tick (`Command.item`: a loadout wheel, later). */
@@ -125,9 +154,10 @@ export class CommandSampler {
     if (this.enabled) this.latchedPing = p;
   }
 
-  /** Stand up in toggle mode (the soldier died, or the mode changed): the next crouch press goes down again. */
+  /** Stand up in toggle mode (the soldier died, or the mode changed): the next crouch press goes down again — and a toggled walk is off. */
   standUp(): void {
     this.crouched = false;
+    this.walking = false;
   }
 
   /** Next and prev turn the plan held up, while one is (`planTurns`). */
@@ -135,18 +165,21 @@ export class CommandSampler {
     return this.planTurns && (bit === BUTTON.Next || bit === BUTTON.Prev);
   }
 
-  /** The Crouch bit comes from the toggle, not the key, in toggle mode. */
+  /** The Crouch and Walk bits come from their toggles, not their keys, in toggle mode. */
   private toggled(bit: number): boolean {
-    return bit === BUTTON.Crouch && this.crouchToggle;
+    return (bit === BUTTON.Crouch && this.crouchToggle) || (bit === BUTTON.Walk && this.walkToggle);
   }
 
-  /** The toggle's Crouch bit (0 in hold mode, or standing). */
+  /** The toggles' bits: Crouch while crouched, Walk while walking (0 in hold mode). */
   private crouchBit(): number {
-    return this.crouchToggle && this.crouched ? BUTTON.Crouch : 0;
+    return (this.crouchToggle && this.crouched ? BUTTON.Crouch : 0) | (this.walkToggle && this.walking ? BUTTON.Walk : 0);
   }
 
-  /** The command for one tick; the first tick after a latch consumes it. `pinned`: the soldier's pin is out (`pinOut`). */
-  next(input: InputSource, aim: Aim, pinned = false): Command {
+  /**
+   * The command for one tick; the first tick after a latch consumes it. `pinned`: the soldier's pin is out (`pinOut`);
+   * `perPress`: what it holds fires once a press (`firesPerPress`: with hold to fire on, Fire held is pressed afresh).
+   */
+  next(input: InputSource, aim: Aim, pinned = false, perPress = false): Command {
     if (!pinned) this.holdPin = false;
     if (!this.enabled) {
       this.clearLatches();
@@ -162,6 +195,11 @@ export class CommandSampler {
       if ((buttons & BUTTON.Fire) !== 0) this.holdPin = false;
       else buttons |= BUTTON.Fire;
     }
+    // Hold to fire: every other tick the held button is up, so the next tick's is a fresh press (a click made this
+    // very frame is never taken away).
+    if (this.holdToFire && perPress && input.isDown("fire")) {
+      if (this.fireTicks++ % 2 === 1 && (this.latched & BUTTON.Fire) === 0) buttons &= ~BUTTON.Fire;
+    } else this.fireTicks = 0;
     const move = input.moveVector();
     const cmd: Command = {
       moveX: move.x,

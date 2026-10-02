@@ -48,6 +48,8 @@ export interface SmokeDisc {
   readonly carves?: readonly CarveCapsule[];
   /** The tiles it fills (sim/areas/flood.ts): sight sees across its disc where it does not reach (past a wall). */
   readonly flood?: FloodView;
+  /** It swallows light (darkness: sim/areas/swallow.ts): a light's row is cut at it as the eye's is (`lightCut`). */
+  readonly swallows?: boolean;
 }
 
 /** How far a ray travels (metres) and the first lower solid it passed over. */
@@ -378,6 +380,23 @@ export function casterCut(reach: Reach, ox: number, oy: number, dx: number, dy: 
 }
 
 /**
+ * A light's reach cut by the darkness that swallows it (`dark`: the frame's clouds whose areas swallow light,
+ * sim/areas/swallow.ts): where its ray has crossed as much dense darkness as sight sees into smoke — the sim's
+ * `lightLine`, glsl/occlusion.ts on the GPU. Its low run ends there too.
+ */
+export function lightCut(reach: Reach, ox: number, oy: number, dx: number, dy: number, dark: readonly SmokeDisc[]): Reach {
+  if (dark.length === 0) return reach;
+  const hard = smokeCut(ox, oy, dx, dy, dark, reach.hard);
+  if (hard >= reach.hard) return reach;
+  reach.hard = hard;
+  if (reach.height <= 0 || reach.near >= hard) {
+    reach.near = reach.far = hard;
+    reach.height = 0;
+  } else reach.far = Math.min(reach.far, hard);
+  return reach;
+}
+
+/**
  * Sight's reach cut at the thin posts at least as tall as the eye (a palm's
  * trunk, the floodlight's pole): where the ray meets the first one — the
  * sim's line rule for `GameMap.stems` (sim/hitscan.ts), glsl/occlusion.ts
@@ -428,6 +447,7 @@ export function occlusionRows(
   const reach: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   const sight: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   const stems = stemCasters(casters, grid, EYE_HEIGHT);
+  const dark = smokes.filter((c) => c.swallows);
   for (let i = 0; i < OCC_ANGLES; i++) {
     const a = rowAngle(i, OCC_ANGLES);
     const dx = Math.cos(a);
@@ -440,6 +460,7 @@ export function occlusionRows(
       if (l.shadowRow !== k + 1) return;
       marchReach(grid, l.x, l.y, dx, dy, Math.max(l.radius, 0.1), l.z, reach);
       casterCut(reach, l.x, l.y, dx, dy, l.z, casters);
+      lightCut(reach, l.x, l.y, dx, dy, dark);
       out.set([reach.hard, reach.near, reach.far, reach.height], ((k + 1) * OCC_ANGLES + i) * 4);
     });
   }

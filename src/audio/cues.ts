@@ -29,6 +29,8 @@ import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
 import { leechCues } from "./cues-leech";
+import { reflectCues } from "./cues-reflect";
+import { columnCues, columnEndCues, darkEndCues, darkOpenCues, searCues, veilCues } from "./cues-light";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -230,13 +232,20 @@ const HANDLERS: Handlers = {
     const look = lookOf(e.item);
     const local = e.owner === w.localId;
     // (A flask of rime — its shatter "ice" — is the frost's to sound: its glass, then the ground freezing over.)
+    // (A lantern of darkness — its shatter "dark" — is the dark's: its glass, then the air going in after the light.)
     if (look?.sound.shatter === "ice") out.push(cue("frost", e.x, e.y, { z: 0.2, weapon: e.item, variant: "freeze", echo: true, local }));
+    else if (look?.sound.shatter === "dark") darkOpenCues(e, w, out);
     else if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
     if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
+    // (light and shadow) A column of light coming down (its area's look: audio/cues-light.ts).
+    columnCues(e, w, out);
   },
   // (surfaces) A fire put out — water, frost or smoke over it — hisses as it goes; an area ending any other way is silent.
-  areaEnd(e, _w, out) {
+  // (light and shadow) A darkness burnt away goes up with a rush; a column of light lets go (audio/cues-light.ts).
+  areaEnd(e, w, out) {
     if (e.reason === "smothered" && areaLookOf(e.def).fire) out.push(cue("water", e.x, e.y, { z: 0.2, variant: "quench" }));
+    darkEndCues(e, w, out);
+    columnEndCues(e, w, out);
   },
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
@@ -556,6 +565,12 @@ const HANDLERS: Handlers = {
   callRefused: callRefusedCues,
   // appended (a blade that drinks, sim/melee/leech.ts) — the life torn out of the wound, and its wielder filled (audio/cues-leech.ts).
   leech: leechCues,
+  // appended (plates that reflect, sim/melee/reflect.ts) — a mirror's note as it throws a round or a rocket back (audio/cues-reflect.ts).
+  reflect: reflectCues,
+  // (light and shadow) Darkness burnt by a searing light: its hiss where the hole opens (audio/cues-light.ts).
+  sear: searCues,
+  // A veil gathered whole, or broken (audio/cues-light.ts): a whisper for whoever is near enough to make it out.
+  veil: veilCues,
 };
 
 /**

@@ -25,9 +25,13 @@ import type { DamageInfo } from "../damage/types";
 import type { MountDef } from "../seats/types";
 import type { Soldier } from "../state";
 import type { BuildingDef, BuildingEntity, WorkDef, WorkKind, WorkState } from "./types";
+import { GATE } from "./work-gate";
 import { LIGHT, type BuiltLamp } from "./work-light";
+import { PAD } from "./work-pad";
+import { PLATFORM } from "./work-platform";
 import { SENTRY_WORK } from "./work-sentry";
 import { SHELTER } from "./work-shelter";
+import { SNARE } from "./work-snare";
 import { STORE } from "./work-supply";
 
 /** What a wrench would fit to a work next: what the HUD calls it, and how long the work takes (s). */
@@ -68,6 +72,20 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   // appended (batch 3: walls and ground)
   /** It holds a tile building's tiles down now (a gate open: sim/build/tiles.ts): they stay its own, as the floor they were. */
   lowered?(work: W, state: Readonly<S>): boolean;
+  /** Its box stops soldier `s` now though it stops no one else (an open gate's doorway, to those not of its side). */
+  bars?(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<Soldier>): boolean;
+  /** Soldier `s` may count on walking through it though its tiles stand (a shut gate of its side: it opens for it) — a bot's path. */
+  passes?(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<Soldier>): boolean;
+  /** What walking through it costs a bot's path, in tiles a tile of it (wire: it goes round where that is about as short). Absent: nothing. */
+  hazard?(work: W): number;
+  /** Anyone may work it with E, not its side alone (a ladder is a ladder). Absent: its side only. */
+  readonly anyone?: boolean;
+  /** What E does to it comes before what a wrench in hand would (a ladder: E at it climbs, kit in hand or not). */
+  readonly first?: boolean;
+  /** What `usable` names is a held E: for how long (s). Null, or absent: a press (`use`). */
+  hold?(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>): { readonly what: string; readonly time: number } | null;
+  /** A held E of its own (`what`: what its `hold` named) ran its time. */
+  held?(ctx: SimContext, s: Soldier, e: BuildingEntity, def: BuildingDef, work: W, state: S, what: string): void;
 }
 
 type BehaviourFor<K extends WorkKind> = WorkBehaviour<Extract<WorkDef, { kind: K }>, never>;
@@ -81,6 +99,10 @@ function works(): { readonly [K in WorkKind]: BehaviourFor<K> } {
     supply: STORE as unknown as BehaviourFor<"supply">,
     shelter: SHELTER as unknown as BehaviourFor<"shelter">,
     sentry: SENTRY_WORK as unknown as BehaviourFor<"sentry">,
+    gate: GATE as unknown as BehaviourFor<"gate">,
+    snare: SNARE as unknown as BehaviourFor<"snare">,
+    platform: PLATFORM as unknown as BehaviourFor<"platform">,
+    pad: PAD as unknown as BehaviourFor<"pad">,
   };
   return registry;
 }

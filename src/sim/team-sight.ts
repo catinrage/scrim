@@ -34,6 +34,7 @@
 import { links } from "./portals/transit";
 import type { SimContext } from "./context";
 import { stepLight } from "./dark-sight";
+import { stepVeils } from "./veil";
 import { closeLook, eyeOf, openLook, type Eye } from "./perception/look";
 import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
 import type { Sighting, SimState, Soldier } from "./state";
@@ -89,6 +90,8 @@ function look(ctx: SimContext): void {
   const now = st.time;
   // Who shows in the dark this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
   stepLight(ctx);
+  // Whose veil gathers or breaks, by the light just judged (sim/veil.ts): the sight below obeys it.
+  stepVeils(ctx);
   forgetStale(st);
   const list = st.soldiers;
   const rules = st.rules;

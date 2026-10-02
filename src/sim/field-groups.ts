@@ -92,6 +92,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   foot: B,
   crouch: B,
   lift: B,
+  perch: B, // the deck it stands on: as seen as its lift
   hidden: B,
   seat: B,
   seatIndex: B,
@@ -100,6 +101,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   exposure: B,
   alert: B,
   notice: B,
+  veil: B, // how far its veil has gathered: whoever perceives the body sees its shimmer
   spawnGuard: B,
   status: B,
   hand: B,
@@ -133,6 +135,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   putAway: O,
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
+  planFrom: O, // the line it is staking out: its own until it is laid
   // The server's alone.
   bot: S,
   shotCount: S,
@@ -207,7 +210,7 @@ export const ENTITY_EXTRA_GROUPS: Readonly<Record<string, FieldGroup>> = { statu
 const PICKUP: Own<PickupEntity> = { item: B, spin: B, rack: B, age: S };
 const RACK: Own<RackEntity> = { prop: B, weapon: B, shelf: B, pickup: B, timer: S };
 const DUMMY: Own<DummyEntity> = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B };
-const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, fuse: S, bounces: S, travelled: S, armed: S, dudAt: S, strike: S };
+const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, fuse: S, bounces: S, travelled: S, armed: S, dudAt: S, strike: S, mirrored: S };
 const AREA: Own<AreaEntity> = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S };
 const PORTAL: Own<PortalEntity> = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B };
 const EMPLACEMENT: Own<EmplacementEntity> = { def: B, seats: B, mounts: B };

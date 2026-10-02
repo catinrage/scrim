@@ -39,6 +39,7 @@ import type { Releasable, Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import type { Screen } from "./session/machine";
+import type { SettingsHost } from "./config/host";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -143,6 +144,12 @@ export interface ClientContext {
   readonly audio?: AudioCore;
   /** The drone overhead the local player's aim has taken this frame (appended: client/air-aim.ts); null or absent: none. */
   readonly airAim?: AirAim | null;
+  /**
+   * The page's settings, live (appended, the registry of settings: client/config/host.ts): how the match's own UI —
+   * its settings page, its sandbox panel — changes a setting, so that it is validated, kept when it is remembered and
+   * applied (a rule of the match as an action). Absent: a game on its own (the UI makes one over the page's storage).
+   */
+  readonly profile?: SettingsHost;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
