@@ -362,6 +362,8 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     // ---------------------------------------------------------------- over a match: the pause menu
     const layer = (): Promise<string> => run(page, "__scrim.ext.ui.layer()") as Promise<string>;
     const held = (): Promise<number> => run(page, "__scrim.game.builder.lists.post.hold ?? 0") as Promise<number>;
+    /** How much of a part of the match's interface shows ("0": it has stepped back; "none": it is not there). */
+    const opacity = (part: string): Promise<string> => run(page, `(() => { const e = document.querySelector(${JSON.stringify(`#ui ${part}`)}); return e ? getComputedStyle(e).opacity : "none"; })()`) as Promise<string>;
     await run(page, '__scrim.ext.session.play("mode=tdm&map=dust-yard&bots=2v3")');
     check((await run(page, "__scrim.screen")) === "playing", "a match, in the page");
     await step(page, 2.5);
@@ -373,8 +375,9 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     check((await layer()) === "pause" && entries.join() === "resume,settings,restart,leave,quit", `Esc: the pause menu (${entries.join(", ")})`);
     check((await held()) === 1, "the frame it paused on is held by the game's own post chain: out of focus, dimmed");
     check((await run(page, "document.activeElement?.dataset.action")) === "resume" && (await run(page, "document.querySelector('[data-ui=pause]').dataset.nav")) === "keys", "opened by a key: Resume has the keyboard's focus");
-    check((await run(page, "getComputedStyle(document.querySelector('#ui .hud')).opacity")) === "0", "the HUD has stepped back: the frame is the world's alone");
+    // (Read once its transition is over: a page short of frames is still on its way there.)
     await settle(page);
+    check((await opacity(".hud")) === "0", `the HUD has stepped back: the frame is the world's alone (${await opacity(".hud")})`);
     await checkPause(page, `pause ${size}`);
     if (stills.includes("pause")) await snap(`pause-${size}`);
     // Down to Settings, Enter: the same page, over the match; the frame comes back into focus, so a change is seen.
@@ -409,7 +412,8 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     await page.mouse.click(resume.x, resume.y);
     await step(page, 0.2);
     check((await layer()) === "none" && (await run(page, "__scrim.game.paused")) === false && (await held()) === 0, "a click on Resume: back in the match, the frame its own again");
-    check((await run(page, "getComputedStyle(document.querySelector('#ui .hud')).opacity")) === "1", "and the HUD is back");
+    await settle(page);
+    check((await opacity(".hud")) === "1", `and the HUD is back (${await opacity(".hud")})`);
 
     // ---------------------------------------------------------------- a match's end
     await run(page, '__scrim.ext.session.play("mode=tdm&limit=1&bots=0v1&map=dust-yard")');
@@ -423,8 +427,8 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     check((await layer()) === "results" && offered.map((o) => o.label).join() === "Play again,Main menu" && offered.every((o) => o.plate), `the results offer the way on, on the kit's plates (${offered.map((o) => o.label).join(", ")})`);
     check(offered[0]?.focus === true && offered[1]?.focus === false, "Play again has the focus");
     check((await held()) === 1, `behind the result the frame is held, as in a pause (${await held()})`);
-    check((await run(page, "getComputedStyle(document.querySelector('#ui .hud')).opacity")) === "0" && (await run(page, "getComputedStyle(document.querySelector('#ui .mode-bar')).opacity")) === "1", "the HUD has stepped back; the mode's bar — the final score — stays");
     await settle(page);
+    check((await opacity(".hud")) === "0" && (await opacity(".mode-bar")) === "1", `the HUD has stepped back; the mode's bar — the final score — stays (the HUD ${await opacity(".hud")}, the bar ${await opacity(".mode-bar")})`);
     await checkResults(page, `results ${size}`);
     if (stills.includes("results")) await snap(`results-${size}`);
     await page.keyboard.press("ArrowRight");
