@@ -124,7 +124,7 @@ export function applyPatch(target: object, patch: StatePatch | null, plan?: Plan
     if (gone <= 0) {
       // No tick gone by: nothing steps — but what the patch changed may, at the next one.
       if (patch !== null) applyObject(target as Rec, patch as ObjectPatch);
-      stir(target as Rec, marks);
+      stir(target as Rec, plan, whose, marks);
       return;
     }
     // What the steps read as it was, kept aside; the patch; then the steps of everything it did not name.
