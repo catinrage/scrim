@@ -183,7 +183,9 @@ export class Timeline {
     for (let i = 0; i < recent.length && recent[i]!.tick === tick - 1 - i; i++) back.push(recent[i]!.commands);
     recent.unshift({ tick, commands });
     if (recent.length > REPEATS) recent.length = REPEATS;
-    return back.length > 0 ? { t: "cmd", tick, commands, back } : { t: "cmd", tick, commands };
+    // (With what the picture showed of the others as they were sampled: lag compensation's to rewind to, M8b.)
+    const seen = this.playout.time;
+    return back.length > 0 ? { t: "cmd", tick, commands, back, seen } : { t: "cmd", tick, commands, seen };
   }
 
   /** How far the picture stands between the state shown before and the one shown, 0..1. */
