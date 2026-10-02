@@ -16,7 +16,7 @@ import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { TICK_DT } from "../../sim/types";
 import type { Pose } from "../interpolate";
-import { teamLook } from "../looks/team-looks";
+import { teamRing } from "../looks/team-looks";
 import { GLOW_KIND } from "../particles";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { TracerClock } from "../tracer";
@@ -93,7 +93,7 @@ export function spawnGuardFxSystem(): ClientSystem {
     return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
   }
 
-  const tint = (ctx: ClientContext, s: Soldier): RGB => teamLook(ctx.sim.state, s.team)?.ring ?? NO_TEAM;
+  const tint = (ctx: ClientContext, s: Soldier): RGB => teamRing(ctx.sim.state, s.team) ?? NO_TEAM;
 
   /** A blow the halo turned away, as its tracer gets there: sparks glancing back off it, and a flare of the halo. */
   function deflected(ctx: ClientContext, e: SimEventMap["deflect"]): void {

@@ -77,7 +77,9 @@ describe("what a player's state holds", () => {
     expect(Object.keys(f.state)).toEqual(Object.keys(createState(1)));
     const whole = Object.keys(createSoldier(1, { name: "s", team: 0, x: 0, y: 0 }));
     for (const s of f.state.soldiers) expect(Object.keys(s)).toEqual(whole);
-    for (const k of keysOf(STATE_GROUPS, "server") as (keyof SimState)[]) expect({ k, v: f.state[k] }).toEqual({ k, v: 0 });
+    // (A counter at 0, a list empty: whatever the truth holds.)
+    for (const k of keysOf(STATE_GROUPS, "server") as (keyof SimState)[]) expect({ k, v: f.state[k] }).toEqual({ k, v: Array.isArray(sim.state[k]) ? [] : 0 });
+    expect(sim.state.rng).not.toBe(0);
     for (const k of ["tick", "time", "rules", "teams", "relations", "env"] as const) expect(f.state[k]).toEqual(sim.state[k]);
     // A copy: nothing of it is the sim's own.
     expect(f.state.rules).not.toBe(sim.state.rules);

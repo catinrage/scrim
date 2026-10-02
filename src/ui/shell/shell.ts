@@ -17,7 +17,7 @@
  * (`ShellOptions.state`). Settings opens the game's existing page
  * (settings-page.ts).
  */
-import { BackdropDirector, liveSettings } from "../../client/backdrop/director";
+import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
 import type { Game } from "../../client/game";
 import type { MenuHandle } from "../../client/session/session";
@@ -30,7 +30,7 @@ import { contentHash } from "../../sim/content";
 import { keyAction, leftStick, padActions, repeats, StickRepeat, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
 import { prefersReducedMotion } from "../kit/transitions";
-import type { PrefStore } from "../prefs";
+import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
 import { focusOf, gameOf, initialState, reduce, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
 import { SettingsPage } from "./settings-page";
@@ -42,7 +42,8 @@ export interface ShellOptions {
   readonly stage: StageDef;
   /** The player's own settings — the defaults under what the page remembers: what the settings page edits. */
   readonly user: SandboxSettings;
-  readonly store: PrefStore | null;
+  /** The page's settings, live: what the settings page changes. */
+  readonly profile: SettingsHost;
   /** Inside the desktop app: Quit is offered. */
   readonly desktop: boolean;
   /** The shot harness's page: no entrance, nothing animated. */
@@ -101,7 +102,7 @@ export class Shell implements ClientSystem, MenuHandle {
       .filter((b) => b.map === opts.stage.map)
       .map((b) => b.id);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
-    this.settings = new SettingsPage(this.view.legacy, opts.user, opts.store, { changed: () => this.userChanged(), close: () => this.closeSettings() });
+    this.settings = new SettingsPage(this.view.legacy, opts.user, opts.profile, { changed: () => {}, close: () => this.closeSettings() });
     document.body.classList.add("shell-on");
     // Nobody plays the match behind: its controls stay off (no ping wheel under a held key).
     game.setControlsEnabled(false);
@@ -267,12 +268,6 @@ export class Shell implements ClientSystem, MenuHandle {
     this.view.setLayer("menu");
     this.sounds.play("back");
     this.view.render(this.state);
-  }
-
-  /** A setting changed in the settings page: what can be heard and seen at once goes to the scene behind. */
-  private userChanged(): void {
-    Object.assign(this.game.settings, liveSettings(this.opts.user));
-    this.game.applySettings();
   }
 
   /**

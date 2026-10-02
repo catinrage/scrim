@@ -35,9 +35,10 @@ import { Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
-import { CommandSampler, pinOut } from "./controls";
+import { CommandSampler, firesPerPress, pinOut } from "./controls";
 import { collectDebug } from "./debug-ext";
 import { FADE, ScreenFade } from "./fade";
+import { FrameCap } from "./frame-cap";
 import { SubViews } from "./sub-views";
 import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
@@ -49,14 +50,15 @@ import { aimAtBuilding } from "./build/aim";
 import { clearMatchLayer } from "./match-layer";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
-import { applyQuality } from "./quality";
+import { applyQualityParts, settleQuality, type GraphicsQuality } from "./quality";
 import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
-import { pickedSkin, teamLook } from "./looks/team-looks";
+import { pickedSkin, setTeamPalette, teamLook } from "./looks/team-looks";
 import { aimAtMine } from "./aim-deployed";
 import { matchOptions, MatchRequests, rulesFrom, startingSettings } from "./match-settings";
 import type { SandboxSettings } from "./settings";
-import { savedPrefs } from "../ui/prefs";
+import type { SettingsHost } from "./config/host";
+import { savedFields } from "./config/store";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats, MatchHost } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
@@ -132,6 +134,8 @@ export class Game implements ClientContext {
   readonly host: MatchHost | undefined;
   /** The page's audio engine, which outlives the match (`ClientContext.audio`); undefined: the match's own. */
   readonly audio: AudioCore | undefined;
+  /** The page's settings, live (`ClientContext.profile`); undefined: a game on its own. */
+  readonly profile: SettingsHost | undefined;
 
   private readonly systems: ClientSystem[];
   private readonly builder: FrameBuilder;
@@ -156,6 +160,10 @@ export class Game implements ClientContext {
   /** Records the match as it is played, when asked to (`GameOptions.record`). */
   private recorder: ReplayRecorder | null = null;
   private readyFired = false;
+  /** The quality preset last applied (client/quality.ts `settleQuality`: one newly named sets its parts); null: none yet. */
+  private quality: GraphicsQuality | null = null;
+  /** The settings' frame-rate cap. */
+  private readonly cap = new FrameCap();
   /** Programs built when the last loading frame was drawn (loadFrame draws again only once another is built). */
   private loadBuilt = -1;
   private last = 0;
@@ -170,12 +178,14 @@ export class Game implements ClientContext {
     const timed = opts.timeline ?? UNTIMED;
     this.host = opts.host;
     this.audio = opts.audio;
+    this.profile = opts.profile;
     const def = timed.run("map", () => opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID));
     // A backdrop has no player: the camera is the shell's (ui/shell/backdrop.ts), and it starts where the map's middle is.
     this.backdrop = opts.backdrop === true;
     // The player's settings before the match is made: what the page remembers (not for a backdrop), the mode's own hour
     // and weather, the page's own. The rules among them are what the match is created with (M3.12).
-    this.settings = startingSettings(mode, opts.prefs ?? (this.backdrop ? {} : savedPrefs()), opts.settings);
+    // (A backdrop takes the player's own alone — the volumes, the quality —: its rules, hour and weather are its stage's.)
+    this.settings = startingSettings(mode, opts.prefs ?? opts.profile?.fields(this.backdrop) ?? (this.backdrop ? {} : savedFields()), opts.settings);
     const data = timed.run("map-parse", () => parseMap(def));
     // The match (sim/recipe.ts): the mode's teams unless the page names others, the settings' rules, hour and weather,
     // the player in its picked kit, then the mode's own roster unless the page asks for one (the sandbox's: Viper).
@@ -306,11 +316,19 @@ export class Game implements ClientContext {
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
     this.camera.baseHeight = s.cameraHeight;
-    // Crouch: C held, or toggled (Settings › Controls); a change of mode stands the player up.
+    // Crouch and walk: their keys held, or toggled (Settings › Controls); a change of mode stands the player up.
     const toggle = s.crouch === "toggle";
     if (this.controls.crouchToggle !== toggle) this.controls.standUp();
     this.controls.crouchToggle = toggle;
-    applyQuality(s.graphicsQuality, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer });
+    this.controls.setWalkToggle(s.walk === "toggle");
+    this.controls.holdToFire = s.holdToFire;
+    // The quality: a preset newly named sets its parts, and each part is applied from its own setting (client/quality.ts).
+    settleQuality(s, this.quality);
+    this.quality = s.graphicsQuality;
+    applyQualityParts(s, { resolution: this.perf, frame: this.builder, glow: this.glow, lit: this.lit, renderer: this.renderer, post: this.post });
+    this.cap.fps = s.fpsCap;
+    // The teams' colours on the HUD and on the ground (client/looks/team-looks.ts).
+    setTeamPalette(s.teamColours);
     // The player wears the kit picked for its team (client/looks/team-looks.ts; the sim's sandbox action) — on its own
     // soldier, not on one it took control of.
     const me = this.sim.soldier(this.homeId);
@@ -485,6 +503,11 @@ export class Game implements ClientContext {
 
   private frame = (now: number): void => {
     if (!this.running) return;
+    // The frame-rate cap (Settings › Video; client/frame-cap.ts): a frame that comes before the next is due is passed over.
+    if (this.readyFired && !this.cap.take(now)) {
+      requestAnimationFrame(this.frame);
+      return;
+    }
     const raw = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     try {
@@ -598,7 +621,7 @@ export class Game implements ClientContext {
       // … or on a lamp's head, or a site lower than a chest: up or down at it (client/build/aim.ts).
       const low = mine ?? (onScreen ? aimAtBuilding(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null);
       const aim = low ? { angle: low.angle, dist: low.dist, z: low.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
-      let cmd = this.controls.next(this.input, aim, pinOut(me));
+      let cmd = this.controls.next(this.input, aim, pinOut(me), firesPerPress(me));
       // Aimed at a drone overhead: up at its height (client/air-aim.ts).
       const air = this.aiming.air;
       if (air) cmd = { ...cmd, aimZ: air.z };

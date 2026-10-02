@@ -41,7 +41,7 @@ import { spawnEmber } from "../fire-embers";
 
 const TAU = Math.PI * 2;
 /** What a building's look calls what it is made of, as the effects' surfaces. */
-const SURFACE: Readonly<Record<BuildingLook["surface"], Surface>> = { metal: "metal", wood: "wood", canvas: "cloth" };
+const SURFACE: Readonly<Record<BuildingLook["surface"], Surface>> = { metal: "metal", wood: "wood", canvas: "cloth", sand: "sand", concrete: "stone" };
 /** Where a builder's blow lands: this far ahead of the body (m), this high. */
 const BLOW = { ahead: 0.5, z: 0.45 } as const;
 /** A lamp's head shot out: its pop's light (HDR), reach (m) and life (s). */

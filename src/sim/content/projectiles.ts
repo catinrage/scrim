@@ -27,7 +27,8 @@ const GRENADE_BODY = { motion: "bounce", radius: 0.06, gravity: 9.8, drag: 0, bo
  * The HE's blast: up to 95 damage at the body, nothing from 4.5 m; its centre
  * 0.2 m over the grenade, reaching for the torso at 1.0 m; half the facing
  * armour classes (a Humvee's sides, not a tank's); it shoves loose things and
- * blows a hole through smoke; walls take nothing. Its bang (`deafened`):
+ * blows a hole through smoke; the wall tiles it reaches take its whole damage
+ * (the map's own are unbreakable: what is built breaks). Its bang (`deafened`):
  * whole within 3 m, fading out by 14 m, half through a wall — numb for ~4 s
  * at arm's length, ~2 s at 8 m.
  */
@@ -40,7 +41,7 @@ export const HE_BLAST = {
   penetration: 0.5,
   push: true,
   carve: true,
-  tiles: 0,
+  tiles: 1,
   bang: { near: 3, far: 14, throughWall: 0.5, min: 0.05, z: 1 },
 } as const satisfies BlastPayload;
 

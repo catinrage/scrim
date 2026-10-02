@@ -78,7 +78,7 @@ function normalise(t: TileSpec): TileSpec {
 }
 
 /** Write a builder's map as a def the parser reads. */
-export function encodeMap(b: MapBuilder, meta: { id: string; name: string; radarRange?: number }): MapDef {
+export function encodeMap(b: MapBuilder, meta: { id: string; name: string; radarRange?: number; modes?: readonly string[] }): MapDef {
   const builtins = builtinKeys();
   const pool = legendPool();
   const chars = new Map<string, string>();
@@ -115,5 +115,6 @@ export function encodeMap(b: MapBuilder, meta: { id: string; name: string; radar
     entities: [...b.entities],
     roads: b.roads,
     ...(meta.radarRange ? { radarRange: meta.radarRange } : {}),
+    ...(meta.modes ? { modes: [...meta.modes] } : {}),
   };
 }

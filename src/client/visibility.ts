@@ -102,7 +102,8 @@ export class Visibility implements VisibilityQuery {
       const me = sim.soldier(localId);
       first.x = eye.x;
       first.y = eye.y;
-      first.z = first.sky ? eye.z! : eyeAt(me?.alive ? (eye.z ?? me.crouch) : 0);
+      // (From where its feet are: on a platform's deck its eye is that much higher — sim/stance.ts `eyeHeight`.)
+      first.z = first.sky ? eye.z! : eyeAt(me?.alive ? (eye.z ?? me.crouch) : 0) + (me?.alive ? me.lift : 0);
     }
     this.enabled = !v.all;
     this.sight = v.sight;

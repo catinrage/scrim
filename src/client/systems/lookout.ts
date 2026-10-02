@@ -6,6 +6,8 @@
  * view along the aim. Stepping off, the plain lean (camera.ts LOOK_AHEAD,
  * LOOK_AHEAD_MAX) comes back smoothly.
  *
+ * A soldier standing on a platform's deck (the Watchtower) has the same, as far as that platform's definition says.
+ *
  * Only a player's view: a bot's screen (sim/bot-senses.ts `botView`) keeps
  * the plain lean, so on a lookout the player may see more than a bot
  * standing there would, never less. How far a player's screen leans there is
@@ -13,6 +15,8 @@
  * sends by); this camera follows it.
  */
 import { damp } from "../../core/math";
+import { perchOf } from "../../sim/build/work-platform";
+import { BUILDINGS } from "../../sim/content";
 import type { Lookout } from "../../sim/map-types";
 import { lookoutAt, SCREEN } from "../../sim/perception/screen";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
@@ -38,7 +42,9 @@ export function lookoutSystem(): ClientSystem {
     name: "lookout",
     update(ctx, frame) {
       const me = ctx.sim.soldier(ctx.localId);
-      const want = me?.alive ? leanAt(ctx.sim.map.data.def.lookouts, me.x, me.y) : { lean: LOOK_AHEAD, max: LOOK_AHEAD_MAX };
+      // On a platform's deck (a watchtower: sim/build/work-platform.ts) the camera reaches as far as its definition says.
+      const perch = me?.alive ? perchOf(ctx.sim, me, (id) => BUILDINGS.get(id)) : null;
+      const want = perch ? { lean: LOOKOUT.lean, max: perch.work.reach } : me?.alive ? leanAt(ctx.sim.map.data.def.lookouts, me.x, me.y) : { lean: LOOK_AHEAD, max: LOOK_AHEAD_MAX };
       const cam = ctx.camera;
       cam.lookAhead = damp(cam.lookAhead, want.lean, LOOKOUT.rate, frame.realDt);
       cam.lookAheadMax = damp(cam.lookAheadMax, want.max, LOOKOUT.rate, frame.realDt);

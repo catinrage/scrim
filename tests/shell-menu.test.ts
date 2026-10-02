@@ -19,9 +19,10 @@ import { menuRequested } from "../src/ui/shell/gate";
 import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
 import { isDesktopApp, prepareShell } from "../src/ui/shell/open";
 import { userSettings } from "../src/ui/shell/settings-page";
-import { PREFS_KEY } from "../src/ui/prefs";
+import { SettingsHost } from "../src/client/config/host";
+import { SettingsStore, V1_KEY } from "../src/client/config/store";
 import { backdropOptions } from "../src/client/backdrop/director";
-import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupPlan, setupRows, withoutSetup, type MatchSetup } from "../src/ui/shell/setup";
+import { adjustSetup, baselineOf, defaultSetup, mapsOf, matchUrl, setupChoices, setupPlan, setupRows, withoutSetup, type MatchSetup } from "../src/ui/shell/setup";
 import { versionLine } from "../src/ui/shell/shell";
 import { withTestDefs } from "./test-defs";
 import { withTestMode } from "./test-kinds";
@@ -45,13 +46,13 @@ describe("the gate", () => {
   });
 
   test("the player's own settings are the defaults under what the page remembers, and the backdrop's scene never becomes theirs", () => {
-    const kept: Record<string, string> = { [PREFS_KEY]: JSON.stringify({ volumeMaster: 0.25, weather: "snow", graphicsQuality: "low" }) };
+    // (As an older page saved them, by the settings' field names: read once and moved.)
+    const kept: Record<string, string> = { [V1_KEY]: JSON.stringify({ volumeMaster: 0.25, weather: "snow", graphicsQuality: "low" }) };
     const store = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) };
-    const user = userSettings(store);
+    const user = userSettings(new SettingsHost(new SettingsStore(store)));
     expect([user.volumeMaster, user.weather, user.graphicsQuality, user.timeOfDay]).toEqual([0.25, "snow", "low", DEFAULT_SETTINGS.timeOfDay]);
-    // The shot harness's page remembers nothing; no storage at all is the defaults too.
-    expect(userSettings(store, false)).toEqual(DEFAULT_SETTINGS);
-    expect(userSettings(null)).toEqual(DEFAULT_SETTINGS);
+    // The shot harness's page remembers nothing (no storage at all): the defaults.
+    expect(userSettings(new SettingsHost(new SettingsStore(null)))).toEqual(DEFAULT_SETTINGS);
     // The game behind the menu takes the player's volumes and quality, and the stage's own hour and weather; the
     // player's settings are left as they were (what the settings page saves is theirs, not the scene's).
     const before = { ...user };
@@ -84,8 +85,8 @@ describe("the games", () => {
   test("the list is the mode registry's: every mode a page can play that says how the menu lists it, in its order, with its own title, blurb and backdrop", () => {
     const games = menuGames();
     expect(games.map((g) => g.id)).toEqual(listed());
-    // Heist says nothing yet (its level and its guards' brain are to come): a page plays it, the menu does not offer it.
-    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id))).toEqual(["heist"]);
+    // Every mode a page can play is in the menu now (Heist joined once it had its level and its guards' brain).
+    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id))).toEqual([]);
     for (const g of games) {
       const menu = MODE_HUDS[g.id]!.menu!;
       expect([g.title, g.blurb, g.backdrop]).toEqual([menu.title, menu.blurb, menu.backdrop]);
@@ -100,6 +101,11 @@ describe("the games", () => {
     expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
     expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "Dust Yard"], bots: [5] });
     expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
+    // Heist: its own facts (it is not two sides playing to a score), its level, its roster, its night's hour.
+    const heist = games.find((g) => g.id === "heist")!;
+    expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "No weapons", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 5], map: "depot", hour: modeById("heist").env!.hour });
+    // Only a mode with an hour of its own names one.
+    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist"]);
   });
 
   describe("a new mode", () => {
@@ -127,6 +133,7 @@ describe("the games", () => {
 
 const tdm = () => menuGames().find((g) => g.id === "tdm")!;
 const sandbox = () => menuGames().find((g) => g.id === "sandbox")!;
+const heist = () => menuGames().find((g) => g.id === "heist")!;
 
 describe("a match's setup", () => {
   test("starts as the page would open the game by itself; its rows come from the registries", () => {
@@ -154,9 +161,10 @@ describe("a match's setup", () => {
 
   test("a row steps: lists go round, counts and the difficulty stop at their ends, the hour goes round the clock by half hours", () => {
     const s = defaultSetup(tdm());
+    // Round the maps the game is played on: the two yards — not the Depot, which is a heist's.
     expect(adjustSetup(s, "map", 1).map).toBe("dust-valley");
-    expect(adjustSetup(adjustSetup(s, "map", 1), "map", 1).map).toBe("depot");
-    expect(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1).map).toBe("dust-yard");
+    expect(adjustSetup(adjustSetup(s, "map", 1), "map", 1).map).toBe("dust-yard");
+    expect(adjustSetup(s, "map", -1).map).toBe("dust-valley");
     expect(adjustSetup(s, "weather", -1).weather).toBe("blizzard");
     expect(adjustSetup(s, "difficulty", -1).difficulty).toBe("easy");
     const easy = adjustSetup(s, "difficulty", -1);
@@ -177,6 +185,47 @@ describe("a match's setup", () => {
     expect(adjustSetup({ ...s, hour: 0 }, "hour", -1).hour).toBe(23.5);
     // Nothing is changed in place.
     expect(s).toEqual(defaultSetup(tdm()));
+  });
+
+  test("a game is offered the maps that suit it: the yards for a fight, the Depot for a heist — one map alone has nothing to step to", () => {
+    const c = setupChoices();
+    expect(mapsOf(c, "tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapsOf(c, "dm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapsOf(c, "sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapsOf(c, "heist").map((m) => m.id)).toEqual(["depot"]);
+    // Every game the menu lists opens on a map it is offered, and no map is left without a game.
+    for (const g of menuGames()) expect({ game: g.id, own: mapsOf(c, g.id).some((m) => m.id === g.map) }).toEqual({ game: g.id, own: true });
+    for (const m of c.maps) expect({ map: m.id, played: menuGames().some((g) => mapsOf(c, g.id).includes(m)) }).toEqual({ map: m.id, played: true });
+    expect(setupRows(defaultSetup(tdm()), tdm()).find((r) => r.field === "map")).toMatchObject({ value: "Dust Yard", less: true, more: true });
+    const job = defaultSetup(heist());
+    expect(setupRows(job, heist()).find((r) => r.field === "map")).toMatchObject({ value: "Depot", less: false, more: false });
+    expect([adjustSetup(job, "map", 1), adjustSetup(job, "map", -1)]).toEqual([job, job]);
+    // Choices that name no modes (a test's own lists) are every game's.
+    const plain = { ...c, maps: [{ id: "a", name: "A" }, { id: "b", name: "B" }] };
+    expect(mapsOf(plain, "heist").map((m) => m.id)).toEqual(["a", "b"]);
+    expect(adjustSetup({ ...job, map: "a" }, "map", 1, plain).map).toBe("b");
+  });
+
+  test("a game with an hour of its own starts its setup there: a heist's row reads night, and only moving it says another hour", () => {
+    const job = defaultSetup(heist());
+    const night = modeById("heist").env!.hour!;
+    expect(job).toEqual({ mode: "heist", map: "depot", bots: [0, 5], difficulty: "normal", hour: night, weather: "clear" });
+    expect(setupRows(job, heist()).map((r) => [r.field, r.label, r.note, r.value])).toEqual([
+      ["map", "Map", "", "Depot"],
+      ["bots:0", "Thieves", "your side", "No bots"],
+      ["bots:1", "Guards", "against you", "5 bots"],
+      ["difficulty", "Difficulty", "", "Normal"],
+      ["hour", "Time", "", "01:00 · Night"],
+      ["weather", "Weather", "", "Clear"],
+    ]);
+    // As the page opens it by itself: the mode alone, in the address and in the plan — its night is the mode's own.
+    expect(matchUrl("http://localhost:4433/?menu=1", job, heist())).toBe("http://localhost:4433/?mode=heist");
+    expect(setupPlan(job, heist())).toEqual({ mode: "heist", settings: {} });
+    // Moved, the hour is the player's — the page's own hour included.
+    expect(matchUrl("http://localhost:4433/?menu=1", { ...job, hour: 18 }, heist())).toBe("http://localhost:4433/?mode=heist&time=18");
+    expect(setupPlan({ ...job, hour: 18 }, heist()).settings).toEqual({ timeOfDay: 18 });
+    // The other games start at the page's own hour, as ever.
+    expect(defaultSetup(tdm()).hour).toBe(baselineOf().hour);
   });
 
   test("the address that starts it: always the mode, and only what differs from what the page opens by itself", () => {
@@ -219,11 +268,12 @@ describe("a match's setup", () => {
     }
     // What the page's address keeps for a match: everything that is not a setup's to say.
     expect(withoutSetup(params("menu=1&mode=dm&map=x&bots=1v1&teams=a&ffa&limit=1&minutes=2&difficulty=hard&time=3&weather=rain&ai=0&solid=0&boot=1")).toString()).toBe("ai=0&solid=0&boot=1");
-    // A mode with an hour of its own keeps it unless the player moved the row (a heist is at night).
-    const heist = { ...tdm(), id: "heist", map: "heist-test", bots: [0, 2] };
-    const plain = setupPlan(defaultSetup(heist), heist);
+    // A mode with an hour of its own keeps it unless the player moved the row (a heist is at night) — also an entry
+    // that does not say so (a test's): the page's own hour is then where its setup starts.
+    const job = { ...tdm(), id: "heist", map: "heist-test", bots: [0, 2] };
+    const plain = setupPlan(defaultSetup(job), job);
     expect([plain.mode, plain.settings, plain.map, plain.bots]).toEqual(["heist", {}, undefined, undefined]);
-    expect(setupPlan({ ...defaultSetup(heist), hour: 12 }, heist).settings).toEqual({ timeOfDay: 12 });
+    expect(setupPlan({ ...defaultSetup(job), hour: 12 }, job).settings).toEqual({ timeOfDay: 12 });
     // Nothing of the setup is changed in place, and the plan's roster is its own list.
     const setup = defaultSetup(tdm());
     const made = setupPlan({ ...setup, bots: [3, 3.9, 99] as number[] }, tdm());

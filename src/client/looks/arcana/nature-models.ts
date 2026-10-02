@@ -9,8 +9,17 @@
  *   red wax seal on its corner. The right hand holds the near rod's end.
  * - **the meteor**: what the scroll calls — a rock 90 cm long, x the way it falls: a dark crust in lumps, cracked
  *   through with fire, its nose white-hot. (Seen from above it shows its tail end, the fire round its rim.)
+ * - **Bloodthirst Blade**: a sword of 76 cm — a brass pommel with a blood-red stone, a leather grip, a guard of
+ *   black steel swept forward into two horns, and a blade of blood-red steel 58 cm long that swells to its belly
+ *   and hooks back to its point: a bright honed edge down its belly, three barbs cut into its spine, and down its
+ *   flat a fuller in which the blood it has drunk is alight.
+ * - **Mirror Ward**: a tower shield in a riot shield's lines (its frame: the grip at the origin, x out of its face;
+ *   looks/melee/shield-model.ts — the marks blades leave on it are placed by those lines) — three panes of silvered
+ *   glass bent round its bearer, framed and hinged in gilt, a leather grip and strap behind; on its face an eye: a
+ *   rim of gilt, an iris of moonlight, a bead of mirror for its pupil.
  */
 import type { WeaponGeometry } from "../../rig/holds";
+import { SHIELD_PLATE } from "../melee/shield-model";
 import { ball, box, disc, P, ring, tube, type TubeOpts } from "../model-parts";
 import type { ModelDef, PartDef } from "../model-types";
 
@@ -112,5 +121,104 @@ export const STARFALL_METEOR_MODEL: ModelDef = {
     // Its nose, white-hot inside a shell of fire.
     ball(P(0.3, 0, 0), { mat: "glow-portal-orange", r: 0.2, ry: 0.23, rz: 0.22 }),
     ball(P(0.4, 0, 0), { mat: "light", r: 0.11, ry: 0.13, rz: 0.13 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Bloodthirst Blade
+
+/** The blade's line: where it leaves the guard, where it is widest, its point; its half widths there; how far its belly hangs to the edge's side. */
+const BB = { root: 0.03, belly: 0.4, tip: 0.6, narrow: 0.021, wide: 0.038, drop: -0.004 } as const;
+
+/** A barb cut into the spine at x: a small tooth leaning back toward the hilt. */
+const barb = (x: number): PartDef => ({ ...box(-0.016, 0.016, { mat: "blood-steel", w: 0.0095, w1: 0, z: 0.0006, bevel: 0.0015 }), at: P(x, BB.drop + 0.026 + (x - BB.root) * 0.042, 0.0006), turn: { yaw: 2.2, pitch: 0, roll: 0 } });
+
+/** One horn of the guard: black steel swept forward from the hilt to `side` (+1 the spine's, −1 the edge's). */
+const horn = (side: number): PartDef => ({ ...box(-0.042, 0.042, { mat: "blade-black", w: 0.0105, w1: 0.003, z: 0.001, bevel: 0.003 }), at: P(0.034, side * 0.045, 0.001), turn: { yaw: side * 0.95, pitch: 0, roll: 0 } });
+
+export const BLOODTHIRST_BLADE_MODEL: ModelDef = {
+  id: "bloodthirst-blade",
+  anchors: held(-0.16, BB.tip),
+  rest: { roll: 0 },
+  parts: [
+    // The pommel and its stone; the grip, leather wound over the tang.
+    ball(P(-0.145, 0, 0), { mat: "brass", r: 0.019, ry: 0.017, rz: 0.015 }),
+    disc(P(-0.145, 0, 0.0152), { mat: "glow-blood", r: 0.0085, bevel: 0.0015 }),
+    tube(-0.128, -0.004, { mat: "leather", r: 0.0128, r1: 0.0142, solid: true, bevel: 0.002, detail: "ribs", n: 11 }),
+    // The guard: its block, and the two horns swept forward off it.
+    box(-0.006, 0.02, { mat: "blade-black", w: 0.031, h: 0.009, bevel: 0.004 }),
+    horn(1),
+    horn(-1),
+    disc(P(0.007, 0, 0.0096), { mat: "glow-blood", r: 0.0072, bevel: 0.0012 }),
+    // The blade: blood-red steel swelling to its belly, then hooked back to the point on the spine's side.
+    box(BB.root - 0.012, BB.belly, { mat: "blood-steel", w: BB.narrow, w1: BB.wide, y: BB.drop, bevel: 0.0025 }),
+    { ...box(BB.belly - 0.004, BB.tip, { mat: "blood-steel", w: BB.wide, w1: 0, y: BB.drop + 0.005, bevel: 0.0025, curve: true }), turn: { yaw: 0.1, pitch: 0, roll: 0 } },
+    // The honed edge down its belly (−y), bright, round into the point.
+    bar(BB.root, BB.drop - BB.narrow + 0.006, BB.belly, BB.drop - BB.wide + 0.006, 0.006, "steel", 0.0008),
+    bar(BB.belly, BB.drop - BB.wide + 0.006, BB.tip - 0.02, BB.drop + 0.012, 0.0048, "steel", 0.0008),
+    // The barbs in its spine.
+    barb(0.14),
+    barb(0.22),
+    barb(0.3),
+    // The fuller, alight, tapering toward the point.
+    box(0.05, 0.46, { mat: "glow-blood", w: 0.005, w1: 0.0018, y: BB.drop + 0.008, z: 0.0016, bevel: 0.001 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Mirror Ward
+
+/** The ward's plate: a riot shield's own (its face 9 cm in front of the grip, 1.34 m tall, a centre pane and two bent back). */
+const WP = SHIELD_PLATE;
+/** Its face (x), and how far its gilt stands proud of the glass. */
+const WARD_FACE = WP.x + WP.t;
+const PROUD = 0.003;
+/**
+ * The eye: how far up the face its middle is, and its half width and half height — three times as tall as it is wide:
+ * the plate is carried leaning back under a camera overhead, which sees it round.
+ */
+const EYE = { z: 0.22, wide: 0.1, tall: 0.3 } as const;
+
+/** A lens of the eye: `k` of its size, standing `out` m out of the face at its middle. */
+const lens = (mat: string, k: number, out: number): PartDef => ball(P(WARD_FACE, 0, EYE.z), { mat, r: out, ry: EYE.wide * k, rz: EYE.tall * k });
+
+/** A pane of the plate (thin along x): `w` half wide and `h` half tall, turned `yaw`, its middle at (x, y, z), `t` half thick. */
+function pane(x: number, y: number, w: number, yaw: number, mat: string, h: number = WP.half, z: number = WP.z, t: number = WP.t): PartDef {
+  const p = box(x - t, x + t, { mat, w, h, y, z, bevel: 0.002 });
+  return yaw === 0 ? p : { ...p, turn: { yaw, pitch: 0, roll: 0 } };
+}
+
+/** A side pane's middle (hinged at the centre pane's edge, bent back), and its outer edge: `side` +1 the right, −1 the left. */
+const wing = (side: number, out: number): { x: number; y: number } => ({ x: WP.x - Math.sin(WP.bend) * WP.side * out, y: side * (WP.centre + Math.cos(WP.bend) * WP.side * out) });
+
+/** The gilt along the top (`up` +1) or the foot (−1) of the three panes. */
+function rail(up: number): PartDef[] {
+  const z = WP.z + up * WP.half;
+  return [
+    pane(WP.x, 0, WP.centre + 0.004, 0, "gilt", 0.017, z, WP.t + PROUD),
+    ...[1, -1].map((side) => pane(wing(side, 1).x, wing(side, 1).y, WP.side + 0.004, side * WP.bend, "gilt", 0.017, z, WP.t + PROUD)),
+  ];
+}
+
+export const MIRROR_WARD_MODEL: ModelDef = {
+  id: "mirror-ward",
+  anchors: { ...held(-0.03, WP.x), port: P(WP.x, 0, 0.3) },
+  // On the floor it lies on its back, the mirror up.
+  rest: { roll: 0, pitch: Math.PI / 2 },
+  parts: [
+    // Behind the plate: the grip, and the forearm's strap above it.
+    box(-0.012, 0.012, { mat: "leather", w: 0.012, h: 0.055, z: 0, bevel: 0.006 }),
+    box(0.035, 0.07, { mat: "leather", w: 0.05, h: 0.022, z: 0.24, bevel: 0.006 }),
+    // The glass: the centre pane and the two bent back.
+    pane(WP.x, 0, WP.centre, 0, "mirror"),
+    ...[1, -1].map((side) => pane(wing(side, 1).x, wing(side, 1).y, WP.side, side * WP.bend, "mirror")),
+    // Its frame of gilt: along the top and the foot, down the outer edges, and the two hinges.
+    ...rail(1),
+    ...rail(-1),
+    ...[1, -1].map((side) => pane(wing(side, 2).x, wing(side, 2).y, 0.011, side * WP.bend, "gilt", WP.half + 0.017, WP.z, WP.t + PROUD)),
+    ...[1, -1].map((side) => pane(WP.x + 0.001, side * WP.centre, 0.007, (side * WP.bend) / 2, "gilt", WP.half, WP.z, WP.t + 0.002)),
+    // The eye: its rim of gilt, its iris of light, its pupil a bead of mirror — each standing a little further out
+    // of the face, so each shows round the next.
+    lens("gilt", 1, 0.007),
+    lens("glow-ward", 0.8, 0.0105),
+    lens("mirror", 0.42, 0.015),
   ],
 };

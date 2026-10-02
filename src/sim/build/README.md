@@ -14,8 +14,9 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
 | `kit.ts` | the builder's kit's Fire (the `build` action behaviour) |
 | `labour.ts` | building, repairing and dismantling: the hands' channels and the crew's speed |
 | `harm.ts`, `ruin.ts` | blows, a work's weak spot, the wreck and what it leaves |
-| `works.ts`, `work-*.ts` | `WORKS` and its mechanics: `light`, `supply`, `shelter` |
-| `tiles.ts` | a tile building's tiles, an object's roof — through the sim's one tile-change path |
+| `works.ts`, `work-*.ts` | `WORKS` and its mechanics: `light`, `supply`, `shelter`, `sentry` |
+| `sentry-types.ts`, `sentry-brain.ts`, `sentry-senses.ts`, `sentry-gun.ts` | a gun that thinks for itself: its definition, its brain, what it looks with, its gun in nobody's hands |
+| `tiles.ts` | a tile building's tiles (owned: `../damage/owned-tiles.ts`), an object's roof — through the sim's one tile-change path |
 | `power.ts` | does a building have the power it needs |
 | `../bot-buildings.ts` | bots path round buildings, and shoot one that shoots them |
 | `../perception/viewer.ts` | the eye of a thing that watches by itself (below) |
@@ -49,14 +50,33 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
    events say in `audio/cues-build.ts`. Nothing else changes: placement, the ghost, the menu, construction,
    damage, wrecks, repair, caps, sounds of building and the bots' paths are the system's.
 
-A work that fights (a sentry) gets its eye from the perception service — never its own rule:
+A work that fights gets its eye from the perception service — never its own rule:
 
 ```ts
-const eye: Viewer = { x, y, z: 1.2, facing: e.angle + state.yaw, arc: work.arc, range: work.range, owner: e.owner, team: e.team, thermal: state.thermal };
+const eye: Viewer = { x, y, z: 1.2, facing: e.angle, arc: work.mount.arc, range: sense.range, owner: e.owner, team: e.team, thermal };
 for (const foe of viewerFoes(ctx, eye, scratch)) { … }   // or viewerSees(ctx, eye, soldier), viewerSeesPoint(ctx, eye, x, y, z)
 ```
 
 and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts then shoot back at it.
+
+## Adding a sentry (a gun that thinks for itself)
+
+No new mechanic: a `sentry` work is data (`sentry-types.ts`).
+
+1. **Its gun** is an ordinary mounted item (tagged `"mounted"`, in your batch's `items`: a hitscan gun, a stream, a
+   launcher, a beam) on a `mount` — its pivot in the building's frame (`z`: its muzzle's height), half its arc, its
+   traverse, its barrel's length. The building's record carries it as an emplacement carries its guns
+   (`BuildingEntity.mounts`: it is a crewed thing with no seats), so an ammo box and a depot restock it, and it
+   fires through the hand code every gun fires through, credited to its owner, its events and blows naming the
+   building (`mountId`, `byId`). Keep a launcher's muzzle over or outside the building's box: a shell meets it.
+2. **Its brain** is numbers: `sense` (what it looks with: SENSES, `sentry-senses.ts` — a new one is a member of
+   `SenseDef`, its `find` and one line), `react`, `linger`, `laid`, `scan`, `rain`.
+3. **Its modules** (`modules`): what a wrench's Fire fits to it once it stands whole, in order, each a parameter
+   (`mode`: its item's mode; `thermal`; `spot`: a lamp along its gun, read by the dark rule).
+4. **Its look**: its `BuildingLook` with a `head` — what turns on the pivot is the gun's item look's model, life size
+   and flagged `vehicle` (its anchors' `muzzle` in the mounts' units: ÷ `DRAW_SCALE.xy`); `client/build/draw-sentry.ts`
+   draws it, its laser, its spotlight and its lamps; its flash, tracers and brass are its item look's.
+5. It declares `power: { needs: true }` (held against nothing until a definition gives power: `power.ts`).
 
 ## Adding a tile building (sandbags, a wall, a gate)
 
@@ -70,6 +90,32 @@ and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts t
    (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); and a line of
    pieces laid by dragging (a client gesture over `planSpot`).
 
+## Owned tiles — for whatever raises the map for a while
+
+`sim/damage/owned-tiles.ts` is the one way to raise a tile that is not the map's own: a building's (`tiles.ts` here),
+a timed effect's (a hedge that grows and withers). The owner is an entity, by its id.
+
+```ts
+raiseTile(ctx, owner.id, tx, ty, { height: 1.4, wall: "crate", hp: 80, profile: "structure" }); // null, or why not
+raiseRefusal(ctx, owner.id, tx, ty); // "off" | "solid" | "owned" | "taken" | null — the same question, asked first
+lowerTile(ctx, tx, ty);              // down, still the owner's (a gate open)
+releaseTile(ctx, tx, ty);            // exactly what it was: the map's layers and the state's own record of it
+releaseTiles(ctx, owner.id);         // all of them (an owner that leaves the world is swept up as the tick ends)
+tilesOf(ctx, owner.id); ownerOf(ctx, tx, ty); setOwnedHp(ctx, tx, ty, hp);
+```
+
+- It is never raised through a living body, a dummy, a hull, a tripod, an object building's box, a door or a prop,
+  nor on a solid or another owner's tile; its owner raising it again (higher) is asked nothing.
+- It takes blows through `damageTile` — rounds that strike it, blasts with a `tiles` share — with the hit points and
+  the armour profile it was raised with, and breaks by itself: it is what it was again, `tile` says `broke`.
+- The owner's kind may have a say (`EntityKindDef.tiles`, a `TileOwner`): `counts` (a friend's blow does not) and
+  `struck` (what it took, what is left; at 0 the tile is already the map's again).
+- Everything that reads the grid follows each change with no rule of its own: bodies, lines, floods, the bots' A\*
+  (a bot on a path plans again when a raised tile stands across it: `bot-buildings.ts tilesBlock`), light, shadow,
+  the fog of war. The level's textures send one texel for a tile that rises within its solid class, the 5 × 5 patch
+  of the distance field only when its class or its roof moves, and nothing for a change of its hit points (which
+  no longer moves `map.version` either): the cost of a change is the same on Dust Valley as on a yard.
+
 ## Rules a batch must keep
 
 - A site is a building from its first moment; half built is half its hit points; it blocks as much as is built.
@@ -77,3 +123,5 @@ and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts t
 - Defence needs counterplay: what watches is blinded by what blinds a player (`Viewer`), what needs power says so
   (`power: { needs: true }`), and everything can be destroyed.
 - `state.ts`, `events.ts`, `command.ts` are append-only; a new entity field is classed in `field-groups.ts`.
+- A mechanic's module reads nothing of another module while it loads (the kind's modules lead back to each other:
+  `works()`, `behaviours()` are filled on first use).

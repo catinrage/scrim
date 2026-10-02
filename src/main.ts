@@ -17,6 +17,8 @@ import { registerPerfDebug } from "./client/perf-debug";
 import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
+import { SettingsHost } from "./client/config/host";
+import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import { ContextLostError } from "./render/gl-errors";
@@ -130,6 +132,10 @@ async function boot(): Promise<void> {
   const input = new Input(canvas);
   // The page's audio engine: every match plays through it, and the menu's own sounds (it outlives them all).
   const audio = new AudioCore();
+  // The page's settings (client/config): what the player keeps — nothing on the shot harness's page —, applied to the
+  // page and to the devices' bindings now, and to every world the session builds.
+  const profile = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement });
+  profile.start();
   registerTestDefs(params);
   // In the HUD's layer (`#ui`: a match's own, cleared as it ends), put back there for each match.
   const ui = document.getElementById("ui");
@@ -147,7 +153,8 @@ async function boot(): Promise<void> {
     renderer: r,
     input,
     audio,
-    menu: prepareShell(params),
+    menu: prepareShell(params, profile),
+    profile,
     first: replay ? replayOptions(replay) : optionsFromQuery(params),
     curtain,
     fence: new FrameFence(r.gl),

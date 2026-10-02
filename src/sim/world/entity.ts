@@ -13,10 +13,12 @@
  * them, and what they do: `step`, `body`, `interact`.
  */
 import type { SimContext, SimRead } from "../context";
+import type { TileOwner } from "../damage/owned-tiles";
 import type { DamageInfo } from "../damage/types";
 import type { Viewer } from "../perception/viewer";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
+import type { Obb } from "./obb";
 
 /** A kind's id: "dummy", "pickup", "rack", "projectile" (later "area", "mine", "vehicle" …). */
 export type EntityKindId = string;
@@ -209,6 +211,17 @@ export interface EntityKindDef<E extends Entity = Entity> {
   // appended (Buildings: a bot shoots a building that shoots it, sim/bot-buildings.ts)
   /** A bot one of these hurts holds it against it and shoots back (a building that fires). Absent: never. */
   readonly foe?: boolean;
+  // appended (Buildings, batch 3: owned tiles, sim/damage/owned-tiles.ts)
+  /**
+   * What it makes of the blows the tiles it raised take: which count against them (a friend's), and what a blow or a
+   * break means to it (a building comes down with its tile). Absent: its tiles take every blow, and break by themselves.
+   */
+  readonly tiles?: TileOwner<E>;
+  /**
+   * A box that stops soldier `s` and not everyone (sim/world/blockers.ts: a team gate's doorway, to those not of its
+   * side), into `out`; false: it does not stop `s`. Asked of what lies under LAYER.Blocker. Absent: never.
+   */
+  bars?(ctx: SimRead, e: E, s: Readonly<Soldier>, out: Obb): boolean;
   // appended (a player's view: sim/perception/player.ts)
   /**
    * The eye soldier `s` looks through while it sits in this entity (a tower's glass, a camera's feed), beside its own:

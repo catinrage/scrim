@@ -259,6 +259,13 @@ export interface MapDef {
   readonly roads?: RoadGraph;
   /** How far the radar reaches from its centre to its rim on this map (m; default ui/radar.ts RADAR_RANGE). */
   readonly radarRange?: number;
+  // appended (Heist's level: a map made for one game)
+  /**
+   * The game modes this map suits (MODES ids): whoever offers a choice of maps offers it for these and no other
+   * (src/maps `mapSuits`: the menu's setup, the sandbox panel's Map group). Absent: every mode. A hint for the
+   * hosts, never a rule of the sim: an address or a server may still name any map for any mode.
+   */
+  readonly modes?: readonly string[];
 }
 
 export interface SpawnPoint {

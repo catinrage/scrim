@@ -298,6 +298,20 @@ export const EVENT_RULES: Rules = {
   buildingWrecked: { to: "heard", of: (e) => [e.by], at: (e, o) => put(o, e.x, e.y, 1), glow: 6, sound: 46, hush: { entityId: NOBODY, by: NOBODY } },
   buildRefused: { to: "owner", of: (e) => [e.soldierId] },
   callRefused: { to: "owner", of: (e) => [e.soldierId] },
+  leech: {
+    to: "heard",
+    of: (e) => (e.targetKind === "soldier" ? [e.soldierId, e.targetId] : [e.soldierId]),
+    at: (e, o) => put(o, e.x, e.y, e.z),
+    sound: 28,
+    hush: { soldierId: NOBODY, targetId: NOBODY, taken: 0, healed: 0 },
+  },
+  reflect: {
+    to: "heard",
+    of: (e) => [e.soldierId, e.attackerId],
+    at: (e, o) => put(o, e.x + e.nx * OFF, e.y + e.ny * OFF, e.z),
+    sound: 44,
+    hush: { soldierId: NOBODY, attackerId: NOBODY, damage: 0, hpLeft: 0 },
+  },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   sound: SERVER,
   kill: SERVER,

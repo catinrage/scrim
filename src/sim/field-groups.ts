@@ -112,6 +112,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   foot: B,
   crouch: B,
   lift: B,
+  perch: B, // the deck it stands on: as seen as its lift
   hidden: B,
   seat: B,
   seatIndex: B,
@@ -154,6 +155,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   putAway: O,
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
+  planFrom: O, // the line it is staking out: its own until it is laid
   // The server's alone.
   bot: S,
   shotCount: S,
@@ -202,6 +204,7 @@ export const STATE_GROUPS: Groups<SimState> = {
   env: P,
   tiles: B, // as whoever has seen each place last saw it
   lamps: B,
+  owned: S, // whose a raised tile is and what it was: the sim's bookkeeping, which would tell where walls stand unseen
   soldiers: P, // the roster: each soldier by SOLDIER_GROUPS
   entities: B, // each entity by its kind's groups
   sightings: T, // a team's own
@@ -238,7 +241,7 @@ const PICKUP: Own<PickupEntity> = { item: B, spin: B, rack: B, age: S };
 const RACK: Own<RackEntity> = { prop: B, weapon: B, shelf: B, pickup: B, timer: S };
 const DUMMY: Own<DummyEntity> = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B };
 // (A dud lies still and a bolt lays its trail: `dudAt` and `travelled` are drawn.)
-const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, fuse: S, bounces: S, armed: S, strike: S };
+const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, fuse: S, bounces: S, armed: S, strike: S, mirrored: S };
 const AREA: Own<AreaEntity> = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S };
 const PORTAL: Own<PortalEntity> = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B };
 const EMPLACEMENT: Own<EmplacementEntity> = { def: B, seats: B, mounts: B };
@@ -305,7 +308,8 @@ const SAFE: Own<SafeEntity> = { def: B, open: B, by: B, openedAt: B };
 const CUFFS: Own<CuffsEntity> = { item: B, on: B, holds: B };
 // A building shows how far it is built, how hurt it is and what its works are doing (a lamp's switch and warmth); who
 // last hurt it is for the credit of its end.
-const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S };
+// (Its guns, batch 2: where each points and what is left in it show on it, as an emplacement's do.)
+const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S, seats: B, mounts: B };
 const RUIN: Own<RuinEntity> = { def: B, progress: B, age: B };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

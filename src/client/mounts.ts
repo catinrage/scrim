@@ -18,6 +18,7 @@ import type { CrewedEntity, EmplacementEntity, MountDef } from "../sim/seats/typ
 import type { WPoint } from "./rig/holds";
 import { DRAW_SCALE } from "./rig/space";
 import { mountKey, type Interpolator, type Pose } from "./interpolate";
+import { BUILDING_LOOKS } from "./looks/buildings";
 import { EMPLACEMENT_LOOKS, type EmplacementLook, type MountLook } from "./looks/emplacement-looks";
 import { VEHICLE_LOOKS } from "./looks/vehicle-looks";
 
@@ -142,6 +143,43 @@ export function mountLook(def: string, index: number): { look: EmplacementLook; 
 /** Mount `index`'s look on a crewed thing of definition `def`: an emplacement's, or (Phase 8) a vehicle's. */
 export function mountLookOf(def: string, index: number): MountLook | undefined {
   return EMPLACEMENT_LOOKS.find(def)?.mounts[index] ?? VEHICLE_LOOKS.find(def)?.mounts[index];
+}
+
+/**
+ * Were soldier `soldierId`'s own hands on what a hand event came from — its own item (no `mountId`), or a mount it
+ * sits at? Not on a gun that fires by itself (a sentry: sim/build/sentry-gun.ts — its events name its owner, who may
+ * be anywhere): what a shot does to its shooter's body, camera and ears it does to nobody then.
+ */
+export function handsOn(sim: SimView, soldierId: number, mountId: number | undefined): boolean {
+  return mountId === undefined || sim.soldier(soldierId)?.seat === mountId;
+}
+
+/** Where a spent case leaves a mount, and which way: a point and a direction in the gun's frame (the mounts' units). */
+export interface MountPort {
+  readonly eject: WPoint;
+  readonly ejectDir: WPoint;
+}
+
+/** A building's ports, by its definition (made once: its head's, brought into the mounts' units). */
+const headPorts = new Map<string, MountPort | null>();
+
+/**
+ * Where a spent case leaves mount `index` of `e`: its mount look's (an emplacement's, a vehicle's) — or, a building's
+ * gun (sim/build/work-sentry.ts), its head's port (client/looks/buildings/: written life size in the head's frame,
+ * which stands on the building's pivot; here in the mounts' units, from the mount's own height).
+ */
+export function mountPort(e: Crewed, index: number): MountPort | undefined {
+  const look = mountLookOf(e.def, index);
+  if (look) return look;
+  let port = headPorts.get(e.def);
+  if (port === undefined) {
+    const head = BUILDING_LOOKS.find(e.def)?.head;
+    const at = head?.eject;
+    const z = crewOf(e)?.mounts[0]?.at.z;
+    port = head && at && z !== undefined ? { eject: { x: at.at.x / DRAW_SCALE.xy, y: at.at.y / DRAW_SCALE.xy, z: (head.z + at.at.z - z) / DRAW_SCALE.z }, ejectDir: at.dir } : null;
+    headPorts.set(e.def, port);
+  }
+  return index === 0 && port ? port : undefined;
 }
 
 /** What the soldier system hands the rig for a seated soldier: its hands on the mount's grips (body space). */
