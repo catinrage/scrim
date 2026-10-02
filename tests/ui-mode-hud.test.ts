@@ -223,14 +223,20 @@ describe("the page and the Game in a mode", () => {
       const me = addAt(sim, 5.5, 3.5, { name: "Player" });
       const viper = addAt(sim, 20.5, 3.5, { team: 1, name: "Viper" });
       view.render(tdmHud(sim.state, me.id));
-      expect([view.bar.hidden, view.bar.dataset.look, view.bar.classList.contains("kit")]).toEqual([false, "", false]);
+      // (No look is no attribute at all: css/mode-kit.css's rules ask for `[data-look]`, which an empty one would answer —
+      // and the bar in play would wear the final score's print.)
+      expect([view.bar.hidden, view.bar.hasAttribute("data-look"), view.bar.classList.contains("kit")]).toEqual([false, false, false]);
       kill(sim, viper, me);
       runTicks(sim, 2);
       view.render(tdmHud(sim.state, me.id));
       expect([view.bar.hidden, view.bar.dataset.look, view.bar.classList.contains("kit"), view.banner.dataset.look]).toEqual([false, "kit", true, "kit"]);
       // The next match begins: the bar is the HUD's again.
       view.render({ ...tdmHud(sim.state, me.id)!, banner: null });
-      expect([view.bar.dataset.look, view.bar.classList.contains("kit")]).toEqual(["", false]);
+      expect([view.bar.hasAttribute("data-look"), view.bar.classList.contains("kit")]).toEqual([false, false]);
+      // A banner without a look (a test's own mode's) has none either, and one after a look loses it.
+      const plain = { ...tdmHud(sim.state, me.id)!.banner!, look: undefined };
+      view.render({ ...tdmHud(sim.state, me.id)!, banner: plain });
+      expect([view.banner.hidden, view.banner.hasAttribute("data-look"), view.banner.classList.contains("kit"), view.bar.hasAttribute("data-look")]).toEqual([false, false, false, false]);
     } finally {
       dom.restore();
     }

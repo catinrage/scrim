@@ -181,17 +181,26 @@ export class ModeHudView {
     this.root.classList.toggle("has-mode-caption", b?.look === "caption");
     // Over a result set in the kit's print the bar is the final score, and wears the same print (css/mode-kit.css);
     // while the match is played it keeps the HUD's own.
-    this.w.data(this.bar, "look", b?.look ?? "");
-    this.bar.classList.toggle("kit", !!b?.look);
+    this.look(this.bar, b?.look);
     if (!m) return;
     if (bar) this.w.html(this.bar, barHtml(m));
     if (b) {
       this.w.data(this.banner, "outcome", b.outcome);
-      // The kit's print (its tokens are the class's: ui/kit/tokens.css), at the centre or as a caption.
-      this.w.data(this.banner, "look", b.look ?? "");
-      this.banner.classList.toggle("kit", !!b.look);
+      // The kit's print, at the centre or as a caption.
+      this.look(this.banner, b.look);
       this.w.html(part(this.banner, "mode-banner-body"), bannerHtml(b));
     }
+  }
+
+  /**
+   * `node` in the kit's print (`look`: how it is set; its tokens are the class's: ui/kit/tokens.css) — or, with none,
+   * in the HUD's own: the attribute is then not there at all. css/mode-kit.css asks for `[data-look]`, which an empty
+   * one would answer.
+   */
+  private look(node: HTMLElement, look: string | undefined): void {
+    if (look) this.w.data(node, "look", look);
+    else if (node.dataset.look !== undefined) delete node.dataset.look;
+    node.classList.toggle("kit", !!look);
   }
 
   /** The banner is up (the centre is the mode's: the respawn prompt waits). */
