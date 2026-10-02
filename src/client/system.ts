@@ -40,6 +40,7 @@ import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
+import type { NetStats } from "./net/timeline";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -150,6 +151,14 @@ export interface ClientContext {
    * applied (a rule of the match as an action). Absent: a game on its own (the UI makes one over the page's storage).
    */
   readonly profile?: SettingsHost;
+  /**
+   * How the link to the match's server is doing (appended, the client's timing: client/net/timeline.ts `NetStats`) —
+   * the round trip, the play-out buffer, the last correction; null: nothing waits on it (single player's server is in
+   * the page, stepped by the frame). Absent in tests' bare contexts.
+   */
+  net?(): NetStats | null;
+  /** The page asks for the net graph (appended: `?netgraph=1`; on by itself with `?ping`); absent: with the frame stats. */
+  readonly netGraph?: boolean;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

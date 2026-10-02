@@ -25,14 +25,18 @@ export interface ServeOptions extends ServerOptions {
   readonly link?: LoopbackOptions;
   /** The client's seat (default: the match's first player, an operator). */
   readonly seat?: SeatInit;
-  /** The server is "elsewhere": the driver is not handed it, and nothing paces it but the test. */
+  /**
+   * The server is "elsewhere": the driver is not handed it, and nothing paces it but the test. Its link delivers at
+   * once or when the test flushes it, so the driver keeps no time of its own (`timed: false`: states are shown as
+   * they arrive) — a link that takes time is tests/net-fixtures.ts.
+   */
   readonly remote?: boolean;
 }
 
 /** A client's driver on a new link to `server` (its hello has arrived, unless the link holds its deliveries). */
 export function join(server: MatchServer, o: Pick<ServeOptions, "link" | "seat" | "remote"> = {}): { link: Loopback<ClientMessage, ServerMessage>; driver: ReplicaDriver } {
   const link = loopback<ClientMessage, ServerMessage>(o.link);
-  const driver = new ReplicaDriver(link.client, { map: () => server.sim.map.data, ...(o.remote ? {} : { server }) });
+  const driver = new ReplicaDriver(link.client, { map: () => server.sim.map.data, ...(o.remote ? { timed: false } : { server }) });
   server.connect(link.server, o.seat ?? { soldier: server.players[0] ?? -1, operator: true });
   return { link, driver };
 }

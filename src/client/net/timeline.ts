@@ -1,0 +1,212 @@
+/**
+ * A client's time on a link that takes time (docs/plan M8a; the replica's
+ * driver keeps one: client/replica-driver.ts). Three instants are drawn in
+ * one picture, and this is where they are kept apart:
+ *
+ *   the others ── PLAY_BEHIND ticks and the link's jitter behind ──┐
+ *   the server's clock as seen from here (server-clock.ts) ────────┤
+ *   the player's own soldier ── the round trip and a little ahead ─┘
+ *
+ * - **The world, a little in the past.** The server's states wait as they
+ *   arrive (`arrive`) and are shown at the server's own beat, behind its
+ *   clock by two ticks and what the link's jitter asks (playout.ts). Each is
+ *   applied to the replica whole, then its events are heard: bodies, things,
+ *   shots, hits and steps are on one timeline, the server's, however unevenly
+ *   the states came.
+ * - **The player's commands, a little in the future.** Each tick's commands
+ *   are sampled when the command clock reaches that tick (command-clock.ts):
+ *   ahead of the server's clock by what the server says the link needs, so
+ *   that they are there when the tick is made. They are sent with the last
+ *   few repeated.
+ * - **The player's own soldier, now.** Its step is taken at once for every
+ *   command sampled, and put right against every state shown (prediction.ts).
+ *
+ * One frame (`frame`): time passes on the three clocks; every state now due
+ * is shown, the prediction is put right against the last of them; every
+ * tick now due is sampled, sent and predicted.
+ */
+import type { CommandsMessage, StateMessage, TickCommands } from "../../net/protocol";
+import type { Command } from "../../sim/command";
+import type { SimRead } from "../../sim/context";
+import type { CommandSet } from "../../sim/sim";
+import { TICK_DT } from "../../sim/types";
+import { CommandClock } from "./command-clock";
+import { playBehind, Playout } from "./playout";
+import { Prediction, type OwnPose } from "./prediction";
+import { ServerClock } from "./server-clock";
+import { REPEATS } from "./tuning";
+
+/** A tick in ms. */
+const TICK_MS = TICK_DT * 1000;
+
+/** How a link that takes time is doing, as its client knows it (the net graph: ui/net-graph.ts). */
+export interface NetStats {
+  /** The quickest round trip of late, ms (NaN: the server has not said yet). */
+  ping: number;
+  /** How much later than the quickest the states have been coming, ms: the way down's jitter. */
+  jitter: number;
+  /** States that arrived in the last second. */
+  states: number;
+  /** The play-out: how far behind the server's clock the world is drawn (ms), how much is known ahead of what is drawn (ticks), the states that wait, and its pace (1: real time; under: it eases or stands; over: it catches up). */
+  behind: number;
+  room: number;
+  waiting: number;
+  rate: number;
+  /** How far ahead of the server's clock the commands are stamped, ms. */
+  lead: number;
+  /** The player's own soldier: the size of the last correction (m), the share of states that found the prediction exact (0..1), and the commands replayed at the last state. */
+  correction: number;
+  exact: number;
+  replayed: number;
+  /** Ticks in the last second the server made without the player's commands: each held the soldier's last. */
+  held: number;
+}
+
+/** What the timeline asks of whoever holds the replica and the link (client/replica-driver.ts). */
+export interface TimelineHost {
+  /** The soldier the player is now (-1: it watches). */
+  readonly you: number;
+  /** A state of a new tick is about to be shown: whoever blends between two states captures the one shown now. */
+  capture(): void;
+  /** Show a state: into the replica, then its events to the replica's listeners. */
+  show(message: StateMessage): void;
+  /** The commands of the tick about to be sent, sampled now. */
+  commands(): CommandSet;
+  send(message: CommandsMessage): void;
+}
+
+export class Timeline {
+  readonly clock: ServerClock;
+  readonly playout: Playout<StateMessage>;
+  readonly commands: CommandClock;
+  /** The player's own soldier, predicted; null: it is not (everything is the server's, in the past). */
+  readonly prediction: Prediction | null;
+  private scale: number;
+  /** The clock's own count of ticks at the last frame. */
+  private local: number;
+  /** The last ticks' commands, the newest first: what the next message repeats. */
+  private readonly recent: { tick: number; commands: TickCommands }[] = [];
+  /** The second being counted: when it began (ms), the states that have arrived in it, and what the server's count of held ticks was as it began. */
+  private since: number;
+  private arrived = 0;
+  private heldThen = 0;
+  private held = 0;
+  /** The last whole second's counts. */
+  private readonly lately = { states: 0, held: 0 };
+
+  /** `step`, `scale`: the server's tick and the match's pace as the client joined (its hello's), which arrived at `now` (ms). */
+  constructor(replica: SimRead, step: number, scale: number, now: number, predict: boolean) {
+    this.clock = new ServerClock(step, now, scale);
+    this.playout = new Playout(step);
+    this.local = this.clock.move(now);
+    this.commands = new CommandClock(this.local, step);
+    this.prediction = predict ? new Prediction(replica) : null;
+    this.scale = scale;
+    this.since = now;
+  }
+
+  /** A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have been coming. */
+  arrive(message: StateMessage, now: number): void {
+    this.clock.arrive(message.step, now);
+    this.playout.push(message);
+    if (message.of !== undefined && message.lead !== undefined) this.commands.heard(message.of, message.lead);
+    this.held = message.held;
+    this.arrived++;
+  }
+
+  /** The match's pace changed (the server's word, as it arrives). */
+  pace(scale: number, now: number): void {
+    this.clock.pace(scale, now);
+    this.scale = scale;
+  }
+
+  /**
+   * One frame at `now` (ms), `realSeconds` after the last: the states now due are shown and the ticks now due are
+   * sampled and sent (see the header). Returns the ticks shown.
+   */
+  frame(now: number, realSeconds: number, host: TimelineHost): number {
+    const { clock, playout, commands, prediction } = this;
+    const local = clock.move(now);
+    const passed = local - this.local;
+    this.local = local;
+    const server = clock.time(now);
+    // The others: behind the server's clock. (A match that stands still has nothing to run behind: all that came is shown.)
+    if (this.scale === 0) playout.drain();
+    else playout.advance(passed, server - playBehind(clock.late));
+    let shown = 0;
+    let last: StateMessage | null = null;
+    for (let m = playout.next(); m; m = playout.next()) {
+      // (The record of the player's soldier as the server sent it: a state is a patch against that.)
+      if (!last) prediction?.restore();
+      if (playout.fresh) {
+        host.capture();
+        shown++;
+      }
+      host.show(m);
+      last = m;
+    }
+    if (last) prediction?.rebase(host.you, last.step, last.ack, commands.last);
+    // The player: ahead of it.
+    commands.advance(passed, local);
+    for (let tick = commands.next(local); tick !== null; tick = commands.next(local)) {
+      prediction?.show();
+      const given = host.commands();
+      host.send(this.message(tick, given));
+      prediction?.step(tick, given.get(host.you) ?? null);
+    }
+    if (prediction) {
+      prediction.ease(realSeconds, commands.alpha);
+      prediction.show();
+    }
+    if (now - this.since >= 1000) {
+      this.lately.states = this.arrived;
+      this.lately.held = this.held - this.heldThen;
+      this.arrived = 0;
+      this.heldThen = this.held;
+      this.since = now;
+    }
+    return shown;
+  }
+
+  /** A tick's commands as they travel: with those of the ticks just before it, sent again. */
+  private message(tick: number, given: CommandSet): CommandsMessage {
+    const commands: [number, Command][] = [];
+    for (const [id, command] of given) commands.push([id, command]);
+    const recent = this.recent;
+    const back: TickCommands[] = [];
+    for (let i = 0; i < recent.length && recent[i]!.tick === tick - 1 - i; i++) back.push(recent[i]!.commands);
+    recent.unshift({ tick, commands });
+    if (recent.length > REPEATS) recent.length = REPEATS;
+    return back.length > 0 ? { t: "cmd", tick, commands, back } : { t: "cmd", tick, commands };
+  }
+
+  /** How far the picture stands between the state shown before and the one shown, 0..1. */
+  get alpha(): number {
+    return this.playout.alpha;
+  }
+
+  /** The player's own soldier as the picture draws it; null: as any other body. */
+  get own(): OwnPose | null {
+    const own = this.prediction?.own;
+    return own && own.id >= 0 && (own.predicted || own.ox !== 0 || own.oy !== 0) ? own : null;
+  }
+
+  stats(): NetStats {
+    const { clock, playout, commands, prediction } = this;
+    return {
+      // (What the link needed of the command clock, less where the server's clock is seen to be: there and back.)
+      ping: (commands.quickest - clock.offset) * TICK_MS,
+      jitter: clock.late * TICK_MS,
+      states: this.lately.states,
+      behind: playBehind(clock.late) * TICK_MS,
+      room: playout.room,
+      waiting: playout.waiting,
+      rate: playout.rate,
+      lead: (commands.aim - clock.offset) * TICK_MS,
+      correction: prediction?.last ?? 0,
+      exact: prediction && prediction.rebased > 0 ? prediction.exact / prediction.rebased : 1,
+      replayed: prediction?.replayed ?? 0,
+      held: this.lately.held,
+    };
+  }
+}

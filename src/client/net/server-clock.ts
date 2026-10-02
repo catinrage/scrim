@@ -25,6 +25,8 @@ import { STALL, WINDOW } from "./tuning";
 
 /** States that arrive less than this apart (ms: a quarter of a tick) came in one burst. */
 const BURST_GAP = 1000 / TICK_RATE / 4;
+/** When this many states in a row (a quarter of a second) all came a stall's length later than the quickest remembered, the link has turned slower for good: what came before no longer tells of it. */
+const RECENT = 16;
 
 export class ServerClock {
   /** The client's own count of ticks (real time at the match's pace), as of `at` (ms). */
@@ -67,15 +69,25 @@ export class ServerClock {
     return this.local;
   }
 
-  /** The match's pace changed (the server's word, as it arrives). */
+  /**
+   * The match's pace changed (the server's word, as it arrives). The server changed its pace a way's time before the
+   * client heard: what the states told of its clock until now no longer holds, and the next one tells it afresh.
+   */
   pace(scale: number, now: number): void {
     this.move(now);
     this.scale = scale;
+    this.count = this.head = 0;
+    this.late = 0;
   }
 
   /** The server's tick as seen from here at `now`: the tick whose state would be arriving, had it come as quick as the quickest. */
   time(now: number): number {
     return this.ticks(now) + this.best;
+  }
+
+  /** The server's clock less the client's own count: what `time` adds to it. */
+  get offset(): number {
+    return this.best;
   }
 
   /** A state of tick `step` arrived at `now`. */
@@ -90,6 +102,15 @@ export class ServerClock {
     const n = (this.count = Math.min(WINDOW, this.count + 1));
     let best = offset;
     for (let i = 0; i < n; i++) if (this.offsets[i]! > best) best = this.offsets[i]!;
+    if (n >= RECENT) {
+      // The quickest of the last few: a stall's length behind the quickest of all, and the link is another one now.
+      let recent = offset;
+      for (let j = 1; j < RECENT; j++) recent = Math.max(recent, this.offsets[(this.head - 1 - j + 2 * WINDOW) % WINDOW]!);
+      if (recent < best - STALL) {
+        for (let j = RECENT; j < n; j++) this.offsets[(this.head - 1 - j + 2 * WINDOW) % WINDOW] = Number.NEGATIVE_INFINITY;
+        best = recent;
+      }
+    }
     this.best = best;
     // How late each came, against the quickest; the latest of them that was no stall, nor came behind one.
     let late = 0;

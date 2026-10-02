@@ -22,15 +22,23 @@
  * is answered before `dispatch` returns. That was decided by measurement
  * against predicting the local soldier (tools/loopback-bench.ts).
  *
- * **A server elsewhere** (a link that delivers later: a socket) is the same
- * driver with nothing to pace: its states are shown as they arrive, the
- * commands go out at the client's own 64 Hz, and an action's answer is not
- * known when `dispatch` returns (`undefined`). What a fair picture over a
- * real network still needs — prediction reconciled with a late server, an
- * interpolation buffer, lag compensation — is not here (docs/plan M8).
+ * **A link that takes time** (`ReplicaOptions.timed`: a server elsewhere —
+ * a socket — or a loopback with latency, where the server is in this process
+ * all the same) is the same driver keeping time of its own
+ * (client/net/timeline.ts): the server's states wait as they arrive and are
+ * shown at the server's beat, a little behind it; each tick's commands are
+ * stamped for the server tick they are meant for, ahead of it, and sent with
+ * the last few repeated; and the player's own soldier is predicted, so it
+ * answers at once. An action's answer is not known when `dispatch` returns
+ * (`undefined`). With no delay and a server in this process none of it runs:
+ * the frame, the picture and their cost are as they were.
+ *
+ * (`timed: false` with a server elsewhere is for a link that delivers at
+ * once, in tests: states are shown as they arrive, and each tick's commands
+ * are stamped for the tick after the last one shown.)
  */
 import type { LinkEnd } from "../net/link";
-import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type StateMessage } from "../net/protocol";
+import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type StateMessage, type WireEvent } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Dispatch, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -40,6 +48,8 @@ import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import type { SimDriver } from "./driver";
+import type { OwnPose } from "./net/prediction";
+import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 
 /** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
 export interface ListenServer {
@@ -67,6 +77,22 @@ export interface ReplicaOptions {
    * scene is set in the sim that is stepped.
    */
   readonly watch?: boolean;
+  // appended (the client's timing on a link that takes time: client/net/)
+  /**
+   * The link takes time: the driver keeps time of its own (see the header). Default: true with no `server` in this
+   * process, false with one (nothing waits, and the frame steps it).
+   */
+  readonly timed?: boolean;
+  /** On a link that takes time, the player's own soldier is predicted (default true; false: it too is the server's, in the past). */
+  readonly predict?: boolean;
+  /** The time, ms, on a link that takes time (default `performance.now()`; a loopback's own clock, a test's). */
+  readonly now?: () => number;
+  /**
+   * A server in this process behind a link that takes time: called as each frame starts with the real seconds that
+   * passed — whoever makes that time pass for the server and the link (client/net/lag.ts). The driver does not step
+   * such a server itself.
+   */
+  readonly pass?: (realSeconds: number) => void;
 }
 
 /** With `watch`: every one of the first states is checked, then one in this many. */
@@ -112,11 +138,40 @@ export class ReplicaDriver implements SimDriver {
   /** The replica's hash as the last state left it, when it is watched (`ReplicaOptions.watch`); null: not taken. */
   private sealed: number | null = null;
   private ended = false;
+  /** On a link that takes time: the driver's own time (made as the hello arrives); null: nothing waits. */
+  private timeline: Timeline | null = null;
+  private readonly timed: boolean;
+  private readonly now: () => number;
+  /** Called before a state of a new tick is shown, on a link that takes time (`SimDriver.capture`: the game's interpolation). */
+  capture: (() => void) | null = null;
+  /** What samples a tick's commands, while a frame runs. */
+  private sample: (() => CommandSet) | null = null;
+  /** The timeline's hands on this driver (client/net/timeline.ts `TimelineHost`): made once. */
+  private readonly host: TimelineHost;
 
   constructor(
     private readonly link: LinkEnd<ClientMessage, ServerMessage>,
     private readonly o: ReplicaOptions,
   ) {
+    this.timed = o.timed ?? !o.server;
+    this.now = o.now ?? (() => performance.now());
+    const driver = this;
+    this.host = {
+      get you() {
+        return driver.you;
+      },
+      capture: () => this.capture?.(),
+      // (A listener that throws stops no state from being shown: the game's own call is told once the frame is whole.)
+      show: (message) => {
+        try {
+          this.show(message);
+        } catch (error) {
+          this.failed ??= { error };
+        }
+      },
+      commands: () => this.sample!(),
+      send: (message) => this.link.send(message, "unreliable"),
+    };
     link.receive((message) => this.take(message));
   }
 
@@ -148,7 +203,28 @@ export class ReplicaDriver implements SimDriver {
   }
 
   get alpha(): number {
+    if (this.timeline) return this.timeline.alpha;
     return this.o.server ? this.o.server.alpha : this.loop.alpha;
+  }
+
+  /** The driver shows its states on a timeline of its own, and calls `capture` before each new tick's (`SimDriver.buffered`). */
+  get buffered(): boolean {
+    return this.timed;
+  }
+
+  /** The player's own soldier as the picture draws it, when it is predicted (`SimDriver.own`); null: as any other body. */
+  get own(): OwnPose | null {
+    return this.timeline?.own ?? null;
+  }
+
+  /** How the link is doing (`SimDriver.net`); null: nothing waits on it. */
+  net(): NetStats | null {
+    return this.timeline?.stats() ?? null;
+  }
+
+  /** The driver's own time on a link that takes time (tests, a measuring tool); null: nothing waits. */
+  get timing(): Timeline | null {
+    return this.timeline;
   }
 
   get timeScale(): number {
@@ -181,7 +257,8 @@ export class ReplicaDriver implements SimDriver {
     if (this.ended) return 0;
     const server = this.o.server;
     let made: number;
-    if (server) {
+    if (this.timed) made = this.keepTime(realSeconds, commands);
+    else if (server) {
       if (!this.synced) this.sync();
       this.synced = false;
       made = server.advance(realSeconds, () => this.send(commands()));
@@ -193,6 +270,25 @@ export class ReplicaDriver implements SimDriver {
     this.arrived = 0;
     this.rethrow();
     return made;
+  }
+
+  /** A frame on a link that takes time (client/net/timeline.ts): the states now due are shown, the ticks now due sampled and sent. */
+  private keepTime(realSeconds: number, commands: () => CommandSet): number {
+    // Real time passes for a server in this process and for its link, which hands over what is due (a socket's
+    // messages came by themselves): their states wait in the timeline.
+    if (this.o.pass) {
+      if (!this.synced) this.sync();
+      this.synced = false;
+      this.o.pass(realSeconds);
+    }
+    const timeline = this.timeline;
+    if (!timeline || this.ended) return 0;
+    this.sample = commands;
+    try {
+      return timeline.frame(this.now(), realSeconds, this.host);
+    } finally {
+      this.sample = null;
+    }
   }
 
   /** The commands of one tick, on their way: stamped for the tick after the last one shown — the one the server makes next. */
@@ -282,9 +378,10 @@ export class ReplicaDriver implements SimDriver {
   private apply(message: ServerMessage): void {
     if (message.n !== this.seen + 1) throw new Error(`The server's message ${message.n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
     this.seen = message.n;
-    if (message.t === "state") return this.show(message);
+    if (message.t === "state") return this.timeline ? this.timeline.arrive(message, this.now()) : this.show(message);
     if (message.t === "clock") {
       this.scale = this.loop.timeScale = message.scale;
+      this.timeline?.pace(message.scale, this.now());
       return;
     }
     // The hello: the replica is made on the map it names, and goes on from the state it brings.
@@ -298,6 +395,7 @@ export class ReplicaDriver implements SimDriver {
     this.operator = message.operator;
     this.scale = this.loop.timeScale = message.scale;
     this.step = message.step;
+    if (this.timed) this.timeline = new Timeline(replica, message.step, message.scale, this.now(), this.o.predict !== false);
   }
 
   /** A state: the replica holds it, then its listeners hear what happened on the way to it. */
@@ -316,6 +414,8 @@ export class ReplicaDriver implements SimDriver {
     const fresh = replica.state.tick !== before;
     if (replica.state.tick > before) this.arrived++;
     if (message.answers) for (const answer of message.answers) if (this.awaited.has(answer.seq)) this.answers.set(answer.seq, answer);
+    // The player is whoever the match says it is: a body taken over takes the player along (the server's seat follows too).
+    for (const e of message.events) if (e.type === "control" && (e as WireEvent<"control">).payload.fromId === this.you) this.you = (e as WireEvent<"control">).payload.soldierId;
     hearEvents(replica, message.events, fresh);
   }
 
