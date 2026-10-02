@@ -17,12 +17,14 @@ import { optionsFromQuery } from "../src/client/url-options";
 import { DEFAULT_MAP_ID, mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { blow } from "./damage-fixtures";
-import { fakeFence, headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
+import { endSessions, fakeFence, headlessSession, manualRaf, type ManualRaf } from "./session-fixtures";
 
 const YARD: MatchPlan = { map: mapById("dust-yard"), mode: "tdm", spawnProtection: 0 };
 let raf: ManualRaf | null = null;
 
 afterEach(() => {
+  // The worlds a test left running end with it: nothing of them is there for the next test file.
+  endSessions();
   raf?.restore();
   raf = null;
 });

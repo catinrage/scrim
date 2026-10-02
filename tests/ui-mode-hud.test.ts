@@ -7,7 +7,7 @@
  * (`?mode=`, `?limit=`, `?minutes=`), the panel's mode links, and the Game
  * made in each mode with its roster.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { dmHud, goalText, ordinal, ranks, tdmHud } from "../src/client/looks/mode-hud-match";
 import { MODE_HUDS, modeChoices, modeHudOf } from "../src/client/looks/mode-huds";
 import { teamCss } from "../src/client/looks/team-looks";
@@ -22,8 +22,12 @@ import { mapChoices, mapUrl, modeUrl } from "../src/ui/mode-picker";
 import { SANDBOX_FOOT } from "../src/ui/scoreboard";
 import { blow } from "./damage-fixtures";
 import { installFakeDom } from "./fake-dom";
-import { headlessGame } from "./game-fixtures";
+import { gamesToEnd } from "./game-fixtures";
 import { addAt, RANGE, RANGE_DEF, runTicks } from "./sim-fixtures";
+
+/** The games a test makes end with it. */
+const games = gamesToEnd();
+afterEach(() => games.end());
 
 const kill = (sim: Sim, victim: Soldier, by: Soldier) => applyDamage(sim, victim.id, blow({ damage: 500, attackerId: by.id }));
 
@@ -232,7 +236,7 @@ describe("the page and the Game in a mode", () => {
   });
 
   test("a Game in each mode: its teams and roster (TDM 2 v 3 with the player, DM five bots on everyone), its knobs", () => {
-    const tdm = headlessGame({ map: RANGE_DEF, mode: "tdm", modeOptions: { scoreLimit: 7 }, settings: { botsAi: false } }).game;
+    const tdm = games.make({ map: RANGE_DEF, mode: "tdm", modeOptions: { scoreLimit: 7 }, settings: { botsAi: false } }).game;
     expect(tdm.sim.state.mode.id).toBe("tdm");
     expect(tdm.sim.state.soldiers.map((s) => [s.name, s.team])).toEqual([
       ["Player", 0],
@@ -243,13 +247,13 @@ describe("the page and the Game in a mode", () => {
       ["Jackal", 1],
     ]);
     expect((tdm.sim.state.mode.state as { scoreLimit: number }).scoreLimit).toBe(7);
-    const dm = headlessGame({ map: RANGE_DEF, mode: "dm", settings: { botsAi: false } }).game;
+    const dm = games.make({ map: RANGE_DEF, mode: "dm", settings: { botsAi: false } }).game;
     expect(dm.sim.state.teams.map((t) => t.def)).toEqual(["everyone"]);
     expect(dm.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper", "Hawk", "Cobra", "Falcon", "Jackal"]);
     // ?ffa in a mode of one team: its own count.
-    expect(headlessGame({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
+    expect(games.make({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
     // The sandbox is today's: Viper alone.
-    expect(headlessGame({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
+    expect(games.make({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
   });
 });
 
