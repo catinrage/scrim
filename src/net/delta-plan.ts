@@ -111,6 +111,8 @@ export class Plan {
   readonly olds: readonly string[];
   /** It has such fields, or a record it holds may have (a record picked by what it is: who knows). */
   readonly remembers: boolean;
+  /** It has fields that move by themselves, or a record it holds may have: where the client's side looks for steps to take. */
+  readonly moves: boolean;
   /** Nothing in it is skipped or rounded: a copy of its record is the record. (Its nests have their own word.) */
   readonly whole: boolean;
   private readonly layouts = new Map<string, Layout>();
@@ -151,6 +153,7 @@ export class Plan {
     this.nests = nests;
     this.olds = olds;
     this.remembers = olds.length > 0 || nests.some((n) => [n.one, n.each].some((pick) => pick !== undefined && (typeof pick === "function" || pick.remembers)));
+    this.moves = steps.length > 0 || nests.some((n) => [n.one, n.each].some((pick) => pick !== undefined && (typeof pick === "function" || pick.moves)));
     this.whole = whole;
   }
 
