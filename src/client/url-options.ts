@@ -44,6 +44,7 @@
  *    milliseconds, with `&jitter=MS` (how much it varies, ±) and `&loss=PERCENT` (lost each way) — the server still
  *    runs in the page; `&lanes=datagram`: a lost command is gone (the default: one stream, as a WebSocket — a lost
  *    message stalls what follows); `?netgraph=1|0` — the net graph (ui/net-graph.ts; on by itself with `ping`).
+ *    With `?join=` it is the link to that server that takes the time, on this page's end (net/conditioned.ts).
  *  - `?join=ws://host:port` — the page opens straight into that server's match (client/session `join`; the address
  *    as the menu's Join a server takes it: net/address.ts), `&name=Ada` as that player (default: the name the page
  *    remembers), `&admin=WORD` with the server's admin token: its operator, `&side=auto|N` for that side without
@@ -127,7 +128,8 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
     const token = params.get("admin");
     const asked = params.get("side");
     const side = asked === "auto" ? "auto" : asked !== null && /^\d{1,2}$/.test(asked) ? Number(asked) : undefined;
-    opts.join = { address: join, ...(name ? { name } : {}), ...(token ? { token } : {}), ...(side !== undefined ? { side } : {}) };
+    // (With `ping`: the link to that server is made to take that long on this page's end — net/conditioned.ts.)
+    opts.join = { address: join, ...(name ? { name } : {}), ...(token ? { token } : {}), ...(side !== undefined ? { side } : {}), ...(opts.net ? { net: opts.net } : {}) };
   }
   return opts;
 }

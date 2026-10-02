@@ -12,6 +12,7 @@
  */
 import { joinServer, type JoinEnv, type JoinFailure, type JoinedMatch } from "../src/client/join/join";
 import type { SimDriver } from "../src/client/driver";
+import type { LagOptions } from "../src/client/net/lag";
 import type { OpenedMatch } from "../src/client/listen";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { CommandSet, Sim } from "../src/sim/sim";
@@ -54,11 +55,11 @@ export class HeadlessClient {
    * of its own — it shows each state as it arrives and sends one tick's command for each of its own ticks, in step
    * with whoever makes the server's (a test that steps both by hand).
    */
-  static join(address: string, name: string, o: { readonly token?: string; readonly env?: JoinEnv } = {}): Promise<HeadlessClient> {
+  static join(address: string, name: string, o: { readonly token?: string; readonly env?: JoinEnv; /** Its link is made to take time (client/net/lag.ts). */ readonly net?: LagOptions } = {}): Promise<HeadlessClient> {
     return new Promise((resolve, reject) => {
       let client: HeadlessClient | null = null;
       const joining = joinServer(
-        { address, name, ...(o.token ? { token: o.token } : {}) },
+        { address, name, ...(o.token ? { token: o.token } : {}), ...(o.net ? { net: o.net } : {}) },
         {
           joined: (match) => {
             // (No game: the recipe a game would hand its opener is nothing to a server elsewhere.)
