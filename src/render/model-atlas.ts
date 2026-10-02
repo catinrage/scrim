@@ -1,9 +1,13 @@
 /**
- * The model atlas (foundation §3.10, P7b): every model (client/looks/models.ts)
- * packed into one RGBA32F texture on TEX_UNIT.models (11), read with
- * texelFetch by render/glsl/model.ts. Row r + 1 is model r (its registry
- * index); row 0 holds the materials. Built once at boot; a few hundred KB for
- * hundreds of models.
+ * The model atlas (foundation §3.10, P7b; its second encoding: M4.7): every model (client/looks/models.ts) packed
+ * into one RGBA32F texture on TEX_UNIT.models (11), read with texelFetch by render/glsl/model.ts. Built once at boot;
+ * about 6 KB a model.
+ *
+ * Its columns 0 … PAGE_TEXELS − 1 hold the models, a row a page: row r + 1 is model r (its registry index) — row 0 is
+ * "no model" — with its header, its bins and its first PAGE_PARTS parts. A model with more parts continues in pages of
+ * its own, PAGE_PARTS parts a row, in the rows after the last model's (H5.w: the row of its second page; the third
+ * and fourth follow it): so a row stays narrow whatever the largest model is. Its columns MAT_X … hold the materials,
+ * MAT_PER_ROW a row: material m in row m >> MAT_ROW_SHIFT.
  *
  * A model's row: MODEL_HEADER texels, then PART_TEXELS per part.
  *   H0  part count, bore (the barrel's height over the grip), flags (bit 0: lies as a legacy weapon; bit 1: a vehicle's
@@ -14,24 +18,32 @@
  *   H2  bounds max x, y, z, the reach from the origin (the farthest corner of the bounds: any turn stays inside it)
  *   H3  rest: legacy grip offset `mid`, rest roll, contact shadow half length, half width
  *   H4  the magazine in the off hand: half length, colour r, g, b (len 0: none)
- *   H5  turret pivot x, y, z, 0 (a revolver: its crane's hinge)      H6  barrel pivot x, y, z, 0
+ *   H5  turret pivot x, y, z (a revolver: its crane's hinge), and the row of its second page (0: it has one page)
+ *   H6  barrel pivot x, y, z, 0
  *   H7  the hose: where a feed chute meets it x, y, z, and 1 (0 0 0 0: none)
- *   H8 … H8+MODEL_BINS−1: the bins — the bounds cut into MODEL_BINS slices along x, each the set of parts that reach
- *       into it, 16 parts a float (parts 0–15, 16–31, 32–47, 48–63): a pixel visits only the parts of the slices its
- *       ray crosses (a rifle's barrel and its stock never meet the same pixel)
+ *   H8 … H8+MODEL_BINS−1: the bins — the bounds cut into MODEL_BINS slices along x, each the set of this page's parts
+ *       that reach into it, 16 parts a float (the page's parts 0–15, 16–31, 32–47, 48–63): a pixel visits only the
+ *       parts of the slices its ray crosses (a rifle's barrel and its stock never meet the same pixel). A later page
+ *       has its own bins in its own row, and no header.
  * A part (in the order written):
  *   P0  centre x, y, z, bound radius (what it can cover, from its centre, its animation's reach included)
  *   P1  len, w0, w1, round
  *   P2  h0, h1, bevel, param
  *   P3  its turn as a quaternion x, y, z, w (part → model frame); a part with no turn: its half extents (what it
  *       covers round its centre, in the model's axes) and 0 — the loop culls it by its box, not its sphere
- *   P4  code (shape | material << 4 | anim << 10 | detail << 14 | flags << 18), n, travel, custom
- * A material m (row 0, texels 4m …):
+ *   P4  code word A (shape, animation, pattern, custom part), n, travel, code word B (material, flags): the fields'
+ *       bits are render/model-code.ts CODE
+ * A material m (MAT_TEXELS texels from column MAT_X + (m mod MAT_PER_ROW) × MAT_TEXELS):
  *   M0  albedo r, g, b, spec     M1  gloss, finish, wear, grain     M2  wear colour, clear (see-through share)
  *   M3  glow colour, 0
+ *
+ * The limits (MAX_MATERIALS, MAX_PARTS, MAX_ROWS, the code's fields) are asserted as the atlas is packed, each with an
+ * error that names what broke it; tests/looks-atlas-limits.test.ts packs the game's own content and holds every one
+ * of them to a share of its limit, so the room runs out in a test long before it does at boot.
  */
 import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "../client/looks/model-types";
 import { createTexture, type GL } from "./gl";
+import { assertCodeTables, codeUse, fieldMax, packCode } from "./model-code";
 
 /** Slices along a model's x, each with the parts that reach into it (H8…). */
 export const MODEL_BINS = 16;
@@ -41,12 +53,25 @@ export const MODEL_HEADER = BIN_TEXEL + MODEL_BINS;
 /** How far past its slice a part is still counted in it (m): the shader grows the ray's own span by its pixels. */
 const BIN_PAD = 0.002;
 export const PART_TEXELS = 5;
-/** Parts in one model at most (vehicles, emplacements); items keep to ITEM_PARTS. */
-export const MAX_PARTS = 64;
+/** Parts in one row (a page: the four floats of a bin hold 16 parts each); a model with more has MAX_PAGES rows at most. */
+export const PAGE_SHIFT = 6;
+export const PAGE_PARTS = 1 << PAGE_SHIFT;
+export const MAX_PAGES = 4;
+/** Parts in one model at most (vehicles, emplacements, buildings); items keep to ITEM_PARTS. */
+export const MAX_PARTS = PAGE_PARTS * MAX_PAGES;
 export const ITEM_PARTS = 32;
+/** A page's texels: the header, the bins, its parts. */
+export const PAGE_TEXELS = MODEL_HEADER + PART_TEXELS * PAGE_PARTS;
 export const MAT_TEXELS = 4;
-export const MAX_MATERIALS = 64;
-export const ATLAS_WIDTH = MODEL_HEADER + PART_TEXELS * MAX_PARTS;
+/** The materials' columns, right of the pages': MAT_PER_ROW materials a row. */
+export const MAT_ROW_SHIFT = 2;
+export const MAT_PER_ROW = 1 << MAT_ROW_SHIFT;
+export const MAT_X = PAGE_TEXELS;
+export const ATLAS_WIDTH = MAT_X + MAT_PER_ROW * MAT_TEXELS;
+/** Materials at most: what a part's code can name. */
+export const MAX_MATERIALS = fieldMax("material") + 1;
+/** Rows at most: the texture size every WebGL2 context has. */
+export const MAX_ROWS = 2048;
 /** Custom part numbers the GLSL knows (render/glsl/model-custom.ts): 1..CUSTOM_PARTS. */
 export const CUSTOM_PARTS = 8;
 
@@ -112,14 +137,34 @@ export function partRadius(p: PartDef): number {
   return r + (p.anim === "action" ? Math.abs(p.travel ?? 0) : 0);
 }
 
-/** The code float: shape | material << 4 | anim << 10 | detail << 14 | flags << 18 (24 bits: exact in a float). */
-export function partCode(p: PartDef, material: number): number {
+/** A table's number for `name`; an unknown name throws with `where` (a content pack is data: its names are not checked by a compiler). */
+function coded(table: Readonly<Record<string, number>>, name: string, what: string, where: string): number {
+  const v = table[name];
+  if (v === undefined) throw new Error(`${where}: unknown ${what} "${name}"`);
+  return v;
+}
+
+/**
+ * A part's two code words (P4.x, P4.w: render/model-code.ts) with material number `material`. `where` names the
+ * model and the part in the error a value past its field throws.
+ */
+export function partCodes(p: PartDef, material: number, where = "a part"): [number, number] {
   let flags = 0;
   if (p.shape !== "ring" && (p.h0 > 0 || p.h1 > 0)) flags |= PART_FLAG.solid;
   if (p.turn) flags |= PART_FLAG.turned;
   if (p.round && p.shape === "tube") flags |= PART_FLAG.round;
   if (p.curve) flags |= PART_FLAG.curve;
-  return SHAPE[p.shape] + material * 16 + ANIM[p.anim ?? "none"] * 1024 + DETAIL[p.detail ?? "none"] * 16384 + flags * 262144;
+  return packCode(
+    {
+      shape: coded(SHAPE, p.shape, "shape", where),
+      anim: coded(ANIM, p.anim ?? "none", "animation", where),
+      detail: coded(DETAIL, p.detail ?? "none", "pattern", where),
+      custom: p.shape === "custom" ? (p.custom ?? 0) : 0,
+      material,
+      flags,
+    },
+    where,
+  );
 }
 
 type Box3 = { min: [number, number, number]; max: [number, number, number] };
@@ -174,21 +219,45 @@ export function originReach(b: Box3): number {
   return Math.hypot(x, y, z);
 }
 
-/** The bins: for each slice of the bounds along x, the parts reaching into it, as four 16-bit words (part i: word i >> 4, bit i & 15). */
-export function modelBins(m: ModelDef): number[][] {
+/**
+ * The bins of page `page`: for each slice of the bounds along x, the page's parts reaching into it, as four 16-bit
+ * words (part i of the model, the page's i mod PAGE_PARTS: word slot >> 4, bit slot & 15).
+ */
+export function modelBins(m: ModelDef, page = 0): number[][] {
   const b = modelBounds(m);
   const w = Math.max((b.max[0] - b.min[0]) / MODEL_BINS, 1e-6);
   const bins = Array.from({ length: MODEL_BINS }, () => [0, 0, 0, 0]);
   m.parts.forEach((p, i) => {
+    if (i >> PAGE_SHIFT !== page) return;
+    const slot = i & (PAGE_PARTS - 1);
     const pb = partBox(p, m);
     const k0 = Math.max(0, Math.floor((pb.min[0] - BIN_PAD - b.min[0]) / w));
     const k1 = Math.min(MODEL_BINS - 1, Math.floor((pb.max[0] + BIN_PAD - b.min[0]) / w));
     for (let k = k0; k <= k1; k++) {
       const words = bins[k]!;
-      words[i >> 4] = words[i >> 4]! | (1 << (i & 15));
+      words[slot >> 4] = words[slot >> 4]! | (1 << (slot & 15));
     }
   });
   return bins;
+}
+
+/** The pages model `m` takes: a row each. */
+export const modelPages = (m: ModelDef): number => Math.max(1, Math.ceil(m.parts.length / PAGE_PARTS));
+
+/**
+ * Where the models' pages are: model i's first in row i + 1, and `more[i]`, the row of its second (0: it has one) —
+ * its later ones in the rows after that —, in the rows after the last model's; `rows`: the rows the pages take, with
+ * row 0.
+ */
+export function atlasRows(models: readonly ModelDef[]): { more: number[]; rows: number } {
+  let rows = models.length + 1;
+  const more = models.map((m) => {
+    const extra = modelPages(m) - 1;
+    const at = extra > 0 ? rows : 0;
+    rows += extra;
+    return at;
+  });
+  return { more, rows };
 }
 
 function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
@@ -208,8 +277,8 @@ function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
 }
 
 function putMaterial(out: Float32Array, m: MaterialDef, index: number): void {
-  const o = index * MAT_TEXELS * 4;
-  out.set([...m.albedo, m.spec, m.gloss, FINISH[m.finish], m.wear, m.grain, ...m.wearTo, m.clear ?? 0, ...m.glow, 0], o);
+  const o = ((index >> MAT_ROW_SHIFT) * ATLAS_WIDTH + MAT_X + (index & (MAT_PER_ROW - 1)) * MAT_TEXELS) * 4;
+  out.set([...m.albedo, m.spec, m.gloss, coded(FINISH, m.finish, "finish", `material "${m.id}"`), m.wear, m.grain, ...m.wearTo, m.clear ?? 0, ...m.glow, 0], o);
 }
 
 /**
@@ -220,7 +289,8 @@ export function modelSteps(m: ModelDef): number {
   return m.parts.reduce((sum, p) => sum + (p.shape === "cluster" ? Math.max(Math.round(p.n ?? 0), 1) : 1), 0);
 }
 
-function putModel(out: Float32Array, m: ModelDef, row: number, materials: ReadonlyMap<string, number>): void {
+/** Model `m` into row `row`, its pages past the first into the rows from `more` (atlasRows). */
+function putModel(out: Float32Array, m: ModelDef, row: number, more: number, materials: ReadonlyMap<string, number>): void {
   const o = row * ATLAS_WIDTH * 4;
   const b = modelBounds(m);
   const radius = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2;
@@ -233,20 +303,25 @@ function putModel(out: Float32Array, m: ModelDef, row: number, materials: Readon
   out.set([held?.len ?? 0, ...(held?.color ?? [0, 0, 0])], o + 16);
   const t = m.pivots?.turret ?? m.crane;
   const g = m.pivots?.barrel;
-  out.set([t?.x ?? 0, t?.y ?? 0, t?.z ?? 0, 0, g?.x ?? 0, g?.y ?? 0, g?.z ?? 0, 0], o + 20);
+  out.set([t?.x ?? 0, t?.y ?? 0, t?.z ?? 0, more, g?.x ?? 0, g?.y ?? 0, g?.z ?? 0, 0], o + 20);
   const hose = m.hose;
   if (hose) out.set([hose.x, hose.y, hose.z, 1], o + 28);
-  modelBins(m).forEach((words, k) => out.set(words, o + (BIN_TEXEL + k) * 4));
+  /** The row of page `page`. */
+  const pageRow = (page: number): number => (page === 0 ? row : more + page - 1);
+  for (let page = 0; page < modelPages(m); page++) {
+    modelBins(m, page).forEach((words, k) => out.set(words, (pageRow(page) * ATLAS_WIDTH + BIN_TEXEL + k) * 4));
+  }
   for (const [i, p] of m.parts.entries()) {
     const q = p.turn ? turnQuat(p.turn.yaw, p.turn.pitch, p.turn.roll) : [...partExtent(p), 0];
-    const at = o + (MODEL_HEADER + i * PART_TEXELS) * 4;
+    const at = (pageRow(i >> PAGE_SHIFT) * ATLAS_WIDTH + MODEL_HEADER + (i & (PAGE_PARTS - 1)) * PART_TEXELS) * 4;
+    const [codeA, codeB] = partCodes(p, materials.get(p.mat)!, `model "${m.id}" part ${i}`);
     out.set(
       [
         p.at.x, p.at.y, p.at.z, partRadius(p),
         p.len, p.w0, p.w1, p.round ?? 0,
         p.h0, p.h1, p.bevel ?? 0, p.param ?? 0,
         ...q,
-        partCode(p, materials.get(p.mat)!), p.n ?? 0, p.travel ?? 0, p.custom ?? 0,
+        codeA, p.n ?? 0, p.travel ?? 0, codeB,
       ],
       at,
     );
@@ -256,20 +331,42 @@ function putModel(out: Float32Array, m: ModelDef, row: number, materials: Readon
 /**
  * Pack every model (in registry order: row = index + 1; its parts in the order they were written: within a few
  * millimetres of height a later part is laid over an earlier one, so a detail comes after what it sits on) and every
- * material (row 0).
+ * material. Throws, naming what broke it, when a limit is passed (the header's last paragraph).
  */
 export function packAtlas(models: readonly ModelDef[], materials: readonly MaterialDef[]): AtlasData {
-  if (materials.length > MAX_MATERIALS) throw new Error(`${materials.length} materials (at most ${MAX_MATERIALS})`);
+  assertCodeTables(CUSTOM_PARTS);
+  if (materials.length > MAX_MATERIALS) throw new Error(`${materials.length} materials (at most ${MAX_MATERIALS}: a part's code names its material in ${Math.log2(MAX_MATERIALS)} bits)`);
   const index = new Map(materials.map((m, i) => [m.id, i] as const));
+  for (const m of models) check(m, index);
+  const { more, rows } = atlasRows(models);
   const width = ATLAS_WIDTH;
-  const height = models.length + 1;
+  const height = Math.max(rows, Math.ceil(materials.length / MAT_PER_ROW));
+  if (height > MAX_ROWS) throw new Error(`the model atlas needs ${height} rows for ${models.length} models and ${materials.length} materials (at most ${MAX_ROWS})`);
   const data = new Float32Array(width * height * 4);
   materials.forEach((m, i) => putMaterial(data, m, i));
-  models.forEach((m, i) => {
-    check(m, index);
-    putModel(data, m, i + 1, index);
-  });
+  models.forEach((m, i) => putModel(data, m, i + 1, more[i]!, index));
   return { width, height, data };
+}
+
+/** How much of one of the atlas's limits is taken. */
+export interface AtlasUse {
+  readonly what: string;
+  readonly used: number;
+  readonly limit: number;
+}
+
+/**
+ * How much of each limit `models` and `materials` take: the materials, the rows, the parts of the largest model, and
+ * the part code's tables (render/model-code.ts codeUse). `__scrim.ext.looks.limits()` gives the game's own, and
+ * tests/looks-atlas-limits.test.ts holds them to a share of each.
+ */
+export function atlasUse(models: readonly ModelDef[], materials: readonly MaterialDef[]): AtlasUse[] {
+  return [
+    { what: "materials", used: materials.length, limit: MAX_MATERIALS },
+    { what: "rows", used: Math.max(atlasRows(models).rows, Math.ceil(materials.length / MAT_PER_ROW)), limit: MAX_ROWS },
+    { what: "parts of the largest model", used: Math.max(0, ...models.map((m) => m.parts.length)), limit: MAX_PARTS },
+    ...codeUse(CUSTOM_PARTS).map((u) => ({ what: `${u.what} ${u.what === "flags" ? "bits" : "codes"}`, used: u.used, limit: u.limit })),
+  ];
 }
 
 /** The atlas as a texture (nearest, read with texelFetch). */

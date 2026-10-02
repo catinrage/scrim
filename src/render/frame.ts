@@ -494,6 +494,9 @@ export interface FrostView {
   flood: FloodView;
   /** The wall faces at its edge it climbs: six corners a face, four floats a corner (x, y, z, side: 0 −x, 1 +x, 2 −y, 3 +y). */
   faces: Float32Array;
+  // appended (surfaces: the rime round a sheet of ice)
+  /** How much it keeps to its rim, 0..1 (absent: 0 — all over): its feathers round its outer third only, its heart left bare. */
+  fringe?: number;
 }
 
 /**
@@ -564,6 +567,17 @@ export interface MeltView {
   clear: boolean;
   /** New heat this frame. */
   stamps: MeltStamp[];
+  // appended (surfaces: frost and water stamped on the ground — client/frost-stamps.ts)
+  /** The frost clock (render/melt-layout.ts `stepFrostClock`: a unit every FROST_FADE s of game time); absent: 0. */
+  frostClock?: number;
+  /** Frost or water lies on the map (a stamp laid a little while ago): the scene reads the map's second channel, under any sky. */
+  frostAny?: boolean;
+  /** This frame's frost: each a disc (or a strip) of ice `melt` whole at its middle (0..1), laid again every frame while it lasts. */
+  frost?: MeltStamp[];
+  /** This frame's water: each a disc `melt` deep at its middle (0..WATER_DEEP: damp, wet, standing), laid again every frame. */
+  water?: MeltStamp[];
+  /** Wipe the frost and water first (nothing has lain for a while: the frost clock starts again from 0). */
+  frostWipe?: boolean;
 }
 
 /**

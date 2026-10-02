@@ -17,10 +17,11 @@ import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
 import type { WorkStyleId } from "./manner-types";
-import type { BoltLook, WarpLook } from "./types-jumps";
+import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 
-// A jump's look and a bolt's (types-jumps.ts), under their names here.
-export type { BoltLook, GhostLook, WarpLook } from "./types-jumps";
+// A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
+export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
+import type { ElementLooks } from "./element-looks";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -61,7 +62,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
  * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -192,6 +193,9 @@ export interface GrenadeLook {
    * shaking for the first `shake` s of it.
    */
   readonly husk?: { readonly time: number; readonly shake: number };
+  // appended (a thrown thing with a blast of its own look: a void pearl's pop)
+  /** Its blast (the `explode` of what it carries), as an HE's scaled (client/systems/effects-blasts.ts); an HE's when absent. */
+  readonly blast?: BlastLook;
 }
 
 /**
@@ -339,13 +343,13 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph. */
-  readonly shatter?: "bottle";
+  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph; (appended) a flask's glass and the ground freezing over (`ice`). */
+  readonly shatter?: "bottle" | "ice";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
-  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour. */
-  readonly burst?: "frost";
+  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour; (appended) with water: a slap, a wash of spray, its drops. */
+  readonly burst?: "frost" | "water";
   // appended (Heist's world pieces: the noise maker, audio/synth-fixtures.ts)
   /** The noise it makes where it lands (its `noise` event): a wind-up clacker's rattle. */
   readonly noise?: "rattle";
@@ -360,10 +364,15 @@ export interface SoundLook {
    * (`swap`), time run back (`rewind`).
    */
   readonly warp?: WarpSoundId;
+  // appended (forces)
+  /** The field what it throws holds (its `field` and `fieldEnd` events): the air drawn out of the place, and let go. */
+  readonly field?: FieldSoundId;
 }
 
 /** How a jump sounds (audio/synth-warp.ts). */
 export type WarpSoundId = "rift" | "swap" | "rewind";
+/** What a field it holds sounds like (the `field` cue, audio/synth-field.ts): a void pearl's pull. */
+export type FieldSoundId = "void";
 
 /**
  * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
@@ -525,6 +534,12 @@ export interface BlastLook {
   readonly light: number;
   /** Burning bits thrown round it (an HE's three). */
   readonly burning: number;
+  // appended (a blast that is no fire: a void pearl's pop)
+  /**
+   * False: nothing burns in it — no ball of fire, no fire's light, heat haze, smoke, soot, scorch or embers: only its
+   * shock, the dust it lifts and the debris it throws (what went off draws the rest itself). An explosive's when absent.
+   */
+  readonly fire?: boolean;
 }
 
 /**
@@ -635,6 +650,12 @@ export interface ItemLook {
   readonly warp?: WarpLook;
   /** What it fires is a bolt of light (an `energy` fire style: client/systems/arcana/bolt-fx.ts draws it in flight and as it leaves). */
   readonly bolt?: BoltLook;
+  // appended (forces: what it throws holds a field — a void pearl)
+  /** The field what it throws holds (the sim's `field`), as it is seen. */
+  readonly field?: FieldLook;
+  // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts)
+  /** What the elements show and sound for it: a crack of cold or a gush where it lands, its lightning, its gust. */
+  readonly elements?: ElementLooks;
 }
 
 /**
