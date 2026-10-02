@@ -48,6 +48,7 @@ export const FORCE_KIND: EntityKindDef<ForceEntity> = {
   interpolate: false,
   roundScoped: true,
   step: stepForce,
+  clear: (ctx, e) => endForce(ctx, e, "round"),
 };
 
 /** A force holds at `at` from now, for its time: its entity (its one factory), announced by `field`. */
@@ -60,7 +61,11 @@ export function holdForce(ctx: SimContext, at: ForceStart): ForceEntity {
 /** One tick of a standing force: it ages, and is over at its time (`fieldEnd`, then gone: "spent"). */
 function stepForce(ctx: SimContext, e: ForceEntity): void {
   e.age += TICK_DT;
-  if (e.age < e.time) return;
+  if (e.age >= e.time) endForce(ctx, e, "spent");
+}
+
+/** The force is over now (`fieldEnd`), and gone (`reason`: "spent" — its time ran out —, "round"). */
+function endForce(ctx: SimContext, e: ForceEntity, reason: string): void {
   ctx.emit("fieldEnd", { sourceId: e.id, ownerId: e.owner, item: e.item, x: e.x, y: e.y, z: e.z });
-  ctx.world.remove(e, "spent");
+  ctx.world.remove(e, reason);
 }

@@ -105,6 +105,26 @@ export const PLACEMENT_KINDS = {
    * footprint, nothing on the radar.
    */
   waypoint: disc("fixture", 0),
+  // appended (Strike: what a map marks out for a game of rounds — read as regions, sim/map-regions.ts; nothing is
+  // spawned for them, and nothing of them is drawn on the radar's plan)
+  /**
+   * A buy zone (Strike): the ground a side may buy on. `params.team` the spawn group of the side it is for (0: the
+   * side that starts at the `spawn` markers of team 0 — the attackers; 1: the defenders; absent: either side's).
+   * Its ground is a box `params.w` m along the placement's angle and `params.h` m across it, centred on the
+   * placement — or, with neither, a disc of `params.radius` m (absent: sim/map-regions.ts REGION_RADIUS).
+   */
+  "buy-zone": disc("fixture", 0),
+  /**
+   * An objective's site (Strike: where the bomb may be planted): `params.name` what it is called ("A", "B" — the HUD,
+   * the bots and the callouts say it; two sites of a map never share one). Its ground as a buy zone's: a box `w` × `h`
+   * along the angle, or a disc of `radius`.
+   */
+  site: disc("fixture", 0),
+  /**
+   * A named place (a callout: "Long", "Mid doors", "A ramp"): `params.name` what it is called. Its ground as a buy
+   * zone's. The HUD's place line and the bots read them: where several lie over a point, the smallest is the place.
+   */
+  callout: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

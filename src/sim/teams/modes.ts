@@ -150,6 +150,30 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * screen lists the modes that say so). Absent: it cannot yet — its design for more than one human is not made.
    */
   readonly link?: boolean;
+  // appended (M8b: people come and go — sim/presence.ts, server/match-server.ts)
+  /**
+   * What a body does while its player is away — its link down, its seat held: "stands" (nobody takes it: it holds
+   * its last command a moment, then stands; absent: this), "bot" (a bot takes it and hands it back), "out" (it is
+   * taken out of the match, and put back — the same soldier, its score its own — when its player is).
+   */
+  readonly away?: "stands" | "bot" | "out";
+  /**
+   * What becomes of a body whose player left for good: "bot" (a bot has it from now on, under the name of the bot
+   * whose place its player took: a team's sides stay even), "out" (it goes; absent: this).
+   */
+  readonly gone?: "bot" | "out";
+  /**
+   * One who joins a match that is under way: "plays" at once (absent: this), or "watches" — with the side it will
+   * play for — until the mode lets it in (`joinable`: the next round, the next match).
+   */
+  readonly late?: "plays" | "watches";
+  /** For a mode whose late joiners watch: may one who is ready now come into play (a round or a match is about to begin)? Absent: never while it runs — the next match takes it. */
+  joinable?(ctx: SimRead, st: S): boolean;
+  /**
+   * What one who only watches may know: "all" — everything, as a casual match's spectator (absent: this) —, or
+   * "side": what the side it watches with knows, and nothing of the other's (no ghosting).
+   */
+  readonly watchers?: "all" | "side";
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */

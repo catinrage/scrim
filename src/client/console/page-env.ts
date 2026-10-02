@@ -4,8 +4,8 @@
  * makes it, and as a test makes it over a headless session. `gameEnv` is the
  * same for a game on its own, which has no session to ask.
  */
-import type { Replay } from "../../sim/replay";
 import type { SettingsHost } from "../config/host";
+import type { ReplayStore } from "../replays/store";
 import type { Game } from "../game";
 import { requestOf } from "../system";
 import type { ConsoleEnv, ConsoleSession } from "./env";
@@ -23,10 +23,12 @@ export interface PageEnvOptions {
   readonly settings: SettingsHost;
   /** Close the app (the desktop app's bridge); null: the page cannot. */
   readonly quit?: (() => void) | null;
+  /** The player's replays (absent: this page keeps none). */
+  readonly replays?: ReplayStore | null;
 }
 
-/** The env over `world`, the game that runs now (null: none): who runs it, how it is asked, what it has recorded. */
-function over(world: () => Game | null): Pick<ConsoleEnv, "world" | "operator" | "request" | "recording" | "tapes"> {
+/** The env over `world`, the game that runs now (null: none): who runs it, and how it is asked. */
+function over(world: () => Game | null): Pick<ConsoleEnv, "world" | "operator" | "request"> {
   return {
     world,
     // (A guest of a server does not run its match: client/system.ts `ClientContext.guest`.)
@@ -35,16 +37,14 @@ function over(world: () => Game | null): Pick<ConsoleEnv, "world" | "operator" |
       const game = world();
       if (game) requestOf(game)(action, answer);
     },
-    recording: () => world()?.replay() ?? null,
-    tapes: new Map<string, Replay>(),
   };
 }
 
 export function pageEnv(o: PageEnvOptions): ConsoleEnv {
-  return { settings: o.settings, session: o.session, quit: o.quit ?? null, ...over(() => (o.session.started ? o.session.game : null)) };
+  return { settings: o.settings, session: o.session, quit: o.quit ?? null, replays: o.replays ?? null, ...over(() => (o.session.started ? o.session.game : null)) };
 }
 
 /** The env of a game on its own: no session, the game the world that runs. */
 export function gameEnv(game: Game, settings: SettingsHost): ConsoleEnv {
-  return { settings, session: null, quit: null, ...over(() => (game.disposed ? null : game)) };
+  return { settings, session: null, quit: null, replays: null, ...over(() => (game.disposed ? null : game)) };
 }

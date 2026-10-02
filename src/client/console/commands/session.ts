@@ -2,28 +2,25 @@
  * What only the page's session can do (client/session), from the console:
  * another map or mode in the match's place (`map`, `mode` — on the main menu
  * they start a match), the match again (`restart`), the way back to the menu
- * (`menu`), the app closed (`quit`) — and the tapes: `record` starts the
- * match again, recorded from its first tick (a replay is the match's recipe
- * and its inputs: sim/replay.ts), `record stop` keeps what was recorded by a
- * name, and `replay` plays a tape in the page, with everything a live match
- * shows. No page load in any of it.
+ * (`menu`), the app closed (`quit`) — and the replays (docs/plan D23): every
+ * match is recorded from its first tick, so `record` only keeps the tape — a
+ * file in the player's store, kept by hand until it is removed — and `replay`
+ * watches one: the last kept, one by its name, or a replay file by its
+ * address. No page load in any of it.
  *
  * A game on its own (no session: a test's) has nobody to ask for another
  * match; `restart` then starts it again in place.
  */
 import { mapById, mapSuits } from "../../../maps";
-import { encodeReplay, parseReplay, replayProblems, type Replay } from "../../../sim/replay";
+import { lengthText, TAPE_EXT } from "../../../replay/header";
 import { DEFAULT_MODE, modeById } from "../../../sim/teams/modes";
-import { TICK_RATE } from "../../../sim/types";
 import { modeChoices } from "../../looks/mode-huds";
-import { replayOptions } from "../../replay-driver";
+import type { WatchedTape } from "../../replay-driver";
+import { tapeFromBytes, type OpenedTape, type TapeEntry } from "../../replays/store";
 import { define, type ConsoleContext, type DefinedCommand } from "../defs";
 import type { ConsoleSession } from "../env";
 import { quoteWord } from "../parse";
 import { sessionTook } from "./shared";
-
-/** The name a tape is kept by when none is given. */
-export const LAST_TAPE = "last";
 
 /** The page's session — or, a game on its own, null after saying so. */
 function sessionOf(c: ConsoleContext, what: string): ConsoleSession | null {
@@ -34,14 +31,31 @@ function sessionOf(c: ConsoleContext, what: string): ConsoleSession | null {
 /** Said where a line would put another match in a replay's place by its own setup: a replay has none to change. */
 const REPLAYING = "This is a replay — a match as it was recorded: menu leaves it, restart plays it again.";
 
-/** A replay's length and size, as print: "42 s, 18 KB". */
-const sizeOf = (replay: Replay): string => `${(replay.steps / TICK_RATE).toFixed(1)} s, ${Math.max(1, Math.round(encodeReplay(replay).length / 1024))} KB`;
+/** A tape's name as a line names it: its file's, without the extension. */
+const shortName = (name: string): string => (name.endsWith(TAPE_EXT) ? name.slice(0, -TAPE_EXT.length) : name);
 
-/** Play `replay` in the page, where the session takes it: what may keep it from playing as it was recorded is said with it. */
-function playTape(c: ConsoleContext, session: ConsoleSession, replay: Replay, name: string): void {
-  if (!sessionTook(c, session, session.play(replayOptions(replay)))) return;
-  for (const problem of replayProblems(replay)) c.warn(`This tape is ${problem}: it may part from what was recorded.`);
-  c.say(`Playing ${name}: ${modeById(replay.recipe.mode ?? DEFAULT_MODE).name} on ${mapById(replay.recipe.map).name}, ${sizeOf(replay)}.`);
+/** A tape as a line of print: its game and its ground, how long it ran, how it ended. */
+const titleOf = (e: Pick<TapeEntry, "header">): string => `${e.header.modeName} on ${e.header.mapName}, ${lengthText(e.header.steps)}${e.header.result ? ` · ${e.header.result}` : ""}`;
+
+/**
+ * The tape of the store a line names: its file's name, with or without the extension — or the one name that begins
+ * so. Null: none does; a list: more than one does.
+ */
+export function tapeNamed(word: string, known: readonly TapeEntry[]): TapeEntry | readonly TapeEntry[] | null {
+  const exact = known.find((e) => e.name === word || shortName(e.name) === word);
+  if (exact) return exact;
+  const begun = known.filter((e) => e.name.startsWith(word));
+  return begun.length === 1 ? begun[0]! : begun.length > 1 ? begun : null;
+}
+
+/** Watch `tape` in the page, where the session takes it; `name`: what the line says it plays. */
+function watch(c: ConsoleContext, session: ConsoleSession, tape: OpenedTape, name: string): void {
+  if (tape.refused !== undefined) return c.fail(tape.refused);
+  const opened: WatchedTape = tape;
+  if (!session.replays) return c.fail("This session plays no replays.");
+  if (!sessionTook(c, session, session.replays.watchTape(opened))) return;
+  const { replay } = opened;
+  c.say(`Playing ${name}: ${modeById(replay.recipe.mode ?? DEFAULT_MODE).name} on ${mapById(replay.recipe.map).name}, ${lengthText(replay.steps)}.`);
   c.close();
 }
 
@@ -95,64 +109,49 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     if (!c.env.quit) return c.warn("Only the desktop app can close itself: a browser's tab is yours to close.");
     c.env.quit();
   }),
-  define(
-    {
-      id: "record",
-      group: "session",
-      may: "operator",
-      match: true,
-      local: true,
-      args: [
-        { name: "what", type: "word", choices: ["start", "stop"], optional: true },
-        { name: "name", type: "tape", optional: true },
-      ],
-      help: "Start the match again, recorded. record stop [name] keeps the tape; replay plays it.",
-    },
-    (c, [what, name]) => {
-      const session = sessionOf(c, "record");
-      if (!session) return;
-      if (session.replaying) return c.fail("This is a replay: there is nothing to record in it.");
-      const tape = c.env.recording();
-      if (what === "stop") {
-        if (!tape) return c.fail("This match is not being recorded: record starts one that is.");
-        const as = name === undefined ? LAST_TAPE : String(name);
-        c.env.tapes.set(as, tape);
-        return c.say(`Kept as "${as}": ${sizeOf(tape)}. replay${as === LAST_TAPE ? "" : ` ${as}`} plays it.`);
-      }
-      if (tape && what === undefined) return c.say(`Recording: ${sizeOf(tape)} so far. record stop keeps the tape; record start begins again.`);
-      if (!sessionTook(c, session, session.restart({ record: true }))) return;
-      c.say("The match starts again, recorded from its first tick.");
-      c.close();
-    },
-  ),
-  define({ id: "replay", group: "session", may: "anyone", args: [{ name: "tape", type: "tape", optional: true, rest: true }], help: "Play a tape: the one just recorded, one kept by name, or a replay file by its address." }, (c, [name]) => {
+  define({ id: "record", group: "session", may: "anyone", match: true, args: [], help: "Keep this match's tape as a replay, by hand: Replays lists it, replay plays it." }, (c) => {
+    const session = sessionOf(c, "record");
+    if (!session) return;
+    if (!session.replays) return c.fail("This session keeps no replays.");
+    // (Every match is recorded from its first tick: there is nothing to start — the tape so far is kept.)
+    void session.replays.keep().then(
+      (saved) => (saved.refused !== undefined ? c.fail(saved.refused) : c.say(`Kept: ${titleOf(saved)}. replay ${quoteWord(shortName(saved.name))} plays it.`)),
+      (err: unknown) => c.fail(`record: ${err instanceof Error ? err.message : String(err)}`),
+    );
+  }),
+  define({ id: "replay", group: "session", may: "anyone", args: [{ name: "tape", type: "tape", optional: true, rest: true }], help: "Watch a replay: the last one kept, one by its name, or a replay file by its address." }, (c, [word]) => {
     const session = sessionOf(c, "replay");
     if (!session) return;
-    if (name === undefined) {
-      // The match being recorded, as far as it has come (kept as the last tape) — else the last one kept.
-      const now = session.replaying ? null : c.env.recording();
-      if (now && now.steps > 0) c.env.tapes.set(LAST_TAPE, now);
-      const tape = c.env.tapes.get(LAST_TAPE);
-      if (!tape) return c.fail("No tape is kept: record starts a match that is recorded.");
-      return playTape(c, session, tape, LAST_TAPE);
-    }
-    const kept = c.env.tapes.get(String(name));
-    if (kept) return playTape(c, session, kept, `"${name}"`);
-    // Not a tape's name: a file's address, where the page is served (as `?replay=` reads one).
-    const address = String(name);
-    if (!/[/.]/.test(address)) return c.fail(`No tape is kept as "${address}"${c.env.tapes.size > 0 ? `: ${[...c.env.tapes.keys()].join(", ")}` : ""}.`);
-    if (typeof fetch !== "function") return c.fail("A replay file cannot be fetched here.");
-    c.say(`Fetching ${address} …`);
+    const store = c.env.replays;
     const asked = c.env.world();
-    fetch(address)
-      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`no replay at ${address} (${res.status})`))))
-      .then((text) => {
-        const tape = parseReplay(text);
-        c.env.tapes.set(address, tape);
-        // (The page went on to another world while the file was on its way: the tape is kept, not put in its place unasked.)
-        if (c.env.world() !== asked) return c.say(`Fetched ${address}: replay ${quoteWord(address)} plays it.`);
-        playTape(c, session, tape, address);
+    const failed = (err: unknown): void => c.fail(`replay: ${err instanceof Error ? err.message : String(err)}`);
+    // (The page went on to another world while the tape was on its way: it is not put in that one's place unasked.)
+    const play = (tape: OpenedTape, name: string): void => (c.env.world() === asked ? watch(c, session, tape, name) : c.say(`${name} is there: replay ${quoteWord(name)} plays it.`));
+    const address = word === undefined ? "" : String(word);
+    // A file's address, where the page is served (as `?replay=` reads one): fetched, and read as any replay file is.
+    if (/[/:]/.test(address) || address.endsWith(".json")) {
+      if (typeof fetch !== "function") return c.fail("A replay file cannot be fetched here.");
+      c.say(`Fetching ${address} …`);
+      fetch(address)
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`no replay at ${address} (${res.status})`))))
+        .then((buffer) => play(tapeFromBytes(new Uint8Array(buffer), address), address))
+        .catch(failed);
+      return;
+    }
+    if (!store) return c.fail("This page keeps no replays.");
+    void store
+      .list()
+      .then((known) => {
+        if (word === undefined) {
+          const last = known[0];
+          if (!last) return c.fail("No replay is kept yet: every match you play is, as it ends — and record keeps one now.");
+          return store.open(last.name).then((tape) => play(tape, shortName(last.name)));
+        }
+        const named = tapeNamed(address, known);
+        if (named === null) return c.fail(`No replay is kept as "${address}"${known.length > 0 ? `: the last is ${shortName(known[0]!.name)}` : ""}.`);
+        if ("name" in named) return store.open(named.name).then((tape) => play(tape, shortName(named.name)));
+        c.fail(`"${address}" begins ${named.length} replays' names: ${named.slice(0, 4).map((e) => shortName(e.name)).join(", ")}${named.length > 4 ? " …" : ""}.`);
       })
-      .catch((err: unknown) => c.fail(`replay: ${err instanceof Error ? err.message : String(err)}`));
+      .catch(failed);
   }),
 ];

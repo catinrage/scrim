@@ -166,7 +166,7 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
   readonly extent: (e: V) => number;
   /** The client draws it between ticks (projectiles, pickups; later vehicles, drones). */
   readonly interpolate: boolean;
-  /** Cleared when a mode starts a round (projectiles, loose pickups; later areas, mines). */
+  /** Cleared when a mode starts a round, or a new match (sim/round-reset.ts `clearRound`): projectiles, loose pickups, areas, mines … */
   readonly roundScoped: boolean;
   /**
    * Once as its phase starts, before any of its entities steps (whether or not
@@ -244,6 +244,20 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * where it is and how high, its arc and range, what it sees by (sim/perception/viewer.ts). Absent, or null: none.
    */
   readonly view?: (ctx: SimRead, e: V, s: Readonly<KnownSoldier>) => Viewer | null;
+  // appended (rounds: sim/round-reset.ts — what is `roundScoped` goes as a round begins)
+  /**
+   * How one of them goes when a round clears what is `roundScoped`: the kind's own way out — an area ends as areas
+   * end, a portal closes, a gun on its rack stays where it lies. Absent: it is taken out of the world ("round").
+   */
+  clear?(ctx: SimContext, e: E): void;
+  // appended (M8b: a soldier that left the match for good — sim/summons/summon.ts `strike`)
+  /**
+   * What becomes of one of its entities when the soldier that owns it leaves the match for good: "goes" — it is taken
+   * out with it (a mine); a function — taken out the kind's own way (a portal closes); "side" — it stays, nobody's
+   * own and its side's still (`owner` −1, `team` as it was: a building). Absent: it stays as it is, its owner's id
+   * naming nobody any more (a grenade in the air, a cloud of smoke: short-lived, and credited to nobody).
+   */
+  readonly bereft?: "goes" | "side" | ((ctx: SimContext, e: E) => void);
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

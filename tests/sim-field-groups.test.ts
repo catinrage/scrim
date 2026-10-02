@@ -189,9 +189,11 @@ describe("a state projected to what a set of groups may know", () => {
     const pub = projectState(state, PUBLIC);
     // (Every public field the state has: a sim's own has no `roster` — its soldiers are it.)
     expect(sorted(Object.keys(pub))).toEqual(of(STATE_GROUPS, "public").filter((k) => k in state));
-    expect(of(STATE_GROUPS, "public").filter((k) => !(k in state))).toEqual(["roster"]);
+    // (And no `watchers` until somebody watches: sim/presence.ts.)
+    expect(of(STATE_GROUPS, "public").filter((k) => !(k in state))).toEqual(["roster", "watchers"]);
     expect(pub.soldiers).toHaveLength(state.soldiers.length);
-    for (const s of pub.soldiers!) expect(sorted(Object.keys(s))).toEqual(of(SOLDIER_GROUPS, "public"));
+    // (A soldier's public fields, but for the mark of one whose player is away: there only while it is.)
+    for (const s of pub.soldiers!) expect(sorted(Object.keys(s))).toEqual(of(SOLDIER_GROUPS, "public").filter((k) => k !== "away"));
     expect(pub.soldiers!.map((s) => [s.id, s.name, s.team, s.kills])).toEqual(state.soldiers.map((s) => [s.id, s.name, s.team, s.kills]));
     expect([pub.entities, pub.rng, pub.sightings]).toEqual([undefined, undefined, undefined]);
     expect(pub.rules).toEqual(state.rules);
@@ -199,7 +201,7 @@ describe("a state projected to what a set of groups may know", () => {
 
   test("with presence: where a body is, how it aims, how hurt it is and what it carries — each item by what it is, the one in hand by how it is set, none by what is in it", () => {
     const seen = projectSoldier(me, PUBLIC | PRESENCE);
-    expect(sorted(Object.keys(seen))).toEqual(sorted([...of(SOLDIER_GROUPS, "public"), ...of(SOLDIER_GROUPS, "presence")]));
+    expect(sorted(Object.keys(seen))).toEqual(sorted([...of(SOLDIER_GROUPS, "public"), ...of(SOLDIER_GROUPS, "presence")]).filter((k) => k !== "away"));
     expect([seen.x, seen.y, seen.aim, seen.hand, seen.hp]).toEqual([me.x, me.y, me.aim, me.hand, me.hp]);
     expect([seen.armour, seen.bot, seen.shotCount, seen.reloadTimer]).toEqual([undefined, undefined, undefined, undefined]);
     // It carries a rifle, a sidearm, a knife and grenades: its kit shows on it, and how the one in its hand is set.

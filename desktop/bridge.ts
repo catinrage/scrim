@@ -1,18 +1,22 @@
 /**
  * The bridge between the app and its page, the app's side (docs/plan/milestones/shell.md SH.7): what the preload
  * (desktop/preload.ts) asks over IPC is answered here — quit, the window's mode read and set, a game hosted and
- * stopped (desktop/host.ts starts the server program) — and a change of the mode is sent to the page. Nothing else
- * crosses: the page stays sandboxed, its context isolated, with no Node.
+ * stopped (desktop/host.ts starts the server program), the player's replays kept as files (desktop/replays.ts) — and
+ * a change of the mode is sent to the page. Nothing else crosses: the page stays sandboxed, its context isolated,
+ * with no Node.
  *
  * Only the game's own page is answered: a message from any other frame or page that found its way into the window is
  * dropped and logged. A mode that is not one is refused; so is a game to host that is no setup (each value held to
  * its shape and range once more here: src/client/desktop-api.ts `cleanHostSetup`) — the page names no program, no
- * path and no option of its own.
+ * path and no option of its own. A replay is reached by the name the app gave its file, and by no other word: what
+ * is not such a name (src/replay/header.ts `isTapeName`: no separator, nothing that leaves the folder) is refused
+ * before the folder is asked, and what is kept is a replay's size at most.
  *
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { cleanHostSetup, isWindowMode, type HostAnswer, type HostSetup, type WindowMode } from "../src/client/desktop-api";
+import { cleanHostSetup, isWindowMode, type HostAnswer, type HostSetup, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
 import { CHANNEL } from "./channels";
 import type { Log } from "./log";
 import { urlForLog } from "./log-url";
@@ -69,12 +73,28 @@ export interface BridgeOptions {
   /** Host a game with a setup that is one (desktop/host.ts), and stop the one that is up. Absent: this app hosts none. */
   host?(setup: HostSetup): Promise<HostAnswer>;
   stopHost?(): void;
+  /** The player's replays (desktop/replays.ts): files in the profile, by the names the app gave them. Absent: this app keeps none. */
+  readonly replays?: ReplayKeeper;
+}
+
+/** The folder of replays, as the bridge asks it: every name it is handed has been held to the app's own pattern, every buffer to a replay's size. */
+export interface ReplayKeeper {
+  list(): readonly ReplayFileInfo[];
+  read(name: string): Uint8Array | null;
+  save(bytes: Uint8Array): string | null;
+  remove(name: string): boolean;
+  /** Show the file in the system's file manager: false when there is none of that name. */
+  reveal(name: string): boolean;
+  /** The app's own dialog: the file the player picks is copied in. */
+  pick(): Promise<ReplayPicked>;
 }
 
 /** The window's mode changes at most this often (ms): a page that asks faster is answered the mode as it is. */
 export const MODE_GAP_MS = 250;
 /** A game is asked for at most this often (ms): a page that asks faster is told to wait, and no server is started for it. */
 export const HOST_GAP_MS = 1000;
+/** The dialog that picks a replay opens at most this often (ms), and one at a time. */
+export const PICK_GAP_MS = 1000;
 /** Lines of the log one kind of message may write in a run: a page that repeats itself fills no disk. */
 const LOG_CAP = 16;
 
@@ -179,7 +199,51 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
     if (!trusted(sender, CHANNEL.stopHost)) return;
     o.stopHost?.();
   });
+  // The player's replays. A name is one the app made, or nothing is done; bytes are a replay's size at most; what
+  // goes wrong on the way (a disk that is full, a file gone meanwhile) is an answer — null, false — never thrown at
+  // the page.
+  const replays = o.replays;
+  const quietly = <T>(what: string, fallback: T, fn: () => T): T => {
+    try {
+      return fn();
+    } catch (err) {
+      log(`replays ${what}`, `bridge: replays: ${what} failed (${err instanceof Error ? err.name : typeof err})`);
+      return fallback;
+    }
+  };
+  ipc.handle(CHANNEL.replays, (sender): readonly ReplayFileInfo[] => (trusted(sender, CHANNEL.replays) && replays ? quietly("list", [], () => replays.list()) : []));
+  ipc.handle(CHANNEL.replayRead, (sender, name): Uint8Array | null => (trusted(sender, CHANNEL.replayRead) && replays && isTapeName(name) ? quietly("read", null, () => replays.read(name)) : null));
+  ipc.handle(CHANNEL.replaySave, (sender, bytes): string | null => {
+    if (!trusted(sender, CHANNEL.replaySave) || !replays) return null;
+    if (!(bytes instanceof Uint8Array) || bytes.length > TAPE_FILE_MOST) {
+      log("bad replay", `bridge: the page asked to keep a replay that is none (a ${bytes === null ? "null" : typeof bytes})`);
+      return null;
+    }
+    const name = quietly("save", null, () => replays.save(bytes));
+    log("replay", name === null ? `bridge: a replay of ${bytes.length} bytes was not kept (it is none, or the folder is full)` : `bridge: a replay kept: ${name} (${bytes.length} bytes)`);
+    return name;
+  });
+  ipc.handle(CHANNEL.replayRemove, (sender, name): boolean => trusted(sender, CHANNEL.replayRemove) && replays !== undefined && isTapeName(name) && quietly("remove", false, () => replays.remove(name)));
+  ipc.handle(CHANNEL.replayReveal, (sender, name): boolean => trusted(sender, CHANNEL.replayReveal) && replays !== undefined && isTapeName(name) && quietly("reveal", false, () => replays.reveal(name)));
+  let picking = false;
+  let pickedAt = Number.NEGATIVE_INFINITY;
+  ipc.handle(CHANNEL.replayPick, async (sender): Promise<ReplayPicked> => {
+    if (!trusted(sender, CHANNEL.replayPick) || !replays) return null;
+    const at = now();
+    // (One dialog at a time, and no stream of them: a page cannot bury its player under dialogs.)
+    if (picking || at - pickedAt < PICK_GAP_MS) return null;
+    picking = true;
+    pickedAt = at;
+    try {
+      return await replays.pick();
+    } catch (err) {
+      log("replays pick", `bridge: replays: pick failed (${err instanceof Error ? err.name : typeof err})`);
+      return null;
+    } finally {
+      picking = false;
+    }
+  });
   return () => {
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost]) ipc.remove(channel);
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick]) ipc.remove(channel);
   };
 }

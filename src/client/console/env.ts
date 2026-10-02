@@ -14,9 +14,10 @@
  * refuses by that.
  */
 import type { Request } from "../../sim/actions";
-import type { Replay } from "../../sim/replay";
 import { modeById, modeHasTools } from "../../sim/teams/modes";
 import type { SettingsHost } from "../config/host";
+import type { WatchedTape } from "../replay-driver";
+import type { ReplayStore, Saved } from "../replays/store";
 import type { Screen } from "../session/machine";
 import type { MatchPlan } from "../session/spec";
 import type { ClientContext, MatchChange } from "../system";
@@ -48,6 +49,13 @@ export interface ConsoleSession {
   disconnect?(): boolean;
   /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
   readonly server?: string | null;
+  /** The match's tape kept by hand, a tape watched in the match's place (client/session/replays.ts); absent: this session has neither. */
+  readonly replays?: {
+    /** Keep the tape of the match that runs: its entry in the player's store, or why not. */
+    keep(): Promise<Saved>;
+    /** Watch `tape` in the place of whatever runs. False: the session did not take it. */
+    watchTape(tape: WatchedTape): boolean;
+  };
 }
 
 export interface ConsoleEnv {
@@ -64,10 +72,8 @@ export interface ConsoleEnv {
    * once from a server in the page, with its word from one elsewhere. Nothing where no world runs.
    */
   request: Request;
-  /** The match so far as a replay, when it is being recorded; else null. */
-  recording(): Replay | null;
-  /** The replays kept for the page's life, by name (`record`, `replay`). */
-  readonly tapes: Map<string, Replay>;
+  /** The player's replays (client/replays/store.ts): what `replay` plays, and what its completion lists; null: this page keeps none. */
+  readonly replays: ReplayStore | null;
   /** Close the app; null: the page cannot (a browser's tab is its owner's to close). */
   readonly quit: (() => void) | null;
 }
