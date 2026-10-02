@@ -11,6 +11,10 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
+import type { CallAction } from "./types-summon";
+
+// What brings something into the world from elsewhere (types-summon.ts), under its name here.
+export type { CallAction } from "./types-summon";
 
 // ------------------------------------------------------------------- ids
 
@@ -520,7 +524,9 @@ export type ActionDef =
   // appended (the elements: a fan's beat)
   | GustAction
   // appended (Buildings: the builder's kit)
-  | BuildAction;
+  | BuildAction
+  // appended (what is called down out of the sky: sim/items/call.ts)
+  | CallAction;
 
 export type ActionKind = ActionDef["kind"];
 

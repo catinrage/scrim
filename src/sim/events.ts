@@ -713,6 +713,12 @@ export interface SimEventMap {
    * it, the wrong floor), "no-room" (a wall, a prop, a body or a hull in the way), "too-close" (to another building).
    */
   buildRefused: { soldierId: number; def: string; reason: string; x: number; y: number };
+  // --- appended (what is called down out of the sky: sim/items/call.ts)
+  /**
+   * Soldier `soldierId` tried to call what `item` calls down on (x, y), and could not: `reason` "range" (further off
+   * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
+   */
+  callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -20,6 +20,7 @@ import type { StatusLook } from "../status-looks";
 import type { IconDef, ItemLook, ProjectileLook } from "../types";
 import { ELEMENTS_LOOKS } from "./elements";
 import { SPACE_LOOKS } from "./space";
+import { NATURE_LOOKS } from "./nature";
 
 /** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface ArcanaLooks {
@@ -39,6 +40,7 @@ export interface ArcanaLooks {
 export const ARCANA_LOOKS: readonly ArcanaLooks[] = [
   SPACE_LOOKS, // batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl)
   ELEMENTS_LOOKS, // batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan)
+  NATURE_LOOKS, // batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed)
 ];
 
 const all = <T>(pick: (b: ArcanaLooks) => readonly T[] | undefined): readonly T[] => ARCANA_LOOKS.flatMap((b) => pick(b) ?? []);

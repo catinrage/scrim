@@ -1,0 +1,101 @@
+/**
+ * What nature and death show and sound for an item (an item look's `nature`: a call down out of the sky, as the sim's
+ * `call` action makes one — sim/items/call.ts), and what comes down, as its projectile's look says
+ * (`ProjectileLook.fall`, with the crater it leaves) — parts of the looks in client/looks/types.ts, which names them
+ * too. Its own file beside it, as a jump's looks are (types-jumps.ts): that one is long enough.
+ *
+ * APPEND ONLY.
+ */
+import type { RGB } from "../../core/math";
+import type { TrailSmoke } from "./types";
+
+/**
+ * A call as it is seen (client/systems/arcana/call-fx.ts): while the item is in its holder's hand, a mark on the
+ * ground where what it calls would come down — a ring, in the look's colour where it may be called and in `deny`
+ * where it may not; over a roof, dimmer (the roof will take the strike) —, for the holder alone; while it is read,
+ * motes of its light rising off it; as it is cast, a flash and its light, sparks thrown up, a ring racing out; a
+ * call refused, a spit of `deny` sparks at the hands. And as it is heard (`sound`: audio/synth-call.ts).
+ */
+export interface CallLook {
+  /** What calling with it sounds like (its channel, the call made, a call refused): a scroll read and cast. */
+  readonly sound: CallSoundId;
+  /** The mark: its colour where the call may be made, where it may not (HDR), and how wide its ring is (m across). */
+  readonly mark: RGB;
+  readonly deny: RGB;
+  readonly ring: number;
+  /** While it is read: motes rising off it, a second, in this colour (HDR). */
+  readonly glow: RGB;
+  readonly motes: number;
+  /** As it is cast: the flash's light (HDR), its reach (m) and how long it lasts (s); sparks thrown up. */
+  readonly light: RGB;
+  readonly reach: number;
+  readonly time: number;
+  readonly sparks: number;
+}
+
+/**
+ * What comes down out of the sky burning, as it is seen (a meteor: client/systems/arcana/fall-fx.ts): a white-hot
+ * heart in a glow, fire streaming back up the way it came and going to smoke, sparks shed off it, the light it
+ * carries — brighter on the ground the nearer it comes —; where it will land, a shadow gathering and its glow on the
+ * ground, both growing all the way down; and where it lands, its crater (`crater`). Its body is its model's
+ * (client/renderers/flying.ts), its blast its look's (`ProjectileLook.blast`).
+ */
+export interface FallLook {
+  /**
+   * Its head: a ball of fire `size` m across (it keeps its colour by day), the faint glow round it for the bloom (HDR:
+   * fuller by night) and its white-hot nose (HDR).
+   */
+  readonly glow: RGB;
+  readonly heart: RGB;
+  readonly size: number;
+  /**
+   * Its tail of fire: how bright it burns as it leaves the head (the fire's brightness, then its tint for the sparks:
+   * HDR), how long a tongue of it lives (s), one laid every `every` m of its flight.
+   */
+  readonly flame: RGB;
+  readonly flameLife: number;
+  readonly every: number;
+  /** Sparks shed off it, a second. */
+  readonly sparks: number;
+  /** The smoke its fire goes to. */
+  readonly smoke: TrailSmoke;
+  /** The light it carries (HDR) and its reach (m) as it lands; high up, a part of both. */
+  readonly light: RGB;
+  readonly reach: number;
+  /** Where it will land: the shadow under it (m across as it lands; how dark, 0..1) and the ground red-hot at its middle (HDR; m across as it lands). */
+  readonly shadow: number;
+  readonly dark: number;
+  readonly ground: RGB;
+  readonly spread: number;
+  /** What it leaves where it lands. */
+  readonly crater: CraterLook;
+}
+
+/**
+ * A crater (client/systems/arcana/fall-fx.ts, on the `explode` of what leaves one; never on a roof): a bowl burnt
+ * into the ground — the decal map's `Crater`: a charred heart, the dark of its wall, a rim of thrown earth, rays of
+ * soot and earth out past it —, its heart molten at first and cooling, a pillar of fire over it for a moment, rocks
+ * thrown out of it, embers raining back.
+ */
+export interface CraterLook {
+  /** Its bowl's radius (m); its rays reach `rays` × that. */
+  readonly radius: number;
+  readonly rays: number;
+  /** Its heart molten (HDR) and the seconds it takes to cool; the light it gives meanwhile (HDR) and its reach (m). */
+  readonly molten: RGB;
+  readonly cool: number;
+  readonly light: RGB;
+  readonly reach: number;
+  /** The pillar of fire over it (m tall), the rocks thrown out of it, the embers raining back. */
+  readonly pillar: number;
+  readonly rocks: number;
+  readonly embers: number;
+}
+
+/** How a call sounds (audio/synth-call.ts). */
+export type CallSoundId = "scroll";
+
+export interface NatureLooks {
+  /** A call with it (the sim's `call` action by this item), as it is seen and heard: the mark where it would land, the reading, the cast. */
+  readonly call?: CallLook;
+}

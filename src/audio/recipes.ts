@@ -34,6 +34,7 @@ import { water } from "./synth-water";
 import { thunder } from "./synth-thunder";
 import { gust } from "./synth-gust";
 import { build } from "./synth-build";
+import { call, meteor } from "./synth-call";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -148,6 +149,9 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   thunder,
   gust,
   build,
+  // appended (what is called down out of the sky)
+  call,
+  meteor,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

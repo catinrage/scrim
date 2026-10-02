@@ -17,10 +17,13 @@ import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
+import type { ElementLooks } from "./element-looks";
+import type { FallLook, NatureLooks } from "./types-nature";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
-import type { ElementLooks } from "./element-looks";
+// What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
+export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -59,9 +62,11 @@ export type CycleStyleId = "pump" | "bolt";
  * beam (a laser rifle: its look's `beam`, client/systems/beams.ts — no flash, casing or tracer of its own); `taser` a
  * taser's probes on their wires (its look's `wires`, client/systems/taser.ts: the wires, the current's arcs). Heist:
  * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
- * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
+ * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade;
+ * `call` something called down out of the sky over a channel (a scroll: its look's `call`,
+ * client/systems/arcana/call-fx.ts — nothing leaves the hand).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -493,8 +498,14 @@ export interface ProjectileLook {
   /** Its blast (the `explode` of what it carries): as an HE's, scaled (client/systems/effects-blasts.ts). */
   readonly blast?: BlastLook;
   // appended (the emplacements)
-  /** What its `incoming` sounds like where it will land (a mortar shell's falling whistle: audio/synth-mortar.ts). */
-  readonly incoming?: "whistle";
+  /**
+   * What its `incoming` sounds like where it will land: a mortar shell's falling whistle (audio/synth-mortar.ts); a
+   * meteor's roar building all the way down (`meteor`: audio/synth-call.ts).
+   */
+  readonly incoming?: "whistle" | "meteor";
+  // appended (what is called down out of the sky: a meteor)
+  /** It comes down burning (client/systems/arcana/fall-fx.ts): its head and tail of fire, its light, where it will land, its crater. */
+  readonly fall?: FallLook;
 }
 
 /** A rocket motor's flame, light and smoke trail. */
@@ -539,6 +550,11 @@ export interface BlastLook {
    * shock, the dust it lifts and the debris it throws (what went off draws the rest itself). An explosive's when absent.
    */
   readonly fire?: boolean;
+  // appended (a strike that shakes the ground: a meteor's)
+  /** The ground shakes under its bang (the `boom` cue's weight, as under a big charge: audio/cues.ts). */
+  readonly boom?: boolean;
+  /** The share of a blast's smoke it rolls up (1 when absent): less for one whose mark on the ground is to be seen (a crater). */
+  readonly smoke?: number;
 }
 
 /**
@@ -655,6 +671,9 @@ export interface ItemLook {
   // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts)
   /** What the elements show and sound for it: a crack of cold or a gush where it lands, its lightning, its gust. */
   readonly elements?: ElementLooks;
+  // appended (nature and death — a call down out of the sky …: looks/types-nature.ts)
+  /** What nature and death show and sound for it: a call's mark, reading and cast (the `call` fire style). */
+  readonly nature?: NatureLooks;
 }
 
 /**
@@ -717,9 +736,10 @@ export interface WireLook {
 /**
  * How the hands work a channel on an item (client/rig/kit-hands.ts; Phase 6): the roll wound round the left forearm
  * (`wrap`: it leaves the wrap on the arm, client/kit-worn.ts), a case opened low in front (`case`), a crate set down on
- * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`).
+ * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`); a scroll
+ * held open in both hands before the chest and, at the last, thrust up at the sky (`read`).
  */
-export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work";
+export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work" | "read";
 
 /** How a channel on an item is named on the channel bar, and how the hands work it. */
 export interface ChannelLook {
