@@ -401,7 +401,8 @@ void main() {
 `;
 
 /**
- * Screen-space displacement from explosion shockwaves (rings) and heat haze
+ * Screen-space displacement from explosion shockwaves (rings: whole, or cut down
+ * to a fan — a scream's ripple down its cone) and heat haze
  * (blobs, plus the global noon shimmer), rendered at quarter resolution.
  * Output: rg = the rings' uv offset (it warps everything), ba = the haze's (it
  * shimmers the ground only: the composite keeps what is drawn over the world
@@ -425,7 +426,10 @@ void main() {
       float x = d - A.z;
       float w = max(B.x, 1e-3);
       if (abs(x) > w * 3.0) continue;
-      off += dp / max(d, 1e-3) * x * exp(-x * x / (w * w)) * A.w;
+      // A ring cut down to a fan (B.zw: the way it points over the cosine of its half angle; zero: the whole ring),
+      // soft past its edges.
+      float fan = dot(B.zw, B.zw) > 0.0 ? smoothstep(0.9, 1.0, dot(dp, B.zw) / max(d, 1e-3)) : 1.0;
+      off += dp / max(d, 1e-3) * x * exp(-x * x / (w * w)) * A.w * fan;
     } else {
       float k = 1.0 - smoothstep(0.0, A.z, d);
       if (k <= 0.0) continue;

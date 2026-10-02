@@ -190,6 +190,13 @@ export interface ShockView {
   strength: number;
   /** 0 = ring, 1 = heat haze. */
   kind: 0 | 1;
+  // appended (a scream's ripple: client/systems/arcana/scream-fx.ts)
+  /**
+   * A ring cut down to a fan: the way its middle points (rad) and its half angle (rad, under a quarter turn) — the
+   * picture bends along the ring inside the fan alone, soft past its edges. Absent (either): the whole ring.
+   */
+  angle?: number;
+  arc?: number;
 }
 
 export interface PostParams {
