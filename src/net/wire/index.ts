@@ -68,20 +68,23 @@ type Rec = Record<string, unknown>;
 
 /**
  * `message` written by `p` (and, a message both builds must read, by `bare`: a packer with no dictionary on the same
- * buffer), from the buffer's start. What `Wire.pack` does; a tool that counts what is written brings packers of its own.
+ * buffer), from the buffer's start — or, after `lead` (a byte of the caller's own: a link's lane), from its second
+ * byte. What `Wire.pack` does; a tool that counts what is written brings packers of its own.
  */
-export function packInto(p: Packer, bare: Packer, dictionary: Dictionary, message: unknown, session: Session | null = null): void {
+export function packInto(p: Packer, bare: Packer, dictionary: Dictionary, message: unknown, session: Session | null = null, lead = -1): void {
   const w = p.w;
   w.rewind(0);
+  if (lead >= 0) w.u8(lead);
+  const start = w.at;
   if (message !== null && typeof message === "object" && !Array.isArray(message)) {
     const m = message as Rec;
     const t = m.t;
     if (t === "state") {
       if (packState(p, m, session)) return;
-      w.rewind(0);
+      w.rewind(start);
     } else if (t === "cmd") {
       if (packCommands(p, m)) return;
-      w.rewind(0);
+      w.rewind(start);
     } else if (t === "hello") return packHello(p, m, dictionary, session);
     else if (t === "refused") {
       w.u8(FRAME.Plain);
@@ -107,9 +110,10 @@ export class Wire {
    * `message` as bytes. Throws for what is no plain data (a function, a symbol, a value that holds itself).
    * `session`: what this way of a link's states stand to (net/wire/messages.ts) — a link's own, for the messages of
    * its reliable lane alone, each packed once and in the order they are sent; absent: every message stands by itself.
+   * `lead`: a byte of the caller's own before the message (a link's lane: net/ws-link.ts).
    */
-  pack(message: unknown, session: Session | null = null): Uint8Array {
-    packInto(this.packer, this.bare, this.dictionary, message, session);
+  pack(message: unknown, session: Session | null = null, lead = -1): Uint8Array<ArrayBuffer> {
+    packInto(this.packer, this.bare, this.dictionary, message, session, lead);
     return this.w.take();
   }
 
@@ -161,7 +165,7 @@ export function wire(): Wire {
 }
 
 /** `message` as bytes, by the game's dictionary. */
-export const pack = (message: unknown, session: Session | null = null): Uint8Array => wire().pack(message, session);
+export const pack = (message: unknown, session: Session | null = null, lead = -1): Uint8Array<ArrayBuffer> => wire().pack(message, session, lead);
 
 /** The message `bytes` are by the game's dictionary, or "bad". */
 export const unpack = <T = unknown>(bytes: Uint8Array, most?: number, session: Session | null = null): Unpacked<T> => wire().unpack<T>(bytes, most, session);

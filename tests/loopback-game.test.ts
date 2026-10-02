@@ -33,6 +33,7 @@ import type { MatchServer } from "../src/server/match-server";
 import { addBot, removeBot } from "../src/ui/roster";
 import { FakeAudioContext, withFakeAudio } from "./fake-audio";
 import { gamesToEnd, type ScriptedInput } from "./game-fixtures";
+import { knownState } from "../src/net/state-plan";
 
 const games = gamesToEnd();
 afterEach(() => games.end());
@@ -184,12 +185,12 @@ function run(options: GameOptions, frames: number, sandbox: boolean, audio: () =
       const view = renderer.frames.at(-1)!;
       renderer.frames.length = 0;
       const stats = (DEBUG_EXT.audio?.stats as (() => { cues: number }) | undefined)?.();
-      out.push({ parts: frameParts(view), state: game.sim.stateHash(), tick: game.sim.state.tick, localId: game.localId, events: heard, sounds: JSON.stringify(stats ?? null), cues: stats?.cues ?? -1 });
+      out.push({ parts: frameParts(view), state: hashValue(knownState(game.sim.state)), tick: game.sim.state.tick, localId: game.localId, events: heard, sounds: JSON.stringify(stats ?? null), cues: stats?.cues ?? -1 });
       // Through a server, the game's sim is a replica: the server's equal after every frame, and never the same sim.
       if (game.driver instanceof ReplicaDriver) {
         const server = game.driver.server as MatchServer;
         if (server.sim === game.sim) throw new Error("the game reads the server's own sim");
-        if (server.sim.stateHash() !== game.sim.stateHash()) throw new Error(`frame ${f}: the replica differs from the server`);
+        if (hashValue(knownState(server.sim.state)) !== game.sim.stateHash()) throw new Error(`frame ${f}: the replica differs from the server`);
       }
     }
     // One world at a time, as on the page: this match ends before the next one is made.

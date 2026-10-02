@@ -4,11 +4,14 @@
  * and a headless client's (Bun has the same `WebSocket`). A server's end is
  * server/ws-host.ts.
  *
- * **Frames.** A message is one text frame: a letter for its lane (`r`
- * reliable, `u` unreliable) and its JSON. Both lanes travel on the one socket
- * for now, so both arrive, and in order: what the unreliable lane may lose it
+ * **Frames.** A message is one binary frame: a byte for its lane (`r`
+ * reliable, `u` unreliable) and the message as the wire packs it (net/wire/:
+ * a few bytes for a tick's state). Both lanes travel on the one socket for
+ * now, so both arrive, and in order: what the unreliable lane may lose it
  * does not lose here — and whoever sends on it must not come to count on
- * that (a datagram transport takes that lane later: D6).
+ * that (a datagram transport takes that lane later: D6). The reliable lane's
+ * states each stand to the one before (`Session`): an end keeps what it has
+ * sent and what it has read.
  *
  * **Closing.** Either end closes with a code and a few words (`CLOSE`,
  * net/link.ts `Closing`), and the other end's `onClose` hears them: a plain
@@ -17,11 +20,14 @@
  * `connected` says whether anybody ever answered.
  *
  * **What it does not trust.** A frame larger than `maxMessage`, or one that
- * is no frame, closes the link: a client keeps nothing of a server it cannot
- * read. Nothing is tried again: a link that closed stays closed (reconnect is
- * M8b's).
+ * is no frame — text, bytes the wire cannot read —, closes the link: a client
+ * keeps nothing of a server it cannot read, and says so. Bytes of another
+ * build (the wire's hello tells: another format, another dictionary) close it
+ * as a refusal does, in words the player can read. Nothing is tried again: a
+ * link that closed stays closed (reconnect is M8b's).
  */
 import { GOODBYE, type Closing, type Lane, type LinkEnd } from "./link";
+import { newSession, pack, unpack, type BadWhy, type Session } from "./wire";
 
 /** Why a link over a socket closes: 1000 and 1006 are the socket's own, the rest this game's (4000–4999). */
 export const CLOSE = {
@@ -43,23 +49,34 @@ export const CLOSE = {
   TooBig: 4009,
 } as const;
 
-const MARK: Readonly<Record<Lane, string>> = { reliable: "r", unreliable: "u" };
+/** A lane's byte, a frame's first ("r", "u"). */
+const MARK: Readonly<Record<Lane, number>> = { reliable: 0x72, unreliable: 0x75 };
 
-/** A message as a frame: its lane's letter and its JSON. */
-export const encodeFrame = (message: unknown, lane: Lane): string => MARK[lane] + JSON.stringify(message);
+/**
+ * A message as a frame: its lane's byte and its bytes on the wire. `session`: what the states this end sends stand to
+ * (the reliable lane's alone: what may be lost stands by itself).
+ */
+export const encodeFrame = (message: unknown, lane: Lane, session: Session | null = null): Uint8Array<ArrayBuffer> => pack(message, lane === "reliable" ? session : null, MARK[lane]);
 
-/** A frame's message and lane; null for what is no frame (no lane's letter, no JSON). */
-export function decodeFrame(text: string): { readonly message: unknown; readonly lane: Lane } | null {
-  const mark = text.charCodeAt(0);
-  // ("r" 114, "u" 117)
-  const lane: Lane | null = mark === 114 ? "reliable" : mark === 117 ? "unreliable" : null;
-  if (lane === null) return null;
-  try {
-    return { message: JSON.parse(text.slice(1)) as unknown, lane };
-  } catch {
-    return null;
-  }
+/** A frame read: its message and its lane — or why it is none (`bad`: in words; `why`: no message at all, or another build's). */
+export type Frame = { readonly message: unknown; readonly lane: Lane; readonly bad?: undefined; readonly why?: undefined } | { readonly bad: string; readonly why: BadWhy; readonly message?: undefined; readonly lane?: undefined };
+
+/**
+ * A frame's message and lane, or what is wrong with it: what is not bytes, has no lane's byte, or holds bytes the
+ * wire cannot read. `session`: what the states this end is sent stand to; `most`: the largest message taken (bytes).
+ */
+export function decodeFrame(data: unknown, session: Session | null = null, most?: number): Frame {
+  const bytes = data instanceof Uint8Array ? data : data instanceof ArrayBuffer ? new Uint8Array(data) : null;
+  if (!bytes) return { bad: "What arrived is not bytes.", why: "malformed" };
+  const mark = bytes[0];
+  const lane: Lane | null = mark === MARK.reliable ? "reliable" : mark === MARK.unreliable ? "unreliable" : null;
+  if (lane === null) return { bad: "What arrived is no frame (it names no lane).", why: "malformed" };
+  const got = unpack(bytes.subarray(1), most, lane === "reliable" ? session : null);
+  return got.bad === undefined ? { message: got.message, lane } : { bad: got.bad, why: got.why };
 }
+
+/** What a link closes with when a frame is none (`decodeFrame`): another build's as a refusal of its version (server/door.ts closes so), anything else as no message. */
+export const closingFor = (frame: { readonly bad: string; readonly why: BadWhy }): Closing => (frame.why === "build" ? { code: CLOSE.Refused, reason: "protocol" } : { code: CLOSE.Malformed, reason: frame.bad });
 
 /** The most a close frame's words may take (bytes: the WebSocket protocol's). */
 const REASON_BYTES = 123;
@@ -83,26 +100,29 @@ export function closeReason(reason: string): string {
 const sendable = (code: number): number => (code === CLOSE.Bye || (code >= 3000 && code <= 4999) ? code : CLOSE.Bye);
 
 export interface WsClientOptions {
-  /** The largest frame taken (characters); a larger one closes the link. Default MAX_FROM_SERVER. */
+  /** The largest frame taken (bytes); a larger one closes the link. Default MAX_FROM_SERVER. */
   readonly maxMessage?: number;
 }
 
 /** The largest frame a client takes from a server by default: a big map's whole state is a few hundred KB. */
 export const MAX_FROM_SERVER = 8 * 1024 * 1024;
 
-/** What went over a socket's end: frames each way, and their size in characters (JSON: about as many bytes). */
+/** What went over a socket's end: frames each way, and their bytes. */
 export interface WsStats {
   sent: number;
   received: number;
-  sentChars: number;
-  receivedChars: number;
+  sentBytes: number;
+  receivedBytes: number;
 }
 
 type Handler<In> = (message: In, lane: Lane) => void;
 
 /** The client's end of a link over a WebSocket (see the header). What is sent before the socket opens waits for it. */
 export class WsClientEnd<Out, In> implements LinkEnd<Out, In> {
-  readonly stats: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
+  readonly stats: WsStats = { sent: 0, received: 0, sentBytes: 0, receivedBytes: 0 };
+  /** What the states it sends, and those it is sent, stand to (net/wire/messages.ts). */
+  private readonly sentTo: Session = newSession();
+  private readonly readFrom: Session = newSession();
   /** Somebody answered: the socket opened (false for good when nobody did). */
   connected = false;
   private socket: WebSocket | null = null;
@@ -110,7 +130,7 @@ export class WsClientEnd<Out, In> implements LinkEnd<Out, In> {
   /** What arrived before a handler was set. */
   private readonly early: [In, Lane][] = [];
   /** Frames sent before the socket opened. */
-  private readonly queued: string[] = [];
+  private readonly queued: Uint8Array<ArrayBuffer>[] = [];
   private readonly openers: (() => void)[] = [];
   private readonly closers: ((why: Closing) => void)[] = [];
   /** Why it closed (null: it has not). */
@@ -131,6 +151,7 @@ export class WsClientEnd<Out, In> implements LinkEnd<Out, In> {
       return;
     }
     this.socket = socket;
+    socket.binaryType = "arraybuffer";
     socket.addEventListener("open", () => {
       if (this.ended) return;
       this.connected = true;
@@ -153,9 +174,9 @@ export class WsClientEnd<Out, In> implements LinkEnd<Out, In> {
   send(message: Out, lane: Lane = "reliable"): void {
     const socket = this.socket;
     if (this.ended || !socket) return;
-    const frame = encodeFrame(message, lane);
+    const frame = encodeFrame(message, lane, this.sentTo);
     this.stats.sent++;
-    this.stats.sentChars += frame.length;
+    this.stats.sentBytes += frame.length;
     if (this.connected) socket.send(frame);
     else this.queued.push(frame);
   }
@@ -193,12 +214,13 @@ export class WsClientEnd<Out, In> implements LinkEnd<Out, In> {
   /** A frame from the socket. */
   private take(data: unknown): void {
     if (this.ended) return;
-    if (typeof data !== "string") return this.close({ code: CLOSE.Malformed, reason: "The server sent what is not text" });
-    if (data.length > this.maxMessage) return this.close({ code: CLOSE.TooBig, reason: `The server sent a message of ${data.length} characters (${this.maxMessage} at most)` });
-    const frame = decodeFrame(data);
-    if (!frame) return this.close({ code: CLOSE.Malformed, reason: "The server sent what is no message" });
+    const size = data instanceof ArrayBuffer ? data.byteLength : -1;
+    if (size > this.maxMessage) return this.close({ code: CLOSE.TooBig, reason: `The server sent a message of ${size} bytes (${this.maxMessage} at most)` });
+    const frame = decodeFrame(data, this.readFrom, this.maxMessage);
+    // (What cannot be read: the player is told — another build's as a refusal is, anything else as what it is.)
+    if (frame.bad !== undefined) return this.close(closingFor(frame));
     this.stats.received++;
-    this.stats.receivedChars += data.length;
+    this.stats.receivedBytes += size;
     if (this.handler) this.handler(frame.message as In, frame.lane);
     else this.early.push([frame.message as In, frame.lane]);
   }

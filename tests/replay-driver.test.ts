@@ -44,7 +44,8 @@ function recorded(local: boolean, frames: number, change?: (game: Game, frame: n
     game.advance(FRAME, false);
   }
   const replay = game.replay()!;
-  return { replay, hash: game.sim.stateHash(), ticks: game.sim.state.tick, localId: game.localId };
+  // (The hash of the sim that was stepped: the game's own is a client's copy of it — nothing of the server's own in it.)
+  return { replay, hash: game.authority.stateHash(), ticks: game.sim.state.tick, localId: game.localId };
 }
 
 /** How the replay a game plays stands, whichever way it plays it. */
@@ -93,7 +94,7 @@ for (const way of WAYS) {
         frames++;
       }
       expect(playbackOf(game)).toMatchObject({ over: true, step: replay.steps, differsAt: -1 });
-      expect(game.sim.stateHash()).toBe(made.hash);
+      expect(game.authority.stateHash()).toBe(made.hash);
       expect(game.sim.rules.godMode).toBe(false);
       // It was shown as a live match is: a frame drawn for every frame advanced.
       expect(renderer.frames.length).toBe(frames);
@@ -162,7 +163,7 @@ describe("a replay recorded one way plays the other", () => {
       const { game } = headlessGame({ ...replayOptions(parseReplay(encodeReplay(replay))), local });
       for (let f = 0; f < 2000 && !playbackOf(game).over; f++) game.advance(FRAME, false);
       expect(playbackOf(game)).toMatchObject({ over: true, differsAt: -1 });
-      expect(game.sim.stateHash()).toBe(fromServer.hash);
+      expect(game.authority.stateHash()).toBe(fromServer.hash);
     }
   }, 60_000);
 

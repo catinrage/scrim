@@ -19,14 +19,15 @@
  *     "adminToken": "…",             who may use the sandbox's tools; none: nobody
  *     "origins": ["https://play.example.com"],   pages that may connect, beside the desktop app and a local page
  *     "compress": true,
+ *     "exact": false,                every field to the bit, at about twice the bytes (default: others' bodies at their precision)
  *     "restartAfter": 15, "logEvery": 60
  *   }
  *
  * The command line: `--port=4477 --mode=tdm --map=dust-yard --bots=5v5
  * --max-players=10 --name="Friday night"`, and `--config=FILE`, `--host=`,
  * `--difficulty=`, `--limit=`, `--minutes=`, `--seed=`, `--admin-token=`,
- * `--origin=` (once for each), `--compress`, `--log-every=`. (`--key value`
- * works too.)
+ * `--origin=` (once for each), `--compress`, `--exact`, `--log-every=`.
+ * (`--key value` works too.)
  *
  * Pure: the file's text and the arguments in, the configuration or the
  * errors out.
@@ -70,6 +71,12 @@ export interface ServerConfig {
   readonly origins: readonly string[];
   /** Deflate what is sent (the socket's own compression). */
   readonly compress: boolean;
+  /**
+   * Send every field to the bit. Default (false): what a client only watches — another's body, a thing in the world,
+   * an event's place — travels at the precision its field declares (sim/field-precision.ts), which is what keeps a
+   * client's share under its budget (docs/plan M8: 64 kbit/s at 5 v 5); its own soldier is to the bit either way.
+   */
+  readonly exact: boolean;
   /** Seconds a match that is over, in a mode that does not begin again by itself, stands before it starts over. */
   readonly restartAfter: number;
   /** Seconds between two lines of the log on the ticks' time and the traffic (0: none). */
@@ -91,6 +98,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   adminToken: "",
   origins: DEFAULT_ORIGINS,
   compress: false,
+  exact: false,
   restartAfter: 15,
   logEvery: 60,
 };
@@ -112,14 +120,15 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--admin-token": "adminToken",
   "--origin": "origin",
   "--compress": "compress",
+  "--exact": "exact",
   "--restart-after": "restartAfter",
   "--log-every": "logEvery",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact"]);
 
 export const USAGE = `bun run server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
-               [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress]
+               [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--host=0.0.0.0] [--restart-after=SECONDS] [--log-every=SECONDS]`;
 
 export interface ParsedArgs {
@@ -291,12 +300,15 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   }
   const more = args.origin;
   if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
-  let compress = d.compress;
-  if (from.compress !== undefined) {
-    if (typeof from.compress === "boolean") compress = from.compress;
-    else if (from.compress === "true" || from.compress === "false") compress = from.compress === "true";
-    else bad("compress", "true or false");
-  }
+  const flag = (key: "compress" | "exact"): boolean => {
+    const given = from[key];
+    if (given === undefined || typeof given === "boolean") return given ?? d[key];
+    if (given === "true" || given === "false") return given === "true";
+    bad(key, "true or false");
+    return d[key];
+  };
+  const compress = flag("compress");
+  const exact = flag("exact");
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -312,6 +324,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     adminToken: text("adminToken"),
     origins,
     compress,
+    exact,
     restartAfter: seconds("restartAfter"),
     logEvery: seconds("logEvery"),
   };

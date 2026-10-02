@@ -32,6 +32,8 @@ import { interactable } from "../src/sim/world/interact";
 import type { World } from "../src/sim/world/world";
 import { clientSide, code, DRIVERS, ROOT, simImports } from "./boundary-fixtures";
 import { headlessGame } from "./game-fixtures";
+import { knownState } from "../src/net/state-plan";
+import { hashValue } from "../src/sim/hash";
 
 // ------------------------------------------------------------------ 1. the type
 
@@ -187,7 +189,7 @@ describe("the client's sim is read-only", () => {
     // The sim a system reads is not the one that is stepped: it shares nothing with it, and is its equal.
     expect(ctx.sim).not.toBe(game.authority);
     expect(ctx.sim.state.soldiers[0]).not.toBe(game.authority.state.soldiers[0]);
-    expect(ctx.sim.stateHash()).toBe(game.authority.stateHash());
+    expect(ctx.sim.stateHash()).toBe(hashValue(knownState(game.authority.state)));
     expect(ctx.sim.soldier(game.localId)?.name).toBe("Player");
     const before = ctx.sim.state.soldiers.length;
     expect(ctx.dispatch({ type: "addSoldier", init: { name: "Late", team: 1, isBot: true } })).toBeGreaterThan(0);
