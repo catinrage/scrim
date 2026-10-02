@@ -81,6 +81,9 @@ export async function waitForGame(page: Page): Promise<void> {
   if (fatal) throw new Error(`the page failed to start:\n${fatal}`);
   // `failure` says why: Playwright's "Timeout 180000ms exceeded" (LOAD_TIMEOUT), a crashed page …
   if (failure !== null) throw new Error(`the page never got its shaders built: ${failure}`);
+  // The scenarios read an enemy's name tag as a probe (its fade in smoke, its bar as a blow lands): the sandbox's debug
+  // view is on for them. A player has no tag over an enemy (ui/floaters.ts `tagOver`), which `ui-hud` checks.
+  await page.evaluate("window.__scrim?.game && (window.__scrim.game.settings.showFoeTags = true)").catch(() => undefined);
   await warmUp(page);
 }
 

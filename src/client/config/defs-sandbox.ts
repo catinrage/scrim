@@ -57,4 +57,5 @@ export const SANDBOX_SETTINGS: readonly SettingDef[] = [
   toggle("showBulletRays", debug("debug.rays", "Bullet rays", "Each round's line.")),
   toggle("showOcclusion", debug("debug.occlusion", "Occlusion rows", "Sight and lamp shadows.")),
   toggle("showStats", debug("debug.stats", "Frame stats", "Timings, lights, particles.")),
+  toggle("showFoeTags", debug("debug.foe_tags", "Enemy tags", "A name and a health bar over enemies in sight, as friends have.")),
 ];

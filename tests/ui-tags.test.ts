@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Camera } from "../src/client/camera";
-import { tagAnchor, type Projector } from "../src/ui/floaters";
+import { tagAnchor, tagOver, type Projector } from "../src/ui/floaters";
 
 const W = 1280;
 const H = 720;
@@ -55,5 +55,31 @@ describe("name tags stand clear of the soldier", () => {
     const at = tagAnchor(proj, 38, 30)!;
     const feet = proj.toScreen(38, 30, 0)!;
     expect(at.x).toBeGreaterThan(feet.x);
+  });
+});
+
+describe("whose name and health stand over its body", () => {
+  const over = (own: boolean, friend: boolean, foes: boolean, seen: boolean): boolean => tagOver({ own, friend, foes, seen: () => seen });
+
+  test("a friend's always, seen or not; the player's own never", () => {
+    expect([over(false, true, false, true), over(false, true, false, false)]).toEqual([true, true]);
+    expect([over(true, true, false, true), over(true, false, true, true)]).toEqual([false, false]);
+  });
+
+  test("an enemy has none, in plain sight or not: nothing over it gives it away or tells its health", () => {
+    expect([over(false, false, false, true), over(false, false, false, false)]).toEqual([false, false]);
+  });
+
+  test("under the sandbox's debug view, or for a watcher with no side, an enemy in sight is tagged — one out of sight still is not", () => {
+    expect([over(false, false, true, true), over(false, false, true, false)]).toEqual([true, false]);
+  });
+
+  test("the eye is not asked about a body that needs no asking", () => {
+    let asked = 0;
+    const seen = (): boolean => (asked++, true);
+    tagOver({ own: true, friend: false, foes: true, seen });
+    tagOver({ own: false, friend: true, foes: true, seen });
+    tagOver({ own: false, friend: false, foes: false, seen });
+    expect(asked).toBe(0);
   });
 });

@@ -121,6 +121,8 @@ export interface SandboxSettings {
   replaysKept: number;
   /** Game: the name the player goes by on a server (the join screen's own line starts from it: client/join/recent.ts). */
   playerName: string;
+  /** Debug view (the sandbox's): a name and a health bar over enemies in sight too (ui/floaters.ts `tagOver`). */
+  showFoeTags: boolean;
 }
 
 /** A detail level of one part of the picture. */
@@ -194,4 +196,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   netInfo: false,
   replaysKept: 20,
   playerName: "Player",
+  showFoeTags: false,
 };
