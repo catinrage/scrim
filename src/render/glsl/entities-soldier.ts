@@ -8,13 +8,16 @@
  */
 import { DUMMY_FS } from "./entity-dummy";
 import { LIGHT_SHADOW_FS } from "./entity-light-shadow";
-import { SOLDIER_CUSTOM_FS, SOLDIER_FS } from "./entity-soldier";
+import { SOLDIER_FS } from "./entity-soldier";
 import { SHADOW_FS } from "./entity-soldier-shadow";
 
 export const SOLDIER_ENTITY_SHADERS = {
   soldier: SOLDIER_FS,
-  /** A soldier holding a model with a custom part (the legacy looks; built only when one is drawn). */
-  "soldier-custom": SOLDIER_CUSTOM_FS,
+  /**
+   * A soldier holding a model with a custom part (the legacy looks; built only when one is drawn): the same lighting
+   * pass after its own passes (glsl/entities.ts ENTITY_PRE_PASSES; whole on the other backends: UNIFIED_ENTITY_SHADERS).
+   */
+  "soldier-custom": SOLDIER_FS,
   "soldier-shadow": SHADOW_FS,
   dummy: DUMMY_FS,
   // appended (light and shadow)

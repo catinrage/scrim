@@ -25,11 +25,10 @@ export const NAMED_BUDGETS_S: Readonly<Record<string, number>> = {
   // The street props' copies with the weather's code: the same.
   "entity:lamp": 6,
   "entity:prop": 6,
-  // The legacy looks' programs, the whole body in one: built only when one is drawn, which no shipped item is.
-  "entity:soldier-custom": 52,
-  "entity:soldier-custom:clear": 44,
-  "entity:model-custom": 18,
-  "entity:model-custom:clear": 13,
+  // The legacy looks' passes — what is carried, and a model's surface, with the custom parts' hand-written code: built
+  // only when one is drawn, which no shipped item is (they were whole bodies of 52 s and 18 s: now a pass each).
+  "entity:soldier-custom#1": 10.5,
+  "entity:model-custom#0": 8.5,
 };
 
 /** The budget of the program labelled `label` (seconds for FXC, each of its shaders). */

@@ -283,24 +283,50 @@ export class RendererPrograms implements ProgramRegistry {
     // (Both batches are required: tracers, flashes and blasts; smoke, dust and debris.)
     this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS), "use", "required");
     this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS), "use", "required");
-    // A program several looks share (glsl/entities.ts SHARED_ENTITY_PROGRAMS: the bodies' lighting) is built once.
-    // Off FXC's backend the looks drawn in passes there are drawn by one program each (UNIFIED_ENTITY_SHADERS).
-    const shared = new Map<string, WeatherPair<Program>>();
+    // A program several looks share (glsl/entities.ts SHARED_ENTITY_PROGRAMS: the bodies' lighting) is built once, and
+    // so is a pass two looks share (a legacy look's soldier and the soldier). Off FXC's backend the looks drawn in
+    // passes there are drawn by one program each (UNIFIED_ENTITY_SHADERS).
     const sourceOf = (id: string, look: string): string => (!fxc && UNIFIED_ENTITY_SHADERS[id as EntityShaderId]) || look;
-    // Every look is required but the cosmetic ones (glsl/entities.ts) — and so are its passes, and a program it
-    // shares with a cosmetic look, whichever of them registers it.
-    const requiredSources = new Set(Object.entries(ENTITY_SHADERS).filter(([id]) => !COSMETIC_ENTITY_SHADERS.has(id)).map(([id, look]) => sourceOf(id, look)));
-    for (const [id, look] of Object.entries(ENTITY_SHADERS)) {
-      const fs = sourceOf(id, look);
+    const passesOf = (id: string): readonly string[] => (fxc ? (ENTITY_PRE_PASSES[id as EntityShaderId] ?? []) : []);
+    const looks = Object.entries(ENTITY_SHADERS);
+    // How each source is built, by every look that draws with it: required unless all of them are cosmetic
+    // (glsl/entities.ts) — and so are its passes —, pre-warmed unless all of them are built on demand.
+    const uses = new Map<string, { when: "use" | "demand"; need: ProgramNeed; effect: string | undefined }>();
+    for (const [id, look] of looks) {
       const when = ON_DEMAND_ENTITY_SHADERS.has(id) ? "demand" : "use";
-      const sharedAs = SHARED_ENTITY_PROGRAMS.get(fs);
       const effect = COSMETIC_ENTITY_SHADERS.get(id);
-      const pair = shared.get(fs) ?? this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when, requiredSources.has(fs) ? "required" : "optional", effect);
+      for (const fs of [sourceOf(id, look), ...passesOf(id)]) {
+        const u = uses.get(fs);
+        if (!u) uses.set(fs, { when, need: effect === undefined ? "required" : "optional", effect });
+        else if (when === "use") u.when = "use";
+        if (u && effect === undefined) {
+          u.need = "required";
+          u.effect = undefined;
+        }
+      }
+    }
+    const shared = new Map<string, WeatherPair<Program>>();
+    const passes = new Map<string, ProgramBuild<Program>>();
+    for (const [id, look] of looks) {
+      const fs = sourceOf(id, look);
+      const use = uses.get(fs)!;
+      const sharedAs = SHARED_ENTITY_PROGRAMS.get(fs);
+      const pair = shared.get(fs) ?? this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), use.when, use.need, use.effect);
       if (sharedAs) shared.set(fs, pair);
       this.entityPrograms.set(id as EntityShaderId, pair);
-      const pre = fxc ? ENTITY_PRE_PASSES[id as EntityShaderId] : undefined;
-      const need = effect === undefined ? "required" : "optional";
-      if (pre) this.entityPrePasses.set(id as EntityShaderId, pre.map((pfs, k) => this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, when, need, effect)));
+      const pre = passesOf(id);
+      if (pre.length === 0) continue;
+      this.entityPrePasses.set(
+        id as EntityShaderId,
+        pre.map((pfs, k) => {
+          const known = passes.get(pfs);
+          if (known) return known;
+          const u = uses.get(pfs)!;
+          const build = this.request(`entity:${id}#${k}`, ENTITY_VS, pfs, () => {}, u.when, u.need, u.effect);
+          passes.set(pfs, build);
+          return build;
+        }),
+      );
     }
   }
 
