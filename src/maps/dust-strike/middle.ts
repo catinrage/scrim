@@ -21,7 +21,7 @@ import { rect, type MapBuilder } from "../builder";
 import { crates, pallet, sandbags } from "./kit";
 import { AREAS } from "./layout";
 
-/** The upper hall's pillars (tiles): three rows of three, an aisle three or four wide between any two. */
+/** The upper hall's pillars (tiles): three rows of three — less the one where the stairs and the lower way come in —, an aisle three or four wide between any two. */
 const PILLARS: readonly (readonly [number, number])[] = [[12, 34], [17, 34], [22, 34], [12, 38], [17, 38], [22, 38], [12, 42], [17, 42]];
 
 /** A tired lamp under the tunnels' roof (old: it dips and stutters, and reaches less far). */
@@ -31,7 +31,7 @@ export function middle(b: MapBuilder): void {
   // Cover down the lane, each piece a stride off the last one's line: a stack at the top, one below the side alley's
   // mouth, the crates in the doors' line — so the look through the doors is had by leaning out from the crates, and
   // nothing fired through the doors carries on into the attackers' yard, which the lane opens straight out of.
-  // (A carriageway of setts down its middle, from the neck to the doors and on: the street the doors stand in.)
+  // (A carriageway of setts down its middle, from the yard to the doors and on: the street the doors stand in.)
   b.paint(rect(38, 37, 3, 20), "stone");
   crates(b, 41, 54, 2, 2);
   crates(b, 36, 51, 2, 2);
