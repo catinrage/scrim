@@ -1,30 +1,32 @@
 /**
- * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right.
- * Time of day (presets and a slider) and the moonlight (a darker night: 100 %
- * the night as it always was), the weather (a preset, its intensity,
- * the wind's strength and bearing: client/weather.ts), fog of war and sound pings, god mode,
- * infinite ammo and grenades, no reloads, armour, friendly fire, solid soldiers, the
- * game mode and the map (ui/mode-picker.ts: another starts a match in this one's place), bots per
- * team (a row for each team in play, in its name and colour), their
- * difficulty (Easy … Expert) and AI and fire switches, taking control of any
- * soldier (ui/take-control.ts: the picker; "Back to <your name>"), slow motion, the
- * Give group (ui/give-picker.ts: any item into the player's hands, refill
- * ammo), the Vehicles group (ui/vehicles-picker.ts: a pickup or a Humvee ahead
- * of the player, remove them all), and the debug views. Every control writes
- * `settings` and calls applySettings(), or dispatches one of the sim's actions
- * (bots, give, vehicles), so each one really changes the game.
+ * The sandbox panel (PLAN §4 "Sandbox panel (F1)"): a drawer on the right, in
+ * the UI kit's print (ui/form.ts: the kit's slider, switch, choice and
+ * chevrons on its own rows). What it lists of the match's settings it takes
+ * from the registry (client/config: the `sandbox` and `debug` tabs, group by
+ * group — the hour and the moon, the weather and its wind, the clock's speed,
+ * the rules, the bots, the debug views — and the two rules of the match the
+ * settings page has too, the fog of war and the sound pings), and every one
+ * is read and set through the page's settings (client/config/host.ts): set,
+ * it is applied at once — a rule of the match as an action — and what is
+ * remembered is kept.
+ *
+ * Beside them: the hour's presets, the game mode and the map
+ * (ui/mode-picker.ts: another starts a match in this one's place), the bots
+ * of each team in play (a row in its name and colour), taking control of any
+ * soldier (ui/take-control.ts), the Give group (ui/give-picker.ts) and the
+ * Vehicles group (ui/vehicles-picker.ts) — those ask the sim by its actions.
  */
-import type { SandboxSettings, SlowMotion } from "../client/settings";
-import { TIME_PRESETS } from "../client/sky";
-import { MAX_WIND, PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../client/weather";
+import { formatSetting, settingById, settingsOf, type SettingDef, type SettingValue } from "../client/config";
+import type { SettingsHost } from "../client/config/host";
+import { HOUR_PRESETS } from "../client/config/defs-sandbox";
+import type { WeatherKind } from "../client/weather";
 import { teamCss } from "../client/looks/team-looks";
-import { BOT_DIFFICULTIES } from "../sim/content";
 import type { Dispatch } from "../sim/actions";
 import type { SimView } from "../sim/view";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
-import { choice, group, percent, slider, stepper, toggle, type Control } from "./form";
+import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
 import { controlButtons } from "./take-control";
 import { vehiclesPicker } from "./vehicles-picker";
@@ -32,11 +34,9 @@ import { mapGroup, modeGroup } from "./mode-picker";
 import type { MatchChange } from "../client/system";
 import { clockText, dayPart } from "./format";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot, type RosterHost } from "./roster";
-import { intensityText, WEATHER_NAME, windFromText, windText } from "./weather-format";
+import { intensityText, windFromText, windText } from "./weather-format";
 
 export interface PanelHandlers {
-  /** A setting changed: push it into the game (applySettings). */
-  changed(): void;
   /** Ask the sim for something (ClientContext.dispatch): the bots' rows, the Give and Vehicles groups. */
   dispatch: Dispatch;
   close(): void;
@@ -55,7 +55,23 @@ export interface PanelHandlers {
   change?(to: MatchChange): void;
 }
 
-type Flag = "fogOfWar" | "soundPings" | "godMode" | "infiniteAmmo" | "noReloads" | "armour" | "friendlyFire" | "solidSoldiers" | "buildCaps" | "botsAi" | "botsFire" | "showHitboxes" | "showBulletRays" | "showOcclusion" | "showStats";
+/** The rules of the match the settings page lists too: here they stand with the world's. */
+const WORLD_RULES: readonly string[] = ["rules.fog", "rules.sound_pings"];
+
+/**
+ * How the panel prints a number where it says more than the registry's plain one: the hour with its part of the day,
+ * the wind on the Beaufort scale, the bearing as a compass point, the weather's measure in words. (`get`: the other
+ * settings' values.) A setting not here prints as its definition does.
+ */
+const PRINT: Readonly<Record<string, (value: number, get: (id: string) => SettingValue) => string>> = {
+  "env.hour": (v) => `${clockText(v)} · ${dayPart(v)}`,
+  "env.weather_intensity": (v, get) => intensityText(get("env.weather") as WeatherKind, v),
+  "env.wind": (v) => windText(v),
+  "env.wind_from": (v) => windFromText(v),
+};
+
+/** The small print under a switch: its definition's help as a line — without its full stop, and without saying that it is a rule of the match (here they all are). */
+const noteOf = (def: SettingDef): string | undefined => def.help.replace(/ A rule of the match\.$/, "").replace(/\.$/, "") || undefined;
 
 export class SandboxPanel {
   readonly root: HTMLElement;
@@ -63,14 +79,15 @@ export class SandboxPanel {
 
   constructor(
     mount: HTMLElement,
-    private readonly settings: SandboxSettings,
+    /** The page's settings, live: every row reads and sets through them. */
+    private readonly host: SettingsHost,
     private readonly sim: () => SimView,
     private readonly h: PanelHandlers,
   ) {
     this.root = fromHtml(`
-      <aside class="sandbox" data-ui="sandbox" aria-label="Sandbox" hidden>
+      <aside class="kit sandbox" data-ui="sandbox" aria-label="Sandbox" hidden>
         <header class="sandbox-head">
-          <p class="eyebrow">Sandbox</p>
+          <p class="sandbox-title"><span class="k-label k-label--gold">§</span><span class="k-label">Sandbox</span></p>
           <button class="sandbox-close" type="button" data-action="close" aria-label="Close the sandbox panel"><kbd>F1</kbd></button>
         </header>
         <div class="sandbox-body" data-ui="sandbox-body"></div>
@@ -78,78 +95,32 @@ export class SandboxPanel {
           <button class="text-button" type="button" data-action="restart">Restart the yard</button>
         </footer>
       </aside>`);
-    const s = settings;
-    const time = slider({
-      label: "Hour",
-      min: 0,
-      max: 24,
-      step: 0.25,
-      format: (v) => `${clockText(v)} · ${dayPart(v)}`,
-      get: () => s.timeOfDay,
-      set: (v) => this.set(() => (s.timeOfDay = v)),
-    });
+    // The hour's presets: the same setting as the slider under them, set to a named hour.
     const preset = choice<number>({
       label: "Time of day",
       options: [
-        { value: TIME_PRESETS.noon, label: "Noon" },
-        { value: TIME_PRESETS.golden, label: "Golden" },
-        { value: TIME_PRESETS.night, label: "Night" },
+        { value: HOUR_PRESETS.noon, label: "Noon" },
+        { value: HOUR_PRESETS.golden, label: "Golden" },
+        { value: HOUR_PRESETS.night, label: "Night" },
       ],
-      get: () => s.timeOfDay,
-      set: (v) => this.set(() => (s.timeOfDay = v)),
+      get: () => Number(host.get("env.hour")),
+      set: (v) => this.set("env.hour", v),
     });
-    const moon = slider({
-      label: "Moonlight",
-      min: 0,
-      max: 1,
-      step: 0.05,
-      format: percent,
-      get: () => s.moonlight,
-      set: (v) => this.set(() => (s.moonlight = v)),
-    });
-    const slow = choice<SlowMotion>({
-      label: "Slow motion",
-      options: [
-        { value: 1, label: "1×", key: "full" },
-        { value: 0.5, label: "½×", key: "half" },
-        { value: 0.25, label: "¼×", key: "quarter" },
-      ],
-      get: () => s.slowMotion,
-      set: (v) => this.set(() => (s.slowMotion = v)),
-    });
+    const rows = (name: string): Control[] => this.rowsOf(name);
     const body = part(this.root, "sandbox-body");
     body.append(
-      group("Light", this.keep([preset, time, moon])),
-      group("Weather", this.keep(this.weather())),
-      group("World", [this.flag("Fog of war", "fogOfWar"), this.flag("Sound pings", "soundPings"), this.keep([slow])[0]!]),
-      group("Rules", [
-        this.flag("God mode", "godMode"),
-        this.flag("Infinite ammo", "infiniteAmmo", "And grenades"),
-        this.flag("No reloads", "noReloads", "Magazines never run dry"),
-        this.flag("Armour", "armour", "From the next spawn"),
-        this.flag("Friendly fire", "friendlyFire", "Teammates can hurt each other"),
-        this.flag("Solid soldiers", "solidSoldiers", "Off: soldiers pass through each other"),
-        this.flag("Building caps", "buildCaps", "Off: build as many of each as you like"),
-      ]),
+      group("Light", [...this.keep([preset]), ...rows("Light")]),
+      group("Weather", rows("Weather")),
+      group("World", [...WORLD_RULES.flatMap((id) => this.rowOf(id)), ...rows("World")]),
+      group("Rules", rows("Rules")),
       // The game mode and the map (ui/mode-picker.ts): another starts a match in this one's place.
       modeGroup(() => this.sim().state.mode.id, h.change),
       mapGroup(() => this.sim().map.data.def.id, h.change, this.sim().state.mode.id),
-      group("Bots", [
-        ...this.sim().state.teams.map((_, t) => this.team(t)),
-        this.difficulty(),
-        this.flag("Bots think", "botsAi", "Off: they stand still"),
-        this.flag("Bots fire", "botsFire", "Off: they aim, never shoot"),
-        this.control(),
-      ]),
+      group("Bots", [...this.sim().state.teams.map((_, t) => this.team(t)), ...rows("Bots"), this.control()]),
       this.keep([givePicker(sim, () => h.localId?.() ?? -1, h.dispatch)])[0]!.node,
       // Phase 8: spawn a pickup or a Humvee ahead of the player, take them all away (ui/vehicles-picker.ts).
       this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1, h.dispatch)])[0]!.node,
-      group("Debug views", [
-        this.flag("Hitboxes", "showHitboxes"),
-        this.flag("Bullet rays", "showBulletRays"),
-        this.flag("Occlusion rows", "showOcclusion", "Sight and lamp shadows"),
-        this.flag("Frame stats", "showStats", "Timings, lights, particles"),
-      ]),
+      group("Debug views", rows("Debug views")),
     );
     mount.append(this.root);
     this.root.addEventListener("click", this.onClick);
@@ -168,9 +139,9 @@ export class SandboxPanel {
     for (const c of this.controls) c.sync();
   }
 
-  private set(write: () => void): void {
-    write();
-    this.h.changed();
+  /** Set a setting through the page's settings (applied at once, kept if it is remembered), and print the panel again: a pick may bring others with it. */
+  private set(id: string, value: SettingValue): void {
+    this.host.set(id, value);
     this.sync();
   }
 
@@ -179,48 +150,44 @@ export class SandboxPanel {
     return list;
   }
 
-  /** The weather: a preset (it sets its own wind strength), how much of it, and the wind's strength and bearing. */
-  private weather(): Control[] {
-    const s = this.settings;
-    const kind = choice<WeatherKind>({
-      label: "Weather",
-      options: WEATHER_KINDS.map((k) => ({ value: k, label: WEATHER_NAME[k] })),
-      get: () => s.weather,
-      set: (v) =>
-        this.set(() => {
-          s.weather = v;
-          s.windStrength = PRESET_WIND[v];
+  /** The rows of the registry's group `name` among the panel's settings (the `sandbox` and `debug` tabs), in order. */
+  private rowsOf(name: string): Control[] {
+    return [...settingsOf("sandbox"), ...settingsOf("debug")].filter((d) => d.group === name).map((d) => this.row(d));
+  }
+
+  /** The row of setting `id` (none for an id that is no setting). */
+  private rowOf(id: string): Control[] {
+    const def = settingById(id);
+    return def ? [this.row(def)] : [];
+  }
+
+  /** A setting's row: the kit's part its type asks for, reading and setting through the page's settings. */
+  private row(def: SettingDef): Control {
+    const host = this.host;
+    const get = (): SettingValue => host.get(def.id);
+    if (def.type === "toggle") return this.keep([toggle({ label: def.label, note: noteOf(def), get: () => get() === true, set: (v) => this.set(def.id, v) })])[0]!;
+    if (def.type === "range") {
+      const print = PRINT[def.id];
+      return this.keep([
+        slider({
+          label: def.label,
+          min: def.min ?? 0,
+          max: def.max ?? 1,
+          step: def.step ?? 0,
+          format: (v) => (print ? print(v, (id) => host.get(id)) : formatSetting(def, v)),
+          get: () => Number(get()),
+          set: (v) => this.set(def.id, v),
         }),
-    });
-    kind.node.querySelector(".segmented")?.classList.add("segmented--wrap");
-    const intensity = slider({
-      label: "Intensity",
-      min: 0,
-      max: 1,
-      step: 0.05,
-      format: (v) => intensityText(s.weather, v),
-      get: () => s.weatherIntensity,
-      set: (v) => this.set(() => (s.weatherIntensity = v)),
-    });
-    const wind = slider({
-      label: "Wind",
-      min: 0,
-      max: MAX_WIND,
-      step: 0.5,
-      format: windText,
-      get: () => s.windStrength,
-      set: (v) => this.set(() => (s.windStrength = v)),
-    });
-    const from = slider({
-      label: "Wind from",
-      min: 0,
-      max: 359,
-      step: 1,
-      format: windFromText,
-      get: () => s.windFrom,
-      set: (v) => this.set(() => (s.windFrom = v)),
-    });
-    return [kind, intensity, wind, from];
+      ])[0]!;
+    }
+    return this.keep([
+      choice<SettingValue>({
+        label: def.label,
+        options: (def.choices ?? []).map((c) => ({ value: c.value, label: c.label, key: c.name ?? String(c.value) })),
+        get,
+        set: (v) => this.set(def.id, v),
+      }),
+    ])[0]!;
   }
 
   /** Take control of any soldier (the picker), and back to the player's own while controlling another. */
@@ -231,24 +198,6 @@ export class SandboxPanel {
       return home >= 0 && home !== h.localId?.() ? (this.sim().soldier(home)?.name ?? null) : null;
     };
     return this.keep([controlButtons(() => h.pickControl?.(), () => h.backHome?.(), homeName)])[0]!;
-  }
-
-  /** How well every bot fights: the difficulties in their registry's order (BOT_DIFFICULTIES). */
-  private difficulty(): Control {
-    const s = this.settings;
-    return this.keep([
-      choice<string>({
-        label: "Difficulty",
-        options: BOT_DIFFICULTIES.all.map((d) => ({ value: d.id, label: d.name, key: d.id })),
-        get: () => s.botDifficulty,
-        set: (v) => this.set(() => (s.botDifficulty = v)),
-      }),
-    ])[0]!;
-  }
-
-  private flag(label: string, key: Flag, note?: string): Control {
-    const s = this.settings;
-    return this.keep([toggle({ label, note, get: () => s[key], set: (v) => this.set(() => (s[key] = v)) })])[0]!;
   }
 
   /** A team's bots: its name in its colour, − n +. */

@@ -69,7 +69,6 @@ function pickerGroup(title: string, label: string, note: string, options: readon
       if (id !== current()) pick(id);
     },
   });
-  picker.node.querySelector(".segmented")?.classList.add("segmented--wrap");
   picker.node.dataset.noNudge = "";
   return group(title, [picker]);
 }

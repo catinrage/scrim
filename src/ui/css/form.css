@@ -1,3 +1,30 @@
+/*
+ * The panels' form rows (ui/form.ts), in the UI kit's print: a row a control — its label in the kit's small print, its
+ * value in gold beside it, and the kit's own part (ui/kit/fields.css: the slider, the switch, the choice, the
+ * chevrons) — between hairlines, under headings in small gold print.
+ *
+ * A panel keeps its own layout and its own unit (the overlay's rem, which follows the window and the player's HUD
+ * scale: src/styles.css) and takes the kit's tokens: its root carries `.kit`, with its type size put back to the
+ * overlay's (`.sandbox.kit`, `.pick.kit`). What the pickers inside it still name by the overlay's old tokens (the
+ * amber, the lines, the display face) reads the kit's through the same root.
+ */
+.sandbox.kit,
+.pick.kit {
+  font-size: 1rem;
+  --amber: var(--k-gold);
+  --amber-hot: var(--k-gold-hot);
+  --amber-deep: var(--k-gold);
+  --amber-glow: var(--k-gold-glow);
+  --line: var(--k-rule);
+  --line-soft: var(--k-rule);
+  --text: var(--k-bone);
+  --text-soft: var(--k-bone-soft);
+  --muted: var(--k-bone-dim);
+  --ink: var(--k-ink);
+  --font-display: var(--k-display);
+  --font-ui: var(--k-text);
+}
+
 /* ------------------------------------------------------------------ form */
 
 .group {
@@ -7,60 +34,57 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
 }
 
+/* A heading over the rows it names: small print in gold, on a rule (as the settings page's). */
 .group-title {
   width: 100%;
-  margin-bottom: 0.2rem;
-  padding: 0 0 0.45rem;
-  border-bottom: 1px solid var(--line-soft);
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--muted);
+  margin: 0 0 0.1rem;
+  padding: 0 0 0.5rem;
+  border-bottom: var(--k-hair) solid var(--k-rule);
 }
 
 .field {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-soft);
+  gap: 0.2rem;
+  padding: 0.5rem 0;
+  border-bottom: var(--k-hair) solid var(--k-rule);
 }
 
 .field-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 1rem;
+  gap: 0.8rem;
+}
+
+/* The kit's small print, a little tighter: a drawer is narrow. */
+.field .field-label {
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  transition: color var(--k-fast) ease;
 }
 
 .field-value {
-  font-size: 0.72rem;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
   letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
-  color: var(--amber);
+  color: var(--k-gold);
 }
 
-/* Where the keyboard is: the focused control keeps its own ring, and its row's label lights up. */
-.field-label {
-  transition:
-    color var(--dur-fast) ease,
-    text-shadow var(--dur-fast) ease;
-}
-
-.field:has(:focus-visible) .field-label {
-  text-shadow:
-    0 0 10px var(--amber-glow),
-    0 0 1px currentColor;
-}
-
-.field:not(.field--stepper):has(:focus-visible) .field-label {
-  color: var(--text);
+/* Where the keyboard is: the row's label lights, and the part itself wears the kit's focus. */
+.field:has(:focus-visible) .field-label,
+.field:hover .field-label {
+  color: var(--k-bone);
 }
 
 .field--toggle {
@@ -74,136 +98,61 @@
 .field-text {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.18rem;
+  min-width: 0;
 }
 
+/* Small print under a label: a sentence, not a name (never below 9 px: a 960 × 540 window makes the root 12.7 px). */
 .field-note {
-  /* Small print, but never below 9 px (a 960×540 window makes the root font 12.7 px). */
-  font-size: max(9px, 0.66rem);
-  letter-spacing: 0.06em;
-  text-transform: none;
-  color: var(--muted);
+  font-size: max(9px, 0.68em);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  color: var(--k-bone-dim);
 }
 
 .field--toggle.is-on .field-label {
-  color: var(--text);
+  color: var(--k-bone);
 }
 
-input[type="range"] {
-  appearance: none;
-  width: 100%;
-  height: 2px;
-  margin: 0.35rem 0;
-  background: linear-gradient(90deg, var(--amber) var(--fill, 50%), rgba(255, 196, 120, 0.18) var(--fill, 50%));
-  outline: none;
-  cursor: pointer;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink);
-  border: 1px solid var(--amber);
-  box-shadow: 0 0 10px var(--amber-glow);
-}
-
-input[type="range"]::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink);
-  border: 1px solid var(--amber);
-  box-shadow: 0 0 10px var(--amber-glow);
-}
-
-input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px rgba(255, 179, 92, 0.25), 0 0 12px var(--amber-glow);
-}
-
-input[type="checkbox"] {
+.field .k-toggle {
   flex: none;
-  appearance: none;
-  width: 2.3rem;
-  height: 1.2rem;
-  margin: 0;
-  border-radius: 1rem;
-  border: 1px solid rgba(255, 196, 120, 0.35);
-  position: relative;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) ease;
 }
 
-input[type="checkbox"]::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0.18rem;
-  width: 0.72rem;
-  height: 0.72rem;
-  border-radius: 50%;
-  background: var(--muted);
-  transform: translateY(-50%);
-  transition:
-    transform var(--dur) var(--ease-out),
-    background var(--dur-fast) ease;
+.field .k-toggle:focus-visible {
+  border-color: var(--k-gold);
+  box-shadow: 0 0 0 0.16em rgba(252, 193, 55, 0.22);
 }
 
-input[type="checkbox"]:checked {
-  border-color: var(--amber);
+/* The slider under its label and value: its own height, its track the row's width. */
+.field .k-slider {
+  height: 1.5em;
+  padding: 0 0.2em 0 0.1em;
 }
 
-input[type="checkbox"]:checked::after {
-  background: var(--amber);
-  box-shadow: 0 0 10px var(--amber-glow);
-  transform: translate(1.05rem, -50%);
+.field .k-slider:focus-visible .k-slider-fill,
+.field .k-slider:focus-visible .k-slider-thumb {
+  background: var(--k-gold);
 }
 
-input[type="checkbox"]:focus-visible {
-  outline: 1px solid var(--amber);
-  outline-offset: 3px;
+.field .k-slider:focus-visible .k-slider-thumb {
+  transform: scaleY(1.18);
 }
 
-.segmented {
-  display: flex;
-  gap: 0.3rem;
+/* A choice: its options under its label, wrapping where a row is too short for them (the weather's seven). */
+.field--choice {
+  gap: 0.05rem;
 }
 
-.segment {
-  flex: 1;
-  height: 2rem;
-  padding: 0 0.6rem;
-  border: 1px solid rgba(255, 214, 160, 0.26);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: rgba(30, 20, 10, 0.55);
-  cursor: pointer;
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-soft);
-  transition:
-    color var(--dur-fast) ease,
-    background var(--dur-fast) ease,
-    box-shadow var(--dur) ease;
+.field .k-choice {
+  gap: 0 1.05em;
 }
 
-.segment:hover,
-.segment:focus-visible {
-  color: var(--text);
-  border-color: rgba(255, 179, 92, 0.6);
-  outline: none;
+.field .k-seg:focus-visible {
+  color: var(--k-gold);
 }
 
-.segment.is-on {
-  color: var(--ink);
-  border-color: var(--amber);
-  background: var(--amber);
-  box-shadow: 0 0 14px var(--amber-glow);
-}
-
+/* A team's bots: its name in its colour, the kit's chevrons either side of the count. */
 .field--stepper {
   flex-direction: row;
   align-items: center;
@@ -211,46 +160,137 @@ input[type="checkbox"]:focus-visible {
 }
 
 .field--stepper .field-label {
-  color: var(--team, var(--text-soft));
-  text-shadow: 0 0 10px color-mix(in srgb, var(--team, #000) 30%, transparent);
+  color: var(--team, var(--k-bone-soft));
 }
 
 .stepper {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.1rem;
 }
 
-.step-button {
-  width: 1.9rem;
-  height: 1.9rem;
-  border: 1px solid rgba(255, 214, 160, 0.26);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: rgba(30, 20, 10, 0.55);
-  cursor: pointer;
-  font-size: 1rem;
-  line-height: 1;
-  color: var(--text-soft);
+.field .k-chev {
+  opacity: 0.7;
 }
 
-.step-button:hover:not(:disabled),
-.step-button:focus-visible {
-  color: var(--ink);
-  background: var(--team, var(--amber));
-  border-color: var(--team, var(--amber));
-  outline: none;
+.field .k-chev:hover:not(:disabled)::before,
+.field .k-chev:focus-visible::before {
+  background: var(--team, var(--k-gold));
 }
 
-.step-button:disabled {
-  opacity: 0.3;
+.field .k-chev:hover:not(:disabled),
+.field .k-chev:focus-visible {
+  opacity: 1;
+}
+
+.field .k-chev:disabled {
+  opacity: 0.12;
   cursor: default;
 }
 
 .step-count {
-  min-width: 2.2rem;
+  min-width: 2.1rem;
   text-align: center;
-  font-size: 1.1rem;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.3em;
+  font-weight: 600;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--k-bone);
+}
+
+/* ---------------------------------------- the panel's own buttons and chips */
+
+/* The overlay's text button inside a kit panel: the kit's small print on a rule, gold under the pointer and the focus. */
+.kit .text-button {
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  color: var(--k-bone-soft);
+  transition:
+    color var(--k-fast) ease,
+    border-color var(--k-fast) ease;
+}
+
+.kit .text-button:hover,
+.kit .text-button:focus-visible,
+.kit .text-button:focus {
+  color: var(--k-gold);
+  border-color: var(--k-gold);
+}
+
+.kit .text-button:active {
+  color: var(--k-gold-hot);
+}
+
+/* A chip — an item to give, a soldier to take: a squared frame, lit under the pointer, gold when it is the one held. */
+.kit .give-item,
+.kit .pick-soldier {
+  border: var(--k-hair) solid var(--k-bone-faint);
+  border-radius: 0;
+  background: rgba(var(--k-ink-rgb), 0.5);
+  color: var(--k-bone-soft);
+  transition:
+    color var(--k-fast) ease,
+    border-color var(--k-fast) ease,
+    background-color var(--k-fast) ease;
+}
+
+.kit .pick-soldier {
+  border-left: 0.2rem solid var(--team);
+}
+
+.kit .give-item:hover,
+.kit .give-item:focus-visible,
+.kit .pick-soldier:hover,
+.kit .pick-soldier:focus-visible {
+  color: var(--k-bone);
+  border-color: var(--k-gold);
+  background: var(--k-gold-wash);
+}
+
+.kit .pick-soldier:hover,
+.kit .pick-soldier:focus-visible {
+  border-left-color: var(--team);
+}
+
+.kit .give-item.is-held {
+  color: var(--k-gold);
+  border-color: var(--k-gold);
+  background: var(--k-gold-wash);
+  box-shadow: none;
+}
+
+.kit .give-item.is-held .give-glyph {
+  filter: none;
+}
+
+.kit .give-family-title,
+.kit .pick-team-name {
+  font-weight: 500;
+  letter-spacing: 0.24em;
+}
+
+/* The take-control picker's card and the name it rides on a soldier: the kit's ink, squared. */
+.kit .pick-card {
+  background: linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.9), rgba(var(--k-ink-rgb), 0.95));
+  border: var(--k-hair) solid var(--k-rule);
+  border-radius: 0;
+}
+
+.kit .pick-name {
+  border-radius: 0;
+  background: rgba(var(--k-ink-rgb), 0.8);
+}
+
+.kit .pick-head .eyebrow {
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  color: var(--k-gold);
+  opacity: 1;
 }

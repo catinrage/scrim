@@ -125,17 +125,15 @@ export async function control(page: Page, root: string, name: string): Promise<v
   await step(page, 1 / 30);
 }
 
-/** Set a range input by its data-control name (fires "input" as a drag would). */
+/** Set a panel's slider (the kit's, by its data-control name) to `value`: a press on its track where that value lies, as a player's. */
 export async function slide(page: Page, root: string, name: string, value: number): Promise<void> {
-  await page.$eval(
-    `[data-ui="${root}"] input[data-control="${name}"]`,
-    (n, v) => {
-      const input = n as HTMLInputElement;
-      input.value = String(v);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-    value,
+  const track = await get<{ x: number; y: number; w: number; min: number; max: number }>(
+    page,
+    `(() => { const s = document.querySelector('[data-ui="${root}"] .k-slider[data-control="${name}"]'); s.scrollIntoView({ block: "center" }); const t = s.querySelector(".k-slider-track").getBoundingClientRect(); return { x: t.left, y: t.top + t.height / 2, w: t.width, min: Number(s.dataset.min), max: Number(s.dataset.max) }; })()`,
   );
+  await page.mouse.move(track.x + (track.w * (value - track.min)) / (track.max - track.min), track.y);
+  await page.mouse.down();
+  await page.mouse.up();
   await step(page, 1 / 30);
 }
 
