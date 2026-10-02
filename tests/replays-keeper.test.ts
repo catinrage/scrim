@@ -97,6 +97,26 @@ describe("a match's tape is kept as a file", () => {
     expect(p.said).toEqual(["note Replay kept: Sandbox on Dust Yard, 0:32."]);
   }, 60_000);
 
+  test("a match kept by hand and left right after is one file, not two; left half a minute later, the longer tape is kept by itself too", async () => {
+    const p = page();
+    p.h.session.play({ map: mapById("dust-yard"), spawnProtection: 0 });
+    const game = p.h.session.game;
+    play(p, LEFT_LEAST + 10);
+    // (Left while the file is still being written: counted as kept all the same.)
+    const byHand = p.h.session.replays.keep();
+    play(p, 5);
+    p.h.session.leave();
+    expect((await byHand).refused).toBeUndefined();
+    expect(await kept(p, game)).toEqual(["Sandbox on Dust Yard · The first 0:40 ·  · by hand"]);
+    p.h.session.play({ map: mapById("dust-yard"), spawnProtection: 0 });
+    const longer = p.h.session.game;
+    play(p, 10);
+    await p.h.session.replays.keep();
+    play(p, LEFT_LEAST + 1);
+    p.h.session.leave();
+    expect(await kept(p, longer)).toEqual(["Sandbox on Dust Yard · Left after 0:41 · left · by itself", "Sandbox on Dust Yard · The first 0:10 ·  · by hand", "Sandbox on Dust Yard · The first 0:40 ·  · by hand"]);
+  }, 60_000);
+
   test("a sitting of several matches is one file: kept again as each ends, and when it is left in the middle of one", async () => {
     const p = page();
     p.h.session.play(timed(2));

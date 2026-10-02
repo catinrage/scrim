@@ -221,8 +221,9 @@ describe("what only the session can do", () => {
     const [kept] = await c.env.replays!.list();
     const name = kept!.name.replace(".scrim-replay", "");
     expect(name).toMatch(/^\d{8}-\d{6}-sandbox-dust-yard$/);
-    expect(c.more()).toEqual([`say Kept: Sandbox on Dust Yard, 0:01 · Left after 0:01. replay ${name} plays it.`]);
-    expect([c.game() === first, c.closed, kept!.header.kept, kept!.header.steps, kept!.header.ended, kept!.header.players.map((p) => [p.name, p.bot])]).toEqual([true, 0, true, steps, "left", [["Player", false], ["Viper", true]]]);
+    expect(c.more()).toEqual([`say Kept: Sandbox on Dust Yard, 0:01. replay ${name} plays it.`]);
+    // (Kept while it ran: nobody left it, and its header says how much of it the tape is.)
+    expect([c.game() === first, c.closed, kept!.header.kept, kept!.header.steps, kept!.header.ended, kept!.header.result, kept!.header.players.map((p) => [p.name, p.bot])]).toEqual([true, 0, true, steps, "", "The first 0:01", [["Player", false], ["Viper", true]]]);
     const end = truth(c).stateHash();
     // The tape, played: the session's own match, watched — and it comes to the state it was kept at.
     c.run(`replay ${name}`);

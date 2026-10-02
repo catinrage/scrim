@@ -19,28 +19,9 @@ import { isReplayName, REPLAY_BYTES_MOST, REPLAY_NAME, type ReplayBridge } from 
 import { browserTapes, FOLDER_MOST, StoredTapes, type StoredFile, type StoredFolder } from "../src/client/replays/browser";
 import { BridgeTapes, replayBridge } from "../src/client/replays/desktop";
 import { MemoryTapes, ReplayStore, type TapeFiles } from "../src/client/replays/store";
-import { mapById } from "../src/maps";
 import { headerOf, headText, isTapeName, TAPE_FILE_MOST, TAPE_NAME } from "../src/replay/header";
-import { TapeRecorder } from "../src/replay/recorder";
-import { encodeTape, reheadTape, type TapeMeta } from "../src/replay/tape";
-import { createMatch } from "../src/sim/recipe";
-import type { ReplayRecipe } from "../src/sim/replay";
-import type { CommandSet } from "../src/sim/sim";
-
-const NONE: CommandSet = new Map();
-const META: TapeMeta = { build: "test", modeName: "Team Deathmatch", mapName: "Dust Yard", teams: ["Raiders", "Task Force"], players: [], date: "2026-10-02T20:00:00Z", ended: "time", winner: 0, result: "Raiders won", kept: false };
-
-/** A short bot match as a replay file: `minute` of the hour 20:00 it began at, `more`: what else its header says. */
-function file(minute: number, more: Partial<TapeMeta> = {}, mode = "tdm"): Uint8Array {
-  const recipe: ReplayRecipe = { mode, map: "dust-yard", bots: mode === "dm" ? [2] : [1, 1], seed: 100 + minute, options: { spawnProtection: 0 } };
-  const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
-  const recorder = new TapeRecorder(sim, recipe);
-  for (let step = 0; step < 64; step++) {
-    sim.step(NONE);
-    recorder.record(NONE);
-  }
-  return encodeTape(recorder.tape()!, { ...META, date: `2026-10-02T20:${String(minute).padStart(2, "0")}:00Z`, ...more });
-}
+import { reheadTape } from "../src/replay/tape";
+import { tapeFile as file } from "./replay-fixtures";
 
 const store = (files: TapeFiles, bound = 3, more: Partial<ConstructorParameters<typeof ReplayStore>[1]> = {}): ReplayStore => new ReplayStore(files, { bound: () => bound, ...more });
 const names = async (s: ReplayStore): Promise<string[]> => (await s.list()).map((e) => e.name);
@@ -69,9 +50,9 @@ describe("the store's face", () => {
     expect(await s.remove(list[0]!.name)).toBe(true);
     expect(await s.remove(list[0]!.name)).toBe(false);
     expect(await names(s)).toEqual(["20261002-200500-tdm-dust-yard.scrim-replay", "20261002-200100-tdm-dust-yard.scrim-replay"]);
-    // Two tapes of the same second, mode and map: each has a name.
+    // Two tapes of the same second, mode and map: each has a name, and the one kept later stands first.
     await s.save(file(1), false);
-    expect((await names(s)).slice(1)).toEqual(["20261002-200100-tdm-dust-yard.scrim-replay", "20261002-200100-tdm-dust-yard-2.scrim-replay"]);
+    expect((await names(s)).slice(1)).toEqual(["20261002-200100-tdm-dust-yard-2.scrim-replay", "20261002-200100-tdm-dust-yard.scrim-replay"]);
   });
 
   test("of the tapes kept by themselves only the newest stay — as many as the setting says; one kept by hand stays", async () => {

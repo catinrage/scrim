@@ -46,5 +46,8 @@ export function resultOf(state: ResultState): MatchResult | null {
   return null;
 }
 
-/** What a tape of a match that had not ended says of it: that it was left, and after how long — or that the tape was full. */
-export const unfinished = (steps: number, full: boolean): MatchResult => ({ ended: full ? "full" : "left", winner: -1, result: full ? `The first ${lengthText(steps)}` : `Left after ${lengthText(steps)}` });
+/**
+ * What a tape of a match that had not ended says of it, and how long it is: that the match was left (`left`), that the
+ * tape was full (`full`: the match went on), or neither — a tape kept while the match ran ("").
+ */
+export const unfinished = (steps: number, why: "left" | "full" | ""): MatchResult => ({ ended: why, winner: -1, result: why === "left" ? `Left after ${lengthText(steps)}` : `The first ${lengthText(steps)}` });

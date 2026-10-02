@@ -9,7 +9,8 @@
  *   one sitting keeps one file of it: the sitting so far, written again as
  *   each match ends, the one before it removed.
  * - **By hand** (`byHand`: the console's `record`), at any time: the tape so
- *   far, kept until the player removes it.
+ *   far, kept until the player removes it. A match kept by hand and left
+ *   right after is not kept a second time by itself.
  *
  * The file's header is made here (src/replay/header.ts): the build, the
  * match's names, who is in it, when it began (the page's clock, never the
@@ -59,6 +60,8 @@ interface Held {
   readonly date: string;
   /** The last tape of it kept by itself: its length, whether the match stood ended, and — once the store has answered — its file. */
   own: { readonly steps: number; readonly over: boolean; name: string | null } | null;
+  /** How long the tape was when it was last kept by hand (0: never). */
+  hand: number;
   /** What was said of it already: that it is full, that it is lost. */
   full: boolean;
   lost: boolean;
@@ -81,8 +84,8 @@ export function metaOf(game: TapedGame, date: string, build: string, steps: numb
     teams: st.teams.map((_, t) => teamDef(st, t).name),
     players,
     date,
-    // (A tape that filled before the match's end holds no end.)
-    ...((full ? null : resultOf(st)) ?? unfinished(steps, full)),
+    // (A tape that filled before the match's end holds no end; one kept by hand while the match runs is its first part.)
+    ...((full ? null : resultOf(st)) ?? unfinished(steps, full ? "full" : kept ? "" : "left")),
     kept,
   };
 }
@@ -99,7 +102,7 @@ export class TapeKeeper {
 
   private of(game: TapedGame): Held {
     let held = this.held.get(game);
-    if (!held) this.held.set(game, (held = { date: stamp(this.o.now?.() ?? new Date()), own: null, full: false, lost: false, busy: Promise.resolve() }));
+    if (!held) this.held.set(game, (held = { date: stamp(this.o.now?.() ?? new Date()), own: null, hand: 0, full: false, lost: false, busy: Promise.resolve() }));
     return held;
   }
 
@@ -135,7 +138,7 @@ export class TapeKeeper {
 
   /**
    * The match is left (another takes its place, or the menu): its tape is kept by itself when it had not ended —
-   * and had run `LEFT_LEAST` seconds, or that much since it was last kept.
+   * and had run `LEFT_LEAST` seconds, or that much since it was last kept, by itself or by hand.
    */
   left(game: TapedGame): void {
     const held = this.held.get(game);
@@ -144,7 +147,7 @@ export class TapeKeeper {
     const over = resultOf(game.sim.state) !== null;
     // Kept as it ended, and it stands ended still: that file is the match.
     if (held.own?.over && over) return;
-    if (status.lost === null && status.steps - (held.own?.steps ?? 0) < LEFT_LEAST * TICK_RATE) return;
+    if (status.lost === null && status.steps - Math.max(held.own?.steps ?? 0, held.hand) < LEFT_LEAST * TICK_RATE) return;
     this.own(game, over);
   }
 
@@ -153,8 +156,14 @@ export class TapeKeeper {
     const made = this.file(game, true);
     if (made.refused !== undefined) return Promise.resolve({ refused: made.refused });
     const held = this.of(game);
+    const before = held.hand;
+    // (Counted as kept from now: a match left while its file is being written is not kept twice. Refused, it was not.)
+    held.hand = Math.max(before, made.steps);
     const saved = held.busy.then(() => this.o.store.save(made.bytes, true));
-    held.busy = saved.catch(() => undefined);
+    held.busy = saved.then(
+      (kept) => void (kept.refused !== undefined && (held.hand = before)),
+      () => void (held.hand = before),
+    );
     return saved;
   }
 

@@ -82,8 +82,11 @@ export interface StoreOptions {
 export const TAPES_SHOWN = 200;
 
 const when = (header: TapeHeader): number => Date.parse(header.date);
-/** Newest first; of two that began in the same second, the later name first (a second tape of a sitting). */
-const newestFirst = (a: TapeEntry, b: TapeEntry): number => when(b.header) - when(a.header) || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
+/**
+ * Newest first; of two that began in the same second — two tapes of one match — the one named later first: a name
+ * with a number after it (`tapeName`: "-2", "-10") is later than the one without, and a higher number later still.
+ */
+const newestFirst = (a: TapeEntry, b: TapeEntry): number => when(b.header) - when(a.header) || b.name.length - a.name.length || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
 
 export class ReplayStore {
   /** The tapes as they were last listed (the console's completion reads them without asking the back again). */

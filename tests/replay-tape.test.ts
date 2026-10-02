@@ -280,7 +280,7 @@ describe("a match's tape", () => {
     expect(tape.steps).toBe(64 * 4);
     // (The match went on: its state now is not the tape's last.)
     expect(tape.final).not.toBe(sim.stateHash());
-    const read = decodeTape(encodeTape(tape, { ...META, ...unfinished(tape.steps, true) }));
+    const read = decodeTape(encodeTape(tape, { ...META, ...unfinished(tape.steps, "full") }));
     expect(read.header).toMatchObject({ ended: "full", result: "The first 0:04", steps: 64 * 4 });
     expect(playReplay(read.replay!, mapById)).toMatchObject({ ok: true, steps: 64 * 4, final: tape.final });
     // By its bytes too: a few hundred, and it is full within the second.
@@ -318,6 +318,8 @@ describe("a match's tape", () => {
     expect(won).toEqual({ ended: "score", winner: won.winner, result: `${dm.soldier(won.winner)!.name} won` });
     // A sandbox has no end; a match left before its end says so.
     expect(resultOf(createMatch({ map: mapById("dust-yard") }).sim.state)).toBeNull();
-    expect(unfinished(TICK_RATE * 95, false)).toEqual({ ended: "left", winner: -1, result: "Left after 1:35" });
+    expect(unfinished(TICK_RATE * 95, "left")).toEqual({ ended: "left", winner: -1, result: "Left after 1:35" });
+    // (Kept by hand while the match ran: nobody left, and nothing filled.)
+    expect(unfinished(TICK_RATE * 95, "")).toEqual({ ended: "", winner: -1, result: "The first 1:35" });
   }, 60_000);
 });
