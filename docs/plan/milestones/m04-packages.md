@@ -6,8 +6,8 @@
 
 **Lead's notes (2026-10-01).** Deferred (D17: game-first). Packages are extracted once two different games exist on
 today's code (Strike and Heist), so the manifest is shaped by real needs. The layer lint (M0.6) can come earlier; the
-directory move (M4.4) only when the tree is quiet. M4.7 (model atlas v2) is pulled forward the day a game needs a 65th
-material.
+directory move (M4.4) only when the tree is quiet. M4.7 (model atlas v2) was pulled forward and is **done** (2026-10-02: 2048
+materials, 128 animations, 256 parts a model; see J6 in the defect register).
 
 ---
 
