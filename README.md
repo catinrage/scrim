@@ -42,8 +42,10 @@ bun run server --port=4500 --mode=tdm --map=dust-yard --bots=3v3 --max-players=6
   side, and gives it back on leaving. Its options are the command line's (`bun run server --help`) over a `server.json`
   in the folder it is started from (`--config=FILE` names another): the rules, the score and time limits, an
   `adminToken`, `origins`, `compress` — `server/config.ts` lists them. `http://host:port/status` answers what it runs,
-  as JSON. Another machine reaches it once the port (TCP) is open to it; under WSL, Windows itself reaches it at
-  `localhost` and at WSL's own address (`hostname -I`).
+  as JSON. Another machine reaches it once the port (TCP) is open to it. A server started in WSL is behind Windows:
+  Windows itself reaches it at `localhost` and at WSL's own address (`hostname -I`); another machine needs the port
+  forwarded from Windows (`netsh interface portproxy add v4tov4 listenport=4477 connectaddress=<WSL's address>
+  connectport=4477`) and let through its firewall.
 - **Join.** Main menu › **Join a server**: the address (`192.168.1.20`, `my-host:4500`; port 4477 unless it names one)
   and the name to play under; the last few addresses are remembered. Or straight into it: the page at
   `http://localhost:3000/?join=ws://192.168.1.20:4477&name=Ada`, the desktop app as
