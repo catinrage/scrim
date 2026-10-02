@@ -74,6 +74,8 @@ export interface CommandDef {
   readonly setting?: string;
   /** It needs a match that is played: on the main menu there is nothing for it to act on. */
   readonly match?: boolean;
+  /** It puts another match in the place of the one that runs: a match on a server elsewhere is that server's to change. */
+  readonly local?: boolean;
 }
 
 export const COMMANDS = new Registry<CommandDef>("command");
@@ -147,6 +149,7 @@ export function refusalOf(def: CommandDef, s: Standing): string | null {
   if (isTool(def) && !s.tools) return `${def.id} is not part of ${s.mode}: it has no sandbox tools.`;
   if (def.match === true && !s.match) return `${def.id} needs a match: none is being played.`;
   if (def.may === "operator" && !s.operator) return `${def.id} is for whoever runs the match: you are a guest in it.`;
+  if (def.local === true && s.remote) return `${def.id} is the match's server's to do: this match is not the page's own.`;
   if (isTool(def) && s.replaying) return `${def.id} changes the match: a replay only plays what was recorded.`;
   return null;
 }

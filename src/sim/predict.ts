@@ -38,6 +38,13 @@
  * hands too — their timers, switching, reloading, firing, throwing), then
  * its own statuses' tick (they slow and hold it).
  *
+ * A prediction may be taken on a **copy** of the soldier (`refresh(standIn)`):
+ * the context's roster then holds the copy in the soldier's place, and not
+ * even the soldier is written in the replica — whoever predicts shows what it
+ * likes of the copy (client/net/prediction.ts: the body, eased). And a tick
+ * that brought no command is predicted as the sim takes one (`command` null:
+ * its last command held a while, then idle — `rules.commandHold`).
+ *
  * WHAT REMAINS outside a prediction, and comes with the server's states: a
  * blow it takes and its death and respawn; a status someone doses it with;
  * the separation pass (two bodies eased apart); what E did (a gun taken up,
@@ -52,7 +59,7 @@ import { tickBearer } from "./damage/status-phase";
 import type { SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import { createHooks, type SimHooks } from "./hooks";
-import { standStill, stepSoldier } from "./soldier-step";
+import { missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { endGuardOn } from "./spawn-guard";
 import type { SimState, Soldier } from "./state";
 import { isFrozen } from "./teams/modes";
@@ -71,6 +78,8 @@ export class InertContext implements SimContext {
   readonly events: SimEvent[] = [];
   /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
   predicting = -1;
+  /** The replica's entities and soldiers as its world was last indexed, record by record (a null between the two lists). */
+  private readonly indexed: (object | null)[] = [];
 
   constructor(private readonly replica: SimWhole) {
     this.state = { ...replica.state };
@@ -80,10 +89,34 @@ export class InertContext implements SimContext {
     this.hooks.heal.add(() => 0);
   }
 
-  /** The replica loaded a state (or anything in it changed): take its top level again and index its world afresh. */
-  refresh(): void {
+  /**
+   * The replica loaded a state (or anything in it changed): take its top level again and index its world afresh.
+   * `standIn`: a copy of one of its soldiers, which takes that soldier's place in this context's roster — a prediction
+   * of it then writes the copy, and nothing of the replica at all.
+   */
+  refresh(standIn?: Soldier): void {
     Object.assign(this.state, this.replica.state);
-    this.world.rebuild();
+    if (standIn) this.state.soldiers = this.replica.state.soldiers.map((s) => (s.id === standIn.id ? standIn : s));
+    // The same records in the same places (a state that only moved them: most): the index follows their moves. Any
+    // other — one came, went, or is another record now — and it is built again.
+    if (this.sameRecords()) this.world.sync();
+    else this.world.rebuild();
+  }
+
+  /** Are the replica's entities and soldiers the records they were when the world was last indexed? (They are remembered as they are now.) */
+  private sameRecords(): boolean {
+    const { entities, soldiers } = this.replica.state;
+    const was = this.indexed;
+    const n = entities.length + 1 + soldiers.length;
+    let same = was.length === n;
+    for (let i = 0; same && i < entities.length; i++) same = was[i] === entities[i];
+    for (let i = 0; same && i < soldiers.length; i++) same = was[entities.length + 1 + i] === soldiers[i];
+    if (same) return true;
+    was.length = 0;
+    for (const e of entities) was.push(e);
+    was.push(null);
+    for (const o of soldiers) was.push(o);
+    return false;
   }
 
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
@@ -97,19 +130,21 @@ export class InertContext implements SimContext {
 
 /**
  * Soldier `id`'s own step for tick `tick` under `command`, on the replica `ctx` reads: what the server will do with
- * that command, as far as the soldier's own step goes (see the header). `hands`: its hands too. False when there is
+ * that command, as far as the soldier's own step goes (see the header). `command` null: the tick brings none (it came
+ * late, or never), and the soldier is given what the sim gives one then. `hands`: its hands too. False when there is
  * nothing to predict: no such soldier, or it is down, or seated (its command drives what it mans).
  */
-export function predictSoldier(ctx: InertContext, id: number, command: Command, tick: number, hands = false): boolean {
+export function predictSoldier(ctx: InertContext, id: number, command: Command | null, tick: number, hands = false): boolean {
   const s: Soldier | undefined = ctx.state.soldiers.find((o) => o.id === id);
   if (!s || !s.alive || s.seat >= 0) return false;
-  const cmd = sanitizeCommand(command);
+  const hold = ctx.state.rules.commandHold;
+  const cmd = sanitizeCommand(command ?? missingCommand(s, hold));
   ctx.state.tick = tick;
   ctx.state.time = tick * TICK_DT;
   ctx.predicting = id;
   try {
     // As the sim does for a human given a command: it is the one held if the next goes missing (sim/sim.ts).
-    if (!s.isBot && ctx.state.rules.commandHold > 0) {
+    if (command && !s.isBot && hold > 0) {
       s.lastCommand = cmd;
       s.missed = 0;
     }

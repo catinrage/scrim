@@ -96,6 +96,12 @@ export interface JoinEnv {
   readonly answerWaitMs?: number;
   /** How a wait is timed (tests; default `setTimeout`): returns the way to call it off. */
   readonly later?: (fn: () => void, ms: number) => () => void;
+  /**
+   * Does the joined match's driver keep time of its own (client/replica-driver.ts `timed`: the world a little in the
+   * past, the player's own soldier predicted)? Default: it does — a game's link takes time. False: a client that
+   * plays in step with a server stepped by hand (tests, a headless client): states are shown as they arrive.
+   */
+  readonly timed?: boolean;
 }
 
 /** An attempt under way, or a match joined. */
@@ -123,6 +129,15 @@ const REFUSAL_TITLE: Readonly<Record<RefusedMessage["reason"], string>> = {
   closing: "Server closing",
 };
 
+/** What a refusal means when the server's own words did not arrive (its close says which it was: server/door.ts). */
+const REFUSAL_WORDS: Readonly<Record<RefusedMessage["reason"], string>> = {
+  protocol: "The server and this game are different versions: update the older one.",
+  content: "The server and this game hold different content: one of them is another version.",
+  full: "The server is full.",
+  hello: "The server did not understand this game: it is not a version it knows.",
+  closing: "The server is shutting down.",
+};
+
 /** A refusal as the player is told it: the server's own words. */
 export function refusalFailure(refused: RefusedMessage): JoinFailure {
   const version = refused.reason === "protocol" || refused.reason === "content";
@@ -135,7 +150,11 @@ export function closedFailure(why: Closing, joined: boolean): JoinFailure {
   if (why.code === CLOSE.Flood) return { kind: "closed", title: "Disconnected", message: "The server closed the connection: this game sent it too much at once." };
   if (why.code === CLOSE.Silent) return { kind: "closed", title: "Disconnected", message: "The server gave up waiting for this game to say hello." };
   if (why.code === CLOSE.Broken) return { kind: "closed", title: "Connection lost", message: joined ? "The connection to the server was lost." : "The connection was lost before the match began." };
-  if (why.code === CLOSE.Refused) return { kind: "refused", title: "Refused", message: "The server would not let this game in." };
+  if (why.code === CLOSE.Refused) {
+    // (Its words were lost on the way: the close still says which refusal it was.)
+    const reason = why.reason as RefusedMessage["reason"];
+    return Object.hasOwn(REFUSAL_WORDS, reason) ? refusalFailure({ t: "refused", reason, message: REFUSAL_WORDS[reason] }) : { kind: "refused", title: "Refused", message: "The server would not let this game in." };
+  }
   return { kind: "closed", title: "Server closed", message: `The server closed the connection${why.reason ? `: ${why.reason}` : "."}` };
 }
 
@@ -208,6 +227,8 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       if (!parsed) throw new Error("The server's hello named no map this game has");
       return parsed;
     },
+    // A socket takes time: the driver keeps its own (the world a little in the past, the player's soldier predicted).
+    timed: env.timed !== false,
   });
   const answered = later(() => {
     if (joined || over) return;

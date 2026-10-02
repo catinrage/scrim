@@ -34,12 +34,13 @@ import type { WeatherState } from "./weather";
 import type { SubViews } from "./sub-views";
 import type { SimView } from "../sim/view";
 import type { BuildOrder, PingCommand } from "../sim/command";
-import type { Dispatch } from "../sim/actions";
+import { requestBy, type Dispatch, type Request } from "../sim/actions";
 import type { Releasable, Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
+import type { NetStats } from "./net/timeline";
 import type { DebugFacts } from "./debug-channel";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
@@ -98,7 +99,8 @@ export interface ClientContext {
   readonly homeId?: number;
   /**
    * Sandbox (appended: F1 › Bots › Take control): play as soldier `id`, enemy or ally — the body left becomes its
-   * team's bot (Sim.takeControl) and everything local follows the new one. False if it cannot be taken.
+   * team's bot (Sim.takeControl) and everything local follows the new one, as the match's `control` event says so.
+   * False if it is refused at once; true when it was taken, or asked of a server whose word is still to come.
    */
   takeControl?(id: number): boolean;
   /**
@@ -152,11 +154,37 @@ export interface ClientContext {
    */
   readonly profile?: SettingsHost;
   /**
+   * How the link to the match's server is doing (appended, the client's timing: client/net/timeline.ts `NetStats`) —
+   * the round trip, the play-out buffer, the last correction; null: nothing waits on it (single player's server is in
+   * the page, stepped by the frame). Absent in tests' bare contexts.
+   */
+  net?(): NetStats | null;
+  /** The page asks for the net graph (appended: `?netgraph=1`; on by itself with `?ping`); absent: with the frame stats. */
+  readonly netGraph?: boolean;
+  /**
    * What the debug views are told that the client's own state does not hold (appended: client/debug-channel.ts) — the
    * match's bodies as they are, a bot's with what its mind is at. Its operator's, in a match stepped in this page;
    * absent otherwise (a guest's game; a server elsewhere), and the debug views then show what the client knows.
    */
   readonly debug?: DebugFacts;
+  // appended (M8a: a match on a server elsewhere)
+  /**
+   * The player does not run the match — a server's elsewhere, where nobody does but its operator: the sandbox's
+   * tools, a restart and the clock are not its to use (the server refuses them), and the UI does not offer them.
+   * Absent or false: it runs it (single player; a server's operator).
+   */
+  readonly guest?: boolean;
+  /**
+   * The match's server is elsewhere: what restarts the match or puts another in its place is its server's, so the
+   * pause menu and the results offer the way out and nothing else. Absent or false: it is stepped in this page.
+   */
+  readonly remote?: boolean;
+  /**
+   * Ask the sim for something and hear what it did when that is known (sim/actions.ts `Request`): at once from a sim
+   * in this page; with the server's next word from one elsewhere, where `dispatch` answers nothing. Whatever shows an
+   * action's outcome asks this way (`requestOf`). Absent in tests' bare contexts.
+   */
+  request?: Request;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
@@ -172,6 +200,9 @@ export interface ClientContext {
    */
   restart(): void;
 }
+
+/** The way to ask `ctx`'s sim for something and hear its answer (`ClientContext.request`; a bare context's `dispatch`, answered at once). */
+export const requestOf = (ctx: Pick<ClientContext, "dispatch" | "request">): Request => (ctx.request ? (action, answer) => ctx.request!(action, answer) : requestBy((action) => ctx.dispatch(action)));
 
 export interface FrameInfo {
   /** Game seconds since the last frame (scaled by slow motion; 0 when paused). */

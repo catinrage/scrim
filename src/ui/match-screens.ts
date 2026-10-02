@@ -29,7 +29,7 @@ import type { Layer } from "./layers";
 import type { ModeHudView } from "./mode-hud";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
 import { PauseView } from "./pause/view";
-import { initialResults, reduceResults, RESULT_OPTIONS, type ResultsAction, type ResultsState } from "./results";
+import { initialResults, reduceResults, REMOTE_RESULT_OPTIONS, RESULT_OPTIONS, type ResultOption, type ResultsAction, type ResultsState } from "./results";
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
 
@@ -72,6 +72,8 @@ export class MatchScreens {
   private settings: SettingsScreen | null = null;
   /** The way on from the match's end: which of its options has the focus (this match's, kept through a pause). */
   private results: ResultsState = initialResults();
+  /** What the match's end offers here: play again and the way out — the way out alone on a server elsewhere. */
+  private readonly options: readonly ResultOption[];
   private readonly nav: NavDevices;
   private readonly sounds: UiSounds;
   private readonly previews: Previews;
@@ -89,10 +91,11 @@ export class MatchScreens {
     const session = ctx.host;
     this.sounds = new UiSounds(() => ctx.audio ?? null);
     this.previews = new Previews(() => ctx.audio ?? null);
-    // Main menu where the page has one to go back to, Quit where it can close the app.
-    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit() });
+    // Restart where the match is the page's own, Main menu where the page has one to go back to, Quit where it can close the app.
+    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: ctx.remote !== true });
+    this.options = ctx.remote ? REMOTE_RESULT_OPTIONS : RESULT_OPTIONS;
     this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name }, (a) => this.pauseAct(a));
-    if (session?.menu) o.mode.offer(RESULT_OPTIONS, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
+    if (session?.menu) o.mode.offer(this.options, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
     this.nav = new NavDevices({
       act: (action) => this.navAct(action),
       device: (device) => this.setDevice(device),
@@ -195,7 +198,7 @@ export class MatchScreens {
 
   private resultsAct(action: ResultsAction): void {
     if (this.host.layer() !== "results") return;
-    const step = reduceResults(this.results, action);
+    const step = reduceResults(this.results, action, this.options);
     this.results = step.state;
     this.o.mode.setActionFocus(step.state.focus, this.nav.device !== "pointer");
     for (const effect of step.effects) {

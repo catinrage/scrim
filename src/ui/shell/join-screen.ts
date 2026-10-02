@@ -1,0 +1,180 @@
+/**
+ * The join screen (docs/plan M8a; the session's `JoinPort.show`,
+ * client/session/session.ts): what stands over the page while a server
+ * elsewhere is asked for its match, and when that failed — the kit's confirm
+ * (ui/kit/modal.ts), the page stepping back behind its sheet of ink:
+ *
+ *   connecting   "Connecting" over the address, and the way to give up
+ *   failed       what went wrong in a few words, why in a sentence the
+ *                player can act on, and the ways on: again, or the menu
+ *
+ * It is the page's (one element for its life, over everything but the error
+ * screen), and while it is up it has its own devices: the keyboard (heard
+ * before anything else on the page: ui/kit/nav.ts), the pointer, and a
+ * gamepad read off the pad itself — whatever runs behind it has no input
+ * meanwhile, and there may be nothing behind it at all (a page that opened
+ * with a server's address).
+ *
+ * `joinView` is the pure half: what the session says, as the modal prints it.
+ */
+import type { Action } from "../../core/input";
+import type { JoinView } from "../../client/session/session";
+import { el } from "../dom";
+import { KitModal, type ModalView } from "../kit/modal";
+import { firstPad, NavDevices, type NavAction } from "../kit/nav";
+import type { UiSound } from "../kit/sounds";
+
+/** An answer of the join screen: give up, try again, or go to the menu. */
+export type JoinAnswer = "cancel" | "retry" | "leave";
+
+/** What the modal prints for `view` (null: nothing), with the answer `focus` in focus. */
+export function joinView(view: JoinView | null, focus: number): ModalView | null {
+  if (!view) return null;
+  if (view.kind === "connecting") return { note: "Join a server", title: "Connecting", text: `Asking ${view.address} for its match.`, answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
+  const answers = [{ id: "retry", label: "Try again" }, ...(view.leave ? [{ id: "leave", label: "Main menu" }] : [])];
+  return { note: `Join a server · ${view.address}`, title: view.failure.title, text: view.failure.message, answers, focus: Math.min(answers.length - 1, Math.max(0, focus)), alarm: true };
+}
+
+/** A gamepad's d-pad, A and B as a menu's buttons, read off the pad itself (the standard mapping): each as it goes down. */
+const PAD: Readonly<Partial<Record<Action, number>>> = { menuUp: 12, menuDown: 13, menuLeft: 14, menuRight: 15, menuAccept: 0, menuBack: 1 };
+
+class PadButtons {
+  private held = new Set<number>();
+  private down = new Set<number>();
+
+  /** Read the pad: what went down since the last read is `pressed` until the next. */
+  poll(): void {
+    const pad = firstPad();
+    const now = new Set<number>();
+    const down = new Set<number>();
+    if (pad) {
+      for (const button of Object.values(PAD)) {
+        if (button === undefined || !pad.buttons[button]?.pressed) continue;
+        now.add(button);
+        if (!this.held.has(button)) down.add(button);
+      }
+    }
+    this.held = now;
+    this.down = down;
+  }
+
+  pressed(action: Action): boolean {
+    const button = PAD[action];
+    return button !== undefined && this.down.has(button);
+  }
+}
+
+export interface JoinScreenOptions {
+  /** The interface's sounds (none: silent). */
+  readonly sound?: (sound: UiSound) => void;
+}
+
+export class JoinScreen {
+  readonly root: HTMLElement;
+  private readonly modal: KitModal;
+  private readonly nav: NavDevices;
+  private readonly pad = new PadButtons();
+  private view: JoinView | null = null;
+  private focus = 0;
+  private polling = false;
+  private last = 0;
+
+  constructor(
+    parent: HTMLElement,
+    private readonly o: JoinScreenOptions = {},
+  ) {
+    this.root = el("div", "kit join-screen");
+    this.root.id = "join";
+    this.root.dataset.nav = "keys";
+    this.root.hidden = true;
+    this.modal = new KitModal({ point: (answer) => this.point(answer), press: (answer) => this.press(answer) });
+    this.root.append(this.modal.root);
+    parent.append(this.root);
+    this.nav = new NavDevices({ act: (action) => this.act(action), device: (device) => void (this.root.dataset.nav = device), live: () => this.view !== null });
+  }
+
+  /** Is it up? */
+  get open(): boolean {
+    return this.view !== null;
+  }
+
+  /** What it says now, as the modal prints it (scenarios, tests). */
+  get shown(): ModalView | null {
+    return joinView(this.view, this.focus);
+  }
+
+  /** Say `view` (null: it goes). */
+  show(view: JoinView | null): void {
+    const was = this.view;
+    this.view = view;
+    // (A new question starts on its first answer: "Try again".)
+    if (view?.kind !== was?.kind) this.focus = 0;
+    this.root.hidden = view === null;
+    this.render();
+    if (view && !this.polling && typeof requestAnimationFrame === "function") {
+      this.polling = true;
+      this.last = performance.now();
+      requestAnimationFrame(this.frame);
+    }
+  }
+
+  /** A device's action, as the keyboard or a gamepad gives it. */
+  act(action: NavAction): void {
+    const view = this.view;
+    const shown = this.shown;
+    if (!view || !shown) return;
+    const n = shown.answers.length;
+    if (action === "left" || action === "up" || action === "right" || action === "down") {
+      const to = Math.min(n - 1, Math.max(0, this.focus + (action === "left" || action === "up" ? -1 : 1)));
+      if (to === this.focus) return this.o.sound?.("deny");
+      this.focus = to;
+      this.o.sound?.("move");
+      this.render();
+    } else if (action === "accept") this.press(this.focus);
+    else if (action === "back") this.answer(view.kind === "connecting" ? "cancel" : view.leave ? "leave" : "retry");
+  }
+
+  dispose(): void {
+    this.view = null;
+    this.nav.dispose();
+    this.root.remove();
+  }
+
+  private render(): void {
+    this.modal.render(this.shown, this.root.dataset.nav !== "pointer");
+  }
+
+  private point(answer: number): void {
+    if (answer === this.focus || !this.view) return;
+    this.focus = answer;
+    this.o.sound?.("move");
+    this.render();
+  }
+
+  private press(answer: number): void {
+    const id = this.shown?.answers[answer]?.id as JoinAnswer | undefined;
+    if (id) this.answer(id);
+  }
+
+  /** What an answer does is the session's (the view's own ways on). */
+  private answer(id: JoinAnswer): void {
+    const view = this.view;
+    if (!view) return;
+    this.o.sound?.(id === "retry" ? "confirm" : "back");
+    if (view.kind === "connecting") return view.cancel();
+    if (id === "retry") view.retry();
+    else view.leave?.();
+  }
+
+  /** While it is up: a gamepad's buttons and stick, once a frame. */
+  private frame = (now: number): void => {
+    if (!this.view) {
+      this.polling = false;
+      return;
+    }
+    this.pad.poll();
+    this.nav.update(this.pad, Math.min(0.25, Math.max(0, (now - this.last) / 1000)));
+    this.last = now;
+    requestAnimationFrame(this.frame);
+  };
+}

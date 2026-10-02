@@ -20,7 +20,7 @@
  * - when the states come again the clock runs fast until it is where it
  *   should be (`PLAY_FASTER`): nothing on the way is skipped.
  */
-import { BRIDGE, BRIDGE_LEAST, PLAY_BEHIND, PLAY_FASTER, PLAY_GAIN, PLAY_JUMP, PLAY_SLOWER, PLAY_SPARE } from "./tuning";
+import { BRIDGE, BRIDGE_LEAST, PLAY_BEHIND, PLAY_FASTER, PLAY_GAIN, PLAY_JUMP, PLAY_KEEP, PLAY_SLOWER, PLAY_SPARE } from "./tuning";
 
 /** What is played out: anything that says which of the server's ticks it is of. */
 export interface Stepped {
@@ -41,6 +41,8 @@ export class Playout<M extends Stepped> {
   newest: number;
   /** How fast it ran over the last `advance`, real time = 1 (the net graph's; tests). */
   rate = 1;
+  /** The state `next` last handed out is of a new tick (not one sent between two ticks: an action's). */
+  fresh = false;
 
   /** `step`: the tick of the state the client starts from (the hello's). */
   constructor(step: number) {
@@ -92,11 +94,22 @@ export class Playout<M extends Stepped> {
     const m = this.queue[0];
     if (!m || this.time < this.shown) return null;
     this.queue.shift();
-    if (m.step > this.shown) {
+    this.fresh = m.step > this.shown;
+    if (this.fresh) {
       this.before = this.shown;
       this.shown = m.step;
     }
     return m;
+  }
+
+  /**
+   * More states wait than are kept (`PLAY_KEEP`: nobody has been showing them — the frames have stopped): the oldest,
+   * to be shown now whatever the clock says; null: none too many.
+   */
+  spill(): M | null {
+    if (this.queue.length <= PLAY_KEEP) return null;
+    if (this.time < this.shown) this.time = this.shown;
+    return this.next();
   }
 
   /** Everything that waits is shown now (the match stands still: there is nothing to run behind). */

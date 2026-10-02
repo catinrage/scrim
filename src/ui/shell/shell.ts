@@ -21,6 +21,9 @@
  * Start hands the session the match's plan (setup.ts `setupPlan`:
  * client/session builds the game from it inside the page, the backdrop ended
  * behind the curtain); the menu then leaves, and it ends with its backdrop.
+ * Join a server hands it a plan that says whom to join: the session asks the
+ * server while the menu stands behind its join screen — still, its devices
+ * the screen's — and comes back to the menu as it was if that fails.
  * When the player comes back, a new one opens where this one was left
  * (`ShellOptions.state`). Settings opens the settings page over the menu
  * (ui/settings: the same page a match's pause menu opens), the scene live
@@ -35,6 +38,7 @@ import { backdropById, BACKDROPS, STAGES, stageOf, type StageDef } from "../../c
 import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, FrameInfo } from "../../client/system";
 import type { WeatherKind } from "../../client/weather";
+import { BUILD, buildLabel } from "../../core/build-info";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
@@ -42,7 +46,7 @@ import { levelsOf, Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
-import { focusOf, gameOf, initialState, reduce, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
+import { focusOf, gameOf, initialState, reduce, shellData, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
 import { SettingsScreen } from "../settings/screen";
 import { videoFacts } from "../settings/gpu";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
@@ -77,10 +81,14 @@ export interface ShellOptions {
   readonly keep?: (state: ShellState) => void;
   /** Close the app (the desktop app's bridge does it; without one there is nothing to close). */
   readonly quit?: () => void;
+  /** What the page remembers of joining servers: the last addresses, the player's name (client/join/recent.ts). */
+  readonly join?: JoinMemory;
+  /** The name typed under Join a server is the player's from now on. */
+  readonly named?: (name: string) => void;
 }
 
-/** The version line: the name, the stage of the work, the content the build holds, where it runs. */
-export const versionLine = (desktop: boolean): string => `Scrim · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
+/** The version line: the name and the build's number (core/build-info.ts: "dev" on the dev server), the stage of the work, the content the build holds, where it runs. */
+export const versionLine = (desktop: boolean): string => `Scrim ${buildLabel(BUILD)} · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
 
 export class Shell implements MenuHandle {
   private state: ShellState;
@@ -88,12 +96,15 @@ export class Shell implements MenuHandle {
   private game: Game | null = null;
   private director: BackdropDirector | null = null;
   private stageDef: StageDef;
-  /** The page's audio engine (every stage's game plays through the one). */
+  /** The page's audio engine (every stage's game plays through the one), and its session (every stage's game is hosted by the one). */
   private readonly audio: Game["audio"];
+  private readonly host: Game["host"];
   /** Takes its debug helpers out again (it registers them itself, outside its game's own). */
   private readonly offDebug: () => void;
   /** Stops hearing the settings (the one this follows: reduced motion). */
   private readonly offProfile: () => void;
+  /** Gives the game's input its keys back (what is typed on a line of Join a server is not the game's). */
+  private readonly offClaim: () => void;
   private readonly data: ShellData;
   private readonly view: ShellView;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
@@ -120,24 +131,35 @@ export class Shell implements MenuHandle {
   ) {
     this.state = opts.state ? { ...opts.state, level: "main" } : initialState();
     this.audio = game.audio;
+    this.host = game.host;
     this.stageDef = opts.stage;
     this.sounds = new UiSounds(() => this.audio ?? null);
     this.previews = new Previews(() => this.audio ?? null);
-    this.data = shellData(opts.desktop, baselineOf(opts.user));
+    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join);
     this.feed = new FeedSwitch(opts.stage.backdrop);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");
     this.view.render(this.state);
-    // (While the settings page waits for a key to bind, the keys are its alone.)
-    this.nav = new NavDevices({ act: (a) => this.act(a), device: (d) => this.setDevice(d), live: () => !this.leaving && !this.disposed && this.settings?.capturing !== true });
+    // (While the settings page waits for a key to bind, the keys are its alone; while the session's join screen is up —
+    // a server is being asked, or would not have it — they are that screen's; and what is typed on a line is the line's.)
+    this.nav = new NavDevices({
+      act: (a) => this.act(a),
+      device: (d) => this.setDevice(d),
+      live: () => !this.leaving && !this.disposed && this.atMenu && this.settings?.capturing !== true,
+      takes: (_action, device) => !(device === "keys" && this.view.typing),
+    });
+    // (The devices are the page's: the same for every stage's game.)
+    this.offClaim = game.input.claimKeys?.(() => !this.disposed && this.view.typing) ?? (() => {});
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     // Reduce motion, set on the settings page over this very menu: the camera stands still at once (and travels again).
     this.offProfile = opts.profile.on((def) => {
       if (def.flag === "motion") this.director?.setMotion(!prefersReducedMotion());
     });
     this.offDebug = registerDebug("shell", {
-      /** The menu's state: its level, the row in focus, the match being set up, the camera shown, the ground behind it. */
-      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.settings?.open === true }),
+      /** The menu's state: its level, the row in focus, the match being set up, what is typed under Join a server, the camera shown, the ground behind it. */
+      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, join: this.state.join ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.settings?.open === true }),
+      /** Type on a line of Join a server, as the keyboard would. */
+      type: (field: "address" | "name", text: string) => this.apply({ type: "type", field, text }, 0),
       /** An action, as a device would give it. */
       act: (action: NavAction) => this.act(action),
       /** The address that opens the match Start would start now (null before a game is picked). */
@@ -205,9 +227,14 @@ export class Shell implements MenuHandle {
     this.view.leave();
   }
 
+  /** The menu is the screen that is up (not the session's join screen over it, nor a world being made). */
+  private get atMenu(): boolean {
+    return (this.host?.screen ?? "menu") === "menu";
+  }
+
   /** A device's action. */
   act(action: NavAction): void {
-    if (this.leaving || this.disposed) return;
+    if (this.leaving || this.disposed || !this.atMenu) return;
     if (this.settings?.open) return this.settings.act(action);
     this.apply({ type: "nav", action }, action === "left" ? -1 : action === "right" || action === "accept" ? 1 : 0);
   }
@@ -235,7 +262,9 @@ export class Shell implements MenuHandle {
     if (!director || this.leaving) return;
     if (director.show(id)) return;
     const stage = stageOf(id);
-    if (stage && stage.map !== this.stageDef.map) this.opts.restage?.(stage.map);
+    if (!stage || stage.map === this.stageDef.map || !this.opts.restage) return;
+    // (Not now — the session's join screen is up, a world is being made —: asked again once it has rested as long.)
+    if (!this.opts.restage(stage.map)) this.feed.want(id, director.shown, false, true);
   }
 
   dispose(): void {
@@ -244,6 +273,7 @@ export class Shell implements MenuHandle {
     this.opts.keep?.(this.state);
     this.offDebug();
     this.offProfile();
+    this.offClaim();
     this.nav.dispose();
     window.removeEventListener("pointermove", this.onPointer);
     this.settings?.dispose();
@@ -264,7 +294,7 @@ export class Shell implements MenuHandle {
   }
 
   private pointer(action: ShellAction): void {
-    if (this.leaving || this.disposed || this.settings?.open) return;
+    if (this.leaving || this.disposed || !this.atMenu || this.settings?.open) return;
     this.apply(action, action.type === "step" ? action.dir : action.type === "press" ? 1 : 0);
   }
 
@@ -319,6 +349,12 @@ export class Shell implements MenuHandle {
         // The session takes it from here: the curtain, the backdrop's end (and this menu's with it), the match.
         this.leaving = true;
         this.opts.play(setupPlan(effect.setup, effect.game, this.data.baseline, this.opts.page));
+        return;
+      case "join":
+        // The session asks the server (client/session `join`): the menu stands behind its join screen until the
+        // server has answered, and is here again if it does not.
+        this.opts.named?.(effect.name);
+        this.opts.play({ ...this.opts.page, join: { address: effect.address, name: effect.name } });
         return;
     }
   }

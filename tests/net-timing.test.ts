@@ -1,0 +1,345 @@
+/**
+ * The client's timing on links that take time (client/net/timeline.ts;
+ * docs/plan M8a): the real server on its own clock, real drivers behind
+ * loopback links with latency, jitter and loss (tests/lag-fixtures.ts), and
+ * what a player would see measured against what the server did.
+ *
+ * - **The player's own soldier, now**: the body predicted for a tick against
+ *   the server's body at that tick — the share that is exact, and the 99th
+ *   percentile of the corrections — at ping 50, 100 ± 10 and 150, and at
+ *   100 ± 10 with 2 % loss, on a stream and as datagrams.
+ * - **The commands**: every tick is stepped with the commands stamped for it
+ *   or with none; none twice, none out of order; and where the link loses
+ *   datagrams, the repeats lose none.
+ * - **The others, in the past**: a remote body is drawn on the path the
+ *   server gave it, never faster than half as fast again as it moved; no
+ *   event is heard before the state it belongs to, and each is heard once,
+ *   in order.
+ */
+import { describe, expect, test } from "bun:test";
+import { shares } from "../src/client/listen";
+import type { LagOptions } from "../src/client/net/lag";
+import { PLAY_FASTER, PLAY_KEEP, SNAP } from "../src/client/net/tuning";
+import { Rng } from "../src/core/rng";
+import { DUST_YARD } from "../src/maps/dust-yard";
+import { BUTTON, idleCommand, type Command } from "../src/sim/command";
+import type { MatchRecipe } from "../src/sim/recipe";
+import type { CommandSet } from "../src/sim/sim";
+import { NetWorld, type NetClient } from "./lag-fixtures";
+import { hear, type Heard } from "./server-fixtures";
+
+/** Team Deathmatch on Dust Yard: the player among bots that fight (nobody dies of it: what is measured is the player's own step). */
+const FIGHT: MatchRecipe = { mode: "tdm", map: DUST_YARD, bots: [2, 3], seed: 8, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: true, godMode: true } } };
+/** Two players and nobody else. */
+const PAIR: MatchRecipe = { mode: "sandbox", map: DUST_YARD, bots: [0, 0], seed: 8, options: { players: [{ name: "A", team: 0 }, { name: "B", team: 1 }], rules: { botsAi: false, godMode: true } } };
+
+/** The mark a tick's command carries (its aim's reach, 4..8 m): what a tick was stepped with says which tick it was sampled for. */
+const markOf = (tick: number): number => 4 + (tick % 256) / 64;
+
+/** A twitchy player: another way to run, or a stop, every eighth to two thirds of a second; it turns all the while, crouches now and then, and fires in bursts. */
+function twitchy(seed: number, fire = true): (tick: number) => Command {
+  const rng = new Rng(seed);
+  let until = 0;
+  let moveX = 0;
+  let moveY = 0;
+  return (tick) => {
+    if (tick >= until) {
+      until = tick + rng.int(8, 40);
+      const stop = rng.chance(0.15);
+      const way = rng.range(0, Math.PI * 2);
+      moveX = stop ? 0 : Math.cos(way);
+      moveY = stop ? 0 : Math.sin(way);
+    }
+    return { ...idleCommand(), moveX, moveY, aimAngle: tick * 0.05, aimDist: markOf(tick), buttons: (fire && tick % 40 < 15 ? BUTTON.Fire : 0) | (tick % 300 < 60 ? BUTTON.Crouch : 0) };
+  };
+}
+
+interface Played {
+  /** Ticks the prediction was held to the server's body, and those it had exactly. */
+  readonly predicted: number;
+  readonly exact: number;
+  /** Corrections, smallest first (m): one for each state the prediction was put right against. */
+  readonly corrections: number[];
+  /** The server's ticks, and of them those made with none of the player's commands after the first two seconds (the link settling). */
+  readonly ticks: number;
+  readonly held: number;
+  /** Ticks stepped with commands sampled for another tick (there must be none), and the marks in the order they were stepped. */
+  readonly misplaced: number;
+  readonly marks: number[];
+  readonly net: ReturnType<NetClient["driver"]["net"]>;
+  readonly lost: number;
+  readonly resent: number;
+}
+
+/** A twitchy player's `seconds` on a link: its own soldier predicted, against the server's. `filtered`: it is sent only what its player may know (a guest's share: nothing of the server's own). */
+function play(lag: LagOptions, seconds: number, fps = 60, filtered = false): Played {
+  const world = new NetWorld(FIGHT, filtered ? shares(true) : {});
+  const sim = world.server.sim;
+  const truth = new Map<number, { x: number; y: number }>();
+  const marks: number[] = [];
+  let me = -1;
+  let misplaced = 0;
+  let heldEarly = 0;
+  const step = sim.step.bind(sim);
+  sim.step = (commands: CommandSet, actions) => {
+    const tick = world.server.steps + 1;
+    const mark = commands.get(me)?.aimDist;
+    if (mark !== undefined) {
+      marks.push(tick);
+      if (mark !== markOf(tick)) misplaced++;
+    }
+    step(commands, actions);
+    const s = sim.soldier(me)!;
+    truth.set(tick, { x: s.x, y: s.y });
+  };
+  const script = twitchy(5);
+  const client = world.join({ lag, fps, play: (tick) => script(tick) });
+  me = client.you;
+  const prediction = client.driver.timing!.prediction!;
+  const corrections: number[] = [];
+  prediction.onCorrection = (metres) => corrections.push(metres);
+  const predicted = new Map<number, { x: number; y: number }>();
+  world.run(2000);
+  heldEarly = world.server.commandsOf(client.seat)!.held;
+  world.run(seconds * 1000 - 2000, (c) => {
+    if (prediction.body) predicted.set(prediction.tick, { x: prediction.body.x, y: prediction.body.y });
+    // (What a correction leaves to be eased in is never a body's width.)
+    expect(Math.hypot(c.driver.own?.ox ?? 0, c.driver.own?.oy ?? 0)).toBeLessThan(SNAP);
+  });
+  let n = 0;
+  let exact = 0;
+  for (const [tick, p] of predicted) {
+    const t = truth.get(tick);
+    if (!t) continue;
+    n++;
+    if (p.x === t.x && p.y === t.y) exact++;
+  }
+  const out: Played = {
+    predicted: n,
+    exact,
+    corrections: corrections.sort((a, b) => a - b),
+    ticks: world.server.steps,
+    held: world.server.commandsOf(client.seat)!.held - heldEarly,
+    misplaced,
+    marks,
+    net: client.driver.net(),
+    lost: client.link.stats.lost,
+    resent: client.link.stats.resent,
+  };
+  world.close();
+  return out;
+}
+
+const p99 = (sorted: readonly number[]): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))] ?? 0;
+
+/** What every link must show: each tick stepped with its own commands or none, none twice, in order. */
+function expectOnceInOrder(p: Played): void {
+  expect(p.misplaced).toBe(0);
+  expect(p.marks.every((t, i) => i === 0 || t > p.marks[i - 1]!)).toBe(true);
+}
+
+describe("the player's own soldier, predicted, against the server's", () => {
+  const SECONDS = 40;
+
+  for (const [name, lag] of [
+    ["ping 50", { ping: 50 }],
+    ["ping 100 ± 10", { ping: 100, jitter: 10 }],
+    ["ping 150", { ping: 150 }],
+  ] as const) {
+    test(`${name}: exact but where another body was bumped; no command late, lost or doubled`, () => {
+      const p = play(lag, SECONDS);
+      expectOnceInOrder(p);
+      expect(p.predicted).toBeGreaterThan(SECONDS * 50);
+      // (The network spike had 98–100 % and corrections of up to 54 mm at ping 100: its commands carried no tick.)
+      expect(p.exact / p.predicted).toBeGreaterThan(0.99);
+      expect(p99(p.corrections)).toBeLessThan(0.001);
+      expect(p.held).toBe(0);
+      expect(p.net!.ping).toBeGreaterThan(lag.ping - 12);
+      expect(p.net!.ping).toBeLessThan(lag.ping + 5);
+    }, 60_000);
+  }
+
+  test("ping 100 ± 10 with 2 % loss, as datagrams: the repeats make up for every lost command, and the body is as exact as with none lost", () => {
+    const p = play({ ping: 100, jitter: 10, loss: 0.02, lanes: "datagram" }, SECONDS);
+    expectOnceInOrder(p);
+    expect(p.lost).toBeGreaterThan(SECONDS);
+    expect(p.exact / p.predicted).toBeGreaterThan(0.99);
+    expect(p99(p.corrections)).toBeLessThan(0.001);
+    // No command lost: all but a handful of ticks took their own (three messages lost in a row would be one).
+    expect(p.held).toBeLessThanOrEqual(3);
+  }, 60_000);
+
+  test("ping 100 ± 10 with 2 % loss, on one stream: a lost message stalls the commands behind it — the server holds the last, and the corrections are eased", () => {
+    const p = play({ ping: 100, jitter: 10, loss: 0.02 }, SECONDS);
+    expectOnceInOrder(p);
+    expect(p.resent).toBeGreaterThan(SECONDS);
+    // A sixth of the ticks are made on a held command (the spike: 15 %): the stream's doing, which no repeat mends.
+    expect(p.held / p.ticks).toBeGreaterThan(0.08);
+    expect(p.held / p.ticks).toBeLessThan(0.25);
+    expect(p.exact / p.predicted).toBeGreaterThan(0.8);
+    // The spike's corrections were 0.6 m at the 99th percentile here: each state brings a small one now, eased as it comes.
+    expect(p99(p.corrections)).toBeLessThan(0.15);
+  }, 60_000);
+
+  test("a guest, sent only what its player may know: as exact — the command the server holds for it is the one it sent last", () => {
+    // (A guest's state has no `lastCommand`: the server's own. On a link that loses datagrams some ticks are held all the same.)
+    const lag = { ping: 100, jitter: 10, loss: 0.05, lanes: "datagram" } as const;
+    const whole = play(lag, 30);
+    const guest = play(lag, 30, 60, true);
+    expectOnceInOrder(guest);
+    expect(guest.held).toBeGreaterThan(0);
+    expect(guest.exact / guest.predicted).toBeGreaterThan(0.97);
+    expect(guest.exact / guest.predicted).toBeGreaterThan(whole.exact / whole.predicted - 0.02);
+    expect(p99(guest.corrections)).toBeLessThan(0.02);
+  }, 60_000);
+
+  test("at 165 frames a second as at 60: the same exactness, with less lead (a command waits less for its frame)", () => {
+    const slow = play({ ping: 100, jitter: 10 }, 20, 60);
+    const fast = play({ ping: 100, jitter: 10 }, 20, 165);
+    expectOnceInOrder(fast);
+    expect(fast.exact / fast.predicted).toBeGreaterThan(0.99);
+    expect(fast.held).toBe(0);
+    expect(fast.net!.lead).toBeLessThan(slow.net!.lead - 5);
+  }, 60_000);
+});
+
+/** Two players on links of their own: `a` watches `b`. What `a` draws of `b` each frame against the path the server gave `b`. */
+function watch(lag: LagOptions, seconds: number, fps = 60) {
+  const world = new NetWorld(PAIR);
+  const sim = world.server.sim;
+  const [pa, pb] = [twitchy(1, false), twitchy(2, false)];
+  const a = world.join({ lag: { ...lag, seed: 11 }, fps, play: (tick) => pa(tick) });
+  const b = world.join({ lag: { ...lag, seed: 12 }, fps: 60, phase: 7, play: (tick) => pb(tick) });
+  /** Where the server had `b` after each of its ticks. */
+  const path = new Map<number, { x: number; y: number }>();
+  let top = 0;
+  const step = sim.step.bind(sim);
+  sim.step = (commands: CommandSet, actions) => {
+    const before = sim.soldier(b.you)!;
+    const x = before.x;
+    const y = before.y;
+    step(commands, actions);
+    const s = sim.soldier(b.you)!;
+    path.set(world.server.steps + 1, { x: s.x, y: s.y });
+    top = Math.max(top, Math.hypot(s.x - x, s.y - y) * 64);
+  };
+  path.set(0, { x: sim.soldier(b.you)!.x, y: sim.soldier(b.you)!.y });
+  const truth: Heard[] = [];
+  const heard: Heard[] = [];
+  hear(sim, () => truth);
+  let early = 0;
+  a.replica.events.onAny((type, payload, stamp) => {
+    heard.push({ type, payload, tick: stamp.tick, seq: stamp.seq });
+    // Heard before the state it belongs to was shown?
+    if (stamp.tick > a.replica.state.tick) early++;
+  });
+  let last: { x: number; y: number } | null = null;
+  let fastest = 0;
+  let stood = 0;
+  let frames = 0;
+  let off = 0;
+  let back = 0;
+  let time = -1;
+  world.run(2000);
+  world.run(seconds * 1000 - 2000, (c) => {
+    if (c !== a) return;
+    frames++;
+    const playout = a.driver.timing!.playout;
+    const p = a.drawn(b.you)!;
+    if (last) fastest = Math.max(fastest, Math.hypot(p.x - last.x, p.y - last.y) / (c.dt / 1000));
+    last = { x: p.x, y: p.y };
+    if (playout.room === 0) stood++;
+    if (playout.time < time) back++;
+    time = playout.time;
+    // On the server's path: between where it had the body a tick before the state shown and at it.
+    const from = path.get(playout.shown - 1);
+    const to = path.get(playout.shown);
+    if (from && to) {
+      const alpha = a.driver.alpha;
+      const x = from.x + (to.x - from.x) * alpha;
+      const y = from.y + (to.y - from.y) * alpha;
+      if (Math.hypot(p.x - x, p.y - y) > 1e-9) off++;
+    }
+  });
+  const out = { top, fastest, stood, frames, off, back, early, heard, truth, net: a.driver.net()!, world, a, b };
+  return out;
+}
+
+describe("the others, in the past", () => {
+  for (const [name, lag] of [
+    ["ping 50", { ping: 50 }],
+    ["ping 100 ± 10", { ping: 100, jitter: 10 }],
+    ["ping 150", { ping: 150 }],
+    ["ping 200 ± 40", { ping: 200, jitter: 40 }],
+  ] as const) {
+    test(`${name}: a remote body is drawn on the server's path at its own speed, and never stands`, () => {
+      const w = watch(lag, 30);
+      expect(w.frames).toBeGreaterThan(1500);
+      expect(w.off).toBe(0);
+      expect(w.back).toBe(0);
+      expect(w.stood).toBe(0);
+      expect(w.fastest).toBeLessThanOrEqual(w.top * 1.02);
+      // About two states behind the newest, and what the jitter asks.
+      expect(w.net.behind).toBeGreaterThanOrEqual(31.25);
+      expect(w.net.behind).toBeLessThan(31.25 + (lag.jitter ?? 0) / 2 + 12);
+      w.world.close();
+    }, 60_000);
+  }
+
+  test("ping 100 ± 10 with 2 % loss on a stream: the picture stands while a lost state is sent again, then catches up — never past the newest state, never faster than half as fast again", () => {
+    const w = watch({ ping: 100, jitter: 10, loss: 0.02 }, 40);
+    expect(w.off).toBe(0);
+    expect(w.back).toBe(0);
+    expect(w.stood).toBeGreaterThan(w.frames * 0.05);
+    expect(w.stood).toBeLessThan(w.frames * 0.3);
+    expect(w.fastest).toBeGreaterThan(w.top * 1.2);
+    expect(w.fastest).toBeLessThanOrEqual(w.top * (1 + PLAY_FASTER) + 1e-6);
+    // The buffer is not sized for the stalls: still about two states behind.
+    expect(w.net.behind).toBeLessThan(50);
+    w.world.close();
+  }, 60_000);
+
+  test("a client whose frames stop (a hidden tab) still hears its server: no more than two seconds wait to be shown, and it is back in a moment", () => {
+    const w = watch({ ping: 100, jitter: 10 }, 6);
+    const playout = w.a.driver.timing!.playout;
+    w.a.hidden = true;
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      w.world.run(100);
+      most = Math.max(most, playout.waiting);
+    }
+    // Ten seconds on: what waited beyond two seconds' worth was shown as it came — in order, each event once.
+    expect(most).toBe(PLAY_KEEP);
+    expect(w.world.server.steps - playout.shown).toBeLessThan(PLAY_KEEP + 16);
+    expect(w.early).toBe(0);
+    w.a.hidden = false;
+    w.world.run(1000);
+    expect(playout.waiting).toBeLessThanOrEqual(4);
+    expect(w.world.server.steps - playout.shown).toBeLessThan(12);
+    w.world.server.pace(0);
+    w.world.run(1500);
+    expect(w.heard.map((e) => `${e.tick}.${e.seq} ${e.type}`)).toEqual(w.truth.map((e) => `${e.tick}.${e.seq} ${e.type}`));
+    // Its commands come for their ticks again (the server held its soldier's last, then let it stand, while it was away).
+    expect(w.a.driver.net()!.held).toBe(0);
+    w.world.close();
+  }, 60_000);
+
+  for (const [name, lag] of [
+    ["ping 100 ± 10", { ping: 100, jitter: 10 }],
+    ["ping 100 ± 10 with 2 % loss", { ping: 100, jitter: 10, loss: 0.02 }],
+  ] as const) {
+    test(`${name}: no event is heard before the state it belongs to, and each is heard once, in order, with the server's stamp`, () => {
+      const w = watch(lag, 20);
+      expect(w.early).toBe(0);
+      // The match stands still, and everything on its way arrives and is shown: the client has heard all the server said.
+      w.world.server.pace(0);
+      w.world.run(1500);
+      const stamps = (list: readonly Heard[]): string[] => list.map((e) => `${e.tick}.${e.seq} ${e.type}`);
+      expect(w.heard.length).toBeGreaterThan(100);
+      expect(stamps(w.heard)).toEqual(stamps(w.truth));
+      expect(w.early).toBe(0);
+      expect(w.a.replica.state.tick).toBe(w.world.server.sim.state.tick);
+      w.world.close();
+    }, 60_000);
+  }
+});

@@ -22,7 +22,7 @@ import type { MatchPlan } from "../session/spec";
 import type { ClientContext, MatchChange } from "../system";
 
 /** A world as the console's commands use it: a game's own context (client/system.ts) is one. */
-export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "takeControl">>;
+export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "takeControl" | "remote">>;
 
 /** The page's session, as the console asks it (client/session/session.ts `Session` is one). */
 export interface ConsoleSession {
@@ -40,9 +40,11 @@ export interface ConsoleSession {
   change(to: MatchChange): void;
   /** Back to the main menu. */
   leave(): void;
-  /** Join a server by its address, and leave it again; absent: this build has no way to. */
+  /** Join a server by its address, and leave it again (client/session `join`, `disconnect`); absent: this build has no way to. */
   join?(address: string): void;
   disconnect?(): void;
+  /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
+  readonly server?: string | null;
 }
 
 export interface ConsoleEnv {
@@ -79,6 +81,8 @@ export interface Standing {
   readonly tools: boolean;
   /** The match is a replay being watched: its inputs are the recorded ones. */
   readonly replaying: boolean;
+  /** The match's server is elsewhere: another match in its place is that server's to start. */
+  readonly remote: boolean;
   /** The match's mode, by its name ("": no match). */
   readonly mode: string;
 }
@@ -93,5 +97,5 @@ export function standing(env: ConsoleEnv): Standing {
   } catch {
     mode = id;
   }
-  return { world, match, operator: env.operator(), tools: match === null || modeHasTools(id), replaying: match !== null && env.session?.replaying === true, mode };
+  return { world, match, operator: env.operator(), tools: match === null || modeHasTools(id), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode };
 }

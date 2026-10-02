@@ -350,6 +350,13 @@
   font-weight: 400;
 }
 
+/* On a server: a player came into the match, or went — its name, and the word in the quiet print. */
+.feed-note {
+  color: var(--text-soft);
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+
 .feed-weapon .glyph {
   display: block;
   width: 2.8rem;

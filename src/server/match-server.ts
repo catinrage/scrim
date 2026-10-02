@@ -45,7 +45,7 @@
 import { diffInto, shadowOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerInfo, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
+import { COMMANDS_MOST, PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerInfo, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
 import { refused, type SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -116,7 +116,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typ
 
 /** Is `v` a tick's commands as a message carries them: pairs of a soldier's id and a record? (What the record holds is the sim's to check.) */
 function isCommands(v: unknown): v is TickCommands {
-  if (!Array.isArray(v)) return false;
+  if (!Array.isArray(v) || v.length > COMMANDS_MOST) return false;
   for (const pair of v) if (!Array.isArray(pair) || !Number.isInteger(pair[0]) || !isRecord(pair[1])) return false;
   return true;
 }
@@ -153,8 +153,9 @@ export class MatchServer {
   /** Ticks made so far: the clock both ends speak of (net/protocol.ts). It never goes back. */
   private made = 0;
   private readonly now: (() => number) | undefined;
-  /** The host's clock at the last `advance` (`ServerOptions.now`). */
+  /** The host's clock at the last `advance` (`ServerOptions.now`), and the ticks' worth of time that call covered. */
   private advancedAt = 0;
+  private span = 0;
   private readonly off: () => void;
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
@@ -286,6 +287,7 @@ export class MatchServer {
     const log = this.sim.actionLog;
     if (log.length > LOG_CAP && (made > 0 || !this.recorder)) log.splice(0, log.length - LOG_CAP / 2);
     if (this.now) this.advancedAt = this.now();
+    this.span = (Math.max(0, realSeconds) * this.clock.timeScale) / this.clock.dt;
     return made;
   }
 
@@ -302,6 +304,16 @@ export class MatchServer {
     let ahead = this.clock.alpha;
     if (this.now) ahead += (Math.max(0, this.now() - this.advancedAt) / 1000 / this.clock.dt) * this.clock.timeScale;
     return this.made + Math.min(ahead, 1);
+  }
+
+  /**
+   * The latest a message handed over now may have arrived, in ticks: `time` for a host with a clock; for one without,
+   * as late as the last `advance` covered — a host that wakes once a tick cannot say when between two wakes a command
+   * came, and a client told it came earlier than it did would cut its lead too fine. (A host that feeds time in small
+   * steps loses nothing by it.)
+   */
+  private get arrival(): number {
+    return this.now ? this.time : this.made + Math.min(this.clock.alpha + this.span, 1);
   }
 
   /** One tick, now: the clients' commands (or a replay's inputs), the step, the send. */
@@ -444,7 +456,7 @@ export class MatchServer {
     const back = message.back;
     if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
     // Kept under the tick each is stamped for, and taken as that tick is made (server/command-buffer.ts).
-    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.time);
+    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.arrival);
   }
 
   /**

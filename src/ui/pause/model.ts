@@ -33,10 +33,12 @@ export interface PauseEnv {
   readonly menu: boolean;
   /** Inside the desktop app, its bridge there: the page can close its window. */
   readonly quit: boolean;
+  /** The match is the page's own to start again (absent: it is); false: it is a server's elsewhere. */
+  readonly restart?: boolean;
 }
 
-/** The menu's entries here: Main menu where the page has one, Quit where it can close the app. */
-export const pauseEntries = (env: PauseEnv): PauseEntry[] => ENTRIES.filter((e) => (e.id !== "leave" || env.menu) && (e.id !== "quit" || env.quit));
+/** The menu's entries here: Restart where the match is the page's own, Main menu where the page has one, Quit where it can close the app. */
+export const pauseEntries = (env: PauseEnv): PauseEntry[] => ENTRIES.filter((e) => (e.id !== "leave" || env.menu) && (e.id !== "quit" || env.quit) && (e.id !== "restart" || env.restart !== false));
 
 export interface PauseState {
   /** The entry in focus. */

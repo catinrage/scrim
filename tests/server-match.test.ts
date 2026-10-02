@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import type { ClientMessage, ServerMessage, StateMessage } from "../src/net/protocol";
+import { COMMANDS_MOST, REPEATS_MOST, type ClientMessage, type ServerMessage, type StateMessage } from "../src/net/protocol";
 import { loopback } from "../src/net/loopback";
 import { AHEAD_MOST } from "../src/server/command-buffer";
 import { MatchServer } from "../src/server/match-server";
@@ -153,11 +153,28 @@ describe("commands", () => {
   test("what is no command is dropped, whoever sent it", () => {
     const server = new MatchServer(YARD);
     const { link, states } = rawClient(server, { soldier: server.players[0]!, operator: true });
-    const bad = [{ t: "cmd", tick: 1, commands: [[1, null]] }, { t: "cmd", tick: "x", commands: [] }, { t: "cmd", tick: 2, commands: "all" }, { t: "nonsense" }, null, 7];
+    const one = [[1, idleCommand()]];
+    const bad = [
+      { t: "cmd", tick: 1, commands: [[1, null]] },
+      { t: "cmd", tick: "x", commands: [] },
+      { t: "cmd", tick: 2, commands: "all" },
+      { t: "cmd", tick: 1.5, commands: one },
+      // More soldiers than a tick's commands may name, more repeats than a message may carry, a repeat that is none.
+      { t: "cmd", tick: 1, commands: Array.from({ length: COMMANDS_MOST + 1 }, () => [1, idleCommand()]) },
+      { t: "cmd", tick: 1, commands: one, back: Array.from({ length: REPEATS_MOST + 1 }, () => one) },
+      { t: "cmd", tick: 1, commands: one, back: [[[1, 7]]] },
+      { t: "nonsense" },
+      null,
+      7,
+    ];
     for (const m of bad) link.client.send(m as unknown as ClientMessage, "unreliable");
     server.step();
     expect(states().at(-1)!.ack).toBe(-1);
     expect(server.sim.state.tick).toBe(1);
+    // What a client saw as it sampled them comes along, and is nothing to the server yet (lag compensation's: M8b).
+    link.client.send({ t: "cmd", tick: 2, commands: [[server.players[0]!, idleCommand()]], seen: 0.5 }, "unreliable");
+    server.step();
+    expect(states().at(-1)!.ack).toBe(2);
   });
 });
 
