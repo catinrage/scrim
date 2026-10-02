@@ -6,7 +6,7 @@ import { NET_SECONDS } from "../desktop/net-report";
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
     const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
-    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, bootNet: null, gpu: null, errors: [] });
+    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, bootNet: null, bootSound: null, gpu: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
     expect(APP_ORIGIN).toBe("app://scrim");
   });
@@ -62,6 +62,16 @@ describe("desktop app options (desktop/args.ts)", () => {
     // The server's address goes through the query whole: the page reads it as its `join` option.
     expect(startUrl(parseArgs(["--query=join=ws://localhost:4477&name=Ada"]))).toBe(`${APP_ORIGIN}/?join=ws://localhost:4477&name=Ada`);
     expect(new URL(startUrl(parseArgs(["--query=join=ws://localhost:4477&name=Ada"]))).searchParams.get("join")).toBe("ws://localhost:4477");
+  });
+
+  test("--boot-sound asks a test run to play its minute of sound and post what was metered; old-rain: with the fault that silenced the app", () => {
+    expect(parseArgs(["--boot-report=http://localhost:4466/report"]).bootSound).toBeNull();
+    expect(parseArgs(["--boot-sound"])).toMatchObject({ bootSound: { oldRain: false }, errors: [] });
+    expect(parseArgs(["--boot-sound="])).toMatchObject({ bootSound: { oldRain: false }, errors: [] });
+    expect(parseArgs(["--boot-sound=old-rain"])).toMatchObject({ bootSound: { oldRain: true }, errors: [] });
+    const bad = parseArgs(["--boot-sound=loud"]);
+    expect([bad.bootSound, bad.errors.length]).toEqual([null, 1]);
+    expect(bad.errors[0]).toContain("--boot-sound");
   });
 
   test("--gpu names a backend the app knows; anything else is an error", () => {

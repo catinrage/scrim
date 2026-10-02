@@ -80,6 +80,11 @@ app.commandLine.appendSwitch("gpu-disk-cache-size-kb", String(GPU_CACHE_KB));
 if (opts.bootReport) {
   // A test run draws whatever covers its window (one started from WSL may open behind others).
   for (const s of ["disable-backgrounding-occluded-windows", "disable-renderer-backgrounding", "disable-background-timer-throttling"]) app.commandLine.appendSwitch(s);
+  // One that plays its minute of sound plays it to nobody, and needs no key pressed to start it.
+  if (opts.bootSound) {
+    app.commandLine.appendSwitch("mute-audio");
+    app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+  }
 }
 // A GPU process that crashed (a driver reset) must not leave WebGL blocked for the game until the app restarts.
 app.disableDomainBlockingFor3DAPIs();
@@ -146,7 +151,7 @@ function start(): void {
       .then(() => {
         const trace = opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null;
         const frames = opts.bootOffscreen === "always" ? false : opts.bootOffscreen === "boot" ? () => bringOnScreen(win) : true;
-        return runBootReport(win, reportTo, info, { trace, frames, net: opts.bootNet, timeoutMs: opts.bootTimeoutS * 1000 }, log);
+        return runBootReport(win, reportTo, info, { trace, frames, net: opts.bootNet, sound: opts.bootSound, timeoutMs: opts.bootTimeoutS * 1000 }, log);
       })
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());
