@@ -116,6 +116,9 @@ export interface ModeMenu {
   readonly blurb: string;
   /** The view behind the menu while it is picked (a BACKDROPS id: client/looks/backdrops.ts). */
   readonly backdrop: string;
+  // appended (Heist: not two sides playing to a score)
+  /** Its short facts in the list, in place of those read off the mode (its teams, what wins it): "Stealth", "No weapons". The map is added after them. */
+  readonly facts?: readonly string[];
 }
 
 /** A mode's HUD: its model now, for local soldier `localId` (null: nothing to show), and the bots a page opens with. */
@@ -173,11 +176,25 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     menu: { title: "Deathmatch", blurb: "Everyone for themselves. No friends, no shared sight, and a spawn far from the guns.", backdrop: "yard-arcade" },
     model: dmHud,
   },
-  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards at their posts, on its
-  // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'). Not in
-  // the main menu until its guards' brain is in. Its HUD remembers where the safe and the loot were seen, and draws
+  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards on their rounds, on its
+  // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'; the
+  // picture of that night is its night eye's). Its HUD remembers where the safe and the loot were seen, and draws
   // the thief's own noise at its true reach.
-  heist: { id: "heist", bots: [0, 5], map: "depot", nightEye: HEIST_NIGHT_EYE, remembers: HEIST_REMEMBERS, ownNoise: true, model: heistHud },
+  heist: {
+    id: "heist",
+    bots: [0, 5],
+    map: "depot",
+    menu: {
+      title: "Heist",
+      blurb: "A depot at night, five guards on their rounds, one safe. Get in, crack it, carry the loot out unseen.",
+      backdrop: "depot-yard",
+      facts: ["Stealth", "No weapons"],
+    },
+    nightEye: HEIST_NIGHT_EYE,
+    remembers: HEIST_REMEMBERS,
+    ownNoise: true,
+    model: heistHud,
+  },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

@@ -12,7 +12,9 @@ import { MATERIALS, MODELS, modelRow } from "../src/client/looks/models";
 import { createPost } from "../src/client/post";
 import { TIME_PRESETS } from "../src/client/sky";
 import type { ClientSystem } from "../src/client/system";
+import { ambienceSystem } from "../src/client/systems/ambience";
 import { LANTERN_NIGHT, lampLights, mapLightsSystem } from "../src/client/systems/map-lights";
+import { LIT_KIND } from "../src/client/particles";
 import { propsSystem } from "../src/client/systems/props";
 import { viewRect } from "../src/client/world-props";
 import type { EntityDraw, FrameView } from "../src/render/frame";
@@ -136,5 +138,27 @@ describe("the bulkhead, drawn", () => {
     expect(lampLights(sim.map.data.props, TIME_PRESETS.night, 1, view, [], [], () => 0)).toHaveLength(0);
     expect(lampLights(sim.map.data.props, TIME_PRESETS.night, 1, view)).toHaveLength(1);
     for (const s of systems) s.dispose?.();
+  });
+
+  test("its moths circle the light out before the wall, never in the wall it hangs on", () => {
+    const h = yard();
+    h.ctx.settings.timeOfDay = TIME_PRESETS.night;
+    h.ctx.camera.snap(6, 4);
+    const ambience = ambienceSystem();
+    ambience.attach?.(h.ctx);
+    let seen = 0;
+    for (let i = 0; i < 240; i++) {
+      ambience.update?.(h.ctx, h.frame(1 / 60));
+      // What is in the pool right after the spawns: the moths at the lamp's height are where they were let go.
+      for (let k = 0; k < h.ctx.lit.count; k++) {
+        const p = h.ctx.lit.peek(k)!;
+        if (p.kind !== LIT_KIND.Chunk || p.z < light.height - 0.4) continue;
+        seen++;
+        expect(p.y).toBeGreaterThanOrEqual(LAMP_AT.y - 0.05);
+        expect(Math.hypot(p.x - LAMP_AT.x, p.y - LAMP_AT.y)).toBeLessThan(2.5);
+      }
+      h.ctx.lit.clear();
+    }
+    expect(seen).toBeGreaterThan(20);
   });
 });

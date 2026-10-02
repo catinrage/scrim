@@ -5,7 +5,9 @@
  * test yard for the tests that use it, the test annex for the doors, the
  * lamps and their switches (`?map=test-annex`). The Depot (`depot`: a walled
  * depot at night) is Heist's level, the map `?mode=heist` opens; the heist's
- * test map (`test-heist`) stays for the tests written on it.
+ * test map (`test-heist`) stays for the tests written on it. A map may name
+ * the modes it suits (`MapDef.modes`, ./modes.ts): the hosts offer it for
+ * those only.
  */
 import type { MapDef } from "../sim/map-types";
 import { modeById } from "../sim/teams/modes";
@@ -25,6 +27,8 @@ export function mapById(id: string): MapDef {
   if (!def) throw new Error(`Unknown map "${id}". Known: ${MAPS.map((m) => m.id).join(", ")}`);
   return def;
 }
+
+export { FIGHT_MODES, mapSuits } from "./modes";
 
 /**
  * The map a match of game mode `mode` opens on when its host names none: the mode's own (`GameModeDef.map`), else the

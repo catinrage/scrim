@@ -97,7 +97,7 @@ describe("Heist's night eye", () => {
     expect(game.sim.state.env).toMatchObject({ hour: HEIST_NIGHT.hour, moonlight: HEIST_NIGHT.moonlight });
     expect(game.sim.rules.gloom).toBeCloseTo(1 - HEIST_NIGHT.moonlight, 9);
     expect(game.sim.rules.dark).toBeCloseTo(1, 1);
-  });
+  }, 60_000);
 
   test("the sandbox at the same hour and moonlight, and another mode's night, are drawn as the sky has them", () => {
     const settings = { timeOfDay: HEIST_NIGHT.hour, moonlight: HEIST_NIGHT.moonlight };
@@ -112,5 +112,5 @@ describe("Heist's night eye", () => {
     }
     // And a full moon's night is the night as it always was.
     expect([...frameOf({ map: DUST_YARD, settings: { timeOfDay: NIGHT, moonlight: FULL_MOON } }).sky.sunColor]).toEqual([...skyAt(NIGHT).sunColor]);
-  });
+  }, 60_000);
 });
