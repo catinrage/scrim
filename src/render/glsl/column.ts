@@ -17,7 +17,8 @@
  *
  * Per column (uniforms): uColA its centre xy, its radius now (m), where it lands (m: the floor, a roof) · uColB the
  * shaft's light (HDR), how strong it is now (0..1: coming down, fading) · uColC its footprint's heart (HDR), how
- * high the shaft is drawn (m) · uColD its seed, how much dust (0..1), 0, 0.
+ * high the shaft is drawn (m) · uColD its seed, how much dust (0..1), how much of its footprint is added (0..1: less
+ * under the sun), 0.
  */
 import { HEADER, NOISE } from "./common";
 
@@ -82,7 +83,7 @@ void main() {
     float spit = exp(-pow((r - 1.08) / 0.12, 2.0)) * smoothstep(0.62, 0.9, turnNoise(turn, 44.0, t * 5.0 + seed * 3.0));
     float wave = 0.5 + 0.5 * sin(r * 15.0 - t * 8.0 + vnoise(vOff * 2.6 + vec2(t * 0.7, seed * 5.0)) * 5.0);
     float pool = exp(-max(r - 0.9, 0.0) * 1.9) * (1.0 - smoothstep(${f(COLUMN_FOOT_REACH * 0.7)}, ${f(COLUMN_FOOT_REACH)}, r));
-    col = uColC.rgb * (heart * 1.25 + rim * 0.8 + spit * 0.5) + uColB.rgb * (inside * (0.3 + 0.3 * wave) + pool * 0.16);
+    col = (uColC.rgb * (heart * 1.25 + rim * 0.8 + spit * 0.5) + uColB.rgb * (inside * (0.3 + 0.3 * wave) + pool * 0.16)) * uColD.z;
   } else {
     if (r >= 1.0) discard;
     // A slice of the shaft: its body, brightest along its axis; its wall — a thin bright ring, so the shaft's two
