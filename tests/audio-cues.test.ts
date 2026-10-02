@@ -111,6 +111,9 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   buildingWrecked: { entityId: 80, def: "floodlight", x: 14.5, y: 4.5, angle: 0, by: BOT, source: "he", progress: 1 },
   buildRefused: { soldierId: ME, def: "floodlight", reason: "no-room", x: 6, y: 5 },
   callRefused: { soldierId: ME, item: "starfall-scroll", reason: "unseen", x: 9, y: 5 },
+  // What a server's filter makes (sim/interest/): a reload heard round a corner, from a soldier this world does not hold.
+  sound: { of: "reload", x: 22, y: 6, z: 1, event: { soldierId: -1, weapon: "carbine", stage: "magOut" } },
+  kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -226,11 +229,26 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   buildRefused: ["build"],
   // A call refused, in its caller's ears alone.
   callRefused: ["call"],
+  // A sound heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
+  sound: ["reload"],
+  kill: [],
 };
 
 describe("sim events → sound cues", () => {
   test("every event kind is mapped as the plan's effects table says", () => {
     for (const type of Object.keys(SAMPLES) as SimEventType[]) expect({ type, cues: names(event(type)) }).toEqual({ type, cues: [...EXPECTED[type]] });
+  });
+
+  test("a sound heard and not seen plays from where it was heard: its maker is not in this world", () => {
+    const w = world();
+    expect(w.soldierAt(-1)).toBeNull();
+    const [cue] = cues(event("sound"), w);
+    expect(cue).toMatchObject({ name: "reload", x: 22, y: 6 });
+    // Its maker in this world after all (a friend's, a seen one's): from the body, as the event itself would.
+    const known = cues({ type: "sound", of: "reload", x: 22, y: 6, z: 1, event: { soldierId: BOT, weapon: "carbine", stage: "magOut" } }, w);
+    expect(known[0]).toMatchObject({ name: "reload", x: w.soldierAt(BOT)!.x, y: w.soldierAt(BOT)!.y });
+    // A sound of a sound is nothing.
+    expect(cues({ type: "sound", of: "sound", x: 1, y: 1, z: 1, event: {} }, w)).toEqual([]);
   });
 
   test("every cue that can sound has a recipe and a voice budget entry", () => {

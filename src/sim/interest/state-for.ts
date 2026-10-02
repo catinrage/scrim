@@ -1,0 +1,132 @@
+/**
+ * The state a player may have (docs/plan principle 6 "the server only sends a client what its player may know"; M7):
+ * what a server puts behind its send-side seam, built from the field groups (sim/field-groups.ts) and the player's
+ * view (sim/perception/player.ts).
+ *
+ * `stateFor(ctx, view, knowledge)` is a whole `SimState` — every field there, so a client's replica loads it as any
+ * state (`Sim.loadState`) and nothing reads a hole — holding only what the player may know:
+ *
+ * - **public** fields as they are: the clock, the rules, the teams and their scores, the environment;
+ * - the **mode's state** as its side may know it (`GameModeDef.project`: a heist's guards keep what they know);
+ * - the **soldiers** whose bodies it knows (sim/interest/bodies.ts) — its own, its friends', those it or its team
+ *   sees, those it hears — each by its groups, whole; **nobody else is in the list**: they are rows of the roster
+ *   beside the state (sim/interest/roster.ts);
+ * - the **entities** it knows (sim/interest/kinds.ts), and the **tiles** and **lamps**, as it last saw each
+ *   (sim/interest/knowledge.ts: what changed out of its sight is still as it was, for it);
+ * - its side's **sightings** and **pings**;
+ * - of what is the **server's** — the dice, the id counters — nothing: they are there, at zero.
+ *
+ * What is lifted with the fog (the match's rule off, a spectator, the dead where the mode lets them watch all:
+ * `view.all`) is the hiding of places, never of ownership: such a player still gets no other player's ammunition —
+ * only a spectator, who is nobody's rival, gets everything but the server's own.
+ *
+ * It moves the knowledge on (what the player's replica holds from now), and nothing else: the state is only read.
+ * The copy shares nothing with the state.
+ */
+import type { SimRead } from "../context";
+import { statusMod } from "../damage/status";
+import { STATE_GROUPS, type FieldGroup } from "../field-groups";
+import type { PlayerView } from "../perception/player";
+import { pingSeenBy } from "../pings";
+import { clonePlain } from "../snapshot";
+import type { SimState, Soldier } from "../state";
+import { modeById, type ModeState } from "../teams/modes";
+import type { Entity } from "../world/entity";
+import { BY_EAR, bodyCopy, bodyGroups } from "./bodies";
+import type { Looking } from "./kinds";
+import { learnLamps, learnThings, learnTiles, type Ear, type Knowledge } from "./knowledge";
+import { rosterFor, type RosterRow } from "./roster";
+
+/** What a server sends a player of the state: the state it may have, and everyone's public row. */
+export interface ClientState {
+  readonly state: SimState;
+  readonly roster: RosterRow[];
+  /** How the player knows what is in it: what its event filter asks with (sim/interest/events-for.ts). */
+  readonly looking: Looking;
+}
+
+/** Where the player with view `view` hears from: its soldier's place — alive, or where it fell — as its ears are (null: it has none). */
+export function earOf(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): Ear | null {
+  if (view.id < 0) return null;
+  for (const s of ctx.state.soldiers) if (s.id === view.id) return { x: s.x, y: s.y, share: s.alive ? statusMod(s, "hearing") : 1 };
+  return null;
+}
+
+/** The mode's state as the view's side may know it. */
+function modeFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): ModeState {
+  const st = ctx.state;
+  const mode = modeById(st.mode.id);
+  // (A spectator sees every side's; a player with the fog off still plays for one.)
+  const all = view.id < 0;
+  return mode.project && !all ? clonePlain(mode.project(st.mode.state, { team: view.team, all }, st)) : clonePlain(st.mode.state);
+}
+
+/** What a field nobody may know is sent as: nothing of what it holds, in its own shape. */
+function nothing(v: unknown): unknown {
+  if (typeof v === "number") return 0;
+  if (typeof v === "string") return "";
+  if (typeof v === "boolean") return false;
+  return Array.isArray(v) ? [] : null;
+}
+
+/** The state the player with view `view` may have (see the file's comment); `k`: what it knew, moved on to what it knows now. */
+export function stateFor(ctx: SimRead, view: Readonly<PlayerView>, k: Knowledge): ClientState {
+  const st = ctx.state;
+  const ear = earOf(ctx, view);
+  // Who it knows: its own body, its friends', those it or its team sees, those it hears.
+  const soldiers: Soldier[] = [];
+  const known = new Set<number>();
+  const eyes = new Set<number>();
+  for (const s of st.soldiers) {
+    const groups = bodyGroups(ctx, view, ear, s);
+    if (groups === 0) continue;
+    soldiers.push(bodyCopy(s, groups));
+    known.add(s.id);
+    if ((groups & BY_EAR) === 0) eyes.add(s.id);
+  }
+  // The world as it last saw each place.
+  const at: Looking = { ctx, view, soldiers: known, eyes };
+  const entities: Entity[] = [];
+  learnThings(at, ear, k, entities);
+  learnTiles(ctx, view, k);
+  learnLamps(ctx, view, k);
+  const things = new Map<number, string>();
+  for (const e of entities) things.set(e.id, e.kind);
+  k.soldiers = known;
+  k.entities = things;
+  const spectator = view.id < 0;
+  // Field by field, in the state's own order: what is public as it is; what this filter knows how to share, shared;
+  // anything else — the server's own, a field no rule here knows yet — as nothing.
+  const from = st as unknown as Record<string, unknown>;
+  const groups = STATE_GROUPS as Readonly<Record<string, FieldGroup>>;
+  const out: Record<string, unknown> = {};
+  for (const key in from) {
+    switch (key as keyof SimState) {
+      case "soldiers":
+        out[key] = soldiers;
+        break;
+      case "entities":
+        out[key] = entities;
+        break;
+      case "tiles":
+        out[key] = k.tiles.map((c) => ({ ...c }));
+        break;
+      case "lamps":
+        out[key] = k.lamps.slice();
+        break;
+      case "mode":
+        out[key] = { id: st.mode.id, state: modeFor(ctx, view) };
+        break;
+      case "sightings":
+        // Its side's: a team that shares what its members see has its own records.
+        out[key] = spectator ? clonePlain(st.sightings) : view.shares ? st.sightings.filter((r) => r.team === view.team).map((r) => ({ ...r })) : [];
+        break;
+      case "pings":
+        out[key] = (spectator ? st.pings : st.pings.filter((p) => pingSeenBy(st, view, p))).map((p) => ({ ...p }));
+        break;
+      default:
+        out[key] = groups[key] === "public" ? clonePlain(from[key]) : nothing(from[key]);
+    }
+  }
+  return { state: out as unknown as SimState, roster: rosterFor(ctx, view), looking: at };
+}

@@ -234,6 +234,19 @@ function through(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, 
   return -1;
 }
 
+/**
+ * Could the view `v` see anything within `pad` m of (x, y) at all — is it on one of its screens, or might a portal's
+ * window show it? The cheap half of every question: what fails it is not seen, whatever stands between.
+ */
+export function viewReaches(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, pad = 0): boolean {
+  if (v.all) return true;
+  for (let i = 0; i < v.count; i++) {
+    const s = v.eyes[i]!.screen;
+    if (Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad) return true;
+  }
+  return links(ctx.world).length > 0;
+}
+
 /** The view `v` sees the point (x, y), `z` above the floor (the floor itself by default). */
 export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, z = 0): boolean {
   if (v.all) return true;

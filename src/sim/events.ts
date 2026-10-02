@@ -285,7 +285,22 @@ export interface SimEventMap {
    * client rebuilds its level textures round it; caches built from the tiles
    * check `GameMap.version`.
    */
-  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
+  tile: {
+    tx: number;
+    ty: number;
+    hp: number;
+    broke: boolean;
+    solid: number;
+    height: number;
+    wall: number;
+    flags: number;
+    // appended (what each client may know: sim/interest/)
+    /**
+     * It changed earlier, out of this player's sight, and the player sees its place only now (a server's filter says
+     * so; the sim itself never does): the tile as it is — rebuild round it, raise no dust and make no sound.
+     */
+    late?: boolean;
+  };
   // appended (team sight: the radar's spotting, sim/team-sight.ts)
   /**
    * A team started seeing an enemy (`seen` true: `by` is the first member who
@@ -719,6 +734,19 @@ export interface SimEventMap {
    * than it reaches, or off the map), "unseen" (not a point it sees). Nothing started, nothing was used.
    */
   callRefused: { soldierId: number; item: string; reason: string; x: number; y: number };
+  // --- appended (what each client may know: sim/interest/ — the two a server's filter makes; the sim never emits them)
+  /**
+   * Something happened where this player does not see it, and it hears it: the sound of event `of`, from (x, y, z) —
+   * a shot behind a wall, a reload round a corner, a blast out of sight. `event` is that event's own fields as the ear
+   * knows them: who did it is nobody (-1) where a sound does not say, and what only eyes would tell is left at rest.
+   * The audio plays it and the HUD rings it from there; nothing is drawn for it.
+   */
+  sound: { of: string; x: number; y: number; z: number; event: object };
+  /**
+   * A body died where this player neither saw nor owned it: what everyone is told of a death — who, by whom, with
+   * what (the kill feed's row) — and nothing of where. A player who saw it gets the `death` itself instead.
+   */
+  kill: { victimId: number; victimKind: BodyKind; killerId: number; source: string; headshot: boolean; damageType?: string; assisterId?: number; flashAssist?: boolean };
 }
 
 export type SimEventType = keyof SimEventMap;

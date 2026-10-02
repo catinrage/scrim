@@ -340,6 +340,21 @@ export class AudioDirector implements CueWorld {
       this.legs.forget((payload as SimEventMap["leave"]).soldierId);
       return;
     }
+    // Heard and not seen (a server's filter: sim/interest/): the event it is the sound of is followed like any other —
+    // a beam's hum, a saw's bite —; its cues come from where it was heard (audio/cues.ts).
+    if (type === "sound") {
+      const heard = payload as SimEventMap["sound"];
+      if (heard.of !== "sound") this.follow(heard.of as SimEventType, heard.event as SimEventMap[SimEventType]);
+    } else this.follow(type, payload);
+    if (!this.core.ready || !this.game) return;
+    this.localId = this.game.localId;
+    this.cues.length = 0;
+    cuesOf(type, payload, this, this.cues);
+    for (const cue of this.cues) this.play(cue);
+  }
+
+  /** What the director keeps of an event besides its cues: where a muzzle was, a round's leg, a loop's beat. */
+  private follow<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
     if (type === "bullet") this.legs.onBullet(payload as SimEventMap["bullet"]);
     // Through a portal (the portal gun): a rocket flies a new way, and may pass the listener after all.
     if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
@@ -358,11 +373,6 @@ export class AudioDirector implements CueWorld {
       this.beams.onBeam(e.soldierId, this.game?.sim.state.time ?? 0, e.item, e.hop, e.x0, e.y0, e.x1, e.y1, e.end);
     }
     if (type === "stream") this.fires.onStream((payload as SimEventMap["stream"]).soldierId, this.game?.sim.state.time ?? 0);
-    if (!this.core.ready || !this.game) return;
-    this.localId = this.game.localId;
-    this.cues.length = 0;
-    cuesOf(type, payload, this, this.cues);
-    for (const cue of this.cues) this.play(cue);
   }
 
   /** Place and play one cue (events, and the debug `play`). */

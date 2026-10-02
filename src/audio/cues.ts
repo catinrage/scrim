@@ -95,7 +95,23 @@ function flight(w: CueWorld, shooter: number, source: string, x: number, y: numb
   return m ? legTime(w.legOf?.(shooter), m.x, m.y, x, y) : 0;
 }
 
+/**
+ * `w` for a sound heard and not seen (a server's filter: sim/interest/): a soldier — or a dummy — the listener's
+ * world does not hold is where the sound came from.
+ */
+function heardWorld(w: CueWorld, from: Point): CueWorld {
+  return Object.assign(Object.create(w) as CueWorld, { soldierAt: (id: number): Point | null => w.soldierAt(id) ?? from, dummyAt: (id: number): Point | null => w.dummyAt(id) ?? from });
+}
+
 const HANDLERS: Handlers = {
+  // What a server's filter makes for a player who does not see a thing happen (sim/interest/): a `sound` is that
+  // event heard — its own cues, whoever made it placed where the sound came from; a `kill` is the kill feed's alone.
+  sound: (e, w, out) => {
+    const type = e.of as SimEventType;
+    if (type === "sound" || !Object.hasOwn(HANDLERS, type)) return;
+    cuesOf(type, e.event as SimEventMap[typeof type], heardWorld(w, e), out);
+  },
+  kill: silent,
   spawn: silent,
   bullet: silent,
   rest: silent,

@@ -1,0 +1,220 @@
+/**
+ * Who may know of a world object (docs/plan principle 6; M7): each entity kind's rule, beside its field groups
+ * (sim/field-groups.ts say *what* of a known thing a player gets; this says *whether* it knows the thing).
+ *
+ * A player knows an entity when:
+ * - it is **its own or a friend's** (its owner's side: sim/teams/teams.ts `friendly`) — always, as the fog of war
+ *   always showed a friend's things;
+ * - it **sees** it (`sees`: a point of it in the player's view, sim/perception/player.ts — its middle by default; a
+ *   hull by its corners, a cloud by its rim, a door by its tile);
+ * - it **hears** it (`hum`: the sound it makes all along — an engine, rotors, a fire — reaches the player's ear by the
+ *   hearing rule): it is sent so that it can sound, and the client's own fog keeps it undrawn;
+ * - it **kept** it (`keeps`): what stands or lies still is remembered as it was last seen — a door, a rack, a
+ *   wreck, a gun on the floor — until the place is seen again (sim/interest/knowledge.ts). What moves or burns out
+ *   (a grenade, a cloud, a drone) is known only while perceived.
+ *
+ * A kind without a rule here (a test's, one nobody classed yet) is known by its own point while seen, and never
+ * kept: what is not classed is not remembered.
+ *
+ * Pure questions: the state, the map, a view; nothing written.
+ */
+import * as smath from "../../core/smath";
+import { AREA, areaExtent } from "../areas/area";
+import type { AreaEntity } from "../areas/types";
+import { BUILDING } from "../build/building";
+import { RUIN } from "../build/ruin";
+import type { BuildingEntity } from "../build/types";
+import { AREAS, BUILDINGS, MINES, VEHICLES } from "../content";
+import type { SimRead } from "../context";
+import { MINE } from "../deployables/mine";
+import { knows, teamBit } from "../deployables/spotting";
+import type { MineEntity } from "../deployables/types";
+import { DOOR } from "../doors/door";
+import type { DoorEntity } from "../doors/types";
+import { DRONE, flying } from "../drone/drone";
+import { DRONE_STATION } from "../drone/station";
+import type { DroneEntity } from "../drone/types";
+import { DUMMY } from "../dummies";
+import { PICKUP, RACK, type PickupEntity } from "../drops";
+import { CUFFS } from "../heist/cuffs";
+import { LOOT } from "../heist/loot";
+import { SAFE } from "../heist/safe";
+import type { CuffsEntity, LootEntity } from "../heist/types";
+import { SWITCH } from "../lamps/switch";
+import { viewSeesPoint, type PlayerView } from "../perception/player";
+import { PORTAL } from "../portals/portal";
+import type { PortalEntity } from "../portals/types";
+import { PROJECTILE } from "../projectiles/projectile";
+import { EMPLACEMENT } from "../seats/emplacement";
+import type { CrewedEntity } from "../seats/types";
+import { SUPPLY } from "../supply/supply";
+import type { VehicleEntity } from "../vehicles/types";
+import { VEHICLE } from "../vehicles/vehicle";
+import { WRECK } from "../vehicles/wreck";
+import type { Entity } from "../world/entity";
+import { kindOf } from "../world/kinds";
+import { tileSeen } from "./tiles";
+
+/**
+ * What a rule asks with: the sim, the player's view, and the soldiers the player knows this tick (their ids) — all of
+ * them (`soldiers`), and those it knows by more than its ears (`eyes`: its own, its friends', the ones it or its team
+ * sees).
+ */
+export interface Looking {
+  readonly ctx: SimRead;
+  readonly view: Readonly<PlayerView>;
+  readonly soldiers: ReadonlySet<number>;
+  readonly eyes: ReadonlySet<number>;
+}
+
+export interface KindInterest<E extends Entity = Entity> {
+  /** The player sees it now. Absent: its own point, MID above where it lies. */
+  readonly sees?: (at: Looking, e: E) => boolean;
+  /** It may be known at all, seen or not (a hidden mine: only by a side that has found it). Absent: yes. */
+  readonly may?: (at: Looking, e: E) => boolean;
+  /** Kept as last seen once known, while this holds. Absent: known only while perceived. */
+  readonly keeps?: (e: E) => boolean;
+  /** How far the sound it makes all along carries now (m, in the open; 0: it makes none). Absent: none. */
+  readonly hum?: (ctx: SimRead, e: E) => number;
+  /** What its `team` fields are to a side that is not its own, written over the copy `out` (a mine's `seen`: that side's bit). */
+  readonly shape?: (view: Readonly<PlayerView>, e: E, out: Record<string, unknown>) => void;
+}
+
+/** How far the sounds things make all along carry (m): the audio's own reaches (src/audio/*-loops.ts). */
+export const HUM = { vehicle: 90, drone: 60, fire: 45 } as const;
+
+/** A thing's own point is judged this far above where it lies (m): a grenade on the floor is seen over the lip of a kerb. */
+const MID = 0.1;
+/** A hull is judged this share of its height up, at its middle and its corners (client/renderers/fog.ts `hullSeenByEye`). */
+const HULL_SEEN = 0.6;
+const CORNERS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+/** A cloud is judged at its heart and round it, this share of its radius out (the rim, and half way), at chest height. */
+const RINGS = [0.5, 0.95] as const;
+const RING_POINTS = 6;
+const CLOUD_Z = 1;
+
+const always = (): boolean => true;
+const point = (at: Looking, x: number, y: number, z: number): boolean => viewSeesPoint(at.ctx, at.view, x, y, z);
+
+/** A box `length` × `width` at (x, y) turned `angle`: its middle or a corner in view, `z` up. */
+function boxSeen(at: Looking, x: number, y: number, angle: number, length: number, width: number, z: number): boolean {
+  if (point(at, x, y, z)) return true;
+  const c = smath.cos(angle);
+  const n = smath.sin(angle);
+  const hl = length / 2;
+  const hw = width / 2;
+  for (const [u, w] of CORNERS) if (point(at, x + c * u * hl - n * w * hw, y + n * u * hl + c * w * hw, z)) return true;
+  return false;
+}
+
+/** A disc of radius `r` at (x, y): its heart or a point of its rings in view. */
+function discSeen(at: Looking, x: number, y: number, r: number): boolean {
+  if (point(at, x, y, CLOUD_Z)) return true;
+  for (const share of RINGS) {
+    for (let i = 0; i < RING_POINTS; i++) {
+      const a = (i / RING_POINTS) * Math.PI * 2 + share;
+      if (point(at, x + smath.cos(a) * r * share, y + smath.sin(a) * r * share, CLOUD_Z)) return true;
+    }
+  }
+  return false;
+}
+
+const hasCrew = (e: CrewedEntity): boolean => e.seats.some((id) => id >= 0);
+
+/** The other end of portal `p`'s pair (its owner's portal of the other end), if it is open. */
+function partnerOf(ctx: SimRead, p: PortalEntity): PortalEntity | undefined {
+  for (const q of ctx.world.all(PORTAL)) if (q !== p && q.owner === p.owner && q.end !== p.end) return q;
+  return undefined;
+}
+
+const portalFace = (at: Looking, p: PortalEntity): boolean => point(at, p.x + p.nx * 0.2, p.y + p.ny * 0.2, (p.bottom + p.top) / 2);
+
+const kind = <E extends Entity>(rule: KindInterest<E>): KindInterest => rule as unknown as KindInterest;
+
+/** Each kind's rule, by the kind's id (sim/world/kinds.ts). */
+export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
+  // What lies on the floor or on a rack: there until it is seen gone.
+  [PICKUP.id]: kind<PickupEntity>({ keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z + 0.15) }),
+  [RACK.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 1) },
+  [DUMMY.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 1) },
+  [PROJECTILE.id]: { sees: (at, e) => point(at, e.x, e.y, e.z + kindOf(e).extent(e)) },
+  // A cloud, a fire: by any part of it; a fire is heard.
+  [AREA.id]: kind<AreaEntity>({
+    sees: (at, e) => discSeen(at, e.x, e.y, areaExtent(e).radius),
+    hum: (_ctx, e) => ((AREAS.find(e.def)?.light ?? 0) > 0 ? HUM.fire : 0),
+  }),
+  // A window shows the other end: a pair is known together.
+  [PORTAL.id]: kind<PortalEntity>({
+    sees: (at, e) => {
+      if (portalFace(at, e)) return true;
+      const other = partnerOf(at.ctx, e);
+      return other !== undefined && portalFace(at, other);
+    },
+  }),
+  [EMPLACEMENT.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 1) },
+  [SUPPLY.id]: { sees: (at, e) => point(at, e.x, e.y, 0.3) },
+  // A hidden mine is known only to a side that has found it; its `seen` is each side's own bit.
+  [MINE.id]: kind<MineEntity>({
+    may: (at, e) => at.view.all || !MINES.find(e.def)?.hidden || knows(e, at.view.team),
+    sees: (at, e) => {
+      const top = e.z + (MINES.find(e.def)?.body.z1 ?? 0) + MID;
+      if (point(at, e.x, e.y, top)) return true;
+      // A tripwire's beam gives it away: its far end, its middle.
+      return e.beam > 0 && (point(at, e.x + e.nx * e.beam, e.y + e.ny * e.beam, top) || point(at, e.x + (e.nx * e.beam) / 2, e.y + (e.ny * e.beam) / 2, top));
+    },
+    shape: (view, e, out) => {
+      if (!view.all) out.seen = e.seen & teamBit(view.team);
+    },
+  }),
+  [DRONE.id]: kind<DroneEntity>({ sees: (at, e) => point(at, e.x, e.y, e.z), hum: (_ctx, e) => (flying(e.mode) ? HUM.drone : 0) }),
+  [DRONE_STATION.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.8) },
+  // A hull by its corners; parked, it stands where it was last seen; manned, its engine is heard.
+  [VEHICLE.id]: kind<VehicleEntity>({
+    sees: (at, e) => {
+      const hull = VEHICLES.get(e.def).hull;
+      return boxSeen(at, e.x, e.y, e.angle, hull.length, hull.width, hull.height * HULL_SEEN);
+    },
+    keeps: (e) => !hasCrew(e),
+    hum: (_ctx, e) => (hasCrew(e) ? HUM.vehicle : 0),
+  }),
+  [WRECK.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.6) },
+  [SWITCH.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z) || point(at, e.x, e.y, 1) },
+  [DOOR.id]: kind<DoorEntity>({ keeps: always, sees: (at, e) => tileSeen(at.ctx, at.view, e.tx, e.ty) }),
+  // Carried, it is its carrier's to show; lying, it lies there until it is seen gone.
+  [LOOT.id]: kind<LootEntity>({
+    sees: (at, e) => (e.carrier >= 0 ? at.soldiers.has(e.carrier) : point(at, e.x, e.y, e.z + 0.125)),
+    keeps: (e) => e.carrier < 0,
+  }),
+  [SAFE.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.6) },
+  [CUFFS.id]: kind<CuffsEntity>({ sees: (at, e) => at.soldiers.has(e.on) }),
+  [BUILDING.id]: kind<BuildingEntity>({
+    keeps: always,
+    sees: (at, e) => {
+      const g = BUILDINGS.get(e.def).geometry;
+      return boxSeen(at, e.x, e.y, e.angle, g.length, g.width, g.height * HULL_SEEN);
+    },
+  }),
+  [RUIN.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.4) },
+};
+
+const NO_RULE: KindInterest = {};
+
+/** The rule of entity kind `id` (an unknown kind: seen by its point, never kept). */
+export const interestOf = (id: string): KindInterest => KIND_INTEREST[id] ?? NO_RULE;
+
+/** The player sees entity `e` now, by its kind's rule. */
+export function entitySeen(at: Looking, e: Entity): boolean {
+  const sees = interestOf(e.kind).sees;
+  return sees ? sees(at, e) : point(at, e.x, e.y, e.z + MID);
+}
+
+/** The player may know entity `e` and sees it now: what something happening to it is seen by. */
+export function entityPerceived(at: Looking, e: Entity): boolean {
+  const may = interestOf(e.kind).may;
+  return (!may || may(at, e)) && entitySeen(at, e);
+}
