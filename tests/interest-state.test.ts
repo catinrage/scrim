@@ -82,8 +82,8 @@ describe("what a player's state holds", () => {
     expect(Object.keys(sim.state)).toEqual(Object.keys(createState(1)));
     const whole = Object.keys(createSoldier(1, { name: "s", team: 0, x: 0, y: 0 }));
     for (const s of f.state.soldiers) expect(Object.keys(s)).toEqual(whole);
-    // (A counter at 0, a list empty: whatever the truth holds.)
-    for (const k of keysOf(STATE_GROUPS, "server") as (keyof SimState)[]) expect({ k, v: f.state[k] }).toEqual({ k, v: Array.isArray(sim.state[k]) ? [] : 0 });
+    // (A counter at 0, a list empty: whatever the truth holds — and what it does not hold yet, lag compensation's, not there.)
+    for (const k of keysOf(STATE_GROUPS, "server") as (keyof SimState)[]) expect({ k, v: f.state[k] }).toEqual({ k, v: !(k in sim.state) ? undefined : Array.isArray(sim.state[k]) ? [] : 0 });
     expect(sim.state.rng).not.toBe(0);
     for (const k of ["tick", "time", "rules", "teams", "relations", "env"] as const) expect(f.state[k]).toEqual(sim.state[k]);
     // What is cut for the player is a copy: no body in it is the sim's own. (What is everyone's is handed on as it is,
