@@ -37,6 +37,8 @@ import { spawnEmber } from "./fire-embers";
 const TAU = Math.PI * 2;
 /** How far the flames lean at most (m per m of height), however hard the wind. */
 const MAX_LEAN = 0.85;
+/** A pool a push carries along leans as on a wind this many times its own speed. */
+const FANNED = 8;
 /** The volume's march reaches this many times the flames' height (their tallest tongues, licking up a wall; the crown). */
 const VOLUME_TOP = 2.6;
 /**
@@ -114,9 +116,14 @@ export function drawFire(env: AreaEnv, a: AreaEntity, L: FireLook, out: DrawList
   vol.bright = L.bright * (0.82 + 0.3 * fl) * (0.6 + 0.4 * s) * fireSeen(env.dark);
   vol.heat = L.heat * (0.85 + 0.15 * s);
   vol.soot = L.soot;
-  const lean = Math.min(MAX_LEAN, L.lean * wind.speed) / Math.max(wind.speed, 1e-6);
-  vol.leanX = wind.x * lean;
-  vol.leanY = wind.y * lean;
+  // (A fanned pool — what a push left it with, sim/areas/push.ts — leans the way it is carried, as on a wind FANNED
+  // times as fast.)
+  const wx = a.vx !== 0 || a.vy !== 0 ? wind.x + a.vx * FANNED : wind.x;
+  const wy = a.vx !== 0 || a.vy !== 0 ? wind.y + a.vy * FANNED : wind.y;
+  const blowing = a.vx !== 0 || a.vy !== 0 ? Math.hypot(wx, wy) : wind.speed;
+  const lean = Math.min(MAX_LEAN, L.lean * blowing) / Math.max(blowing, 1e-6);
+  vol.leanX = wx * lean;
+  vol.leanY = wy * lean;
   vol.grain = L.grain;
   vol.top = H * VOLUME_TOP;
   vol.bottom = 0;

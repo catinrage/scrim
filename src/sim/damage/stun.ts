@@ -37,13 +37,30 @@ export interface Tase {
   readonly probes: boolean;
 }
 
-/** The current goes through body `t.targetId`: its damage, and the stun if it takes. True when the stun took. */
-export function tase(ctx: SimContext, t: Tase): boolean {
+/** What a current did to a body (`jolt`). */
+export interface Jolted {
+  /** A raised shield's plate took it: nothing reached the body. */
+  plate: boolean;
+  /** The damage dealt (0 behind a plate). */
+  dealt: number;
+  /** The stun took. */
+  took: boolean;
+}
+
+const jolted: Jolted = { plate: false, dealt: 0, took: false };
+
+/**
+ * A current through body `t.targetId` (a taser's, a storm's): its damage, and — on a soldier still alive, for a hold
+ * above 0 — the stun, unless it resists. A raised shield facing it takes it instead. No event of its own: what the
+ * current was says so (`tase`, `arc`). What it did (one scratch record: read it at once).
+ */
+export function jolt(ctx: SimContext, t: Omit<Tase, "probes">): Readonly<Jolted> {
   const s = ctx.world.soldier(t.targetId);
   // A raised shield facing it takes the probes or the contacts: the plate is no conductor.
-  const plate = s !== undefined && s.alive && shieldCovers(s, t.angle, t.z);
-  if (!plate) {
-    applyDamage(ctx, t.targetId, {
+  jolted.plate = s !== undefined && s.alive && shieldCovers(s, t.angle, t.z);
+  jolted.dealt = 0;
+  if (!jolted.plate) {
+    jolted.dealt = applyDamage(ctx, t.targetId, {
       attackerId: t.by,
       source: t.item,
       damage: t.damage,
@@ -57,7 +74,13 @@ export function tase(ctx: SimContext, t: Tase): boolean {
       fromAbove: false,
     });
   }
-  const took = !plate && s !== undefined && s.alive && applyStatus(ctx, s, STUNNED, 1, { source: t.item, by: t.by, hold: t.hold }) !== null;
+  jolted.took = !jolted.plate && t.hold > 0 && s !== undefined && s.alive && applyStatus(ctx, s, STUNNED, 1, { source: t.item, by: t.by, hold: t.hold }) !== null;
+  return jolted;
+}
+
+/** The current goes through body `t.targetId`: its damage, and the stun if it takes. True when the stun took. */
+export function tase(ctx: SimContext, t: Tase): boolean {
+  const took = jolt(ctx, t).took;
   ctx.emit("tase", { soldierId: t.by, targetId: t.targetId, item: t.item, x: t.x, y: t.y, z: t.z, hold: took ? t.hold : 0, probes: t.probes });
   return took;
 }

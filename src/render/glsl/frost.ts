@@ -16,7 +16,8 @@
  *
  * Per frost (uniforms): uFrostA its heart x, y, how far it spreads (m), its age (s) · uFrostB the grid's corner x, y,
  * the ground (m), its seed · uFrostC the rime's colour (albedo), how much of it is left (0..1) · uFrostD its creep (s),
- * how high it climbs (m), its sparkle, how wet the ground is (0..1) · uFrostE what is drawn (0 the floor, 1 faces) ·
+ * how high it climbs (m), its sparkle, how wet the ground is (0..1) · uFrostE what is drawn (0 the floor, 1 faces), how
+ * much it keeps to its rim (0 all over .. 1 its outer third only: the rime round a sheet of ice) ·
  * uFrostFloodA / uFrostFloodB its flood (glsl/smoke-flood.ts's: window x0, y0, w, h; 16 rows of tile bits).
  */
 import { FLOOD_EDGE } from "../../client/smoke-flood";
@@ -173,6 +174,8 @@ void main() {
   } else {
     // A glassy sheet at its heart; all of it only where it floods (never past a wall).
     ice = max(ice, (1.0 - smoothstep(0.4, 1.3, r + rag * 0.4)) * cover * 0.95) * fl;
+    // Kept to its rim (a sheet of ice lies at its heart: the scene's own): its feathers round its outer third only.
+    ice *= mix(1.0, smoothstep(R * 0.5, R * 0.86, r + rag * 0.5), uFrostE.y);
   }
   // Melting: the thin parts go first, back to the spines; then it lies wet where it was, drying from its rim.
   float left = clamp(uFrostC.w, 0.0, 1.0);

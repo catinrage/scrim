@@ -130,6 +130,12 @@ export interface FrostLook {
   readonly wet: number;
   /** Ice crystals glinting in the vapour, a second at its fullest. */
   readonly glints: number;
+  // appended (surfaces: the rime round a sheet of ice)
+  /**
+   * How much the frost on the ground keeps to its rim (0, or absent: all over, a glassy patch at its heart; 1: its
+   * feathers only round its outer third, the heart left to what lies there — an ice sheet's glaze).
+   */
+  readonly fringe?: number;
 }
 
 /**
@@ -148,6 +154,40 @@ export interface MarkLook {
   readonly rate: number;
 }
 
+/**
+ * A sheet of ice on the ground (appended, surfaces: an area whose ground gives little grip): stamped into the snow
+ * layer where the area floods (client/frost-stamps.ts → the melt map's frost channel; the scene's snow draws it: a
+ * glazed sheet, blue and glassy at its heart, white with rime at its ragged rim and along its cracks, under any sky),
+ * swelling out with the area and thinning away once it is gone. It goes with a `frost` look for what creeps round it
+ * (the rime's feathers at its rim and up the walls' feet, a breath of mist low over it).
+ */
+export interface IceLook {
+  /** How far the sheet reaches, as a share of the area's radius as it is now. */
+  readonly reach: number;
+}
+
+/**
+ * Standing water (appended, surfaces: an area that wets its ground): a pool of it where the area floods, stamped onto
+ * the ground as the ice is (the scene draws it as the rain's standing water: dark, flat and mirror-bright; in the
+ * hollows first as it drains, wet ground after it) — ringed by ripples, thrown up by whoever wades through it, and
+ * steaming where it meets fire (client/systems/arcana/water-fx.ts).
+ */
+export interface WaterLook {
+  /** How far it reaches, as a share of the area's radius as it is now. */
+  readonly reach: number;
+  /** Ripples a second across it at its fullest, how wide a ring spreads (m), how long it lives (s) and the light it catches (HDR). */
+  readonly ripples: number;
+  readonly ring: number;
+  readonly life: number;
+  readonly glint: RGB;
+  /** What wading through it throws up: drops per metre moved, their colour (lit albedo). */
+  readonly wade: number;
+  readonly water: RGB;
+  /** Steam where it meets a fire: puffs a second off each fire it reaches, their colour (lit albedo). */
+  readonly steam: number;
+  readonly vapour: RGB;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
@@ -157,6 +197,9 @@ export interface AreaLook {
   readonly frost?: FrostLook;
   // appended (Heist: the way out)
   readonly mark?: MarkLook;
+  // appended (surfaces: ice and standing water on the ground)
+  readonly ice?: IceLook;
+  readonly water?: WaterLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

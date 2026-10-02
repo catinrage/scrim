@@ -12,7 +12,8 @@
  * The readers ask for an amount (`statusAmount`; `blindness`, `blindHold`,
  * `deafness`) or a modifier (`statusMod`: speed for movement, accuracy for
  * the spread cone, turn and hearing for bots) — the product over every
- * status, each scaled by its amount, exactly 1 with none.
+ * status, each scaled by its amount, exactly 1 with none; the damage path
+ * asks how they scale a blow (`damageScale`: soaked and a current).
  */
 import { noteDose } from "../assists";
 import { STATUSES } from "../content";
@@ -98,6 +99,20 @@ export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods)
   for (const inst of bearer.status) {
     const mod = STATUSES.get(inst.id).mods?.[key];
     if (mod !== undefined) m *= 1 + (mod - 1) * Math.min(1, inst.amount);
+  }
+  return m;
+}
+
+/**
+ * How the bearer's statuses scale a blow of `type` it takes (their `scale`: soaked doubles a current's): the product
+ * over its statuses of each one's scale for that type, by its amount (1 + (k − 1) × min(amount, 1)). Exactly 1 with
+ * no status that scales that type — so every blow lands as it did.
+ */
+export function damageScale(bearer: Readonly<StatusBearer>, type: string): number {
+  let m = 1;
+  for (const inst of bearer.status) {
+    const k = STATUSES.get(inst.id).scale?.[type];
+    if (k !== undefined) m *= 1 + (k - 1) * Math.min(1, inst.amount);
   }
   return m;
 }

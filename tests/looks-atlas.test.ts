@@ -4,39 +4,52 @@ import { box, custom, P, tube } from "../src/client/looks/model-parts";
 import { MATERIALS, MODELS, modelAt, modelRow } from "../src/client/looks/models";
 import {
   ATLAS_WIDTH,
+  atlasRows,
   BIN_TEXEL,
   CUSTOM_PARTS,
   MODEL_BINS,
   modelBins,
+  modelPages,
   partBox,
   ITEM_PARTS,
+  MAT_PER_ROW,
+  MAT_ROW_SHIFT,
   MAT_TEXELS,
+  MAT_X,
   MAX_PARTS,
   MODEL_HEADER,
   modelBounds,
   modelSteps,
   packAtlas,
+  PAGE_PARTS,
+  PAGE_SHIFT,
   PART_TEXELS,
-  partCode,
+  partCodes,
   partExtent,
   partRadius,
   quatRotate,
   turnQuat,
 } from "../src/render/model-atlas";
+import { CODE_GLSL, unpackCode, WORD_BITS } from "../src/render/model-code";
 import { MODEL_DEFS } from "../src/render/glsl/model-defs";
 import { WEAPON_GEOMETRY } from "../src/client/rig/holds";
 
 const atlas = packAtlas(MODELS.all, MATERIALS.all);
 const texel = (row: number, i: number): number[] => [...atlas.data.subarray((row * atlas.width + i) * 4, (row * atlas.width + i) * 4 + 4)];
+/** Texel k of material m, where the shader reads it (render/glsl/model-materials.ts mMaterial). */
+const matTexel = (m: number, k: number): number[] => texel(m >> MAT_ROW_SHIFT, MAT_X + (m & (MAT_PER_ROW - 1)) * MAT_TEXELS + k);
 const close = (a: readonly number[], b: readonly number[], eps = 1e-9) => a.forEach((v, i) => expect(Math.abs(v - b[i]!)).toBeLessThan(eps));
 
 describe("the model atlas", () => {
-  test("a row per model after the materials' row, wide enough for the largest model", () => {
+  test("a row per model — more for one of more than PAGE_PARTS parts — and the materials in the last columns", () => {
     expect(atlas.width).toBe(ATLAS_WIDTH);
-    expect(ATLAS_WIDTH).toBe(MODEL_HEADER + PART_TEXELS * MAX_PARTS);
-    expect(atlas.height).toBe(MODELS.size + 1);
+    expect(ATLAS_WIDTH).toBe(MODEL_HEADER + PART_TEXELS * PAGE_PARTS + MAT_PER_ROW * MAT_TEXELS);
+    expect(MAT_X).toBe(MODEL_HEADER + PART_TEXELS * PAGE_PARTS);
+    expect([PAGE_PARTS, MAT_PER_ROW]).toEqual([1 << PAGE_SHIFT, 1 << MAT_ROW_SHIFT]);
+    const { rows } = atlasRows(MODELS.all);
+    expect(rows).toBe(1 + MODELS.all.reduce((sum, m) => sum + modelPages(m), 0));
+    expect(atlas.height).toBe(Math.max(rows, Math.ceil(MATERIALS.size / MAT_PER_ROW)));
     expect(atlas.data.length).toBe(atlas.width * atlas.height * 4);
-    expect(MATERIALS.size * MAT_TEXELS).toBeLessThanOrEqual(ATLAS_WIDTH);
   });
 
   test("today's weapons keep the old kinds' numbers as their rows (the soldier shader's uExtra[15].x)", () => {
@@ -54,8 +67,7 @@ describe("the model atlas", () => {
     expect(texel(row, 3)).toEqual([Math.fround(0.11), 0, Math.fround(0.45), Math.fround(0.035)]);
     expect(texel(row, 4)[0]).toBe(Math.fround(0.07));
     const part = texel(row, MODEL_HEADER + 4);
-    expect(part[0]! & 15).toBe(SHAPE.custom);
-    expect(part[3]).toBe(1);
+    expect(unpackCode(part[0]!, part[3]!)).toMatchObject({ shape: SHAPE.custom, custom: 1 });
     // The sidearm's bore, the knife's none, the grenades' none (the old weaponBore).
     expect(texel(modelRow("legacy-sidearm"), 0)[1]).toBe(Math.fround(0.045));
     expect(texel(modelRow("legacy-knife"), 0)[1]).toBe(0);
@@ -76,27 +88,32 @@ describe("the model atlas", () => {
     for (const id of ["carbine", "scattergun", "longshot", "sidearm", "knife", "he"] as const) expect(MODELS.get(`legacy-${id}`).anchors).toEqual(WEAPON_GEOMETRY[id]);
   });
 
-  test("materials sit in row 0, four texels each", () => {
+  test("materials sit in the atlas's last columns, four texels each, MAT_PER_ROW a row", () => {
     MATERIALS.all.forEach((m, i) => {
-      const [r, g, b, spec] = texel(0, i * MAT_TEXELS);
+      const [r, g, b, spec] = matTexel(i, 0);
       close([r!, g!, b!, spec!], [...m.albedo, m.spec].map(Math.fround));
-      expect(texel(0, i * MAT_TEXELS + 1)[1]).toBe(FINISH[m.finish]);
-      close(texel(0, i * MAT_TEXELS + 3).slice(0, 3), m.glow.map(Math.fround));
+      close(matTexel(i, 1), [m.gloss, FINISH[m.finish], m.wear, m.grain].map(Math.fround));
+      close(matTexel(i, 2), [...m.wearTo, m.clear ?? 0].map(Math.fround));
+      close(matTexel(i, 3), [...m.glow, 0].map(Math.fround));
     });
+    // Beside the models' rows, not in them: a model's last part ends where they start.
+    expect(MODEL_HEADER + PAGE_PARTS * PART_TEXELS).toBe(MAT_X);
   });
 
-  test("a part's code packs its shape, material, animation, detail and flags exactly", () => {
+  test("a part's code packs its shape, material, animation, detail and flags exactly, in two floats", () => {
     const p = { ...tube(0, 0.2, { mat: "steel", r: 0.01, solid: true, turn: { yaw: 0.3 }, detail: "ribs", n: 8, anim: "action", travel: 0.05 }), round: 1 };
-    const code = partCode(p, 37);
-    expect(code).toBeLessThan(2 ** 24);
-    expect(Math.fround(code)).toBe(code);
-    expect(code & 15).toBe(SHAPE.tube);
-    expect((code >> 4) & 63).toBe(37);
-    expect((code >> 10) & 15).toBe(ANIM.action);
-    expect((code >> 14) & 15).toBe(DETAIL.ribs);
-    expect(code >> 18).toBe(PART_FLAG.solid | PART_FLAG.turned | PART_FLAG.round);
+    const [a, b] = partCodes(p, 37);
+    for (const word of [a, b]) {
+      // A whole number a float holds, and still after the shader's + 0.5.
+      expect(word).toBeLessThan(2 ** WORD_BITS);
+      expect(Math.fround(word)).toBe(word);
+      expect(Math.floor(Math.fround(Math.fround(word) + 0.5))).toBe(word);
+    }
+    expect(unpackCode(a, b)).toEqual({ shape: SHAPE.tube, anim: ANIM.action, detail: DETAIL.ribs, custom: 0, material: 37, flags: PART_FLAG.solid | PART_FLAG.turned | PART_FLAG.round });
     // Flat: no solid flag; a ring is always flat.
-    expect(partCode(tube(0, 0.2, { mat: "steel", r: 0.01 }), 0) >> 18).toBe(0);
+    expect(unpackCode(...partCodes(tube(0, 0.2, { mat: "steel", r: 0.01 }), 0)).flags).toBe(0);
+    // A custom part carries its number; nothing else does.
+    expect(unpackCode(...partCodes(custom(3, P(0, 0, 0), P(1, 1, 1)), 2))).toMatchObject({ shape: SHAPE.custom, custom: 3, material: 2 });
   });
 
   test("a part's texels: centre and reach, sizes, turn, code", () => {
@@ -111,7 +128,7 @@ describe("the model atlas", () => {
     const flat: ModelDef = { id: "test-atlas-box", parts: [box(-0.1, 0.3, { mat: "black", w: 0.02, h: 0.015 })] };
     const b = packAtlas([flat], MATERIALS.all);
     close([...b.data.subarray((b.width + MODEL_HEADER + 3) * 4, (b.width + MODEL_HEADER + 3) * 4 + 4)], [0.2, 0.02, 0.015, 0].map(Math.fround));
-    expect(t(4)[0]! >> 18).toBe(PART_FLAG.solid | PART_FLAG.turned);
+    expect(unpackCode(t(4)[0]!, t(4)[3]!).flags).toBe(PART_FLAG.solid | PART_FLAG.turned);
   });
 
   test("turns: yaw toward +y, pitch lifts the +x end, roll lifts the +y side", () => {
@@ -153,24 +170,28 @@ describe("the model atlas", () => {
   });
 
   test("every part is in the bins its reach crosses along x, and in no other", () => {
-    for (const m of MODELS.all) {
+    const { more } = atlasRows(MODELS.all);
+    for (const [at, m] of MODELS.all.entries()) {
       const b = modelBounds(m);
       const w = (b.max[0] - b.min[0]) / MODEL_BINS;
-      const bins = modelBins(m);
-      m.parts.forEach((p, i) => {
-        const pb = partBox(p, m);
-        bins.forEach((words, k) => {
-          const x0 = b.min[0] + k * w;
-          // Within the bins' own pad (2 mm) it must be there; beyond it, never.
-          const reaches = (pad: number) => pb.max[0] >= x0 - pad && pb.min[0] <= x0 + w + pad;
-          const has = ((words[i >> 4]! >> (i & 15)) & 1) === 1;
-          if (reaches(0.0019) && !has) throw new Error(`${m.id} part ${i} missing from bin ${k}`);
-          if (!reaches(0.0021) && has) throw new Error(`${m.id} part ${i} in bin ${k} it does not reach`);
+      for (let page = 0; page < modelPages(m); page++) {
+        const bins = modelBins(m, page);
+        m.parts.forEach((p, i) => {
+          const pb = partBox(p, m);
+          const slot = i & (PAGE_PARTS - 1);
+          bins.forEach((words, k) => {
+            const x0 = b.min[0] + k * w;
+            // Within the bins' own pad (2 mm) it must be there; beyond it, never — nor in another page's bins.
+            const reaches = (pad: number) => i >> PAGE_SHIFT === page && pb.max[0] >= x0 - pad && pb.min[0] <= x0 + w + pad;
+            const has = i >> PAGE_SHIFT === page && ((words[slot >> 4]! >> (slot & 15)) & 1) === 1;
+            if (reaches(0.0019) && !has) throw new Error(`${m.id} part ${i} missing from bin ${k}`);
+            if (!reaches(0.0021) && has) throw new Error(`${m.id} part ${i} in bin ${k} it does not reach`);
+          });
         });
-      });
-      // In the atlas, as floats that hold them exactly.
-      const row = modelRow(m.id);
-      bins.forEach((words, k) => expect(texel(row, BIN_TEXEL + k)).toEqual(words));
+        // In the atlas, in the page's own row, as floats that hold them exactly.
+        const row = page === 0 ? modelRow(m.id) : more[at]! + page - 1;
+        bins.forEach((words, k) => expect(texel(row, BIN_TEXEL + k)).toEqual(words));
+      }
     }
   });
 
@@ -198,5 +219,29 @@ describe("the model atlas", () => {
     expect(MODEL_DEFS).toContain(`#define PART_TEXELS ${PART_TEXELS}\n`);
     expect(MODEL_DEFS).toContain(`#define MODEL_BINS ${MODEL_BINS}\n`);
     expect(MODEL_DEFS).toContain(`#define BIN_TEXEL ${BIN_TEXEL}\n`);
+    for (const [name, v] of Object.entries({ PAGE_PARTS, PAGE_SHIFT, MAT_TEXELS, MAT_X, MAT_PER_ROW, MAT_ROW_SHIFT })) expect(MODEL_DEFS).toContain(`#define ${name} ${v}\n`);
+    expect(MODEL_DEFS).toContain(CODE_GLSL);
+  });
+
+  test("the GLSL's readers of a part's code give what was packed (the macros, run as written)", () => {
+    // `#define P_ANIM(a) (((a) >> 5) & 127)`: the body is an expression JavaScript reads the same way.
+    const readers = Object.fromEntries(
+      CODE_GLSL.split("\n").map((line) => {
+        const m = /^#define P_([A-Z]+)\(([ab])\) (.+)$/.exec(line)!;
+        return [m[1]!.toLowerCase(), { word: m[2]!, read: new Function(m[2]!, `return ${m[3]!};`) as (x: number) => number }];
+      }),
+    );
+    expect(Object.keys(readers).sort()).toEqual(["anim", "custom", "detail", "flags", "material", "shape"]);
+    for (const m of MODELS.all) {
+      const row = modelRow(m.id);
+      for (const [i, p] of m.parts.slice(0, PAGE_PARTS).entries()) {
+        const p4 = texel(row, MODEL_HEADER + i * PART_TEXELS + 4);
+        // As the shader does: int(x + 0.5) of each word.
+        const words = { a: Math.floor(Math.fround(p4[0]! + 0.5)), b: Math.floor(Math.fround(p4[3]! + 0.5)) };
+        const got = Object.fromEntries(Object.entries(readers).map(([name, r]) => [name, r.read(words[r.word as "a" | "b"])]));
+        expect(got).toEqual({ ...unpackCode(p4[0]!, p4[3]!) });
+        expect({ id: m.id, i, shape: got.shape, anim: got.anim, detail: got.detail, material: got.material }).toEqual({ id: m.id, i, shape: SHAPE[p.shape], anim: ANIM[p.anim ?? "none"], detail: DETAIL[p.detail ?? "none"], material: MATERIALS.index(p.mat) });
+      }
+    }
   });
 });

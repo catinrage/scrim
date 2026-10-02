@@ -20,6 +20,7 @@ import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
+import type { ElementLooks } from "./element-looks";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -60,7 +61,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `restrain` a restraint put on an enemy over a channel (handcuffs: nothing fires). Arcana: `thrown-blade` a blade
  * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -341,13 +342,13 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph. */
-  readonly shatter?: "bottle";
+  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph; (appended) a flask's glass and the ground freezing over (`ice`). */
+  readonly shatter?: "bottle" | "ice";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
-  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour. */
-  readonly burst?: "frost";
+  /** It bursts with cold (its `burst` event): a crystalline crack and the hiss of the vapour; (appended) with water: a slap, a wash of spray, its drops. */
+  readonly burst?: "frost" | "water";
   // appended (Heist's world pieces: the noise maker, audio/synth-fixtures.ts)
   /** The noise it makes where it lands (its `noise` event): a wind-up clacker's rattle. */
   readonly noise?: "rattle";
@@ -651,6 +652,9 @@ export interface ItemLook {
   // appended (forces: what it throws holds a field — a void pearl)
   /** The field what it throws holds (the sim's `field`), as it is seen. */
   readonly field?: FieldLook;
+  // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts)
+  /** What the elements show and sound for it: a crack of cold or a gush where it lands, its lightning, its gust. */
+  readonly elements?: ElementLooks;
 }
 
 /**
