@@ -15,8 +15,9 @@ Give a model the material it needs; do not bend one that is nearly right. The at
 
 That is all. A material is colour (linear RGB), highlight (`spec`, `gloss`), one of the finishes of `FINISH` (plain,
 metal, polymer, wood, paint, rubber, glass, emissive, livery), edge wear and what it wears to, a glow, a grain, and
-how clear it is. It costs a row of the atlas: four texels. A new *finish* is shader work (`render/glsl/model-materials.ts`), and so is a
-new animation code or surface pattern (`ANIM`, `DETAIL`: append the name, then teach the loop).
+how clear it is. It costs a row of the atlas: four texels. A new *finish* is shader work
+(`render/glsl/model-materials.ts`), and so is a new animation code or surface pattern (`ANIM`, `DETAIL`: append the
+name, then teach the loop).
 
 ## A new model
 
@@ -45,7 +46,12 @@ bins. A hull of 60 parts is fine; a model of 200 is for something large and seld
 in pages and is drawn by a program of its own, `model-paged` (`model-custom.ts` `modelShader`), whose loop costs
 about a tenth more for each part: the other models pay nothing for it. No shipped model is that large yet, so
 `model-paged` is built when one is first drawn; the first to ship takes it out of `ON_DEMAND_ENTITY_SHADERS` and
-`COSMETIC_ENTITY_SHADERS` (`render/glsl/entities.ts`).
+`COSMETIC_ENTITY_SHADERS` (`render/glsl/entities.ts`: a test says so when it happens).
+
+The loop is the hottest code the models have, and what looks free in it is not: turning pages in every program, a
+material's address with a shift and a product in it, a code word read a few lines later each cost the models' draws
+5 to 13 % on the desktop app's backend. A change to the loop or to the atlas's layout is measured against the tree
+before it, turn about on the same frames (below), before it is believed.
 
 ## Seeing it
 
