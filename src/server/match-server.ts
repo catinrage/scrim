@@ -10,8 +10,10 @@
  *   one stamped with the tick it is for, and actions (net/protocol.ts). One
  *   let in to **wait** (a server elsewhere: its client is still loading its
  *   map and its programs) is sent the match as anyone may know it and no
- *   soldier, and nothing more until it says it is ready: then its player is
- *   put in the match (`ServerOptions.seated`) and it is sent the match whole
+ *   soldier, and nothing more — but how the sides stand, as that changes
+ *   (`ServerOptions.sides`: the team pick) — until it says it is ready: then
+ *   its player is put in the match (`ServerOptions.seated`: on the side it
+ *   asked for, or told why not — it waits on) and it is sent the match whole
  *   again, as that player may know it. A client that leaves is taken out
  *   between two ticks (`ServerOptions.left`).
  * - **Ticks** are made at 64 Hz from the real time whoever hosts it feeds in
@@ -47,7 +49,7 @@ import { eventsAtPrecision, LEAD_PLACES } from "../net/event-precision";
 import { ticksBetween, type Plan } from "../net/delta-plan";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { COMMANDS_MOST, PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ServerInfo, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
+import { COMMANDS_MOST, PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ReadyMessage, type ServerInfo, type ServerMessage, type SidesInfo, type TickCommands, type WireEvent } from "../net/protocol";
 import { refused, type SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -73,13 +75,21 @@ export interface ServerOptions {
   /**
    * A client that waited says it is ready (`SeatInit.waiting`): put its player in the match — by actions on `sim`,
    * between two ticks — and answer the soldier it is from now on (-1: none). Absent: a ready client keeps the soldier
-   * its seat was made with.
+   * its seat was made with. `side`: the side it asked for (net/protocol.ts `ReadyMessage.side`, as it came: a
+   * client's own word); one that is not given is answered `{ refused }` — why, in words its player can read — with
+   * nothing done: the client waits on, and is told.
    */
-  readonly seated?: (seat: SeatView, sim: Sim) => number;
+  readonly seated?: (seat: SeatView, sim: Sim, side?: unknown) => number | { readonly refused: string };
   /** What the server says of itself in its hello (a server elsewhere: its name, its map's hash, its players). */
   readonly info?: () => ServerInfo;
   /** How a state travels after the first: a patch against the last one sent (the default), or whole every time. */
   readonly states?: "delta" | "full";
+  // appended (M9: the team pick)
+  /**
+   * How the match's sides stand (net/protocol.ts `SidesInfo`): what a client that waits is told in its hello, and
+   * again whenever it has changed since. Absent: nothing is said of them.
+   */
+  readonly sides?: (sim: Sim) => SidesInfo;
   // appended (M8a: the wire)
   /**
    * What a client is sent is the state as a client may know it (sim/known.ts): the server's own fields — a bot's
@@ -149,6 +159,7 @@ export class MatchServer {
   private readonly left: ServerOptions["left"];
   private readonly seated: ServerOptions["seated"];
   private readonly info: ServerOptions["info"];
+  private readonly sides: ServerOptions["sides"];
   private readonly whole: boolean;
   /** The state's plan as its clients are sent it (net/state-plan.ts), and whether that is anything but every field to the bit. */
   private readonly plan: Plan;
@@ -187,6 +198,7 @@ export class MatchServer {
     this.left = options.left;
     this.seated = options.seated;
     this.info = options.info;
+    this.sides = options.sides;
     this.whole = options.states === "full";
     this.known = options.known === true;
     this.precise = options.precise === true;
@@ -228,7 +240,10 @@ export class MatchServer {
       const kept = this.keep(seat, share.state, !this.whole && !seat.waiting);
       seat.scale = this.clock.timeScale;
       const info = this.info?.();
-      const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}) };
+      // (One that waits is told how the sides stand: its player may ask for one.)
+      const sides = seat.waiting ? this.sides?.(this.sim) : undefined;
+      if (sides) seat.sides = JSON.stringify(sides);
+      const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}), ...(sides ? { sides } : {}) };
       end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state, kept), step: this.made, ...more });
     } finally {
       this.busy = false;
@@ -486,7 +501,7 @@ export class MatchServer {
     const message = taken as ClientMessage;
     if (!isRecord(message) || !this.seats.has(seat)) return false;
     // One that waits has one thing to say: that it is ready.
-    if (seat.waiting) return message.t === "ready" ? this.ready(seat) : false;
+    if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
     if (message.t === "cmd") this.queue(seat, message);
     else if (message.t === "act") {
       seat.answers.push(this.act(seat, message));
@@ -505,16 +520,40 @@ export class MatchServer {
   }
 
   /**
-   * A waiting client is ready: its player is put in the match (`ServerOptions.seated`), and it is sent the match whole
-   * as that player may know it, with who it is.
+   * A waiting client is ready: its player is put in the match (`ServerOptions.seated`: on the side it asked for), and
+   * it is sent the match whole as that player may know it, with who it is. A side that is not given: it waits on, told
+   * why and how the sides stand.
    */
-  private ready(seat: Seat): boolean {
+  private ready(seat: Seat, message: ReadyMessage): boolean {
+    if (this.seated) {
+      const got = this.seated(seat, this.sim, message.side);
+      if (typeof got !== "number") {
+        this.tellSides(seat, got.refused);
+        return this.dirty;
+      }
+      seat.soldier = got;
+    }
     seat.waiting = false;
-    if (this.seated) seat.soldier = this.seated(seat, this.sim);
     seat.shadow = null;
     // (Said with its state, whoever it is: the client's hello named nobody.)
     seat.told = Number.NaN;
     return true;
+  }
+
+  /**
+   * Tell a client that waits how the sides stand now (`ServerOptions.sides`), when that is not what it was last told —
+   * or, with `refused`, in any case: why the side it asked for was not given.
+   */
+  private tellSides(seat: Seat, refused?: string): void {
+    const sides = this.sides?.(this.sim);
+    if (!sides) {
+      if (refused !== undefined) seat.end.send({ t: "sides", n: ++seat.sent, pick: false, sides: [], refused });
+      return;
+    }
+    const said = JSON.stringify(sides);
+    if (refused === undefined && said === seat.sides) return;
+    seat.sides = said;
+    seat.end.send({ t: "sides", n: ++seat.sent, pick: sides.pick, sides: sides.sides, ...(refused !== undefined ? { refused } : {}) });
   }
 
   /** May `seat` ask for `action`? An operator, anything; a guest, only what is its own and harms nobody: the kit its soldier wears. */
@@ -605,8 +644,12 @@ export class MatchServer {
     const rounded = this.precise ? new Map<WireEvent, WireEvent>() : null;
     for (const seat of this.seats) {
       if (this.closed) return;
-      // (One that waits was sent what anyone may know, and hears no more until its player is in the match.)
-      if (seat.waiting) continue;
+      // (One that waits was sent what anyone may know, and hears no more until its player is in the match — but how the
+      // sides stand, when somebody came or went.)
+      if (seat.waiting) {
+        this.tellSides(seat);
+        continue;
+      }
       const share = this.stateFor(seat, events);
       const answers = seat.answers.length > 0 ? seat.answers : undefined;
       if (answers) seat.answers = [];

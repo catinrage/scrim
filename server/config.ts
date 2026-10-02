@@ -20,14 +20,15 @@
  *     "origins": ["https://play.example.com"],   pages that may connect, beside the desktop app and a local page
  *     "compress": true,
  *     "exact": false,                every field to the bit, at about twice the bytes (default: others' bodies at their precision)
+ *     "idle": "pause",               with nobody playing the match waits ("run": it plays on)
  *     "restartAfter": 15, "logEvery": 60
  *   }
  *
  * The command line: `--port=4477 --mode=tdm --map=dust-yard --bots=5v5
  * --max-players=10 --name="Friday night"`, and `--config=FILE`, `--host=`,
  * `--difficulty=`, `--limit=`, `--minutes=`, `--seed=`, `--admin-token=`,
- * `--origin=` (once for each), `--compress`, `--exact`, `--log-every=`.
- * (`--key value` works too.)
+ * `--origin=` (once for each), `--compress`, `--exact`, `--idle=pause|run`,
+ * `--log-every=`. (`--key value` works too.)
  *
  * Pure: the file's text and the arguments in, the configuration or the
  * errors out.
@@ -77,6 +78,12 @@ export interface ServerConfig {
    * client's share under its budget (docs/plan M8: 64 kbit/s at 5 v 5); its own soldier is to the bit either way.
    */
   readonly exact: boolean;
+  /**
+   * What the match does while nobody plays it: "pause" — it waits, no tick is made, and it goes on with the first
+   * player who is in it (the default: a server left running costs nothing, and nobody joins a fight already lost);
+   * "run" — it plays on, the bots among themselves.
+   */
+  readonly idle: "pause" | "run";
   /** Seconds a match that is over, in a mode that does not begin again by itself, stands before it starts over. */
   readonly restartAfter: number;
   /** Seconds between two lines of the log on the ticks' time and the traffic (0: none). */
@@ -99,6 +106,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   origins: DEFAULT_ORIGINS,
   compress: false,
   exact: false,
+  idle: "pause",
   restartAfter: 15,
   logEvery: 60,
 };
@@ -121,6 +129,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--origin": "origin",
   "--compress": "compress",
   "--exact": "exact",
+  "--idle": "idle",
   "--restart-after": "restartAfter",
   "--log-every": "logEvery",
 };
@@ -129,7 +138,7 @@ const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact"]);
 
 export const USAGE = `bun run server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
-               [--host=0.0.0.0] [--restart-after=SECONDS] [--log-every=SECONDS]`;
+               [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]`;
 
 export interface ParsedArgs {
   /** The options given, by the configuration's key (`origin`: every one given). */
@@ -309,6 +318,11 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   };
   const compress = flag("compress");
   const exact = flag("exact");
+  let idle = d.idle;
+  if (from.idle !== undefined) {
+    if (from.idle === "pause" || from.idle === "run") idle = from.idle;
+    else bad("idle", 'what an empty server does ("pause" or "run")');
+  }
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -325,6 +339,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     origins,
     compress,
     exact,
+    idle,
     restartAfter: seconds("restartAfter"),
     logEvery: seconds("logEvery"),
   };

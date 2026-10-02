@@ -88,4 +88,5 @@ export const DM: GameModeDef<MatchState> = {
   onDeath: (ctx, victim, info) => flingGun(ctx, victim, info),
   frozen: (_ctx, st) => matchOver(st),
   tick: (ctx, st) => tickMatch(ctx, st, PLAYERS_SCORE),
+  link: true,
 };

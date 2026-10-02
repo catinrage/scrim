@@ -14,6 +14,7 @@
  * fallback (`GameOptions.local`, `?local=1`) and as what the tests compare
  * the server's path with.
  */
+import type { SidesInfo } from "../net/protocol";
 import type { Dispatch, Request } from "../sim/actions";
 import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
@@ -74,8 +75,11 @@ export interface SimDriver {
   readonly you?: number;
   /** The player runs the match (its sandbox tools, its clock); absent: it does (a sim stepped in the page). */
   readonly operator?: boolean;
-  /** The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing to do otherwise). */
-  enter?(): void;
+  /**
+   * The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing
+   * to do otherwise) — `side`: the side its player asks to play for (none: the server's choice).
+   */
+  enter?(side?: number): void;
   /** The match's server is elsewhere (at the other end of a socket): nothing of it is stepped in this page. Absent or false: it is here. */
   readonly remote?: boolean;
   // appended (the client's timing on a link that takes time: client/net/timeline.ts)
@@ -91,6 +95,15 @@ export interface SimDriver {
   readonly own?: OwnPose | null;
   /** How the link is doing (the net graph: ui/net-graph.ts); null or absent: nothing waits on it. */
   net?(): NetStats | null;
+  // appended (M9: the team pick — the ready step, net/protocol.ts)
+  /** Its player is not in the match yet: the server waits for the client to say it is ready (`enter`). Absent or false: it is in it. */
+  readonly waiting?: boolean;
+  /**
+   * How the match's sides stand, as its server last said while the client waits (`refused`: why the side asked for
+   * was not given — the client waits on), and how often it has said so. Null or absent: it said nothing of them.
+   */
+  readonly sides?: (SidesInfo & { readonly refused?: string }) | null;
+  readonly sidesSaid?: number;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

@@ -112,7 +112,7 @@ const report =
         log(
           `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER (${t.own} the server's own)` : ""}; ` +
             `cpu ${t.cpu.mean} ms mean, ${t.cpu.max} max; late ${t.late.p99} ms p99; ` +
-            `${status.players} playing, ${status.bots} bots; out ${out.toFixed(1)} KB/s${each}, in ${into.toFixed(1)} KB/s; heap ${(process.memoryUsage().heapUsed / 1048576).toFixed(0)} MB`,
+            `${status.players} playing, ${status.bots} bots${status.paused ? " (the match waits)" : ""}; out ${out.toFixed(1)} KB/s${each}, in ${into.toFixed(1)} KB/s; heap ${(process.memoryUsage().heapUsed / 1048576).toFixed(0)} MB`,
         );
       }, config.logEvery * 1000)
     : null;
