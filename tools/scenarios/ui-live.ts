@@ -6,7 +6,7 @@
  */
 import type { Page } from "playwright-core";
 import { SETTINGS } from "../../src/client/config";
-import { fail, run, type Scenarios } from "./common";
+import { fail, LOAD_TIMEOUT, run, type Scenarios } from "./common";
 import { check, get, js, layer, shown } from "./ui-kit";
 
 /** Wait for `n` frames of the live loop (the game's frame callback runs first: it was registered earlier). */
@@ -28,8 +28,9 @@ const frames = (page: Page, n = 2): Promise<void> =>
 const NAVIGATE = { waitUntil: "commit", timeout: 180_000 } as const;
 
 async function waitReady(page: Page): Promise<void> {
+  // (As long as a page may take to build its shaders: common.ts LOAD_TIMEOUT, which SHOT_LOAD_TIMEOUT raises on a busy machine.)
   await page.waitForFunction("(window.__scrim && window.__scrim.ready) || document.getElementById('fatal')?.hidden === false", null, {
-    timeout: 120_000,
+    timeout: LOAD_TIMEOUT,
     polling: 100,
   });
   const fatal = await get<string>(page, "document.getElementById('fatal')?.hidden === false ? document.getElementById('fatal').textContent : ''");

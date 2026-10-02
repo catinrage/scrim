@@ -180,6 +180,34 @@ describe("the devices follow the table", () => {
     input.setBindings(DEFAULT_TABLE);
     expect(input.bindings).toBe(DEFAULT_TABLE);
   });
+
+  test("a key a menu claims is not the game's, however the event reached the page; let go of, the claim is gone", () => {
+    input.setBindings(compileBindings(DEFAULT_BINDINGS));
+    input.endFrame();
+    let live = true;
+    const off = input.claimKeys((e) => live && (e.code === "Escape" || e.code === "KeyW"));
+    key("down", "Escape");
+    key("down", "KeyW");
+    key("down", "KeyR");
+    expect([input.pressed("pause"), input.isDown("up"), input.pressed("reload")]).toEqual([false, false, true]);
+    key("up", "Escape");
+    key("up", "KeyW");
+    key("up", "KeyR");
+    input.endFrame();
+    // The menu gone (its claim answers no): the keys are the game's again.
+    live = false;
+    key("down", "Escape");
+    expect(input.pressed("pause")).toBe(true);
+    key("up", "Escape");
+    input.endFrame();
+    // Taken back: nothing is claimed.
+    live = true;
+    off();
+    key("down", "Escape");
+    expect(input.pressed("pause")).toBe(true);
+    key("up", "Escape");
+    input.endFrame();
+  });
 });
 
 describe("how the keys that hold a stance work, and hold to fire", () => {

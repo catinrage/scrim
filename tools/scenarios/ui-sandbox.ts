@@ -29,7 +29,7 @@ async function lightAndWorld(page: Page, snap: (name: string) => Promise<void>):
   // The keyboard: ↓ to the time presets, → picks the next one, ↓ ← → on the hour slider; the player's keys stay the player's.
   await press(page, "ArrowDown");
   await press(page, "ArrowDown");
-  check((await focused(page)) === "time-of-day-noon", `↓ reaches the time presets (${await focused(page)})`);
+  check((await focused(page)) === "time-of-day-golden", `↓ reaches the time presets: the one chosen is the choice's stop (${await focused(page)})`);
   await press(page, "ArrowRight");
   await press(page, "ArrowRight");
   check((await game(page, "g.settings.timeOfDay")) === 0, "→ → chooses Night");
@@ -95,7 +95,8 @@ async function rulesAndBots(page: Page): Promise<void> {
   const v0 = await game<number>(page, `${VIPER}.shotCount`);
   await control(page, "sandbox", "bots-think");
   await step(page, 2);
-  check((await game<number>(page, `${VIPER}.shotCount`)) === v0 && (await game<string>(page, `${VIPER}.bot.mode`)) !== "patrol", `bots hold fire: Viper sees the player (${await game<string>(page, `${VIPER}.bot.mode`)}) and never shoots`);
+  const seen = await game<string>(page, `JSON.stringify({ mode: ${VIPER}.bot.mode, think: [g.settings.botsAi, g.sim.rules.botsAi], fire: [g.settings.botsFire, g.sim.rules.botsFire], god: g.sim.rules.godMode, hour: g.settings.timeOfDay, apart: +Math.hypot(${VIPER}.x - ${ME}.x, ${VIPER}.y - ${ME}.y).toFixed(1), alive: [${ME}.alive, ${VIPER}.alive] })`);
+  check((await game<number>(page, `${VIPER}.shotCount`)) === v0 && (await game<string>(page, `${VIPER}.bot.mode`)) !== "patrol", `bots hold fire: Viper sees the player and never shoots (${seen})`);
   await control(page, "sandbox", "bots-fire");
   const hitAt = await game<number>(page, `${ME}.lastHit?.tick ?? -1`);
   const hurt = await stepUntil(page, `(${ME}.lastHit?.tick ?? -1) !== ${hitAt}`, 4);
