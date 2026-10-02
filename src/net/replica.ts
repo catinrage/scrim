@@ -18,6 +18,7 @@ import { Sim } from "../sim/sim";
 import type { SimSnapshot } from "../sim/snapshot";
 import { applyPatch, rosterChanged, type ObjectPatch, type StatePatch } from "./delta";
 import { ticksBetween } from "./delta-plan";
+import { forget } from "./delta-steps";
 import { stepsPlan } from "./state-plan";
 import type { WireEvent } from "./protocol";
 
@@ -35,9 +36,15 @@ export class ReplicaSim extends Sim {
   }
 }
 
-/** The server's state, whole: the replica goes on from it, and keeps the snapshot (nobody else holds it). */
+/**
+ * The server's state, whole: the replica goes on from it, and keeps the snapshot (nobody else holds it). Its records
+ * are other objects from here on: what was known of the steps the old ones took by themselves (net/delta-steps.ts) is
+ * forgotten, and found again with the next patch — a whole state may come in the middle of a match (a replay's head
+ * put elsewhere: server/match-server.ts `seek`).
+ */
 export function loadWhole(replica: Sim, snapshot: SimSnapshot): void {
   replica.loadState(snapshot, true);
+  forget(replica.state);
 }
 
 /**

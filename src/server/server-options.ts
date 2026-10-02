@@ -3,6 +3,7 @@
  * happens as one comes in or leaves, a replay recorded or played, the host's clock, lag compensation.
  */
 import type { ServerInfo, SidesInfo } from "../net/protocol";
+import type { TapeLimits } from "../replay/recorder";
 import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
 import type { SeatView, ShareFilter } from "./seat";
@@ -53,6 +54,15 @@ export interface ServerOptions {
   readonly record?: ReplayRecipe;
   /** Play this replay: every tick takes its recorded inputs, and no client commands or acts. */
   readonly playback?: Replay;
+  // appended (replays kept and watched: src/replay/, sim/replay-seek.ts)
+  /** How much the tape of a recorded match holds before it is full (default `TAPE_LIMITS`: an hour). */
+  readonly tapeLimits?: TapeLimits;
+  /**
+   * A clock, ms, for a jump in a replay (`MatchServer.seek`): each `advance` runs it for a few milliseconds and no
+   * longer, so a page that hosts it keeps its frames. Absent: a fixed number of steps a call (a test's, the same
+   * every run).
+   */
+  readonly seekClock?: () => number;
   /**
    * Real time, ms, for a host that has a clock (a server process: `performance.now`). The server never steps by it —
    * `advance` is told the time that passed — but with it a command that arrives between two calls of `advance` is

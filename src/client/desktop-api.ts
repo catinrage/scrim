@@ -5,7 +5,9 @@
  * the window's mode — read it, ask for another, hear it change — and, since
  * a browser's tab cannot accept connections (docs/plan D2), hosting a game:
  * the page asks the app to start the server program with a setup, and to
- * stop it (desktop/host.ts). Nothing else.
+ * stop it (desktop/host.ts) — and the player's replays, kept as files in the
+ * app's profile (desktop/replays.ts): listed, read, kept, removed, shown in
+ * the file manager, one brought in by the app's own dialog. Nothing else.
  *
  * What the page may ask to host is a setup of plain values, each held to a
  * shape and a range here (`cleanHostSetup`: the preload checks it before it
@@ -113,6 +115,44 @@ export function cleanHostAnswer(raw: unknown): HostAnswer | null {
   return reason ? { ok: false, reason, message: r.message } : null;
 }
 
+/** A replay file as the app lists it: its name — one the app made —, its size, and its first line (its header: src/replay/header.ts). */
+export interface ReplayFileInfo {
+  readonly name: string;
+  readonly size: number;
+  readonly head: string;
+}
+
+/** What the app answers a file the player picked in its own dialog: the name it was kept under, why it was not, or null — none was picked. */
+export type ReplayPicked = { readonly name: string } | { readonly refused: string } | null;
+
+/**
+ * What crosses the bridge for a replay, as the preload checks it before it does (the app checks again on its side,
+ * with the file format's own words: src/replay/header.ts `isTapeName`, `TAPE_FILE_MOST` — the same, held equal by
+ * tests/replays-store.test.ts): a name the app made — a date, a time, ids of lower-case letters, digits and hyphens,
+ * the extension; no separator, no dot but the extension's — and bytes no larger than a replay is.
+ */
+export const REPLAY_NAME = /^[0-9]{8}-[0-9]{6}-[a-z0-9][a-z0-9-]{0,68}\.scrim-replay$/;
+export const REPLAY_BYTES_MOST = 32 * 1024 * 1024;
+export const isReplayName = (v: unknown): v is string => typeof v === "string" && v.length <= 100 && REPLAY_NAME.test(v);
+
+/**
+ * The app's folder of replays (its profile's `replays/`: desktop/replays.ts), as the page reaches it: files by the
+ * names the app gave them — never a path, never a name of the page's own — and bytes no larger than a replay is.
+ */
+export interface ReplayBridge {
+  /** The files kept (the newest, where there are very many). */
+  list(): Promise<readonly ReplayFileInfo[]>;
+  /** A file's bytes; null: there is none of that name. */
+  read(name: string): Promise<Uint8Array | null>;
+  /** Keep `bytes` — a replay file — under a name the app makes of its header: that name; null: it was not kept. */
+  save(bytes: Uint8Array): Promise<string | null>;
+  remove(name: string): Promise<boolean>;
+  /** Show the file in the system's file manager. */
+  reveal(name: string): Promise<boolean>;
+  /** The app's own dialog: a replay file the player picks is copied into the folder. */
+  pick(): Promise<ReplayPicked>;
+}
+
 export interface DesktopBridge {
   /** Close the app. */
   quit(): void;
@@ -127,4 +167,7 @@ export interface DesktopBridge {
   host?(setup: HostSetup): Promise<HostAnswer>;
   /** Stop the game this page hosts (nothing when it hosts none): its guests are told the host ended it. */
   stopHost?(): void;
+  // appended (replays kept as files: docs/plan D23 — an app that keeps none has none)
+  /** The app's folder of replays. */
+  readonly replays?: ReplayBridge;
 }

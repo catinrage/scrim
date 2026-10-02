@@ -27,9 +27,12 @@
  * `reset` action starts those again.
  *
  * `ReplayRecorder` is told each step by whoever steps the sim (a driver, a
- * server's loop); `ReplayPlayback` hands a step's inputs back; `playReplay`
- * runs one headless and checks its hashes. Files are the caller's to write
- * (`encodeReplay`, `parseReplay`): the sim opens none.
+ * server's loop); `ReplayPlayback` hands a step's inputs back — from any step
+ * (`jump`: what a seek starts from, with the state of that step:
+ * sim/replay-seek.ts) —; `playReplay` runs one headless and checks its
+ * hashes. Files are the caller's to write: the sim opens none. `encodeReplay`
+ * and `parseReplay` are a replay as plain JSON (tools, tests); the file a
+ * player keeps is src/replay's (a header, and the commands packed).
  */
 import { cleanAction, type LoggedAction, type SimAction } from "./actions";
 import type { Command } from "./command";
@@ -60,7 +63,7 @@ export interface Replay {
   /** Steps recorded. */
   readonly steps: number;
   /** [step, soldier, command]: from that step on the soldier is given this command, until its next entry (null: none). In step order. */
-  readonly commands: readonly (readonly [number, number, Command | null])[];
+  readonly commands: readonly CommandEntry[];
   /** [step, action]: taken as that step started, in the order they were (`steps + 1`: after the last step). */
   readonly actions: readonly (readonly [number, SimAction])[];
   readonly hashEvery: number;
@@ -98,9 +101,38 @@ export function engineFingerprint(): string {
   return fingerprint;
 }
 
+/** A replay's commands as it lists them: [step, soldier, command] (null: none from that step on). */
+export type CommandEntry = readonly [number, number, Command | null];
+
+/**
+ * Where a recorder keeps the commands it records, in the order they were given: its own list — or, for a match that
+ * runs long, a packed one (src/replay/commands.ts: a fifth of the memory).
+ */
+export interface CommandLog {
+  /** From step `step` on, soldier `soldier` is given `command` (its JSON image; null: none). */
+  add(step: number, soldier: number, command: Command | null): void;
+  /** Every entry so far, in order (a copy: recording may go on). */
+  list(): CommandEntry[];
+}
+
+/** A command log as a plain list. */
+export class ListedCommands implements CommandLog {
+  private readonly entries: CommandEntry[] = [];
+
+  add(step: number, soldier: number, command: Command | null): void {
+    this.entries.push([step, soldier, command]);
+  }
+
+  list(): CommandEntry[] {
+    return this.entries.slice();
+  }
+}
+
+/** A replay without its commands: what a recorder holds beside its command log. */
+export type ReplayParts = Omit<Replay, "commands">;
+
 /** Records a match as it is played: make it right after the match (`createMatch(recipe)`), then tell it every step. */
 export class ReplayRecorder {
-  private readonly commands: [number, number, Command | null][] = [];
   private readonly actions: [number, SimAction][] = [];
   private readonly hashes: number[] = [];
   /** What each soldier was given last, as text (to tell a change). */
@@ -112,6 +144,8 @@ export class ReplayRecorder {
   constructor(
     private readonly sim: Sim,
     private readonly recipe: ReplayRecipe,
+    /** Where the commands are kept (default: a list of its own). */
+    private readonly commands: CommandLog = new ListedCommands(),
   ) {
     // The match's own making (its players and bots joining) is the recipe's: what is logged from here on is recorded.
     this.last = sim.actionLog.at(-1);
@@ -134,18 +168,23 @@ export class ReplayRecorder {
       const text = JSON.stringify(command);
       if (this.given.get(id) === text) continue;
       this.given.set(id, text);
-      this.commands.push([step, id, JSON.parse(text) as Command]);
+      this.commands.add(step, id, JSON.parse(text) as Command);
     }
     for (const id of this.given.keys()) {
       if (commands.has(id)) continue;
       this.given.delete(id);
-      this.commands.push([step, id, null]);
+      this.commands.add(step, id, null);
     }
     if (step % REPLAY_HASH_EVERY === 0) this.hashes.push(this.sim.stateHash());
   }
 
-  /** The replay so far (a copy: recording may go on). Actions taken since the last step are in it, as the next step's. */
-  replay(): Replay {
+  /** Steps recorded so far. */
+  get recorded(): number {
+    return this.steps;
+  }
+
+  /** The replay so far, but for its commands (a copy: recording may go on). Actions taken since the last step are in it, as the next step's. */
+  parts(): ReplayParts {
     this.drain(this.steps + 1);
     return {
       format: REPLAY_FORMAT,
@@ -153,12 +192,16 @@ export class ReplayRecorder {
       content: hex(contentHash()),
       recipe: this.recipe,
       steps: this.steps,
-      commands: this.commands.slice(),
       actions: this.actions.slice(),
       hashEvery: REPLAY_HASH_EVERY,
       hashes: this.hashes.slice(),
       final: this.sim.stateHash(),
     };
+  }
+
+  /** The replay so far (a copy: recording may go on). */
+  replay(): Replay {
+    return { ...this.parts(), commands: this.commands.list() };
   }
 }
 
@@ -189,6 +232,28 @@ export class ReplayPlayback {
     const taken: SimAction[] = [];
     while (this.atAction < actions.length && actions[this.atAction]![0] <= step) taken.push(actions[this.atAction++]![1]);
     return { commands: this.held, actions: taken };
+  }
+
+  /**
+   * Stand as if `step` steps had been handed out (0: none): the next is step `step + 1`, with every soldier holding
+   * what it held then. For whoever has the state of that step (sim/replay-seek.ts: a keyframe); the actions after the
+   * last step are still to be handed out (`trailing`) when `step` is the last.
+   */
+  jump(step: number): void {
+    const to = Math.max(0, Math.min(this.replay.steps, Math.floor(step)));
+    const { commands, actions } = this.replay;
+    this.held.clear();
+    let at = 0;
+    for (; at < commands.length && commands[at]![0] <= to; at++) {
+      const [, id, command] = commands[at]!;
+      if (command) this.held.set(id, command);
+      else this.held.delete(id);
+    }
+    let atAction = 0;
+    while (atAction < actions.length && actions[atAction]![0] <= to) atAction++;
+    this.at = at;
+    this.atAction = atAction;
+    this.step = to;
   }
 
   /** The actions taken after the last step (handed out once, when the steps are over): dispatch them, and the state is the recorded last one. */
@@ -266,13 +331,13 @@ function recipeProblem(recipe: unknown): string | null {
 }
 
 /**
- * A replay from the text of its file, checked: its shape and its size (a file cannot claim more steps than
+ * A replay from plain data nobody vouches for, checked: its shape and its size (it cannot claim more steps than
  * REPLAY_MAX_STEPS), its steps in order, its recipe's parts, every action one the sim would take (`cleanAction`).
  * A command is kept as it is written: the sim makes it safe as it takes it. Throws, saying what is wrong, for
  * anything else.
  */
-export function parseReplay(text: string): Replay {
-  const raw = JSON.parse(text) as Partial<Replay> | null;
+export function cleanReplay(data: unknown): Replay {
+  const raw = data as Partial<Replay> | null;
   const bad = (what: string): never => {
     throw new Error(`Not a replay: ${what}`);
   };
@@ -307,3 +372,6 @@ export function parseReplay(text: string): Replay {
   }
   return { format: raw.format, engine: raw.engine, content: raw.content, recipe, steps: raw.steps, commands, actions, hashEvery: raw.hashEvery, hashes: raw.hashes, final: raw.final };
 }
+
+/** A replay from the text of a JSON file (`encodeReplay`), checked (`cleanReplay`). Throws, saying what is wrong, for anything else. */
+export const parseReplay = (text: string): Replay => cleanReplay(JSON.parse(text));

@@ -27,12 +27,15 @@ import { requestBy, type ActionResult, type Answer, type SimAction } from "../si
 import type { BuildOrder, Command, PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
 import { addBots, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
+import type { TapeStatus } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
 import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import { DEFAULT_MODE, isFrozen } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
 import { TICK_DT } from "../sim/types";
 import { Scope } from "../core/scope";
+import { Spectating, type SpectatePort } from "./spectate";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
@@ -75,6 +78,9 @@ export type { GameInput, GameOptions, StepTimer } from "./game-options";
 export { addBots, MAX_BOTS_PER_TEAM, rulesFrom, type BotRoster };
 
 const UNTIMED: StepTimer = { run: (_name, fn) => fn() };
+
+/** What a match that is watched is given each tick: nobody is at anybody's controls. */
+const NO_COMMANDS: CommandSet = new Map();
 
 /** The sandbox roster without a panel (PLAN §4): one bot to fight (the sandbox mode HUD's: client/looks/mode-huds.ts). */
 export const DEFAULT_BOTS: BotRoster = modeHudOf(DEFAULT_MODE).bots;
@@ -173,6 +179,11 @@ export class Game implements ClientContext {
   private readonly requests: MatchRequests;
   /** A restart, and who the player is by its server's word (client/match-follow.ts). */
   private readonly followed: MatchFollow;
+  /**
+   * The match is watched, not played (client/spectate.ts: a replay — `GameOptions.replay`): whom the camera follows,
+   * whose eyes the fog is, how fast it runs, where its head is. Null: a match that is played.
+   */
+  readonly watching: Spectating | null;
   /** The quality preset last applied (client/quality.ts `settleQuality`: one newly named sets its parts); null: none yet. */
   private quality: GraphicsQuality | null = null;
   /** The page's frames (client/frame-loop.ts): the loading frames, the settings' cap, a halt on what a frame throws. */
@@ -238,6 +249,8 @@ export class Game implements ClientContext {
     followLevel(this.sim, this.textures, new ShaderNeeds(renderer, this.sim, { tools: true, whole: opts.backdrop === true }));
     this.builder = new FrameBuilder(this.post);
     this.followed = new MatchFollow(this);
+    // A replay is watched: the viewer's hands are on its bar (ui/spectate), not on a soldier.
+    this.watching = opts.replay ? new Spectating(this, opts.marks ?? [], () => this.local.settleOn(FADE.control)) : null;
     this.perf = new AdaptiveResolution(renderer);
     this.frames = new FrameLoop(this, renderer, this.perf);
     this.camera.snap(start.x, start.y);
@@ -284,9 +297,10 @@ export class Game implements ClientContext {
     this.weather.request(s);
     // (A match on a server elsewhere is everyone's: a player's own menu — its host's too — does not stop it. The pace
     // its operator sets on purpose, slow motion, is still asked for.)
-    this.driver.timeScale = this.pausedFlag && !this.remote ? 0 : s.slowMotion;
+    // (A match that is watched runs at its viewer's pace: held, or as fast as its bar says — client/spectate.ts.)
+    this.driver.timeScale = this.watching ? this.watching.pace(this.pausedFlag) : this.pausedFlag && !this.remote ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
-    this.camera.baseViewHeight = s.viewHeight;
+    this.camera.baseViewHeight = this.watching ? this.watching.viewHeight(s.viewHeight) : s.viewHeight;
     this.camera.height = s.cameraHeight;
     this.camera.baseHeight = s.cameraHeight;
     // Crouch and walk: their keys held, or toggled (Settings › Controls); a change of mode stands the player up.
@@ -309,9 +323,24 @@ export class Game implements ClientContext {
     if (me && me.skin !== kit) this.dispatch({ type: "setSkin", id: me.id, skin: kit });
   }
 
-  /** The match so far as a replay (sim/replay.ts), when it is being recorded (`GameOptions.record`); else null. */
+  /** The match is watched, not played (`ClientContext.watch`): what its bar reads and asks. Undefined: it is played. */
+  get watch(): SpectatePort | undefined {
+    return this.watching ?? undefined;
+  }
+
+  /** The match so far as a replay (sim/replay.ts), when it is being recorded (`GameOptions.record`) and can be replayed; else null. */
   replay(): Replay | null {
     return this.driver.recording?.() ?? null;
+  }
+
+  /** The match's tape so far (src/replay/tape.ts: what a replay file is made of), when it is being recorded and can be replayed; else null — `taping` says why. */
+  tape(): Tape | null {
+    return this.driver.tape?.() ?? null;
+  }
+
+  /** How the match's tape stands: its length, whether it is full, why the match cannot be replayed (`SimDriver.taping`); null: it is not recorded. */
+  taping(): TapeStatus | null {
+    return this.driver.taping?.() ?? null;
   }
 
   /**
@@ -508,26 +537,38 @@ export class Game implements ClientContext {
     if (this.disposedFlag) return;
     // What was written into the server's sim behind the driver's back (a test, the debug API) is in the frame from its start.
     this.driver.sync?.();
+    const watching = this.watching;
     // What a server elsewhere said since the last frame of a restart, and of who the player is, is followed now.
-    this.followed.follow();
+    // (Whoever watches says whom it follows itself: client/spectate.ts.)
+    if (!watching) this.followed.follow();
     const input = this.input;
     input.pollGamepad();
+    if (watching) {
+      // The viewer's camera (free, or on a soldier) and zoom; the aim is the followed soldier's own, never the pointer's.
+      watching.frame(input, realSeconds, this.controls.enabled);
+      this.camera.baseViewHeight = watching.viewHeight(this.settings.viewHeight);
+      this.aimOverride = watching.aim(this.local.pose());
+    }
     this.local.aiming.update(this, realSeconds, this.local.pose(), this.driver.alpha);
     this.controls.latch(input);
     // What the settings ask of the match (a change is an action, once); the weather shown is the sim's, eased by its ticks.
     this.requests.follow();
     this.weather.update(this.settings, realSeconds * this.driver.timeScale);
     const ticks = this.driver.advance(realSeconds, this.tick);
+    // A jump in what is watched has landed: everything local starts afresh there.
+    watching?.settle();
     // The player's own soldier, when its driver predicts it: drawn on its own timeline, ahead of the world's.
     this.interp.own = this.driver.own ?? null;
     this.interp.ahead = this.driver.ahead ?? null;
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;
+    // (Whoever watches may look through nobody's eyes: the whole match is then seen — client/spectate.ts.)
+    const eyes = watching ? watching.eyesOf : this.localId;
     // (Its screen is the match's rule, not this camera's: a mortar's targeting view, a camera pulled up or a wider
     // monitor show more floor, and no more of the enemy — sim/perception/screen.ts.)
-    if (eye) this.visibility.update(this.sim, this.localId, eye, true);
-    else this.visibility.update(this.sim, this.localId, this.local.pose());
+    if (eye) this.visibility.update(this.sim, eyes, eye, true);
+    else this.visibility.update(this.sim, eyes, this.local.pose());
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
@@ -590,6 +631,8 @@ export class Game implements ClientContext {
     this.onTick?.(this.sim.state.tick + 1);
     // (A state is shown right after its tick's commands are asked for — unless the driver keeps a timeline of its own.)
     if (!this.driver.buffered) this.interp.capture(this.sim.state);
+    // A match that is watched is given no command: nobody is at anybody's controls.
+    if (this.watching) return NO_COMMANDS;
     return this.local.sample();
   };
 

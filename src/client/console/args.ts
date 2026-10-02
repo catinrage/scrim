@@ -13,6 +13,7 @@ import { BINDABLE, tokenLabel } from "../../core/bindings";
 import { MAPS, mapSuits } from "../../maps";
 import { ITEMS, VEHICLES } from "../../sim/content";
 import { rosterOf } from "../../sim/interest/roster";
+import { lengthText, TAPE_EXT } from "../../replay/header";
 import { TEST_PREFIX } from "../../sim/registry";
 import { modes } from "../../sim/teams/modes";
 import { teamDef } from "../../sim/teams/teams";
@@ -214,10 +215,10 @@ export const ARG_KINDS: Readonly<Record<string, ArgKind>> = {
     },
     offer: () => BINDABLE_TOKENS.map((t) => ({ value: t, hint: tokenLabel(t), help: "" })),
   },
-  /** A replay kept by the page, by name. */
+  /** A replay of the player's store, by its file's name without the extension (as the store last listed them) — or a replay file's address. */
   tape: {
     read: (text) => ({ value: text }),
-    offer: (scope) => [...scope.env.tapes].map(([name, replay]) => ({ value: name, hint: `${(replay.steps / 64).toFixed(0)} s`, help: `${replay.recipe.mode ?? "sandbox"} on ${replay.recipe.map}` })),
+    offer: (scope) => (scope.env.replays?.known ?? []).map((e) => ({ value: e.name.slice(0, -TAPE_EXT.length), hint: `${e.header.modeName} · ${e.header.mapName}`, help: `${lengthText(e.header.steps)}${e.header.result ? ` · ${e.header.result}` : ""}` })),
   },
 };
 
