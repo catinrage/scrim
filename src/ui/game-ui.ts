@@ -44,6 +44,7 @@ import { modeById, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { HudView } from "./hud-view";
 import { deployHint } from "./deploy-hint";
+import { buildingHint, kitHint, planHint } from "./build-hints";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { DroneFeedView } from "./drone-feed";
@@ -283,7 +284,7 @@ export class GameUi {
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
       this.hud.render(model, {
-        hint: me.alive ? this.pickupHint(ctx, me) || deployHint(ctx.sim, me) : "",
+        hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
         hintFade: glare,
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
@@ -541,6 +542,9 @@ export class GameUi {
     // The heist's safe and loot (ui/heist-hints.ts).
     const heist = heistHint(ctx.sim, me, e);
     if (heist) return heist;
+    // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
+    const building = buildingHint(ctx.sim, me, e);
+    if (building) return building;
     return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 

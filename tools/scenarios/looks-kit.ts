@@ -4,11 +4,15 @@
  * pinned.
  */
 import type { Page } from "playwright-core";
+import type { ModelDef } from "../../src/client/looks/model-types";
 import type { Display } from "../../src/client/systems/looks";
 import { run } from "./common";
 import { js, stage } from "./soldier-kit";
 
 export type { Display };
+
+/** Hand the page a scenario's own models (the ones it has already left out): they are in its atlas from the next frame. */
+export const addModels = (page: Page, models: readonly ModelDef[]): Promise<unknown> => run(page, `__scrim.ext.looks.add(${js(models)})`);
 
 /** Show these models every frame (null: none); returns how many. */
 export const show = (page: Page, list: Display[] | null): Promise<unknown> => run(page, `__scrim.ext.looks.show(${js(list)})`);

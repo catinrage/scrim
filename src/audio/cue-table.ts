@@ -113,7 +113,12 @@ export type CueName =
   // appended (the elements — audio/synth-thunder.ts): a bolt of lightning and its thunder, where it lands, its arcs
   | "thunder"
   // appended (the elements — audio/synth-gust.ts): a fan's beat and the rush of air it drives off
-  | "gust";
+  | "gust"
+  // appended (Buildings — audio/synth-build.ts): a builder's blows, a site laid, a building finished, struck, wrecked
+  | "build"
+  // appended (what is called down out of the sky — audio/synth-call.ts): the call itself, and what comes down
+  | "call"
+  | "meteor";
 
 export interface Cue {
   name: CueName;
@@ -269,12 +274,20 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
   // (forces) The air drawn out of a place for as long as a field holds, and let go: heard as far as a grenade's bounce carries and more.
   field: { kind: "grenade", reach: r(7, 55), dur: 3.6, reverb: 0.4 },
-  // (surfaces) Water bursting where an orb of it lands: a small blast's slap and wash; a fire's steam as it goes out.
-  water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25 },
+  // (surfaces) Water bursting where an orb of it lands: a small blast's slap and wash; a fire's steam as it goes out
+  // (a dozen patches of flame put out in the same moment hiss once).
+  water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25, gap: 0.1 },
   // (the elements) A bolt's crack and its thunder carry as a heavy shot's; where it lands and its arcs, as a blow's.
   thunder: { kind: "shot", reach: r(14, 150), dur: 2.4, reverb: 0.5 },
   // (the elements) A fan's beat: a rush of air heard close by, about as far as a blade's swing and a little more.
   gust: { kind: "foley", reach: r(4, 30), dur: 0.7, reverb: 0.12 },
+  // (Buildings) Hammering carries across a yard — a builder is heard at work —, as a round off a building and its
+  // break-up do; a ratchet's clicks and a refusal's knock ride the same voice, quieter by their own levels.
+  build: { kind: "impact", reach: r(5, 46), dur: 1.4, reverb: 0.22, gap: 0.02 },
+  // (calls) A scroll read and cast: heard about as far as a reload, its bell a little further. What comes down is
+  // heard by everyone it could reach and more, for as long as it falls.
+  call: { kind: "foley", reach: r(4, 34), dur: 1.7, reverb: 0.3 },
+  meteor: { kind: "blast", reach: r(16, 120), dur: 3.4, reverb: 0.35 },
 };
 
 export interface Point {

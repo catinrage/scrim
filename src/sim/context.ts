@@ -15,7 +15,7 @@ import type { World } from "./world/world";
  * one; so is the frozen store of the client's view (sim/view.ts `WorldView`) — which is no `World`, so nothing that
  * spawns or removes can be handed it.
  */
-export type WorldRead = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "soldier" | "near" | "along">;
+export type WorldRead = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "hasBlockers" | "soldier" | "near" | "along">;
 
 /**
  * What a query of the sim asks for: the state, the map and the entity store's queries — no event channel, no hooks,
