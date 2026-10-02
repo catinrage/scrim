@@ -52,7 +52,7 @@
  * stamped for the tick after the last one shown.)
  */
 import { Chain } from "../net/chain";
-import type { Lane, LinkEnd } from "../net/link";
+import type { Lane, LaneStats, LinkEnd } from "../net/link";
 import { LATENCY_NONE, PROTOCOL, type ClientMessage, type CommandsMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Answer, Dispatch, Request, SimAction } from "../sim/actions";
@@ -323,6 +323,11 @@ export class ReplicaDriver implements SimDriver {
     if (!this.acking) return message;
     const chain = this.chain;
     return { ...message, have: chain.have, heard: chain.heard, lost: chain.skipped, ...(chain.stuck ? { waits: true as const } : {}) };
+  }
+
+  /** How the link's unreliable lane is doing, where the link can tell (net/link.ts `LaneStats`: a lane of its own — net/lane.ts); null: it cannot. */
+  lane(): LaneStats | null {
+    return this.link.lane?.() ?? null;
   }
 
   /** The states as they have been taken (net/chain.ts: tests, a measuring tool, the net graph). */

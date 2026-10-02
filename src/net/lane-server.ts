@@ -6,6 +6,7 @@
 import { ANSWER_MOST, HEAD, KIND, PROBE_SIZE, readDatagram, TOKEN_MOST, type Address, type Datagram } from "./datagram";
 import { isCount, LANE, LaneEnd, type LaneControl } from "./lane";
 import type { LinkEnd } from "./link";
+import { CLOSE } from "./ws-link";
 import { varSize } from "./wire/bytes";
 
 /** A server's end of one client's link with a lane: made by its hub (`LaneHub.wrap`). */
@@ -92,6 +93,8 @@ export interface LaneHubOptions {
   readonly token: () => number;
   /** One datagram on its way out of the socket. */
   readonly send: (bytes: Uint8Array, to: Address) => void;
+  /** Taking a client's datagram threw `error`: its link is closed, and the server goes on (as a stream's message that throws: server/ws-host.ts). */
+  readonly fault?: (error: unknown) => void;
 }
 
 /** The most datagrams taken from one address in a second (many players may sit behind one), and the most addresses counted at once. */
@@ -154,7 +157,13 @@ export class LaneHub {
       this.counts.strangers++;
       return;
     }
-    end.datagram(d, from);
+    try {
+      end.datagram(d, from);
+    } catch (error) {
+      // What throws there is that datagram's doing — a client's — and ends its link, in words that say nothing of the server's insides.
+      end.close({ code: CLOSE.Malformed, reason: "The server could not take that message" });
+      this.o.fault?.(error);
+    }
   }
 
   send(bytes: Uint8Array, to: Address): void {

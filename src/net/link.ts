@@ -69,8 +69,8 @@ export interface LinkEnd<Out, In> {
    * both lanes travel on one stream (a WebSocket; a lane that fell back to it).
    */
   readonly datagrams?: boolean;
-  /** How that lane is doing, where the end can tell (a link with a lane of its own: net/lane.ts). */
-  lane?(): LaneStats;
+  /** How that lane is doing, where the end can tell (a link with a lane of its own: net/lane.ts; undefined: it cannot). */
+  lane?(): LaneStats | undefined;
   /** Send `message` to the other end (on a closed link: nothing). */
   send(message: Out, lane?: Lane): void;
   /**

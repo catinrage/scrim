@@ -13,7 +13,7 @@
  * No clock and no timer of its own: whoever makes it hands both in (a page: the machine's; a test: its own).
  */
 import { RESEND_AFTER, Way, type LaneModel, type LinkConditions } from "./conditions";
-import { GOODBYE, type Closing, type Lane, type LinkEnd } from "./link";
+import { GOODBYE, type Closing, type Lane, type LaneStats, type LinkEnd } from "./link";
 
 /** What the end's two ways do, and what carries its lanes. */
 export interface EndConditions {
@@ -129,6 +129,15 @@ class Conditioned<Out, In> implements LinkEnd<Out, In> {
   /** Did the transport under it ever connect (a socket's: net/ws-link.ts)? Undefined where it does not say. */
   get connected(): boolean | undefined {
     return (this.end as { readonly connected?: boolean }).connected;
+  }
+
+  /** What the end under it says of its unreliable lane (net/link.ts): this one only makes its messages wait. */
+  get datagrams(): boolean {
+    return this.end.datagrams === true;
+  }
+
+  lane(): LaneStats | undefined {
+    return this.end.lane?.();
   }
 
   send(message: Out, lane: Lane = "reliable"): void {
