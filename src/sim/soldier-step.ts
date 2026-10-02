@@ -43,8 +43,6 @@ import { wearGuard } from "./spawn-guard";
 import { stepStance } from "./stance";
 import type { Soldier } from "./state";
 import { TICK_DT } from "./types";
-import { VEHICLE } from "./vehicles/vehicle";
-import { WRECK } from "./vehicles/wreck";
 import { solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
 import { kindOf } from "./world/kinds";
@@ -110,9 +108,9 @@ export function bodiesNear(ctx: SimRead, s: Soldier, soldiers = true): CircleObs
   return out;
 }
 
-/** The solid boxes round soldier `s` it may walk into (hulls, wrecks: sim/world/blockers.ts); none on a map without. */
+/** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings: sim/world/blockers.ts); none in a world without. */
 function boxesNear(ctx: SimRead, s: Soldier): readonly BoxObstacle[] {
-  if (ctx.world.all(VEHICLE).length === 0 && ctx.world.all(WRECK).length === 0) return NO_BOXES;
+  if (!ctx.world.hasBlockers()) return NO_BOXES;
   return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes);
 }
 
@@ -139,6 +137,8 @@ function carried(ctx: SimContext, s: Soldier): void {
 export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = true): void {
   // Its spawn protection runs out (sim/spawn-guard.ts).
   wearGuard(s);
+  // The plan it holds up, if any (a builder's kit puts it down: sim/build/kit.ts).
+  s.plan = cmd.build ?? null;
   // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
   if (isHeld(s)) {
     stepHeld(ctx, s, cmd);

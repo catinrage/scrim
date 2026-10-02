@@ -52,6 +52,10 @@ export const HELD_LABELS: Readonly<Record<string, string>> = {
   "power-on": "Restoring the power",
   "switch-off": "Switching off",
   "switch-on": "Switching on",
+  // Work on a building (sim/build/labour.ts): with a wrench's Fire, or a held E.
+  build: "Building",
+  repair: "Repairing",
+  dismantle: "Dismantling",
 };
 
 /** A wind-up's channel (sim/items/melee.ts: started by a melee action). */

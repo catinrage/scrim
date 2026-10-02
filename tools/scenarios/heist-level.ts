@@ -34,6 +34,41 @@ const OVERVIEW: View = [32, 23.5, 42];
 /** Where the thief stands in the yard's stills: west of the drive, in the dark between the apron's pool and the gate's. */
 const IN_THE_LANE = { x: 28.5, y: 32.5 };
 
+/** A place whose brightness the run logs: x, y (m) and the height looked at (the floor when absent). */
+type Spot = readonly [number, number, number?];
+
+/**
+ * What the night's readability is judged by, still by still (the run logs each as a share of white): ground no lamp
+ * reaches, a wall's top, a container's, the floor of a room with no lamp on, and a lamp's pool to hold them against.
+ */
+const SPOTS: Record<string, Record<string, Spot>> = {
+  yard: {
+    "lane (asphalt)": [31.5, 26.5],
+    "yard (gravel)": [25.5, 34.5],
+    "apron (concrete)": [11.5, 29.5],
+    "forecourt (paving)": [36.5, 25.5],
+    "warehouse wall top": [21.5, 23.5, 3],
+    "container top": [18.5, 35, 3],
+    "forecourt pool": [46.5, 24.5],
+    "apron pool": [18.5, 28.5],
+  },
+  overview: {
+    "lane (asphalt)": [31.5, 26.5],
+    "yard (gravel)": [25.5, 34.5],
+    "back strip (earth)": [30.5, 6.5],
+    "street (asphalt)": [10.5, 43.5],
+    "perimeter wall top": [20.5, 40.5, 3],
+    "office roof": [45.5, 14.5, 3],
+    "dark office (boards)": [50.8, 14.4],
+    "warehouse aisle (concrete)": [13.5, 16],
+    "warehouse floor (concrete)": [21.5, 20.2],
+    "lobby (lit)": [37.5, 14.6],
+    "forecourt pool": [46.5, 24.5],
+  },
+};
+// With the power cut: the same ground, and the middle of two guards' flashlight cones, four metres before them.
+SPOTS["yard-dark"] = { ...SPOTS.yard!, "the yard guard's cone": [33.5, 25.5], "the dock guard's cone": [17.5, 31.5] };
+
 /** The thief to (x, y), looking at `at`, standing; a moment for the world to settle round him. */
 async function stand(page: Page, x: number, y: number, at: { x: number; y: number }, seconds = 0.4): Promise<void> {
   await run(page, `(() => { __scrim.teleport(${x}, ${y}); __scrim.setAim(${at.x}, ${at.y}); })()`);
@@ -66,6 +101,34 @@ async function still(page: Page, snap: Snap, label: string, at: View): Promise<v
   for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) cells.push(await brightness(page, [i / 4, j / 3, (i + 1) / 4, (j + 1) / 3]));
   const mean = cells.reduce((a, b) => a + b, 0) / cells.length;
   console.log(`[heist-level] ${label}: luminance ${mean.toFixed(1)} (cells ${cells.map((c) => c.toFixed(0)).join(" ")})`);
+  const spots = SPOTS[label];
+  if (spots) console.log(`[heist-level] ${label}: ${await shares(page, at, spots)}`);
+}
+
+/** How far round a spot its brightness is taken (m): a square this far each way, so a floor's grain and a roof's beams average out. */
+const SPOT_HALF = 0.8;
+
+/** Each spot's brightness in the frame now, as a share of white (and its colour, 0..255): the mean of the square round where the camera shows it. */
+async function shares(page: Page, at: View, spots: Record<string, Spot>): Promise<string> {
+  const seen = JSON.parse(
+    (await run(
+      page,
+      `(() => { const g = __scrim.game; g.render(); const c = document.getElementById("view");
+        const k = document.createElement("canvas"); k.width = c.width; k.height = c.height; const x = k.getContext("2d"); x.drawImage(c, 0, 0);
+        const H = g.camera.view().height, asp = c.width / c.height, [cx, cy, vh] = ${js(at)}, out = {};
+        for (const [name, p] of Object.entries(${js(spots)})) {
+          const lift = H / (H - (p[2] || 0)), half = Math.max(2, Math.round((${SPOT_HALF} * lift / vh) * c.height));
+          const px = Math.round((0.5 + ((p[0] - cx) * lift) / (vh * asp)) * c.width), py = Math.round((0.5 + ((p[1] - cy) * lift) / vh) * c.height);
+          const d = x.getImageData(px - half, py - half, 2 * half + 1, 2 * half + 1).data; let r = 0, gr = 0, b = 0;
+          for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+          out[name] = [r, gr, b].map((v) => Math.round(v / (d.length / 4)));
+        }
+        return JSON.stringify(out); })()`,
+    )) as string,
+  ) as Record<string, [number, number, number]>;
+  return Object.entries(seen)
+    .map(([name, [r, g, b]]) => `${name} ${(((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * 100).toFixed(1)}% (${r} ${g} ${b})`)
+    .join(" · ");
 }
 
 /** One frame drawn and finished by the GPU: how long it took (ms). */

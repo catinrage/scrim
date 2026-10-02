@@ -29,7 +29,7 @@ import { optionsFromQuery } from "../src/client/url-options";
 import { wornNow } from "../src/client/worn";
 import { HEIST_SPOTS } from "../src/maps/heist-test";
 import type { EntityDraw } from "../src/render/frame";
-import { MAX_MATERIALS } from "../src/render/model-atlas";
+import { ITEM_PARTS } from "../src/render/model-atlas";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS, TEAMS } from "../src/sim/content";
 import { applyStatus } from "../src/sim/damage/status";
@@ -69,7 +69,7 @@ describe("the heist's two characters as data", () => {
     }
   });
 
-  test("everything a look wears is there to draw: an item's model by its tag, or its own model; one light a look; no new material", () => {
+  test("everything a look wears is there to draw: an item's model by its tag, or its own model; one light a look; every part of a known material", () => {
     for (const look of shipped(TEAM_LOOKS.all)) {
       const wears: readonly WornLook[] = look.wears ?? [];
       expect(wears.filter((w) => w.light).length).toBeLessThanOrEqual(look.id === "guards" || look.id === "thieves" ? 1 : 0);
@@ -83,11 +83,10 @@ describe("the heist's two characters as data", () => {
         else expect(w.light).toBe(true);
       }
     }
-    // The torch: an item's worth of parts, every one of a material the atlas already had (it is at its limit).
+    // The torch: an item's worth of parts (it is held in a hand), every one of a material in the registry.
     const torch = MODELS.get("torch");
-    expect(torch.parts.length).toBeLessThanOrEqual(32);
+    expect(torch.parts.length).toBeLessThanOrEqual(ITEM_PARTS);
     for (const p of torch.parts) expect({ mat: p.mat, known: MATERIALS.has(p.mat) }).toEqual({ mat: p.mat, known: true });
-    expect(MATERIALS.all.length).toBeLessThanOrEqual(MAX_MATERIALS);
     expect(torch.anchors?.muzzle).toBe(TORCH_LENS);
     // Its lens is lit by the draw's light channel.
     expect(torch.parts.some((p) => p.anim === "light" && p.mat === "light")).toBe(true);

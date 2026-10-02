@@ -1,0 +1,79 @@
+# Buildings — the system, and how to add one
+
+What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kind, `building`, configured by a
+`BuildingDef` in the `BUILDINGS` registry; what a building does once it stands is its `works`, each a mechanic of the
+`WORKS` code registry. Code never names a building.
+
+## Where things are
+
+| File | What |
+| --- | --- |
+| `types.ts` | `BuildingDef`, its two geometries, the `WorkDef` union, the records, the shared numbers (`SITE`) |
+| `building.ts` | the `building` kind: its body, its tick, E at it (`eWould`), its factory |
+| `place.ts`, `geometry.ts` | where a plan stands (snapped to the grid), why it may not (`planRefusal`), laying the site |
+| `kit.ts` | the builder's kit's Fire (the `build` action behaviour) |
+| `labour.ts` | building, repairing and dismantling: the hands' channels and the crew's speed |
+| `harm.ts`, `ruin.ts` | blows, a work's weak spot, the wreck and what it leaves |
+| `works.ts`, `work-*.ts` | `WORKS` and its mechanics: `light`, `supply`, `shelter` |
+| `tiles.ts` | a tile building's tiles, an object's roof — through the sim's one tile-change path |
+| `power.ts` | does a building have the power it needs |
+| `../bot-buildings.ts` | bots path round buildings, and shoot one that shoots them |
+| `../perception/viewer.ts` | the eye of a thing that watches by itself (below) |
+| `../content/buildings/` | the definitions, a file a batch |
+| `../../client/looks/buildings/` | the looks: a `BuildingLook` a building (its models, its shadow, what it is made of), a file a batch |
+| `../../client/renderers/building.ts`, `ruin.ts` | the building from site to whole, hurt; the ruin it leaves |
+| `../../client/build/` | the renderer's parts: `WORK_DRAWERS` (how a work is seen), the canvas, the ghost, the plan's control, the aim at a head |
+| `../../client/systems/build/` | the kit's plan, menu and ghost (`plan-system.ts`); blows, hits, break-ups, smoke and fire (`fx.ts`) |
+| `../../ui/build-menu.ts`, `build-hints.ts` | the build menu (the UI kit's style) and the HUD's hint line |
+| `../../audio/cues-build.ts`, `synth-build.ts`, `build-sounds.ts` | what buildings sound like, and the builders' hammering |
+
+## Adding an object building (a turret, a tent, a dish)
+
+1. **Its definition** in your batch's file under `sim/content/buildings/` (one line for the batch in its `index.ts`):
+   `geometry: { kind: "object", length, width, height }` — its box on the floor; `open: true` for one bodies walk into,
+   `roof: true` to cover its tiles —, `hp`, `profile` (`structure`, `canvas`, or your own in the batch's `profiles`),
+   `buildTime`, `dismantle`, `cap`, `price`, `turns` (4, or 16 for something aimed), `spacing`, `ground`, `works`.
+2. **Its look** in your batch's file under `client/looks/buildings/` (one line for the batch in its `index.ts`): a
+   `BuildingLook` by the same id and its icon for the build menu. Its `model` is life size in the building's frame
+   (x along its facing), flagged `vehicle`, its parts **written in the order it goes up** — a site shows the first
+   of them, as many as are built; paint what should be its side's colour with the `livery` material. `site` is
+   `siteModel(id, length, width)` (stakes and tape); `wreck` a heap of its parts, drawn charred (`char`) under
+   flames (`flames`); `shadow` a few capsules; `surface` what it is made of (sparks, splinters, how it sounds).
+   Models are built from the 64 materials there are. A tent adds `canvas` (the cloth is the `tent` shader's), a
+   lamp `lamp` (where its head is).
+3. **At most one new mechanic**: a member of `WorkDef` (`types.ts`), a module `work-<kind>.ts` implementing
+   `WorkBehaviour` (its state's `init`, `step`, and whichever of `use`/`usable`, `struck`, `worn`/`mend`,
+   `built`/`ended` it needs), and one line in `works.ts`. If it is seen, a drawer of the same kind in
+   `client/build/` (`WorkDrawer`: `pose` what of the model it moves, `draw` its lights and glows, `plan` what a
+   plan's ghost shows of its reach) and one line in `client/build/drawers.ts`; if it is heard, what its `building`
+   events say in `audio/cues-build.ts`. Nothing else changes: placement, the ghost, the menu, construction,
+   damage, wrecks, repair, caps, sounds of building and the bots' paths are the system's.
+
+A work that fights (a sentry) gets its eye from the perception service — never its own rule:
+
+```ts
+const eye: Viewer = { x, y, z: 1.2, facing: e.angle + state.yaw, arc: work.arc, range: work.range, owner: e.owner, team: e.team, thermal: state.thermal };
+for (const foe of viewerFoes(ctx, eye, scratch)) { … }   // or viewerSees(ctx, eye, soldier), viewerSeesPoint(ctx, eye, x, y, z)
+```
+
+and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts then shoot back at it.
+
+## Adding a tile building (sandbags, a wall, a gate)
+
+1. **Its definition**: `geometry: { kind: "tile", length, width, height, wall }` — whole tiles, turned by quarters
+   (`turns: 4`), usually `spacing: 0` so pieces join. Its tiles are solid from the site's first moment and rise with
+   it (`tiles.ts`); taken down or wrecked they are floor again. Everything that reads the height grid follows: bodies,
+   rounds, sight, blasts, smoke, light, shadow, the fog of war, the bots' paths.
+2. **Its look**: a `BuildingLook` with no `model` and no `wreck` (its tiles are the level's own materials); its
+   `site` is drawn while it goes up, and its ghost is its footprint.
+3. **What batch 1 left for the batch that ships walls**: tiles that take blows — give the material hit points
+   (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); and a line of
+   pieces laid by dragging (a client gesture over `planSpot`).
+
+## Rules a batch must keep
+
+- A site is a building from its first moment; half built is half its hit points; it blocks as much as is built.
+- A friend's fire does nothing without friendly fire. A wrecked building leaves a ruin, which is rubble, not cover.
+- Defence needs counterplay: what watches is blinded by what blinds a player (`Viewer`), what needs power says so
+  (`power: { needs: true }`), and everything can be destroyed.
+- `state.ts`, `events.ts`, `command.ts` are append-only; a new entity field is classed in `field-groups.ts`.

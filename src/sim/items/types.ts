@@ -11,6 +11,10 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
+import type { CallAction } from "./types-summon";
+
+// What brings something into the world from elsewhere (types-summon.ts), under its name here.
+export type { CallAction } from "./types-summon";
 
 // ------------------------------------------------------------------- ids
 
@@ -492,6 +496,17 @@ export interface GustAction {
   readonly areas: number;
 }
 
+/**
+ * A builder's kit (sim/build/kit.ts; docs/plan/milestones/buildings.md): Fire pressed puts the plan the command
+ * holds up (`Command.build`) down as a site where it is held — its near edge within `hold` m of the builder's body —
+ * and, held, builds it; pressed on a site or a damaged building of its side, it builds or mends that. Never used up.
+ */
+export interface BuildAction {
+  readonly kind: "build";
+  /** How far from the builder's body a plan's near edge may be held (m). */
+  readonly hold: number;
+}
+
 export type ActionDef =
   | HitscanAction
   | ProjectileAction
@@ -507,7 +522,11 @@ export type ActionDef =
   // appended (Heist: handcuffs)
   | RestrainAction
   // appended (the elements: a fan's beat)
-  | GustAction;
+  | GustAction
+  // appended (Buildings: the builder's kit)
+  | BuildAction
+  // appended (what is called down out of the sky: sim/items/call.ts)
+  | CallAction;
 
 export type ActionKind = ActionDef["kind"];
 

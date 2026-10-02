@@ -96,6 +96,17 @@ export function cancelChannel(ctx: SimContext, s: Soldier, reason?: ChannelBreak
   ctx.emit("busy", { soldierId: s.id, what: b.what, item: b.item, state: "cancel", time: b.total, ...(reason ? { reason } : {}) });
 }
 
+/**
+ * The channel under way is done now, whatever its clock says: what it was for has happened (a site finished by its
+ * crew: sim/build/labour.ts). `busy` "done", and nothing else — its behaviour's `finish` is not called.
+ */
+export function completeChannel(ctx: SimContext, s: Soldier): void {
+  const b = s.busy;
+  if (!b) return;
+  s.busy = null;
+  ctx.emit("busy", { soldierId: s.id, what: b.what, item: b.item, state: "done", time: b.total });
+}
+
 /** A blow landed on `s` (sim/damage/damage.ts; not a status's own pulse): a channel that a blow breaks stops short. */
 export function hurtChannel(ctx: SimContext, s: Soldier): void {
   if (s.busy?.hurt) cancelChannel(ctx, s, "hurt");

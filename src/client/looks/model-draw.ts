@@ -4,7 +4,7 @@
  * from the view centre), its parameters, and how a model lies on the floor.
  * Allocates nothing per draw (EntityList.add copies the parameters).
  */
-import type { CameraView } from "../../render/frame";
+import type { CameraView, EntityDraw } from "../../render/frame";
 import { modelBounds } from "../../render/model-atlas";
 import type { DrawLists } from "../frame-builder";
 import { QuadCover } from "../rig/pack";
@@ -99,10 +99,10 @@ function axes(yaw: number, pitch: number, roll: number, out: number[]): number[]
 }
 const AX = new Array<number>(9).fill(0);
 
-/** Draw model `row` at `p` (the `model` entity shader), at `order`; writes depth. */
-export function drawModel(out: DrawLists, cam: CameraView, row: number, p: ModelPlace, order: number): void {
+/** Draw model `row` at `p` (the `model` entity shader), at `order`; writes depth. Its draw, or null for no model. */
+export function drawModel(out: DrawLists, cam: CameraView, row: number, p: ModelPlace, order: number): EntityDraw | null {
   const b = boundsOf(row);
-  if (!b) return;
+  if (!b) return null;
   const [sx, sz] = scaleOf(p);
   axes(p.yaw, p.pitch, p.roll, AX);
   quad.begin(p.yaw, cam.x, cam.y, cam.height);
@@ -137,6 +137,7 @@ export function drawModel(out: DrawLists, cam: CameraView, row: number, p: Model
   const d = out.entities.add(modelShader(row), quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, order, P0, P1, P2, P3, p.anim2);
   d.depth = true;
   d.aloft = p.aloft === true;
+  return d;
 }
 
 const rest = placeOf();

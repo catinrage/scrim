@@ -294,6 +294,11 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     // A fan's beat (a gust) is swung as a blade is.
     on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
+    on("beam", (e) => {
+      const fire = ITEMS.find(e.item)?.fire;
+      if (e.hop === 0 && fire?.kind === "beam" && fire.trigger.press !== "hold") bodies.get(e.soldierId)?.rig.onShot(t(), e.item);
+    });
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {
       const s = soldier(e.soldierId);

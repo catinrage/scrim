@@ -28,6 +28,7 @@ import { launchProjectile, type Launch } from "./projectiles/launch";
 import type { Soldier } from "./state";
 import type { JsonValue } from "./teams/modes";
 import { VEHICLE } from "./vehicles/vehicle";
+import { BUILD_DEBUG_OPS } from "./build/debug";
 import { fillMouth, SAFE } from "./heist/safe";
 import type { SafeEntity } from "./heist/types";
 
@@ -158,6 +159,8 @@ export const DEBUG_OPS = {
     return applyDamage(ctx, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: 1, type: "crush", penetration: 1, byId: -1, fromAbove: false });
   },
 
+  // ------------------------------------------------------------------ buildings (`__scrim.ext.build`; sim/build/debug.ts)
+  ...BUILD_DEBUG_OPS,
   // ------------------------------------------------------------------ the heist (the shot harness's stills)
   /**
    * Another bag of what safe `id` holds laid in its open mouth, soldier `owner`'s side's to take (a still of the open

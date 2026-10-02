@@ -16,6 +16,8 @@
 import type { SimState } from "../../sim/state";
 import { DEFAULT_MODE, modes } from "../../sim/teams/modes";
 import type { BotRoster } from "../game";
+import type { NightEye } from "../night-eye";
+import { HEIST_NIGHT_EYE } from "./heist/night";
 import { heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 
@@ -107,6 +109,9 @@ export interface ModeHud {
   // appended (the shell: the main menu's list of games, ui/shell/games.ts)
   /** Its entry in the main menu; absent: the menu does not offer it. */
   readonly menu?: ModeMenu;
+  // appended (Heist: a night played in the dark has to be read)
+  /** How its night is drawn for an eye used to the dark (client/night-eye.ts): the picture only. Absent: as the sky has it. */
+  readonly nightEye?: NightEye;
   model(view: ModeView, localId: number): ModeHudModel | null;
 }
 
@@ -138,7 +143,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards at their posts, on its
   // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'). Not in
   // the main menu until its guards' brain is in.
-  heist: { id: "heist", bots: [0, 5], map: "depot", model: heistHud },
+  heist: { id: "heist", bots: [0, 5], map: "depot", nightEye: HEIST_NIGHT_EYE, model: heistHud },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

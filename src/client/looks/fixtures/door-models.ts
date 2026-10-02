@@ -1,6 +1,5 @@
 /**
- * The doors' models (the model atlas, P7b; sim/doors/): a leaf and the frame it hangs in, built from the atlas's
- * existing materials (it holds its 64: nothing new).
+ * The doors' models (the model atlas, P7b; sim/doors/): a leaf and the frame it hangs in.
  *
  * - **The leaf** (`…-leaf`): hinged on its model's z axis — the origin is the hinge at the floor, x runs across the
  *   leaf to its latch edge, y is its thickness, z up — so a yaw about the origin is its swing. Drawn standing: shut,

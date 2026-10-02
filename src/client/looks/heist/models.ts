@@ -1,6 +1,5 @@
 /**
- * Heist's models (P7b's parts; the atlas holds 64 materials, so each is made
- * of the ones there are): the thief's picks and the guard's keys — small
+ * Heist's models (P7b's parts): the thief's picks and the guard's keys — small
  * things, read from above — in the weapon frame (x forward from the hand, y
  * right, z up, m); the loot bag, lying on the floor or across its carrier's
  * back; and the mark on the ground round a way out (a unit circle: drawn at

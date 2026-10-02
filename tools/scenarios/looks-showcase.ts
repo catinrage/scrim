@@ -4,11 +4,15 @@
  * surface pattern (`show-details`), and a small vehicle built from the same
  * words (`show-turret`: a hull, wheels, a turret that turns about its pivot, a
  * gun that pitches with it, lights), the format's proof for phases 7–8.
- * Life size; a few rows of the atlas, nothing else.
+ * Life size.
+ *
+ * A scenario's own: the game's atlas does not hold them (M4.7). The scenario
+ * hands them to the page it drives (`__scrim.ext.looks.add`, looks-kit.ts
+ * `addModels`), which packs them after the game's models.
  */
-import { MATERIAL_DEFS } from "./model-materials";
-import { ball, box, cluster, disc, P, ring, tube } from "./model-parts";
-import type { ModelDef, PartDef } from "./model-types";
+import { MATERIALS } from "../../src/client/looks/models";
+import { ball, box, cluster, disc, P, ring, tube } from "../../src/client/looks/model-parts";
+import type { ModelDef, PartDef } from "../../src/client/looks/model-types";
 
 /** The primitives' spacing along a row (m). */
 export const SHOW_STEP = 0.09;
@@ -35,7 +39,8 @@ function primitives(mat: string): PartDef[] {
   ];
 }
 
-const materialRows: ModelDef[] = MATERIAL_DEFS.map((m) => ({ id: `show-${m.id}`, parts: primitives(m.id) }));
+/** A row for every material of the registry: a family's own, and one added today, are in the gallery too. */
+const materialRows: ModelDef[] = MATERIALS.all.map((m) => ({ id: `show-${m.id}`, parts: primitives(m.id) }));
 
 const details: ModelDef = {
   id: "show-details",

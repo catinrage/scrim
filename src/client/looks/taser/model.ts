@@ -8,8 +8,7 @@
  * power magazine at the foot; the big yellow trigger guard and the black trigger; the lower front block with the red
  * laser's and the white LED's lenses; the black bezel round the bay; and the CARTRIDGE in it (anim "mag": pulled off
  * the front in a reload) — black and ribbed, its yellow band, its release buttons, the drive stun's two steel contacts
- * at its face. Solid parts: it reads from above in the hands and on its side on the floor. The materials are the
- * atlas's own (no new one: the atlas holds 64).
+ * at its face. Solid parts: it reads from above in the hands and on its side on the floor.
  */
 import { grip } from "../model-kit";
 import { ball, box, P, tube } from "../model-parts";

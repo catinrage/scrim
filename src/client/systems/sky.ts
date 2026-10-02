@@ -6,12 +6,16 @@
  *  - eye adaptation: stepping from the blazing yard under a roof opens the
  *    eye up over about a second (post.exposure; the sky system owns it);
  *  - heat haze over the sunlit sand at noon (up to HAZE_SHOCKS haze shocks).
+ *  - a mode's night eye (client/night-eye.ts): the picture of its night lifted for an eye used to the dark — the
+ *    sim's night untouched;
  * Runs first, so later systems can read out.sky.
  */
 import { damp } from "../../core/math";
 import type { ShockView } from "../../render/frame";
 import type { GameMap } from "../../sim/game-map";
-import { darkness, moonScale, skyAt, skyExposure } from "../sky";
+import { modeHudOf } from "../looks/mode-huds";
+import { applyNightEye, groundLight, nightEyeGain } from "../night-eye";
+import { darkness, FULL_MOON, moonScale, moonShare, skyAt, skyExposure } from "../sky";
 import type { ClientSystem } from "../system";
 import { distToRect, viewRect } from "../world-props";
 import { worldStats } from "./world-debug";
@@ -63,6 +67,8 @@ function hotSpots(map: GameMap): { x: number; y: number }[] {
 }
 
 export function skySystem(): ClientSystem {
+  /** This hour's sky under a full moon (scratch): what night vision amplifies a night eye's picture back to. */
+  const fullMoon = skyAt(0);
   let adapt = -1;
   let lastX = 0;
   let lastY = 0;
@@ -85,9 +91,17 @@ export function skySystem(): ClientSystem {
       else adapt = damp(adapt, target, target > adapt ? ADAPT_TO_DARK : ADAPT_TO_LIGHT, frame.realDt);
     },
     draw(ctx, frame, out) {
-      const sky = skyAt(ctx.settings.timeOfDay, out.sky, ctx.settings.moonlight);
+      const hours = ctx.settings.timeOfDay;
+      const sky = skyAt(hours, out.sky, ctx.settings.moonlight);
       // Night vision amplifies a moonless night back to a full moon's picture (glsl/post.ts nightVision).
-      out.post.nvGain = 1 / moonScale(ctx.settings.timeOfDay, ctx.settings.moonlight);
+      out.post.nvGain = 1 / moonScale(hours, ctx.settings.moonlight);
+      // The mode's night eye: its night drawn brighter than the sim's moon makes it, and night vision's gain with it.
+      const eye = modeHudOf(ctx.sim.state.mode.id).nightEye;
+      const night = eye ? moonShare(hours) : 0;
+      if (eye && night > 0) {
+        applyNightEye(sky, eye, night);
+        out.post.nvGain = Math.min(out.post.nvGain, nightEyeGain(groundLight(skyAt(hours, fullMoon, FULL_MOON)), groundLight(sky)));
+      }
       const t = frame.time;
       // The wind (sky.windX, windY, gust) is the weather system's: the sim's one wind (systems/weather.ts).
       if (adapt > 0) out.post.exposure = adapt;

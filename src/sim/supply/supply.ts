@@ -29,10 +29,17 @@ import type { SupplyDef, SupplyEntity } from "./types";
 
 export type { SupplyDef, SupplyEntity } from "./types";
 
-/** What a crate hands out: to a soldier within reach, or to a thing within reach (true: it took some — one use spent). */
+/** What a restock asks of what hands it out: the share of a full load its taker must be short of (a crate's `need`, a depot's). */
+export type RestockRule = Pick<SupplyDef, "need">;
+
+/**
+ * What a crate hands out: to a soldier within reach, or to a thing within reach (true: it took some — one use spent).
+ * `box` is what hands it out — an ammo box's crate, or a building that is a store (sim/build/work-supply.ts) —,
+ * `def` its rule.
+ */
 export interface Restock {
-  soldier?(ctx: SimContext, s: Soldier, box: SupplyEntity, def: SupplyDef): boolean;
-  entity?(ctx: SimContext, e: Entity, box: SupplyEntity, def: SupplyDef): boolean;
+  soldier?(ctx: SimContext, s: Soldier, box: Entity, def: RestockRule): boolean;
+  entity?(ctx: SimContext, e: Entity, box: Entity, def: RestockRule): boolean;
 }
 
 /** Rounds short of a full load, and the full load, over every gun `s` carries (an item with a magazine). */
@@ -50,7 +57,7 @@ export function roundsShort(s: Pick<Soldier, "items">): { short: number; full: n
 }
 
 /** "rounds": every gun `s` carries full — magazine and spare rounds — when it is short of `need` of a full load. */
-function restockRounds(ctx: SimContext, s: Soldier, _box: SupplyEntity, def: SupplyDef): boolean {
+function restockRounds(ctx: SimContext, s: Soldier, _box: Entity, def: RestockRule): boolean {
   if (ctx.state.rules.infiniteAmmo) return false;
   const { short, full } = roundsShort(s);
   if (full <= 0 || short < def.need * full) return false;
@@ -63,11 +70,28 @@ function restockRounds(ctx: SimContext, s: Soldier, _box: SupplyEntity, def: Sup
   return true;
 }
 
+/**
+ * "grenades": every kind of thing `s` throws that it has used up is back on its belt (one of it, as a fresh soldier
+ * carries) — true when one was. Under infinite ammo there is nothing to restock.
+ */
+function restockThrown(ctx: SimContext, s: Soldier): boolean {
+  if (ctx.state.rules.infiniteAmmo) return false;
+  let any = false;
+  for (const it of s.items) {
+    if (it.count >= 1 || ITEMS.get(it.def).fire?.kind !== "throw") continue;
+    it.count = 1;
+    any = true;
+  }
+  return any;
+}
+
 /** Every restock by id (code, append-only): what a crate's `stocks` may name. */
 export const RESTOCKS: Readonly<Record<string, Restock>> = {
   rounds: { soldier: restockRounds },
   // An emplacement's belts and shells (sim/seats/restock.ts).
   mounts: { entity: (ctx, e, _box, def) => restockMounts(ctx, e, def.need) },
+  // appended (Buildings: the Supply Depot) what is thrown: grenades used up, back on the belt.
+  grenades: { soldier: restockThrown },
 };
 
 const near: number[] = [];

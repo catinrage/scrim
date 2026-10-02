@@ -1,7 +1,6 @@
 /**
- * The models of what Heist's characters carry besides their items (P7b's parts; the atlas holds 64 materials, so each
- * is made of the ones there are): the guard's torch. In the weapon frame — the hand's grip at the origin, x forward
- * along it, y right, z up, m.
+ * The models of what Heist's characters carry besides their items (P7b's parts): the guard's torch. In the weapon
+ * frame — the hand's grip at the origin, x forward along it, y right, z up, m.
  *
  * APPEND ONLY.
  */
