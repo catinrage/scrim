@@ -171,7 +171,7 @@ describe("the game's own copyright line (tools/copyright.ts)", () => {
 
   test("the notices' header holds the mark the line is written at, once — and no line of its own", () => {
     expect(NOTICES.split(COPYRIGHT_MARK).length - 1).toBe(1);
-    expect(NOTICES.split("\n").slice(0, 6)).toContain(COPYRIGHT_MARK);
+    expect(NOTICES.split("\n").slice(0, 6)).toContain(`Scrim — ${COPYRIGHT_MARK}`);
     // (Every "©" and "Copyright" in the file is a third party's: the game's own line is not written twice.)
     expect(NOTICES).not.toContain("©");
     expect(NOTICES).not.toContain(DEFAULT_HOLDER);
@@ -180,7 +180,7 @@ describe("the game's own copyright line (tools/copyright.ts)", () => {
   test("as a build ships them, the notices carry the line and no note to their keeper", async () => {
     const pkg = await readPackage();
     const shipped = await shippedNotices();
-    expect(shipped.split("\n").slice(0, 4)).toEqual(["# Third-party notices", "", copyrightLine(pkg.author), ""]);
+    expect(shipped.split("\n").slice(0, 4)).toEqual(["# Third-party notices", "", `Scrim — ${copyrightLine(pkg.author)}`, ""]);
     expect(shipped).not.toContain(COPYRIGHT_MARK);
     expect(shipped).not.toContain("<!--");
     // Nothing else is changed: every notice is still there.
