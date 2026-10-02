@@ -5,9 +5,11 @@
  * clock is the one truth. It reads the same on both clients, within the
  * latency:
  *
- * - both hear every shot, hit and death the server made — the same events,
- *   the same stamps, in the same order — each about a way's time and the
- *   play-out after the server made it, and within a few frames of the other;
+ * - both hear every hit and death the server made and every shot of the
+ *   other's — the same events, the same stamps, in the same order — each
+ *   about a way's time and the play-out after the server made it; and each
+ *   hears its own shots at once, before the server has made them, every one
+ *   the server then makes heard that once;
  * - what each draws of the other at the moment a round lands is where the
  *   server had that body on that tick (the others are drawn in the past, on
  *   the server's own timeline with their events), and what it draws of
@@ -21,6 +23,7 @@ import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { SimEventType } from "../src/sim/events";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
+import { PREDICTED } from "../src/client/replica-driver";
 import { NetWorld, type NetClient } from "./lag-fixtures";
 
 const PAIR: MatchRecipe = { mode: "sandbox", map: DUST_YARD, bots: [0, 0], seed: 8, options: { players: [{ name: "A", team: 0 }, { name: "B", team: 1 }], rules: { botsAi: false } } };
@@ -59,17 +62,29 @@ describe("a scripted duel on two links of ping 100 ± 10", () => {
     };
     const a = world.join({ lag: { ...LINK, seed: 21 }, fps: 60, play: play(idA, idB, 64) });
     const b = world.join({ lag: { ...LINK, seed: 22 }, fps: 165, phase: 3, play: play(idB, idA, 160) });
-    const made: Heard[] = [];
-    sim.events.onAny((type, _payload, stamp) => {
-      if (DUEL.includes(type)) made.push({ key: `${stamp.tick}.${stamp.seq} ${type}`, at: world.ms });
+    /** What the server made: every event of the duel, and whose each shot was. */
+    const made: (Heard & { by: number; tick: number })[] = [];
+    const deaths: number[] = [];
+    const spawns: number[] = [];
+    sim.events.onAny((type, payload, stamp) => {
+      if (!DUEL.includes(type)) return;
+      made.push({ key: `${stamp.tick}.${stamp.seq} ${type}`, at: world.ms, by: type === "shot" ? (payload as { soldierId: number }).soldierId : -1, tick: stamp.tick });
+      if (type === "death") deaths.push(stamp.tick);
+      if (type === "spawn") spawns.push(stamp.tick);
     });
-    /** What a client heard, and how far what it drew then was from where the server had each body on that tick. */
+    /** What a client heard of the server's, its own shots as it predicted them (by the sim's tick), and how far what it drew was from where the server had each body. */
     const heard = new Map<NetClient, Heard[]>([[a, []], [b, []]]);
+    const own = new Map<NetClient, { tick: number; at: number; predicted: boolean }[]>([[a, []], [b, []]]);
     const off = { other: 0, own: 0, hits: 0 };
     for (const c of [a, b]) {
       const [me, other] = c === a ? [idA, idB] : [idB, idA];
-      c.replica.events.onAny((type, _payload, stamp) => {
+      c.replica.events.onAny((type, payload, stamp) => {
         if (!DUEL.includes(type)) return;
+        // Its own shot is the prediction's to say (client/net/prediction-events.ts) — the server's copy of one is not heard.
+        if (type === "shot" && (payload as { soldierId: number }).soldierId === me) {
+          own.get(c)!.push({ tick: stamp.tick, at: world.ms, predicted: stamp.seq === PREDICTED });
+          return;
+        }
         heard.get(c)!.push({ key: `${stamp.tick}.${stamp.seq} ${type}`, at: world.ms });
         if (type !== "hit") return;
         // The state the event belongs to is the one shown, and the other's body in it is the server's of that tick.
@@ -91,18 +106,42 @@ describe("a scripted duel on two links of ping 100 ± 10", () => {
     expect(made.filter((e) => e.key.endsWith("death")).length).toBeGreaterThanOrEqual(1);
     expect(made.filter((e) => e.key.endsWith("shot")).length).toBeGreaterThan(30);
     expect(off.hits).toBeGreaterThan(10);
-    // The same duel, event for event.
-    expect(keys(heard.get(a)!)).toEqual(keys(made));
-    expect(keys(heard.get(b)!)).toEqual(keys(made));
-    // Each heard a way's time (50 ± 5 ms) and the play-out (33 ms) after the server made it — a frame more at most —
-    // and the two within a few frames of each other.
-    const lateA = heard.get(a)!.map((e, i) => e.at - made[i]!.at);
-    const lateB = heard.get(b)!.map((e, i) => e.at - made[i]!.at);
-    for (const late of [lateA, lateB]) {
+    for (const [c, me] of [[a, idA], [b, idB]] as const) {
+      // The same duel, event for event — but its own shots, which it said itself.
+      const theirs = made.filter((e) => e.by !== me);
+      expect(keys(heard.get(c)!)).toEqual(keys(theirs));
+      // Each heard a way's time (50 ± 5 ms) and the play-out (33 ms) after the server made it — a frame more at most.
+      const late = heard.get(c)!.map((e, i) => e.at - theirs[i]!.at);
       expect(Math.min(...late)).toBeGreaterThanOrEqual(45);
       expect(Math.max(...late)).toBeLessThanOrEqual(LINK.ping + 20);
+      // Its own shots: every one the server made was heard once, on the tick the server then made it — and before
+      // it did, by the way up and a little (the trigger answers the click, not the round trip).
+      const mine = made.filter((e) => e.by === me);
+      const said = own.get(c)!;
+      const ticks = new Set(said.map((e) => e.tick));
+      expect(ticks.size).toBe(said.length);
+      expect(mine.length).toBeGreaterThan(15);
+      let predicted = 0;
+      for (const shot of mine) {
+        expect(ticks.has(shot.tick)).toBe(true);
+        const mineOf = said.find((e) => e.tick === shot.tick)!;
+        if (mineOf.predicted) {
+          predicted++;
+          const early = shot.at - mineOf.at;
+          expect(early).toBeGreaterThan(30);
+          expect(early).toBeLessThan(110);
+        }
+        // One it did not predict is shown from the server's word: the rounds of its first ticks back on its feet,
+        // which its commands asked for while its picture still had it down.
+        else expect(spawns.some((up) => shot.tick >= up && shot.tick - up <= 16)).toBe(true);
+      }
+      expect(predicted).toBeGreaterThan(mine.length * 0.9);
+      // What it said and the server never made: only the rounds of a body that was already down on the server (its
+      // death was still on its way), a few ticks' worth at each death.
+      const never = said.filter((e) => e.predicted && !mine.some((shot) => shot.tick === e.tick));
+      expect(never.length).toBeLessThanOrEqual(3 * deaths.length);
+      for (const e of never) expect(deaths.some((d) => e.tick >= d && e.tick - d <= 16)).toBe(true);
     }
-    expect(Math.max(...lateA.map((t, i) => Math.abs(t - lateB[i]!)))).toBeLessThanOrEqual(40);
     // What each drew as a round landed: the other where the server had it on that tick, to the bit; itself ahead of
     // the server's by no more than it sidesteps in the latency (a fifth of a second at 5 m/s is a metre).
     expect(off.other).toBe(0);
