@@ -17,6 +17,12 @@
  *   they swell —, the air torn before it (a hiss sweeping down), and where it lands a deep soft blow and the first
  *   crackle of what it burns;
  * - "gone" — it lets go: the roar drawn up and away, thinning, a last few ticks of the ground cooling.
+ *
+ * `veil` — a veil over a body, by variant:
+ *
+ * - "on" — it has settled whole (heard by its wearer alone): the night closing over it — a hush that swells and
+ *   sinks, a breath of air falling in pitch, a low note under it going down a third;
+ * - "off" — it broke: cloth caught and shaken out — three quick flutters — and the whisper of it letting go, rising.
  */
 import { between, wobble, type Recipe } from "./synth-kit";
 
@@ -76,4 +82,20 @@ export const sun: Recipe = (c, out, t, cue) => {
   c.burst(out, t + 0.34, { type: "lowpass", freq: 900, freq1: 220, q: 0.7, attack: 0.008, decay: 0.4, gain: 0.5 * g, brown: true });
   c.burst(out, t + 0.35, { freq: 2600 * w, freq1: 1400, q: 0.9, attack: 0.01, decay: 0.5, gain: 0.2 * g });
   for (let i = 0; i < 9; i++) c.click(out, t + 0.4 + Math.pow(Math.random(), 0.8) * 0.9, between(2000, 5600), between(0.04, 0.1) * g, between(0.006, 0.02), 3);
+};
+
+export const veil: Recipe = (c, out, t, cue) => {
+  const g = cue.gain;
+  const w = wobble(0.04);
+  if (cue.variant === "off") {
+    for (let i = 0; i < 3; i++) c.burst(out, t + i * between(0.035, 0.05), { freq: between(700, 1500), q: 1.4, attack: 0.004, decay: between(0.03, 0.05), gain: (0.48 - i * 0.1) * g });
+    c.burst(out, t + 0.02, { type: "highpass", freq: 2100 * w, freq1: 6200, q: 0.7, attack: 0.05, decay: 0.26, gain: 0.26 * g });
+    c.burst(out, t, { type: "lowpass", freq: 420, freq1: 180, q: 0.6, attack: 0.01, decay: 0.16, gain: 0.32 * g, brown: true });
+    return;
+  }
+  // "on". The hush, the breath of air falling, the low note sinking under it.
+  c.burst(out, t, { type: "lowpass", freq: 700, freq1: 240, q: 0.6, attack: 0.3, decay: 0.55, gain: 0.26 * g, brown: true });
+  c.burst(out, t + 0.03, { type: "highpass", freq: 5200 * w, freq1: 1700, q: 0.7, attack: 0.22, decay: 0.45, gain: 0.07 * g });
+  c.tone(out, t + 0.05, { f0: 196 * w, f1: 155 * w, glide: 0.5, attack: 0.18, decay: 0.55, gain: 0.07 * g });
+  c.tone(out, t + 0.05, { f0: 98 * w, f1: 77.5 * w, glide: 0.5, attack: 0.2, decay: 0.6, gain: 0.12 * g });
 };

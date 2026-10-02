@@ -11,12 +11,15 @@
  *   receiver, a brass band inlaid down each flank; a leather grip; the lance itself — a slender brass tube with three
  *   ribbed collars that glow as it heats (anim "heat") and a leather fore grip under it; and at its end the DISH: a
  *   flared brass mirror, six vanes round its rim like a child's drawing of the sun, the lens blazing in its mouth.
+ * - **Nightveil**: a mantle worn down the back (a worn pack's frame: the back's plane a little ahead of x 0, behind
+ *   it −x, z up): cloth so dark a violet it is black, falling in three deep folds from a hood rolled at the nape to a
+ *   hem below the belt, caught at the throat by a crescent of dull silver with a bead of black glass in it.
  *
  * The weapon frame: x forward from the hand, y right, z up.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { heldMag, ON_SIDE, pistolGrip, trigger, W } from "../arsenal/rifles-kit";
-import { ball, box, P, ring, tube } from "../model-parts";
+import { ball, box, disc, P, ring, tube } from "../model-parts";
 import type { MaterialDef, ModelDef, PartDef } from "../model-types";
 
 const rgb = (r: number, g: number, b: number): readonly [number, number, number] => [r, g, b];
@@ -46,6 +49,8 @@ const DUSK_GLOW = "glow-dusk";
 const SUN_GLOW = "glow-sun";
 /** A cell of bottled daylight: glass, the gold glowing in it. */
 const SUN_CELL = "sun-cell";
+/** A veil's cloth: a violet so dark it is black, matt, its folds' edges a shade paler. */
+const VEIL_CLOTH = "veil-cloth";
 
 /** The batch's materials, in the atlas's order (append only). */
 export const LIGHT_MATERIALS: readonly MaterialDef[] = [
@@ -53,6 +58,7 @@ export const LIGHT_MATERIALS: readonly MaterialDef[] = [
   mat(DUSK_GLOW, rgb(0.07, 0.015, 0.14), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.5, 0.11, 1.15) }),
   mat(SUN_GLOW, rgb(0.5, 0.4, 0.16), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(3.6, 2.9, 1.3) }),
   mat(SUN_CELL, rgb(0.3, 0.22, 0.06), { spec: 1.8, gloss: 130, finish: "glass", glow: rgb(1.5, 1.15, 0.42) }),
+  mat(VEIL_CLOTH, rgb(0.03, 0.026, 0.05), { spec: 0.05, gloss: 6, finish: "polymer", wear: 0.3, wearTo: rgb(0.075, 0.065, 0.12) }),
 ];
 
 /** A thrown thing's anchors: held in the right hand, `front` its tip. */
@@ -152,5 +158,33 @@ const SUNLANCE: ModelDef = {
   ],
 };
 
+/** The mantle down the back: where its cloth lies (x), its half width, its top and its hem (z), and its folds' depth. */
+const NV = { x0: 0.04, x1: 0.078, half: 0.165, top: 0.17, hem: -0.36, fold: 0.024 } as const;
+
+/** One of the mantle's folds: a roll of cloth down it at `y`, `r` deep. */
+const fold = (y: number, r: number): PartDef => disc(P(NV.x0 - r * 0.35, y, (NV.top + NV.hem) / 2 - 0.02), { mat: VEIL_CLOTH, r, h: NV.top - NV.hem - 0.07, bevel: r * 0.6 });
+
+const NIGHTVEIL: ModelDef = {
+  id: "nightveil",
+  anchors: thrownGeometry(-0.1, 0.1, 0.03),
+  rest: { roll: 0 },
+  parts: [
+    // The cloth's fall down the back, and its hem — narrower, hanging free.
+    box(NV.x0, NV.x1, { mat: VEIL_CLOTH, w: NV.half * 2, h: NV.top - NV.hem - 0.1, z: (NV.top + NV.hem) / 2 + 0.05, bevel: 0.014 }),
+    box(NV.x0 - 0.012, NV.x1 - 0.016, { mat: VEIL_CLOTH, w: NV.half * 1.62, h: 0.13, z: NV.hem + 0.055, bevel: 0.02 }),
+    // Its three folds.
+    fold(-0.098, NV.fold),
+    fold(0, NV.fold * 1.25),
+    fold(0.098, NV.fold),
+    // The hood rolled at the nape, and the cloth over each shoulder.
+    ball(P(0.022, 0, NV.top + 0.035), { mat: VEIL_CLOTH, r: 0.07, ry: 0.13, rz: 0.05 }),
+    ball(P(0.066, -0.142, NV.top + 0.012), { mat: VEIL_CLOTH, r: 0.05, ry: 0.058, rz: 0.03 }),
+    ball(P(0.066, 0.142, NV.top + 0.012), { mat: VEIL_CLOTH, r: 0.05, ry: 0.058, rz: 0.03 }),
+    // The clasp at the throat of the hood: a crescent of dull silver, a bead of black glass in it.
+    ring(P(-0.036, 0, NV.top + 0.04), { mat: "steel", r: 0.024, tube: 0.0045, turn: { pitch: Math.PI / 2 } }),
+    ball(P(-0.04, 0.007, NV.top + 0.04), { mat: OBSIDIAN, r: 0.011 }),
+  ],
+};
+
 /** The batch's models, in the atlas's order (append only). */
-export const LIGHT_MODELS: readonly ModelDef[] = [DUSK_LANTERN, SUNLANCE];
+export const LIGHT_MODELS: readonly ModelDef[] = [DUSK_LANTERN, SUNLANCE, NIGHTVEIL];

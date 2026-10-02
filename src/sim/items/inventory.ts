@@ -130,7 +130,8 @@ export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
     mode: 0,
     heat: 0,
     spin: 0,
-    on: false,
+    // (Worn equipment that is not switched — `WornDef.fixed`: a cloak — works from the moment it is worn.)
+    on: def.worn?.fixed === true,
     locked: false,
     regen: 0,
   };

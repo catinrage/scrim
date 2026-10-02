@@ -265,6 +265,13 @@ export interface Soldier {
   // appended (sim/history.ts)
   /** Its recent past — where it stood and the health it had, on a fixed beat — kept only while it carries something that needs it; else null. */
   history: History | null;
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /**
+   * How far its veil has gathered, 0 none .. 1 whole (sim/veil.ts: worn equipment whose passive has a `veil`, kept
+   * low, slow and quiet in the dark): others make it out only within its veil's `within` / this m (the sight rule:
+   * sim/perception/sight.ts). 0 for anyone who wears none.
+   */
+  veil: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -593,6 +600,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     alert: 0,
     notice: 0,
     history: null,
+    veil: 0,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

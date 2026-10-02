@@ -21,6 +21,7 @@ import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
+import type { LightLooks } from "./light-looks";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -659,6 +660,9 @@ export interface ItemLook {
   // appended (surfaces and the elements — ice, water, a storm's current, wind: looks/element-looks.ts)
   /** What the elements show and sound for it: a crack of cold or a gush where it lands, its lightning, its gust. */
   readonly elements?: ElementLooks;
+  // appended (light and shadow — a veil worn, a column of sunlight, a spirit's orb: looks/light-looks.ts)
+  /** What light and shadow show for it. */
+  readonly light?: LightLooks;
 }
 
 /**

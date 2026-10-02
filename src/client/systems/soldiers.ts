@@ -70,6 +70,7 @@ import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuff
 import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
 import { DRAW_SCALE, toBody } from "../rig/space";
+import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
@@ -361,8 +362,10 @@ export function soldierSystem(): ClientSystem {
     look.ring = ringOf(s);
     look.local = local;
     look.seed = b.rig.seed;
-    look.alpha = b.seen;
-    look.rim = local ? RIM_LOCAL : RIM;
+    // A veil gathered over it (sim/veil.ts): what is left of it to see, and its edge (client/veil-body.ts).
+    const veil = veilLookOf(s);
+    look.alpha = veil ? b.seen * veiledAlpha(veil, s.veil) : b.seen;
+    look.rim = (local ? RIM_LOCAL : RIM) * (veil ? veiledRim(veil, s.veil) : 1);
     look.flashlight = s.alive && s.flashlight;
     look.lie = b.rig.dead ? b.lie : null;
     look.held = wieldedRow(s.id);

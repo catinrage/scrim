@@ -25,11 +25,20 @@
  *   lying snow, and its light sears: it burns holes through a darkness and wears it away. Let go, it fades in 0.4 s.
  *   Its cell holds 7 s of it (two spare; a reload 2.8 s), and 6 s on end overheat it (it frees at a quarter, 2.5 s
  *   later).
+ * - **Nightveil** (equipment, the arm's slot — it and an hourglass take each other's place): a hooded mantle that is
+ *   worn, never switched. While its wearer is crouched in the dark — out of doors on a dark night away from every
+ *   light (an exposure of 0.3 or less), anywhere in a darkness that swallows light, or under a roof with no light on
+ *   it at all, by day too —, creeping (2.2 m/s at most) and quiet (1.2 s since its last shot, swing or throw), its
+ *   veil gathers over 0.9 s; whole, nobody makes it out from more than 2 m (closer than that it is seen as ever:
+ *   while it gathers, from 2 m / how far it has gathered). Standing up, a run, a shot or a light on it — a lamp's
+ *   pool, a beam, a flare, a fire, its own torch — ends it at once. It is the sight rule's (sim/veil.ts, sim/
+ *   perception/sight.ts): bots, guards, a team's sight, pings and the fog of war all obey it; it is heard, hit and
+ *   bumped into as ever, and what a device spotted stays spotted.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
-import type { AmmoDef, ItemDef, SustainAction } from "../../items/types";
+import type { AmmoDef, ItemDef, SustainAction, VeilDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
 import { speed } from "../arsenal/cs2";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
@@ -153,11 +162,34 @@ export const SUNLANCE: ItemDef = {
   fire: SUNLANCE_CALL,
 };
 
+// ------------------------------------------------------------------ the Nightveil
+
+/**
+ * Its veil: whole, its wearer is made out only within 2 m; it gathers in 0.9 s while it is down at least 0.6 of a
+ * crouch, exposed 0.3 or less (or under a roof with no light on it), moving 2.2 m/s at most, 1.2 s past its last shot.
+ */
+export const NIGHTVEIL_VEIL = { within: 2, crouch: 0.6, exposure: 0.3, speed: 2.2, quiet: 1.2, settle: 0.9 } as const satisfies VeilDef;
+
+/** The mantle: worn at the arm's slot (the slot holds one thing: it and an hourglass take each other's place), never switched. */
+export const NIGHTVEIL: ItemDef = {
+  id: "nightveil",
+  name: "Nightveil",
+  category: "equipment",
+  tags: ["gear", ARCANA],
+  weight: 0.4,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: false,
+  aim: "chest",
+  worn: { slot: "arm", toggle: 0, fixed: true, passive: { veil: NIGHTVEIL_VEIL } },
+};
+
 /** What the batch adds to the registries, each list in its registry's order. */
 export const LIGHT: ArcanaBatch = {
   id: "light",
   ammo: [SUN_CELL],
-  items: [DUSK_LANTERN, SUNLANCE],
+  items: [DUSK_LANTERN, SUNLANCE, NIGHTVEIL],
   projectiles: [DUSK_LANTERN_PROJECTILE],
   areas: [DUSK, SUNBEAM],
 };

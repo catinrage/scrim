@@ -26,7 +26,7 @@ import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
-import { columnCues, columnEndCues, darkEndCues, darkOpenCues, searCues } from "./cues-light";
+import { columnCues, columnEndCues, darkEndCues, darkOpenCues, searCues, veilCues } from "./cues-light";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -545,6 +545,8 @@ const HANDLERS: Handlers = {
   gust: gustCues,
   // (light and shadow) Darkness burnt by a searing light: its hiss where the hole opens (audio/cues-light.ts).
   sear: searCues,
+  // A veil gathered whole, or broken (audio/cues-light.ts): a whisper for whoever is near enough to make it out.
+  veil: veilCues,
 };
 
 /**

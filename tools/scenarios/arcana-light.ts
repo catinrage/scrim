@@ -7,6 +7,9 @@
  *   lance-night: the Sunlance's column at night in the court — its shaft, its footprint, the walls', the props' and
  *               the bodies' shadows thrown outward from it
  *   lance-dusk: by day, the column standing in a sphere of darkness: the hole it burns, the shaft through it
+ *   veil-near:  a veiled body up close, crouched in the tunnel between two lanterns by day — thinned, its edge bright,
+ *               the air over it rippling — beside a friend crouched bare, an enemy at arm's length
+ *   veil-night: the same wearer in the open on a dark night, a torch's beam going by a pace from it
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  * ARCANA_ITEM=dusk|lance|veil|wisp (or several, comma-separated): those items' stills alone.
@@ -152,6 +155,54 @@ async function sunlance(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `__scrim.setAim(null)`);
 }
 
+// ------------------------------------------------------------------ the Nightveil
+
+/** The crouch button (sim/command.ts BUTTON.Crouch). */
+const CROUCH = 1 << 11;
+
+/** Soldiers `ids` hold these commands from now on (none: the puppets let go). */
+const puppets = (page: Page, commands: Record<number, Record<string, unknown>>): Promise<unknown> =>
+  run(page, `(() => { const p = __scrim.game.puppets; p.clear(); for (const [id, c] of Object.entries(${JSON.stringify(commands)})) p.set(Number(id), c); })()`);
+
+/** Soldier `id` is given `item`. */
+const give = (page: Page, id: number, item: string): Promise<unknown> => run(page, `__scrim.game.sim.give(${id}, ${JSON.stringify(item)})`);
+
+/** How far soldier `id`'s veil has gathered. */
+const veilOf = async (page: Page, id: number): Promise<number> => (await run(page, `__scrim.game.sim.soldier(${id}).veil`)) as number;
+
+async function nightveil(page: Page, snap: Snap, me: number): Promise<void> {
+  // The tunnel by day, between two lanterns' pools: under a roof with no light on it a veil gathers.
+  await sky(page, 16.5);
+  await give(page, me, "nightveil");
+  await put(page, me, 21.5, 30.2, 0.25);
+  const friend = await recruit(page, 0, "Kestrel");
+  await put(page, friend, 20.2, 29.3, 0.4);
+  const foe = await recruit(page, 1, "Viper");
+  await put(page, foe, 23.2, 30.7, Math.PI * 1.05);
+  await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+  await puppets(page, { [friend]: { buttons: CROUCH } });
+  await hold(page, 2.2, { buttons: CROUCH });
+  const v = await veilOf(page, me);
+  console.log(`[arcana-light] veil in the tunnel by day: ${v.toFixed(2)}`);
+  if (v < 1) fail(`the veil did not gather in the tunnel (${v})`);
+  await logLight(page, "veil by day");
+  await run(page, `__scrim.game.forced = { buttons: ${CROUCH} }`);
+  await frameAt(page, snap, "veil-near", [21.7, 30.1, 5.4]);
+  // A dark night in the open court, a thin moon: a torch's beam goes by it, its edge a pace away.
+  await sky(page, "night", 0.2);
+  await put(page, me, 27.0, 20.3, -0.4);
+  await put(page, friend, 2.5, 13.5, 0);
+  await put(page, foe, 23.8, 18.0, 0);
+  await run(page, `(() => { const s = __scrim.game.sim.soldier(${foe}); s.flashlight = true; })()`);
+  await hold(page, 2.2, { buttons: CROUCH });
+  const n = await veilOf(page, me);
+  console.log(`[arcana-light] veil in the open at night: ${n.toFixed(2)}`);
+  if (n < 1) fail(`the veil did not gather in the dark court (${n})`);
+  await logLight(page, "veil at night");
+  await frameAt(page, snap, "veil-night", [26.6, 19.2, 7]);
+  await run(page, `(() => { const g = __scrim.game; g.forced = null; g.puppets.clear(); const me = g.sim.soldier(${me}); me.items = me.items.filter((i) => i.def !== "nightveil"); })()`);
+}
+
 // ------------------------------------------------------------------ the scenario
 
 export const ARCANA_LIGHT_SCENARIOS: Scenarios = {
@@ -168,6 +219,7 @@ export const ARCANA_LIGHT_SCENARIOS: Scenarios = {
     const items: readonly (readonly [string, (page: Page, snap: Snap, me: number) => Promise<void>])[] = [
       ["dusk", duskLantern],
       ["lance", sunlance],
+      ["veil", nightveil],
     ];
     for (const [id, shoot] of items) {
       if (only && !only.includes(id)) continue;

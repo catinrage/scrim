@@ -9,6 +9,7 @@
  * - **A column of light** (an area with a `column` look): heard coming down where it lands, carrying as a small
  *   blast does, and letting go as it ends; while it stands its loop is the fire loops' (audio/fire-loops.ts: its
  *   area look's `voice`).
+ * - **veil**: a veil settling whole is heard by its wearer alone; breaking, by whoever is close.
  */
 import { lookOf } from "../client/looks";
 import { areaLookOf } from "../client/looks/area-looks";
@@ -39,4 +40,16 @@ export function columnCues(e: SimEventMap["area"], w: CueWorld, out: Cue[]): voi
 /** A column of light letting go (its `areaEnd`). */
 export function columnEndCues(e: SimEventMap["areaEnd"], _w: CueWorld, out: Cue[]): void {
   if (areaLookOf(e.def).column) out.push(makeCue("sun", e.x, e.y, { z: 0.5, variant: "gone" }));
+}
+
+/**
+ * A veil (what is worn for one has a look that says so: its `light.veil`): whole, its wearer alone hears it settle,
+ * in the head; broken — by light, a shot, a run, standing up — it is heard where it was, close by.
+ */
+export function veilCues(e: SimEventMap["veil"], w: CueWorld, out: Cue[]): void {
+  if (!lookOf(e.item)?.light?.veil) return;
+  const local = e.soldierId === w.localId;
+  if (e.on) {
+    if (local) out.push(makeCue("veil", e.x, e.y, { positional: false, weapon: e.item, variant: "on", local }));
+  } else if (e.why !== "gone") out.push(makeCue("veil", e.x, e.y, { z: 0.8, weapon: e.item, variant: "off", local }));
 }

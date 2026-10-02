@@ -11,9 +11,11 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
-// (light and shadow: an area held up while its button is held — its own file, this one is long enough)
+// (light and shadow: an area held up while its button is held; a veil — their own file, this one is long enough)
 import type { SustainAction } from "./types-light";
+import type { VeilDef } from "./types-light";
 export type { SustainAction } from "./types-light";
+export type { VeilDef } from "./types-light";
 
 // ------------------------------------------------------------------- ids
 
@@ -606,6 +608,12 @@ export interface WornDef {
    * (`passive.battery`: its `mag`), which comes back by itself (`passive.recharge`); it works again once that is full.
    */
   readonly use?: WornUse;
+  // appended (worn equipment that is neither switched nor used: a cloak — light and shadow, sim/veil.ts)
+  /**
+   * It is not switched: its passive works for as long as it is worn (its instance is `on` from the start), and its
+   * slot's key does nothing.
+   */
+  readonly fixed?: boolean;
 }
 
 /**
@@ -641,6 +649,9 @@ export interface Passive {
    * team's sight —, walls still do; the client draws the thermal view.
    */
   readonly thermal?: boolean;
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /** It veils its wearer in the dark: kept low, slow and quiet where no light falls, others make it out only close by. */
+  readonly veil?: VeilDef;
 }
 
 /**

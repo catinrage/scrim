@@ -18,9 +18,12 @@ import { createPost } from "../src/client/post";
 import { angleTexel, occlusionRows, type RowLight } from "../src/client/sight";
 import { smokeDisc } from "../src/client/sight-carve";
 import { smokeMask } from "../src/client/smoke-light";
+import { modelRow } from "../src/client/looks/models";
 import { columnFxSystem } from "../src/client/systems/arcana/column-fx";
 import { darkFxSystem } from "../src/client/systems/arcana/dark-fx";
+import { veilFxSystem } from "../src/client/systems/arcana/veil-fx";
 import { soldierSystem } from "../src/client/systems/soldiers";
+import { veiledAlpha, veiledRim, veilLookOf } from "../src/client/veil-body";
 import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import { DECAL_KIND } from "../src/render/decals";
 import { COLUMN_FS, COLUMN_SLICES, COLUMN_VS } from "../src/render/glsl/column";
@@ -29,22 +32,24 @@ import { LIGHT_SHADOW_FS, LIGHT_SHADOW_THROW, LIGHT_SHADOW_WIDE } from "../src/r
 import { OCC_ANGLES, SMOKE_SEE_INTO } from "../src/render/occlusion-layout";
 import { sear } from "../src/sim/areas/swallow";
 import { AREAS } from "../src/sim/content";
-import { DUSK, DUSK_LANTERN, SUNBEAM, SUNLANCE } from "../src/sim/content/arcana/light";
+import { DUSK, DUSK_LANTERN, NIGHTVEIL, SUNBEAM, SUNLANCE } from "../src/sim/content/arcana/light";
 import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
 import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
+import { wornChips } from "../src/ui/status-row";
 import { heard, soundProblems } from "./arcana-audio-kit";
-import { LIGHT_YARD_DEF } from "./arcana-light-fixtures";
+import { LIGHT_YARD_DEF, wear } from "./arcana-light-fixtures";
 import { harness, kinds } from "./effects-fixtures";
 import { addCloud } from "./world-fixtures";
 
 const LANTERN = DUSK_LANTERN.id;
+const VEIL = NIGHTVEIL.id;
 const LANCE = SUNLANCE.id;
 
 function setup(fog = false) {
   const h = harness({ map: LIGHT_YARD_DEF, fog, glow: 4000, lit: 4000 });
   // (The soldiers' system first: it publishes the bodies' poses, which the lights' shadows are cast from.)
-  const systems = [soldierSystem(), darkFxSystem(), columnFxSystem()];
+  const systems = [soldierSystem(), darkFxSystem(), columnFxSystem(), veilFxSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(1 / 60), systems);
@@ -362,5 +367,147 @@ describe("the Sunlance's look", () => {
     expect(call.some((x) => x.kind === "tone" && x.freq < 200 && x.at > 0.3)).toBe(true);
     expect(CUE_INFO.sun.reach.max).toBeGreaterThan(60);
     for (const name of ["sunlight-called", "sunlight-gone"]) expect(soundByName(name)).toBeDefined();
+  });
+});
+
+describe("the Nightveil's look", () => {
+  test("a mantle worn down the back, an icon, and its veil's numbers", () => {
+    const look = lookOf(VEIL)!;
+    expect(look).toMatchObject({ model: "nightveil", pack: "nightveil", fire: "none", icon: "nightveil", short: "Veil" });
+    expect(modelRow("nightveil")).toBeGreaterThan(0);
+    expect(ICONS.get("nightveil").path.length).toBeGreaterThan(40);
+    expect(look.light!.veil).toMatchObject({ alpha: 0.3, rim: 10, haze: 0.6, hazeRadius: 0.85, glints: 14 });
+    // As it gathers the body thins smoothly from whole to what its look leaves, and its rim brightens.
+    const L = look.light!.veil!;
+    expect([veiledAlpha(L, 0), veiledRim(L, 0), veiledRim(L, 1)]).toEqual([1, 1, 10]);
+    expect(veiledAlpha(L, 1)).toBeCloseTo(0.3, 9);
+    expect(veiledAlpha(L, 0.5)).toBeCloseTo(0.65, 5);
+    expect(veiledAlpha(L, 0.25)).toBeGreaterThan(veiledAlpha(L, 0.5));
+  });
+
+  test("its wearer sees its own body thinned, bright at the edge, the mantle on its back; an enemy sees it so only within its reach", () => {
+    const h = harness({ map: LIGHT_YARD_DEF, fog: true });
+    const sys = soldierSystem();
+    sys.attach?.(h.ctx);
+    const sim = h.ctx.sim;
+    const [me, them] = sim.state.soldiers as [typeof sim.state.soldiers[0], typeof sim.state.soldiers[0]];
+    Object.assign(me, { x: 12.5, y: 5.5 });
+    Object.assign(them, { x: 18.5, y: 5.5 });
+    const builder = new FrameBuilder(createPost());
+    const frames = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        h.tick(1 / 60);
+        sys.update?.(h.ctx, h.frame(1 / 60));
+      }
+    };
+    const drawn = (p: { x: number; y: number }) =>
+      builder
+        .build(h.ctx, h.frame(0), [sys])
+        .entities.filter((e) => e.shader === "soldier")
+        .find((e) => Math.hypot(e.params[0]! - p.x, e.params[1]! - p.y) < 0.3);
+    frames(30);
+    // Bare: whole, its own rim, its own pack.
+    const bare = drawn(me)!;
+    expect(bare.params[5]).toBeCloseTo(1, 5);
+    const rim = bare.params[8]!;
+    expect(bare.params[14]).toBe(0);
+    expect(veilLookOf(me)).toBeNull();
+    // Wearing it, its veil whole.
+    wear(sim, me, VEIL);
+    me.veil = 1;
+    frames(2);
+    const mine = drawn(me)!;
+    expect(mine.params[5]).toBeCloseTo(0.3, 5);
+    expect(mine.params[8]).toBeCloseTo(rim * 10, 5);
+    expect(mine.params[14]).toBe(modelRow("nightveil"));
+    // Half gathered: between the two.
+    me.veil = 0.5;
+    frames(1);
+    expect(drawn(me)!.params[5]).toBeCloseTo(0.65, 5);
+    // An enemy's: 6 m off in the open, by day — veiled, it is not drawn at all; let go, it is.
+    me.veil = 0;
+    frames(40);
+    expect(drawn(them)!.params[5]).toBeCloseTo(1, 2);
+    wear(sim, them, VEIL);
+    them.veil = 1;
+    frames(40);
+    expect(drawn(them)).toBeUndefined();
+    // Within its reach (2 m) it is made out — thinned, as its wearer sees it.
+    Object.assign(them, { x: 14, y: 5.5 });
+    frames(60);
+    expect(drawn(them)!.params[5]).toBeCloseTo(0.3, 2);
+  });
+
+  test("the shimmer: the air over a veiled body ripples and glints run up it — for the eye that makes it out, and no other", () => {
+    const { h, build, run, me, them } = setup(true);
+    const sim = h.ctx.sim;
+    const L = lookOf(VEIL)!.light!.veil!;
+    Object.assign(me, { x: 12.5, y: 5.5 });
+    Object.assign(them, { x: 20.5, y: 5.5 });
+    wear(sim, me, VEIL);
+    // Nothing gathered: nothing drawn.
+    run(0.2);
+    expect(build().shocks).toEqual([]);
+    expect(h.ctx.glow.count).toBe(0);
+    // (The sim's own step would let it go in broad day: the test holds the state still.)
+    me.veil = 1;
+    run(1, true);
+    const haze = build().shocks.find((x) => x.kind === 1)!;
+    expect(haze).toMatchObject({ kind: 1, radius: L.hazeRadius });
+    expect(Math.hypot(haze.x - me.x, haze.y - me.y)).toBeLessThan(0.05);
+    expect(haze.strength).toBeCloseTo(L.haze, 5);
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Star)).toBeGreaterThan(L.glints * 0.15);
+    me.veil = 0;
+    run(1.5, true);
+    expect(h.ctx.glow.count).toBe(0);
+    // An enemy's veil, 8 m off: the eye does not make it out, and nothing of it shows.
+    wear(sim, them, VEIL);
+    them.veil = 1;
+    run(1, true);
+    expect(build().shocks).toEqual([]);
+    expect(h.ctx.glow.count).toBe(0);
+    // At arm's length it does.
+    Object.assign(them, { x: 14, y: 5.5 });
+    run(1, true);
+    expect(build().shocks.filter((x) => x.kind === 1).length).toBe(1);
+    expect(h.ctx.glow.count).toBeGreaterThan(0);
+  });
+
+  test("glints are drawn in over it as it settles and thrown off as it breaks; a veil taken off goes without a sign", () => {
+    const { h, me } = setup();
+    const L = lookOf(VEIL)!.light!.veil!;
+    wear(h.ctx.sim, me, VEIL);
+    h.emit("veil", { soldierId: me.id, item: VEIL, on: true, why: "", x: me.x, y: me.y });
+    expect(h.ctx.glow.count).toBe(L.settle);
+    h.emit("veil", { soldierId: me.id, item: VEIL, on: false, why: "light", x: me.x, y: me.y });
+    expect(h.ctx.glow.count).toBe(L.settle + L.scatter);
+    h.emit("veil", { soldierId: me.id, item: VEIL, on: false, why: "gone", x: me.x, y: me.y });
+    expect(h.ctx.glow.count).toBe(L.settle + L.scatter);
+  });
+
+  test("the HUD's chip: lit once the veil is whole, its bar how far it has gathered, never flat", () => {
+    const { h, me } = setup();
+    wear(h.ctx.sim, me, VEIL);
+    expect(wornChips(me)).toEqual([{ slot: 2, key: "T", item: VEIL, icon: "nightveil", label: "Veil", on: false, battery: 0, flat: false }]);
+    me.veil = 0.5;
+    expect(wornChips(me)[0]).toMatchObject({ on: false, battery: 0.5, flat: false });
+    me.veil = 1;
+    expect(wornChips(me)[0]).toMatchObject({ on: true, battery: 1, flat: false });
+  });
+
+  test("heard: its wearer alone hears it settle, in the head; whoever is close hears it break", () => {
+    const on = { type: "veil", item: VEIL, on: true, why: "", x: 5, y: 5 } as const;
+    expect(cues({ ...on, soldierId: 1 }).map((c) => [c.name, c.variant, c.positional, c.local])).toEqual([["veil", "on", false, true]]);
+    expect(cues({ ...on, soldierId: 2 })).toEqual([]);
+    const off = { type: "veil", item: VEIL, on: false, why: "light", x: 5, y: 5 } as const;
+    expect(cues({ ...off, soldierId: 2 }).map((c) => [c.name, c.variant, c.positional, c.local])).toEqual([["veil", "off", true, false]]);
+    expect(cues({ ...off, soldierId: 1 }).map((c) => [c.name, c.variant, c.local])).toEqual([["veil", "off", true]]);
+    expect(cues({ ...off, why: "gone", soldierId: 2 })).toEqual([]);
+    // Something worn that has no veil's look says nothing.
+    expect(cues({ ...off, item: "world", soldierId: 2 })).toEqual([]);
+    for (const variant of ["on", "off"]) expect({ variant, problems: soundProblems("veil", { variant, gain: 1 }) }).toEqual({ variant, problems: [] });
+    // Close by only: nearer than a grenade's bounce carries.
+    expect(CUE_INFO.veil.reach.max).toBeLessThan(10);
+    for (const name of ["veil-settles", "veil-breaks"]) expect(soundByName(name)).toBeDefined();
   });
 });

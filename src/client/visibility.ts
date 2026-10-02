@@ -37,6 +37,10 @@
  * the local eye wears night vision on. `canSeeSoldier` applies it when told
  * which soldier it asks about (`id`).
  *
+ * A veil (sim/veil.ts): a veiled soldier is made out only close by — the sight
+ * rule's own test (`veiledFrom`), applied with the dark's when `canSeeSoldier`
+ * is told which soldier it asks about.
+ *
  * Heat (thermal goggles on, or the flown drone's thermal camera): smoke hides
  * nothing from the eye — the sim's rule for the wearer (sim/thermal-sight.ts);
  * walls, roofs and crowns still do (`heat`, the frame's thinned smoke:
@@ -61,6 +65,7 @@ import { NO_SMOKE, seesHeat } from "../sim/thermal-sight";
 import { seenThrough } from "../sim/portals/sight";
 import { links, type Link } from "../sim/portals/transit";
 import { eyeAt } from "../sim/stance";
+import { veiledFrom } from "../sim/veil";
 import type { SimView } from "../sim/view";
 import type { SimRules, SmokeCloud, Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
@@ -194,7 +199,7 @@ export class Visibility implements VisibilityQuery {
     if (this.sky) return this.fromSky(x, y, eyeZ);
     const dx = x - this.eyeX;
     const dy = y - this.eyeY;
-    if (id !== undefined && this.inTheDark(id, dx * dx + dy * dy)) return false;
+    if (id !== undefined && (this.inTheDark(id, dx * dx + dy * dy) || this.veiled(id, dx, dy))) return false;
     if (dx * dx + dy * dy <= this.sight * this.sight && soldiersSee(this.map, this.clouds, this.eyeX, this.eyeY, x, y, this.eyeZ, eyeZ)) return true;
     return this.throughPortal(x, y, eyeZ);
   }
@@ -207,6 +212,12 @@ export class Visibility implements VisibilityQuery {
     if (this.darkSight === Number.POSITIVE_INFINITY || d2 <= this.darkSight * this.darkSight) return false;
     const s = this.sim?.soldier(id);
     return !!s && s.alive && !s.lit;
+  }
+
+  /** Soldier `id`, (dx, dy) m from the eye, is hidden by its veil (sim/veil.ts: the sight rule's own test — a veiled body is made out only close by). */
+  private veiled(id: number, dx: number, dy: number): boolean {
+    const s = this.sim?.soldier(id);
+    return !!s && s.alive && veiledFrom(s, dx, dy);
   }
 
   /** From the sky (a drone's camera, its gain up at night: no dark limit): within sight, the line down to it clear of blocks, roofs, crowns and smoke. */

@@ -117,7 +117,9 @@ export type CueName =
   // appended (light and shadow — audio/synth-light.ts): a darkness breaking out, burnt through, burnt away
   | "dark"
   // appended (light and shadow): a column of sunlight coming down, and letting go
-  | "sun";
+  | "sun"
+  // appended (light and shadow): a veil settling over its wearer, and breaking
+  | "veil";
 
 export interface Cue {
   name: CueName;
@@ -284,6 +286,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   dark: { kind: "blast", reach: r(7, 60), dur: 2.2, reverb: 0.4 },
   // (light and shadow) A column of sunlight coming down: heard across the yard, as a small blast is.
   sun: { kind: "blast", reach: r(9, 80), dur: 1.7, reverb: 0.4 },
+  // (light and shadow) A veil breaking: cloth, heard only close by — nearer than a walking step carries.
+  veil: { kind: "foley", reach: r(1.5, 8), dur: 1.1, reverb: 0.06 },
 };
 
 export interface Point {

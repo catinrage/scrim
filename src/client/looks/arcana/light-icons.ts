@@ -53,4 +53,17 @@ export const LIGHT_ICONS: readonly IconDef[] = [
       "M57.6 14.2L58.6 13.2L60.9 15.5L59.9 16.5Z",
     ].join(""),
   },
+  {
+    // The Nightveil: a hooded head and shoulders — the hood's opening cut out of it, empty —, a crescent moon beside
+    // it, and the mantle's edge going to nothing: three strokes, each shorter.
+    id: "nightveil",
+    path: [
+      "M24 1.2C19.2 1.2 16.4 5 16.4 9.4V11.2H31.6V9.4C31.6 5 28.8 1.2 24 1.2ZM24 4.4C26.6 4.4 28.2 6.6 28.2 9.2V9.8H19.8V9.2C19.8 6.6 21.4 4.4 24 4.4Z",
+      "M10.8 18.8C10.8 14.4 14.6 12 18.6 12H29.4C33.4 12 37.2 14.4 37.2 18.8Z",
+      crescent(46.5, 6.4, 4.4, 3.2),
+      R(40.6, 14.2, 7, 1.7),
+      R(49.4, 14.2, 4.4, 1.7),
+      R(55.6, 14.2, 2.4, 1.7),
+    ].join(""),
+  },
 ];

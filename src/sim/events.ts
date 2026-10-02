@@ -692,6 +692,13 @@ export interface SimEventMap {
    * shrinks as it is worn away, and its end ("burnt") is its `areaEnd`.
    */
   sear: { areaId: number; def: string; item: string; owner: number; x: number; y: number; radius: number };
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /**
+   * Soldier `soldierId`'s veil (worn `item`) gathered whole (`on`), or broke (not `on`) where it stands — `why`:
+   * "light" (light fell on it), "stand" (it got up), "move" (it went too fast), "shot" (it fired, swung or threw),
+   * "gone" (it no longer wears one, sits in something, or is dead).
+   */
+  veil: { soldierId: number; item: string; on: boolean; why: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

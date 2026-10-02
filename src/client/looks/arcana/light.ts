@@ -16,10 +16,16 @@
  *   everything round it throws a long shadow outward, the heat's shimmer, sparks and smoke off what it burns and the
  *   scorch it drags along the ground. It is heard coming down, searing while it stands (a fire's loop in its own
  *   voice) and letting go.
+ * - **Nightveil**: a mantle worn down the back, never in the hands. As its veil gathers, whoever can still make its
+ *   wearer out — itself, its friends, an eye within its reach — sees the body thin to glass, its edge catching what
+ *   light there is, the air over it rippling and cold glints running up it (its `light.veil`: client/veil-body.ts,
+ *   client/systems/arcana/veil-fx.ts); drawn in over it as it settles whole, thrown off as it breaks. Its wearer
+ *   hears it settle, and anyone near hears it break: a whisper of cloth.
  *
  * APPEND ONLY.
  */
 import type { AreaLook, ColumnLook, DarkLook } from "../area-looks";
+import type { VeilLook } from "../light-looks";
 import type { GrenadeLook, ItemLook, StreamVoice } from "../types";
 import type { ArcanaLooks } from "./index";
 import { LIGHT_ICONS } from "./light-icons";
@@ -106,6 +112,24 @@ const SUN_VOICE: StreamVoice = { pilot: { freq: 4000, gain: 0 }, roar: { low: 15
 
 const SUNBEAM_LOOK: AreaLook = { style: "column", column: SUN_COLUMN, voice: SUN_VOICE };
 
+// ------------------------------------------------------------------ the Nightveil
+
+/**
+ * Its veil, whole: three tenths of the body left to see, its rim light ten times its own (a figure of glass: the
+ * edge is what shows of it); the air over it rippling within 0.85 m; 14 cold glints a second twinkling over it; two
+ * dozen drawn in as it settles, as many thrown off as it breaks.
+ */
+const NIGHTVEIL_VEIL: VeilLook = {
+  alpha: 0.3,
+  rim: 10,
+  haze: 0.6,
+  hazeRadius: 0.85,
+  glints: 14,
+  glint: [0.7, 0.85, 1.9],
+  settle: 24,
+  scatter: 24,
+};
+
 const ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "dusk-lantern",
@@ -127,6 +151,18 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     fire: "sustain",
     sound: { draw: "rifle", clatter: 1.2, reload: { light: 1.2, bolt: "handle" }, overheat: "vent" },
     icon: "sunlance",
+  },
+  {
+    id: "nightveil",
+    model: "nightveil",
+    pack: "nightveil",
+    hold: "grenade",
+    reload: "none",
+    fire: "none",
+    light: { veil: NIGHTVEIL_VEIL },
+    sound: { draw: "grenade" },
+    icon: "nightveil",
+    short: "Veil",
   },
 ];
 
