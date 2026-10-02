@@ -685,6 +685,13 @@ export interface SimEventMap {
    * `areas` (clouds blown along, fires fanned).
    */
   gust: { soldierId: number; item: string; x: number; y: number; z: number; angle: number; arc: number; length: number; soldiers: number; loose: number; areas: number; mountId?: number };
+  // appended (light and shadow: darkness and the light that burns it — sim/areas/swallow.ts)
+  /**
+   * A searing light burnt a hole through area `areaId` (of `def`: one that swallows light) at (x, y), `radius` m wide:
+   * `item`'s light (a column of sunlight, a spirit's glow), `owner`'s. One every beat it stands in it; the area
+   * shrinks as it is worn away, and its end ("burnt") is its `areaEnd`.
+   */
+  sear: { areaId: number; def: string; item: string; owner: number; x: number; y: number; radius: number };
 }
 
 export type SimEventType = keyof SimEventMap;

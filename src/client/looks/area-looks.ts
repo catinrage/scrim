@@ -17,12 +17,15 @@
  *    ground after it (client/systems/area-frost.ts);
  *  - mark (appended: Heist's way out): a mark on the ground the size of the area — a model laid at its radius — and a
  *    soft light over it, breathing (client/systems/area-mark.ts).
+ *  - dark (appended: light and shadow): a dome of darkness over an area that swallows light — black at its heart
+ *    whatever shines there, tendrils reaching out of its rim, the light round it eaten (render/dark.ts draws the
+ *    volume, client/systems/arcana/dark-fx.ts what moves round it).
  */
 import type { RGB } from "../../core/math";
 import type { ModelId } from "./model-types";
 import { ARCANA_AREA_LOOKS } from "./arcana";
 
-export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark";
+export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark" | "dark";
 
 /** A column of smoke rising off an area (client/systems/area-plume.ts). */
 export interface PlumeLook {
@@ -188,6 +191,35 @@ export interface WaterLook {
   readonly vapour: RGB;
 }
 
+/**
+ * Darkness (appended, light and shadow: an area that swallows light). The volume is the renderer's (render/dark.ts,
+ * glsl/dark.ts: sheets of black stacked up a dome over the area's disc, only where it floods, less the holes a searing
+ * light burns through it); round it, motes of light are drawn in and die at its rim, and where a light sears it its
+ * edge spits embers (client/systems/arcana/dark-fx.ts).
+ */
+export interface DarkLook {
+  /** The little of the sun and the sky its crests give back (an albedo: no lamp lights it). */
+  readonly tint: RGB;
+  /** The glow along the rim of a hole a searing light burns through it (HDR), and the sparks thrown off it each beat. */
+  readonly ember: RGB;
+  readonly sparks: number;
+  /** How far its tendrils reach past its rim (a share of its radius) and how fast they crawl round it (1/s). */
+  readonly tendrils: number;
+  readonly crawl: number;
+  /** The light it eats round itself: how far past its rim (a share of its radius), and how much of it (0..1). */
+  readonly halo: number;
+  readonly dim: number;
+  /** Motes of light drawn in at its rim, a second at its fullest, and their colour (HDR; × the light there is: fewer show at night). */
+  readonly motes: number;
+  readonly mote: RGB;
+  /** As it breaks out: wisps of black flung from where it started, and shards of what held it (their albedo). */
+  readonly wisps: number;
+  readonly shards: number;
+  readonly glass: RGB;
+  /** The glow of its own in the veins over its crests (in the sun's units: what shows of them on a moonless night). */
+  readonly veins: number;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
@@ -200,6 +232,8 @@ export interface AreaLook {
   // appended (surfaces: ice and standing water on the ground)
   readonly ice?: IceLook;
   readonly water?: WaterLook;
+  // appended (light and shadow: darkness)
+  readonly dark?: DarkLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

@@ -97,6 +97,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     ...both("entity:drone"),
     "occlusion",
     "gas",
+    "dark", // darkness that swallows light: without it what stands in it is hidden and nothing shows why
   ];
   /** What is cosmetic: the game goes on without it, and says so once (the notice). */
   const COSMETIC = [

@@ -6,7 +6,8 @@
  * occlusion-row and decal hooks, lit particles and the flashbang afterimage.
  *
  * Per frame: occlusion rows → decal stamps → scene → frost on the ground (render/frost.ts) → entities (alpha) →
- * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → the overhead layer
+ * toxic clouds (render/gas.ts) → lit particles → entities (additive) + glow particles → darkness (render/dark.ts) →
+ * the overhead layer
  * (canopies and roofs, over the particles under them) and the particles above
  * it → entities aloft (a drone in the air, over all of it) → weather (rain, splashes, snow) → afterimage capture →
  * shock → bloom → (the thermal view's heat) → composite.
@@ -31,6 +32,7 @@ import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
 import { GasPass } from "./gas";
+import { DarkPass } from "./dark";
 import { FrostPass } from "./frost";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
@@ -105,6 +107,8 @@ export class Renderer {
   private readonly melt: MeltMap;
   /** Toxic clouds as thin lit volumes (the gas round: render/gas.ts). */
   private readonly gas: GasPass;
+  /** Darkness as volumes of black over the clouds that swallow light (light and shadow: render/dark.ts). */
+  private readonly dark: DarkPass;
   /** Frost on the ground and the foot of the walls (the freeze grenade: render/frost.ts). */
   private readonly frost: FrostPass;
   /** What is hot this frame, for the thermal view (thermal goggles: render/heat.ts). */
@@ -213,6 +217,7 @@ export class Renderer {
     this.portals = new PortalViews(gl, registry);
     this.melt = new MeltMap(gl, registry);
     this.gas = new GasPass(gl, registry);
+    this.dark = new DarkPass(gl, registry);
     this.frost = new FrostPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
     this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
@@ -583,6 +588,8 @@ export class Renderer {
     pass("glow");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.additive, aspect, target, main, view.hide);
     drawParticles(gl, this.glowStream, glow, 0, glowLow);
+    // Darkness over whatever stands, burns or glows in it (light and shadow: render/dark.ts), under the overhead layer.
+    this.dark.draw(view.smokes);
     alpha();
     pass("overhead");
     this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead, aspect, target, main, view.hide);

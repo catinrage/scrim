@@ -16,6 +16,7 @@ import type { DamageTypeDef, ResistanceProfile, StatusDef } from "../../damage/t
 import type { AmmoDef, ItemDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
 import { ELEMENTS } from "./elements";
+import { LIGHT } from "./light";
 import { SPACE } from "./space";
 
 /** The tag every Arcana item carries (its family in the sandbox's Give picker). */
@@ -38,6 +39,7 @@ export interface ArcanaBatch {
 export const ARCANA_BATCHES: readonly ArcanaBatch[] = [
   SPACE, // batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl)
   ELEMENTS, // batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan)
+  LIGHT, // batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp)
 ];
 
 const all = <T>(pick: (b: ArcanaBatch) => readonly T[] | undefined): readonly T[] => ARCANA_BATCHES.flatMap((b) => pick(b) ?? []);

@@ -113,7 +113,9 @@ export type CueName =
   // appended (the elements — audio/synth-thunder.ts): a bolt of lightning and its thunder, where it lands, its arcs
   | "thunder"
   // appended (the elements — audio/synth-gust.ts): a fan's beat and the rush of air it drives off
-  | "gust";
+  | "gust"
+  // appended (light and shadow — audio/synth-light.ts): a darkness breaking out, burnt through, burnt away
+  | "dark";
 
 export interface Cue {
   name: CueName;
@@ -275,6 +277,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   thunder: { kind: "shot", reach: r(14, 150), dur: 2.4, reverb: 0.5 },
   // (the elements) A fan's beat: a rush of air heard close by, about as far as a blade's swing and a little more.
   gust: { kind: "foley", reach: r(4, 30), dur: 0.7, reverb: 0.12 },
+  // (light and shadow) A darkness breaking out of its lantern carries as a small blast does; its hiss as a light
+  // burns it and the rush as it goes up, with it.
+  dark: { kind: "blast", reach: r(7, 60), dur: 2.2, reverb: 0.4 },
 };
 
 export interface Point {

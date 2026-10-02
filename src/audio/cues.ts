@@ -26,6 +26,7 @@ import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { boltCues, fieldCues, fieldEndCues, warpCues, warpFailCues } from "./cues-jumps";
 import { areaLookOf } from "../client/looks/area-looks";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
+import { darkEndCues, darkOpenCues, searCues } from "./cues-light";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -221,13 +222,17 @@ const HANDLERS: Handlers = {
     const look = lookOf(e.item);
     const local = e.owner === w.localId;
     // (A flask of rime — its shatter "ice" — is the frost's to sound: its glass, then the ground freezing over.)
+    // (A lantern of darkness — its shatter "dark" — is the dark's: its glass, then the air going in after the light.)
     if (look?.sound.shatter === "ice") out.push(cue("frost", e.x, e.y, { z: 0.2, weapon: e.item, variant: "freeze", echo: true, local }));
+    else if (look?.sound.shatter === "dark") darkOpenCues(e, w, out);
     else if (look?.sound.shatter) out.push(cue("shatter", e.x, e.y, { z: 0.2, weapon: e.item, echo: true, local }));
     if (look?.sound.vent) out.push(cue("vent", e.x, e.y, { z: 0.2, weapon: e.item, amount: look.grenade?.vent?.time ?? 5, local }));
   },
   // (surfaces) A fire put out — water, frost or smoke over it — hisses as it goes; an area ending any other way is silent.
-  areaEnd(e, _w, out) {
+  // (light and shadow) A darkness burnt away goes up with a rush (audio/cues-light.ts).
+  areaEnd(e, w, out) {
     if (e.reason === "smothered" && areaLookOf(e.def).fire) out.push(cue("water", e.x, e.y, { z: 0.2, variant: "quench" }));
+    darkEndCues(e, w, out);
   },
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {
@@ -535,6 +540,8 @@ const HANDLERS: Handlers = {
   arc: arcCues,
   // appended (the elements, sim/items/gust.ts) A fan's beat and the air it drives off.
   gust: gustCues,
+  // (light and shadow) Darkness burnt by a searing light: its hiss where the hole opens (audio/cues-light.ts).
+  sear: searCues,
 };
 
 /**

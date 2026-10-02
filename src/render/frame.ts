@@ -150,6 +150,38 @@ export interface SmokeView {
   // appended (the playtest round: smoke stays out of walls, sim/areas/flood.ts)
   /** The tiles it fills (never past a wall): absent, its whole disc. */
   flood?: FloodView;
+  // appended (light and shadow: darkness — sim/areas/swallow.ts)
+  /**
+   * It swallows light (its area's `swallows`): every light's row ends where its ray has crossed as much of it as sight
+   * sees into smoke (render/glsl/occlusion.ts: the sim's `lightLine`), and it takes no light itself — no smoke rows,
+   * no glow (client/smoke-light.ts smokeMask).
+   */
+  swallows?: boolean;
+  /** Drawn as a volume of darkness (render/dark.ts, its area's look: client/looks/area-looks.ts `DarkLook`); absent: not. */
+  dark?: DarkView;
+}
+
+/**
+ * Darkness as the renderer draws it (render/dark.ts, glsl/dark.ts): a low dome of black over the cloud it belongs to
+ * (a FrameView.smokes entry: its centre, radius, density, flood and holes are that cloud's), drawn in sheets up it.
+ */
+export interface DarkView {
+  /** The ground it stands on (m), its own random (its lumps and tendrils) and its age (s). */
+  ground: number;
+  seed: number;
+  age: number;
+  /** The little of the sun and the sky its top gives back (albedo: no lamp lights it). */
+  tint: RGB;
+  /** The glow along the rim of a hole a searing light burns through it (HDR). */
+  ember: RGB;
+  /** How far its tendrils reach past its rim (a share of its radius) and how fast they crawl (1/s). */
+  tendrils: number;
+  crawl: number;
+  /** The light it eats round itself: how far past its rim (a share of its radius) and how much of it (0..1). */
+  halo: number;
+  dim: number;
+  /** The glow of its own in the veins over its crests (in the sun's units: what shows of them at night). */
+  veins: number;
 }
 
 /**

@@ -33,6 +33,7 @@ import { warp } from "./synth-warp";
 import { water } from "./synth-water";
 import { thunder } from "./synth-thunder";
 import { gust } from "./synth-gust";
+import { dark } from "./synth-light";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -146,6 +147,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (the elements: a bolt of lightning, where it lands, its arcs; a fan's beat)
   thunder,
   gust,
+  // appended (light and shadow: a darkness)
+  dark,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

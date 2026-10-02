@@ -30,7 +30,7 @@ import { HEIST_MODELS } from "./heist/models";
 import { DOOR_MODELS } from "./fixtures/door-models";
 import { SWITCH_MODELS } from "./fixtures/switch-models";
 import { NOISE_MODELS } from "./noise/models";
-import { ARCANA_MODELS } from "./arcana";
+import { ARCANA_MATERIALS, ARCANA_MODELS } from "./arcana";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -65,7 +65,9 @@ MODELS.add(...HEIST_MODELS);
 MODELS.add(...DOOR_MODELS).add(...SWITCH_MODELS);
 // appended (Heist's world pieces: the noise maker, client/looks/noise/models.ts)
 MODELS.add(...NOISE_MODELS);
-// appended (Arcana: client/looks/arcana/, batch by batch — from the materials there are: the atlas holds its 64)
+// appended (Arcana: client/looks/arcana/, batch by batch — and, since the atlas holds more than 64, the materials a
+// batch brings)
+MATERIALS.add(...ARCANA_MATERIALS);
 MODELS.add(...ARCANA_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */

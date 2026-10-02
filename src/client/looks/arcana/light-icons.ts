@@ -1,0 +1,35 @@
+/**
+ * Arcana, batch 4 — light and shadow: the icons (the kill feed's 64 × 20 frame; the glyphs fill even-odd, so a shape
+ * drawn inside another is cut out of it and pieces side by side never overlap).
+ */
+import type { IconDef } from "../types";
+
+const n2 = (v: number): string => String(Math.round(v * 100) / 100);
+const circle = (cx: number, cy: number, r: number): string => `M${n2(cx)} ${n2(cy - r)}A${n2(r)} ${n2(r)} 0 1 1 ${n2(cx)} ${n2(cy + r)}A${n2(r)} ${n2(r)} 0 1 1 ${n2(cx)} ${n2(cy - r)}Z`;
+const R = (x: number, y: number, w: number, h: number): string => `M${n2(x)} ${n2(y)}h${n2(w)}v${n2(h)}h${n2(-w)}z`;
+
+/** A crescent centred near (cx, cy), `r` its outer radius, its horns to the right, `bite` how far the cut is set off (m of the frame). */
+function crescent(cx: number, cy: number, r: number, bite: number): string {
+  // The outer arc from the upper horn round the left to the lower one, then the inner arc back.
+  const hx = cx + bite * 0.5;
+  const dy = Math.sqrt(Math.max(r * r - (hx - cx) * (hx - cx), 0));
+  const ri = Math.hypot(dy, hx - (cx + bite));
+  return `M${n2(hx)} ${n2(cy - dy)}A${n2(r)} ${n2(r)} 0 1 0 ${n2(hx)} ${n2(cy + dy)}A${n2(ri)} ${n2(ri)} 0 1 1 ${n2(hx)} ${n2(cy - dy)}Z`;
+}
+
+export const LIGHT_ICONS: readonly IconDef[] = [
+  {
+    // The Dusk Lantern, standing: its ring, its hood, its glass with a crescent of dark cut out of it, its foot — and
+    // the dark coming out of it to the right: three wisps, each smaller.
+    id: "dusk-lantern",
+    path: [
+      `${circle(22, 2.6, 1.9)}${circle(22, 2.6, 0.9)}`,
+      "M17.6 7.4L19.6 4.6H24.4L26.4 7.4Z",
+      `${R(17.2, 8.2, 9.6, 7.6)}${crescent(21.6, 12, 2.6, 2.1)}`,
+      "M15.8 16.6H28.2V18.6H15.8Z",
+      crescent(35.5, 10, 4.6, 3.4),
+      crescent(45, 10, 3.3, 2.5),
+      crescent(52.6, 10, 2.2, 1.7),
+    ].join(""),
+  },
+];

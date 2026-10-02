@@ -342,8 +342,12 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph; (appended) a flask's glass and the ground freezing over (`ice`). */
-  readonly shatter?: "bottle" | "ice";
+  /**
+   * It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph;
+   * (appended) a flask's glass and the ground freezing over (`ice`); a lantern's glass and the dark pouring out of it,
+   * the air going with the light (`dark`: audio/synth-light.ts).
+   */
+  readonly shatter?: "bottle" | "ice" | "dark";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
