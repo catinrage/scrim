@@ -98,6 +98,8 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   step: stepProjectile,
   // appended (Phase 5: the satchel charge): its owner's detonator sets off what waits for one — trigger "command".
   detonable: (p) => PROJECTILES.get(p.def).trigger === "command",
+  // A round's end: gone where it is, without going off (the field it held closes with it).
+  clear: (ctx, p) => endProjectile(ctx, p, "round"),
   // What cannot go off where it lies (a teleport with no room for its thrower there) stays, to be set off again.
   detonate: (ctx, p) => {
     const def = PROJECTILES.get(p.def);

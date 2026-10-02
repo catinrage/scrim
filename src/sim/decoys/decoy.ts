@@ -76,6 +76,7 @@ export const DECOY_KIND: EntityKindDef<DecoyEntity> = {
   interpolate: false,
   roundScoped: true,
   step: stepDecoy,
+  clear: (ctx, e) => stopDecoy(ctx, e, "round"),
 };
 
 /** Does `def` fire rounds a `shot` at a time, each heard for itself (not a spinning gun's stream, which is a roar)? */
