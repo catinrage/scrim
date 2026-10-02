@@ -44,108 +44,26 @@
  * for that to end (a loopback's client answers inside the server's own send):
  * nothing nests, and every client hears every event in the order it happened.
  */
-import { diffInto, plainOf, shadowOf, type Shadow } from "../net/delta";
-import { eventsAtPrecision, LEAD_PLACES } from "../net/event-precision";
-import { ticksBetween, type Plan } from "../net/delta-plan";
+import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { COMMANDS_MOST, PROTOCOL, REPEATS_MOST, type ActionAnswer, type ActionMessage, type ClientMessage, type ClockRequest, type CommandsMessage, type ReadyMessage, type ServerInfo, type ServerMessage, type SidesInfo, type TickCommands, type WireEvent } from "../net/protocol";
-import { refused, type SimAction } from "../sim/actions";
+import { PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ReadyMessage, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
-import { ReplayPlayback, ReplayRecorder, replayProblems, type Replay, type ReplayRecipe } from "../sim/replay";
+import { ReplayRecorder, type Replay } from "../sim/replay";
 import type { Sim } from "../sim/sim";
-import { clonePlain, SNAPSHOT_VERSION, type SimSnapshot } from "../sim/snapshot";
 import type { SimState } from "../sim/state";
-import { players } from "../sim/summons/bond";
-import { statePlan } from "../net/state-plan";
+import { act, deal, placesOf } from "./acting";
+import { isCommands, isRecord } from "./checks";
+import { judgedBy } from "./command-buffer";
+import { Playing, type PlaybackInfo } from "./playing";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
+import { Sending } from "./sending";
+import type { ServerOptions } from "./server-options";
 
-export interface ServerOptions {
-  /** What each client is sent of the whole (server/seat.ts); default: everything. */
-  readonly filter?: ShareFilter;
-  /**
-   * A client has left (its link closed, or the match ended): whoever keeps something for each client — a filter's
-   * memory of what its player knows — lets it go. Called between two ticks: it may take the client's soldier out of
-   * the match by actions on `sim` (not once the match has ended: `ended`).
-   */
-  readonly left?: (seat: SeatView, sim: Sim) => void;
-  // appended (M8a: joining a server elsewhere)
-  /**
-   * A client that waited says it is ready (`SeatInit.waiting`): put its player in the match — by actions on `sim`,
-   * between two ticks — and answer the soldier it is from now on (-1: none). Absent: a ready client keeps the soldier
-   * its seat was made with. `side`: the side it asked for (net/protocol.ts `ReadyMessage.side`, as it came: a
-   * client's own word); one that is not given is answered `{ refused }` — why, in words its player can read — with
-   * nothing done: the client waits on, and is told.
-   */
-  readonly seated?: (seat: SeatView, sim: Sim, side?: unknown) => number | { readonly refused: string };
-  /** What the server says of itself in its hello (a server elsewhere: its name, its map's hash, its players). */
-  readonly info?: () => ServerInfo;
-  /** How a state travels after the first: a patch against the last one sent (the default), or whole every time. */
-  readonly states?: "delta" | "full";
-  // appended (M9: the team pick)
-  /**
-   * How the match's sides stand (net/protocol.ts `SidesInfo`): what a client that waits is told in its hello, and
-   * again whenever it has changed since. Absent: nothing is said of them.
-   */
-  readonly sides?: (sim: Sim) => SidesInfo;
-  // appended (M8a: the wire)
-  /**
-   * What a client is sent is the state as a client may know it (sim/known.ts): the server's own fields — a bot's
-   * mind, the dice — are not walked and not sent, whatever the filter handed over, and are at rest in the client's
-   * copy (net/state-plan.ts). Default: the share as it is, to the last field (tests and tools that hold a replica
-   * against the server's own state).
-   */
-  readonly known?: boolean;
-  /**
-   * Fields that declare a precision (sim/field-precision.ts) travel at it — another's body, a thing in the world —
-   * while a client's own soldier stays to the bit. For a server elsewhere: it is what brings a client's share under
-   * its budget. Default: everything to the bit.
-   */
-  readonly precise?: boolean;
-  /** Record the match as it is stepped (sim/replay.ts): the recipe it was made from, its map by id. `replay()` gives the replay so far. */
-  readonly record?: ReplayRecipe;
-  /** Play this replay: every tick takes its recorded inputs, and no client commands or acts. */
-  readonly playback?: Replay;
-  /**
-   * Real time, ms, for a host that has a clock (a server process: `performance.now`). The server never steps by it —
-   * `advance` is told the time that passed — but with it a command that arrives between two calls of `advance` is
-   * known to have arrived then, not at the last call (`time`: what a client steers its clock by).
-   */
-  readonly now?: () => number;
-  /**
-   * Lag compensation (sim/rewind.ts): a player's round or blade is judged against the others as its picture showed
-   * them — its commands are given to the sim with how old that picture was, from what its client says it saw
-   * (`CommandsMessage.seen`); the sim holds that to its cap. Default: on. False: every shot is judged at the present.
-   */
-  readonly compensate?: boolean;
-}
-
-/**
- * A client's command as the sim is given it: with how old the picture was that it was given by (`Command.rewind`,
- * sim/rewind.ts) — `age` ticks, when that is one at least; the sim rounds it and holds it to its cap — or without,
- * whatever the client wrote there itself.
- */
-function judgedBy(command: Command, age: number): Command {
-  if (age >= 1) return { ...command, rewind: age };
-  if (command === null || typeof command !== "object" || !("rewind" in command)) return command;
-  const { rewind: _claimed, ...rest } = command;
-  return rest;
-}
-
-/** How a replay being played stands. */
-export interface PlaybackInfo {
-  /** Steps played so far, of `steps`. */
-  readonly step: number;
-  readonly steps: number;
-  /** Every recorded step has been played: the world stands still. */
-  readonly over: boolean;
-  /** The first step after which the state's hash was not the recorded one (-1: none so far). */
-  readonly differsAt: number;
-  /** Why it may not play as it was recorded (another build's, other content's); none: []. */
-  readonly problems: readonly string[];
-}
+export type { PlaybackInfo } from "./playing";
+export type { ServerOptions } from "./server-options";
 
 /** The fastest pace a client may ask for. */
 const MAX_SCALE = 8;
@@ -156,15 +74,6 @@ const NO_REPEATS: readonly TickCommands[] = [];
 /** A client's link closed: what stands in the inbox for it, so that it leaves between two ticks like everything else it does. */
 const GONE = { t: "gone" } as const;
 type Taken = ClientMessage | typeof GONE;
-
-const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
-
-/** Is `v` a tick's commands as a message carries them: pairs of a soldier's id and a record? (What the record holds is the sim's to check.) */
-function isCommands(v: unknown): v is TickCommands {
-  if (!Array.isArray(v) || v.length > COMMANDS_MOST) return false;
-  for (const pair of v) if (!Array.isArray(pair) || !Number.isInteger(pair[0]) || !isRecord(pair[1])) return false;
-  return true;
-}
 
 export class MatchServer {
   /** The authoritative sim. The server's to step: whoever else writes to it (a test, the debug harness) says so with `sync()`. */
@@ -178,11 +87,8 @@ export class MatchServer {
   private readonly seated: ServerOptions["seated"];
   private readonly info: ServerOptions["info"];
   private readonly sides: ServerOptions["sides"];
-  private readonly whole: boolean;
-  /** The state's plan as its clients are sent it (net/state-plan.ts), and whether that is anything but every field to the bit. */
-  private readonly plan: Plan;
-  private readonly known: boolean;
-  private readonly precise: boolean;
+  /** What a client is sent of the state, and what it is held to have (server/sending.ts). */
+  private readonly out: Sending;
   private readonly compensate: boolean;
   /** Events handed out by the sim and not sent yet, in order. */
   private pending: WireEvent[] = [];
@@ -192,9 +98,8 @@ export class MatchServer {
   private busy = false;
   private closed = false;
   private recorder: ReplayRecorder | null = null;
-  private readonly player: ReplayPlayback | null = null;
-  private readonly problems: readonly string[] = [];
-  private differsAt = -1;
+  /** The replay it plays (server/playing.ts); null: a match that is played. */
+  private readonly playing: Playing | null = null;
   /** The last entry of the sim's action log a send has covered (`dirty`). */
   private logged: unknown;
   private nextSeat = 1;
@@ -218,19 +123,13 @@ export class MatchServer {
     this.seated = options.seated;
     this.info = options.info;
     this.sides = options.sides;
-    this.whole = options.states === "full";
-    this.known = options.known === true;
-    this.precise = options.precise === true;
+    this.out = new Sending(this.sim, options);
     this.compensate = options.compensate !== false;
-    this.plan = statePlan({ known: this.known, precise: this.precise });
     this.now = options.now;
     this.advancedAt = this.now?.() ?? 0;
     // (Right after the match is made: what is logged from here on is recorded.)
     if (options.record) this.recorder = new ReplayRecorder(this.sim, options.record);
-    if (options.playback) {
-      this.player = new ReplayPlayback(options.playback);
-      this.problems = replayProblems(options.playback);
-    }
+    if (options.playback) this.playing = new Playing(options.playback);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.
     this.off = this.sim.events.onAny((type, payload, stamp) => {
@@ -257,14 +156,14 @@ export class MatchServer {
       end.receive((message) => this.receive(seat, message));
       const share = this.stateFor(seat);
       // (One that waits is sent the match whole again once its player is in it.)
-      const kept = this.keep(seat, share.state, !this.whole && !seat.waiting);
+      const kept = this.out.keep(seat, share.state, !this.out.whole && !seat.waiting);
       seat.scale = this.clock.timeScale;
       const info = this.info?.();
       // (One that waits is told how the sides stand: its player may ask for one.)
       const sides = seat.waiting ? this.sides?.(this.sim) : undefined;
       if (sides) seat.sides = JSON.stringify(sides);
       const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}), ...(sides ? { sides } : {}) };
-      end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.snapshotOf(share.state, kept), step: this.made, ...more });
+      end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.out.snapshotOf(share.state, kept), step: this.made, ...more });
     } finally {
       this.busy = false;
     }
@@ -293,30 +192,6 @@ export class MatchServer {
    */
   stateFor(seat: SeatView, events: readonly WireEvent[] = NO_EVENTS): ClientShare {
     return this.filter(seat, { state: this.sim.state, events }, this.sim);
-  }
-
-  /**
-   * A state as a snapshot a replica loads (sim/snapshot.ts): a copy; nothing of the server's own waits in it. The seed
-   * the match's dice start from goes with the whole state alone: a client sent its share is sent none of the dice,
-   * and not their start either.
-   */
-  private snapshotOf(state: Readonly<SimState>, kept: Shadow | null): SimSnapshot {
-    const seed = !this.known && state === this.sim.state ? this.sim.seed : 0;
-    // (The state as the client is to hold it: what the shadow says, where the plan leaves anything out or rounds it.)
-    const held = kept ? (plainOf(kept) as SimState) : (clonePlain(state) as SimState);
-    return { version: SNAPSHOT_VERSION, map: this.sim.map.data.def.id, seed, modeOptions: { ...this.sim.modeOptions }, state: held, queued: [], seq: 0 };
-  }
-
-  /**
-   * `seat` is about to be sent `state` whole: the shadow of what it will hold (null where a copy of the state is that
-   * already — every field, to the bit — and no shadow is asked for), kept as the seat's own when `hold`.
-   */
-  private keep(seat: Seat, state: Readonly<SimState>, hold: boolean): Shadow | null {
-    const kept = hold || this.known || this.precise ? shadowOf(state, this.plan, seat) : null;
-    seat.shadow = hold ? kept : null;
-    seat.tick = state.tick;
-    seat.viewed = seat.soldier;
-    return kept;
   }
 
   /** The state as the server holds that client `seat` has it (tests: its replica is this, tick by tick); undefined: no such client, or none kept. */
@@ -402,15 +277,16 @@ export class MatchServer {
     if (this.busy) throw new Error("MatchServer.step while a tick is made or a state is sent: a client reads, it never steps");
     this.busy = true;
     try {
-      const player = this.player;
-      if (player) {
+      const playing = this.playing;
+      if (playing) {
+        const player = playing.inputs;
         const inputs = player.next();
         if (inputs) {
           this.sim.step(inputs.commands, inputs.actions);
           this.made++;
           // What was done after the last step (a rule changed while it stood paused) comes with it: the end is the recorded one.
           if (player.done) for (const action of player.trailing()) this.sim.dispatch(action);
-          this.check(player);
+          playing.check(this.sim);
         }
       } else {
         const commands = this.gather(this.made + 1);
@@ -481,20 +357,11 @@ export class MatchServer {
 
   /** How the replay being played stands (`ServerOptions.playback`); null: a match that is played. */
   get playback(): PlaybackInfo | null {
-    const p = this.player;
-    return p ? { step: p.step, steps: p.replay.steps, over: p.done, differsAt: this.differsAt, problems: this.problems } : null;
+    return this.playing?.info ?? null;
   }
 
   private get over(): boolean {
-    return this.player?.done === true;
-  }
-
-  private check(player: ReplayPlayback): void {
-    if (this.differsAt >= 0) return;
-    const { hashEvery, hashes, steps, final } = player.replay;
-    const step = player.step;
-    if (step % hashEvery === 0 && this.sim.stateHash() !== hashes[step / hashEvery - 1]) this.differsAt = step;
-    else if (step === steps && this.sim.stateHash() !== final) this.differsAt = step;
+    return this.playing?.inputs.done === true;
   }
 
   // ------------------------------------------------------------------ what clients say
@@ -529,7 +396,7 @@ export class MatchServer {
     if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
     if (message.t === "cmd") this.queue(seat, message);
     else if (message.t === "act") {
-      seat.answers.push(this.act(seat, message));
+      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null));
       return true;
     } else if (message.t === "clock") this.setClock(seat, message);
     return false;
@@ -537,7 +404,7 @@ export class MatchServer {
 
   private queue(seat: Seat, message: CommandsMessage): void {
     // (A replay's inputs are the recorded ones: nobody's commands wait.)
-    if (this.player || !Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
+    if (this.playing || !Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
     const back = message.back;
     if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
     // How old its picture of the others was as it gave them (lag compensation: sim/rewind.ts), when it says.
@@ -584,53 +451,16 @@ export class MatchServer {
     seat.end.send({ t: "sides", n: ++seat.sent, pick: sides.pick, sides: sides.sides, ...(refused !== undefined ? { refused } : {}) });
   }
 
-  /** May `seat` ask for `action`? An operator, anything; a guest, only what is its own and harms nobody: the kit its soldier wears. */
-  private may(seat: Seat, action: SimAction): boolean {
-    // (A replay's inputs are the recorded ones.)
-    if (this.player) return false;
-    if (seat.operator) return true;
-    return isRecord(action) && action.type === "setSkin" && seat.soldier >= 0 && action.id === seat.soldier;
-  }
-
-  private act(seat: Seat, message: ActionMessage): ActionAnswer {
-    const seq = typeof message.seq === "number" ? message.seq : -1;
-    if (!this.may(seat, message.action)) return { seq, result: refused(message.action) };
-    // A restart deals the soldiers' ids again: each client's player is where it was in the roster.
-    const places = isRecord(message.action) && message.action.type === "reset" ? this.places() : null;
-    try {
-      return { seq, result: this.sim.dispatch(message.action) };
-    } catch (err) {
-      // (A debug operation may throw half way: what it did before that happened, and goes out with the state.)
-      return { seq, error: err instanceof Error ? err.message : String(err) };
-    } finally {
-      if (places) this.deal(places);
-    }
-  }
-
-  /** Where each client's player stands in the roster (-1: it has none). */
-  private places(): Map<Seat, number> {
-    const roster = players(this.sim.state);
-    const out = new Map<Seat, number>();
-    for (const seat of this.seats) out.set(seat, seat.soldier < 0 ? -1 : roster.findIndex((s) => s.id === seat.soldier));
-    return out;
-  }
-
-  /** After a restart: each client's player is the soldier at its place in the roster (its next state says so, if that is another). */
-  private deal(places: ReadonlyMap<Seat, number>): void {
-    const roster = players(this.sim.state);
-    for (const [seat, place] of places) if (place >= 0) seat.soldier = roster[place]?.id ?? -1;
-  }
-
   /**
    * The match again, from its first tick (the sim's `reset`: the same roster, rules and seed), on the host's own word
    * — a mode that ends and does not begin again by itself (server/dedicated.ts). Every client's player keeps its
    * place in the roster.
    */
   restart(): void {
-    if (this.closed || this.busy || this.player) return;
-    const places = this.places();
+    if (this.closed || this.busy || this.playing) return;
+    const places = placesOf(this.sim, this.seats);
     this.sim.dispatch({ type: "reset" });
-    this.deal(places);
+    deal(this.sim, places);
     this.sync();
   }
 
@@ -668,41 +498,13 @@ export class MatchServer {
     this.logged = this.sim.actionLog.at(-1);
     const tick = this.sim.state.tick;
     const step = this.made;
-    // (At precision, an event is rounded once however many clients are sent it.)
-    const rounded = this.precise ? new Map<WireEvent, WireEvent>() : null;
+    const rounded = this.out.rounding();
     for (const seat of this.seats) {
       if (this.closed) return;
       // (One that waits was sent what anyone may know, and hears no more until its player is in the match — but how the
       // sides stand, when somebody came or went.)
-      if (seat.waiting) {
-        this.tellSides(seat);
-        continue;
-      }
-      const share = this.stateFor(seat, events);
-      const answers = seat.answers.length > 0 ? seat.answers : undefined;
-      if (answers) seat.answers = [];
-      // Who it is, when the server made it someone else (its player came in; a restart dealt the ids again).
-      const you = seat.soldier === seat.told ? undefined : seat.soldier;
-      seat.told = seat.soldier;
-      // (Its own soldier is another now: what was rounded for it is its own, to the bit — the state whole again.)
-      if (this.precise && seat.viewed !== seat.soldier) seat.shadow = null;
-      // What moves by itself has taken its steps in the client's copy for every tick since its last state.
-      const patch = seat.shadow === null ? null : diffInto(seat.shadow, share.state, ticksBetween(seat.tick, tick), seat);
-      if (seat.shadow !== null && patch === null && share.events.length === 0 && !answers && you === undefined && seat.tick === tick) continue;
-      seat.tick = tick;
-      // How its commands have been arriving, with every state it is sent (what it steers its clock by).
-      const buffer = seat.commands;
-      const arrived = buffer.report();
-      const lead = arrived ? (rounded ? Math.round(arrived.lead * 2 ** LEAD_PLACES) / 2 ** LEAD_PLACES : arrived.lead) : 0;
-      const timing = { step, ack: buffer.ack, held: buffer.held, ...(arrived ? { of: arrived.of, lead } : {}) };
-      const told = rounded ? eventsAtPrecision(share.events, rounded) : share.events;
-      const more = { ...(answers ? { answers } : {}), ...(you !== undefined ? { you } : {}) };
-      if (seat.shadow === null) {
-        const kept = this.keep(seat, share.state, !this.whole);
-        seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, snapshot: this.snapshotOf(share.state, kept), events: told, ...more });
-        continue;
-      }
-      seat.end.send({ t: "state", n: ++seat.sent, tick, ...timing, patch, events: told, ...more });
+      if (seat.waiting) this.tellSides(seat);
+      else this.out.state(seat, this.stateFor(seat, events), tick, step, rounded);
     }
   }
 

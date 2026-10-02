@@ -8,8 +8,8 @@ import { Glob } from "bun";
 export const ROOT = `${import.meta.dir}/..`;
 
 /**
- * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's, the
- * local one, a replay's; where a match is opened; the debug channel — the operator's way to the sim that is
+ * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's and
+ * what one is made with, the local one, a replay's; where a match is opened; the debug channel — the operator's way to the sim that is
  * stepped — and the debug API that reads through it; and the replica driver's prediction, which takes the sim's own
  * step for the player's soldier on the replica and writes what of it the replica's record shows). They are the only
  * ones that may name the sim's whole records
@@ -19,6 +19,7 @@ export const DRIVERS: ReadonlySet<string> = new Set([
   "src/client/game.ts",
   "src/client/driver.ts",
   "src/client/replica-driver.ts",
+  "src/client/replica-options.ts",
   "src/client/listen.ts",
   "src/client/replay-driver.ts",
   "src/client/debug.ts",
