@@ -16,10 +16,11 @@
  */
 import { ITEMS } from "../content";
 import type { SimRead } from "../context";
-import { GROUPS, projectSoldier } from "../field-groups";
+import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
 import { hearsAt } from "../perception/hearing";
 import { viewSeesSoldier, type PlayerView } from "../perception/player";
+import { clonePlain } from "../snapshot";
 import { createSoldier, type Soldier } from "../state";
 import { sightingOf } from "../team-sight";
 import { friendly } from "../teams/teams";
@@ -76,15 +77,22 @@ export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readon
   return 0;
 }
 
-let atRest: Record<string, unknown> | null = null;
-let lists: string[] = [];
-/** A soldier at rest, carrying nothing: what the fields a player may not know are sent as (`lists`: its fields that are lists). */
-function rest(): Record<string, unknown> {
-  if (!atRest) {
-    atRest = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
-    lists = Object.keys(atRest).filter((k) => Array.isArray(atRest![k]));
-  }
-  return atRest;
+/** A soldier's field as a copy makes it: its group's bit, what a soldier at rest has in it, whether that is a list. */
+interface Field {
+  readonly key: string;
+  readonly bit: number;
+  readonly rest: unknown;
+  readonly list: boolean;
+}
+
+let fields: Field[] | null = null;
+/** Every field of a soldier, in the order a soldier is made with them: what `bodyCopy` writes, one by one. */
+function soldierFields(): Field[] {
+  if (fields) return fields;
+  const rest = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
+  const groups = SOLDIER_GROUPS as Readonly<Record<string, FieldGroup>>;
+  fields = Object.keys(rest).map((key) => ({ key, bit: GROUPS[groups[key] ?? "server"], rest: rest[key], list: Array.isArray(rest[key]) }));
+  return fields;
 }
 
 const fresh = new Map<string, ItemInstance>();
@@ -99,10 +107,26 @@ function freshItem(def: string): ItemInstance | null {
   return it;
 }
 
-/** `part` of an item, whole: what it leaves out as an item of its kind is made. */
-function wholeItem(part: Partial<ItemInstance>): ItemInstance {
-  const base = typeof part.def === "string" ? freshItem(part.def) : null;
-  return base ? { ...base, ...part } : (part as ItemInstance);
+const ITEM_BITS = Object.entries(ITEM_GROUPS).map(([key, group]) => ({ key, bit: GROUPS[group] }));
+
+/**
+ * Item `it` of soldier `s` as `groups` may know it, whole: to its owner as it is (but the server's own); to anyone
+ * else what it is, how it is set if it shows (in hand, worn), and the rest as an item of its kind is made.
+ */
+function itemCopy(s: Readonly<Soldier>, it: Readonly<ItemInstance>, groups: number): ItemInstance {
+  const src = it as unknown as Record<string, unknown>;
+  const own = (groups & GROUPS.owner) !== 0;
+  const base = own ? null : (freshItem(it.def) as unknown as Record<string, unknown> | null);
+  const shown = own || shows(s, it);
+  const out: Record<string, unknown> = {};
+  for (const f of ITEM_BITS) {
+    const key = f.key;
+    if (!(key in src) && !(base && key in base)) continue;
+    const told = (groups & f.bit) !== 0 && (shown || CARRIED_FIELDS.includes(key as keyof ItemInstance));
+    if (told) out[key] = src[key];
+    else if (base && key in base) out[key] = base[key];
+  }
+  return out as unknown as ItemInstance;
 }
 
 /**
@@ -110,12 +134,15 @@ function wholeItem(part: Partial<ItemInstance>): ItemInstance {
  * at rest has it. A copy that shares nothing with the state.
  */
 export function bodyCopy(s: Readonly<Soldier>, groups: number): Soldier {
-  const part = projectSoldier(s, groups) as Record<string, unknown>;
-  const base = rest();
-  const out = { ...base };
-  // (The lists a soldier at rest has are its own: a copy gets its own.)
-  for (const k of lists) out[k] = (base[k] as unknown[]).slice();
-  for (const k in part) out[k] = part[k];
-  if ((groups & GROUPS.owner) === 0 && Array.isArray(part.items)) out.items = (part.items as Partial<ItemInstance>[]).map(wholeItem);
+  const src = s as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const f of soldierFields()) {
+    if ((groups & f.bit) === 0) out[f.key] = f.list ? (f.rest as unknown[]).slice() : f.rest;
+    else if (f.key === "items") out.items = s.items.map((it) => itemCopy(s, it, groups));
+    else {
+      const v = src[f.key];
+      out[f.key] = v !== null && typeof v === "object" ? clonePlain(v) : v;
+    }
+  }
   return out as unknown as Soldier;
 }

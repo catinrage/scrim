@@ -368,7 +368,7 @@ function only(record: object, keys: readonly string[]): Record<string, unknown> 
 }
 
 /** Does soldier `s` show how item `it` is set to whoever perceives it: in its hand (or its shield's other hand), or worn? */
-function shows(s: Readonly<Soldier>, it: Readonly<ItemInstance>): boolean {
+export function shows(s: Readonly<Soldier>, it: Readonly<ItemInstance>): boolean {
   if (it.uid === s.hand) return true;
   const def = ITEMS.find(it.def);
   if (def?.worn) return true;
