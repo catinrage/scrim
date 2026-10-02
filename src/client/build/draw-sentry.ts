@@ -7,74 +7,54 @@
  *    (client/mounts.ts), with what each fitted module adds. It goes up last (the site's last share), throws its own
  *    shadow as it turns, kicks back with every round (the barrel on its cradle, the head a little with it), hangs
  *    when it is dead (no power) and sags and shudders when it is hurt.
- *  - **Its aim laser**: a thin red line from its emitter along the gun to the first wall or to its target — a
- *    tripwire's light (client/renderers/mine-beam.ts): faint by day, bright at night, caught by smoke and mist.
- *  - **Its spotlight** (the module): a shadowed cone along the gun, its lens burning (the model's `light`) and its
- *    glare.
- *  - **Its pilot light** (a gun whose item look pours a stream: a flame sentry's nozzle): a small flame at the
- *    nozzle's mouth while it has fuel and is not pouring, a faint warm light by night — the stream itself is the
- *    stream system's (client/systems/stream-fx.ts), from the same nozzle.
- *  - **Its lamps**: on the head, what it is doing — green at rest, amber as it reacts or holds on a lost target,
- *    red on a target, a slow red blink when its belt is empty —; on the control box, alive or not.
- *  - **Hurt**, sparks now and then out of the head.
+ *    A tube (its look's `arc`: a mortar's) stands at the pitch its aim point's arc calls for, eased as its range
+ *    changes, on a cradle that only turns; the shells it has left stand in the rack on what it turns on, one model
+ *    each; and what stands scans (the base model's spin) while it works.
+ *  - **What burns on it** — its status lamp, its aim laser, its spotlight, its pilot light, the sparks of one that is
+ *    hurt — is client/build/sentry-lights.ts; here only the lamp on its control box (alive, empty, or dead) and
+ *    the lens of a spotlight's module.
  *
  * Its muzzle flash, tracers and brass are the gun's own item look's, as any gun's (client/systems/effects-guns.ts:
  * a mount's muzzle and port are found on the building). An enemy's is drawn while the building is.
  */
-import { Rng } from "../../core/rng";
 import { BUILDING } from "../../sim/build/building";
 import type { SentryState } from "../../sim/build/sentry-brain";
-import { SENTRY, type SentryWork } from "../../sim/build/sentry-types";
+import type { SentryWork } from "../../sim/build/sentry-types";
 import type { BuildingEntity } from "../../sim/build/types";
 import { spotOf } from "../../sim/build/work-sentry";
 import { mountIndexOf } from "../../sim/build/works";
-import { traceLine } from "../../sim/hitscan";
-import type { LightInput } from "../frame-builder";
-import { itemAnchors, lookOf } from "../looks";
+import { ITEMS } from "../../sim/content";
+import { reachOf, SHELL_MARGIN } from "../../sim/seats/shelling";
+import type { CameraView } from "../../render/frame";
+import type { DrawLists } from "../frame-builder";
 import type { HeadLook } from "../looks/buildings/types";
 import { itemModelRow } from "../looks/model-items";
-import { drawModel, placeOf } from "../looks/model-draw";
+import { boundsOf, drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
 import { modelAt, modelRow } from "../looks/models";
 import { teamLook } from "../looks/team-looks";
 import { mountAt, mountFrame, type Crewed } from "../mounts";
-import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
-import { laserBeam } from "../renderers/mine-beam";
 import { drawShadow, NO_PAINT, RING } from "../rig/draw";
-import { DRAW_SCALE } from "../rig/space";
 import { darkness } from "../sky";
-import { fireFlicker } from "../systems/area-fire";
-import { budgeted, TIER } from "../systems/effects-core";
-import { SPARK, scale } from "../systems/effects-palette";
 import { planLine } from "./ghost";
-import type { ClientContext } from "../system";
-import type { WorkDrawer } from "./view";
+import { LAMP_BLINK, sentryLights } from "./sentry-lights";
+import type { BuildingView, WorkDrawer } from "./view";
 
 /** The head's draw order: just over what it stands on (client/renderers/building.ts BUILDING_ORDER.body, 4.85). */
 const HEAD_ORDER = 4.87;
 /** A round's kick: how fast it comes home (1/s). An alert's flash of the lamp: how fast it dies (1/s). */
 const SETTLE = { kick: 15, alert: 3.5 } as const;
-/** Hurt: how far the head sags at its end (rad), how far it leans, how hard it shudders (rad) and how fast (rad/s); sparks a second at its end, and from what hurt. */
-const HURT = { sag: 0.16, lean: 0.11, shudder: 0.012, rate: 23, sparks: 2.6, from: 0.3 } as const;
+/** Hurt: how far the head sags at its end (rad), how far it leans, how hard it shudders (rad) and how fast (rad/s). */
+const HURT = { sag: 0.16, lean: 0.11, shudder: 0.012, rate: 23 } as const;
 /** How charred a sentry at the end of its hit points is drawn (as the building under it: client/renderers/building.ts WORN). */
 const SCORCH = 0.62;
 /** The paint of a head of no team. */
 const NO_TEAM = [0.42, 0.42, 0.4] as const;
-/** The status lamp: its colours (HDR) by what the sentry is doing, its size (m), a blink's rate (1/s). */
-const LAMP = {
-  rest: [0.25, 2.2, 0.5],
-  wary: [2.6, 1.4, 0.15],
-  on: [3.4, 0.25, 0.12],
-  size: 0.03,
-  halo: 0.13,
-  blink: 1.6,
-} as const;
-/** The spotlight: its share of its power while the sun is up, its light's priority and falloff; its glare's core and halo. */
-const SPOT = { day: 0.16, priority: 3, falloff: 0.006, core: 0.34, coreAlpha: 0.75, haloAlpha: 0.09 } as const;
 /** A plan's arc: its edges bright this far (m), its far end as this many lines. */
 const PLAN = { near: 4, sides: 14, width: 0.02 } as const;
-
-type Rgb = [number, number, number];
-type ConeLight = LightInput & { color: Rgb; cone: { x: number; y: number; inner: number; outer: number } };
+/** A tube: how fast it is laid to a new arc (rad/s), and how fast what stands under it scans (rad/s). */
+const TUBE = { lay: 1.1, scan: 2.6 } as const;
+/** What is drawn under the head: its cradle, and the rounds in their rack. */
+const UNDER = { cradle: -0.005, rounds: -0.01 } as const;
 
 interface Show {
   /** The head's uExtra (parts, livery, scorch) and its animation (action, light, spin, heat); the modules' own. */
@@ -85,46 +65,28 @@ interface Show {
   /** A round's kick, 1 just fired .. 0 home; an alert's flash, the same. */
   kick: number;
   alert: number;
-  /** Sparks owed (hurt). */
-  owed: number;
-  spot: ConeLight | null;
-  pilot: (LightInput & { color: Rgb }) | null;
+  /** A tube's pitch as it is drawn (rad; < 0: not laid yet) and the one its arc calls for, its cradle's uExtra, and how far what stands has scanned (rad). */
+  pitch: number;
+  want: number;
+  cradle: Float32Array | null;
+  scan: number;
 }
 
 const head = placeOf();
+const round = placeOf();
 const mf = mountFrame();
-const glow: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: [1, 1, 1], alpha: 1, kind: GLOW_KIND.Glow };
-const tint: Rgb = [1, 1, 1];
-const flameTint: Rgb = [1, 1, 1];
-const flame: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: flameTint, alpha: 0.95, kind: LIT_KIND.Fire, seed: 0 };
-/** A nozzle's pilot light shows once its last pulse is this old (s): while it pours, the stream is at its mouth. */
-const PILOT_AFTER = 0.12;
 
 export function sentryDrawer(): WorkDrawer<SentryWork> {
   const shows = new Map<number, Show>();
-  const rng = new Rng(0x5e17a9);
+  const lights = sentryLights();
   const offs: (() => void)[] = [];
   const showOf = (id: number): Show => {
     let s = shows.get(id);
     if (!s) {
-      s = { extra: new Float32Array(12), anim: [0, 0, 0, 0], lit: [0, 0, 0, 0], shadow: new Float32Array(64), kick: 0, alert: 0, owed: 0, spot: null, pilot: null };
+      s = { extra: new Float32Array(12), anim: [0, 0, 0, 0], lit: [0, 0, 0, 0], shadow: new Float32Array(64), kick: 0, alert: 0, pitch: -1, want: 0, cradle: null, scan: 0 };
       shows.set(id, s);
     }
     return s;
-  };
-
-  /** A glow of `color` × `k` at (x, y, z). */
-  const light = (ctx: ClientContext, x: number, y: number, z: number, size: number, color: readonly number[], k: number, alpha = 1): void => {
-    tint[0] = color[0]! * k;
-    tint[1] = color[1]! * k;
-    tint[2] = color[2]! * k;
-    glow.color = tint;
-    glow.x = x;
-    glow.y = y;
-    glow.z = z;
-    glow.size = size;
-    glow.alpha = alpha;
-    ctx.glow.emit(glow);
   };
 
   return {
@@ -146,15 +108,22 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       const dt = Math.min(frame.dt, 0.1);
       const kick = Math.exp(-SETTLE.kick * dt);
       const alert = Math.exp(-SETTLE.alert * dt);
+      const lay = TUBE.lay * dt;
       for (const s of shows.values()) {
         s.kick = s.kick < 0.005 ? 0 : s.kick * kick;
         s.alert = s.alert < 0.005 ? 0 : s.alert * alert;
+        // A tube is laid to the pitch its last draw wanted, at its own pace.
+        if (s.pitch >= 0) s.pitch += Math.max(-lay, Math.min(lay, s.want - s.pitch));
       }
     },
     pose(_ctx, frame, v, _work, state, anim) {
       // The control box's lamp: steady while it works, a slow blink while its belt is empty, dark when it is dead.
       const st = state as SentryState;
-      anim[1] = !v.whole || !st.live ? 0 : st.dry ? (Math.sin(frame.time * Math.PI * 2 * LAMP.blink) > 0 ? 1 : 0.05) : 0.7;
+      anim[1] = !v.whole || !st.live ? 0 : st.dry ? (Math.sin(frame.time * Math.PI * 2 * LAMP_BLINK) > 0 ? 1 : 0.05) : 0.7;
+      // What scans on it (a link's antenna) turns while it works, and stops where it was.
+      const s = showOf(v.e.id);
+      if (v.whole && st.live) s.scan += Math.min(frame.dt, 0.1) * TUBE.scan;
+      anim[2] = s.scan;
     },
     draw(ctx, frame, v, work, state, out, cam) {
       const look = v.look.head;
@@ -181,21 +150,37 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       ex[11] = v.hurt * SCORCH;
       const shudder = v.hurt > 0 && live ? Math.sin(frame.time * HURT.rate + v.e.id) * Math.sin(frame.time * 7.3) * HURT.shudder * v.hurt : 0;
       const back = s.kick * look.kick;
+      // A tube stands at its arc's pitch, laid to a new one at its own pace.
+      if (look.arc) {
+        s.want = mf.pitch;
+        if (s.pitch < 0) s.pitch = mf.pitch;
+      }
       head.x = mf.x - c * back;
       head.y = mf.y - n * back;
       head.z = look.z;
       head.yaw = yaw;
-      head.pitch = -(v.whole && !st.live ? look.droop : 0) - v.hurt * HURT.sag + shudder;
       head.roll = v.hurt * HURT.lean + shudder * 0.6;
       head.scale = 1;
-      head.anim2 = ex;
       head.baseX = v.x;
       head.baseY = v.y;
       head.floor = 0;
       head.shadow = 0;
       s.anim[0] = s.kick;
       head.anim = s.anim;
+      // What it hangs in turns with it and never pitches.
+      if (look.cradle) {
+        const cr = (s.cradle ??= new Float32Array(12));
+        cr.set(ex);
+        cr[6] = v.whole ? 0 : Math.max(1, Math.ceil((modelAt(modelRow(look.cradle))?.parts.length ?? 1) * ((v.e.progress - from) / Math.max(1e-6, 1 - from))));
+        head.pitch = 0;
+        head.anim2 = cr;
+        drawModel(out, cam, modelRow(look.cradle), head, HEAD_ORDER + UNDER.cradle);
+      }
+      head.pitch = (look.arc ? s.pitch : 0) - (v.whole && !st.live ? look.droop : 0) - v.hurt * HURT.sag + shudder;
+      head.anim2 = ex;
       drawModel(out, cam, row, head, HEAD_ORDER);
+      // The rounds it has left, standing in their rack.
+      if (look.rounds && v.whole) roundsOf(out, cam, v, look.rounds, m.item.mag);
       // What each fitted module adds; the spotlight's lens burns while it is on.
       const spot = live ? spotOf(work, st.mods) : null;
       const dark = darkness(ctx.settings.timeOfDay);
@@ -207,99 +192,13 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       }
       shadowOf(out, cam, look, s, mf.x, mf.y, c, n);
       if (!v.whole) return;
-      /** A point of the head's frame in the world. */
-      const wx = (p: { x: number; y: number }): number => mf.x + c * p.x - n * p.y;
-      const wy = (p: { x: number; y: number }): number => mf.y + n * p.x + c * p.y;
-      // Its status lamp.
-      if (live) {
-        const on = st.mode === SENTRY.track;
-        const colour = st.dry ? LAMP.on : on ? LAMP.on : st.mode === SENTRY.rest ? LAMP.rest : LAMP.wary;
-        const blink = st.dry ? (Math.sin(frame.time * Math.PI * 2 * LAMP.blink) > 0 ? 1 : 0.08) : 1;
-        const k = blink * (0.6 + 0.4 * dark) * (1 + 1.6 * s.alert);
-        light(ctx, wx(look.lamp), wy(look.lamp), look.z + look.lamp.z, LAMP.size * (1 + s.alert), colour, k);
-        light(ctx, wx(look.lamp), wy(look.lamp), look.z + look.lamp.z, LAMP.halo, colour, k * (0.08 + 0.22 * dark));
-      }
-      // Its aim laser, to the first wall — or as far as its target.
-      if (live && look.laser) {
-        const z = look.z + look.laser.at.z;
-        const x0 = wx(look.laser.at);
-        const y0 = wy(look.laser.at);
-        const reach = work.sense.kind === "eye" ? work.sense.range : m.aimDist;
-        const wall = traceLine(ctx.sim.map, x0, y0, z, c, n, 0, reach);
-        let len = wall ? wall.t : reach;
-        if (st.mode !== SENTRY.rest && st.mode !== SENTRY.lost) len = Math.min(len, Math.max(0.3, Math.hypot(st.tx - x0, st.ty - y0) - Math.max(0, st.tr)));
-        if (len > 0.1) laserBeam(ctx, x0, y0, c, n, len, z, look.laser.beam, frame.time, v.e.id);
-      }
-      // Its spotlight: the cone the dark rule reads, its glare, its shaft in the night air.
-      if (spot && look.spot) {
-        const x = wx(look.spot.at);
-        const y = wy(look.spot.at);
-        const z = look.z + look.spot.at.z;
-        const l = (s.spot ??= { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: spot.radius, cone: { x: 1, y: 0, inner: Math.cos(spot.inner), outer: Math.cos(spot.outer) }, shadows: true, priority: SPOT.priority, falloff: SPOT.falloff });
-        const k = spot.power * (SPOT.day + (1 - SPOT.day) * dark);
-        l.x = x;
-        l.y = y;
-        l.z = z;
-        l.color[0] = spot.color[0] * k;
-        l.color[1] = spot.color[1] * k;
-        l.color[2] = spot.color[2] * k;
-        l.cone.x = c;
-        l.cone.y = n;
-        out.lights.add(l);
-        const night = 0.3 + 0.7 * dark;
-        light(ctx, x, y, z, look.spot.glare * SPOT.core, spot.color, night * SPOT.coreAlpha);
-        light(ctx, x, y, z, look.spot.glare, spot.color, night * SPOT.haloAlpha);
-      }
-      // Its pilot light, at its nozzle's mouth.
-      const pilot = live ? lookOf(m.item.def)?.stream?.pilot : undefined;
-      if (pilot && m.item.mag > 0 && m.sinceShot > PILOT_AFTER) {
-        const reach = (itemAnchors(m.item.def)?.muzzle ?? 0) * DRAW_SCALE.xy;
-        const x = mf.x + c * (reach - 0.02);
-        const y = mf.y + n * (reach - 0.02);
-        const fl = fireFlicker(frame.time * 2.2, v.e.id + 5);
-        flame.x = x;
-        flame.y = y;
-        flame.z = mf.z + 0.012;
-        flame.size = pilot.size * (0.85 + 0.3 * fl);
-        flameTint[0] = pilot.color[0] * (0.85 + 0.3 * fl);
-        flameTint[1] = pilot.color[1];
-        flameTint[2] = pilot.color[2];
-        flame.seed = (frame.time * 3.1) % 1;
-        ctx.lit.emit(flame);
-        light(ctx, x, y, mf.z + 0.02, pilot.size * 2.4, [0.9, 0.5, 0.35], 0.3 + 0.7 * dark);
-        if (dark > 0.2) {
-          const l = (s.pilot ??= { x: 0, y: 0, z: 0, color: [0, 0, 0], radius: pilot.reach, shadows: false, priority: 1 });
-          const k = dark * (0.75 + 0.25 * fl);
-          l.x = x;
-          l.y = y;
-          l.z = mf.z + 0.06;
-          l.color[0] = pilot.light[0] * k;
-          l.color[1] = pilot.light[1] * k;
-          l.color[2] = pilot.light[2] * k;
-          out.lights.add(l);
-        }
-      }
-      // Hurt: sparks out of the head, now and then.
-      if (live && v.hurt > HURT.from) {
-        s.owed += Math.min(frame.dt, 0.1) * HURT.sparks * v.hurt;
-        if (s.owed >= 1) {
-          s.owed = 0;
-          const k = budgeted(ctx.glow, 5 + Math.floor(rng.range(0, 6)), TIER.Cosmetic);
-          const sx = mf.x + c * rng.range(-0.25, 0.15);
-          const sy = mf.y + n * rng.range(-0.25, 0.15);
-          for (let i = 0; i < k; i++) {
-            const a = rng.range(0, Math.PI * 2);
-            const sp = rng.range(1, 4.5);
-            ctx.glow.spawn({ x: sx, y: sy, z: look.z + 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rng.range(0.5, 3), life: rng.range(0.15, 0.45), size: rng.range(0.012, 0.024), color: scale(SPARK, rng.range(0.7, 1.3)), kind: GLOW_KIND.Spark, stretch: 0.03, gravity: 9.8, drag: 1.2 });
-          }
-          light(ctx, sx, sy, look.z + 0.22, 0.3, SPARK, 0.5);
-        }
-      }
+      lights.draw(ctx, frame, v, work, st, look, m, mf, live, spot, s.alert, out);
     },
     plan(ctx, spot, work, color) {
       // The arc it would cover: its two edges, bright near it and faint to its range, and its far end.
       const arc = Math.min(work.mount.arc, Math.PI);
-      const range = work.sense.kind === "eye" ? work.sense.range : 0;
+      // A tube that shells what the radar shows: the ring it cannot shell inside (its far end is the map's).
+      const range = work.sense.kind === "eye" ? work.sense.range : reachOf(work.mount, ITEMS.get(work.mount.item).ammo?.types[0] ?? "").min + SHELL_MARGIN;
       if (range <= 0) return;
       const at = (a: number, r: number): [number, number] => [spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r];
       if (arc < Math.PI) {
@@ -321,9 +220,11 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
     },
     forget(id) {
       shows.delete(id);
+      lights.forget(id);
     },
     reset() {
       shows.clear();
+      lights.reset();
     },
     dispose() {
       for (const off of offs) off();
@@ -350,4 +251,28 @@ function shadowOf(out: Parameters<typeof drawShadow>[0], cam: Parameters<typeof 
     count++;
   }
   if (count > 0) drawShadow(out, cam, buf, count, x, y, 0, 1, RING.None, NO_PAINT);
+}
+
+/** The rounds a head has left (`mag`), standing nose up in their rack on building `v`: one model each, the first spots kept longest. */
+function roundsOf(out: DrawLists, cam: CameraView, v: Readonly<BuildingView>, rounds: NonNullable<HeadLook["rounds"]>, mag: number): void {
+  const row = modelRow(rounds.model);
+  const c = Math.cos(v.angle);
+  const n = Math.sin(v.angle);
+  const half = boundsOf(row)?.max[0] ?? 0;
+  round.yaw = v.angle;
+  round.pitch = Math.PI / 2;
+  round.roll = 0;
+  round.scale = 1;
+  round.anim2 = NO_ANIM2;
+  round.baseX = v.x;
+  round.baseY = v.y;
+  round.floor = 0;
+  round.shadow = 0;
+  for (let i = 0; i < mag && i < rounds.spots.length; i++) {
+    const p = rounds.spots[i]!;
+    round.x = v.x + c * p.x - n * p.y;
+    round.y = v.y + n * p.x + c * p.y;
+    round.z = p.z + half;
+    drawModel(out, cam, row, round, HEAD_ORDER + UNDER.rounds);
+  }
 }

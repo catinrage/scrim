@@ -3,9 +3,11 @@
  *  - soldier:        the rigged soldier, both team looks, the weapon in hand
  *  - soldier-shadow: a body's sun shadow along the sun and its contact shadow
  *  - dummy:          a training dummy
+ *  - light-shadow:   a body's shadow thrown away from a light close by (light and shadow: entity-light-shadow.ts)
  * A weapon on the floor is a `model` (entities-looks.ts, P7b).
  */
 import { DUMMY_FS } from "./entity-dummy";
+import { LIGHT_SHADOW_FS } from "./entity-light-shadow";
 import { SOLDIER_CUSTOM_FS, SOLDIER_FS } from "./entity-soldier";
 import { SHADOW_FS } from "./entity-soldier-shadow";
 
@@ -15,4 +17,6 @@ export const SOLDIER_ENTITY_SHADERS = {
   "soldier-custom": SOLDIER_CUSTOM_FS,
   "soldier-shadow": SHADOW_FS,
   dummy: DUMMY_FS,
+  // appended (light and shadow)
+  "light-shadow": LIGHT_SHADOW_FS,
 } as const;

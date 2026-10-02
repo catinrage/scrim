@@ -318,8 +318,11 @@ export class Radar {
       g.beginPath();
       g.arc(p.x, p.y, r, 0, Math.PI * 2);
       g.lineWidth = (p.kind === "step" ? 1 : 1.6) / scale;
-      g.strokeStyle = `rgba(255, 236, 205, ${(0.85 * (1 - t)).toFixed(3)})`;
+      // (A false sound of the player's own side — a decoy's — in a cold colour, its ring broken.)
+      if (p.fake) g.setLineDash([2.4 / scale, 1.8 / scale]);
+      g.strokeStyle = p.fake ? `rgba(150, 220, 255, ${(0.9 * (1 - t)).toFixed(3)})` : `rgba(255, 236, 205, ${(0.85 * (1 - t)).toFixed(3)})`;
       g.stroke();
+      if (p.fake) g.setLineDash([]);
     }
   }
 

@@ -10,13 +10,14 @@
  *
  * Also builds sight's view of a sim cloud (`smokeDisc`: its extent, open
  * holes and flood — sim/areas/flood.ts: its disc past a wall is not dense
- * either) and bounds a frame's holes to MAX_CARVES (`limitCarves`: the least
+ * either —, and whether it swallows light) and bounds a frame's holes to MAX_CARVES (`limitCarves`: the least
  * filled in are kept), so the GPU row and this reference see the same holes.
  */
 import type { CarveView, FloodView } from "../render/frame";
 import { floodGaps, GAP_END, GAP_START, type Flood } from "../sim/areas/flood";
 import { MAX_CARVES } from "../render/frame-uniforms";
 import { CARVE_AXIS_MIN, SMOKE_SEE_INTO } from "../render/occlusion-layout";
+import { AREAS } from "../sim/content";
 import { smokeExtent, type SmokeExtent } from "../sim/smoke";
 import { carveRadius } from "../sim/smoke-carve";
 import type { SmokeCloud } from "../sim/state";
@@ -132,7 +133,7 @@ export function carvedReach(carves: readonly CarveCapsule[], ox: number, oy: num
 const extent: SmokeExtent = { radius: 0, density: 0 };
 
 /** Sight's view of a sim cloud (null when it is not there yet or gone): its extent now, its open holes and its flood. */
-export function smokeDisc(c: Readonly<SmokeCloud>): (SmokeDisc & { carves: CarveView[]; flood?: FloodView }) | null {
+export function smokeDisc(c: Readonly<SmokeCloud>): (SmokeDisc & { carves: CarveView[]; flood?: FloodView; swallows?: boolean }) | null {
   smokeExtent(c, extent);
   if (extent.radius <= 0 || extent.density <= 0) return null;
   const carves: CarveView[] = [];
@@ -140,7 +141,9 @@ export function smokeDisc(c: Readonly<SmokeCloud>): (SmokeDisc & { carves: Carve
     const radius = carveRadius(c, k);
     if (radius > 0) carves.push({ ax: k.ax, ay: k.ay, bx: k.bx, by: k.by, radius, fill: Math.min(1, Math.max(0, (c.age - k.at) / k.refill)) });
   }
-  return { x: c.x, y: c.y, radius: extent.radius, density: extent.density, carves, ...(c.flood ? { flood: c.flood } : {}) };
+  const def = (c as { readonly def?: string }).def;
+  const swallows = def !== undefined && AREAS.find(def)?.swallows !== undefined;
+  return { x: c.x, y: c.y, radius: extent.radius, density: extent.density, carves, ...(c.flood ? { flood: c.flood } : {}), ...(swallows ? { swallows } : {}) };
 }
 
 /**

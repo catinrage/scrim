@@ -45,6 +45,44 @@ export interface AreaCarve {
   readonly bullet?: CarveKind;
   readonly blast?: CarveKind;
   readonly max: number;
+  // appended (light and shadow: sim/areas/swallow.ts)
+  /**
+   * A searing light burns holes through it (darkness: a hole of the light's own radius where it stands in it, this
+   * refill; its `radius` here is not read).
+   */
+  readonly light?: CarveKind;
+}
+
+/**
+ * It swallows light (light and shadow: a sphere of darkness — sim/areas/swallow.ts has the rule in full). Whoever
+ * stands in it where it is dense is unlit, whatever shines on it, and a light's line that crosses more than `depth` m
+ * of it reaches nobody: the dark rule, the exposure and the client's lights all ask that one rule. A searing light
+ * (an area's or a status's `sears`) is the one it cannot swallow: that wears it away, `burn` of its strength a second
+ * at a full sear covering all of it — it shrinks as it goes, and ends ("burnt") once `least` of it is left.
+ */
+export interface AreaSwallow {
+  readonly depth: number;
+  readonly burn: number;
+  readonly least: number;
+}
+
+/**
+ * Its light sears (sunlight called down; sim/areas/swallow.ts): what swallows light does not swallow it, and where it
+ * stands in such an area it wears it away at `power` (× that area's `burn`, × the share of it it covers) and burns a
+ * hole of its own radius through it every `every` s.
+ */
+export interface AreaSear {
+  readonly power: number;
+  readonly every: number;
+}
+
+/**
+ * It follows its owner's aim point (a column dragged across the ground: sim/areas/follow.ts): toward where its owner
+ * aims, at most `speed` m/s, never further than `range` m from it. Its owner gone or dead, it stays where it is.
+ */
+export interface AreaFollow {
+  readonly speed: number;
+  readonly range: number;
 }
 
 /**
@@ -185,6 +223,21 @@ export interface AreaDef {
    * at `rate` a second, by the same rule — so a definition can put out one it knows without that one knowing it.
    */
   readonly smothers?: readonly AreaSmother[];
+  // appended (light and shadow: darkness, a column of sunlight — sim/areas/swallow.ts, follow.ts)
+  /** It swallows light: whoever stands in it is unlit, and no light passes through it. */
+  readonly swallows?: AreaSwallow;
+  /** Its light sears: it is not swallowed, and burns away what swallows light. */
+  readonly sears?: AreaSear;
+  /**
+   * It comes down from the sky (a column of light): it is wherever the sky is open over its disc — on both sides of a
+   * wall alike, never under a roof (it stops at the roof: sim/roofs.ts) —, not where it would flood; it moves over
+   * anything; and its light is judged from where it lands (the floor, a block's top, the roof).
+   */
+  readonly sky?: boolean;
+  /** It follows its owner's aim point. */
+  readonly follow?: AreaFollow;
+  /** A second status it doses on the bodies in it, at `apply`'s beat and by its rule (a column that burns also spots). */
+  readonly also?: Omit<AreaApply, "every">;
   // appended (what grows: a hedge — sim/areas/raise.ts)
   /** It raises a ring of tiles round its origin while it lasts, and puts them back when it ends. */
   readonly raises?: AreaRaise;

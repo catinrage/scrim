@@ -37,6 +37,12 @@ import { build } from "./synth-build";
 import { call, meteor } from "./synth-call";
 import { leech } from "./synth-leech";
 import { reflect } from "./synth-reflect";
+import { dark } from "./synth-light";
+import { sun } from "./synth-light";
+import { veil } from "./synth-light";
+import { bell } from "./synth-bell";
+import { whisper } from "./synth-whisper";
+import { scream } from "./synth-scream";
 import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
 import type { Recipe } from "./synth-kit";
@@ -160,6 +166,18 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   leech,
   // appended (plates that reflect)
   reflect,
+  // appended (light and shadow: a darkness)
+  dark,
+  // appended (light and shadow: a column of sunlight)
+  sun,
+  // appended (light and shadow: a veil)
+  veil,
+  // appended (sound made visible: a bell's toll and its echoes)
+  bell,
+  // appended (sound: a decoy's whisper)
+  whisper,
+  // appended (sound: a horn's scream, a thing batted back)
+  scream,
   // appended (what is raised)
   raise,
   // appended (what an area raises)

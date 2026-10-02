@@ -17,8 +17,10 @@ import type { AmmoDef, ItemDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
 import type { ActorDef } from "../../teams/types";
 import { ELEMENTS } from "./elements";
+import { LIGHT } from "./light";
 import { SPACE } from "./space";
 import { NATURE } from "./nature";
+import { SOUND } from "./sound";
 
 /** The tag every Arcana item carries (its family in the sandbox's Give picker). */
 export const ARCANA_TAG = "arcana";
@@ -43,6 +45,8 @@ export const ARCANA_BATCHES: readonly ArcanaBatch[] = [
   SPACE, // batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl)
   ELEMENTS, // batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan)
   NATURE, // batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed)
+  LIGHT, // batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp)
+  SOUND, // batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn)
 ];
 
 const all = <T>(pick: (b: ArcanaBatch) => readonly T[] | undefined): readonly T[] => ARCANA_BATCHES.flatMap((b) => pick(b) ?? []);

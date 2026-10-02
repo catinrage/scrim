@@ -8,6 +8,10 @@
  *   weather and walls blind it as they blind a player; rain may shorten its reach (`SentryWork.rain`: none under a
  *   roof); across wet ground it may reach further (`EyeSense.wet`, a current's reach: sim/damage/chain.ts).
  *
+ * - **radar** — the team's sightings (sim/team-sight.ts): the enemies its side has spotted, where the radar has
+ *   them, that its gun — a tube — may shell (sim/seats/shelling.ts: in reach, not under a roof, clear of its own
+ *   side), the nearest. All round: its arc is its gun's to turn through, not its sense's.
+ *
  * A sense writes nothing and draws no dice. APPEND ONLY: a new sense is a member of `SenseDef`, its `find` and one
  * line in SENSES.
  */
@@ -15,9 +19,10 @@ import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { arcReach } from "../damage/chain";
 import { viewerFoes, type Viewer } from "../perception/viewer";
+import { newTube, shellSpot, tubeOf } from "../seats/shelling";
 import type { MountDef } from "../seats/types";
-import type { Soldier } from "../state";
-import type { EyeSense, SenseDef, SenseKind, SentryWork } from "./sentry-types";
+import type { Sighting, Soldier } from "../state";
+import type { EyeSense, RadarSense, SenseDef, SenseKind, SentryWork } from "./sentry-types";
 import type { BuildingEntity } from "./types";
 
 /**
@@ -107,10 +112,48 @@ const findByEye: Find<EyeSense> = (ctx, w, sense, on, out) => {
   return true;
 };
 
+// ------------------------------------------------------------------ radar
+
+const side = { id: -1, team: -1 };
+const tube = newTube();
+
+const findByRadar: Find<RadarSense> = (ctx, w, sense, on, out) => {
+  const m = w.e.mounts[w.index];
+  if (!m) return false;
+  side.id = w.e.owner;
+  side.team = w.e.team;
+  tubeOf(w.e, w.mount, m.item.ammo, tube);
+  let best: Readonly<Sighting> | null = null;
+  let bestD = Infinity;
+  for (const o of ctx.state.soldiers) {
+    const seen = shellSpot(ctx, side, tube, o, sense.memory);
+    if (!seen) continue;
+    // The one it is on, while the radar still has it; else the nearest.
+    if (o.id === on) {
+      best = seen;
+      break;
+    }
+    const d = smath.hypot(seen.x - tube.x, seen.y - tube.y);
+    if (d < bestD) {
+      best = seen;
+      bestD = d;
+    }
+  }
+  if (!best) return false;
+  // Where the radar has it (a mark may be a moment old): the floor there — a shell comes down on a point.
+  out.id = best.id;
+  out.x = best.x;
+  out.y = best.y;
+  out.z = null;
+  out.r = 0;
+  return true;
+};
+
 // ------------------------------------------------------------------ the registry
 
 const SENSES: { readonly [K in SenseKind]: Find<Extract<SenseDef, { kind: K }>> } = {
   eye: findByEye,
+  radar: findByRadar,
 };
 
 /**

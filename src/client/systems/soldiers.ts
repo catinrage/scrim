@@ -71,6 +71,7 @@ import { SoldierRig } from "../rig/rig";
 import { BONE_THIN, type Rgb } from "../rig/skins";
 import { actorLookOf } from "../looks/actor-looks";
 import { DRAW_SCALE, toBody } from "../rig/space";
+import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
@@ -300,6 +301,10 @@ export function soldierSystem(): ClientSystem {
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
     // A fan's beat (a gust) is swung as a blade is.
     on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A bell rung (a pulse) too: a flick of the wrist.
+    on("pulse", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A horn blown (a scream) kicks in the hands as a shot does.
+    on("scream", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.item));
     // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
     on("beam", (e) => {
       const fire = ITEMS.find(e.item)?.fire;
@@ -392,10 +397,13 @@ export function soldierSystem(): ClientSystem {
     look.ring = ringOf(s);
     look.local = local;
     look.seed = b.rig.seed;
+    // A veil gathered over it (sim/veil.ts): what is left of it to see, and its edge (client/veil-body.ts).
+    const veil = veilLookOf(s);
     // (What something summoned leaves fades over its remains' last moments: sim/summons/summon.ts.)
-    look.alpha = b.seen * (s.summon && !s.alive ? Math.min(1, Math.max(0, s.summon.bones / REMAINS_FADE)) : 1);
+    const fade = s.summon && !s.alive ? Math.min(1, Math.max(0, s.summon.bones / REMAINS_FADE)) : 1;
+    look.alpha = (veil ? b.seen * veiledAlpha(veil, s.veil) : b.seen) * fade;
     look.thin = thinOf(s);
-    look.rim = local ? RIM_LOCAL : RIM;
+    look.rim = (local ? RIM_LOCAL : RIM) * (veil ? veiledRim(veil, s.veil) : 1);
     look.flashlight = s.alive && s.flashlight;
     look.lie = b.rig.dead ? b.lie : null;
     look.held = wieldedRow(s.id);

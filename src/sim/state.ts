@@ -279,6 +279,13 @@ export interface Soldier {
   // ------------------------------------------------------------- appended (Buildings, batch 3: a platform, sim/build/work-platform.ts)
   /** The building whose deck it stands on (its entity's id), or -1: its feet are on the floor (or in a seat). Its `lift` is the deck's height while it does. */
   perch: number;
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /**
+   * How far its veil has gathered, 0 none .. 1 whole (sim/veil.ts: worn equipment whose passive has a `veil`, kept
+   * low, slow and quiet in the dark): others make it out only within its veil's `within` / this m (the sight rule:
+   * sim/perception/sight.ts). 0 for anyone who wears none.
+   */
+  veil: number;
 
   // ------------------------------------------------------------- appended (what is raised: sim/summons/)
   /** The body it left where it last fell (sim/summons/remains.ts): what something may raise, for a while. Null before its first death — and for a summon. */
@@ -634,6 +641,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     plan: null,
     planFrom: null,
     perch: -1,
+    veil: 0,
     fell: null,
     summon: null,
   };
