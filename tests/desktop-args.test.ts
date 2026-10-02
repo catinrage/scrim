@@ -6,7 +6,7 @@ import { NET_SECONDS } from "../desktop/net-report";
 describe("desktop app options (desktop/args.ts)", () => {
   test("no options: the bundled build, the default profile, no report", () => {
     const o = parseArgs(["C:\\Users\\me\\Scrim\\Scrim.exe"]);
-    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, bootNet: null, gpu: null, errors: [] });
+    expect(o).toEqual({ dev: null, query: "", profile: null, bootReport: null, bootTimeoutS: BOOT_TIMEOUT_S, bootOffscreen: null, bootTrace: null, bootNet: null, gpu: null, hostBind: null, errors: [] });
     expect(startUrl(o)).toBe(`${APP_ORIGIN}/`);
     expect(APP_ORIGIN).toBe("app://scrim");
   });

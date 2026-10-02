@@ -1,15 +1,18 @@
 /**
  * The bridge between the app and its page, the app's side (docs/plan/milestones/shell.md SH.7): what the preload
- * (desktop/preload.ts) asks over IPC is answered here — quit, the window's mode read and set — and a change of the
- * mode is sent to the page. Nothing else crosses: the page stays sandboxed, its context isolated, with no Node.
+ * (desktop/preload.ts) asks over IPC is answered here — quit, the window's mode read and set, a game hosted and
+ * stopped (desktop/host.ts starts the server program) — and a change of the mode is sent to the page. Nothing else
+ * crosses: the page stays sandboxed, its context isolated, with no Node.
  *
  * Only the game's own page is answered: a message from any other frame or page that found its way into the window is
- * dropped and logged. A mode that is not one is refused.
+ * dropped and logged. A mode that is not one is refused; so is a game to host that is no setup (each value held to
+ * its shape and range once more here: src/client/desktop-api.ts `cleanHostSetup`) — the page names no program, no
+ * path and no option of its own.
  *
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { isWindowMode, type WindowMode } from "../src/client/desktop-api";
+import { cleanHostSetup, isWindowMode, type HostAnswer, type HostSetup, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL } from "./channels";
 import type { Log } from "./log";
 
@@ -62,10 +65,15 @@ export interface BridgeOptions {
   readonly log: Log;
   /** The clock (ms) the changes of mode are spaced by (the process's by default). */
   now?(): number;
+  /** Host a game with a setup that is one (desktop/host.ts), and stop the one that is up. Absent: this app hosts none. */
+  host?(setup: HostSetup): Promise<HostAnswer>;
+  stopHost?(): void;
 }
 
 /** The window's mode changes at most this often (ms): a page that asks faster is answered the mode as it is. */
 export const MODE_GAP_MS = 250;
+/** A game is asked for at most this often (ms): a page that asks faster is told to wait, and no server is started for it. */
+export const HOST_GAP_MS = 1000;
 /** Lines of the log one kind of message may write in a run: a page that repeats itself fills no disk. */
 const LOG_CAP = 16;
 
@@ -83,8 +91,9 @@ export function originOf(url: string): string {
 /**
  * Answer the preload's calls. Returns the way to stop (the window closed).
  *
- * What a page can make the app do is bounded: quit once, change the mode at most every `MODE_GAP_MS`, and write a
- * handful of lines to the log — never its own words (a refused value is logged by its type alone).
+ * What a page can make the app do is bounded: quit once, change the mode at most every `MODE_GAP_MS`, have one game
+ * hosted at a time — asked for at most every `HOST_GAP_MS`, from a setup whose every value is in its range —, and
+ * write a handful of lines to the log — never its own words (a refused value is logged by its type alone).
  */
 export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   const origin = originOf(o.origin);
@@ -150,7 +159,26 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
     log("mode", `bridge: the page asked for the window ${mode}: it is ${after}`);
     return after;
   });
+  let hostedAt = Number.NEGATIVE_INFINITY;
+  ipc.handle(CHANNEL.host, (sender, raw): HostAnswer | Promise<HostAnswer> | null => {
+    if (!trusted(sender, CHANNEL.host)) return null;
+    const setup = cleanHostSetup(raw);
+    if (!setup) {
+      log("bad host", `bridge: the page asked to host a game that is no setup (a ${raw === null ? "null" : typeof raw})`);
+      return { ok: false, reason: "setup", message: "That is not a game the app can host." };
+    }
+    if (!o.host) return { ok: false, reason: "missing", message: "This app cannot host a game." };
+    const at = now();
+    if (at - hostedAt < HOST_GAP_MS) return { ok: false, reason: "busy", message: "A game was asked for a moment ago: wait a second." };
+    hostedAt = at;
+    log("host", `bridge: the page asked to host ${setup.mode} on ${setup.map}, port ${setup.port}`);
+    return o.host(setup);
+  });
+  ipc.on(CHANNEL.stopHost, (sender) => {
+    if (!trusted(sender, CHANNEL.stopHost)) return;
+    o.stopHost?.();
+  });
   return () => {
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode]) ipc.remove(channel);
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost]) ipc.remove(channel);
   };
 }
