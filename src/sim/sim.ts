@@ -66,7 +66,6 @@ import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
 import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
-import { enterLight } from "./dark-sight";
 import { stepPings, type PingAsk } from "./pings";
 import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
@@ -434,8 +433,6 @@ export class Sim implements SimContext {
     s.spawnIndex = spot.index;
     // Protected for a while after it spawns (sim/spawn-guard.ts).
     guardAtSpawn(this, s);
-    // In the night's own light until the tick's end judges it (sim/dark-sight.ts).
-    enterLight(this.state.rules, s);
     this.state.soldiers.push(s);
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     return s.id;

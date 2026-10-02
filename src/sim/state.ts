@@ -212,9 +212,9 @@ export interface Soldier {
 
   // ----------------------------------------- appended (the sandbox tools: the moonlight, sim/dark-sight.ts)
   /**
-   * It stands in full light this tick (its flashlight, a muzzle flash, burning, a lamp's pool, a flare's or a fire's
+   * It shows in the dark this tick (its flashlight, a muzzle flash, burning, a lamp's pool, a flare's or a fire's
    * light, someone's beam on it): judged after the world's phases while the night's gloom counts; false otherwise.
-   * How far it is seen follows from `exposure` (sim/dark-sight.ts `sightInLight`): in full light, as far as by day.
+   * Past the dark-sight range only a lit soldier is seen.
    */
   lit: boolean;
 
@@ -258,11 +258,7 @@ export interface Soldier {
   missed: number;
 
   // ------------------ appended (Heist: light on a body, a guard's alert and notice — sim/dark-sight.ts, sim/guards/alert.ts)
-  /**
-   * How lit its body is, 0 in full dark .. 1 in a lamp's pool, a beam, a flash, or by day: judged with `lit`, and
-   * whole when lit. How far it is seen follows from it (sim/dark-sight.ts `sightInLight`) — for bots, teams, the fog
-   * of war and what a server sends alike.
-   */
+  /** How visible its body is to an eye a few metres away, 0 in full dark .. 1 in a lamp's pool, a beam, or by day: judged with `lit`, and high when lit. */
   exposure: number;
   /** A guard's alert: 0 calm, 1 suspicious, 2 alarmed (an `alert` event says each change); 0 for anyone else. */
   alert: number;
@@ -381,9 +377,8 @@ export interface SimRules {
   dark: number;
   // appended (the sandbox tools: the moonlight, sim/dark-sight.ts; with an environment it follows the hour and the moon)
   /**
-   * How dark the night is beyond what lights show (0 by day or under a full moon .. 1 with no moon): what is missing
-   * of the night's own light on a body — it is seen only as far as the light on it shows it (sim/dark-sight.ts
-   * `sightInLight`; in the night's own light alone: `darkSightRange`), by bots, teams and the fog of war.
+   * How dark the night is beyond what lights show (0 by day or under a full moon .. 1 with no moon): past a short
+   * range (sim/dark-sight.ts `darkSightRange`) a soldier is seen only while it is lit — by bots, teams and the fog of war.
    */
   gloom: number;
   // appended (the sandbox tools: sandbox panel › Rules, `?noreload=1`)

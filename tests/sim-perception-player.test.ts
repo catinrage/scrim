@@ -263,9 +263,9 @@ describe("a veil", () => {
     const s = sim();
     const me = at(s, 18.5, 6.5, 0);
     const v = playerView(s, me.id);
-    expect(viewSeesBody(s, v, 22.5, 6.5, EYE_HEIGHT, 1, 2)).toBe(false);
-    expect(viewSeesBody(s, v, 20.4, 6.5, EYE_HEIGHT, 1, 2)).toBe(true);
-    expect(viewSeesBody(s, v, 22.5, 6.5, EYE_HEIGHT, 1)).toBe(true);
+    expect(viewSeesBody(s, v, 22.5, 6.5, EYE_HEIGHT, true, 2)).toBe(false);
+    expect(viewSeesBody(s, v, 20.4, 6.5, EYE_HEIGHT, true, 2)).toBe(true);
+    expect(viewSeesBody(s, v, 22.5, 6.5, EYE_HEIGHT, true)).toBe(true);
   });
 });
 

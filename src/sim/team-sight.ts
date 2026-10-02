@@ -15,9 +15,9 @@
  * - **by a device**: an enemy wearing a `spotted` status that a member dosed
  *   (a drone, a flare: later), for as long as it lasts.
  *
- * On a dark night (the moonlight: `rules.gloom`) an enemy is seen by eye only
- * as far as the light on it shows it (sim/dark-sight.ts: `stepLight` judges
- * how lit everyone is first, once a tick).
+ * On a dark night (the sandbox's moonlight: `rules.gloom`) an enemy past the
+ * dark-sight range is seen by eye only while it is lit (sim/dark-sight.ts:
+ * `stepLight` judges who is lit first, once a tick).
  *
  * The team remembers where and when it last saw each enemy it has seen in
  * that enemy's present life (`state.sightings`, sorted by team, then id); a
@@ -89,7 +89,7 @@ const eyes: (Eye | null)[] = [];
 function look(ctx: SimContext): void {
   const st = ctx.state;
   const now = st.time;
-  // How lit everyone is this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
+  // Who shows in the dark this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
   stepLight(ctx);
   // Whose veil gathers or breaks, by the light just judged (sim/veil.ts): the sight below obeys it.
   stepVeils(ctx);

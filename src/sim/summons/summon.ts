@@ -22,7 +22,6 @@ import { closePortalsOf } from "../portals/portal";
 import { leaveSeat } from "../seats/seats";
 import { createSoldier, type Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { enterLight } from "../dark-sight";
 import { summonsOf } from "./bond";
 import type { SummonDef } from "./types";
 import type { KnownSoldier } from "../known";
@@ -41,8 +40,6 @@ export function raise(ctx: SimContext, master: Readonly<KnownSoldier>, item: Ite
   s.summon = { master: master.id, item, left: def.life, age: 0, rise: def.rise, bones: def.bones };
   // Its hands are ready once it stands.
   s.drawTimer = def.rise;
-  // In the night's own light until the tick's end judges it (sim/dark-sight.ts).
-  enterLight(st.rules, s);
   st.soldiers.push(s);
   ctx.world.touch(s);
   ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });

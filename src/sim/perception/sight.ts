@@ -7,8 +7,8 @@
  * - the other is on its **screen** (sim/perception/view.ts: the rules' view round it, leaned along its aim, shrunk
  *   by a whiteout);
  * - within the **weather's visibility** (sim/weather.ts: mist, rain and snow shorten it for everyone alike);
- * - made out in the **dark** (sim/dark-sight.ts: within the range the light on the other gives it — a few metres in
- *   no light, any range in full light and by day — unless the viewer wears night vision, on);
+ * - made out in the **dark** (sim/dark-sight.ts: on a dark night, past the dark-sight range, only a `lit` soldier —
+ *   unless the viewer wears night vision or thermal goggles, on);
  * - not hidden by its **veil** (sim/veil.ts: a veiled body is made out only close by — the stealth modifier);
  * - the **line between their eyes** is clear (sim/los.ts: the 2.5D line rule, each eye at its stance's height — over
  *   crates, sandbags and low walls, never through walls, tall blocks or thin posts) and no **dense smoke** hides
@@ -20,7 +20,7 @@
  * height — the floor just behind a low wall is in its shadow. A point up in the sky (at or over the roofs' height: a
  * drone) is seen by the sky's rule (sim/drone/sky.ts): what sees down sees up — no **roof** over the viewer, no palm's
  * **canopy** across the line, no dense smoke round its foot — and as far as it truly is (its height counts). The dark
- * rule is the soldiers' (the light on a body): a point has none.
+ * rule is the soldiers' (`lit`): a point has none.
  *
  * What the service does not decide is whom to look at: a bot's field of view, the spawn guard, friend or foe and
  * the nearest-first choice are the bot's (sim/bot-senses.ts); what a team keeps of a sighting is team sight's
