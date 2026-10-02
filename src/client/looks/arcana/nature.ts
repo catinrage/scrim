@@ -25,15 +25,20 @@
  *   breaks in a ring of the light, and what was a body gets up as a **skeleton** (the actor's look: bare bones, a
  *   skull, ribs — a row of the soldier palette of its own, in whatever side's ring it stands), motes climbing
  *   round it. It bleeds bone chips, not blood; when it falls its bones scatter and a last wisp goes up.
+ * - **Thornseed**: a thorny pod thrown as a grenade is, a green arc ahead of it. Where it splits the hedge grows
+ *   (its area's look, `hedge`: client/systems/arcana/hedge-fx.ts): tile after tile of thicket shouldering up out of
+ *   the ground — the scene's `hedge` wall: clumps of leaf, dark between them, brown canes and pale thorns —, earth
+ *   thrown aside and leaves bursting off each as it comes; standing, sprigs ragged out of its top and sides,
+ *   stirring; cut, leaves and twigs flying; burning, flames along it and its leaves gone brown; withering, they fall.
  *
  * APPEND ONLY.
  */
 import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../rig/skins";
 import type { ActorLook } from "../actor-looks";
 import type { AreaLook, FireLook } from "../area-looks";
-import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook, RaiseLook } from "../types";
+import type { CallLook, CraterLook, FallLook, GrenadeLook, HedgeLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook, RaiseLook } from "../types";
 import type { ArcanaLooks } from "./index";
-import { BLOODTHIRST_BLADE_MODEL, BONECALLER_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
+import { BLOODTHIRST_BLADE_MODEL, BONECALLER_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL, THORNSEED_MODEL } from "./nature-models";
 
 // ------------------------------------------------------------------ the Starfall Scroll
 
@@ -288,8 +293,57 @@ const SKELETON_SKIN: SkinLook = {
 /** The skeleton's look: its kit; bone where a team's colour would be; chips of bone where a body would bleed. */
 const SKELETON_LOOK: ActorLook = { id: "skeleton", color: OLD_BONE, sleeve: 1, skin: SKELETON_SKIN, chips: [0.62, 0.58, 0.46] };
 
+// ------------------------------------------------------------------ the Thornseed
+
+/** Its arc ahead of the throw: leaf green. */
+const THORN_ARC: readonly [number, number, number] = [0.7, 2.3, 0.6];
+
+/** The seed thrown: half as big again as life so it reads from overhead, its arc and the ring where it would split in green. */
+const THORNSEED_THROWN: GrenadeLook = {
+  scale: 1.62,
+  half: 0.05,
+  radius: 0.04,
+  shader: 0,
+  arc: THORN_ARC,
+  trail: [THORN_ARC[0] * 0.35, THORN_ARC[1] * 0.35, THORN_ARC[2] * 0.35],
+  ring: 0.5,
+};
+
+/**
+ * The hedge: deep green leaves (brown when they die), brown canes, the sand's own colour for the earth it breaks;
+ * five sprigs a tile, each up to 34 cm; nine leaves off a tile at each step of its growing, twenty-two leaves and
+ * twigs when one is cut down; burning, a fire's flames along it and a warm light 6 m round it.
+ */
+const THORN: HedgeLook = {
+  sound: "thorn",
+  leaf: [0.075, 0.17, 0.04],
+  dead: [0.2, 0.13, 0.05],
+  cane: [0.15, 0.085, 0.045],
+  earth: [0.55, 0.44, 0.3],
+  sprigs: 5,
+  sprig: 0.34,
+  burst: 9,
+  cut: 22,
+  flame: 1.5,
+  light: [2.2, 0.9, 0.25],
+  reach: 6,
+};
+
+const THORNSEED_LOOK: ItemLook = {
+  id: "thornseed",
+  model: THORNSEED_MODEL.id,
+  hold: "grenade",
+  reload: "none",
+  fire: "throw",
+  grenade: THORNSEED_THROWN,
+  sound: { draw: "grenade", bounce: "solid" },
+  icon: "thornseed",
+  short: "Thorn",
+};
+
 const NATURE_AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   "starfall-fire": { style: "fire", fire: STARFALL_FIRE_LOOK },
+  "thorn-hedge": { style: "none", hedge: THORN },
 };
 
 /** Two decimals (the icons' paths). */
@@ -360,14 +414,30 @@ const NATURE_ICONS: readonly IconDef[] = [
       circle(25, 5, 0.8),
     ].join(""),
   },
+  {
+    // The Thornseed: the pod on the left — its seam cut out of it, a thorn off its top and its foot, the shoot's
+    // curl over it — and what grows of it on the right: three canes rising out of the ground line, thorns off each.
+    id: "thornseed",
+    path: [
+      "M5 10.4Q5 4.4 12.6 4.4Q20.2 4.4 20.2 10.4Q20.2 16.4 12.6 16.4Q5 16.4 5 10.4ZM12 5.6V15.2H13.2V5.6Z",
+      "M12.6 4.4L11.4 1L14.2 3.8Z",
+      "M8 15.2L5.4 18.6L9.8 16.2Z",
+      "M17.4 15.2L20 18.6L15.6 16.2Z",
+      "M16.6 3.6Q20 0.6 23.4 2.6Q20.6 2.4 18 4.8Z",
+      "M28 17.6H61V19.2H28Z",
+      "M33 17.6L33.8 6.4L35.4 6.6L35 17.6ZM33.4 12L30.4 10.4L33.5 10.6ZM35.2 9L38 7.2L35.3 10.4Z",
+      "M43 17.6L44.4 2.4L46 2.6L45.2 17.6ZM43.6 11L40.4 9.2L43.7 9.6ZM45.6 6.4L48.6 4.4L45.7 7.8ZM45.3 13.6L48 12.4L45.4 14.8Z",
+      "M53.4 17.6L54.6 7.4L56.2 7.6L55.4 17.6ZM54 13L51 11.4L54.1 11.6ZM55.8 10L58.6 8.2L55.9 11.4Z",
+    ].join(""),
+  },
 ];
 
 export const NATURE_LOOKS: ArcanaLooks = {
   id: "nature",
   icons: NATURE_ICONS,
-  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK, BONECALLER_LOOK],
+  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK, BONECALLER_LOOK, THORNSEED_LOOK],
   projectileLooks: [STARFALL_METEOR_LOOK],
-  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, BONECALLER_MODEL],
+  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, BONECALLER_MODEL, THORNSEED_MODEL],
   areaLooks: NATURE_AREA_LOOKS,
   actorLooks: [SKELETON_LOOK],
 };

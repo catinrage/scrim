@@ -20,6 +20,7 @@
  */
 import type { RGB } from "../../core/math";
 import type { ModelId } from "./model-types";
+import type { HedgeLook } from "./types-nature";
 import { ARCANA_AREA_LOOKS } from "./arcana";
 
 export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark";
@@ -200,6 +201,8 @@ export interface AreaLook {
   // appended (surfaces: ice and standing water on the ground)
   readonly ice?: IceLook;
   readonly water?: WaterLook;
+  // appended (what grows: an area that raises tiles — client/systems/arcana/hedge-fx.ts)
+  readonly hedge?: HedgeLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

@@ -38,6 +38,7 @@ import { call, meteor } from "./synth-call";
 import { leech } from "./synth-leech";
 import { reflect } from "./synth-reflect";
 import { raise } from "./synth-raise";
+import { hedge } from "./synth-hedge";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -161,6 +162,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   reflect,
   // appended (what is raised)
   raise,
+  // appended (what an area raises)
+  hedge,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

@@ -178,6 +178,37 @@ export interface RaiseLook {
 /** How a raise sounds (audio/synth-raise.ts). */
 export type RaiseSoundId = "bones";
 
+/**
+ * What an area raises, as it is seen (the sim's `AreaDef.raises`: a hedge of thorn — client/systems/arcana/
+ * hedge-fx.ts; an area look's `hedge`). Its tiles themselves are the scene's (their wall material); this is what
+ * makes them grow, not pop, and stand as a thicket, not a box: as a tile comes up, earth thrown aside and leaves
+ * bursting out of it; while it stands, sprigs standing ragged out of its top and its sides, stirring; cut down by
+ * blows, leaves and twigs flying; burning, flames along it, embers, its leaves gone brown; withering, they fall. And
+ * as it is heard (`sound`: audio/synth-hedge.ts).
+ */
+export interface HedgeLook {
+  /** What it sounds like growing, withering and burning away. */
+  readonly sound: HedgeSoundId;
+  /** Its leaves, fresh and dead, its canes, and the earth it throws aside (lit albedo). */
+  readonly leaf: RGB;
+  readonly dead: RGB;
+  readonly cane: RGB;
+  readonly earth: RGB;
+  /** Sprigs standing out of each tile, and how long one is drawn (m). */
+  readonly sprigs: number;
+  readonly sprig: number;
+  /** Leaves a step of growing throws off a tile; leaves and twigs flying when one is cut down. */
+  readonly burst: number;
+  readonly cut: number;
+  /** Burning: how bright its flames are (the lit fire's), the light they give (HDR) and its reach (m). */
+  readonly flame: number;
+  readonly light: RGB;
+  readonly reach: number;
+}
+
+/** How a hedge sounds (audio/synth-hedge.ts). */
+export type HedgeSoundId = "thorn";
+
 export interface NatureLooks {
   /** A call with it (the sim's `call` action by this item), as it is seen and heard: the mark where it would land, the reading, the cast. */
   readonly call?: CallLook;

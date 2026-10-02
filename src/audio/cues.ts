@@ -29,6 +29,7 @@ import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
 import { raiseCallCues, raiseCastCues, raiseCues, raiseRefusedCues, summonFallCues } from "./cues-raise";
+import { hedgeEndCues, hedgeGrowCues } from "./cues-hedge";
 import { leechCues } from "./cues-leech";
 import { reflectCues } from "./cues-reflect";
 
@@ -231,6 +232,8 @@ const HANDLERS: Handlers = {
   // (Phases 4–5) A thrown thing that breaks where it lands (a Molotov's bottle) or vents its cloud (a gas canister), as
   // its look says: the burst and whoomph, the long hiss. A fire's roar and crackle are loops (audio/fire-loops.ts).
   area(e, w, out) {
+    // What it raises (a hedge: audio/cues-hedge.ts) sounds its growing, as its area's look says.
+    if (hedgeGrowCues(e, w, out)) return;
     const look = lookOf(e.item);
     const local = e.owner === w.localId;
     // (A flask of rime — its shatter "ice" — is the frost's to sound: its glass, then the ground freezing over.)
@@ -241,6 +244,8 @@ const HANDLERS: Handlers = {
   // (surfaces) A fire put out — water, frost or smoke over it — hisses as it goes; an area ending any other way is silent.
   areaEnd(e, _w, out) {
     if (e.reason === "smothered" && areaLookOf(e.def).fire) out.push(cue("water", e.x, e.y, { z: 0.2, variant: "quench" }));
+    // (what an area raises) A hedge going: withered, or burned away.
+    else hedgeEndCues(e, out);
   },
   // The portal gun (sim/portals/): a portal opening in its end's pitch, closing, a bolt fizzling, something passing through.
   portal(e, w, out) {

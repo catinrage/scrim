@@ -29,6 +29,13 @@
  *   points of bone (rounds do 60 % to it, a blast 125 %, a blunt blow 150 %; it neither bleeds nor chokes). What it
  *   kills is its caller's kill, by the Bonecaller. It is no player: in no score, never respawned (sim/summons/
  *   summon.ts). Two souls held, one back every 8 s; two skeletons a caller at most — a third, and the oldest falls.
+ * - **Thornseed** (grenade): a seed thrown as the grenades are; where it first lands a hedge of thorn grows (an area
+ *   that raises tiles: sim/areas/raise.ts) — the ring of tiles 1.6 to 2.6 m from it, twelve on open ground, each the
+ *   hedge's own (sim/damage/owned-tiles.ts: never through a wall, a body or a prop), up over 1.2 s one after
+ *   another, 0.95 m tall: low cover — nobody walks through it, a round or a look passes over it, a crouched body
+ *   behind it is covered. Each tile takes 220 points of blows before it is cut down. It stands 15 s in all, sinking
+ *   over its last 1.5; fire on a tile beside it burns the lot away in 1¼ s. Gone, every tile is exactly what it
+ *   was. Three hedges at once.
  *
  * APPEND-ONLY, like every content list.
  */
@@ -41,7 +48,9 @@ import type { SummonDef } from "../../summons/types";
 import type { ActorDef } from "../../teams/types";
 import { SOLDIER_RADIUS } from "../../types";
 import { ACTOR_DEFS } from "../actors";
+import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
 import { BODY_ZONES } from "../profiles";
+import { GRENADE_BOUNCE } from "../projectiles";
 import type { ArcanaBatch } from "./index";
 
 /** The tag every Arcana item carries (content/arcana/index.ts ARCANA_TAG: the index imports this file, so it is written out). */
@@ -259,12 +268,65 @@ export const BONECALLER: ItemDef = {
   fire: { kind: "raise", time: 0.7, range: 14, reach: 2.2, summon: BONECALLER_RAISES, breaks: { hurt: true } },
 };
 
+// ------------------------------------------------------------------ the Thornseed
+
+/** s a hedge stands, from the seed's landing to its last tile gone. */
+export const THORN_LIFE = 15;
+
+/**
+ * The hedge: the ring of tiles whose middles lie 1.6 to 2.6 m from where the seed landed (twelve on open ground: 5 m
+ * across, the nine tiles inside it clear), each raised 0.95 m — a low solid: cover to crouch behind, to shoot and
+ * see over, not to walk through — in five steps over 1.2 s, one tile after another round the ring; 220 hit points
+ * a tile. It sinks the same way over its last 1.5 s, 15 s after it began. Something hot on a tile beside it takes
+ * 0.8 of it a second. Three at once: a fourth, and the oldest is gone.
+ */
+export const THORN_HEDGE = {
+  id: "thorn-hedge",
+  radius: 2.6,
+  duration: THORN_LIFE,
+  swell: 1.2,
+  fade: 1.5,
+  pool: true,
+  raises: { inner: 1.6, outer: 2.6, height: 0.95, wall: "hedge", hp: 220, steps: 5, burn: 0.8 },
+  max: 3,
+} as const satisfies AreaDef;
+
+/** The seed in flight: a 4 cm pod thrown as a grenade is; no fuse — it splits at its first contact, and the hedge grows there. */
+export const THORNSEED_PROJECTILE: ProjectileDef = {
+  id: "thornseed",
+  motion: "bounce",
+  radius: 0.04,
+  gravity: 9.8,
+  drag: 0,
+  bounce: GRENADE_BOUNCE,
+  fuse: -1,
+  trigger: "impact",
+  hitsBodies: false,
+  tumble: 9,
+  payload: { kind: "area", area: THORN_HEDGE.id },
+};
+
+/** The seed on the grenade belt: its husk thumbed open (the pin's time), the swing, the next one in hand. */
+export const THORNSEED: ItemDef = {
+  id: "thornseed",
+  name: "Thornseed",
+  category: "grenade",
+  tags: ["grenade", ARCANA],
+  weight: 0.3,
+  runSpeed: 4.9,
+  drawTime: 0.45,
+  stack: 1,
+  droppable: false,
+  aim: "floor",
+  fire: { kind: "throw", projectile: THORNSEED_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
+};
+
 export const NATURE: ArcanaBatch = {
   id: "nature",
   ammo: [BONE_SOUL],
-  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE, MIRROR_WARD, BONECALLER],
-  projectiles: [STARFALL_METEOR],
-  areas: [STARFALL_FIRE],
+  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE, MIRROR_WARD, BONECALLER, THORNSEED],
+  projectiles: [STARFALL_METEOR, THORNSEED_PROJECTILE],
+  areas: [STARFALL_FIRE, THORN_HEDGE],
   profiles: [BONE],
   actors: [SKELETON],
 };

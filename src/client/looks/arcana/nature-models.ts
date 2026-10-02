@@ -20,6 +20,8 @@
  * - **Bonecaller**: a wand 46 cm long — a thigh bone held by its knuckle end, wound with a leather thong and a
  *   cord with two finger bones hanging from it; on its far end a small skull, its sockets alight with the green
  *   that raises the dead, a crown of three bone spurs behind it.
+ * - **Thornseed**: a pod the size of a fist — a dark woody husk in two halves, ringed with pale thorns, split
+ *   along its seam where a green shoot is already pushing out, a curl of it over the top.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { SHIELD_PLATE } from "../melee/shield-model";
@@ -258,5 +260,33 @@ export const BONECALLER_MODEL: ModelDef = {
     ball(P(BC.skull + 0.014, 0.0185, 0.034), { mat: "glow-soul", r: 0.0135, ry: 0.0125, rz: 0.013 }),
     ball(P(BC.skull + 0.014, -0.0185, 0.034), { mat: "glow-soul", r: 0.0135, ry: 0.0125, rz: 0.013 }),
     ball(P(BC.skull + 0.04, 0, 0.022), { mat: "glow-soul", r: 0.006, ry: 0.005, rz: 0.006 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Thornseed
+
+/** A thorn on the seed's husk at `turn` rad round it and `x` along it: a pale spike leaning out. */
+function prickle(x: number, turn: number, len = 0.02): PartDef {
+  const y = Math.cos(turn) * 0.03;
+  const z = Math.sin(turn) * 0.03;
+  return { ...tube(-len / 2, len / 2, { mat: "thorn", r: 0.0042, r1: 0.0004, solid: true }), at: P(x, y * 1.2, z * 1.2), turn: { yaw: Math.atan2(y, 0.6), pitch: -Math.atan2(z, 0.6), roll: 0 } };
+}
+
+export const THORNSEED_MODEL: ModelDef = {
+  id: "thornseed",
+  anchors: { ...held(-0.04, 0.05), port: P(0, 0, 0.04), handle: P(0, -0.02, 0.04) },
+  rest: { roll: 0 },
+  parts: [
+    // The husk: two halves, the seam between them green where it has split.
+    ball(P(-0.004, 0, 0), { mat: "husk", r: 0.04, ry: 0.034, rz: 0.033 }),
+    ball(P(0.004, 0, 0.002), { mat: "husk", r: 0.038, ry: 0.033, rz: 0.032 }),
+    tube(-0.003, 0.003, { mat: "sprout", r: 0.0352, solid: true, bevel: 0.002 }),
+    // Its thorns: a ring round each half, and one on its tip.
+    ...[0.4, 1.7, 2.9, 4.1, 5.4].map((a) => prickle(-0.016, a)),
+    ...[0.9, 2.2, 3.5, 4.8, 6.0].map((a) => prickle(0.017, a)),
+    { ...tube(-0.012, 0.012, { mat: "thorn", r: 0.005, r1: 0.0005, solid: true }), at: P(0.047, 0, 0) },
+    // The shoot pushing out of the seam and curling over the top.
+    { ...tube(-0.016, 0.016, { mat: "sprout", r: 0.0052, r1: 0.003, solid: true, caps: "round" }), at: P(0.002, 0.006, 0.042), turn: { yaw: 0.5, pitch: -1.1, roll: 0 } },
+    ball(P(0.012, 0.012, 0.058), { mat: "sprout", r: 0.011, ry: 0.006, rz: 0.004 }),
   ],
 };
