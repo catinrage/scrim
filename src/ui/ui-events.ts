@@ -256,6 +256,8 @@ export class UiEvents {
   }
 
   private onDeath(e: SimEventMap["death"]): void {
+    // Something summoned falling is no player's death: no row for it (what it killed is its master's row, as said).
+    if (e.summon !== undefined) return;
     const local = this.listener.localId;
     // Names and teams as they are now (a bot may leave before the row shows).
     const entry: FeedEntry = {

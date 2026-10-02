@@ -15,6 +15,7 @@ import type { SimContext } from "../context";
 import type { Soldier } from "../state";
 import { beamBehaviour } from "./beam";
 import { callBehaviour } from "./call";
+import { raiseBehaviour } from "./raise";
 import { consumeBehaviour } from "./consume";
 import { deployBehaviour } from "./deploy";
 import { detonateBehaviour } from "./detonate";
@@ -93,6 +94,8 @@ const BEHAVIOURS: { readonly [K in ActionKind]?: BehaviourFor<K> } = {
   build: buildBehaviour,
   // appended (what is called down out of the sky: a meteor's scroll)
   call: callBehaviour,
+  // appended (what is raised: a wand that raises the dead)
+  raise: raiseBehaviour,
 };
 
 /** The behaviour that runs `action`. */

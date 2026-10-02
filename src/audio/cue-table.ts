@@ -122,7 +122,9 @@ export type CueName =
   // appended (a blade that drinks — audio/synth-leech.ts): the life torn out of a wound, and its wielder filled
   | "leech"
   // appended (plates that reflect — audio/synth-reflect.ts): a mirror's note as it throws something back; it breaking
-  | "reflect";
+  | "reflect"
+  // appended (what is raised — audio/synth-raise.ts): the call over a body, it standing up, it falling apart
+  | "raise";
 
 export interface Cue {
   name: CueName;
@@ -296,6 +298,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   leech: { kind: "body", reach: r(3.5, 28), dur: 0.6, reverb: 0.14 },
   // (plates that reflect) A mirror's bright note: it carries as a blow on a shield does; a shell's pellets make one.
   reflect: { kind: "impact", reach: r(4.5, 44), dur: 1.3, reverb: 0.3, gap: 0.012 },
+  // (what is raised) A call over a body and the bones that answer it: heard about as far as a blow on a body, the
+  // clatter of them falling a little further.
+  raise: { kind: "foley", reach: r(4.5, 38), dur: 1.6, reverb: 0.3 },
 };
 
 export interface Point {

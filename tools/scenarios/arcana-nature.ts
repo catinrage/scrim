@@ -17,6 +17,10 @@
  *   mirror-tracer:    dusk, slow motion — a rifleman's tracer round has just met the ward, held turned: the streak
  *                     coming in from the left, the glint on the glass, and the same round's next leg leaving the
  *                     plate at the mirrored angle
+ *   bones-rising:     dusk — the Bonecaller held out, its call just done: where the enemy's body lay a skeleton is
+ *                     half way up off the floor in a ring of green light, motes climbing round it
+ *   bones-hunt:       a few seconds on: the skeleton, on its feet — a skull, ribs, bare limbs, the caller's ring
+ *                     round its feet —, at the next enemy with its knife
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  * ARCANA_ITEM=<starfall|bloodthirst|…>: that item's stills alone.
@@ -128,6 +132,38 @@ async function mirror(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { __scrim.slowMotion(1); __scrim.setAim(null); __scrim.game.puppets.delete(${foe}); __scrim.game.sim.removeSoldier(${foe}); })()`);
 }
 
+async function bones(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay(18.6)`);
+  // An enemy four metres east, shot down for real (it falls away from the player); then the wand, and the call.
+  const viper = await recruit(page, 1, "Viper");
+  await put(page, viper, 34.4, 22.4, Math.PI);
+  await put(page, me, 30.6, 22.6, 0, "carbine");
+  const aim = Math.atan2(22.4 - 22.6, 34.4 - 30.6);
+  await face(page, 30.6, 22.6, aim);
+  await run(page, `(() => { const g = __scrim.game; g.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; }); g.sim.soldier(${viper}).hp = 5; g.settings.godMode = false; g.applySettings(); })()`);
+  await hold(page, 0.2, { aimAngle: aim, aimDist: 3.8 });
+  await stepUntil(page, `!__scrim.game.sim.soldier(${viper}).alive`, 2, { buttons: FIRE, aimAngle: aim, aimDist: 3.8 });
+  await run(page, `(() => { const g = __scrim.game; g.settings.godMode = true; g.applySettings(); __scrim.arm("bonecaller", {}, ${me}); window.__bones = { raised: 0, stabs: 0 }; g.sim.events.on("raise", () => { window.__bones.raised++; }); g.sim.events.on("melee", () => { window.__bones.stabs++; }); })()`);
+  // (The body down; the aim on where it stood.)
+  await run(page, `__scrim.setAim(34.4, 22.4)`);
+  await hold(page, 1.1, { aimAngle: aim, aimDist: 3.8 });
+  await stepUntil(page, "window.__bones.raised > 0", 2, { buttons: FIRE, aimAngle: aim, aimDist: 3.8 });
+  // Half way up.
+  await hold(page, 0.5, { aimAngle: aim, aimDist: 3.8 });
+  console.log(`[arcana-nature] raised: ${await run(page, "JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => ({ id: s.id, team: s.team, alive: s.alive, summon: s.summon, x: +s.x.toFixed(2), y: +s.y.toFixed(2) })))")}`);
+  await frameAt(page, snap, "bones-rising", [32.6, 22.6, 4.6]);
+  // The next enemy, held still two steps off; the bots think: the skeleton goes for it.
+  await run(page, `__scrim.game.sim.removeSoldier(${viper})`);
+  const cobra = await recruit(page, 1, "Cobra");
+  await put(page, cobra, 36.6, 23.6, Math.PI);
+  await run(page, `(() => { const g = __scrim.game; g.sim.soldier(${cobra}).spawnGuard = 0; g.sim.soldier(${cobra}).hp = 400; g.puppets.set(${cobra}, { aimAngle: Math.PI }); Object.assign(g.settings, { botsAi: true }); g.applySettings(); })()`);
+  await stepUntil(page, "window.__bones.stabs > 0", 5, { aimAngle: aim, aimDist: 3.8 });
+  await hold(page, 0.12, { aimAngle: aim, aimDist: 3.8 });
+  await logState(page, "hunt");
+  await frameAt(page, snap, "bones-hunt", [35.6, 23.2, 3.4]);
+  await run(page, `(() => { const g = __scrim.game; __scrim.setAim(null); g.puppets.delete(${cobra}); g.sim.removeSoldier(${cobra}); Object.assign(g.settings, { botsAi: false }); g.applySettings(); })()`);
+}
+
 export const ARCANA_NATURE_SCENARIOS: Scenarios = {
   "arcana-nature": async (page, shoot) => {
     const snap: Snap = process.env.ARCANA_DRY ? async () => {} : shoot;
@@ -139,5 +175,6 @@ export const ARCANA_NATURE_SCENARIOS: Scenarios = {
     if (!only || only === "starfall") await starfall(page, snap, me!);
     if (!only || only === "bloodthirst") await bloodthirst(page, snap, me!);
     if (!only || only === "mirror") await mirror(page, snap, me!);
+    if (!only || only === "bones") await bones(page, snap, me!);
   },
 };

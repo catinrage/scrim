@@ -11,11 +11,11 @@
  * packages that bring their behaviours (projectile P4, the rest P3c).
  */
 import type { ReloadStage } from "../state";
-import type { CallAction } from "./types-summon";
+import type { CallAction, RaiseAction } from "./types-summon";
 import type { PlateReflect } from "../melee/reflect";
 
 // What brings something into the world from elsewhere (types-summon.ts), under its name here.
-export type { CallAction } from "./types-summon";
+export type { CallAction, RaiseAction } from "./types-summon";
 
 // ------------------------------------------------------------------- ids
 
@@ -530,7 +530,9 @@ export type ActionDef =
   // appended (Buildings: the builder's kit)
   | BuildAction
   // appended (what is called down out of the sky: sim/items/call.ts)
-  | CallAction;
+  | CallAction
+  // appended (what is raised: a wand that raises the dead — sim/items/raise.ts)
+  | RaiseAction;
 
 export type ActionKind = ActionDef["kind"];
 

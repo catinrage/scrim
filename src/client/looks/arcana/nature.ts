@@ -19,13 +19,21 @@
  *   glint of moonlight — a star laid along the way the round leaves —, a ring racing out, sparks down that way, a
  *   blink of cold light on the ground; the tracer itself bends there (its next leg). A rocket turned is all of that
  *   larger, with a ripple in the air.
+ * - **Bonecaller**: a wand held out as a blade is. In hand, its holder sees which body its aim means: a ring of its
+ *   green light turning round it (`raise`). The call — the wand held out low over the body and drawn up, wisps of
+ *   the light running from it down to the body, the ground there beginning to glow —, and the rising: the ground
+ *   breaks in a ring of the light, and what was a body gets up as a **skeleton** (the actor's look: bare bones, a
+ *   skull, ribs — a row of the soldier palette of its own, in whatever side's ring it stands), motes climbing
+ *   round it. It bleeds bone chips, not blood; when it falls its bones scatter and a last wisp goes up.
  *
  * APPEND ONLY.
  */
+import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../rig/skins";
+import type { ActorLook } from "../actor-looks";
 import type { AreaLook, FireLook } from "../area-looks";
-import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook } from "../types";
+import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook, RaiseLook } from "../types";
 import type { ArcanaLooks } from "./index";
-import { BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
+import { BLOODTHIRST_BLADE_MODEL, BONECALLER_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
 
 // ------------------------------------------------------------------ the Starfall Scroll
 
@@ -209,6 +217,77 @@ const MIRROR_WARD_LOOK: ItemLook = {
   short: "Ward",
 };
 
+// ------------------------------------------------------------------ the Bonecaller
+
+/** Old bone (linear): ivory gone a little yellow; in its hollows, darker. */
+const OLD_BONE: Rgb = [0.56, 0.52, 0.4];
+const BONE_SHADE: Rgb = [0.4, 0.37, 0.28];
+
+/**
+ * The raising: a sickly green light — a ring of it 1.5 m across round the body its holder means; fourteen wisps a
+ * second down to the body while it calls; forty motes climbing round what stands up, in a light that reaches 5 m;
+ * and twenty-six pieces of bone thrown out when it falls.
+ */
+const SOUL: RaiseLook = {
+  sound: "bones",
+  color: [0.5, 3.0, 1.1],
+  core: [2.0, 3.6, 2.5],
+  ring: 1.5,
+  wisps: 14,
+  motes: 40,
+  light: [0.35, 1.5, 0.6],
+  reach: 5,
+  pieces: 26,
+  piece: OLD_BONE,
+};
+
+const BONECALLER_LOOK: ItemLook = {
+  id: "bonecaller",
+  model: BONECALLER_MODEL.id,
+  hold: "blade",
+  holdOffset: { forward: 0.02, up: 0.02 },
+  reload: "none",
+  fire: "raise",
+  nature: { raise: SOUL },
+  channel: { label: "Calling", hands: "raise" },
+  sound: { draw: "blade", clatter: 0.5 },
+  icon: "bonecaller",
+};
+
+/**
+ * A skeleton, as the soldier's rig draws it: bare bones — thin limbs, a skull for a head, ribs for a chest, nothing
+ * worn or carried on its back —, all of it old bone; narrower through the chest than a soldier in its kit.
+ */
+const SKELETON_SKIN: SkinLook = {
+  id: "skeleton",
+  name: "Skeleton",
+  note: "Bare bones: a skull, a ribcage, nothing worn",
+  head: HEAD.Skull,
+  torso: TORSO.Ribs,
+  pack: PACK.None,
+  camo: CAMO.None,
+  legCamo: CAMO.None,
+  rolled: false,
+  knees: false,
+  torsoSize: [0.125, 0.2, 0.26],
+  cloth: OLD_BONE,
+  pants: OLD_BONE,
+  vest: OLD_BONE,
+  strap: BONE_SHADE,
+  boot: BONE_SHADE,
+  glove: OLD_BONE,
+  packColor: OLD_BONE,
+  face: [0.62, 0.58, 0.46],
+  camoA: [0, 0, 0],
+  camoB: [0, 0, 0],
+  gear: OLD_BONE,
+  neck: BONE_SHADE,
+  bones: true,
+};
+
+/** The skeleton's look: its kit; bone where a team's colour would be; chips of bone where a body would bleed. */
+const SKELETON_LOOK: ActorLook = { id: "skeleton", color: OLD_BONE, sleeve: 1, skin: SKELETON_SKIN, chips: [0.62, 0.58, 0.46] };
+
 const NATURE_AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   "starfall-fire": { style: "fire", fire: STARFALL_FIRE_LOOK },
 };
@@ -267,13 +346,28 @@ const NATURE_ICONS: readonly IconDef[] = [
       "M55.83 18.11L56.75 14.43L60.46 17.32Z",
     ].join(""),
   },
+  {
+    // The Bonecaller, side on: the bone's two knuckles, its shaft with the thong's band cut out of it, the skull on
+    // its end — its socket and the gap of its teeth cut out —, and three motes of what it raises going up behind it.
+    id: "bonecaller",
+    path: [
+      circle(5, 7.4, 2.5),
+      circle(5, 12.6, 2.5),
+      "M7 8.4H42.6V11.6H7ZM16.4 8.4V11.6H18.4V8.4ZM20.6 8.4V11.6H22.6V8.4Z",
+      "M43.4 4.6Q49 1.2 54.6 3.4Q59.8 5.6 59.8 10.4Q59.8 13.6 57.4 14.6V17.6H47.6V14.8Q43.4 13.6 43.4 9.4ZM50.2 7.2A2.3 2.3 0 1 0 54.8 7.2A2.3 2.3 0 1 0 50.2 7.2ZM50 15.4V17.6H51.2V15.4ZM53 15.4V17.6H54.2V15.4Z",
+      circle(30, 3.6, 1.2),
+      circle(35.6, 1.9, 0.95),
+      circle(25, 5, 0.8),
+    ].join(""),
+  },
 ];
 
 export const NATURE_LOOKS: ArcanaLooks = {
   id: "nature",
   icons: NATURE_ICONS,
-  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK],
+  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK, BONECALLER_LOOK],
   projectileLooks: [STARFALL_METEOR_LOOK],
-  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL],
+  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, BONECALLER_MODEL],
   areaLooks: NATURE_AREA_LOOKS,
+  actorLooks: [SKELETON_LOOK],
 };

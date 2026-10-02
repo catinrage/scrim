@@ -82,4 +82,6 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   build: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Arcana) Something called down out of the sky over a channel: nothing out of a muzzle; what it strikes, its blast says.
   call: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (Arcana) The dead raised over a channel: nothing out of a muzzle, nobody struck — what was raised does the striking.
+  raise: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

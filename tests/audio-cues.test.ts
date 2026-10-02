@@ -113,6 +113,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   callRefused: { soldierId: ME, item: "starfall-scroll", reason: "unseen", x: 9, y: 5 },
   leech: { soldierId: BOT, targetId: ME, targetKind: "soldier", item: "bloodthirst-blade", taken: 50, healed: 25, x: 5.3, y: 5, z: 1.1 },
   reflect: { soldierId: BOT, attackerId: ME, item: "mirror-ward", source: "carbine", what: "round", x: 14.55, y: 5, z: 1.2, nx: -1, ny: 0, angle: 0, out: Math.PI, bounce: 1, damage: 15, hpLeft: 385, broke: false },
+  raise: { soldierId: ME, item: "bonecaller", summonId: 9, bodyId: BOT, life: 1, x: 14, y: 5, angle: 0, rise: 0.9 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -232,6 +233,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   leech: ["leech", "leech"],
   // A mirror's note as it throws a round back.
   reflect: ["reflect"],
+  raise: ["raise"],
 };
 
 describe("sim events → sound cues", () => {

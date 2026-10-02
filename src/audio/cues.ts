@@ -28,6 +28,7 @@ import { areaLookOf } from "../client/looks/area-looks";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
+import { raiseCallCues, raiseCastCues, raiseCues, raiseRefusedCues, summonFallCues } from "./cues-raise";
 import { leechCues } from "./cues-leech";
 import { reflectCues } from "./cues-reflect";
 
@@ -147,6 +148,8 @@ const HANDLERS: Handlers = {
     }
     // Something called down out of the sky (a scroll read: audio/cues-calls.ts), as its item's look says.
     if (e.what === "call" && callReadCues(e, w, out)) return;
+    // The dead called up (audio/cues-raise.ts), as its item's look says.
+    if (e.what === "raise" && raiseCallCues(e, w, out)) return;
     // Phase 6: an item in use, as its look says (a bandage torn open and wound, a medkit's zip, a crate's latch).
     const use = lookOf(e.item)?.sound.use;
     if (use) {
@@ -178,8 +181,8 @@ const HANDLERS: Handlers = {
     // Phase 6: the bandage's tail torn off and tucked, the medkit's clasp snapped shut.
     const use = lookOf(e.item)?.sound.use;
     if (use === "bandage" || use === "medkit") atSoldier(w, e.soldierId, out, "equip", { weapon: e.item, variant: `${use}-done` });
-    // What it called is on its way (audio/cues-calls.ts): the call's own sound.
-    else callCastCues(e, w, out);
+    // What it called is on its way (audio/cues-calls.ts), or what it raised stands up (audio/cues-raise.ts): its own sound.
+    else if (!callCastCues(e, w, out)) raiseCastCues(e, w, out);
   },
   deploy(e, w, out) {
     // Phase 6: an ammo box's crate set on the floor.
@@ -420,6 +423,8 @@ const HANDLERS: Handlers = {
     const name = e.victimKind === "dummy" ? "dummyFall" : "death";
     // The body starts to fall when the killing tracer arrives (client/tracer.ts), then lands.
     const delay = FALL_TIME + flight(w, e.killerId, e.source, e.x, e.y);
+    // What something raised falls apart as it is struck down, with its own sound (audio/cues-raise.ts): no body's thud.
+    if (summonFallCues(e, w, out, delay - FALL_TIME)) return;
     out.push(cue(name, e.x, e.y, { surface, delay, local: e.victimId === w.localId && e.victimKind === "soldier" }));
   },
   dummyReset(e, w, out) {
@@ -554,11 +559,15 @@ const HANDLERS: Handlers = {
   buildingWrecked: buildingWreckedCues,
   buildRefused: buildRefusedCues,
   // appended (what is called down out of the sky, sim/items/call.ts) — a call refused, in its caller's ears (audio/cues-calls.ts).
-  callRefused: callRefusedCues,
+  // (A call that could not be made, or — an item that raises — no body to raise there.)
+  callRefused: (e, w, out) => {
+    if (!raiseRefusedCues(e, w, out)) callRefusedCues(e, w, out);
+  },
   // appended (a blade that drinks, sim/melee/leech.ts) — the life torn out of the wound, and its wielder filled (audio/cues-leech.ts).
   leech: leechCues,
   // appended (plates that reflect, sim/melee/reflect.ts) — a mirror's note as it throws a round or a rocket back (audio/cues-reflect.ts).
   reflect: reflectCues,
+  raise: raiseCues,
 };
 
 /**

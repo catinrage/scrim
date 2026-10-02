@@ -20,9 +20,9 @@
 export type Rgb = readonly [number, number, number];
 
 /** Headgear, as the shader numbers it (entity-soldier-heads.ts). */
-export const HEAD = { Shemagh: 0, Hood: 1, Headwrap: 2, Cap: 3, Helmet: 4, Visor: 5, FurHood: 6, Boonie: 7 } as const;
+export const HEAD = { Shemagh: 0, Hood: 1, Headwrap: 2, Cap: 3, Helmet: 4, Visor: 5, FurHood: 6, Boonie: 7, Skull: 8 } as const;
 /** What is worn over the torso (entity-soldier-parts.ts vestColor). */
-export const TORSO = { Bandolier: 0, Hoodie: 1, ChestRig: 2, TanCarrier: 3, Carrier: 4, Heavy: 5, Parka: 6, LightRig: 7 } as const;
+export const TORSO = { Bandolier: 0, Hoodie: 1, ChestRig: 2, TanCarrier: 3, Carrier: 4, Heavy: 5, Parka: 6, LightRig: 7, Ribs: 8 } as const;
 /** On the back. */
 export const PACK = { None: 0, Satchel: 1, Bedroll: 2, Assault: 3, Ruck: 4 } as const;
 /** The cloth's pattern (tops, sleeves, trousers). */
@@ -61,7 +61,13 @@ export interface SkinLook {
   /** The one colour of the headgear that is not the team's (a cap's shades, a visor, fur, a brim), and the neck's. */
   readonly gear: Rgb;
   readonly neck: Rgb;
+  // appended (the actors' looks, client/looks/actor-looks.ts: a skeleton)
+  /** Bare bones: its limbs, shoulders and hands drawn thin (the shader's BONES). Absent: a body in its clothes. */
+  readonly bones?: boolean;
 }
+
+/** How thin a bare-bones body's limbs are drawn against a clothed one's (the shader's BONE_THIN, and its shadow's capsules). */
+export const BONE_THIN = 0.46;
 
 /**
  * The teams' colours where the camera looks (a team look's `color`: the soldier shader's TEAM; the ring's paint is

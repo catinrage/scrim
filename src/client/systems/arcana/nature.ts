@@ -10,11 +10,14 @@
  *   (leech-fx.ts).
  * - `mirrors`: a plate that reflects — the glint where it throws a round or a rocket back, the sparks down the way
  *   that leaves, its shards when it is worn through (mirror-fx.ts).
+ * - `raises`: the dead raised — the mark on the body the holder's aim means, the wisps of the call, the rising, and
+ *   what was raised falling apart (raise-fx.ts).
  */
 import type { SystemFactory } from "../../system";
 import { callSystem } from "./call-fx";
 import { fallSystem } from "./fall-fx";
 import { leechSystem } from "./leech-fx";
 import { mirrorSystem } from "./mirror-fx";
+import { raiseSystem } from "./raise-fx";
 
-export const NATURE_SYSTEMS: readonly SystemFactory[] = [callSystem, fallSystem, leechSystem, mirrorSystem];
+export const NATURE_SYSTEMS: readonly SystemFactory[] = [callSystem, fallSystem, leechSystem, mirrorSystem, raiseSystem];

@@ -85,6 +85,8 @@ export class SoldierRig {
   private death: (DeathInfo & { at: number }) | null = null;
   /** The fall's last pose, once it lies still (null: still falling, or standing). */
   private fallen: RigPose | null = null;
+  /** Getting up (a body raised: `onRise`): the fall it is played back along, since when, and for how long (s). */
+  private rise: { angle: number; room?: number; back?: number; side?: readonly [number, number]; at: number; time: number } | null = null;
   /** Kept between frames, written in place: the action layer, the hips' choice, the gait's input and phase, the arms. */
   private readonly layer = actionPose();
   private readonly hip: HipChoice = { yaw: 0, backward: false };
@@ -151,6 +153,7 @@ export class SoldierRig {
     this.hands.placed = false;
     this.death = null;
     this.fallen = null;
+    this.rise = null;
     this.blind = 0;
     this.shock = 0;
     this.shieldUp = -1;
@@ -276,6 +279,20 @@ export class SoldierRig {
     // From the pose as it stood (a copy: the live one is written again once it stands up elsewhere).
     this.death = { from: clonePose(this.pose), angle: lay?.angle ?? angle, seed: this.seed, at, room: lay?.room, back: lay?.back, side: lay?.side, rate };
     this.fallen = null;
+  }
+
+  /**
+   * It gets up off the floor (a body raised: the sim's `raise`): from `at`, over `time` s, the fall of a body that
+   * went down there along `angle` — or along `lay`, as the floor let it lie (rig/fall-room.ts) — played backwards,
+   * from lying still to the pose it stands in.
+   */
+  onRise(at: number, angle: number, time: number, lay?: FallLay): void {
+    this.rise = { angle: lay?.angle ?? angle, room: lay?.room, back: lay?.back, side: lay?.side, at, time: Math.max(time, 1e-3) };
+  }
+
+  /** Is it still getting up (`onRise`)? */
+  get rising(): boolean {
+    return this.rise !== null;
   }
 
   // ------------------------------------------------------------------ update
@@ -443,6 +460,13 @@ export class SoldierRig {
     p.fallen = 0;
     p.toes = kneel;
     this.pose = p;
+    // Getting up (`onRise`): the fall from this very pose, played backwards — nothing else is laid over it meanwhile.
+    const rise = this.rise;
+    if (rise) {
+      const u = (inp.time - rise.at) / rise.time;
+      if (u < 1) return (this.pose = deathPose({ from: p, angle: rise.angle, seed: this.seed, room: rise.room, back: rise.back, side: rise.side }, FALL_TIME * (1 - Math.max(0, u))));
+      this.rise = null;
+    }
     // Flashed: the off-hand over the eyes, the head turned away, a stagger (a pose of its own while it lasts).
     this.blind = easeBlind(this.blind, inp.blind ?? 0, dt);
     if (this.blind > 1e-3) this.pose = blindLayer(p, { amount: this.blind, toFlash: inp.toFlash ?? null, time: inp.time, seed: this.seed });

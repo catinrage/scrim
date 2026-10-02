@@ -17,6 +17,9 @@
  *   looks/melee/shield-model.ts — the marks blades leave on it are placed by those lines) — three panes of silvered
  *   glass bent round its bearer, framed and hinged in gilt, a leather grip and strap behind; on its face an eye: a
  *   rim of gilt, an iris of moonlight, a bead of mirror for its pupil.
+ * - **Bonecaller**: a wand 46 cm long — a thigh bone held by its knuckle end, wound with a leather thong and a
+ *   cord with two finger bones hanging from it; on its far end a small skull, its sockets alight with the green
+ *   that raises the dead, a crown of three bone spurs behind it.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { SHIELD_PLATE } from "../melee/shield-model";
@@ -220,5 +223,40 @@ export const MIRROR_WARD_MODEL: ModelDef = {
     lens("gilt", 1, 0.007),
     lens("glow-ward", 0.8, 0.0105),
     lens("mirror", 0.42, 0.015),
+  ],
+};
+
+// ------------------------------------------------------------------ the Bonecaller
+
+/** The wand's line: the bone's knuckle behind the hand, its shaft's end, the skull's middle and its radius. */
+const BC = { butt: -0.09, neck: 0.25, skull: 0.305, r: 0.047 } as const;
+
+/** A spur of bone swept back off the skull's crown, `side` across (−1 .. 1). */
+const spur = (side: number): PartDef => ({ ...box(-0.03, 0.03, { mat: "ivory", w: 0.008, w1: 0.001, z: 0.02, bevel: 0.002 }), at: P(BC.skull - 0.045, side * 0.034, 0.03), turn: { yaw: Math.PI - side * 0.5, pitch: 0, roll: 0 } });
+
+export const BONECALLER_MODEL: ModelDef = {
+  id: "bonecaller",
+  anchors: held(BC.butt - 0.02, BC.skull + BC.r),
+  rest: { roll: 0 },
+  parts: [
+    // The bone: its two knuckles behind the hand, the shaft swelling to its far end.
+    ball(P(BC.butt, 0.014, 0), { mat: "ivory", r: 0.021, ry: 0.019, rz: 0.018 }),
+    ball(P(BC.butt, -0.014, 0), { mat: "ivory", r: 0.021, ry: 0.019, rz: 0.018 }),
+    tube(BC.butt + 0.01, BC.neck, { mat: "ivory", r: 0.0125, r1: 0.016, solid: true, bevel: 0.003 }),
+    // The grip: a thong wound round it; the cord, and the finger bones that hang from it.
+    tube(-0.045, 0.05, { mat: "leather", r: 0.0152, solid: true, bevel: 0.002, detail: "ribs", n: 9 }),
+    tube(0.07, 0.082, { mat: "leather", r: 0.0165, solid: true, bevel: 0.002 }),
+    bar(0.076, 0.012, 0.062, 0.062, 0.0045, "ivory", -0.004),
+    bar(0.078, -0.012, 0.094, -0.058, 0.0042, "ivory", -0.004),
+    // The skull on its end: the dome, the jaw under the face, the three spurs of its crown.
+    ball(P(BC.skull, 0, 0.004), { mat: "ivory", r: BC.r, ry: 0.043, rz: 0.044 }),
+    ball(P(BC.skull + 0.026, 0, -0.022), { mat: "ivory", r: 0.026, ry: 0.03, rz: 0.02 }),
+    spur(-1),
+    spur(0),
+    spur(1),
+    // Its sockets, alight, looking up at whoever looks down on it; the light in its nose.
+    ball(P(BC.skull + 0.014, 0.0185, 0.034), { mat: "glow-soul", r: 0.0135, ry: 0.0125, rz: 0.013 }),
+    ball(P(BC.skull + 0.014, -0.0185, 0.034), { mat: "glow-soul", r: 0.0135, ry: 0.0125, rz: 0.013 }),
+    ball(P(BC.skull + 0.04, 0, 0.022), { mat: "glow-soul", r: 0.006, ry: 0.005, rz: 0.006 }),
   ],
 };

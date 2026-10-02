@@ -12,7 +12,9 @@ import type { SimEventMap } from "../../sim/events";
 import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
+import type { RGB } from "../../core/math";
 import { firesPellets, strikesOnAndOn } from "../looks";
+import { actorLookOf } from "../looks/actor-looks";
 import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
 import { holeStamps } from "./effects-wall-marks";
@@ -196,13 +198,15 @@ export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   const body = e.targetKind === "soldier" ? fx.ctx.sim.soldier(e.targetId) : null;
   const bx = body?.x;
   const by = body?.y;
+  // A body that does not bleed (its actor's look: a skeleton's bones) sheds chips of what it is made of instead.
+  const chips = body ? actorLookOf(body.actor)?.chips : undefined;
   fx.whenTracerArrives(e.attackerId, e.source, e.x, e.y, () => {
-    showHit(fx, e);
-    wallSplash(fx, e, bx, by);
+    showHit(fx, e, chips);
+    if (!chips) wallSplash(fx, e, bx, by);
   });
 }
 
-function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
+function showHit(fx: FxEnv, e: SimEventMap["hit"], chips?: RGB): void {
   const { ctx, rng } = fx;
   const side = e.targetKind === "soldier" ? fx.sideOf(e.targetId) : null;
   const struck = e.targetKind === "soldier" ? ctx.sim.soldier(e.targetId) : undefined;
@@ -213,6 +217,10 @@ function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   if (hidden) return;
   if (e.targetKind === "dummy") {
     straw(fx, e.x, e.y, e.z * 0.9, e.angle, Math.round(8 * k));
+    return;
+  }
+  if (chips) {
+    shed(fx, e.x, e.y, e.z * 0.9, e.angle, Math.round(7 * k), chips);
     return;
   }
   // Mist: a quick red haze out of the far side.
@@ -228,6 +236,21 @@ function showHit(fx: FxEnv, e: SimEventMap["hit"]): void {
     const a = e.angle + (blast ? rng.range(-Math.PI, Math.PI) : rng.range(-0.55, 0.55));
     const v = rng.range(1.2, 4.2);
     ctx.lit.spawn({ x: e.x, y: e.y, z: e.z * rng.range(0.7, 1), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(-0.5, 1.6), life: 3, size: rng.range(0.011, 0.022), color: BLOOD, gravity: 9.8, drag: 0.3, kind: LIT_KIND.Droplet, walls: true, stamp: true, fadeIn: 1e-4 });
+  }
+}
+
+/** Chips of what a bloodless body is made of (its actor look's `chips`: bone) knocked out of its far side, and a puff of its dust. */
+export function shed(fx: FxEnv, x: number, y: number, z: number, angle: number, n: number, color: RGB, spread = 0.9): void {
+  const { ctx, rng } = fx;
+  const count = fx.budget(ctx.lit, n, TIER.Normal);
+  for (let i = 0; i < count; i++) {
+    const a = angle + rng.range(-spread, spread);
+    const v = rng.range(1, 3.6);
+    ctx.lit.spawn({ x, y, z: z * rng.range(0.7, 1.05), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0.2, 2.4), life: rng.range(2.5, 5), size: rng.range(0.012, 0.024), color: scale(color, rng.range(0.75, 1.1)), gravity: 9.8, drag: 0.6, kind: LIT_KIND.Slab, stretch: rng.range(1.2, 3.2), walls: true, restitution: 0.3, slide: 9, angle: rng.range(0, Math.PI * 2), spin: rng.range(-18, 18), fadeIn: 1e-4, fadeOut: 0.8 });
+  }
+  const puffs = fx.budget(ctx.lit, 2, TIER.Cosmetic);
+  for (let i = 0; i < puffs; i++) {
+    ctx.lit.spawn({ x, y, z, vx: Math.cos(angle) * 0.5 + rng.range(-0.3, 0.3), vy: Math.sin(angle) * 0.5 + rng.range(-0.3, 0.3), vz: rng.range(0, 0.3), life: rng.range(0.5, 0.9), size: 0.06, sizeEnd: 0.34, color: scale(color, 0.9), alpha: 0.26, drag: 3, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
 }
 

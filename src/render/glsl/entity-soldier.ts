@@ -76,7 +76,9 @@ ${SOLDIER_LIGHT}
  * draws its limbs in loops the compiler keeps rolled, so the pattern's code is in the program three times, not eight.
  */
 void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern) {
-  Hit h = tube(a, b, ra, rb, px);
+  // (Bare bones are thin: THIN, the row's.)
+  float thin = THIN;
+  Hit h = tube(a, b, ra * thin, rb * thin, px);
   // Creases across the cloth.
   float crease = 0.9 + 0.1 * sin(h.s * 24.0 + dot(h.q, vec3(7.0)));
   if (pattern != CAMO_NONE && h.a > 0.002) col = camo(col, pattern, vec2((h.q.x - h.q.y) * 0.7 + h.q.z, h.s * length(b - a)));
@@ -128,7 +130,7 @@ void main() {
   vec3 sleeve = CLOTH * SLEEVE;
   vec3 forearm = ROLLED ? SKIN * 0.9 : sleeve;
   bool armour = TORSO_STYLE == TORSO_HEAVY;
-  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob);
+  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob) * mix(0.3, 1.0, THIN);
   // The worn kit (Phase 6: packed in uP[2].z and uP[3].w).
   vec4 worn = wornOf(vec2(uP[2].z, uP[3].w));
 #ifdef SURF_IN
@@ -178,7 +180,7 @@ void main() {
   vc = mix(vc, STRAP, straps);
   layHit(s, ch, vc * bodyAO(ch.z, fallen), TEAM_EMI * vteam * (1.0 - straps), vspec, 20.0);
   // Neck and a glimpse of the face under the headgear.
-  Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055, 0.05, px);
+  Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055 * THIN, 0.05 * THIN, px);
   layHit(s, neck, NECK * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
   Hit face = sphere(head, 0.088 * (1.0 + bob), px);
   layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
@@ -207,8 +209,9 @@ void main() {
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
   // A bandage's wrap on the left forearm (Phase 6: the worn kit).
   if (worn.w > 0.01) wrapArm(s, elL, haL, worn.w, fallen, px);
-  Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.043, px);
-  Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), 0.043, px);
+  float fist = 0.043 * mix(0.4, 1.0, THIN);
+  Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), fist, px);
+  Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), fist, px);
   layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);
   layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.12, 16.0);
 #endif

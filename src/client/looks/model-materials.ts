@@ -140,4 +140,8 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("mirror", rgb(0.6, 0.69, 0.78), { spec: 2.8, gloss: 210, finish: "glass", glow: rgb(0.3, 0.4, 0.54) }),
   mat("gilt", rgb(0.62, 0.43, 0.12), { spec: 1.3, gloss: 85, finish: "metal", wear: 0.25, wearTo: rgb(0.86, 0.68, 0.3), grain: 520 }),
   mat("glow-ward", rgb(0.1, 0.16, 0.32), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.5, 0.95, 2.2) }),
+  // A wand of the dead: old ivory — bone gone yellow, matte, paler where hands have worn it —, and the light that
+  // burns in its skull's eyes.
+  mat("ivory", rgb(0.6, 0.55, 0.4), { spec: 0.22, gloss: 18, finish: "plain", wear: 0.3, wearTo: rgb(0.78, 0.75, 0.62) }),
+  mat("glow-soul", rgb(0.03, 0.3, 0.1), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.45, 3.0, 1.1) }),
 ];

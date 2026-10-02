@@ -4,7 +4,8 @@
  * registry order (client/looks/team-looks.ts: a team's rows are its look's
  * first row + `Soldier.skin`, so N teams are N × their kits' rows) —
  * generated from the team looks and their kits (client/rig/skins.ts, the one
- * table the settings menu shows too); `palette()` that dresses a body in its
+ * table the settings menu shows too), then a row for each actor's own look
+ * (client/looks/actor-looks.ts: a skeleton's bare bones); `palette()` that dresses a body in its
  * row (uP[0].z: the team's colour, the sleeves' shade and the kit, all read
  * from the row); and the cloth patterns (`camo`). Every body in a draw takes
  * one path through the parts (entity-soldier-parts.ts, -heads.ts), picked by
@@ -12,7 +13,7 @@
  * costs what its own parts cost.
  */
 import { paletteRows, type PaletteRow } from "../../client/looks/team-looks";
-import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../client/rig/skins";
+import { BONE_THIN, CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../client/rig/skins";
 
 /** Every palette row: each team look's kits, looks in registry order. */
 const ROWS: readonly PaletteRow[] = paletteRows();
@@ -50,7 +51,7 @@ ${table("SK_GEAR", (s) => s.gear)}
 ${table("SK_NECK", (s) => s.neck)}
 ${table("SK_TORSO", (s) => s.torsoSize)}
 ${ints("SK_STYLE", (s) => [s.head, s.torso, s.pack, s.camo])}
-${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, 0])}
+${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.bones ? 1 : 0])}
 
 vec3 TEAM;
 /** What the team colour gives off by itself (reflective ID cloth): a trace by day, more at night. */
@@ -85,6 +86,8 @@ int SKIN_K;
 #define CAMO_LEGS SK_STYLE2[SKIN_K].x
 #define ROLLED (SK_STYLE2[SKIN_K].y != 0)
 #define KNEES (SK_STYLE2[SKIN_K].z != 0)
+/** Bare bones (an actor's look: a skeleton): how thin its limbs, shoulders and hands are drawn (1: a body in its clothes). */
+#define THIN (SK_STYLE2[SKIN_K].w != 0 ? ${n(BONE_THIN)} : 1.0)
 /** The sleeves' shade against the cloth (the raiders' a shade darker, the task force's lighter). */
 #define SLEEVE SK_SLEEVE[SKIN_K]
 

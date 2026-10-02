@@ -149,6 +149,35 @@ export interface MirrorLook {
 /** How a mirror sounds (audio/synth-reflect.ts). */
 export type MirrorSoundId = "ward";
 
+/**
+ * A raise, as it is seen (the sim's `raise` action by this item: client/systems/arcana/raise-fx.ts): while the item
+ * is in its holder's hand, a mark of its light round the body its aim means — for the holder alone; nothing where no
+ * body may be raised —; while it calls, wisps of that light drawn from the hand to the body; as the body rises, the
+ * ground under it alight, motes climbing round it, a light; and when what it raised falls, its pieces thrown out. And
+ * as it is heard (`sound`: audio/synth-raise.ts).
+ */
+export interface RaiseLook {
+  /** What raising with it sounds like: its call, its cast, the body rising, a refusal — and what it raised falling apart. */
+  readonly sound: RaiseSoundId;
+  /** Its light (HDR), and its bright heart. */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** The mark round the body its holder's aim means (m across). */
+  readonly ring: number;
+  /** Wisps a second from the hand to the body while it calls. */
+  readonly wisps: number;
+  /** As it rises: the motes that climb round it (in all), the light under it (HDR) and its reach (m). */
+  readonly motes: number;
+  readonly light: RGB;
+  readonly reach: number;
+  /** When what it raised falls: the pieces thrown out of it, and their colour (linear, lit). */
+  readonly pieces: number;
+  readonly piece: RGB;
+}
+
+/** How a raise sounds (audio/synth-raise.ts). */
+export type RaiseSoundId = "bones";
+
 export interface NatureLooks {
   /** A call with it (the sim's `call` action by this item), as it is seen and heard: the mark where it would land, the reading, the cast. */
   readonly call?: CallLook;
@@ -156,4 +185,6 @@ export interface NatureLooks {
   readonly leech?: LeechLook;
   /** Its plate reflects (the sim's `reflect` off this shield), as it is seen and heard: the glint where it throws something back. */
   readonly mirror?: MirrorLook;
+  /** It raises the dead (the sim's `raise` action by this item), as it is seen and heard: the mark on the body, the call, the rising, the fall. */
+  readonly raise?: RaiseLook;
 }

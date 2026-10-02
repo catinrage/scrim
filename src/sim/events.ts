@@ -157,6 +157,9 @@ export interface SimEventMap {
     assisterId?: number;
     /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
     flashAssist?: boolean;
+    // appended (what is raised: sim/summons/summon.ts)
+    /** The victim was a summon, raised with this item: no player's death — nothing was scored, no feed names it. Absent: a player's. */
+    summon?: string;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };
@@ -741,6 +744,14 @@ export interface SimEventMap {
    * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
    */
   reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
+  // --- appended (what is raised: sim/items/raise.ts, sim/summons/)
+  /**
+   * Soldier `soldierId` raised with `item` the body soldier `bodyId` left (its life `life`: what a client knows that
+   * body by): `summonId` — its `spawn` came just before — stands where it fell, at (x, y), the body having lain along
+   * `angle` from there, and takes `rise` s to stand up. A call refused is a `callRefused` (reasons "body", "range",
+   * "unseen", "blocked").
+   */
+  raise: { soldierId: number; item: string; summonId: number; bodyId: number; life: number; x: number; y: number; angle: number; rise: number };
 }
 
 export type SimEventType = keyof SimEventMap;
