@@ -89,4 +89,7 @@ export const DM: GameModeDef<MatchState> = {
   frozen: (_ctx, st) => matchOver(st),
   tick: (ctx, st) => tickMatch(ctx, st, PLAYERS_SCORE),
   link: true,
+  // A player away: a bot keeps its place and hands it back; gone, its body goes (everyone plays for themselves).
+  away: "bot",
+  gone: "out",
 };

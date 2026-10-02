@@ -31,6 +31,8 @@ export const PORTAL: EntityKindDef<PortalEntity> = {
   interpolate: false,
   roundScoped: true,
   clear: (ctx, p) => closePortal(ctx, p, "round"),
+  // Its owner left the match for good: its portals close with it.
+  bereft: (ctx, p) => closePortal(ctx, p, "left"),
 };
 
 /** Portal `p`'s gun is still its owner's (true for one no gun holds open: a sandbox action's, a test's). */
@@ -100,7 +102,3 @@ export function closePortal(ctx: SimContext, p: PortalEntity, reason: string): v
   ctx.emit("portalClose", { entityId: p.id, owner: p.owner, end: p.end, x: p.x, y: p.y, nx: p.nx, ny: p.ny, reason });
 }
 
-/** Soldier `owner` left the game: its portals close with it. */
-export function closePortalsOf(ctx: SimContext, owner: number): void {
-  for (const p of [...ctx.world.all(PORTAL)]) if (p.owner === owner) closePortal(ctx, p, "left");
-}

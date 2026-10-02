@@ -53,6 +53,8 @@ export const MINE: EntityKindDef<MineEntity> = {
   // A bounding charge leaps: its height glides between ticks.
   interpolate: true,
   roundScoped: true,
+  // Its owner left the match for good: what it planted goes with it.
+  bereft: "goes",
   step: stepMine,
   body: bodyOf,
   damage: damageMine,
@@ -189,7 +191,3 @@ function damageMine(ctx: SimContext, m: MineEntity, info: DamageInfo): number {
   return dealt;
 }
 
-/** Soldier `owner` left the game: what it planted goes with it. */
-export function clearMinesOf(ctx: SimContext, owner: number): void {
-  for (const m of [...ctx.world.all(MINE)]) if (m.owner === owner) ctx.world.remove(m, "left");
-}
