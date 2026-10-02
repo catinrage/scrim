@@ -55,6 +55,24 @@ describe("the filter behind a server's seam", () => {
     for (const share of [mine!, theirs!, watcher!]) expect([share.state.rng, share.state.nextId]).toEqual([0, 0]);
   });
 
+  test("a server may leave some seats their whole: the one that runs the match gets the sim's own state and every event", () => {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false } });
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, name: "me" });
+    const hidden = addAt(sim, EAST.x, EAST.y, { team: 1, name: "hidden" });
+    const pending: TickEvent[] = [];
+    sim.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
+    const filter = interestFilter<{ id: number; soldier: number; operator: boolean }>(undefined, (seat) => seat.operator);
+    sim.emit("scope", { soldierId: hidden.id, level: 1 });
+    sim.step(letGo(sim, new Map()));
+    const whole = { state: sim.state, events: pending.splice(0) };
+    const host = filter({ id: 1, soldier: me.id, operator: true }, whole, sim);
+    const guest = filter({ id: 2, soldier: me.id, operator: false }, whole, sim);
+    expect(host.state).toBe(sim.state);
+    expect(host.events).toBe(whole.events);
+    expect(guest.state.soldiers.map((s) => s.name)).toEqual(["me"]);
+    expect(guest.events.map((e) => e.type)).not.toContain("scope");
+  });
+
   test("a seat's soldier may change (a body taken over): from then on it is sent that one's share", () => {
     const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false } });
     const me = addAt(sim, WEST.x, WEST.y, { team: 0, name: "me" });

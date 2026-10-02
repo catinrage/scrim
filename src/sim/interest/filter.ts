@@ -18,7 +18,9 @@
  *   new MatchServer(recipe, { filter, left: filter.left });
  *
  * (The seam hands the filter the server's sim with every call: the `Interest` is made of it at the first — as the
- * match opens, before anything has happened in it — unless one is handed in.)
+ * match opens, before anything has happened in it — unless one is handed in.) A server may leave some seats their
+ * whole (`exempt`: say, the one that runs the match in its own page, whose sandbox tools read everything):
+ * `interestFilter(undefined, (seat) => seat.operator)`. Nobody is exempt unless it says so.
  *
  * What a share holds is the filter's own — the copies a player's knowledge keeps, a soldier at rest's lists — and
  * is made to be read: whoever keeps a share past the next one copies it (a server's shadow of what a seat was
@@ -83,9 +85,15 @@ export interface SeatOf {
   readonly soldier: number;
 }
 
+/** The whole a server's seam hands its filter: the sim's own state and the events since the seat was last sent anything. */
+export interface WholeOf {
+  readonly state?: Readonly<SimState>;
+  readonly events: readonly TickEvent[];
+}
+
 /** A match's interest filter in the shape of a server's seam: the filter itself, what to call when a client has left, and the `Interest` behind both. */
-export interface InterestFilter {
-  (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }, sim?: SimRead): Share;
+export interface InterestFilter<S extends SeatOf = SeatOf> {
+  (seat: S, whole: WholeOf, sim?: SimRead): Share;
   /** Client `seat` has left (a server's `left`): what it knew is dropped. */
   readonly left: (seat: SeatOf) => void;
   /** The `Interest` behind it (null until the first share is asked for, when no sim was handed in). */
@@ -95,19 +103,26 @@ export interface InterestFilter {
 /**
  * A match's interest filter as a match server's send-side seam takes one (server/seat.ts `ShareFilter`): given a seat
  * and the events since it was last sent anything, what that client may have. One a match — `ctx`'s, or the sim the
- * seam hands it at its first call (see the file's comment for how a server is made with it).
+ * seam hands it at its first call (see the file's comment for how a server is made with it). `exempt`: the seats that
+ * are sent the whole as it is (none by default).
  */
-export function interestFilter(ctx?: SimRead): InterestFilter {
+export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimRead, exempt?: (seat: S) => boolean): InterestFilter<S> {
   let interest: Interest | null = ctx ? new Interest(ctx) : null;
-  const filter = (seat: SeatOf, whole: { readonly events: readonly TickEvent[] }, sim?: SimRead): Share => {
+  const filter = (seat: S, whole: WholeOf, sim?: SimRead): Share => {
+    const from = interest ? null : (sim ?? null);
     if (!interest) {
-      if (!sim) throw new Error("interestFilter: no sim to filter — hand one in, or call it as a server's seam does (seat, whole, sim)");
-      interest = new Interest(sim);
+      if (!from) throw new Error("interestFilter: no sim to filter — hand one in, or call it as a server's seam does (seat, whole, sim)");
+      interest = new Interest(from);
+    }
+    if (exempt?.(seat)) {
+      const state = whole.state ?? sim?.state ?? ctx?.state;
+      if (!state) throw new Error("interestFilter: an exempt seat is sent the whole, and none was handed in");
+      return { state: state as SimState, events: whole.events as TickEvent[] };
     }
     return interest.share(seat.id, seat.soldier, whole.events);
   };
   return Object.defineProperties(filter, {
     interest: { get: () => interest },
     left: { value: (seat: SeatOf): void => interest?.forget(seat.id) },
-  }) as InterestFilter;
+  }) as InterestFilter<S>;
 }
