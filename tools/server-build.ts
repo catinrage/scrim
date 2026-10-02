@@ -8,12 +8,14 @@
  * Bun compiles for another system by fetching that system's runtime once (into its cache): a machine that cannot
  * reach it builds what it can, and says which it could not. `bun tools/server-build.ts windows` (or `linux`) builds
  * the one. Each program is stamped with the build's number, as the game's bundle and the app are (tools/build-info.ts),
- * and reads no `.env` and no `bunfig.toml` of the folder it is started in: what it does is what it is told.
+ * and reads no `.env` and no `bunfig.toml` of the folder it is started in: what it does is what it is told. The
+ * third-party notices go beside them (a program carries Bun's runtime: whoever passes it on passes them on too).
  */
 import { mkdir, rm } from "node:fs/promises";
 import { buildLabel } from "../src/core/build-info";
 import { SERVER_DIR, SERVER_PROGRAMS } from "../server/program";
 import { buildDefine, readBuildInfo, ROOT } from "./build-info";
+import { NOTICES_FILE, shippedNotices } from "./notices";
 
 const reason = (err: unknown): string => (err instanceof AggregateError ? err.errors.map(String).join("; ") : err instanceof Error ? err.message : String(err));
 
@@ -44,5 +46,6 @@ for (const program of programs) {
     console.error("    (Building for another system needs that system's Bun runtime, fetched once: a machine with no way to the network builds only its own.)");
   }
 }
+await Bun.write(`${ROOT}/${SERVER_DIR}/${NOTICES_FILE}`, await shippedNotices());
 console.log(`\n  server ${buildLabel(info, true)}: ${programs.length - failed.length} of ${programs.length} programs in ${SERVER_DIR}/`);
 if (failed.length > 0) process.exit(1);

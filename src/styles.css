@@ -16,10 +16,12 @@
 @import "./ui/css/boot.css";
 @import "./ui/kit/kit.css";
 @import "./ui/css/shell.css";
+@import "./ui/css/sides.css";
 @import "./ui/css/curtain.css";
 @import "./ui/css/loading.css";
 @import "./ui/css/settings.css";
 @import "./ui/css/pause.css";
+@import "./ui/css/host.css";
 @import "./ui/css/build.css";
 @import "./ui/css/stealth.css";
 @import "./ui/css/watch.css";

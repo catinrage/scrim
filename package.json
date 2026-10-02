@@ -22,7 +22,7 @@
     "check": "bun run typecheck && bun run test && bun tools/build.ts",
     "gate": "bash tools/merge-gate.sh",
     "shot": "bun tools/shot.ts",
-    "desktop:build": "bun run build && bun desktop/build.ts",
+    "desktop:build": "bun run build && bun tools/server-build.ts windows && bun desktop/build.ts",
     "desktop:install": "bun desktop/install.ts",
     "desktop:check": "bun desktop/boot-check.ts",
     "desktop:net": "bun desktop/net-check.ts"

@@ -13,6 +13,7 @@ import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
+import type { HostRequest } from "./join/host";
 import type { JoinRequest } from "./join/join";
 import type { MatchOpener } from "./listen";
 import type { LagOptions } from "./net/lag";
@@ -122,6 +123,13 @@ export interface GameOptions {
    * way to open it take the places of `map`, `mode` and `open`); a game is never built from this alone.
    */
   join?: JoinRequest;
+  // appended (M9: a game hosted from the desktop app, client/join/host.ts)
+  /**
+   * The match is one this page hosts (the menu's Host a game): what to host, and as whom to play in it. The page's
+   * session has it hosted — the desktop app starts its server — and joins it as its host; a game is never built from
+   * this alone.
+   */
+  hosting?: HostRequest;
   // appended (the registry of settings, shell.md SH.4: client/config)
   /**
    * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless

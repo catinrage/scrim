@@ -39,6 +39,9 @@ export interface GameEntry {
   readonly bots: readonly number[];
   /** The hour it opens at when it has one of its own (the mode's environment: a heist's night); absent: the page's. */
   readonly hour?: number;
+  // appended (M9: Host a game — ui/shell/host.ts)
+  /** It can be played over a link (`GameModeDef.link`): Host a game offers it. */
+  readonly link: boolean;
 }
 
 /** What the list is read from. */
@@ -99,6 +102,7 @@ export function menuGames(src: GameSources = gameSources()): GameEntry[] {
       map,
       bots,
       ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
+      link: mode.link === true,
     });
   }
   return out;

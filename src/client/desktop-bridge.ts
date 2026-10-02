@@ -2,14 +2,14 @@
  * The desktop app's bridge, as the page sees it (docs/plan/milestones/shell.md
  * SH.7; desktop/preload.ts exposes it as `window.scrimDesktop`, the page
  * still sandboxed and isolated; client/desktop-api.ts is its shape): quit,
- * and the window's mode — read it, ask for another, hear it change — and
- * nothing else.
+ * the window's mode — read it, ask for another, hear it change —, hosting a
+ * game (the app starts the server program: desktop/host.ts) and nothing else.
  *
  * In a browser there is no bridge: `desktopBridge()` is null, the menus offer
- * no Quit, the settings page shows no window row, and nothing here does
- * anything.
+ * no Quit and no Host a game, the settings page shows no window row, and
+ * nothing here does anything.
  */
-import { BRIDGE_GLOBAL, isWindowMode, type DesktopBridge, type WindowMode } from "./desktop-api";
+import { BRIDGE_GLOBAL, cleanHostAnswer, isWindowMode, type DesktopBridge, type HostAnswer, type HostSetup, type WindowMode } from "./desktop-api";
 import type { WindowPort } from "./config/apply";
 
 export { BRIDGE_GLOBAL, type DesktopBridge, type WindowMode };
@@ -27,6 +27,31 @@ export const canQuit = (bridge: DesktopBridge | null = desktopBridge()): boolean
 /** Close the app (nothing where there is no bridge). */
 export function quitApp(bridge: DesktopBridge | null = desktopBridge()): void {
   bridge?.quit();
+}
+
+/** Can the page host a game (the menu's Host a game shows)? Only inside a desktop app that starts the server for it: a browser's tab cannot accept connections. */
+export const canHost = (bridge: DesktopBridge | null = desktopBridge()): boolean => bridge !== null && typeof bridge.host === "function" && typeof bridge.stopHost === "function";
+
+/** What a page that cannot host is answered. */
+const NO_HOST: HostAnswer = { ok: false, reason: "missing", message: "This game cannot host: only the desktop app can." };
+
+/** Ask the app to host `setup`: its answer, held to an answer's shape (a bridge that fails, or answers anything else, is "it did not start"). */
+export async function hostGame(setup: HostSetup, bridge: DesktopBridge | null = desktopBridge()): Promise<HostAnswer> {
+  if (!bridge || !canHost(bridge)) return NO_HOST;
+  try {
+    return cleanHostAnswer(await bridge.host!(setup)) ?? { ok: false, reason: "start", message: "The app did not say whether the game started." };
+  } catch (err) {
+    return { ok: false, reason: "start", message: `The app could not start the game (${err instanceof Error ? err.message : String(err)}).` };
+  }
+}
+
+/** Stop the game this page hosts (nothing where there is no bridge, or it hosts none). */
+export function stopHosting(bridge: DesktopBridge | null = desktopBridge()): void {
+  try {
+    bridge?.stopHost?.();
+  } catch {
+    // (An app that is going has nobody to stop.)
+  }
 }
 
 /**

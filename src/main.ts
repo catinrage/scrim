@@ -20,7 +20,7 @@ import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
 import { SettingsHost } from "./client/config/host";
-import { desktopBridge, DesktopWindow } from "./client/desktop-bridge";
+import { canHost, desktopBridge, DesktopWindow, hostGame, stopHosting } from "./client/desktop-bridge";
 import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
@@ -166,7 +166,8 @@ async function boot(): Promise<void> {
   registerTestDefs(params);
   // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
   // (Each effect that is off, and each program that failed under it, has its line in the game's log.)
-  const notice = new SkippedNotice(new KitToasts(document.body), (line) => GAME_LOG.warn(line));
+  const toasts = new KitToasts(document.body);
+  const notice = new SkippedNotice(toasts, (line) => GAME_LOG.warn(line));
   const failed = new Set<string>();
   let loaded = false;
   announceSkipped = () => {
@@ -194,7 +195,13 @@ async function boot(): Promise<void> {
     input,
     audio,
     menu: prepareShell(params, profile, servers),
-    join: joinPort(joinScreen, servers),
+    // (Inside the desktop app a game can be hosted too: the app starts its server — client/desktop-bridge.ts.)
+    join: joinPort(joinScreen, servers, {}, canHost() ? { start: hostGame, stop: stopHosting } : undefined),
+    // The game the player was a guest of went with its host: back at the menu, it is told so.
+    notice: (what) => {
+      toasts.show({ title: what.title, text: what.message, seconds: 9 });
+      GAME_LOG.note("net", `${what.title}. ${what.message}`);
+    },
     menuFirst: menuRequested(params),
     firstShaders: () => shaders.firstTime,
     profile,
@@ -274,7 +281,8 @@ async function boot(): Promise<void> {
   });
   // `__scrim.ext.server`: the server the page is on, and where everyone its client knows of stands (a test run posts
   // it); `screen()`: what the join screen says (`__scrim.ext.net` is the link's own figures: client/systems/net-graph.ts).
-  registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown });
+  // `pick(side)`: answer the team pick, as its screen would (a team in play; null: the server's choice).
+  registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown, pick: (side: number | null = null) => session.pickSide(side) });
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on

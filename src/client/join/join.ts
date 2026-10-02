@@ -45,7 +45,9 @@ export type JoinFailureKind =
   /** The link closed: the server shut it, or it broke. */
   | "closed"
   /** The match's host ended it (a game hosted from another player's desktop app goes with its host): nothing to try again. */
-  | "ended";
+  | "ended"
+  /** A game this page was to host did not come up (client/join/host.ts). */
+  | "host";
 
 /** Why a join failed, or a joined match was lost, as the player is told. */
 export interface JoinFailure {
@@ -64,6 +66,15 @@ export interface JoinRequest {
   readonly name?: string;
   /** The server's admin token, for whoever runs it. */
   readonly token?: string;
+  // appended (M9: the team pick)
+  /**
+   * The side to play for, where the server's match has sides (a team in play, by its index; "auto": wherever the
+   * server puts the player — the side with fewer people). Absent: the player is asked as the match shows
+   * (client/session/pick.ts).
+   */
+  readonly side?: number | "auto";
+  /** The server is this page's own (a game it hosts: client/join/host.ts): its address is not one to remember. */
+  readonly own?: boolean;
 }
 
 /** A server's match, joined: what a game is opened on. */

@@ -60,8 +60,17 @@ describe("what a server says to whoever started it", () => {
     expect([withPort("192.168.1.20", 4477), withPort("fe80::1", 4477)]).toEqual(["192.168.1.20:4477", "[fe80::1]:4477"]);
   });
 
-  test("the programs: one for Windows, one for Linux", () => {
+  test("the programs: one for Windows, one for Linux — and what they carry of others' work is in the notices", async () => {
     expect(SERVER_PROGRAMS.map((p) => `${p.target} ${p.file}`)).toEqual([`bun-windows-x64 ${SERVER_EXE}`, `bun-linux-x64 ${SERVER_BIN}`]);
+    // A program is the server and Bun's runtime in one file: the notices say so, for the Bun this repository is pinned to.
+    const notices = await Bun.file(new URL("../THIRD-PARTY-NOTICES.md", import.meta.url)).text();
+    const bun = ((await Bun.file(new URL("../package.json", import.meta.url)).json()) as { engines: { bun: string } }).engines.bun;
+    const section = notices.slice(notices.indexOf("\n## Bun\n"));
+    expect(notices).toContain("\n## Bun\n");
+    expect(section).toContain(`(Bun ${bun})`);
+    expect(section).toContain(`https://github.com/oven-sh/bun/blob/bun-v${bun}/LICENSE.md`);
+    expect(section).toContain(SERVER_EXE);
+    expect(section).toContain("LGPL-2");
   });
 });
 

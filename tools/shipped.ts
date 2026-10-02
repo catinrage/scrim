@@ -48,10 +48,13 @@ export const PACKAGE_FILES: readonly RegExp[] = [
   /^resources\/app\.asar$/,
   /^resources\/scrim\.ico$/,
   /^resources\/THIRD-PARTY-NOTICES\.md$/,
+  // The server program (tools/server-build.ts; server/program.ts SERVER_EXE): what the app hosts a game with — the
+  // game's server and Bun's runtime in one file, started as the app's child (desktop/host.ts).
+  /^resources\/scrim-server\.exe$/,
 ];
 
-/** What the packaged folder cannot go without: the app, and the licences of what it is built on. */
-export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md"];
+/** What the packaged folder cannot go without: the app, the server it hosts with, and the licences of what it is built on. */
+export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server.exe"];
 
 /** The files of `files` that `allowed` does not name: what must not ship. */
 export const strangers = (files: readonly string[], allowed: readonly RegExp[]): string[] => files.filter((f) => !allowed.some((r) => r.test(f)));

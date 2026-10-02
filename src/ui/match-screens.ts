@@ -20,6 +20,7 @@
 import { levelsOf, Previews } from "../audio/previews";
 import type { SettingsHost } from "../client/config/host";
 import { canQuit, desktopBridge, quitApp } from "../client/desktop-bridge";
+import { giveAddresses } from "../client/join/host";
 import type { ClientContext } from "../client/system";
 import type { InputSource } from "../core/input";
 import { modeById } from "../sim/teams/modes";
@@ -28,6 +29,7 @@ import { UiSounds } from "./kit/sounds";
 import type { Layer } from "./layers";
 import type { ModeHudView } from "./mode-hud";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
+import { copyText } from "./pause/hosting";
 import { PauseView } from "./pause/view";
 import { initialResults, reduceResults, REMOTE_RESULT_OPTIONS, RESULT_OPTIONS, type ResultOption, type ResultsAction, type ResultsState } from "./results";
 import { videoFacts } from "./settings/gpu";
@@ -68,6 +70,8 @@ export class MatchScreens {
   private readonly entries: readonly PauseEntry[];
   private pauseState: PauseState = initialPause();
   private readonly pauseView: PauseView;
+  /** The addresses to give, in a game the page hosts (each with its port; none: it hosts none). */
+  private readonly addresses: readonly string[];
   /** The settings page: built when first asked for. */
   private settings: SettingsScreen | null = null;
   /** The way on from the match's end: which of its options has the focus (this match's, kept through a pause). */
@@ -94,7 +98,10 @@ export class MatchScreens {
     // Restart where the match is the page's own, Main menu where the page has one to go back to, Quit where it can close the app.
     this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: ctx.remote !== true });
     this.options = ctx.remote ? REMOTE_RESULT_OPTIONS : RESULT_OPTIONS;
-    this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name }, (a) => this.pauseAct(a));
+    // A game the page hosts: the addresses to give stand beside the pause menu's list (ui/pause/hosting.ts).
+    const hosted = session?.hosting ?? null;
+    this.addresses = hosted ? giveAddresses(hosted) : [];
+    this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name, ...(hosted ? { hosting: { addresses: this.addresses, port: hosted.port } } : {}) }, (a) => this.pauseAct(a));
     if (session?.menu) o.mode.offer(this.options, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
     this.nav = new NavDevices({
       act: (action) => this.navAct(action),
@@ -171,13 +178,21 @@ export class MatchScreens {
 
   private pauseAct(action: PauseAction): void {
     if (this.host.layer() !== "pause") return;
-    const step = reducePause(this.pauseState, action, this.entries);
+    const step = reducePause(this.pauseState, action, this.entries, this.pauseView.extras);
     this.pauseState = step.state;
     this.pauseView.render(step.state);
     for (const effect of step.effects) {
       if (effect.type === "sound") this.sounds.play(effect.sound);
+      else if (effect.type === "copy") this.copy(effect.index);
       else this.choose(effect.entry);
     }
+  }
+
+  /** The address at `index` goes to the clipboard, and its row says whether it did. */
+  private copy(index: number): void {
+    const address = this.addresses[index];
+    if (address === undefined) return;
+    void copyText(address).then((ok) => this.pauseView.copied(index, ok));
   }
 
   /** What an entry of the pause menu does. */

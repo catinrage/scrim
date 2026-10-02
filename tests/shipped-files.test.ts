@@ -151,6 +151,7 @@ describe("the lists of what ships (tools/shipped.ts)", () => {
     "resources.pak",
     "resources/THIRD-PARTY-NOTICES.md",
     "resources/app.asar",
+    "resources/scrim-server.exe",
     "resources/scrim.ico",
     "snapshot_blob.bin",
     "v8_context_snapshot.bin",
@@ -160,16 +161,16 @@ describe("the lists of what ships (tools/shipped.ts)", () => {
     "vulkan-1.dll",
   ];
 
-  test("the packaged folder: Electron's files, the app's asar, its icon and the notices — 75 files, none else", () => {
-    expect(PACKAGED.length).toBe(75);
+  test("the packaged folder: Electron's files, the app's asar, its icon, the notices and the server it hosts with — 76 files, none else", () => {
+    expect(PACKAGED.length).toBe(76);
     expect(strangers(PACKAGED, PACKAGE_FILES)).toEqual([]);
-    const never = ["resources/app/main.js", "resources/app/src/main.ts", "resources/default_app.asar", "resources/app.asar.unpacked/x.node", "resources/app.asar.map", "Scrim.exe.map", "debug.log", ".env", "locales/readme.txt", "src/main.ts"];
+    const never = ["resources/app/main.js", "resources/app/src/main.ts", "resources/default_app.asar", "resources/app.asar.unpacked/x.node", "resources/app.asar.map", "Scrim.exe.map", "debug.log", ".env", "locales/readme.txt", "src/main.ts", "resources/scrim-server", "resources/server.json", "scrim-server.exe"];
     expect(strangers([...PACKAGED, ...never], PACKAGE_FILES)).toEqual(never);
   });
 
   test("without the licences of what it is built on, the notices or the app, it is not a release", () => {
     expect(lacking(PACKAGED, PACKAGE_REQUIRED)).toEqual([]);
-    for (const file of ["LICENSE", "LICENSES.chromium.html", "resources/THIRD-PARTY-NOTICES.md", "resources/app.asar", "Scrim.exe"]) {
+    for (const file of ["LICENSE", "LICENSES.chromium.html", "resources/THIRD-PARTY-NOTICES.md", "resources/app.asar", "resources/scrim-server.exe", "Scrim.exe"]) {
       expect(lacking(PACKAGED.filter((f) => f !== file), PACKAGE_REQUIRED)).toEqual([file]);
     }
   });

@@ -5,7 +5,8 @@
  * takes about a minute to the first frame. On ANGLE's Vulkan backend it takes seconds. So this is Chromium with ANGLE
  * on Vulkan (the discrete GPU; gpu-config.ts has the switches that takes, and gpu-watch.ts the way back to Chromium's
  * own backend on a machine where Vulkan does not work), one window (window.ts) whose page — sandboxed, with no Node —
- * reaches the app through a small bridge alone (preload.ts, bridge.ts: quit, the window's mode), and the game:
+ * reaches the app through a small bridge alone (preload.ts, bridge.ts: quit, the window's mode, a game hosted for
+ * friends — the app starts the server program beside it as a child: host.ts), and the game:
  *
  *  - by default the bundled build (`bun run build`, packaged in the app) on app://scrim/ (bundle.ts): the stable
  *    build, changed only by rebuilding the app, on an origin that does not change, so its settings persist;
@@ -19,13 +20,17 @@
  * of the bundled build's old origin are carried to the new one before the game loads (settings-carry.ts).
  */
 import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SERVER_EXE } from "../server/program";
 import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
+import { GameHost } from "./host";
+import { startChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
@@ -88,6 +93,26 @@ app.on("child-process-gone", (_event, d) => log(`${d.type} process gone: ${d.rea
 
 const message = (err: unknown): string => (err instanceof Error ? (err.stack ?? err.message) : String(err));
 
+/**
+ * A game hosted for friends (host.ts): the server program beside the app's own files (resources\scrim-server.exe:
+ * desktop/build.ts puts it there), started as a child with a fresh admin token for each run — made here, handed to
+ * the page that hosts, and written nowhere.
+ */
+const gameHost = new GameHost({
+  program: join(process.resourcesPath, SERVER_EXE),
+  exists: existsSync,
+  spawn: (program, args, env) => startChild(program, args, env, userData),
+  token: () => randomBytes(24).toString("base64url"),
+  later: (fn, ms) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+  log,
+  ...(opts.hostBind ? { bind: opts.hostBind } : {}),
+});
+// (The app going is the game going: its server is asked to end — and ends by itself when the app's end of its input closes.)
+app.on("before-quit", () => void gameHost.stop());
+
 /** Write down in the profile that the old origin's settings were looked for: it is done once (settings-carry.ts). */
 function recordCarried(what: string): void {
   try {
@@ -128,6 +153,7 @@ function start(): void {
     retry: dev,
     testRun: opts.bootReport === null ? false : opts.bootOffscreen ? "offscreen" : true,
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
+    host: gameHost,
   });
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {
@@ -161,7 +187,7 @@ function fail(what: string): void {
 }
 
 if (opts.errors.length > 0) {
-  void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: --dev[=URL|PORT], --query=…, --profile=DIR, --gpu=vulkan|default, --boot-report=URL`));
+  void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: --dev[=URL|PORT], --query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS, --boot-report=URL`));
 } else if (!app.requestSingleInstanceLock()) {
   // This profile's app is already open (the shortcut clicked twice): that window comes to the front instead.
   app.quit();

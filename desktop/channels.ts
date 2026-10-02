@@ -12,6 +12,10 @@ export const CHANNEL = {
   setMode: "scrim:set-window-mode",
   /** The mode changed (the app to the page). */
   changed: "scrim:window-mode-changed",
+  /** Host a game with this setup (invoke): answers once the server listens, or with why it does not (desktop/host.ts). */
+  host: "scrim:host",
+  /** Stop the game the page hosts. */
+  stopHost: "scrim:stop-host",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */

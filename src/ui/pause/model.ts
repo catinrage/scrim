@@ -6,6 +6,10 @@
  * state and the effects to carry out — a sound, or the entry chosen. What an
  * entry does is the page's session's (client/session): the screen that shows
  * the menu carries it out (ui/game-ui.ts).
+ *
+ * In a game the page hosts, the addresses to give stand beside the list
+ * (ui/pause/hosting.ts) and take the focus after its entries (`extras`): the
+ * one in focus is copied, as a click on it does.
  */
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
@@ -54,7 +58,11 @@ export type PauseAction =
   /** A click on entry `row`. */
   | { readonly type: "press"; readonly row: number };
 
-export type PauseEffect = { readonly type: "sound"; readonly sound: UiSound } | { readonly type: "choose"; readonly entry: PauseEntryId };
+export type PauseEffect =
+  | { readonly type: "sound"; readonly sound: UiSound }
+  | { readonly type: "choose"; readonly entry: PauseEntryId }
+  /** Copy the address at `index` (of those beside the list: a game the page hosts). */
+  | { readonly type: "copy"; readonly index: number };
 
 export interface PauseStep {
   readonly state: PauseState;
@@ -66,14 +74,20 @@ const same = (state: PauseState, ...effects: PauseEffect[]): PauseStep => ({ sta
 /** The entry chosen: Resume goes back (its sound says so), the others go on. */
 const choose = (state: PauseState, entry: PauseEntry): PauseStep => same(state, { type: "sound", sound: entry.id === "resume" ? "back" : "confirm" }, { type: "choose", entry: entry.id });
 
-/** The next state and what to carry out, for an action. */
-export function reducePause(state: PauseState, action: PauseAction, entries: readonly PauseEntry[]): PauseStep {
-  const n = entries.length;
-  if (n === 0) return same(state);
+/** The address at `index` beside the list is copied. */
+const copy = (state: PauseState, index: number): PauseStep => same(state, { type: "sound", sound: "confirm" }, { type: "copy", index });
+
+/**
+ * The next state and what to carry out, for an action. `extras`: rows that take the focus after the entries — the
+ * addresses of a game the page hosts — whose accept copies.
+ */
+export function reducePause(state: PauseState, action: PauseAction, entries: readonly PauseEntry[], extras = 0): PauseStep {
+  const n = entries.length + extras;
+  if (entries.length === 0) return same(state);
   if (action.type !== "nav") {
+    if (!Number.isInteger(action.row) || action.row < 0 || action.row >= n) return same(state);
     const entry = entries[action.row];
-    if (!entry) return same(state);
-    if (action.type === "press") return choose({ focus: action.row }, entry);
+    if (action.type === "press") return entry ? choose({ focus: action.row }, entry) : copy({ focus: action.row }, action.row - entries.length);
     return action.row === state.focus ? same(state) : { state: { focus: action.row }, effects: [{ type: "sound", sound: "move" }] };
   }
   switch (action.action) {
@@ -81,8 +95,11 @@ export function reducePause(state: PauseState, action: PauseAction, entries: rea
     case "down":
       if (n <= 1) return same(state);
       return { state: { focus: (state.focus + (action.action === "up" ? -1 : 1) + n) % n }, effects: [{ type: "sound", sound: "move" }] };
-    case "accept":
-      return choose(state, entries[Math.min(n - 1, Math.max(0, state.focus))]!);
+    case "accept": {
+      const focus = Math.min(n - 1, Math.max(0, state.focus));
+      const entry = entries[focus];
+      return entry ? choose(state, entry) : copy(state, focus - entries.length);
+    }
     case "back": {
       // Escape, B: back to the match, whatever is in focus.
       const resume = entries.find((e) => e.id === "resume");
