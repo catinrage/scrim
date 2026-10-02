@@ -207,7 +207,8 @@ describe("the page ?mode=heist opens", () => {
     expect(modeChoices().map((m) => m.id)).toContain("heist");
     const hud = MODE_HUDS.heist!;
     expect(hud).toMatchObject({ id: "heist", bots: [0, POSTS.length], map: DEPOT.id });
-    expect(hud.menu).toBeUndefined();
+    // In the main menu too, now that its level and its guards' brain are in: over its own yard.
+    expect(hud.menu).toMatchObject({ title: "Heist", backdrop: "depot-yard" });
     const opts = optionsFromQuery(new URLSearchParams("mode=heist"));
     expect(opts).toEqual({ mode: "heist", settings: { botsAi: true } });
     // Its night and its one smoke are the mode's own (its `env`, its `rules`): what the settings start from, over

@@ -13,6 +13,7 @@
  * every time.
  */
 import type { MapDef } from "../../sim/map-types";
+import { HEIST_MODE } from "../../sim/heist/types";
 import { encodeMap, MapBuilder } from "../builder";
 import { doorways, hut, office, warehouse } from "./buildings";
 import { doors, lamps, objectives, switches } from "./fixtures";
@@ -50,7 +51,8 @@ export function buildDepot(): MapDef {
   guards(b);
   for (const [x, y] of THIEVES) b.spawn(0, x, y, 0);
   for (const [x, y] of SPARE_GUARDS) b.spawn(1, x, y, Math.PI / 2);
-  return encodeMap(b, { id: "depot", name: "Depot", radarRange: DEPOT_RADAR_RANGE });
+  // Heist's level, and no other game's: the menu offers it for a heist alone (MapDef.modes).
+  return encodeMap(b, { id: "depot", name: "Depot", radarRange: DEPOT_RADAR_RANGE, modes: [HEIST_MODE] });
 }
 
 export const DEPOT: MapDef = buildDepot();

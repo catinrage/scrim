@@ -4,7 +4,8 @@
  * it (client/looks/mode-huds.ts `ModeMenu`: its title, a one-line blurb, the
  * backdrop), in the registry's order — never a list kept here. What the entry
  * says beyond that is read off the mode itself: its teams (and their names),
- * what wins it, the map and the bots a match of it opens with.
+ * what wins it, the map and the bots a match of it opens with, the hour when
+ * it has one of its own.
  *
  * Pure: the registries are arguments (the game's by default), so tests hand
  * in their own.
@@ -36,6 +37,8 @@ export interface GameEntry {
   /** The map (MAPS id) and the bots per team a match of it opens with, unless the setup says otherwise. */
   readonly map: string;
   readonly bots: readonly number[];
+  /** The hour it opens at when it has one of its own (the mode's environment: a heist's night); absent: the page's. */
+  readonly hour?: number;
 }
 
 /** What the list is read from. */
@@ -84,15 +87,18 @@ export function menuGames(src: GameSources = gameSources()): GameEntry[] {
     const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
     const map = hud.map ?? src.defaultMap;
     const bots = rosterOf(hud, teams.length);
+    // Its facts: its own where it says them (a game that is not sides playing to a score), else read off the mode — and the map.
+    const facts = hud.menu.facts ?? [teams.length === 1 ? teams[0]!.name : plural(teams.length, "team"), ...goalFacts(mode)];
     out.push({
       id,
       title: hud.menu.title,
       blurb: hud.menu.blurb,
       backdrop: hud.menu.backdrop,
-      facts: [teams.length === 1 ? teams[0]!.name : plural(teams.length, "team"), ...goalFacts(mode), src.maps.find((m) => m.id === map)?.name ?? map],
+      facts: [...facts, src.maps.find((m) => m.id === map)?.name ?? map],
       teams,
       map,
       bots,
+      ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
     });
   }
   return out;

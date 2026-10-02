@@ -179,11 +179,20 @@ describe("the page and the Game in a mode", () => {
     expect(modeUrl("http://x/?map=dust-yard&bots=2v3&ffa&teams=raiders", "dm")).toBe("http://x/?map=dust-yard&mode=dm");
     expect(modeUrl("http://x/?mode=dm&limit=5&manual", "sandbox")).toBe("http://x/?manual=");
     expect(modeUrl("http://x/?mode=dm", "tdm")).toBe("http://x/?mode=tdm");
+    // A map the mode is not played on goes too (MapDef.modes): the mode's own opens instead.
+    expect(modeUrl("http://x/?map=dust-yard&manual", "heist")).toBe("http://x/?manual=&mode=heist");
+    expect(modeUrl("http://x/?mode=heist&map=depot", "tdm")).toBe("http://x/?mode=tdm");
+    expect(modeUrl("http://x/?mode=heist&map=depot", "heist")).toBe("http://x/?mode=heist&map=depot");
+    expect(modeUrl("http://x/?map=test-yard", "heist")).toBe("http://x/?map=test-yard&mode=heist");
   });
 
   test("the panel's maps: the game's own in the registry's order, none of a test's; a page without a session reopens at the map's address", () => {
     expect(mapChoices().map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
     expect(mapChoices().find((m) => m.id === "dust-yard")?.name).toBe("Dust Yard");
+    // In a mode: the maps that suit it — the yards for a fight, the Depot for a heist.
+    expect(mapChoices("tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapChoices("sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley"]);
+    expect(mapChoices("heist").map((m) => m.id)).toEqual(["depot"]);
     expect(mapUrl("http://x/?mode=dm&bots=4", "dust-valley")).toBe("http://x/?mode=dm&bots=4&map=dust-valley");
     expect(mapUrl("http://x/?map=dust-yard&manual", "dust-valley")).toBe("http://x/?map=dust-valley&manual=");
   });
