@@ -136,9 +136,10 @@ one picture, all counted in the server's ticks:
   is written into the replica's record (and taken out before the next state is applied), so the camera, the
   crosshair, the fog's eye and every system read the predicted body unchanged; the picture blends it between its
   own two ticks (`Interpolator.own`). A correction is eased in (what is left falls to a third every 50 ms); one of
-  1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. **Not predicted yet**, and so
-  the server's, a round trip and the buffer late: the hands and the player's own shots, being hit, death and
-  respawn, seats.
+  1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. What the body says of itself —
+  a footstep, a change of stance, the torch — is heard as it is predicted (stamped `seq` −1), and the server's own
+  copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
+  late: the hands and the player's own shots, being hit, death and respawn, seats.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
   server on its own clock; `bun tools/loopback-bench.ts`): at ping 50, 100 ± 10 and 150 the predicted body is the
   server's to the bit but where another body is bumped (> 99 % of ticks; corrections 0 at the 99th percentile), no
