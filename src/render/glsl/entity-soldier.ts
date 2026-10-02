@@ -9,7 +9,8 @@
  * entity-soldier-skins.ts) — picks the team colour, the colours and camo,
  * the headgear, what is worn over the torso and the pack.
  *
- * uP[0]: base x, y (where it stands, or where it lies fallen), palette row (its team look's first row + its skin), local player (0/1)
+ * uP[0]: base x, y (where it stands, or where it lies fallen), palette row (its team look's first row + its skin), whose
+ *        body (client/rig/draw.ts MARK: 0 anyone's, 1 the local player's, 2 a friend's)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
  * uP[2]: rim strength, weapon light on (0/1), the worn kit's first packed float (Phase 6, entity-soldier-worn.ts wornOf;
  *        it was the skin: the row holds that), crouch (0 standing .. 1 crouched)
