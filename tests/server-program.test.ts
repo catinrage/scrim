@@ -42,7 +42,7 @@ describe("what a server says to whoever started it", () => {
     expect(readAnnounce(failedLine({ reason: "config", message: "m".repeat(2000) }))!.failed!.message).toHaveLength(400);
   });
 
-  test("the addresses to give: this machine's own on its networks, a home network's first, a virtual adapter's last, never the loopback", () => {
+  test("the addresses to give: this machine's own on its networks, a home network's first; a virtual switch's only when there is no other; never the loopback", () => {
     const v4 = (address: string, internal = false) => ({ address, family: "IPv4", internal });
     const interfaces = {
       "Loopback Pseudo-Interface 1": [v4("127.0.0.1", true), { address: "::1", family: "IPv6", internal: true }],
@@ -52,7 +52,26 @@ describe("what a server says to whoever started it", () => {
       "Wi-Fi": [v4("192.168.1.20")],
       "Local Area Connection": [v4("169.254.12.9"), v4("203.0.113.5")],
     };
-    expect(reachAddresses("0.0.0.0", interfaces)).toEqual(["192.168.1.20", "10.0.0.7", "203.0.113.5", "169.254.12.9", "192.168.56.1", "172.29.160.1"]);
+    // (WSL's switch and VirtualBox's host-only network reach nobody but this machine: no friend is given them.)
+    expect(reachAddresses("0.0.0.0", interfaces)).toEqual(["192.168.1.20", "10.0.0.7", "203.0.113.5", "169.254.12.9"]);
+    // A machine as Windows lists one with WSL on it: the Wi-Fi's address alone, not the three switches'.
+    const wsl = {
+      "vEthernet (Default Switch)": [v4("172.30.128.1")],
+      "vEthernet (WSL (Hyper-V firewall))": [v4("192.168.64.1")],
+      "Wi-Fi": [v4("172.31.92.153")],
+      "Loopback Pseudo-Interface 1": [v4("127.0.0.1", true)],
+      "vEthernet (WSLCore)": [v4("172.17.128.1")],
+    };
+    expect(reachAddresses("0.0.0.0", wsl)).toEqual(["172.31.92.153"]);
+    // A network its players made over the internet with a program of theirs is one to give, after the machine's own.
+    expect(reachAddresses("0.0.0.0", { Tailscale: [v4("100.101.102.103")], "vEthernet (Default Switch)": [v4("172.30.128.1")], "ZeroTier One [8056c2e21c000001]": [v4("10.147.17.5")], "Wi-Fi": [v4("192.168.1.20")], "Radmin VPN": [v4("26.10.20.30")] })).toEqual([
+      "192.168.1.20",
+      "10.147.17.5",
+      "100.101.102.103",
+      "26.10.20.30",
+    ]);
+    // A machine whose network is behind a virtual switch (Hyper-V's external one) has no other address: those are given.
+    expect(reachAddresses("0.0.0.0", { "vEthernet (WSL)": [v4("172.29.160.1")], "vEthernet (External)": [v4("192.168.1.30")] })).toEqual(["192.168.1.30", "172.29.160.1"]);
     // (As Node's older versions name the family.)
     expect(reachAddresses("0.0.0.0", { eth0: [{ address: "172.20.1.5", family: 4, internal: false }] })).toEqual(["172.20.1.5"]);
     // A server told where to listen is given by that address alone; a machine on no network, by its own name for itself.
