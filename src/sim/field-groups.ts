@@ -2,14 +2,19 @@
  * Who may know what (docs/plan principle 6: the server only sends a client
  * what its player may know; the network spike's answer 4). Every field of the
  * state — of a soldier, of each kind of entity, of the state itself — is in
- * one of four groups:
+ * one of five groups:
  *
  * - **public**: everyone may know it — a name, a team, a score, the rules,
  *   the hour;
  * - **presence**: whoever perceives the body knows it — where it is, how it
- *   aims and stands, what is in its hand, what burns on it;
- * - **owner**: only whose it is — a soldier's hit points, ammunition, timers
- *   and inventory to its player; a team's sightings and pings to that team;
+ *   aims and stands, how hurt it is (the bar over its head), what it carries
+ *   and what is in its hand, what burns on it; of the world, what whoever
+ *   sees the place sees and then remembers — a tile, a lamp, a door;
+ * - **team**: its side shares it — itself and its friends (its team unless a
+ *   free-for-all, its allies): a soldier's armour, a team's sightings and
+ *   pings, which mines a team has found;
+ * - **owner**: only whose it is — a soldier's ammunition, timers and
+ *   inventory to its player, a drone's battery to its pilot;
  * - **server**: nobody but the server — a bot's mind, the dice, the shot
  *   counter that seeds a spread, what tells who is owed a kill.
  *
@@ -23,9 +28,23 @@
  *
  * `projectState(state, groups)` copies a state down to the fields of the
  * groups given (`projectSoldier`, `projectEntity`: one record). Which groups a
- * given player gets for a given body — its own soldier's `owner`, a perceived
- * enemy's `presence`, a hidden one's `public` alone, its own team's sightings
- * — is the interest filter's to say (M7), with the perception service.
+ * given player gets for a given body — its own soldier's `owner`, a friend's
+ * `team`, a perceived enemy's `presence`, a hidden one's `public` alone (its
+ * row of the roster) — is the interest filter's to say (sim/interest/), with
+ * the perception service; a game mode says the same of its own state
+ * (`GameModeDef.project`).
+ *
+ * The calls that were close, and how they were settled (M7):
+ * - a soldier's **hit points** are presence: the bar over a seen body shows them to friend and foe alike, and so does
+ *   every blow's number; its **armour** is its side's;
+ * - **what is carried** shows on a body — keys and cuffs on a belt, a pack on a back — so every carried item's kind
+ *   is presence; how one is set (its mode, its switch, its heat, its spin) shows only in hand or worn; how much is in
+ *   it is its owner's — but a weapon lying on the floor shows whether it is loaded;
+ * - a **door's lock** is presence (it is tried, and it is seen), and so are a **mount's** belt and its brass;
+ * - a vehicle's brakes, a drone's motors and what hangs in its clamp, a dud's stillness and a bolt's trail are drawn:
+ *   presence;
+ * - the tile changes and the lamps are presence with a memory: a player keeps what it last saw of a place
+ *   (sim/interest/knowledge.ts).
  */
 import type { AreaEntity } from "./areas/types";
 import type { BuildingEntity, RuinEntity } from "./build/types";
@@ -47,13 +66,13 @@ import type { SupplyEntity } from "./supply/types";
 import type { VehicleEntity, WreckEntity } from "./vehicles/types";
 import type { Entity } from "./world/entity";
 
-export type FieldGroup = "public" | "presence" | "owner" | "server";
+export type FieldGroup = "public" | "presence" | "team" | "owner" | "server";
 
 /** The groups as bits: a set of them is a sum (`GROUPS.public | GROUPS.presence`). */
-export const GROUPS = { public: 1, presence: 2, owner: 4, server: 8 } as const satisfies Record<FieldGroup, number>;
+export const GROUPS = { public: 1, presence: 2, owner: 4, server: 8, team: 16 } as const satisfies Record<FieldGroup, number>;
 
 /** Every group: the state whole. */
-export const ALL_GROUPS = GROUPS.public | GROUPS.presence | GROUPS.owner | GROUPS.server;
+export const ALL_GROUPS = GROUPS.public | GROUPS.presence | GROUPS.team | GROUPS.owner | GROUPS.server;
 
 /** A group for every field of `T` — none missing, none more. */
 type Groups<T> = { readonly [K in keyof Required<T>]: FieldGroup };
@@ -62,6 +81,7 @@ type Own<E extends Entity> = Groups<Omit<E, keyof Entity>>;
 
 const P = "public";
 const B = "presence";
+const T = "team";
 const O = "owner";
 const S = "server";
 
@@ -103,15 +123,16 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   spawnGuard: B,
   status: B,
   hand: B,
-  items: B, // the ones it shows — in hand, or worn — and of those their ITEM_GROUPS; all of them, whole, to its owner
+  items: B, // what it carries, each by ITEM_GROUPS: its kind always, how it is set only in hand or worn; whole to its owner
   busy: B,
   reloadStage: B,
   scope: B,
   grenadeHold: B,
   actionTimer: B,
-  // Its player's own: hit points, timers, the hands' counters, what it picked.
-  hp: O,
-  armour: O,
+  hp: B, // the bar over its head, and every blow's number
+  // Its side's.
+  armour: T,
+  // Its player's own: timers, the hands' counters, what it picked.
   buttons: O,
   drawTimer: O,
   fireCooldown: O,
@@ -143,7 +164,11 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   missed: S,
 };
 
-/** An item instance's fields (sim/items/inventory.ts): what shows of one in hand or worn, and what its bearer alone knows. */
+/**
+ * An item instance's fields (sim/items/inventory.ts): what shows of one in hand or worn, and what its bearer alone
+ * knows. Of one that is only carried, its kind shows and nothing else (CARRIED_FIELDS); of one lying on the floor,
+ * whether it is loaded too (LYING_ITEM_GROUPS).
+ */
 export const ITEM_GROUPS: Groups<ItemInstance> = {
   uid: B,
   def: B,
@@ -160,6 +185,12 @@ export const ITEM_GROUPS: Groups<ItemInstance> = {
   beam: S,
 };
 
+/** What shows of an item its bearer carries without holding or wearing it: what it is. */
+export const CARRIED_FIELDS: readonly (keyof ItemInstance)[] = ["uid", "def"];
+
+/** A weapon lying on the floor (a pickup's `item`): what shows in hand, and whether it is loaded. */
+export const LYING_ITEM_GROUPS: Groups<ItemInstance> = { ...ITEM_GROUPS, mag: B };
+
 /** The state's own fields (sim/state.ts `SimState`). */
 export const STATE_GROUPS: Groups<SimState> = {
   tick: P,
@@ -169,12 +200,12 @@ export const STATE_GROUPS: Groups<SimState> = {
   relations: P,
   mode: P,
   env: P,
-  tiles: P,
-  lamps: P,
+  tiles: B, // as whoever has seen each place last saw it
+  lamps: B,
   soldiers: P, // the roster: each soldier by SOLDIER_GROUPS
   entities: B, // each entity by its kind's groups
-  sightings: O, // a team's own
-  pings: O, // a side's own
+  sightings: T, // a team's own
+  pings: T, // a side's own
   rng: S,
   rngBots: S,
   rngCosmetic: S,
@@ -206,12 +237,14 @@ export const ENTITY_EXTRA_GROUPS: Readonly<Record<string, FieldGroup>> = { statu
 const PICKUP: Own<PickupEntity> = { item: B, spin: B, rack: B, age: S };
 const RACK: Own<RackEntity> = { prop: B, weapon: B, shelf: B, pickup: B, timer: S };
 const DUMMY: Own<DummyEntity> = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B };
-const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, fuse: S, bounces: S, travelled: S, armed: S, dudAt: S, strike: S };
+// (A dud lies still and a bolt lays its trail: `dudAt` and `travelled` are drawn.)
+const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, fuse: S, bounces: S, armed: S, strike: S };
 const AREA: Own<AreaEntity> = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S };
 const PORTAL: Own<PortalEntity> = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B };
 const EMPLACEMENT: Own<EmplacementEntity> = { def: B, seats: B, mounts: B };
 const SUPPLY: Own<SupplyEntity> = { def: B, left: B, age: B, empty: B };
-const MINE: Own<MineEntity> = { def: B, item: B, armIn: B, fuse: B, nx: B, ny: B, beam: B, lift: B, hp: S, by: S, seen: S, seenAt: S };
+// (`seen`: which teams have found it, a bit each — a side learns its own bit: sim/interest/kinds.ts.)
+const MINE: Own<MineEntity> = { def: B, item: B, armIn: B, fuse: B, nx: B, ny: B, beam: B, lift: B, seen: T, hp: S, by: S, seenAt: S };
 const DRONE: Own<DroneEntity> = {
   def: B,
   mode: B,
@@ -224,9 +257,10 @@ const DRONE: Own<DroneEntity> = {
   seats: B,
   mounts: B,
   maxHp: B,
-  // Its pilot's: the battery, the load, the link, the camera, what the sticks say.
+  bombs: B, // what hangs in its clamp
+  timer: B, // its motors spinning up
+  // Its pilot's: the battery, the link, the camera, what the sticks say.
   battery: O,
-  bombs: O,
   hp: O,
   signal: O,
   beyond: O,
@@ -238,7 +272,6 @@ const DRONE: Own<DroneEntity> = {
   drop: O,
   nv: O,
   thermal: O,
-  timer: S,
   spotIn: S,
   dropIn: S,
   downedBy: S,
@@ -254,11 +287,11 @@ const VEHICLE: Own<VehicleEntity> = {
   state: B,
   home: B,
   horn: B,
-  // Its crew's: the hull's hit points, what the driver's hands and feet do.
+  throttle: B, // its brakes show
+  handbrake: B,
+  // Its crew's: the hull's hit points, what the driver's hands do.
   hp: O,
-  throttle: O,
   steerIn: O,
-  handbrake: O,
   lastBy: S,
   lastSource: S,
   crash: S,
@@ -321,7 +354,15 @@ function pick(record: object, table: Readonly<Record<string, FieldGroup>>, group
   return out;
 }
 
-/** Does soldier `s` show item `it` to whoever perceives it: in its hand (or its shield's other hand), or worn? */
+/** The fields of `record` named by `keys`, each copied. */
+function only(record: object, keys: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const from = record as Record<string, unknown>;
+  for (const k of keys) if (Object.hasOwn(from, k)) out[k] = clonePlain(from[k]);
+  return out;
+}
+
+/** Does soldier `s` show how item `it` is set to whoever perceives it: in its hand (or its shield's other hand), or worn? */
 function shows(s: Readonly<Soldier>, it: Readonly<ItemInstance>): boolean {
   if (it.uid === s.hand) return true;
   const def = ITEMS.find(it.def);
@@ -333,11 +374,12 @@ function shows(s: Readonly<Soldier>, it: Readonly<ItemInstance>): boolean {
 
 /**
  * Soldier `s` as the `groups` given may know it: a copy with those fields alone. Its items: whole to its owner; else,
- * with `presence`, the ones it shows, each down to what shows of an item (ITEM_GROUPS).
+ * with `presence`, every one it carries by its kind (CARRIED_FIELDS), and the ones in hand or worn by what shows of
+ * an item (ITEM_GROUPS).
  */
 export function projectSoldier(s: Readonly<Soldier>, groups: number): Partial<Soldier> {
   const out = pick(s, SOLDIER_GROUPS, groups);
-  if (has(groups, "presence") && !has(groups, "owner")) out.items = s.items.filter((it) => shows(s, it)).map((it) => pick(it, ITEM_GROUPS, groups));
+  if (has(groups, "presence") && !has(groups, "owner")) out.items = s.items.map((it) => (shows(s, it) ? pick(it, ITEM_GROUPS, groups) : only(it, CARRIED_FIELDS)));
   else if (out.items !== undefined && !has(groups, "server")) out.items = s.items.map((it) => pick(it, ITEM_GROUPS, groups));
   return out as Partial<Soldier>;
 }
@@ -353,9 +395,9 @@ export function projectEntity(e: Readonly<Entity>, groups: number): Partial<Enti
     any = true;
   }
   if (!any) return null;
-  // What lies on the floor shows what it is, not what is in it.
+  // What lies on the floor shows what it is and whether it is loaded, not what else is in it.
   const item = out.item;
-  if (item !== null && typeof item === "object" && !has(groups, "server")) out.item = pick(item, ITEM_GROUPS, groups);
+  if (item !== null && typeof item === "object" && !has(groups, "server")) out.item = pick(item, LYING_ITEM_GROUPS, groups);
   return out as Partial<Entity>;
 }
 

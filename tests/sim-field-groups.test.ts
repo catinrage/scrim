@@ -1,8 +1,8 @@
 /**
  * Field groups (sim/field-groups.ts; docs/plan principle 6): every field of
  * a soldier, of every kind of entity, of an item and of the state itself is
- * public, presence, owner or server — none without a group — and a state can
- * be projected down to what a set of groups may know.
+ * public, presence, team, owner or server — none without a group — and a
+ * state can be projected down to what a set of groups may know.
  *
  * The tables are typed by the records they class, so a field added to a type
  * without a group does not compile. This holds them against live records
@@ -23,6 +23,7 @@ import {
   GROUPS,
   ITEM_GROUPS,
   KIND_GROUPS,
+  LYING_ITEM_GROUPS,
   projectEntity,
   projectSoldier,
   projectState,
@@ -42,8 +43,8 @@ import { SCRIPTS } from "./golden";
 import { addAt, cmd, rangeSim } from "./sim-fixtures";
 
 const NONE: CommandSet = new Map();
-const { public: PUBLIC, presence: PRESENCE, owner: OWNER } = GROUPS;
-const VALID = new Set<string>(["public", "presence", "owner", "server"]);
+const { public: PUBLIC, presence: PRESENCE, owner: OWNER, team: TEAM } = GROUPS;
+const VALID = new Set<string>(["public", "presence", "team", "owner", "server"]);
 const sorted = (keys: Iterable<string>): string[] => [...keys].sort();
 /** The fields of a table in one group. */
 const of = (table: Readonly<Record<string, FieldGroup>>, group: FieldGroup): string[] => sorted(Object.keys(table).filter((k) => table[k] === group));
@@ -80,7 +81,7 @@ describe("every field has a group", () => {
   /** The fields of `record` no table of `table` classes. (That a table names no field its record lacks is the compiler's check.) */
   const unclassed = (record: object, table: Readonly<Record<string, FieldGroup>>): string[] => sorted(Object.keys(record).filter((k) => !Object.hasOwn(table, k)));
 
-  test("a soldier's: every field a soldier is made with is in the table, each with one of the four groups", () => {
+  test("a soldier's: every field a soldier is made with is in the table, each with one of the five groups", () => {
     const bare = createSoldier(1, { name: "s", team: 0, x: 2, y: 2 });
     const bot = createSoldier(2, { name: "b", team: 1, isBot: true, x: 2, y: 2 });
     expect(Object.keys(bare).length).toBeGreaterThan(60);
@@ -142,17 +143,23 @@ describe("every field has a group", () => {
     expect(entityFieldGroup("no-such-kind", "hp")).toBe("server");
   });
 
-  test("the groups are what the plan says: a name, a team and a score are public; where it is, how it aims and what is in hand are presence; ammunition, timers and inventory its owner's; a bot's mind, the dice and the shot counter the server's", () => {
+  test("the groups are what the plan says: a name, a team and a score are public; where it is, how it aims, how hurt it is and what is in hand are presence; armour, sightings and pings its side's; ammunition, timers and inventory its owner's; a bot's mind, the dice and the shot counter the server's", () => {
     const group = SOLDIER_GROUPS;
     expect([group.name, group.team, group.kills, group.deaths, group.assists]).toEqual(["public", "public", "public", "public", "public"]);
     expect([group.x, group.y, group.aim, group.hand, group.crouch]).toEqual(["presence", "presence", "presence", "presence", "presence"]);
     expect([group.exposure, group.alert, group.notice]).toEqual(["presence", "presence", "presence"]);
-    expect([group.hp, group.reloadTimer, group.fireCooldown, group.picks, group.lastHand]).toEqual(["owner", "owner", "owner", "owner", "owner"]);
+    // The bar over a seen body shows its hit points to friend and foe; its armour is its side's to know.
+    expect([group.hp, group.armour]).toEqual(["presence", "team"]);
+    expect([group.reloadTimer, group.fireCooldown, group.picks, group.lastHand]).toEqual(["owner", "owner", "owner", "owner"]);
     expect([ITEM_GROUPS.def, ITEM_GROUPS.mag, ITEM_GROUPS.reserve]).toEqual(["presence", "owner", "owner"]);
     expect([group.bot, group.shotCount, group.ledger, group.lastCommand]).toEqual(["server", "server", "server", "server"]);
     expect([STATE_GROUPS.rng, STATE_GROUPS.rngBots, STATE_GROUPS.rngCosmetic]).toEqual(["server", "server", "server"]);
-    expect([STATE_GROUPS.sightings, STATE_GROUPS.pings]).toEqual(["owner", "owner"]);
+    expect([STATE_GROUPS.sightings, STATE_GROUPS.pings]).toEqual(["team", "team"]);
     expect([STATE_GROUPS.rules, STATE_GROUPS.teams, STATE_GROUPS.tick]).toEqual(["public", "public", "public"]);
+    // What changes in the world is known where it is seen (and remembered): the tiles, the lamps, the things.
+    expect([STATE_GROUPS.tiles, STATE_GROUPS.lamps, STATE_GROUPS.entities]).toEqual(["presence", "presence", "presence"]);
+    // A mine's `seen` is each team's own bit; a dropped gun shows whether it is loaded.
+    expect([KIND_GROUPS.mine!.seen, LYING_ITEM_GROUPS.mag, LYING_ITEM_GROUPS.reserve]).toEqual(["team", "presence", "owner"]);
   });
 });
 
@@ -188,38 +195,47 @@ describe("a state projected to what a set of groups may know", () => {
     expect(pub.rules).toEqual(state.rules);
   });
 
-  test("with presence: where a body is, how it aims and what it holds — the item in hand by what it is, not what is in it", () => {
+  test("with presence: where a body is, how it aims, how hurt it is and what it carries — each item by what it is, the one in hand by how it is set, none by what is in it", () => {
     const seen = projectSoldier(me, PUBLIC | PRESENCE);
     expect(sorted(Object.keys(seen))).toEqual(sorted([...of(SOLDIER_GROUPS, "public"), ...of(SOLDIER_GROUPS, "presence")]));
-    expect([seen.x, seen.y, seen.aim, seen.hand]).toEqual([me.x, me.y, me.aim, me.hand]);
-    expect([seen.hp, seen.bot, seen.shotCount, seen.reloadTimer]).toEqual([undefined, undefined, undefined, undefined]);
-    // It carries a rifle, a sidearm, a knife and grenades; it shows the one in its hand.
+    expect([seen.x, seen.y, seen.aim, seen.hand, seen.hp]).toEqual([me.x, me.y, me.aim, me.hand, me.hp]);
+    expect([seen.armour, seen.bot, seen.shotCount, seen.reloadTimer]).toEqual([undefined, undefined, undefined, undefined]);
+    // It carries a rifle, a sidearm, a knife and grenades: its kit shows on it, and how the one in its hand is set.
     expect(me.items.length).toBeGreaterThan(2);
     const held = me.items.find((it) => it.uid === me.hand)!;
-    expect(seen.items).toEqual([{ uid: held.uid, def: held.def, mode: held.mode, heat: held.heat, spin: held.spin, on: held.on }] as never);
+    expect(seen.items).toEqual(me.items.map((it) => (it === held ? { uid: it.uid, def: it.def, mode: it.mode, heat: it.heat, spin: it.spin, on: it.on } : { uid: it.uid, def: it.def })) as never);
+    for (const it of seen.items!) expect([it.mag, it.reserve, it.count]).toEqual([undefined, undefined, undefined] as never);
     // The world's things come with it, each by its kind's groups: a weapon on the floor shows what it is, not its rounds.
     const world = projectState(state, PUBLIC | PRESENCE);
     expect(world.entities!.length).toBe(state.entities.length);
     const drop = state.entities.find((e) => e.kind === "pickup")!;
     const shown = world.entities!.find((e) => e.id === drop.id) as unknown as Record<string, unknown>;
-    expect(Object.keys(shown.item as object).sort()).toEqual(of(ITEM_GROUPS, "presence"));
+    expect(Object.keys(shown.item as object).sort()).toEqual(of(LYING_ITEM_GROUPS, "presence"));
     expect(shown.age).toBeUndefined();
     expect([shown.x, shown.y, shown.kind]).toEqual([drop.x, drop.y, "pickup"]);
   });
 
-  test("with owner: its hit points, its timers, its whole inventory with its rounds — still no bot's mind, no dice, no shot counter", () => {
-    const own = projectSoldier(me, PUBLIC | PRESENCE | OWNER);
+  test("with team: its armour, and its side's sightings and pings", () => {
+    const mate = projectSoldier(me, PUBLIC | PRESENCE | TEAM);
+    expect([mate.hp, mate.armour, mate.fireCooldown]).toEqual([me.hp, me.armour, undefined]);
+    const view = projectState(state, PUBLIC | PRESENCE | TEAM);
+    expect(view.sightings).toEqual(state.sightings);
+    expect(view.pings).toEqual(state.pings);
+    expect(projectState(state, PUBLIC | PRESENCE).sightings).toBeUndefined();
+  });
+
+  test("with owner: its timers, its whole inventory with its rounds — still no bot's mind, no dice, no shot counter", () => {
+    const own = projectSoldier(me, PUBLIC | PRESENCE | TEAM | OWNER);
     expect([own.hp, own.armour, own.fireCooldown, own.picks]).toEqual([me.hp, me.armour, me.fireCooldown, me.picks]);
     expect(own.items).toHaveLength(me.items.length);
     expect(own.items!.map((it) => [it.def, it.mag, it.reserve])).toEqual(me.items.map((it) => [it.def, it.mag, it.reserve]));
     expect(me.shotCount).toBeGreaterThan(0);
     expect([own.shotCount, own.ledger, own.lastCommand, own.bot]).toEqual([undefined, undefined, undefined, undefined]);
     const bot = state.soldiers.find((s) => s.bot)!;
-    expect(projectSoldier(bot, PUBLIC | PRESENCE | OWNER).bot).toBeUndefined();
+    expect(projectSoldier(bot, PUBLIC | PRESENCE | TEAM | OWNER).bot).toBeUndefined();
     expect(projectSoldier(bot, ALL_GROUPS).bot).toEqual(bot.bot);
-    const view = projectState(state, PUBLIC | PRESENCE | OWNER);
+    const view = projectState(state, PUBLIC | PRESENCE | TEAM | OWNER);
     expect([view.rng, view.rngBots, view.rngCosmetic, view.nextId]).toEqual([undefined, undefined, undefined, undefined]);
-    expect(view.sightings).toEqual(state.sightings);
   });
 
   test("an entity of which a set may know nothing is left out; what the server alone knows of one goes with the server's group", () => {
@@ -232,7 +248,7 @@ describe("a state projected to what a set of groups may know", () => {
   });
 
   test("a projection is plain data: the same hash after a JSON round trip", () => {
-    for (const groups of [PUBLIC, PUBLIC | PRESENCE, PUBLIC | PRESENCE | OWNER, ALL_GROUPS]) {
+    for (const groups of [PUBLIC, PUBLIC | PRESENCE, PUBLIC | PRESENCE | TEAM, PUBLIC | PRESENCE | TEAM | OWNER, ALL_GROUPS]) {
       const view = projectState(state, groups);
       expect(hashValue(JSON.parse(JSON.stringify(view)))).toBe(hashValue(view));
     }
