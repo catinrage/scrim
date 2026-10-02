@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { mapById } from "../src/maps";
 import { loopback } from "../src/net/loopback";
-import type { ClientMessage, ServerMessage } from "../src/net/protocol";
+import { PROTOCOL, type ClientMessage, type ServerMessage } from "../src/net/protocol";
 import { ReplicaDriver } from "../src/client/replica-driver";
 import { MatchServer } from "../src/server/match-server";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
@@ -155,6 +155,17 @@ describe("a server elsewhere (a link that delivers later)", () => {
     server.connect(link.server, { operator: true });
     link.server.send({ t: "clock", n: 7, scale: 1 });
     expect(() => driver.advance(0, () => NONE)).toThrow("came after its message 1");
+  });
+
+  test("a server of another build's protocol is not joined: whoever asks for the replica is told why", () => {
+    const link = loopback<ClientMessage, ServerMessage>();
+    const server = new MatchServer(YARD);
+    const driver = new ReplicaDriver(link.client, { map: () => server.sim.map.data });
+    // (A hello as a server of the next protocol would send it.)
+    link.server.send({ t: "hello", n: 1, protocol: PROTOCOL + 1, you: -1, operator: false, scale: 1, snapshot: server.sim.snapshot() });
+    expect(driver.joined).toBe(false);
+    expect(() => driver.sim).toThrow(`speaks protocol ${PROTOCOL + 1}`);
+    expect(() => driver.sim).toThrow("no hello");
   });
 });
 

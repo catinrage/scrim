@@ -30,7 +30,7 @@
  * interpolation buffer, lag compensation — is not here (docs/plan M8).
  */
 import type { LinkEnd } from "../net/link";
-import type { ActionAnswer, ClientMessage, ServerMessage, StateMessage } from "../net/protocol";
+import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type StateMessage } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Dispatch, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -118,9 +118,12 @@ export class ReplicaDriver implements SimDriver {
     link.receive((message) => this.take(message));
   }
 
-  /** The replica. Throws before the server's hello has arrived (a game is made once it has). */
+  /** The replica. Throws before the server's hello has arrived (a game is made once it has) — with what was wrong with the hello, when it came and could not be taken. */
   get sim(): Sim {
-    if (!this.replica) throw new Error("ReplicaDriver: no hello from the server yet");
+    if (!this.replica) {
+      this.rethrow();
+      throw new Error("ReplicaDriver: no hello from the server yet");
+    }
     return this.replica;
   }
 
@@ -282,6 +285,7 @@ export class ReplicaDriver implements SimDriver {
       return;
     }
     // The hello: the replica is made on the map it names, and goes on from the state it brings.
+    if (message.protocol !== PROTOCOL) throw new Error(`The server speaks protocol ${message.protocol}, this client ${PROTOCOL} (net/protocol.ts): one of them is another build's`);
     const snapshot = message.snapshot;
     const replica = new ReplicaSim(this.o.map(snapshot.map), { mode: snapshot.state.mode.id });
     loadWhole(replica, snapshot);
