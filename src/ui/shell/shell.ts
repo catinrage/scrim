@@ -5,10 +5,18 @@
  * devices: the keyboard here, the gamepad and the stick once a frame, the
  * pointer through the view.
  *
- * It is a client system of the backdrop's game (`Game.addSystem`), so it runs
- * inside the game's frame — after the gamepad is polled, before the camera is
- * read — and goes when the game does. Nothing in it waits or measures: an
- * input is a few field writes, a frame a few comparisons.
+ * It runs as a client system of the backdrop's game (`Game.addSystem`), inside
+ * the game's frame — after the gamepad is polled, before the camera is read.
+ * Nothing in it waits or measures: an input is a few field writes, a frame a
+ * few comparisons.
+ *
+ * The match behind it may change while it is up: a game whose scene is on
+ * another ground (Heist's: the Depot) has a stage of its own
+ * (client/looks/backdrops.ts `STAGES`), and once the focus has rested on it
+ * the session makes that stage in the place of the one that runs
+ * (`ShellOptions.restage`) — behind the dip to black a camera's cut goes
+ * through, the menu's own print never leaving the screen. The menu ends with
+ * the last of its stages: when a match takes their place.
  *
  * Start hands the session the match's plan (setup.ts `setupPlan`:
  * client/session builds the game from it inside the page, the backdrop ended
@@ -23,9 +31,9 @@ import { registerDebug } from "../../client/debug-ext";
 import type { Game } from "../../client/game";
 import type { MenuHandle } from "../../client/session/session";
 import type { MatchPlan } from "../../client/session/spec";
-import { BACKDROPS, type StageDef } from "../../client/looks/backdrops";
+import { backdropById, BACKDROPS, STAGES, stageOf, type StageDef } from "../../client/looks/backdrops";
 import type { SandboxSettings } from "../../client/settings";
-import type { ClientContext, ClientSystem, FrameInfo } from "../../client/system";
+import type { ClientContext, FrameInfo } from "../../client/system";
 import type { WeatherKind } from "../../client/weather";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
@@ -41,8 +49,14 @@ import { baselineOf, matchUrl, setupPlan } from "./setup";
 import { ShellView } from "./view";
 
 export interface ShellOptions {
-  /** The stage the game was built on (client/looks/backdrops.ts). */
+  /** The menu's own stage (client/looks/backdrops.ts): what a game on a map with no stage of its own is taken to stand on. */
   readonly stage: StageDef;
+  /**
+   * The match behind the menu on another stage (the session's `restage`; `stage`: a map's id): it ends, and that
+   * stage's is made in its place — the menu is told through `unstage` and `stage`. False: not now. Absent: the menu
+   * stands on the one stage, and a view of another ground is not shown.
+   */
+  readonly restage?: (stage: string) => boolean;
   /** The player's own settings — the defaults under what the page remembers: where a match's setup starts from. */
   readonly user: SandboxSettings;
   /** The page's settings, live: what the settings page changes. */
@@ -68,16 +82,20 @@ export interface ShellOptions {
 /** The version line: the name, the stage of the work, the content the build holds, where it runs. */
 export const versionLine = (desktop: boolean): string => `Scrim · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
 
-export class Shell implements ClientSystem, MenuHandle {
-  readonly name = "shell";
+export class Shell implements MenuHandle {
   private state: ShellState;
+  /** The match behind the menu, the stage it is, and the director of its scene: null between two stages (`unstage`). */
+  private game: Game | null = null;
+  private director: BackdropDirector | null = null;
+  private stageDef: StageDef;
+  /** The page's audio engine (every stage's game plays through the one). */
+  private readonly audio: Game["audio"];
   /** Takes its debug helpers out again (it registers them itself, outside its game's own). */
   private readonly offDebug: () => void;
   /** Stops hearing the settings (the one this follows: reduced motion). */
   private readonly offProfile: () => void;
   private readonly data: ShellData;
   private readonly view: ShellView;
-  private readonly director: BackdropDirector;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
   private readonly sounds: UiSounds;
   /** The Audio tab's previews, on the same bus's neighbours (audio/previews.ts). */
@@ -86,7 +104,8 @@ export class Shell implements ClientSystem, MenuHandle {
   private settings: SettingsScreen | null = null;
   /** The keyboard, the gamepad and which device is in hand (ui/kit/nav.ts). */
   private readonly nav: NavDevices;
-  private readonly cameras: readonly string[];
+  /** The stage's cameras, numbered in the registry's order. */
+  private cameras: readonly string[] = [];
   /** Which camera the feed shows as the menu moves. */
   private readonly feed: FeedSwitch;
   private entered = false;
@@ -96,36 +115,29 @@ export class Shell implements ClientSystem, MenuHandle {
   private readonly fed = { id: "", x: Number.NaN, y: Number.NaN, hour: Number.NaN, weather: "", amount: Number.NaN };
 
   constructor(
-    private readonly game: Game,
+    game: Game,
     private readonly opts: ShellOptions,
   ) {
-    const reduced = prefersReducedMotion();
     this.state = opts.state ? { ...opts.state, level: "main" } : initialState();
-    this.sounds = new UiSounds(() => game.audio ?? null);
-    this.previews = new Previews(() => game.audio ?? null);
+    this.audio = game.audio;
+    this.stageDef = opts.stage;
+    this.sounds = new UiSounds(() => this.audio ?? null);
+    this.previews = new Previews(() => this.audio ?? null);
     this.data = shellData(opts.desktop, baselineOf(opts.user));
-    this.director = new BackdropDirector(game, opts.stage, !reduced);
     this.feed = new FeedSwitch(opts.stage.backdrop);
-    // The stage's cameras, numbered in the registry's order.
-    this.cameras = Object.values(BACKDROPS)
-      .filter((b) => b.map === opts.stage.map)
-      .map((b) => b.id);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");
-    // Nobody plays the match behind: its controls stay off (no ping wheel under a held key).
-    game.setControlsEnabled(false);
     this.view.render(this.state);
-    this.printFeed();
     // (While the settings page waits for a key to bind, the keys are its alone.)
     this.nav = new NavDevices({ act: (a) => this.act(a), device: (d) => this.setDevice(d), live: () => !this.leaving && !this.disposed && this.settings?.capturing !== true });
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     // Reduce motion, set on the settings page over this very menu: the camera stands still at once (and travels again).
     this.offProfile = opts.profile.on((def) => {
-      if (def.flag === "motion") this.director.setMotion(!prefersReducedMotion());
+      if (def.flag === "motion") this.director?.setMotion(!prefersReducedMotion());
     });
     this.offDebug = registerDebug("shell", {
-      /** The menu's state: its level, the row in focus, the match being set up, the camera shown. */
-      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director.shown, settings: this.settings?.open === true }),
+      /** The menu's state: its level, the row in focus, the match being set up, the camera shown, the ground behind it. */
+      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.settings?.open === true }),
       /** An action, as a device would give it. */
       act: (action: NavAction) => this.act(action),
       /** The address that opens the match Start would start now (null before a game is picked). */
@@ -133,8 +145,48 @@ export class Shell implements ClientSystem, MenuHandle {
       /** The plan Start would hand the session now (null before a game is picked): its mode, map, bots and settings. */
       startPlan: () => this.startPlan(),
       /** Show a scene behind the menu, as a setup's rows do: an hour, a weather, how much of it. No hour: the stage's own again. */
-      scene: (hour?: number, weather: WeatherKind = "clear", intensity = 0.8) => this.director.preview(hour === undefined ? null : { hour, weather, weatherIntensity: intensity }),
+      scene: (hour?: number, weather: WeatherKind = "clear", intensity = 0.8) => this.director?.preview(hour === undefined ? null : { hour, weather, weatherIntensity: intensity }),
     });
+    this.stage(game);
+  }
+
+  // ------------------------------------------------------------------ stages
+  /** The match behind the menu is about to end for another stage's: the menu stays up, with nothing to direct. */
+  unstage(): void {
+    this.game = null;
+    this.director = null;
+  }
+
+  /**
+   * `game` runs behind the menu from now on: its scene is directed (the camera the menu wants, when it is a view of
+   * this ground), and the menu runs in its frame — until it ends, and the menu with it unless another stage follows.
+   */
+  stage(game: Game): void {
+    if (this.disposed) return;
+    const map = game.sim.map.data.def.id;
+    const def = STAGES[map] ?? this.opts.stage;
+    this.game = game;
+    this.stageDef = def;
+    this.director = new BackdropDirector(game, def, !prefersReducedMotion());
+    this.cameras = Object.values(BACKDROPS)
+      .filter((b) => b.map === def.map)
+      .map((b) => b.id);
+    // Nobody plays the match behind: its controls stay off (no ping wheel under a held key).
+    game.setControlsEnabled(false);
+    game.addSystem({ name: "shell", update: (ctx, frame) => this.update(ctx, frame), dispose: () => this.ended(game) });
+    // What the menu shows now, at once (the scene comes up on it: no cut of its own).
+    const want = this.wantedBackdrop();
+    if (backdropById(want)?.map === def.map) this.director.show(want, false);
+    this.feed.want(want, this.director.shown, false, backdropById(want)?.map !== def.map);
+    const s = this.state;
+    if (s.level === "setup" && s.setup) this.director.preview({ hour: s.setup.hour, weather: s.setup.weather, weatherIntensity: this.opts.user.weatherIntensity });
+    this.fed.id = "";
+    this.printFeed();
+  }
+
+  /** A stage's game ended: the menu's world is over with it, unless the menu has left it for another stage already. */
+  private ended(game: Game): void {
+    if (this.game === game) this.dispose();
   }
 
   /** The menu comes in: once the loading screen has gone. */
@@ -143,7 +195,7 @@ export class Shell implements ClientSystem, MenuHandle {
     this.entered = true;
     this.view.enter(this.opts.still);
     // The scene comes up out of black behind it.
-    if (!this.opts.still) this.game.fade.cut({ from: 1, seconds: 1.5 });
+    if (!this.opts.still) this.game?.fade.cut({ from: 1, seconds: 1.5 });
   }
 
   /** The menu goes (the session's: a match is starting): its parts leave, and it hears no more. */
@@ -160,15 +212,30 @@ export class Shell implements ClientSystem, MenuHandle {
     this.apply({ type: "nav", action }, action === "left" ? -1 : action === "right" || action === "accept" ? 1 : 0);
   }
 
-  // ----------------------------------------------------------- client system
-  update(ctx: ClientContext, frame: FrameInfo): void {
-    if (this.disposed) return;
+  // ------------------------------------------------- the stage's game's frame
+  private update(ctx: ClientContext, frame: FrameInfo): void {
+    const director = this.director;
+    if (this.disposed || !director) return;
     this.nav.update(ctx.input, frame.realDt);
     this.settings?.update();
-    const cut = this.feed.tick(frame.realDt, this.director.shown);
-    if (cut) this.director.show(cut);
-    this.director.update(frame.realDt, frame.dt);
+    const cut = this.feed.tick(frame.realDt, director.shown);
+    if (cut) this.cutTo(cut);
+    // (A change of stage ends this game: its director is no longer the menu's.)
+    if (this.director !== director) return;
+    director.update(frame.realDt, frame.dt);
     this.printFeed();
+  }
+
+  /**
+   * The feed goes to camera `id`: a cut on this ground — or, a view of another, that ground's stage in the place of
+   * this one (the session's; the menu waits where it cannot be made now, or the page has no way to).
+   */
+  private cutTo(id: string): void {
+    const director = this.director;
+    if (!director || this.leaving) return;
+    if (director.show(id)) return;
+    const stage = stageOf(id);
+    if (stage && stage.map !== this.stageDef.map) this.opts.restage?.(stage.map);
   }
 
   dispose(): void {
@@ -188,7 +255,7 @@ export class Shell implements ClientSystem, MenuHandle {
   // ------------------------------------------------------------------ inputs
   private onPointer = (e: PointerEvent): void => {
     // The camera leans toward the pointer.
-    this.director.lean((e.clientX / Math.max(1, window.innerWidth)) * 2 - 1, (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+    this.director?.lean((e.clientX / Math.max(1, window.innerWidth)) * 2 - 1, (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
   };
 
   private setDevice(device: NavDevice): void {
@@ -213,16 +280,27 @@ export class Shell implements ClientSystem, MenuHandle {
     for (const effect of step.effects) this.carryOut(effect);
   }
 
+  /** The camera the menu wants now: the main menu's own, or the one of the game in focus or being set up. */
+  private wantedBackdrop(): string {
+    const s = this.state;
+    const game = s.level === "games" ? this.data.games[focusOf(s)] : gameOf(s, this.data);
+    return s.level === "main" ? this.opts.stage.backdrop : (game?.backdrop ?? this.opts.stage.backdrop);
+  }
+
   /** The scene behind follows the menu: each game's own camera, the setup's hour and weather. */
   private direct(before: ShellState): void {
     const s = this.state;
-    const game = s.level === "games" ? this.data.games[focusOf(s)] : gameOf(s, this.data);
-    const want = s.level === "main" ? this.opts.stage.backdrop : (game?.backdrop ?? this.opts.stage.backdrop);
-    // A level entered cuts at once; running down the list of games waits for the focus to rest (feed.ts).
-    const cut = this.feed.want(want, this.director.shown, s.level !== before.level);
-    if (cut) this.director.show(cut);
-    if (s.level === "setup" && s.setup) this.director.preview({ hour: s.setup.hour, weather: s.setup.weather, weatherIntensity: this.opts.user.weatherIntensity });
-    else if (before.level === "setup") this.director.preview(null);
+    const director = this.director;
+    // (Between two stages: the next is told what the menu wants as it comes — `stage`.)
+    if (!director) return;
+    const want = this.wantedBackdrop();
+    // A level entered cuts at once; running down the list of games waits for the focus to rest — and a view of another
+    // ground, which is another match, waits longer, however it is come to (feed.ts).
+    const far = backdropById(want)?.map !== this.stageDef.map;
+    const cut = this.feed.want(want, director.shown, s.level !== before.level, far);
+    if (cut) this.cutTo(cut);
+    if (s.level === "setup" && s.setup) director.preview({ hour: s.setup.hour, weather: s.setup.weather, weatherIntensity: this.opts.user.weatherIntensity });
+    else if (before.level === "setup") director.preview(null);
   }
 
   private carryOut(effect: ShellEffect): void {
@@ -267,7 +345,7 @@ export class Shell implements ClientSystem, MenuHandle {
       desktop: this.opts.desktop,
       still: this.opts.still,
       close: () => this.closeSettings(),
-      preview: (bus) => void this.previews.play(bus, levelsOf(this.game.settings)),
+      preview: (bus) => void (this.game && this.previews.play(bus, levelsOf(this.game.settings))),
       facts: videoFacts,
     });
     screen.setDevice(this.nav.device);
@@ -285,8 +363,10 @@ export class Shell implements ClientSystem, MenuHandle {
    * the sky. (Numbers compared, nothing built: most frames change none of them.)
    */
   private printFeed(): void {
-    const id = this.director.shown;
-    const r = this.director.readout();
+    const director = this.director;
+    if (!director) return;
+    const id = director.shown;
+    const r = director.readout();
     const f = this.fed;
     const x = Math.round(r.x * 10);
     const y = Math.round(r.y * 10);

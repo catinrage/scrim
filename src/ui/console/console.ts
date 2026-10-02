@@ -151,6 +151,8 @@ export class GameConsole {
     if (!this.state.open) return;
     this.act({ type: "close" });
     for (const release of this.releases.splice(0)) release();
+    // (Away, it keeps no hold on the world it last named.)
+    this.shown = { world: undefined, screen: "" };
     this.view.input.blur();
     const back = this.focused?.isConnected ? this.focused : typeof document === "undefined" ? null : document.getElementById("view");
     this.focused = null;

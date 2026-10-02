@@ -10,7 +10,7 @@
  */
 import { backdropOptions } from "../src/client/backdrop/director";
 import type { Game } from "../src/client/game";
-import { MENU_STAGE } from "../src/client/looks/backdrops";
+import { MENU_STAGE, STAGES } from "../src/client/looks/backdrops";
 import { Session, type CurtainPort, type FencePort, type MenuPort, type SessionOptions } from "../src/client/session/session";
 import type { MatchPlan, WorldLabel } from "../src/client/session/spec";
 import type { SettingsHost } from "../src/client/config/host";
@@ -90,25 +90,38 @@ export interface FakeMenu extends MenuPort {
   readonly opened: Game[];
   entered: number;
   left: number;
+  /** The games it was handed as its stage changed under it, and how often it was left without one in between. */
+  readonly staged: Game[];
+  unstaged: number;
   /** Start a match, as the menu's Start would (the session's `play`, handed over as the menu was last opened). */
   start(plan: MatchPlan): void;
+  /** Ask for another stage behind the menu, as the menu would (the session's `restage`): a map's id. */
+  restage(stage: string): boolean;
 }
 
 export function fakeMenu(): FakeMenu {
   let play: ((plan: MatchPlan) => void) | null = null;
+  let another: ((stage: string) => boolean) | null = null;
   const menu: FakeMenu = {
     opened: [],
     entered: 0,
     left: 0,
-    backdrop: () => backdropOptions(MENU_STAGE, DEFAULT_SETTINGS),
-    open(game, how) {
+    staged: [],
+    unstaged: 0,
+    backdrop: (stage) => backdropOptions(STAGES[stage ?? ""] ?? MENU_STAGE, DEFAULT_SETTINGS),
+    open(game, how, restage) {
       menu.opened.push(game);
       play = how;
-      return { enter: () => void menu.entered++, leave: () => void menu.left++ };
+      another = restage ?? null;
+      return { enter: () => void menu.entered++, leave: () => void menu.left++, unstage: () => void menu.unstaged++, stage: (next) => void menu.staged.push(next) };
     },
     start(plan) {
       if (!play) throw new Error("the menu was never opened");
       play(plan);
+    },
+    restage(stage) {
+      if (!another) throw new Error("the menu was never opened");
+      return another(stage);
     },
   };
   return menu;

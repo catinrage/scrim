@@ -88,7 +88,73 @@ async function checkPanel(page: Page, label: string): Promise<void> {
   check(!!hints && !!foot && hints.x + hints.w <= foot.x + foot.w + 0.5, `${label}: the keys are inside the foot`);
 }
 
+interface MenuState {
+  level: string;
+  focus: number;
+  backdrop: string;
+  stage: string;
+}
+
+const menu = (page: Page): Promise<MenuState> => json(page, "__scrim.ext.shell.state()");
+/** The match behind the menu: its ground, its game, who is in it, and that nobody plays it. */
+const behind = (page: Page): Promise<{ map: string; mode: string; guards: number; local: number; backdrop: boolean; hour: number }> =>
+  json(page, "(() => { const g = __scrim.game; return { map: g.sim.map.data.def.id, mode: g.sim.state.mode.id, guards: g.sim.state.soldiers.filter((s) => s.isBot).length, local: g.localId, backdrop: g.backdrop, hour: g.settings.timeOfDay }; })()");
+
 export const CONSOLE_SCENARIOS: Scenarios = {
+  /**
+   * A game's own scene behind its menu entry: Heist's is the Depot at night — another match than the one behind the
+   * main menu, made in its place once the focus has rested on Heist, and unmade when the player goes back.
+   *
+   *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts menu-stage [outDir]     (one still: the menu on Heist's entry)
+   */
+  async "menu-stage"(page, snap) {
+    const { w, h } = viewport();
+    await reopen(page, "menu=1");
+    await run(page, "document.fonts.ready.then(() => true)");
+    await step(page, 6);
+    await warmUp(page);
+    let m = await menu(page);
+    check(m.level === "main" && m.stage === "dust-yard" && m.backdrop === "yard-court", `the main menu stands on its own stage (${m.stage}, ${m.backdrop})`);
+    const shellRoot = await run(page, "(window.__menuRoot = document.getElementById('shell'), true)");
+    check(shellRoot === true, "the menu is up");
+    await page.keyboard.press("Enter");
+    const games = (await json<string[]>(page, "[...document.querySelectorAll('.shell-list--games .k-entry-label')].map((n) => n.textContent)")).map((t) => t.toLowerCase());
+    const heist = games.indexOf("heist");
+    check(heist >= 0, `the games: ${games.join(", ")}`);
+    // Down the list to Heist without a pause: nothing is made while the player is still moving.
+    for (let i = 0; i < games.length && (await menu(page)).focus !== heist; i++) await page.keyboard.press("ArrowDown");
+    await step(page, 0.3);
+    m = await menu(page);
+    check(m.focus === heist && m.stage === "dust-yard" && (await behind(page)).map === "dust-yard", "running down the list to Heist changes nothing behind the menu");
+    // The focus rests on it: the Depot, at the heist's own hour, its guards on their rounds — and nobody playing.
+    await step(page, 0.6);
+    m = await menu(page);
+    let b = await behind(page);
+    check(m.stage === "depot" && m.backdrop === "depot-yard" && b.map === "depot" && b.mode === "heist" && b.guards === 5 && b.local === -1 && b.backdrop, `once it rests there, a heist at the Depot runs behind the menu (${JSON.stringify(b)})`);
+    check((await run(page, "document.getElementById('shell') === window.__menuRoot")) === true && (await run(page, "__scrim.ext.session.screen()")) === "menu", "the menu itself never left: the same page of it, over another match");
+    const place = (await run(page, "document.querySelector('.shell-place').textContent")) as string;
+    check(place === "Depot — Depot yard", `the feed says where it looks (${place})`);
+    const before = await json<string[]>(page, "__scrim.game.sim.state.soldiers.map((s) => s.x.toFixed(1) + ',' + s.y.toFixed(1))");
+    await step(page, 9);
+    const after = await json<string[]>(page, "__scrim.game.sim.state.soldiers.map((s) => s.x.toFixed(1) + ',' + s.y.toFixed(1))");
+    check(after.filter((p, i) => p !== before[i]).length >= 2, `its guards walk their rounds (${after.filter((p, i) => p !== before[i]).length} of ${after.length} moved in 9 s)`);
+    await warmUp(page);
+    await settle(page);
+    await snap(`heist-${w}x${h}`);
+    // Its setup is on the same stage; back up the list, the yard comes back.
+    await page.keyboard.press("Enter");
+    await step(page, 1);
+    m = await menu(page);
+    check(m.level === "setup" && m.stage === "depot", "Heist's setup keeps its own scene behind it");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowUp");
+    await step(page, 1);
+    m = await menu(page);
+    b = await behind(page);
+    check(m.stage === "dust-yard" && b.map === "dust-yard" && b.mode === "sandbox" && m.backdrop.startsWith("yard-"), `another game in focus: the yard is behind the menu again (${m.backdrop})`);
+  },
+
+
   async console(page, snap) {
     const stills = (process.env.CONSOLE_STILLS ?? "list,errors,menu").split(",");
     const { w, h } = viewport();

@@ -18,6 +18,11 @@
  * - **the servers and the links**: every match left has its server ended, its
  *   link closed and no listener left on either sim.
  *
+ * On the way the menu's own stage is changed under it — Heist's entry puts a
+ * heist at the Depot behind the menu, and back (client/session `restage`) —
+ * and the console is brought down over the menu and over the match, a line
+ * run in it, and taken away (ui/console): neither leaves anything behind.
+ *
  * None of them grows from the second cycle on: the page's counts are the
  * same number after every cycle, and of the fifty-odd games made the
  * collector finds the one that runs (a collector that scans the stack may
@@ -28,6 +33,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { AudioCore } from "../src/audio/engine";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game } from "../src/client/game";
+import { pageEnv } from "../src/client/console/page-env";
 import { ReplicaDriver } from "../src/client/replica-driver";
 import type { MatchServer } from "../src/server/match-server";
 import type { PageRoot } from "../src/client/config/apply";
@@ -40,7 +46,10 @@ import { mapById, mapSuits } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { BUTTON } from "../src/sim/command";
 import { modeById } from "../src/sim/teams/modes";
+import { GameConsole } from "../src/ui/console/console";
 import { Curtain } from "../src/ui/shell/curtain";
+import { STAGE_REST } from "../src/ui/shell/feed";
+import { menuGames } from "../src/ui/shell/games";
 import { prepareShell } from "../src/ui/shell/open";
 import { blow } from "./damage-fixtures";
 import { FakeAudioContext, withFakeAudio } from "./fake-audio";
@@ -49,11 +58,12 @@ import { fakeRenderer, pumpToIdle } from "./fake-gl";
 
 let dom: FakeDom | null = null;
 /** The page a test opened (ended after it: nothing of it stays in the process for the next test file). */
-let opened: { readonly session: Session } | null = null;
+let opened: { readonly session: Session; readonly console: GameConsole } | null = null;
 
 afterEach(() => {
   // The world that still runs ends too: its systems, and the debug helpers registered for it.
   if (opened?.session.started) opened.session.game.dispose();
+  opened?.console.dispose();
   opened = null;
   dom?.restore();
   dom = null;
@@ -104,9 +114,9 @@ function page() {
   profile.start();
   const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile);
   const menu: MenuPort = {
-    backdrop: () => shell.backdrop(),
-    open(game, play) {
-      const handle = shell.open(game, play);
+    backdrop: (stage) => shell.backdrop(stage),
+    open(game, play, restage) {
+      const handle = shell.open(game, play, restage);
       track("shell", handle);
       track("shell root", d.document.getElementById("shell")!);
       return handle;
@@ -138,6 +148,8 @@ function page() {
       if (hud) track("hud root", hud);
     },
   });
+  // The page's console, as main.ts makes it: before the first world, for the page's life.
+  const gameConsole = new GameConsole(d.document.body as unknown as HTMLElement, { env: pageEnv({ session, settings: profile }), input, audio: () => audio, storage: null, still: true });
   /**
    * Of the games built since the last look, those that have ended whose server still runs, whose link is still open or
    * whose server's sim still has a listener: none may. (The game that runs now is not counted; the list is let go.)
@@ -146,7 +158,7 @@ function page() {
     const left = hosted.splice(0).filter((h) => h.game.disposed);
     return left.filter((h) => !h.server.ended || h.driver.linked || h.server.clients > 0 || h.server.sim.events.listeners > 0).length;
   };
-  return { d, renderer, fake, input, audio, session, built, made, fatal, running };
+  return { d, renderer, fake, input, audio, session, built, made, fatal, running, console: gameConsole };
 }
 
 type Page = ReturnType<typeof page>;
@@ -204,6 +216,53 @@ function startFromMenu(p: Page, game: number, maps: number): void {
   key(p, "Enter");
 }
 
+/**
+ * The console over whatever is up: brought down by its key, a line run in it, taken away — and nothing of it left in
+ * the page (its lines are in the DOM only while it is up; the devices it held are let go).
+ */
+function useConsole(p: Page, line: string): void {
+  key(p, "Backquote");
+  expect([p.console.open, p.input.held]).toEqual([true, true]);
+  (DEBUG_EXT.console!.run as (line: string) => void)(line);
+  expect(p.d.document.querySelectorAll(".console-line").length).toBeGreaterThan(0);
+  if (p.console.open) key(p, "Backquote");
+  expect([p.console.open, p.input.held, p.d.document.querySelectorAll(".console-line").length]).toEqual([false, false, 0]);
+}
+
+/**
+ * The menu's stage changed under it: Play, down the games to Heist — whose scene is the Depot's —, a moment's rest, and
+ * a heist with nobody playing runs behind the menu; then back up the list and to the main level, and the yard is behind
+ * it again. The menu itself is the same one throughout.
+ */
+function restage(p: Page): void {
+  const shell = DEBUG_EXT.shell!;
+  const act = shell.act as (action: string) => void;
+  const state = (): { stage: string; focus: number } => (shell.state as () => { stage: string; focus: number })();
+  const stage = (): string => state().stage;
+  const root = p.d.document.getElementById("shell");
+  const rest = Math.ceil(STAGE_REST * 30) + 2;
+  const yard = p.session.game;
+  const games = menuGames();
+  const heist = games.findIndex((g) => g.id === "heist");
+  act("accept");
+  // (The list is where it was last left: down to Heist from there, and back to there afterwards.)
+  const from = state().focus;
+  for (let i = 0; i < games.length && state().focus !== heist; i++) act("down");
+  expect(state().focus).toBe(heist);
+  // Running down the list changes nothing: the stage waits for the focus to rest.
+  frames(p, 3);
+  expect([stage(), p.session.game === yard]).toEqual(["dust-yard", true]);
+  frames(p, rest);
+  const depot = p.session.game;
+  expect([yard.disposed, depot.backdrop, depot.sim.map.data.def.id, depot.sim.state.mode.id, stage(), p.session.screen]).toEqual([true, true, "depot", "heist", "depot", "menu"]);
+  expect(depot.sim.state.soldiers.filter((s) => s.isBot && s.team === 1).length).toBe(5);
+  frames(p, 6);
+  for (let i = 0; i < games.length && state().focus !== from; i++) act("up");
+  act("back");
+  frames(p, rest);
+  expect([depot.disposed, p.session.game.sim.map.data.def.id, stage(), p.d.document.getElementById("shell") === root, p.fatal]).toEqual([true, "dust-yard", "dust-yard", true, []]);
+}
+
 /** How a match is left for the menu, in turn: what the page offers. */
 const WAYS_OUT = ["pause", "restart-then-pause", "results", "another-mode-then-pause", "another-map-then-pause"] as const;
 
@@ -219,6 +278,8 @@ function play(p: Page, cycle: number): Game {
   const game = p.session.game;
   game.forced = { buttons: BUTTON.Fire };
   frames(p, 5);
+  // The console over the match: a tool run in it (an action through the match's own dispatch), and it is gone again.
+  if (cycle % 2 === 0) useConsole(p, "give ak47");
   const way = WAYS_OUT[cycle % WAYS_OUT.length]!;
   const pauseAndLeave = (): Game => {
     const last = p.session.game;
@@ -303,6 +364,9 @@ describe("no leaks", () => {
         for (let cycle = 0; cycle < 20; cycle++) {
           // The menu a moment: its backdrop runs, the camera drifts, the guards walk.
           frames(p, 3);
+          // Every third time the menu's stage is changed under it and back, and the console is used over the menu.
+          if (cycle % 3 === 0) restage(p);
+          if (cycle % 3 === 1) useConsole(p, "find fog");
           // Start: through the menu's own keys (its games, a map stepped), or a plan handed to the session.
           const quick = { spawnProtection: 0, settings: { botsAi: true } };
           if (WAYS_OUT[cycle % WAYS_OUT.length] === "results") p.session.play({ ...short[Math.floor(cycle / WAYS_OUT.length) % short.length]!, modeOptions: { scoreLimit: 1 }, ...quick });
@@ -352,7 +416,10 @@ describe("no leaks", () => {
         // which a stale word on the stack may hold a turn longer (it scans the stack as it finds it). Never more as
         // the cycles go by; and given a few turns, exactly one world is left: the menu's backdrop, its shell, and
         // what it put in the match's layer.
-        expect(Math.max(...alive.slice(1))).toBeLessThanOrEqual(3);
+        // (A cycle that changed the menu's stage and back made two games more, inside the frames of the ones before
+        // them: those may be found a turn longer too.)
+        expect(Math.max(...alive.slice(1))).toBeLessThanOrEqual(5);
+        expect(Math.max(...alive.filter((_, cycle) => cycle % 3 !== 0))).toBeLessThanOrEqual(3);
         let left = aliveOf(p);
         for (let i = 0; i < 20 && left !== ONE_WORLD; i++) {
           await turn();
