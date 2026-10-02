@@ -25,6 +25,7 @@ export const DRIVERS: ReadonlySet<string> = new Set([
   "src/client/debug-channel.ts",
   "src/client/net/prediction.ts",
   "src/client/net/prediction-record.ts",
+  "src/client/net/prediction-stand-ins.ts",
 ]);
 
 /** The source with its comments blanked (a name in a comment is not a use). */

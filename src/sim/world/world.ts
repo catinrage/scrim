@@ -41,6 +41,9 @@ export interface WorldHost {
   readonly state: SimState;
   readonly map: { readonly w: number; readonly h: number };
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void;
+  // appended (prediction's seam, sim/predict.ts)
+  /** An inert store's host is told what was made and not kept: what a predicted step would have put into the world. */
+  made?(e: Entity): void;
 }
 
 /** What the hash holds: soldiers and entities. */
@@ -119,8 +122,11 @@ export class World {
   private add<E extends Entity, V>(kind: EntityKindDef<E, V>, fields: EntityFields<E>, id: number): E {
     const { x, y, z, vx, vy, vz, angle, owner, team, ...own } = fields as EntityFields<Entity> & Record<string, unknown>;
     const e = { id, kind: kind.id, x, y, z, vx, vy, vz, angle, owner, team, dead: false, ...own } as unknown as E;
-    // An inert store's spawn is made, and no more: it joins nothing and nobody hears of it.
-    if (this.inert) return e;
+    // An inert store's spawn is made, and no more: it joins nothing and nobody hears of it (but its host, if it asks).
+    if (this.inert) {
+      this.host.made?.(e);
+      return e;
+    }
     // In id order: after everything with a lower id (a spawn goes before the map's range at the end).
     const list = this.host.state.entities;
     let at = list.length;

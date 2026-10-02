@@ -78,6 +78,7 @@ export class NetClient {
     this.frames++;
     this.driver.advance(this.dt / 1000, this.sample);
     this.interp.own = this.driver.own;
+    this.interp.ahead = this.driver.ahead;
     this.next += this.dt;
   }
 
