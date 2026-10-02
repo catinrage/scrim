@@ -183,13 +183,15 @@ Seams left for what is not built yet:
 - **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
   as deadline ticks would halve them (M8a).
 - **The hands and the player's own shots, predicted** (M8b): `predictSoldier(…, hands)` already steps them on the
-  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read),
-  predicted events heard at once and the server's own copies of them swallowed (matched by type and tick: a predicted
-  event carries no stamp today), and something to draw for what a prediction would put into the world (a grenade
-  thrown). **Lag compensation**: a command already says what its player saw of the others (`CommandsMessage.seen`);
-  the server needs a short history of bodies to rewind to it. **Datagrams** for the unreliable lane, and states that
-  need not all arrive (a baseline the client acknowledged): the play-out already blends across a state that is not
-  there.
+  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read), as
+  its body is; their events heard at once and the server's own copies not again, as the body's are (`BODY_EVENTS`,
+  told apart by soldier and tick) — with a shot the server never made let be, and one the client never predicted
+  heard late; and something to draw for what a shot puts into the world. The spread's dice are the server's alone
+  (`shotCount`), so a predicted tracer is the aim's, for show: where it struck, the hit and the harm stay the
+  server's, and a thrown grenade needs a stand-in until the server's own is shown. **Lag compensation**: a command
+  already says what its player saw of the others (`CommandsMessage.seen`); the server needs a short history of
+  bodies to rewind to it. **Datagrams** for the unreliable lane, and states that need not all arrive (a baseline the
+  client acknowledged): the play-out already blends across a state that is not there.
 - **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
   operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
 
