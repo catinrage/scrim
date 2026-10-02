@@ -119,8 +119,8 @@ export const wisp: Recipe = (c, out, t, cue) => {
     return;
   }
   // "release". The note that blooms and wavers, its fifth; the breath it is let go on; motes falling away.
-  c.tone(out, t, { f0: 587.3 * w, f1: 596 * w, glide: 0.9, attack: 0.22, decay: 0.9, gain: 0.11 * g, detune: 5 });
-  c.tone(out, t + 0.04, { f0: 880 * w, f1: 872 * w, glide: 0.9, attack: 0.3, decay: 0.8, gain: 0.06 * g, detune: -6 });
-  c.burst(out, t, { freq: 1800 * w, freq1: 3400, q: 1.6, attack: 0.16, decay: 0.4, gain: 0.07 * g });
-  for (let i = 0; i < 5; i++) c.tone(out, t + 0.2 + i * between(0.07, 0.13), { f0: between(1700, 3200), attack: 0.004, decay: between(0.08, 0.16), gain: between(0.012, 0.028) * g });
+  c.tone(out, t, { f0: 587.3 * w, f1: 596 * w, glide: 0.9, attack: 0.22, decay: 0.9, gain: 0.2 * g, detune: 5 });
+  c.tone(out, t + 0.04, { f0: 880 * w, f1: 872 * w, glide: 0.9, attack: 0.3, decay: 0.8, gain: 0.11 * g, detune: -6 });
+  c.burst(out, t, { freq: 1800 * w, freq1: 3400, q: 1.6, attack: 0.16, decay: 0.4, gain: 0.12 * g });
+  for (let i = 0; i < 5; i++) c.tone(out, t + 0.2 + i * between(0.07, 0.13), { f0: between(1700, 3200), attack: 0.004, decay: between(0.08, 0.16), gain: between(0.022, 0.05) * g });
 };
