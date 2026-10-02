@@ -41,6 +41,9 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   built?(ctx: SimContext, e: BuildingEntity, def: BuildingDef, work: W, state: S): void;
   /** It is going: wrecked, or taken down. */
   ended?(ctx: SimContext, e: BuildingEntity, def: BuildingDef, work: W, state: S): void;
+  // appended (batch 3: walls and ground)
+  /** It holds a tile building's tiles down now (a gate open: sim/build/tiles.ts): they stay its own, as the floor they were. */
+  lowered?(work: W, state: Readonly<S>): boolean;
 }
 
 type BehaviourFor<K extends WorkKind> = WorkBehaviour<Extract<WorkDef, { kind: K }>, never>;

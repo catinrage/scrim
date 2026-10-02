@@ -13,6 +13,7 @@
  * them, and what they do: `step`, `body`, `interact`.
  */
 import type { SimContext, SimRead } from "../context";
+import type { TileOwner } from "../damage/owned-tiles";
 import type { DamageInfo } from "../damage/types";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
@@ -208,6 +209,12 @@ export interface EntityKindDef<E extends Entity = Entity> {
   // appended (Buildings: a bot shoots a building that shoots it, sim/bot-buildings.ts)
   /** A bot one of these hurts holds it against it and shoots back (a building that fires). Absent: never. */
   readonly foe?: boolean;
+  // appended (Buildings, batch 3: owned tiles, sim/damage/owned-tiles.ts)
+  /**
+   * What it makes of the blows the tiles it raised take: which count against them (a friend's), and what a blow or a
+   * break means to it (a building comes down with its tile). Absent: its tiles take every blow, and break by themselves.
+   */
+  readonly tiles?: TileOwner<E>;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

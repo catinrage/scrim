@@ -26,7 +26,7 @@ import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { LAYER, PHASE, type BodyShape, type EntityKindDef, type HoldDef } from "../world/entity";
 import { nearestOn, reachOf, toBox } from "./geometry";
-import { damageBuilding } from "./harm";
+import { BUILDING_TILES, damageBuilding } from "./harm";
 import { dismantle, gatherCrews, isLabour, labouring, stepLabour, workLeft, workTime } from "./labour";
 import { powered } from "./power";
 import { syncTiles } from "./tiles";
@@ -48,7 +48,8 @@ function bodyOf(e: BuildingEntity): BodyShape | null {
   if (e.dead) return null;
   const def = BUILDINGS.get(e.def);
   const g = def.geometry;
-  if (g.kind !== "object") return null;
+  // A tile building's tiles are what stands there; a plan staked and not begun is no body yet.
+  if (g.kind !== "object" || e.progress <= 0) return null;
   const step = Math.min(STEPS, Math.max(0, Math.round(e.progress * STEPS)));
   let list = shapes.get(def);
   if (!list) shapes.set(def, (list = []));
@@ -73,6 +74,7 @@ export const BUILDING: EntityKindDef<BuildingEntity> = {
   step: stepBuilding,
   body: bodyOf,
   damage: damageBuilding,
+  tiles: BUILDING_TILES,
   foe: true,
   interact: {
     reach: KIND_REACH,
@@ -169,11 +171,13 @@ function stepBuilding(ctx: SimContext, e: BuildingEntity): void {
 }
 
 /**
- * A building of `def` at `spot`, `by`'s (and its team's), `progress` built (SITE.start: a site just laid; 1: whole)
- * with that share of its hit points: the kind's one factory (the record's keys in a fixed order). Its tiles follow.
+ * A building of `def` at `spot`, `by`'s (and its team's), `progress` built (SITE.start: a site just laid; 1: whole;
+ * 0: a plan staked out and not begun) with that share of its hit points: the kind's one factory (the record's keys
+ * in a fixed order). Its tiles follow.
  */
 export function spawnBuilding(ctx: SimContext, def: BuildingDef, spot: BuildSpot, by: Readonly<Pick<Soldier, "id" | "team">>, progress: number = SITE.start): BuildingEntity {
-  const built = Math.min(1, Math.max(SITE.start, progress));
+  // (Nothing built: a plan staked out, not begun — it raises nothing and is in nobody's way.)
+  const built = progress <= 0 ? 0 : Math.min(1, Math.max(SITE.start, progress));
   const e = ctx.world.spawn(BUILDING, {
     x: spot.x,
     y: spot.y,
