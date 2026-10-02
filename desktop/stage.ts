@@ -1,0 +1,43 @@
+/**
+ * The desktop app's own files, staged for packaging (desktop/build.ts wraps the folder into the app's asar, as it
+ * is): the main process (desktop/main.ts) bundled for Electron's Node into main.js and the window's preload
+ * (desktop/preload.ts) beside it as preload.js — a sandboxed preload is one file that requires nothing but
+ * `electron` —, the game's build (dist/, `bun run build`) as game/, and the package.json Electron starts from.
+ *
+ * The main process is stamped with the game's build number (src/core/build-info.ts; dist/build.json holds it): the
+ * app and the game in it say the same.
+ */
+import { cp, mkdir, rm } from "node:fs/promises";
+import { resolve } from "node:path";
+import type { BuildInfo } from "../src/core/build-info";
+import { buildDefine } from "../tools/build-info";
+import { APP_NAME, PRELOAD_FILE } from "./args";
+
+/** The main process's bundle, and the game's folder beside it (desktop/main.ts serves it on app://scrim/). */
+export const MAIN_FILE = "main.js";
+export const GAME_DIR = "game";
+
+const HERE = import.meta.dir;
+
+/** Stage the app into `stage` (emptied first) round the game built in `dist` as build `build`. */
+export async function stageApp(stage: string, dist: string, build: BuildInfo): Promise<void> {
+  const out = resolve(stage);
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  const bundled = await Bun.build({
+    entrypoints: [`${HERE}/main.ts`, `${HERE}/preload.ts`],
+    outdir: out,
+    naming: "[name].js",
+    target: "node",
+    format: "cjs",
+    external: ["electron"],
+    define: buildDefine(build),
+  });
+  if (!bundled.success) throw new AggregateError(bundled.logs, "the desktop app's bundle failed");
+  // A sandboxed preload may require `electron` and nothing else: anything more would stop it, and the page would have no bridge.
+  const preload = await Bun.file(`${out}/${PRELOAD_FILE}`).text();
+  const requires = [...preload.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]!).filter((name) => name !== "electron");
+  if (requires.length > 0) throw new Error(`${PRELOAD_FILE} requires ${requires.join(", ")}: a sandboxed preload may require only electron`);
+  await cp(dist, `${out}/${GAME_DIR}`, { recursive: true });
+  await Bun.write(`${out}/package.json`, `${JSON.stringify({ name: APP_NAME.toLowerCase(), productName: APP_NAME, version: build.version, private: true, main: MAIN_FILE }, null, 2)}\n`);
+}
