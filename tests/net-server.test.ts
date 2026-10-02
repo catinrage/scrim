@@ -17,6 +17,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { PROTOCOL, type HelloMessage, type JoinMessage, type RefusedMessage, type ServerMessage, type StateMessage } from "../src/net/protocol";
+import { dictionary, dictionaryOf, newSession, Wire } from "../src/net/wire";
 import { CLOSE, decodeFrame, encodeFrame } from "../src/net/ws-link";
 import type { DoorEnd } from "../src/server/door";
 import { MatchServer } from "../src/server/match-server";
@@ -51,7 +52,8 @@ async function joined(s: TestServer, name: string, enter = true, token?: string)
 }
 
 /** Is `c`'s replica what the server's filter gives its seat now? */
-const same = (s: TestServer, c: HeadlessClient): boolean => hashValue(c.sim.state) === hashValue(s.dedicated.match.stateFor(s.seat(c.name)).state);
+// (What the server holds that the client has: its seat's share, others' bodies at their precision — server/match-server.ts.)
+const same = (s: TestServer, c: HeadlessClient): boolean => hashValue(c.sim.state) === hashValue(s.dedicated.match.heldBy(s.seat(c.name)));
 
 describe("two clients on a server", () => {
   test("a minute of team deathmatch: each replica is its seat's share at every state, and one's movement reaches the other", async () => {
@@ -78,7 +80,8 @@ describe("two clients on a server", () => {
       moved = Math.max(moved, Math.hypot(truth.x - from.x, truth.y - from.y));
       const hers = b.sim.soldier(a.you);
       if (hers) {
-        if (hers.x !== truth.x || hers.y !== truth.y) wrong.push(`Ada in Bo's replica at tick ${sim.state.tick}`);
+        // (Another's body travels at its place's precision — sim/field-precision.ts: half a step of 1⁄256 m either way.)
+        if (Math.abs(hers.x - truth.x) > 0.5 / 256 || Math.abs(hers.y - truth.y) > 0.5 / 256) wrong.push(`Ada in Bo's replica at tick ${sim.state.tick}`);
         seen.push({ x: hers.x, y: hers.y });
       }
     }
@@ -139,12 +142,13 @@ describe("the door, over a socket", () => {
   /** A raw socket's first messages from the server and its close, after saying `first`. */
   async function knock(s: TestServer, first: unknown): Promise<{ got: unknown[]; code: number }> {
     const ws = new WebSocket(s.url);
+    ws.binaryType = "arraybuffer";
     const got: unknown[] = [];
     let code = -1;
-    ws.addEventListener("message", (e) => void got.push(decodeFrame(String(e.data))?.message));
+    ws.addEventListener("message", (e) => void got.push(decodeFrame(e.data).message));
     ws.addEventListener("close", (e) => (code = e.code));
     await until(() => ws.readyState === WebSocket.OPEN, "the socket");
-    ws.send(typeof first === "string" ? first : encodeFrame(first, "reliable"));
+    ws.send(typeof first === "string" ? first : first instanceof Uint8Array ? new Uint8Array(first) : encodeFrame(first, "reliable"));
     await until(() => code >= 0, "the close");
     return { got, code };
   }
@@ -162,7 +166,16 @@ describe("the door, over a socket", () => {
     const nothing = await knock(s, { t: "cmd", tick: 1, commands: [] });
     expect([nothing.code, (nothing.got[0] as RefusedMessage).reason]).toEqual([CLOSE.Refused, "hello"]);
     expect((await knock(s, "not a frame")).code).toBe(CLOSE.Malformed);
+    expect((await knock(s, new Uint8Array([0x72, 0xff, 0xff, 0xff]))).code).toBe(CLOSE.Malformed);
     expect([s.dedicated.match.clients, s.log.filter((l) => l.startsWith("refused:")).length]).toEqual([0, 3]);
+    // A game of another build — its wire's dictionary is another: its hello says so before anything else — is told so
+    // in words any build can read, and nothing of its hello is read.
+    const theirs = new Wire(dictionaryOf([...dictionary().words, "a field this server does not have"]));
+    const build = await knock(s, new Uint8Array([0x72, ...theirs.pack(hello())]));
+    expect(build.code).toBe(CLOSE.Refused);
+    expect(build.got[0]).toMatchObject({ t: "refused", reason: "protocol" });
+    expect((build.got[0] as RefusedMessage).message).toContain("another build of the game");
+    expect(s.dedicated.match.clients).toBe(0);
     // And the game's own join tells its player the same: a server of another version says so itself.
     const fake = testHost({
       onLink: (end) => {
@@ -231,7 +244,8 @@ describe("the door, over a socket", () => {
 
 describe("the ready step, over a socket", () => {
   test("a client that is still loading has no body in the match: nobody can hurt it, and it is told nothing", async () => {
-    const s = testServer({ bots: "3v3" });
+    // (A server told to run on with nobody playing: the fight it is not in is the bots' own.)
+    const s = testServer({ bots: "3v3", idle: "run" });
     const sim = s.dedicated.match.sim;
     const loading = await joined(s, "Slow", false);
     // What it was sent: the match as anyone may know it. Nobody's body is in it.
@@ -267,11 +281,13 @@ describe("what crosses the wire", () => {
     const server = new MatchServer({ sim, players: [me.id] }, { filter, left: filter.left });
     const seats = [me.id, hidden.id];
     const h = testHost({ onLink: (end) => void server.connect(end as unknown as DoorEnd as never, { soldier: seats.shift() ?? -1 }) });
-    /** A socket that keeps every frame it is sent, as text. */
+    /** A socket that keeps everything it is sent: each frame read as the wire's own reader reads it, as its JSON. */
     const tap = async (): Promise<{ frames: string[]; ws: WebSocket }> => {
       const ws = new WebSocket(h.url);
+      ws.binaryType = "arraybuffer";
       const frames: string[] = [];
-      ws.addEventListener("message", (e) => void frames.push(String(e.data)));
+      const read = newSession();
+      ws.addEventListener("message", (e) => void frames.push(JSON.stringify(decodeFrame(e.data, read).message)));
       await until(() => frames.length >= 1, "its hello");
       return { frames, ws };
     };
@@ -282,7 +298,7 @@ describe("what crosses the wire", () => {
     const soldiersIn = (frames: readonly string[]): Set<number> => {
       const ids = new Set<number>();
       for (const f of frames) {
-        const m = decodeFrame(f)!.message as ServerMessage;
+        const m = JSON.parse(f) as ServerMessage;
         const state = (m as HelloMessage | StateMessage).snapshot?.state;
         for (const body of state?.soldiers ?? []) ids.add(body.id);
         for (const e of (m as StateMessage).events ?? []) {
@@ -294,7 +310,7 @@ describe("what crosses the wire", () => {
     };
     const tick = async (n: number): Promise<void> => {
       for (let i = 0; i < n; i++) server.step();
-      await until(() => decodeFrame(mine.frames.at(-1)!)?.message !== undefined && (decodeFrame(mine.frames.at(-1)!)!.message as StateMessage).tick === sim.state.tick, "the tick at the client");
+      await until(() => (JSON.parse(mine.frames.at(-1)!) as StateMessage).tick === sim.state.tick, "the tick at the client");
     };
     await tick(8);
     // Behind the wall he walks about, turns his torch on, raises his scope — and none of it is told.

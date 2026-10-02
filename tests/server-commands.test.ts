@@ -96,6 +96,12 @@ describe("the buffer alone", () => {
     const watcher = new CommandBuffer();
     watcher.take(1);
     expect(watcher.held).toBe(0);
+    // A client's first commands of all, come after their tick: no tick was held for it yet, and it hears how late it is.
+    const joiner = new CommandBuffer();
+    for (let tick = 1; tick <= 10; tick++) joiner.take(tick);
+    joiner.put(8, marked(1, 8), [marked(1, 7)], 10.25);
+    expect(joiner.report()).toEqual({ of: 8, lead: -2.25 });
+    expect([joiner.held, joiner.depth]).toEqual([0, 0]);
   });
 });
 
@@ -143,6 +149,40 @@ function expectOnceInOrder(stepped: readonly [number, number | undefined][]): nu
   expect(stepped.map(([tick]) => tick)).toEqual(stepped.map((_, i) => i + 1));
   return marks;
 }
+
+describe("when a command arrived, as the server tells it", () => {
+  /** A server that wakes once a tick, as a dedicated one does, and a command for its next tick that arrives 6 ms into the 15.6 between two wakes. */
+  function midway(clock: { now: number } | null) {
+    const server = new MatchServer(YARD, clock ? { now: () => clock.now } : {});
+    const me = server.players[0]!;
+    const wire = loopback<ClientMessage, ServerMessage>();
+    const states: StateMessage[] = [];
+    wire.client.receive((m) => {
+      if (m.t === "state") states.push(m);
+    });
+    server.connect(wire.server, { soldier: me, operator: false });
+    const wake = (): void => {
+      if (clock) clock.now += 15.625;
+      server.advance(1 / 64);
+    };
+    for (let i = 0; i < 4; i++) wake();
+    if (clock) clock.now += 6;
+    wire.client.send({ t: "cmd", tick: server.steps + 1, commands: marked(me, server.steps + 1) }, "unreliable");
+    wake();
+    return states.at(-1)!;
+  }
+
+  test("a host with a clock: to the moment — 6 ms into a tick, the command for the next came 0.6 of a tick early", () => {
+    const state = midway({ now: 1000 });
+    expect([state.ack, state.of]).toEqual([5, 5]);
+    expect(state.lead).toBeCloseTo(1 - 6 / 15.625, 6);
+  });
+
+  test("a host without one, woken once a tick: the latest it may have come — no time to spare — so its client errs toward more lead, never less", () => {
+    const state = midway(null);
+    expect([state.ack, state.of, state.lead]).toEqual([5, 5, 0]);
+  });
+});
 
 describe("a server behind a link that jitters, loses and reorders", () => {
   test("on a clean link every tick takes its own commands", () => {

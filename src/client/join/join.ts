@@ -102,6 +102,8 @@ export interface JoinEnv {
    * plays in step with a server stepped by hand (tests, a headless client): states are shown as they arrive.
    */
   readonly timed?: boolean;
+  /** The time such a driver keeps, ms (default: `performance.now()`; a test's link has a clock of its own). */
+  readonly now?: () => number;
 }
 
 /** An attempt under way, or a match joined. */
@@ -229,6 +231,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     },
     // A socket takes time: the driver keeps its own (the world a little in the past, the player's soldier predicted).
     timed: env.timed !== false,
+    ...(env.now ? { now: env.now } : {}),
   });
   const answered = later(() => {
     if (joined || over) return;

@@ -8,10 +8,13 @@
  *
  * What the server sends each client is the interest filter's (docs/plan
  * principle 6: only what its player may know — sim/interest/). The client
- * that runs the match (an operator: this page's own) is sent the whole —
- * its sandbox panel, its debug helpers and the shot harness read all of the
- * match — unless it asks to be sent what any other client is (`filtered`,
- * `?filtered=1`): then its replica has holes, as a guest's.
+ * that runs the match (an operator: this page's own) is sent every body and
+ * every thing — its sandbox panel, its debug helpers and the shot harness
+ * read all of the match — unless it asks to be sent what any other client is
+ * (`filtered`, `?filtered=1`): then its replica has holes, as a guest's.
+ * Nobody is sent the server's own fields (a bot's mind, the dice: the state
+ * as a client may know it, sim/known.ts): what reads those reads the sim
+ * that is stepped, through the debug channel (client/debug-channel.ts).
  *
  * A link that takes time (`net`, `?ping=…`: client/net/lag.ts) is the same
  * server and the same loopback, told how long each way takes: the server
@@ -68,9 +71,11 @@ export interface OpenOptions {
  * match's interest filter (sim/interest/filter.ts) — every client its own player's share, but one that runs the match
  * (an operator), which is sent the whole unless `filtered`.
  */
-export function shares(filtered = false): Pick<ServerOptions, "filter" | "left"> {
+export function shares(filtered = false): Pick<ServerOptions, "filter" | "left" | "known"> {
   const filter = interestFilter<SeatView>(undefined, filtered ? undefined : (seat) => seat.operator);
-  return { filter, left: filter.left };
+  // (`known`: nothing of the server's own is sent to anyone — not walked for the page's own client either, whose
+  // share is the sim's state itself: a bot's mind is the debug channel's to show, client/debug-channel.ts.)
+  return { filter, left: filter.left, known: true };
 }
 
 /** A match opened: the sim the game reads (a replica, unless it is stepped in the page), what advances it, and who the player is. */

@@ -1,9 +1,15 @@
 /**
  * The console's line, as words (docs/plan/milestones/shell.md SH.5): what the
  * player typed is cut at its spaces — a word in quotes ("Dust Yard", 'a b')
- * is one word, a backslash inside double quotes keeps the next character as
- * it is — and every word remembers where it stands in the line, so the
+ * is one word — and every word remembers where it stands in the line, so the
  * completion knows which one the caret is in and what to put in its place.
+ *
+ * Quotes, as the consoles of games read them: a quote opens a word only
+ * where a word begins, and its closing quote ends the word (what follows it
+ * is the next); inside a word a quote is a letter like any other (O'Neil).
+ * In double quotes a backslash keeps a quote or a backslash after it as it
+ * is, and before anything else is itself ("C:\tapes\a.json" reads as it is
+ * written); single quotes take everything as it is.
  *
  * Pure: no registry is asked here. Whether the first word is a command or a
  * variable is the console's to say (client/console/core.ts), and what a
@@ -46,7 +52,7 @@ export function parseLine(line: string): ParsedLine {
       let closed = false;
       while (i < line.length) {
         const ch = line[i]!;
-        if (ch === "\\" && quote === '"' && i + 1 < line.length) {
+        if (ch === "\\" && quote === '"' && (line[i + 1] === '"' || line[i + 1] === "\\")) {
           text += line[i + 1]!;
           i += 2;
         } else if (ch === quote) {

@@ -11,7 +11,7 @@ import { KitChoice } from "../src/ui/kit/choice";
 import { KitField } from "../src/ui/kit/field";
 import { EMPTY_SLOT, KeyCapture, KitKeys, mouseToken, WAITING_SLOT } from "../src/ui/kit/keys";
 import { KitModal } from "../src/ui/kit/modal";
-import { NavDevices, PadExtras, type NavAction, type NavDevice } from "../src/ui/kit/nav";
+import { holdNav, NavDevices, PadExtras, type NavAction, type NavDevice } from "../src/ui/kit/nav";
 import { KitSlider } from "../src/ui/kit/slider";
 import { KitTabs } from "../src/ui/kit/tabs";
 import { KitToasts } from "../src/ui/kit/toast";
@@ -241,6 +241,34 @@ describe("the capture of a key", () => {
     capture.poll(pad(3));
     capture.poll(null);
     expect(got).toHaveLength(2);
+  });
+
+  test("while an overlay holds the screens' devices (the console is up) the wait hears nothing; the button that let it go is no press", () => {
+    const { capture, target, got } = made();
+    capture.start(pad());
+    const release = holdNav();
+    try {
+      const click = event("pointerdown", { button: 0, altKey: false, timeStamp: 1001 });
+      const notch = event("wheel", { deltaY: -120, timeStamp: 1001 });
+      const down = event("mousedown", { timeStamp: 1001 });
+      const key = event("keydown", { code: "KeyL", timeStamp: 1001 });
+      for (const e of [click, notch, down, key]) target.fire(e);
+      capture.poll(pad(3));
+      capture.poll(pad());
+      // (A click in the overlay lands, a notch scrolls it, a selection begins: none is taken, none is a token.)
+      expect([got, click.stopped, notch.stopped, down.stopped, key.stopped, capture.active]).toEqual([[], 0, 0, 0, 0, true]);
+    } finally {
+      release();
+    }
+    // B closed the overlay in this very frame (its own tick ran first), and is still down in the next: the overlay's.
+    capture.poll(pad(1));
+    capture.poll(pad(1));
+    expect(got).toEqual([]);
+    // Let go and pressed again, it is the wait's — as a click is again.
+    capture.poll(pad());
+    capture.poll(pad(1));
+    target.fire(event("pointerdown", { button: 0, altKey: false, timeStamp: 1002 }));
+    expect(got).toEqual(["Pad1", "Mouse1"]);
   });
 
   test("disposed, it listens no more", () => {

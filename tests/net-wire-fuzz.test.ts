@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
-import { dictionary, dictionaryOf, pack, unpack, Wire, type Unpacked } from "../src/net/wire";
+import { dictionary, dictionaryOf, newSession, pack, unpack, Wire, type Unpacked } from "../src/net/wire";
 import { hashValue } from "../src/sim/hash";
 import { MATCHES, play } from "./wire-matches";
 
@@ -31,6 +31,11 @@ function corpus(): Uint8Array[] {
     played.run(64 * 4);
   }
   out.push(pack({ t: "act", tick: 5, seq: 2, action: { type: "give", id: 3, item: "carbine" } }), pack({ t: "refused", reason: "full", message: "No room." }), pack({ t: "clock", n: 3, scale: 0.5 }));
+  // A tick's commands with those before it sent again, as a client's clock sends them.
+  const run = { moveX: 1, moveY: -0.5, aimAngle: 1.234, aimDist: 7.5, buttons: 17, slot: -1 };
+  out.push(pack({ t: "cmd", tick: 900, commands: [[3, run]], back: [[[3, run]], [[3, { ...run, aimAngle: 1.1, item: 2 }]]], seen: 897.25 }));
+  // A state as a link sends it: the next one after the state before.
+  out.push(pack({ t: "state", n: 12, tick: 40, step: 41, ack: 39, held: 2, of: 43, lead: 1.25, patch: { o: { soldiers: { a: [1, { o: { hp: 3 } }] } } }, events: [{ type: "step", tick: 40, seq: 1, payload: { foot: 1 } }] }, { step: 40, n: 11 }));
   return out;
 }
 
@@ -38,7 +43,8 @@ function corpus(): Uint8Array[] {
 function check(bytes: Uint8Array, wire: Wire, label: string): Unpacked {
   let got: Unpacked;
   try {
-    got = wire.unpack(bytes);
+    // (As a link's end reads them: with what its states stand to — somewhere along a match.)
+    got = wire.unpack(bytes, undefined, { step: 40, n: 11 });
   } catch (err) {
     throw new Error(`unpack threw on ${label}: ${String(err)}\n${hex(bytes)}`);
   }
@@ -82,7 +88,7 @@ describe("unpack, fed anything", () => {
     expect(real.length).toBeGreaterThan(20);
     const rng = new Rng(SEED ^ 1);
     for (const [m, bytes] of real.entries()) {
-      expect(wire.unpack(bytes).bad).toBeUndefined();
+      expect(check(bytes, wire, `message ${m}`).bad).toBeUndefined();
       // Every cut of a short one, a few hundred of a long one (a hello).
       const cuts = bytes.length <= 400 ? Array.from({ length: bytes.length }, (_, i) => i) : Array.from({ length: 400 }, () => rng.int(0, bytes.length));
       for (const cut of cuts) {

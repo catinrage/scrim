@@ -99,6 +99,8 @@ export interface NestAt {
 }
 
 const SEP = "\u0001";
+/** The most fields of one record that may move by themselves (a bit each says which rest). */
+export const STEPS_MOST = 30;
 const SKIPPED: FieldRule = { skip: true };
 
 export class Plan {
@@ -109,6 +111,8 @@ export class Plan {
   readonly olds: readonly string[];
   /** It has such fields, or a record it holds may have (a record picked by what it is: who knows). */
   readonly remembers: boolean;
+  /** It has fields that move by themselves, or a record it holds may have: where the client's side looks for steps to take. */
+  readonly moves: boolean;
   /** Nothing in it is skipped or rounded: a copy of its record is the record. (Its nests have their own word.) */
   readonly whole: boolean;
   private readonly layouts = new Map<string, Layout>();
@@ -144,10 +148,12 @@ export class Plan {
       }
       if (rule.one || rule.each) nests.push({ key, ...(rule.one ? { one: rule.one } : {}), ...(rule.each ? { each: rule.each } : {}) });
     }
+    if (steps.length > STEPS_MOST) throw new Error(`The plan of a ${name}: ${steps.length} fields that move by themselves in one record (${STEPS_MOST} at most)`);
     this.steps = steps;
     this.nests = nests;
     this.olds = olds;
     this.remembers = olds.length > 0 || nests.some((n) => [n.one, n.each].some((pick) => pick !== undefined && (typeof pick === "function" || pick.remembers)));
+    this.moves = steps.length > 0 || nests.some((n) => [n.one, n.each].some((pick) => pick !== undefined && (typeof pick === "function" || pick.moves)));
     this.whole = whole;
   }
 
@@ -188,6 +194,8 @@ export class Plan {
       } else if (places !== undefined) ops.push(OP.Round);
       else ops.push(rule.one || rule.each ? OP.Nest : OP.Plain);
     }
+    // (Which of them rest is a bit each: net/delta.ts.)
+    if (stepAt.length > STEPS_MOST) throw new Error(`The plan of a ${this.name}: ${stepAt.length} fields that move by themselves in one record (${STEPS_MOST} at most)`);
     made = { plan: this, keys: keys.slice(), ops, rules, nests, slack, scale, stepAt, stepBy, stepWhile, stepOf };
     this.layouts.set(id, made);
     return made;

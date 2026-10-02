@@ -106,11 +106,42 @@ describe("a field that moves by itself", () => {
     step(live);
     expect(f.tick()).toBeNull();
     expect(f.copy.seenAt).toBe(live.seenAt);
-    // A counter that stood still while its step says it moves: sent, every tick it stands.
-    const beat = live.beat;
+    expect(hashValue(f.copy)).toBe(hashValue(live));
+  });
+
+  test("held where it was, it rests: said once, and it takes no step until it is next sent", () => {
+    const live = make();
+    const f = follow(live, body);
     step(live);
-    live.beat = beat;
-    expect(f.tick()).toEqual({ o: { beat: beat as number } });
+    expect(f.tick()).toBeNull();
+    // The record stands still, its speed and all (a body remembered as it was last seen): each field that would have
+    // moved is sent once, as the very value the client has — and then nothing, however long it stands.
+    const frozen = { ...live };
+    const held = f.tick() as { o: Rec };
+    // (What it walked follows its place by itself: no path, no step.)
+    expect(held.o).toEqual({ x: frozen.x, y: frozen.y, age: frozen.age, rest: frozen.rest, fuse: frozen.fuse, beat: frozen.beat, seenAt: frozen.seenAt } as Rec);
+    for (let t = 0; t < 50; t++) expect(f.tick()).toBeNull();
+    expect(f.copy).toEqual(frozen);
+    // It moves again: what moved is sent once more, and from there it steps by itself as before.
+    step(live);
+    const moved = f.tick() as { o: Rec };
+    expect(Object.keys(moved.o).sort()).toEqual(["age", "beat", "fuse", "rest", "seenAt", "x", "y"]);
+    for (let t = 0; t < 50; t++) {
+      step(live);
+      expect(f.tick()).toBeNull();
+    }
+    expect(hashValue(f.copy)).toBe(hashValue(live));
+    // One field alone may rest (a timer that stopped while the rest runs on).
+    const beat = live.beat;
+    for (let t = 0; t < 5; t++) {
+      step(live);
+      live.beat = beat;
+      expect(f.tick()).toEqual(t === 0 ? { o: { beat: beat as number } } : null);
+    }
+    step(live);
+    expect(f.tick()).toEqual({ o: { beat: (beat as number) + 1 } });
+    step(live);
+    expect(f.tick()).toBeNull();
     expect(hashValue(f.copy)).toBe(hashValue(live));
   });
 
@@ -155,6 +186,54 @@ describe("a field that moves by itself", () => {
     state.tick++;
     state.list.forEach(step);
     expect(f.tick()).toBeNull();
+    expect(hashValue(f.copy)).toBe(hashValue(state));
+  });
+
+  test("a record that stands still sleeps, and wakes when a patch names it — between two ticks too — or when its list changes", () => {
+    const thing = new Plan("thing", { x: { step: { kind: "by", by: "vx" } }, age: { step: { kind: "up", while: "lives" } } });
+    const make = (id: number, vx = 0): Rec => ({ id, x: id, vx, age: 0, lives: false, tag: "t" });
+    const state = { tick: 0, things: [make(1), make(2), make(3, 0.5), make(4)] };
+    const plan = new Plan("state", { tick: { step: { kind: "count" } }, things: { each: thing } });
+    const f = follow(state, plan);
+    const tick = (ticks = 1): StatePatch | null => {
+      if (ticks > 0) {
+        state.tick += ticks;
+        for (const t of state.things) {
+          for (let i = 0; i < ticks; i++) t.x = (t.x as number) + (t.vx as number) * TICK_DT;
+          if (t.lives) for (let i = 0; i < ticks; i++) t.age = (t.age as number) + TICK_DT;
+        }
+      }
+      const patch = f.tick(ticks);
+      if (hashValue(f.copy) !== hashValue(state)) expect(f.copy).toEqual(state);
+      return patch;
+    };
+    // One moves, three stand: nothing is said, tick after tick, and the copy keeps up.
+    for (let t = 0; t < 20; t++) expect(tick()).toBeNull();
+    // Between two ticks one that stood is given a speed, another begins to live: said then, and they move from the next tick on.
+    state.things[0]!.vx = -2;
+    state.things[3]!.lives = true;
+    expect(tick(0)).toEqual({ o: { things: { a: [0, { o: { vx: -2 } }, 3, { o: { lives: true } }] } } });
+    for (let t = 0; t < 20; t++) expect(tick()).toBeNull();
+    // It stops again (said once), stands for long, and is pushed by hand: said, and it stays where it was put.
+    state.things[0]!.vx = 0;
+    expect(tick()).toEqual({ o: { things: { a: [0, { o: { vx: 0 } }] } } });
+    for (let t = 0; t < 20; t++) expect(tick()).toBeNull();
+    state.things[0]!.x = 77;
+    expect(tick()).toEqual({ o: { things: { a: [0, { o: { x: 77 } }] } } });
+    for (let t = 0; t < 5; t++) expect(tick()).toBeNull();
+    // The list changes: one goes, one comes moving, one comes at rest — each is where it should be from then on.
+    state.things.splice(1, 1);
+    state.things.push(make(9, 3), make(10));
+    expect(tick()).not.toBeNull();
+    for (let t = 0; t < 20; t++) expect(tick()).toBeNull();
+    // Several ticks at once, and a field that is no step changing while everything sleeps.
+    expect(tick(3)).toBeNull();
+    state.things[1]!.tag = "u";
+    expect(tick()).toEqual({ o: { things: { a: [1, { o: { tag: "u" } }] } } });
+    // The copy filled anew (a root whose keys turned): what was known of it is not, and it keeps up all the same.
+    const turned = { things: state.things, tick: state.tick };
+    Object.assign(state, turned);
+    for (let t = 0; t < 10; t++) tick();
     expect(hashValue(f.copy)).toBe(hashValue(state));
   });
 

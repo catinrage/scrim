@@ -9,8 +9,12 @@
  * - **the door** (src/server/door.ts): a link that opens says hello — its
  *   protocol, its content, a name — and is let in to wait, or told why not;
  * - **the seats** (src/server/seating.ts): the match is its recipe's bots; a
- *   client that is ready takes a bot's place on the smaller side, and one
- *   that leaves gives it back;
+ *   client that is ready takes a bot's place — on the side its player asked
+ *   for (the team pick), else on the smaller one — and one that leaves gives
+ *   it back;
+ * - **an empty server waits** (`config.idle`): while nobody plays, no tick
+ *   is made — the match stands where it was and goes on with the first
+ *   player who is in it — unless it is told to run on;
  * - **the next match**: a mode that plays match after match begins the next
  *   by itself (sim/teams/match.ts); one that ends and stands (a heist) is
  *   started over after `restartAfter` seconds;
@@ -33,6 +37,7 @@ import type { SeatView } from "../src/server/seat";
 import { Seating } from "../src/server/seating";
 import { contentHash } from "../src/sim/content";
 import { hashValue } from "../src/sim/hash";
+import type { Sim } from "../src/sim/sim";
 import { interestFilter } from "../src/sim/interest";
 import type { LinkEnd } from "../src/net/link";
 import { matchOf } from "../src/sim/teams/match";
@@ -47,6 +52,12 @@ export interface DedicatedOptions {
   readonly seed?: number;
   /** The host's timer (a hello is waited for with it: src/server/door.ts): returns the way to call a wait off. Absent: no wait is timed. */
   readonly later?: (fn: () => void, ms: number) => () => void;
+  /**
+   * The host's clock, ms (`MatchServer`'s `now`): a command that arrives between two wakes of the loop is then known
+   * to have arrived when it did, and its client stamps its commands no further ahead than its link needs (absent:
+   * the server says the latest it may have come, and a client keeps up to a tick more lead).
+   */
+  readonly now?: () => number;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -65,19 +76,23 @@ export interface ServerStatus {
   readonly tick: number;
   /** Seconds of the match played. */
   readonly time: number;
+  /** Nobody plays, and the match waits for its first player (`config.idle`). */
+  readonly paused: boolean;
 }
 
 const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
 
 export class Dedicated {
   readonly match: MatchServer;
-  private readonly seating = new Seating();
+  private readonly seating: Seating;
   private readonly content = contentHash();
   private readonly mapHash: number;
   /** Each client's link, by the server's number for it (for the log): where it came from, and why it closed once it has. */
   private readonly links = new Map<number, { readonly from: string; why: Closing | null }>();
   /** Real seconds the match has stood over, in a mode that does not begin again by itself. */
   private stood = 0;
+  /** The match waited at the last `advance` (the log says when it stops and when it goes on). */
+  private waited = false;
   private closing = false;
 
   constructor(
@@ -86,6 +101,7 @@ export class Dedicated {
   ) {
     const map = mapById(config.map);
     this.mapHash = hashValue(map);
+    this.seating = new Seating({ seats: config.bots, maxPlayers: config.maxPlayers });
     const filter = interestFilter<SeatView>();
     this.match = new MatchServer(
       {
@@ -98,17 +114,22 @@ export class Dedicated {
       },
       {
         filter,
-        seated: (seat) => this.seat(seat),
+        // Nobody is sent the server's own; what a client only watches travels at its precision unless told otherwise.
+        known: true,
+        precise: !config.exact,
+        seated: (seat, sim, side) => this.seat(seat, sim, side),
+        sides: (sim) => this.seating.sides(sim),
         left: (seat) => {
           filter.left(seat);
           this.leave(seat);
         },
         info: () => this.info(),
+        ...(o.now ? { now: o.now } : {}),
       },
     );
     this.match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     const mode = modeById(config.mode);
-    this.o.log(`"${config.name}": ${mode.name} on ${map.name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most; protocol ${PROTOCOL}, content ${hex(this.content)}`);
+    this.o.log(`"${config.name}": ${mode.name} on ${map.name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
   }
 
   // ------------------------------------------------------------------ clients
@@ -130,16 +151,19 @@ export class Dedicated {
     );
   }
 
-  /** A client is ready: its player takes a bot's place on the smaller side (src/server/seating.ts). */
-  private seat(seat: SeatView): number {
-    const sim = this.match.sim;
-    const seated = this.seating.join(sim, seat.id, seat.name ?? "");
+  /** A client is ready: its player takes a bot's place on the side it asked for, or on the smaller one (src/server/seating.ts). */
+  private seat(seat: SeatView, sim: Sim, side: unknown): number | { readonly refused: string } {
+    const seated = this.seating.join(sim, seat.id, seat.name ?? "", side);
     if (!seated) {
       this.o.log(`ready: "${seat.name}" (client ${seat.id}) could not be put in the match`);
       return -1;
     }
-    const side = teamDef(sim.state, seated.team).name;
-    this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${side}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${this.seating.count} playing`);
+    if (seated.refused !== undefined) {
+      this.o.log(`ready: "${seat.name}" (client ${seat.id}) was not given the side it asked for (${seated.refused})`);
+      return { refused: seated.message };
+    }
+    const plays = teamDef(sim.state, seated.team).name;
+    this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${this.seating.count} playing`);
     return seated.soldier;
   }
 
@@ -159,8 +183,24 @@ export class Dedicated {
 
   // ------------------------------------------------------------------ time
 
-  /** Real seconds have passed: the ticks due are made, and a match that stands over is started again in time. Returns the ticks made. */
+  /** Nobody plays, and the match waits for its first player (`config.idle`: not on a server told to run on). */
+  get paused(): boolean {
+    return this.config.idle === "pause" && this.seating.count === 0 && !this.match.ended;
+  }
+
+  /**
+   * Real seconds have passed: the ticks due are made, and a match that stands over is started again in time — none
+   * while the match waits for a player (that time is not made up for: it goes on from where it stood). Returns the
+   * ticks made.
+   */
   advance(realSeconds: number): number {
+    const paused = this.paused;
+    if (paused !== this.waited) {
+      this.waited = paused;
+      // (A server that starts empty says nothing: it has not begun.)
+      if (this.match.steps > 0) this.o.log(paused ? "nobody is playing: the match waits" : "the match goes on");
+    }
+    if (paused) return 0;
     const made = this.match.advance(realSeconds);
     const sim = this.match.sim;
     // (A mode that plays match after match begins the next by itself: its intermission is its own.)
@@ -192,6 +232,7 @@ export class Dedicated {
       bots: sim.state.soldiers.filter((s) => s.isBot && !s.summon).length,
       tick: sim.state.tick,
       time: Math.round(sim.state.time * 10) / 10,
+      paused: this.paused,
     };
   }
 

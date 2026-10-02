@@ -105,9 +105,10 @@ const behind = (page: Page): Promise<{ map: string; mode: string; guards: number
 
 export const CONSOLE_SCENARIOS: Scenarios = {
   /**
-   * The final score over a match's result: the mode's bar in the kit's print, as the result under it is.
+   * The final score over a match's result: the mode's bar in the kit's print, as the result under it is — and, while
+   * the match is played, in the HUD's own.
    *
-   *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts results-bar [outDir]     (one still: a team deathmatch's end)
+   *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts results-bar [outDir]     (two stills: a team deathmatch in play, and its end)
    */
   async "results-bar"(page, snap) {
     const { w, h } = viewport();
@@ -122,6 +123,8 @@ export const CONSOLE_SCENARIOS: Scenarios = {
     // ask for the look's attribute.)
     const played = await json<{ border: string; weight: string; shade: string }>(page, "(() => { const tile = getComputedStyle(document.querySelector('.mode-bar .mode-tile')); return { border: tile.borderTopWidth, weight: getComputedStyle(document.querySelector('.mode-tile-score')).fontWeight, shade: getComputedStyle(document.querySelector('.mode-bar'), '::before').content }; })()");
     check((await look()) === null && !(await face(".mode-tile-score")).includes("Tektur") && played.border === "2px" && played.weight === "300" && played.shade === "none", `while the match is played its bar wears the HUD's own face (${JSON.stringify(played)})`);
+    await warmUp(page);
+    await snap(`play-${w}x${h}`);
     // A point from the end, both sides with something to show; then the last kill.
     await run(page, "(() => { const g = __scrim.game; g.sim.state.teams[0].score = 24; g.sim.state.teams[1].score = 19; const me = g.sim.soldier(g.localId); const e = g.sim.state.soldiers.find((s) => s.team !== me.team); const x = me.x + Math.cos(me.aim) * 4; const y = me.y + Math.sin(me.aim) * 4; __scrim.teleport(x, y, e.id); __scrim.setAim(x, y); })()");
     for (let i = 0; i < 12 && (await run(page, "__scrim.screen")) !== "results"; i++) await run(page, "__scrim.debugStep(0.5, 60, { buttons: __scrim.BUTTON.Fire })");

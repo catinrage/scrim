@@ -7,7 +7,9 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { GAME_LOG, ConsoleLog } from "../src/client/console";
+import { fitting } from "../src/client/console/complete";
 import { HISTORY_KEY } from "../src/client/console/history";
+import { wordAtCaret } from "../src/client/console/parse";
 import { Input } from "../src/core/input";
 import { mapById } from "../src/maps";
 import { GameConsole } from "../src/ui/console/console";
@@ -108,6 +110,33 @@ describe("the line's model", () => {
     m.type("");
     s = m.act({ type: "tab", dir: 1 });
     expect([s.text, cycleAt(s), candidatesOf(s).length > 50]).toEqual(["help", 0, true]);
+  });
+
+  test("what several names in quotes share is written with the caret inside the quotes: the next letter goes on with the word", () => {
+    // (Two soldiers whose names begin alike, a space in what they share.)
+    const pool = ["Old Hawk", "Old Viper"].map((value) => ({ value, hint: "", help: "" }));
+    const deps: ModelDeps = {
+      complete: (line, caret) => {
+        const at = wordAtCaret(line, caret);
+        const fit = at.index === 1 ? fitting(pool, at.typed) : { candidates: [], leading: 0 };
+        return { start: at.start, end: at.end, index: at.index, typed: at.typed, candidates: fit.candidates, leading: fit.leading, usage: "", help: "" };
+      },
+      history: () => null,
+    };
+    let s = reduce(initialConsole(), { type: "open" }, deps).state;
+    const act = (action: ConsoleAction): ConsoleState => (s = reduce(s, action, deps).state);
+    act({ type: "edit", text: "control O", caret: 9 });
+    act({ type: "tab", dir: 1 });
+    expect([s.text, s.caret, s.cycle]).toEqual(['control "Old "', 13, null]);
+    // The next letter is typed inside the quotes; the one name left is then written whole, the caret past it.
+    act({ type: "edit", text: 'control "Old V"', caret: 14 });
+    expect(candidatesOf(s).map((c) => c.value)).toEqual(["Old Viper"]);
+    act({ type: "tab", dir: 1 });
+    expect([s.text, s.caret]).toEqual(['control "Old Viper" ', 20]);
+    // A walk writes each name whole: the caret stands after its closing quote.
+    act({ type: "edit", text: 'control "Old "', caret: 13 });
+    act({ type: "tab", dir: 1 });
+    expect([s.text, s.caret, cycleAt(s)]).toEqual(['control "Old Hawk"', 18, 0]);
   });
 
   test("→ at the line's end takes the ghost; Enter runs the line and empties it; the arrows walk the history", () => {

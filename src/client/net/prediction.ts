@@ -51,6 +51,9 @@ export const BODY = ["x", "y", "vx", "vy", "aim", "aimDist", "aimZ", "crouch", "
 /** The events a soldier's own step says of its body, without its hands (sim/soldier-step.ts, sim/stance.ts): what a prediction lets be heard at once. */
 export const BODY_EVENTS: ReadonlySet<SimEventType> = new Set<SimEventType>(["step", "stance", "flashlight"]);
 
+/** The most commands kept (`HISTORY` behind the state shown, and as many ahead of it as a clock may run). */
+const KEPT = HISTORY * 3;
+
 /** An event of a predicted step, as it is handed to the replica's listeners: its fields, and the sim's tick it is of. */
 export interface Said {
   readonly type: SimEventType;
@@ -128,6 +131,11 @@ export class Prediction {
     return this.at;
   }
 
+  /** Commands kept for replays (tests: it stays small, whatever becomes of the soldier). */
+  get remembered(): number {
+    return this.history.size;
+  }
+
   /**
    * The replica shows a new state — of the server's tick `step` — with the soldier's record as the server has it
    * (`restore` first): the copy is made afresh from it and stepped through every command sampled for a later tick, up
@@ -136,9 +144,11 @@ export class Prediction {
   rebase(id: number, step: number, ack: number, upTo: number): void {
     const s = this.replica.state.soldiers.find((o) => o.id === id) ?? null;
     const own = this.own;
-    const was = this.copy;
+    // (Another soldier than the one predicted until now — a body taken over — starts afresh: nothing of the old one's is carried over.)
+    const was = this.copy !== null && this.copy.id === id ? this.copy : null;
     const wasX = was ? was.x : 0;
     const wasY = was ? was.y : 0;
+    if (this.copy !== null && !was) own.ox = own.oy = 0;
     own.id = s ? id : -1;
     this.record = s;
     if (!s || !s.alive || s.seat >= 0) {
@@ -182,6 +192,11 @@ export class Prediction {
   /** The command sampled for tick `tick` (null: none for this soldier): kept for replays, and the copy takes its step — after one for each tick passed over since the last. */
   step(tick: number, command: Command | null): void {
     if (command) this.history.set(tick, command);
+    // (No more are kept than a replay could ask for — also while nothing is predicted: down, or in a seat.)
+    for (const old of this.history.keys()) {
+      if (this.history.size <= KEPT) break;
+      this.history.delete(old);
+    }
     const copy = this.copy;
     if (!copy) {
       this.at = tick;

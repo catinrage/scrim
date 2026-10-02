@@ -5,7 +5,11 @@
  * a twitchy player among bots that fight and a second player to watch. What
  * tests/net-timing.test.ts holds to thresholds, as a table:
  *
- *   bun tools/net-feel.ts [seconds=60] [fps=60]
+ *   bun tools/net-feel.ts [seconds=60] [fps=60] [whole|guest]
+ *
+ * `guest`: the players are sent what a dedicated server sends its clients
+ * (server/dedicated.ts) — their own player's share, nothing of the server's
+ * own, the others' bodies at their precision — not the match whole.
  *
  * For each link:
  *  - **own**: the player's soldier as predicted for a tick against the
@@ -21,6 +25,7 @@
  *    server's clock the world is drawn, how far ahead the commands are
  *    stamped, the commands replayed a state.
  */
+import { shares } from "../src/client/listen";
 import type { LagOptions } from "../src/client/net/lag";
 import { Rng } from "../src/core/rng";
 import { DUST_YARD } from "../src/maps/dust-yard";
@@ -60,13 +65,14 @@ const LINKS: readonly (readonly [string, LagOptions])[] = [
 
 const seconds = Number(process.argv[2] ?? 60);
 const fps = Number(process.argv[3] ?? 60);
+const guest = process.argv[4] === "guest";
 const mm = (metres: number): string => (metres * 1000).toFixed(metres < 0.01 ? 1 : 0);
 const at = (sorted: readonly number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0;
 
-console.log(`${seconds} s a link at ${fps} frames a second; Team Deathmatch on Dust Yard, 2v2 bots fighting, two players\n`);
+console.log(`${seconds} s a link at ${fps} frames a second; Team Deathmatch on Dust Yard, 2v2 bots fighting, two players${guest ? ", each sent what a dedicated server sends a client" : ""}\n`);
 console.log(`${"link".padEnd(32)} ${"own: exact".padStart(11)} ${"fix p99".padStart(8)} ${"worst".padStart(7)} ${"held".padStart(6)} | ${"others: speed".padStart(13)} ${"stood".padStart(6)} | ${"ping".padStart(5)} ${"behind".padStart(7)} ${"lead".padStart(6)} ${"replay".padStart(6)}`);
 for (const [name, lag] of LINKS) {
-  const world = new NetWorld(MATCH);
+  const world = new NetWorld(MATCH, guest ? { ...shares(true), known: true, precise: true } : {});
   const sim = world.server.sim;
   const [pa, pb] = [twitchy(5), twitchy(6)];
   const a = world.join({ lag: { ...lag, seed: 31 }, fps, play: (tick) => pa(tick) });

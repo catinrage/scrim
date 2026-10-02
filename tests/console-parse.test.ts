@@ -16,13 +16,23 @@ describe("the line parser", () => {
     expect(texts("   ")).toEqual([]);
   });
 
-  test("a word in quotes is one word, its quotes taken off; a backslash in double quotes keeps the next character", () => {
+  test("a word in quotes is one word, its quotes taken off; a backslash in double quotes keeps a quote or a backslash, and is itself before anything else", () => {
     expect(texts('map "Dust Yard"')).toEqual(["map", "Dust Yard"]);
     expect(texts("map 'Dust Yard' x")).toEqual(["map", "Dust Yard", "x"]);
     expect(texts('find "a \\"b\\" c"')).toEqual(["find", 'a "b" c']);
+    expect(texts('find "a \\\\ b"')).toEqual(["find", "a \\ b"]);
     expect(texts('say ""')).toEqual(["say", ""]);
-    // (Single quotes take everything as it is.)
+    // A path keeps its backslashes, in double quotes as in single ones (which take everything as it is).
+    expect(texts('replay "C:\\tapes\\a b.json"')).toEqual(["replay", "C:\\tapes\\a b.json"]);
     expect(texts("find 'a\\b'")).toEqual(["find", "a\\b"]);
+  });
+
+  test("a quote opens a word only where a word begins, and its closing quote ends the word; inside a word it is a letter like any other", () => {
+    // (As the consoles of games read a line: what follows a closing quote is the next word.)
+    expect(texts('give "ak47"x')).toEqual(["give", "ak47", "x"]);
+    expect(texts('give "ak47""awp"')).toEqual(["give", "ak47", "awp"]);
+    expect(texts("control O'Neil it's")).toEqual(["control", "O'Neil", "it's"]);
+    expect(parseLine("control O'Neil").open).toBe(false);
   });
 
   test("every word knows where it stands and whether it was quoted; a quote left open is said", () => {

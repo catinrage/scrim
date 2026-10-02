@@ -107,7 +107,7 @@ interface Status {
   readonly tick: number;
   readonly players: number;
   readonly ticks: { readonly made: number; readonly over: number; readonly worstMs: number };
-  readonly traffic: { readonly sentChars: number; readonly receivedChars: number };
+  readonly traffic: { readonly sentBytes: number; readonly receivedBytes: number };
   readonly memory: { readonly rss: number; readonly heapUsed: number };
 }
 
@@ -115,7 +115,8 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
   const say = o.log ?? ((line: string) => console.log(line));
   const url = `ws://127.0.0.1:${o.port}`;
   const status = async (): Promise<Status> => (await (await fetch(`http://127.0.0.1:${o.port}/status`)).json()) as Status;
-  const server = Bun.spawn(["bun", "server/main.ts", `--port=${o.port}`, "--host=127.0.0.1", `--bots=${o.bots}`, `--max-players=${o.clients}`, "--log-every=10", ...(o.compress ? ["--compress"] : [])], {
+  // (`--idle=run`: its ticks are timed from its first second, before a client is in.)
+  const server = Bun.spawn(["bun", "server/main.ts", `--port=${o.port}`, "--host=127.0.0.1", `--bots=${o.bots}`, `--max-players=${o.clients}`, "--idle=run", "--log-every=10", ...(o.compress ? ["--compress"] : [])], {
     stdout: "pipe",
     stderr: "inherit",
     env: { ...process.env, SCRIM_SERVER_GC: "1" },
@@ -173,7 +174,7 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
       const s = await status();
       const at = Math.round((performance.now() - t0) / 1000);
       const load = Math.round((loadavg()[0] ?? 0) * 10) / 10;
-      samples.push({ at, heap: s.memory.heapUsed, rss: s.memory.rss, ticks: s.ticks.made, over: s.ticks.over, sent: s.traffic.sentChars, received: s.traffic.receivedChars, load });
+      samples.push({ at, heap: s.memory.heapUsed, rss: s.memory.rss, ticks: s.ticks.made, over: s.ticks.over, sent: s.traffic.sentBytes, received: s.traffic.receivedBytes, load });
       const w = windows.at(-1);
       const lost = clients.filter((c) => c.lost !== null).length;
       say(`${String(at).padStart(4)} s: heap ${(s.memory.heapUsed / 1048576).toFixed(1)} MB, rss ${(s.memory.rss / 1048576).toFixed(0)} MB; ticks ${w ? `${w.mean} ms mean, ${w.max} max by the clock; ${w.cpuMean} mean, ${w.cpuMax} max of the processor` : "—"}; ${s.players} playing${lost > 0 ? `, ${lost} LOST` : ""}; the machine's load ${load}`);

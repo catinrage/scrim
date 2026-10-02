@@ -10,7 +10,7 @@
  */
 import { diffInto, shadowOf, type Shadow, type StatePatch } from "../src/net/delta";
 import type { ServerMessage, WireEvent } from "../src/net/protocol";
-import { dictionary, Packer, Wire, Writer } from "../src/net/wire";
+import { dictionary, newSession, Packer, Wire, Writer, type Session } from "../src/net/wire";
 import type { ServerOptions } from "../src/server/match-server";
 import type { MatchRecipe } from "../src/sim/recipe";
 import { TICK_RATE } from "../src/sim/types";
@@ -56,6 +56,8 @@ export interface MeasureOptions {
   readonly drive?: WireMatch["drive"];
   /** Count the patches' bytes by field and the events' by type. */
   readonly detail?: boolean;
+  /** Count the older ways beside (`json`, `packedPlain`): slower — every client's state is copied every tick. */
+  readonly before?: boolean;
 }
 
 const wire = new Wire(dictionary());
@@ -125,13 +127,15 @@ export function measure(recipe: MatchRecipe, o: MeasureOptions): Measured {
     json: number;
     plain: number;
     shadow: Shadow | null;
+    /** What its link's states stand to (net/wire/messages.ts): each is packed as the next one. */
+    session: Session;
   }
   const tallies: Tally[] = [];
-  const of = (seat: number): Tally => (tallies[seat] ??= { down: 0, patch: 0, events: 0, hello: 0, json: 0, plain: 0, shadow: null });
+  const of = (seat: number): Tally => (tallies[seat] ??= { down: 0, patch: 0, events: 0, hello: 0, json: 0, plain: 0, shadow: null, session: newSession() });
   const eventsSize = (events: readonly WireEvent[], tick: number): number => wire.pack({ t: "state", n: 0, tick, step: tick, ack: tick, held: 0, events }).length - wire.pack({ t: "state", n: 0, tick, step: tick, ack: tick, held: 0, events: [] }).length;
   const onDown = (seat: number, m: ServerMessage): void => {
     const t = of(seat);
-    const size = wire.pack(m).length;
+    const size = wire.pack(m, t.session).length;
     if (m.t === "hello") {
       t.hello += size;
       return;
@@ -153,12 +157,13 @@ export function measure(recipe: MatchRecipe, o: MeasureOptions): Measured {
     }
     for (const e of m.events) types.set(e.type, (types.get(e.type) ?? 0) + eventsSize([e], m.tick));
   };
-  const played = play(recipe, { ...(o.whole ? { whole: true } : {}), ...(o.drive ? { drive: o.drive } : {}), server: { known: true, ...o.server }, onDown });
+  const played = play(recipe, { ...(o.whole ? { whole: true } : {}), ...(o.drive ? { drive: o.drive } : {}), talk: true, server: { known: true, ...o.server }, onDown });
   // The same shares, the way they travelled before: each client's own plain shadow, patched tick by tick.
   const { server, seats } = played;
   const ticks = Math.round(o.seconds * TICK_RATE);
   for (let i = 0; i < ticks; i++) {
     played.step();
+    if (!o.before) continue;
     for (const [seat, view] of seats.entries()) {
       const t = of(seat);
       const held = server.heldBy(view);

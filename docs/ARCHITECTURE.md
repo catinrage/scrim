@@ -131,8 +131,10 @@ one picture, all counted in the server's ticks:
   server says how early the latest command came (`lead`); the client runs its command clock ahead by the most the
   link needed in the last 6 s (384 commands) and ½ tick — the round trip, the frame a command waited for, a repeat
   that made up for a loss — stalls left out as above. It starts 10 ticks ahead and settles on the server's first
-  words. A server whose host has no clock (`ServerOptions.now`) says the latest a command may have arrived, so the
-  client errs toward a tick more lead, never less.
+  words; ahead of its aim by more than a stall's length (the server's own clock fell behind: its host froze, and
+  the ticks it dropped are gone) it stands until the aim has caught up. A server whose host has no clock
+  (`ServerOptions.now`) says the latest a command may have arrived, so the client errs toward a tick more lead,
+  never less.
 - **The player's own soldier, now** (`prediction.ts`, on `sim/predict.ts`). The soldier's own step — aim, stance,
   movement — is taken on a copy for every command as it is sampled; every state shown, the copy is made afresh from
   the server's soldier and stepped through the commands sampled since (eight or nine at ping 100). The copy's body
@@ -142,18 +144,21 @@ one picture, all counted in the server's ticks:
   1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. What the body says of itself —
   a footstep, a change of stance, the torch — is heard as it is predicted (stamped `seq` −1), and the server's own
   copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
-  late: the hands and the player's own shots, being hit, death and respawn, seats.
+  late: the hands and the player's own shots, being hit, death and respawn, seats — and a portal's transit: the
+  body waits at the mouth for the server's word (`LEAP`; `tests/net-portal.test.ts`), and its held keys turn then.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
-  server on its own clock; `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the
-  predicted body is the server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks;
-  corrections under 10 mm at the 99th percentile), no command late, a remote body drawn on the server's path at its
-  own speed, never standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message
-  stalls what follows: a sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th
-  percentile (eased), the picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing
-  (D6), not mended by a bigger buffer, which would delay the player's own shots by as much. Input to picture for
-  the player's own soldier: as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms
-  more than alone (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net
-  graph (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
+  server on its own clock; `tests/net-join-game.test.ts`: the real `Game`, a guest of a dedicated server;
+  `tests/net-socket-timing.test.ts`: through a real socket — all on clocks the tests hand in, none the machine's;
+  `bun tools/net-feel.ts` prints the table, link by link): at ping 50, 100 ± 10 and 150 the predicted body is the
+  server's to the bit but where another body is bumped or a blow slows it (98–100 % of ticks; corrections under 10 mm
+  at the 99th percentile), no command late, a remote body drawn on the server's path at its own speed, never
+  standing. At 100 ± 10 with 2 % loss *as datagrams* the same. *On one stream* a lost message stalls what follows: a
+  sixth of the ticks are made on a held command and the corrections reach 0.12 m at the 99th percentile (eased), the
+  picture stands in an eighth of the frames and catches up at 1.5× — the transport's doing (D6), not mended by a
+  bigger buffer, which would delay the player's own shots by as much. Input to picture for the player's own soldier:
+  as alone (0 frames at 60 a second, 0.67 at 165); a frame's JavaScript costs 0.2–0.3 ms more than alone
+  (`bun tools/loopback-bench.ts [--node]`, the `lag` way: a state's replay is most of it). The net graph
+  (`ui/net-graph.ts`, `?netgraph=1`) shows the link.
 
 **A server of its own** (docs/plan M8a; `bun run server`: `server/main.ts`; README "Host and join"): a headless
 process hosts one match (`server/dedicated.ts` `Dedicated`: a `MatchServer` with the interest filter on for every
@@ -216,11 +221,14 @@ Seams left for what is not built yet:
 - **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
   as deadline ticks would halve them (M8a).
 - **The hands and the player's own shots, predicted** (M8b): `predictSoldier(…, hands)` already steps them on the
-  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read),
-  predicted events heard at once and the server's own copies of them swallowed (matched by type and tick: a predicted
-  event carries no stamp today), and something to draw for what a prediction would put into the world (a grenade
-  thrown). **Lag compensation**: a command already says what its player saw of the others (`CommandsMessage.seen`);
-  the server needs a short history of bodies to rewind to it.
+  copy; what is missing is showing them — the copy's hands in the record (what the HUD and the controls read), as
+  its body is; their events heard at once and the server's own copies not again, as the body's are (`BODY_EVENTS`,
+  told apart by soldier and tick) — with a shot the server never made let be, and one the client never predicted
+  heard late; and something to draw for what a shot puts into the world. The spread's dice are the server's alone
+  (`shotCount`), so a predicted tracer is the aim's, for show: where it struck, the hit and the harm stay the
+  server's, and a thrown grenade needs a stand-in until the server's own is shown. **Lag compensation**: a command
+  already says what its player saw of the others (`CommandsMessage.seen`); the server needs a short history of
+  bodies to rewind to it.
 - **Permissions**: what the operator may do (`Seat.operator`) is whole today — every action, the clock, the debug
   operations; a set of them (a moderator's kick without the sandbox's tools) would be named in the server's
   configuration.
@@ -414,11 +422,11 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/client/overhead.ts` | The overhead layer (overhead round, [tracks/overhead.md](tracks/overhead.md)): `OVERHEAD` (on / off: the perf A/B), `OVERHEAD_ORDER`, `overheadDraw` (marks an entity overhead, raises `DrawLists.overheadTop`); the roof layer's tiles — `roofTiles` (covered, no taller than the roof, no awning), `roofRects` (non-overlapping rectangles with their region's material `ROOF_OF_FLOOR` / `ROOF_MATERIAL`, beam direction and origin, outline `edges`), `roofsInView` |
 | `src/client/frame-builder.ts` | `FrameBuilder`, `EntityList`, `LightList`, `DrawLists` |
 | `src/core/scope.ts` | `Scope`: what a match must let go of when it ends, collected as it is attached (`add`, `listen`, `timeout`) and released last-in first-out by `dispose()`, which reports every failure instead of stopping at the first; `Releasable` (a function, a `{ dispose() }`, a list of them, or nothing) |
-| `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain; `restart(over)` — the match again, with options changed: the console's `record`; `replaying`; `restage(map)` — the menu's backdrop on another stage, `client/looks/backdrops.ts STAGES`, the menu staying up: dark with a frame, changed in the dark, up as a camera's cut) |
+| `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain; `restart(over)` — the match again, with options changed: the console's `record`; `replaying`; `restage(map)` — the menu's backdrop on another stage, `client/looks/backdrops.ts STAGES`, the menu staying up: dark with a frame, changed in the dark, up as a camera's cut; `play`, `join`, `restart`, `change` and `leave` return false where the machine refused them) |
 | `src/render/frame-fence.ts` | `FrameFence`: has the GPU drawn what it was asked to? (`mark()` a sync object after the frame, `passed` read once a frame, never waited on) |
 | `src/ui/shell/curtain.ts`, `ui/css/curtain.css` | The curtain between two worlds (the session's `CurtainPort`): down while one match ends and the next is made, printing what is really waited for (`Session.progress`: the level, the programs a backend still builds, the first frame) |
 | `src/client/config/` | The registry of settings (shell SH.4): `registry.ts` (`SettingDef`: id, type — toggle, choice, range, key —, range or choices, default, label, help, tab, `scope` player or match, `apply` kind; `SETTINGS`, `SETTING_TABS`, `settingValue`, `formatSetting`), `defs-*.ts` (every setting, tab by tab), `store.ts` (`SettingsStore`: what the player keeps, by id, in `scrim:settings:v2`; `migrateV1`), `apply.ts` (`applySetting`: a field of the world's settings and `applySettings`, a property or flag on the page's root, the devices' bindings, the app's window), `host.ts` (`SettingsHost`: `get`, `set`, `reset`, `on`, `fields`, `bindings` — the one way a setting is read and changed live). Nothing is a setting outside it (`tests/settings-registry.test.ts`) |
-| `src/client/console/` | The console without a page (shell SH.5): `parse.ts` (a line as words: quotes, numbers, the caret's word), `defs.ts` (`COMMANDS`: a command is a definition — `id`, `group`, `may` anyone or operator, typed `args`, one line of `help`, a behaviour looked up by name in `COMMAND_RUNS`; `define(def, run)`, `refusalOf`), `commands/*.ts` (the definitions, group by group; `index.ts` registers them in one order), `args.ts` (`ARG_KINDS`: what an argument is — an item, a map, a mode, a vehicle, a weather, a team, a soldier, a key … — how it is read and what the completion offers, from the game's registries), `variables.ts` (every setting is a variable by its id: printed alone, set with a value through `SettingsHost`; `readValue`), `complete.ts` (`completionsFor`, ranks, `putWord`), `history.ts` (`scrim:console:history:v1`), `log.ts` (`ConsoleLog`, `GAME_LOG`: the scrollback and the game's own log), `env.ts` (`ConsoleEnv`: the settings, the session, the world that runs, `request`; `standing`: is a match played, does the player run it, has its mode the sandbox's tools — `GameModeDef.tools` —, is it a replay), `core.ts` (`ConsoleCore.run(line)`, `.complete(line, caret)`), `page-env.ts` (the env over the page's `Session`). Commands change the game by the paths everything else takes: an action (`request`), a setting (`SettingsHost.set`), the session (`play`, `restart`, `change`, `leave`) |
+| `src/client/console/` | The console without a page (shell SH.5): `parse.ts` (a line as words: quotes, numbers, the caret's word), `defs.ts` (`COMMANDS`: a command is a definition — `id`, `group`, `may` anyone or operator, typed `args`, one line of `help`, a behaviour looked up by name in `COMMAND_RUNS`; `define(def, run)`, `refusalOf`), `commands/*.ts` (the definitions, group by group; `index.ts` registers them in one order), `args.ts` (`ARG_KINDS`: what an argument is — an item, a map, a mode, a vehicle, a weather, a team, a soldier, a key … — how it is read and what the completion offers, from the game's registries), `variables.ts` (every setting is a variable by its id: printed alone, set with a value through `SettingsHost`; `readValue`), `complete.ts` (`completionsFor`, ranks, `putWord`), `history.ts` (`scrim:console:history:v1`), `log.ts` (`ConsoleLog`, `GAME_LOG`: the scrollback and the game's own log), `env.ts` (`ConsoleEnv`: the settings, the session, the world that runs, `request`; `standing`: is a match played, does the player run it, has its mode the sandbox's tools — `GameModeDef.tools` —, is it a replay), `core.ts` (`ConsoleCore.run(line)`, `.complete(line, caret)`), `page-env.ts` (the env over the page's `Session`). Commands change the game by the paths everything else takes: an action (`request`), a setting (`SettingsHost.set`), the session (`play`, `restart`, `change`, `leave`, `join` — each answers whether the session's machine took it: a line typed while a world is being made says "Not now" and changes nothing) |
 | `src/ui/console/`, `ui/css/console.css` | The page's console: `model.ts` (pure: the line, its caret, the candidates, Tab's walk, the ghost; `reduce`), `view.ts` (the sheet: head, scrollback, list, entry, foot), `console.ts` (`GameConsole`: the backquote brings it down over anything; while it is up the page under it gets nothing — `Input.hold`, `holdNav`, a veil for the pointer; `__scrim.ext.console`). The lines are set in Martian Mono (`--k-mono`) |
 | `src/core/bindings.ts` | The input bindings as data: `BINDABLE` actions, `DEFAULT_BINDINGS` (tokens: `KeyW`, `Mouse1`, `Alt+Mouse1`, `WheelUp`, `Pad7`; two keys and a gamepad button an action), `compileBindings` → `BindingTable` (what `Input.setBindings` reads), `conflictsOf`, `withSlot`, `tokenLabel`; `FIXED` and `RESERVED` (Esc, Enter: never rebound) |
 | `src/ui/settings/` | The settings page (SH.4) over the registry: `model.ts` (pure: tabs, the focus on each, a key waited for, a question asked; `reduce` → effects `set`, `reset`, `preview`, `capture`, `close`), `rows.ts` (a tab's rows and how each prints), `figures.ts` (the pictures beside a value: a kit as worn, the crosshair as drawn), `view.ts`, `screen.ts` (`SettingsScreen`, `__scrim.ext.settings`), `gpu.ts` (the Video tab's small print) |

@@ -61,6 +61,7 @@ const config = await readConfig(process.argv.slice(2));
 const dedicated = new Dedicated(config, {
   log,
   seed: Date.now() >>> 0,
+  now: () => performance.now(),
   later: (fn, ms) => {
     const timer = setTimeout(fn, ms);
     return () => clearTimeout(timer);
@@ -103,15 +104,15 @@ const report =
     ? setInterval(() => {
         const t = times.take();
         const status = dedicated.status();
-        const out = (host.traffic.sentChars - sent) / config.logEvery / 1024;
-        const into = (host.traffic.receivedChars - received) / config.logEvery / 1024;
-        sent = host.traffic.sentChars;
-        received = host.traffic.receivedChars;
+        const out = (host.traffic.sentBytes - sent) / config.logEvery / 1024;
+        const into = (host.traffic.receivedBytes - received) / config.logEvery / 1024;
+        sent = host.traffic.sentBytes;
+        received = host.traffic.receivedBytes;
         const each = status.players > 0 ? ` (${(out / status.players).toFixed(1)} a player)` : "";
         log(
           `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER (${t.own} the server's own)` : ""}; ` +
             `cpu ${t.cpu.mean} ms mean, ${t.cpu.max} max; late ${t.late.p99} ms p99; ` +
-            `${status.players} playing, ${status.bots} bots; out ${out.toFixed(1)} KB/s${each}, in ${into.toFixed(1)} KB/s; heap ${(process.memoryUsage().heapUsed / 1048576).toFixed(0)} MB`,
+            `${status.players} playing, ${status.bots} bots${status.paused ? " (the match waits)" : ""}; out ${out.toFixed(1)} KB/s${each}, in ${into.toFixed(1)} KB/s; heap ${(process.memoryUsage().heapUsed / 1048576).toFixed(0)} MB`,
         );
       }, config.logEvery * 1000)
     : null;

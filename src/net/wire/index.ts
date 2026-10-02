@@ -43,10 +43,12 @@
  */
 import { Reader, WireFault, Writer } from "./bytes";
 import { dictionary, FORMAT, NO_WORDS, type Dictionary } from "./dictionary";
-import { FRAME, packCommands, packHello, packState, unpackCommands, unpackHelloHead, unpackState } from "./messages";
+import { packCommands, unpackCommands } from "./commands";
+import { FRAME, packHello, packState, seed, unpackHelloHead, unpackState, type Session } from "./messages";
 import { Packer, Unpacker } from "./values";
 
 export { dictionary, dictionaryOf, FORMAT, NO_WORDS, type Dictionary } from "./dictionary";
+export { newSession, type Session } from "./messages";
 export { Packer } from "./values";
 export { Writer } from "./bytes";
 
@@ -67,21 +69,24 @@ type Rec = Record<string, unknown>;
 
 /**
  * `message` written by `p` (and, a message both builds must read, by `bare`: a packer with no dictionary on the same
- * buffer), from the buffer's start. What `Wire.pack` does; a tool that counts what is written brings packers of its own.
+ * buffer), from the buffer's start — or, after `lead` (a byte of the caller's own: a link's lane), from its second
+ * byte. What `Wire.pack` does; a tool that counts what is written brings packers of its own.
  */
-export function packInto(p: Packer, bare: Packer, dictionary: Dictionary, message: unknown): void {
+export function packInto(p: Packer, bare: Packer, dictionary: Dictionary, message: unknown, session: Session | null = null, lead = -1): void {
   const w = p.w;
   w.rewind(0);
+  if (lead >= 0) w.u8(lead);
+  const start = w.at;
   if (message !== null && typeof message === "object" && !Array.isArray(message)) {
     const m = message as Rec;
     const t = m.t;
     if (t === "state") {
-      if (packState(p, m)) return;
-      w.rewind(0);
+      if (packState(p, m, session)) return;
+      w.rewind(start);
     } else if (t === "cmd") {
       if (packCommands(p, m)) return;
-      w.rewind(0);
-    } else if (t === "hello") return packHello(p, m, dictionary);
+      w.rewind(start);
+    } else if (t === "hello") return packHello(p, m, dictionary, session);
     else if (t === "refused") {
       w.u8(FRAME.Plain);
       return bare.value(m, 0);
@@ -102,14 +107,22 @@ export class Wire {
     this.bare = new Packer(this.w, NO_WORDS);
   }
 
-  /** `message` as bytes. Throws for what is no plain data (a function, a symbol, a value that holds itself). */
-  pack(message: unknown): Uint8Array {
-    packInto(this.packer, this.bare, this.dictionary, message);
+  /**
+   * `message` as bytes. Throws for what is no plain data (a function, a symbol, a value that holds itself).
+   * `session`: what this way of a link's states stand to (net/wire/messages.ts) — a link's own, for the messages of
+   * its reliable lane alone, each packed once and in the order they are sent; absent: every message stands by itself.
+   * `lead`: a byte of the caller's own before the message (a link's lane: net/ws-link.ts).
+   */
+  pack(message: unknown, session: Session | null = null, lead = -1): Uint8Array<ArrayBuffer> {
+    packInto(this.packer, this.bare, this.dictionary, message, session, lead);
     return this.w.take();
   }
 
-  /** The message `bytes` are, or "bad" (see the header). Never throws. */
-  unpack<T = unknown>(bytes: Uint8Array, most = MESSAGE_MOST): Unpacked<T> {
+  /**
+   * The message `bytes` are, or "bad" (see the header). Never throws. `session`: what this way of a link's states
+   * stand to, as its other end packed them (bytes that need one and are given none are bad).
+   */
+  unpack<T = unknown>(bytes: Uint8Array, most = MESSAGE_MOST, session: Session | null = null): Unpacked<T> {
     try {
       if (!(bytes instanceof Uint8Array)) return { bad: "What arrived is not bytes.", why: "malformed" };
       if (bytes.length > most) return { bad: `A message of ${bytes.length} bytes: ${most} is the most one may be.`, why: "malformed" };
@@ -120,7 +133,11 @@ export class Wire {
       const u = new Unpacker(r, kind === FRAME.Plain ? NO_WORDS : this.dictionary);
       let message: unknown;
       if (kind === FRAME.Value || kind === FRAME.Plain) message = u.value(0);
-      else if (kind === FRAME.State) message = unpackState(u, flags);
+      else if (kind === FRAME.State) message = unpackState(u, flags, null);
+      else if (kind === FRAME.StateNext) {
+        if (!session) return { bad: "Bytes that are no message (a state that stands to one before it, on no link).", why: "malformed" };
+        message = unpackState(u, flags, session);
+      }
       else if (kind === FRAME.Commands) message = unpackCommands(u, flags);
       else if (kind === FRAME.Hello) {
         const theirs = unpackHelloHead(u);
@@ -130,6 +147,7 @@ export class Wire {
           return { bad: otherBuild(said, `dictionary ${hex(this.dictionary.hash)}`), why: "build" };
         }
         message = u.value(0);
+        if (session) seed(session, message);
       } else return { bad: "Bytes that are no message (a frame of no kind).", why: "malformed" };
       if (r.left !== 0) return { bad: "Bytes that are no message (more follows where it ends).", why: "malformed" };
       return { message: message as T };
@@ -148,7 +166,7 @@ export function wire(): Wire {
 }
 
 /** `message` as bytes, by the game's dictionary. */
-export const pack = (message: unknown): Uint8Array => wire().pack(message);
+export const pack = (message: unknown, session: Session | null = null, lead = -1): Uint8Array<ArrayBuffer> => wire().pack(message, session, lead);
 
 /** The message `bytes` are by the game's dictionary, or "bad". */
-export const unpack = <T = unknown>(bytes: Uint8Array, most?: number): Unpacked<T> => wire().unpack<T>(bytes, most);
+export const unpack = <T = unknown>(bytes: Uint8Array, most?: number, session: Session | null = null): Unpacked<T> => wire().unpack<T>(bytes, most, session);
