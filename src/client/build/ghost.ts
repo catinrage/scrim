@@ -54,13 +54,15 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
   const geo = def.geometry;
   const color = ok ? PLAN_COLOR.ok : PLAN_COLOR.no;
   const code = ok ? 1 : 2;
-  if (geo.kind === "object" && look.model) {
+  // An object's own model; a tile building's bulk in light (its look's `ghost`), or the frame that stands round it.
+  const model = geo.kind === "object" ? look.model : (look.ghost ?? (look.dress === "frame" ? look.model : undefined));
+  if (model) {
     extra[7] = code + GHOST.there;
     extra[8] = extra[9] = extra[10] = 1;
     place.x = spot.x;
     place.y = spot.y;
     place.z = 0;
-    place.yaw = spot.angle;
+    place.yaw = spot.angle + (look.ghost && geo.kind === "tile" ? 0 : (look.yaw ?? 0));
     place.pitch = 0;
     place.roll = 0;
     place.scale = 1;
@@ -70,7 +72,7 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
     place.floor = 0;
     place.shadow = 0;
     // No depth of its own: it is light, and hides nothing.
-    const d = drawModel(out, cam, modelRow(look.model), place, GHOST.order);
+    const d = drawModel(out, cam, modelRow(model), place, GHOST.order);
     if (d) d.depth = false;
     // Its head on its pivot, pointing the way it would face (a building with a gun: its first mount's item's model).
     const mount = look.head ? mountsOf(def)[0] : undefined;
@@ -79,10 +81,11 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
       place.x = pivot.x;
       place.y = pivot.y;
       place.z = look.head.z;
+      place.yaw = spot.angle;
       // (A tube: its cradle under it, and the tube up at a middling arc.)
       const cradle = look.head.cradle ? drawModel(out, cam, modelRow(look.head.cradle), place, GHOST.order + 0.005) : null;
       if (cradle) cradle.depth = false;
-      place.pitch = look.head.arc ? GHOST.arc : 0;
+      place.pitch = look.head.arc ? GHOST.arc : (look.head.elevates?.rest ?? 0);
       const h = drawModel(out, cam, itemModelRow(mount.item), place, GHOST.order + 0.01);
       if (h) h.depth = false;
     }

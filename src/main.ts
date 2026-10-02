@@ -4,8 +4,8 @@
  * them (client/session), expose window.__scrim, and open the page's first
  * world: the match its address names, or the main menu over its backdrop.
  *
- * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); `?menu=1`: the main menu
- * (ui/shell); `?replay=<file>`: a recorded match played back (client/replay-driver.ts).
+ * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); with none of them the page opens
+ * on the main menu (ui/shell/gate.ts; `?menu=0`: the match, `?menu=1`: the menu, whatever else is named); `?replay=<file>`: a recorded match played back (client/replay-driver.ts).
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
@@ -146,14 +146,16 @@ async function boot(): Promise<void> {
   };
   // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
   const replay = await replayFromQuery(params);
-  // The session: one match at a time on the renderer, the input and the audio above. `?menu=1`: the main menu over
-  // a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
+  // The session: one match at a time on the renderer, the input and the audio above. An address that names no match
+  // opens on the main menu, over a match nobody plays (ui/shell/open.ts); one that names a match opens it as ever,
+  // and comes to the menu by "Main menu".
   const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual });
   const session: Session = new Session({
     renderer: r,
     input,
     audio,
     menu: prepareShell(params, profile),
+    menuFirst: menuRequested(params),
     profile,
     first: replay ? replayOptions(replay) : optionsFromQuery(params),
     curtain,

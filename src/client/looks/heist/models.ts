@@ -150,6 +150,8 @@ const EXIT_MARK: ModelDef = {
 /** The safe's size (m, half extents: deep along x, wide, tall), its door's thickness, and its hinge (the door's left edge, seen from the front). */
 export const SAFE_BOX = { depth: 0.3, width: 0.33, height: 0.46, door: 0.065 } as const;
 const HINGE = P(SAFE_BOX.depth + 0.012, -SAFE_BOX.width + 0.02, 0);
+/** The face of its combination dial (the model's frame, m): where a thief's hands work its lock. */
+export const SAFE_DIAL = P(SAFE_BOX.depth + SAFE_BOX.door + 0.058, -0.07, 0.6);
 
 /** A seam on a top face: four dark lines round a rectangle of half extents `hx` × `hy`, laid at height `z`. */
 function seam(hx: number, hy: number, z: number): PartDef[] {
@@ -189,8 +191,8 @@ const SAFE: ModelDef = {
     disc(P(HINGE.x, HINGE.y - 0.012, 0.72), { mat: "steel", r: 0.016, h: 0.05 }),
     // The door: a slab, the dial's knurled brass and its black face, the handle's hub and bar.
     onDoor(box(SAFE_BOX.depth + 0.004, SAFE_BOX.depth + SAFE_BOX.door, { mat: "paint-grey", w: SAFE_BOX.width - 0.035, h: SAFE_BOX.height - 0.06, z: SAFE_BOX.height + 0.03, round: 0.012, bevel: 0.012 })),
-    onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door, SAFE_BOX.depth + SAFE_BOX.door + 0.045, { mat: "brass", r: 0.068, y: -0.07, z: 0.6, solid: true, detail: "knurl", n: 28 })),
-    onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door + 0.045, SAFE_BOX.depth + SAFE_BOX.door + 0.058, { mat: "black", r: 0.04, y: -0.07, z: 0.6, solid: true })),
+    onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door, SAFE_DIAL.x - 0.013, { mat: "brass", r: 0.068, y: SAFE_DIAL.y, z: SAFE_DIAL.z, solid: true, detail: "knurl", n: 28 })),
+    onDoor(tube(SAFE_DIAL.x - 0.013, SAFE_DIAL.x, { mat: "black", r: 0.04, y: SAFE_DIAL.y, z: SAFE_DIAL.z, solid: true })),
     onDoor(tube(SAFE_BOX.depth + SAFE_BOX.door, SAFE_BOX.depth + SAFE_BOX.door + 0.06, { mat: "steel", r: 0.02, y: 0.13, z: 0.54, solid: true })),
     onDoor({ ...tube(-0.085, 0.085, { mat: "steel", r: 0.012, solid: true, caps: "round", turn: { yaw: Math.PI / 2 } }), at: P(SAFE_BOX.depth + SAFE_BOX.door + 0.06, 0.13, 0.54) }),
   ],

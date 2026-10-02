@@ -70,10 +70,15 @@ describe("the team gate", () => {
     const log = runTicks(sim, 150, () => new Map([[mate.id, cmd({ moveY: -1 })]]));
     // He never broke his stride: through and out the other side.
     expect(mate.y).toBeLessThan(10);
-    expect(of(log, "building").filter((b) => b.entityId === gate.id).map((b) => b.what)).toEqual(["open", "shut"]);
+    // It says when its leaf starts each way, and when it is home.
+    expect(of(log, "building").filter((b) => b.entityId === gate.id).map((b) => b.what)).toEqual(["open", "closing", "shut"]);
     const opened = of(log, "building").find((b) => b.what === "open")!.at;
+    const closing = of(log, "building").find((b) => b.what === "closing")!.at;
     const shut = of(log, "building").find((b) => b.what === "shut")!.at;
     expect(shut - opened).toBeGreaterThan(GATE.slide + GATE.linger);
+    // (In ticks.) It starts back the linger after the last friend has gone, and is home a slide later.
+    expect(closing - opened).toBeGreaterThan(ticks(GATE.linger));
+    expect(Math.abs(shut - closing - ticks(GATE.slide))).toBeLessThanOrEqual(2);
     expect(state(gate).open).toBe(0);
     expect(sim.map.heightAt(14, 12)).toBe(f(2.2));
     // Its tile carries its hit points again.

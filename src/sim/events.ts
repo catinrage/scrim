@@ -18,19 +18,21 @@
  *
  * This file is as long as a module may be (800 lines): a batch's new events
  * go in a file of their own beside it, as an interface the map extends —
- * sim/events-sonic.ts, sim/events-light.ts. They are events of the map like any
+ * sim/events-sonic.ts, sim/events-light.ts, sim/events-nature.ts, sim/events-air.ts. They are events of the map like any
  * other: `SimEventType` names them, every listener table must hold them.
  */
 import type { LightEvents } from "./events-light";
+import type { NatureEvents } from "./events-nature";
 import type { SonicEvents } from "./events-sonic";
 import type { Surface } from "./map-types";
 import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
 import type { Team } from "./types";
+import type { AirEvents } from "./events-air";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents, LightEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */
@@ -164,6 +166,9 @@ export interface SimEventMap extends SonicEvents, LightEvents {
     assisterId?: number;
     /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
     flashAssist?: boolean;
+    // appended (what is raised: sim/summons/summon.ts)
+    /** The victim was a summon, raised with this item: no player's death — nothing was scored, no feed names it. Absent: a player's. */
+    summon?: string;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };

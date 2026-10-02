@@ -34,6 +34,7 @@ import { damageTile } from "../damage/tiles";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
 import { clearLine } from "../los";
+import { topOf } from "../shot-line";
 import { blastReaches } from "./blast-reach";
 import { carveBlast } from "../smoke-carve";
 import { thawBlast } from "../areas/apply";
@@ -74,8 +75,9 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
       continue;
     }
     const distance = smath.hypot(t.x - at.x, t.y - at.y);
-    // A body in a band of heights is as far as its band is, up or down (a drone overhead: Phase 7).
-    const dz = t.band ? Math.max(0, t.band.z0 - oz, oz - t.band.z1) : 0;
+    // A body in a band of heights is as far as its band is, up or down (a drone overhead: Phase 7); and under a blast
+    // shot out of the air (`at.air`: sim/projectiles/intercept.ts), any body is as far as its top is below it.
+    const dz = t.band ? Math.max(0, t.band.z0 - oz, oz - t.band.z1) : at.air ? Math.max(0, oz - topOf(t)) : 0;
     const reach = dz > 0 ? smath.hypot(Math.max(0, distance - t.r), dz) : distance - t.r;
     const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, t.x, t.y));
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him (one standing
@@ -120,9 +122,11 @@ function blastHull(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: nu
   hull.hl = t.r;
   hull.hw = t.box!.hw;
   obbNearest(hull, at.x, at.y, nearest);
-  const reach = smath.hypot(nearest.x - at.x, nearest.y - at.y);
-  const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, nearest.x, nearest.y));
   const top = t.top ?? 1.8;
+  const flat = smath.hypot(nearest.x - at.x, nearest.y - at.y);
+  // (Under a blast shot out of the air, as far as its top is below it.)
+  const reach = at.air && oz > top ? smath.hypot(flat, oz - top) : flat;
+  const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, nearest.x, nearest.y));
   const z = Math.min(top * 0.5, oz);
   if (damage <= 0 || (reach > 1e-6 && !blastReaches(ctx.map, at.x, at.y, oz, nearest.x, nearest.y, z))) return;
   const dx = t.x - at.x;

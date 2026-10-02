@@ -7,6 +7,8 @@
 # Usage: tools/merge-gate.sh [--loop SECONDS]        (bun run gate; bun run gate --loop 300)
 #   SCRIM_WT_DIR   where the scratch worktree (_gate), the log (merge-gate.log) and the last tsc / test output live.
 #                  Default: <parent of the main checkout>/.echo-strike-wt if it exists, else <parent>/.scrim-wt.
+#   SCRIM_GATE_TIMEOUT   a test's time limit in ms (default 20000). Raise it while many agents load the machine: a
+#                  heavy test that needs 22 s under load is not a failing test.
 # One gate runs per directory (a lock: _gate.lock). The script this came from (auto-merge.sh, outside the repository)
 # keeps its own scratch worktree and log, so the two never share one.
 set -uo pipefail
@@ -50,7 +52,9 @@ main_busy() {
   return 1
 }
 
-run_tests() { (cd "$TMP" && bun test --parallel=8 --timeout 20000 >"$HERE/.test.txt" 2>&1); }
+# The suite itself runs without the variable: its own test of this script expects the default.
+GATE_TIMEOUT=${SCRIM_GATE_TIMEOUT:-20000}
+run_tests() { (cd "$TMP" && env -u SCRIM_GATE_TIMEOUT bun test --parallel=8 --timeout "$GATE_TIMEOUT" >"$HERE/.test.txt" 2>&1); }
 
 merge_one() {
   local branch=$1

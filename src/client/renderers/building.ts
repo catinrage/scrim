@@ -10,6 +10,9 @@
  *    store's lid).
  *  - **Hurt**: below its definition's `damaged` share of its hit points it chars (the model shader's scorch) and its
  *    canvas tears; a blow shakes it. Its smoke and sparks are the effects' (client/systems/build/fx.ts).
+ *  - **A tile building** (sandbags, a wall, a gate) is the level's own tiles; what is drawn of it here is what its
+ *    look dresses them in: what lies on their top (rising with them, laid as the last of the work), or a frame
+ *    standing round them — and what shows of its hurt (a look's `damage`: as many parts as it is hurt).
  *  - **Its canvas** is drawn less while someone the player sees stands under it — never giving away an enemy the
  *    eye does not see — and whole from a camera in the sky.
  *
@@ -47,6 +50,8 @@ const NO_TEAM = [0.42, 0.42, 0.4] as const;
 interface Show {
   /** Its uExtra (anim2; steering, embers, parts, ghost; livery, scorch) and its shadow's capsules. */
   readonly extra: Float32Array;
+  /** The same for what shows of its hurt (made when it first shows). */
+  damage?: Float32Array;
   readonly shadow: Float32Array;
   readonly anim: ModelAnim;
   /** A blow's shake, 1 just struck .. 0 still. */
@@ -57,6 +62,23 @@ interface Show {
 
 const body = placeOf();
 const site = placeOf();
+const hurt = placeOf();
+/** What lies on a tile building's tiles (a "top" dressing) is laid over the last of the work: from this share built on. */
+const TOP_FROM = 0.72;
+
+/** The model building `e` is dressed in: its look's, or one of its variants by where it stands. */
+function variantOf(look: BuildingLook, e: Readonly<BuildingEntity>): string {
+  const n = look.variants?.length ?? 0;
+  if (n === 0) return look.model!;
+  const i = spotHash(e) % (n + 1);
+  return i === 0 ? look.model! : look.variants![i - 1]!;
+}
+
+/** A number from where building `e` stands: the same for it always, different for its neighbours. */
+const spotHash = (e: Readonly<BuildingEntity>): number => Math.abs((Math.floor(e.x) * 73856093) ^ (Math.floor(e.y) * 19349663)) >>> 3;
+
+/** What lies on a tile is laid one way or the other by where it stands: half a turn for every other one. */
+const flipOf = (e: Readonly<BuildingEntity>): number => ((spotHash(e) >> 4) & 1) * Math.PI;
 const NO_STATE: Readonly<WorkState> = {};
 
 /** How hurt a building shows, 0 sound .. 1 at its end: from its definition's `damaged` share of what it has built down. */
@@ -127,7 +149,15 @@ export function buildingRenderer(): EntityRenderer<BuildingEntity> {
         drawModel(out, cam, modelRow(look.site), site, BUILDING_ORDER.site);
       }
       const geo = def.geometry;
-      if (geo.kind !== "object" || !look.model) return;
+      // A tile building's tiles are the level's own: what is drawn of it here is what dresses them, if anything.
+      const dress = geo.kind === "tile" ? look.dress : undefined;
+      if (!look.model || (geo.kind === "tile" && !dress)) return;
+      // What lies on its tiles rises with them: drawn that much lower while they are lower; it comes last of all.
+      const onTop = geo.kind === "tile" && dress === "top";
+      const z = onTop ? e.raised - geo.height : 0;
+      if (onTop && e.progress < TOP_FROM) return;
+      const built = onTop ? (e.progress - TOP_FROM) / (1 - TOP_FROM) : e.progress;
+      const turn = yaw + (look.yaw ?? 0) + (onTop ? flipOf(e) : 0);
       view.e = e;
       view.def = def;
       view.look = look;
@@ -136,11 +166,11 @@ export function buildingRenderer(): EntityRenderer<BuildingEntity> {
       view.angle = yaw;
       view.whole = whole;
       view.hurt = hurtOf(e, def.damaged, def.hp);
-      shadowOf(out, cam, look, s, x, y, yaw, whole ? Infinity : Math.max(SITE.low, geo.height * e.progress));
+      if (look.shadow.length > 0) shadowOf(out, cam, look, s, x, y, turn, whole ? Infinity : Math.max(SITE.low, geo.height * e.progress));
       // Its uExtra: what is built of it, its side's paint, how charred it is.
-      const row = modelRow(look.model);
+      const row = modelRow(variantOf(look, e));
       const ex = s.extra;
-      ex[6] = whole ? 0 : Math.max(1, Math.ceil((modelAt(row)?.parts.length ?? 1) * e.progress));
+      ex[6] = whole ? 0 : Math.max(1, Math.ceil((modelAt(row)?.parts.length ?? 1) * built));
       const paint = teamLook(ctx.sim.state, e.team)?.color ?? NO_TEAM;
       ex[8] = paint[0];
       ex[9] = paint[1];
@@ -153,10 +183,26 @@ export function buildingRenderer(): EntityRenderer<BuildingEntity> {
         const work = def.works[i]!;
         drawers.get(work.kind)?.pose?.(ctx, frame, view, work, e.work[i] ?? NO_STATE, anim);
       }
-      const rock = s.shake > 0 ? (s.shake * Math.sin(frame.time * SHAKE.rate) * SHAKE.roll) / Math.max(1, geo.width) : 0;
-      place(body, x, y, yaw, rock, ex, look.contact);
+      // (A tile does not rock: what lies on it shivers a little; a frame round it stands.)
+      const rock = s.shake > 0 && geo.kind === "object" ? (s.shake * Math.sin(frame.time * SHAKE.rate) * SHAKE.roll) / Math.max(1, geo.width) : 0;
+      place(body, x, y, turn, rock, ex, look.contact);
+      body.z = z;
+      body.floor = onTop ? e.raised : 0;
       body.anim = anim;
       drawModel(out, cam, row, body, BUILDING_ORDER.body);
+      // What shows of its hurt: as many parts of its damage as it is hurt.
+      if (look.damage && view.hurt > 0 && whole) {
+        const drow = modelRow(look.damage);
+        const dx = s.damage ?? (s.damage = new Float32Array(12));
+        dx[6] = Math.max(1, Math.ceil((modelAt(drow)?.parts.length ?? 1) * view.hurt));
+        dx[8] = paint[0];
+        dx[9] = paint[1];
+        dx[10] = paint[2];
+        place(hurt, x, y, turn, 0, dx, 0);
+        hurt.z = z;
+        hurt.floor = body.floor;
+        drawModel(out, cam, drow, hurt, BUILDING_ORDER.body + 0.01);
+      }
       const cloth = look.canvas;
       if (cloth && e.progress > cloth.from) {
         const there = s.there + (1 - s.there) * ctx.camera.sky;

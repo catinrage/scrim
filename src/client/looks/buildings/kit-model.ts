@@ -1,5 +1,5 @@
 /**
- * The builder's kit in the hand (the model atlas, P7b; made of the materials there are — the atlas holds its 64): a
+ * The builder's kit in the hand (the model atlas, P7b): a
  * big adjustable wrench, in the weapon frame (the hand's grip at the origin, x along it toward its jaws, y right, z
  * up, m). A red dipped grip with its hang hole, a bare steel shank widening to the head, the fixed jaw and the
  * sliding one with the knurled worm between them: it reads as a wrench from the camera's height.

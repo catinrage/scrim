@@ -5,7 +5,9 @@
  * joints.
  */
 import type { ItemId } from "../../sim/items/types";
+import type { Bearing } from "./bearing";
 import { v3, type MutV3, type V3 } from "./vec";
+import type { RigCue, RigWork } from "./work";
 
 export const BODY = {
   /** Pelvis centre standing still, and how low it sinks at a full run. */
@@ -84,6 +86,26 @@ export interface RigInput {
   // appended (Phase 4: the taser)
   /** How hard it convulses (0..1: a current through it, client/systems/status-fx.ts convulsionOf; rig/shock.ts). */
   shock?: number;
+  // appended (Heist: the thief and the guard as characters)
+  /** How it carries itself (rig/bearing.ts: its team look's `bearing`); absent: a soldier's, as ever. */
+  bearing?: Bearing;
+  /** A guard's alert (the sim's `Soldier.alert`: 0 calm, 1 suspicious, 2 alarmed). */
+  alert?: number;
+  /** Its light is on (the sim's `Soldier.flashlight`): a bearing with a torch carries it in the off hand. */
+  lit?: boolean;
+  /** A channel it works at a spot in the world (rig/work.ts: a lock picked, wrists cuffed), or null. */
+  work?: RigWork | null;
+  /** A short reach it was cued (rig/work.ts: a bag taken up, or put down), or null. */
+  cue?: RigCue | null;
+  /** A load on its back (0..1: a `burden` status look's weight). */
+  burden?: number;
+  /** How far it is bound (0..1: a `bound` status look, or cuffs going on; rig/bound.ts). */
+  bound?: number;
+  /**
+   * Someone is binding it now: the facing that puts its back to them (rad) — it is turned to it as the bonds go on
+   * (rig/rig-manner.ts), and keeps it while it is bound. Absent: nobody is at it.
+   */
+  boundFacing?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */
@@ -168,6 +190,9 @@ export interface RigPose {
   shieldThrust?: number;
   /** Where the shield in hand is turned off the aim (rad, + right): 0 in front; aside, round at the left flank. */
   shieldTurn?: number;
+  // appended (Heist: a guard's torch, rig/rig-manner.ts)
+  /** Which way a thing carried in the off hand points (rad): a torch turned onto the spot the other hand works at. Absent: `aim`. */
+  offYaw?: number;
 }
 
 /** A soldier standing at (x, y) facing `yaw`, arms at rest: the pose before any update. */

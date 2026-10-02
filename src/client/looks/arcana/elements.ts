@@ -31,7 +31,7 @@
  */
 import type { AreaLook, FrostLook, WaterLook } from "../area-looks";
 import type { StatusLook } from "../status-looks";
-import type { GushLook, GustLook, LightningLook } from "../element-looks";
+import { STORM_LIGHTNING, type GushLook, type GustLook } from "../element-looks";
 import type { BurstLook, GrenadeLook, ItemLook } from "../types";
 import { ELEMENTS_ICONS } from "./elements-icons";
 import { ELEMENTS_MODELS } from "./elements-models";
@@ -153,25 +153,7 @@ const SOAKED_LOOK: StatusLook = {
 
 // ------------------------------------------------------------------ the Stormcaller Staff
 
-/** Its lightning: a thin white-hot channel in a violet-blue glow, jagged in 40 cm pieces, a fork every metre and a half or so. */
-const STORM_LIGHTNING: LightningLook = {
-  core: [3.4, 3.8, 4.8],
-  glow: [0.5, 0.7, 2.0],
-  width: 0.034,
-  halo: 0.15,
-  piece: 0.4,
-  jag: 0.5,
-  forkEvery: 1.6,
-  fork: 0.4,
-  time: 0.34,
-  strokes: 3,
-  light: [1.9, 2.4, 4.0],
-  reach: 13,
-  flash: 0.06,
-  sparks: 26,
-  arc: 0.7,
-};
-
+// (Its lightning is the storm's own — client/looks/element-looks.ts STORM_LIGHTNING: whatever else throws lightning throws the same.)
 // ------------------------------------------------------------------ the Gale Fan
 
 /** Its wind: four dozen pale streaks leaving at 16 m/s, dust along the ground, the particles in its way shoved at up to 9 m/s. */

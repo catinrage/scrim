@@ -84,7 +84,26 @@ export interface HeadLook {
    * model's, up the pitched bore. Level when absent.
    */
   readonly arc?: boolean;
-  /** What turns with it and never pitches (a tube's cradle on its turntable): a model in the head's frame. */
+  /**
+   * It is laid up at what it fires at (a gun that fires at what flies), about its origin — its trunnions, where its
+   * mount's frame is then drawn too (client/mounts.ts): pitched from there to its aim point's height while it is
+   * on something, at `rest` rad while it is not; `rate`: how fast it is drawn to a new pitch (rad/s). Level when absent.
+   */
+  readonly elevates?: { readonly rest: number; readonly rate: number };
+  /**
+   * Its barrels turn while it fires (its model's `spin` parts: a rotary gun's): at `rate` rad/s, running down over
+   * `down` s after its last round; fired long, they glow (the model's heat) — `heat` s of fire to full glow.
+   */
+  readonly spins?: { readonly rate: number; readonly down: number; readonly heat: number };
+  /**
+   * Its charge is seen gathering (a gun whose magazine refills by itself: a coil's): its model's `light` parts burn
+   * with it; at `at` (its frame, m) a glow of `color` (HDR) up to `size` m across and, by night, a light reaching
+   * `reach` m; nearly full, streamers `corona` m long spit off its rim, `rim` m out from its middle.
+   */
+  readonly charge?: { readonly at: WPoint; readonly color: Rgb; readonly size: number; readonly reach: number; readonly rim: number; readonly corona: number };
+  /** It hums while it works (audio/build-loops.ts): heard whole within `near` m, gone by `far`; its whine rises with its charge. */
+  readonly hum?: { readonly near: number; readonly far: number; readonly gain: number };
+  /** What turns with it and never pitches (a tube's cradle on its turntable, a gun's yoke): a model in the head's frame. */
   readonly cradle?: ModelId;
   /** Its launch (a tube's: client/systems/effects-mortar.ts): puffs of smoke up out of its muzzle, a ring of dust round its foot, the flash's light. */
   readonly launch?: { readonly smoke: number; readonly dust: number; readonly light: number };
@@ -125,4 +144,27 @@ export interface BuildingLook {
   // appended (batch 2: guns that think for themselves)
   /** Its head (a building with a `sentry` work): what turns on its pivot, and what is seen of what it does. */
   readonly head?: HeadLook;
+  // appended (batch 3: walls and ground)
+  /**
+   * What a tile building's `model` is to its tiles: "top" — it lies on them and rises with them (bags on a berm, a
+   * wall's capping: written with its tiles whole, drawn that much lower while they are lower); "frame" — it stands
+   * on the floor round them, part by part as it goes up (a gate's posts and leaves). Absent: an object's own body.
+   */
+  readonly dress?: "top" | "frame";
+  /** Other models it may be dressed in instead of `model`, one by where it stands: a line of them does not repeat. */
+  readonly variants?: readonly ModelId[];
+  /**
+   * What shows on it as it is hurt, drawn over it: as many of its parts as it is hurt (a bag torn, then sand spilled
+   * from it, then another — written in the order they come). A model of its own, lying as `model` does.
+   */
+  readonly damage?: ModelId;
+  /** What its plan's ghost is drawn with when it has no `model` to show whole (a tile building: its bulk, in light). */
+  readonly ghost?: ModelId;
+  /**
+   * A work that slides part of its model draws it turned this much from the building's facing (rad): a part's
+   * `action` slides it along the model's own x, and a gate's leaves slide along its wall, across its facing.
+   */
+  readonly yaw?: number;
+  /** Its steel is plate, not sheet (appended): a round on it clangs, low and long, where sheet pings (audio/cues-build.ts). */
+  readonly plate?: boolean;
 }

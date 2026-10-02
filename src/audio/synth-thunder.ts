@@ -6,7 +6,9 @@
  *   and three or four swells of it rolling off;
  * - "strike" — where the bolt lands: a snap, the spit of its sparks, a short buzz of what is left of the current;
  * - "arc" — the current jumping on to another body (`amount`: which jump, 1 the first): a thinner, shorter crack
- *   and its buzz, a little higher each jump.
+ *   and its buzz, a little higher each jump;
+ * - "zap" — a coil letting go (Buildings): the tear and a long, rough buzz dying off its top, a knock in the cabinet
+ *   under it — and no thunder.
  */
 import { between, wobble, type Recipe } from "./synth-kit";
 import type { AudioCore } from "./engine";
@@ -30,6 +32,12 @@ function buzz(c: AudioCore, out: AudioNode, t: number, dur: number, g: number, p
 export const thunder: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   switch (cue.variant) {
+    case "zap": {
+      tear(c, out, t, 0.62 * g, 1.4);
+      buzz(c, out, t + 0.006, 0.3, 1.05 * g, 1.35);
+      c.tone(out, t, { f0: 150, f1: 62, glide: 0.09, attack: 0.002, decay: 0.12, gain: 0.26 * g });
+      return;
+    }
     case "strike": {
       tear(c, out, t, 0.5 * g, 1.25);
       buzz(c, out, t + 0.01, 0.22, 0.9 * g, 1.2);

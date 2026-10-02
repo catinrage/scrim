@@ -63,7 +63,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | Path | What |
 | --- | --- |
 | `index.ts` | Bun dev server (HTML import of `src/index.html`) |
-| `src/main.ts` | Boot: what outlives a match — the renderer and its programs, the input devices, the audio engine (`AudioCore`), the curtain — and the `Session` that runs one match at a time on them (`client/session/`; the first from the URL's options, `client/url-options.ts`, or the main menu's backdrop with `?menu=1`), `window.__scrim` |
+| `src/main.ts` | Boot: what outlives a match — the renderer and its programs, the input devices, the audio engine (`AudioCore`), the curtain — and the `Session` that runs one match at a time on them (`client/session/`; the first is the main menu's backdrop, or — when the URL names a match, `client/url-options.ts` `GAME_OPTIONS`, or says `?menu=0` — that match: `ui/shell/gate.ts`), `window.__scrim` |
 | `src/core/` | Ported from Sonic Sense: `events` (typed emitter), `rng`, `math`, `noise`, `input` (`KEY_BINDINGS`: PLAN §4 keys plus G = drop; mouse buttons, wheel, stick aim) |
 | `src/sim/` | The simulation — no DOM, no WebGL, no wall clock, no `Math.random`. Track notes: [tracks/sim.md](tracks/sim.md) |
 | `src/sim/types.ts` | Tick rate (64 Hz), units, ids (`TeamId` — an index into `state.teams`, `NO_TEAM` −1; `Team` its old name — since P6a, `WeaponId`, `GrenadeKind`; the slots gave way to the inventory's categories in P3b), body constants |
@@ -977,8 +977,9 @@ Game is disposed and the next built on the same renderer, drawn under the curtai
 driver that finishes a program at its first draw does it under the curtain), then the curtain lifts and the match
 fades in. A match asks through `ctx.host` (`MatchHost`):
 `restart()` (the match again, a new one), `change({ mode?, map? })`, `leave()` (back to the menu; nothing on a page
-without one), and reads `host.screen` / `host.menu`. Without `?menu=1` the page boots straight into the match of its
-address under the page's own loading screen — no menu, no curtain — as it always did.
+without one), and reads `host.screen` / `host.menu`. A page opens on its main menu (`ui/shell/gate.ts`); one whose
+address names a match (a mode, a map, bots, any game option — or `?menu=0`) boots straight into that match under the
+page's own loading screen, no curtain, as it always did, and "Main menu" leads to the menu from there.
 
 `ClientContext` gives read-only access to the sim (`sim`: a `SimView`) and `dispatch(action)` to ask it for a change, the camera (`shake`, `kick`, `scopePush`, `worldToScreen`), settings,
 `weather` (the `WeatherState`: the sim's mix and ground, presented, with the picture's drain and lightning),
@@ -1087,7 +1088,7 @@ read "everything blocked" (`OCC_BLOCKED`) until their pass has drawn them, so no
 whenever it cannot. Without `KHR_parallel_shader_compile` (ANGLE's Vulkan backend: the desktop app) a build blocks,
 so every program is built — and probed, which makes its pipeline — behind the loading bar and none during play (a
 cold driver cache makes that a load of about 50 s once, then about 7 s); with it the rest is pre-warmed in the
-background after the first frame. With the main menu first (`?menu=1`) such a backend builds only the required
+background after the first frame. With the main menu first (a page opened without game options) such a backend builds only the required
 programs behind the loading bar (`RendererOptions.staged`), the optional ones a few a second while the menu is up
 (each probed), and Start waits under the curtain for what is left (`Renderer.requireAll`, the session's; the curtain
 prints the count): still none during play. `__scrim.boot` (the boot report)
