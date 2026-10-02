@@ -103,10 +103,10 @@ const report =
     ? setInterval(() => {
         const t = times.take();
         const status = dedicated.status();
-        const out = (host.traffic.sentChars - sent) / config.logEvery / 1024;
-        const into = (host.traffic.receivedChars - received) / config.logEvery / 1024;
-        sent = host.traffic.sentChars;
-        received = host.traffic.receivedChars;
+        const out = (host.traffic.sentBytes - sent) / config.logEvery / 1024;
+        const into = (host.traffic.receivedBytes - received) / config.logEvery / 1024;
+        sent = host.traffic.sentBytes;
+        received = host.traffic.receivedBytes;
         const each = status.players > 0 ? ` (${(out / status.players).toFixed(1)} a player)` : "";
         log(
           `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER (${t.own} the server's own)` : ""}; ` +

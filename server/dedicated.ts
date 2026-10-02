@@ -98,6 +98,9 @@ export class Dedicated {
       },
       {
         filter,
+        // Nobody is sent the server's own; what a client only watches travels at its precision unless told otherwise.
+        known: true,
+        precise: !config.exact,
         seated: (seat) => this.seat(seat),
         left: (seat) => {
           filter.left(seat);

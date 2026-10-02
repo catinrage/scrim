@@ -7,7 +7,8 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Closing, Lane } from "../src/net/link";
-import { CLOSE, closeReason, decodeFrame, encodeFrame, wsClient } from "../src/net/ws-link";
+import { dictionaryOf, newSession, pack, Wire } from "../src/net/wire";
+import { CLOSE, closeReason, closingFor, decodeFrame, encodeFrame, wsClient } from "../src/net/ws-link";
 import { DEFAULT_ORIGINS, originAllowed } from "../src/server/door";
 import { settle, stopHosts, testHost, until } from "./net-fixtures";
 
@@ -19,12 +20,31 @@ interface Note {
 afterEach(stopHosts);
 
 describe("frames", () => {
-  test("a message is its lane's letter and its JSON; what is neither is no frame", () => {
-    expect(encodeFrame({ n: 1 }, "reliable")).toBe('r{"n":1}');
-    expect(encodeFrame({ n: 2 }, "unreliable")).toBe('u{"n":2}');
-    expect(decodeFrame('u{"n":2}')).toEqual({ message: { n: 2 }, lane: "unreliable" });
-    expect(decodeFrame("rnull")).toEqual({ message: null, lane: "reliable" });
-    for (const bad of ["", '{"n":1}', "x{}", "r{", "u"]) expect(decodeFrame(bad)).toBeNull();
+  test("a message is its lane's byte and its bytes on the wire; what is neither is no frame", () => {
+    const text = (frame: Uint8Array): string => String.fromCharCode(frame[0]!);
+    expect([text(encodeFrame({ n: 1 }, "reliable")), text(encodeFrame({ n: 2 }, "unreliable"))]).toEqual(["r", "u"]);
+    expect([...encodeFrame({ n: 1 }, "reliable").subarray(1)]).toEqual([...pack({ n: 1 })]);
+    expect(decodeFrame(encodeFrame({ n: 2 }, "unreliable"))).toEqual({ message: { n: 2 }, lane: "unreliable" });
+    expect(decodeFrame(encodeFrame(null, "reliable"))).toEqual({ message: null, lane: "reliable" });
+    // (A socket hands a page an `ArrayBuffer`.)
+    expect(decodeFrame(encodeFrame({ n: 3 }, "reliable").buffer)).toEqual({ message: { n: 3 }, lane: "reliable" });
+    for (const bad of ["", 'r{"n":1}', new Uint8Array(0), new Uint8Array([0x78, 0, 1]), new Uint8Array([0x72]), new Uint8Array([0x72, 0, 0xad, 0xff, 0x7f]), encodeFrame({ n: 1 }, "reliable").subarray(0, 3), null, 5]) {
+      const frame = decodeFrame(bad);
+      expect(frame.message).toBeUndefined();
+      expect(frame.why).toBe("malformed");
+    }
+    // On the reliable lane a state stands to the one before it: each end keeps what it has sent and what it has read.
+    const state = (n: number, step: number): object => ({ t: "state", n, tick: step, step, ack: step, held: 0, events: [] });
+    const sent = newSession();
+    const read = newSession();
+    for (let i = 1; i < 6; i++) expect(decodeFrame(encodeFrame(state(i, 70_000 + i), "reliable", sent), read)).toEqual({ message: state(i, 70_000 + i), lane: "reliable" });
+    expect(encodeFrame(state(6, 70_006), "reliable", sent).length).toBeLessThan(encodeFrame(state(6, 70_006), "unreliable", sent).length);
+    // Another build's hello is told apart from what is no message: the link says which as it closes.
+    const theirs = new Wire(dictionaryOf(["other", "words"]));
+    const hello = new Uint8Array([0x72, ...theirs.pack({ t: "hello", protocol: 3, content: 1, name: "x" })]);
+    expect(decodeFrame(hello).why).toBe("build");
+    expect(closingFor(decodeFrame(hello) as { bad: string; why: "build" })).toEqual({ code: CLOSE.Refused, reason: "protocol" });
+    expect(closingFor({ bad: "No message.", why: "malformed" })).toEqual({ code: CLOSE.Malformed, reason: "No message." });
   });
 
   test("a close frame's words are cut to what the protocol carries, at a whole character", () => {
@@ -62,7 +82,8 @@ describe("a link over a WebSocket", () => {
     expect(down[1]).toEqual([11, "unreliable"]);
     expect(client.connected).toBe(true);
     expect([client.stats.sent, client.stats.received, server.stats.sent, server.stats.received]).toEqual([3, 50, 50, 3]);
-    expect(client.stats.sentChars).toBe('r{"n":1}'.length * 3);
+    expect(client.stats.sentBytes).toBe(encodeFrame({ n: 1 }, "reliable").length * 3);
+    expect(client.stats.receivedBytes).toBe(server.stats.sentBytes);
     // A browser says no origin here (this is no browser): the peer has none.
     expect(h.links[0]!.peer.origin).toBeNull();
   });

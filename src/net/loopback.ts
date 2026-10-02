@@ -26,7 +26,7 @@
  */
 import { RESEND_AFTER, Way, type LaneModel, type LinkConditions } from "./conditions";
 import { GOODBYE, type Closing, type Lane, type Link, type LinkEnd } from "./link";
-import { pack, unpack } from "./wire";
+import { newSession, pack, unpack, type Session } from "./wire";
 
 /** Which end a message is on its way to. */
 export type Toward = "client" | "server";
@@ -169,6 +169,9 @@ class Hub {
   why: Closing = GOODBYE;
   readonly stats: LoopbackStats = { up: 0, down: 0, upChars: 0, downChars: 0, upBytes: 0, downBytes: 0, lost: 0, resent: 0 };
   private readonly copy: LoopbackCopy;
+  /** As on a wire: what each way's states stand to, as its sender packs them and as its receiver reads them (net/wire/messages.ts). */
+  private readonly packed: Record<Toward, Session> = { client: newSession(), server: newSession() };
+  private readonly read: Record<Toward, Session> = { client: newSession(), server: newSession() };
   readonly client = new End(this, "client");
   readonly server = new End(this, "server");
   /** What waits for `flush` (`deferred`): the end it goes to, the message, its lane. */
@@ -209,10 +212,12 @@ class Hub {
       sent = JSON.parse(text) as unknown;
     } else if (copy === "clone") sent = structuredClone(message);
     else if (copy === "wire") {
-      const bytes = pack(message);
+      // (The reliable lane alone has an order to stand in: what may be lost stands by itself.)
+      const ordered = lane === "reliable";
+      const bytes = pack(message, ordered ? this.packed[to.side] : null);
       if (up) this.stats.upBytes += bytes.length;
       else this.stats.downBytes += bytes.length;
-      const got = unpack(bytes);
+      const got = unpack(bytes, undefined, ordered ? this.read[to.side] : null);
       if (got.bad !== undefined) throw new Error(`A loopback's own message did not survive the wire: ${got.bad}`);
       sent = got.message;
     }

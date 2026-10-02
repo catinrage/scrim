@@ -44,10 +44,12 @@ describe("the page's server sends each client what its player may know", () => {
     for (let t = 0; t < 64 * 10; t++) {
       server.advance(TICK_DT);
       const all = match.sim.state.soldiers.length;
-      // The host: every body, and no roster beside them (its state is the match's own).
+      // The host: every body, and no roster beside them (its state is the match's own, as a client may know it:
+      // nothing of the server's own — the dice, a bot's mind — is sent to anyone).
       expect(host.state.soldiers.length).toBe(all);
       expect(host.state.roster).toBeUndefined();
-      expect(host.state.rng).toBe(match.sim.state.rng);
+      expect([host.state.rng, host.state.soldiers.some((s) => s.bot !== null)]).toEqual([0, false]);
+      expect(host.state.soldiers.map((s) => [s.x, s.hp, s.items.map((it) => it.mag)])).toEqual(match.sim.state.soldiers.map((s) => [s.x, s.hp, s.items.map((it) => it.mag)]));
       // The guest: everyone's row, its own side's bodies always, the other side's only while it knows them; nothing of the server's own.
       expect(rosterOf(guest.state).length).toBe(all);
       expect(guest.state.roster).toBeDefined();

@@ -75,7 +75,7 @@ export const TEXT = { Ascii: 0, Utf8: 1, Units: 2 } as const;
 export const textOf = (s: string): number => (ascii(s) ? TEXT.Ascii : wellFormed(s) ? TEXT.Utf8 : TEXT.Units);
 
 export class Writer {
-  bytes: Uint8Array;
+  bytes: Uint8Array<ArrayBuffer>;
   private view: DataView;
   /** Bytes written so far. */
   at = 0;
@@ -185,7 +185,7 @@ export class Writer {
   }
 
   /** What was written, as bytes of its own. */
-  take(): Uint8Array {
+  take(): Uint8Array<ArrayBuffer> {
     return this.bytes.slice(0, this.at);
   }
 }

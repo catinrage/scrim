@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { loopback } from "../src/net/loopback";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
-import { dictionary, dictionaryOf, pack, unpack, Wire } from "../src/net/wire";
+import { dictionary, dictionaryOf, newSession, pack, unpack, Wire } from "../src/net/wire";
 import { tableWords } from "../src/net/wire/dictionary";
 import { FRAME } from "../src/net/wire/messages";
 import { WORDS } from "../src/net/wire/words";
@@ -226,6 +226,32 @@ describe("messages", () => {
     expect(pack({ ...states[4], events: [{ type: "step", tick: 4, seq: 0, payload: { foot: 1 } }] }).length - quiet).toBe(1 + 1 + 1 + 1 + 1 + 1 + 1);
   });
 
+  test("on a link a state is the next one: its step and its number as they stand to the state before, a byte each", () => {
+    const w = new Wire(dictionary());
+    const sent = newSession();
+    const read = newSession();
+    const state = (n: number, step: number): Record<string, unknown> => ({ t: "state", n, tick: step, step, ack: step, held: 0, events: [] });
+    const hello = { t: "hello", n: 1, protocol: 3, you: 4, operator: false, scale: 1, snapshot: { state: { tick: 2_000_000 } }, step: 2_000_000 };
+    // A server long under way: its hello says where it stands, and every state after it is four bytes for its counts.
+    expect(w.unpack(w.pack(hello, sent), undefined, read).message).toEqual(hello);
+    for (let i = 0; i < 300; i++) {
+      const m = state(2 + i, 2_000_001 + i);
+      const bytes = w.pack(m, sent);
+      expect(bytes[0]! & 0x0f).toBe(FRAME.StateNext);
+      expect(bytes.length).toBe(1 + 1 + 1 + 1);
+      expect(w.unpack(bytes, undefined, read).message).toEqual(m);
+    }
+    // With no link each state stands by itself: its step whole.
+    expect(w.pack(state(302, 2_000_301)).length).toBe(1 + 1 + 3 + 4);
+    expect(w.pack(state(302, 2_000_301))[0]! & 0x0f).toBe(FRAME.State);
+    // A message between two states (the pace changed: it takes a number), a tick with no state, a restart: all the same.
+    for (const m of [state(304, 2_000_302), state(305, 2_000_310), state(306, 5), state(400, 6)]) expect(w.unpack(w.pack(m, sent), undefined, read).message).toEqual(m);
+    // A state that stands to one before it is no message where there is no link, or where it would stand nowhere.
+    const next = w.pack(state(401, 7), sent);
+    expect(w.unpack(next).why).toBe("malformed");
+    expect(w.unpack(w.pack(state(1, 0), { step: 5, n: 0 }), undefined, { step: 2, n: 0 }).bad).toContain("out of step");
+  });
+
   test("an event with its type's usual fields travels as its values alone; with any others, with its keys", () => {
     const base = { t: "state", n: 5, tick: 4, step: 4, ack: 4, held: 0 };
     const usual = { type: "step", tick: 4, seq: 3, payload: { soldierId: 3, x: 1.5, y: 2.25, foot: 1, surface: "sand", speed: 4, loud: true } };
@@ -296,6 +322,44 @@ describe("messages", () => {
       expect(kind(m)).toBe(FRAME.Value);
       whole(m);
     }
+  });
+
+  test("a command sent again is what changed: the same soldier's of the tick before, in the same message, is three bytes when nothing did", () => {
+    const run = { moveX: 0.7071067811865476, moveY: -0.7071067811865476, aimAngle: 1.2345678901234567, aimDist: 7.123456789012345, buttons: 17, slot: -1 };
+    const one = { t: "cmd", tick: 70_000, commands: [[3, run]], seen: 69_997.5 };
+    const again = { t: "cmd", tick: 70_000, commands: [[3, run]], back: [[[3, run]], [[3, run]]], seen: 69_997.5 };
+    // Its own: four numbers that are no short ones. Each repeat: the soldier, what is there, what is the same.
+    const alone = pack(one).length;
+    expect(alone).toBe(1 + 3 + 1 + 1 + 1 + (9 + 9 + 9 + 9 + 1 + 1) + 2);
+    expect(pack(again).length - alone).toBe(1 + 2 * (1 + 1 + 1 + 1));
+    // The aim moved between two ticks, the keys did not: the aim is what the repeat costs.
+    const turned = { ...again, back: [[[3, { ...run, aimAngle: 1.2 }]], [[3, { ...run, aimAngle: 1.1, buttons: 1 }]]] };
+    expect(pack(turned).length - alone).toBe(1 + (4 + 9) + (4 + 9 + 1));
+    const cases: Record<string, unknown>[] = [
+      again,
+      turned,
+      // Other soldiers in between, a tick with nobody, one that is no such record, the numbers JSON has no word for.
+      { t: "cmd", tick: 9, commands: [[1, run], [2, { ...run, slot: 2 }]], back: [[], [[2, { ...run, slot: 2 }], [1, { ...run, moveX: -0 }]], [[1, { buttons: 1 }], [2, { ...run, aimZ: 1.5, item: 3 }]], [[1, { ...run, aimDist: Number.NaN }], [1, { ...run, aimDist: Number.NaN }]]] },
+      // What was seen: a whole number of 256ths from the tick, any other number, what is no number.
+      { t: "cmd", tick: 9, commands: [], seen: 9 - 513 / 256 },
+      { t: "cmd", tick: 9, commands: [], seen: 7.123456789 },
+      { t: "cmd", tick: 9, commands: [], seen: -0 },
+      { t: "cmd", tick: 9, commands: [], seen: "then" },
+      { t: "cmd", tick: 9, commands: [], seen: 1e300 },
+      { t: "cmd", tick: 9, commands: [], back: [], seen: 8.5, novel: [1] },
+    ];
+    for (const m of cases) {
+      expect(kind(m)).toBe(FRAME.Commands);
+      const { back } = trip(m);
+      if (hashValue(back) !== hashValue(m)) expect(back).toEqual(m);
+      expect(JSON.stringify(back)).toBe(JSON.stringify(m));
+      // (−0 and NaN come back as themselves: what is "the same as before" is the same to the bit.)
+      expect(Object.is((back as { seen?: unknown }).seen, m.seen)).toBe(true);
+    }
+    const zero = trip(cases[2]).back as { back: [number, { moveX: number; aimDist: number }][][] };
+    expect(Object.is(zero.back[1]![1]![1].moveX, -0)).toBe(true);
+    expect(zero.back[3]![1]![1].aimDist).toBeNaN();
+    expect(pack(cases[3]).length).toBe(1 + 1 + 1 + 2);
   });
 
   test("every other message travels as the value it is", () => {
@@ -383,9 +447,12 @@ describe("over whole bot matches, in every mode", () => {
       const frames = new Map<string, number>();
       let bytes = 0;
       let chars = 0;
-      const through = (m: ClientMessage | ServerMessage): void => {
-        const packed = w.pack(m);
-        const got = w.unpack(packed);
+      // (Each client's link, as its two ends keep it: what goes down stands to the state before it.)
+      const links = new Map<number, { sent: ReturnType<typeof newSession>; read: ReturnType<typeof newSession> }>();
+      const through = (m: ClientMessage | ServerMessage, seat = -1): void => {
+        const link = seat < 0 ? null : (links.get(seat) ?? links.set(seat, { sent: newSession(), read: newSession() }).get(seat)!);
+        const packed = w.pack(m, link?.sent ?? null);
+        const got = w.unpack(packed, undefined, link?.read ?? null);
         if (got.bad !== undefined) throw new Error(`a ${m.t} came back bad: ${got.bad}`);
         if (hashValue(got.message) !== hashValue(m)) expect(got.message).toEqual(m);
         const frame = `${m.t}:${packed[0]! & 0x0f}`;
@@ -396,12 +463,14 @@ describe("over whole bot matches, in every mode", () => {
       // A client for every soldier and one that only watches, each sent what its player may know; then everything, to one.
       for (const whole of [false, true]) {
         const seats = whole ? [0] : [...play(match.recipe, { seats: [] }).server.sim.state.soldiers.map((_, i) => i), -1];
-        const played = play(match.recipe, { seats, whole, ...(match.drive ? { drive: match.drive } : {}), onDown: (_seat, m) => through(m), onUp: (_seat, m) => through(m) });
+        links.clear();
+        const played = play(match.recipe, { seats, whole, ...(match.drive ? { drive: match.drive } : {}), onDown: (seat, m) => through(m, whole ? -1 : seat), onUp: (_seat, m) => through(m) });
         played.run(match.seconds * 64);
         expect(played.server.sim.state.tick).toBe(match.seconds * 64);
       }
-      // Each kind went by its own frame — none fell back to a plain value.
-      expect([...frames.keys()].sort()).toEqual([...(match.drive ? [`cmd:${FRAME.Commands}`] : []), `hello:${FRAME.Hello}`, `state:${FRAME.State}`]);
+      // Each kind went by its own frame — none fell back to a plain value. (The states of the clients on a link as the
+      // next one; those of the one sent everything, each by itself.)
+      expect([...frames.keys()].sort()).toEqual([...(match.drive ? [`cmd:${FRAME.Commands}`] : []), `hello:${FRAME.Hello}`, `state:${FRAME.State}`, `state:${FRAME.StateNext}`]);
       // And the bytes are a fraction of the JSON's characters.
       expect(bytes).toBeLessThan(chars * 0.4);
     }, 120_000);
