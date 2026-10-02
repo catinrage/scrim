@@ -31,6 +31,7 @@ import { Input } from "../src/core/input";
 import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { BUTTON } from "../src/sim/command";
+import { modeById } from "../src/sim/teams/modes";
 import { Curtain } from "../src/ui/shell/curtain";
 import { prepareShell } from "../src/ui/shell/open";
 import { blow } from "./damage-fixtures";
@@ -39,8 +40,13 @@ import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fak
 import { fakeRenderer, pumpToIdle } from "./fake-gl";
 
 let dom: FakeDom | null = null;
+/** The page a test opened (ended after it: nothing of it stays in the process for the next test file). */
+let opened: { readonly session: Session } | null = null;
 
 afterEach(() => {
+  // The world that still runs ends too: its systems, and the debug helpers registered for it.
+  if (opened?.session.started) opened.session.game.dispose();
+  opened = null;
   dom?.restore();
   dom = null;
 });
@@ -180,6 +186,9 @@ function play(p: Page, cycle: number): Game {
     key(p, "Escape");
     frames(p, 2);
     expect(p.session.screen).toBe("paused");
+    // The pause menu says where the player is and what is played there.
+    const said = (part: string): string => p.d.document.querySelector<FakeElement>(`[data-ui="pause"] [data-ui="${part}"]`)!.textContent;
+    expect([said("map-name"), said("mode-name")]).toEqual([last.sim.map.data.def.name, modeById(last.sim.state.mode.id).name]);
     click(p, '[data-ui="pause"] [data-action="leave"]');
     expect(last.disposed).toBe(true);
     return last;
@@ -209,6 +218,8 @@ function play(p: Page, cycle: number): Game {
     frames(p, 4);
     expect([game.matchOver, p.session.screen]).toEqual([true, "results"]);
     expect(p.d.document.querySelector<FakeElement>('[data-ui="mode-actions"]')?.hidden).toBe(false);
+    // Play again has the focus (Enter plays again), whichever came first: the way on, or the banner it stands under.
+    expect(p.d.document.activeElement.dataset.action).toBe("again");
     click(p, '[data-ui="mode-actions"] [data-action="leave"]');
     expect(game.disposed).toBe(true);
     return game;
@@ -221,7 +232,7 @@ describe("no leaks", () => {
     "twenty matches started and left, the backdrop in between: listeners, DOM nodes, GL objects, audio nodes and the heap's match objects do not grow from the second cycle on",
     async () => {
       await withFakeAudio(async () => {
-        const p = page();
+        const p = (opened = page());
         p.session.boot();
         expect([p.session.screen, p.fatal]).toEqual(["menu", []]);
         const ctx = FakeAudioContext.made[0]!;

@@ -57,6 +57,8 @@ export class Menus {
     private readonly settings: SandboxSettings,
     mapName: string,
     private readonly h: MenuHandlers,
+    /** The game being played, under the map's name. */
+    modeName = "Sandbox",
   ) {
     this.pause = fromHtml(`
       <section class="screen screen--menu" data-ui="pause" aria-label="Paused" hidden>
@@ -64,7 +66,7 @@ export class Menus {
           <div class="menu-column">
             <p class="eyebrow">Paused</p>
             <h2 class="menu-title" data-ui="map-name"></h2>
-            <p class="menu-sub">Sandbox</p>
+            <p class="menu-sub" data-ui="mode-name"></p>
             <nav class="menu">
               ${item("resume", "Resume", "<kbd>Esc</kbd>")}
               ${item("settings", "Settings")}
@@ -77,6 +79,7 @@ export class Menus {
         </div>
       </section>`);
     part(this.pause, "map-name").textContent = mapName;
+    part(this.pause, "mode-name").textContent = modeName;
     const card = part(this.pause, "controls");
     for (const [keys, what] of CONTROLS) {
       card.append(fromHtml(`<dt>${formatKeys(keys)}</dt>`), fromHtml(`<dd>${formatKeys(what)}</dd>`));
