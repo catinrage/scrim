@@ -140,7 +140,7 @@ export class Prediction {
     this.ctx.refresh(copy);
     this.at = step;
     this.before(copy);
-    for (let tick = step + 1; tick <= upTo; tick++) this.one(copy, tick);
+    this.steps(copy, upTo);
     this.replayed = Math.max(0, upTo - step);
     own.predicted = true;
     if (was) this.correct(wasX - copy.x, wasY - copy.y, true);
@@ -161,7 +161,19 @@ export class Prediction {
       this.at = tick;
       return;
     }
-    for (let t = this.at + 1; t <= tick; t++) this.one(copy, t);
+    this.steps(copy, tick);
+  }
+
+  /** The copy's ticks up to `upTo`. (Nothing else moves between them: the world's index is brought up to date once, not at every question a step asks of it.) */
+  private steps(copy: Soldier, upTo: number): void {
+    if (upTo <= this.at) return;
+    const world = this.ctx.world;
+    world.beginStep();
+    try {
+      for (let tick = this.at + 1; tick <= upTo; tick++) this.one(copy, tick);
+    } finally {
+      world.endStep();
+    }
   }
 
   /** One tick of the copy: its pose before it is what the picture blends from. */
