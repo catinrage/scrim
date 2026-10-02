@@ -36,6 +36,8 @@ export interface JoinOptions {
   readonly play?: (tick: number, client: NetClient) => Command | null;
   /** A client that lies: every message it sends goes through this first (what it claims it saw: lag compensation's limits). */
   readonly tamper?: (message: ClientMessage) => ClientMessage;
+  /** Every message the server sends this client, as it is sent (before the link has it). */
+  readonly down?: (message: ServerMessage) => void;
 }
 
 export class NetClient {
@@ -133,7 +135,26 @@ export class NetWorld {
       now: () => (client !== null && this.framing === client ? client.at : this.ms),
       ...(o.predict === false ? { predict: false } : {}),
     });
-    const seat = this.server.connect(link.server, o.seat ?? { soldier: this.server.players[this.clients.length] ?? -1, operator: false });
+    const down = o.down;
+    const from = link.server;
+    const serverEnd: LinkEnd<ServerMessage, ClientMessage> = down
+      ? {
+          get open() {
+            return from.open;
+          },
+          get datagrams() {
+            return from.datagrams;
+          },
+          send: (message, lane) => {
+            down(message);
+            from.send(message, lane);
+          },
+          receive: (handler) => from.receive(handler),
+          onClose: (handler) => from.onClose(handler),
+          close: (why) => from.close(why),
+        }
+      : from;
+    const seat = this.server.connect(serverEnd, o.seat ?? { soldier: this.server.players[this.clients.length] ?? -1, operator: false });
     link.flush();
     const dt = 1000 / (o.fps ?? 60);
     client = new NetClient(this, link, driver, seat, dt, this.ms + (o.phase ?? 0) + dt, o.play);

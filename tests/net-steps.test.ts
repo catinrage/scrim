@@ -115,11 +115,12 @@ describe("a field that moves by itself", () => {
     step(live);
     expect(f.tick()).toBeNull();
     // The record stands still, its speed and all (a body remembered as it was last seen): each field that would have
-    // moved is sent once, as the very value the client has — and then nothing, however long it stands.
+    // moved is sent once, as the very value the client has, marked: it rests — and then nothing, however long it stands.
     const frozen = { ...live };
     const held = f.tick() as { o: Rec };
     // (What it walked follows its place by itself: no path, no step.)
-    expect(held.o).toEqual({ x: frozen.x, y: frozen.y, age: frozen.age, rest: frozen.rest, fuse: frozen.fuse, beat: frozen.beat, seenAt: frozen.seenAt } as Rec);
+    const resting = (v: unknown): Rec => ({ s: v });
+    expect(held.o).toEqual({ x: resting(frozen.x), y: resting(frozen.y), age: resting(frozen.age), rest: resting(frozen.rest), fuse: resting(frozen.fuse), beat: resting(frozen.beat), seenAt: resting(frozen.seenAt) } as Rec);
     for (let t = 0; t < 50; t++) expect(f.tick()).toBeNull();
     expect(f.copy).toEqual(frozen);
     // It moves again: what moved is sent once more, and from there it steps by itself as before.
@@ -136,7 +137,7 @@ describe("a field that moves by itself", () => {
     for (let t = 0; t < 5; t++) {
       step(live);
       live.beat = beat;
-      expect(f.tick()).toEqual(t === 0 ? { o: { beat: beat as number } } : null);
+      expect(f.tick()).toEqual(t === 0 ? { o: { beat: { s: beat as number } } } : null);
     }
     step(live);
     expect(f.tick()).toEqual({ o: { beat: (beat as number) + 1 } });
@@ -148,14 +149,26 @@ describe("a field that moves by itself", () => {
   test("takes as many steps as ticks went by; with none gone by, none — and what changed is sent", () => {
     const live = make();
     const f = follow(live, body);
-    // Three ticks at once (the place in a straight line: its path is the three steps' sum only then).
+    // Three ticks at once: each is taken by itself, as the sim took them — the path is the three ticks' own distances.
+    for (let i = 0; i < 3; i++) step(live);
+    expect(f.tick(3)).toBeNull();
+    expect(hashValue(f.copy)).toBe(hashValue(live));
+    // A place the patch names is there from the first of the ticks: the path has that tick's leap, then goes on with
+    // the other axis' own steps.
+    const [x0, y0, walked0] = [live.x as number, live.y as number, live.walked as number];
+    step(live);
+    live.vx = 0;
+    live.x = x0 + 2;
+    live.walked = walked0 + Math.hypot(2, (live.y as number) - y0);
+    step(live);
+    step(live);
+    const leapt = f.tick(3) as { o: Rec };
+    expect(Object.keys(leapt.o).sort()).toEqual(["vx", "x"]);
+    expect(hashValue(f.copy)).toBe(hashValue(live));
+    live.vx = 0.37;
+    expect(f.tick(0)).toEqual({ o: { vx: 0.37 } });
     live.vy = 0;
     expect(f.tick(0)).toEqual({ o: { vy: 0 } });
-    for (let i = 0; i < 3; i++) step(live);
-    const patch = f.tick(3) as { o: Rec } | null;
-    // (Three sums of a float are not one sum of three times it: the path is sent, the rest stepped.)
-    expect(Object.keys(patch?.o ?? {}).filter((k) => k !== "walked")).toEqual([]);
-    expect(hashValue(f.copy)).toBe(hashValue(live));
     // No tick gone by (something changed between two ticks): nothing steps.
     live.name = "c";
     expect(f.tick(0)).toEqual({ o: { name: "c" } });

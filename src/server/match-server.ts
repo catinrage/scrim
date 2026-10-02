@@ -488,10 +488,20 @@ export class MatchServer {
   }
 
   private queue(seat: Seat, message: CommandsMessage): void {
-    // (A replay's inputs are the recorded ones: nobody's commands wait.)
-    if (this.playing || !Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
+    if (!Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
     const back = message.back;
     if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
+    // What it says it holds of its states and their events (server/sending.ts): never more than it was sent, and
+    // never less than it said before (a message may come late).
+    const { have, heard } = message;
+    if (Number.isSafeInteger(have) && have! >= seat.have && have! <= seat.states) {
+      // (The newest word of it: with how its link has been losing — server/sending.ts.)
+      seat.have = have!;
+      this.out.told(seat, message.lost, message.waits === true);
+    }
+    if (Number.isSafeInteger(heard) && heard! > seat.heard && heard! <= seat.said) seat.heard = heard!;
+    // (A replay's inputs are the recorded ones: nobody's commands wait.)
+    if (this.playing) return;
     // How old its picture of the others was as it gave them (lag compensation: sim/rewind.ts), when it says.
     const seen = message.seen;
     const age = this.compensate && typeof seen === "number" && Number.isFinite(seen) ? message.tick - seen : Number.NaN;

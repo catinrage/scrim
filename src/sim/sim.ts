@@ -46,7 +46,6 @@ import { stepStatuses } from "./damage/status-phase";
 import { sweepOwners } from "./damage/owned-tiles";
 import { createHooks, type SimHooks } from "./hooks";
 import { kindOf } from "./world/kinds";
-import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
 import { stepNoticed } from "./guards/noticed";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
@@ -60,6 +59,7 @@ import { placeAtSpawn } from "./soldiers";
 import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { leaveSeat } from "./seats/seats";
 import { players } from "./summons/bond";
+import { botTakes, comeBack, goAway, playerTakes, quit, unwatch, watch } from "./presence";
 import { stepSummons, strike } from "./summons/summon";
 import { ITEMS, VEHICLES } from "./content";
 import type { VehicleEntity } from "./vehicles/types";
@@ -67,7 +67,7 @@ import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
 import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
 import { stepPings, type PingAsk } from "./pings";
-import { createBotBrain, createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
+import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
 import { DEFAULT_MODE, isFrozen, loadoutFor, modeById, relationsOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
@@ -357,6 +357,16 @@ export class Sim implements SimContext {
       }
       case "debug":
         return runDebugOp(this, a.op, a.args);
+      case "away":
+        return goAway(this, a.id);
+      case "back":
+        return comeBack(this, a.id);
+      case "quit":
+        return quit(this, a.id, a.as);
+      case "watch":
+        return watch(this, a);
+      case "unwatch":
+        return unwatch(this, a.id);
     }
   }
 
@@ -481,17 +491,9 @@ export class Sim implements SimContext {
     const to = this.soldier(toId);
     // (Nobody takes control of a summon: it is no player's body — sim/summons/summon.ts.)
     if (!from || !to || fromId === toId || !to.isBot || from.isBot || to.summon) return false;
-    to.isBot = false;
-    to.bot = null;
-    // A guard taken over thinks no more: its alert and its notice were its brain's (sim/guards/alert.ts).
-    setAlert(this, to, ALERT.Calm, to.x, to.y, ALERT_WHY.Clear);
-    to.notice = 0;
-    stepNoticed(this);
-    from.isBot = true;
-    from.bot = createBotBrain();
-    // The body left is the AI's: nothing of the player's last command is held on it.
-    from.lastCommand = null;
-    from.missed = 0;
+    // (A guard taken over thinks no more; the body left is the AI's, nothing of the player's last command held on it.)
+    playerTakes(this, to);
+    botTakes(from);
     this.emit("control", { soldierId: toId, fromId });
     return true;
   }
@@ -556,6 +558,8 @@ export class Sim implements SimContext {
     // The environment stays as it is, like the rules: the same hour, the same weather, the ground as wet.
     const env = this.state.env;
     Object.assign(this.state, createState(this.seed, this.state.rules, teams, this.state.mode.id));
+    // (Whoever was taken out while its player was away is not of the new match: sim/presence.ts.)
+    delete this.state.bench;
     this.state.env = env;
     this.log.length = 0;
     // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.

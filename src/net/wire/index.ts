@@ -133,12 +133,11 @@ export class Wire {
       const u = new Unpacker(r, kind === FRAME.Plain ? NO_WORDS : this.dictionary);
       let message: unknown;
       if (kind === FRAME.Value || kind === FRAME.Plain) message = u.value(0);
-      else if (kind === FRAME.State) message = unpackState(u, flags, null);
+      else if (kind === FRAME.State || kind === FRAME.StateNumbered) message = unpackState(u, flags, session, kind);
       else if (kind === FRAME.StateNext) {
         if (!session) return { bad: "Bytes that are no message (a state that stands to one before it, on no link).", why: "malformed" };
-        message = unpackState(u, flags, session);
-      }
-      else if (kind === FRAME.Commands) message = unpackCommands(u, flags);
+        message = unpackState(u, flags, session, kind);
+      } else if (kind === FRAME.Commands || kind === FRAME.CommandsHeld) message = unpackCommands(u, flags, kind === FRAME.CommandsHeld);
       else if (kind === FRAME.Hello) {
         const theirs = unpackHelloHead(u);
         if (theirs.format !== FORMAT) return { bad: otherBuild(`wire format ${theirs.format}`, `format ${FORMAT}`), why: "build" };
