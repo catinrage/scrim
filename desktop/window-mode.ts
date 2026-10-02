@@ -8,9 +8,18 @@
  * the screen's own: it steps aside (minimizes) when it loses the focus and fills the screen again when it is brought
  * back, as a game that owns the screen does.
  *
+ * It steps aside a moment after the focus went, and only if it has not come back: Windows says "blur" for more than
+ * another window taking the screen. Measured in the app (the owner, 2026-10-02: "when minimized, its impossible to
+ * bring it back up again"): brought back with Alt+Tab, the window is restored, given the keyboard and told "blur" on
+ * the way — enter-full-screen, blur (the window focused), focus, within 30 ms — and a window that minimized on that
+ * blur went down again every time it came up.
+ *
  * No Electron in here: the window is what this needs of one (`ModeWindow`), so it is tested without the app.
  */
 import type { WindowMode } from "../src/client/desktop-api";
+
+/** How long after the focus went the screen's own window steps aside, if the focus has not come back (ms). */
+export const STEP_ASIDE_AFTER = 250;
 
 /** The modes that fill the screen. */
 export type FilledMode = Exclude<WindowMode, "windowed">;
@@ -21,8 +30,10 @@ export interface ModeWindow {
   isFullScreen(): boolean;
   setFullScreen(on: boolean): void;
   isMinimized(): boolean;
+  /** The window has the keyboard. */
+  isFocused(): boolean;
   minimize(): void;
-  on(event: "enter-full-screen" | "leave-full-screen" | "blur", listener: () => void): unknown;
+  on(event: "enter-full-screen" | "leave-full-screen" | "blur" | "focus", listener: () => void): unknown;
 }
 
 export interface WindowModesOptions {
@@ -32,12 +43,21 @@ export interface WindowModesOptions {
   readonly testRun: boolean;
   /** The mode changed, whoever changed it. */
   changed(mode: WindowMode): void;
+  /** Run `fn` in `ms`; answers the way to call it off (default: a timer; a test's own). */
+  readonly later?: (fn: () => void, ms: number) => () => void;
 }
+
+const timer = (fn: () => void, ms: number): (() => void) => {
+  const id = setTimeout(fn, ms);
+  return () => clearTimeout(id);
+};
 
 export class WindowModes {
   private filledMode: FilledMode;
   /** The mode last said (`changed` hears a mode once). */
   private said: WindowMode;
+  /** Calls off the step aside that waits (the focus went a moment ago); null: none waits. */
+  private callOff: (() => void) | null = null;
 
   constructor(
     private readonly win: ModeWindow,
@@ -49,6 +69,7 @@ export class WindowModes {
     win.on("enter-full-screen", () => this.settle());
     win.on("leave-full-screen", () => this.settle());
     win.on("blur", () => this.lostFocus());
+    win.on("focus", () => this.stay());
   }
 
   /** The mode the window is in now. */
@@ -87,10 +108,26 @@ export class WindowModes {
     return now;
   }
 
-  /** Another window took the focus: the screen's own window steps aside for it. */
+  /** The focus went: the screen's own window steps aside in a moment, unless it is back by then (see the header). */
   private lostFocus(): void {
+    if (this.o.testRun) return;
+    this.stay();
+    this.callOff = (this.o.later ?? timer)(() => {
+      this.callOff = null;
+      this.stepAside();
+    }, STEP_ASIDE_AFTER);
+  }
+
+  /** The focus is back (or went again): the step aside that waited is off. */
+  private stay(): void {
+    this.callOff?.();
+    this.callOff = null;
+  }
+
+  /** Another window has the focus still: the screen's own window minimizes for it. */
+  private stepAside(): void {
     const win = this.win;
-    if (this.o.testRun || win.isDestroyed() || this.mode !== "fullscreen" || win.isMinimized()) return;
+    if (win.isDestroyed() || this.mode !== "fullscreen" || win.isMinimized() || win.isFocused()) return;
     win.minimize();
   }
 }
