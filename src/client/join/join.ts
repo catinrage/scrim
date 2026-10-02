@@ -22,6 +22,7 @@
  */
 import { MAPS } from "../../maps";
 import { serverUrl, shownAddress } from "../../net/address";
+import { conditionedEnd } from "../../net/conditioned";
 import { GOODBYE, type Closing, type Lane, type LinkEnd } from "../../net/link";
 import { PROTOCOL, type ClientMessage, type HelloMessage, type JoinMessage, type RefusedMessage, type ServerInfo, type ServerMessage } from "../../net/protocol";
 import { CLOSE, wsClient } from "../../net/ws-link";
@@ -30,6 +31,7 @@ import { hashValue } from "../../sim/hash";
 import { parseMap } from "../../sim/map-parser";
 import type { MapData, MapDef } from "../../sim/map-types";
 import type { MatchOpener } from "../listen";
+import { lagLink, type LagOptions } from "../net/lag";
 import { ReplicaDriver } from "../replica-driver";
 
 /** What kind of thing went wrong (the failure screen's mark; a test's handle). */
@@ -75,6 +77,11 @@ export interface JoinRequest {
   readonly side?: number | "auto";
   /** The server is this page's own (a game it hosts: client/join/host.ts): its address is not one to remember. */
   readonly own?: boolean;
+  /**
+   * The link is made to take time on this client's end (net/conditioned.ts; `?join=…&ping=…&jitter=…&loss=…`): a bad
+   * link to feel, and to look at, against a real server. Absent: the link as it is.
+   */
+  readonly net?: LagOptions;
 }
 
 /** A server's match, joined: what a game is opened on. */
@@ -236,7 +243,10 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     later(() => fail({ kind: "address", title: "Not an address", message: `"${request.address.trim()}" is not a server's address. Type its host and, when it is not the usual one, its port: 192.168.1.20, or my-host:4500.` }), 0);
     return { url: null, cancel: () => void (over = true) };
   }
-  const end: JoinLink = env.link ? env.link(url) : wsClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(url);
+  const socket: JoinLink = env.link ? env.link(url) : wsClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(url);
+  // (A link asked to take time: both its ways wait on this end, on the clock the driver keeps.)
+  const lag = request.net ? lagLink(request.net) : null;
+  const end: JoinLink = lag ? conditionedEnd(socket, { ...(lag.up ? { out: lag.up } : {}), ...(lag.down ? { in: lag.down } : {}), ...(lag.lanes ? { lanes: lag.lanes } : {}), ...(lag.seed !== undefined ? { seed: lag.seed } : {}) }, { now: env.now ?? (() => performance.now()), later }) : socket;
   const maps = env.maps ?? MAPS;
   let joined = false;
   let refused: RefusedMessage | null = null;

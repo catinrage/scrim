@@ -12,8 +12,13 @@
  * - **Not the sim's**: the state, its hash and a replay are the same with the measure and without.
  */
 import { describe, expect, test } from "bun:test";
+import { configOf } from "../server/config";
+import { Dedicated } from "../server/dedicated";
+import { joinServer, type JoinedMatch } from "../src/client/join/join";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { LATENCY_MOST, type ClientMessage } from "../src/net/protocol";
+import { loopback } from "../src/net/loopback";
+import { LATENCY_MOST, type ClientMessage, type JoinMessage, type RefusedMessage, type ServerMessage } from "../src/net/protocol";
+import type { DoorEnd } from "../src/server/door";
 import { ECHO_EVERY_MS, LATENCY_TELL_MS } from "../src/server/latency";
 import type { ServerOptions } from "../src/server/match-server";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
@@ -192,4 +197,56 @@ describe("a round trip is real time: it is not the sim's", () => {
     expect(withIt.replica).toBe(without.replica);
     for (const text of [withIt.state, withIt.replay, withIt.replica]) expect(/latency|"echo/.test(text)).toBe(false);
   }, 60_000);
+});
+
+describe("a join asked to take time (`?join=…&ping=…`: net/conditioned.ts)", () => {
+  test("a dedicated server reads the round trip the client's end was made to take, and tells it back", () => {
+    // One clock and its timers, moved by hand: the server's, the link's conditioner's and the join's own.
+    let now = 0;
+    let timers: { at: number; fn: () => void; off: boolean }[] = [];
+    const later = (fn: () => void, ms: number): (() => void) => {
+      const t = { at: now + Math.max(0, ms), fn, off: false };
+      timers.push(t);
+      return () => void (t.off = true);
+    };
+    const made = configOf({ port: 0, logEvery: 0, seed: 5, bots: "1v1", idle: "run", rules: { botsAi: false } });
+    expect(made.errors).toEqual([]);
+    const dedicated = new Dedicated(made.config, { log: () => {}, now: () => now, later });
+    const link = loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>({ copy: "wire" });
+    const pass = (ms: number): void => {
+      for (const end = now + ms; now < end; ) {
+        now++;
+        for (let due = timers.find((t) => !t.off && t.at <= now); due; due = timers.find((t) => !t.off && t.at <= now)) {
+          due.off = true;
+          due.fn();
+        }
+        timers = timers.filter((t) => !t.off);
+        dedicated.advance(0.001);
+      }
+    };
+    let match: JoinedMatch | null = null;
+    joinServer(
+      { address: "my-host:4500", name: "Ada", net: { ping: 60 } },
+      { joined: (m) => void (match = m), failed: (why) => expect(why).toBeNull() },
+      {
+        link: () => {
+          dedicated.open(link.server as DoorEnd, "test");
+          return link.client;
+        },
+        later,
+        now: () => now,
+      },
+    );
+    // The hello goes up and the server's comes down: each takes its half.
+    pass(59);
+    expect(match).toBeNull();
+    pass(2);
+    const opened = (match as JoinedMatch | null)!.open({} as never);
+    opened.driver.enter?.();
+    pass(5000);
+    expect(opened.driver.you).toBeGreaterThanOrEqual(0);
+    expect(opened.driver.latency?.get(opened.driver.you!)).toBe(60);
+    opened.driver.close();
+    dedicated.close({ code: 1000, reason: "" });
+  });
 });
