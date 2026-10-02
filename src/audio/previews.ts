@@ -13,16 +13,16 @@
  *
  * Synthesized, as every sound in the game.
  */
-import type { AudioCore, Volumes } from "./engine";
 import type { SandboxSettings } from "../client/settings";
+import type { AudioCore, Volumes } from "./engine";
+import type { PreviewBus } from "./ui-bus";
 
 /** The engine's levels as a world's settings have them. */
 export const levelsOf = (s: Pick<SandboxSettings, "volumeMaster" | "volumeSfx" | "volumeAmbience" | "volumeUi">): Volumes => ({ master: s.volumeMaster, sfx: s.volumeSfx, ambience: s.volumeAmbience, ui: s.volumeUi });
-import type { PreviewBus } from "./ui-bus";
 
 /** The previews' own level: clear, well under a firefight. */
 const LEVEL = 0.5;
-/** A preview this soon after the last (s) is dropped: a slider dragged asks for one at every step. */
+/** Previews are this far apart at least (s): a slider dragged asks for one at every step. */
 export const PREVIEW_GAP = 0.11;
 
 type Recipe = (c: Pick<AudioCore, "tone" | "burst" | "click">, out: AudioNode, t: number) => void;
@@ -51,6 +51,7 @@ const tick: Recipe = (c, out, t) => {
 export const PREVIEW_RECIPES: Readonly<Record<PreviewBus, Recipe>> = { master: shot, sfx: shot, ambience: air, ui: tick };
 
 export class Previews {
+  /** When the last preview made starts, on the interface's clock: past, or still to come (one that waits). */
   private last = Number.NEGATIVE_INFINITY;
 
   /** `core`: the audio engine to play through, asked for at each preview (null: none yet). */
@@ -58,15 +59,20 @@ export class Previews {
 
   /**
    * Play the preview of `bus`. `levels`: the levels as they were just set — handed to the engine first, so the
-   * preview is heard at the new one (a match's audio only reads its settings once a frame). False when it was not
-   * played: no engine, the interface's audio not running, or too soon after the last one.
+   * preview is heard at the new one (a match's audio only reads its settings once a frame).
+   *
+   * One asked for too soon after the last waits for the gap's end, on the audio's own clock, and one that waits is
+   * enough: every step of a drag sets the levels, so it is heard at the level the hand stopped at — the last step is
+   * never the one left out. False when none was made: no engine, the interface's audio not running, or one waits
+   * already.
    */
   play(bus: PreviewBus, levels?: Readonly<Volumes>): boolean {
     const core = this.core();
     if (core && levels) core.setVolumes(levels);
     if (!core?.uiReady) return false;
-    const t = core.uiStart;
-    if (t - this.last < PREVIEW_GAP) return false;
+    const now = core.uiStart;
+    if (this.last > now) return false;
+    const t = Math.max(now, this.last + PREVIEW_GAP);
     this.last = t;
     PREVIEW_RECIPES[bus](core, core.preview(bus), t);
     return true;
