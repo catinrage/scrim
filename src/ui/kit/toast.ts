@@ -33,17 +33,29 @@ const MAX_SHOWN = 3;
 
 type Timer = ReturnType<typeof setTimeout>;
 
+/** The stack each mount has (the last made there). */
+const STACKS = new WeakMap<HTMLElement, KitToasts>();
+
+/**
+ * The toasts on `mount`: the stack that is there already, or one made now — whoever has a word for the player says
+ * it in the page's one stack (two stacks on one mount would stand on each other).
+ */
+export function toastsOn(mount: HTMLElement): KitToasts {
+  return STACKS.get(mount) ?? new KitToasts(mount);
+}
+
 export class KitToasts {
   readonly root: HTMLElement;
   private readonly timers = new Map<HTMLElement, Timer>();
   /** The last one shown (scenarios, the console). */
   last: Toast | null = null;
 
-  constructor(mount: HTMLElement) {
+  constructor(private readonly mount: HTMLElement) {
     this.root = el("div", "kit k-toasts");
     this.root.setAttribute("role", "status");
     this.root.setAttribute("aria-live", "polite");
     mount.append(this.root);
+    STACKS.set(mount, this);
   }
 
   /** How many are up. */
@@ -77,6 +89,7 @@ export class KitToasts {
   dispose(): void {
     this.clear();
     this.root.remove();
+    if (STACKS.get(this.mount) === this) STACKS.delete(this.mount);
   }
 
   private leave(card: HTMLElement): void {

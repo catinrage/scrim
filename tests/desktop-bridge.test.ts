@@ -8,16 +8,18 @@ import { describe, expect, test } from "bun:test";
 import { WINDOW_MODES, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL, MODE_GAP_MS, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
 import { ORIGIN_ARG } from "../desktop/channels";
-import { WindowModes, type FilledMode, type ModeWindow } from "../desktop/window-mode";
+import { STEP_ASIDE_AFTER, WindowModes, type FilledMode, type ModeWindow } from "../desktop/window-mode";
 import { parseWindowState, restoreWindow, type Rect, type WindowState } from "../desktop/window-state";
 
-type WindowEvent = "enter-full-screen" | "leave-full-screen" | "blur";
+type WindowEvent = "enter-full-screen" | "leave-full-screen" | "blur" | "focus";
 
 /** A window that does what it is asked: at once (`lazy` false, as Windows does), or when `flush` says (elsewhere). */
 class FakeWindow implements ModeWindow {
   full = false;
   minimized = false;
   destroyed = false;
+  /** The window has the keyboard. */
+  focused = true;
   /** A system that fills the screen a moment after it is asked. */
   lazy = false;
   readonly asked: boolean[] = [];
@@ -38,8 +40,21 @@ class FakeWindow implements ModeWindow {
   isMinimized(): boolean {
     return this.minimized;
   }
+  isFocused(): boolean {
+    return this.focused;
+  }
   minimize(): void {
     this.minimized = true;
+  }
+  /** Another window takes the keyboard. */
+  lose(): void {
+    this.focused = false;
+    this.emit("blur");
+  }
+  /** The window has the keyboard again. */
+  take(): void {
+    this.focused = true;
+    this.emit("focus");
   }
   on(event: WindowEvent, listener: () => void): void {
     this.heard.set(event, [...(this.heard.get(event) ?? []), listener]);
@@ -60,11 +75,32 @@ class FakeWindow implements ModeWindow {
   }
 }
 
-function modes(o: { filled?: FilledMode; testRun?: boolean; full?: boolean } = {}): { win: FakeWindow; modes: WindowModes; said: WindowMode[] } {
+/** What was asked to run later: the wait it was given, and whether it was called off. */
+interface Waiting {
+  readonly ms: number;
+  readonly run: () => void;
+  off: boolean;
+}
+
+function modes(o: { filled?: FilledMode; testRun?: boolean; full?: boolean } = {}): { win: FakeWindow; modes: WindowModes; said: WindowMode[]; waits: Waiting[]; wait(): void } {
   const win = new FakeWindow();
   win.full = o.full ?? false;
   const said: WindowMode[] = [];
-  return { win, said, modes: new WindowModes(win, { filled: o.filled ?? "borderless", testRun: o.testRun ?? false, changed: (m) => said.push(m) }) };
+  const waits: Waiting[] = [];
+  const later = (run: () => void, ms: number): (() => void) => {
+    const w: Waiting = { ms, run, off: false };
+    waits.push(w);
+    return () => void (w.off = true);
+  };
+  /** The waits asked for so far are over: each that was not called off runs, once. */
+  const wait = (): void => {
+    for (const w of [...waits]) {
+      if (w.off) continue;
+      w.off = true;
+      w.run();
+    }
+  };
+  return { win, said, waits, wait, modes: new WindowModes(win, { filled: o.filled ?? "borderless", testRun: o.testRun ?? false, changed: (m) => said.push(m), later }) };
 }
 
 describe("the window's mode (desktop/window-mode.ts)", () => {
@@ -116,23 +152,81 @@ describe("the window's mode (desktop/window-mode.ts)", () => {
     expect(m.said).toEqual(["borderless"]);
   });
 
-  test("the screen's own window steps aside when it loses the focus; a borderless one stays, and so does a window", () => {
+  test("the screen's own window steps aside a moment after it loses the focus; a borderless one stays, and so does a window", () => {
     const own = modes();
     own.modes.set("fullscreen");
-    own.win.emit("blur");
+    own.win.lose();
+    // (Not at once: the system says "blur" for things that are not another window taking the screen.)
+    expect(own.win.minimized).toBe(false);
+    expect(own.waits.map((w) => w.ms)).toEqual([STEP_ASIDE_AFTER]);
+    own.wait();
     expect(own.win.minimized).toBe(true);
     const borderless = modes();
     borderless.modes.set("borderless");
-    borderless.win.emit("blur");
+    borderless.win.lose();
+    borderless.wait();
     expect(borderless.win.minimized).toBe(false);
     const framed = modes({ filled: "fullscreen" });
-    framed.win.emit("blur");
+    framed.win.lose();
+    framed.wait();
     expect(framed.win.minimized).toBe(false);
+  });
+
+  test("brought back with Alt+Tab it stays up: the blur the system says as it restores the window does not send it down again", () => {
+    // Arrange: the screen's own window, stepped aside for another.
+    const m = modes();
+    m.modes.set("fullscreen");
+    m.win.lose();
+    m.wait();
+    expect(m.win.minimized).toBe(true);
+
+    // Act: the system restores it and gives it the keyboard — and says "blur" on the way (measured in the app:
+    // enter-full-screen, blur with the window focused, then focus).
+    m.win.minimized = false;
+    m.win.focused = true;
+    m.win.emit("enter-full-screen");
+    m.win.emit("blur");
+    m.wait();
+
+    // Assert
+    expect(m.win.minimized).toBe(false);
+  });
+
+  test("the focus back before the wait is over calls the step aside off", () => {
+    const m = modes();
+    m.modes.set("fullscreen");
+    m.win.lose();
+    m.win.take();
+    expect(m.waits.every((w) => w.off)).toBe(true);
+    m.wait();
+    expect(m.win.minimized).toBe(false);
+    // And it steps aside the next time, as ever.
+    m.win.lose();
+    m.wait();
+    expect(m.win.minimized).toBe(true);
+  });
+
+  test("losing the focus twice waits once: the first wait is called off", () => {
+    const m = modes();
+    m.modes.set("fullscreen");
+    m.win.lose();
+    m.win.emit("blur");
+    expect(m.waits.map((w) => w.off)).toEqual([true, false]);
+  });
+
+  test("a window that left the screen's own mode while it waited does not step aside", () => {
+    const m = modes();
+    m.modes.set("fullscreen");
+    m.win.lose();
+    m.modes.set("borderless");
+    m.wait();
+    expect(m.win.minimized).toBe(false);
   });
 
   test("a test run's window never steps aside", () => {
     const m = modes({ testRun: true, full: true, filled: "fullscreen" });
-    m.win.emit("blur");
+    m.win.lose();
+    m.wait();
     expect(m.win.minimized).toBe(false);
   });
 
@@ -142,8 +236,18 @@ describe("the window's mode (desktop/window-mode.ts)", () => {
     m.win.destroyed = true;
     expect(m.modes.mode).toBe("windowed");
     expect(m.modes.set("windowed")).toBe("borderless");
-    m.win.emit("blur");
+    m.win.lose();
+    m.wait();
     expect(m.win.asked).toEqual([true]);
+    expect(m.win.minimized).toBe(false);
+  });
+
+  test("a window gone while it waited is not minimized", () => {
+    const m = modes();
+    m.modes.set("fullscreen");
+    m.win.lose();
+    m.win.destroyed = true;
+    m.wait();
     expect(m.win.minimized).toBe(false);
   });
 });

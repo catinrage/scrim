@@ -44,9 +44,10 @@ const TEXTURE_RATE = 900;
  * that loops whole — audio/buffers.ts `loopLength`: the 129600 frames of
  * 2.7 s at 48 kHz are not, and silenced the desktop app within a second.)
  */
-export function makeRainTexture(ctx: BaseAudioContext, seconds = TEXTURE_SECONDS, rate = TEXTURE_RATE): AudioBuffer {
+export function makeRainTexture(ctx: BaseAudioContext, seconds = TEXTURE_SECONDS, rate = TEXTURE_RATE, whole = true): AudioBuffer {
   const sr = ctx.sampleRate;
-  const n = loopLength(sr, seconds);
+  // (`whole` false: the length it had first — RAIN_DEBUG.)
+  const n = whole ? loopLength(sr, seconds) : Math.floor(seconds * sr);
   const buf = ctx.createBuffer(1, n, sr);
   const d = buf.getChannelData(0);
   const drops = Math.floor(seconds * rate);
@@ -65,6 +66,13 @@ export function makeRainTexture(ctx: BaseAudioContext, seconds = TEXTURE_SECONDS
   if (peak > 0) for (let i = 0; i < n; i++) d[i]! /= peak;
   return buf;
 }
+
+/**
+ * Debug (`__scrim.ext.audio.oldRain`): the texture at the length it had before `loopLength` — 2.7 s cut to whole
+ * frames, the 129600 at 48 kHz that silenced the desktop app. The app's sound check (desktop/sound-check.ts
+ * `--old-rain`) plays its minute with it, to prove that it hears that fault and that the guard heals it.
+ */
+export const RAIN_DEBUG = { unwhole: false };
 
 export class WeatherSound {
   private running = false;
@@ -174,9 +182,15 @@ export class WeatherSound {
     this.running = false;
   }
 
+  /** Debug: the beds stop and the texture is forgotten — the next rain makes another (as RAIN_DEBUG says). */
+  retexture(): void {
+    this.stop();
+    this.texture = null;
+  }
+
   private start(ctx: BaseAudioContext, at: number): void {
     this.running = true;
-    this.texture ??= makeRainTexture(ctx);
+    this.texture ??= makeRainTexture(ctx, TEXTURE_SECONDS, TEXTURE_RATE, !RAIN_DEBUG.unwhole);
     // The rain outside, muffled from under a roof.
     this.outside = ctx.createBiquadFilter();
     this.outside.type = "lowpass";

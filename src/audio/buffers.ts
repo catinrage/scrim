@@ -47,6 +47,19 @@ export function makeNoise(ctx: BaseAudioContext, brown: boolean): AudioBuffer {
 }
 
 /**
+ * Debug: `seconds` of what breaks a master chain for good — every sample an infinity, one sign then the other (what a
+ * filter makes of them, and their sum, is no number). The guard's test plays it into the mix (audio/meter.ts
+ * `playFault`).
+ */
+export function makeFault(ctx: BaseAudioContext, seconds: number): AudioBuffer {
+  const len = loopLength(ctx.sampleRate, seconds);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = i % 2 === 0 ? Infinity : -Infinity;
+  return buf;
+}
+
+/**
  * A sunlit courtyard rather than Sonic Sense's cave: a few hard early
  * reflections off stone, then a shorter, brighter tail that darkens as it dies.
  */

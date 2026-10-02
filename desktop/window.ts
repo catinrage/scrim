@@ -237,6 +237,18 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     else if (!o.testRun) win.show();
     if (state.fullScreen) win.setFullScreen(true);
   }
+  // What the system does to the window goes in the app's log: a report of a window that would not come back needs the
+  // order of it (so the Alt+Tab fault was found: window-mode.ts).
+  const say = (event: string): void =>
+    o.log(`window event: ${event}${win.isDestroyed() ? "" : ` (minimized ${win.isMinimized()}, fullscreen ${win.isFullScreen()}, focused ${win.isFocused()}, visible ${win.isVisible()})`}`);
+  win.on("focus", () => say("focus"));
+  win.on("blur", () => say("blur"));
+  win.on("minimize", () => say("minimize"));
+  win.on("restore", () => say("restore"));
+  win.on("show", () => say("show"));
+  win.on("hide", () => say("hide"));
+  win.on("enter-full-screen", () => say("enter-full-screen"));
+  win.on("leave-full-screen", () => say("leave-full-screen"));
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());
   // (After the window is in the state it starts in: the mode the page first reads is that one.)

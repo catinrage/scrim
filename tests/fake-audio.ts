@@ -53,10 +53,17 @@ export class FakeNode {
   startedAt: number | undefined;
   stopAt: number | undefined;
   readonly listeners = new Map<string, Set<Listener>>();
+  /** An analyser: what every sample of its window reads (a test sets it: NaN is a chain that was handed one). */
+  signal = 0;
   constructor(
     readonly ctx: FakeAudioContext,
     readonly kind: string,
   ) {}
+
+  /** As an AnalyserNode gives its window: `signal`, in every sample. */
+  getFloatTimeDomainData(out: Float32Array): void {
+    out.fill(this.signal);
+  }
 
   /** As a Web Audio node says it: the context it lives in. */
   get context(): FakeAudioContext {
