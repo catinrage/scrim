@@ -124,6 +124,8 @@ export class AudioCore {
   private mixOut!: GainNode;
   /** The reverb's return into the effects' bus. */
   private wet!: GainNode;
+  /** Where the effects (through their shelf) and the ambience meet, before the muffle. */
+  private dry!: GainNode;
   /** The reverb's impulse, made once (every mix has its own convolver over it: a tail ends with its match). */
   private impulse!: AudioBuffer;
   private muffleLp!: BiquadFilterNode;
@@ -330,9 +332,19 @@ export class AudioCore {
     guard.healed(ctx, cut);
   }
 
-  /** Leave a bus out of the mix in play (it failed too often: audio/guard.ts `GUARD.strikes`): what is made into it is not heard. */
+  /**
+   * Leave a bus out of the mix in play (it failed too often: audio/guard.ts `GUARD.strikes`): what is made into it is
+   * not heard. Its way into the mix alone is taken: whoever else listens to it (a meter) still does.
+   */
   private silence(bus: Bus): void {
-    (bus === "ambience" ? this.ambience : bus === "effects" ? this.sfx : bus === "reverb" ? this.wet : this.post).disconnect();
+    try {
+      if (bus === "ambience") this.ambience.disconnect(this.dry);
+      else if (bus === "effects") this.sfx.disconnect(this.hushShelf);
+      else if (bus === "reverb") this.wet.disconnect(this.sfx);
+      else this.post.disconnect(this.mixOut);
+    } catch {
+      // Out of the mix already (a browser throws at a connection that is not there): nothing to take.
+    }
   }
 
   /** Turn the world's sound down over about `seconds` (a match going under the curtain), ahead of `cut`; the UI's bus stays up. */
@@ -564,8 +576,8 @@ export class AudioCore {
     this.muffleLp.frequency.value = MUFFLE_OPEN;
     this.muffleLp.Q.value = 0.4;
     this.muffleLp.connect(this.mixOut);
-    const mix = ctx.createGain();
-    mix.connect(this.muffleLp);
+    this.dry = ctx.createGain();
+    this.dry.connect(this.muffleLp);
     this.post = ctx.createGain();
     this.post.connect(this.mixOut);
 
@@ -575,10 +587,10 @@ export class AudioCore {
     this.hushShelf.type = "highshelf";
     this.hushShelf.frequency.value = HUSH_FREQ;
     this.hushShelf.gain.value = 0;
-    this.sfx.connect(this.hushShelf).connect(mix);
+    this.sfx.connect(this.hushShelf).connect(this.dry);
     this.ambience = ctx.createGain();
     this.ambience.gain.value = this.volumes.ambience;
-    this.ambience.connect(mix);
+    this.ambience.connect(this.dry);
 
     const reverb = ctx.createConvolver();
     reverb.buffer = this.impulse;

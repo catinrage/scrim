@@ -14,8 +14,10 @@
  *
  * - **not a number**: a sample of either that is NaN or an infinity;
  * - **runaway**: the chain handed a level no sound of the game can reach
- *   (`GUARD.runaway`), in two readings running (a filter that feeds itself
- *   passes a thousand times full scale within tens of milliseconds).
+ *   (`GUARD.runaway`), in two readings running — or, at the first reading,
+ *   one beyond all doubt (`GUARD.beyond`): a filter that feeds itself passes
+ *   a billion times full scale within tenths of a second, and every reading
+ *   waited is that much more noise in the player's ears.
  *
  * On either, the engine heals itself at once: the faulty mix is cut from the
  * output, the master chain is made anew, and the beds start again (the
@@ -60,6 +62,8 @@ export const GUARD = {
   runaway: 32,
   /** Readings running at that level before it is a fault: "for more than a moment". */
   held: 2,
+  /** A level there is nothing to wait for: ten thousand times full scale is a fault at the first reading of it. */
+  beyond: 1e4,
   /** A bus that carried a fault this often within `strikeWindow` s is left out of the mix until the match ends. */
   strikes: 3,
   strikeWindow: 30,
@@ -113,7 +117,7 @@ export class ChainWatch {
       return "not a number";
     }
     this.over = pre.peak >= GUARD.runaway ? this.over + 1 : 0;
-    if (this.over < GUARD.held) return null;
+    if (this.over < GUARD.held && pre.peak < GUARD.beyond) return null;
     this.over = 0;
     return "runaway";
   }
