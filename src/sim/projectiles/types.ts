@@ -12,6 +12,7 @@
 import type { AreaId, DamageTypeId, ProjectileId, StatusId } from "../items/types";
 import type { ForceDef } from "../forces/types";
 import type { PortalPayload } from "../portals/types";
+import type { DecoyDef } from "../decoys/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
 export type MotionKind = "bounce" | "ballistic" | "rocket";
@@ -306,5 +307,14 @@ export interface SwapPayload {
   readonly nudge: number;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload;
+/**
+ * A decoy where it went off (appended, sound — sim/decoys/decoy.ts `startDecoy`: a whisper stone come to rest): it
+ * lies there and plays its script — running footsteps, its thrower's own gun firing and reloading — for its life,
+ * put down to whoever threw it. It hurts nobody.
+ */
+export interface DecoyPayload extends DecoyDef {
+  readonly kind: "decoy";
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload | DecoyPayload;
 export type PayloadKind = PayloadDef["kind"];
