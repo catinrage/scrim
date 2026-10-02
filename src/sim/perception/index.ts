@@ -32,5 +32,5 @@ export { HEARING, hears, hearsAt, SOUNDS, soundThrough, type HearingContext, typ
 export { BLIND_LIMIT, botView, inBotView, sightScale, VIEW, type BotView } from "./view";
 export { sightingOf, teamSees as seenBy } from "../team-sight";
 export { inArc, viewerFoes, viewerMakesOut, viewerSees, viewerSeesPoint, type Viewer } from "./viewer";
-export { deadView, moveEye, newPlayerView, playerView, sightReach, viewReaches, viewSeesBody, viewSeesPoint, viewSeesSoldier, type DeadView, type PlayerEye, type PlayerView } from "./player";
+export { deadView, moveEye, newPlayerView, playerView, sightReach, viewHolds, viewReaches, viewSeesBody, viewSeesFallen, viewSeesPoint, viewSeesSoldier, WHITEOUT, type DeadView, type PlayerEye, type PlayerView } from "./player";
 export { flownBy, lookoutAt, playerScreen, scopePush, SCREEN } from "./screen";

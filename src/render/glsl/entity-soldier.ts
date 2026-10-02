@@ -41,9 +41,12 @@ export const SOLDIER_SEGMENTS = 7;
  * program's size, and the whole soldier in one program took minutes): each pass lays its stretch of the parts
  * (SOLDIER_SEGMENTS) over the surface the one before left in the body scratch (render/body-scratch.ts, exactly:
  * RGBA32F), and the bodies' lighting pass (body-light.ts: the soldier's own program, SOLDIER_FS) lights it. The
- * first segment of each pass.
+ * first segment of each pass: what is carried — the model loop, the heaviest stretch by far — has a pass to itself
+ * (`bun tools/shader-cost.ts entity:soldier#` shows the three).
  */
-export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5];
+export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 4];
+/** The pass that draws what is carried: the only one a legacy look's custom parts are compiled into (SOLDIER_CUSTOM_PASS_FS). */
+export const SOLDIER_CARRY_PASS = 1;
 
 /**
  * The soldier's fragment shader; \`custom\`: with the model atlas's custom parts (the legacy looks: the
@@ -66,7 +69,10 @@ ${from > 0 ? BODY_SCRATCH_IN : ""}
 ${pass < 0 ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
+// (Only in the pass that lays it: a pass holds none of the kits' switches of another's — render/shader-features.ts.)
+#if SEG(5)
 ${SOLDIER_HEADS}
+#endif
 ${SOLDIER_KIT}
 ${SOLDIER_WORN}
 ${SOLDIER_LIGHT}
@@ -243,5 +249,10 @@ export const SOLDIER_PASS_FS: readonly string[] = SOLDIER_PASS_STARTS.map((_, k)
 export const SOLDIER_FS = BODY_LIGHT_FS;
 /** The whole soldier in one program (the shot harness's perf variants and the skins scenario patch it). */
 export const SOLDIER_WHOLE_FS = soldierFs(false);
-/** The soldier holding a legacy look (a model with a custom part). */
+/** The soldier holding a legacy look (a model with a custom part), whole: every backend but FXC's. */
 export const SOLDIER_CUSTOM_FS = soldierFs(true);
+/**
+ * The passes of a soldier holding a legacy look (FXC's backend): the soldier's own, but the one that draws what is
+ * carried built with the custom parts — the one program the legacy looks cost there, not a whole soldier again.
+ */
+export const SOLDIER_CUSTOM_PASS_FS: readonly string[] = SOLDIER_PASS_FS.map((fs, k) => (k === SOLDIER_CARRY_PASS ? soldierFs(true, k) : fs));

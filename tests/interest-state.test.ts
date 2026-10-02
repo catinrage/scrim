@@ -86,11 +86,11 @@ describe("what a player's state holds", () => {
     for (const k of keysOf(STATE_GROUPS, "server") as (keyof SimState)[]) expect({ k, v: f.state[k] }).toEqual({ k, v: Array.isArray(sim.state[k]) ? [] : 0 });
     expect(sim.state.rng).not.toBe(0);
     for (const k of ["tick", "time", "rules", "teams", "relations", "env"] as const) expect(f.state[k]).toEqual(sim.state[k]);
-    // A copy: nothing of it is the sim's own.
-    expect(f.state.rules).not.toBe(sim.state.rules);
+    // What is cut for the player is a copy: no body in it is the sim's own. (What is everyone's is handed on as it is,
+    // to be read: sim/interest/state-for.ts.)
+    for (const s of f.state.soldiers) expect(s).not.toBe(sim.soldier(s.id)!);
     f.state.soldiers[0]!.x += 5;
-    f.state.rules.godMode = true;
-    expect([sim.soldier(me.id)!.x, sim.rules.godMode]).toEqual([WEST.x, false]);
+    expect(sim.soldier(me.id)!.x).toBe(WEST.x);
   });
 
   test("a replica loads it, and holds no body the player does not know", () => {
@@ -232,7 +232,6 @@ describe("a mode's own state", () => {
     const served = serve(sim, [players[0]!]);
     served.step();
     expect(served.frame(players[0]!).state.mode).toEqual(sim.state.mode);
-    expect(served.frame(players[0]!).state.mode.state).not.toBe(sim.state.mode.state);
   });
 });
 

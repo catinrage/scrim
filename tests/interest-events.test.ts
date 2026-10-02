@@ -11,6 +11,7 @@ import { createMatch } from "../src/sim/recipe";
 import { Sim } from "../src/sim/sim";
 import { heardOf } from "../src/sim/sounds";
 import { DUMMY } from "../src/sim/dummies";
+import { viewSeesPoint } from "../src/sim/perception/player";
 import { EAST, got, inFrame, NEAR, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { addAt, arm, cmd } from "./sim-fixtures";
 
@@ -67,8 +68,11 @@ describe("seen", () => {
     const [cut] = got(served.frame(me.id), "bullet");
     expect(cut).toBeDefined();
     expect(cut!.soldierId).toBe(-1);
-    // (Its muzzle, at y 14, is behind the wall: the line starts where it first shows.)
+    // (Its muzzle, at y 14, is behind the wall: the line starts where it first shows — at a point just short of my
+    // sight, half a metre at the most, so that my client's own fog says where it comes out of it.)
     expect(cut!.y0).toBeGreaterThan(16);
+    expect(viewSeesPoint(sim, served.view(me.id), 28.5, cut!.y0, 1.2)).toBe(false);
+    expect(viewSeesPoint(sim, served.view(me.id), 28.5, cut!.y0 + 0.5, 1.2)).toBe(true);
     expect(served.view(me.id).count).toBe(1);
     expect([cut!.x0, cut!.x1, cut!.y1, cut!.tracer]).toEqual([28.5, 28.5, 31, true]);
     // Its shooter gets it as it was.
@@ -94,14 +98,24 @@ describe("seen", () => {
     expect(got(served.frame(hidden.id), "hit")).toMatchObject([{ targetId: seen.id, attackerId: hidden.id }]);
   });
 
-  test("a blast on a player's screen is seen whatever stands between; off it, it is only heard", () => {
+  test("a blast whose light falls on a player's screen is seen whatever stands between; off it, it is only heard", () => {
     const { sim, served, me, hidden } = scene();
+    served.step();
+    const screen = served.view(me.id).eyes[0]!.screen;
+    const edge = screen.x + screen.halfWidth;
+    // Behind the wall, on my screen; a few metres past its edge (a blast lights twelve round it); and far past it.
+    const near = Math.round(edge) + 6.5;
+    expect(near).toBeLessThan(58);
     sim.emit("explode", { grenadeId: 77, ownerId: hidden.id, x: 30.5, y: 16.5, z: 0, radius: 6 });
+    sim.emit("explode", { grenadeId: 79, ownerId: hidden.id, x: near, y: 16.5, z: 0, radius: 6 });
     sim.emit("explode", { grenadeId: 78, ownerId: hidden.id, x: 58.5, y: 16.5, z: 0, radius: 6 });
     served.step();
     const f = served.frame(me.id);
     // (Seen — whose it was is not: its owner is nobody I know.)
-    expect(got(f, "explode")).toMatchObject([{ grenadeId: -1, ownerId: -1, x: 30.5, radius: 6 }]);
+    expect(got(f, "explode")).toMatchObject([
+      { grenadeId: -1, ownerId: -1, x: 30.5, radius: 6 },
+      { grenadeId: -1, ownerId: -1, x: near, radius: 6 },
+    ]);
     const heard = got(f, "heard");
     expect(heard).toHaveLength(1);
     expect(heard[0]).toMatchObject({ of: "explode", x: 58.5, y: 16.5, event: { grenadeId: -1, ownerId: -1, radius: 6 } });
@@ -166,7 +180,7 @@ describe("heard", () => {
     expect(got(served.frame(me.id), "step")).toEqual([]);
   });
 
-  test("a sound is put to the body that made it only where the player knows that body: one its team sees", () => {
+  test("what a body my team sees does is seen with it — its shot and the blow that lands on it too, though I see neither place", () => {
     const { sim, served, me, mate, hidden } = scene();
     // My friend stands where it sees the one behind the wall; I do not.
     Object.assign(mate, { x: hidden.x + 6, y: hidden.y, aim: Math.PI });
@@ -175,15 +189,18 @@ describe("heard", () => {
     expect(served.view(me.id).count).toBe(1);
     sim.emit("shot", shot(hidden.id, hidden.x + 0.6, hidden.y));
     sim.emit("dryfire", { soldierId: hidden.id, weapon: "carbine" });
+    sim.emit("hit", { targetId: hidden.id, targetKind: "soldier", attackerId: -1, source: "world", damage: 5, armourDamage: 0, hpLeft: 95, headshot: false, x: hidden.x, y: hidden.y, z: 1, angle: 0, zone: "torso" });
     served.step();
     const f = served.frame(me.id);
-    // (Where it rang out I do not see: its sound — and the body my team shows me is where it came from.)
-    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: hidden.id }]);
-    // What happens on a body my team sees is seen with it.
+    // (The body moves with them — its arms kick, it flinches —; my client's own fog keeps the flash and the blood undrawn.)
+    expect(got(f, "shot")).toMatchObject([{ soldierId: hidden.id, mag: 17 }]);
     expect(got(f, "dryfire")).toMatchObject([{ soldierId: hidden.id }]);
+    expect(got(f, "hit")).toMatchObject([{ targetId: hidden.id, hpLeft: 95 }]);
+    expect(got(f, "sound")).toEqual([]);
+    expect(got(f, "heard")).toEqual([]);
   });
 
-  test("…or one it hears all along: what that body does out of sight is that body's sound", () => {
+  test("a sound is put to the body that made it only where the player knows that body — one it hears all along: what that body does out of sight is that body's sound", () => {
     const { sim, served, me, mate, hidden } = scene();
     sim.removeSoldier(mate.id);
     // A barrel spinning behind the wall: I know the body by ear, and nothing sees it.

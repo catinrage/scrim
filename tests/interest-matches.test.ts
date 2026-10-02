@@ -26,7 +26,7 @@ import { HEIST_SIDE } from "../src/sim/heist/types";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
 import { classOf, copyKnowledge, interestOf, rosterOf, ruleOf, soundReach, stateFor, type ClientFrame, type Spot, type TickEvent } from "../src/sim/interest";
 import { newItem, type ItemInstance } from "../src/sim/items/inventory";
-import { playerView, viewReaches } from "../src/sim/perception/player";
+import { playerView, viewHolds } from "../src/sim/perception/player";
 import { pingSeenBy } from "../src/sim/pings";
 import { createMatch, type MatchRecipe } from "../src/sim/recipe";
 import { heardOf } from "../src/sim/sounds";
@@ -36,7 +36,7 @@ import { friendly } from "../src/sim/teams/teams";
 import type { Entity } from "../src/sim/world/entity";
 import { kindOf } from "../src/sim/world/kinds";
 import { serve, type Served } from "./interest-fixtures";
-import { hears, hums, knows, lifted, maySee } from "./interest-oracle";
+import { hears, hums, knows, lifted, maySee, onItsScreen } from "./interest-oracle";
 import { cmd } from "./sim-fixtures";
 
 const REST = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
@@ -81,6 +81,8 @@ interface Watch {
   readonly served: Served;
   /** The frames of the last tick, by player: what each one's state held of the world's things then. */
   readonly prev: Map<number, ClientFrame>;
+  /** Every body the match has left, by soldier and life ("id:life"): where it fell. */
+  readonly falls: Map<string, { x: number; y: number }>;
 }
 
 const spot: Spot = { x: 0, y: 0, z: 0 };
@@ -151,7 +153,9 @@ function checkFrame(w: Watch, player: number): void {
       expect({ tick, id: got.id, gone: !truth && !spectator && !open }).toEqual({ tick, id: got.id, gone: false });
       continue;
     }
-    const seen = maySee(sim, me, truth.x, truth.y, sizeOf(sim, truth)) || hums(me!, truth.x, truth.y, interestOf(truth.kind).hum?.(sim, truth) ?? 0) || knownCarrier(f, truth);
+    const light = interestOf(truth.kind).light?.(sim, truth) ?? 0;
+    const lit = light > 0 && onItsScreen(sim, me!, truth.x, truth.y, light);
+    const seen = lit || maySee(sim, me, truth.x, truth.y, sizeOf(sim, truth)) || hums(me!, truth.x, truth.y, interestOf(truth.kind).hum?.(sim, truth) ?? 0) || knownCarrier(f, truth);
     if (!seen) expect({ tick, player, changedUnseen: `${truth.kind} ${truth.id}`, at: [truth.x, truth.y] }).toEqual({ tick, player, changedUnseen: "", at: [] });
   }
   // What it kept and is no more goes from its state only when it sees the place.
@@ -211,6 +215,14 @@ function checkFrame(w: Watch, player: number): void {
       for (const id of idsOf(heard.event, ["soldierId", "attackerId", "ownerId", "owner", "pilotId", "by", "shooterId"])) if (src.type !== "death") expect({ tick, of: heard.of, named: id, known: known.has(id) }).toEqual({ tick, of: heard.of, named: id, known: true });
       continue;
     }
+    if (ev.type === "remains") {
+      // A body the match did leave, where it fell — told of when the place could be seen (one gone: then, or at once).
+      const body = ev.payload as SimEventMap["remains"];
+      const fall = w.falls.get(`${body.soldierId}:${body.life}`);
+      expect({ tick, body: [body.soldierId, body.life], at: fall ? [fall.x, fall.y] : null }).toEqual({ tick, body: [body.soldierId, body.life], at: [body.x, body.y] });
+      if (!spectator && !open && !body.gone) expect({ tick, player, body: [body.soldierId, body.life], toldInSight: maySee(sim, me, body.x, body.y, 2.5) }).toEqual({ tick, player, body: [body.soldierId, body.life], toldInSight: true });
+      continue;
+    }
     const src = real.get(ev.seq);
     // The filter's own (a thing come into its state, gone out of it, a tile learnt late) carry no stamp of the sim's.
     if (!src || src.type !== ev.type) {
@@ -246,8 +258,8 @@ function checkFrame(w: Watch, player: number): void {
     }
     if (rule.at) {
       rule.at(src.payload as never, spot);
-      if (maySee(sim, me, spot.x, spot.y) || (rule.glow !== undefined && viewReaches(sim, playerView(sim, player), spot.x, spot.y))) seen = true;
-      if (rule.wide && viewReaches(sim, playerView(sim, player), spot.x, spot.y, rule.wide(src.payload as never))) seen = true;
+      if (maySee(sim, me, spot.x, spot.y) || (rule.glow !== undefined && viewHolds(playerView(sim, player), spot.x, spot.y, rule.glow))) seen = true;
+      if (rule.wide && viewHolds(playerView(sim, player), spot.x, spot.y, rule.wide(src.payload as never))) seen = true;
     }
     if (rule.at2) {
       rule.at2(src.payload as never, spot);
@@ -386,10 +398,15 @@ function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number
   const { sim } = createMatch(plan.recipe);
   plan.setup?.(sim);
   const players = plan.watch.map((i) => (i < 0 ? -1 : sim.state.soldiers[i]!.id));
-  const w: Watch = { served: serve(sim, players), prev: new Map() };
+  const w: Watch = { served: serve(sim, players), prev: new Map(), falls: new Map() };
   const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, byLight: 0, sim };
   for (let t = 0; t < plan.ticks; t++) {
     w.served.step(plan.drive?.(sim, t));
+    for (const e of w.served.events) {
+      if (e.type !== "death") continue;
+      const d = e.payload as SimEventMap["death"];
+      w.falls.set(`${d.victimId}:${sim.soldier(d.victimId)?.deaths}`, { x: d.x, y: d.y });
+    }
     for (const player of players) {
       checkFrame(w, player);
       if (t % 16 === 5) checkBlind(w, player);
@@ -409,16 +426,20 @@ function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number
 describe("who sees what, tick by tick", () => {
   test("a team deathmatch: three a side on Dust Yard, a player of each team and a spectator", () => {
     const tally = play({ recipe: { mode: "tdm", map: DUST_YARD, bots: [3, 3], seed: 21 }, ticks: 64 * 14, watch: [0, 1, -1] });
-    // The match did hide, show and sound: enemies in and out of sight, shots heard unseen, kills told.
+    // The match did hide, show and sound: enemies in and out of sight, shots heard unseen (few: what a body the team
+    // sees does comes whole).
     expect(tally.enemies).toBeGreaterThan(100);
     expect(tally.hiddenTicks).toBeGreaterThan(100);
-    expect(tally.sounds).toBeGreaterThan(20);
+    expect(tally.sounds).toBeGreaterThan(0);
   }, 120_000);
 
   test("a free-for-all: nobody is anybody's friend, nothing is shared", () => {
     const tally = play({ recipe: { mode: "dm", map: DUST_YARD, bots: [5], seed: 5 }, ticks: 64 * 12, watch: [0, 2] });
     expect(tally.hiddenTicks).toBeGreaterThan(200);
     expect(tally.sim.state.sightings).toEqual([]);
+    // Shots heard unseen, deaths told by the feed's row alone.
+    expect(tally.sounds).toBeGreaterThan(10);
+    expect(tally.kills).toBeGreaterThan(0);
   }, 120_000);
 
   test("a heist: the thief never gets a guard it cannot perceive, nor what the guards know — and the guards not what the thief has done", () => {

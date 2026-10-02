@@ -6,6 +6,7 @@
  * limit, so the room runs out in this test long before it does at boot.
  */
 import { describe, expect, test } from "bun:test";
+import { ITEM_LOOKS } from "../src/client/looks/index";
 import { box, cluster, tube } from "../src/client/looks/model-parts";
 import { MATERIALS, MODELS } from "../src/client/looks/models";
 import { ANIM, DETAIL, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "../src/client/looks/model-types";
@@ -16,9 +17,6 @@ import {
   CLUSTER_TUBES,
   CUSTOM_PARTS,
   ITEM_PARTS,
-  MAT_PER_ROW,
-  MAT_ROW_SHIFT,
-  MAT_TEXELS,
   MAT_X,
   MAX_MATERIALS,
   MAX_PARTS,
@@ -56,7 +54,7 @@ function readPart(a: AtlasData, row: number, i: number): number[][] {
 }
 
 /** Material m's texels, the way the shader finds them (render/glsl/model-materials.ts mMaterial). */
-const readMaterial = (a: AtlasData, m: number): number[][] => [0, 1, 2, 3].map((k) => texel(a, m >> MAT_ROW_SHIFT, MAT_X + (m & (MAT_PER_ROW - 1)) * MAT_TEXELS + k));
+const readMaterial = (a: AtlasData, m: number): number[][] => [0, 1, 2, 3].map((k) => texel(a, m, MAT_X + k));
 
 const f32 = (xs: readonly number[]): number[] => xs.map(Math.fround);
 
@@ -73,9 +71,8 @@ describe("the atlas's limits against the game's content", () => {
     expect(MAX_MATERIALS).toBeGreaterThanOrEqual(256);
     expect(MAX_PARTS).toBeGreaterThanOrEqual(256);
     expect(fieldMax("anim") + 1).toBeGreaterThanOrEqual(64);
-    expect(MAX_MATERIALS).toBe(fieldMax("material") + 1);
-    // Every material a code can name has its place in the atlas's rows.
-    expect(Math.ceil(MAX_MATERIALS / MAT_PER_ROW)).toBeLessThanOrEqual(MAX_ROWS);
+    // A material has a row of the atlas, and a part's code a number for every one of them.
+    expect(MAX_MATERIALS).toBe(Math.min(fieldMax("material") + 1, MAX_ROWS));
     expect(CUSTOM_PARTS).toBeLessThanOrEqual(fieldMax("custom"));
   });
 
@@ -96,6 +93,15 @@ describe("the atlas's limits against the game's content", () => {
   test("an item's model keeps to ITEM_PARTS: what a hand holds is small on the screen", () => {
     for (const m of MODELS.all) if (m.anchors) expect({ id: m.id, parts: m.parts.length <= ITEM_PARTS }).toEqual({ id: m.id, parts: true });
   });
+
+  test("what a soldier's program draws keeps to a page: an item's model in every mode, and the pack worn for it", () => {
+    // (The soldiers' programs read one page: render/glsl/model.ts. An item's own model is refused by the packer —
+    // it has anchors —; a pack has none, so it is held to the page here.)
+    for (const look of ITEM_LOOKS.all) {
+      const drawn = [look.model, ...(look.modes ?? []).flatMap((m) => (m.model ? [m.model] : [])), ...(look.pack ? [look.pack] : [])];
+      for (const id of drawn) expect({ item: look.id, model: id, parts: MODELS.get(id).parts.length <= PAGE_PARTS }).toEqual({ item: look.id, model: id, parts: true });
+    }
+  });
 });
 
 describe("the part code (render/model-code.ts)", () => {
@@ -115,11 +121,11 @@ describe("the part code (render/model-code.ts)", () => {
     const ok = { shape: 1, anim: 2, detail: 3, custom: 0, material: 4, flags: 5 };
     expect(unpackCode(...packCode(ok, "x"))).toEqual(ok);
     expect(() => packCode({ ...ok, anim: fieldMax("anim") + 1 }, 'model "test-wide" part 3')).toThrow('model "test-wide" part 3: anim 128 does not fit its 7 bits (0 to 127)');
-    expect(() => packCode({ ...ok, material: MAX_MATERIALS }, 'model "test-wide" part 0')).toThrow(/part 0: material 4096 does not fit its 12 bits \(0 to 4095\)/);
+    expect(() => packCode({ ...ok, material: fieldMax("material") + 1 }, 'model "test-wide" part 0')).toThrow(/part 0: material 4096 does not fit its 12 bits \(0 to 4095\)/);
     expect(() => packCode({ ...ok, flags: 1 << CODE.flags.bits }, "p")).toThrow(/flags 1024 does not fit/);
     expect(() => packCode({ ...ok, detail: -1 }, "p")).toThrow(/detail -1 does not fit/);
     expect(() => packCode({ ...ok, shape: 1.5 }, "p")).toThrow(/shape 1.5 does not fit/);
-    expect(() => partCodes(tube(0, 1, { mat: "steel", r: 0.1 }), MAX_MATERIALS, 'model "test-m" part 7')).toThrow(/model "test-m" part 7: material 4096/);
+    expect(() => partCodes(tube(0, 1, { mat: "steel", r: 0.1 }), fieldMax("material") + 1, 'model "test-m" part 7')).toThrow(/model "test-m" part 7: material 4096/);
   });
 
   test("a table that outgrew its field throws as the atlas is packed, before a part uses its new entry", () => {
@@ -170,13 +176,17 @@ describe("packing past a limit", () => {
   test("too many parts, materials or rows throw with their limit", () => {
     expect(() => packAtlas([long("test-long", MAX_PARTS)], steel)).not.toThrow();
     expect(() => packAtlas([long("test-long", MAX_PARTS + 1)], steel)).toThrow(`model "test-long": ${MAX_PARTS + 1} parts (at most ${MAX_PARTS})`);
+    // What a hand holds keeps to a page: the soldiers' programs read no further (render/glsl/model.ts).
+    const held = (n: number): ModelDef => ({ ...long("test-held", n), anchors: MODELS.get("carbine").anchors! });
+    expect(() => packAtlas([held(PAGE_PARTS)], steel)).not.toThrow();
+    expect(() => packAtlas([held(PAGE_PARTS + 1)], steel)).toThrow(`model "test-held": ${PAGE_PARTS + 1} parts, and anchors (a hand holds it: at most ${PAGE_PARTS}, a page)`);
     const many = (n: number): MaterialDef[] => Array.from({ length: n }, (_, i) => ({ ...steel[0]!, id: `test-mat-${i}` }));
     const last: ModelDef = { id: "test-last", parts: [box(0, 1, { mat: `test-mat-${MAX_MATERIALS - 1}`, w: 0.1 })] };
     const a = packAtlas([last], many(MAX_MATERIALS));
     expect(unpackCode(readPart(a, 1, 0)[4]![0]!, readPart(a, 1, 0)[4]![3]!).material).toBe(MAX_MATERIALS - 1);
     expect(readMaterial(a, MAX_MATERIALS - 1)[0]).toEqual(f32([...steel[0]!.albedo, steel[0]!.spec]));
-    expect(a.height).toBe(MAX_MATERIALS / MAT_PER_ROW);
-    expect(() => packAtlas([last], many(MAX_MATERIALS + 1))).toThrow(`${MAX_MATERIALS + 1} materials (at most ${MAX_MATERIALS}`);
+    expect(a.height).toBe(MAX_MATERIALS);
+    expect(() => packAtlas([last], many(MAX_MATERIALS + 1))).toThrow(`${MAX_MATERIALS + 1} materials (at most ${MAX_MATERIALS}: a row of the atlas each)`);
     const small = (n: number): ModelDef[] => Array.from({ length: n }, (_, i) => long(`test-small-${i}`, 1));
     expect(() => packAtlas(small(MAX_ROWS - 1), steel)).not.toThrow();
     expect(() => packAtlas(small(MAX_ROWS), steel)).toThrow(`the model atlas needs ${MAX_ROWS + 1} rows for ${MAX_ROWS} models and ${steel.length} materials (at most ${MAX_ROWS})`);
@@ -194,7 +204,7 @@ describe("a model of more than PAGE_PARTS parts", () => {
     const { more, rows } = atlasRows(models);
     expect(more).toEqual([0, 6, 0, 8, 9]);
     expect(rows).toBe(12);
-    expect(a.height).toBe(Math.max(12, Math.ceil(MATERIALS.size / MAT_PER_ROW)));
+    expect(a.height).toBe(Math.max(12, MATERIALS.size));
     // H0: its part count and its loop's steps (a cluster's a step a tube); H5.w: the row of its second page.
     models.forEach((m, i) => {
       expect(texel(a, i + 1, 0)[0]).toBe(m.parts.length);

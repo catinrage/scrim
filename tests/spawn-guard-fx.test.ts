@@ -51,14 +51,15 @@ describe("the spawn protection's halo", () => {
 
   test("in the game: a ring and glints round the protected player; gone once it ends; a deflected round throws sparks", () => {
     const { game, renderer } = headlessGame({ spawnProtection: TOTAL, bots: [] });
-    const me = game.sim.soldier(game.localId)!;
+    // (Struck and written to by hand below: in the sim that is stepped, the server's.)
+    const me = game.authority.soldier(game.localId)!;
     for (let i = 0; i < 20; i++) game.advance(1 / 60);
     let view = renderer.frames.at(-1)!;
     expect(me.spawnGuard).toBeGreaterThan(0);
     expect(glowsNear(view, GLOW_KIND.Ring, me.x, me.y, 0.3)).toBe(1);
     expect(glowsNear(view, GLOW_KIND.Spark, me.x, me.y, GUARD_LOOK.radius + 0.3)).toBe(GUARD_LOOK.glints);
     // A round turned away: sparks where it struck, off the halo.
-    applyDamage(game.sim, me.id, { attackerId: -1, source: "carbine", damage: 30, angle: 0, x: me.x - 0.3, y: me.y, z: 1, type: "bullet", penetration: 0, byId: -1, fromAbove: false });
+    applyDamage(game.authority, me.id, { attackerId: -1, source: "carbine", damage: 30, angle: 0, x: me.x - 0.3, y: me.y, z: 1, type: "bullet", penetration: 0, byId: -1, fromAbove: false });
     game.advance(1 / 60);
     view = renderer.frames.at(-1)!;
     expect(glowsNear(view, GLOW_KIND.Spark, me.x - 0.3, me.y, 0.4)).toBeGreaterThan(GUARD_LOOK.glints);

@@ -113,6 +113,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     ...both("entity:light-shadow"),
     ...both("entity:pool"),
     ...both("entity:model-custom"),
+    ...both("entity:model-paged"), // a model of more than a page of the atlas: no shipped model is one
     ...both("entity:tent"), // a tent's canvas
     "faceDecals",
     "decals",
@@ -136,13 +137,16 @@ describe("which programs the game cannot go on without (E2)", () => {
     expect(required(VULKAN).length + optional(VULKAN).length).toBe(rendererPrograms(VULKAN).length);
   });
 
-  test("on FXC's backend: the scene's trace, depth and every part, the soldier's and the model's passes, the bodies' lighting", () => {
+  test("on FXC's backend: the scene's trace, every part and the air over them, the soldier's and the model's passes, the bodies' lighting", () => {
     const parts = SCENE_PART_NAMES.flatMap((name) => both(`scene-${name}`));
     const labels = required(D3D11_RENDERER);
-    for (const label of ["composite", "scene-trace", "scene-depth", ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
+    for (const label of ["composite", "scene-trace", ...both("scene-air"), ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
       expect({ label, required: labels.includes(label) }).toEqual({ label, required: true });
     }
-    expect(optional(D3D11_RENDERER)).toEqual(COSMETIC);
+    // The legacy looks cost a pass each there (the one with the custom parts), not a whole body and its copy; and a
+    // model of more than a page its surface's pass, as the model does.
+    const passes: Record<string, string> = { "entity:soldier-custom": "entity:soldier-custom#1", "entity:model-custom": "entity:model-custom#0", "entity:model-paged": "entity:model-paged#0" };
+    expect(optional(D3D11_RENDERER)).toEqual(COSMETIC.filter((l) => !/-(custom|paged):clear$/.test(l)).map((l) => passes[l] ?? l));
   });
 });
 
@@ -252,8 +256,8 @@ describe("no build during play where a build blocks (E3)", () => {
     } while (!made.renderer.frameWhole);
     const atFirstFrame = made.renderer.buildProgress();
     made.renderer.markBooted();
-    // (The on-demand programs — the legacy looks' — are built only when something draws one, which nothing shipped does.)
-    const prewarmed = atFirstFrame.total - made.renderer.programSpecs().filter((s) => s.label.includes("-custom")).length;
+    // (The on-demand programs — the legacy looks', the paged model's — are built only when something draws one, which nothing shipped does.)
+    const prewarmed = atFirstFrame.total - made.renderer.programSpecs().filter((s) => /-custom|-paged/.test(s.label)).length;
     return { ...made, atFirstFrame, prewarmed, frames };
   }
 
@@ -272,7 +276,7 @@ describe("no build during play where a build blocks (E3)", () => {
     const { renderer, fake, atFirstFrame, prewarmed, frames } = load(VULKAN, false);
     // One blocking build a pump, and no frame counts as whole until the last is built.
     expect(atFirstFrame.ready).toBe(prewarmed);
-    expect(prewarmed).toBe(atFirstFrame.total - 4);
+    expect(prewarmed).toBe(atFirstFrame.total - 6);
     expect(frames).toBeGreaterThanOrEqual(prewarmed);
     // Each drew once as it was built: its pipeline too is made behind the loading bar.
     expect(renderer.probed).toBe(prewarmed);
@@ -333,7 +337,7 @@ describe("no build during play where a build blocks (E3)", () => {
       const linked = (): number => fake.named("linkProgram").length;
       const specs = renderer.programSpecs();
       const required = specs.filter((s) => s.required).length;
-      const prewarmed = specs.length - specs.filter((s) => s.label.includes("-custom")).length;
+      const prewarmed = specs.length - specs.filter((s) => /-custom|-paged/.test(s.label)).length;
       // Load as the game does: pump and draw until a frame is whole — the menu's own first frame.
       let frames = 0;
       do {

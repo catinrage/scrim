@@ -8,16 +8,21 @@
 import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
+import { rosterRow } from "../../sim/interest/roster";
 import { friendly, type Side } from "../../sim/teams/teams";
+import { NO_TEAM } from "../../sim/types";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
 import type { ClientContext } from "../system";
-import { legTime, RoundLegs, TRACER_SOURCES } from "../tracer";
+import { HeardShots, legTime, RoundLegs, TRACER_SOURCES, tracerTime } from "../tracer";
 import { DecalQueue } from "./effects-decals";
 import { Fireballs } from "./fireballs";
 
 /** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
+
+/** Somebody the local player was not told of (a server's filter): on no team, nobody's friend. */
+const STRANGER: Side = { id: -1, team: NO_TEAM };
 
 /**
  * Light priorities: above the lamps (0), so a flash is never the one dropped. A blast's burning bits (`embers`) burn
@@ -250,6 +255,8 @@ export class FxEnv {
   readonly muzzles = new Map<number, { x: number; y: number; z: number }>();
   /** Rounds on a leg out of a portal (the portal gun, client/tracer.ts): what they strike waits for the way they flew. */
   readonly legs = new RoundLegs();
+  /** Shots heard and not seen this frame (a server's `sound`, client/tracer.ts): what their rounds strike waits for a tracer from there. */
+  readonly heard = new HeardShots();
   /** When each bullet hole still on a wall was made (effects-impacts keeps them bounded). */
   readonly markTimes: number[] = [];
   /** Full-screen flashes (a blast close by): colour, peak amount, age and life. */
@@ -280,6 +287,8 @@ export class FxEnv {
 
   /** Seconds until the tracer of `shooterId`'s last shot passes (x, y) (0 for an unknown muzzle). */
   flight(shooterId: number, x: number, y: number): number {
+    const h = this.heard.from(shooterId);
+    if (h) return tracerTime(h.x, h.y, x, y);
     const m = this.muzzles.get(shooterId);
     return m ? legTime(this.legs.of(shooterId), m.x, m.y, x, y) : 0;
   }
@@ -297,6 +306,7 @@ export class FxEnv {
 
   update(dt: number): void {
     this.time += dt;
+    this.heard.turn();
     this.lights.update(dt);
     this.shocks.update(dt);
     for (let i = this.screenFlashes.length - 1; i >= 0; i--) {
@@ -322,14 +332,21 @@ export class FxEnv {
     this.nearMiss.clear();
     this.muzzles.clear();
     this.legs.clear();
+    this.heard.turn();
     this.markTimes.length = 0;
     this.screenFlashes.length = 0;
     this.captureAfterimage = false;
   }
 
-  /** A soldier as a side (null when there is none: a dummy, a departed bot): whose an effect is, for the fog of war. */
+  /**
+   * A soldier as a side (null when there is none: a dummy, a departed bot): whose an effect is, for the fog of war.
+   * Behind a server's filter (sim/interest/: the state has its roster) a soldier the state does not hold — or nobody
+   * at all: a doer the player was not told of — is no friend of the player's: its row's side, or a stranger's, so
+   * the fog hides what it does out of sight as it hides an enemy's.
+   */
   sideOf(soldierId: number): Side | null {
-    return this.ctx.sim.soldier(soldierId) ?? null;
+    const st = this.ctx.sim.state;
+    return this.ctx.sim.soldier(soldierId) ?? (st.roster ? (rosterRow(st, soldierId) ?? STRANGER) : null);
   }
 
   /** What a world object fights for — its owner and team (a thrown grenade's thrower): a scratch side, read at once. */

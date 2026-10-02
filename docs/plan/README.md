@@ -110,7 +110,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
 | | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
 | | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
-| | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ◐ |
+| | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ☑ |
+| | M7, closing: client code can only read what a client is sent (no bot minds in the HUD or overlays) | `track/client-fair` | [M7](milestones/m07-client-server.md) | ◐ |
 | **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |

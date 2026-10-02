@@ -30,10 +30,11 @@ import {
   type WeatherSettings,
 } from "../src/client/weather";
 import { clearWeatherView } from "../src/client/frame-builder";
-import { SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS } from "../src/render/glsl/scene";
+import { SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES } from "../src/render/glsl/scene";
 import { weatherOnScene } from "../src/render/weather";
 import { DEFAULT_RULES } from "../src/sim/state";
 import { CLEAR_VISIBILITY } from "../src/sim/weather";
+import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
 
 const dry = (): GroundState => ({ wet: 0, puddles: 0, snowCover: 0 });
 const pick = (weather: WeatherKind, weatherIntensity = 1, windStrength = PRESET_WIND[weather], windFrom = DEFAULT_WIND_FROM): WeatherSettings => ({
@@ -295,8 +296,14 @@ describe("clear weather costs the scene nothing", () => {
     expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));");
     expect(renderer).toContain("for (const pair of programs.scenes) {");
     expect(renderer).toContain("const p = programs.weatherFree.pick(pair, this.weatherShows);");
-    const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
-    expect(programs).toContain('? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!, "use", "required"))');
-    expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS, "use", "required")];');
+    // Each scene program is a pair: itself and its weather-free copy, both required (render/renderer-programs.ts).
+    const fxc = new Map(rendererPrograms(D3D11_RENDERER).map((s) => [s.label, s]));
+    SCENE_PART_NAMES.forEach((name, k) => {
+      expect([fxc.get(`scene-${name}`)?.fs, fxc.get(`scene-${name}`)?.required]).toEqual([SCENE_PART_FS[k]!, true]);
+      expect([fxc.get(`scene-${name}:clear`)?.fs, fxc.get(`scene-${name}:clear`)?.required]).toEqual([SCENE_PART_CLEAR_FS[k]!, true]);
+    });
+    const whole = new Map(rendererPrograms("").map((s) => [s.label, s]));
+    expect([whole.get("scene")?.fs, whole.get("scene")?.required]).toEqual([SCENE_FS, true]);
+    expect([whole.get("scene:clear")?.fs, whole.get("scene:clear")?.required]).toEqual([SCENE_CLEAR_FS, true]);
   });
 });

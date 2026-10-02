@@ -236,7 +236,7 @@ describe("the director", () => {
   test("a scene asked for is one action: the sim eases the hour the short way round the clock; the weather is set; null goes back to the stage's", () => {
     const { game } = stageGame();
     const director = new BackdropDirector(game, MENU_STAGE);
-    const hours = () => game.sim.actionLog.filter((l) => l.action.type === "setTimeOfDay");
+    const hours = () => game.authority.actionLog.filter((l) => l.action.type === "setTimeOfDay");
     expect(game.settings.timeOfDay).toBe(MENU_STAGE.hour);
     expect(game.weather.ground.wet).toBe(MENU_STAGE.ground.wet);
     play(game, director, 1);

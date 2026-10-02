@@ -12,8 +12,11 @@
  * - **audio nodes** that feed the output, the ones still sounding among
  *   them, and sources nobody asked to stop;
  * - **the heap's match objects**: every game, sim, state, map, shell and HUD
- *   root ever made, held only weakly here — how many the collector still
- *   finds.
+ *   root ever made — and every match's server and the sim it steps (a game's
+ *   own sim is its replica: client/listen.ts) — held only weakly here: how
+ *   many the collector still finds;
+ * - **the servers and the links**: every match left has its server ended, its
+ *   link closed and no listener left on either sim.
  *
  * None of them grows from the second cycle on: the page's counts are the
  * same number after every cycle, and of the fifty-odd games made the
@@ -25,6 +28,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { AudioCore } from "../src/audio/engine";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game } from "../src/client/game";
+import { ReplicaDriver } from "../src/client/replica-driver";
+import type { MatchServer } from "../src/server/match-server";
 import type { PageRoot } from "../src/client/config/apply";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore } from "../src/client/config/store";
@@ -68,6 +73,15 @@ interface Count {
   readonly audioEndless: number;
   readonly simListeners: number;
   readonly debugTracks: number;
+  /** Servers of the matches left that have not ended, and their links still open (none). */
+  readonly serversRunning: number;
+}
+
+/** The server a game's match is stepped by (every game here goes through one: a replica's driver). */
+function serverOf(game: Game): { readonly driver: ReplicaDriver; readonly server: MatchServer } {
+  const driver = game.driver;
+  if (!(driver instanceof ReplicaDriver) || !driver.server) throw new Error("a game that is not a replica of a server in the page");
+  return { driver, server: driver.server as MatchServer };
 }
 
 /** The page: what main.ts makes, on the fakes. */
@@ -82,6 +96,8 @@ function page() {
   const built = { games: 0 };
   /** Every match object ever made, held weakly, with what it is: games, their sims, states and maps, each shell, each HUD's root. */
   const made: { readonly kind: string; readonly ref: WeakRef<object> }[] = [];
+  /** The games built since they were last looked at, each with its driver and its server (`running`: emptied there, so nothing is held). */
+  const hosted: { game: Game; driver: ReplicaDriver; server: MatchServer }[] = [];
   const track = (kind: string, object: object): void => void made.push({ kind, ref: new WeakRef(object) });
   // The page's settings, live, as main.ts makes them (nothing remembered: the harness's page).
   const profile = new SettingsHost(new SettingsStore(null), { input, root: d.document.documentElement as unknown as PageRoot });
@@ -114,17 +130,29 @@ function page() {
       track("state", game.sim.state);
       track("map", game.sim.map);
       track("scope", game.scope);
+      const { driver, server } = serverOf(game);
+      track("server", server);
+      track("server sim", server.sim);
+      hosted.push({ game, driver, server });
       const hud = d.document.getElementById("ui")!.firstElementChild;
       if (hud) track("hud root", hud);
     },
   });
-  return { d, renderer, fake, input, audio, session, built, made, fatal };
+  /**
+   * Of the games built since the last look, those that have ended whose server still runs, whose link is still open or
+   * whose server's sim still has a listener: none may. (The game that runs now is not counted; the list is let go.)
+   */
+  const running = (): number => {
+    const left = hosted.splice(0).filter((h) => h.game.disposed);
+    return left.filter((h) => !h.server.ended || h.driver.linked || h.server.clients > 0 || h.server.sim.events.listeners > 0).length;
+  };
+  return { d, renderer, fake, input, audio, session, built, made, fatal, running };
 }
 
 type Page = ReturnType<typeof page>;
 
 /** What the collector finds of the menu's world alone: its game and what hangs on it, its shell, and what it mounted in the match's layer. */
-const ONE_WORLD = "game 1, hud root 1, map 1, scope 1, shell 1, shell root 1, sim 1, state 1";
+const ONE_WORLD = "game 1, hud root 1, map 1, scope 1, server 1, server sim 1, shell 1, shell root 1, sim 1, state 1";
 
 /** The match objects the collector still finds, by kind, as print ("game 1, sim 1, …") — or how many of one kind. */
 function aliveOf(p: Page): string;
@@ -232,7 +260,8 @@ function play(p: Page, cycle: number): Game {
   } else if (way === "results") {
     // The match ends (its plan asks for one point: the player scores it), and its results offer the way back.
     const victim = game.sim.state.soldiers.find((s) => s.id !== game.localId && s.alive)!;
-    applyDamage(game.sim, victim.id, blow({ damage: 500, attackerId: game.localId }));
+    // (A blow dealt by hand: to the sim that is stepped, the server's.)
+    applyDamage(game.authority, victim.id, blow({ damage: 500, attackerId: game.localId }));
     frames(p, 4);
     expect([game.matchOver, p.session.screen]).toEqual([true, "results"]);
     expect(p.d.document.querySelector<FakeElement>('[data-ui="mode-actions"]')?.hidden).toBe(false);
@@ -301,6 +330,7 @@ describe("no leaks", () => {
             audioEndless: audio.endless,
             simListeners,
             debugTracks: Object.keys(DEBUG_EXT).length,
+            serversRunning: p.running(),
           });
           alive.push(aliveOf(p, "game"));
           await turn();
@@ -311,12 +341,13 @@ describe("no leaks", () => {
         expect(new Set(worlds.map((w) => w.split("@")[0])).size).toBe(4);
         // Twenty matches and their backdrops, and those made by a restart or a change of mode or map on the way.
         expect(p.built.games).toBeGreaterThanOrEqual(41 + 12);
-        expect(p.made.length).toBeGreaterThan(300);
+        expect(p.made.length).toBeGreaterThan(400);
         // From the second cycle on, nothing has grown: every count is the second cycle's.
         const second = counts[1]!;
         for (const [i, c] of counts.entries()) if (i >= 1) expect({ cycle: i + 1, ...c }).toEqual({ cycle: i + 1, ...second });
-        // And what is left is one world's worth: the menu's backdrop that runs now.
-        expect([second.simListeners, second.audioSounding, second.audioEndless]).toEqual([0, 0, 0]);
+        // And what is left is one world's worth: the menu's backdrop that runs now. Every match that was left took its
+        // server and its link with it.
+        expect([second.simListeners, second.audioSounding, second.audioEndless, second.serversRunning]).toEqual([0, 0, 0, 0]);
         // The heap: of every game made, the collector finds the one that runs — and at most the one or two before it,
         // which a stale word on the stack may hold a turn longer (it scans the stack as it finds it). Never more as
         // the cycles go by; and given a few turns, exactly one world is left: the menu's backdrop, its shell, and

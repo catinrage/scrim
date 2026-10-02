@@ -74,11 +74,12 @@ BodyLight modelLight(bool legacy) {
 /**
  * The model shader; `custom`: with the atlas's custom parts (the legacy looks: the `model-custom` program, drawn
  * for a model with a custom part: client/looks/model-custom.ts). `surface`: its surface to the body scratch, for the
- * bodies' lighting pass to light (render/body-scratch.ts); else it lights it itself.
+ * bodies' lighting pass to light (render/body-scratch.ts); else it lights it itself. `paged`: its loop follows a
+ * model through the atlas's pages (the `model-paged` program, drawn for a model of more than PAGE_PARTS parts).
  */
-export function modelFs(custom: boolean, surface = false): string {
+export function modelFs(custom: boolean, surface = false, paged = false): string {
   return /* glsl */ `${SOLDIER_PRELUDE}
-${modelLoop(custom)}
+${modelLoop(custom, paged)}
 ${MODEL_LIGHT}
 ${surface ? `#define SURF_OUT\n#define BODY_KIND BODY_MODEL\n${BODY_SCRATCH_OUT}` : ""}
 
@@ -146,5 +147,10 @@ export const MODEL_FS = modelFs(false);
  * ENTITY_PRE_PASSES; the model's own program is that pass: body-light.ts).
  */
 export const MODEL_SURFACE_FS = modelFs(false, true);
-/** A model with a custom part (a legacy look). */
+/** A model with a custom part (a legacy look), whole: every backend but FXC's. */
 export const MODEL_CUSTOM_FS = modelFs(true);
+/** A model with a custom part: its surface, drawn before the bodies' lighting pass (FXC's backend). */
+export const MODEL_CUSTOM_SURFACE_FS = modelFs(true, true);
+/** A model of more than a page of the atlas, whole; and its surface (as MODEL_FS and MODEL_SURFACE_FS). */
+export const MODEL_PAGED_FS = modelFs(false, false, true);
+export const MODEL_PAGED_SURFACE_FS = modelFs(false, true, true);

@@ -142,6 +142,8 @@ export class Renderer {
   private readonly sceneVariants: SceneVariants;
   /** The scene programs this frame draws with, one per part (render: the weather's variants, or the debug override). */
   private readonly scenePrograms: Program[] = [];
+  /** The air pass's program this frame, where the scene is drawn in parts (render/scene-trace.ts); else null. */
+  private sceneAir: Program | null = null;
   /** The entities drawn in one blend pass (reused every frame). */
   private readonly entityList: EntityDraw[] = [];
   /** Entities skipped last frame because their quad misses the view (debug). */
@@ -352,6 +354,29 @@ export class Renderer {
     this.programs.requireAll();
   }
 
+  /**
+   * What the world about to be drawn can show (render/shader-features.ts; null: everything): where FXC compiles, a
+   * page's first world is drawn with programs built without the rest, and a later one that shows more with the whole
+   * programs (render/renderer-programs.ts `setFeatures`). Every other backend draws with whole programs always.
+   */
+  setFeatures(has: ReadonlySet<string> | null): void {
+    this.programs.setFeatures(has);
+  }
+
+  /**
+   * The world shows a feature after all (its content did not say so: client/shader-needs.ts): the programs that hold
+   * it are built now — in the background where FXC compiles (what they draw waits, whole, as for any program still
+   * building) — and it is said in the console: a match's features are its content's to declare.
+   */
+  needFeature(id: string): void {
+    if (this.programs.addFeature(id)) console.warn(`[render] the match shows shader feature ${id}, which its content did not declare: the programs that hold it are built now`);
+  }
+
+  /** The features the programs are built for (null: every one — whole programs). */
+  get features(): ReadonlySet<string> | null {
+    return this.programs.featureSet;
+  }
+
   /** The programs being built now, and since when (performance.now() ms): the boot overlay's "compiling …". */
   compiling(): { label: string; since: number }[] {
     return this.programs.compiling();
@@ -399,6 +424,7 @@ export class Renderer {
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
     // What is stamped on the ground (an ice sheet, standing water: render/melt.ts) lies in the weather's layers: its
     // programs draw it, under any sky.
+    if (view.melt?.frostAny === true) this.needFeature("STAMPS");
     if (!weather && view.melt?.frostAny === true) this.weatherShows = programs.weatherReady(view, this.weather.programsFor(view.weather));
     // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
     const scenes = this.scenePrograms;
@@ -408,7 +434,10 @@ export class Renderer {
       const p = programs.weatherFree.pick(pair, this.weatherShows);
       if (p) scenes.push(p);
     }
-    const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length);
+    // (The air over the scene's parts, where it is drawn in parts: with the weather's code when they all are.)
+    const fullParts = programs.scenes.every((pair) => programs.weatherFree.picksFull(pair, this.weatherShows));
+    this.sceneAir = !this.sceneOverride && programs.sceneAir ? programs.weatherFree.pick(programs.sceneAir, fullParts) : null;
+    const scene = scenes.length === (this.sceneOverride ? 1 : programs.scenes.length) && (this.sceneOverride !== null || programs.sceneAir === null || this.sceneAir !== null);
     // (The composite is required. The shock pass and the bloom are optional: null when they failed, and skipped.)
     const shock = programs.shock.program;
     const composite = programs.composite.program;
@@ -556,8 +585,7 @@ export class Renderer {
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
     const trace = this.scenePrograms.length > 1 ? this.programs.sceneTrace?.program : null;
-    const sceneDepth = this.programs.sceneDepth?.program;
-    if (trace && sceneDepth) this.drawSceneParts(target, trace, sceneDepth);
+    if (trace && this.sceneAir) this.drawSceneParts(target, trace, this.sceneAir);
     else {
       // The whole scene in one program (every backend but FXC's; or perf-debug's variant): it writes its depth.
       target.bind();
@@ -633,14 +661,15 @@ export class Renderer {
   /**
    * The scene in parts (FXC's backend: render/scene-trace.ts): the trace casts each pixel's ray once, writing its part
    * as its depth and keeping the scene's depth; each part's program is drawn at its part's depth, tested for equality
-   * (only its own pixels are shaded); then the scene's depth is written, colour masked. Leaves `target` bound.
+   * (only its own pixels are shaded), into the view's lit target; then the air pass puts the air over what they lit,
+   * into `target`, and writes the scene's depth. Leaves `target` bound.
    */
-  private drawSceneParts(target: RenderTarget, trace: Program, sceneDepth: Program): void {
+  private drawSceneParts(target: RenderTarget, trace: Program, air: Program): void {
     const { gl } = this;
     const depths = this.sceneTrace.begin(target);
     trace.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    target.bind();
+    const lit = this.sceneTrace.parts(target);
     gl.depthFunc(gl.EQUAL);
     gl.depthMask(false);
     this.scenePrograms.forEach((p, k) => {
@@ -649,14 +678,13 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
     gl.depthRange(0, 1);
+    target.bind();
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
-    gl.colorMask(false, false, false, false);
-    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.sceneTrace);
-    gl.bindTexture(gl.TEXTURE_2D, depths);
-    sceneDepth.use();
+    this.bindTex(TEX_UNIT.sceneTrace, depths);
+    this.bindTex(TEX_UNIT.source, lit);
+    air.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.colorMask(true, true, true, true);
   }
 
   /** Debug (perf experiments): draw the scene with this fragment shader instead, or null for the real one again (render/scene-variants.ts). */

@@ -14,10 +14,11 @@ import { SOLDIER_PRELUDE } from "../src/render/glsl/entity-soldier-common";
 import { SHADOW_FS } from "../src/render/glsl/entity-soldier-shadow";
 import { LIGHTING } from "../src/render/glsl/lighting";
 import { LIT_PARTICLE_FS, PARTICLE_VS } from "../src/render/glsl/particles";
-import { SCENE_FS } from "../src/render/glsl/scene";
+import { SCENE_FS, SCENE_PART_NAMES } from "../src/render/glsl/scene";
 import { MIST, MIST_PROFILE, mistVeilAt } from "../src/render/glsl/weather-mist";
 import type { Program } from "../src/render/gl";
 import { clearLabel, WeatherFreePrograms, withoutWeather } from "../src/render/weather-free";
+import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
 
 /** The air of a preset at the panel's default intensity. */
 function airOf(weather: "mist" | "blizzard" | "rain"): { sigma: number; mist: number } {
@@ -151,15 +152,24 @@ describe("weather-free copies", () => {
   });
 
   test("the renderer has a copy of the scene, every entity look and both particle batches", async () => {
-    const programs = await Bun.file(new URL("../src/render/renderer-programs.ts", import.meta.url)).text();
-    // The scene's parts (glsl/scene-parts.ts; FXC's backend) or the whole scene (every other backend), each with its copy.
-    expect(programs).toContain('? SCENE_PART_NAMES.map((name, k) => this.pair(`scene-${name}`, FULLSCREEN_VS, SCENE_PART_FS[k]!, FULLSCREEN_VS, SCENE_PART_CLEAR_FS[k]!, "use", "required"))');
-    expect(programs).toContain(': [this.pair("scene", FULLSCREEN_VS, SCENE_FS, FULLSCREEN_VS, SCENE_CLEAR_FS, "use", "required")];');
-    expect(programs).toContain('this.glowParticles = this.pair("glowParticles", PARTICLE_VS, PARTICLE_FS, withoutWeather(PARTICLE_VS), withoutWeather(PARTICLE_FS), "use", "required");');
-    expect(programs).toContain('this.litParticles = this.pair("litParticles", LIT_PARTICLE_VS, LIT_PARTICLE_FS, withoutWeather(LIT_PARTICLE_VS), withoutWeather(LIT_PARTICLE_FS), "use", "required");');
-    // Every entity look (a program several share, once: the bodies' lighting).
-    // (… and whether the game can draw without it: render/renderer-programs.ts ProgramNeed.)
-    expect(programs).toContain("this.pair(`entity:${sharedAs ?? id}`, ENTITY_VS, fs, ENTITY_VS, withoutWeather(fs), when, ");
+    // The scene's parts (glsl/scene-parts.ts; FXC's backend) or the whole scene (every other backend), both particle
+    // batches and every entity look (a program several share, once: the bodies' lighting), each with its copy: the
+    // same sources with the weather's code compiled out.
+    for (const backend of [D3D11_RENDERER, ""]) {
+      const specs = rendererPrograms(backend);
+      const fs = new Map(specs.map((s) => [s.label, s.fs]));
+      const vs = new Map(specs.map((s) => [s.label, s.vs]));
+      const paired = specs.map((s) => s.label).filter((l) => fs.has(clearLabel(l)));
+      const scenes = backend === "" ? ["scene"] : SCENE_PART_NAMES.map((name) => `scene-${name}`);
+      for (const label of [...scenes, "glowParticles", "litParticles", "entity:palm", "entity:grenade", "entity:fire"]) expect({ label, paired: paired.includes(label) }).toEqual({ label, paired: true });
+      // Every look's own program has one (the passes before a look's own hold no lighting: none).
+      for (const label of fs.keys()) if (label.startsWith("entity:") && !label.includes("#") && !label.endsWith(":clear")) expect({ label, paired: paired.includes(label) }).toEqual({ label, paired: true });
+      for (const label of paired) {
+        if (label.startsWith("scene")) continue;
+        expect(fs.get(clearLabel(label))).toBe(withoutWeather(fs.get(label)!));
+        expect([vs.get(label), withoutWeather(vs.get(label)!)]).toContain(vs.get(clearLabel(label))!);
+      }
+    }
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
     // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round) —
     // or while the weather's own programs are still building (it waits, whole).

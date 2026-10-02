@@ -23,7 +23,9 @@
  * off) and how many were built after the first frame (none where everything is built behind the loading bar).
  *
  * Environment: PORT, BENCH_TIMEOUT (s, default 1800), CHROME_EXE (the Windows chrome.exe, as a WSL path), CHROME_FLAGS
- * (more switches for that Chrome, e.g. --gpu-program-cache-size-kb=65536).
+ * (more switches for that Chrome, e.g. --gpu-program-cache-size-kb=65536), BENCH_PROFILE (the throwaway profile's
+ * folder under C:\Temp, default echo-fxc-bench: two benches at once — a build before a change and after it, timed
+ * under the same load — need a profile and a PORT each).
  */
 import index from "../src/index.html";
 import { bootProblems, type BootReport } from "../src/client/boot/timeline";
@@ -37,8 +39,9 @@ const value = (name: string): string | null => {
 };
 
 const CHROME = process.env.CHROME_EXE ?? "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe";
-const PROFILE_WIN = "C:\\Temp\\echo-fxc-bench";
-const PROFILE_WSL = "/mnt/c/Temp/echo-fxc-bench";
+const PROFILE = (process.env.BENCH_PROFILE ?? "echo-fxc-bench").replace(/[^A-Za-z0-9_-]/g, "");
+const PROFILE_WIN = `C:\\Temp\\${PROFILE}`;
+const PROFILE_WSL = `/mnt/c/Temp/${PROFILE}`;
 const port = Number(process.env.PORT ?? 4455);
 const timeoutS = Number(process.env.BENCH_TIMEOUT ?? 1800);
 const run = `r${Date.now()}`;
@@ -101,7 +104,7 @@ for (const [k, v] of new URLSearchParams(value("query") ?? "")) query.set(k, v);
 /** Stop the Chrome processes started with the bench's profile, and no other. */
 async function stopChrome(): Promise<void> {
   const ps =
-    "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -like '*echo-fxc-bench*' } | " +
+    `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -match '\\\\${PROFILE}(\\s|\\x22|$)' } | ` +
     "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
   await Bun.$`powershell.exe -NoProfile -Command ${ps}`.quiet().nothrow();
 }

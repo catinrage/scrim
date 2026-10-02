@@ -7,10 +7,11 @@
  * A rule's class (`to`):
  * - **public**: everyone gets it (a reset, a mode's turn, someone leaving);
  * - **seen**: whoever perceives its place gets it — the place it names (`at`), a line (`line`), the body it happens
- *   on (`body`), the thing it happens to (`thing`) — and always whose it is (`of`) and their friends, as the fog of
- *   war always showed a friend's doings. A bright one (`glow`) is seen on a player's screen whatever stands between:
- *   a blast's light and its shake were never the fog's to hide; one that spreads (`wide`: a wave, a scream's cone)
- *   where its spread comes onto the screen;
+ *   on (`body`; with `place`, either that body or the place), the thing it happens to (`thing`) — and always whose
+ *   it is (`of`) and their friends, as the fog of
+ *   war always showed a friend's doings. A bright one (`glow`) is seen where its light falls on a player's screen,
+ *   whatever stands between: a blast's light and its shake were never the fog's to hide; one that spreads (`wide`: a
+ *   wave, a scream's cone) where its spread comes onto the screen;
  * - **heard**: seen, as above — and whoever does not see it but is in earshot of it (`sound`: how far the audio
  *   carries it, sim/interest/ear.ts) gets its sound in its place, from where it was made:
  *   - a shot, a loud step or a reload's stage as a **`sound`** (`as`: sim/sounds.ts `heardOf` — the record an ear gets
@@ -55,11 +56,16 @@ export interface EventRule<K extends SimEventType> {
   readonly at2?: (e: SimEventMap[K], out: Spot) => void;
   /** It runs along a line: seen where any of it is. Its ends, into `a` and `b`. */
   readonly line?: (e: SimEventMap[K], a: Spot, b: Spot) => void;
-  /** The soldier whose body it happens on (it names no place of its own): seen with that body. */
+  /** The soldier whose body it happens on: seen with that body (and, with `place`, where it happened too). */
   readonly body?: (e: SimEventMap[K]) => number;
+  /**
+   * With a `body`: seen by its place as well, the body unseen — what a client's own fog shows by the place alone (a
+   * muzzle's flash, a blow's blood), while the body is what moves with it (the rig's kick, its flinch, its fall).
+   */
+  readonly place?: boolean;
   /** The entity it happens to: seen with that thing. */
   readonly thing?: (e: SimEventMap[K]) => number;
-  /** Its light reaches this far (m): on a player's screen within it, it is seen whatever stands between. */
+  /** Its light reaches this far (m): where that comes onto a player's screen, it is seen whatever stands between. */
   readonly glow?: number;
   /** It spreads this far from its place (m: a wave's reach, a cone's length): seen where its spread comes onto a player's screen, whatever stands between. */
   readonly wide?: (e: SimEventMap[K]) => number;
@@ -123,12 +129,17 @@ export const EVENT_RULES: Rules = {
   spawn: { to: "seen", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, EYE_HEIGHT) },
   // A shot, a loud step, a reload heard and not seen: the `sound` of it (sim/sounds.ts), as a decoy makes them.
   step: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, OFF), as: (e) => heardOf({ type: "step", ...e }), hush: { soldierId: NOBODY } },
-  shot: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, e.z), as: (e) => heardOf({ type: "shot", ...e }), hush: { soldierId: NOBODY, mountId: undefined } },
+  // (Seen with the shooter's body too: the flash is drawn at the rig's own muzzle, a little off the sim's.)
+  shot: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, e.z), as: (e) => heardOf({ type: "shot", ...e }), hush: { soldierId: NOBODY, mountId: undefined } },
   bullet: { to: "seen", of: (e) => [e.soldierId], line: (e, a, b) => (put(a, e.x0, e.y0, e.z), put(b, e.x1, e.y1, e.z1 ?? e.z)) },
   impact: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x + e.nx * OFF, e.y + e.ny * OFF, e.z), sound: 50, hush: { soldierId: NOBODY } },
+  // (Seen with the body it lands on too — it flinches —, as a death with the body that falls: a body seen eye to eye
+  // over a low wall is hit, and dies, below the wall's top.)
   hit: {
     to: "heard",
     of: (e) => (e.targetKind === "soldier" ? [e.targetId, e.attackerId] : [e.attackerId]),
+    body: (e) => (e.targetKind === "soldier" ? e.targetId : NOBODY),
+    place: true,
     at: (e, o) => put(o, e.x, e.y, e.z),
     sound: 40,
     // (How hard it landed and whether it landed solid are in its sound: the ear's to know.)
@@ -136,7 +147,14 @@ export const EVENT_RULES: Rules = {
   },
   // Who does not see it is told of it all the same (`kill`: sim/interest/events-for.ts).
   // (Something summoned falls apart louder than a body drops: its item's own sound.)
-  death: { to: "heard", of: (e) => [e.victimId, e.killerId, e.assisterId ?? NOBODY], at: (e, o) => put(o, e.x, e.y, 1), sound: (_ctx, e) => (e.summon === undefined ? 30 : 38) },
+  death: {
+    to: "heard",
+    of: (e) => [e.victimId, e.killerId, e.assisterId ?? NOBODY],
+    body: (e) => (e.victimKind === "soldier" ? e.victimId : NOBODY),
+    place: true,
+    at: (e, o) => put(o, e.x, e.y, 1),
+    sound: (_ctx, e) => (e.summon === undefined ? 30 : 38),
+  },
   dummyReset: { to: "heard", thing: (e) => e.dummyId, sound: 20, hush: { dummyId: NOBODY } },
   whizz: { to: "owner", of: (e) => [e.soldierId] },
   dryfire: { to: "heard", body: (e) => e.soldierId, sound: 12, hush: { soldierId: NOBODY, mountId: undefined } },
@@ -149,6 +167,8 @@ export const EVENT_RULES: Rules = {
   throw: {
     to: "heard",
     of: (e) => [e.soldierId],
+    body: (e) => e.soldierId,
+    place: true,
     at: (e, o) => put(o, e.x, e.y, e.z),
     sound: 18,
     hush: { soldierId: NOBODY, grenadeId: NOBODY, lob: false, vx: 0, vy: 0, vz: 0, mountId: undefined },
@@ -389,6 +409,7 @@ export const EVENT_RULES: Rules = {
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,
+  remains: SERVER,
 };
 
 function put(out: Spot, x: number, y: number, z: number): void {

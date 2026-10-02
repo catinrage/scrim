@@ -12,10 +12,19 @@
  * the match as it opened and nothing since (sim/interest/knowledge.ts); `forget` drops a client that has left.
  *
  * `interestFilter(sim)` is that question in the shape of a match server's send-side seam (server/seat.ts
- * `ShareFilter`: a seat and the whole in, the share out): `new MatchServer(sim, { filter: interestFilter(sim) })`.
+ * `ShareFilter`: a seat and the whole in, the share out), with what the server calls when a client has left:
  *
- * What a share holds is the filter's own — the copies a player's knowledge keeps, a soldier at rest's lists — and
- * is made to be read: whoever keeps a share past the next one copies it (a server's shadow of what a seat was
+ *   const filter = interestFilter();
+ *   new MatchServer(recipe, { filter, left: filter.left });
+ *
+ * (The seam hands the filter the server's sim with every call: the `Interest` is made of it at the first — as the
+ * match opens, before anything has happened in it — unless one is handed in.) A server may leave some seats their
+ * whole (`exempt`: say, the one that runs the match in its own page, whose sandbox tools read everything):
+ * `interestFilter(undefined, (seat) => seat.operator)`. Nobody is exempt unless it says so.
+ *
+ * What a share holds is to be read, never written, and read now: what is everyone's is the sim's own state (the next
+ * tick writes it), and what is cut for the player is the filter's — copies that every client sent the same shares
+ * (sim/interest/pass.ts). Whoever keeps a share past the next one copies it (a server's shadow of what a seat was
  * sent, the snapshot a client loads).
  *
  * Not sim state: a filter writes nothing into the sim it reads.
@@ -26,6 +35,7 @@ import type { SimState } from "../state";
 import type { TickEvent } from "./events-for";
 import { clientFrame } from "./frame";
 import { copyKnowledge, createKnowledge, type Knowledge } from "./knowledge";
+import { beginPass, newPass } from "./pass";
 
 /** What a player is sent: the state it may have (everyone's public row in it), and what it may be told happened. */
 export interface Share {
@@ -42,13 +52,28 @@ export class Interest {
   /** What a player who joins knows: the match as it opened (or as it opened again, after a restart). */
   private base: Knowledge;
   private readonly players = new Map<number, Player>();
+  /** What is made once for every client of a pass (sim/interest/pass.ts), the tick it is of and the last client asked for in it. */
+  private readonly pass = newPass();
+  private tick = -1;
+  private last = Number.POSITIVE_INFINITY;
 
   constructor(private readonly ctx: SimRead) {
     this.base = createKnowledge(ctx);
   }
 
-  /** What client `client`, whose player is soldier `soldier` (-1: it watches), is sent now; `events`: what happened since it was last asked for. */
+  /**
+   * What client `client`, whose player is soldier `soldier` (-1: it watches), is sent now; `events`: what happened
+   * since it was last asked for.
+   *
+   * Ask for a moment's clients in the order of their numbers, with nothing written to the sim between two of them:
+   * what does not depend on who looks is made once for them all (a pass). A new tick, a client asked for out of that
+   * order — the first of the next round — or one that left begins a new pass.
+   */
   share(client: number, soldier: number, events: readonly TickEvent[]): Share {
+    const tick = this.ctx.state.tick;
+    if (tick !== this.tick || client <= this.last) beginPass(this.pass);
+    this.tick = tick;
+    this.last = client;
     // A restart: whoever joins from now on knows the match as it opened again.
     if (events.some((e) => e.type === "reset")) this.base = createKnowledge(this.ctx);
     let p = this.players.get(client);
@@ -56,13 +81,15 @@ export class Interest {
       p = { knowledge: copyKnowledge(this.base), view: newPlayerView() };
       this.players.set(client, p);
     }
-    const frame = clientFrame(this.ctx, playerView(this.ctx, soldier, p.view), p.knowledge, events);
+    const frame = clientFrame(this.ctx, playerView(this.ctx, soldier, p.view), p.knowledge, events, this.pass);
     return { state: frame.state, events: frame.events };
   }
 
   /** Client `client` has left: what it knew is dropped. */
   forget(client: number): void {
     this.players.delete(client);
+    // (Whoever is asked for next begins a new pass: the sim may have been written to meanwhile.)
+    this.last = Number.POSITIVE_INFINITY;
   }
 
   /** What client `client` knows of the world it cannot see (undefined: it was never asked for). */
@@ -77,12 +104,44 @@ export interface SeatOf {
   readonly soldier: number;
 }
 
+/** The whole a server's seam hands its filter: the sim's own state and the events since the seat was last sent anything. */
+export interface WholeOf {
+  readonly state?: Readonly<SimState>;
+  readonly events: readonly TickEvent[];
+}
+
+/** A match's interest filter in the shape of a server's seam: the filter itself, what to call when a client has left, and the `Interest` behind both. */
+export interface InterestFilter<S extends SeatOf = SeatOf> {
+  (seat: S, whole: WholeOf, sim?: SimRead): Share;
+  /** Client `seat` has left (a server's `left`): what it knew is dropped. */
+  readonly left: (seat: SeatOf) => void;
+  /** The `Interest` behind it (null until the first share is asked for, when no sim was handed in). */
+  readonly interest: Interest | null;
+}
+
 /**
- * The interest filter of the match `ctx` is, as a match server's send-side seam takes one (server/seat.ts
- * `ShareFilter`): given a seat and the events since it was last sent anything, what that client may have. One a
- * match; `filter.interest` is the `Interest` behind it (to `forget` a client that has left).
+ * A match's interest filter as a match server's send-side seam takes one (server/seat.ts `ShareFilter`): given a seat
+ * and the events since it was last sent anything, what that client may have. One a match — `ctx`'s, or the sim the
+ * seam hands it at its first call (see the file's comment for how a server is made with it). `exempt`: the seats that
+ * are sent the whole as it is (none by default).
  */
-export function interestFilter(ctx: SimRead): ((seat: SeatOf, whole: { readonly events: readonly TickEvent[] }) => Share) & { readonly interest: Interest } {
-  const interest = new Interest(ctx);
-  return Object.assign((seat: SeatOf, whole: { readonly events: readonly TickEvent[] }): Share => interest.share(seat.id, seat.soldier, whole.events), { interest });
+export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimRead, exempt?: (seat: S) => boolean): InterestFilter<S> {
+  let interest: Interest | null = ctx ? new Interest(ctx) : null;
+  const filter = (seat: S, whole: WholeOf, sim?: SimRead): Share => {
+    const from = interest ? null : (sim ?? null);
+    if (!interest) {
+      if (!from) throw new Error("interestFilter: no sim to filter — hand one in, or call it as a server's seam does (seat, whole, sim)");
+      interest = new Interest(from);
+    }
+    if (exempt?.(seat)) {
+      const state = whole.state ?? sim?.state ?? ctx?.state;
+      if (!state) throw new Error("interestFilter: an exempt seat is sent the whole, and none was handed in");
+      return { state: state as SimState, events: whole.events as TickEvent[] };
+    }
+    return interest.share(seat.id, seat.soldier, whole.events);
+  };
+  return Object.defineProperties(filter, {
+    interest: { get: () => interest },
+    left: { value: (seat: SeatOf): void => interest?.forget(seat.id) },
+  }) as InterestFilter<S>;
 }

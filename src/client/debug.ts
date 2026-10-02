@@ -6,19 +6,28 @@
  * It is the page's, not a match's: when the page starts another match or
  * goes back to its menu (client/session), `game` and everything here follow
  * the match that runs now.
+ *
+ * It is the operator's hand on the match, so the sim it reaches is the one
+ * that is stepped — the page's server's (`Game.authority`), not the replica
+ * the game shows: `__scrim.game.sim` reads the truth, and what a scenario
+ * writes there (a soldier added, a field set by hand, `sim.step` wrapped)
+ * lands in the match. The game's own picture follows at once where the API
+ * can tell (its own calls, a helper of `__scrim.ext`, the next step or
+ * frame): `Game.sync`.
  */
 import { BUTTON, type Command } from "../sim/command";
 import { debugAction, type ItemFields } from "../sim/debug-ops";
 import { categoryIndex, held, pickOf, type ItemInstance } from "../sim/items/inventory";
 import { DEBUG_EXT, type DebugHelpers } from "./debug-ext";
 import type { CameraOverride } from "./camera";
+import type { Sim } from "../sim/sim";
 import type { Game } from "./game";
 import { TIME_PRESETS, type TimePreset } from "./sky";
 import type { BootReport } from "./boot/timeline";
 import type { Screen } from "./session/machine";
 
 export interface ScrimDebug {
-  /** The match that runs now (the menu's backdrop while the menu is up). */
+  /** The match that runs now (the menu's backdrop while the menu is up); its `sim` is the sim that is stepped (see the header). */
   readonly game: Game;
   /** Button bits for `hold` / `debugStep` commands, e.g. { buttons: __scrim.BUTTON.Fire }. */
   readonly BUTTON: typeof BUTTON;
@@ -66,7 +75,40 @@ export interface ScrimDebug {
 export type { ItemFields };
 
 /** Soldier `id`'s carried item `uid` (what a kit shortcut answers: the instance itself, for the scenario to read), or null. */
-const carriedItem = (game: Game, id: number, uid: unknown): ItemInstance | null => game.sim.soldier(id)?.items.find((it) => it.uid === uid) ?? null;
+const carriedItem = (sim: Sim, id: number, uid: unknown): ItemInstance | null => sim.soldier(id)?.items.find((it) => it.uid === uid) ?? null;
+
+/**
+ * The sim that is stepped: the page's server's, or the game's own where there is none in the page. `writing`: it is
+ * handed out (the scenario may write to it, and the game then looks for what changed every frame); false: read here.
+ */
+const truthOf = (game: Game, writing = true): Sim => game.driver.authority?.(writing) ?? game.sim;
+
+const FACES = new WeakMap<Game, Game>();
+
+/**
+ * The game as the API hands it out (`__scrim.game`): itself — its methods run on it, what is set is set on it —
+ * except that its `sim` is the sim that is stepped (see the header). Whatever is reached through it first shows the
+ * game what was written to that sim since: an action or an event at any touch, a field written by hand before a
+ * method runs.
+ */
+function faceOf(game: Game): Game {
+  let face = FACES.get(game);
+  if (!face) {
+    face = new Proxy(game, {
+      get(target, key) {
+        target.sync(false);
+        if (key === "sim") return truthOf(target);
+        const value: unknown = Reflect.get(target, key, target);
+        if (typeof value !== "function") return value;
+        target.sync();
+        return (value as (...args: unknown[]) => unknown).bind(target);
+      },
+      set: (target, key, value) => Reflect.set(target, key, value, target),
+    });
+    FACES.set(game, face);
+  }
+  return face;
+}
 
 /** What the API reads of the page's session: the screen it is on (a game on its own is always being played). */
 export interface DebugSession {
@@ -77,12 +119,22 @@ export interface DebugSession {
 export function createDebugApi(current: Game | (() => Game), boot?: () => BootReport, session?: DebugSession): ScrimDebug {
   const now = typeof current === "function" ? current : () => current;
   const screen = (): Screen => session?.screen ?? "playing";
+  /** The game, shown what was written to the stepped sim since (a scenario's poke before this call). */
+  const shown = (): Game => {
+    const game = now();
+    game.sync();
+    return game;
+  };
   const api: ScrimDebug = {
     get game() {
-      return now();
+      return faceOf(now());
     },
     BUTTON,
-    ext: DEBUG_EXT,
+    get ext() {
+      // A helper reads the game's own picture: it is the match's as it stands.
+      now().sync();
+      return DEBUG_EXT;
+    },
     get ready() {
       const s = screen();
       return now().ready && s !== "boot" && s !== "loading";
@@ -110,7 +162,7 @@ export function createDebugApi(current: Game | (() => Game), boot?: () => BootRe
       now().forced = command;
     },
     teleport(x, y, id) {
-      now().teleport(x, y, id);
+      shown().teleport(x, y, id);
     },
     setAim(x, y) {
       now().aimOverride = x === null ? null : { x, y: y ?? 0 };
@@ -120,7 +172,7 @@ export function createDebugApi(current: Game | (() => Game), boot?: () => BootRe
     },
     restart() {
       // No fade to black: scenario stills right after a restart stay deterministic.
-      now().restart(false);
+      shown().restart(false);
     },
     timeOfDay(t) {
       now().settings.timeOfDay = typeof t === "number" ? t : TIME_PRESETS[t];
@@ -130,31 +182,35 @@ export function createDebugApi(current: Game | (() => Game), boot?: () => BootRe
       now().applySettings();
     },
     dump() {
-      const c = now().camera.view();
-      return JSON.stringify({ state: now().sim.state, camera: c, aim: now().aim });
+      const game = shown();
+      return JSON.stringify({ state: truthOf(game, false).state, camera: game.camera.view(), aim: game.aim });
     },
-    soldier(id = now().localId) {
-      const s = now().sim.soldier(id);
+    soldier(id = shown().localId) {
+      const s = truthOf(now(), false).soldier(id);
       if (!s) return null;
       return { id: s.id, x: s.x, y: s.y, vx: s.vx, vy: s.vy, aim: s.aim, alive: s.alive };
     },
-    // The kit shortcuts are debug operations of the sim (sim/debug-ops.ts), dispatched like any action.
-    arm(item, fields, id = now().localId) {
-      return carriedItem(now(), id, now().dispatch(debugAction("kit.arm", id, item, fields ?? null)));
+    // The kit shortcuts are debug operations of the sim (sim/debug-ops.ts), dispatched like any action; what they
+    // answer is the instance in the stepped sim (a scenario may read it, and set a field of it).
+    arm(item, fields, id = shown().localId) {
+      const game = shown();
+      return carriedItem(truthOf(game), id, game.dispatch(debugAction("kit.arm", id, item, fields ?? null)));
     },
-    stow(item, fields, id = now().localId) {
-      return carriedItem(now(), id, now().dispatch(debugAction("kit.stow", id, item, fields ?? null)));
+    stow(item, fields, id = shown().localId) {
+      const game = shown();
+      return carriedItem(truthOf(game), id, game.dispatch(debugAction("kit.stow", id, item, fields ?? null)));
     },
-    pick(item, id = now().localId) {
-      return carriedItem(now(), id, now().dispatch(debugAction("kit.pick", id, item)));
+    pick(item, id = shown().localId) {
+      const game = shown();
+      return carriedItem(truthOf(game), id, game.dispatch(debugAction("kit.pick", id, item)));
     },
-    held(id = now().localId) {
-      const s = now().sim.soldier(id);
+    held(id = shown().localId) {
+      const s = truthOf(now()).soldier(id);
       const it = s ? held(s) : null;
       return it ? { item: it.def, category: categoryIndex(it.def), instance: it } : null;
     },
-    carried(category, id = now().localId) {
-      const s = now().sim.soldier(id);
+    carried(category, id = shown().localId) {
+      const s = truthOf(now()).soldier(id);
       return s ? pickOf(s, category, { infiniteAmmo: true }) : null;
     },
   };

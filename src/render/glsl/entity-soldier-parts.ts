@@ -20,6 +20,10 @@
  * team colour covers what the camera sees most — head, shoulders, often the
  * back — in hues far from the sand's orange: a blue-leaning crimson and a
  * cobalt.
+ *
+ * What is worn over the torso and each pack is a shader feature (render/shader-features.ts `TORSO_<NAME>`,
+ * `PACK_<NAME>`): where FXC compiles, a match's programs hold only what its teams' kits and its actors wear. A new
+ * one is wrapped the same way.
  */
 import { SKIN_GLSL } from "./entity-soldier-skins";
 
@@ -30,6 +34,9 @@ export const SOLDIER_PARTS = /* glsl */ `${SKIN_GLSL}
  */
 float bodyAO(float z, float fallen) { return mix(mix(0.55, 1.0, smoothstep(0.05, 1.3, z / (1.0 - 0.36 * gCrouch))), 0.9, fallen); }
 
+// (Each function below only in the pass that calls it — entity-soldier.ts SEG —: a pass holds none of the kits'
+// switches of another's: render/shader-features.ts.)
+#if SEG(0)
 /** A boot at the ankle, along yaw, its toes pitch rad down (a kneeling soldier's rear boot, on its toes; 0 flat). */
 void boot(inout Surf s, vec3 ankle, float yaw, float pitch, float px, float fallen) {
   vec3 f = yawFwd(yaw);
@@ -48,6 +55,9 @@ void boot(inout Surf s, vec3 ankle, float yaw, float pitch, float px, float fall
   layHit(s, b, col, vec3(0.0), 0.35, 24.0);
 }
 
+#endif
+
+#if SEG(1)
 /** Pouch tops along the front edge (the seams between them), for q on the torso's unit sphere. */
 float pouchSeams(vec3 q, float n) { return 1.0 - smoothstep(0.02, 0.045, abs(fract(q.y * n + 0.5) - 0.5)); }
 
@@ -65,8 +75,11 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
   float strap = 1.0 - smoothstep(0.05, 0.08, abs(abs(q.y) - 0.42));
   float frontEdge = smoothstep(0.62, 0.72, q.x) * (1.0 - shoulder);
   float seam = pouchSeams(q, 2.4);
-  // The top's pattern (in the program once, whatever wears it).
+  // The top's pattern (in the program once, whatever wears it: a chest rig, a parka, a light rig).
+#if !defined(NO_TORSO_CHESTRIG) || !defined(NO_TORSO_PARKA) || !defined(NO_TORSO_LIGHTRIG)
   vec3 cloth = CAMO_TOP != CAMO_NONE ? camo(CLOTH, CAMO_TOP, torsoCloth(q)) : CLOTH;
+#endif
+#ifndef NO_TORSO_BANDOLIER
   if (TORSO_STYLE == TORSO_BANDOLIER) {
     // Earth-brown tunic, a leather chest rig with a bandolier of brass rounds, a crimson
     // scarf over the shoulders and down the back.
@@ -86,6 +99,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = scarf;
     return c;
   }
+#endif
+#ifndef NO_TORSO_HOODIE
   if (TORSO_STYLE == TORSO_HOODIE) {
     // Fleece, a kangaroo pocket, the drawstrings at the neck; raglan shoulders and a stripe down the back in the crew's colour.
     vec3 c = CLOTH * (0.88 + 0.2 * vnoise(q.yz * 24.0));
@@ -99,6 +114,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = crew;
     return c;
   }
+#endif
+#ifndef NO_TORSO_CHESTRIG
   if (TORSO_STYLE == TORSO_CHESTRIG) {
     // Tiger stripe; a canvas rig of four pouches across the chest, its X harness on the back, and a crimson
     // neckerchief whose ends lie over the shoulders.
@@ -115,6 +132,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = scarf;
     return c;
   }
+#endif
+#ifndef NO_TORSO_TANCARRIER
   if (TORSO_STYLE == TORSO_TANCARRIER) {
     // A coyote plate carrier over a dark shirt: plates front and back joined by padded straps over the top (from
     // above a tan slab round the neck), rows of webbing on the plates; the shirt at the sides under the arms and at the
@@ -132,6 +151,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = badge;
     return c;
   }
+#endif
+#ifndef NO_TORSO_HEAVY
   if (TORSO_STYLE == TORSO_HEAVY) {
     // A heavy vest: a high collar, big pouches along the front, the cobalt ID panel across the whole back.
     vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
@@ -145,6 +166,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     spec = 0.12;
     return c;
   }
+#endif
+#ifndef NO_TORSO_SNEAK
   if (TORSO_STYLE == TORSO_SNEAK) {
     // A close dark knit, ribbed, its roll neck up; a sling's webbing from the left shoulder down across the back to
     // the right hip, stitched in the crew's colour, and the tool roll it carries low on the back.
@@ -159,6 +182,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = stitch;
     return c;
   }
+#endif
+#ifndef NO_TORSO_JACKET
   if (TORSO_STYLE == TORSO_JACKET) {
     // A watchman's jacket: a dark collar, epaulettes and a zip; reflective braces over the shoulders and a pale panel
     // across the upper back, the firm's name blocked out on it; a badge on the left breast.
@@ -178,6 +203,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     team = max(braces, panel * 0.5);
     return c;
   }
+#endif
+#if !defined(NO_TORSO_PARKA) || !defined(NO_TORSO_LIGHTRIG)
   if (TORSO_STYLE == TORSO_PARKA || TORSO_STYLE == TORSO_LIGHTRIG) {
     // Camo (snow or woodland) under a light rig: pouches across the chest, shoulder straps.
     vec3 c = cloth;
@@ -186,6 +213,8 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     c = mix(c, STRAP, strap * step(0.1, q.z) * (1.0 - rig));
     return c;
   }
+#endif
+#ifndef NO_TORSO_RIBS
   if (TORSO_STYLE == TORSO_RIBS) {
     // A ribcage (an actor's look: a skeleton): hoops of bone round the chest, dark between them; the spine down
     // the back and the breastbone down the front whole.
@@ -193,12 +222,17 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     float keel = 1.0 - smoothstep(0.07, 0.13, abs(q.y));
     return VEST * mix(0.14, 1.0, max(rib, keel));
   }
+#endif
+#ifndef NO_TORSO_CARRIER
   // Plate carrier over slate fatigues: padded shoulder straps, three mag pouches along the front edge.
   vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));
   c = mix(c, STRAP * 1.15, strap);
   c = mix(c, STRAP * 1.3 * (1.0 - 0.6 * seam), frontEdge);
   c = mix(c, CLOTH, shoulder);
   return c;
+#else
+  return CLOTH;
+#endif
 }
 
 /** Straps of the pack over the shoulders (none without a pack). */
@@ -207,6 +241,9 @@ float packStraps(vec3 q) {
   return (1.0 - smoothstep(0.07, 0.11, abs(abs(q.y) - 0.5))) * smoothstep(0.35, 0.6, q.z) * step(q.x, 0.6);
 }
 
+#endif
+
+#if SEG(0)
 /** A roll (blanket, mat) lying across the back from A to B: two straps round it, the wound layers at its ends. */
 void bedroll(inout Surf s, vec3 a, vec3 b, float r, vec3 col, float px, float fallen) {
   Hit h = tube(a, b, r, r, px);
@@ -218,6 +255,7 @@ void bedroll(inout Surf s, vec3 a, vec3 b, float r, vec3 col, float px, float fa
 
 void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fallen) {
   if (PACK_STYLE == PACK_NONE) return;
+#ifndef NO_PACK_SATCHEL
   if (PACK_STYLE == PACK_SATCHEL) {
     // A leather satchel low on the back, its flap buckled.
     Hit sat = ellipsoid(chest - F * 0.17 - U * 0.02, F, R, U, vec3(0.088, 0.155, 0.17), px);
@@ -225,6 +263,8 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
     layHit(s, sat, mix(PACK, STRAP * 1.4, flap) * bodyAO(sat.z, fallen), vec3(0.0), 0.1, 12.0);
     return;
   }
+#endif
+#ifndef NO_PACK_BEDROLL
   if (PACK_STYLE == PACK_BEDROLL) {
     // A small canvas pack, a blanket rolled across its top.
     Hit p = ellipsoid(chest - F * 0.165 - U * 0.04, F, R, U, vec3(0.08, 0.14, 0.15), px);
@@ -234,6 +274,8 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
     bedroll(s, top - R * 0.21, top + R * 0.21, 0.055, GEAR, px, fallen);
     return;
   }
+#endif
+#ifndef NO_PACK_RUCK
   if (PACK_STYLE == PACK_RUCK) {
     // A big ruck: compression straps down it, a lid; a roll on top.
     Hit p = ellipsoid(chest - F * 0.2 - U * 0.01, F, R, U, vec3(0.11, 0.185, 0.23), px);
@@ -247,6 +289,8 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
     bedroll(s, top - R * 0.17, top + R * 0.17, 0.05, TORSO_STYLE == TORSO_PARKA ? CAMO_B : VEST * 1.2, px, fallen);
     return;
   }
+#endif
+#ifndef NO_PACK_ASSAULT
   Hit p = ellipsoid(chest - F * 0.18 + U * 0.02, F, R, U, vec3(0.092, 0.175, 0.21), px);
   float zip = 1.0 - smoothstep(0.03, 0.06, abs(p.q.y) - 0.0) * 1.0;
   float panel = step(0.3, abs(p.q.y)) * step(p.q.z, 0.5);
@@ -256,5 +300,7 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
   float id = (1.0 - smoothstep(0.36, 0.44, abs(p.q.y))) * smoothstep(0.0, 0.12, p.q.z) * step(p.q.x, 0.2);
   c = mix(c, TEAM * (0.8 + 0.15 * vnoise(p.q.yz * 40.0)), id);
   layHit(s, p, c * bodyAO(p.z, fallen), TEAM_EMI * id, 0.08, 12.0);
+#endif
 }
+#endif
 `;

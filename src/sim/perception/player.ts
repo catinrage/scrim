@@ -27,13 +27,18 @@
  * its allies) is always known; what its **team** sees beyond its own eyes is the team's sightings (the radar:
  * sim/team-sight.ts), never the enemy's body.
  *
- * Not in it, on purpose: a whiteout. A flashed player's screen goes white on its client; its eyes are sent what they
- * would see (a bot's screen shrinks: sim/perception/view.ts `sightScale`).
+ * A **whiteout** shuts every eye of it: while a flash has the player's screen white (`WHITEOUT`: the client draws the
+ * `blinded` status's own amount as white over everything) it sees no place and nobody's body but its own and its
+ * friends' — so a flash blinds by what is sent, not by a client's honour. A partial flash leaves the picture washed
+ * and still seen, and hides nothing (a bot's screen shrinks with any whiteout — sim/perception/view.ts `sightScale` —
+ * and so does the team's sight through that soldier; a player's picture does not).
  *
  * Pure questions: nothing written but the view handed in, no randomness drawn. A view is made each time it is asked
  * for (nothing of it is state).
  */
+import * as smath from "../../core/smath";
 import type { SimRead } from "../context";
+import { blindness } from "../damage/status";
 import { DARK_SIGHT, darkSightRange, seesInDark } from "../dark-sight";
 import { skyClear } from "../drone/sky";
 import { lineOfSight } from "../los";
@@ -79,6 +84,8 @@ export interface PlayerView {
   team: number;
   /** Nothing is hidden from it (see the file's comment). */
   all: boolean;
+  /** Its screen is white (a flash: `WHITEOUT`): its eyes see nothing while it lasts. */
+  blind: boolean;
   /** Its team shares what its members see: the team's sightings are its to know. */
   shares: boolean;
   /** How far any eye sees (m): the weather's visibility, DARK_SIGHT.far at most. */
@@ -91,7 +98,14 @@ export interface PlayerView {
 const blankEye = (): PlayerEye => ({ x: 0, y: 0, z: EYE_HEIGHT, screen: { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }, sky: false, heat: false, dark: Number.POSITIVE_INFINITY, device: null });
 
 /** A view to fill (`playerView` reuses the one it is handed: its eyes are kept from one ask to the next). */
-export const newPlayerView = (): PlayerView => ({ id: -1, team: NO_TEAM, all: true, shares: false, sight: DARK_SIGHT.far, eyes: [], count: 0 });
+export const newPlayerView = (): PlayerView => ({ id: -1, team: NO_TEAM, all: true, blind: false, shares: false, sight: DARK_SIGHT.far, eyes: [], count: 0 });
+
+/**
+ * At or past this whiteout (the `blinded` status's amount, which the client draws as that share of white over the
+ * whole picture: client/systems/effects-post.ts) a player sees nothing: what is left of the picture under it is
+ * a twentieth of its contrast.
+ */
+export const WHITEOUT = 0.95;
 
 function nextEye(v: PlayerView): PlayerEye {
   const e = v.eyes[v.count] ?? (v.eyes[v.count] = blankEye());
@@ -169,6 +183,8 @@ export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayer
   out.team = me ? me.team : NO_TEAM;
   out.shares = me !== undefined && sharesSight(st, me.team);
   out.all = !me || !st.rules.fogOfWar;
+  // (The whiteout stays on one who is down, as its status does: its screen is as white.)
+  out.blind = me !== undefined && blindness(me) >= WHITEOUT;
   if (!me || out.all) return out;
   const dead = me.alive ? "fell" : deadView(ctx);
   if (dead === "all") {
@@ -242,6 +258,7 @@ function through(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, 
  */
 export function viewReaches(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, pad = 0): boolean {
   if (v.all) return true;
+  if (v.blind) return false;
   for (let i = 0; i < v.count; i++) {
     const s = v.eyes[i]!.screen;
     if (Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad) return true;
@@ -249,9 +266,26 @@ export function viewReaches(ctx: SimRead, v: Readonly<PlayerView>, x: number, y:
   return links(ctx.world).length > 0;
 }
 
+/**
+ * Is (x, y) on one of the view's screens — `pad` m beyond their edges counted in —, whatever stands between? What
+ * light is judged by: the fog of war dims the ground the eye does not see, it does not put the lights on it out
+ * (render/glsl/lighting-fog.ts), so what throws light on a player's screen is the player's to know. Exact: no
+ * portal's window is counted (`viewReaches` is the generous half of a sight question, and counts them).
+ */
+export function viewHolds(v: Readonly<PlayerView>, x: number, y: number, pad = 0): boolean {
+  if (v.all) return true;
+  if (v.blind) return false;
+  for (let i = 0; i < v.count; i++) {
+    const s = v.eyes[i]!.screen;
+    if (Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad) return true;
+  }
+  return false;
+}
+
 /** The view `v` sees the point (x, y), `z` above the floor (the floor itself by default). */
 export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, z = 0): boolean {
   if (v.all) return true;
+  if (v.blind) return false;
   for (let i = 0; i < v.count; i++) {
     const e = v.eyes[i]!;
     if (straight(ctx, v, e, x, y, z) || through(ctx, v, e, x, y, z) >= 0) return true;
@@ -266,6 +300,7 @@ export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, 
  */
 export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean, near: number = Number.POSITIVE_INFINITY): boolean {
   if (v.all) return true;
+  if (v.blind) return false;
   for (let i = 0; i < v.count; i++) {
     const e = v.eyes[i]!;
     // A veil: past its reach of this eye — straight or through a window, as the crow flies — the body is not made out.
@@ -288,14 +323,33 @@ function within(e: Readonly<PlayerEye>, x: number, y: number, range: number): bo
   return dx * dx + dy * dy <= range * range;
 }
 
+/** How far along the blow that felled it a body is looked for (m): it lies along it from where it stood, a body's length. */
+const LIES = [0, 1, 2] as const;
+
+/**
+ * The view `v` sees a body that fell at (x, y) to a blow along `angle`: where it stood, or the floor it lies on along
+ * the blow — a client lays it out so, and judges it where it lies (client/rig/fallen.ts `lyingPoint`: its pelvis, its
+ * chest, its head). Generous, as a server's rule must be where a client's own fog has the last word: the body may lie
+ * turned along a wall, short of where this looks.
+ */
+export function viewSeesFallen(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, angle: number): boolean {
+  if (v.all) return true;
+  const ux = smath.cos(angle);
+  const uy = smath.sin(angle);
+  for (const d of LIES) if (viewSeesBody(ctx, v, x + ux * d, y + uy * d)) return true;
+  return false;
+}
+
 /**
  * The view `v` knows of soldier `s`'s body: itself and its friends always; anyone else while one of its eyes sees it —
- * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it fell — and nobody who
+ * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it lies — and nobody who
  * rides inside a hull.
  */
 export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
   if (v.all || s.id === v.id) return true;
   if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
-  return s.alive ? viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s)) : viewSeesBody(ctx, v, s.x, s.y);
+  if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s));
+  const f = s.fell;
+  return f && f.life === s.deaths ? viewSeesFallen(ctx, v, s.x, s.y, f.angle) : viewSeesBody(ctx, v, s.x, s.y);
 }

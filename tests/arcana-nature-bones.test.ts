@@ -45,14 +45,16 @@ afterEach(() => games.end());
  */
 function scene() {
   const { game, renderer } = games.make({ map: RANGE_DEF, bots: [0, 1], settings: { botsAi: false, fogOfWar: false, timeOfDay: 12 } });
-  const [me, viper] = game.sim.state.soldiers;
+  // (The scene is set by hand: in the sim that is stepped, the server's — `game.sim` is the game's replica of it.)
+  const sim = game.authority;
+  const [me, viper] = sim.state.soldiers;
   game.teleport(10.5, 4.5);
   game.teleport(14.5, 4.5, viper!.id);
-  armWith(game.sim.state, me!, WAND);
+  armWith(sim.state, me!, WAND);
   me!.drawTimer = 0;
   game.aimOverride = { x: 14.5, y: 4.5 };
   for (let i = 0; i < 4; i++) game.advance(DT);
-  applyDamage(game.sim, viper!.id, blow({ damage: 500, source: "carbine", angle: 0, x: 14.5, y: 4.5 }));
+  applyDamage(sim, viper!.id, blow({ damage: 500, source: "carbine", angle: 0, x: 14.5, y: 4.5 }));
   const run = (seconds: number, buttons = 0) => {
     game.forced = { buttons };
     for (let i = 0; i < Math.round(seconds / DT); i++) game.advance(DT);
@@ -61,7 +63,7 @@ function scene() {
   const frame = () => renderer.frames.at(-1)!;
   /** The soldier bodies in the last frame: each one's palette row, how far fallen and how solid. */
   const bodies = () => frame().entities.filter((e) => e.shader === "soldier").map((e) => ({ row: e.params[2]!, fallen: e.params[7]!, alpha: e.params[5]!, x: e.params[0]!, y: e.params[1]! }));
-  return { game, me: me!, viper: viper!, run, frame, bodies };
+  return { game, sim, me: me!, viper: viper!, run, frame, bodies };
 }
 
 describe("the Bonecaller's look", () => {
@@ -146,9 +148,9 @@ describe("the raising, through the real game", () => {
 
   test("a blow knocks chips of bone off it, not blood; fallen, its bones scatter, no blood pools, and what it leaves fades as it goes", () => {
     const s = scene();
-    const up = raise(s.game.sim, s.me, WAND, BONECALLER_RAISES, 12.5, 6.5, 0)!;
+    const up = raise(s.sim, s.me, WAND, BONECALLER_RAISES, 12.5, 6.5, 0)!;
     s.run(BONECALLER_RAISES.rise + 0.2);
-    applyDamage(s.game.sim, up.id, blow({ damage: 20, source: "carbine", angle: 0, x: up.x, y: up.y, z: 1.2 }));
+    applyDamage(s.sim, up.id, blow({ damage: 20, source: "carbine", angle: 0, x: up.x, y: up.y, z: 1.2 }));
     s.run(3 * DT);
     const lit = s.frame().lit;
     expect(drawn(lit, LIT_KIND.Droplet)).toEqual([]);
@@ -157,7 +159,7 @@ describe("the raising, through the real game", () => {
     const bone = actorLookOf(SKELETON.id)!.chips!;
     for (const c of chips) expect(c.color[1] / c.color[0]).toBeCloseTo(bone[1] / bone[0], 2);
     // Struck down: its pieces fly (more than a blow's chips), and no pool gathers under it.
-    applyDamage(s.game.sim, up.id, blow({ damage: 500, source: "carbine", angle: 0, x: up.x, y: up.y, z: 1.2 }));
+    applyDamage(s.sim, up.id, blow({ damage: 500, source: "carbine", angle: 0, x: up.x, y: up.y, z: 1.2 }));
     s.run(3 * DT);
     expect(drawn(s.frame().lit, LIT_KIND.Slab).length).toBeGreaterThanOrEqual(L().pieces);
     s.run(2);
@@ -176,11 +178,11 @@ describe("the raising, through the real game", () => {
 
   test("no player: no row on the scoreboard, no bot in the roster's count, nobody's to take control of", () => {
     const s = scene();
-    const up = raise(s.game.sim, s.me, WAND, BONECALLER_RAISES, 12.5, 6.5, 0)!;
-    const st = s.game.sim.state;
+    const up = raise(s.sim, s.me, WAND, BONECALLER_RAISES, 12.5, 6.5, 0)!;
+    const st = s.sim.state;
     expect(up.isBot && up.team === s.me.team).toBe(true);
     expect(scoreRows(st, s.me.id).flatMap((t) => t.rows.map((r) => r.id))).toEqual([s.me.id, s.viper.id]);
-    expect(botCount(s.game.sim, s.me.team, s.me.id)).toBe(0);
+    expect(botCount(s.sim, s.me.team, s.me.id)).toBe(0);
     expect(controlList(st, s.me.id, s.me.id).flatMap((t) => t.soldiers.map((o) => o.id))).toEqual([s.me.id, s.viper.id]);
   });
 });

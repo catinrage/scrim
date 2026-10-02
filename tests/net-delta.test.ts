@@ -1,17 +1,17 @@
 /**
  * A state's delta (net/delta.ts): `diffInto` makes a server's shadow of what
- * a client holds the live state's equal again and answers the patch;
- * `applyPatch` does the same to the client's copy, in place. Checked on small
- * values, on random plain data, and on real matches — bots fighting, soldiers
- * joining and leaving, a restart — where the copy must hash as the sim does
- * after every tick, across a JSON round trip, with every record that stays
- * the object it was.
+ * a client holds (`shadowOf`) the live state's equal again and answers the
+ * patch; `applyPatch` does the same to the client's copy, in place. Checked
+ * on small values, on random plain data, and on real matches — bots fighting,
+ * soldiers joining and leaving, a restart — where the copy must hash as the
+ * sim does after every tick, across a JSON round trip, with every record that
+ * stays the object it was.
  */
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
-import { applyPatch, diffInto, rosterChanged, type ObjectPatch, type StatePatch } from "../src/net/delta";
+import { applyPatch, diffInto, plainOf, rosterChanged, shadowOf, type ObjectPatch, type StatePatch } from "../src/net/delta";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import { hashValue } from "../src/sim/hash";
 import { createMatch } from "../src/sim/recipe";
@@ -24,13 +24,16 @@ const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** A patch's own keys (one that changed its root in place). */
 const parts = (patch: StatePatch | null): ObjectPatch["o"] => (patch as ObjectPatch).o;
 
-/** A shadow and a client's copy of `was`; `to` is diffed into the shadow and the patch (through JSON) applied to the copy. */
+/**
+ * A shadow and a client's copy of `was`; `to` is diffed into the shadow and the patch (through JSON) applied to the
+ * copy. `shadow`: what the shadow holds afterwards, as plain data.
+ */
 function carry<T extends object>(was: T, to: T): { patch: StatePatch | null; shadow: T; copy: T } {
-  const shadow = clonePlain(was);
+  const shadow = shadowOf(was);
   const copy = clonePlain(was);
   const patch = diffInto(shadow, to);
   if (patch) applyPatch(copy, json(patch));
-  return { patch, shadow, copy };
+  return { patch, shadow: plainOf(shadow) as T, copy };
 }
 
 describe("diffInto and applyPatch", () => {
@@ -64,7 +67,7 @@ describe("diffInto and applyPatch", () => {
     const to = { list: [{ id: 3, x: 5 }, { id: 1, x: 0 }, { id: 7, x: 1 }] };
     const copy = clonePlain(was);
     const [one, , three] = copy.list;
-    const patch = diffInto(clonePlain(was), to)!;
+    const patch = diffInto(shadowOf(was), to)!;
     expect(patch).toEqual({ o: { list: { k: "id", l: [3, 1, 7], u: [3, { o: { x: 5 } }, 7, { s: { id: 7, x: 1 } }] } } });
     expect(rosterChanged(parts(patch).list)).toBe(true);
     applyPatch(copy, json(patch));
@@ -95,7 +98,7 @@ describe("diffInto and applyPatch", () => {
   });
 
   test("a record that is another kind now, or a list replaced by something else, counts as a changed roster", () => {
-    const kind = diffInto({ list: [{ id: 1, kind: "pickup" }] }, { list: [{ id: 1, kind: "rack" }] })!;
+    const kind = diffInto(shadowOf({ list: [{ id: 1, kind: "pickup" }] }), { list: [{ id: 1, kind: "rack" }] })!;
     expect(rosterChanged(parts(kind).list)).toBe(true);
     expect(rosterChanged(undefined)).toBe(false);
     expect(rosterChanged({ s: [] })).toBe(true);
@@ -129,37 +132,41 @@ describe("diffInto and applyPatch", () => {
     const to = { list: [{ id: 1, a: 1, b: 2 }, { id: 2, b: 5, a: 1 }] } as unknown as typeof was;
     const copy = clonePlain(was);
     const first = copy.list[0];
-    applyPatch(copy, json(diffInto(clonePlain(was), to)!));
+    applyPatch(copy, json(diffInto(shadowOf(was), to)!));
     expect([hashValue(copy), copy.list[0]]).toEqual([hashValue(to), first]);
     // The root itself cannot be replaced: it is refilled, and is still the object it was.
     const root = { a: 1, b: { n: 1 } } as Record<string, unknown>;
-    const shadow = clonePlain(root);
+    const shadow = shadowOf(root);
     const patch = diffInto(shadow, { b: { n: 2 }, a: 1 });
     expect(patch).toEqual({ w: { b: { n: 2 }, a: 1 } });
     applyPatch(root, json(patch!));
-    expect([keys(root), keys(shadow), hashValue(root)]).toEqual(["b,a", "b,a", hashValue({ b: { n: 2 }, a: 1 })]);
+    expect([keys(root), keys(plainOf(shadow) as object), hashValue(root)]).toEqual(["b,a", "b,a", hashValue({ b: { n: 2 }, a: 1 })]);
+    // … and the shadow goes on from there.
+    expect(diffInto(shadow, { b: { n: 2 }, a: 1 })).toBeNull();
+    expect(diffInto(shadow, { b: { n: 3 }, a: 1 })).toEqual({ o: { b: { o: { n: 3 } } } });
   });
 
   test("a patch shares nothing with the live state, nor the shadow with either", () => {
     const live = { a: { list: [{ id: 1, deep: { n: 1 } }] }, b: null as { n: number[] } | null };
-    const shadow = { a: { list: [] as { id: number; deep: { n: number } }[] }, b: null as { n: number[] } | null };
+    const shadow = shadowOf({ a: { list: [] as { id: number; deep: { n: number } }[] }, b: null as { n: number[] } | null });
     live.b = { n: [1, 2] };
     const patch = diffInto(shadow, live)!;
     const before = JSON.stringify(patch);
     live.a.list[0]!.deep.n = 99;
     live.b.n.push(3);
+    // Neither the patch nor the shadow moved with the live state …
     expect(JSON.stringify(patch)).toBe(before);
-    expect(shadow.a.list[0]!.deep.n).toBe(1);
-    expect(shadow.b).toEqual({ n: [1, 2] });
-    // … and applying it does not hand the shadow's own objects to the copy.
-    const copy = { a: { list: [] as unknown[] }, b: null as unknown };
+    expect(plainOf(shadow)).toEqual({ a: { list: [{ id: 1, deep: { n: 1 } }] }, b: { n: [1, 2] } });
+    // … and what the copy takes from the patch is its own: writing into the copy leaves the shadow as it is.
+    const copy = { a: { list: [] as { id: number; deep: { n: number } }[] }, b: null as { n: number[] } | null };
     applyPatch(copy, patch);
-    expect(copy.a.list[0]).not.toBe(shadow.a.list[0]);
-    expect(copy.b).not.toBe(shadow.b);
+    copy.a.list[0]!.deep.n = -5;
+    copy.b!.n.length = 0;
+    expect(plainOf(shadow)).toEqual({ a: { list: [{ id: 1, deep: { n: 1 } }] }, b: { n: [1, 2] } });
   });
 
   test("a patch made against another copy is refused, saying so", () => {
-    const patch = diffInto({ a: { b: 1 }, l: [{ id: 1 }, { id: 2 }] }, { a: { b: 2 }, l: [{ id: 2 }, { id: 1 }] })!;
+    const patch = diffInto(shadowOf({ a: { b: 1 }, l: [{ id: 1 }, { id: 2 }] }), { a: { b: 2 }, l: [{ id: 2 }, { id: 1 }] })!;
     expect(() => applyPatch({ a: 5, l: [] }, patch)).toThrow("does not fit");
     expect(() => applyPatch({ a: { b: 1 }, l: [{ id: 1 }] }, patch)).toThrow("no record 2");
   });
@@ -213,7 +220,7 @@ describe("on random plain data", () => {
   test("a thousand changes carried one after another: the shadow and the copy are the live value's equal every time, through JSON", () => {
     const rng = new Rng(0x5eed);
     let live: Plain = { root: randomValue(rng, 5), list: [], more: {} };
-    const shadow = clonePlain(live) as object;
+    const shadow = shadowOf(live as object);
     const copy = clonePlain(live) as object;
     let patches = 0;
     /** How often each kind of node was made: every way of the patch is taken. */
@@ -240,7 +247,7 @@ describe("on random plain data", () => {
         count(patch);
         applyPatch(copy, json(patch));
       }
-      if (hashValue(shadow) !== hashValue(live)) throw new Error(`the shadow parted from the live value at change ${i}`);
+      if (hashValue(plainOf(shadow)) !== hashValue(live)) throw new Error(`the shadow parted from the live value at change ${i}`);
       if (hashValue(copy) !== hashValue(live)) throw new Error(`the copy parted from the live value at change ${i}`);
     }
     expect(patches).toBeGreaterThan(700);
@@ -253,7 +260,7 @@ const NONE: CommandSet = new Map();
 
 /** Follow a sim tick by tick through deltas alone: where the copy first parts from it, or null. `each`: before every tick. */
 function follow(sim: { state: SimState; step(c: CommandSet): void; stateHash(): number }, ticks: number, each?: (t: number) => void, wire = json): { parted: string | null; chars: number; copy: SimState } {
-  const shadow = clonePlain(sim.state);
+  const shadow = shadowOf(sim.state);
   const copy = clonePlain(sim.state);
   let chars = 0;
   for (let t = 1; t <= ticks; t++) {
@@ -264,7 +271,7 @@ function follow(sim: { state: SimState; step(c: CommandSet): void; stateHash(): 
     chars += JSON.stringify(patch).length;
     applyPatch(copy, wire(patch));
     if (hashValue(copy) !== sim.stateHash()) return { parted: `the copy differs after tick ${t}`, chars, copy };
-    if (hashValue(shadow) !== sim.stateHash()) return { parted: `the shadow differs after tick ${t}`, chars, copy };
+    if (hashValue(plainOf(shadow)) !== sim.stateHash()) return { parted: `the shadow differs after tick ${t}`, chars, copy };
   }
   return { parted: null, chars, copy };
 }
@@ -302,7 +309,7 @@ describe("on real matches", () => {
         seen.set(r.id, r);
       }
     };
-    const shadow = clonePlain(sim.state);
+    const shadow = shadowOf(sim.state);
     const copy = (copyState = clonePlain(sim.state));
     for (let t = 1; t <= 400; t++) {
       each(t);

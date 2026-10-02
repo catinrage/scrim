@@ -16,14 +16,14 @@
 import type { SimDriver } from "../src/client/driver";
 import type { Game, GameOptions } from "../src/client/game";
 import { FixedStep } from "../src/client/loop";
-import { applyPatch, diffInto, rosterChanged, type ObjectPatch } from "../src/net/delta";
+import { applyPatch, diffInto, rosterChanged, shadowOf, type ObjectPatch, type Shadow } from "../src/net/delta";
 import type { Dispatch } from "../src/sim/actions";
 import type { SimEventMap, SimEventType } from "../src/sim/events";
 import { Interest, type Share, type TickEvent } from "../src/sim/interest";
 import { Sim, type CommandSet } from "../src/sim/sim";
 import { applyDamage } from "../src/sim/damage/damage";
 import { clonePlain } from "../src/sim/snapshot";
-import type { SimState, Soldier } from "../src/sim/state";
+import type { Soldier } from "../src/sim/state";
 import { gamesToEnd } from "./game-fixtures";
 import { VIEW_YARD_DEF, WEST } from "./interest-fixtures";
 
@@ -37,6 +37,8 @@ export interface FilteredDriver extends SimDriver {
   seat: number;
   /** What the client was sent last: the state and the events. */
   last: Share | null;
+  /** What the filter was given then: every event of the match since the send before. */
+  raw: readonly TickEvent[];
   /** Every event the client has been sent, by type: how often. */
   readonly sent: Map<string, number>;
 }
@@ -51,7 +53,8 @@ export function filteredDriver(replica: Sim): FilteredDriver {
   const pending: TickEvent[] = [];
   const sent = new Map<string, number>();
   server.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
-  let shadow: SimState | null = null;
+  // What the client was last sent, as the delta keeps it (net/delta.ts `shadowOf`).
+  let shadow: Shadow | null = null;
   const publish = replica.events.publish.bind(replica.events) as (type: SimEventType, payload: SimEventMap[SimEventType], stamp: TickEvent) => void;
 
   const driver: FilteredDriver = {
@@ -61,6 +64,7 @@ export function filteredDriver(replica: Sim): FilteredDriver {
     // The player: the first soldier that is no bot.
     seat: server.state.soldiers.find((s) => !s.isBot)?.id ?? -1,
     last: null,
+    raw: [],
     sent,
     get view() {
       return replica;
@@ -102,10 +106,12 @@ export function filteredDriver(replica: Sim): FilteredDriver {
 
   /** The client is sent what its player may have now: the state as a patch, then the events. */
   function sync(): void {
-    const share = interest.share(0, driver.seat, pending.splice(0));
+    const raw = pending.splice(0);
+    const share = interest.share(0, driver.seat, raw);
     driver.last = share;
+    driver.raw = raw;
     if (!shadow) {
-      shadow = clonePlain(share.state);
+      shadow = shadowOf(share.state);
       replica.loadState({ ...opened, state: clonePlain(share.state), queued: [], seq: 0 }, true);
     } else {
       const patch = diffInto(shadow, share.state);

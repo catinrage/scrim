@@ -44,6 +44,8 @@ export interface LoopbackStats {
 
 export interface Loopback<Up, Down> extends Link<Up, Down> {
   readonly stats: LoopbackStats;
+  /** Messages held for `flush` (`deferred`). */
+  readonly waiting: number;
   /** Hand over what is held (`deferred`), in the order it was sent — what is sent meanwhile too. Returns how many went. */
   flush(): number;
 }
@@ -136,6 +138,10 @@ class Hub {
     else to.take(sent, lane);
   }
 
+  get waiting(): number {
+    return this.held.length;
+  }
+
   flush(): number {
     let n = 0;
     while (this.held.length > 0 && this.open) {
@@ -162,6 +168,9 @@ export function loopback<Up, Down>(options: LoopbackOptions = {}): Loopback<Up, 
     client: hub.client as unknown as LinkEnd<Up, Down>,
     server: hub.server as unknown as LinkEnd<Down, Up>,
     stats: hub.stats,
+    get waiting() {
+      return hub.waiting;
+    },
     flush: () => hub.flush(),
   };
 }

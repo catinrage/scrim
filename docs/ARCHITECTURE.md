@@ -7,10 +7,12 @@ How the code is laid out, how a frame flows, the contracts between parts, and wh
 
 ```
  Input ──► CommandSampler ──► Command (one per soldier per 1/64 s tick)
-                                  │
+                                  │  the link (net/): commands and actions up
                                   ▼
-                   Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
-                                  │                                           SimEvents (typed emitter + per-step log)
+          MatchServer: Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
+                                  │  the link: the state (a patch) and the events, stamped, down
+                                  ▼
+          the client's replica Sim (never stepped): SimState, SimEvents (typed emitter + per-step log)
                                   │ events (after each tick, read-only)
              ┌────────────────────┼─────────────────────┬──────────────────────┐
              ▼                    ▼                     ▼                      ▼
@@ -27,9 +29,11 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
 3. what the settings ask of the match is dispatched as actions, once per change (`client/match-settings.ts`); then
-   the driver (`client/driver.ts`: `LocalDriver`, the fixed-step loop) makes the N ticks due; each tick:
-   `Interpolator.capture(state)`, build the local command, `sim.step(commands)` (bots build their own commands
-   inside the step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`);
+   the driver (`client/replica-driver.ts`: the game's sim is a replica of its server's, and single player's server
+   runs in the page — see "Client and server" below) makes the N ticks due; each tick: `Interpolator.capture(state)`,
+   build the local command and send it, the server's `sim.step(commands)` (bots build their own commands inside the
+   step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`), the replica patched
+   to the new state, the tick's events re-emitted to the client's listeners;
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
@@ -47,6 +51,75 @@ the rules that follow from them are the sim's to write. Client systems, the UI a
 sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
 `createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
 `rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
+
+**Client and server** (docs/plan principle 1, D1, D2, M7: single player runs through the same path as online play).
+
+- **The server** (`server/match-server.ts` `MatchServer`; plain TypeScript — no DOM, no clock, nothing of the client:
+  `tests/conventions.test.ts`) owns the authoritative `Sim` and is the only thing that steps it. It takes its
+  clients' commands (stamped with the client's own tick) and actions, makes the ticks due from the time it is fed
+  (`advance`, 64 Hz: `sim/fixed-step.ts`), and after every tick — and after an action taken between two — sends
+  each client the state it may have and the events since its last message, each with its `{tick, seq}`. Actions and
+  the clock (pause, slow motion) are an *operator's* to ask for: single player's one client is one; a guest's are
+  refused. It records the match it steps, or plays a replay for clients that only watch.
+- **The link** (`net/link.ts`): two ends, `send` / `receive` / `close`, a reliable lane (states, events, actions,
+  answers: all arrive, once, in order) and an unreliable one (a tick's commands: the next makes up for a lost one).
+  Messages are plain data (`net/protocol.ts`). `net/loopback.ts` is the first transport, in-process; it can be told
+  to round-trip every message through JSON or a structured clone, to hold deliveries for a later turn, and to lose
+  unreliable messages.
+- **The state on the wire** (`net/delta.ts`): the server keeps a shadow of what each client last had;
+  `diffInto(shadow, state)` answers a patch (plain data, 2–4 KB of JSON a tick at 5 v 5 against 60 KB of state) and
+  `applyPatch` writes it into the client's copy in place, so a soldier, an entity or an item that stays is the same
+  object — as in a sim that is stepped. Equality is the canonical hash's, key order included.
+- **The replica** (`net/replica.ts`, `client/replica-driver.ts`): the client's `Sim` is never stepped (`step`
+  throws). `ReplicaDriver`, the game's `SimDriver`, loads the hello's snapshot, applies each state, then re-emits its
+  events through the replica's emitter with the server's stamps: every client system, the UI and the audio run on it
+  unchanged. Commands and every `ctx.dispatch` action go up the link.
+- **Single player** (`client/listen.ts`): the game makes a `MatchServer` in the page, a loopback link and a
+  `ReplicaDriver`, and the server is stepped *inside the client's frame*, tick by tick: the tick's commands are
+  sampled, sent, stepped, and its state and events are back before the frame goes on. Nothing waits: a command
+  sampled in a frame is in that frame's picture, and an action is answered before `dispatch` returns. Decided by
+  measurement against predicting the local soldier (`bun tools/loopback-bench.ts [--node]`: the same picture frame
+  for frame and no frame of delay, where prediction with the server on its own clock shows everything but the
+  soldier's own movement a frame late and costs more). What it costs is one walk of the state a tick (the diff).
+  `tests/loopback-game.test.ts` plays a session in every mode both ways: the same picture, state, events and sounds,
+  frame for frame. The sim stepped in the page (`LocalDriver`) stays for one release behind `GameOptions.local`
+  (`?local=1`); `?wire=json|clone` round-trips every message.
+- **Tests and the debug API** write to the sim that is stepped, never the replica: `Game.authority` (the server's
+  sim; `__scrim.game.sim` is that one), and `Game.sync()` shows the replica what was written (the game does it at
+  each frame's start once the sim was handed out). A test that sets its scene by hand — a soldier armed or moved,
+  `applyDamage(sim, …)` — does it in `game.authority`; a headless game's replica is watched
+  (`tests/game-fixtures.ts`: `watchReplica`), and a frame after `game.sim` was written to throws, naming this.
+
+Seams left for what is not built yet:
+
+- **The per-client filter** (who may know what: `sim/interest/`): one function on the server's send side,
+  `ShareFilter` (`server/seat.ts`), reached through `MatchServer.stateFor(seat, events)`. Given the seat (whose eyes:
+  `soldier`, which follows a take-over) and the whole (the sim's own state, the events since the last send) it
+  answers the share that client is sent; the share is diffed against that client's own shadow, so nothing else
+  changes on either end. It is asked once a client a send: after every tick, after anything else that changed the
+  match (an action between two ticks), and as the client joins (no events then) — a filter with a memory (what a
+  player has seen) is moved on every tick, keeps it under `seat.id`, and drops it when the server says the client
+  has left (`ServerOptions.left`). The match's interest filter is that function, and the page's server is made with
+  it (`client/listen.ts` `shares()`: `filter = interestFilter(undefined, exempt)`, `left: filter.left`): every
+  client is sent its own player's share — but one that runs the match (an operator: single player's own client),
+  which is sent the whole (`tests/server-interest.test.ts`: three clients on round-tripping links, each replica
+  exactly its share; `tests/interest-wired.test.ts`: a guest beside the host, and the real `Game` filtered).
+  **Single player is not filtered by default**: `GameOptions.filtered` (`?filtered=1`) sends the page's own client
+  what a guest gets, and `tests/interest-same.test.ts` holds that picture to the whole one's. Making it the default
+  is a decision — the fog of war becomes the server's, and what the page's own tools read of the server's own goes
+  (Heist's HUD reads `bot.guard`, the debug overlay `bot.mode`; they read `game.authority` or lose it).
+- **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
+  game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
+  the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
+  64 Hz and answers `undefined` from `dispatch` (`tests/replica-driver.test.ts`: a loopback that delivers later).
+  A join by message (name, team), a "ready" once the page has its shaders, and late joiners' catch-up come with it.
+- **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
+  as deadline ticks would halve them (M8a).
+- **Prediction reconciled with a late server** (`sim/predict.ts`; `StateMessage.ack` names the last commands a tick
+  took): `tools/loopback-predict.ts` is a measuring prototype only — no hands, no smoothing, no matching of
+  predicted events (M8). **Lag compensation** needs the server to keep a short history of bodies (M8b).
+- **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
+  operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -78,9 +151,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/sim/projectiles/bang.ts` | How a bang deafens (the flashbang's, a blast's: each payload's own `BangDef`): `bangAt` (by distance, a share through a wall), `deafen` (one soldier: `deafened`), `deafenAround` (every living soldier in earshot) |
 | `src/sim/teams/` | Teams as data (foundation F6, P6a; [design/foundation.md](design/foundation.md) §3.9, §5.2 P6a): `types.ts` (`TeamDef`, `REL` — Self −1, Ally 0, Enemy 1, Neutral 2 —, `Relation`, `Side`), `teams.ts` (`relation` / `friendly` / `hostile` / `teamRelation` / `sharesSight` over a `TeamsView`: the state's `teams` and `relations`; the setups `versus(n)`, `freeForAll(n)`, `teamStates(defs)`, `checkRelations`; `isTeam`, `teamDef`, `skinsOf`, `spawnGroupOf`, `teamOfGroup`, `score`); P6b: `modes.ts` (`GameModeDef`, `ModeState`, the registry `modes()` = MODES, `modeOf`, `addTestMode`; what the sim asks: `loadoutFor`, `spawnFor`, `respawnDelayOf`, `isFrozen`, `stepMode`), `mode-sandbox.ts` (the Sandbox: today's rules; `scoreEnemyKill`, `rulesDelay`, `flingGun`), `match.ts` (matches to a score or a clock: `MatchState`, `tickMatch`, the end, the freeze, the next match; `matchOf`, `timeLeft`), `mode-tdm.ts` (Team Deathmatch), `mode-dm.ts` (Deathmatch, `spawnAway`), `actors.ts` (`actorOf`, `stanceOf`, `SOLDIER_ACTOR`) |
 | `src/sim/assists.ts` | Assists (the playtest round; CS2's rules, every mode): the damage ledger of a soldier's present life (`Soldier.ledger`: its enemies' hit points, `noteDamage`; their solid assist-earning doses, `noteDose` — `StatusDef.assist`: the flashbang's whiteout at 0.5), emptied at every spawn and death; `assistOf` at a kill (41+ from another enemy, the most; else the flash it died blinded by; never the killer's, none for a teamkill, a suicide or the world); `ASSIST` |
-| `src/sim/perception/` | The perception service (plan M2.1): the one rule for who sees what. `sight.ts`: `canSee(ctx, viewer, target)` (the screen shrunk by a whiteout, the weather's visibility, the dark and `lit`, the line between their eyes, smoke and its holes, heat, portals), `canSeePoint(ctx, viewer, x, y, z)` (the same to a point at its height; at or over the roofs' height by the sky's rule: roofs, canopies), and the parts callers ask in their own order (`makesOut`: all but the line; `eyeToEye`: the line; `seesDirect`, `seesThrough`, `inView`). `look.ts`: the per-tick cache — between `openLook` and `closeLook` (the bots thinking; the teams' sight) a soldier's eyes are made once (`eyeOf`: its screen's lean, whiteout, eye height, heat) and each pair's line is traced once (`eyeLine`, from the lower id to the higher); outside a look nothing is kept. `view.ts`: the screen (`botView`, `inBotView`, `sightScale`, `VIEW`, `BLIND_LIMIT`). `index.ts`: the API, with `seenBy(state, team, id)` (team sight's records). Not behind it yet: a drone's camera (`drone/spot.ts`), who knows of a mine (`deployables/spotting.ts`), the client's fog (`client/visibility.ts`) |
+| `src/sim/perception/` | The perception service (plan M2.1): the one rule for who sees what. `sight.ts`: `canSee(ctx, viewer, target)` (the screen shrunk by a whiteout, the weather's visibility, the dark and `lit`, the line between their eyes, smoke and its holes, heat, portals), `canSeePoint(ctx, viewer, x, y, z)` (the same to a point at its height; at or over the roofs' height by the sky's rule: roofs, canopies), and the parts callers ask in their own order (`makesOut`: all but the line; `eyeToEye`: the line; `seesDirect`, `seesThrough`, `inView`). `look.ts`: the per-tick cache — between `openLook` and `closeLook` (the bots thinking; the teams' sight) a soldier's eyes are made once (`eyeOf`: its screen's lean, whiteout, eye height, heat) and each pair's line is traced once (`eyeLine`, from the lower id to the higher); outside a look nothing is kept. `view.ts`: the screen (`botView`, `inBotView`, `sightScale`, `VIEW`, `BLIND_LIMIT`). `index.ts`: the API, with `seenBy(state, team, id)` (team sight's records). **A player's view** (plan M7; `player.ts`, `screen.ts`): `playerView(ctx, soldierId)` — who looks and through what: its soldier's eyes (dead: from where it fell; where the mode lets the dead watch, `GameModeDef.dead`, its living friends' eyes, or everything), the drone's camera it flies (the sky's rule), a device it sits at (`EntityKindDef.view`: a `Viewer`), each with its **screen** as a rule of the match (`playerScreen`: the rules' rectangle, wider by the lean's cap and `SCREEN.margin`, pushed by a scope, a lookout or a platform's deck, a seat's own `CrewDef.screen` — never a client's zoom) — and `viewSeesPoint`, `viewSeesBody(…, lit, veilReach)`, `viewSeesSoldier` (one lying dead where it lies: `viewSeesFallen`, where it stood and a body's length along the blow), `viewReaches`, `viewHolds` (on a screen, whatever stands between): the weather's reach, the dark, a veil, smoke and heat, portal windows; `all` lifts the fog (the rule off, a spectator), `blind` shuts every eye (a whole whiteout: `WHITEOUT`). The client's fog (`client/visibility.ts`) and a server's interest filter (`sim/interest/`) both ask it. Not behind it yet: a drone's spotting (`drone/spot.ts`), who knows of a mine (`deployables/spotting.ts`) |
 | `src/sim/perception/hearing.ts` | The hearing service (plan M2.2): the one rule for who hears what. `hears(ctx, listener, sound, keen)` — how well, 0 for not at all — and `hearsAt(ctx, x, y, sound, ear, keen)` for an ear that is no soldier's. A `Sound` is a place and its reach in the open (`masked`: less in rain and wind — `rules.stepHearing`; `loud`: the share of what stands between that it defies). `SOUNDS` is the one table of reaches for sounds without their own: `shot`, `silenced`, `step`, `blast`, each with `reach` (a bot acts on it) and `audible` (the HUD rings it: held to the audio's range by a test). `soundThrough(map, ax, ay, bx, by)`: every metre of wall-high solid (`HEARING.over`) on the straight line leaves its material's share (`MATERIALS` `sound`: plaster 0.5, a wooden door's leaf 0.7, rock 0.35), never under `HEARING.least`; the tiles the two ends are in do not count; a shut door is a tile like any other. A deafened listener's `hearing` mod and a bot's difficulty scale the reach. Asked by the bots (`bot-senses.ts`) and the HUD's sound pings and noise rings (`ui/ui-events.ts`); not the audio's loudness, nor a drone's buzz |
 | `src/sim/team-sight.ts` | Team sight (the radar's spotting): `stepTeamSight` once a tick, after the world's phases, in one look of the perception service — the enemies any living member sees by eye (`makesOut` then `eyeToEye`: one line per enemy pair; then through portals), or wearing a `spotted` status a member dosed — into `state.sightings` (seen now; where, when and by whom last seen; for the enemy's present life), each change a `sighting` event; `sightingOf`, `teamSees`, `SPOTTED`; `inView` re-exported |
+| `src/sim/interest/` | What each client may know (plan principle 6, M7): the functions behind a match server's send-side seam — pure, headless, nothing of a client or a link. `filter.ts`: `Interest` (one a match: `share(client, soldier, events)` → the state that player may have and the events it may get, its knowledge kept under the client's number) and `interestFilter(sim)`, the same in the seam's shape. `state-for.ts`: `stateFor(ctx, view, knowledge)` — a whole `SimState` (every field there: hidden ones as a state at rest has them) holding the public fields, the mode's state as its side may know it (`GameModeDef.project`), the bodies it knows each by its groups (`bodies.ts`: own, a friend's, seen by its eyes or its team's sight, heard all along — `bodyHum`, `StatusDef.heard` —, or known by its light — a torch's beam, a carried glow — where it falls on its screen: `LIGHT.through`, as the picture draws lights through the fog), the things it knows (`kinds.ts` `KIND_INTEREST`: `sees`, `may`, `keeps`, `hum`, `light`, `shape` a kind) and the tiles and lamps as it last saw each place (`knowledge.ts`, `tiles.ts`), its side's sightings and pings, and everyone's row (`roster.ts`: `state.roster`, `rosterOf(state)` for any state; the players — a summon has none). `event-classes.ts`: `EVENT_RULES`, every event type's class — public, seen (a place, a line, a body, a thing — a shot, a blow, a death, a throw with their body or by their place: `place` —; `glow`, `wide`), heard (its reach; `as`: a `sound` record), team, owner, server — typed by the event map, so an unclassed type does not compile. `events-for.ts`: a tick's events for one player — whole, or its sound (`sound` for a shot, a step, a reload: `heardOf`'s record, a decoy's too, `by` nobody unless the body is known; `heard` for anything else, its fields as the ear knows them), or a `kill` (a death out of sight: the feed's row, no place), or nothing — and the filter's own: `entity` / `entityEnd` ("unseen", "gone": `left.ts`) for what came into the replica or went out of it, a `tile` marked `late` for one learnt after the fact, and `remains` for a body left behind that the player sees only now, or sees gone (`remains.ts`: each player's knowledge keeps the match's falls — the sim keeps only each soldier's last —, REMAINS_TIME from when the soldier stood up, REMAINS_MOST at once). `ear.ts`: earshot is the audio's — within a sound's reach, walls or not, and through a pair of portals (`portals/hearing.ts`). `frame.ts`: `clientFrame`, the two together. `pass.ts`: what one pass over a match's clients makes once for them all — each thing's brief and its copies (kept from pass to pass while the thing stands as it was: one comparison a thing a tick, whoever asks), a body's copy for each set of groups, the roster; `Interest.share` begins a pass by the tick and the order it is asked in (clients in the order of their numbers, nothing written to the sim between two) |
 | `src/sim/world/` | The world (foundation F1, [design/foundation.md](design/foundation.md) §3.3): `entity.ts` (`Entity`, `EntityKindDef`, `InteractDef`, `BodyShape`, `PHASE`, `PHASES`, `LAYER`, `MAP_IDS`), `kinds.ts` (`entityKinds()` = ENTITY_KINDS, `kindOf`, `addTestKind`), `world.ts` (`World`: the store over `state.entities` — `spawn`, `place`, `remove`, `get`, `all`, `runPhase` — and the hash's `near`, `along`, `verify`), `spatial-hash.ts` (`SpatialHash`, `HASH_CELL` 4 m, `HASH_PAD` 1 m), `interact.ts` (E: `interact`, `interactable`), `bodies.ts` (P4: `segmentEnters` — where a 3D segment enters a `BodyShape`, circle or box with its height band —, `bodiesAlong`: the first body along a segment, through the hash) |
 | `src/sim/portals/` | The portal gun ([tracks/portal.md](tracks/portal.md)): `types.ts` (`PortalPayload`, `PortalEntity`), `portal.ts` (the `portal` kind, `spawnPortal`, `closePortal`, `closePortalsOf`; a portal is its gun's, `PortalEntity.gun`: its step closes it, "dropped", once that gun is no longer its owner's), `place.ts` (`placePortal`: the payload — a face with room, the nudge, a fizzle), `transit.ts` (`links`, the mapping, `soldierThrough`, `PortalGate` / `gateFor` for the motions, `over` for predictions), `rounds.ts` (`roundInto`, `roundOnward`: a hitscan round's legs), `sight.ts` (`seenThrough`, `bodyThrough`, `seesWindow`, `apparent`: the one sight rule) |
 | `src/sim/placements.ts` | `SPAWNERS`: a map placement's kind → the entities it makes at populate (`item` → an item spawn; `mg` / `mortar` → an emplacement, `spawnEmplacement`); `spawnPlacements` |
@@ -120,6 +194,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
+| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes), `loopback.ts` (the in-process transport), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
+| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam) |
+| `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`), its server made with the match's interest filter (`shares(filtered)`: every client its player's share, an operator the whole unless `GameOptions.filtered`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
@@ -140,11 +217,13 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/client/smoke-veil.ts` | The smoke veil (smoke round, [tracks/smoke.md](tracks/smoke.md)): `smokeVeil` (how much of a point the camera sees through the cloud column above it: `smokeExtent` density with a soft rim, a height profile, the carves' openness with a tunnel's root shut, the camera's tilt, thinner round the local eye), `soldierVeil`, `tagVeil` / `tagOpacity` (name tags, radar blips), `VEIL`; the CPU twin of `render/glsl/smoke-veil.ts`. The cloud's look on the same volume: `render/glsl/smoke-look.ts` |
 | `src/client/smoke-flood.ts` | A cloud's flood as it is seen (the playtest round's walls, P5): `floodSoft(flood, x, y)` — 1 inside, softly 0 just before a wall's face (`FLOOD_EDGE`), 1 for a cloud with no flood — the CPU twin of `render/glsl/smoke-flood.ts`, which the veil, the smoke's look, the light rows and the eye's row read |
 | `src/client/weather.ts`, `weather-sky.ts`, `lightning.ts`, `weather-roofs.ts`, `weather-cover.ts` | The weather (weather round, [tracks/weather.md](tracks/weather.md)): `WeatherState` (`ClientContext.weather`: the panel's preset eased into a mix, the ground's memory — wet, puddles, snow cover —, the roofs' drain, the lightning), `rulesOf` (the sim's wind, visibility 3.912 / σ and step hearing), `PRECIP_BUDGET`; `overcastSky` / `lightningSky` on the frame's `SkyView`; strikes and their flicker; where roofs drip; where snow lies and the lee of walls (CPU twins of the scene shader's rules) |
-| `src/client/tracer.ts` | `TRACER_SPEED` (300 m/s, PLAN §4), `tracerTime()` and `firesTracers` / `TRACER_SOURCES` (a blow's source flies as tracers: the hitscan items, read from ITEMS): the effects show what a bullet strikes when its tracer gets there (`FxEnv.whenTracerArrives`), and the audio plays the impact, the body hit, the marker's tick and the hurt then too (a cue's delay is game time: `realDelay` stretches it in slow motion); `TracerClock` (each shooter's last muzzle from the sim's `shot`; jobs keyed by body on the tracers' own clock: game seconds added up frame by frame, as the tracer particle and the effects' delays age) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
+| `src/client/tracer.ts` | `TRACER_SPEED` (300 m/s, PLAN §4), `tracerTime()` and `firesTracers` / `TRACER_SOURCES` (a blow's source flies as tracers: the hitscan items, read from ITEMS): the effects show what a bullet strikes when its tracer gets there (`FxEnv.whenTracerArrives`), and the audio plays the impact, the body hit, the marker's tick and the hurt then too (a cue's delay is game time: `realDelay` stretches it in slow motion); `HeardShots` (behind a server's filter an unseen shooter's shot comes as its `sound`: what that round strikes in sight waits for a tracer from where it rang out — every tracer clock keeps one, good for a frame); `TracerClock` (each shooter's last muzzle from the sim's `shot`; jobs keyed by body on the tracers' own clock: game seconds added up frame by frame, as the tracer particle and the effects' delays age) holds the rig's flinch and fall, the ui's hit marker, damage number and kill-feed row until then (`rig/drop-lag.ts` draws the gun the fallen let go of that far behind the sim) |
 | `src/client/shown-vitals.ts` | `ShownVitals`: health, armour and life as shown — the sim's plus the damage still in flight (capped at what a killed soldier had), alive while its killing round flies; the HUD, name tags, radar blips (`UiEvents.vitals`, `__scrim.ext.ui.vitals(id)`) and the effects' low-HP / down layers read it, so an enemy's round hurts the local player when it lands |
 | `src/client/perf-debug.ts` | `__scrim.ext.perf` (perf track): GPU pass timings, benches, stress, CPU profile |
 | `src/client/looks/model*.ts` | The models (foundation F7, P7b; [design/foundation.md](design/foundation.md) §3.10): `model-types.ts` (`ModelDef`, `PartDef`, `MaterialDef`; the numbers the atlas and GLSL share: `SHAPE`, `ANIM`, `DETAIL`, `FINISH`, `PART_FLAG`), `model-parts.ts` (the primitives: `box`, `tube`, `ball`, `disc`, `ring`, `cluster`, `custom`), `model-kit.ts` (a gunsmith's words: barrel, muzzle, suppressor, scope, red dot, rail, stock, grip, magazine, drum, belt, rotary, light, slide), `model-materials.ts` (`MATERIAL_DEFS`), `model-legacy.ts` (today's eight as custom parts, `legacy-<item>`), `model-guns.ts` / `model-grenades.ts` (their ports to parts), `models.ts` (`MATERIALS`, `MODELS`, `modelRow`, `modelAt`; the `models` scenario's showcase is its own, `tools/scenarios/looks-showcase.ts`, handed to the page it drives), `README.md` (how to add a material or a model, and what the atlas holds), `model-items.ts` (what each item is drawn with: its look's `model`; `itemModelRow`, and the scenarios' `useModel`, `wield`), `model-draw.ts` (`drawModel`, `drawLying`: the `model` shader's quad and parameters, a weapon's rest pose on the floor) |
-| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): `canSee(x, y, z = 0)` = the sim's `lineOfSight` from the local eye (`EYE_HEIGHT`) to z; `canSeeSoldier(x, y)` = `soldiersSee` (eye to eye, the bots' rule); both within `eyeSight(rules)` = min(`EYE_SIGHT_MAX`, `rules.visibility`), the weather's limit the bots share |
+| `src/client/visibility.ts` | `Visibility` (`ClientContext.visibility`): the local player's view as the sim's rule gives it (`sim/perception/player.ts` `playerView`: what a server's interest filter asks too), its first eye moved to where the picture has it between two ticks. `canSee(x, y, z = 0)` = `viewSeesPoint`; `canSeeSoldier(x, y, eyeZ, id)` = `viewSeesBody` (eye to eye; told which soldier, the dark's rule and its veil's); `view`: the screen (a rule of the match), which the GPU's fog darkens outside of; `eyeSight(rules)` = `sightReach` |
+| `src/client/systems/soldier-presence.ts` | Who the state held last frame (the soldiers system's): a state a server sent holds only the bodies its player may know, so a soldier goes out of it and comes back with no `leave` or `spawn` — one that showed fades where it stood (and is taken back if it returns while it fades), one that lay dead lies on, one that comes in mid-match fades in (lying where it is, if it comes in dead) |
+| `src/client/systems/soldier-corpses.ts` | The bodies left behind (the soldiers system's): `Corpse`, `keepCorpse` / `takeCorpse` / `ageCorpses` / `corpseFade` — MAX_CORPSES at once, CORPSE_TIME s each (the sim's REMAINS_MOST, REMAINS_TIME), then faded. A body kept while its soldier still lay dead (`down`: it went out of the state so) is that soldier's still, drawn and fogged as one in the state, until the roster says the soldier is up; a server's `remains` lays one the player never saw fall, or takes one away |
 | `src/client/sight.ts` | CPU reference of the occlusion rows (the GPU pass's exact walk): `marchReach` (the line rule per angle from a height: hard reach, the low run, the origin's own tile, joined runs), `sightAlong` (the eye's texel), `rowSees` / `rowSeesAt` / `shadowEnd` (the shader's verdict), `canSeePoint`, `eyeRow`, `sampleRow`, `occlusionRows` |
 | `src/client/world-props.ts` | Palm sizes and sway, lamp flicker, awnings, prop sun-shadow casters (`casterFor`, `cullCasters`) |
 | `src/client/overhead.ts` | The overhead layer (overhead round, [tracks/overhead.md](tracks/overhead.md)): `OVERHEAD` (on / off: the perf A/B), `OVERHEAD_ORDER`, `overheadDraw` (marks an entity overhead, raises `DrawLists.overheadTop`); the roof layer's tiles — `roofTiles` (covered, no taller than the roof, no awning), `roofRects` (non-overlapping rectangles with their region's material `ROOF_OF_FLOOR` / `ROOF_MATERIAL`, beam direction and origin, outline `edges`), `roofsInView` |
@@ -172,7 +251,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/render/frame.ts` | `FrameView` and everything in it — the renderer's only input |
 | `src/render/frame-uniforms.ts` | The std140 `Frame` block: layout table → GLSL + `packFrame` |
 | `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale`, `bloomLevels` (quality) |
-| `src/render/model-atlas.ts`, `model-code.ts`, `model-bounds.ts` | The model atlas (P7b; its second encoding, M4.7): `packAtlas` (every model and material into an RGBA32F texture: a row a model — a 24-texel header: bounds, rest pose, held magazine, pivots, 16 bins of parts along x; then 5 texels a part, 64 parts a row, a model of more continuing in pages of its own after the last model's row — and the materials in columns of their own, four a row), `ModelAtlas` (the texture on `TEX_UNIT.models`; `sync` packs it again when a registry has grown), `atlasRows`, `atlasUse` (how full each limit is), `modelBins`; `MAX_PARTS` 256, `ITEM_PARTS` 32, `MAX_MATERIALS` 4096, `MAX_ROWS` 2048. `model-code.ts`: a part's code as two floats, field by field (`CODE`: shape, animation, pattern, custom part; material, flags), `packCode` (a value past its field throws, naming the model and the part), the shader's readers (`CODE_GLSL`). `model-bounds.ts`: `modelBounds`, `partBox`, `partExtent`, `partRadius`, `turnQuat` |
+| `src/render/model-atlas.ts`, `model-code.ts`, `model-bounds.ts` | The model atlas (P7b; its second encoding, M4.7): `packAtlas` (every model and material into an RGBA32F texture: a row a model — a 24-texel header: bounds, rest pose, held magazine, pivots, 16 bins of parts along x; then 5 texels a part, 64 parts a row, a model of more continuing in pages of its own after the last model's row, which only the `model-paged` program's loop follows — and the materials in columns of their own, a row each), `ModelAtlas` (the texture on `TEX_UNIT.models`; `sync` packs it again when a registry has grown), `atlasRows`, `atlasUse` (how full each limit is), `modelBins`; `MAX_PARTS` 256, `ITEM_PARTS` 32, `MAX_MATERIALS` 2048, `MAX_ROWS` 2048. `model-code.ts`: a part's code as two floats, field by field (`CODE`: shape, animation, flags; material, pattern, custom part — the order the loop reads them in), `packCode` (a value past its field throws, naming the model and the part), the shader's readers (`CODE_GLSL`). `model-bounds.ts`: `modelBounds`, `partBox`, `partExtent`, `partRadius`, `turnQuat` |
 | `src/render/gpu-timer.ts`, `entity-list.ts` | Per-pass GPU timer queries (off and free unless asked; the overhead round's `overhead` pass); the entity draw list (quads that cannot reach the view are skipped, stable order, no allocation) by group (`ENTITY_GROUP`: alpha, additive, overhead) |
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
 | `src/render/level-textures.ts` | Tile texture + wall-distance field (open ground far from any solid or roof is filled tile by tile: Dust Valley builds in ~170 ms), built from the sim's tiles; `markTile` rebuilds round a changed tile (the sim's `tile` event, `client/game.ts`) |
@@ -223,10 +302,27 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   death and respawn, the separation pass, seats and what E did.
 - **Field groups** (`sim/field-groups.ts`): every field of a soldier, of each entity kind, of an item and of the state
   is `public` (a name, a team, a score, the rules), `presence` (known to whoever perceives the body: where it is, how it
-  aims, what is in hand), `owner` (hit points, ammunition, timers, inventory; a team's sightings and pings) or `server`
-  (a bot's mind, the dice, the shot counter). The tables are typed by the records, so a new field needs its group to
-  compile; `projectState(state, groups)` copies a state down to a set of groups. Which set a player gets for a body is
-  the interest filter's (M7).
+  aims, its hit points — the bar over its head —, what it carries by its kind and what is in hand as it is set; of the
+  world, what whoever sees a place sees and then remembers), `team` (its side's: armour, a team's sightings and pings,
+  which mines a team has found), `owner` (ammunition, timers, inventory) or `server` (a bot's mind, the dice, the shot
+  counter). The tables are typed by the records, so a new field needs its group to compile; `projectState(state,
+  groups)` copies a state down to a set of groups, `entityUnchanged(e, copy, groups)` asks whether a copy still
+  stands. Which set a player gets for a body is the interest filter's.
+- **What each client may know** (`sim/interest/`, plan principle 6): a server asks `interestFilter(sim)` — its
+  `ShareFilter` — for every seat after every tick. The share's state is whole-shaped (a replica loads it; nothing reads
+  a hole), with `state.roster` beside the bodies; a body or a thing out of the player's knowledge is simply not in it,
+  and what stands still is kept as last seen until the place is seen again. The share's events are the tick's by
+  their classes, plus `sound`, `heard`, `kill`, `remains` (`sim/events-interest.ts`) and the filter's own `entity`,
+  `entityEnd`, `areaEnd`, `smokeEnd`, `tile` (`late`). A new event type needs a rule in `EVENT_RULES` to compile and a new entity
+  kind one in `KIND_INTEREST` (a test names it); a new sound that carries says how far in its rule, its definition
+  (`StatusDef.heard`, `AreaDef.heard`) or its event (`noise.audible`), and `tests/audio-cues.test.ts` holds every
+  reach to the audio's. A share is to be read, never written, and read now: what is everyone's in it is the sim's own state (the next tick writes it), what is cut for the player is the filter's (copies shared by every client that is sent the same: `sim/interest/pass.ts`) — whoever keeps a share copies it. On the client: bodies in and out of
+  the state fade (`client/systems/soldier-presence.ts`), the dead lie on (`soldier-corpses.ts`), the HUD reads
+  `rosterOf(state)`, `leftUnseen(reason)` tells an end that was only a leaving of sight, and a system that takes
+  `explode` or `shot` for what it shows takes their `heard` / `sound` too where the unseen one matters to it (the
+  fallen are shoved by a blast heard; a blow waits for a tracer from a shot heard: `client/tracer.ts` `HeardShots`).
+  `tests/interest-same.test.ts` plays one match whole and filtered and holds the two pictures, and what is heard,
+  together.
 - **Snapshots** (`sim/snapshot.ts`): `sim.snapshot()` is the whole sim as plain, JSON-safe data — the state (a copy),
   the seed and the mode's knobs (a reset asks for them again), the actions that wait for the next tick, the next
   event's number — and `sim.loadState(snapshot)` makes any sim on the same map go on exactly from it: the state object
@@ -235,9 +331,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   several ticks. A snapshot is only as old as its build (the state's fields grow); what lasts is a replay (inputs).
 - **Replays** (`sim/replay.ts`, D23): a match as its inputs — the engine's fingerprint and the content hash, the recipe
   and seed, the commands (one entry where a soldier's changes) and the actions by step, the state's hash every second.
-  `ReplayRecorder` is told each step by whoever steps the sim (`LocalDriver.recorder`; `?record=1`,
+  `ReplayRecorder` is told each step by whoever steps the sim (the page's `MatchServer`; `?record=1`,
   `__scrim.game.replay()`); `playReplay` runs one headless and checks its hashes (`bun tools/replay.ts record|check`);
-  `?replay=<file>` plays one in the page through `client/replay-driver.ts`, with everything a live match shows. The
+  `?replay=<file>` plays one in the page — its server's ticks take the recorded inputs and the game watches
+  (`client/replay-driver.ts` `replayOptions`) —, with everything a live match shows. The
   same hashes in Bun and V8 (`tests/sim-replay.test.ts`).
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
   `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
@@ -379,6 +476,8 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   at `BLIND_LIMIT` 0.5), within the rules' visibility, made out in the dark, and the line between their eyes is clear
   (smoke hides nothing from eyes that see heat) — or all of that through a linked pair of portals. `canSee` is that
   rule; the bots and the teams' sight ask its parts inside a look, so a pair's line is traced once whoever asks.
+  A *player* sees by `playerView` (`sim/perception/player.ts`): the same line rules from its eyes, over its screen as
+  a rule of the match, which the client's fog and a server's filter both ask.
 - **Bots' sight** (`sim/bot-senses.ts` `visibleEnemy`): the service's rule, and the bot's own choice of whom to look
   at — in its field of view (or within 3 m, or its current target), not under spawn protection, the nearest.
 - **Seen and heard are different things** (`sim/bot-memory.ts`, plan M2.3; defects B1–B5): a sight is who, where and
@@ -893,7 +992,7 @@ mode without one is drawn as the sky has it. Heist's is `client/looks/heist/nigh
 | Materials | `glsl/materials.ts` (`floorMat(p, tile, ti)`, `solidMat(isTop, pos, n, tile, ti)`) | done (M1), world+light |
 | Decal map | `render/decals.ts` `DecalMap.stamp(stamps, level)`; read by `applyDecals()` in `materials.ts` | done (M3), effects |
 | Extra GPU programs | `ProgramRegistry.request()` from a hook's constructor (shares the parallel build queue) | any render hook |
-| Fog of war for systems | `client/visibility.ts` `Visibility.canSeeSoldier()` (bodies: `soldiersSee`) and `canSee(x, y, z)` (the sim's `lineOfSight` from the eye to z); hide enemies (bodies, their grenades and effects) where they are false | done; every track that draws enemies |
+| Fog of war for systems | `client/visibility.ts` `Visibility.canSeeSoldier()` (bodies) and `canSee(x, y, z)` (a point at its height): the local player's view by the sim's rule (`sim/perception/player.ts`); hide enemies (bodies, their grenades and effects) where they are false. Behind a server the state also lacks what the player may not know: read rows off `rosterOf(state)`, and take `entityEnd` / `areaEnd` with `leftUnseen(reason)` as a leaving of sight, not an end | done; every track that draws enemies |
 | Client behaviour | a `ClientSystem` + one line in the track's `client/systems/registry-<track>.ts` | every client track |
 | Entity looks | an `entity-*.ts` + one line in the track's `render/glsl/entities-<track>.ts` | world+light, soldier, effects |
 | Entity kinds' renderers | a renderer in `client/renderers/<kind>.ts` + one line in the track's `client/renderers/renderers-<track>.ts` | done (P7c): dummies, weapons on the floor and on racks, projectiles; P5's areas next |
@@ -1074,6 +1173,12 @@ weapons puts the pin back, as any switch does).
 
 ### Debug API (`window.__scrim`, `client/debug.ts`)
 
+The API is the operator's hand on the match: `game.sim` is the sim that is stepped — the page's server's
+(`Game.authority`), not the replica the game shows — so a scenario reads the truth and what it writes there lands in
+the match (a soldier added, a field set by hand, `sim.step` wrapped, an event emitted for the client's effects: it
+travels down the link like any other). The game's picture follows at the API's next call, at `ext`, and at the next
+step or frame (`Game.sync`).
+
 `ready`, `debugStep(seconds, fps?, command?)`, `hold(command | null)`, `teleport(x, y, id?)`, `setAim(x, y)` /
 `setAim(null)`, `camera({ x, y, viewHeight, height } | null)` (pins fields in `Camera.view()`; null shows the
 following camera again), `restart()`, `timeOfDay(hours | "noon" | "golden" | "night")`, `slowMotion(1 | 0.5 | 0.25)`,
@@ -1119,6 +1224,35 @@ programs behind the loading bar (`RendererOptions.staged`), the optional ones a 
 prints the count): still none during play. `__scrim.boot` (the boot report)
 lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
 `tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
+
+**Shader features and the FXC budget** (`tests/shader-budget.test.ts`, `tools/shader-budgets.ts`). Chrome on Windows
+compiles every program with FXC, in a time that grows with the square of the program's size; each program has a budget
+in estimated seconds, and a budget is never raised to let a feature in. Before writing a shader feature:
+
+1. **See what it will cost.** `bun tools/shader-cost.ts` lists every program against its budget (`room`: the weighted
+   tokens left); `bun tools/shader-cost.ts <label>` breaks one down by feature and by function, `--plus=N` says what
+   N more weighted tokens would make it (count a function of the size you plan; a token inside a loop counts twice,
+   and every call site of a helper is a copy of it), `--without=fn,…` what it would be without some.
+2. **What only some matches, maps or looks show is a variant** (`render/shader-features.ts`): wrap its code in
+   `#ifndef NO_<ID> … #endif`. A kit's headgear, torso and pack and a floor or wall material have their ids already
+   (`HEAD_<NAME>`, `TORSO_<NAME>`, `PACK_<NAME>`, `FLOOR_<NAME>`, `WALL_<NAME>`: a new row of those tables is a new
+   feature); anything else gets a line in `OTHER_FEATURES`, and a line in `client/shader-needs.ts` that says which
+   content shows it — from what the match *can* produce (its teams' looks, its map's tiles, its definitions and their
+   looks), never from what is on screen. Where FXC compiles, a page opened on a match then builds the program without
+   it unless that match can show it; the whole program (every other backend, a page that went through the menu or
+   played a second kind of match, the budget test) still has it, so it must fit there too.
+   `tests/shader-features.test.ts` checks that every switch is a known one and wraps the code of its own name.
+3. **What does not fit gets a program of its own**, as the scene and the bodies have: a material family a scene part
+   (`glsl/scene-parts.ts`: the trace sends each pixel to its part's program), a body's stretch a pass
+   (`glsl/entity-soldier.ts`, the body scratch), what lies over the lit scene the air pass (`glsl/scene.ts`
+   `sceneAirFs`: the fog of war, the mist, the smoke's glow, built once for every part), a look its own entity shader.
+4. **Spend less on the same picture**: one call site for a heavy function (two cases through one call, a loop the
+   compiler keeps rolled with `LOOP_ZERO` for a few copies); a tile's height through `heightAt`, its open floor
+   through `openFloorAt`, never the whole `tileAt` for one field; work that does not change per light or per sample
+   outside the loop.
+
+A page opened on a match builds its variants behind its loading state; nothing is built for a feature in the middle of
+play unless the content failed to declare it (`Renderer.needFeature`: built then, and said in the console).
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 

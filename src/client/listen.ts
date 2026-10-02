@@ -1,0 +1,104 @@
+/**
+ * How a game gets its match (docs/plan principle 1, D2): single player runs
+ * through the same path as online play. The match is made and stepped by a
+ * `MatchServer` in the page (server/match-server.ts: a listen server); the
+ * game is its one client, an operator, at the other end of a loopback link
+ * (net/loopback.ts), and what it shows is a replica (client/replica-driver.ts).
+ * Nothing waits on the way: the server steps inside the client's frame.
+ *
+ * What the server sends each client is the interest filter's (docs/plan
+ * principle 6: only what its player may know — sim/interest/). The client
+ * that runs the match (an operator: this page's own) is sent the whole —
+ * its sandbox panel, its debug helpers and the shot harness read all of the
+ * match — unless it asks to be sent what any other client is (`filtered`,
+ * `?filtered=1`): then its replica has holes, as a guest's.
+ *
+ * The way it was — the game's own sim, stepped in the page by a `LocalDriver`
+ * (client/driver.ts) — stays for one release behind `local` (`?local=1`), as
+ * a fallback and as what the tests compare the server's path with; a driver
+ * handed in (`driver`: a test's) steps a local sim too.
+ */
+import { loopback } from "../net/loopback";
+import type { ClientMessage, ServerMessage } from "../net/protocol";
+import { MatchServer, type ServerOptions } from "../server/match-server";
+import type { SeatView } from "../server/seat";
+import { interestFilter } from "../sim/interest";
+import type { MapData } from "../sim/map-types";
+import { createMatch, type MatchRecipe } from "../sim/recipe";
+import { ReplayRecorder, type Replay, type ReplayRecipe } from "../sim/replay";
+import type { Sim } from "../sim/sim";
+import { LocalDriver, type DriverFactory, type SimDriver } from "./driver";
+import { ReplayDriver } from "./replay-driver";
+import { ReplicaDriver } from "./replica-driver";
+
+/** How a match is opened: what of `GameOptions` decides it. */
+export interface OpenOptions {
+  /**
+   * Another way to open the match, whole (`MatchOpener`): a link to a server elsewhere, a tool's own wiring. Default:
+   * the page's server behind a loopback link, as below.
+   */
+  readonly open?: MatchOpener;
+  /** Step the sim in the page, with no server. */
+  readonly local?: boolean;
+  /** A driver for a sim made in the page (a test's). */
+  readonly driver?: DriverFactory;
+  /** Record the match as it is stepped. */
+  readonly record?: boolean;
+  /** Play this replay: the recipe is its own. */
+  readonly replay?: Replay;
+  /** What every message between the game and its server goes through (net/loopback.ts): nothing by default. */
+  readonly wire?: "none" | "json" | "clone";
+  /** Tests: fail when something writes to the replica (client/replica-driver.ts `watch`). */
+  readonly watchReplica?: boolean;
+  /** The page's own client is sent only what its player may know, as any other client of its match (see the header). */
+  readonly filtered?: boolean;
+}
+
+/**
+ * What a match's server sends each of its clients, as the page's is made with it (`ServerOptions.filter`, `left`): the
+ * match's interest filter (sim/interest/filter.ts) — every client its own player's share, but one that runs the match
+ * (an operator), which is sent the whole unless `filtered`.
+ */
+export function shares(filtered = false): Pick<ServerOptions, "filter" | "left"> {
+  const filter = interestFilter<SeatView>(undefined, filtered ? undefined : (seat) => seat.operator);
+  return { filter, left: filter.left };
+}
+
+/** A match opened: the sim the game reads (a replica, unless it is stepped in the page), what advances it, and who the player is. */
+export interface OpenedMatch {
+  readonly sim: Sim;
+  readonly driver: SimDriver;
+  /** The player's soldier (-1: nobody plays). */
+  readonly you: number;
+}
+
+/**
+ * Opens the match a recipe makes: where a server elsewhere plugs in (its opener connects, waits for the hello and
+ * answers the replica's driver; the recipe is then the server's own and this one only names the map), and how a tool
+ * wires a server its own way (tools/loopback-bench.ts).
+ */
+export type MatchOpener = (recipe: MatchRecipe & { readonly map: MapData }) => OpenedMatch;
+
+/** Open the match `recipe` makes, on its parsed map (see the header). */
+export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: OpenOptions = {}): OpenedMatch {
+  if (o.open) return o.open(recipe);
+  const mapId = recipe.map.def.id;
+  const recorded: ReplayRecipe = { ...recipe, map: mapId };
+  if (o.driver || o.local) {
+    const match = createMatch(recipe);
+    const driver = o.driver ? o.driver(match.sim) : o.replay ? new ReplayDriver(match.sim, o.replay) : new LocalDriver(match.sim);
+    // Recorded as it is played (sim/replay.ts): the recipe it was made from, then every step the local driver makes.
+    if (o.record && driver instanceof LocalDriver) driver.recorder = new ReplayRecorder(match.sim, recorded);
+    return { sim: match.sim, driver, you: match.players[0] ?? -1 };
+  }
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
+  const link = loopback<ClientMessage, ServerMessage>({ copy: o.wire ?? "none" });
+  const map = (id: string): MapData => {
+    if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
+    return recipe.map;
+  };
+  const driver = new ReplicaDriver(link.client, { map, server, ...(o.watchReplica ? { watch: true } : {}) });
+  // The page's one client runs its match: its panel's actions are taken, its commands may drive any soldier.
+  server.connect(link.server, { soldier: server.players[0] ?? -1, operator: true });
+  return { sim: driver.sim, driver, you: driver.you };
+}

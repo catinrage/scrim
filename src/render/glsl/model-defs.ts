@@ -6,7 +6,7 @@
  * atlas sampler with its fetch.
  */
 import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE } from "../../client/looks/model-types";
-import { BIN_TEXEL, MAT_PER_ROW, MAT_ROW_SHIFT, MAT_TEXELS, MAT_X, MODEL_BINS, MODEL_HEADER, PAGE_PARTS, PAGE_SHIFT, PART_TEXELS } from "../model-atlas";
+import { BIN_TEXEL, MAT_TEXELS, MAT_X, MODEL_BINS, MODEL_HEADER, PAGE_PARTS, PAGE_SHIFT, PART_TEXELS } from "../model-atlas";
 import { CODE_GLSL } from "../model-code";
 
 const defines = (prefix: string, table: Readonly<Record<string, number>>): string =>
@@ -23,8 +23,6 @@ export const MODEL_DEFS = /* glsl */ `
 #define PAGE_SHIFT ${PAGE_SHIFT}
 #define MAT_TEXELS ${MAT_TEXELS}
 #define MAT_X ${MAT_X}
-#define MAT_PER_ROW ${MAT_PER_ROW}
-#define MAT_ROW_SHIFT ${MAT_ROW_SHIFT}
 ${CODE_GLSL}
 ${defines("SHAPE", SHAPE)}
 ${defines("ANIM", ANIM)}

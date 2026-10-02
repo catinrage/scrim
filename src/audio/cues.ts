@@ -138,6 +138,8 @@ const HANDLERS: Handlers = {
     cuesOf(type, e.event as SimEventMap[typeof type], heardWorld(w, e), out);
   },
   kill: silent,
+  // (A body the player sees only now, lying where it fell: nothing is heard of it.)
+  remains: silent,
   spawn: silent,
   bullet: silent,
   rest: silent,

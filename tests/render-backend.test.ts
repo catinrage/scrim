@@ -3,8 +3,10 @@ import { compilesWithFxc } from "../src/render/backend";
 import { BODY_LIGHT_FS } from "../src/render/glsl/body-light";
 import { MODEL_FS } from "../src/render/glsl/entity-model";
 import { SOLDIER_WHOLE_FS } from "../src/render/glsl/entity-soldier";
-import { SCENE_CLEAR_FS, SCENE_DEPTH_FS, SCENE_FS, SCENE_PART_NAMES, SCENE_TRACE_FS } from "../src/render/glsl/scene";
+import { SCENE_AIR_CLEAR_FS, SCENE_AIR_FS, SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES, SCENE_TRACE_FS } from "../src/render/glsl/scene";
 import { withoutWeather } from "../src/render/weather-free";
+import { preprocess } from "../src/render/glsl-preprocess";
+import { glslProfile } from "../tools/glsl-profile";
 import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
 
 /** Renderer strings of backends whose GPU driver compiles the programs (no FXC). */
@@ -27,11 +29,30 @@ describe("the program set by backend (render/backend.ts)", () => {
     for (const s of OTHERS) expect(compilesWithFxc(s)).toBe(false);
   });
 
-  test("where FXC compiles: the scene in parts after its trace, the soldier and a model in passes", () => {
+  test("where FXC compiles: the scene in parts after its trace and the air over them, the soldier and a model in passes", () => {
     const specs = rendererPrograms(D3D11_RENDERER);
     const labels = new Set(specs.map((s) => s.label));
     expect(specs.find((s) => s.label === "scene-trace")?.fs).toBe(SCENE_TRACE_FS);
-    expect(specs.find((s) => s.label === "scene-depth")?.fs).toBe(SCENE_DEPTH_FS);
+    expect(specs.find((s) => s.label === "scene-air")?.fs).toBe(SCENE_AIR_FS);
+    expect(specs.find((s) => s.label === "scene-air:clear")?.fs).toBe(SCENE_AIR_CLEAR_FS);
+    // A part stops at its lit colour and how sunlit the point is; the air pass has the fog of war, the mist and the
+    // smoke's glow, once for them all, and writes the scene's depth.
+    for (const fs of [...SCENE_PART_FS, ...SCENE_PART_CLEAR_FS]) {
+      expect(fs).toContain("outColor = vec4(shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive, gSunVis);");
+      expect(preprocess(fs)).not.toContain("applyFogSurface(col, h.pos, h.n)");
+      expect(preprocess(fs)).not.toContain("smokeGlow(h.pos)");
+      expect(glslProfile(fs).functions.some((f) => f.name === "applyFogSurface" || f.name === "smokeGlow" || f.name === "applyMist")).toBe(false);
+    }
+    for (const fs of [SCENE_AIR_FS, SCENE_AIR_CLEAR_FS]) {
+      expect(fs).toContain("vec3 col = applyFogSurface(lit.rgb, h.pos, h.n);");
+      expect(fs).toContain("gl_FragDepth = texelFetch(uSceneDepth, px, 0).r;");
+      expect(fs).toContain("gSunVis = lit.a;");
+    }
+    expect(preprocess(SCENE_AIR_FS)).toContain("col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);");
+    expect(preprocess(SCENE_AIR_CLEAR_FS)).not.toContain("smokeGlow(h.pos)");
+    // The whole scene (every other backend) does both in one program.
+    expect(preprocess(SCENE_FS)).toContain("col = applyFogSurface(col, h.pos, h.n);");
+    expect(preprocess(SCENE_FS)).toContain("if (veil < 0.999) col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);");
     for (const part of SCENE_PART_NAMES) for (const label of [`scene-${part}`, `scene-${part}:clear`]) expect(labels.has(label)).toBe(true);
     for (const label of ["entity:body-light", "entity:body-light:clear", "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0"]) {
       expect(labels.has(label)).toBe(true);

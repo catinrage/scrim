@@ -7,9 +7,14 @@
  *   glslCost(source) → { tokens, inlined, weighted, maxLoopDepth }
  *   fxcSeconds(cost) → the seconds FXC is estimated to take over it
  *
- * The preprocessor handles what the game's shaders use: #define (object-like and function-like), #undef,
- * #if / #ifdef / #ifndef / #elif / #else / #endif with integer expressions and defined().
+ * Where a program's cost is, function by function: tools/glsl-profile.ts; the budgets and a table of every program
+ * against its own: tools/shader-budgets.ts and `bun tools/shader-cost.ts`.
+ *
+ * The preprocessor is the renderer's own (src/render/glsl-preprocess.ts: what the game's shaders use).
  */
+import { preprocess } from "../src/render/glsl-preprocess";
+
+export { preprocess };
 
 export interface GlslCost {
   /** Tokens of the preprocessed source (comments and directives out). */
@@ -22,214 +27,22 @@ export interface GlslCost {
   readonly maxLoopDepth: number;
 }
 
-interface Macro {
-  readonly params: readonly string[] | null;
-  readonly body: string;
-}
-
-const IDENT = /[A-Za-z_]\w*/y;
-
-function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).replace(/\/\/[^\n]*/g, "");
-}
-
-/** Expand the macros in `text` (defined(X) left as it is: evaluate() resolves it first). */
-function expand(text: string, macros: ReadonlyMap<string, Macro>, depth = 0): string {
-  if (depth > 32) return text;
-  let out = "";
-  let i = 0;
-  let changed = false;
-  while (i < text.length) {
-    IDENT.lastIndex = i;
-    const m = IDENT.exec(text);
-    if (!m || m.index !== i) {
-      out += text[i];
-      i++;
-      continue;
-    }
-    const name = m[0];
-    i += name.length;
-    const mac = macros.get(name);
-    if (!mac || name === "defined") {
-      out += name;
-      if (name === "defined") {
-        // defined(X) / defined X: copied untouched.
-        const rest = /^\s*\(?\s*[A-Za-z_]\w*\s*\)?/.exec(text.slice(i));
-        if (rest) {
-          out += rest[0];
-          i += rest[0].length;
-        }
-      }
-      continue;
-    }
-    if (mac.params === null) {
-      out += ` ${mac.body} `;
-      changed = true;
-      continue;
-    }
-    // Function-like: its arguments, split at the top-level commas.
-    const open = /^\s*\(/.exec(text.slice(i));
-    if (!open) {
-      out += name;
-      continue;
-    }
-    let j = i + open[0].length;
-    let level = 1;
-    const args: string[] = [];
-    let cur = "";
-    while (j < text.length && level > 0) {
-      const c = text[j]!;
-      if (c === "(") level++;
-      if (c === ")") level--;
-      if (level === 0) break;
-      if (c === "," && level === 1) {
-        args.push(cur);
-        cur = "";
-      } else cur += c;
-      j++;
-    }
-    args.push(cur);
-    let body = mac.body;
-    mac.params.forEach((p, k) => {
-      body = body.replace(new RegExp(`\\b${p}\\b`, "g"), ` ${(args[k] ?? "").trim()} `);
-    });
-    out += ` ${body} `;
-    i = j + 1;
-    changed = true;
-  }
-  return changed ? expand(out, macros, depth + 1) : out;
-}
-
-/** Evaluate a preprocessor condition (macros expanded, defined() resolved). */
-function evaluate(expr: string, macros: ReadonlyMap<string, Macro>): boolean {
-  const resolved = expr.replace(/defined\s*\(\s*([A-Za-z_]\w*)\s*\)|defined\s+([A-Za-z_]\w*)/g, (_, a: string | undefined, b: string | undefined) =>
-    macros.has((a ?? b)!) ? "1" : "0",
-  );
-  const text = expand(resolved, macros).replace(/[A-Za-z_]\w*/g, "0");
-  const toks = text.match(/\d+|\|\||&&|==|!=|<=|>=|[()<>!+\-*/%]/g) ?? [];
-  let p = 0;
-  const peek = () => toks[p];
-  const next = () => toks[p++];
-  const primary = (): number => {
-    const t = next();
-    if (t === "(") {
-      const v = orExpr();
-      next();
-      return v;
-    }
-    if (t === "!") return primary() ? 0 : 1;
-    if (t === "-") return -primary();
-    if (t === "+") return primary();
-    return Number(t ?? 0);
-  };
-  const mul = (): number => {
-    let v = primary();
-    while (peek() === "*" || peek() === "/" || peek() === "%") {
-      const op = next();
-      const r = primary();
-      v = op === "*" ? v * r : op === "/" ? Math.trunc(v / (r || 1)) : v % (r || 1);
-    }
-    return v;
-  };
-  const add = (): number => {
-    let v = mul();
-    while (peek() === "+" || peek() === "-") v = next() === "+" ? v + mul() : v - mul();
-    return v;
-  };
-  const rel = (): number => {
-    let v = add();
-    while (peek() === "<" || peek() === ">" || peek() === "<=" || peek() === ">=") {
-      const op = next();
-      const r = add();
-      v = (op === "<" ? v < r : op === ">" ? v > r : op === "<=" ? v <= r : v >= r) ? 1 : 0;
-    }
-    return v;
-  };
-  const eq = (): number => {
-    let v = rel();
-    while (peek() === "==" || peek() === "!=") v = (next() === "==" ? v === rel() : v !== rel()) ? 1 : 0;
-    return v;
-  };
-  const andExpr = (): number => {
-    let v = eq();
-    while (peek() === "&&") {
-      next();
-      const r = eq();
-      v = v && r ? 1 : 0;
-    }
-    return v;
-  };
-  const orExpr = (): number => {
-    let v = andExpr();
-    while (peek() === "||") {
-      next();
-      const r = andExpr();
-      v = v || r ? 1 : 0;
-    }
-    return v;
-  };
-  return orExpr() !== 0;
-}
-
-/** The source as the compiler sees it: directives applied, macros expanded, comments out. */
-export function preprocess(src: string): string {
-  const macros = new Map<string, Macro>();
-  // Each level: is this branch live, has one branch of this #if been taken, was the enclosing level live.
-  const stack: { live: boolean; taken: boolean; outer: boolean }[] = [];
-  const live = () => stack.every((s) => s.live);
-  const out: string[] = [];
-  const lines = stripComments(src).replace(/\\\n/g, " ").split("\n");
-  for (const raw of lines) {
-    const line = raw.trim();
-    const d = /^#\s*(\w+)\s*(.*)$/.exec(line);
-    if (!d) {
-      if (live()) out.push(expand(raw, macros));
-      continue;
-    }
-    const [, dir, rest] = d as unknown as [string, string, string];
-    if (dir === "ifdef" || dir === "ifndef" || dir === "if") {
-      const outer = live();
-      const v = dir === "if" ? evaluate(rest, macros) : macros.has(rest.trim()) === (dir === "ifdef");
-      stack.push({ live: outer && v, taken: v, outer });
-    } else if (dir === "elif") {
-      const top = stack[stack.length - 1]!;
-      const v = !top.taken && evaluate(rest, macros);
-      top.live = top.outer && v;
-      top.taken ||= v;
-    } else if (dir === "else") {
-      const top = stack[stack.length - 1]!;
-      top.live = top.outer && !top.taken;
-      top.taken = true;
-    } else if (dir === "endif") {
-      stack.pop();
-    } else if (!live()) {
-      continue;
-    } else if (dir === "define") {
-      const m = /^([A-Za-z_]\w*)(\(([^)]*)\))?\s*(.*)$/.exec(rest);
-      if (m) macros.set(m[1]!, { params: m[2] ? m[3]!.split(",").map((s) => s.trim()).filter(Boolean) : null, body: m[4] ?? "" });
-    } else if (dir === "undef") {
-      macros.delete(rest.trim());
-    }
-    // #version, #extension, #pragma, #line: nothing to count.
-  }
-  return out.join("\n");
-}
-
-interface Fn {
+/** A function definition of a shader: its body's tokens, each with its loop depth inside the function. */
+export interface GlslFn {
   readonly name: string;
-  /** Tokens of the body, each with its loop depth inside the function. */
   readonly tokens: readonly { t: string; depth: number }[];
 }
 
 const KEYWORDS = new Set(["if", "else", "for", "while", "do", "return", "break", "continue", "discard", "switch", "case", "default", "struct"]);
 
-function tokenize(code: string): string[] {
+/** The tokens of preprocessed GLSL. */
+export function tokenize(code: string): string[] {
   return code.match(/[A-Za-z_]\w*|\d+\.?\d*(?:[eE][+-]?\d+)?[uUfF]?|\.\d+(?:[eE][+-]?\d+)?|\|\||&&|==|!=|<=|>=|<<|>>|\+\+|--|[+\-*/%]=|\S/g) ?? [];
 }
 
-/** Every function definition, its body's tokens and their loop depth. */
-function functions(tokens: readonly string[]): Map<string, Fn[]> {
-  const fns = new Map<string, Fn[]>();
+/** Every function definition (by name: overloads share one), its body's tokens and their loop depth. */
+export function glslFunctions(tokens: readonly string[]): Map<string, GlslFn[]> {
+  const fns = new Map<string, GlslFn[]>();
   let i = 0;
   let depth = 0;
   while (i < tokens.length) {
@@ -305,7 +118,7 @@ function functions(tokens: readonly string[]): Map<string, Fn[]> {
 export function glslCost(src: string): GlslCost {
   const code = preprocess(src);
   const tokens = tokenize(code);
-  const fns = functions(tokens);
+  const fns = glslFunctions(tokens);
   const memo = new Map<string, { inlined: number; weighted: number; depth: number }>();
   const cost = (name: string, stack: readonly string[]): { inlined: number; weighted: number; depth: number } => {
     const known = memo.get(name);

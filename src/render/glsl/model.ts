@@ -20,6 +20,12 @@ import { MODEL_SHAPES } from "./model-shapes";
 
 export const MODEL_GLSL = /* glsl */ `
 ${MODEL_DEFS}
+/** The atlas row a part's texels are read from: its page's (a program built with MODEL_PAGES), else the model's own. */
+#ifdef MODEL_PAGES
+#define M_ROW prow
+#else
+#define M_ROW row
+#endif
 /** A vehicle's hull draw (Phase 8; set by the model shader from uExtra for a model flagged a vehicle): its front
  * wheels' steering (rad), the embers glowing through a burning wreck (0..1), its livery's colour, its scorch. */
 float gSteer = 0.0;
@@ -212,7 +218,13 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   int k1 = clamp(int(floor((max(xa, xb) + pad - b1.x) / bw)), 0, MODEL_BINS - 1);
   ivec4 mask = ivec4(0);
   for (int k = k0; k <= k1; k++) mask |= ivec4(mdl(row, BIN_TEXEL + k) + 0.5);
+#ifdef MODEL_PAGES
   int n = int(head.x + 0.5);
+#else
+  // (This program reads one page — PAGE_PARTS parts —, as every model had before the atlas had pages: a model of
+  // more is drawn by the program built with MODEL_PAGES, client/looks/model-custom.ts.)
+  int n = min(int(head.x + 0.5), PAGE_PARTS);
+#endif
 #ifndef MODEL_HELD
   // A site: only what is built of it, in the order its parts are written.
   if (gParts > 0) n = min(n, gParts);
@@ -223,8 +235,13 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
   int steps = int(head.w + 0.5);
   int part = 0;
   int tube = 0;
-  // The row of the page the loop is in (PAGE_PARTS parts a row: the model's own, then the rows from H5.w).
+#ifdef MODEL_PAGES
+  // The page the loop is in (PAGE_PARTS parts a row: the model's own row, then the rows from H5.w): its row, the
+  // part the next page begins at, and where part 0's texels would be in its row (part i's: pbase + i × PART_TEXELS).
   int prow = row;
+  int pend = PAGE_PARTS;
+  int pbase = MODEL_HEADER;
+#endif
   for (int iter = 0; iter < steps; iter++) {
     if (part >= n) break;
     // This step's part and tube; the next step's: the next part, unless this cluster has tubes left (below).
@@ -232,20 +249,27 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     int t = tube;
     part++;
     tube = 0;
-    // Its place in its page; at a page's first part, the page's row and its own bins.
-    int slot = i & (PAGE_PARTS - 1);
-    if (slot == 0 && i > 0 && t == 0) {
+#ifdef MODEL_PAGES
+    // The next page begins at this part: its row, its own bins. (A cluster comes back to its part for each tube: the
+    // page is turned by then, and the next one begins PAGE_PARTS parts on.)
+    if (i == pend) {
       prow = int(mdl(row, 5).w + 0.5) + (i >> PAGE_SHIFT) - 1;
+      pend += PAGE_PARTS;
+      pbase -= PAGE_PARTS * PART_TEXELS;
       mask = ivec4(0);
       for (int k = k0; k <= k1; k++) mask |= ivec4(mdl(prow, BIN_TEXEL + k) + 0.5);
     }
-    if (((mask[slot >> 4] >> (slot & 15)) & 1) == 0) continue;
-    int base = MODEL_HEADER + slot * PART_TEXELS;
-    vec4 p0 = mdl(prow, base);
+    if (((mask[(i >> 4) & 3] >> (i & 15)) & 1) == 0) continue;
+    int base = pbase + i * PART_TEXELS;
+#else
+    if (((mask[i >> 4] >> (i & 15)) & 1) == 0) continue;
+    int base = MODEL_HEADER + i * PART_TEXELS;
+#endif
+    vec4 p0 = mdl(M_ROW, base);
     if (p0.w < px * 0.35) continue;
-    vec4 p4 = mdl(prow, base + 4);
+    vec4 p4 = mdl(M_ROW, base + 4);
+    // Its code's first word (P4.x): how it moves and how it is met.
     int code = int(p4.x + 0.5);
-    int codeB = int(p4.w + 0.5);
     int anm = P_ANIM(code);
     // Its animation moves the ray the other way.
     vec3 mo = ro;
@@ -254,8 +278,8 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     else if (anm == ANIM_MAG && anim2.x > 0.5 && anim2.x < 2.5) continue;
     else if (anm == ANIM_LID && anim.x > 0.0) {
       // A feed cover: hinged along its +x end's foot, its −x end raised by travel × action.
-      vec4 lp1 = mdl(prow, base + 1);
-      vec4 lp2 = mdl(prow, base + 2);
+      vec4 lp1 = mdl(M_ROW, base + 1);
+      vec4 lp2 = mdl(M_ROW, base + 2);
       vec3 hinge = p0.xyz + vec3(lp1.x, 0.0, -max(lp2.x, lp2.y));
       mo = mUnpitch(mo, hinge, -p4.z * anim.x);
       md = mUnpitch(md, vec3(0.0), -p4.z * anim.x);
@@ -281,15 +305,15 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       md = mUnturnZ(md, vec3(0.0), gSteer);
     }
     // A burnt-out hull has lost its tyres (rubber on its wheels): only the rims are left.
-    if (gScorch > 0.5 && (anm == ANIM_WHEEL || anm == ANIM_STEER) && mFinish(P_MATERIAL(codeB)) == FINISH_RUBBER) continue;
+    if (gScorch > 0.5 && (anm == ANIM_WHEEL || anm == ANIM_STEER) && mFinish(P_MATERIAL(int(p4.w + 0.5))) == FINISH_RUBBER) continue;
 #endif
-    int flags = P_FLAGS(codeB);
+    int flags = P_FLAGS(code);
     bool turned = (flags & FLAG_TURNED) != 0;
     if (turned || anm == ANIM_TURRET || anm == ANIM_BARREL || anm == ANIM_LID) {
       if (mMisses(mo, md, ird, p0.xyz, p0.w + pad)) continue;
     } else {
       // A part with no turn: its own box (P3), grown by the pad, against the ray.
-      vec3 e = mdl(prow, base + 3).xyz + pad;
+      vec3 e = mdl(M_ROW, base + 3).xyz + pad;
       vec3 sd = mix(md, vec3(1e-8), step(abs(md), vec3(1e-8)));
       vec3 pa = (p0.xyz - e - mo) / sd;
       vec3 pb = (p0.xyz + e - mo) / sd;
@@ -304,18 +328,18 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
     int shape = P_SHAPE(code);
     if (shape == SHAPE_CUSTOM) {
       // Drawn after the loop (drawCustom): it is the model's only part.
-      gCustom = P_CUSTOM(code);
+      gCustom = P_CUSTOM(int(p4.w + 0.5));
       gCustomAt = o;
       gCustomTurn = vec4(yaw, pitch, head.y, 0.0);
       gCustomAnim = anim;
       continue;
     }
-    vec4 p1 = mdl(prow, base + 1);
-    vec4 p2 = mdl(prow, base + 2);
+    vec4 p1 = mdl(M_ROW, base + 1);
+    vec4 p2 = mdl(M_ROW, base + 2);
     vec3 pr = mo - p0.xyz;
     vec3 pd = md;
     // Its turn (a unit quaternion, part → model): the ray into the part's frame by its inverse.
-    vec4 qt = turned ? mdl(prow, base + 3) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 qt = turned ? mdl(M_ROW, base + 3) : vec4(0.0, 0.0, 0.0, 1.0);
     if (turned) {
       pr = mRotate(vec4(-qt.xyz, qt.w), pr);
       pd = mRotate(vec4(-qt.xyz, qt.w), pd);
@@ -328,8 +352,11 @@ void drawModel(inout Surf s, int row, vec3 o, float yaw, float pitch, float roll
       pr.yz = vec2(c * pr.y + sn * pr.z, -sn * pr.y + c * pr.z);
       pd.yz = vec2(c * pd.y + sn * pd.z, -sn * pd.y + c * pd.z);
     }
+    // Its code's second word (P4.w): its material and its pattern — read here, before the part is met, as the first
+    // atlas's loop read them (read once it is hit, they cost the models' draws 6 % at play zoom on Vulkan).
+    int codeB = int(p4.w + 0.5);
     int mtl = P_MATERIAL(codeB);
-    int detail = P_DETAIL(code);
+    int detail = P_DETAIL(codeB);
     int count = shape == SHAPE_CLUSTER ? int(p4.y + 0.5) : 1;
     if (t >= count) continue;
     if (t + 1 < count) {
