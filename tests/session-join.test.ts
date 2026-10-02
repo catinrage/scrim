@@ -141,6 +141,27 @@ describe("joining from the menu", () => {
     expect(w.sim.state.soldiers.every((s) => s.isBot)).toBe(true);
   });
 
+  test("by its address alone, as the console's connect asks: under the name the page remembers; disconnect leaves a server, and nothing else", () => {
+    const w = world();
+    const h = atMenu(w);
+    // On no server: nothing to leave — the menu stays as it is.
+    h.session.disconnect();
+    expect([h.session.screen, h.games.length, h.menu!.left]).toEqual(["menu", 1, 0]);
+    h.session.join(SERVER);
+    expect([h.session.screen, h.session.server]).toEqual(["connecting", SERVER]);
+    w.flush();
+    expect([h.session.screen, h.session.game.remote]).toEqual(["playing", true]);
+    // (The page's own port fills in the name it remembers: ui/shell/join-port.ts; this one sends none, and the server names the player.)
+    expect(w.log.some((l) => l.startsWith('ready: "Player"'))).toBe(true);
+    h.session.disconnect();
+    expect([h.session.screen, h.session.server, w.dedicated.match.clients]).toEqual(["menu", null, 0]);
+    // A match of the page's own is not a server's to disconnect from.
+    h.session.play({ spawnProtection: 0 });
+    expect(h.session.screen).toBe("playing");
+    h.session.disconnect();
+    expect([h.session.screen, h.session.game.remote]).toEqual(["playing", false]);
+  });
+
   test("nobody answers: the failure screen over the menu, with the ways on — again, or back to the menu as it stood", () => {
     const w = world();
     const h = atMenu(w);

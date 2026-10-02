@@ -164,7 +164,7 @@ async function walk(walker: Client, watcher: Client): Promise<Walk> {
 function walkProblems(w: Walk): string[] {
   const [own0, own1] = w.own;
   const [seen0, seen1] = w.seen;
-  if (!own0 || !own1) return [`${w.walker}'s own client holds no body of hers`];
+  if (!own0 || !own1) return [`${w.walker}'s own client holds no body of its player`];
   if (!seen0 || !seen1) return [`${w.watcher}'s client holds no body of ${w.walker}`];
   const wrong: string[] = [];
   const moved = apart(own0, own1);
@@ -310,8 +310,9 @@ try {
     wrong.push(...walkProblems(w));
   }
 } catch (err) {
-  if (!(err instanceof CheckFailed)) throw err;
-  wrong.push(err.message);
+  // (Whatever stopped the check — a wait that ran out, a join the server refused — the apps are told to end, and
+  // the server is stopped, below.)
+  wrong.push(err instanceof Error ? err.message : String(err));
 } finally {
   for (const c of apps) c.end = true;
 }

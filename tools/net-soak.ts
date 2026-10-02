@@ -29,6 +29,7 @@
  * They share this process and one core between them: what is measured is the
  * server, a process of its own.
  */
+import { availableParallelism, loadavg } from "node:os";
 import { TICK_MS } from "../server/loop";
 import { HeadlessClient, wander } from "./net-client";
 
@@ -58,6 +59,8 @@ export interface SoakSample {
   /** Characters sent and received so far. */
   readonly sent: number;
   readonly received: number;
+  /** The machine's load over the last minute (processes that want a processor): what else it was doing. */
+  readonly load: number;
 }
 
 export interface SoakResult {
@@ -81,6 +84,9 @@ export interface SoakResult {
   readonly upKb: number;
   /** Clients that lost their link. */
   readonly lost: number;
+  /** The machine's load during the run, at its most (see `SoakSample.load`), and the processors it has. */
+  readonly load: number;
+  readonly processors: number;
   /** What was wrong (none: the soak passed). */
   readonly problems: readonly string[];
 }
@@ -166,10 +172,11 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
       await Bun.sleep(Math.min(10_000, Math.max(0, end - performance.now())));
       const s = await status();
       const at = Math.round((performance.now() - t0) / 1000);
-      samples.push({ at, heap: s.memory.heapUsed, rss: s.memory.rss, ticks: s.ticks.made, over: s.ticks.over, sent: s.traffic.sentChars, received: s.traffic.receivedChars });
+      const load = Math.round((loadavg()[0] ?? 0) * 10) / 10;
+      samples.push({ at, heap: s.memory.heapUsed, rss: s.memory.rss, ticks: s.ticks.made, over: s.ticks.over, sent: s.traffic.sentChars, received: s.traffic.receivedChars, load });
       const w = windows.at(-1);
       const lost = clients.filter((c) => c.lost !== null).length;
-      say(`${String(at).padStart(4)} s: heap ${(s.memory.heapUsed / 1048576).toFixed(1)} MB, rss ${(s.memory.rss / 1048576).toFixed(0)} MB; ticks ${w ? `${w.mean} ms mean, ${w.max} max by the clock; ${w.cpuMean} mean, ${w.cpuMax} max of the processor` : "—"}; ${s.players} playing${lost > 0 ? `, ${lost} LOST` : ""}`);
+      say(`${String(at).padStart(4)} s: heap ${(s.memory.heapUsed / 1048576).toFixed(1)} MB, rss ${(s.memory.rss / 1048576).toFixed(0)} MB; ticks ${w ? `${w.mean} ms mean, ${w.max} max by the clock; ${w.cpuMean} mean, ${w.cpuMax} max of the processor` : "—"}; ${s.players} playing${lost > 0 ? `, ${lost} LOST` : ""}; the machine's load ${load}`);
     }
   } finally {
     for (const t of timers) clearInterval(t);
@@ -197,6 +204,8 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
   const downKb = first && last ? (last.sent - first.sent) / seconds / o.clients / 1024 : 0;
   const upKb = first && last ? (last.received - first.received) / seconds / o.clients / 1024 : 0;
   const lost = clients.filter((c) => c.lost !== null).length;
+  const load = Math.max(0, ...samples.map((x) => x.load));
+  const processors = availableParallelism();
   const problems: string[] = [];
   if (judged.length === 0) problems.push("the server logged nothing of its ticks");
   if (ownOver > 0) problems.push(`${ownOver} ticks took longer than a tick's ${TICK_MS.toFixed(1)} ms by the clock and of the processor both: the server's own work (the worst: ${worstMs} ms by the clock, ${cpuWorstMs} ms of the processor)`);
@@ -204,7 +213,9 @@ export async function soak(o: SoakOptions): Promise<SoakResult> {
   if (lost > 0) problems.push(`${lost} of ${o.clients} clients lost their link`);
   if (heapLate > heapEarly * HEAP_GROWTH + HEAP_SLACK) problems.push(`the heap grew: ${(heapEarly / 1048576).toFixed(1)} MB early in the run, ${(heapLate / 1048576).toFixed(1)} MB late in it`);
   if (last && last.ticks < seconds * 60) problems.push(`the server made ${last.ticks} ticks in ${seconds} s: it fell behind its clock`);
-  return { samples, worstMs, meanMs: Math.round(meanMs * 1000) / 1000, over, cpuWorstMs, cpuMeanMs: Math.round(cpuMeanMs * 1000) / 1000, ownOver, wakes, heapEarly, heapLate, downKb, upKb, lost, problems };
+  // (A machine with more to run than it has processors stretches every tick: the verdict on the ticks is then the machine's.)
+  if (problems.length > 0 && load > processors / 2) problems.push(`the machine was busy with other work (a load of ${load} on ${processors} processors): the ticks' times are not the server's alone — judge it on a quiet machine`);
+  return { samples, worstMs, meanMs: Math.round(meanMs * 1000) / 1000, over, cpuWorstMs, cpuMeanMs: Math.round(cpuMeanMs * 1000) / 1000, ownOver, wakes, heapEarly, heapLate, downKb, upKb, lost, load, processors, problems };
 }
 
 if (import.meta.main) {
@@ -213,7 +224,7 @@ if (import.meta.main) {
   console.log(
     `ticks by the clock: ${result.meanMs} ms mean, ${result.worstMs} ms worst of ${TICK_MS.toFixed(1)}, ${result.over} of ${result.wakes} over (${result.ownOver} the server's own); of the processor: ${result.cpuMeanMs} ms mean, ${result.cpuWorstMs} ms worst; ` +
       `heap ${(result.heapEarly / 1048576).toFixed(1)} → ${(result.heapLate / 1048576).toFixed(1)} MB; ` +
-      `${result.downKb.toFixed(1)} KB/s down and ${result.upKb.toFixed(1)} KB/s up a client; ${result.lost} lost`,
+      `${result.downKb.toFixed(1)} KB/s down and ${result.upKb.toFixed(1)} KB/s up a client; ${result.lost} lost; the machine's load ${result.load} at most, on ${result.processors} processors`,
   );
   if (result.problems.length > 0) {
     console.log(`FAILED: ${result.problems.join("; ")}`);
