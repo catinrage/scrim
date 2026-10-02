@@ -121,6 +121,21 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * heist's guards. Absent, or nothing for this bot: its actor's (`ActorDef.brain`).
    */
   brain?(ctx: SimContext, s: Soldier, st: S): string | undefined;
+  // appended (what each client may know: sim/perception/player.ts, sim/interest/)
+  /**
+   * What its dead see until they come back (a player's view): "fell" — only from where they fell, as their eyes left
+   * it (absent: this); "team" — through their living friends' eyes; "all" — the whole match, as a spectator.
+   */
+  readonly dead?: "fell" | "team" | "all";
+  /** Who is dead is a side's own knowledge: everyone else's roster shows its soldiers alive (sim/interest/roster.ts). Absent: everyone knows. */
+  readonly hidesDead?: boolean;
+  /**
+   * Its state as a side may know it (sim/interest/state-for.ts): a copy of `st` without what `viewer` must not learn
+   * — the other side's knowledge, the server's own. `viewer.team`: the team it is for (NO_TEAM: nobody's — what
+   * everyone may know); `viewer.all`: nothing is hidden from it (a spectator, the fog of war off). Absent: all of its
+   * state is public.
+   */
+  project?(st: S, viewer: { readonly team: number; readonly all: boolean }, teams: Readonly<Pick<SimState, "teams" | "relations">>): S;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */

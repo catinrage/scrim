@@ -92,7 +92,9 @@ const DUSK_LOOK: AreaLook = { style: "dark", dark: DUSK_DARK };
  * lands, reaching 13 m and falling off slowly (so the ground under it is not burnt out of the picture while the yard
  * round it is lit) — low enough that a body 3 m off throws a shadow to the edge of it —, the shadows all but black;
  * 46 motes, 34 sparks and 9 wisps of smoke a second; a strong shimmer; a scorch every half metre it is dragged; a
- * ring of light out to 3.4 of its radius as it comes down.
+ * ring of light out to 3.4 of its radius as it comes down. Under the sun three tenths of its light and of its
+ * footprint are added: a disc of white gold on the sand with its rim, its sparks and its scorch to be seen — not a
+ * ball of glare.
  */
 const SUN_COLUMN: ColumnLook = {
   shaft: [1.5, 1.28, 0.85],
@@ -114,6 +116,7 @@ const SUN_COLUMN: ColumnLook = {
   step: 0.55,
   flash: [3.2, 2.7, 1.7],
   ring: 3.4,
+  day: 0.3,
 };
 
 /** Its voice while it stands: a searing roar, higher and drier than a fire's, crackling fast (no pilot's hiss). */

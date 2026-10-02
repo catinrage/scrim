@@ -38,12 +38,30 @@ export interface Noise {
    * sim/perception/hearing.ts): 1 is heard through any wall as far as in the open.
    */
   readonly loud?: number;
+  // appended (what each client may know: sim/interest/event-classes.ts)
+  /**
+   * How far its sound is still made out by an ear (m), where that is further than it carries to a bot: a thing made
+   * to be heard (a noise maker's rattle) is played far past where a bot goes to look — as a shot's `audible` is past
+   * its `reach` (sim/perception/hearing.ts SOUNDS). A server sends the noise to the players that near. Absent: as far
+   * as it carries, and a little.
+   */
+  readonly audible?: number;
 }
 
 /** Make `n` heard (`noise`); a reach of nothing makes no sound. */
 export function makeNoise(ctx: SimContext, n: Noise): void {
   if (!(n.reach > 0)) return;
-  ctx.emit("noise", { x: n.x, y: n.y, z: n.z ?? 0, reach: n.reach, by: n.by, source: n.source, sourceId: n.sourceId ?? -1, ...(n.loud !== undefined ? { loud: n.loud } : {}) });
+  ctx.emit("noise", {
+    x: n.x,
+    y: n.y,
+    z: n.z ?? 0,
+    reach: n.reach,
+    by: n.by,
+    source: n.source,
+    sourceId: n.sourceId ?? -1,
+    ...(n.loud !== undefined ? { loud: n.loud } : {}),
+    ...(n.audible !== undefined ? { audible: n.audible } : {}),
+  });
 }
 
 /** Is `s` moving loudly — running, not walking nor creeping: the rule a footstep is loud by (sim/sim.ts `step`)? */

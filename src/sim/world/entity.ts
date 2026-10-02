@@ -15,6 +15,7 @@
 import type { SimContext, SimRead } from "../context";
 import type { TileOwner } from "../damage/owned-tiles";
 import type { DamageInfo } from "../damage/types";
+import type { Viewer } from "../perception/viewer";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
 import type { Obb } from "./obb";
@@ -221,6 +222,12 @@ export interface EntityKindDef<E extends Entity = Entity> {
    * side), into `out`; false: it does not stop `s`. Asked of what lies under LAYER.Blocker. Absent: never.
    */
   bars?(ctx: SimRead, e: E, s: Readonly<Soldier>, out: Obb): boolean;
+  // appended (a player's view: sim/perception/player.ts)
+  /**
+   * The eye soldier `s` looks through while it sits in this entity (a tower's glass, a camera's feed), beside its own:
+   * where it is and how high, its arc and range, what it sees by (sim/perception/viewer.ts). Absent, or null: none.
+   */
+  view?(ctx: SimRead, e: E, s: Readonly<Soldier>): Viewer | null;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

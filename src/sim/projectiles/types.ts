@@ -134,6 +134,13 @@ export interface ProjectileDef {
   readonly light?: number;
   /** Its light sears while it flies: darkness does not swallow it, and it burns its way through one. */
   readonly sears?: SearDef;
+  // appended (Buildings: what shoots things out of the air — sim/projectiles/intercept.ts)
+  /**
+   * What a round that strikes it in the air does to it — only what looks for what flies strikes it (a gun whose
+   * action has `flak`: sim/items/hitscan.ts): "detonate": it goes off where it is, in the air; "destroy": it is
+   * knocked out of the air, spent, without going off. Absent: rounds pass it by, as ever.
+   */
+  readonly intercept?: InterceptKind;
 }
 
 /**
@@ -153,6 +160,9 @@ export interface HomingDef {
   readonly cruise: number;
   readonly latch: number;
 }
+
+/** What becomes of a projectile shot in the air (`ProjectileDef.intercept`). */
+export type InterceptKind = "detonate" | "destroy";
 
 // ------------------------------------------------------------------ payloads
 
@@ -310,6 +320,9 @@ export interface BurstPayload {
 export interface NoisePayload {
   readonly kind: "noise";
   readonly reach: number;
+  // appended (what each client may know: sim/interest/)
+  /** How far its sound is still made out by an ear (m: a `noise`'s `audible`, sim/noise.ts); absent: as far as it carries, and a little. */
+  readonly audible?: number;
 }
 
 /**

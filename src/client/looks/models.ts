@@ -34,7 +34,7 @@ import { BULKHEAD_MODELS } from "./fixtures/bulkhead-model";
 import { SWITCH_MODELS } from "./fixtures/switch-models";
 import { NOISE_MODELS } from "./noise/models";
 import { ARCANA_MATERIALS, ARCANA_MODELS } from "./arcana";
-import { BUILDING_MODELS } from "./buildings";
+import { BUILDING_MATERIALS, BUILDING_MODELS } from "./buildings";
 import { HEIST_KIT_MODELS } from "./heist/kit-models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
@@ -74,7 +74,8 @@ MODELS.add(...NOISE_MODELS);
 // batch brings)
 MATERIALS.add(...ARCANA_MATERIALS);
 MODELS.add(...ARCANA_MODELS);
-// appended (Buildings: client/looks/buildings/, batch by batch)
+// appended (Buildings: client/looks/buildings/, batch by batch — and the materials a batch brings)
+MATERIALS.add(...BUILDING_MATERIALS);
 MODELS.add(...BUILDING_MODELS);
 // appended (the Depot's bulkhead lights, client/looks/fixtures/bulkhead-model.ts)
 MODELS.add(...BULKHEAD_MODELS);

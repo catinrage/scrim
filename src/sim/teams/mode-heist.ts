@@ -42,6 +42,7 @@ import { GUARD_BRAIN_ID } from "../guards/types";
 import { stepAlarm } from "../heist/alarm";
 import { countHeist, stepResult } from "../heist/score";
 import { heistOn } from "../heist/state";
+import { heistFor } from "../heist/secrets";
 import { HEIST_MODE, HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../heist/types";
 import type { EntityPlacement } from "../map-placements";
 import { spawnInTurn, type SpawnSpot } from "../respawn";
@@ -132,4 +133,6 @@ export const HEIST: GameModeDef<HeistState> = {
   },
   thinks: (_ctx, s, st) => s.team !== HEIST_SIDE.Guards || st.guardsAi > 0,
   brain: (_ctx, s) => (s.team === HEIST_SIDE.Guards ? GUARD_BRAIN_ID : undefined),
+  // What the guards know of the thieves is theirs alone, and what the thieves have done is theirs (sim/heist/secrets.ts).
+  project: heistFor,
 };

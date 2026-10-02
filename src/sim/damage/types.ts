@@ -215,6 +215,13 @@ export interface StatusDef {
    * twice as deep. Over every status it carries, the product; absent: 1, and nothing changes.
    */
   readonly scale?: Readonly<Partial<Record<DamageTypeId, number>>>;
+  // appended (what each client may know: sim/interest/bodies.ts)
+  /**
+   * m: its bearer is heard all along while it lasts — a burning body crackles, a gassed one coughs, a stunned one
+   * clacks, ice creaks (the audio's status sounds, as far as they carry: audio/status-sounds.ts). Whoever is that
+   * near knows of the body by ear, out of sight too. Absent: it is silent.
+   */
+  readonly heard?: number;
   // appended (light and shadow: a spirit's orb hanging over its bearer — sim/carried-lights.ts, sim/areas/swallow.ts)
   /** m: its bearer carries a light while it lasts: soldiers this near that a line from it reaches show in the dark. */
   readonly light?: number;

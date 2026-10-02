@@ -63,7 +63,6 @@ import { savedFields } from "./config/store";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats, MatchHost } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
 import { Visibility } from "./visibility";
-import { boundEye } from "./systems/seats";
 import { WeatherState } from "./weather";
 
 export type { GameInput, GameOptions, StepTimer } from "./game-options";
@@ -558,10 +557,10 @@ export class Game implements ClientContext {
     const frame = this.frameInfo(realSeconds, ticks);
     // The local eye: its soldier's, or a camera in the sky it looks through (a drone's: client/systems/drone-view.ts).
     const eye = this.camera.eye;
+    // (Its screen is the match's rule, not this camera's: a mortar's targeting view, a camera pulled up or a wider
+    // monitor show more floor, and no more of the enemy — sim/perception/screen.ts.)
     if (eye) this.visibility.update(this.sim, this.localId, eye, true);
     else this.visibility.update(this.sim, this.localId, this.localPose());
-    // A mortar's targeting view shows far more than its crew sees in play: the eye still sees only its own view.
-    this.visibility.bound(boundEye(this), this.sim.rules);
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);

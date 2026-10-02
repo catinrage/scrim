@@ -147,6 +147,7 @@ export const SUNBEAM = {
   light: 6.5,
   heat: 1.6,
   max: 4,
+  heard: 45,
 } as const satisfies AreaDef;
 
 /** Its call: the column kept up a tick a tick while Fire is held. */

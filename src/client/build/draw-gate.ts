@@ -35,9 +35,10 @@ export function gateDrawer(): WorkDrawer<GateWork> {
       const st = state as GateState;
       const e = v.e as BuildingEntity;
       const was = shown.get(e.id) ?? st.open;
-      // Toward where the sim has them, at the gate's own pace, never more than a tick behind.
+      // Toward where the sim has them, at the gate's own pace, never more than a tick behind — and where the sim has
+      // them, in a frame no time has passed for (a game stepped tick by tick, or stopped).
       const pace = Math.min(frame.dt, 0.1) / Math.max(work.slide, TICK_DT);
-      const now = st.open > was ? Math.min(st.open, was + pace) : Math.max(st.open, was - pace);
+      const now = frame.dt <= 0 ? st.open : st.open > was ? Math.min(st.open, was + pace) : Math.max(st.open, was - pace);
       shown.set(e.id, now);
       anim[0] = v.whole ? slideEase(now) : 0;
       // Steady while it stands, flashing while it moves.

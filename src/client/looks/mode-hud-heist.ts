@@ -24,6 +24,7 @@ import { LOOT, lootDef } from "../../sim/heist/loot";
 import { SAFE } from "../../sim/heist/safe";
 import { alarmLeft, alarmOn, heistOf, heistOn, heistTime, thiefInPlay } from "../../sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type CuffsEntity, type HeistState, type LootEntity, type SafeEntity } from "../../sim/heist/types";
+import { rosterRow } from "../../sim/interest/roster";
 import type { Soldier } from "../../sim/state";
 import type { Entity } from "../../sim/world/entity";
 import type { ModeBanner, ModeFact, ModeHudModel, ModeView } from "./mode-huds";
@@ -225,7 +226,7 @@ export function watchOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Sold
 /** Who locked the cuffs on soldier `id`: his name, or "" (none hold him, or the guard is gone). */
 function cuffedBy(v: ModeView, id: number): string {
   const cuffs = v.entities.find((e) => e.kind === CUFFS.id && (e as CuffsEntity).on === id);
-  return v.soldiers.find((s) => s.id === cuffs?.owner)?.name ?? "";
+  return (cuffs ? rosterRow(v, cuffs.owner)?.name : undefined) ?? "";
 }
 
 /**

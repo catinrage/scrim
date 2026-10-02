@@ -16,6 +16,7 @@ import { legTime, TRACER_SOURCES } from "../client/tracer";
 import { clamp } from "../core/math";
 import { DEAFENED } from "../sim/damage/status";
 import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
+import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { bounceGain } from "./surfaces";
@@ -103,6 +104,14 @@ function flight(w: CueWorld, shooter: number, source: string, x: number, y: numb
 }
 
 /**
+ * `w` for a sound heard and not seen (a server's filter: sim/interest/): a soldier — or a dummy — the listener's
+ * world does not hold is where the sound came from.
+ */
+function heardWorld(w: CueWorld, from: Point): CueWorld {
+  return Object.assign(Object.create(w) as CueWorld, { soldierAt: (id: number): Point | null => w.soldierAt(id) ?? from, dummyAt: (id: number): Point | null => w.dummyAt(id) ?? from });
+}
+
+/**
  * A reload's stage of `weapon` heard at `p` (its end and its being cut short are silent): the stage's own foley — and,
  * as a revolver's cylinder swings open, its empties spilling (its look's dump): a patter of brass. Where a soldier
  * reloads (`reload`), and where a sound of one rings out with nobody to it (`sound`: audio/cues-sonic.ts).
@@ -120,6 +129,15 @@ export function reloadCues(weapon: string, stage: string, p: Point, local: boole
 }
 
 const HANDLERS: Handlers = {
+  // What a server's filter makes for a player who does not see a thing happen (sim/interest/): a `heard` is that
+  // event heard — its own cues, whoever made it placed where the sound came from; a `kill` is the kill feed's alone.
+  // (A shot, a step or a reload heard so is a `sound`: audio/cues-sonic.ts.)
+  heard: (e, w, out) => {
+    const type = e.of as SimEventType;
+    if (type === "heard" || !Object.hasOwn(HANDLERS, type)) return;
+    cuesOf(type, e.event as SimEventMap[typeof type], heardWorld(w, e), out);
+  },
+  kill: silent,
   spawn: silent,
   bullet: silent,
   rest: silent,
@@ -268,6 +286,8 @@ const HANDLERS: Handlers = {
   // (surfaces) A fire put out — water, frost or smoke over it — hisses as it goes; an area ending any other way is silent.
   // (light and shadow) A darkness burnt away goes up with a rush; a column of light lets go (audio/cues-light.ts).
   areaEnd(e, w, out) {
+    // (One that only left this player's sight, or ended out of it — a server's filter says so: sim/interest/ — ended unheard.)
+    if (leftUnseen(e.reason)) return;
     if (e.reason === "smothered" && areaLookOf(e.def).fire) out.push(cue("water", e.x, e.y, { z: 0.2, variant: "quench" }));
     // (what an area raises) A hedge going: withered, or burned away (audio/cues-hedge.ts).
     else hedgeEndCues(e, out);
@@ -610,6 +630,11 @@ const HANDLERS: Handlers = {
   // A spirit's orb settled over someone (audio/cues-light.ts).
   mark: markCues,
   raise: raiseCues,
+  // appended (Buildings: what is shot out of the air) — the round's hard, hollow crack on its casing, up where it
+  // flew; one that goes off there sounds through its own `explode`.
+  intercepted(e, _w, out) {
+    out.push(cue("impact", e.x, e.y, { z: e.z, surface: "metal", weapon: e.source, gain: 0.9 }));
+  },
 };
 
 /**

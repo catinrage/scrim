@@ -73,6 +73,12 @@ export interface PayloadSource {
   // appended (Phase 4: the taser)
   /** The body it struck (a soldier's or a body entity's id), when it went off striking one (absent: none). */
   readonly body?: number;
+  // appended (Buildings: what is shot out of the air — sim/projectiles/intercept.ts)
+  /**
+   * It went off in the air, shot out of it: a blast then reaches a body under it only as far as that body's top is
+   * below it (sim/projectiles/blast.ts) — a shell burst high overhead hurts nobody.
+   */
+  readonly air?: boolean;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
@@ -95,7 +101,7 @@ function burst(ctx: SimContext, at: PayloadSource, payload: BurstPayload): void 
 
 /** A noise where it went off, as far as the payload says, put down to whoever set it off (sim/noise.ts). */
 function noise(ctx: SimContext, at: PayloadSource, payload: NoisePayload): void {
-  makeNoise(ctx, { x: at.x, y: at.y, z: at.z, reach: payload.reach, by: at.owner, source: at.item, sourceId: at.id });
+  makeNoise(ctx, { x: at.x, y: at.y, z: at.z, reach: payload.reach, by: at.owner, source: at.item, sourceId: at.id, ...(payload.audible !== undefined ? { audible: payload.audible } : {}) });
 }
 
 /** A decoy where it went off (sim/decoys/decoy.ts): whoever set it off's, playing the payload's script as that soldier's own gun. */

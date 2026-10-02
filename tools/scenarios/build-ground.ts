@@ -1,17 +1,21 @@
 /**
  * Buildings, batch 3 — walls and ground (docs/plan/milestones/buildings.md), on Dust Yard: `build-ground`.
- * `GROUND_ONLY` (comma-separated part names) runs a part of it.
+ * `GROUND_ONLY` (comma-separated part names) runs a part of it; `GROUND_ONLY=measure` is the one measurement.
  */
 import type { Page } from "playwright-core";
-import { run, warmUp, type Scenarios } from "./common";
+import { reopen, run, warmUp, type Scenarios } from "./common";
 
 const js = (v: unknown): string => JSON.stringify(v);
 
 /** Open sand in the courtyard's south-west, in the afternoon sun. */
 const SUNNY = { x: 17.5, y: 15.5 } as const;
 
+/** Run the game `seconds` on (the local player's command overridden by `cmd`); nobody keeps a spawn's shield: it is no part of a still. */
 const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
-  run(page, `(() => { const g = __scrim.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) g.advance(1 / 64, false); } finally { g.forced = before; } g.render(); })()`);
+  run(
+    page,
+    `(() => { const g = __scrim.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) { for (const s of g.sim.state.soldiers) s.spawnGuard = 0; g.advance(1 / 64, false); } } finally { g.forced = before; } g.render(); })()`,
+  );
 
 async function still(page: Page, time: string | number, settings: Record<string, unknown> = {}): Promise<void> {
   await run(
@@ -136,11 +140,11 @@ async function bagsShot(page: Page, snap: (name: string) => Promise<void>): Prom
   await run(page, `__scrim.ext.build.hurt(${bags[4]!}, 9999)`);
   const def = await stand(page, "Raider", 0, 30.6, 23.45, north);
   await puppet(page, def, { aimAngle: north, aimDist: 4, buttons: CROUCH });
-  const foe = await stand(page, "Trooper", 1, 30.2, 18.3, south);
+  const foe = await stand(page, "Trooper", 1, 30.1, 19.5, south);
   await run(page, `__scrim.arm("ak47", null, ${foe})`);
   await hold(page, 0.5);
-  await puppet(page, foe, { aimAngle: Math.atan2(23.45 - 18.3, 30.6 - 30.2), aimDist: 5.2, buttons: FIRE });
-  await run(page, `__scrim.camera(${js({ x: 30.8, y: 22.2, viewHeight: 6 })})`);
+  await puppet(page, foe, { aimAngle: Math.atan2(23.45 - 19.5, 30.6 - 30.1), aimDist: 4, buttons: FIRE });
+  await run(page, `__scrim.camera(${js({ x: 30.8, y: 21.9, viewHeight: 6.4 })})`);
   await hold(page, 0.42);
   await warmUp(page);
   await snap("sandbags-shot-up");
@@ -152,13 +156,14 @@ async function wallBlast(page: Page, snap: (name: string) => Promise<void>): Pro
   await run(page, `__scrim.teleport(27.3, 25)`);
   await run(page, `__scrim.setAim(31, 22)`);
   for (let tx = 27; tx <= 35; tx++) await place(page, "blast-wall", tx + 0.5, ROW);
-  await stand(page, "Raider", 0, 33.4, 24.2, north);
+  await stand(page, "Raider", 0, 29.4, 24.7, north);
   await run(page, `__scrim.camera(${js({ x: 31.4, y: 22.3, viewHeight: 7 })})`);
   await hold(page, 0.3);
-  await run(page, `__scrim.ext.areas.blast(31.2, 21.85, "rpg-rocket", 0.6)`);
-  await hold(page, 0.5);
-  await run(page, `__scrim.ext.areas.blast(31.6, 21.9, "rpg-rocket", 0.6)`);
-  await hold(page, 0.3);
+  // A rocket into one tile, then one into the next: a gap two tiles wide, its neighbours cracked.
+  await run(page, `__scrim.ext.areas.blast(31.5, 21.9, "rpg-rocket", 0.6)`);
+  await hold(page, 0.7);
+  await run(page, `__scrim.ext.areas.blast(32.5, 21.9, "rpg-rocket", 0.6)`);
+  await hold(page, 0.42);
   const left = (await run(page, "__scrim.ext.build.list().length")) as number;
   console.log(`[build-ground] the wall: ${left} of 9 tiles stand`);
   await warmUp(page);
@@ -168,8 +173,8 @@ async function wallBlast(page: Page, snap: (name: string) => Promise<void>): Pro
 /** The wall by night: a floodlight on one side of it, its shadow on the other — and what is cast, in its shuttering. */
 async function wallNight(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, "night", { moonlight: 0.5, buildCaps: false });
-  await run(page, `__scrim.teleport(33.6, 24.3)`);
-  await run(page, `__scrim.setAim(33, 26)`);
+  await run(page, `__scrim.teleport(31.8, 24.7)`);
+  await run(page, `__scrim.setAim(30.6, 26.4)`);
   for (let tx = 29; tx <= 33; tx++) await place(page, "blast-wall", tx + 0.5, ROW);
   await place(page, "blast-wall", 34.5, ROW, 0, 0.55);
   await place(page, "blast-wall", 35.5, ROW, 0, 0);
@@ -189,7 +194,7 @@ async function gateHalf(page: Page, snap: (name: string) => Promise<void>): Prom
   await run(page, `__scrim.setAim(31.5, 22)`);
   for (let tx = 28; tx <= 35; tx++) if (tx !== 31) await place(page, "blast-wall", tx + 0.5, ROW);
   await place(page, "team-gate", 31.5, ROW, 1);
-  await stand(page, "Trooper", 1, 33.2, 19.2, 2.2);
+  await stand(page, "Trooper", 1, 33.5, 20.5, 2.45);
   const mate = await stand(page, "Raider", 0, 31.5, 25.2, north);
   await run(page, `__scrim.camera(${js({ x: 31.5, y: 22.4, viewHeight: 6.2 })})`);
   await hold(page, 0.3);
@@ -240,38 +245,47 @@ async function wire(page: Page, snap: (name: string) => Promise<void>): Promise<
   await snap("wire-snared");
 }
 
-/** The tower with the player on it, the fog of war on: over the wall, what he gains — and the strip behind it he does not. */
+/**
+ * The tower with the player on it, the fog of war on: a wall 2.2 m tall a metre in front of it, and what he gains
+ * over it, looking down the yard — the floor beyond the 8.6 m the wall still hides of it, and whoever stands further
+ * than 2.4 m behind the wall: three seen, a fourth close under the wall who is not.
+ */
 async function towerFog(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, 15.2, { fogOfWar: true, buildCaps: false });
-  // The tower south of a wall along y 21; the player on its deck at the north rail.
-  const tower = (await place(page, "watchtower", 21, 25, 3)) as number;
-  for (let tx = 15; tx <= 27; tx++) await place(page, "blast-wall", tx + 0.5, 21.5);
-  await run(page, `__scrim.teleport(21, 24.4)`);
+  // The tower in the yard's west, facing east; the wall north to south a metre in front of it.
+  const tower = (await place(page, "watchtower", 16, 15, 0)) as number;
+  for (let ty = 11; ty <= 17; ty++) await place(page, "blast-wall", 18.5, ty + 0.5, 1);
+  await run(page, `__scrim.teleport(16.6, 15)`);
   await run(page, `(() => { const me = __scrim.game.sim.soldier(__scrim.game.localId); me.perch = ${tower}; me.lift = 1.2; })()`);
-  await run(page, `__scrim.setAim(21.5, 15)`);
-  // Beyond the wall: two far enough behind it to be seen over it, one close behind it who is not.
-  await stand(page, "Trooper", 1, 22.4, 15.4, south);
-  await stand(page, "Trooper", 1, 18.4, 14.2, 1.2);
-  await stand(page, "Trooper", 1, 20.2, 19.6, south);
-  await run(page, `__scrim.camera(${js({ x: 21, y: 19.6, viewHeight: 13.5 })})`);
+  await run(page, `__scrim.setAim(31, 15.4)`);
+  const west = Math.PI;
+  await stand(page, "Trooper", 1, 23.6, 16.3, west);
+  await stand(page, "Trooper", 1, 30.4, 13.4, 2.8);
+  await stand(page, "Trooper", 1, 36.2, 16.8, west);
+  await stand(page, "Trooper", 1, 20.4, 14.4, west);
+  await run(page, `__scrim.camera(${js({ x: 27.2, y: 15.2, viewHeight: 16.2 })})`);
   await hold(page, 0.6);
-  const eye = (await run(page, "__scrim.game.visibility.eyeZ")) as number;
-  console.log(`[build-ground] on the tower: the eye at ${eye} m`);
+  const seen = JSON.parse((await run(page, `JSON.stringify((() => { const g = __scrim.game; const me = g.sim.soldier(g.localId); return { eye: g.visibility.eyeZ, sees: g.sim.state.soldiers.filter((s) => s.team !== me.team).map((s) => [s.x, g.visibility.canSeeSoldier(s.x, s.y, undefined, s.id)]) }; })())`)) as string);
+  console.log(`[build-ground] on the tower: ${js(seen)}`);
   await warmUp(page);
   await snap("tower-sees-over-wall-fog");
 }
 
-/** The tower close by day: a man on its deck, another on its ladder. */
+/**
+ * The tower close, at golden hour: a man on its deck, another on its ladder; its shadow — four legs, the deck, the
+ * parapet, the ladder — on the sand beside it.
+ */
 async function towerClose(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await still(page, "golden", { buildCaps: false });
-  const tower = (await place(page, "watchtower", 31, 23, 0)) as number;
-  await run(page, `__scrim.teleport(31.3, 22.8)`);
+  // Facing west: its ladder on the east, toward the picture's middle.
+  const tower = (await place(page, "watchtower", 28, 22, 2)) as number;
+  await run(page, `__scrim.teleport(27.7, 21.8)`);
   await run(page, `(() => { const me = __scrim.game.sim.soldier(__scrim.game.localId); me.perch = ${tower}; me.lift = 1.2; })()`);
-  await run(page, `__scrim.setAim(36, 21.5)`);
-  const mate = await stand(page, "Raider", 0, 29.45, 23.1, 0);
-  await run(page, `__scrim.camera(${js({ x: 31.2, y: 22.9, viewHeight: 5.6 })})`);
+  await run(page, `__scrim.setAim(23, 20.5)`);
+  const mate = await stand(page, "Raider", 0, 29.55, 22.05, Math.PI);
+  await run(page, `__scrim.camera(${js({ x: 29.7, y: 23.3, viewHeight: 6.6 })})`);
   await hold(page, 0.3);
-  await puppet(page, mate, { aimAngle: 0, aimDist: 3, buttons: USE });
+  await puppet(page, mate, { aimAngle: Math.PI, aimDist: 3, buttons: USE });
   await hold(page, 0.45);
   await warmUp(page);
   await snap("tower-close-golden");
@@ -297,7 +311,46 @@ async function padsCharge(page: Page, snap: (name: string) => Promise<void>): Pr
   await snap("pads-arrival-night");
 }
 
+/**
+ * One measurement (no still): on Dust Valley, the frame a tile is laid in and the frame one breaks in, against the
+ * frames round them — each a whole frame, the GPU's work waited for. `GROUND_ONLY=measure`.
+ */
+async function measure(page: Page): Promise<void> {
+  await reopen(page, "map=dust-valley");
+  await still(page, 14, { buildCaps: false });
+  const out = await run(
+    page,
+    `(() => {
+      const g = __scrim.game; const gl = g.renderer.gl; const px = new Uint8Array(4);
+      const frame = () => { const t = performance.now(); g.advance(1 / 64); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+      const me = g.sim.soldier(g.localId); const map = g.sim.map;
+      // Open tiles in view of the player: a row east of it, a tile apart.
+      const spots = [];
+      for (let dy = 1; spots.length < 16 && dy < 6; dy++) for (let dx = -8; spots.length < 16 && dx <= 8; dx += 2) { const tx = Math.floor(me.x) + dx; const ty = Math.floor(me.y) + dy; if (map.inBounds(tx, ty) && !map.isSolid(tx, ty)) spots.push([tx + 0.5, ty + 0.5]); }
+      for (let i = 0; i < 90; i++) frame();
+      const plain = []; const lay = []; const brk = []; const ids = [];
+      for (let i = 0; i < 120; i++) plain.push(frame());
+      // What a first break-up costs once whatever breaks (its debris, its scorch, its smoke: built on first use) is paid
+      // before the tiles are measured, by a blast in the open — and told by itself.
+      __scrim.ext.areas.blast(me.x - 6, me.y - 3, "rpg-rocket", 0.6);
+      const first = frame();
+      for (let i = 0; i < 30; i++) frame();
+      // (The sim's own part of each, the debug action, is timed by itself.)
+      const sim = [];
+      const timed = (fn) => { const t = performance.now(); const v = fn(); sim.push(performance.now() - t); return v; };
+      for (const [x, y] of spots) { ids.push(timed(() => __scrim.ext.build.place("sandbags", x, y))); lay.push(frame()); for (let i = 0; i < 5; i++) plain.push(frame()); }
+      const stood = __scrim.ext.build.list().length;
+      for (const id of ids) { timed(() => __scrim.ext.build.hurt(id, 9999)); brk.push(frame()); for (let i = 0; i < 5; i++) plain.push(frame()); }
+      const stat = (a) => { const s = [...a].sort((p, q) => p - q); return { median: +s[Math.floor(s.length / 2)].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), max: +s[s.length - 1].toFixed(2), n: s.length }; };
+      const all = (a) => a.map((v) => Math.round(v));
+      return JSON.stringify({ tiles: map.w + " x " + map.h, laid: stood, left: __scrim.ext.build.list().length, plain: stat(plain), lay: stat(lay), broke: stat(brk), sim: stat(sim), firstBlast: Math.round(first), series: { lay: all(lay), broke: all(brk) } });
+    })()`,
+  );
+  console.log(`[build-ground] a tile laid and a tile broken on Dust Valley, ms a frame: ${out}`);
+}
+
 const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = {
+  measure,
   probe,
   "bags-golden": bagsGolden,
   "bags-shot": bagsShot,
@@ -311,8 +364,8 @@ const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promis
   pads: padsCharge,
 };
 
-/** The parts a run with no GROUND_ONLY shoots: the stills (not the probe). */
-const STILLS = Object.keys(PARTS).filter((k) => k !== "probe");
+/** The parts a run with no GROUND_ONLY shoots: the stills (not the probe, nor the measurement). */
+const STILLS = Object.keys(PARTS).filter((k) => k !== "probe" && k !== "measure");
 
 export const BUILD_GROUND_SCENARIOS: Scenarios = {
   async "build-ground"(page, snap) {

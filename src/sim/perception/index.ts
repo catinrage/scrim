@@ -18,8 +18,13 @@
  *   a camera's or a tower's eye, as a place, a height, a facing and an arc, a team, and optional thermal or night
  *   sight (sim/perception/viewer.ts) — by the soldiers' rules: the weather, the dark, the line, the smoke.
  *
- * What is not behind it yet, each with its own rule: what a drone's camera spots (sim/drone/spot.ts), who knows of
- * a mine (sim/deployables/spotting.ts), and the player's fog of war (client/visibility.ts: M2.4).
+ * - `playerView(ctx, id)`, `viewSeesPoint`, `viewSeesBody`, `viewSeesSoldier`: a *player's* view — its soldier's eyes
+ *   or the drone's it flies, a device it sits at, its screen as a rule of the match (`playerScreen`), portal windows,
+ *   and what lifts the fog (sim/perception/player.ts). The client's fog of war and a server's interest filter both
+ *   ask it (docs/plan M7).
+ *
+ * What is not behind it yet, each with its own rule: what a drone's camera spots (sim/drone/spot.ts) and who knows of
+ * a mine (sim/deployables/spotting.ts).
  */
 export { canSee, canSeePoint, eyeToEye, inView, makesOut, seesDirect, seesThrough } from "./sight";
 export { closeLook, eyeLine, eyeOf, heatOf, onScreen, openLook, type Eye } from "./look";
@@ -27,3 +32,5 @@ export { HEARING, hears, hearsAt, SOUNDS, soundThrough, type HearingContext, typ
 export { BLIND_LIMIT, botView, inBotView, sightScale, VIEW, type BotView } from "./view";
 export { sightingOf, teamSees as seenBy } from "../team-sight";
 export { inArc, viewerFoes, viewerMakesOut, viewerSees, viewerSeesPoint, type Viewer } from "./viewer";
+export { deadView, moveEye, newPlayerView, playerView, sightReach, viewReaches, viewSeesBody, viewSeesPoint, viewSeesSoldier, type DeadView, type PlayerEye, type PlayerView } from "./player";
+export { flownBy, lookoutAt, playerScreen, scopePush, SCREEN } from "./screen";

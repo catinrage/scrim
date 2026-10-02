@@ -1,0 +1,228 @@
+/**
+ * Whose body a player knows, and what of it (docs/plan principle 6; M7): the soldiers' half of the interest filter.
+ *
+ * A player knows a soldier's body (`bodyGroups`: which field groups of it, 0 for none) when it is:
+ * - **its own**: everything but the server's;
+ * - **a friend's** (sim/teams/teams.ts `friendly`): its presence and what its side shares;
+ * - **seen** — by the player's own eyes (sim/perception/player.ts), or, where its team shares what its members see,
+ *   by its team (sim/team-sight.ts: the radar's sightings): its presence;
+ * - **heard**: one that makes a sound all along (`bodyHum`: a barrel spinning, an engine idling, fuel pouring, hands
+ *   at work, a body burning or coughing) within the player's earshot (sim/interest/ear.ts) — its presence, so that
+ *   it can sound; the client's own fog keeps it undrawn;
+ * - known by **its light** (`lightShows`): one whose flashlight's beam falls on a place the player sees, or who
+ *   carries a light (a spirit's glow) that does — its presence, so that the light can be drawn: the client has
+ *   always let a hidden body's light spill, and an enemy's beam sweeping a wall is seen before the enemy is.
+ * Anyone else is a row of the roster (sim/interest/roster.ts) and nothing more.
+ *
+ * A known soldier is sent whole (`bodyCopy`): every field of a `Soldier` there, those of its groups as they are and
+ * the rest as a soldier at rest has them — never the truth —, so nothing on a client reads a hole.
+ */
+import * as smath from "../../core/smath";
+import { ITEMS, STATUSES } from "../content";
+import type { SimRead } from "../context";
+import { DARK_SIGHT } from "../dark-sight";
+import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
+import { held, newItem, type ItemInstance } from "../items/inventory";
+import { clearLine } from "../los";
+import { viewReaches, viewSeesPoint, viewSeesSoldier, type PlayerView } from "../perception/player";
+import { clonePlain } from "../snapshot";
+import { createSoldier, type Soldier } from "../state";
+import { sightingOf } from "../team-sight";
+import { friendly } from "../teams/teams";
+import { hums, type Ear } from "./ear";
+
+const ONLOOKER = GROUPS.public | GROUPS.presence;
+const SIDE = ONLOOKER | GROUPS.team;
+const OWN = SIDE | GROUPS.owner;
+/** Beside the groups `bodyGroups` answers: the body is known by ear alone, or by its light alone (no field group's bit). */
+export const BY_EAR = 1 << 16;
+export const BY_LIGHT = 1 << 17;
+/** Known, and not by anybody's eyes: what happens on such a body is not seen with it. */
+export const UNSEEN = BY_EAR | BY_LIGHT;
+
+/**
+ * How far the sounds a body makes all along carry (m): the audio's own reaches (src/audio/*-loops.ts, work-sounds).
+ * A status that sounds on its bearer says how far itself (`StatusDef.heard`).
+ */
+export const BODY_HUM = { spin: 130, stream: 80, work: 34 } as const;
+/** A stream's sound holds this long after its last pulse (s). */
+const POURING = 0.25;
+
+/** How far the sound soldier `s` makes all along carries now (m, in the open; 0: it makes none). */
+export function bodyHum(s: Readonly<Soldier>): number {
+  if (!s.alive) return 0;
+  let reach = 0;
+  const it = held(s);
+  const def = it ? ITEMS.find(it.def) : undefined;
+  if (it && def) {
+    // A barrel that spins, an engine that idles on its fuel.
+    if (def.spin && (it.spin > 0 || (def.spin.fuel === true && it.mag > 0))) reach = BODY_HUM.spin;
+    if (def.fire?.kind === "stream" && s.sinceShot < POURING) reach = Math.max(reach, BODY_HUM.stream);
+  }
+  if (s.busy) reach = Math.max(reach, BODY_HUM.work);
+  for (const inst of s.status) if (inst.amount > 0) reach = Math.max(reach, STATUSES.find(inst.id)?.heard ?? 0);
+  return reach;
+}
+
+/**
+ * How a flashlight's beam is judged (sim/dark-sight.ts DARK_SIGHT.beam: its reach and its cone): along its axis and
+ * either side of it, a point of the floor every `step` m out to its reach or the first wall — and, at the wall, the
+ * face it lights.
+ */
+const BEAM = { rays: [0, -0.3, 0.3], step: 2, from: 1.2, floor: 0.1, face: 1 } as const;
+/** A light carried over a head is judged on the floor round its bearer: this many points at its rim and half way. */
+const GLOW = { points: 6, rings: [0.5, 0.95] } as const;
+
+/** The light soldier `s` carries by its statuses (m; 0: none): `StatusDef.light`. */
+function statusLight(s: Readonly<Soldier>): number {
+  let r = 0;
+  for (const inst of s.status) if (inst.amount > 0) r = Math.max(r, STATUSES.find(inst.id)?.light ?? 0);
+  return r;
+}
+
+/**
+ * The view sees where living soldier `s`'s light falls: its flashlight's beam on the floor or on a wall, or the light
+ * it carries round it. (Its own lines are traced for the beam — a beam stops at the first wall —, not for a glow.)
+ */
+export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
+  if (!s.alive || s.hidden) return false;
+  const glow = statusLight(s);
+  if (glow > 0 && viewReaches(ctx, view, s.x, s.y, glow)) {
+    for (const share of GLOW.rings) {
+      for (let i = 0; i < GLOW.points; i++) {
+        const a = (i / GLOW.points) * Math.PI * 2 + share;
+        if (viewSeesPoint(ctx, view, s.x + smath.cos(a) * glow * share, s.y + smath.sin(a) * glow * share, BEAM.floor)) return true;
+      }
+    }
+  }
+  if (!s.flashlight) return false;
+  const range = DARK_SIGHT.beam.range;
+  if (!viewReaches(ctx, view, s.x, s.y, range)) return false;
+  for (const off of BEAM.rays) {
+    const ux = smath.cos(s.aim + off);
+    const uy = smath.sin(s.aim + off);
+    for (let d = BEAM.step; d <= range; d += BEAM.step) {
+      const px = s.x + ux * d;
+      const py = s.y + uy * d;
+      if (!clearLine(ctx.map, s.x, s.y, BEAM.from, px, py, BEAM.floor)) {
+        // The beam ends here: what it lights is the face of what stopped it, seen from the beam's side.
+        const back = d - BEAM.step * 0.5;
+        if (viewSeesPoint(ctx, view, s.x + ux * back, s.y + uy * back, BEAM.face)) return true;
+        break;
+      }
+      if (viewSeesPoint(ctx, view, px, py, BEAM.floor)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The field groups the view gets of soldier `s` (0: it does not know its body), with BY_EAR when it knows it by ear
+ * alone and BY_LIGHT when by its light alone. `ear`: where the player hears from (null: nowhere).
+ */
+export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readonly<Ear> | null, s: Readonly<Soldier>): number {
+  if (view.id < 0) return OWN;
+  if (s.id === view.id) return OWN;
+  const st = ctx.state;
+  if (friendly(st, view, s)) return SIDE;
+  if (view.all) return ONLOOKER;
+  if (view.shares && sightingOf(st, view.team, s.id)?.seen === true) return ONLOOKER;
+  if (viewSeesSoldier(ctx, view, s)) return ONLOOKER;
+  if (ear && !s.hidden && hums(ear, s.x, s.y, bodyHum(s))) return ONLOOKER | BY_EAR;
+  return lightShows(ctx, view, s) ? ONLOOKER | BY_LIGHT : 0;
+}
+
+/** How a soldier is copied for one set of groups: everything at rest, then the fields of those groups written over it. */
+interface Plan {
+  /** A soldier at rest (its lists frozen: every copy's hidden lists are these). */
+  readonly rest: Readonly<Record<string, unknown>>;
+  /** The fields of the groups that are never objects (a number, a string, a boolean at rest): taken as they are. */
+  readonly flat: readonly string[];
+  /** Those that may be (a list, or null at rest): copied. */
+  readonly deep: readonly string[];
+  /** Its items are among them. */
+  readonly items: boolean;
+}
+
+let atRest: Readonly<Record<string, unknown>> | null = null;
+/** A soldier at rest: what every field a player may not know is sent as. Its lists are frozen (they are shared by every copy). */
+function restSoldier(): Readonly<Record<string, unknown>> {
+  if (atRest) return atRest;
+  const rest = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
+  for (const key in rest) if (Array.isArray(rest[key])) Object.freeze(rest[key]);
+  return (atRest = Object.freeze(rest));
+}
+
+const plans = new Map<number, Plan>();
+const TOLD = GROUPS.public | GROUPS.presence | GROUPS.team | GROUPS.owner | GROUPS.server;
+
+/** The plan for `groups` (made once for each set asked for). */
+function planOf(groups: number): Plan {
+  let plan = plans.get(groups);
+  if (plan) return plan;
+  const rest = restSoldier();
+  const table = SOLDIER_GROUPS as Readonly<Record<string, FieldGroup>>;
+  const flat: string[] = [];
+  const deep: string[] = [];
+  let items = false;
+  for (const key in rest) {
+    if ((groups & GROUPS[table[key] ?? "server"]) === 0) continue;
+    if (key === "items") items = true;
+    else if (rest[key] !== null && typeof rest[key] !== "object") flat.push(key);
+    else deep.push(key);
+  }
+  plan = { rest, flat, deep, items };
+  plans.set(groups, plan);
+  return plan;
+}
+
+const fresh = new Map<string, ItemInstance>();
+/** An item of `def` as it is made, or null for a definition this build does not have. */
+function freshItem(def: string): ItemInstance | null {
+  let it = fresh.get(def);
+  if (!it) {
+    if (!ITEMS.has(def)) return null;
+    it = newItem({ nextItemUid: 0 }, def);
+    fresh.set(def, it);
+  }
+  return it;
+}
+
+/** An item's fields by who may know them: its owner's (all but the server's own), and what shows of it in hand or worn. */
+const ITEM_KEYS = {
+  own: Object.keys(ITEM_GROUPS).filter((key) => ITEM_GROUPS[key as keyof typeof ITEM_GROUPS] !== "server"),
+  shown: Object.keys(ITEM_GROUPS).filter((key) => (GROUPS[ITEM_GROUPS[key as keyof typeof ITEM_GROUPS]] & (GROUPS.public | GROUPS.presence)) !== 0),
+  carried: CARRIED_FIELDS as readonly string[],
+} as const;
+
+/**
+ * Item `it` of soldier `s` as `groups` may know it, whole: to its owner as it is (but the server's own); to anyone
+ * else what it is, how it is set if it shows (in hand, worn), and the rest as an item of its kind is made.
+ */
+function itemCopy(s: Readonly<Soldier>, it: Readonly<ItemInstance>, groups: number): ItemInstance {
+  const src = it as unknown as Record<string, unknown>;
+  const own = (groups & GROUPS.owner) !== 0;
+  // (An item's fields are numbers, strings and booleans, but the server's own: nothing in them is shared.)
+  const out: Record<string, unknown> = own ? {} : { ...(freshItem(it.def) as unknown as Record<string, unknown> | null) };
+  const keys = own ? ITEM_KEYS.own : shows(s, it) ? ITEM_KEYS.shown : ITEM_KEYS.carried;
+  for (const key of keys) if (key in src) out[key] = src[key];
+  return out as unknown as ItemInstance;
+}
+
+/**
+ * Soldier `s` as `groups` may know it, whole: the fields of those groups as they are, every other field as a soldier
+ * at rest has it. A copy that shares nothing with the state (its hidden lists are the rest soldier's own, frozen:
+ * whoever is handed a copy reads it).
+ */
+export function bodyCopy(s: Readonly<Soldier>, groups: number): Soldier {
+  const plan = planOf(groups & TOLD);
+  const src = s as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...plan.rest };
+  for (const key of plan.flat) out[key] = src[key];
+  for (const key of plan.deep) {
+    const v = src[key];
+    out[key] = v !== null && typeof v === "object" ? clonePlain(v) : v;
+  }
+  if (plan.items) out.items = s.items.map((it) => itemCopy(s, it, groups));
+  return out as unknown as Soldier;
+}

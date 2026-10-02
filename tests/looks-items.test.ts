@@ -30,8 +30,9 @@ function fireStylesFor(def: ItemDef): string[] {
   if (fire?.kind === "hitscan") {
     if (fire.pellets > 1) return ["shotgun"];
     const silenced = def.tags.includes("silenced") || (def.modes?.[0]?.tags.includes("silenced") ?? false);
-    // A gun that must spin up (the M134) fires a stream.
-    if (fire.trigger.needsSpin) return ["gun", "minigun"];
+    // A gun that must spin up (the M134) fires a stream; so does one whose rounds leave twenty a second and more,
+    // in a burst or without end (a rotary gun on a mount: the Interceptor's).
+    if (fire.trigger.needsSpin || (fire.trigger.burst?.rpm ?? fire.trigger.rpm) >= 1200) return ["gun", "minigun"];
     return silenced ? ["gun", "suppressed"] : ["gun"];
   }
   // A launcher: its bolts' energy (the portal gun), or a round leaving it with a flash (a rocket, a 40 mm round), or a
