@@ -9,6 +9,10 @@
  *   red wax seal on its corner. The right hand holds the near rod's end.
  * - **the meteor**: what the scroll calls — a rock 90 cm long, x the way it falls: a dark crust in lumps, cracked
  *   through with fire, its nose white-hot. (Seen from above it shows its tail end, the fire round its rim.)
+ * - **Bloodthirst Blade**: a sword of 76 cm — a brass pommel with a blood-red stone, a leather grip, a guard of
+ *   black steel swept forward into two horns, and a blade of blood-red steel 58 cm long that swells to its belly
+ *   and hooks back to its point: a bright honed edge down its belly, three barbs cut into its spine, and down its
+ *   flat a fuller in which the blood it has drunk is alight.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { ball, box, disc, P, ring, tube, type TubeOpts } from "../model-parts";
@@ -112,5 +116,45 @@ export const STARFALL_METEOR_MODEL: ModelDef = {
     // Its nose, white-hot inside a shell of fire.
     ball(P(0.3, 0, 0), { mat: "glow-portal-orange", r: 0.2, ry: 0.23, rz: 0.22 }),
     ball(P(0.4, 0, 0), { mat: "light", r: 0.11, ry: 0.13, rz: 0.13 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Bloodthirst Blade
+
+/** The blade's line: where it leaves the guard, where it is widest, its point; its half widths there; how far its belly hangs to the edge's side. */
+const BB = { root: 0.03, belly: 0.4, tip: 0.6, narrow: 0.021, wide: 0.038, drop: -0.004 } as const;
+
+/** A barb cut into the spine at x: a small tooth leaning back toward the hilt. */
+const barb = (x: number): PartDef => ({ ...box(-0.016, 0.016, { mat: "blood-steel", w: 0.0095, w1: 0, z: 0.0006, bevel: 0.0015 }), at: P(x, BB.drop + 0.026 + (x - BB.root) * 0.042, 0.0006), turn: { yaw: 2.2, pitch: 0, roll: 0 } });
+
+/** One horn of the guard: black steel swept forward from the hilt to `side` (+1 the spine's, −1 the edge's). */
+const horn = (side: number): PartDef => ({ ...box(-0.042, 0.042, { mat: "blade-black", w: 0.0105, w1: 0.003, z: 0.001, bevel: 0.003 }), at: P(0.034, side * 0.045, 0.001), turn: { yaw: side * 0.95, pitch: 0, roll: 0 } });
+
+export const BLOODTHIRST_BLADE_MODEL: ModelDef = {
+  id: "bloodthirst-blade",
+  anchors: held(-0.16, BB.tip),
+  rest: { roll: 0 },
+  parts: [
+    // The pommel and its stone; the grip, leather wound over the tang.
+    ball(P(-0.145, 0, 0), { mat: "brass", r: 0.019, ry: 0.017, rz: 0.015 }),
+    disc(P(-0.145, 0, 0.0152), { mat: "glow-blood", r: 0.0085, bevel: 0.0015 }),
+    tube(-0.128, -0.004, { mat: "leather", r: 0.0128, r1: 0.0142, solid: true, bevel: 0.002, detail: "ribs", n: 11 }),
+    // The guard: its block, and the two horns swept forward off it.
+    box(-0.006, 0.02, { mat: "blade-black", w: 0.031, h: 0.009, bevel: 0.004 }),
+    horn(1),
+    horn(-1),
+    disc(P(0.007, 0, 0.0096), { mat: "glow-blood", r: 0.0072, bevel: 0.0012 }),
+    // The blade: blood-red steel swelling to its belly, then hooked back to the point on the spine's side.
+    box(BB.root - 0.012, BB.belly, { mat: "blood-steel", w: BB.narrow, w1: BB.wide, y: BB.drop, bevel: 0.0025 }),
+    { ...box(BB.belly - 0.004, BB.tip, { mat: "blood-steel", w: BB.wide, w1: 0, y: BB.drop + 0.005, bevel: 0.0025, curve: true }), turn: { yaw: 0.1, pitch: 0, roll: 0 } },
+    // The honed edge down its belly (−y), bright, round into the point.
+    bar(BB.root, BB.drop - BB.narrow + 0.006, BB.belly, BB.drop - BB.wide + 0.006, 0.006, "steel", 0.0008),
+    bar(BB.belly, BB.drop - BB.wide + 0.006, BB.tip - 0.02, BB.drop + 0.012, 0.0048, "steel", 0.0008),
+    // The barbs in its spine.
+    barb(0.14),
+    barb(0.22),
+    barb(0.3),
+    // The fuller, alight, tapering toward the point.
+    box(0.05, 0.46, { mat: "glow-blood", w: 0.005, w1: 0.0018, y: BB.drop + 0.008, z: 0.0016, bevel: 0.001 }),
   ],
 };

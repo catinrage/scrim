@@ -28,6 +28,7 @@ import { areaLookOf } from "../client/looks/area-looks";
 import { arcCues, gustCues, lightningCues } from "./cues-elements";
 import { buildingCues, buildingHitCues, buildingWreckedCues, buildRefusedCues } from "./cues-build";
 import { callCastCues, callReadCues, callRefusedCues, FALL_Z } from "./cues-calls";
+import { leechCues } from "./cues-leech";
 
 /** The end of the pair a portal bolt opens (its projectile's `portal` payload), 0 for anything else. */
 function portalEnd(def: string): number {
@@ -553,6 +554,8 @@ const HANDLERS: Handlers = {
   buildRefused: buildRefusedCues,
   // appended (what is called down out of the sky, sim/items/call.ts) — a call refused, in its caller's ears (audio/cues-calls.ts).
   callRefused: callRefusedCues,
+  // appended (a blade that drinks, sim/melee/leech.ts) — the life torn out of the wound, and its wielder filled (audio/cues-leech.ts).
+  leech: leechCues,
 };
 
 /**
