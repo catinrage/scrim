@@ -13,9 +13,12 @@
  *   (client/looks/mode-huds.ts `ModeMenu.backdrop`), shown while that game
  *   is picked.
  *
- * A backdrop on another map than the stage's is skipped until a match can be
- * rebuilt inside the page (shell.md SH.3). The hour and the weather are
- * chosen for the look: night, the lamps lit, a thin mist.
+ * A stage for every map a backdrop is a view of (`STAGES`): when the menu
+ * asks for a view on another map than the one behind it, the session makes
+ * that map's stage in the place of the one that runs (client/session
+ * `restage`). The hour and the weather are chosen for the look: night, the
+ * lamps lit, a thin mist — or they are a game's own: Heist's stage is a match
+ * of Heist with nobody playing the thief, its guards on their rounds.
  */
 import type { GroundState, WeatherKind } from "../weather";
 
@@ -64,6 +67,12 @@ export interface StageDef {
   readonly ground: Readonly<GroundState>;
   /** The guards on it, all of the map's first team: at their posts as the menu opens. */
   readonly guards: readonly GuardPost[];
+  // appended (a game's own scene behind its menu entry)
+  /**
+   * The game its match is a match of (a MODES id), with that game's own roster on watch and thinking for itself — a
+   * heist's guards walking their rounds, nobody playing the thief. Absent: the sandbox, where `guards` are all there is.
+   */
+  readonly mode?: string;
 }
 
 /*
@@ -134,7 +143,7 @@ export const BACKDROPS: Readonly<Record<string, BackdropDef>> = {
   },
   // Heist: the Depot's yard at night (src/maps/depot) — the dark lane up the drive on the menu's side; right of it
   // the forecourt's pool under its lamp post, the office's front with its door under a bulkhead and its lit window,
-  // the yard guard's beat round them. (On another map than the stage's: shown once a stage follows its backdrop.)
+  // the yard guard's beat round them. (On its own stage, DEPOT_STAGE: the session makes it when the menu asks.)
   "depot-yard": {
     id: "depot-yard",
     name: "Depot yard",
@@ -175,5 +184,27 @@ export const MENU_STAGE: StageDef = {
   ],
 };
 
+/**
+ * The match behind Heist's entry: a heist at the Depot (src/maps/depot) with nobody playing the thief — the game's own
+ * night (its hour and its sliver of moon are the mode's: sim/teams/mode-heist.ts), its lamps on their circuits, its
+ * five guards at their posts and on their routes with the brain they play with. Nothing is staged: it is the game.
+ */
+export const DEPOT_STAGE: StageDef = {
+  map: DEPOT,
+  backdrop: "depot-yard",
+  mode: "heist",
+  hour: 1,
+  weather: "clear",
+  weatherIntensity: 0,
+  ground: { wet: 0, puddles: 0, snowCover: 0 },
+  guards: [],
+};
+
+/** The stage of every map a backdrop is a view of, by the map's id. */
+export const STAGES: Readonly<Record<string, StageDef>> = { [YARD]: MENU_STAGE, [DEPOT]: DEPOT_STAGE };
+
 /** Backdrop `id`, or undefined for an unknown one. */
 export const backdropById = (id: string): BackdropDef | undefined => BACKDROPS[id];
+
+/** The stage backdrop `id` is a view of (its map's), or undefined: an unknown backdrop, or a map with no stage. */
+export const stageOf = (id: string): StageDef | undefined => STAGES[BACKDROPS[id]?.map ?? ""];

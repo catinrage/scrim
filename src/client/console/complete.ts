@@ -22,6 +22,8 @@ export interface Completion {
   /** The part of the line a candidate takes the place of: [start, end). */
   readonly start: number;
   readonly end: number;
+  /** The word's place in the line: 0 the name, 1 its first argument … */
+  readonly index: number;
   /** What is typed of that word so far. */
   readonly typed: string;
   /** What fits, the best first. */
@@ -92,7 +94,7 @@ export function completionsFor(line: string, caret: number, scope: ArgScope, all
       help = exact.help;
     }
   }
-  return { start: at.start, end: at.end, typed: at.typed, candidates: fit.candidates, leading: fit.leading, usage, help };
+  return { start: at.start, end: at.end, index: at.index, typed: at.typed, candidates: fit.candidates, leading: fit.leading, usage, help };
 }
 
 /** What the caret's word would be completed to: the rest of the best candidate, when it begins with what is typed. "": nothing. */

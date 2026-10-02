@@ -45,15 +45,18 @@ export function liveSettings(user: LiveSettings): LiveSettings {
 }
 
 /**
- * The Game's options for the match behind the menu: stage `stage`, nobody playing, no roster (the director posts the
- * guards), nothing protected at its spawn, the stage's hour and weather, and the player's own volumes and quality.
+ * The Game's options for the match behind the menu: stage `stage`, nobody playing, nothing protected at its spawn,
+ * the stage's hour and weather, and the player's own volumes and quality. A sandbox's stage has no roster (the
+ * director posts its guards, who do as they are told); a game's own stage (`StageDef.mode`) is a match of that game,
+ * with the roster it opens with thinking for itself.
  */
 export function backdropOptions(stage: StageDef, user: LiveSettings): GameOptions {
+  const own = stage.mode !== undefined;
   return {
     backdrop: true,
     map: mapById(stage.map),
-    mode: DEFAULT_MODE,
-    bots: [],
+    mode: stage.mode ?? DEFAULT_MODE,
+    ...(own ? {} : { bots: [] }),
     spawnProtection: 0,
     settings: {
       ...liveSettings(user),
@@ -61,8 +64,9 @@ export function backdropOptions(stage: StageDef, user: LiveSettings): GameOption
       weather: stage.weather,
       weatherIntensity: stage.weatherIntensity,
       windStrength: PRESET_WIND[stage.weather],
-      // The guards are the director's (sentries.ts): a bot without a command of its own stands.
-      botsAi: false,
+      // The stage's guards are the director's (sentries.ts): a bot without a command of its own stands. A game's
+      // own roster thinks, as it does when the game is played.
+      botsAi: own,
     },
   };
 }
@@ -150,8 +154,8 @@ export class BackdropDirector {
 
   /**
    * Show backdrop `id`: the camera cuts to its loop through a dip to black (`cut` false: at once, unseen). False — and
-   * nothing changes — for an unknown backdrop or one of another map than the stage's (shell.md SH.3 will rebuild the
-   * stage); true when it is the one shown (already, or now).
+   * nothing changes — for an unknown backdrop or one of another map than the stage's (that is another stage's: the
+   * session makes it — client/session `restage`); true when it is the one shown (already, or now).
    */
   show(id: string, cut = true): boolean {
     if (id === this.shown) return true;

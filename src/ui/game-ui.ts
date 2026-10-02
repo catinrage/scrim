@@ -47,7 +47,7 @@ import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { respawnDelayOf } from "../sim/teams/modes";
+import { modeHasTools, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -260,8 +260,9 @@ export class GameUi {
   update(ctx: ClientContext, frame: FrameInfo): void {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
-    // (The sandbox's panel is its match's operator's: a guest of a server has none to open.)
-    if (input.pressed("panel") && !ctx.guest) this.key("panel");
+    // (The sandbox's panel is its match's operator's — a guest of a server has none to open — and no part of a mode
+    // without the sandbox's tools: docs/plan D22.)
+    if (input.pressed("panel") && !ctx.guest && modeHasTools(ctx.sim.state.mode.id)) this.key("panel");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
     // The session's join screen is over the match (its server's link is lost): whatever menu was up here steps away.
     if (ctx.host?.screen === "failed" && this.layer !== "none") this.setLayer("none");

@@ -142,8 +142,7 @@ export class ConsoleCore {
       },
       ask: (action, answer) => {
         if (!s.world) return fail("No world runs yet.");
-        const result = s.world.dispatch(action);
-        answer?.(result);
+        this.env.request(action, (result, error) => (error === undefined ? answer?.(result) : fail(error)));
       },
       clear: () => log.clear(),
       close: () => this.o.close?.(),
