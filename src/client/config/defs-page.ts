@@ -105,6 +105,7 @@ export const GAME_SETTINGS: readonly SettingDef[] = [
   pageRange("--hud-scale", { id: "game.hud_scale", tab: "game", group: "HUD", label: "HUD scale", help: "The size of everything printed over a match.", value: 1, min: 0.8, max: 1.3, step: 0.05, format: "percent" }),
   toggle("damageNumbers", { id: "game.damage_numbers", tab: "game", group: "HUD", label: "Damage numbers", help: "What a hit took, over the body it took it from." }),
   toggle("hitFlash", { id: "game.hit_flash", tab: "game", group: "HUD", label: "Hit flash", help: "The crosshair lights on a hit." }),
+  toggle("netInfo", { id: "game.net_info", tab: "game", group: "HUD", label: "Network information", help: "Frames a second, the ping, and what is lost on the way in and out: small, in a corner." }),
   toggle("fogOfWar", { id: "rules.fog", tab: "game", group: "Match", label: "Fog of war", help: "Walls hide what you cannot see. A rule of the match.", scope: "match", remembered: true }),
   toggle("soundPings", { id: "rules.sound_pings", tab: "game", group: "Match", label: "Sound pings", help: "Rings where unseen shots ring out. A rule of the match.", scope: "match", remembered: true }),
   ...kits(),
