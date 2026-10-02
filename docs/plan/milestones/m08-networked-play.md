@@ -83,17 +83,37 @@
   - A fault of its own, fixed: for about three hours of 2026-10-02 (17:23–20:10) the replica's soldiers and vehicles
     were dictionary objects in V8; app timings taken then are off.
 - **M8b, as pieces** (the lead, 2026-10-02):
-  1. ◐ **The player's own hands and shots, and lag compensation** (`track/net-timing`, the same agent): item timers
-     predicted and the player's own shot, reload and throw shown at once (never damage or hits); the server judges
-     what strikes at once against the others as the shooter saw them, not further back than 200 ms, with the history
-     kept by the sim so that a replay gives the same hash, and nothing changed where there is no delay.
+  1. ☑ **The player's own hands and shots, and lag compensation** (`track/net-timing`).
+     - **Hands:** the soldier's own step with its hands runs on a copy for every sampled command, re-made from every
+       state shown and replayed; the copy's body, hand timers, items and channel are written into the replica's record,
+       so the HUD, the crosshair and the rig read them unchanged. The server's copies of the player's own step, shot
+       and its line, dry click, reload stages, switch, pin, throw, swing, scope, charge and channel are swallowed; a
+       shot the server never made passes, one never predicted is heard from the server. Impacts, hits, blasts, drops
+       and launches are never predicted. A thrown grenade has a stand-in until the server's own is shown.
+     - **Compensation:** each command says which server tick the player's picture showed; for that soldier's step,
+       rounds, beams and blades are judged against the other soldiers where each stood that long ago, never more than
+       200 ms back, never across a respawn or a teleport, never for a bot. The history is the sim's own
+       (`Soldier.trail`, server group; `src/sim/rewind.ts`), absent until a command first asks — no-delay matches and
+       the golden master keep their bits; a recorded duel with rewound shots replays to its hashes.
+     - **Measured:** well-aimed shots at a strafing body hit 100 % at ping 100 ± 10 and 97–100 % at 200 with it, 0 %
+       without (beyond the cap, at 300: 0 %). A victim is struck up to 0.70 m past a corner at ping 100, 1.14 m at 200
+       (the bound is 1.24 m). The hands agree with the server on 100 % of ticks up to ping 200 ± 40; on one stream with
+       2 % loss, 98.9 %. The prediction costs about 0.2 ms a frame at 165 fps.
+     - **Still late for the player:** impacts, hit marks and kills (the server's word: 183 ms after the click at ping
+       150, the tracer's flight on top); beams, streams and launched projectiles have no stand-in.
+     - **Decided by the lead, for the hardening (piece 4):** the spread is not secret today (a round's scatter is a
+       hash of the soldier's id and its round count, which a client can count): it gets a salt only the server knows,
+       with the golden master re-recorded for it in a commit of its own. The rewind's cap becomes each link's measured
+       delay rather than a flat 200 ms (a client that lies about its picture gains up to 0.92 m today). Drones and
+       vehicle hulls are not rewound: they are led. Starting the tracer's clock at the click is a nicety for later.
   2. ◐ **An unreliable lane of its own** (`track/net-codec`, the wire's author): a UDP socket beside the server's TCP
      port; the app's main process carries datagrams for its page (pinned to the server joined, capped); the browser
      keeps the WebSocket. The WebSocket stays for what must arrive and hands each side the token a datagram proves
      itself with; the client speaks first; states are deltas against what the client acknowledged, their events
      repeated until acknowledged; a blocked UDP falls back to the stream and says so. It is the only thing that mends
      the loss rows above. A host over the internet then forwards UDP as well as TCP.
-  3. ☐ **Reconnect, late joiners by the mode's rule, spectators** (D23), what happens to a body whose player left.
+  3. ◐ **Reconnect, late joiners by the mode's rule, spectators** (D23), what happens to a body whose player left
+     (`track/net-timing`, the same agent).
   4. ☐ **Hardening:** the leaks listed in M7, no `window.__scrim` in a production page, every input and action
      validated, limits, the protocol fuzzed.
 - Messages are plain data on two lanes (`src/net/link.ts`); states travel on the reliable lane as patches against
