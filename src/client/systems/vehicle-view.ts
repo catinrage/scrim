@@ -11,16 +11,18 @@ import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
 import { VEHICLE_LOOKS } from "../looks/vehicle-looks";
 import type { ClientContext, ClientSystem } from "../system";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** How much the driver's view leans toward the cursor (the foot soldier's LOOK_AHEAD is 0.3). */
 const DRIVER_LEAN = 0.12;
 
 /** The vehicle the local player rides and its seat, or null. */
-export function riding(ctx: Pick<ClientContext, "sim" | "localId">): { e: VehicleEntity; seat: number } | null {
-  const me = ctx.sim.soldier(ctx.localId);
+export function riding(ctx: Pick<ClientContext, "sim" | "localId">): { e: Known<VehicleEntity>; seat: number } | null {
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me?.alive || me.seat < 0) return null;
   const e = ctx.sim.world.get(me.seat);
-  return e?.kind === VEHICLE.id ? { e: e as VehicleEntity, seat: me.seatIndex } : null;
+  return e?.kind === VEHICLE.id ? { e: e as Known<VehicleEntity>, seat: me.seatIndex } : null;
 }
 
 export function vehicleViewSystem(): ClientSystem {

@@ -27,7 +27,7 @@
  */
 import type { CommandsMessage, StateMessage, TickCommands } from "../../net/protocol";
 import type { Command } from "../../sim/command";
-import type { SimRead } from "../../sim/context";
+import type { SimWhole } from "../../sim/context";
 import type { CommandSet } from "../../sim/sim";
 import { TICK_DT } from "../../sim/types";
 import { CommandClock } from "./command-clock";
@@ -66,6 +66,8 @@ export interface NetStats {
 export interface TimelineHost {
   /** The soldier the player is now (-1: it watches). */
   readonly you: number;
+  /** Nothing is sampled or sent yet: the client's player is not in the match (it waits to be let in: the ready step). */
+  readonly waiting: boolean;
   /** A state of a new tick is about to be shown: whoever blends between two states captures the one shown now. */
   capture(): void;
   /** Show a state: into the replica, then its events to the replica's listeners. */
@@ -95,7 +97,7 @@ export class Timeline {
   private readonly lately = { states: 0, held: 0 };
 
   /** `step`, `scale`: the server's tick and the match's pace as the client joined (its hello's), which arrived at `now` (ms). */
-  constructor(replica: SimRead, step: number, scale: number, now: number, predict: boolean) {
+  constructor(replica: SimWhole, step: number, scale: number, now: number, predict: boolean) {
     this.clock = new ServerClock(step, now, scale);
     this.playout = new Playout(step);
     this.local = this.clock.move(now);
@@ -146,9 +148,10 @@ export class Timeline {
       last = m;
     }
     if (last) prediction?.rebase(host.you, last.step, last.ack, commands.last);
-    // The player: ahead of it.
+    // The player: ahead of it. (Not in the match yet: the clock keeps time, and its ticks pass unsampled.)
     commands.advance(passed, local);
     for (let tick = commands.next(local); tick !== null; tick = commands.next(local)) {
+      if (host.waiting) continue;
       prediction?.show();
       const given = host.commands();
       host.send(this.message(tick, given));

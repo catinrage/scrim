@@ -88,7 +88,7 @@ describe("a server elsewhere (a link that delivers later)", () => {
   test("the hello comes over the link; states are shown as they arrive, in order, every event once", () => {
     const link = loopback<ClientMessage, ServerMessage>({ deferred: true, copy: "json" });
     const server = new MatchServer(YARD);
-    const driver = new ReplicaDriver(link.client, { map: (id) => parseMap(mapById(id)), timed: false });
+    const driver = new ReplicaDriver(link.client, { map: (id) => parseMap(mapById(id)) });
     server.connect(link.server, { soldier: server.players[0]!, operator: true });
     expect(driver.joined).toBe(false);
     expect(() => driver.sim).toThrow("no hello");

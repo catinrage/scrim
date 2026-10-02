@@ -6,7 +6,14 @@
  * light's reach (the CPU walk of the occlusion rows, client/sight.ts), and
  * a stats card with a frame-time trace and, when the perf track's timer
  * queries are there, the GPU time per pass (gpu-readout.ts).
+ *
+ * The bodies it outlines are handed to it (`DebugFrame.bodies`): the match's
+ * own, each bot's with what its mind is at, where the game has a debug
+ * channel (client/debug-channel.ts: the operator of a match stepped in the
+ * page) — else the ones the client's state holds, with no mind's word
+ * (`bodiesOf`). It reads no soldier's mind itself.
  */
+import type { DebugBody } from "../client/debug-channel";
 import type { LightInput } from "../client/frame-builder";
 import { marchReach, shadowEnd, sightAlong, type Reach, type SmokeDisc } from "../client/sight";
 import { EYE_HEIGHT } from "../sim/types";
@@ -14,12 +21,12 @@ import type { FrameStats } from "../client/system";
 import { DUMMY, type DummyEntity } from "../sim/dummies";
 import { PROJECTILE } from "../sim/projectiles/projectile";
 import type { GameMap } from "../sim/game-map";
-import type { SimState } from "../sim/state";
 import { AIM_HEIGHT } from "../sim/types";
 import { el, show } from "./dom";
 import { gpuLines, type GpuState } from "./gpu-readout";
 import { teamCss } from "../client/looks/team-looks";
 import type { Ray } from "./ui-events";
+import type { Known, KnownSoldier, KnownState } from "../sim/known";
 
 export interface DebugFlags {
   hitboxes: boolean;
@@ -30,7 +37,10 @@ export interface DebugFlags {
 
 export interface DebugFrame {
   flags: DebugFlags;
-  state: SimState;
+  /** The state the client holds: its teams (their colours) and its entities (the dummies, what is in flight). */
+  state: KnownState;
+  /** The living soldiers to outline and label (see the header). */
+  bodies: readonly DebugBody[];
   map: GameMap;
   rays: readonly Ray[];
   rayLife: number;
@@ -148,8 +158,7 @@ export class DebugOverlay {
     let n = 0;
     g.font = "500 10px Jost, system-ui, sans-serif";
     g.textAlign = "center";
-    for (const s of f.state.soldiers) {
-      if (!s.alive) continue;
+    for (const s of f.bodies) {
       const c = f.project(s.x, s.y, AIM_HEIGHT);
       const edge = f.project(s.x + s.radius, s.y, AIM_HEIGHT);
       const r = Math.max(2, edge.x - c.x);
@@ -164,13 +173,13 @@ export class DebugOverlay {
       g.moveTo(c.x, c.y);
       g.lineTo(tip.x, tip.y);
       g.stroke();
-      const mode = s.bot ? ` · ${s.bot.mode}` : "";
+      const mode = s.mode !== "" ? ` · ${s.mode}` : "";
       label(g, `#${s.id} ${s.name} ${Math.round(s.hp)}${s.armour > 0 ? `+${Math.round(s.armour)}` : ""}${mode}`, c.x, c.y - r - 6, color);
       n++;
     }
     for (const e of f.state.entities) {
       if (e.kind !== DUMMY.id) continue;
-      const d = e as DummyEntity;
+      const d = e as Known<DummyEntity>;
       if (d.resetTimer > 0) continue;
       const c = f.project(d.x, d.y, AIM_HEIGHT);
       const edge = f.project(d.x + d.radius, d.y, AIM_HEIGHT);
@@ -335,6 +344,16 @@ export class DebugOverlay {
     const text = lines.join("\n");
     if (this.cardText.textContent !== text) this.cardText.textContent = text;
   }
+}
+
+/**
+ * The living soldiers of a state as a client holds it, as the overlay labels them: those its player knows, with no
+ * mind's word — what a debug view shows where the game has no debug channel.
+ */
+export function bodiesOf(soldiers: readonly Readonly<KnownSoldier>[]): DebugBody[] {
+  const out: DebugBody[] = [];
+  for (const s of soldiers) if (s.alive) out.push({ id: s.id, name: s.name, team: s.team, x: s.x, y: s.y, aim: s.aim, radius: s.radius, hp: s.hp, armour: s.armour ?? 0, mode: "" });
+  return out;
 }
 
 function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {

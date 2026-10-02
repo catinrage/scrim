@@ -24,6 +24,7 @@ import type { SmokeExtent } from "./smoke";
 import type { StatusDef } from "./damage/types";
 import type { BotBrain, Soldier } from "./state";
 import { friendly, hostile } from "./teams/teams";
+import type { Known } from "./known";
 
 export const HAZARD = {
   /** How far ahead of its move a bot looks for one (m). */
@@ -45,7 +46,7 @@ const side = { id: -1, team: -1 };
 export const harmful = (status: StatusDef): boolean => status.damage !== undefined || status.holds === true || (status.mods?.speed ?? 1) < 1;
 
 /** Would area `a` hurt soldier `s` standing in it (its status harms, takes on `s`, and would dose it)? */
-export function hurts(ctx: SimContext, a: Readonly<AreaEntity>, s: Soldier): boolean {
+export function hurts(ctx: SimContext, a: Readonly<Known<AreaEntity>>, s: Soldier): boolean {
   const ap = AREAS.get(a.def).apply;
   if (!ap) return false;
   const status = STATUSES.get(ap.status);

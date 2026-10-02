@@ -1,5 +1,5 @@
 /**
- * Surfaces and the elements in the catalog (`__echo.ext.audio.play(name)`, tools/render-sounds.ts): water bursting
+ * Surfaces and the elements in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts): water bursting
  * where an orb of it lands, a fire hissing out under it; a bolt of lightning and its thunder, where it lands, and the
  * current arcing on three times; a fan's beat, with nothing in its way and with something.
  */

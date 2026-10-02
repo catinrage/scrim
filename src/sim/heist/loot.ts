@@ -22,7 +22,7 @@
 import * as smath from "../../core/smath";
 import { BUTTON, hasButton } from "../command";
 import { LOOTS } from "../content";
-import type { SimContext, SimRead } from "../context";
+import type { SimContext, SimRead, SimWhole } from "../context";
 import { applyStatus, endStatus, isHeld, statusOf } from "../damage/status";
 import { tilesClear } from "../los";
 import { makeNoise, movesLoudly } from "../noise";
@@ -32,6 +32,7 @@ import { NO_TEAM } from "../types";
 import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/entity";
 import { announce } from "./state";
 import type { LootDef, LootEntity } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** How near a soldier's centre must be to a bag's (m) to take it up: an arm's reach, as for a weapon on the floor. */
 export const LOOT_REACH = 1.2;
@@ -101,13 +102,15 @@ export function spawnLoot(ctx: SimContext, def: LootDef, at: LootStart): LootEnt
 export const inSafe = (e: Readonly<Pick<LootEntity, "safe" | "taken" | "carrier">>): boolean => e.safe >= 0 && !e.taken && e.carrier < 0;
 
 /** The bag soldier `id` carries, if any. */
-export function carriedBy(ctx: Pick<SimRead, "world">, id: number): LootEntity | null {
+export function carriedBy(ctx: Pick<SimWhole, "world">, id: number): LootEntity | null;
+export function carriedBy(ctx: Pick<SimRead, "world">, id: number): Known<LootEntity> | null;
+export function carriedBy(ctx: Pick<SimRead, "world">, id: number): Known<LootEntity> | null {
   for (const e of ctx.world.all(LOOT)) if (e.carrier === id) return e;
   return null;
 }
 
 /** May `s` take bag `e` up now: it lies there, he is alive, on the side it belongs to (or it is nobody's), with his hands free of another? */
-function canTake(ctx: SimContext, s: Soldier, e: LootEntity): boolean {
+function canTake(ctx: SimRead, s: Readonly<KnownSoldier>, e: Known<LootEntity>): boolean {
   if (e.carrier >= 0 || !s.alive) return false;
   const theirs = e.owner < 0 && e.team < 0;
   return (theirs || friendly(ctx.state, { id: e.owner, team: e.team }, s)) && carriedBy(ctx, s.id) === null;

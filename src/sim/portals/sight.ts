@@ -26,6 +26,7 @@ import type { SmokeCloud } from "../state";
 import { EYE_HEIGHT } from "../types";
 import type { PortalEntity } from "./types";
 import { alongOf, outOf, pointX, pointY, type Link } from "./transit";
+import type { Known } from "../known";
 
 /** How far in front of a portal (m) its window's spot is: the floor an eye must see to see the window. */
 export const WINDOW_SPOT = 0.4;
@@ -35,7 +36,7 @@ const SPOT_Z = 0.05;
 export const PEEK = 0.35;
 
 /** Is (x, y) inside portal p's window: the half ellipse `reach` out in front of it, `wide` either side? */
-export function inWindow(p: Readonly<PortalEntity>, x: number, y: number): boolean {
+export function inWindow(p: Readonly<Known<PortalEntity>>, x: number, y: number): boolean {
   const w = outOf(p, x, y);
   if (w < 0 || w > p.reach) return false;
   const a = alongOf(p, x, y) / p.wide;
@@ -44,14 +45,14 @@ export function inWindow(p: Readonly<PortalEntity>, x: number, y: number): boole
 }
 
 /** Where an eye looks at portal p's window: WINDOW_SPOT in front of its centre, on the floor. */
-export const spotX = (p: Readonly<PortalEntity>): number => pointX(p, 0, WINDOW_SPOT);
-export const spotY = (p: Readonly<PortalEntity>): number => pointY(p, 0, WINDOW_SPOT);
+export const spotX = (p: Readonly<Known<PortalEntity>>): number => pointX(p, 0, WINDOW_SPOT);
+export const spotY = (p: Readonly<Known<PortalEntity>>): number => pointY(p, 0, WINDOW_SPOT);
 /** Where portal p looks out from: PEEK in front of its centre (at EYE_HEIGHT). */
-export const peekX = (p: Readonly<PortalEntity>): number => pointX(p, 0, PEEK);
-export const peekY = (p: Readonly<PortalEntity>): number => pointY(p, 0, PEEK);
+export const peekX = (p: Readonly<Known<PortalEntity>>): number => pointX(p, 0, PEEK);
+export const peekY = (p: Readonly<Known<PortalEntity>>): number => pointY(p, 0, PEEK);
 
 /** Does the eye at (ex, ey), `ez` up, see portal p's window (in front of it, within `sight` m of its spot, the spot in its line of sight)? */
-export function seesWindow(map: HeightQuery, smokes: readonly SmokeCloud[], p: Readonly<PortalEntity>, ex: number, ey: number, ez: number, sight: number): boolean {
+export function seesWindow(map: HeightQuery, smokes: readonly SmokeCloud[], p: Readonly<Known<PortalEntity>>, ex: number, ey: number, ez: number, sight: number): boolean {
   if (outOf(p, ex, ey) <= 0) return false;
   const sx = spotX(p);
   const sy = spotY(p);
@@ -62,7 +63,7 @@ export function seesWindow(map: HeightQuery, smokes: readonly SmokeCloud[], p: R
 }
 
 /** Does portal p see the point (x, y), `z` up, from its peek point (the point inside its window)? */
-export function portalSees(map: HeightQuery, smokes: readonly SmokeCloud[], p: Readonly<PortalEntity>, x: number, y: number, z: number): boolean {
+export function portalSees(map: HeightQuery, smokes: readonly SmokeCloud[], p: Readonly<Known<PortalEntity>>, x: number, y: number, z: number): boolean {
   return inWindow(p, x, y) && lineOfSight(map, smokes, peekX(p), peekY(p), x, y, EYE_HEIGHT, z);
 }
 

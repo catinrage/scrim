@@ -4,29 +4,55 @@
  * lists and the event channel. `Sim` implements it; tests may pass a Sim
  * directly.
  */
+import type { AreaEntity } from "./areas/types";
 import type { SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import type { SimHooks } from "./hooks";
+import type { Known, KnownEntity, KnownSoldier, KnownState } from "./known";
 import type { SimState } from "./state";
+import type { Entity, EntityKindDef } from "./world/entity";
 import type { World } from "./world/world";
 
 /**
- * The entity store's queries (sim/world/world.ts): what a function that only asks of the world takes. The store is
- * one; so is the frozen store of the client's view (sim/view.ts `WorldView`) — which is no `World`, so nothing that
- * spawns or removes can be handed it.
+ * The entity store's queries (sim/world/world.ts): what a function that only asks of the world takes — and what they
+ * find is what a client may know of it (sim/known.ts: nothing of the server's). The store is one; so is the frozen
+ * store of the client's view (sim/view.ts `WorldView`) — which is no `World`, so nothing that spawns or removes can
+ * be handed it.
  */
-export type WorldRead = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "hasBlockers" | "soldier" | "near" | "along">;
+export interface WorldRead extends Pick<World, "hasFootprints" | "hasBlockers" | "near" | "along"> {
+  get(id: number): KnownEntity | undefined;
+  all<V, E extends Entity & V>(kind: EntityKindDef<E, V>): readonly V[];
+  sightBlockers(): readonly Known<AreaEntity>[];
+  soldier(id: number): KnownSoldier | undefined;
+}
 
 /**
  * What a query of the sim asks for: the state, the map and the entity store's queries — no event channel, no hooks,
- * nothing to spawn or remove with. The sim's own context is one, and so is the read-only view the client gets
+ * nothing to spawn or remove with — **as a client may know them** (sim/known.ts): a rule a server and a client both
+ * ask is written against this, so it reads nothing of the server's (a bot's mind, the dice), by its type. The sim's
+ * own context is one — the truth holds all a client may know —, and so is the read-only view the client gets
  * (sim/view.ts `SimView`). A function that takes the whole `SimContext` may change the sim (it can emit, and what
- * emits acts), and cannot be handed a view: type a function that only asks with `SimRead`.
+ * emits acts) and reads all of it, and cannot be handed a view; one that only asks, but of the whole — a server's
+ * filter, a bot's senses — takes `SimWhole`.
  */
 export interface SimRead {
-  readonly state: SimState;
+  readonly state: KnownState;
   readonly map: GameMap;
   readonly world: WorldRead;
+}
+
+/** The entity store's queries over the whole of it: what a server-side question takes (`SimWhole`). */
+export type WorldWhole = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "hasBlockers" | "soldier" | "near" | "along">;
+
+/**
+ * The sim to ask, whole: its state with the server's own in it. What a question only a server asks takes — its
+ * interest filter, which must read everything to say what each client may have of it. The sim's own context is one;
+ * a client's view is not (its state has no server field: sim/view.ts).
+ */
+export interface SimWhole {
+  readonly state: SimState;
+  readonly map: GameMap;
+  readonly world: WorldWhole;
 }
 
 export interface SimContext {

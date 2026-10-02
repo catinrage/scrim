@@ -1,150 +1,113 @@
 /**
- * A match played over links that take time (not a test file itself): the
- * real `MatchServer` on its own clock, and clients — the real
- * `ReplicaDriver`, keeping time (client/net/timeline.ts) — each behind a
- * loopback link with its own latency, jitter and losses (net/conditions.ts),
- * drawing its frames at its own rate. No game, no page: a client here is the
- * driver, its replica and the interpolator a game would draw with.
- *
- * Time is the world's (`NetWorld.ms`): it passes a millisecond at a time for
- * the links and the server alike, and a client's frame runs when it is due.
+ * Real sockets on this machine, for the tests of the WebSocket link and of a
+ * server behind it (not a test file itself): a host on a port of the
+ * system's choosing, and the way to wait for what a socket brings — a later
+ * turn of the event loop, never a fixed sleep.
  */
-import { Interpolator, type Pose } from "../src/client/interpolate";
-import { lagLink, type LagOptions } from "../src/client/net/lag";
-import { ReplicaDriver } from "../src/client/replica-driver";
-import { loopback, type Loopback, type LoopbackOptions } from "../src/net/loopback";
-import type { ClientMessage, ServerMessage } from "../src/net/protocol";
-import { MatchServer, type ServerOptions } from "../src/server/match-server";
-import type { SeatInit, SeatView } from "../src/server/seat";
-import type { Command } from "../src/sim/command";
-import type { Match, MatchRecipe } from "../src/sim/recipe";
-import type { CommandSet, Sim } from "../src/sim/sim";
+import { configOf } from "../server/config";
+import { Dedicated } from "../server/dedicated";
+import { listenWs, type Peer, type WsHost, type WsHostOptions, type WsServerEnd } from "../server/ws-host";
+import { DEFAULT_ORIGINS, type DoorEnd } from "../src/server/door";
+import type { SeatView } from "../src/server/seat";
+import { TICK_DT } from "../src/sim/types";
+import type { BotScript, HeadlessClient } from "../tools/net-client";
 
-export interface JoinOptions {
-  /** The link: a round trip with its jitter and losses, or the loopback's own options. */
-  readonly lag?: LagOptions;
-  readonly link?: LoopbackOptions;
-  /** The client's seat (default: the match's next player, no operator). */
-  readonly seat?: SeatInit;
-  /** Frames a second it draws (default 60), and when its first frame is (ms). */
-  readonly fps?: number;
-  readonly phase?: number;
-  /** Its own soldier is predicted (default true). */
-  readonly predict?: boolean;
-  /** What its player does: the command for the tick being sampled (the server's tick it is stamped for), or none. */
-  readonly play?: (tick: number, client: NetClient) => Command | null;
+/** The next turn of the event loop: what the sockets brought meanwhile has been handed over. */
+const turn = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** Wait until `done()` holds (asked every turn of the event loop); throws, saying `what`, after `ms`. */
+export async function until(done: () => boolean, what = "what was waited for", ms = 5000): Promise<void> {
+  const t0 = performance.now();
+  while (!done()) {
+    if (performance.now() - t0 > ms) throw new Error(`Timed out after ${ms} ms waiting for ${what}`);
+    await turn();
+  }
 }
 
-export class NetClient {
-  readonly interp = new Interpolator();
-  /** The frame being drawn: its number, and its time (ms). */
-  frames = 0;
-  at = 0;
-  /** The tick the commands being sampled are for (as the server took the last ones: the driver's own count). */
-  private readonly commands = new Map<number, Command>();
-  private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
+/** A few turns of the event loop, and a moment: what is on its way between two sockets of this process has arrived. */
+export async function settle(turns = 8): Promise<void> {
+  for (let i = 0; i < turns; i++) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
-  constructor(
-    readonly world: NetWorld,
-    readonly link: Loopback<ClientMessage, ServerMessage>,
-    readonly driver: ReplicaDriver,
-    readonly seat: SeatView,
-    readonly dt: number,
-    public next: number,
-    private readonly play: JoinOptions["play"],
-  ) {
-    // As a game wires it (client/game.ts): the state before each new tick's is captured, and a body moved by fiat is not blended.
-    driver.capture = () => this.interp.capture(this.replica.state);
-    this.interp.follow(this.replica.events);
-  }
+export interface TestHost {
+  readonly host: WsHost;
+  readonly url: string;
+  /** Every link that opened, in order, with where it came from. */
+  readonly links: { readonly end: WsServerEnd; readonly peer: Peer }[];
+}
 
-  /** The client's sim: never stepped. */
-  get replica(): Sim {
-    return this.driver.sim;
-  }
+const hosts: WsHost[] = [];
 
-  get you(): number {
-    return this.driver.you;
-  }
+/** A host on a free port of this machine; `onLink` hears each link as well as `links` keeps it. */
+export function testHost(o: Partial<WsHostOptions> = {}): TestHost {
+  const links: TestHost["links"] = [];
+  const host = listenWs({
+    port: 0,
+    hostname: "127.0.0.1",
+    origins: DEFAULT_ORIGINS,
+    ...o,
+    onLink: (end, peer) => {
+      links.push({ end, peer });
+      o.onLink?.(end, peer);
+    },
+  });
+  hosts.push(host);
+  return { host, url: `ws://127.0.0.1:${host.port}`, links };
+}
 
-  /** One frame, at the world's time. */
-  frame(): void {
-    this.at = this.next;
-    this.frames++;
-    this.driver.advance(this.dt / 1000, this.sample);
-    this.interp.own = this.driver.own;
-    this.next += this.dt;
-  }
+/** Stop every host a test made (a test file's `afterEach`). */
+export function stopHosts(): void {
+  for (const host of hosts.splice(0)) host.stop();
+}
 
-  private readonly sample = (): CommandSet => {
-    this.commands.clear();
-    const tick = this.driver.timing!.commands.last;
-    const mine = this.play?.(tick, this) ?? null;
-    if (mine && this.you >= 0) this.commands.set(this.you, mine);
-    return this.commands;
+/** A dedicated server on a free port of this machine, with no clock: a test makes its ticks (`round`, or `dedicated.advance`). */
+export interface TestServer {
+  readonly dedicated: Dedicated;
+  readonly host: WsHost;
+  readonly url: string;
+  /** Every line of its log. */
+  readonly log: string[];
+  /** The seat of the client that joined as `name` (it must be there). */
+  seat(name: string): SeatView;
+}
+
+/** A test's clients play faster than the clock: no rate a real client keeps to holds them (the limit itself: tests/net-ws.test.ts). */
+const NO_LIMIT = { perSecond: 1e9, burst: 1e9 } as const;
+
+/**
+ * A server as `bun run server` makes one (server/dedicated.ts behind server/ws-host.ts): its configuration is the
+ * defaults under `config`, a configuration file's content (`{ bots: "3v3", maxPlayers: 4 }`).
+ */
+export function testServer(config: Readonly<Record<string, unknown>> = {}, host: Partial<WsHostOptions> = {}): TestServer {
+  const made = configOf({ port: 0, host: "127.0.0.1", logEvery: 0, seed: 7, ...config });
+  if (made.errors.length > 0) throw new Error(made.errors.join("; "));
+  const log: string[] = [];
+  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line) });
+  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, ...host, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
+  return {
+    dedicated,
+    host: h.host,
+    url: h.url,
+    log,
+    seat(name) {
+      const seat = dedicated.match.joined.find((s) => s.name === name);
+      if (!seat) throw new Error(`No client "${name}" on the server (${dedicated.match.joined.map((s) => s.name).join(", ")})`);
+      return seat;
+    },
   };
-
-  /** Where the picture has soldier `id` this frame (as a game's systems ask the interpolator), or null: not in the replica. */
-  drawn(id: number): Pose | null {
-    const s = this.replica.soldier(id);
-    return s ? this.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, this.driver.alpha, this.pose) : null;
-  }
 }
 
-export class NetWorld {
-  readonly server: MatchServer;
-  readonly clients: NetClient[] = [];
-  /** The world's time, ms. */
-  ms = 0;
-  /** The client whose frame is running (its time is the frame's own, between two of the world's milliseconds). */
-  private framing: NetClient | null = null;
-
-  constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
-    this.server = new MatchServer(match, options);
-  }
-
-  /** A client joins: its hello is handed over at once (a game is made on the match it brings), everything after takes the link's time. */
-  join(o: JoinOptions = {}): NetClient {
-    const link = loopback<ClientMessage, ServerMessage>({ ...(o.lag ? lagLink(o.lag) : {}), ...o.link });
-    let client: NetClient | null = null;
-    const driver = new ReplicaDriver(link.client, {
-      map: () => this.server.sim.map.data,
-      timed: true,
-      // (Its frame's own time while it draws one; the world's otherwise: a message arrives between two frames.)
-      now: () => (client !== null && this.framing === client ? client.at : this.ms),
-      ...(o.predict === false ? { predict: false } : {}),
-    });
-    const seat = this.server.connect(link.server, o.seat ?? { soldier: this.server.players[this.clients.length] ?? -1, operator: false });
-    link.flush();
-    const dt = 1000 / (o.fps ?? 60);
-    client = new NetClient(this, link, driver, seat, dt, this.ms + (o.phase ?? 0) + dt, o.play);
-    this.clients.push(client);
-    return client;
-  }
-
-  /** `ms` pass: for the links and the server a millisecond at a time, and each client draws its frames as they fall due. `drawn`: called after each frame. */
-  run(ms: number, drawn?: (client: NetClient) => void): void {
-    for (const end = this.ms + ms; this.ms < end; ) {
-      this.ms++;
-      for (const c of this.clients) c.link.advance(1);
-      this.server.advance(0.001);
-      for (const c of this.clients) {
-        while (c.next <= this.ms) {
-          this.framing = c;
-          try {
-            c.frame();
-          } finally {
-            this.framing = null;
-          }
-          drawn?.(c);
-        }
-      }
-    }
-  }
-
-  /** The match ends: every link closes. */
-  close(): void {
-    for (const c of this.clients) c.driver.close();
-    this.server.close();
-  }
+/**
+ * One tick of a server and its clients, in step: each client's own tick first — its script's command goes out, and
+ * is waited for —, then the server's tick, then every client whose player is in the match is shown it. So what a
+ * test reads after a round is the same on both ends of every socket, tick after tick, on a machine of any speed.
+ */
+export async function round(server: TestServer, clients: readonly (readonly [HeadlessClient, BotScript?])[]): Promise<void> {
+  const match = server.dedicated.match;
+  const want = server.host.traffic.received + clients.length;
+  for (const [client, play] of clients) client.advance(TICK_DT, play);
+  await until(() => server.host.traffic.received >= want, "the clients' commands");
+  server.dedicated.advance(TICK_DT);
+  const tick = match.sim.state.tick;
+  await until(() => clients.every(([c]) => c.you < 0 || c.sim.state.tick === tick || c.lost !== null), `tick ${tick} at every client`);
 }

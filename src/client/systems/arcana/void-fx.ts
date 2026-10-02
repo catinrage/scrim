@@ -33,6 +33,7 @@ import { DUST } from "../effects-palette";
 import { PUSHED_KINDS } from "../effects-push";
 import { ClosingRings } from "./closing-rings";
 import { scaled } from "./warp-fx";
+import type { Known } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 /** s a field takes to open to its full look, and its heart to swell. */
@@ -170,7 +171,7 @@ export function fieldSystem(): ClientSystem {
       for (const f of openFields(ctx.sim, fields)) {
         // What only the client has loose is drawn, seen or not.
         if (frame.dt > 0) pullParticles(ctx, f, frame.dt);
-        const p = ctx.sim.world.get(f.id) as ProjectileEntity | undefined;
+        const p = ctx.sim.world.get(f.id) as Known<ProjectileEntity> | undefined;
         const L = p ? lookOf(p.item)?.field : undefined;
         if (!p || !L) continue;
         live.add(f.id);

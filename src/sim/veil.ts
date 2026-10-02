@@ -25,11 +25,11 @@ import type { SimContext } from "./context";
 import { litNow } from "./dark-sight";
 import type { VeilDef } from "./items/types";
 import { underRoof } from "./roofs";
-import type { Soldier } from "./state";
 import { TICK_DT } from "./types";
+import type { KnownSoldier, OwnSoldier } from "./known";
 
 /** The veil soldier `s` wears, with the item it is (null: none): the first worn piece, switched on, whose passive has one. */
-export function veilOf(s: Readonly<Pick<Soldier, "items">>): { readonly def: VeilDef; readonly item: string } | null {
+export function veilOf(s: Readonly<Pick<KnownSoldier, "items">>): { readonly def: VeilDef; readonly item: string } | null {
   for (const it of s.items) {
     if (!it.on) continue;
     const def = ITEMS.get(it.def).worn?.passive.veil;
@@ -39,7 +39,7 @@ export function veilOf(s: Readonly<Pick<Soldier, "items">>): { readonly def: Vei
 }
 
 /** Why soldier `s`'s veil (`v`) cannot hold now ("": it can): see the file's comment. */
-export function veilBroken(ctx: SimContext, s: Readonly<Soldier>, v: VeilDef): string {
+export function veilBroken(ctx: SimContext, s: Readonly<OwnSoldier>, v: VeilDef): string {
   if (!s.alive || s.hidden || s.seat >= 0) return "gone";
   if (s.crouch < v.crouch) return "stand";
   if (s.sinceShot < v.quiet || s.grenadeHold !== 0) return "shot";
@@ -66,14 +66,14 @@ export function stepVeils(ctx: SimContext): void {
 }
 
 /** How near a veiled soldier must be to be made out (m): its veil's `within` / how far it has gathered; Infinity with none. */
-export function veilReach(s: Readonly<Pick<Soldier, "items" | "veil">>): number {
+export function veilReach(s: Readonly<Pick<KnownSoldier, "items" | "veil">>): number {
   if (!(s.veil > 0)) return Number.POSITIVE_INFINITY;
   const worn = veilOf(s);
   return worn ? worn.def.within / s.veil : Number.POSITIVE_INFINITY;
 }
 
 /** `target`'s veil hides it from an eye (dx, dy) m away: it has gathered, and the eye is beyond its reach. */
-export function veiledFrom(target: Readonly<Pick<Soldier, "items" | "veil">>, dx: number, dy: number): boolean {
+export function veiledFrom(target: Readonly<Pick<KnownSoldier, "items" | "veil">>, dx: number, dy: number): boolean {
   if (!(target.veil > 0)) return false;
   const reach = veilReach(target);
   return dx * dx + dy * dy > reach * reach;

@@ -8,12 +8,15 @@
  * the match that runs now.
  *
  * It is the operator's hand on the match, so the sim it reaches is the one
- * that is stepped — the page's server's (`Game.authority`), not the replica
- * the game shows: `__scrim.game.sim` reads the truth, and what a scenario
- * writes there (a soldier added, a field set by hand, `sim.step` wrapped)
- * lands in the match. The game's own picture follows at once where the API
- * can tell (its own calls, a helper of `__scrim.ext`, the next step or
- * frame): `Game.sync`.
+ * that is stepped — the page's server's, through the game's debug channel
+ * (client/debug-channel.ts: `Game.debug`, `Game.authority`), not the replica
+ * the game shows: `__scrim.game.sim` reads the truth — a bot's mind, the
+ * bodies the player cannot see — and what a scenario writes there (a soldier
+ * added, a field set by hand, `sim.step` wrapped) lands in the match. The
+ * game's own picture follows at once where the API can tell (its own calls,
+ * a helper of `__scrim.ext`, the next step or frame): `Game.sync`. A game
+ * with no channel (a guest's; a server elsewhere) shows the API its own sim:
+ * what its client was sent.
  */
 import { BUTTON, type Command } from "../sim/command";
 import { debugAction, type ItemFields } from "../sim/debug-ops";
@@ -78,10 +81,12 @@ export type { ItemFields };
 const carriedItem = (sim: Sim, id: number, uid: unknown): ItemInstance | null => sim.soldier(id)?.items.find((it) => it.uid === uid) ?? null;
 
 /**
- * The sim that is stepped: the page's server's, or the game's own where there is none in the page. `writing`: it is
- * handed out (the scenario may write to it, and the game then looks for what changed every frame); false: read here.
+ * The sim that is stepped, through the game's debug channel (client/debug-channel.ts: the page's server's, there for
+ * the operator of a match stepped in the page) — or, where there is none (a guest's game; a server elsewhere), the
+ * game's own sim: what its client was sent, and nothing of the server's own. `writing`: it is handed out (the scenario
+ * may write to it, and the game then looks for what changed every frame); false: read here.
  */
-const truthOf = (game: Game, writing = true): Sim => game.driver.authority?.(writing) ?? game.sim;
+const truthOf = (game: Game, writing = true): Sim => game.debug?.sim(writing) ?? game.sim;
 
 const FACES = new WeakMap<Game, Game>();
 

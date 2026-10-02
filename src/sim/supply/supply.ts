@@ -26,6 +26,7 @@ import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { LAYER, PHASE, type DeploySpot, type Entity, type EntityKindDef } from "../world/entity";
 import type { SupplyDef, SupplyEntity } from "./types";
+import type { OwnSoldier } from "../known";
 
 export type { SupplyDef, SupplyEntity } from "./types";
 
@@ -43,7 +44,7 @@ export interface Restock {
 }
 
 /** Rounds short of a full load, and the full load, over every gun `s` carries (an item with a magazine). */
-export function roundsShort(s: Pick<Soldier, "items">): { short: number; full: number } {
+export function roundsShort(s: Pick<OwnSoldier, "items">): { short: number; full: number } {
   let short = 0;
   let full = 0;
   for (const it of s.items) {

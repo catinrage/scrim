@@ -19,7 +19,6 @@
 import { Rng } from "../../core/rng";
 import { held } from "../../sim/items/inventory";
 import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/projectile";
-import type { Soldier } from "../../sim/state";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import { lookOf, type ShatterLook, type VentLook, type WickLook } from "../looks";
@@ -30,6 +29,7 @@ import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { budgeted, TIER, TimedLights } from "./effects-core";
 import { fireFlicker } from "./area-fire";
+import type { Known, KnownSoldier } from "../../sim/known";
 
 const TAU = Math.PI * 2;
 /** A wick's flame trails this far behind the bottle per m/s of its speed (m), at most WICK_TRAIL_MAX. */
@@ -241,7 +241,7 @@ export function throwablesSystem(): ClientSystem {
   };
 
   /** The soldiers whose Molotov's rag is lit: a wicked thing in hand with its pin out. */
-  const wickOf = (s: Soldier): WickLook | undefined => {
+  const wickOf = (s: KnownSoldier): WickLook | undefined => {
     if (!s.alive || s.grenadeHold === 0) return undefined;
     const it = held(s);
     return it ? lookOf(it.def)?.grenade?.wick : undefined;
@@ -332,7 +332,7 @@ function drawFlying(
   ctx: ClientContext,
   out: DrawLists,
   w: WickLook,
-  p: ProjectileEntity,
+  p: Known<ProjectileEntity>,
   pose: Pose,
   draw: (ctx: ClientContext, out: DrawLists, w: WickLook, id: number, x: number, y: number, z: number, tx: number, ty: number, k: number) => void,
 ): void {

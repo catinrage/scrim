@@ -13,13 +13,13 @@
  * Registers `__scrim.ext.entities`: `stats()` — what each kind drew and hid
  * last frame, and what each renderer keeps.
  */
-import type { Entity } from "../../sim/world/entity";
 import { registerDebug } from "../debug-ext";
 import type { Pose } from "../interpolate";
 import { ENTITY_RENDERERS, type EntityRenderer } from "../renderers";
 import { seenByEye } from "../renderers/fog";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import type { DrawLists } from "../frame-builder";
+import type { KnownEntity } from "../../sim/known";
 
 export interface EntityStats {
   /** Drawn last frame, by kind. */
@@ -42,7 +42,7 @@ export function entitiesSystem(): ClientSystem {
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const offs: (() => void)[] = [];
 
-  const visible = (ctx: ClientContext, r: EntityRenderer, e: Entity): boolean => (r.visible ? r.visible(ctx, e, pose) : seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z));
+  const visible = (ctx: ClientContext, r: EntityRenderer, e: KnownEntity): boolean => (r.visible ? r.visible(ctx, e, pose) : seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z));
 
   return {
     name: "entities",
@@ -73,7 +73,7 @@ export function entitiesSystem(): ClientSystem {
       const cam = ctx.camera.view();
       for (const e of ctx.sim.state.entities) {
         const r = byKind.get(e.kind);
-        if (!r || e.dead) continue;
+        if (!r) continue;
         frame.interp.pose(e.id, e.x, e.y, e.z, e.angle, frame.alpha, pose);
         if (!visible(ctx, r, e)) {
           stats.hidden++;

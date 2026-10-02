@@ -45,7 +45,7 @@ import { lineOfSight } from "../los";
 import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../portals/sight";
 import { links } from "../portals/transit";
 import { eyeAt, eyeHeight } from "../stance";
-import type { SmokeCloud, Soldier } from "../state";
+import type { SmokeCloud } from "../state";
 import { modeById } from "../teams/modes";
 import { friendly, sharesSight } from "../teams/teams";
 import { NO_SMOKE, seesHeat } from "../thermal-sight";
@@ -55,6 +55,7 @@ import { kindOf } from "../world/kinds";
 import { flownBy, playerScreen } from "./screen";
 import type { BotView } from "./view";
 import { inArc, type Viewer } from "./viewer";
+import type { KnownSoldier } from "../known";
 
 /** What the dead see (`GameModeDef.dead`): from where they fell, through their living friends' eyes, or everything. */
 export type DeadView = "fell" | "team" | "all";
@@ -120,7 +121,7 @@ export const sightReach = (rules: { readonly visibility: number }): number => Ma
 export const deadView = (ctx: Pick<SimRead, "state">): DeadView => modeById(ctx.state.mode.id).dead ?? "fell";
 
 /** The eyes of soldier `s` — its own, or the drone's it flies — and the device's it sits at, into `v`. */
-function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<Soldier>): void {
+function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<KnownSoldier>): void {
   const rules = ctx.state.rules;
   const e = nextEye(v);
   e.device = null;
@@ -165,7 +166,7 @@ function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<Soldier>): void {
 }
 
 /** The soldier with this id (the roster is short; the world's own index is only as fresh as its last query). */
-function soldierOf(st: { readonly soldiers: readonly Soldier[] }, id: number): Soldier | undefined {
+function soldierOf<S extends Pick<KnownSoldier, "id">>(st: { readonly soldiers: readonly S[] }, id: number): S | undefined {
   for (const s of st.soldiers) if (s.id === id) return s;
   return undefined;
 }
@@ -345,7 +346,7 @@ export function viewSeesFallen(ctx: SimRead, v: Readonly<PlayerView>, x: number,
  * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it lies — and nobody who
  * rides inside a hull.
  */
-export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
+export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<KnownSoldier>): boolean {
   if (v.all || s.id === v.id) return true;
   if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;

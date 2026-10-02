@@ -21,6 +21,7 @@ import { TICK_DT } from "../types";
 import { LAYER, PHASE, type EntityKindDef } from "../world/entity";
 import { droneEvent, launchDrone } from "./drone";
 import type { DroneDef, DroneEntity, StationEntity } from "./types";
+import type { Known } from "../known";
 
 /** The table (its frame: x along the station's facing, y to its right, m): its pad, its top, its footprint. */
 export const TABLE = {
@@ -84,7 +85,7 @@ export function placeStation(ctx: SimContext, p: EntityPlacement): StationEntity
 }
 
 /** Where a station's pad is (world, and its height), and its operator's spot. */
-export function padOf(st: Readonly<StationEntity>, out = { x: 0, y: 0 }): { x: number; y: number } {
+export function padOf(st: Readonly<Known<StationEntity>>, out = { x: 0, y: 0 }): { x: number; y: number } {
   return inFrame(st.x, st.y, st.angle, TABLE.pad, out);
 }
 

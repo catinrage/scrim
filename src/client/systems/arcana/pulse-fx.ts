@@ -28,6 +28,7 @@ import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
 import { FRONT_AT } from "../hud-pings";
+import { ownSoldier } from "../../../sim/view";
 
 /** The front as it is drawn. */
 export const WAVE = {
@@ -90,7 +91,7 @@ export function pulseFxSystem(): ClientSystem {
 
   /** Is what soldier `by` (of `team`) made the local player's side's to see whole? No local player: everyone's. */
   const onSide = (ctx: ClientContext, by: number, team: number): boolean => {
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     return !me || pingSeenBy(ctx.sim.state, me, { by, team });
   };
 

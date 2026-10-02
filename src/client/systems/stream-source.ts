@@ -5,16 +5,16 @@
  */
 import { held } from "../../sim/items/inventory";
 import type { Poured } from "../../sim/items/stream-arc";
-import type { Soldier } from "../../sim/state";
 import { itemAnchors } from "../looks";
 import { eventMount, mountFrame, mountNow, onGun } from "../mounts";
 import { muzzleAnchor, type Anchor } from "../rig/anchors";
 import type { ClientContext } from "../system";
+import type { KnownSoldier } from "../../sim/known";
 
 /** The source of the stream at hand (`find` fills it: read it at once). */
 export interface StreamSource {
   /** The soldier whose hands pour it, or null: a mount. */
-  soldier: Soldier | null;
+  soldier: KnownSoldier | null;
   /** Whose stream it is (a mount's: its owner), and their team: whose eye sees it, whom it spares. */
   owner: number;
   team: number;

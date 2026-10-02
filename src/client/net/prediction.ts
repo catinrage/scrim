@@ -30,7 +30,7 @@
  * command clock's own blend (`own`: client/interpolate.ts).
  */
 import { sanitizeCommand, type Command } from "../../sim/command";
-import type { SimRead } from "../../sim/context";
+import type { SimWhole } from "../../sim/context";
 import { InertContext, predictSoldier } from "../../sim/predict";
 import { clonePlain } from "../../sim/snapshot";
 import type { Soldier } from "../../sim/state";
@@ -85,8 +85,12 @@ export class Prediction {
   /** Told each correction's size as it is found (tests, a measuring tool). */
   onCorrection: ((metres: number) => void) | null = null;
 
-  /** `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in one place, the body of the player's soldier (`show`). */
-  constructor(private readonly replica: SimRead) {
+  /**
+   * `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in one
+   * place, the body of the player's soldier (`show`). Taken whole, as the sim's own step takes it: what a server cut
+   * out of it for its player is there at rest.
+   */
+  constructor(private readonly replica: SimWhole) {
     this.ctx = new InertContext(replica);
   }
 

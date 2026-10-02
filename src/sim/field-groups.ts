@@ -77,7 +77,10 @@ export const GROUPS = { public: 1, presence: 2, owner: 4, server: 8, team: 16 } 
 /** Every group: the state whole. */
 export const ALL_GROUPS = GROUPS.public | GROUPS.presence | GROUPS.team | GROUPS.owner | GROUPS.server;
 
-/** A group for every field of `T` — none missing, none more. */
+/**
+ * A group for every field of `T` — none missing, none more. (Each table `satisfies` it and keeps the groups as they
+ * were written: sim/known.ts reads them to cut the types of what a client may know.)
+ */
 type Groups<T> = { readonly [K in keyof Required<T>]: FieldGroup };
 /** A kind's own fields: its record's, less the header every entity has. */
 type Own<E extends Entity> = Groups<Omit<E, keyof Entity>>;
@@ -89,7 +92,7 @@ const O = "owner";
 const S = "server";
 
 /** A soldier's fields (sim/state.ts `Soldier`). */
-export const SOLDIER_GROUPS: Groups<Soldier> = {
+export const SOLDIER_GROUPS = {
   // Who it is, and the scoreboard's row.
   id: P,
   name: P,
@@ -160,6 +163,7 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
   planFrom: O, // the line it is staking out: its own until it is laid
+  noticedBy: O, // the guards noticing it, each with its notice of it: what the noticed may know — a guard's mind stays the server's
   // (What is raised, sim/summons/: seen with the body, as the rest of it is. Where a body fell is not everyone's to
   // know — a death out of sight is told with no place —, and something summoned is in no roster to be public in.)
   fell: B, // where its body lies and whether it has been raised: whoever sees the body may raise it, and predicts its own raise by it
@@ -172,14 +176,14 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   pinged: S,
   lastCommand: S,
   missed: S,
-};
+} as const satisfies Groups<Soldier>;
 
 /**
  * An item instance's fields (sim/items/inventory.ts): what shows of one in hand or worn, and what its bearer alone
  * knows. Of one that is only carried, its kind shows and nothing else (CARRIED_FIELDS); of one lying on the floor,
  * whether it is loaded too (LYING_ITEM_GROUPS).
  */
-export const ITEM_GROUPS: Groups<ItemInstance> = {
+export const ITEM_GROUPS = {
   uid: B,
   def: B,
   mode: B,
@@ -193,16 +197,16 @@ export const ITEM_GROUPS: Groups<ItemInstance> = {
   locked: O,
   regen: O,
   beam: S,
-};
+} as const satisfies Groups<ItemInstance>;
 
 /** What shows of an item its bearer carries without holding or wearing it: what it is. */
 export const CARRIED_FIELDS: readonly (keyof ItemInstance)[] = ["uid", "def"];
 
 /** A weapon lying on the floor (a pickup's `item`): what shows in hand, and whether it is loaded. */
-export const LYING_ITEM_GROUPS: Groups<ItemInstance> = { ...ITEM_GROUPS, mag: B };
+export const LYING_ITEM_GROUPS = { ...ITEM_GROUPS, mag: B } as const satisfies Groups<ItemInstance>;
 
 /** The state's own fields (sim/state.ts `SimState`). */
-export const STATE_GROUPS: Groups<SimState> = {
+export const STATE_GROUPS = {
   tick: P,
   time: P,
   rules: P,
@@ -225,10 +229,10 @@ export const STATE_GROUPS: Groups<SimState> = {
   nextItemUid: S,
   nextPingId: S,
   roster: P, // in a state made for one player: everyone's row (sim/interest/roster.ts)
-};
+} as const satisfies Groups<SimState>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */
-export const ENTITY_GROUPS: Groups<Entity> = {
+export const ENTITY_GROUPS = {
   id: B,
   kind: B,
   x: B,
@@ -241,23 +245,28 @@ export const ENTITY_GROUPS: Groups<Entity> = {
   owner: B,
   team: B,
   dead: S,
-};
+} as const satisfies Groups<Entity>;
 
 /** Fields a record of any kind may carry besides its own (a status list: sim/damage/status.ts `StatusBearer`). */
 export const ENTITY_EXTRA_GROUPS: Readonly<Record<string, FieldGroup>> = { status: B };
 
-const PICKUP: Own<PickupEntity> = { item: B, spin: B, rack: B, age: S };
-const RACK: Own<RackEntity> = { prop: B, weapon: B, shelf: B, pickup: B, timer: S };
-const DUMMY: Own<DummyEntity> = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B };
-// (A dud lies still and a bolt lays its trail: `dudAt` and `travelled` are drawn.)
-const PROJECTILE: Own<ProjectileEntity> = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, fuse: S, bounces: S, armed: S, strike: S, mirrored: S };
-const AREA: Own<AreaEntity> = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S };
-const PORTAL: Own<PortalEntity> = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B };
-const EMPLACEMENT: Own<EmplacementEntity> = { def: B, seats: B, mounts: B };
-const SUPPLY: Own<SupplyEntity> = { def: B, left: B, age: B, empty: B };
+// (How long a gun has lain is whoever let go of it's to know — it may not take it up again at once: sim/pickup.ts
+// `justDropped` —, and nobody else's: it ticks, and would be a patch a tick to every onlooker.)
+const PICKUP = { item: B, spin: B, rack: B, age: O } as const satisfies Own<PickupEntity>;
+const RACK = { prop: B, weapon: B, shelf: B, pickup: B, timer: S } as const satisfies Own<RackEntity>;
+const DUMMY = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B } as const satisfies Own<DummyEntity>;
+// (A dud lies still and a bolt lays its trail: `dudAt` and `travelled` are drawn. Its contacts are seen and heard one
+// by one, and whether it has armed follows from how far and how long it has flown — and shows, as the field it holds
+// from then on: `bounces` and `armed` are what whoever watches it knows, and what a strike is predicted from. When it
+// goes off by itself stays the server's: `fuse`.)
+const PROJECTILE = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, bounces: B, armed: B, fuse: S, strike: S, mirrored: S } as const satisfies Own<ProjectileEntity>;
+const AREA = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S } as const satisfies Own<AreaEntity>;
+const PORTAL = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B } as const satisfies Own<PortalEntity>;
+const EMPLACEMENT = { def: B, seats: B, mounts: B } as const satisfies Own<EmplacementEntity>;
+const SUPPLY = { def: B, left: B, age: B, empty: B } as const satisfies Own<SupplyEntity>;
 // (`seen`: which teams have found it, a bit each — a side learns its own bit: sim/interest/kinds.ts.)
-const MINE: Own<MineEntity> = { def: B, item: B, armIn: B, fuse: B, nx: B, ny: B, beam: B, lift: B, seen: T, hp: S, by: S, seenAt: S };
-const DRONE: Own<DroneEntity> = {
+const MINE = { def: B, item: B, armIn: B, fuse: B, nx: B, ny: B, beam: B, lift: B, seen: T, hp: S, by: S, seenAt: S } as const satisfies Own<MineEntity>;
+const DRONE = {
   def: B,
   mode: B,
   alt: B,
@@ -284,12 +293,13 @@ const DRONE: Own<DroneEntity> = {
   drop: O,
   nv: O,
   thermal: O,
+  dropIn: O, // the clamp's cooldown: its pilot's feed says when the next one may go
   spotIn: S,
-  dropIn: S,
   downedBy: S,
-};
-const STATION: Own<StationEntity> = { def: B, docked: B, drone: B, battery: B, bombs: B, restock: S };
-const VEHICLE: Own<VehicleEntity> = {
+} as const satisfies Own<DroneEntity>;
+// (When its next drone comes is read off the table, as its charge is: whoever stands at it is told.)
+const STATION = { def: B, docked: B, drone: B, battery: B, bombs: B, restock: B } as const satisfies Own<StationEntity>;
+const VEHICLE = {
   def: B,
   seats: B,
   mounts: B,
@@ -308,28 +318,59 @@ const VEHICLE: Own<VehicleEntity> = {
   lastSource: S,
   crash: S,
   struck: S,
-};
-const WRECK: Own<WreckEntity> = { def: B, age: B };
-const SWITCH: Own<SwitchEntity> = { def: B, circuit: B };
-const DOOR: Own<DoorEntity> = { def: B, tx: B, ty: B, open: B, swing: B, locked: B, loud: B, by: S };
-const LOOT: Own<LootEntity> = { def: B, carrier: B, safe: B, taken: B, foot: B, dropHeld: S, quietUntil: S };
-const SAFE: Own<SafeEntity> = { def: B, open: B, by: B, openedAt: B };
-const CUFFS: Own<CuffsEntity> = { item: B, on: B, holds: B };
+} as const satisfies Own<VehicleEntity>;
+const WRECK = { def: B, age: B } as const satisfies Own<WreckEntity>;
+const SWITCH = { def: B, circuit: B } as const satisfies Own<SwitchEntity>;
+const DOOR = { def: B, tx: B, ty: B, open: B, swing: B, locked: B, loud: B, by: S } as const satisfies Own<DoorEntity>;
+const LOOT = { def: B, carrier: B, safe: B, taken: B, foot: B, dropHeld: S, quietUntil: S } as const satisfies Own<LootEntity>;
+const SAFE = { def: B, open: B, by: B, openedAt: B } as const satisfies Own<SafeEntity>;
+const CUFFS = { item: B, on: B, holds: B } as const satisfies Own<CuffsEntity>;
 // A building shows how far it is built, how hurt it is and what its works are doing (a lamp's switch and warmth); who
 // last hurt it is for the credit of its end.
 // (Its guns, batch 2: where each points and what is left in it show on it, as an emplacement's do.)
-const BUILDING: Own<BuildingEntity> = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S, seats: B, mounts: B };
-const RUIN: Own<RuinEntity> = { def: B, progress: B, age: B };
+const BUILDING = { def: B, progress: B, hp: B, work: B, raised: B, lastBy: S, lastSource: S, seats: B, mounts: B } as const satisfies Own<BuildingEntity>;
+const RUIN = { def: B, progress: B, age: B } as const satisfies Own<RuinEntity>;
 // A wave is seen and heard by whoever perceives it; whom its front has passed is its maker's side's to know (their marks say so).
-const PULSE: Own<PulseEntity> = { item: B, speed: B, reach: B, mark: B, hold: B, radius: B, touched: O };
+const PULSE = { item: B, speed: B, reach: B, mark: B, hold: B, radius: B, touched: O } as const satisfies Own<PulseEntity>;
 // A decoy shows what it is drawn as, and nothing else: what it plays, where it is in it, the gun it sounds as and where
 // its phantom runs are the server's alone — a client that read them would know which sounds are false.
-const DECOY: Own<DecoyEntity> = { item: B, age: S, life: S, script: S, beat: S, left: S, wait: S, gun: S, mode: S, speed: S, axis: S, lo: S, hi: S, at: S, way: S, foot: S };
+const DECOY = { item: B, age: S, life: S, script: S, beat: S, left: S, wait: S, gun: S, mode: S, speed: S, axis: S, lo: S, hi: S, at: S, way: S, foot: S } as const satisfies Own<DecoyEntity>;
 // A force left standing is felt by whoever stands in it: what it is and how long it has held are as plain as the thing.
-const FORCE: Own<ForceEntity> = { item: B, force: B, age: B, time: B };
+const FORCE = { item: B, force: B, age: B, time: B } as const satisfies Own<ForceEntity>;
 
-/** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */
-export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldGroup>>>> = {
+/**
+ * Each entity kind's record, by the kind's id (sim/world/kinds.ts): a new kind names its record here and brings its
+ * table below — the two lists are held to each other by the compiler (`KIND_TABLES`), and the types of what a client
+ * may know of a kind are cut by them (sim/known.ts `Known<E>`).
+ */
+export interface KindRecords {
+  pickup: PickupEntity;
+  rack: RackEntity;
+  dummy: DummyEntity;
+  projectile: ProjectileEntity;
+  area: AreaEntity;
+  portal: PortalEntity;
+  emplacement: EmplacementEntity;
+  supply: SupplyEntity;
+  mine: MineEntity;
+  drone: DroneEntity;
+  "drone-station": StationEntity;
+  vehicle: VehicleEntity;
+  wreck: WreckEntity;
+  switch: SwitchEntity;
+  door: DoorEntity;
+  loot: LootEntity;
+  safe: SafeEntity;
+  cuffs: CuffsEntity;
+  building: BuildingEntity;
+  ruin: RuinEntity;
+  pulse: PulseEntity;
+  decoy: DecoyEntity;
+  force: ForceEntity;
+}
+
+/** Each entity kind's own fields, by the kind's id: its table, with every field's group as it was written (the types read them). */
+export const KIND_TABLES = {
   pickup: PICKUP,
   rack: RACK,
   dummy: DUMMY,
@@ -353,7 +394,10 @@ export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldG
   pulse: PULSE,
   decoy: DECOY,
   force: FORCE,
-};
+} as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
+
+/** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */
+export const KIND_GROUPS: Readonly<Record<string, Readonly<Record<string, FieldGroup>>>> = KIND_TABLES;
 
 /** The group of field `key` of an entity of kind `kind`: its header's, its kind's, or — unknown — the server's. */
 export function entityFieldGroup(kind: string, key: string): FieldGroup {

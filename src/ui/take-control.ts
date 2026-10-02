@@ -17,11 +17,12 @@ import type { ClientContext, FrameInfo } from "../client/system";
 import { teamCss } from "../client/looks/team-looks";
 import { rosterOf } from "../sim/interest/roster";
 import { eyeHeight } from "../sim/stance";
-import type { SimState, Soldier } from "../sim/state";
 import { friendly, teamDef } from "../sim/teams/teams";
 import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { el } from "./dom";
 import type { Control } from "./form";
+import type { KnownSoldier, KnownState } from "../sim/known";
+import { ownSoldier } from "../sim/view";
 
 /** How near the pointer's point (at chest height) must come to a soldier's centre to pick it (m). */
 export const PICK_REACH = 0.9;
@@ -49,7 +50,7 @@ export interface ControlTeam {
  * Every soldier by team (teams in play order, soldiers in roster order): what the picker lists. The match's roster
  * (sim/interest/roster.ts): everyone in it, whether or not the state holds their body.
  */
-export function controlList(state: Readonly<SimState>, localId: number, homeId: number): ControlTeam[] {
+export function controlList(state: Readonly<KnownState>, localId: number, homeId: number): ControlTeam[] {
   // (Nobody takes control of what a soldier summoned — sim/summons/summon.ts —: it has no row.)
   const roster = rosterOf(state);
   return state.teams
@@ -62,8 +63,8 @@ export function controlList(state: Readonly<SimState>, localId: number, homeId: 
 }
 
 /** The living soldier nearest (x, y) within `reach` m of its centre that `shown` accepts (the one under the pointer), or null. */
-export function soldierAt(soldiers: readonly Soldier[], x: number, y: number, shown: (s: Soldier) => boolean = () => true, reach = PICK_REACH): Soldier | null {
-  let best: Soldier | null = null;
+export function soldierAt(soldiers: readonly KnownSoldier[], x: number, y: number, shown: (s: KnownSoldier) => boolean = () => true, reach = PICK_REACH): KnownSoldier | null {
+  let best: KnownSoldier | null = null;
   let bestD = reach * reach;
   for (const s of soldiers) {
     if (!s.alive) continue;
@@ -193,11 +194,11 @@ export class ControlPicker {
   }
 
   /** The living soldier under the screen point (u, v), if the player sees it (a friend, or drawn by the fog of war): not itself. */
-  private under(ctx: ClientContext, u: number, v: number, aspect: number): Soldier | null {
+  private under(ctx: ClientContext, u: number, v: number, aspect: number): KnownSoldier | null {
     const world = ctx.camera.screenToWorld(u, v, aspect, AIM_HEIGHT);
     const st = ctx.sim.state;
-    const me = ctx.sim.soldier(ctx.localId);
-    const shown = (s: Soldier): boolean => s.id !== ctx.localId && ((me !== undefined && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id));
+    const me = ownSoldier(ctx.sim, ctx.localId);
+    const shown = (s: KnownSoldier): boolean => s.id !== ctx.localId && ((me !== undefined && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id));
     return soldierAt(st.soldiers, world.x, world.y, shown);
   }
 }

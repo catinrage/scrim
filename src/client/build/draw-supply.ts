@@ -11,6 +11,7 @@ import { GLOW_KIND } from "../particles";
 import { seenByEye } from "../renderers/fog";
 import { planLine } from "./ghost";
 import type { WorkDrawer } from "./view";
+import type { Known } from "../../sim/known";
 
 /** The lid's knock: how fast it falls shut (1/s). The spark: its height at each end (m), speed, tail, width, colour. */
 const HAND_OUT = { settle: 5, from: 1.0, to: 1.0, speed: 13, tail: 0.55, width: 0.028, color: [2.6, 1.7, 0.5] as const } as const;
@@ -26,7 +27,7 @@ export function supplyDrawer(): WorkDrawer<SupplyWork> {
     kind: "supply",
     attach(ctx) {
       off = ctx.sim.events.on("supply", (ev) => {
-        const e = ctx.sim.world.get(ev.entityId) as BuildingEntity | undefined;
+        const e = ctx.sim.world.get(ev.entityId) as Known<BuildingEntity> | undefined;
         if (e?.kind !== BUILDING.id) return;
         knock.set(e.id, 1);
         if (!seenByEye(ctx, e.owner, e.team, e.x, e.y, HAND_OUT.from)) return;

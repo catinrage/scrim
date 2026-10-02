@@ -25,7 +25,7 @@ import { ownerOf } from "./damage/owned-tiles";
 import type { BuildingDef, BuildingEntity } from "./build/types";
 import { BUTTON } from "./command";
 import { BUILDINGS } from "./content";
-import type { SimContext, SimRead } from "./context";
+import type { SimContext, SimRead, SimWhole } from "./context";
 import { traceTiles } from "./hitscan";
 import { heldDef } from "./items/inventory";
 import { isReloading } from "./items/reload";
@@ -40,6 +40,7 @@ import { AIM_HEIGHT, SOLDIER_RADIUS, TICK_DT } from "./types";
 import type { Entity } from "./world/entity";
 import { kindOf } from "./world/kinds";
 import { circleOut, obb, rayObb, type Push, type Span } from "./world/obb";
+import type { Known, KnownSoldier } from "./known";
 
 export const GRUDGE = {
   /** How long a bot holds a blow against the thing that dealt it (s): each new blow starts it again. */
@@ -56,7 +57,7 @@ const push: Push = { nx: 0, ny: 0, depth: 0 };
 const span: Span = { enter: 0, exit: 0 };
 
 /** Is building `e` a solid box a body must walk round (an object that is not walked into; a tile building is the map's tiles)? */
-function solid(e: Readonly<BuildingEntity>): boolean {
+function solid(e: Readonly<Known<BuildingEntity>>): boolean {
   const g = BUILDINGS.get(e.def).geometry;
   return g.kind === "object" && g.open !== true;
 }
@@ -65,7 +66,7 @@ function solid(e: Readonly<BuildingEntity>): boolean {
  * Does tile building `e` let soldier `s` through its tiles (a gate of its side: true), stop it whether they stand or
  * not (another side's gate: false) — or neither (null: sandbags, a wall — the map's tiles say)?
  */
-function wayThrough(ctx: SimRead, e: Readonly<BuildingEntity>, s: Readonly<Soldier>): boolean | null {
+function wayThrough(ctx: SimRead, e: Readonly<Known<BuildingEntity>>, s: Readonly<KnownSoldier>): boolean | null {
   if (e.progress < 1) return null;
   const def = BUILDINGS.get(e.def);
   for (let i = 0; i < def.works.length; i++) {
@@ -84,7 +85,7 @@ const GATE_COST = 1.5;
  * stands. For soldier `s` (a bot planning): a gate of its side is a tile it walks, shut or open, at a small price —
  * another side's is none, open or shut. What hurts whoever walks into it (wire) is walked at a price by everyone.
  */
-export function buildingGrid(ctx: SimRead, base: WalkGrid, s?: Readonly<Soldier>): WalkGrid {
+export function buildingGrid(ctx: SimRead, base: WalkGrid, s?: Readonly<KnownSoldier>): WalkGrid {
   const all = buildings(ctx);
   if (all.length === 0) return base;
   let taken: Set<number> | null = null;
@@ -135,7 +136,7 @@ function hazardOf(def: BuildingDef): number {
 }
 
 /** Is tile (tx, ty) one that opens for soldier `s` (a gate of its side: sim/build/work-gate.ts)? */
-export function opensFor(ctx: SimRead, s: Readonly<Soldier>, tx: number, ty: number): boolean {
+export function opensFor(ctx: SimWhole, s: Readonly<KnownSoldier>, tx: number, ty: number): boolean {
   const owner = ownerOf(ctx, tx, ty);
   const e = owner >= 0 ? ctx.world.get(owner) : undefined;
   return e !== undefined && e.kind === BUILDING.id && wayThrough(ctx, e as BuildingEntity, s) === true;
@@ -164,14 +165,14 @@ export function buildingsClear(ctx: SimRead, ax: number, ay: number, bx: number,
 }
 
 /** The way from `s` to its path's next point runs into a building that was not there when the path was planned. */
-export const pathBlocked = (ctx: SimRead, s: Readonly<Pick<Soldier, "x" | "y">>, px: number, py: number): boolean => !buildingsClear(ctx, s.x, s.y, px, py);
+export const pathBlocked = (ctx: SimRead, s: Readonly<Pick<KnownSoldier, "x" | "y">>, px: number, py: number): boolean => !buildingsClear(ctx, s.x, s.y, px, py);
 
 /**
  * A tile somebody raised (sim/damage/owned-tiles.ts: sandbags, a wall, a hedge) stands in the way from `s` to its
  * path's next point — on the point itself, or across the line to it: it went up after the path was planned. Asked
  * only while there are such tiles: a map nobody has built on is never asked.
  */
-export function tilesBlock(ctx: SimRead, s: Readonly<Soldier>, px: number, py: number): boolean {
+export function tilesBlock(ctx: SimWhole, s: Readonly<KnownSoldier>, px: number, py: number): boolean {
   if (ctx.state.owned.length === 0) return false;
   const map = ctx.map;
   const tx = Math.floor(px);

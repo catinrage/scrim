@@ -14,7 +14,7 @@
  * fallback (`GameOptions.local`, `?local=1`) and as what the tests compare
  * the server's path with.
  */
-import type { Dispatch } from "../sim/actions";
+import type { Dispatch, Request } from "../sim/actions";
 import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
@@ -49,9 +49,11 @@ export interface SimDriver {
   close(): void;
   // appended (single player through a server: client/replica-driver.ts)
   /**
-   * The sim that is stepped, when it is in this page — the local driver's own, the server's behind a replica —:
-   * what a test or the debug API pokes (`Game.authority`). `writing` (the default): the caller may write to it —
-   * from then on `sync` compares the whole state; false: it only reads. Undefined: it is on a server elsewhere.
+   * The sim that is stepped, when it is in this page and this client's to run — the local driver's own, the server's
+   * behind its operator's replica —: what the game's debug channel is made of (client/debug-channel.ts: a test and
+   * the debug API poke it through `Game.authority`, the debug views read their facts off it). `writing` (the
+   * default): the caller may write to it — from then on `sync` compares the whole state; false: it only reads.
+   * Undefined: it is on a server elsewhere, or this client is a guest of it.
    */
   authority?(writing?: boolean): Sim | undefined;
   /**
@@ -62,6 +64,18 @@ export interface SimDriver {
   sync?(deep?: boolean): void;
   /** The match so far as a replay (sim/replay.ts), when it is being recorded; else null. */
   recording?(): Replay | null;
+  // appended (M8a: a server elsewhere — client/replica-driver.ts)
+  /**
+   * Hand the sim an action and hear what it did when that is known: at once from a sim in this page, with the
+   * server's word from one elsewhere (where `dispatch` answers nothing). Absent: `dispatch`'s answer is all there is.
+   */
+  request?: Request;
+  /** The soldier the match's server says the player is now (-1: none); absent: the game's own to know (a sim stepped in the page). */
+  readonly you?: number;
+  /** The player runs the match (its sandbox tools, its clock); absent: it does (a sim stepped in the page). */
+  readonly operator?: boolean;
+  /** The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing to do otherwise). */
+  enter?(): void;
   // appended (the client's timing on a link that takes time: client/net/timeline.ts)
   /**
    * The driver shows its states on a timeline of its own, apart from the ticks it asks commands for (a link that takes

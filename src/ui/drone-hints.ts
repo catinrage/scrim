@@ -9,18 +9,17 @@ import { DRONE } from "../sim/drone/drone";
 import { DRONE_STATION, MIN_CHARGE } from "../sim/drone/station";
 import type { DroneEntity, StationEntity } from "../sim/drone/types";
 import type { SimView } from "../sim/view";
-import type { Soldier } from "../sim/state";
-import type { Entity } from "../sim/world/entity";
+import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 
 /** The hint for `s` (near: what E acts on, if anything), or "" when the drone has nothing to say. */
-export function droneHint(sim: SimView, s: Readonly<Soldier>, near: Entity | null): string {
+export function droneHint(sim: SimView, s: Readonly<OwnSoldier>, near: KnownEntity | null): string {
   if (s.seat >= 0) {
     const e = sim.world.get(s.seat);
     return e?.kind === DRONE.id ? "[E] Back to soldier · the drone flies home" : "";
   }
-  if (near?.kind === DRONE.id) return (near as DroneEntity).mode === "idle" ? "[E] Pick up the drone" : "";
+  if (near?.kind === DRONE.id) return (near as Known<DroneEntity>).mode === "idle" ? "[E] Pick up the drone" : "";
   // A station's table in reach whose drone is not ready (E would do nothing): why.
-  const station = near?.kind === DRONE_STATION.id ? (near as StationEntity) : nearestStation(sim, s);
+  const station = near?.kind === DRONE_STATION.id ? (near as Known<StationEntity>) : nearestStation(sim, s);
   if (!station) return "";
   if (station.docked && station.battery >= MIN_CHARGE) return near === station ? "[E] Fly the drone" : "";
   if (Math.hypot(station.x - s.x, station.y - s.y) > 2) return "";
@@ -28,8 +27,8 @@ export function droneHint(sim: SimView, s: Readonly<Soldier>, near: Entity | nul
   return `Can't launch: battery charging · ${Math.round((station.battery / DRONES.get(station.def).battery) * 100)} %`;
 }
 
-function nearestStation(sim: SimView, s: Readonly<Soldier>): StationEntity | null {
-  let best: StationEntity | null = null;
+function nearestStation(sim: SimView, s: Readonly<OwnSoldier>): Known<StationEntity> | null {
+  let best: Known<StationEntity> | null = null;
   let d = 2;
   for (const st of sim.world.all(DRONE_STATION)) {
     const k = Math.hypot(st.x - s.x, st.y - s.y);

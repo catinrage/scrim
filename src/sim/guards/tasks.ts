@@ -25,6 +25,7 @@ import { calm } from "./mind";
 import { routeStops } from "./route";
 import { madeSpot, MADE, nextSpot, NO_SPOT, searchSpots } from "./search";
 import type { GuardDef, GuardMind } from "./types";
+import type { KnownSoldier } from "../known";
 
 export const GUARD = {
   /** How far ahead it looks (m: its aim distance — its screen leans that way). */
@@ -63,14 +64,14 @@ export interface Step {
 }
 
 /** Its light's sweep now: `half` rad either side, at `rate` rad/s (each guard out of step with the others). */
-export const sweepOf = (ctx: SimContext, s: Readonly<Soldier>, half: number, rate: number): number => half * smath.sin(ctx.state.time * rate + s.id * 1.7);
+export const sweepOf = (ctx: SimContext, s: Readonly<KnownSoldier>, half: number, rate: number): number => half * smath.sin(ctx.state.time * rate + s.id * 1.7);
 
 export const stand = (aim: number, buttons = 0): Step => ({ mx: 0, my: 0, aim, aimDist: GUARD.ahead, buttons, run: false });
 const go = (nav: Steer, aim: number, run: boolean): Step => ({ mx: nav.mx, my: nav.my, aim, aimDist: GUARD.ahead, buttons: 0, run });
 const heading = (nav: Steer): number => smath.atan2(nav.my, nav.mx);
-const toward = (s: Readonly<Soldier>, x: number, y: number): number => smath.atan2(y - s.y, x - s.x);
+const toward = (s: Readonly<KnownSoldier>, x: number, y: number): number => smath.atan2(y - s.y, x - s.x);
 /** Turning round where it stands, `rate` rad/s. */
-const round = (s: Readonly<Soldier>, rate: number): number => s.aim + rate * TICK_DT;
+const round = (s: Readonly<KnownSoldier>, rate: number): number => s.aim + rate * TICK_DT;
 
 /** At its post (walking back to it first): facing as posted, with a look to one side, then the other, now and then. */
 function atPost(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind): Step {

@@ -341,16 +341,44 @@ describe("a level's preview", () => {
     });
   });
 
-  test("a slider dragged asks at every step: previews are thinned, never stacked", async () => {
+  test("a slider dragged asks at every step: previews are thinned, never stacked — and the last step is heard", async () => {
     await withFakeAudio(async () => {
       const { core, face } = engine();
       const previews = new Previews(() => core);
-      expect(previews.play("master")).toBe(true);
-      expect(previews.play("master")).toBe(false);
+      /** When each preview made so far starts: the first of its sources. */
+      const plays: number[] = [];
+      const play = (level: number): boolean => {
+        const before = started(face).length;
+        const played = previews.play("sfx", { master: 1, sfx: level, ambience: 1, ui: 1 });
+        const made = started(face).slice(before);
+        if (made.length > 0) plays.push(Math.min(...made.map((n) => n.startedAt!)));
+        expect(played).toBe(made.length > 0);
+        return played;
+      };
+      const t0 = core.uiStart;
+      // The first step is heard at once; the next, too soon after it, waits for the gap's end; the rest are that one.
+      expect([play(0.9), play(0.8), play(0.7)]).toEqual([true, true, false]);
       face.advance(PREVIEW_GAP / 2);
-      expect(previews.play("ambience")).toBe(false);
-      face.advance(PREVIEW_GAP);
-      expect(previews.play("ambience")).toBe(true);
+      expect(play(0.4)).toBe(false);
+      expect(plays).toHaveLength(2);
+      expect(plays[0]).toBeCloseTo(t0, 6);
+      expect(plays[1]).toBeCloseTo(t0 + PREVIEW_GAP, 6);
+      // The one that waits is heard at the level set last: the hand stopped there.
+      expect(gainOf(core.preview("sfx"))).toBe(0.4);
+      // A drag that goes on: one every gap, however many steps there were.
+      for (let i = 0; i < 60; i++) {
+        face.advance(PREVIEW_GAP / 6);
+        play(0.4 + i / 100);
+      }
+      const gaps = plays.slice(1).map((t, i) => t - plays[i]!);
+      expect(Math.min(...gaps)).toBeGreaterThan(PREVIEW_GAP - 1e-6);
+      expect(plays.length).toBeGreaterThan(9);
+      expect(plays.length).toBeLessThan(13);
+      // Long after the last: at once again.
+      face.advance(1);
+      const now = core.uiStart;
+      expect(play(1)).toBe(true);
+      expect(plays[plays.length - 1]).toBeCloseTo(now, 6);
     });
   });
 

@@ -22,7 +22,6 @@ import { clamp01 } from "../../core/math";
 import { ITEMS } from "../../sim/content";
 import { restrainOf, restrainTarget } from "../../sim/items/restrain";
 import type { ItemId } from "../../sim/items/types";
-import type { Soldier } from "../../sim/state";
 import type { SimView } from "../../sim/view";
 import { lookOf, type WorkStyleId } from "../looks";
 import { statusLookOf } from "../looks/status-looks";
@@ -34,6 +33,7 @@ import { wristsOf } from "../rig/bound";
 import { cueOf } from "../rig/cues";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import type { RigCue, RigWork } from "../rig/work";
+import type { KnownSoldier } from "../../sim/known";
 
 /** A work the rig is told of, kept and rewritten (no allocation a frame). */
 interface Work {
@@ -63,7 +63,7 @@ export interface BodyState {
 export const bodyState = (): BodyState => ({ bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, boundFacing: undefined, at: { style: "pick", x: 0, y: 0, z: 0, u: 0, tool: null } });
 
 /** How heavy a load a body carries (the `burden` looks: laden), 0..1 at the rig. */
-export function burdenOf(s: Pick<Soldier, "status" | "alive">): number {
+export function burdenOf(s: Pick<KnownSoldier, "status" | "alive">): number {
   if (!s.alive) return 0;
   let k = 0;
   for (const inst of s.status) {
@@ -74,7 +74,7 @@ export function burdenOf(s: Pick<Soldier, "status" | "alive">): number {
 }
 
 /** How far a body is bound by what it carries (the `bound` looks: cuffed), 0..1 at the rig. */
-export function boundOf(s: Pick<Soldier, "status" | "alive">): number {
+export function boundOf(s: Pick<KnownSoldier, "status" | "alive">): number {
   if (!s.alive) return 0;
   let k = 0;
   for (const inst of s.status) {
@@ -85,7 +85,7 @@ export function boundOf(s: Pick<Soldier, "status" | "alive">): number {
 }
 
 /** How far through its channel a soldier is (0..1; 0 with none). */
-const progress = (s: Readonly<Soldier>): number => (s.busy && s.busy.total > 0 ? clamp01(1 - s.busy.left / s.busy.total) : 0);
+const progress = (s: Readonly<KnownSoldier>): number => (s.busy && s.busy.total > 0 ? clamp01(1 - s.busy.left / s.busy.total) : 0);
 
 const spot = { x: 0, y: 0, z: 0 };
 
@@ -127,7 +127,7 @@ export function restraints(sim: SimView, out: Map<number, Restraint>): Map<numbe
 }
 
 /** The work soldier `s`'s hands are at, into `st.at` (true), or none (false). */
-function workOf(sim: SimView, s: Readonly<Soldier>, st: BodyState): boolean {
+function workOf(sim: SimView, s: Readonly<KnownSoldier>, st: BodyState): boolean {
   const b = s.busy;
   if (!s.alive || !b || b.item === "") return false;
   const look = lookOf(b.item);
@@ -164,7 +164,7 @@ function workOf(sim: SimView, s: Readonly<Soldier>, st: BodyState): boolean {
  * This frame's values for soldier `s`'s rig, into `st` (returned); `by`: someone binding it now (`restraints`), or
  * nobody; `up`: it still stands (alive, or down in the sim with its fall not shown yet: the soldiers system's).
  */
-export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState, by: Readonly<Restraint> | undefined, up = s.alive): BodyState {
+export function stepBodyState(sim: SimView, s: Readonly<KnownSoldier>, st: BodyState, by: Readonly<Restraint> | undefined, up = s.alive): BodyState {
   st.bearing = bearingOf(teamLook(sim.state, s.team)?.bearing);
   // (A guard's alert is the guards' brain's: sim/guards/alert.ts — 0 calm, 1 suspicious, 2 alarmed.)
   st.alert = up ? s.alert : 0;

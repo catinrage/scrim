@@ -46,6 +46,7 @@ import { sweepOwners } from "./damage/owned-tiles";
 import { createHooks, type SimHooks } from "./hooks";
 import { kindOf } from "./world/kinds";
 import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
+import { stepNoticed } from "./guards/noticed";
 import { give } from "./pickup";
 import { spawnPlacements } from "./placements";
 import { resetLamps } from "./lamps/lamps";
@@ -481,6 +482,7 @@ export class Sim implements SimContext {
     // A guard taken over thinks no more: its alert and its notice were its brain's (sim/guards/alert.ts).
     setAlert(this, to, ALERT.Calm, to.x, to.y, ALERT_WHY.Clear);
     to.notice = 0;
+    stepNoticed(this);
     from.isBot = true;
     from.bot = createBotBrain();
     // The body left is the AI's: nothing of the player's last command is held on it.
@@ -652,6 +654,8 @@ export class Sim implements SimContext {
       stepPings(this, asks, this.log);
       // Each soldier's recent past, for those that keep one (sim/history.ts): where the tick left it.
       recordHistories(this);
+      // Which guards are noticing each soldier, as the tick left their meters (sim/guards/noticed.ts): the noticed one's own to know.
+      stepNoticed(this);
     } finally {
       world.endStep();
     }

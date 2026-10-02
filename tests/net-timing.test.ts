@@ -1,7 +1,7 @@
 /**
  * The client's timing on links that take time (client/net/timeline.ts;
  * docs/plan M8a): the real server on its own clock, real drivers behind
- * loopback links with latency, jitter and loss (tests/net-fixtures.ts), and
+ * loopback links with latency, jitter and loss (tests/lag-fixtures.ts), and
  * what a player would see measured against what the server did.
  *
  * - **The player's own soldier, now**: the body predicted for a tick against
@@ -24,7 +24,7 @@ import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
-import { NetWorld, type NetClient } from "./net-fixtures";
+import { NetWorld, type NetClient } from "./lag-fixtures";
 import { hear, type Heard } from "./server-fixtures";
 
 /** Team Deathmatch on Dust Yard: the player among bots that fight (nobody dies of it: what is measured is the player's own step). */

@@ -38,6 +38,7 @@ import { facing } from "./eyes";
 import { lampFound, learn, leaveSwitch } from "./lamps";
 import { know, unknow } from "./mind";
 import { TASK, type GuardDef, type GuardMind } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 export const HOUSE = {
   /** It looks the house over every this many ticks (each guard on its own tick). */
@@ -67,7 +68,7 @@ export interface Finding {
 }
 
 /** The point of door `d`'s tile nearest guard `s`: its near face (open, the doorway's edge). */
-function faceOf(d: Readonly<DoorEntity>, s: Readonly<Soldier>, out: { x: number; y: number }): void {
+function faceOf(d: Readonly<Known<DoorEntity>>, s: Readonly<KnownSoldier>, out: { x: number; y: number }): void {
   out.x = Math.min(d.tx + 1, Math.max(d.tx, s.x));
   out.y = Math.min(d.ty + 1, Math.max(d.ty, s.y));
   const dx = s.x - out.x;
@@ -82,14 +83,14 @@ function faceOf(d: Readonly<DoorEntity>, s: Readonly<Soldier>, out: { x: number;
 const face = { x: 0, y: 0 };
 
 /** Guard `s` sees door `d` — its near face: near enough, in its field of view, on its screen, the line clear. */
-function seesDoor(ctx: SimContext, s: Soldier, d: Readonly<DoorEntity>, def: GuardDef): boolean {
+function seesDoor(ctx: SimContext, s: Soldier, d: Readonly<Known<DoorEntity>>, def: GuardDef): boolean {
   if (smath.hypot(d.x - s.x, d.y - s.y) > HOUSE.door || !facing(s, def, d.x, d.y)) return false;
   faceOf(d, s, face);
   return canSeePoint(ctx, s, face.x, face.y, HOUSE.doorZ);
 }
 
 /** A fellow guard of `s` (alive, thinking) is already seeing to thing `id` (a switch, a door). */
-function seenTo(ctx: SimContext, s: Readonly<Soldier>, id: number): boolean {
+function seenTo(ctx: SimContext, s: Readonly<KnownSoldier>, id: number): boolean {
   for (const o of ctx.state.soldiers) if (o.id !== s.id && o.alive && o.bot?.guard?.thing === id && friendly(ctx.state, s, o)) return true;
   return false;
 }
@@ -160,7 +161,7 @@ export function giveUpOn(g: GuardMind, e: Readonly<Entity>): void {
 }
 
 /** Where guard `s` stands to see to `e`: in front of a switch; a door's near side (the other one when that is no floor). */
-export function standAt(ctx: SimContext, s: Readonly<Soldier>, e: Readonly<Entity>, out: { x: number; y: number }): void {
+export function standAt(ctx: SimContext, s: Readonly<KnownSoldier>, e: Readonly<Entity>, out: { x: number; y: number }): void {
   const ux = smath.cos(e.angle);
   const uy = smath.sin(e.angle);
   if (e.kind !== DOOR.id) {
@@ -178,7 +179,7 @@ export function standAt(ctx: SimContext, s: Readonly<Soldier>, e: Readonly<Entit
  * What E would do for guard `s` now: held on while a channel of its own runs; else a press when it was up last tick —
  * once it stands (a held E stops short at a walk: sim/world/interact.ts HOLD).
  */
-function useButton(s: Readonly<Soldier>): number {
+function useButton(s: Readonly<Pick<Soldier, "busy" | "buttons" | "vx" | "vy">>): number {
   if (s.busy !== null) return BUTTON.Use;
   return !hasButton(s.buttons, BUTTON.Use) && smath.hypot(s.vx, s.vy) <= HOLD.speed ? BUTTON.Use : 0;
 }

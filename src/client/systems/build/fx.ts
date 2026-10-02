@@ -38,6 +38,8 @@ import { fireFlicker, fireSeen } from "../area-fire";
 import { FxEnv, PRIORITY, TIER } from "../effects-core";
 import { CHIPS, DUST, SCORCH, SPARK, scale } from "../effects-palette";
 import { spawnEmber } from "../fire-embers";
+import type { Known } from "../../../sim/known";
+import { ownSoldier } from "../../../sim/view";
 
 const TAU = Math.PI * 2;
 /** What a building's look calls what it is made of, as the effects' surfaces. */
@@ -182,7 +184,7 @@ export function buildFxSystem(): ClientSystem {
     const geo = def.geometry;
     const reach = Math.hypot(geo.length, geo.width) / 2;
     stamps.push({ x: e.x, y: e.y, z: 0, radius: reach * 1.15, rot: e.angle, kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.55 + 0.35 * e.progress, seed: fx!.rng.next() });
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(ctx.camera.x - e.x, ctx.camera.y - e.y);
     ctx.camera.shake((0.12 + 0.2 * e.progress) * Math.max(0, 1 - d / 18));
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1)) return;
@@ -230,7 +232,7 @@ export function buildFxSystem(): ClientSystem {
       const landed = Math.floor((time - w.at - WORK_BLOW.settle) / WORK_BLOW.every - WORK_BLOW.lands) + 1;
       if (landed <= w.shown) continue;
       w.shown = landed;
-      const e = ctx.sim.world.get(b.entity ?? -1) as BuildingEntity | undefined;
+      const e = ctx.sim.world.get(b.entity ?? -1) as Known<BuildingEntity> | undefined;
       const look = e?.kind === BUILDING.id ? lookOf(e.def) : undefined;
       if (!e || !look) continue;
       nearestOn(BUILDINGS.get(e.def), e, s.x + Math.cos(s.aim) * BLOW.ahead, s.y + Math.sin(s.aim) * BLOW.ahead, at);
@@ -270,7 +272,7 @@ export function buildFxSystem(): ClientSystem {
   }
 
   /** A ruin while it smoulders: its smoke and its embers (its flames and their light are drawn: `draw`). */
-  function smoulder(ctx: ClientContext, r: Readonly<RuinEntity>, dt: number): number {
+  function smoulder(ctx: ClientContext, r: Readonly<Known<RuinEntity>>, dt: number): number {
     const def = BUILDINGS.get(r.def);
     const fire = Math.max(0, 1 - r.age / Math.max(1e-6, def.wreck.burn)) * (0.35 + 0.65 * r.progress);
     if (fire <= 0) return 0;

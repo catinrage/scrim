@@ -32,6 +32,8 @@ import type { CameraView } from "../../render/frame";
 import type { DrawLists } from "../frame-builder";
 import type { MountLook } from "../looks/emplacement-looks";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Draw orders: the base and the brass on the floor (under a loose weapon, 3), the gun among the soldiers (6). */
 export const EMPLACEMENT_ORDER = { base: 2.2, brass: 2.3, gun: 5.8 } as const;
@@ -75,7 +77,7 @@ function handle(stage: string, left: number, total: number): number {
   return Math.abs(Math.sin(t * Math.PI * 2));
 }
 
-export function emplacementRenderer(): EntityRenderer<EmplacementEntity> {
+export function emplacementRenderer(): EntityRenderer<Known<EmplacementEntity>> {
   const mounts = new Map<number, MountDraw>();
   const offs: (() => void)[] = [];
   const drawOf = (id: number, index: number): MountDraw => {
@@ -95,7 +97,7 @@ export function emplacementRenderer(): EntityRenderer<EmplacementEntity> {
       offs.push(
         ctx.sim.events.on("shot", (e) => {
           if (e.mountId === undefined) return;
-          const em = ctx.sim.world.get(e.mountId) as EmplacementEntity | undefined;
+          const em = ctx.sim.world.get(e.mountId) as Known<EmplacementEntity> | undefined;
           if (em?.kind !== EMPLACEMENT.id) return;
           const index = em.mounts.findIndex((m) => m.item.def === e.weapon);
           if (index >= 0) drawOf(em.id, index).kick = 1;
@@ -190,7 +192,7 @@ function drawBipod(out: DrawLists, cam: CameraView, model: string, yoke: number)
  * The rounds at hand (`mag` of them, one per spot) and, while its loader holds one (`loader`: in the eye's sight), the
  * round in its hand.
  */
-function drawRounds(out: DrawLists, cam: CameraView, e: EmplacementEntity, index: number, look: MountLook, mag: number, loader: boolean): void {
+function drawRounds(out: DrawLists, cam: CameraView, e: Known<EmplacementEntity>, index: number, look: MountLook, mag: number, loader: boolean): void {
   const rounds = look.rounds!;
   const m = e.mounts[index]!;
   const def = EMPLACEMENTS.get(e.def).mounts[index]!;
@@ -219,10 +221,10 @@ const hand = { x: 0, y: 0, z: 0 };
 const side = { id: -1, team: -1 };
 
 /** Someone mans `e` whom the local eye cannot see (an enemy out of its sight: the soldiers' own rule). */
-function crewHidden(ctx: ClientContext, e: EmplacementEntity): boolean {
+function crewHidden(ctx: ClientContext, e: Known<EmplacementEntity>): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled) return false;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   for (const id of e.seats) {
     if (id < 0 || id === ctx.localId) continue;
     const s = ctx.sim.soldier(id);
@@ -236,7 +238,7 @@ function crewHidden(ctx: ClientContext, e: EmplacementEntity): boolean {
 }
 
 /** Mount `index` of `e` as the local eye sees it: now (and remembered), or — its crew hidden — as it was last seen. */
-function lastSeen(d: MountDraw, e: EmplacementEntity, index: number, f: FrameInfo, hidden: boolean): Seen {
+function lastSeen(d: MountDraw, e: Known<EmplacementEntity>, index: number, f: FrameInfo, hidden: boolean): Seen {
   if (hidden && d.seen) return d.seen;
   const m = e.mounts[index]!;
   const seen = d.seen ?? (d.seen = { frame: mountFrame(), stage: "idle", timer: 0, heat: 0, shots: 0, mag: 0 });

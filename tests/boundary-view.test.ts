@@ -13,24 +13,25 @@
  * 3. a tripwire for the hole the types leave (a frozen value still passes as
  *    its plain type): none of the sim's functions that write a soldier or an
  *    entity handed to them is imported on the client side.
+ *
+ * What the view shows is what a client may know — nothing of the server's
+ * (a bot's mind, the dice): tests/boundary-known.test.ts.
  */
 import { describe, expect, test } from "bun:test";
-import { Glob } from "bun";
 import type { ClientContext } from "../src/client/system";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { PICKUP } from "../src/sim/drops";
 import { held } from "../src/sim/items/inventory";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
-import type { SimState, Soldier } from "../src/sim/state";
+import type { KnownSoldier, KnownState } from "../src/sim/known";
 import { friendly } from "../src/sim/teams/teams";
 import type { SimContext, SimRead } from "../src/sim/context";
-import type { SimView } from "../src/sim/view";
+import { ownSoldier, type SimView } from "../src/sim/view";
 import { interactable } from "../src/sim/world/interact";
 import type { World } from "../src/sim/world/world";
+import { clientSide, code, DRIVERS, ROOT, simImports } from "./boundary-fixtures";
 import { headlessGame } from "./game-fixtures";
-
-const ROOT = `${import.meta.dir}/..`;
 
 // ------------------------------------------------------------------ 1. the type
 
@@ -91,7 +92,9 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
   // @ts-expect-error
   s.status.splice(0, 1);
   // @ts-expect-error
-  s.bot!.path[0]!.x = 3;
+  s.status[0]!.amount = 3;
+  // @ts-expect-error
+  s.busy!.left = 3;
   // @ts-expect-error
   view.state.soldiers[0]!.x = 1;
   // @ts-expect-error
@@ -141,20 +144,25 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
 
   // A function that may change the sim takes its whole context: a view is not one.
   // @ts-expect-error
-  const whole: SimContext = view;
-  void whole;
+  const context: SimContext = view;
+  void context;
 
-  // What reads is called as before: the view is all a query asks for, and a frozen value passes as its plain type.
+  // What reads is called as before: the view is all a query asks for, and a frozen value passes as its plain type —
+  // the plain type of what a client may know (sim/known.ts), which the sim's own record passes as too.
   const read: SimRead = view;
-  const plain: Soldier = s;
-  const state: SimState = view.state;
+  const plain: KnownSoldier = s;
+  const state: KnownState = view.state;
+  const truth: KnownSoldier = sim.soldier(1)!;
+  const whole: KnownState = sim.state;
   void read;
   void plain;
   void state;
+  void truth;
+  void whole;
   void friendly(view.state, s, s);
   void held(s);
-  void interactable(view, s);
-  for (const it of s.items) void it.mag;
+  void interactable(view, ownSoldier(view, 1)!);
+  for (const it of s.items) void it.def;
   void view.state.soldiers.filter((x) => x.alive).map((x) => x.id);
   void view.world.all(PICKUP).map((p) => p.item.def);
   view.events.on("reset", () => {});
@@ -207,31 +215,6 @@ describe("the client's sim is read-only", () => {
 });
 
 // ------------------------------------------------------------------ 2. and 3. the lint
-
-/**
- * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's, the
- * local one, a replay's; where a match is opened; and the debug API).
- */
-const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replica-driver.ts", "src/client/listen.ts", "src/client/replay-driver.ts", "src/client/debug.ts"]);
-
-/** The source with its comments blanked (a name in a comment is not a use). */
-const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-
-async function clientSide(): Promise<{ path: string; text: string }[]> {
-  const out: { path: string; text: string }[] = [];
-  for (const pattern of ["src/client/**/*.ts", "src/ui/**/*.ts", "src/audio/**/*.ts"]) {
-    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) out.push({ path, text: code(await Bun.file(`${ROOT}/${path}`).text()) });
-  }
-  return out;
-}
-
-/** What a module imports from the sim: [module, names]. */
-function simImports(text: string): { from: string; names: string[] }[] {
-  return [...text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"((?:\.\.\/)+sim\/[^"]*)"/g)].map((m) => ({
-    from: m[2]!.replace(/^(\.\.\/)+/, ""),
-    names: m[1]!.split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter((n) => n !== ""),
-  }));
-}
 
 /**
  * The sim's functions that write what they are handed (a soldier, an item, an entity, the state) without asking for

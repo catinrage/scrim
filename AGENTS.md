@@ -46,6 +46,11 @@ SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what
   `src/sim/field-groups.ts` — public, presence, owner or server — or it does not compile. A new draw of the dice goes to
   its stream (`src/sim/random.ts`: gameplay, bots, cosmetic). A listener of the sim's events runs once the tick is
   whole, never inside it; the event's tick and number are its second argument.
+- The game runs through a server, even alone: a `MatchServer` (`src/server/`) steps the sim, and the client's `Sim` is a
+  replica that is never stepped or written. Client code reads `ctx.sim` and asks for changes with `ctx.dispatch`; it
+  may only read what a client is sent (no bot minds, no server-group fields), and an action's answer is not there at
+  once. A test that sets a scene in a running `Game` writes to `game.authority` (the server's sim), never to the
+  replica. Every new event type gets its class for the per-client filter, as every new field gets its group.
 - A test's own definitions, entity kinds and modes (`test-` ids) go through `withTestDefs`, `withTestKind` and
   `withTestMode` (`tests/test-defs.ts`, `tests/test-kinds.ts`), which take them out again: the suite must pass in one
   process too (plain `bun test`).

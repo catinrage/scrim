@@ -1,0 +1,233 @@
+/**
+ * A server's WebSockets (docs/plan D6 "WebSocket first"; net/ws-link.ts has
+ * the frames and the client's end): `Bun.serve` listens, and every socket
+ * that opens is the server's end of a link (net/link.ts), handed to whoever
+ * hosts the match (`onLink`).
+ *
+ * What a server elsewhere must not trust is settled here, before a message
+ * reaches the match:
+ *
+ * - **the page that opened the socket** (a browser's `Origin`: server/door.ts
+ *   `originAllowed`) — another page's upgrade is answered 403;
+ * - **how large a message is** (`maxMessage`: a client's are small — a tick's
+ *   commands, an action): the socket closes on a larger one;
+ * - **how many messages** (`rate`: a bucket of `burst` messages, refilled
+ *   `perSecond`): a client that floods is closed (`CLOSE.Flood`);
+ * - **what a message is**: one that is no frame (not text, no lane's letter,
+ *   no JSON) closes the link (`CLOSE.Malformed`);
+ * - **a client that does not read**: what waits to be sent to it is bounded
+ *   (`backlog`), and past that the socket closes — a slow client does not
+ *   grow the server.
+ *
+ * Both lanes travel on the one socket (net/ws-link.ts). No TLS here: a
+ * server on the open internet stands behind a proxy that speaks `wss`.
+ * Anything that is no upgrade is the host's to answer (`fetch`: a status
+ * page), else a line saying what this is.
+ */
+import type { Server, ServerWebSocket } from "bun";
+import { GOODBYE, type Closing, type Lane, type LinkEnd } from "../src/net/link";
+import { CLOSE, closeReason, decodeFrame, encodeFrame, type WsStats } from "../src/net/ws-link";
+import { originAllowed } from "../src/server/door";
+
+export interface RateLimit {
+  /** Messages a client may send a second, over time. */
+  readonly perSecond: number;
+  /** And at once (a burst after a stall). */
+  readonly burst: number;
+}
+
+/** A client's messages are a tick's commands (64 a second) and now and then an action: this leaves room for a stall's burst and for redundancy. */
+export const DEFAULT_RATE: RateLimit = { perSecond: 240, burst: 480 };
+/** The largest message a client may send (bytes): a tick's commands are a few hundred. */
+export const MAX_FROM_CLIENT = 16 * 1024;
+/** How much may wait to be sent to one client (bytes) before it is closed: several whole states. */
+export const BACKLOG = 4 * 1024 * 1024;
+
+/** Where a link comes from. */
+export interface Peer {
+  /** The client's address, as the socket has it. */
+  readonly address: string;
+  /** The page that opened the socket (a browser's `Origin`); null: not a browser. */
+  readonly origin: string | null;
+}
+
+export interface WsHostOptions {
+  readonly port: number;
+  /** The address to listen on (default: every interface). */
+  readonly hostname?: string;
+  /** The pages a browser may connect from (server/door.ts `originAllowed`). */
+  readonly origins: readonly string[];
+  readonly maxMessage?: number;
+  readonly rate?: RateLimit;
+  readonly backlog?: number;
+  /** Seconds a socket may say nothing — no message, no answer to a ping — before it is closed (default 60). */
+  readonly idleSeconds?: number;
+  /** Deflate each message (the socket's own compression): fewer bytes on the wire for a little of the server's time. */
+  readonly compress?: boolean;
+  /** A client connected: the server's end of its link, and where it comes from. */
+  onLink(end: WsServerEnd, peer: Peer): void;
+  /** A request that is no upgrade (a status page); nothing: a line saying what this is. */
+  fetch?(req: Request): Response | undefined;
+  /** The clock the rate limit reads (ms; default `performance.now`). */
+  readonly now?: () => number;
+}
+
+export interface WsHost {
+  /** The port it listens on (the one given, or the one the system gave for 0). */
+  readonly port: number;
+  /** Links open now. */
+  readonly links: number;
+  /** Everything that went over every link so far, those closed since too. */
+  readonly traffic: Readonly<WsStats>;
+  /** Stop listening and close every link, saying why. */
+  stop(why?: Closing): void;
+}
+
+interface SocketData {
+  readonly peer: Peer;
+  end: WsServerEnd | null;
+}
+
+type Socket = ServerWebSocket<SocketData>;
+type Handler = (message: unknown, lane: Lane) => void;
+
+/** The server's end of a link over a WebSocket. */
+export class WsServerEnd implements LinkEnd<unknown, unknown> {
+  readonly stats: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
+  private handler: Handler | null = null;
+  private readonly early: [unknown, Lane][] = [];
+  private readonly closers: ((why: Closing) => void)[] = [];
+  private ended: Closing | null = null;
+  /** The bucket: messages it may still send now, and when that was counted (ms). */
+  private tokens: number;
+  private counted: number;
+
+  constructor(
+    private readonly socket: Socket,
+    private readonly rate: RateLimit,
+    private readonly now: () => number,
+    private readonly compress: boolean,
+    /** The host's count of everything, over every link. */
+    private readonly total: WsStats,
+  ) {
+    this.tokens = rate.burst;
+    this.counted = now();
+  }
+
+  get open(): boolean {
+    return this.ended === null;
+  }
+
+  send(message: unknown, lane: Lane = "reliable"): void {
+    if (this.ended) return;
+    const frame = encodeFrame(message, lane);
+    this.stats.sent++;
+    this.stats.sentChars += frame.length;
+    this.total.sent++;
+    this.total.sentChars += frame.length;
+    // (What does not go out at once waits in the socket's own buffer; past its bound the socket closes itself.)
+    this.socket.send(frame, this.compress);
+  }
+
+  receive(handler: Handler): void {
+    this.handler = handler;
+    while (this.early.length > 0 && this.handler === handler) {
+      const [message, lane] = this.early.shift()!;
+      handler(message, lane);
+    }
+  }
+
+  onClose(handler: (why: Closing) => void): void {
+    if (this.ended) handler(this.ended);
+    else this.closers.push(handler);
+  }
+
+  close(why: Closing = GOODBYE): void {
+    if (this.ended) return;
+    this.finish(why);
+    this.socket.close(why.code, closeReason(why.reason));
+  }
+
+  /** A frame from the socket: counted against the client's rate, then handed on. */
+  take(data: string | Buffer): void {
+    if (this.ended) return;
+    const now = this.now();
+    this.tokens = Math.min(this.rate.burst, this.tokens + ((now - this.counted) * this.rate.perSecond) / 1000);
+    this.counted = now;
+    if (this.tokens < 1) return this.close({ code: CLOSE.Flood, reason: "Too many messages" });
+    this.tokens -= 1;
+    const frame = typeof data === "string" ? decodeFrame(data) : null;
+    if (!frame) return this.close({ code: CLOSE.Malformed, reason: "Not a message" });
+    const size = (data as string).length;
+    this.stats.received++;
+    this.stats.receivedChars += size;
+    this.total.received++;
+    this.total.receivedChars += size;
+    if (this.handler) this.handler(frame.message, frame.lane);
+    else this.early.push([frame.message, frame.lane]);
+  }
+
+  /** The link is closed, once: whoever asked is told why. */
+  finish(why: Closing): void {
+    if (this.ended) return;
+    this.ended = why;
+    this.handler = null;
+    this.early.length = 0;
+    for (const closer of this.closers.splice(0)) closer(why);
+  }
+}
+
+const ABOUT = "A Scrim server. Join it from the game: Main menu › Join a server.\n";
+
+/** Listen for clients (see the header). */
+export function listenWs(o: WsHostOptions): WsHost {
+  const rate = o.rate ?? DEFAULT_RATE;
+  const now = o.now ?? (() => performance.now());
+  const ends = new Set<WsServerEnd>();
+  const traffic: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
+  const server: Server<SocketData> = Bun.serve<SocketData>({
+    port: o.port,
+    hostname: o.hostname ?? "0.0.0.0",
+    development: false,
+    fetch(req, srv) {
+      if ((req.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return o.fetch?.(req) ?? new Response(ABOUT, { headers: { "content-type": "text/plain; charset=utf-8" } });
+      const origin = req.headers.get("origin");
+      if (!originAllowed(origin, o.origins)) return new Response("This page may not connect to this server.\n", { status: 403 });
+      const peer: Peer = { address: srv.requestIP(req)?.address ?? "?", origin };
+      if (srv.upgrade(req, { data: { peer, end: null } })) return undefined as unknown as Response;
+      return new Response("Not a WebSocket upgrade.\n", { status: 400 });
+    },
+    websocket: {
+      maxPayloadLength: o.maxMessage ?? MAX_FROM_CLIENT,
+      backpressureLimit: o.backlog ?? BACKLOG,
+      closeOnBackpressureLimit: true,
+      idleTimeout: o.idleSeconds ?? 60,
+      sendPings: true,
+      perMessageDeflate: o.compress === true,
+      open(ws) {
+        const end = new WsServerEnd(ws, rate, now, o.compress === true, traffic);
+        ws.data.end = end;
+        ends.add(end);
+        end.onClose(() => void ends.delete(end));
+        o.onLink(end, ws.data.peer);
+      },
+      message(ws, message) {
+        ws.data.end?.take(message);
+      },
+      close(ws, code, reason) {
+        ws.data.end?.finish({ code, reason });
+      },
+    },
+  });
+  return {
+    port: server.port ?? o.port,
+    get links() {
+      return ends.size;
+    },
+    traffic,
+    stop(why: Closing = { code: CLOSE.Away, reason: "The server is shutting down" }) {
+      for (const end of [...ends]) end.close(why);
+      void server.stop(true);
+    },
+  };
+}

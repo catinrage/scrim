@@ -41,6 +41,7 @@ import type { AirAim } from "./air-aim";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
 import type { NetStats } from "./net/timeline";
+import type { DebugFacts } from "./debug-channel";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -159,6 +160,12 @@ export interface ClientContext {
   net?(): NetStats | null;
   /** The page asks for the net graph (appended: `?netgraph=1`; on by itself with `?ping`); absent: with the frame stats. */
   readonly netGraph?: boolean;
+  /**
+   * What the debug views are told that the client's own state does not hold (appended: client/debug-channel.ts) — the
+   * match's bodies as they are, a bot's with what its mind is at. Its operator's, in a match stepped in this page;
+   * absent otherwise (a guest's game; a server elsewhere), and the debug views then show what the client knows.
+   */
+  readonly debug?: DebugFacts;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

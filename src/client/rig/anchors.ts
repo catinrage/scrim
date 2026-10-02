@@ -22,11 +22,11 @@
  */
 import { wielded } from "../../sim/items/inventory";
 import type { ItemId } from "../../sim/items/types";
-import type { Soldier } from "../../sim/state";
 import { FALLBACK_ITEM, itemAnchors, lookOf } from "../looks";
 import type { RigPose } from "./body";
 import { holdFor, weaponPoint, type WeaponGeometry, type WPoint } from "./holds";
 import { toBody, worldDir, worldPoint } from "./space";
+import type { KnownSoldier } from "../../sim/known";
 
 export interface Anchor {
   x: number;
@@ -53,7 +53,7 @@ export function publishPose(soldierId: number, pose: RigPose | null): void {
 export const clearPoses = (): void => LIVE.clear();
 
 /** What the anchors need of a soldier (a full Soldier will do: its inventory says what is in hand). */
-export type Holder = Pick<Soldier, "id" | "x" | "y" | "aim"> & Partial<Pick<Soldier, "items" | "hand">>;
+export type Holder = Pick<KnownSoldier, "id" | "x" | "y" | "aim"> & Partial<Pick<KnownSoldier, "items" | "hand">>;
 
 /** What is in the soldier's hands, as its anchors are found: an item with a look, else the fallback's (FALLBACK_ITEM). */
 function inHand(soldier: Holder): ItemId {

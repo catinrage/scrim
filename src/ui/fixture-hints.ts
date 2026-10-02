@@ -9,11 +9,10 @@ import type { DoorEntity } from "../sim/doors/types";
 import { SWITCH, switchOn } from "../sim/lamps/switch";
 import type { SwitchEntity } from "../sim/lamps/types";
 import type { SimView } from "../sim/view";
-import type { Soldier } from "../sim/state";
-import type { Entity } from "../sim/world/entity";
+import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 
 /** What a door in reach says. */
-function doorHint(s: Readonly<Soldier>, d: Readonly<DoorEntity>): string {
+function doorHint(s: Readonly<OwnSoldier>, d: Readonly<Known<DoorEntity>>): string {
   if (d.locked) {
     if (carried(s, DOOR_TAGS.keys)) return "[E] Unlock the door";
     return carried(s, DOOR_TAGS.pick) ? "Hold [E] Pick the lock" : "Locked";
@@ -22,7 +21,7 @@ function doorHint(s: Readonly<Soldier>, d: Readonly<DoorEntity>): string {
 }
 
 /** What a switch in reach says: lights off or on; a fuse box, the power cut or restored (held, when its definition asks). */
-function switchHint(sim: SimView, e: Readonly<SwitchEntity>): string {
+function switchHint(sim: SimView, e: Readonly<Known<SwitchEntity>>): string {
   const def = SWITCHES.get(e.def);
   const on = switchOn(sim, e);
   const held = (on ? def.offTime : def.onTime) > 0 ? "Hold " : "";
@@ -31,9 +30,9 @@ function switchHint(sim: SimView, e: Readonly<SwitchEntity>): string {
 }
 
 /** The hint for `s` by what E would act on (`near`), or "" when that is no fixture — or its hands are busy (the dial says). */
-export function fixtureHint(sim: SimView, s: Readonly<Soldier>, near: Entity | null): string {
+export function fixtureHint(sim: SimView, s: Readonly<OwnSoldier>, near: KnownEntity | null): string {
   if (!near || s.busy) return "";
-  if (near.kind === DOOR.id) return doorHint(s, near as DoorEntity);
-  if (near.kind === SWITCH.id) return switchHint(sim, near as SwitchEntity);
+  if (near.kind === DOOR.id) return doorHint(s, near as Known<DoorEntity>);
+  if (near.kind === SWITCH.id) return switchHint(sim, near as Known<SwitchEntity>);
   return "";
 }
