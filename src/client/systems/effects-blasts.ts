@@ -71,6 +71,8 @@ const FLASH_LIGHT = [34, 34, 38] as const;
 const HE = { smoke: 22, ring: 48, debris: 18, embers: 44 } as const;
 /** How long after a blast (s, × √size) its smoke starts rolling up: the fireball burns bright first (fireballs.ts). */
 const SMOKE_AFTER = 0.32;
+/** A blast this far (m) over what is under it went off in the air: it marks no ground and throws none of it. */
+const AIRBURST = 1;
 /** The flash at the fireball's heart (HDR, for the bloom; its ball of fire is a volume: fireballs.ts). */
 const FIREBALL = { flash: [1.6, 0.85, 0.28] } as const;
 /** An HE's own look: what a blast without a look of its own is drawn as. */
@@ -132,9 +134,11 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
   }
   fx.shocks.ring(e.x, e.y, 11 * k, 0.55 * Math.min(1.3, k), 0.6 * Math.sqrt(k));
   if (fire) fx.shocks.haze(e.x, e.y, 2.6 * k, 1, 3.4 * k);
-  // On a roof, nothing marks the floor under it: dust sifts down from the roof instead.
+  // On a roof, nothing marks the floor under it: dust sifts down from the roof instead. Nor does one that went off
+  // up in the air (shot out of it, or its fuse run out in flight): no scorch, no ring of dust, no stones thrown.
   const roof = onRoof(map, e.x, e.y, e.z);
-  if (!roof && fire) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
+  const aloft = z - ground > AIRBURST;
+  if (!roof && !aloft && fire) fx.decals.add({ x: e.x, y: e.y, z: ground, radius: 1.5 * k, rot: rng.range(0, Math.PI * 2), kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.92, seed: rng.next() });
   // And on the wall faces round it that it reaches: soot climbing them.
   if (fire) for (const s of sootStamps(sootMarks(map, e.x, e.y, z), rng.next())) fx.decals.add(s);
   const me = ctx.sim.soldier(ctx.localId);
@@ -153,11 +157,11 @@ export function onExplode(fx: FxEnv, e: SimEventMap["explode"]): void {
     // Its smoke rolls up as the ball of fire cools into it (it would hide the fireball's bright moment).
     fx.after(SMOKE_AFTER * Math.sqrt(k), () => blastSmoke(fx, e.x, e.y, z, k, look.smoke ?? 1));
   }
-  groundRing(fx, e.x, e.y, z, k);
+  if (!aloft) groundRing(fx, e.x, e.y, z, k);
   if (fire) burningDebris(fx, e.x, e.y, z, k, look.burning);
-  // Debris: stones and clods thrown high, bouncing off walls; embers raining.
+  // Debris: stones and clods thrown high, bouncing off walls; embers raining. (None of the ground's from a burst in the air.)
   const surf = map.floorSurface(Math.floor(e.x), Math.floor(e.y));
-  const debris = fx.budget(ctx.lit, pieces(HE.debris, k), TIER.Vital);
+  const debris = aloft ? 0 : fx.budget(ctx.lit, pieces(HE.debris, k), TIER.Vital);
   for (let i = 0; i < debris; i++) {
     const a = rng.range(0, Math.PI * 2);
     const v = rng.range(2.5, 9) * Math.sqrt(k);

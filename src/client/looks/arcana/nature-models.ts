@@ -17,6 +17,11 @@
  *   looks/melee/shield-model.ts — the marks blades leave on it are placed by those lines) — three panes of silvered
  *   glass bent round its bearer, framed and hinged in gilt, a leather grip and strap behind; on its face an eye: a
  *   rim of gilt, an iris of moonlight, a bead of mirror for its pupil.
+ * - **Bonecaller**: a wand 46 cm long — a thigh bone held by its knuckle end, wound with a leather thong and a
+ *   cord with two finger bones hanging from it; on its far end a small skull, its sockets alight with the green
+ *   that raises the dead, a crown of three bone spurs behind it.
+ * - **Thornseed**: a pod the size of a fist — a dark woody husk in two halves, ringed with pale thorns, split
+ *   along its seam where a green shoot is already pushing out, a curl of it over the top.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { SHIELD_PLATE } from "../melee/shield-model";
@@ -220,5 +225,68 @@ export const MIRROR_WARD_MODEL: ModelDef = {
     lens("gilt", 1, 0.007),
     lens("glow-ward", 0.8, 0.0105),
     lens("mirror", 0.42, 0.015),
+  ],
+};
+
+// ------------------------------------------------------------------ the Bonecaller
+
+/** The wand's line: the bone's knuckle behind the hand, its shaft's end, the skull's middle and its radius. */
+const BC = { butt: -0.09, neck: 0.25, skull: 0.305, r: 0.047 } as const;
+
+/** A spur of bone swept back off the skull's crown, `side` across (−1 .. 1). */
+const spur = (side: number): PartDef => ({ ...box(-0.03, 0.03, { mat: "ivory", w: 0.008, w1: 0.001, z: 0.02, bevel: 0.002 }), at: P(BC.skull - 0.045, side * 0.034, 0.03), turn: { yaw: Math.PI - side * 0.5, pitch: 0, roll: 0 } });
+
+export const BONECALLER_MODEL: ModelDef = {
+  id: "bonecaller",
+  anchors: held(BC.butt - 0.02, BC.skull + BC.r),
+  rest: { roll: 0 },
+  parts: [
+    // The bone: its two knuckles behind the hand, the shaft swelling to its far end.
+    ball(P(BC.butt, 0.014, 0), { mat: "ivory", r: 0.021, ry: 0.019, rz: 0.018 }),
+    ball(P(BC.butt, -0.014, 0), { mat: "ivory", r: 0.021, ry: 0.019, rz: 0.018 }),
+    tube(BC.butt + 0.01, BC.neck, { mat: "ivory", r: 0.0125, r1: 0.016, solid: true, bevel: 0.003 }),
+    // The grip: a thong wound round it; the cord, and the finger bones that hang from it.
+    tube(-0.045, 0.05, { mat: "leather", r: 0.0152, solid: true, bevel: 0.002, detail: "ribs", n: 9 }),
+    tube(0.07, 0.082, { mat: "leather", r: 0.0165, solid: true, bevel: 0.002 }),
+    bar(0.076, 0.012, 0.062, 0.062, 0.0045, "ivory", -0.004),
+    bar(0.078, -0.012, 0.094, -0.058, 0.0042, "ivory", -0.004),
+    // The skull on its end: the dome, the jaw under the face, the three spurs of its crown.
+    ball(P(BC.skull, 0, 0.004), { mat: "ivory", r: BC.r, ry: 0.043, rz: 0.044 }),
+    ball(P(BC.skull + 0.026, 0, -0.022), { mat: "ivory", r: 0.026, ry: 0.03, rz: 0.02 }),
+    spur(-1),
+    spur(0),
+    spur(1),
+    // Its sockets, alight, looking up at whoever looks down on it; the light in its nose.
+    ball(P(BC.skull + 0.014, 0.0185, 0.034), { mat: "glow-soul", r: 0.0135, ry: 0.0125, rz: 0.013 }),
+    ball(P(BC.skull + 0.014, -0.0185, 0.034), { mat: "glow-soul", r: 0.0135, ry: 0.0125, rz: 0.013 }),
+    ball(P(BC.skull + 0.04, 0, 0.022), { mat: "glow-soul", r: 0.006, ry: 0.005, rz: 0.006 }),
+  ],
+};
+
+// ------------------------------------------------------------------ the Thornseed
+
+/** A thorn on the seed's husk at `turn` rad round it and `x` along it: a pale spike leaning out. */
+function prickle(x: number, turn: number, len = 0.02): PartDef {
+  const y = Math.cos(turn) * 0.03;
+  const z = Math.sin(turn) * 0.03;
+  return { ...tube(-len / 2, len / 2, { mat: "thorn", r: 0.0042, r1: 0.0004, solid: true }), at: P(x, y * 1.2, z * 1.2), turn: { yaw: Math.atan2(y, 0.6), pitch: -Math.atan2(z, 0.6), roll: 0 } };
+}
+
+export const THORNSEED_MODEL: ModelDef = {
+  id: "thornseed",
+  anchors: { ...held(-0.04, 0.05), port: P(0, 0, 0.04), handle: P(0, -0.02, 0.04) },
+  rest: { roll: 0 },
+  parts: [
+    // The husk: two halves, the seam between them green where it has split.
+    ball(P(-0.004, 0, 0), { mat: "husk", r: 0.04, ry: 0.034, rz: 0.033 }),
+    ball(P(0.004, 0, 0.002), { mat: "husk", r: 0.038, ry: 0.033, rz: 0.032 }),
+    tube(-0.003, 0.003, { mat: "sprout", r: 0.0352, solid: true, bevel: 0.002 }),
+    // Its thorns: a ring round each half, and one on its tip.
+    ...[0.4, 1.7, 2.9, 4.1, 5.4].map((a) => prickle(-0.016, a)),
+    ...[0.9, 2.2, 3.5, 4.8, 6.0].map((a) => prickle(0.017, a)),
+    { ...tube(-0.012, 0.012, { mat: "thorn", r: 0.005, r1: 0.0005, solid: true }), at: P(0.047, 0, 0) },
+    // The shoot pushing out of the seam and curling over the top.
+    { ...tube(-0.016, 0.016, { mat: "sprout", r: 0.0052, r1: 0.003, solid: true, caps: "round" }), at: P(0.002, 0.006, 0.042), turn: { yaw: 0.5, pitch: -1.1, roll: 0 } },
+    ball(P(0.012, 0.012, 0.058), { mat: "sprout", r: 0.011, ry: 0.006, rz: 0.004 }),
   ],
 };

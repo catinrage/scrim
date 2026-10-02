@@ -125,6 +125,8 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   scream: { soldierId: BOT, item: "banshee-horn", x: 15.5, y: 5, z: 1.2, angle: 0, arc: 0.52, length: 10, time: 0.4, soldiers: 1 },
   bat: { by: BOT, targetId: 44, def: "he", x: 18, y: 5, z: 1, vx: 9, vy: 0, vz: 1, taken: true },
   mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
+  raise: { soldierId: ME, item: "bonecaller", summonId: 9, bodyId: BOT, life: 1, x: 14, y: 5, angle: 0, rise: 0.9 },
+  intercepted: { projectileId: 31, def: "he", item: "he", ownerId: BOT, attackerId: ME, source: "interceptor-gun", x: 12, y: 5, z: 3.2, how: "detonate", mountId: 40 },
   // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
   heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
   kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
@@ -260,6 +262,9 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   scream: ["scream"],
   bat: ["scream"],
   mark: [],
+  raise: ["raise"],
+  // What is shot out of the air: the round's crack on it, up there.
+  intercepted: ["impact"],
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],
   kill: [],

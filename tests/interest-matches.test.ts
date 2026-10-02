@@ -117,7 +117,8 @@ function checkFrame(w: Watch, player: number): void {
     if (group === "public") expect({ tick, key, same: JSON.stringify(mine[key]) === JSON.stringify(from[key]) }).toEqual({ tick, key, same: true });
     if (group === "server") expect({ tick, key, got: mine[key] }).toEqual({ tick, key, got: Array.isArray(from[key]) ? [] : 0 });
   }
-  expect(rosterOf(f.state).map((r) => [r.id, r.name, r.team, r.alive, r.kills, r.deaths])).toEqual(st.soldiers.map((s) => [s.id, s.name, s.team, s.alive, s.kills, s.deaths]));
+  // (The players: something summoned has no row.)
+  expect(rosterOf(f.state).map((r) => [r.id, r.name, r.team, r.alive, r.kills, r.deaths])).toEqual(st.soldiers.filter((s) => !s.summon).map((s) => [s.id, s.name, s.team, s.alive, s.kills, s.deaths]));
   expect(f.state.sightings).toEqual(spectator ? st.sightings : st.sightings.filter((r) => r.team === me.team));
   expect(f.state.pings).toEqual(spectator ? st.pings : st.pings.filter((p) => pingSeenBy(st, me, p)));
 

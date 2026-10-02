@@ -41,6 +41,8 @@ export const MOLOTOV_PROJECTILE: ProjectileDef = {
   hitsBodies: false,
   tumble: 11,
   payload: { kind: "area", area: "fire" },
+  // Shot in the air (sim/projectiles/intercept.ts), the bottle is gone: its fuel never pools.
+  intercept: "destroy",
 };
 
 /** The gas grenade: a canister thrown as a smoke grenade is; it vents its cloud once it rests, or 1.5 s after the throw. */
@@ -56,6 +58,7 @@ export const GAS_PROJECTILE: ProjectileDef = {
   hitsBodies: false,
   tumble: 16,
   payload: { kind: "area", area: "gas" },
+  intercept: "destroy",
 };
 
 export const FIRE_GAS_PROJECTILES: readonly ProjectileDef[] = [MOLOTOV_PROJECTILE, GAS_PROJECTILE];

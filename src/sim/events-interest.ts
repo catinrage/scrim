@@ -20,7 +20,8 @@ export interface InterestEvents {
   heard: { of: string; x: number; y: number; z: number; event: object };
   /**
    * A body died where this player neither saw nor owned it: what everyone is told of a death — who, by whom, with
-   * what (the kill feed's row) — and nothing of where. A player who saw it gets the `death` itself instead.
+   * what (the kill feed's row) — and nothing of where. A player who saw it gets the `death` itself instead. (`summon`,
+   * as the death's: the victim was something summoned — no player's death, and no row of the feed.)
    */
-  kill: { victimId: number; victimKind: BodyKind; killerId: number; source: string; headshot: boolean; damageType?: string; assisterId?: number; flashAssist?: boolean };
+  kill: { victimId: number; victimKind: BodyKind; killerId: number; source: string; headshot: boolean; damageType?: string; assisterId?: number; flashAssist?: boolean; summon?: string };
 }

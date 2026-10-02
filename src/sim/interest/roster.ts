@@ -11,6 +11,9 @@
  *
  * As the mode allows: where a mode hides who is dead (`GameModeDef.hidesDead`), the rows of soldiers who are no
  * friends of the player show them alive, their scores untold (a score would say who died).
+ *
+ * The roster is the players: something a soldier summoned (`Soldier.summon`: sim/summons/) is no player — it is in
+ * no score and no mode counts it — and has no row. Who meets one knows it by its body.
  */
 import type { SimRead } from "../context";
 import type { PlayerView } from "../perception/player";
@@ -29,6 +32,7 @@ export function rosterFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView
   const hides = view.id >= 0 && modeById(st.mode.id).hidesDead === true;
   const out: RosterRow[] = [];
   for (const s of st.soldiers) {
+    if (s.summon) continue;
     const row = rowOf(s);
     if (hides && s.id !== view.id && !friendly(st, view, s)) {
       row.alive = true;
@@ -43,7 +47,10 @@ export function rosterFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView
 
 /** The roster of `state`: what a server sent with it, else its own soldiers' rows (see the file's comment). */
 export function rosterOf(state: Readonly<Pick<SimState, "roster" | "soldiers">>): readonly RosterRow[] {
-  return state.roster ?? state.soldiers.map(rowOf);
+  if (state.roster) return state.roster;
+  const out: RosterRow[] = [];
+  for (const s of state.soldiers) if (!s.summon) out.push(rowOf(s));
+  return out;
 }
 
 /** The row of soldier `id` in `state`'s roster. */
@@ -53,6 +60,6 @@ export function rosterRow(state: Readonly<Pick<SimState, "roster" | "soldiers">>
     for (const r of rows) if (r.id === id) return r;
     return undefined;
   }
-  for (const s of state.soldiers) if (s.id === id) return rowOf(s);
+  for (const s of state.soldiers) if (s.id === id) return s.summon ? undefined : rowOf(s);
   return undefined;
 }

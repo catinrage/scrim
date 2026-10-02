@@ -29,6 +29,7 @@ import type { EnvState } from "./environment";
 import type { HitInfo, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
+import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
 export type { HitInfo, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
@@ -285,6 +286,15 @@ export interface Soldier {
    * sim/perception/sight.ts). 0 for anyone who wears none.
    */
   veil: number;
+
+  // ------------------------------------------------------------- appended (what is raised: sim/summons/)
+  /** The body it left where it last fell (sim/summons/remains.ts): what something may raise, for a while. Null before its first death — and for a summon. */
+  fell: Fallen | null;
+  /**
+   * Its bond, if it was summoned (sim/summons/summon.ts: who raised it, with what, how long it has left): a soldier
+   * with one is not a player — in no score, never respawned, counted by no mode. Null for everyone else.
+   */
+  summon: Summon | null;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -642,6 +652,8 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     planFrom: null,
     perch: -1,
     veil: 0,
+    fell: null,
+    summon: null,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

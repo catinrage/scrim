@@ -76,8 +76,9 @@ export const MORTAR_BLAST = {
 } as const satisfies BlastPayload;
 
 export const EMPLACEMENT_PROJECTILES: readonly ProjectileDef[] = [
-  { id: "mortar-he", ...SHELL, payload: MORTAR_BLAST },
-  { id: "mortar-smoke", ...SHELL, payload: { kind: "area", area: "smoke" } },
+  // (Shot in the air by what looks for what flies — sim/projectiles/intercept.ts —, an HE shell bursts up there; a smoke shell is spent.)
+  { id: "mortar-he", ...SHELL, payload: MORTAR_BLAST, intercept: "detonate" },
+  { id: "mortar-smoke", ...SHELL, payload: { kind: "area", area: "smoke" }, intercept: "destroy" },
 ];
 
 /** The M2 on its tripod: mounted only (a nest's), never carried. */

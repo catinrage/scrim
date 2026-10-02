@@ -61,6 +61,9 @@ export interface LightningLook {
   readonly sparks: number;
   /** An arc's width and brightness, as a share of the bolt's (a chain's jumps are thinner). */
   readonly arc: number;
+  // appended (Buildings: a coil's discharge)
+  /** What it sounds like where it leaves: its crack and the thunder rolling off (absent), or a coil's snap alone ("zap"). */
+  readonly sound?: "zap";
 }
 
 /**
@@ -101,3 +104,25 @@ export interface ElementLooks {
   /** Its gust is seen (its `gust` events): the wind's streaks and dust, and what it carries off. */
   readonly gust?: GustLook;
 }
+
+/**
+ * A storm's lightning — a thin white-hot channel in a violet-blue glow, jagged in 40 cm pieces, a fork every metre and
+ * a half or so —, in one place: what a staff calls down and what a coil lets go are the same bolt.
+ */
+export const STORM_LIGHTNING: LightningLook = {
+  core: [3.4, 3.8, 4.8],
+  glow: [0.5, 0.7, 2.0],
+  width: 0.034,
+  halo: 0.15,
+  piece: 0.4,
+  jag: 0.5,
+  forkEvery: 1.6,
+  fork: 0.4,
+  time: 0.34,
+  strokes: 3,
+  light: [1.9, 2.4, 4.0],
+  reach: 13,
+  flash: 0.06,
+  sparks: 26,
+  arc: 0.7,
+};

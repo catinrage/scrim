@@ -15,6 +15,7 @@ import type { AreaDef } from "../../areas/types";
 import type { DamageTypeDef, ResistanceProfile, StatusDef } from "../../damage/types";
 import type { AmmoDef, ItemDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
+import type { ActorDef } from "../../teams/types";
 import { ELEMENTS } from "./elements";
 import { LIGHT } from "./light";
 import { SPACE } from "./space";
@@ -35,6 +36,8 @@ export interface ArcanaBatch {
   readonly statuses?: readonly StatusDef[];
   readonly damageTypes?: readonly DamageTypeDef[];
   readonly profiles?: readonly ResistanceProfile[];
+  // appended (batch 3: what is raised fights in a body of its own)
+  readonly actors?: readonly ActorDef[];
 }
 
 /** The batches, in the order they are registered: one line each. */
@@ -55,3 +58,4 @@ export const ARCANA_AREAS: readonly AreaDef[] = all((b) => b.areas);
 export const ARCANA_STATUSES: readonly StatusDef[] = all((b) => b.statuses);
 export const ARCANA_DAMAGE_TYPES: readonly DamageTypeDef[] = all((b) => b.damageTypes);
 export const ARCANA_PROFILES: readonly ResistanceProfile[] = all((b) => b.profiles);
+export const ARCANA_ACTORS: readonly ActorDef[] = all((b) => b.actors);

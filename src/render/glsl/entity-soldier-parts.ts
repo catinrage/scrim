@@ -13,7 +13,8 @@
  * (Urban SWAT), a snow-camo parka under a light rig (Arctic), a light rig
  * over woodland camo (Recon). On the back: a satchel, a small pack with a
  * rolled blanket across its top, an assault pack with its cobalt ID panel,
- * a big ruck with a roll on top, or nothing.
+ * a big ruck with a roll on top, or nothing. And, for a body that wears
+ * nothing (an actor's look: a skeleton), its ribs.
  *
  * Readability (PLAN §10): from above at play zoom a soldier is ~30 px, so the
  * team colour covers what the camera sees most — head, shoulders, often the
@@ -34,10 +35,13 @@ void boot(inout Surf s, vec3 ankle, float yaw, float pitch, float px, float fall
   vec3 f = yawFwd(yaw);
   float cp = cos(pitch);
   float sp = sin(pitch);
+  // Soft shoes (a thief's): slimmer and shorter than a boot, no laces.
+  float soft = SOFT_SHOES ? 1.0 : 0.0;
+  float toes = 0.13 - 0.02 * soft;
   vec3 heel = ankle + vec3(-f.xy * 0.05 * cp, -0.035 + 0.05 * sp);
-  vec3 toe = ankle + vec3(f.xy * 0.13 * cp, -0.05 - 0.13 * sp);
-  Hit b = tube(heel, toe, 0.056, 0.05, px);
-  float lace = (1.0 - smoothstep(0.012, 0.02, abs(dot(b.q.xy, yawRight(yaw).xy)))) * step(0.2, b.s) * step(b.s, 0.75) * step(0.02, b.q.z);
+  vec3 toe = ankle + vec3(f.xy * toes * cp, -0.05 - toes * sp);
+  Hit b = tube(heel, toe, 0.056 - 0.009 * soft, 0.05 - 0.008 * soft, px);
+  float lace = (1.0 - smoothstep(0.012, 0.02, abs(dot(b.q.xy, yawRight(yaw).xy)))) * step(0.2, b.s) * step(b.s, 0.75) * step(0.02, b.q.z) * (1.0 - soft);
   vec3 col = BOOT * (1.0 - 0.35 * lace) * bodyAO(b.z + 0.25, fallen);
   // Trainers (Street Crew): a dark sole under the white.
   if (TORSO_STYLE == TORSO_HOODIE) col *= mix(0.25, 1.0, smoothstep(-0.02, 0.012, b.q.z));
@@ -141,6 +145,39 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     spec = 0.12;
     return c;
   }
+  if (TORSO_STYLE == TORSO_SNEAK) {
+    // A close dark knit, ribbed, its roll neck up; a sling's webbing from the left shoulder down across the back to
+    // the right hip, stitched in the crew's colour, and the tool roll it carries low on the back.
+    vec3 c = CLOTH * (0.86 + 0.14 * sin(q.z * 70.0)) * (1.0 - 0.3 * smoothstep(0.8, 0.9, q.z));
+    float across = q.y * 0.78 + q.z * 0.62 - 0.08;
+    float sling = 1.0 - smoothstep(0.06, 0.09, abs(across));
+    float stitch = (1.0 - smoothstep(0.012, 0.03, abs(abs(across) - 0.05))) * sling;
+    float roll = smoothstep(-0.48, -0.6, q.x) * (1.0 - smoothstep(0.3, 0.36, abs(q.y - 0.12))) * (1.0 - smoothstep(0.13, 0.18, abs(q.z + 0.3)));
+    c = mix(c, STRAP, sling);
+    c = mix(c, VEST * (0.8 + 0.3 * step(0.5, fract(q.y * 5.0))), roll);
+    c = mix(c, TEAM, stitch);
+    team = stitch;
+    return c;
+  }
+  if (TORSO_STYLE == TORSO_JACKET) {
+    // A watchman's jacket: a dark collar, epaulettes and a zip; reflective braces over the shoulders and a pale panel
+    // across the upper back, the firm's name blocked out on it; a badge on the left breast.
+    vec3 c = CLOTH * (0.9 + 0.14 * vnoise(q.yz * 26.0));
+    float braces = smoothstep(0.4, 0.46, abs(q.y)) * (1.0 - smoothstep(0.6, 0.66, abs(q.y))) * smoothstep(0.1, 0.3, q.z);
+    float panel = (1.0 - smoothstep(0.34, 0.4, abs(q.y))) * smoothstep(-0.28, -0.42, q.x) * smoothstep(0.05, 0.15, q.z);
+    float letters = panel * step(0.3, fract(q.y * 7.0 + 0.5)) * (1.0 - smoothstep(0.08, 0.12, abs(q.z - 0.42)));
+    float tabs = smoothstep(0.7, 0.76, abs(q.y)) * smoothstep(0.25, 0.45, q.z) * (1.0 - smoothstep(0.12, 0.2, abs(q.x)));
+    float zip = (1.0 - smoothstep(0.012, 0.03, abs(q.y))) * step(0.3, q.x);
+    float badge = (1.0 - smoothstep(0.05, 0.085, length(vec2(q.y + 0.33, q.z - 0.32)))) * step(0.4, q.x);
+    c = mix(c, VEST, max(smoothstep(0.82, 0.9, q.z), tabs));
+    c = mix(c, STRAP * 1.6, zip);
+    c = mix(c, TEAM, braces);
+    c = mix(c, GEAR * (1.0 - 0.7 * letters), panel);
+    c = mix(c, vec3(0.6, 0.58, 0.5), badge);
+    spec = mix(0.08, 1.3, max(badge, zip * 0.5));
+    team = max(braces, panel * 0.5);
+    return c;
+  }
   if (TORSO_STYLE == TORSO_PARKA || TORSO_STYLE == TORSO_LIGHTRIG) {
     // Camo (snow or woodland) under a light rig: pouches across the chest, shoulder straps.
     vec3 c = cloth;
@@ -148,6 +185,13 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     c = mix(c, VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0)) * (1.0 - 0.5 * pouchSeams(q, 2.8)), rig);
     c = mix(c, STRAP, strap * step(0.1, q.z) * (1.0 - rig));
     return c;
+  }
+  if (TORSO_STYLE == TORSO_RIBS) {
+    // A ribcage (an actor's look: a skeleton): hoops of bone round the chest, dark between them; the spine down
+    // the back and the breastbone down the front whole.
+    float rib = smoothstep(-0.35, 0.2, sin(q.z * 24.0));
+    float keel = 1.0 - smoothstep(0.07, 0.13, abs(q.y));
+    return VEST * mix(0.14, 1.0, max(rib, keel));
   }
   // Plate carrier over slate fatigues: padded shoulder straps, three mag pouches along the front edge.
   vec3 c = VEST * (0.9 + 0.2 * vnoise(q.yz * 30.0));

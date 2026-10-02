@@ -44,6 +44,8 @@ import { bell } from "./synth-bell";
 import { whisper } from "./synth-whisper";
 import { scream } from "./synth-scream";
 import { wisp } from "./synth-light";
+import { raise } from "./synth-raise";
+import { hedge } from "./synth-hedge";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -179,6 +181,10 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   scream,
   // appended (light and shadow: a spirit's orb)
   wisp,
+  // appended (what is raised)
+  raise,
+  // appended (what an area raises)
+  hedge,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

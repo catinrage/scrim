@@ -4,13 +4,15 @@
  * is drawn that the player was not sent, an enemy leaves and enters as the fog of war always showed it — with its
  * fade —, and a body nobody saw fall lies where it is.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON } from "../src/sim/command";
 import { EAST, NEAR, WEST } from "./interest-fixtures";
 import { filteredGames, kill } from "./interest-replica";
 
+// (A game is built for each test: seconds, on a busy machine.)
+setDefaultTimeout(60_000);
 const games = filteredGames();
 afterEach(() => games.end());
 const { frames, yard } = games;

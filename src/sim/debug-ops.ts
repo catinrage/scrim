@@ -29,6 +29,8 @@ import type { Soldier } from "./state";
 import type { JsonValue } from "./teams/modes";
 import { VEHICLE } from "./vehicles/vehicle";
 import { BUILD_DEBUG_OPS } from "./build/debug";
+import { fillMouth, SAFE } from "./heist/safe";
+import type { SafeEntity } from "./heist/types";
 
 /** An item instance's fields a kit shortcut may set. */
 export type ItemFields = Partial<Pick<ItemInstance, "mag" | "reserve" | "count">>;
@@ -159,6 +161,17 @@ export const DEBUG_OPS = {
 
   // ------------------------------------------------------------------ buildings (`__scrim.ext.build`; sim/build/debug.ts)
   ...BUILD_DEBUG_OPS,
+  // ------------------------------------------------------------------ the heist (the shot harness's stills)
+  /**
+   * Another bag of what safe `id` holds laid in its open mouth, soldier `owner`'s side's to take (a still of the open
+   * safe with its bag, beside a thief who already carries one). Its id (-1: no such safe, it is shut, or it holds nothing).
+   */
+  "heist.bag"(ctx: SimContext, id: number, owner: number): number {
+    const e = ctx.world.get(id);
+    const by = soldierOf(ctx, owner);
+    if (e?.kind !== SAFE.id || !(e as SafeEntity).open || !by) return -1;
+    return fillMouth(ctx, e as SafeEntity, by.id, by.team)?.id ?? -1;
+  },
 } satisfies Record<string, (ctx: SimContext, ...args: never[]) => JsonValue | undefined>;
 
 export type DebugOp = keyof typeof DEBUG_OPS;

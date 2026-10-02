@@ -135,7 +135,8 @@ export const EVENT_RULES: Rules = {
     hush: { targetId: NOBODY, attackerId: NOBODY, armourDamage: 0, hpLeft: 0, headshot: false, distance: undefined, punch: undefined },
   },
   // Who does not see it is told of it all the same (`kill`: sim/interest/events-for.ts).
-  death: { to: "heard", of: (e) => [e.victimId, e.killerId, e.assisterId ?? NOBODY], at: (e, o) => put(o, e.x, e.y, 1), sound: 30 },
+  // (Something summoned falls apart louder than a body drops: its item's own sound.)
+  death: { to: "heard", of: (e) => [e.victimId, e.killerId, e.assisterId ?? NOBODY], at: (e, o) => put(o, e.x, e.y, 1), sound: (_ctx, e) => (e.summon === undefined ? 30 : 38) },
   dummyReset: { to: "heard", thing: (e) => e.dummyId, sound: 20, hush: { dummyId: NOBODY } },
   whizz: { to: "owner", of: (e) => [e.soldierId] },
   dryfire: { to: "heard", body: (e) => e.soldierId, sound: 12, hush: { soldierId: NOBODY, mountId: undefined } },
@@ -374,6 +375,16 @@ export const EVENT_RULES: Rules = {
     at: (e, o) => put(o, e.x, e.y, e.z),
     sound: 32,
     hush: { sourceId: NOBODY, targetId: NOBODY, owner: NOBODY, hold: 0 },
+  },
+  // A body raised: seen where it stood up (whose body it was says which corpse is gone), heard as far as its call carries.
+  raise: { to: "heard", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, 1), sound: 38, hush: { soldierId: NOBODY, summonId: NOBODY } },
+  // A shell struck in the air: seen up there, its crack heard as a round's on anything.
+  intercepted: {
+    to: "heard",
+    of: (e) => [e.ownerId, e.attackerId],
+    at: (e, o) => put(o, e.x, e.y, e.z),
+    sound: 40,
+    hush: { projectileId: NOBODY, ownerId: NOBODY, attackerId: NOBODY, mountId: undefined },
   },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,

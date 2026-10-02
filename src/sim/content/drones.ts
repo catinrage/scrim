@@ -96,6 +96,7 @@ export const DRONE_BOMB: ProjectileDef = {
   fuse: 6,
   trigger: "impact",
   payload: HE_BLAST,
+  intercept: "detonate",
   incoming: 1.2,
 };
 

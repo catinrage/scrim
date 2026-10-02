@@ -16,6 +16,7 @@
  *   the rig holds it (a reload's MAG_STATE.InHand), tipped over the cap as it
  *   pours (the sim's reload stage `magIn`).
  */
+import { actorLookOf } from "../looks/actor-looks";
 import { DAMAGE_TYPES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import { held } from "../../sim/items/inventory";
@@ -77,6 +78,12 @@ export interface MeleeFxStats {
   cans: number;
 }
 
+/** Soldier `id` is a body that does not bleed (its actor's look: a skeleton's bones). */
+function bloodless(ctx: ClientContext, id: number): boolean {
+  const s = ctx.sim.soldier(id);
+  return s !== undefined && actorLookOf(s.actor)?.chips !== undefined;
+}
+
 export function meleeFxSystem(): ClientSystem {
   const blades = new Map<number, Blade>();
   const stats: MeleeFxStats = { trails: 0, segments: 0, puffs: 0, sparks: 0, sprays: 0, cans: 0 };
@@ -119,7 +126,7 @@ export function meleeFxSystem(): ClientSystem {
     unsub.push(
       ev.on("hit", (e) => {
         // (Only a blow that draws blood: a laser's beam burns on and on too, bloodless.)
-        if (strikesOnAndOn(e.source) && e.targetKind === "soldier" && DAMAGE_TYPES.find(e.damageType ?? "")?.blood !== false) spray(ctx, e);
+        if (strikesOnAndOn(e.source) && e.targetKind === "soldier" && DAMAGE_TYPES.find(e.damageType ?? "")?.blood !== false && !bloodless(ctx, e.targetId)) spray(ctx, e);
       }),
     );
     unsub.push(ev.on("leave", (e) => blades.delete(e.soldierId)));

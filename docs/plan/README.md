@@ -101,17 +101,19 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | The model atlas widened (M4.7): more than 64 materials, so new models stop reusing old ones | `track/atlas-v2` | [M4](milestones/m04-packages.md) | ◐ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3). Done: with `?menu=1` the loop menu → match → menu works without a reload | `track/shell-session` | [Shell](milestones/shell.md) | ☑ |
 | | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ☑ |
-| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ☑ |
+| | Shader diet: the scene and soldier programs are at their Windows compile budgets (8.63 of 9 s; 51.4 of 52 s). Features only some content needs become variants; a quarter of each limit free again, the picture unchanged | `track/shader-diet` | [tracks](milestones/tracks.md) | ◐ |
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
 | | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
-| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ◐ |
+| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ☑ |
+| | Buildings, batch 4: eyes, ears, light and support (Generator and the powered link, Listening Post, Camera Post, Smoke Stack, Decoy Projector, Respawn Beacon) | `track/build-support` | [Buildings](milestones/buildings.md) | ◐ |
 | | Buildings, batch 3: walls and ground (owned tile changes; Sandbag Line, Blast Wall, Team Gate, Barbed Wire, Watchtower, Teleporter Pads) | `track/build-ground` | [Buildings](milestones/buildings.md) | ◐ |
 | | The shell: one registry of settings, the settings page (Video, Audio, Controls with rebinding, Game, Accessibility), pause and results in the look, the desktop bridge (SH.4, SH.6, SH.7) | `track/shell-settings` | [Shell](milestones/shell.md) | ◐ |
 | **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
 | | Heist's art pass: furniture, fences, containers and vehicles as props, windows that spill light, alarm beacons, the cuffs seen | | [M14](milestones/m14-heist.md) | ☐ |
 | | Arcana, batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp) | `track/arcana-light` | [Arcana](milestones/arcana.md) | ◐ |
 | | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
-| | Buildings, batches 4–5 once the items they name have landed: eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
+| | Buildings, batch 5 once the Sunlance has landed: fantasy (Rune Ward, Sun Mirror, Bone Obelisk) | | [Buildings](milestones/buildings.md) | ☐ |
 | | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
 | | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ◐ |
 | **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |

@@ -221,9 +221,12 @@ export class UiEvents {
     return s ? eyeHeight(s) : EYE_HEIGHT;
   }
 
-  /** A body's display name: soldiers by name (the roster's: whether or not its body is in the state), dummies as "Dummy N". */
+  /**
+   * A body's display name: soldiers by name — the roster's, whether or not its body is in the state; one with no row
+   * (something summoned) by its body's —, dummies as "Dummy N".
+   */
   nameOf(id: number): string | null {
-    const s = rosterRow(this.sim.state, id);
+    const s = rosterRow(this.sim.state, id) ?? this.sim.soldier(id);
     if (s) return s.name;
     const i = this.sim.world.all(DUMMY).findIndex((d) => d.id === id);
     return i >= 0 ? `Dummy ${i + 1}` : null;
@@ -279,7 +282,7 @@ export class UiEvents {
 
   /** A soldier's team, off the roster (−1: no such soldier — a dummy, one who left). */
   teamOf(id: number): TeamId | -1 {
-    return rosterRow(this.sim.state, id)?.team ?? -1;
+    return (rosterRow(this.sim.state, id) ?? this.sim.soldier(id))?.team ?? -1;
   }
 
   /** The kill feed's row for a death (`death`, or the `kill` a server sends of one out of sight: the same names). */
@@ -307,6 +310,8 @@ export class UiEvents {
   }
 
   private onDeath(e: SimEventMap["death"]): void {
+    // Something summoned falling is no player's death: no row for it (what it killed is its master's row, as said).
+    if (e.summon !== undefined) return;
     const local = this.listener.localId;
     const entry = this.rowOf(e);
     if (e.victimKind === "soldier") this.counts.kills++;
@@ -319,6 +324,7 @@ export class UiEvents {
 
   /** A death the local player did not see: its row, now (there is no tracer to wait for). */
   private onKill(e: SimEventMap["kill"]): void {
+    if (e.summon !== undefined) return;
     if (e.victimKind === "soldier") this.counts.kills++;
     this.push(this.rowOf(e));
   }

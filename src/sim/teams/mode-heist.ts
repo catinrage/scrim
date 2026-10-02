@@ -15,8 +15,8 @@
  * - **What a match of it opens with** (sim/recipe.ts): five guards against
  *   the players' thieves — one for each post of its level, the Depot
  *   (src/maps/depot), the map it opens on.
- * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick and a
- *   smoke; a guard his taser, keys and cuffs.
+ * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick, a
+ *   smoke and three noise makers; a guard his taser, keys and cuffs.
  * - **Where they start**: the thieves at their team's spawn points; the
  *   guards at the map's guard posts (`guard-post` placements, in the map's
  *   order, facing as the post does), then at their team's spawn points.

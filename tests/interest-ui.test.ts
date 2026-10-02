@@ -4,7 +4,7 @@
  * roster), a death out of sight is its row at once, the sound rings come from what the server sends in an unseen
  * event's place, and the radar keeps an enemy's last-seen mark after its body has gone out of the state.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Game } from "../src/client/game";
 import { dmHud } from "../src/client/looks/mode-hud-match";
 import type { SimEventMap, SimEventType } from "../src/sim/events";
@@ -17,6 +17,8 @@ import { PING_GAP, UiEvents, type Listener } from "../src/ui/ui-events";
 import { EAST, NEAR, WEST } from "./interest-fixtures";
 import { filteredGames, kill, type FilteredDriver } from "./interest-replica";
 
+// (A game is built for each test: seconds, on a busy machine.)
+setDefaultTimeout(60_000);
 const games = filteredGames();
 afterEach(() => games.end());
 const { frames, yard } = games;
@@ -157,5 +159,5 @@ describe("the radar", () => {
     expect(update().ghosts).toEqual([]);
     void driver;
     void WEST;
-  });
+  }, 60_000);
 });

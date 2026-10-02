@@ -9,7 +9,7 @@ import { debugAction } from "../src/sim/debug-ops";
 import { GROUPS, SOLDIER_GROUPS, STATE_GROUPS, type FieldGroup } from "../src/sim/field-groups";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_SIDE } from "../src/sim/heist/types";
-import { bodyGroups, BY_EAR, rosterOf, type RosterRow } from "../src/sim/interest";
+import { bodyGroups, BY_EAR, KIND_INTEREST, rosterOf, type RosterRow } from "../src/sim/interest";
 import { held } from "../src/sim/items/inventory";
 import { playerView } from "../src/sim/perception/player";
 import { createMatch } from "../src/sim/recipe";
@@ -17,6 +17,7 @@ import { Sim } from "../src/sim/sim";
 import { SNAPSHOT_VERSION } from "../src/sim/snapshot";
 import { createSoldier, createState, type SimState, type Soldier } from "../src/sim/state";
 import { modeById } from "../src/sim/teams/modes";
+import { entityKinds } from "../src/sim/world/kinds";
 import { EAST, inFrame, NEAR, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { addAt, arm, cmd, setRules } from "./sim-fixtures";
 import { withTestMode } from "./test-kinds";
@@ -232,6 +233,28 @@ describe("a mode's own state", () => {
     served.step();
     expect(served.frame(players[0]!).state.mode).toEqual(sim.state.mode);
     expect(served.frame(players[0]!).state.mode.state).not.toBe(sim.state.mode.state);
+  });
+});
+
+describe("every entity kind has its rule", () => {
+  test("a kind the sim registers says how a player knows a thing of it (sim/interest/kinds.ts): none is left to the default by oversight", () => {
+    const unruled = Object.keys(entityKinds()).filter((id) => !id.startsWith("test-") && !Object.hasOwn(KIND_INTEREST, id));
+    expect({ "entity kinds without a rule in src/sim/interest/kinds.ts (seen by their point and never kept until one is written)": unruled }).toEqual({
+      "entity kinds without a rule in src/sim/interest/kinds.ts (seen by their point and never kept until one is written)": [],
+    });
+  });
+});
+
+describe("what is raised", () => {
+  test("something a soldier summoned is no player: it has no row of the roster — whoever sees it knows it by its body", () => {
+    const { sim, served, me, seen } = scene();
+    seen.summon = { master: me.id, item: "bonecaller", left: 20, age: 3, rise: 1, bones: 4 };
+    served.step();
+    const f = served.frame(me.id);
+    expect(rosterOf(f.state).map((r) => r.name)).toEqual(["me", "mate", "hidden"]);
+    expect(inFrame(f, seen.id)).toMatchObject({ name: "seen", summon: { master: me.id, item: "bonecaller" } });
+    // (A stepped sim's own roster, the same.)
+    expect(rosterOf(sim.state).map((r) => r.name)).toEqual(["me", "mate", "hidden"]);
   });
 });
 

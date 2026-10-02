@@ -84,7 +84,7 @@ export interface ContactInput {
  */
 export function absentRows(roster: readonly RosterRow[] | undefined, soldiers: readonly Soldier[], out: RosterRow[]): readonly RosterRow[] {
   out.length = 0;
-  if (!roster || roster.length === soldiers.length) return out;
+  if (!roster) return out;
   for (const row of roster) {
     let held = false;
     for (const s of soldiers) {

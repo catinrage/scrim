@@ -141,12 +141,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("gilt", rgb(0.62, 0.43, 0.12), { spec: 1.3, gloss: 85, finish: "metal", wear: 0.25, wearTo: rgb(0.86, 0.68, 0.3), grain: 520 }),
   mat("glow-ward", rgb(0.1, 0.16, 0.32), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.5, 0.95, 2.2) }),
   // (Buildings, batch 3 — walls and ground: client/looks/buildings/) A sandbag's burlap in the tones the level's own
-  // sandbags have — matte, a coarse weave —, an olive army bag among them, and the sand that runs out of a torn one.
-  mat("burlap", rgb(0.6, 0.5, 0.34), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.3, wearTo: rgb(0.46, 0.37, 0.25), grain: 90 }),
-  mat("burlap-pale", rgb(0.74, 0.63, 0.45), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.3, wearTo: rgb(0.55, 0.45, 0.31), grain: 90 }),
-  mat("burlap-olive", rgb(0.44, 0.45, 0.31), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.25, wearTo: rgb(0.33, 0.33, 0.23), grain: 90 }),
-  mat("burlap-torn", rgb(0.3, 0.24, 0.16), { spec: 0.02, gloss: 4, finish: "plain" }),
-  mat("loose-sand", rgb(0.78, 0.63, 0.42), { spec: 0.02, gloss: 4, finish: "plain", wear: 0.5, wearTo: rgb(0.86, 0.72, 0.5) }),
+  // sandbags have as the scene draws them (its creases' dust and shade taken off the level's colours: a model's bag
+  // is lit whole) — matte, a coarse weave —, an olive army bag among them, and the sand that runs out of a torn one.
+  mat("burlap", rgb(0.45, 0.375, 0.255), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.35, wearTo: rgb(0.33, 0.265, 0.18), grain: 90 }),
+  mat("burlap-pale", rgb(0.555, 0.47, 0.335), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.35, wearTo: rgb(0.4, 0.33, 0.225), grain: 90 }),
+  mat("burlap-olive", rgb(0.34, 0.35, 0.24), { spec: 0.03, gloss: 5, finish: "plain", wear: 0.3, wearTo: rgb(0.25, 0.25, 0.175), grain: 90 }),
+  mat("burlap-torn", rgb(0.24, 0.19, 0.125), { spec: 0.02, gloss: 4, finish: "plain" }),
+  mat("loose-sand", rgb(0.62, 0.5, 0.33), { spec: 0.02, gloss: 4, finish: "plain", wear: 0.5, wearTo: rgb(0.7, 0.58, 0.4) }),
   // Cast concrete as the level's T-walls are — a warm grey, chipped pale at its edges —, a broken face of it (darker,
   // the aggregate showing), and reinforcing bar: ribbed steel gone to rust.
   mat("concrete", rgb(0.6, 0.58, 0.54), { spec: 0.06, gloss: 16, finish: "plain", wear: 0.4, wearTo: rgb(0.74, 0.72, 0.68) }),
@@ -158,4 +159,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   // Site timber, rough sawn and left in the sun: a pale grey-brown board, and the darker heartwood of a post.
   mat("timber", rgb(0.47, 0.37, 0.24), { spec: 0.08, gloss: 8, finish: "wood", wear: 0.35, wearTo: rgb(0.62, 0.52, 0.38), grain: 38 }),
   mat("timber-dark", rgb(0.3, 0.215, 0.13), { spec: 0.08, gloss: 8, finish: "wood", wear: 0.35, wearTo: rgb(0.47, 0.37, 0.25), grain: 34 }),
+  // A wand of the dead: old ivory — bone gone yellow, matte, paler where hands have worn it —, and the light that
+  // burns in its skull's eyes.
+  mat("ivory", rgb(0.6, 0.55, 0.4), { spec: 0.22, gloss: 18, finish: "plain", wear: 0.3, wearTo: rgb(0.78, 0.75, 0.62) }),
+  mat("glow-soul", rgb(0.03, 0.3, 0.1), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.45, 3.0, 1.1) }),
+  // A seed of thorn: its husk — dark, woody, rough, paler where it has rubbed —, the thorns on it, pale and hard,
+  // and the green shoot splitting it.
+  mat("husk", rgb(0.085, 0.05, 0.028), { spec: 0.12, gloss: 10, finish: "wood", wear: 0.35, wearTo: rgb(0.2, 0.13, 0.07), grain: 90 }),
+  mat("thorn", rgb(0.5, 0.42, 0.26), { spec: 0.5, gloss: 40, finish: "plain", wear: 0.2, wearTo: rgb(0.7, 0.62, 0.42) }),
+  mat("sprout", rgb(0.1, 0.3, 0.05), { spec: 0.35, gloss: 28, finish: "polymer", glow: rgb(0.02, 0.09, 0.01) }),
 ];

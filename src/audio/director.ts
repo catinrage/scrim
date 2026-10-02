@@ -37,6 +37,7 @@ import type { Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
+import { BuildLoops } from "./build-loops";
 import { DeployableLoops } from "./deployables-loops";
 import { FireLoops } from "./fire-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
@@ -124,6 +125,8 @@ export class AudioDirector implements CueWorld {
   readonly weather: WeatherSound;
   /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
   readonly deployables: DeployableLoops;
+  /** A working coil's hum (Buildings: audio/build-loops.ts). */
+  readonly buildLoops: BuildLoops;
   /** A fire's roar and crackle, a flamethrower's pilot and roar (Phases 4–5: audio/fire-loops.ts). */
   readonly fires: FireLoops;
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
@@ -200,6 +203,7 @@ export class AudioDirector implements CueWorld {
     this.ringing = new Ringing(this.core);
     this.weather = new WeatherSound(this.core);
     this.deployables = new DeployableLoops(this.core);
+    this.buildLoops = new BuildLoops(this.core);
     this.fires = new FireLoops(this.core);
     this.spins = new SpinLoops(this.core);
     this.drones = new DroneLoops(this.core);
@@ -258,6 +262,7 @@ export class AudioDirector implements CueWorld {
     this.fires.stopAll();
     this.modeLoops.stopAll();
     this.deployables.dispose();
+    this.buildLoops.dispose();
     this.statusSounds.clear();
     this.work.clear();
     this.builds.clear();
@@ -501,6 +506,7 @@ export class AudioDirector implements CueWorld {
     this.flybys.reset();
     this.core.stopAll();
     this.deployables.stop();
+    this.buildLoops.stop();
     this.spins.stopAll();
     this.engines.stopAll();
     this.beams.stopAll();
@@ -543,6 +549,7 @@ export class AudioDirector implements CueWorld {
     this.ambience.update(this.mix);
     this.ambience.gusts(this.wind.speed, this.wind.gust);
     this.deployables.update(game, this.lx, this.ly, (cue) => this.play(cue));
+    this.buildLoops.update(game, this.lx, this.ly);
     // The rain where the listener stands (under a roof: drumming on it, the rain outside muffled), drips off the
     // roofs nearby, and snow's hush on everything.
     const w = game.weather;

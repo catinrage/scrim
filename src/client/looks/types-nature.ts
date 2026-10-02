@@ -149,6 +149,66 @@ export interface MirrorLook {
 /** How a mirror sounds (audio/synth-reflect.ts). */
 export type MirrorSoundId = "ward";
 
+/**
+ * A raise, as it is seen (the sim's `raise` action by this item: client/systems/arcana/raise-fx.ts): while the item
+ * is in its holder's hand, a mark of its light round the body its aim means — for the holder alone; nothing where no
+ * body may be raised —; while it calls, wisps of that light drawn from the hand to the body; as the body rises, the
+ * ground under it alight, motes climbing round it, a light; and when what it raised falls, its pieces thrown out. And
+ * as it is heard (`sound`: audio/synth-raise.ts).
+ */
+export interface RaiseLook {
+  /** What raising with it sounds like: its call, its cast, the body rising, a refusal — and what it raised falling apart. */
+  readonly sound: RaiseSoundId;
+  /** Its light (HDR), and its bright heart. */
+  readonly color: RGB;
+  readonly core: RGB;
+  /** The mark round the body its holder's aim means (m across). */
+  readonly ring: number;
+  /** Wisps a second from the hand to the body while it calls. */
+  readonly wisps: number;
+  /** As it rises: the motes that climb round it (in all), the light under it (HDR) and its reach (m). */
+  readonly motes: number;
+  readonly light: RGB;
+  readonly reach: number;
+  /** When what it raised falls: the pieces thrown out of it, and their colour (linear, lit). */
+  readonly pieces: number;
+  readonly piece: RGB;
+}
+
+/** How a raise sounds (audio/synth-raise.ts). */
+export type RaiseSoundId = "bones";
+
+/**
+ * What an area raises, as it is seen (the sim's `AreaDef.raises`: a hedge of thorn — client/systems/arcana/
+ * hedge-fx.ts; an area look's `hedge`). Its tiles themselves are the scene's (their wall material); this is what
+ * makes them grow, not pop, and stand as a thicket, not a box: as a tile comes up, earth thrown aside and leaves
+ * bursting out of it; while it stands, sprigs standing ragged out of its top and its sides, stirring; cut down by
+ * blows, leaves and twigs flying; burning, flames along it, embers, its leaves gone brown; withering, they fall. And
+ * as it is heard (`sound`: audio/synth-hedge.ts).
+ */
+export interface HedgeLook {
+  /** What it sounds like growing, withering and burning away. */
+  readonly sound: HedgeSoundId;
+  /** Its leaves, fresh and dead, its canes, and the earth it throws aside (lit albedo). */
+  readonly leaf: RGB;
+  readonly dead: RGB;
+  readonly cane: RGB;
+  readonly earth: RGB;
+  /** Sprigs standing out of each tile, and how long one is drawn (m). */
+  readonly sprigs: number;
+  readonly sprig: number;
+  /** Leaves a step of growing throws off a tile; leaves and twigs flying when one is cut down. */
+  readonly burst: number;
+  readonly cut: number;
+  /** Burning: how bright its flames are (the lit fire's), the light they give (HDR) and its reach (m). */
+  readonly flame: number;
+  readonly light: RGB;
+  readonly reach: number;
+}
+
+/** How a hedge sounds (audio/synth-hedge.ts). */
+export type HedgeSoundId = "thorn";
+
 export interface NatureLooks {
   /** A call with it (the sim's `call` action by this item), as it is seen and heard: the mark where it would land, the reading, the cast. */
   readonly call?: CallLook;
@@ -156,4 +216,6 @@ export interface NatureLooks {
   readonly leech?: LeechLook;
   /** Its plate reflects (the sim's `reflect` off this shield), as it is seen and heard: the glint where it throws something back. */
   readonly mirror?: MirrorLook;
+  /** It raises the dead (the sim's `raise` action by this item), as it is seen and heard: the mark on the body, the call, the rising, the fall. */
+  readonly raise?: RaiseLook;
 }

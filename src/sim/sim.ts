@@ -56,9 +56,9 @@ import { botSkin, validSkin } from "./skins";
 import { separateSoldiers } from "./separate";
 import { placeAtSpawn } from "./soldiers";
 import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
-import { closePortalsOf } from "./portals/portal";
-import { clearMinesOf } from "./deployables/mine";
 import { leaveSeat } from "./seats/seats";
+import { players } from "./summons/bond";
+import { stepSummons, strike } from "./summons/summon";
 import { ITEMS, VEHICLES } from "./content";
 import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
@@ -474,7 +474,8 @@ export class Sim implements SimContext {
   private handOver(fromId: number, toId: number): boolean {
     const from = this.soldier(fromId);
     const to = this.soldier(toId);
-    if (!from || !to || fromId === toId || !to.isBot || from.isBot) return false;
+    // (Nobody takes control of a summon: it is no player's body — sim/summons/summon.ts.)
+    if (!from || !to || fromId === toId || !to.isBot || from.isBot || to.summon) return false;
     to.isBot = false;
     to.bot = null;
     // A guard taken over thinks no more: its alert and its notice were its brain's (sim/guards/alert.ts).
@@ -524,17 +525,9 @@ export class Sim implements SimContext {
   }
 
   private leave(id: number): boolean {
-    const i = this.state.soldiers.findIndex((s) => s.id === id);
-    if (i < 0) return false;
-    // Out of any seat it held (sim/seats/seats.ts).
-    leaveSeat(this, this.state.soldiers[i]!, "gone");
-    this.state.soldiers.splice(i, 1);
-    this.world.forgetSoldier(id);
-    // Its portals close with it (sim/portals/portal.ts), and what it planted goes (sim/deployables/mine.ts).
-    closePortalsOf(this, id);
-    clearMinesOf(this, id);
-    this.emit("leave", { soldierId: id });
-    return true;
+    // Out of any seat it held, its portals closed, what it planted gone (sim/summons/summon.ts `strike`: a summon
+    // whose time is up goes the same way).
+    return strike(this, id);
   }
 
   /**
@@ -550,7 +543,8 @@ export class Sim implements SimContext {
   }
 
   private restart(): void {
-    const roster = this.state.soldiers.map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin, actor: s.actor }));
+    // (The players: a summon is not re-added — sim/summons/summon.ts.)
+    const roster = players(this.state).map((s) => ({ name: s.name, team: s.team, isBot: s.isBot, primary: s.spawnPrimary, skin: s.skin, actor: s.actor }));
     const retile = this.state.tiles.length > 0;
     const teams: TeamSetup = { teams: this.state.teams.map((t) => ({ ...t, score: 0 })), relations: this.state.relations };
     // The environment stays as it is, like the rules: the same hour, the same weather, the ground as wet.
@@ -644,6 +638,8 @@ export class Sim implements SimContext {
         // A ping (the dead ping too, as in Dota): placed once everyone has moved and the teams have looked.
         if (cmd.ping) asks.push({ soldier: s, ping: cmd.ping });
       });
+      // The summons' lives run down; the fallen ones' remains go (sim/summons/summon.ts).
+      stepSummons(this);
       // Solid soldiers (sim/separate.ts): any overlap left — a spawn on top of someone, a squeeze — eased apart a little.
       separateSoldiers(this, (s) => bodiesNear(this, s, false));
       world.compact();

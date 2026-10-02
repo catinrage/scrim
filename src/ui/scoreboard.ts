@@ -44,6 +44,7 @@ export type ScoreView = Readonly<Pick<SimState, "soldiers" | "teams" | "relation
 export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
   const roster = rosterOf(state);
   return state.teams.map((_, team) => {
+    // (The players — the roster: something a soldier summoned has no row, sim/summons/summon.ts.)
     const rows = roster
       .filter((s) => s.team === team)
       .map((s) => ({ id: s.id, name: s.name, kills: s.kills, assists: s.assists, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
