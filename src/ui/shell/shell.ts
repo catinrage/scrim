@@ -30,6 +30,7 @@ import type { WeatherKind } from "../../client/weather";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
+import { Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
@@ -77,6 +78,8 @@ export class Shell implements ClientSystem, MenuHandle {
   private readonly director: BackdropDirector;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
   private readonly sounds: UiSounds;
+  /** The Audio tab's previews, on the same bus's neighbours (audio/previews.ts). */
+  private readonly previews: Previews;
   /** The settings page: built when first asked for. */
   private settings: SettingsScreen | null = null;
   /** The keyboard, the gamepad and which device is in hand (ui/kit/nav.ts). */
@@ -97,6 +100,7 @@ export class Shell implements ClientSystem, MenuHandle {
     const reduced = prefersReducedMotion();
     this.state = opts.state ? { ...opts.state, level: "main" } : initialState();
     this.sounds = new UiSounds(() => game.audio ?? null);
+    this.previews = new Previews(() => game.audio ?? null);
     this.data = shellData(opts.desktop, baselineOf(opts.user));
     this.director = new BackdropDirector(game, opts.stage, !reduced);
     this.feed = new FeedSwitch(opts.stage.backdrop);
@@ -256,6 +260,7 @@ export class Shell implements ClientSystem, MenuHandle {
       desktop: this.opts.desktop,
       still: this.opts.still,
       close: () => this.closeSettings(),
+      preview: (bus) => void this.previews.play(bus),
       facts: videoFacts,
     });
     screen.setDevice(this.nav.device);

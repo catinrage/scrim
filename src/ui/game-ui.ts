@@ -77,6 +77,7 @@ import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { canQuit, desktopBridge, quitApp } from "../client/desktop-bridge";
 import { NavDevices, type NavAction, type NavDevice } from "./kit/nav";
 import { UiSounds, type UiSound } from "./kit/sounds";
+import { Previews } from "../audio/previews";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
 import { PauseView } from "./pause/view";
 import { initialResults, reduceResults, RESULT_OPTIONS, type ResultChoice, type ResultsAction, type ResultsState } from "./results";
@@ -137,6 +138,7 @@ export class GameUi {
   /** The kit's screens' devices and sounds. */
   private readonly nav: NavDevices;
   private readonly sounds: UiSounds;
+  private readonly previews: Previews;
   /** How far the frame is held behind the layer that is up, eased (0: not at all). */
   private hold = 0;
   /** The shot harness's page: nothing of the menus animates. */
@@ -224,6 +226,7 @@ export class GameUi {
     // The kit's screens: the pause menu over the held frame, and — where the page has a main menu to go back to — the
     // way on from a match's end. Their sounds play on the page's audio engine, on its interface bus.
     this.sounds = new UiSounds(() => ctx.audio ?? null);
+    this.previews = new Previews(() => ctx.audio ?? null);
     this.pauseEntries = pauseEntries({ menu: host?.menu === true, quit: canQuit() });
     this.pauseView = new PauseView(root, this.pauseEntries, { place: mapName, game: modeById(ctx.sim.state.mode.id).name }, (a) => this.pauseAct(a));
     if (host?.menu) this.mode.offer(RESULT_OPTIONS, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
@@ -573,6 +576,8 @@ export class GameUi {
       desktop: desktopBridge() !== null,
       still: this.still,
       close: () => this.setLayer("pause"),
+      // (On the interface's own bus: heard while the match — and its sound — is paused.)
+      preview: (bus) => void this.previews.play(bus),
       facts: videoFacts,
     });
   }

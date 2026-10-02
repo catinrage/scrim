@@ -175,7 +175,7 @@ export class AudioDirector implements CueWorld {
   private readonly portalPoint = { x: 0, y: 0 };
   private readonly mix = emptyMix();
   private readonly wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
-  private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
+  private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1, ui: -1 };
   private readonly lastShot = new Map<number, Voice>();
   /** Each soldier's last muzzle (sim `shot`): impacts sound when the tracer from it arrives. */
   private readonly muzzles = new Map<number, Point>();
@@ -238,9 +238,12 @@ export class AudioDirector implements CueWorld {
     this.core.unlock();
   }
 
-  /** The game stands still (paused, its tab hidden), or goes on: the audio's clock stops and starts with it. */
-  hold(held: boolean): void {
-    this.core.hold(held);
+  /**
+   * The game stands still (paused, its tab hidden), or goes on: the world's clock stops and starts with it. `away`:
+   * the page itself is out of sight — the interface's sound rests too (under a pause it goes on: audio/ui-bus.ts).
+   */
+  hold(held: boolean, away = false): void {
+    this.core.hold(held, away);
   }
 
   /**
@@ -621,10 +624,11 @@ export class AudioDirector implements CueWorld {
   private applyVolumes(game: ClientContext): void {
     const s = game.settings;
     const v = this.volumes;
-    if (v.master === s.volumeMaster && v.sfx === s.volumeSfx && v.ambience === s.volumeAmbience) return;
+    if (v.master === s.volumeMaster && v.sfx === s.volumeSfx && v.ambience === s.volumeAmbience && v.ui === s.volumeUi) return;
     v.master = s.volumeMaster;
     v.sfx = s.volumeSfx;
     v.ambience = s.volumeAmbience;
+    v.ui = s.volumeUi;
     this.core.setVolumes(v);
   }
 

@@ -15,6 +15,7 @@
  * What it lists and what a setting holds are handed in (`SettingsData`: the
  * registry's tabs and rows, the host's values).
  */
+import type { PreviewBus } from "../../audio/ui-bus";
 import { bindId, type PageTab, type SettingDef, type SettingValue } from "../../client/config";
 import { conflictsOf, fitsSlot, slotClass, slotsOf, SLOTS, tokenKind, tokenLabel, withoutToken, withSlot, type BindableAction, type Bindings } from "../../core/bindings";
 import type { ModalView } from "../kit/modal";
@@ -87,8 +88,8 @@ export type SettingsEffect =
   | { readonly type: "set"; readonly id: string; readonly value: SettingValue }
   /** Back to their defaults. */
   | { readonly type: "reset"; readonly ids: readonly string[] }
-  /** An audio level changed: a short sound on its bus. */
-  | { readonly type: "preview"; readonly id: string }
+  /** An audio level changed: a short sound at the level its bus has now. */
+  | { readonly type: "preview"; readonly bus: PreviewBus }
   /** Start, or stop, waiting for a key. */
   | { readonly type: "capture"; readonly on: boolean }
   /** The page asks to be closed. */
@@ -159,7 +160,7 @@ const withFocus = (state: SettingsState, row: number): SettingsState => ({ ...st
 /** A setting's value changed by the player: set, and heard — a volume by its own preview, anything else by a tick. */
 function changed(state: SettingsState, def: SettingDef, value: SettingValue): SettingsStep {
   const set: SettingsEffect = { type: "set", id: def.id, value };
-  return same(state, set, def.tab === "audio" ? { type: "preview", id: def.id } : sound("adjust"));
+  return same(state, set, def.preview ? { type: "preview", bus: def.preview } : sound("adjust"));
 }
 
 /** Move the focus by `dir`, round the ring of the tabs and the tab's rows. */

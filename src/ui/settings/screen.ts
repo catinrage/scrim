@@ -12,6 +12,7 @@
  *
  * Built when first asked for, and it ends with whoever made it (`dispose`).
  */
+import type { PreviewBus } from "../../audio/ui-bus";
 import { SETTING_TABS, type SettingDef, type SettingValue } from "../../client/config";
 import type { SettingsHost } from "../../client/config/host";
 import { registerDebug } from "../../client/debug-ext";
@@ -35,8 +36,8 @@ export interface SettingsScreenOptions {
   readonly still: boolean;
   /** The page asks to be closed. */
   close(): void;
-  /** An audio level changed (the setting's id): a short sound on its bus. */
-  preview?(id: string): void;
+  /** An audio level changed: a short sound at the level its bus has now (absent: the kit's tick). */
+  preview?(bus: PreviewBus): void;
   /** The Video tab's small print: the GPU, its backend, what is drawn. */
   facts?(): readonly string[];
 }
@@ -198,7 +199,7 @@ export class SettingsScreen {
         o.profile.resetAll(effect.ids);
         return;
       case "preview":
-        if (o.preview) o.preview(effect.id);
+        if (o.preview) o.preview(effect.bus);
         else o.sounds.play("adjust");
         return;
       case "capture":

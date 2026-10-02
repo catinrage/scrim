@@ -188,14 +188,14 @@ describe("the page's model", () => {
     const step = run(p, at(p, "audio", "audio.effects"), [nav("left")]);
     expect(step.effects).toEqual([
       { type: "set", id: "audio.effects", value: 0.95 },
-      { type: "preview", id: "audio.effects" },
+      { type: "preview", bus: "sfx" },
     ]);
     // A slider dragged with the pointer: its row takes the focus, the value follows the pointer on its step.
     const dragged = run(p, at(p, "audio", "audio.master"), [{ type: "drag", row: rowIndex(p, "audio", "audio.ambience"), fraction: 0.253 }]);
     expect([focusOf(dragged.state), p.values.get("audio.ambience")]).toEqual([2, 0.25]);
     expect(dragged.effects).toEqual([
       { type: "set", id: "audio.ambience", value: 0.25 },
-      { type: "preview", id: "audio.ambience" },
+      { type: "preview", bus: "ambience" },
     ]);
     // The same place again changes nothing, and says nothing.
     expect(run(p, dragged.state, [{ type: "drag", row: 2, fraction: 0.25 }]).effects).toEqual([]);
@@ -389,7 +389,11 @@ describe("the page, over a world", () => {
     expect(screen.debug.tab).toBe("audio");
     expect(rows(d).map((r) => r.dataset.setting)).toEqual(["audio.master", "audio.effects", "audio.ambience", "audio.interface"]);
     screen.act("left");
-    expect([world.settings.volumeMaster, previews]).toEqual([0.75, ["audio.master"]]);
+    // (Its preview is asked for by the bus the level is: the master's.)
+    expect([world.settings.volumeMaster, previews]).toEqual([0.75, ["master"]]);
+    screen.act("down");
+    screen.act("left");
+    expect([world.settings.volumeSfx, previews]).toEqual([0.95, ["master", "sfx"]]);
     // The pointer: a click on a switch's row flips it.
     screen.go("game");
     d.document.querySelector<FakeElement>('[data-setting="game.shake"]')!.click();

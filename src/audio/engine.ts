@@ -18,20 +18,28 @@
  * (`hold`: paused, its tab hidden): suspended, so its clock stops and every
  * loop and tail waits where it is.
  *
+ * The interface's sounds — the menus' ticks, a volume's preview — are not the
+ * world's: they are heard over a paused match. Live, they have a chain and a
+ * context of their own (audio/ui-bus.ts), which runs on while the world's is
+ * held; nothing of the world is made into it. `ui` is its bus, `uiStart` its
+ * clock, `uiReady` whether it can sound; the synthesis helpers below make
+ * their sources in whichever context the node they are given lives in.
+ *
  * The engine outlives a match (client/session): what a match sounds through
  * is its **mix** — the buses below up to the master — and when the match ends
  * the whole mix is taken off the output at once (`cut`: nothing made into it,
  * sounding or scheduled, is heard again) and a fresh one stands in its place.
- * The master chain, the noise and reverb buffers and the UI's bus stay.
+ * The master chain, the noise and reverb buffers and the interface's chain stay.
  *
- *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐          ui (menu sounds) ─┐
- *   ambience ─┼─► mix ─► muffle low-pass ─────────────────────────────┴─► out ─► master (volume) ◄┘ ─► high-pass ─► compressor ─► limiter ─► clipper ─► destination
+ *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐
+ *   ambience ─┼─► mix ─► muffle low-pass ─────────────────────────────┴─► out ─► master (volume) ─► high-pass ─► compressor ─► limiter ─► clipper ─► destination
  *   reverb ───┘                                                         (the match's mix ends here)
  */
 import { clamp } from "../core/math";
 import { makeImpulse, makeNoise, softClipCurve } from "./buffers";
 import type { EchoTap } from "./echoes";
 import type { Placement } from "./spatial";
+import { UiBus, type PreviewBus } from "./ui-bus";
 import { VoiceBudget, type VoiceKind } from "./voices";
 
 export interface Voice {
@@ -49,6 +57,8 @@ export interface Volumes {
   master: number;
   sfx: number;
   ambience: number;
+  /** The interface's own level (absent: as it was). */
+  ui?: number;
 }
 
 export interface ChannelOptions {
@@ -89,10 +99,10 @@ export class AudioCore {
   noise!: AudioBuffer;
   brown!: AudioBuffer;
   /**
-   * The UI's own bus (ui/kit/sounds.ts: the menus' ticks and signals): straight into the master, beside the match's
-   * mix — it is the engine's, so a click is heard while one match is cut and the next is made.
+   * The interface's chain (audio/ui-bus.ts): the engine's, not a match's — a click is heard while one match is cut
+   * and the next is made — and, live, on a context of its own: heard while the world's is held.
    */
-  ui!: GainNode;
+  private readonly face = new UiBus();
   readonly budget = new VoiceBudget<Voice>();
   /** Oscillators and noise sources started so far (debug stats). */
   sources = 0;
@@ -103,7 +113,7 @@ export class AudioCore {
   private impulse!: AudioBuffer;
   private muffleLp!: BiquadFilterNode;
   private offline = false;
-  private volumes: Volumes = { master: 0.8, sfx: 1, ambience: 0.7 };
+  private volumes: Required<Volumes> = { master: 0.8, sfx: 1, ambience: 0.7, ui: 1 };
   private muffle = 0;
   /** Snow's hush (weather round): a high shelf on the sound effects, 0 open .. 1 a deep snowfall. */
   private hushShelf!: BiquadFilterNode;
@@ -123,6 +133,31 @@ export class AudioCore {
 
   get state(): string {
     return this.ctx?.state ?? "locked";
+  }
+
+  /** The interface's bus (ui/kit/sounds.ts: the menus' ticks and signals). */
+  get ui(): GainNode {
+    return this.face.ui;
+  }
+
+  /** True when the interface's sounds can be scheduled: its own context running — whether the world's is held or not. */
+  get uiReady(): boolean {
+    return this.face.ready(this.ready);
+  }
+
+  /** When an interface sound scheduled now starts (its own context's seconds). */
+  get uiStart(): number {
+    return (this.face.ctx?.currentTime ?? 0) + LEAD;
+  }
+
+  /** The interface has a context of its own: what it sounds is heard while the world is held. */
+  get uiSeparate(): boolean {
+    return this.face.separate;
+  }
+
+  /** Where a preview of a bus's level is made (audio/previews.ts): beside the interface's bus, at that bus's level. */
+  preview(bus: PreviewBus): GainNode {
+    return this.face.preview(bus);
   }
 
   constructor() {
@@ -146,9 +181,13 @@ export class AudioCore {
         return; // No audio device (or too many contexts): the game runs silent, the next gesture tries again.
       }
       this.build(ctx);
+      // The interface's own context; a browser that gives no second has it share the world's (and its holds).
+      if (!this.face.open(C, this.volumes, MASTER_LEVEL)) this.face.share(ctx, this.master, this.volumes);
     }
     const ctx = this.ctx as AudioContext | null;
     if (!ctx || this.offline) return;
+    // (The interface's context runs whether the world's is held or not.)
+    this.face.resume();
     // Held still: one just made is told so (it would start by itself); one made before already was.
     if (this.held) {
       if (made) this.follow();
@@ -158,9 +197,12 @@ export class AudioCore {
   /**
    * Hold the live context still, or let it run again (the game paused or its tab hidden, and back): suspended, its
    * clock stops — every loop, every tail and every sound scheduled ahead stays where it is, and goes on from there
-   * when it resumes. Safe to call every frame: the context is told only when `held` changes.
+   * when it resumes. `away`: the page itself is out of sight (its tab hidden) — then the interface's context rests
+   * too. Safe to call every frame: a context is told only when what is asked of it changes.
    */
-  hold(held: boolean): void {
+  hold(held: boolean, away = false): void {
+    // The interface's own context goes on under a pause; it rests only while the page itself is out of sight.
+    this.face.rest(away);
     if (held === this.held) return;
     this.held = held;
     this.follow();
@@ -181,12 +223,15 @@ export class AudioCore {
   useContext(ctx: BaseAudioContext): void {
     this.offline = typeof AudioContext === "undefined" || !(ctx instanceof AudioContext);
     this.build(ctx);
+    // One context: the interface's chain is in it, under the same master.
+    this.face.share(ctx, this.master, this.volumes);
   }
 
-  /** Release the live context (the end of an engine that was one match's own; the page's is never closed). */
+  /** Release the live contexts (the end of an engine that was one match's own; the page's is never closed). */
   close(): void {
     const ctx = this.ctx;
     this.ctx = null;
+    this.face.close();
     if (ctx && !this.offline) void (ctx as AudioContext).close().catch(() => {});
   }
 
@@ -215,7 +260,9 @@ export class AudioCore {
     this.volumes.master = clamp(v.master, 0, 1);
     this.volumes.sfx = clamp(v.sfx, 0, 1);
     this.volumes.ambience = clamp(v.ambience, 0, 1);
+    this.volumes.ui = clamp(v.ui ?? this.volumes.ui, 0, 1);
     if (!this.ctx) return;
+    this.face.setVolumes(this.volumes, MASTER_LEVEL);
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.volumes.master * MASTER_LEVEL, t, 0.05);
     this.sfx.gain.setTargetAtTime(this.volumes.sfx, t, 0.05);
@@ -332,13 +379,19 @@ export class AudioCore {
     this.budget.drain((v) => this.fadeOut(v));
   }
 
+  /** The context a node lives in: the interface's own for a node of its chain, else the world's. */
+  private ctxOf(out: AudioNode): BaseAudioContext {
+    const own = this.face.separate ? this.face.ctx : null;
+    return own !== null && out.context === own ? own : this.ctx!;
+  }
+
   /** Oscillator with an exponential pitch glide and a percussive envelope. */
   tone(
     out: AudioNode,
     t: number,
     opts: { type?: OscillatorType; f0: number; f1?: number; glide?: number; attack?: number; decay: number; gain: number; detune?: number },
   ): void {
-    const ctx = this.ctx!;
+    const ctx = this.ctxOf(out);
     const osc = ctx.createOscillator();
     osc.type = opts.type ?? "sine";
     osc.frequency.setValueAtTime(opts.f0, t);
@@ -361,7 +414,7 @@ export class AudioCore {
     t: number,
     opts: { type?: BiquadFilterType; freq: number; freq1?: number; q?: number; attack?: number; decay: number; gain: number; brown?: boolean },
   ): void {
-    const ctx = this.ctx!;
+    const ctx = this.ctxOf(out);
     const src = ctx.createBufferSource();
     src.buffer = opts.brown ? this.brown : this.noise;
     src.loop = true;
@@ -418,8 +471,6 @@ export class AudioCore {
     clipper.curve = softClipCurve(CLIP_KNEE, CLIP_CEILING);
     clipper.oversample = "2x";
     this.master.connect(subsonic).connect(comp).connect(limiter).connect(clipper).connect(ctx.destination);
-    this.ui = ctx.createGain();
-    this.ui.connect(this.master);
 
     this.noise = makeNoise(ctx, false);
     this.brown = makeNoise(ctx, true);

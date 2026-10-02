@@ -71,10 +71,10 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
 const volume = { min: 0, max: 1, step: 0.01, format: "percent" } as const;
 
 export const AUDIO_SETTINGS: readonly SettingDef[] = [
-  range("volumeMaster", { id: "audio.master", tab: "audio", label: "Master", help: "Everything.", ...volume }),
-  range("volumeSfx", { id: "audio.effects", tab: "audio", label: "Effects", help: "Shots, steps, blasts and voices in the world.", ...volume }),
-  range("volumeAmbience", { id: "audio.ambience", tab: "audio", label: "Ambience", help: "The wind, the rain and the air of a place.", ...volume }),
-  range("volumeUi", { id: "audio.interface", tab: "audio", label: "Interface", help: "The menus' ticks and signals.", ...volume }),
+  range("volumeMaster", { id: "audio.master", tab: "audio", label: "Master", help: "Everything.", preview: "master", ...volume }),
+  range("volumeSfx", { id: "audio.effects", tab: "audio", label: "Effects", help: "Shots, steps, blasts and voices in the world.", preview: "sfx", ...volume }),
+  range("volumeAmbience", { id: "audio.ambience", tab: "audio", label: "Ambience", help: "The wind, the rain and the air of a place.", preview: "ambience", ...volume }),
+  range("volumeUi", { id: "audio.interface", tab: "audio", label: "Interface", help: "The menus' ticks and signals.", preview: "ui", ...volume }),
 ];
 
 /** A row for each team whose kit the player picks (client/looks/team-looks.ts: its `pick` field). */
