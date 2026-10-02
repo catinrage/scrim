@@ -393,13 +393,19 @@ describe("the end", () => {
     driver.close();
   });
 
-  test("a client that leaves is forgotten; the match goes on for the others", () => {
-    const { server, driver, replica } = serve(YARD);
+  test("a client that leaves is forgotten, and whoever kept something for it is told (`left`); the match goes on for the others", () => {
+    const left: number[] = [];
+    const { server, driver, replica } = serve(YARD, { left: (seat) => void left.push(seat.id) });
     const guest = join(server, { seat: { soldier: -1, operator: false } });
     expect(server.clients).toBe(2);
     guest.link.client.close();
     expect(server.clients).toBe(1);
+    expect(left).toEqual([2]);
     driver.advance(TICK_DT, () => NONE);
     expect([server.sim.state.tick, replica.state.tick, guest.driver.sim.state.tick]).toEqual([1, 1, 0]);
+    // The match ends: the one still there has left too, and each was told of once.
+    server.close();
+    expect(left).toEqual([2, 1]);
+    expect(server.clients).toBe(0);
   });
 });

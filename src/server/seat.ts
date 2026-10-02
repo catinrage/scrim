@@ -12,6 +12,12 @@
  * server) and the perception service, and drops or thins the events a player
  * could not have perceived; nothing else on either end changes, because the
  * share is diffed against what the seat was last sent whatever it holds.
+ *
+ * It is asked once a client a send — after every tick, after anything else
+ * that changed the match, and as the client joins (no events then) — so a
+ * filter that remembers what a player has seen is moved on every tick. What
+ * it keeps for a client it keeps under `seat.id`, and drops when the server
+ * says the client has left (`ServerOptions.left`).
  */
 import type { Shadow } from "../net/delta";
 import type { LinkEnd } from "../net/link";

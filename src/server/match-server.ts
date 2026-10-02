@@ -49,6 +49,8 @@ import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type S
 export interface ServerOptions {
   /** What each client is sent of the whole (server/seat.ts); default: everything. */
   readonly filter?: ShareFilter;
+  /** A client has left (its link closed, or the match ended): whoever keeps something for each client — a filter's memory of what its player knows — lets it go. */
+  readonly left?: (seat: SeatView) => void;
   /** How a state travels after the first: a patch against the last one sent (the default), or whole every time. */
   readonly states?: "delta" | "full";
   /** Record the match as it is stepped (sim/replay.ts): the recipe it was made from, its map by id. `replay()` gives the replay so far. */
@@ -88,6 +90,7 @@ export class MatchServer {
   private readonly clock = new FixedStep();
   private readonly seats = new Set<Seat>();
   private readonly filter: ShareFilter;
+  private readonly left: ((seat: SeatView) => void) | undefined;
   private readonly whole: boolean;
   /** Events handed out by the sim and not sent yet, in order. */
   private pending: WireEvent[] = [];
@@ -111,6 +114,7 @@ export class MatchServer {
     this.sim = made.sim;
     this.players = made.players;
     this.filter = options.filter ?? SHARE_ALL;
+    this.left = options.left;
     this.whole = options.states === "full";
     // (Right after the match is made: what is logged from here on is recorded.)
     if (options.record) this.recorder = new ReplayRecorder(this.sim, options.record);
@@ -135,7 +139,7 @@ export class MatchServer {
     this.sync();
     const seat = new Seat(this.nextSeat++, end, init);
     this.seats.add(seat);
-    end.onClose(() => this.seats.delete(seat));
+    end.onClose(() => this.leave(seat));
     end.receive((message) => this.receive(seat, message));
     const share = this.stateFor(seat);
     seat.shadow = this.whole ? null : shadowOf(share.state);
@@ -160,6 +164,10 @@ export class MatchServer {
   /** A state as a snapshot a replica loads (sim/snapshot.ts): a copy; nothing of the server's own waits in it. */
   private snapshotOf(state: Readonly<SimState>): SimSnapshot {
     return { version: SNAPSHOT_VERSION, map: this.sim.map.data.def.id, seed: this.sim.seed, modeOptions: { ...this.sim.modeOptions }, state: clonePlain(state) as SimState, queued: [], seq: 0 };
+  }
+
+  private leave(seat: Seat): void {
+    if (this.seats.delete(seat)) this.left?.(seat);
   }
 
   private follow(e: { soldierId: number; fromId: number }): void {

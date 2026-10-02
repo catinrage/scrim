@@ -86,7 +86,9 @@ sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `Sim
   (`?local=1`); `?wire=json|clone` round-trips every message.
 - **Tests and the debug API** write to the sim that is stepped, never the replica: `Game.authority` (the server's
   sim; `__scrim.game.sim` is that one), and `Game.sync()` shows the replica what was written (the game does it at
-  each frame's start once the sim was handed out).
+  each frame's start once the sim was handed out). A test that sets its scene by hand — a soldier armed or moved,
+  `applyDamage(sim, …)` — does it in `game.authority`; a headless game's replica is watched
+  (`tests/game-fixtures.ts`: `watchReplica`), and a frame after `game.sim` was written to throws, naming this.
 
 Seams left for what is not built yet:
 
@@ -94,9 +96,13 @@ Seams left for what is not built yet:
   `ShareFilter` (`server/seat.ts`), reached through `MatchServer.stateFor(seat, events)`. Given the seat (whose eyes:
   `soldier`, which follows a take-over) and the whole (the sim's own state, the events since the last send) it
   answers the share that client is sent — today everything (`SHARE_ALL`). A cut is a copy (`projectState`); the
-  share is diffed against that client's own shadow, so nothing else changes on either end. Still to decide there:
-  a public roster apart from presence, the event classes, and what Heist's HUD reads of a guard's mind
-  (`client/looks/mode-hud-heist.ts` reads `bot.guard`, a server-only field).
+  share is diffed against that client's own shadow, so nothing else changes on either end. It is asked once a
+  client a send: after every tick, after anything else that changed the match (an action between two ticks), and
+  as the client joins (no events then) — a filter with a memory (what a player has seen) is moved on every tick,
+  keeps it under `seat.id`, and drops it when the server says the client has left (`ServerOptions.left`). A match's
+  filter is made of its sim before its server (`createMatch`, then `new MatchServer(match, { filter, left })`).
+  Still to decide there: what Heist's HUD reads of a guard's mind (`client/looks/mode-hud-heist.ts` reads
+  `bot.guard`, a server-only field), and the debug overlay's `bot.mode`.
 - **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
   game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
   the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
