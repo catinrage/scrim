@@ -34,12 +34,22 @@
  *   pool, a beam, a flare, a fire, its own torch — ends it at once. It is the sight rule's (sim/veil.ts, sim/
  *   perception/sight.ts): bots, guards, a team's sight, pings and the fog of war all obey it; it is heard, hit and
  *   bumped into as ever, and what a device spotted stays spotted.
+ * - **Will-o'-Wisp** (throwable, on the grenade belt): let go, never thrown — an orb of pale light leaves the hand
+ *   level at 2.4 m/s and from then on steers itself (the projectile's `homing`): for the nearest enemy it sees within
+ *   14 m — as any eye sees: a wall, smoke, the dark and a veil hide from it what they hide from a soldier, so it loses
+ *   one that steps behind a wall —, at 3.6 m/s (a brisk walk: it is outrun, not out-walked), turning as 7 m/s² lets
+ *   it; with nobody in sight it drifts on 1.9 m over the floor, bumping off the walls. It looks for 9 s and then goes
+ *   out. Within 0.45 m of the one it steers for it settles over its head (the `mark` payload) for 10 s: its bearer
+ *   glows — lit, exposure 1 — and is spotted for the thrower's team (their sight, their radar). The orb is a light
+ *   (sim/carried-lights.ts): in flight and over a head it lights whoever stands within 3.5 m of it; and its light
+ *   sears — it burns a tunnel through a darkness as it flies, and a hole round its bearer in one. It hurts nobody.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
+import type { StatusDef } from "../../damage/types";
 import type { AmmoDef, ItemDef, SustainAction, VeilDef } from "../../items/types";
-import type { ProjectileDef } from "../../projectiles/types";
+import type { HomingDef, ProjectileDef } from "../../projectiles/types";
 import { speed } from "../arsenal/cs2";
 import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
 import { GRENADE_BOUNCE } from "../projectiles";
@@ -185,11 +195,81 @@ export const NIGHTVEIL: ItemDef = {
   worn: { slot: "arm", toggle: 0, fixed: true, passive: { veil: NIGHTVEIL_VEIL } },
 };
 
+// ------------------------------------------------------------------ the Will-o'-Wisp
+
+/** s the orb hangs over whoever it settles on, and s it looks for someone before it goes out. */
+export const WISP_HANGS = 10;
+export const WISP_LOOKS = 9;
+/** m its light shows a soldier in the dark, in flight and over a head. */
+export const WISP_LIGHT = 3.5;
+
+/**
+ * Its glow on whoever it settles on, for 10 s: its bearer shows in the dark (lit, exposure 1), carries a light 3.5 m
+ * wide, and that light sears — a hole 1.6 m wide round its bearer in a darkness, every quarter second. It hurts
+ * nobody, slows nobody, and ends with its bearer's life.
+ */
+export const WISP_GLOW: StatusDef = {
+  id: "wisp-glow",
+  stack: "refresh",
+  maxAmount: 1,
+  hold: WISP_HANGS,
+  decay: 0,
+  keepOnDeath: false,
+  cleansedBy: [],
+  blockedBy: [],
+  glows: true,
+  light: WISP_LIGHT,
+  sears: { radius: 1.6, power: 0.1, every: 0.25 },
+};
+
+/** How the orb steers: let go at 2.4 m/s, 3.6 m/s from then on, 7 m/s² to turn with, eyes 14 m all round, 0.45 m over a head, 1.9 m over the floor with nobody in sight, settling within 0.45 m. */
+export const WISP_HOMING = { launch: 2.4, speed: 3.6, accel: 7, sight: 14, over: 0.45, cruise: 1.9, latch: 0.45 } as const satisfies HomingDef;
+
+/**
+ * The orb: no weight to it (no gravity, no drag), it flies over heads and never strikes a body by flying into it; off
+ * a wall it comes away at 0.6 of its speed, soundlessly, whatever the angle. It goes off only on the body it steers
+ * for (its `mark`: the glow, and `spotted` for its thrower's team, 10 s each), and is gone 9 s after it was let go.
+ */
+export const WISP_ORB: ProjectileDef = {
+  id: "wisp-orb",
+  motion: "ballistic",
+  radius: 0.12,
+  gravity: 0,
+  drag: 0,
+  bounce: { ...GRENADE_BOUNCE, quietImpact: 1e9 },
+  skip: { count: 1e9, angle: Math.PI / 2, keep: 0.6 },
+  fuse: -1,
+  trigger: "body",
+  hitsBodies: false,
+  tumble: 0,
+  life: WISP_LOOKS,
+  homing: WISP_HOMING,
+  light: WISP_LIGHT,
+  sears: { radius: 1.3, power: 0.1, every: 0.25 },
+  payload: { kind: "mark", statuses: [{ status: WISP_GLOW.id, hold: WISP_HANGS }, { status: "spotted", hold: WISP_HANGS }] },
+};
+
+/** The wisp on the grenade belt: cupped in the hand (the pin's time), let go, the next one in hand. */
+export const WILL_O_WISP: ItemDef = {
+  id: "will-o-wisp",
+  name: "Will-o'-Wisp",
+  category: "grenade",
+  tags: ["grenade", ARCANA],
+  weight: 0.2,
+  runSpeed: 4.9,
+  drawTime: 0.45,
+  stack: 1,
+  droppable: false,
+  aim: "floor",
+  fire: { kind: "throw", projectile: WISP_ORB.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
+};
+
 /** What the batch adds to the registries, each list in its registry's order. */
 export const LIGHT: ArcanaBatch = {
   id: "light",
   ammo: [SUN_CELL],
-  items: [DUSK_LANTERN, SUNLANCE, NIGHTVEIL],
-  projectiles: [DUSK_LANTERN_PROJECTILE],
+  items: [DUSK_LANTERN, SUNLANCE, NIGHTVEIL, WILL_O_WISP],
+  projectiles: [DUSK_LANTERN_PROJECTILE, WISP_ORB],
   areas: [DUSK, SUNBEAM],
+  statuses: [WISP_GLOW],
 };

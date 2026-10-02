@@ -2,7 +2,7 @@
  * Light and shadow in the catalog (`__scrim.ext.audio.play(name)`, tools/render-sounds.ts): a darkness breaking out
  * of its lantern, a searing light burning through it for a second, and the last of it going up; a column of
  * sunlight coming down, and letting go (its roar while it stands is a loop); a veil settling over its wearer, and
- * breaking.
+ * breaking; a spirit's orb let go, and settling over a head.
  */
 import type { SoundSpec } from "./catalog";
 
@@ -14,4 +14,6 @@ export const LIGHT_SOUNDS: readonly SoundSpec[] = [
   { name: "sunlight-gone", cues: [{ at: 0, cue: { name: "sun", variant: "gone" } }], seconds: 1.5, distance: 8 },
   { name: "veil-settles", cues: [{ at: 0, cue: { name: "veil", variant: "on", positional: false } }], seconds: 1.3 },
   { name: "veil-breaks", cues: [{ at: 0, cue: { name: "veil", variant: "off" } }], seconds: 0.8, distance: 2 },
+  { name: "wisp-released", cues: [{ at: 0, cue: { name: "wisp", variant: "release" } }], seconds: 1.6, distance: 1 },
+  { name: "wisp-settles", cues: [{ at: 0, cue: { name: "wisp", variant: "latch" } }], seconds: 1.5, distance: 6 },
 ];
