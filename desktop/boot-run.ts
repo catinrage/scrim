@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import type { GlErrorReport, ProgramFailureReport } from "../src/client/boot/timeline";
 import type { FrameReport } from "./frame-report";
+import type { SoundRun } from "./sound-report";
 import type { WindowState } from "./window-state";
 import { appProcesses, bothPaths, EXE_NAME, installDir, onWindowsDrive, PACKAGED_DIR, powershell, type WinPath } from "./windows";
 
@@ -75,6 +76,8 @@ export interface Post extends Partial<FrameReport> {
   /** The "net" stage (desktop/net-report.ts): what the page says of the server it joined, and when (the app's clock, epoch ms). */
   readonly status?: Readonly<Record<string, unknown>> | null;
   readonly at?: number;
+  /** The "sound" stage (desktop/sound-report.ts): what the page's meter kept of its scripted minute. */
+  readonly sound?: SoundRun;
 }
 
 /** The folders of a scratch name: the throwaway profile, and where an app from WSL's file system is copied to. */

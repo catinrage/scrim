@@ -136,6 +136,16 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check` checks the packaged app without installing it
   (any folder, as Windows or WSL names it); `SCRIM_BOOT_PORT`, `SCRIM_BOOT_TIMEOUT` and `SCRIM_BOOT_SCRATCH` change
   the report's port (4466), how long it waits (360 s) and the folder under `C:\Temp` it works in.
+- `bun run desktop:sound [--old-rain] [--dev]` checks the app's sound: it runs the app — the installed one, or
+  `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` — muted and off the screen through a scripted minute (every weather
+  over a Team Deathmatch with the player firing, a roof, a pause, a second match) while the page's own meter listens
+  to the buses and the master chain, and prints it phase by phase. It fails unless the sound was finite throughout,
+  nothing went over full scale, the rain was heard on the ambience bus, the pause held the sound, and the engine's
+  guard (`src/audio/guard.ts`) never fired. The shot harness's browser is not the app's: the fault that once
+  silenced the app does not happen there. `--old-rain` plays that fault on purpose (the rain's texture at its first
+  length) and passes when the check hears it and the guard heals it. About two minutes; the whole report goes to
+  `out/desktop/sound-report.json` (the report's port is `SCRIM_BOOT_PORT`, default 4469; the scratch folder
+  `scrim-sound-check`).
 - `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun desktop/gpu-matrix.ts [--only=NAME,…]` runs the app under each
   GPU configuration (`--list` names them: Vulkan in and out of the sandbox, OpenGL, D3D11, …), cold in a window off
   the screen and warm in one shown for the seconds its frames are counted, and writes the table to
