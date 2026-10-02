@@ -28,6 +28,7 @@
 @import "./ui/css/watch.css";
 @import "./ui/css/mode-kit.css";
 @import "./ui/css/console.css";
+@import "./ui/css/strike.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

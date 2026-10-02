@@ -342,11 +342,14 @@ export class GameUi {
       // Hurt (and down) when the enemy's round lands, not on the sim's instant bullet.
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
+      // How long the mode keeps it down (null: until the mode brings it back — the next round: there is no dial to
+      // run and no key to press, and what the dead do meanwhile is the mode's to show: client/systems/dead-view.ts).
+      const delay = up || banner ? null : respawnDelayOf(ctx.sim, me);
       this.hud.render(model, {
         hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
         hintFade: glare,
-        respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
-        killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
+        respawn: delay === null ? null : respawnModel(me, delay),
+        killer: delay === null ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       this.channel.render(me, frame.alpha);
       this.statuses.render(statusChips(me));

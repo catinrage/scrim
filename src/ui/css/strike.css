@@ -1,0 +1,345 @@
+/*
+ * Strike (ui/strike-hud.ts, ui/buy-menu.ts): the plain HUD and the plain buy list (docs/plan M6: the finished ones are
+ * another track's). The purse and the watch line are the HUD's — its faces, its amber, its legible shadow —; the buy
+ * list is a menu, in the UI kit's style (ui/kit/), laid out as the build menu is.
+ */
+
+/* ------------------------------------------------------------- the purse */
+
+/* Over the vitals, bottom left: where the player stands, its money, and the way to the buy list while it may buy. */
+.strike-purse {
+  position: absolute;
+  left: var(--gutter);
+  bottom: calc(var(--gutter) + 7.2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  text-shadow: var(--legible);
+  pointer-events: none;
+}
+
+.strike-purse[hidden] {
+  display: none;
+}
+
+.strike-purse p {
+  margin: 0;
+}
+
+/* (Small print over whatever floor the corner shows: the HUD's soft white, not its muted grey.) */
+.strike-place {
+  min-height: 0.9rem;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+/* The money: the vitals' own thin numerals, in the player's amber. */
+.strike-money {
+  font-size: 1.75rem;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--amber-hot);
+}
+
+.strike-buy {
+  min-height: 1.2rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-soft);
+}
+
+.strike-buy kbd {
+  font-size: 0.66rem;
+}
+
+/* (Under the pause menu and a result the layer's children step back by themselves: css/pause.css.) */
+#ui.has-mode-banner .strike-purse {
+  opacity: 0;
+}
+
+/* The match's bar stays over the list's wash: the round, its clock and both sides are read while buying. */
+#ui.has-buymenu .mode-bar {
+  z-index: 1;
+}
+
+/* While the buy list is open the left of the screen is its own: what stands there — the radar, the vitals, the purse
+   (the list says the money itself) — steps back until it shuts. */
+#ui.has-buymenu .radar,
+#ui.has-buymenu .hud-vitals,
+#ui.has-buymenu .strike-purse {
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------- the watch line */
+
+/* The dead watch a team mate (ui/dead-view-line.ts): whom, and how to go to the next — the hint's own pool of shade and
+   print, where the hint stands (a dead player has none). */
+.dead-view {
+  position: absolute;
+  left: 50%;
+  bottom: max(8.4rem, 15vh);
+  margin: 0;
+  padding: 0.7rem 2.2rem;
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.66), rgba(14, 8, 3, 0.46) 62%, rgba(14, 8, 3, 0));
+  translate: -50% 0;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: var(--legible);
+  pointer-events: none;
+}
+
+.dead-view[hidden] {
+  display: none;
+}
+
+.dead-view kbd {
+  font-size: 0.7rem;
+}
+
+.dead-view-name {
+  margin: 0 0.9em 0 0.4em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--team, var(--amber-hot));
+}
+
+/* ------------------------------------------------------------ the buy list */
+
+.buymenu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 42em;
+  padding: 0 0 0 4.2em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: auto;
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.94) 0%, rgba(var(--k-ink-rgb), 0.84) 58%, rgba(var(--k-ink-rgb), 0) 100%);
+  animation: buymenu-in var(--k-mid) var(--k-ease);
+}
+
+.buymenu[hidden] {
+  display: none;
+}
+
+@keyframes buymenu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1.2em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.buymenu-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1.3em;
+  margin: 0 0 1.5em 0.8em;
+}
+
+.buymenu-title {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.1em;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+}
+
+.buymenu-money {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.7em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+}
+
+/*
+ * The groups: the kit's tabs, at a size six of them stand over the list (the row is 27.4 of the kit's units wide, as
+ * the foot under the list is: its own print is 0.6 of one). Their numbers and their keys keep the kit's own sizes.
+ */
+.buymenu .k-tabs {
+  width: calc(27.4em / 0.6);
+  margin: 0 0 calc(1.1em / 0.6) calc(0.8em / 0.6);
+  gap: 1.4em;
+  font-size: 0.6em;
+}
+
+.buymenu .k-tab-index {
+  font-size: calc(var(--k-u) * 0.72);
+}
+
+/* (Their keys stand inside the column, at the row's ends: Q before the first tab, E after the last.) */
+.buymenu .k-tabs-key {
+  margin: 0 0 0.5em;
+  font-size: calc(1em / 0.6);
+}
+
+.buymenu .k-tabs-key:first-child {
+  position: static;
+  margin: 0 0 0.5em;
+}
+
+.buymenu .k-tabs-key:last-of-type {
+  margin-left: auto;
+}
+
+/* The entries: the kit's list, each with its price at the row's end. */
+.buymenu-list {
+  width: 14.6em;
+  min-height: 9.3em;
+  font-size: 1.9em;
+}
+
+.buymenu-list .k-entry {
+  width: 100%;
+}
+
+.buymenu-list .k-entry-index {
+  width: 1.9em;
+}
+
+.buymenu-price,
+.buymenu-bought {
+  align-self: center;
+  font-family: var(--k-text);
+  font-stretch: 100%;
+  font-size: 0.46em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+
+.buymenu-price {
+  margin-left: auto;
+  padding-left: 1.2em;
+  min-width: 4.6em;
+  text-align: right;
+}
+
+/* (Small print: never under the kit's smallest.) */
+.buymenu-bought {
+  margin-left: 1.2em;
+  font-size: max(0.38em, calc(var(--k-u) * 0.72));
+  letter-spacing: 0.2em;
+  color: var(--k-gold);
+}
+
+.buymenu-bought + .buymenu-price {
+  margin-left: auto;
+}
+
+/*
+ * What can be bought now stands out from what cannot: every row is whole (the kit dims a row out of focus as one) and
+ * its name says which it is — bright where it is to be had, faint where it is not; gold, the kit's focus, only on a
+ * row Enter would buy. A price the money does not reach is in the alarm's red.
+ */
+.buymenu-list .k-entry {
+  opacity: 1;
+}
+
+.buymenu-list .k-entry .k-entry-label,
+.buymenu-list .k-entry .k-entry-index {
+  opacity: 0.8;
+}
+
+.buymenu-list .k-entry.is-focus .k-entry-label,
+.buymenu-list .k-entry.is-focus .k-entry-index {
+  opacity: 1;
+}
+
+.buymenu-list .k-entry.is-off .k-entry-label,
+.buymenu-list .k-entry.is-off .k-entry-index {
+  opacity: 0.34;
+}
+
+.buymenu-list .k-entry.is-off.is-focus {
+  color: var(--k-bone);
+}
+
+.buymenu-list .k-entry.is-off.is-focus .k-entry-label {
+  opacity: 0.62;
+}
+
+.buymenu-list .k-entry.is-off .buymenu-price {
+  color: var(--k-bone-dim);
+}
+
+.buymenu-list .k-entry.is-dear .buymenu-price {
+  color: var(--k-alarm);
+}
+
+/* Under the list: one line of what the entry in focus says, and the way to give it back. */
+.buymenu-foot {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+  width: 27.4em;
+  min-height: 2.6em;
+  margin: 1.1em 0 0 0.8em;
+  padding-top: 0.9em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.buymenu-note {
+  flex: 1;
+  margin: 0;
+  font-size: 0.98em;
+  line-height: 1.3;
+  color: var(--k-bone-soft);
+  text-shadow: var(--k-legible);
+}
+
+.buymenu-note.is-warn {
+  color: var(--k-alarm);
+}
+
+.buymenu-refund {
+  min-width: 7.6em;
+}
+
+.buymenu-refund[hidden] {
+  display: none;
+}
+
+.buymenu-hints {
+  display: flex;
+  margin: 1.4em 0 0 0.8em;
+}
+
+.buymenu-hints .k-hint {
+  margin-left: 1.5em;
+}
+
+.buymenu-hints .k-hint:first-child {
+  margin-left: 0;
+}
+
+/* (The last of them stand where the wash thins out: their print carries its own edge.) */
+.buymenu-hints .k-label {
+  text-shadow: var(--k-legible);
+}

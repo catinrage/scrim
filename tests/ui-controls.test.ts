@@ -42,6 +42,7 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["KeyX", "mask"],
       ["KeyN", "nightVision"],
       ["KeyT", "armGear"],
+      ["KeyB", "buy"],
     ];
     for (const [key, action] of table) expect({ key, has: KEY_BINDINGS[key]?.includes(action) ?? false }).toEqual({ key, has: true });
   });

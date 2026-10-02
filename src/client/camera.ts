@@ -63,6 +63,12 @@ export class Camera {
   // appended (the drone: a remote seat's view, client/systems/drone-view.ts)
   /** What the camera follows instead of the local soldier (the drone the local player flies); null: the soldier. */
   follow: Point | null = null;
+  /**
+   * What it leans toward while it follows something else (appended: a player who is down watches a team mate —
+   * client/systems/dead-view.ts — and with no pointer on the screen its own aim point is its fallen body's); null:
+   * the player's aim point, as in play.
+   */
+  followAim: Point | null = null;
   /** Where the local player's eye is instead of its soldier's (a drone's camera, `z` its height); null: its soldier's. */
   eye: { x: number; y: number; z: number } | null = null;
   /** 0..1: how much the view is a camera in the sky looking down (a drone's): roofs show solid, the focus cone goes. */
@@ -100,7 +106,7 @@ export class Camera {
 
   /** Follow the soldier (or what `follow` names instead), leaning toward the aim point. */
   update(dt: number, soldier: Point, aim: Point): void {
-    const target = lookAheadTarget(this.follow ?? soldier, aim, this.lookAhead, this.lookAheadMax);
+    const target = lookAheadTarget(this.follow ?? soldier, (this.follow && this.followAim) ?? aim, this.lookAhead, this.lookAheadMax);
     this.ledX = damp(this.ledX, this.leadX, 2.5, dt);
     this.ledY = damp(this.ledY, this.leadY, 2.5, dt);
     target.x += this.ledX;
