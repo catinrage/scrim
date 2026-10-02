@@ -138,6 +138,11 @@ export class FakeNode {
   fire(type: string): void {
     for (const fn of this.listeners.get(type) ?? []) fn();
   }
+
+  /** As an AnalyserNode gives its window: silence, or `signal` in every sample when a test has set one. */
+  getFloatTimeDomainData(out: Float32Array): void {
+    out.fill(typeof this.signal === "number" ? this.signal : 0);
+  }
 }
 
 export class FakeContext {
@@ -162,6 +167,7 @@ export class FakeContext {
   createDynamicsCompressor = (): FakeNode => this.make("dynamicsCompressor");
   createWaveShaper = (): FakeNode => this.make("waveShaper");
   createConvolver = (): FakeNode => this.make("convolver");
+  createAnalyser = (): FakeNode => this.make("analyser");
 
   createBuffer(channels: number, length: number, sampleRate: number): unknown {
     const data = Array.from({ length: channels }, () => new Float32Array(length));

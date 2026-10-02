@@ -21,6 +21,11 @@
  * spin, fires, beams, the ambience, the ringing — stop with every tail, and
  * all of it goes on from where it was when the game does.
  *
+ * Once a frame it has the engine's guard look at the master chain
+ * (audio/guard.ts). A fault healed there cut the mix every loop was made
+ * into: each is let go and starts again as the frame follows the world, and
+ * `stats` says how often that happened and for what.
+ *
  * A director is one match's. Its engine may be the page's, which goes on to
  * the next match (client/session): as the match ends (`dispose`) every loop
  * is stopped and the match's whole mix is cut from the engine's output, so
@@ -44,6 +49,7 @@ import { soundByName } from "./catalog";
 import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
+import type { Bus, FaultReport } from "./guard";
 import { playCue } from "./recipes";
 import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
@@ -116,6 +122,14 @@ export interface AudioStats {
   /** The mode's alarm siren sounds, and how far back it stands under other sounds (0: forward .. 1). */
   siren: boolean;
   duck: number;
+  // appended (the guard on the master chain: audio/guard.ts)
+  /** How often the world's sound was restarted for a fault, and the fault it was first restarted for (null: never). */
+  restarts: number;
+  fault: FaultReport | null;
+  /** The last restart's fault (named a moment after the restart). */
+  lastFault: FaultReport | null;
+  /** The buses left out of the mix in play: each kept failing. */
+  silenced: readonly Bus[];
 }
 
 export class AudioDirector implements CueWorld {
@@ -530,6 +544,26 @@ export class AudioDirector implements CueWorld {
     this.clock.reset();
   }
 
+  /**
+   * The mix the beds and the loops were made into is gone (the engine's guard cut it: audio/guard.ts): each is let go
+   * — stopped where it was, in a mix nobody hears — and starts again in the fresh one as the frame follows the world.
+   */
+  private letGo(): void {
+    this.spins.stopAll();
+    this.engines.stopAll();
+    this.beams.stopAll();
+    this.drones.stopAll();
+    this.vehicles.stopAll();
+    this.fires.stopAll();
+    this.modeLoops.stopAll();
+    this.deployables.dispose();
+    this.buildLoops.dispose();
+    this.ambience.stop();
+    this.ringing.stop();
+    this.weather.stop();
+    this.lastShot.clear();
+  }
+
   // --------------------------------------------------------------------- frame
   /** Once per rendered frame: listener, volumes, flash muffle, ambience. No allocation. */
   update(): void {
@@ -543,8 +577,13 @@ export class AudioDirector implements CueWorld {
     this.ly = alive ? me.y : game.camera.y;
     this.viewWidth = game.camera.viewHeight * game.aspect();
     if (!this.core.ctx) return;
+    // The guard's look at the master chain: a fault healed cut the mix every loop here was made into.
+    const healed = this.core.watch();
+    if (healed) this.letGo();
     this.applyVolumes(game);
     const deaf = me ? deafness(me) : 0;
+    // (Still deaf after a restart: the ringing starts again with the beds.)
+    if (healed) this.ringing.start(deaf);
     this.ringing.follow(deaf);
     this.core.setMuffle(Math.min(1, deaf * MUFFLE_PER_DEAF));
     if (!this.core.ready) return;
@@ -683,6 +722,7 @@ export class AudioDirector implements CueWorld {
 
   stats(): AudioStats {
     const b = this.core.budget;
+    const guard = this.core.guarded;
     return {
       state: this.core.state,
       events: this.events,
@@ -701,6 +741,10 @@ export class AudioDirector implements CueWorld {
       time: this.core.now,
       siren: this.modeLoops.sounding,
       duck: this.modeLoops.duck,
+      restarts: guard.restarts,
+      fault: guard.first,
+      lastFault: guard.last,
+      silenced: guard.silenced,
     };
   }
 

@@ -31,13 +31,22 @@
  * sounding or scheduled, is heard again) and a fresh one stands in its place.
  * The master chain, the noise and reverb buffers and the interface's chain stay.
  *
+ * A guard listens to the master chain (audio/guard.ts; `watch`, once a frame):
+ * a filter or a compressor that was handed a sample that is no number gives
+ * nothing else out ever after, so when the chain carries one — or is handed a
+ * level no sound reaches — the mix is cut as at a match's end, the chain
+ * (high-pass, compressor, limiter, clipper) is made anew, and whoever keeps
+ * loops in the mix starts them again.
+ *
  *   sfx (snow's hush shelf) ─┐                      post (ringing) ─┐
  *   ambience ─┼─► mix ─► muffle low-pass ─────────────────────────────┴─► out ─► master (volume) ─► high-pass ─► compressor ─► limiter ─► clipper ─► destination
  *   reverb ───┘                                                         (the match's mix ends here)
  */
 import { clamp } from "../core/math";
-import { makeImpulse, makeNoise, softClipCurve } from "./buffers";
+import { makeImpulse, makeNoise } from "./buffers";
 import type { EchoTap } from "./echoes";
+import { SoundGuard, type Bus, type FaultWord, type GuardStats, type MixPoint } from "./guard";
+import { masterChain } from "./master-chain";
 import type { Placement } from "./spatial";
 import { UiBus, type PreviewBus } from "./ui-bus";
 import { VoiceBudget, type VoiceKind } from "./voices";
@@ -73,11 +82,6 @@ const MASTER_LEVEL = 0.8;
 /** Sounds start this far ahead of `currentTime`, so their first samples are never cut. */
 export const LEAD = 0.006;
 const STEAL_FADE = 0.02;
-/** Below this (Hz) nothing is heard, only headroom lost. */
-const SUBSONIC = 25;
-/** The soft clipper is straight up to this level, then bends smoothly toward CLIP_CEILING. */
-const CLIP_KNEE = 0.85;
-const CLIP_CEILING = 0.99;
 const REVERB_SECONDS = 1.9;
 /** Master low-pass wide open, and fully shut by a flashbang (Hz). */
 const MUFFLE_OPEN = 20000;
@@ -107,8 +111,19 @@ export class AudioCore {
   /** Oscillators and noise sources started so far (debug stats). */
   sources = 0;
   private master!: GainNode;
+  /** The master chain's last node (the clipper): what the output is given. */
+  private chainEnd!: AudioNode;
+  /** The guard on the master chain (audio/guard.ts); null: an engine made without one (the render tool's comparison). */
+  private readonly guard: SoundGuard | null;
+  /**
+   * Hears every fault the sound was restarted for, once it is named — the world's, and the interface's chain's: the
+   * page says so (ui/sound-notice.ts: `announce`, the first time alone).
+   */
+  onFault: ((word: FaultWord) => void) | null = null;
   /** The match's mix: where its buses leave for the master (`cut` takes it off, `fade` turns it down). */
   private mixOut!: GainNode;
+  /** The reverb's return into the effects' bus. */
+  private wet!: GainNode;
   /** The reverb's impulse, made once (every mix has its own convolver over it: a tail ends with its match). */
   private impulse!: AudioBuffer;
   private muffleLp!: BiquadFilterNode;
@@ -160,7 +175,9 @@ export class AudioCore {
     return this.face.preview(bus);
   }
 
-  constructor() {
+  /** `guard: false`: no guard on the chain — not a node of it is made (tools/render-sounds.ts compares the two). */
+  constructor(opts: { readonly guard?: boolean } = {}) {
+    this.guard = opts.guard === false ? null : new SoundGuard();
     this.budget.onRelease = (v) => v.out.disconnect();
   }
 
@@ -182,7 +199,8 @@ export class AudioCore {
       }
       this.build(ctx);
       // The interface's own context; a browser that gives no second has it share the world's (and its holds).
-      if (!this.face.open(C, this.volumes, MASTER_LEVEL)) this.face.share(ctx, this.master, this.volumes);
+      // (Its chain has a guard of its own, which writes in the engine's book.)
+      if (!this.face.open(C, this.volumes, MASTER_LEVEL, this.guard ? new SoundGuard(this.guard.book) : null)) this.face.share(ctx, this.master, this.volumes);
     }
     const ctx = this.ctx as AudioContext | null;
     if (!ctx || this.offline) return;
@@ -243,9 +261,78 @@ export class AudioCore {
   cut(): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    this.swapMix(ctx);
+    // (Another match's mix: a bus the guard had left out of the last one is back in this.)
+    this.guard?.book.fresh();
+  }
+
+  /** The mix off the output, its voices forgotten, and a fresh one in its place. */
+  private swapMix(ctx: BaseAudioContext): void {
     this.budget.drain(() => {});
     this.mixOut.disconnect();
     this.openMix(ctx);
+  }
+
+  /**
+   * The guard's look at the master chain (audio/guard.ts), once a frame: a few times a second it reads what the chain
+   * is handed and what it gives out — nothing is allocated while all is well. True: a fault was found and healed —
+   * the world's mix was cut and the chain made anew, so whoever keeps loops in the mix starts them again (the
+   * director). The fault is named a reading later, and `onFault` hears it.
+   */
+  watch(): boolean {
+    const ctx = this.ctx;
+    const guard = this.guard;
+    if (!ctx || !guard || this.offline) return false;
+    // The interface's own chain, which runs on while the world is held (audio/ui-bus.ts).
+    const said = this.face.watch(this.volumes, MASTER_LEVEL);
+    if (said) this.onFault?.(said);
+    // (Held still, the world's taps hold what they heard last: nothing new to judge.)
+    if (!this.ready) return false;
+    const word = guard.check(ctx.currentTime);
+    if (!word) return false;
+    if ("fault" in word) {
+      this.heal(ctx, guard);
+      return true;
+    }
+    if (word.silence) this.silence(word.silence);
+    this.onFault?.(word);
+    return false;
+  }
+
+  /** What the guard has done so far: the restarts, the first fault and the last, the buses left out (debug stats). */
+  get guarded(): GuardStats {
+    return this.guard?.stats() ?? { restarts: 0, first: null, last: null, silenced: [] };
+  }
+
+  /** Debug (the shot harness looks at a poisoned chain before it is healed): the guard reads nothing while it is off. */
+  armGuard(on: boolean): void {
+    if (this.guard) this.guard.armed = on;
+  }
+
+  /** The master chain's two ends, for a meter (audio/meter.ts): what it is handed, and what it gives the output. */
+  get chain(): { readonly input: AudioNode; readonly output: AudioNode } {
+    return { input: this.master, output: this.chainEnd };
+  }
+
+  /**
+   * Heal a faulty chain: the mix that carried the fault is cut from the output, as at a match's end, and the chain —
+   * whose filter and compressors hold the fault for good — is taken off the master and off the output, and made anew.
+   * The mix that was cut is the guard's to look at once more (which bus it was on).
+   */
+  private heal(ctx: BaseAudioContext, guard: SoundGuard): void {
+    const cut: Record<MixPoint, AudioNode> = { ambience: this.ambience, effects: this.sfx, send: this.reverbIn, reverb: this.wet, post: this.post, shelf: this.hushShelf, dry: this.muffleLp };
+    this.swapMix(ctx);
+    this.master.disconnect();
+    this.chainEnd.disconnect();
+    this.openChain(ctx);
+    // A bus left out of the mix stays out of the fresh one.
+    for (const bus of guard.book.silenced) this.silence(bus);
+    guard.healed(ctx, cut);
+  }
+
+  /** Leave a bus out of the mix in play (it failed too often: audio/guard.ts `GUARD.strikes`): what is made into it is not heard. */
+  private silence(bus: Bus): void {
+    (bus === "ambience" ? this.ambience : bus === "effects" ? this.sfx : bus === "reverb" ? this.wet : this.post).disconnect();
   }
 
   /** Turn the world's sound down over about `seconds` (a match going under the curtain), ahead of `cut`; the UI's bus stays up. */
@@ -449,33 +536,20 @@ export class AudioCore {
 
   private build(ctx: BaseAudioContext): void {
     this.ctx = ctx;
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -2;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.001;
-    limiter.release.value = 0.08;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.knee.value = 10;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.25;
-    const subsonic = ctx.createBiquadFilter();
-    subsonic.type = "highpass";
-    subsonic.frequency.value = SUBSONIC;
-    subsonic.Q.value = Math.SQRT1_2;
     this.master = ctx.createGain();
     this.master.gain.value = this.volumes.master * MASTER_LEVEL;
-    const clipper = ctx.createWaveShaper();
-    clipper.curve = softClipCurve(CLIP_KNEE, CLIP_CEILING);
-    clipper.oversample = "2x";
-    this.master.connect(subsonic).connect(comp).connect(limiter).connect(clipper).connect(ctx.destination);
+    this.openChain(ctx);
 
     this.noise = makeNoise(ctx, false);
     this.brown = makeNoise(ctx, true);
     this.impulse = makeImpulse(ctx, REVERB_SECONDS);
     this.openMix(ctx);
+  }
+
+  /** The master chain (audio/master-chain.ts), and the guard's taps on its two ends. */
+  private openChain(ctx: BaseAudioContext): void {
+    this.chainEnd = masterChain(ctx, this.master);
+    this.guard?.tap(ctx, this.master, this.chainEnd);
   }
 
   /** A mix for the world's sound (see the header): its buses, its muffle and hush, its reverb — into the master. */
@@ -510,8 +584,8 @@ export class AudioCore {
     reverb.buffer = this.impulse;
     this.reverbIn = ctx.createGain();
     this.reverbIn.gain.value = 0.8;
-    const wet = ctx.createGain();
-    wet.gain.value = 0.5;
-    this.reverbIn.connect(reverb).connect(wet).connect(this.sfx);
+    this.wet = ctx.createGain();
+    this.wet.gain.value = 0.5;
+    this.reverbIn.connect(reverb).connect(this.wet).connect(this.sfx);
   }
 }
