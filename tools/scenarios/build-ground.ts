@@ -1,9 +1,9 @@
 /**
  * Buildings, batch 3 — walls and ground (docs/plan/milestones/buildings.md), on Dust Yard: `build-ground`.
- * `GROUND_ONLY` (comma-separated part names) runs a part of it.
+ * `GROUND_ONLY` (comma-separated part names) runs a part of it; `GROUND_ONLY=measure` is the one measurement.
  */
 import type { Page } from "playwright-core";
-import { run, warmUp, type Scenarios } from "./common";
+import { reopen, run, warmUp, type Scenarios } from "./common";
 
 const js = (v: unknown): string => JSON.stringify(v);
 
@@ -311,7 +311,46 @@ async function padsCharge(page: Page, snap: (name: string) => Promise<void>): Pr
   await snap("pads-arrival-night");
 }
 
+/**
+ * One measurement (no still): on Dust Valley, the frame a tile is laid in and the frame one breaks in, against the
+ * frames round them — each a whole frame, the GPU's work waited for. `GROUND_ONLY=measure`.
+ */
+async function measure(page: Page): Promise<void> {
+  await reopen(page, "map=dust-valley");
+  await still(page, 14, { buildCaps: false });
+  const out = await run(
+    page,
+    `(() => {
+      const g = __scrim.game; const gl = g.renderer.gl; const px = new Uint8Array(4);
+      const frame = () => { const t = performance.now(); g.advance(1 / 64); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+      const me = g.sim.soldier(g.localId); const map = g.sim.map;
+      // Open tiles in view of the player: a row east of it, a tile apart.
+      const spots = [];
+      for (let dy = 1; spots.length < 16 && dy < 6; dy++) for (let dx = -8; spots.length < 16 && dx <= 8; dx += 2) { const tx = Math.floor(me.x) + dx; const ty = Math.floor(me.y) + dy; if (map.inBounds(tx, ty) && !map.isSolid(tx, ty)) spots.push([tx + 0.5, ty + 0.5]); }
+      for (let i = 0; i < 90; i++) frame();
+      const plain = []; const lay = []; const brk = []; const ids = [];
+      for (let i = 0; i < 120; i++) plain.push(frame());
+      // What a first break-up costs once whatever breaks (its debris, its scorch, its smoke: built on first use) is paid
+      // before the tiles are measured, by a blast in the open — and told by itself.
+      __scrim.ext.areas.blast(me.x - 6, me.y - 3, "rpg-rocket", 0.6);
+      const first = frame();
+      for (let i = 0; i < 30; i++) frame();
+      // (The sim's own part of each, the debug action, is timed by itself.)
+      const sim = [];
+      const timed = (fn) => { const t = performance.now(); const v = fn(); sim.push(performance.now() - t); return v; };
+      for (const [x, y] of spots) { ids.push(timed(() => __scrim.ext.build.place("sandbags", x, y))); lay.push(frame()); for (let i = 0; i < 5; i++) plain.push(frame()); }
+      const stood = __scrim.ext.build.list().length;
+      for (const id of ids) { timed(() => __scrim.ext.build.hurt(id, 9999)); brk.push(frame()); for (let i = 0; i < 5; i++) plain.push(frame()); }
+      const stat = (a) => { const s = [...a].sort((p, q) => p - q); return { median: +s[Math.floor(s.length / 2)].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), max: +s[s.length - 1].toFixed(2), n: s.length }; };
+      const all = (a) => a.map((v) => Math.round(v));
+      return JSON.stringify({ tiles: map.w + " x " + map.h, laid: stood, left: __scrim.ext.build.list().length, plain: stat(plain), lay: stat(lay), broke: stat(brk), sim: stat(sim), firstBlast: Math.round(first), series: { lay: all(lay), broke: all(brk) } });
+    })()`,
+  );
+  console.log(`[build-ground] a tile laid and a tile broken on Dust Valley, ms a frame: ${out}`);
+}
+
 const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promise<void>) => Promise<void>>> = {
+  measure,
   probe,
   "bags-golden": bagsGolden,
   "bags-shot": bagsShot,
@@ -325,8 +364,8 @@ const PARTS: Readonly<Record<string, (page: Page, snap: (name: string) => Promis
   pads: padsCharge,
 };
 
-/** The parts a run with no GROUND_ONLY shoots: the stills (not the probe). */
-const STILLS = Object.keys(PARTS).filter((k) => k !== "probe");
+/** The parts a run with no GROUND_ONLY shoots: the stills (not the probe, nor the measurement). */
+const STILLS = Object.keys(PARTS).filter((k) => k !== "probe" && k !== "measure");
 
 export const BUILD_GROUND_SCENARIOS: Scenarios = {
   async "build-ground"(page, snap) {
