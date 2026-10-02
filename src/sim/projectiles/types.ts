@@ -10,6 +10,7 @@
  * projectile.
  */
 import type { AreaId, DamageTypeId, ProjectileId, StatusId } from "../items/types";
+import type { ForceDef } from "../forces/types";
 import type { PortalPayload } from "../portals/types";
 
 /** How it moves (MOTIONS, sim/projectiles/motions.ts). */
@@ -118,6 +119,12 @@ export interface ProjectileDef {
    * rift closing). Absent: until it goes off — or, a dud, lingers out.
    */
   readonly life?: number;
+  // appended (forces: what holds a field — a void pearl)
+  /**
+   * The force it holds round itself from when it is armed (`arm`; none: from its launch) until it goes off or is gone
+   * (sim/forces/forces.ts: a pull on the soldiers and loose things round it; `field` and `fieldEnd` announce it).
+   */
+  readonly field?: ForceDef;
 }
 
 // ------------------------------------------------------------------ payloads
@@ -275,5 +282,15 @@ export interface TeleportPayload {
   readonly nudge: number;
 }
 
-export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload;
+/**
+ * Whoever it struck changes places with whoever launched it (sim/projectiles/swap.ts, under the jumps' rules:
+ * sim/warp.ts): two living soldiers, each with room for its body where the other stands — or pushed out to room no
+ * further than `nudge` m off. Striking no soldier, or with no room at either end, nothing happens (`warpFail`).
+ */
+export interface SwapPayload {
+  readonly kind: "swap";
+  readonly nudge: number;
+}
+
+export type PayloadDef = BlastPayload | FlashPayload | AreaPayload | NoPayload | PortalPayload | StunPayload | BurstPayload | NoisePayload | TeleportPayload | SwapPayload;
 export type PayloadKind = PayloadDef["kind"];

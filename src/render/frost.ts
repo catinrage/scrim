@@ -84,7 +84,7 @@ export class FrostPass {
         .f4("uFrostD", fr.creep, fr.climb, fr.sparkle, fr.wet)
         .f4("uFrostFloodA", f.x0, f.y0, f.w, f.h)
         .f4v("uFrostFloodB[0]", this.rows)
-        .f4("uFrostE", 0, 0, 0, 0);
+        .f4("uFrostE", 0, fr.fringe ?? 0, 0, 0);
       gl.bindVertexArray(this.floorVao);
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
       if (fr.faces.length === 0) continue;
@@ -95,7 +95,7 @@ export class FrostPass {
         gl.bufferData(gl.ARRAY_BUFFER, this.faceCapacity * 4, gl.DYNAMIC_DRAW);
       }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, fr.faces);
-      p.f4("uFrostE", 1, 0, 0, 0);
+      p.f4("uFrostE", 1, fr.fringe ?? 0, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, fr.faces.length / 4);
     }
     gl.bindVertexArray(null);

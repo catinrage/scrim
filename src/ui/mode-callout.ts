@@ -62,6 +62,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   "no-room": "No room there",
   seated: "Not from a seat",
   empty: "Nothing to go back to",
+  charging: "Not ready yet",
 };
 
 /** The callout for a `warpFail` of `localId`'s (null: someone else's, or a reason that needs no words). */

@@ -142,6 +142,7 @@ export class FrostField {
       wet: 0,
       flood: { x0: flood.x0, y0: flood.y0, w: flood.w, h: flood.h, rows: [...flood.rows] },
       faces: facesOf(map, flood, a.originX, a.originY, reach, ground, L.climb),
+      ...(L.fringe !== undefined ? { fringe: L.fringe } : {}),
     };
     const rec: FrostRecord = { view, look: L, ended: -1, leftAtEnd: 1, peak: 0, glints: 0 };
     this.frosts.set(a.id, rec);

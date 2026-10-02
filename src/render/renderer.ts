@@ -384,6 +384,9 @@ export class Renderer {
     // then it waits, whole (the weather-free programs draw the frame).
     const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
+    // What is stamped on the ground (an ice sheet, standing water: render/melt.ts) lies in the weather's layers: its
+    // programs draw it, under any sky.
+    if (!weather && view.melt?.frostAny === true) this.weatherShows = programs.weatherReady(view, this.weather.programsFor(view.weather));
     // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
     const scenes = this.scenePrograms;
     scenes.length = 0;

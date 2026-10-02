@@ -114,7 +114,25 @@ export interface IceBody {
   readonly thermal: number;
 }
 
-export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody | IceBody;
+/**
+ * Wet through (appended, surfaces: soaked — client/systems/arcana/wet-bodies.ts): water running off the body in drops,
+ * a glisten on it where the light catches it, and the wet it leaves on the ground where it stands and walks (the
+ * ground stamps' water: client/systems/arcana/ground-stamps.ts).
+ */
+export interface WetBody {
+  readonly kind: "wet";
+  /** Drops a second off it at a full dose, and their colour (lit albedo). */
+  readonly drops: number;
+  readonly color: RGB;
+  /** Glints on it at once at a full dose, and their colour (HDR). */
+  readonly glints: number;
+  readonly glint: RGB;
+  /** The wet it leaves under it at a full dose (the ground stamps' water: below 1 damp ground that dries in seconds), out to this far (m). */
+  readonly print: number;
+  readonly reach: number;
+}
+
+export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody | IceBody | WetBody;
 
 /** What it does to the local player's view (client/systems/status-post.ts → the composite's layers). */
 export interface ScreenLook {

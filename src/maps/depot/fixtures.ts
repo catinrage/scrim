@@ -8,10 +8,10 @@
  *
  * | circuit   | lamps                                             | switch                                   |
  * | --------- | ------------------------------------------------- | ---------------------------------------- |
- * | gate      | the gate's floodlight, the hut's lamp             | in the hut                               |
- * | yard      | the lamp post over the parking                    | on the hut's back wall, outside          |
+ * | gate      | two floodlights (inside, outside), the hut's lamp | in the hut                               |
+ * | yard      | the lamp post over the forecourt's parking bays   | on the hut's back wall, outside          |
  * | dock      | the floodlight over the apron                     | inside the dock door, west jamb          |
- * | warehouse | two lamps: the loading floor, the north aisle     | inside the dock door, east jamb          |
+ * | warehouse | two lamps: the loading floor, the middle aisle    | inside the dock door, east jamb          |
  * | walkway   | the lamp under the canopy                         | in the warehouse, by its east door       |
  * | lobby     | the lobby's lamp                                  | in the lobby, by the front door          |
  * | corridor  | three lamps along it: no dark stretch             | at both of its ends                      |
@@ -19,12 +19,13 @@
  * | safe      | the lamp in the safe's room                       | in the room, on its west wall            |
  * | back      | the tired lamp over the back door                 | in the corridor, east of the back door   |
  *
- * The yard's three big lights leave three pools — the apron (a fan south of
- * the dock), the gate (a fan east across the gateway and the hut's front),
- * the parking (a disc) — and between them the dark lane up the drive.
+ * The yard's big lights leave three pools — the apron (a fan south of the
+ * dock), the gate (a fan east across the gateway and the hut's front, and one
+ * across its front on the street), the forecourt (a disc) — and between them
+ * the dark lane up the drive.
  */
 import type { MapBuilder } from "../builder";
-import { DEPOT_SPOTS, DOORS, type Circuit, type DoorName } from "./layout";
+import { DEPOT_SPOTS, DOORS, type Circuit, type DoorName, type DoorPlan } from "./layout";
 
 const EAST = 0;
 const SOUTH = Math.PI / 2;
@@ -33,7 +34,7 @@ const NORTH = -Math.PI / 2;
 
 export function doors(b: MapBuilder): void {
   for (const name of Object.keys(DOORS) as DoorName[]) {
-    const d: { tx: number; ty: number; angle: number; def?: string; locked?: boolean } = DOORS[name];
+    const d: DoorPlan = DOORS[name];
     const params = { ...(d.def ? { def: d.def } : {}), ...(d.locked === undefined ? {} : { locked: d.locked }) };
     b.entity("door", d.tx + 0.5, d.ty + 0.5, d.angle, Object.keys(params).length > 0 ? params : undefined);
   }
@@ -43,16 +44,21 @@ export function doors(b: MapBuilder): void {
 const lantern = (b: MapBuilder, x: number, y: number, circuit: Circuit, scale = 1): void => void b.prop("lantern", x, y, { circuit, scale });
 
 export function lamps(b: MapBuilder): void {
-  // The gate: a floodlight inside its west jamb, across the gateway and the hut's front; the hut's own lamp.
+  // The gate: a floodlight inside its west jamb, across the gateway and the hut's front; one outside on the sidewalk,
+  // across the gate's front and the street before it; the hut's own lamp.
   b.prop("floodlight", 29.5, 37.5, { rot: 0.17, circuit: "gate" });
+  b.prop("floodlight", 28.5, 41.5, { rot: 0.35, circuit: "gate" });
   lantern(b, 38.4, 38.1, "gate", 1.2);
-  // The parking's lamp post: its arm reaches north over the bays.
-  b.prop("streetlight", 49.5, 30.6, { rot: NORTH, scale: 0.8, circuit: "yard" });
+  // The forecourt's lamp post, at the foot of the line between the first two parking bays: its arm reaches north over
+  // them, near enough the office for its front — the window, the walk — to stand in its light, and a bay away from the
+  // container parked in the third, whose shadow it throws at the east wall.
+  b.prop("streetlight", 46.5, 27.1, { rot: NORTH, scale: 0.8, circuit: "yard" });
   // The dock: a floodlight on the warehouse's corner of the door, down across the apron.
   b.prop("floodlight", 20.5, 24.5, { rot: 1.75, circuit: "dock" });
-  // The warehouse: one lamp over the loading floor — its light falls out of the dock door —, one in the north aisle.
+  // The warehouse: one lamp over the loading floor — its light falls out of the dock door —, one over the middle aisle
+  // between the shelving's north runs (the cross aisle south of it stays in the dark).
   lantern(b, 17.5, 21.2, "warehouse");
-  lantern(b, 20.5, 10.6, "warehouse");
+  lantern(b, 17.5, 12.2, "warehouse");
   lantern(b, DEPOT_SPOTS.walkway.x, DEPOT_SPOTS.walkway.y, "walkway");
   // The office: the lobby, the corridor's three, the first office's by its window, the safe's room.
   lantern(b, 37.5, 13.2, "lobby");

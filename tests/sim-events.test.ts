@@ -202,6 +202,39 @@ describe("each listener is isolated", () => {
     expect(errors.every(([, , tick]) => tick >= 1 && tick <= 120)).toBe(true);
   });
 
+  test("a host whose `onError` breaks too stops nothing: every listener still hears every event, and its error is the one thrown", () => {
+    const { sim, step } = duel();
+    sim.events.onError = () => {
+      throw new Error("the error handler broke");
+    };
+    sim.events.on("step", () => {
+      throw new Error("no footsteps here");
+    });
+    let steps = 0;
+    let all = 0;
+    sim.events.on("step", () => steps++);
+    sim.events.onAny((type) => {
+      if (type === "step") all++;
+    });
+    // (Two handlers of `step`, one of every event.)
+    expect(sim.events.listeners).toBe(3);
+    let thrown = 0;
+    for (let t = 0; t < 120; t++) {
+      try {
+        step();
+      } catch (err) {
+        expect(String(err)).toContain("the error handler broke");
+        thrown++;
+      }
+    }
+    expect(steps).toBeGreaterThan(2);
+    expect(all).toBe(steps);
+    // (One throw a tick, however many footsteps fell in it.)
+    expect(thrown).toBeGreaterThan(2);
+    expect(thrown).toBeLessThanOrEqual(steps);
+    expect(sim.state.tick).toBe(120);
+  });
+
   test("an action a listener dispatches waits for the next tick, even between two ticks", () => {
     const { sim, step } = duel();
     step(3);

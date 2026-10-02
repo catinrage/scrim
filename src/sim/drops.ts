@@ -5,7 +5,8 @@
  * pickup. Racks hand out a fresh weapon and refill RACK_RESPAWN seconds after
  * theirs is taken. Loose weapons tumble in 2.5D (gravity, a bounce, sliding
  * friction, walls), disappear after DROP_LIFETIME, and at most MAX_DROPS lie
- * around at once (the oldest goes first).
+ * around at once (the oldest goes first). The forces that hold draw them
+ * (sim/forces/forces.ts: a pull takes one up off the floor and slides it in).
  *
  * Both are entities (sim/world/, foundation §3.3): a weapon lying anywhere is
  * a `pickup` (found under LAYER.Interact: E picks it up through the kind's
@@ -26,12 +27,13 @@ import { RACK_DEFAULTS } from "./content/kits";
 import type { SimContext } from "./context";
 import { newItem, type ItemInstance } from "./items/inventory";
 import type { ItemId } from "./items/types";
-import { nextRandom } from "./random";
+import { cosmeticRandom } from "./random";
 import type { Soldier } from "./state";
 import type { GameMap } from "./game-map";
 import { justDropped, pickUp, PICKUP_MAX_Z } from "./pickup";
 import { TICK_DT } from "./types";
 import { gripAt } from "./areas/ground";
+import { pullLoose } from "./forces/forces";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 
 /** Reach of E from the soldier's centre to the weapon (m): sim/pickup.ts, and the ui's pickup hint. */
@@ -173,7 +175,7 @@ function fillRack(ctx: SimContext, rack: RackEntity, mapId = false): void {
 export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle: number, fling: { speed: number; up: number }, at?: { x: number; y: number; z: number }): void {
   const vx = smath.cos(angle) * fling.speed;
   const vy = smath.sin(angle) * fling.speed;
-  const spin = (nextRandom(ctx.state) * 2 - 1) * MAX_SPIN;
+  const spin = (cosmeticRandom(ctx.state) * 2 - 1) * MAX_SPIN;
   const d = ctx.world.spawn(PICKUP, { x: at?.x ?? s.x, y: at?.y ?? s.y, z: at?.z ?? HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.def, x: d.x, y: d.y, vx, vy });
   const loose = ctx.world.all(PICKUP).filter((x) => x.rack < 0);
@@ -184,8 +186,14 @@ export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle
 function stepPickup(ctx: SimContext, d: PickupEntity): void {
   if (d.rack >= 0) return;
   d.age += TICK_DT;
-  if (d.age >= DROP_LIFETIME) ctx.world.remove(d, "expired");
-  else moveDrop(ctx.map, d, TICK_DT, d.z > 0 ? 1 : gripAt(ctx, d.x, d.y));
+  if (d.age >= DROP_LIFETIME) {
+    ctx.world.remove(d, "expired");
+    return;
+  }
+  // The forces that hold now (sim/forces/forces.ts): along the floor while it lies or slides, in the air toward them.
+  const grounded = d.z <= 0 && d.vz === 0;
+  pullLoose(ctx, d, grounded, grounded && d.vx === 0 && d.vy === 0);
+  moveDrop(ctx.map, d, TICK_DT, d.z > 0 ? 1 : gripAt(ctx, d.x, d.y));
 }
 
 /** An empty rack refills after RACK_RESPAWN. */

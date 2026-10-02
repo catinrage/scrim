@@ -15,6 +15,7 @@ import type { Vec2 } from "../core/math";
 import * as smath from "../core/smath";
 import { AREA, areaExtent, type AreaEntity } from "./areas/area";
 import { floodHas } from "./areas/flood";
+import { tileRange } from "./collision";
 import { AREAS, STATUSES } from "./content";
 import type { SimContext } from "./context";
 import { statusBlocked } from "./items/passives";
@@ -147,8 +148,14 @@ export function hazardGrid(ctx: SimContext, s: Soldier, base: WalkGrid): WalkGri
     areaExtent(a, ext);
     if (ext.radius <= 0 || ext.density < HAZARD.least) continue;
     const r = ext.radius + HAZARD.margin;
-    for (let ty = Math.floor(a.y - r); ty <= Math.floor(a.y + r); ty++) {
-      for (let tx = Math.floor(a.x - r); tx <= Math.floor(a.x + r); tx++) {
+    const tx0 = Math.floor(a.x - r);
+    const tx1 = Math.floor(a.x + r);
+    const ty0 = Math.floor(a.y - r);
+    const ty1 = Math.floor(a.y + r);
+    // An area that is nowhere (its place or its size no number) floods no tile: the loop over them would never end.
+    if (!tileRange(tx0, tx1, ty0, ty1)) continue;
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
         const px = Math.min(tx + 1, Math.max(tx, a.x));
         const py = Math.min(ty + 1, Math.max(ty, a.y));
         if (smath.hypot(px - a.x, py - a.y) <= r && floodHas(a.flood, tx, ty)) tiles.add(ty * base.w + tx);

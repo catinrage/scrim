@@ -110,13 +110,21 @@ export class Emitter<Events extends object> {
   }
 
   private caught<K extends keyof Events>(error: unknown, type: K, payload: Events[K], stamp: EventStamp): void {
-    if (this.onError) this.onError(error, type, payload, stamp);
-    else this.thrown ??= { error };
+    if (!this.onError) {
+      this.thrown ??= { error };
+      return;
+    }
+    // What takes the errors may break too: that is kept like a listener's own, and the rest still hear the event.
+    try {
+      this.onError(error, type, payload, stamp);
+    } catch (broken) {
+      this.thrown ??= { error: broken };
+    }
   }
 
-  /** How many handlers are subscribed, over every type (tests: none once a match has ended). */
+  /** How many handlers are subscribed, over every type and to every event (tests: none once a match has ended). */
   get listeners(): number {
-    let n = 0;
+    let n = this.all.size;
     for (const set of this.handlers.values()) n += set.size;
     return n;
   }

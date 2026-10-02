@@ -31,13 +31,14 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { difficultyOf } from "./bot-difficulty";
+import { brainOf } from "./brains";
 import { ITEMS } from "./content";
 import { blurOf, hear, MEMORY, type HeardKind } from "./bot-memory";
 import type { SimContext } from "./context";
 import type { SimEvent, SimEventMap } from "./events";
 import { tagsOf } from "./items/modes";
 import { heardFrom } from "./items/melee";
-import { beamHeard, HEARD_EVERY } from "./items/beam";
+import { beamHeard, beamReport, HEARD_EVERY } from "./items/beam";
 import { hears, SOUNDS, type Sound, type SoundDef } from "./perception/hearing";
 import { eyeOf, type Eye } from "./perception/look";
 import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
@@ -168,9 +169,9 @@ export function heardBy(ctx: SimContext, s: Soldier, x: number, y: number, d: nu
   const r = blurOf(d);
   const t = now * MEMORY.wander;
   hear(b.memory, x + r * simNoise(t, s.id * 2 + 1), y + r * simNoise(t, s.id * 2 + 2), now, kind, r);
-  // The memory is every brain's; what follows is the soldier brain's reaction to it (a second brain's goes here: it
-  // reads the same fact, `lastHeard`, and decides for itself).
-  if (b.mode !== "engage") investigate(b);
+  // The memory is every brain's; what it does about the sound is its brain's (sim/brains.ts: a soldier not fighting
+  // goes to look; a guard answers it as it next thinks).
+  brainOf(ctx, s).heard(ctx, s, b);
 }
 
 /** Let the bots hear an event (called by Sim.emit for every event). */
@@ -199,6 +200,9 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
     // appended (Phase 4: the laser rifle) A beam hums and crackles: heard within its action's `heard`, from its muzzle.
     case "beam":
       if (e.hop === 0 && ctx.state.tick % HEARD_EVERY === 0) noise(ctx, e.soldierId, e.x0, e.y0, beamHeard(e.item), "beam");
+      // (appended: the elements) One that goes off with a report — a storm's thunder — is heard every time, that far,
+      // and through what stands between as a blast is.
+      if (e.hop === 0 && beamReport(e.item) > 0) noise(ctx, e.soldierId, e.x0, e.y0, { ...SOUNDS.blast, reach: beamReport(e.item) }, "shot");
       return;
     // appended (Heist's world pieces: sim/noise.ts) A noise something made — a noise maker landing, a door, a switch:
     // heard within its own reach. A place to go and look at, like every sound: never a sighting.
@@ -268,5 +272,5 @@ function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   const heard = b.bot.memory.heard;
   if (heard !== null && heard.kind !== "hit" && st.time - heard.at <= SENSES.heardFresh) return;
   hear(b.bot.memory, e.x - smath.cos(e.angle) * SENSES.hitGuess, e.y - smath.sin(e.angle) * SENSES.hitGuess, st.time, "hit", SENSES.hitGuess);
-  if (b.bot.mode !== "engage") investigate(b.bot);
+  brainOf(ctx, b).heard(ctx, b, b.bot);
 }

@@ -1,0 +1,125 @@
+/**
+ * Prediction's seam (docs/plan D1; the network spike's answer 3): a client
+ * takes its own soldier's step (sim/soldier-step.ts) on its replica — a
+ * never-stepped sim loaded from the server's states — as soon as it has the
+ * command, and does not wait a round trip to see its own body move.
+ *
+ * `InertContext` is the context that step runs in. It reads the replica — its
+ * map, its soldiers, its entities — and keeps to itself everything the step
+ * does besides writing the soldier:
+ *
+ * - **emit**: an event is kept in `events` (the client may show its own
+ *   footstep or shot at once), never handed to the replica's listeners;
+ * - **spawn**: its entity store is inert (sim/world/world.ts): what the
+ *   hands would put into the world — a grenade thrown, a gun let go of — is
+ *   made and dropped, and nothing is taken out;
+ * - **damage**: every blow and every heal is cancelled by its own hooks, so
+ *   a predicted round hurts nobody and scores nothing;
+ * - **the dice and the counters**: its state is a copy of the replica's top
+ *   level (the lists themselves are the replica's), so a draw, a new id or a
+ *   new item uid moves nothing in the replica.
+ *
+ * The four above keep to the context what goes through it. The few places
+ * that write another body or an entity directly ask the context instead
+ * (`predicting`: the one soldier it may write; sim/context.ts `mayWrite`,
+ * `isPrediction`) and do nothing in a prediction: what E acts on and a
+ * weapon walked over (sim/world/interact.ts, sim/pickup.ts), a status dosed
+ * on someone else (sim/damage/status.ts), a shove (a backblast's, a
+ * shield's), a plate a round stops on (sim/melee/shield.ts), the hold a pair
+ * of cuffs puts on its man, a hole carved through smoke
+ * (sim/smoke-carve.ts), a detonator's charges (sim/items/detonate.ts). A new
+ * item whose hands write the world some other way is caught by
+ * tests/sim-predict.test.ts: it takes a busy player's every step on a
+ * replica, and puts every item of the content into a predicted soldier's
+ * hands in three scenes — nothing but the soldier may change.
+ *
+ * What is predicted, in the order the sim does it: the soldier's step
+ * (`hands` false: aim, stance, movement, footstep, flashlight; true: its
+ * hands too — their timers, switching, reloading, firing, throwing), then
+ * its own statuses' tick (they slow and hold it).
+ *
+ * WHAT REMAINS outside a prediction, and comes with the server's states: a
+ * blow it takes and its death and respawn; a status someone doses it with;
+ * the separation pass (two bodies eased apart); what E did (a gun taken up,
+ * a door, a seat); a seated soldier's whole tick (its command drives the
+ * thing it mans); kills, assists and the mode's score. The events of a
+ * predicted step carry no stamp: matching them with the server's (a shot
+ * heard twice) is the hands' prediction's work (M8b).
+ */
+import { sanitizeCommand, type Command } from "./command";
+import type { SimContext, SimRead } from "./context";
+import { tickBearer } from "./damage/status-phase";
+import type { SimEvent, SimEventMap } from "./events";
+import type { GameMap } from "./game-map";
+import { createHooks, type SimHooks } from "./hooks";
+import { standStill, stepSoldier } from "./soldier-step";
+import { endGuardOn } from "./spawn-guard";
+import type { SimState, Soldier } from "./state";
+import { isFrozen } from "./teams/modes";
+import { TICK_DT } from "./types";
+import { World } from "./world/world";
+
+export class InertContext implements SimContext {
+  /** The replica's top level, copied: its counters and dice are this context's own; its lists and records are the replica's. */
+  readonly state: SimState;
+  readonly map: GameMap;
+  /** An inert store over the replica's entities: every query, no change. */
+  readonly world: World;
+  /** Hooks that cancel every blow and every heal. */
+  readonly hooks: SimHooks = createHooks();
+  /** What the predicted steps said, in order: the caller reads and empties it. */
+  readonly events: SimEvent[] = [];
+  /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
+  predicting = -1;
+
+  constructor(private readonly replica: SimRead) {
+    this.state = { ...replica.state };
+    this.map = replica.map;
+    this.world = new World(this, true);
+    this.hooks.damage.add(() => null);
+    this.hooks.heal.add(() => 0);
+  }
+
+  /** The replica loaded a state (or anything in it changed): take its top level again and index its world afresh. */
+  refresh(): void {
+    Object.assign(this.state, this.replica.state);
+    this.world.rebuild();
+  }
+
+  emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void {
+    const e = { type, ...payload } as SimEvent;
+    this.events.push(e);
+    // Of the sim's own consumers (sim/sim.ts `emit`) the one that writes a soldier: its own shot ends its spawn
+    // protection. (The bots' hearing is the server's.)
+    if ((e as { soldierId?: number }).soldierId === this.predicting) endGuardOn(this, e);
+  }
+}
+
+/**
+ * Soldier `id`'s own step for tick `tick` under `command`, on the replica `ctx` reads: what the server will do with
+ * that command, as far as the soldier's own step goes (see the header). `hands`: its hands too. False when there is
+ * nothing to predict: no such soldier, or it is down, or seated (its command drives what it mans).
+ */
+export function predictSoldier(ctx: InertContext, id: number, command: Command, tick: number, hands = false): boolean {
+  const s: Soldier | undefined = ctx.state.soldiers.find((o) => o.id === id);
+  if (!s || !s.alive || s.seat >= 0) return false;
+  const cmd = sanitizeCommand(command);
+  ctx.state.tick = tick;
+  ctx.state.time = tick * TICK_DT;
+  ctx.predicting = id;
+  try {
+    // As the sim does for a human given a command: it is the one held if the next goes missing (sim/sim.ts).
+    if (!s.isBot && ctx.state.rules.commandHold > 0) {
+      s.lastCommand = cmd;
+      s.missed = 0;
+    }
+    if (isFrozen(ctx)) standStill(ctx, s);
+    else stepSoldier(ctx, s, cmd, hands);
+    s.buttons = cmd.buttons;
+    // Its statuses' tick (the status phase: sim/damage/status-phase.ts), which comes after every soldier's step.
+    if (s.status.length > 0) tickBearer(ctx, s, s.aim);
+  } finally {
+    ctx.predicting = -1;
+  }
+  return true;
+}

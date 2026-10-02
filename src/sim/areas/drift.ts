@@ -36,17 +36,24 @@ const drift = { x: 0, y: 0 };
  * slides along the other.
  */
 export function driftArea(ctx: SimContext, c: SmokeCloud, d: Readonly<AreaDrift>): void {
+  areaDrift(d, ctx.state.rules, ctx.state.time, drift);
+  moveArea(ctx, c, drift.x * TICK_DT, drift.y * TICK_DT);
+}
+
+/**
+ * Move area (or cloud) `c`'s centre by (dx, dy), its holes with it — the wind's rule, and a push's
+ * (sim/areas/push.ts): only over ground as high as its origin's; blocked on one axis it slides along the other.
+ * Which axes it moved on (bit 1: x, bit 2: y; 0: it stayed).
+ */
+export function moveArea(ctx: SimContext, c: SmokeCloud, dx: number, dy: number): number {
   c.originX ??= c.x;
   c.originY ??= c.y;
   const ground = ctx.map.groundAt(c.originX, c.originY);
   const over = (x: number, y: number) => ctx.map.inBounds(Math.floor(x), Math.floor(y)) && ctx.map.groundAt(x, y) === ground;
-  areaDrift(d, ctx.state.rules, ctx.state.time, drift);
-  let dx = drift.x * TICK_DT;
-  let dy = drift.y * TICK_DT;
   if (!over(c.x + dx, c.y + dy)) {
     if (over(c.x + dx, c.y)) dy = 0;
     else if (over(c.x, c.y + dy)) dx = 0;
-    else return;
+    else return 0;
   }
   c.x += dx;
   c.y += dy;
@@ -56,4 +63,5 @@ export function driftArea(ctx: SimContext, c: SmokeCloud, d: Readonly<AreaDrift>
     k.bx += dx;
     k.by += dy;
   }
+  return (dx !== 0 ? 1 : 0) | (dy !== 0 ? 2 : 0);
 }
