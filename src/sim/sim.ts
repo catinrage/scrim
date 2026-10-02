@@ -42,6 +42,7 @@ import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepStatuses } from "./damage/status-phase";
+import { sweepOwners } from "./damage/owned-tiles";
 import { createHooks, type SimHooks } from "./hooks";
 import { kindOf } from "./world/kinds";
 import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
@@ -647,6 +648,8 @@ export class Sim implements SimContext {
       separateSoldiers(this, (s) => bodiesNear(this, s, false));
       world.compact();
       for (const phase of PHASES) world.runPhase(this, phase, PHASE_STEPS[phase]);
+      // The tiles of owners that left the world this tick are the map's again (sim/damage/owned-tiles.ts).
+      sweepOwners(this);
       // What each team sees now that everything has moved (sim/team-sight.ts): the radar's spotting.
       stepTeamSight(this);
       // The teams' pings (sim/pings.ts): those up follow what they ride, this tick's are placed.

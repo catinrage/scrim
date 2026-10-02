@@ -6,7 +6,8 @@
  *   the tiles a body could not stand on beside it out of the walk grid A* plans over, and stops the straight lines
  *   a path is cut short along (sim/bot-nav.ts). A tile building is the map's own tiles, which the grid reads as it
  *   is; a tent is walked through. A path that a building has since gone up across is planned again
- *   (`pathBlocked`). With nothing built, the grid and the lines are the ones given: bots exactly as they were.
+ *   (`pathBlocked`; a raised tile: `tilesBlock`). With nothing built, the grid and the lines are the ones given:
+ *   bots exactly as they were.
  * - **Shoot back** (`struckBy`, `structureThreat`, `structureIntent`): a bot hurt by a blow a hostile thing of a
  *   kind that fights on its own dealt (`EntityKindDef.foe`: a building — a sentry's round carries its entity as the
  *   blow's `byId`) holds it against it for GRUDGE.time s. With no enemy soldier in sight, and while it sees the
@@ -23,6 +24,7 @@ import type { BuildingEntity } from "./build/types";
 import { BUTTON } from "./command";
 import { BUILDINGS } from "./content";
 import type { SimContext, SimRead } from "./context";
+import { traceTiles } from "./hitscan";
 import { heldDef } from "./items/inventory";
 import { isReloading } from "./items/reload";
 import { heldItem } from "./loadout";
@@ -101,6 +103,19 @@ export function buildingsClear(ctx: SimRead, ax: number, ay: number, bx: number,
 
 /** The way from `s` to its path's next point runs into a building that was not there when the path was planned. */
 export const pathBlocked = (ctx: SimRead, s: Readonly<Pick<Soldier, "x" | "y">>, px: number, py: number): boolean => !buildingsClear(ctx, s.x, s.y, px, py);
+
+/**
+ * A tile somebody raised (sim/damage/owned-tiles.ts: sandbags, a wall, a hedge) stands in the way from `s` to its
+ * path's next point — on the point itself, or across the line to it: it went up after the path was planned. Asked
+ * only while there are such tiles: a map nobody has built on is never asked.
+ */
+export function tilesBlock(ctx: SimRead, s: Readonly<Pick<Soldier, "x" | "y">>, px: number, py: number): boolean {
+  if (ctx.state.owned.length === 0) return false;
+  const map = ctx.map;
+  if (map.isSolid(Math.floor(px), Math.floor(py))) return true;
+  const len = smath.hypot(px - s.x, py - s.y);
+  return len > 1e-6 && traceTiles(map, s.x, s.y, (px - s.x) / len, (py - s.y) / len, len) !== null;
+}
 
 // ------------------------------------------------------------------ shooting back
 

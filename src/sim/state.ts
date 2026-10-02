@@ -14,7 +14,7 @@ import type { Contribution } from "./assists";
 import { createBotBrain, type BotBrain } from "./bot-brain";
 import type { BuildOrder, Command } from "./command";
 import type { TeamPing } from "./ping-types";
-import type { StatusInstance, TileChange } from "./damage/types";
+import type { OwnedTile, StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
 import type { ItemId } from "./items/types";
 import { COMMAND_HOLD_TICKS, type TeamId } from "./types";
@@ -488,6 +488,13 @@ export interface SimState {
   /** The bots' dice, and the cosmetic ones (a dropped gun's spin, the side it is flung to): streams of their own, so a draw of one never moves another's (`rng` is gameplay's). */
   rngBots: number;
   rngCosmetic: number;
+  // appended (Buildings, batch 3: owned tiles, sim/damage/owned-tiles.ts)
+  /**
+   * The tiles somebody raised and owns — sandbags, a built wall, a gate's doorway, a hedge — sorted by tile index:
+   * who answers for each, and what it was before, so that it is put back exactly when its owner lets go or goes.
+   * Empty where nothing is built.
+   */
+  owned: OwnedTile[];
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */
@@ -519,6 +526,7 @@ export function createState(seed: number, rules: SimRules = DEFAULT_RULES, teams
     env: null,
     rngBots: streamSeed(seed, STREAM.Bots),
     rngCosmetic: streamSeed(seed, STREAM.Cosmetic),
+    owned: [],
   };
 }
 

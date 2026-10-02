@@ -217,7 +217,8 @@ export class AudioDirector implements CueWorld {
     this.clock.reset();
     this.gate.reset();
     const map = game.sim.map;
-    this.lamps = map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight").map((p) => ({ x: p.x, y: p.y, lamp: lampOfProp(map, p.id) }));
+    // The lamps heard humming up close: a lantern, a floodlight, a wall's caged bulkhead (a street lamp hangs too high).
+    this.lamps = map.data.props.filter((p) => p.kind === "lantern" || p.kind === "floodlight" || p.kind === "bulkhead").map((p) => ({ x: p.x, y: p.y, lamp: lampOfProp(map, p.id) }));
     this.awnings = awningSpots(game.sim.map);
     this.edges = dripSources(game.sim.map);
     // Every event the sim emits (the cue handlers list them all): a hand-kept list fell behind once, and the

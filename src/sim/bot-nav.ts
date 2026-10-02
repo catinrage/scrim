@@ -21,7 +21,7 @@ import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
 import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
 import { doorGrid, KEYS, keysOf } from "./bot-doors";
-import { buildingGrid, buildingsClear, pathBlocked } from "./bot-buildings";
+import { buildingGrid, buildingsClear, pathBlocked, tilesBlock } from "./bot-buildings";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
 
@@ -78,6 +78,8 @@ export const NAV = {
   // appended (Buildings: sim/bot-buildings.ts)
   /** A leg of its path longer than this (m) is checked against what has been built since it was planned. */
   recheck: 1.6,
+  /** Every this many ticks a bot looks whether a tile raised since stands across its way (sim/bot-buildings.ts `tilesBlock`). */
+  retile: 12,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -166,6 +168,10 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
   // (Only a leg long enough to have been a short cut: a step to the next tile is the grid's own, clear when it was made.)
   const next = b.path[b.pathIndex];
   if (next && dist(s, next) > NAV.recheck && pathBlocked(ctx, s, next.x, next.y) && !plan(ctx, s, b)) return FAILED;
+  // A tile raised across it (sandbags, a wall: sim/damage/owned-tiles.ts) — on its next point or over the leg to it.
+  // (Looked at a few times a second, each bot on its own tick: a path is planned again at most that often.)
+  const ahead = b.path[b.pathIndex];
+  if (ahead && (ctx.state.tick + s.id) % NAV.retile === 0 && tilesBlock(ctx, s, ahead.x, ahead.y) && !plan(ctx, s, b)) return FAILED;
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
   for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
