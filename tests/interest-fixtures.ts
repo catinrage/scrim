@@ -4,7 +4,7 @@
  * was sent (`clientFrame`: the state it may have, the roster, the events), as a server's seam will give it.
  */
 import type { SimEventMap, SimEventType } from "../src/sim/events";
-import { clientFrame, copyKnowledge, createKnowledge, type ClientFrame, type Knowledge, type TickEvent } from "../src/sim/interest";
+import { beginPass, clientFrame, copyKnowledge, createKnowledge, newPass, type ClientFrame, type Knowledge, type TickEvent } from "../src/sim/interest";
 import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { newPlayerView, playerView, type PlayerView } from "../src/sim/perception/player";
@@ -73,6 +73,8 @@ export function serve(sim: Sim, players: readonly number[]): Served {
   const knowledge = new Map<number, Knowledge>();
   const views = new Map<number, PlayerView>();
   const frames = new Map<number, ClientFrame>();
+  // What is made once for every player of a step (sim/interest/pass.ts), as a server's filter shares it.
+  const pass = newPass();
   for (const id of players) {
     knowledge.set(id, copyKnowledge(base));
     views.set(id, newPlayerView());
@@ -84,7 +86,8 @@ export function serve(sim: Sim, players: readonly number[]): Served {
       sim.step(letGo(sim, commands));
       events.length = 0;
       events.push(...pending.splice(0));
-      for (const id of players) frames.set(id, clientFrame(sim, playerView(sim, id, views.get(id)!), knowledge.get(id)!, events));
+      beginPass(pass);
+      for (const id of players) frames.set(id, clientFrame(sim, playerView(sim, id, views.get(id)!), knowledge.get(id)!, events, pass));
     },
     run(ticks, commands = () => NONE) {
       for (let i = 0; i < ticks; i++) served.step(commands(i));

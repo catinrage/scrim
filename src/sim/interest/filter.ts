@@ -22,8 +22,9 @@
  * whole (`exempt`: say, the one that runs the match in its own page, whose sandbox tools read everything):
  * `interestFilter(undefined, (seat) => seat.operator)`. Nobody is exempt unless it says so.
  *
- * What a share holds is the filter's own — the copies a player's knowledge keeps, a soldier at rest's lists — and
- * is made to be read: whoever keeps a share past the next one copies it (a server's shadow of what a seat was
+ * What a share holds is to be read, never written, and read now: what is everyone's is the sim's own state (the next
+ * tick writes it), and what is cut for the player is the filter's — copies that every client sent the same shares
+ * (sim/interest/pass.ts). Whoever keeps a share past the next one copies it (a server's shadow of what a seat was
  * sent, the snapshot a client loads).
  *
  * Not sim state: a filter writes nothing into the sim it reads.
@@ -34,6 +35,7 @@ import type { SimState } from "../state";
 import type { TickEvent } from "./events-for";
 import { clientFrame } from "./frame";
 import { copyKnowledge, createKnowledge, type Knowledge } from "./knowledge";
+import { beginPass, newPass } from "./pass";
 
 /** What a player is sent: the state it may have (everyone's public row in it), and what it may be told happened. */
 export interface Share {
@@ -50,13 +52,28 @@ export class Interest {
   /** What a player who joins knows: the match as it opened (or as it opened again, after a restart). */
   private base: Knowledge;
   private readonly players = new Map<number, Player>();
+  /** What is made once for every client of a pass (sim/interest/pass.ts), the tick it is of and the last client asked for in it. */
+  private readonly pass = newPass();
+  private tick = -1;
+  private last = Number.POSITIVE_INFINITY;
 
   constructor(private readonly ctx: SimRead) {
     this.base = createKnowledge(ctx);
   }
 
-  /** What client `client`, whose player is soldier `soldier` (-1: it watches), is sent now; `events`: what happened since it was last asked for. */
+  /**
+   * What client `client`, whose player is soldier `soldier` (-1: it watches), is sent now; `events`: what happened
+   * since it was last asked for.
+   *
+   * Ask for a moment's clients in the order of their numbers, with nothing written to the sim between two of them:
+   * what does not depend on who looks is made once for them all (a pass). A new tick, a client asked for out of that
+   * order — the first of the next round — or one that left begins a new pass.
+   */
   share(client: number, soldier: number, events: readonly TickEvent[]): Share {
+    const tick = this.ctx.state.tick;
+    if (tick !== this.tick || client <= this.last) beginPass(this.pass);
+    this.tick = tick;
+    this.last = client;
     // A restart: whoever joins from now on knows the match as it opened again.
     if (events.some((e) => e.type === "reset")) this.base = createKnowledge(this.ctx);
     let p = this.players.get(client);
@@ -64,13 +81,15 @@ export class Interest {
       p = { knowledge: copyKnowledge(this.base), view: newPlayerView() };
       this.players.set(client, p);
     }
-    const frame = clientFrame(this.ctx, playerView(this.ctx, soldier, p.view), p.knowledge, events);
+    const frame = clientFrame(this.ctx, playerView(this.ctx, soldier, p.view), p.knowledge, events, this.pass);
     return { state: frame.state, events: frame.events };
   }
 
   /** Client `client` has left: what it knew is dropped. */
   forget(client: number): void {
     this.players.delete(client);
+    // (Whoever is asked for next begins a new pass: the sim may have been written to meanwhile.)
+    this.last = Number.POSITIVE_INFINITY;
   }
 
   /** What client `client` knows of the world it cannot see (undefined: it was never asked for). */

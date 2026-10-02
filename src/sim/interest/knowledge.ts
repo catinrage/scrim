@@ -37,6 +37,7 @@ import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { hums, type Ear } from "./ear";
 import { entitySeen, interestOf, type Looking } from "./kinds";
+import { briefsOf, newPass, thingCopy, type Brief, type Pass } from "./pass";
 import type { Fall } from "./remains";
 import { lampSeen, tileSeen } from "./tiles";
 
@@ -156,11 +157,30 @@ function groupsOf(at: Looking, e: Readonly<Entity>, friend: boolean): number {
   return friend ? SIDE : ONLOOKER;
 }
 
-/** Entity `e` as the view may know it now: the copy for its replica. */
-function copyOf(at: Looking, e: Readonly<Entity>, friend: boolean): Entity | null {
-  const rec = projectEntity(e, groupsOf(at, e, friend)) as Record<string, unknown> | null;
-  if (rec && !friend) interestOf(e.kind).shape?.(at.view, e, rec);
+/**
+ * Thing `b` as the view may know it now: the pass's copy for its groups (shared by every player that is sent the
+ * same) — or, of a kind that shapes its copy for another side (a mine's `seen`), one of the view's own.
+ */
+function copyOf(at: Looking, pass: Pass, b: Brief, friend: boolean): Entity | null {
+  const groups = groupsOf(at, b.e, friend);
+  if (friend || !b.rule.shape) return thingCopy(pass, b, groups);
+  const rec = projectEntity(b.e, groups) as Record<string, unknown> | null;
+  if (rec) b.rule.shape(at.view, b.e, rec);
   return rec as Entity | null;
+}
+
+/**
+ * The copy `had` of kept thing `b` (another side's) is still what the player would be sent of it: the copy to hold
+ * from now — the pass's own, where `had` was a copy of the player's own (a joiner's: the next tick it is the same
+ * object, and nothing is compared) —, else null.
+ */
+function same(at: Looking, pass: Pass, b: Brief, had: Entity): Entity | null {
+  // (A kind that shapes its copy for another side is made afresh and compared whole.)
+  if (b.rule.shape) return sameValue(copyOf(at, pass, b, false), had) ? had : null;
+  const groups = groupsOf(at, b.e, false);
+  const rec = thingCopy(pass, b, groups);
+  if (rec === had) return had;
+  return rec && entityUnchanged(b.e, had, groups) ? rec : null;
 }
 
 /** How far round a thing's middle the cheap half of "is it seen" looks (m): as far as its kind says it reaches and a little, or as far as it throws light. */
@@ -169,59 +189,49 @@ const padOf = (ctx: SimRead, e: Readonly<Entity>): number => Math.max(kindOf(e).
 /** The side an entity is of (reused: `learnThings` asks it of every thing every tick). */
 const side = { id: -1, team: -1 };
 
-/** Is the copy `had` of kept thing `e` still what the player would be sent of it (`friend`: it is its side's)? */
-function unchanged(at: Looking, e: Readonly<Entity>, had: Readonly<Entity>, friend: boolean, shaped: boolean): boolean {
-  // (A kind that shapes its copy for another side — a mine's `seen` — is made afresh and compared whole.)
-  if (friend || !shaped) return entityUnchanged(e, had, groupsOf(at, e, friend));
-  return sameValue(copyOf(at, e, false), had);
-}
-
 /**
  * The world's things as the player's replica holds them this tick, into `out` (cleared first), in id order: its own
  * and its friends'; what it sees or hears now, as it is; what it kept, as it last saw it — still, though it is gone,
- * until it sees the place. `ear`: where it hears from (null: nowhere).
+ * until it sees the place. `ear`: where it hears from (null: nowhere). `pass`: what is made once for every player
+ * of this pass (sim/interest/pass.ts) — the copies are its own, shared: a thing that has not changed is the copy the
+ * player holds already.
  */
-export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge, out: Entity[]): void {
+export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge, out: Entity[], pass: Pass = newPass()): void {
   const { ctx, view } = at;
   const st = ctx.state;
   const things = k.things;
   const mine = view.id >= 0;
   out.length = 0;
-  for (const e of st.entities) {
-    const rule = interestOf(e.kind);
+  for (const b of briefsOf(pass, ctx)) {
+    const e = b.e;
+    const rule = b.rule;
     if (rule.may && !rule.may(at, e)) {
       things.delete(e.id);
       continue;
     }
-    const keeps = rule.keeps !== undefined && rule.keeps(e);
     let friend = false;
     if (e.team >= 0 && mine) {
       side.id = e.owner;
       side.team = e.team;
       friend = friendly(st, view, side);
     }
-    let rec: Entity | null = null;
     // (What it remembers of a thing that is kept no more — a parked car driven off — stays until it sees the place.)
     const had = things.get(e.id);
-    const shaped = rule.shape !== undefined;
+    let rec: Entity | null = null;
     if (view.all || friend || e.owner === view.id) {
-      // Its own, its side's, or everything: as it is — the copy it holds already, where nothing of it has changed.
-      if (keeps && had && unchanged(at, e, had, friend, shaped)) {
-        out.push(had);
-        continue;
-      }
-      rec = copyOf(at, e, friend);
+      // Its own, its side's, or everything: as it is.
+      rec = copyOf(at, pass, b, friend);
     } else {
-      const light = rule.light ? rule.light(ctx, e) : 0;
-      if (viewReaches(ctx, view, e.x, e.y, Math.max(kindOf(e).extent(e) + 1, light))) {
+      if (viewReaches(ctx, view, e.x, e.y, b.pad)) {
         // Kept and unchanged: there is nothing to learn, whether it is in sight or not.
-        if (keeps && had && unchanged(at, e, had, false, shaped)) {
-          out.push(had);
+        if (b.keeps && had && (rec = same(at, pass, b, had))) {
+          out.push(rec);
+          if (rec !== had) things.set(e.id, rec);
           continue;
         }
-        if (entitySeen(at, e)) rec = copyOf(at, e, false);
+        if (entitySeen(at, e)) rec = copyOf(at, pass, b, false);
       }
-      if (!rec && ear && rule.hum && hums(ear, e.x, e.y, rule.hum(ctx, e))) rec = copyOf(at, e, false);
+      if (!rec && ear && b.hum > 0 && hums(ear, e.x, e.y, b.hum)) rec = copyOf(at, pass, b, false);
       if (!rec) {
         // Out of sight and hearing: as it was last seen, if it was.
         if (had) out.push(had);
@@ -230,7 +240,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
     }
     if (!rec) continue;
     out.push(rec);
-    if (keeps) things.set(e.id, rec);
+    if (b.keeps) things.set(e.id, rec);
     else things.delete(e.id);
   }
   // What it kept that is no more: there for it still, until it sees the place.

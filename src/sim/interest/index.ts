@@ -31,6 +31,7 @@ export { Interest, interestFilter, type InterestFilter, type SeatOf, type Share,
 export { clientFrame, type ClientFrame } from "./frame";
 export { entityPerceived, entitySeen, HUM, interestOf, KIND_INTEREST, lightSeen, type KindInterest, type Looking } from "./kinds";
 export { copyKnowledge, createKnowledge, learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
+export { beginPass, newPass, type Pass } from "./pass";
 export { learnRemains, REMAINS_MOST, type Fall } from "./remains";
 export { rosterFor, rosterOf, rosterRow, rowOf, type RosterRow } from "./roster";
 export { stateFor, type ClientState } from "./state-for";
