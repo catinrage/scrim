@@ -99,4 +99,29 @@ describe("a looped buffer's length", () => {
     expect(files.length).toBeGreaterThan(20);
     expect(makers.sort()).toEqual([...MAKERS].sort());
   });
+
+  test("no looped source is given a loop point, and no audio buffer is made outside src/audio", async () => {
+    // Arrange: a loop's start or end is a time, and one that does not land on a frame is the same fault as a buffer
+    // that does not loop whole (a random spot in a loop is where the source starts: `start(at, offset)`). An audio
+    // buffer takes arguments (`createBuffer(channels, length, rate)`); WebGL's `createBuffer()` takes none.
+    const root = `${import.meta.dir}/..`;
+    const loopPoint = /\.loop(Start|End)\b/;
+    const audioBuffer = /createBuffer\(\s*[^)\s]|new AudioBuffer\(/;
+
+    // Act
+    const pointed: string[] = [];
+    const strays: string[] = [];
+    let sources = 0;
+    for await (const file of new Glob("src/**/*.ts").scan(root)) {
+      const code = (await Bun.file(`${root}/${file}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      if (loopPoint.test(code)) pointed.push(file);
+      if (audioBuffer.test(code) && !file.startsWith("src/audio/")) strays.push(file);
+      if (code.includes(".loop = true")) sources++;
+    }
+
+    // Assert
+    expect(sources).toBeGreaterThanOrEqual(10);
+    expect(pointed).toEqual([]);
+    expect(strays).toEqual([]);
+  });
 });
