@@ -135,6 +135,8 @@ export class MatchServer {
   /** A client joins by the server's end of its link: it is sent the match whole, at once. */
   connect(end: LinkEnd<ServerMessage, ClientMessage>, init: SeatInit = {}): SeatView {
     if (this.closed) throw new Error("MatchServer.connect: the match has ended");
+    // (Its hello is the match between two ticks: whole, with nothing half-told.)
+    if (this.busy) throw new Error("MatchServer.connect while a tick is made or a state is sent: a client joins between two");
     // What happened before it joined is the others' to hear, not its.
     this.sync();
     const seat = new Seat(this.nextSeat++, end, init);
