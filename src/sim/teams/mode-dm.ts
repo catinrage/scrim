@@ -32,6 +32,8 @@ export function soldierLead(ctx: Pick<SimContext, "state">): Standing {
   let score = 0;
   let tied = false;
   for (const s of ctx.state.soldiers) {
+    // (A summon is no player: it is in no standing — sim/summons/summon.ts.)
+    if (s.summon) continue;
     if (leader < 0 || s.kills > score) {
       leader = s.id;
       score = s.kills;

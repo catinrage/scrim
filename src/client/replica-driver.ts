@@ -1,0 +1,324 @@
+/**
+ * The game's sim as a replica of a server's (docs/plan principle 1, D1, D2):
+ * the `SimDriver` (client/driver.ts) of a game whose match is stepped by a
+ * `MatchServer` at the other end of a link (net/link.ts). The client's `Sim`
+ * is never stepped. It is loaded from the server's states — the first whole,
+ * the rest patched in place (net/replica.ts) — and re-emits the server's
+ * events through its own emitter, in order, once each, with the stamps the
+ * server gave them: every client system, the UI and the audio run on it as
+ * they ran on a sim stepped in the page.
+ *
+ * What the game does goes the other way: the commands of each tick and every
+ * action (`ctx.dispatch`) are sent to the server, and so is what the game
+ * asks of the clock (slow motion, pause): requests the server honours from
+ * its operator.
+ *
+ * **A server in this process** (single player: `ReplicaOptions.server`, made
+ * by client/listen.ts) is paced by the frame that shows it, tick by tick:
+ * before each tick the game's commands for exactly that tick are sampled and
+ * sent, the server steps, and its state and events are here before the frame
+ * goes on. Nothing waits: a command sampled in a frame is in the picture of
+ * that frame, as it was when the sim was stepped in the page, and an action
+ * is answered before `dispatch` returns. That was decided by measurement
+ * against predicting the local soldier (tools/loopback-bench.ts).
+ *
+ * **A server elsewhere** (a link that delivers later: a socket) is the same
+ * driver with nothing to pace: its states are shown as they arrive, the
+ * commands go out at the client's own 64 Hz, and an action's answer is not
+ * known when `dispatch` returns (`undefined`). What a fair picture over a
+ * real network still needs — prediction reconciled with a late server, an
+ * interpolation buffer, lag compensation — is not here (docs/plan M8).
+ */
+import type { LinkEnd } from "../net/link";
+import { PROTOCOL, type ActionAnswer, type ClientMessage, type ServerMessage, type StateMessage } from "../net/protocol";
+import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
+import type { ActionResult, Dispatch, SimAction } from "../sim/actions";
+import type { Command } from "../sim/command";
+import { FixedStep } from "../sim/fixed-step";
+import type { MapData } from "../sim/map-types";
+import type { Replay } from "../sim/replay";
+import type { CommandSet, Sim } from "../sim/sim";
+import type { SimEvents, SimView } from "../sim/view";
+import type { SimDriver } from "./driver";
+
+/** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
+export interface ListenServer {
+  /** The authoritative sim (tests and the debug API poke it: `SimDriver.authority`). */
+  readonly sim: Sim;
+  readonly alpha: number;
+  /** Was its sim written to behind its back since it last sent? */
+  readonly dirty: boolean;
+  /** Make the ticks now due, calling `beforeTick` before each. */
+  advance(realSeconds: number, beforeTick?: () => void): number;
+  /** Send what changed since the last send, now. */
+  sync(): void;
+  replay(): Replay | null;
+  close(): void;
+}
+
+export interface ReplicaOptions {
+  /** The map a server's hello names, parsed: the page's registry (the server's own parse when it is in this process). */
+  readonly map: (id: string) => MapData;
+  /** The server, when it runs in this process: the frame makes its time pass, and the driver ends it as it closes. */
+  readonly server?: ListenServer;
+  /**
+   * Tests: check that nothing wrote to the replica between the server's words (its hash, taken after a state is
+   * shown, is still its hash when the next arrives — every state at first, then every few). Whoever did is told: a
+   * scene is set in the sim that is stepped.
+   */
+  readonly watch?: boolean;
+}
+
+/** With `watch`: every one of the first states is checked, then one in this many. */
+const WATCH_ALL = 48;
+const WATCH_EVERY = 8;
+
+const WRITTEN =
+  "The game's sim was written to. It is a replica of its server's (client/replica-driver.ts): what is written into it is overwritten by the server's next state, or left wrong. " +
+  "A test sets its scene in the sim that is stepped — `game.authority` (its soldiers, its `step`, sim functions handed it) — and the game asks for a change by action (`dispatch`).";
+
+export class ReplicaDriver implements SimDriver {
+  private replica: ReplicaSim | null = null;
+  /** The soldier the server says this client's player is (-1: it watches), and whether it runs the match. */
+  you = -1;
+  operator = false;
+  /** The client's tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
+  ack = -1;
+  /** The match's pace, as the server last said it. */
+  private scale = 1;
+  /** The client's own ticks, with a server elsewhere: one tick's commands sent for each. */
+  private readonly loop = new FixedStep();
+  /** The client's tick: how many ticks' commands it has sent, counted from the tick it joined at. */
+  private clientTick = 0;
+  /** Messages taken from the server (they are numbered). */
+  private seen = 0;
+  /** A message is being applied: one that arrives meanwhile waits its turn. */
+  private applying = false;
+  private readonly inbox: ServerMessage[] = [];
+  /** The first thing that went wrong applying the server's word (a listener that threw), until the game's own call is told. */
+  private failed: { readonly error: unknown } | null = null;
+  /** Actions asked so far, the ones whose answer is waited for inside `dispatch`, and the answers that came. */
+  private asked = 0;
+  private readonly awaited = new Set<number>();
+  private readonly answers = new Map<number, ActionAnswer>();
+  /** Server ticks shown since the last `advance` (a server elsewhere). */
+  private arrived = 0;
+  /** The authoritative sim was handed out: whoever holds it may write to it, so every frame looks for what changed. */
+  private touched = false;
+  /** `sync` has run since the last `advance` (the game's own, at its frame's start): the frame's ticks need not look again. */
+  private synced = false;
+  /** The replica's hash as the last state left it, when it is watched (`ReplicaOptions.watch`); null: not taken. */
+  private sealed: number | null = null;
+  private ended = false;
+
+  constructor(
+    private readonly link: LinkEnd<ClientMessage, ServerMessage>,
+    private readonly o: ReplicaOptions,
+  ) {
+    link.receive((message) => this.take(message));
+  }
+
+  /** The replica. Throws before the server's hello has arrived (a game is made once it has) — with what was wrong with the hello, when it came and could not be taken. */
+  get sim(): Sim {
+    if (!this.replica) {
+      this.rethrow();
+      throw new Error("ReplicaDriver: no hello from the server yet");
+    }
+    return this.replica;
+  }
+
+  /** Has the server's hello arrived? */
+  get joined(): boolean {
+    return this.replica !== null;
+  }
+
+  /** Is the link to the server open (false once the driver is closed, or the server has gone)? */
+  get linked(): boolean {
+    return this.link.open;
+  }
+
+  get view(): SimView {
+    return this.sim;
+  }
+
+  get events(): SimEvents {
+    return this.sim.events;
+  }
+
+  get alpha(): number {
+    return this.o.server ? this.o.server.alpha : this.loop.alpha;
+  }
+
+  get timeScale(): number {
+    return this.scale;
+  }
+
+  /** Ask the server for another pace (1, slow motion's ½ or ¼, 0: paused): it is the match's once the server says so. */
+  set timeScale(scale: number) {
+    if (scale === this.scale || this.ended) return;
+    this.link.send({ t: "clock", tick: this.clientTick, scale });
+  }
+
+  /**
+   * The server's sim, when it is in this process (`SimDriver.authority`). Handed out to be written to (`writing`),
+   * every frame from here on looks for what was written.
+   */
+  authority(writing = true): Sim | undefined {
+    const server = this.o.server;
+    if (!server) return undefined;
+    if (writing) this.touched = true;
+    return server.sim;
+  }
+
+  /** The server in this process (tests; undefined: it is elsewhere). */
+  get server(): ListenServer | undefined {
+    return this.o.server;
+  }
+
+  advance(realSeconds: number, commands: () => CommandSet): number {
+    if (this.ended) return 0;
+    const server = this.o.server;
+    let made: number;
+    if (server) {
+      if (!this.synced) this.sync();
+      this.synced = false;
+      made = server.advance(realSeconds, () => this.send(commands()));
+    } else {
+      const ticks = this.loop.advance(realSeconds);
+      for (let i = 0; i < ticks; i++) this.send(commands());
+      made = this.arrived;
+    }
+    this.arrived = 0;
+    this.rethrow();
+    return made;
+  }
+
+  /** The commands of one tick, on their way. */
+  private send(given: CommandSet): void {
+    const commands: [number, Command][] = [];
+    for (const [id, command] of given) commands.push([id, command]);
+    this.link.send({ t: "cmd", tick: ++this.clientTick, commands }, "unreliable");
+  }
+
+  dispatch: Dispatch = <A extends SimAction>(action: A): ActionResult<A> | undefined => {
+    if (this.ended) return undefined;
+    const seq = ++this.asked;
+    this.awaited.add(seq);
+    try {
+      this.link.send({ t: "act", tick: this.clientTick, seq, action });
+    } finally {
+      this.awaited.delete(seq);
+    }
+    // A server in this process has answered by now, and its state is shown — unless this was asked from a listener
+    // (the state being shown comes first), or the server is elsewhere: then the answer is not known yet.
+    const answer = this.answers.get(seq);
+    this.answers.delete(seq);
+    this.rethrow();
+    if (!answer) return undefined;
+    if (answer.error !== undefined) throw new Error(answer.error);
+    return answer.result as ActionResult<A> | undefined;
+  };
+
+  resync(): void {
+    this.loop.reset();
+    if (!this.ended) this.link.send({ t: "clock", tick: this.clientTick, resync: true });
+  }
+
+  /**
+   * Show what a server in this process holds now, when its sim was written to behind its back (`SimDriver.sync`): an
+   * action or an event it has not sent is seen at once; `deep`, and once the authoritative sim has been handed out,
+   * the whole state is compared (a field written by hand shows no other way).
+   */
+  sync(deep = true): void {
+    const server = this.o.server;
+    if (!server || this.applying || this.ended) return;
+    if ((deep && this.touched) || server.dirty) server.sync();
+    this.synced = deep;
+    this.rethrow();
+  }
+
+  recording(): Replay | null {
+    return this.o.server?.replay() ?? null;
+  }
+
+  close(): void {
+    if (this.ended) return;
+    this.ended = true;
+    if (this.replica) {
+      this.replica.events.clear();
+      this.replica.ask = null;
+    }
+    this.inbox.length = 0;
+    this.answers.clear();
+    this.link.close();
+    this.o.server?.close();
+  }
+
+  // ------------------------------------------------------------------ the server's word
+
+  /** A message from the server: applied now, or once the one being applied is done — never inside it. */
+  private take(message: ServerMessage): void {
+    if (this.ended) return;
+    this.inbox.push(message);
+    if (this.applying) return;
+    this.applying = true;
+    try {
+      while (this.inbox.length > 0 && !this.ended) {
+        try {
+          this.apply(this.inbox.shift()!);
+        } catch (error) {
+          // The game's own call is told (its frame, its dispatch): the server that sent this is not the one to hear it.
+          this.failed ??= { error };
+        }
+      }
+    } finally {
+      this.applying = false;
+    }
+  }
+
+  private apply(message: ServerMessage): void {
+    if (message.n !== this.seen + 1) throw new Error(`The server's message ${message.n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
+    this.seen = message.n;
+    if (message.t === "state") return this.show(message);
+    if (message.t === "clock") {
+      this.scale = this.loop.timeScale = message.scale;
+      return;
+    }
+    // The hello: the replica is made on the map it names, and goes on from the state it brings.
+    if (message.protocol !== PROTOCOL) throw new Error(`The server speaks protocol ${message.protocol}, this client ${PROTOCOL} (net/protocol.ts): one of them is another build's`);
+    const snapshot = message.snapshot;
+    const replica = new ReplicaSim(this.o.map(snapshot.map), { mode: snapshot.state.mode.id });
+    loadWhole(replica, snapshot);
+    replica.ask = this.dispatch;
+    this.replica = replica;
+    this.you = message.you;
+    this.operator = message.operator;
+    this.scale = this.loop.timeScale = message.scale;
+    this.clientTick = snapshot.state.tick;
+  }
+
+  /** A state: the replica holds it, then its listeners hear what happened on the way to it. */
+  private show(message: StateMessage): void {
+    const replica = this.sim;
+    const before = replica.state.tick;
+    if (this.sealed !== null && replica.stateHash() !== this.sealed) {
+      this.sealed = null;
+      throw new Error(WRITTEN);
+    }
+    if (message.snapshot) loadWhole(replica, message.snapshot);
+    else if (message.patch) applyState(replica, message.patch);
+    if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
+    this.ack = message.ack;
+    const fresh = replica.state.tick !== before;
+    if (replica.state.tick > before) this.arrived++;
+    if (message.answers) for (const answer of message.answers) if (this.awaited.has(answer.seq)) this.answers.set(answer.seq, answer);
+    hearEvents(replica, message.events, fresh);
+  }
+
+  private rethrow(): void {
+    const failed = this.failed;
+    if (!failed) return;
+    this.failed = null;
+    throw failed.error;
+  }
+}

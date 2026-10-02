@@ -147,8 +147,10 @@ export const MODEL_FS = modelFs(false);
  * ENTITY_PRE_PASSES; the model's own program is that pass: body-light.ts).
  */
 export const MODEL_SURFACE_FS = modelFs(false, true);
-/** A model with a custom part (a legacy look). */
+/** A model with a custom part (a legacy look), whole: every backend but FXC's. */
 export const MODEL_CUSTOM_FS = modelFs(true);
-/** A model of more than a page of the atlas, lit; and its surface, for the bodies' lighting pass (as MODEL_FS and MODEL_SURFACE_FS). */
+/** A model with a custom part: its surface, drawn before the bodies' lighting pass (FXC's backend). */
+export const MODEL_CUSTOM_SURFACE_FS = modelFs(true, true);
+/** A model of more than a page of the atlas, whole; and its surface (as MODEL_FS and MODEL_SURFACE_FS). */
 export const MODEL_PAGED_FS = modelFs(false, false, true);
 export const MODEL_PAGED_SURFACE_FS = modelFs(false, true, true);

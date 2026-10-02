@@ -37,6 +37,7 @@ import type { Soldier } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
 import { Ambience } from "./ambience";
+import { BuildLoops } from "./build-loops";
 import { DeployableLoops } from "./deployables-loops";
 import { FireLoops } from "./fire-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
@@ -124,6 +125,8 @@ export class AudioDirector implements CueWorld {
   readonly weather: WeatherSound;
   /** A tripwire's hum and a flare's sputter (Phase 5: audio/deployables-loops.ts). */
   readonly deployables: DeployableLoops;
+  /** A working coil's hum (Buildings: audio/build-loops.ts). */
+  readonly buildLoops: BuildLoops;
   /** A fire's roar and crackle, a flamethrower's pilot and roar (Phases 4–5: audio/fire-loops.ts). */
   readonly fires: FireLoops;
   /** Spinning guns' loops (the minigun's whine and roar: audio/spin-loops.ts). */
@@ -175,7 +178,7 @@ export class AudioDirector implements CueWorld {
   private readonly portalPoint = { x: 0, y: 0 };
   private readonly mix = emptyMix();
   private readonly wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
-  private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1 };
+  private readonly volumes: Volumes = { master: -1, sfx: -1, ambience: -1, ui: -1 };
   private readonly lastShot = new Map<number, Voice>();
   /** Each soldier's last muzzle (sim `shot`): impacts sound when the tracer from it arrives. */
   private readonly muzzles = new Map<number, Point>();
@@ -200,6 +203,7 @@ export class AudioDirector implements CueWorld {
     this.ringing = new Ringing(this.core);
     this.weather = new WeatherSound(this.core);
     this.deployables = new DeployableLoops(this.core);
+    this.buildLoops = new BuildLoops(this.core);
     this.fires = new FireLoops(this.core);
     this.spins = new SpinLoops(this.core);
     this.drones = new DroneLoops(this.core);
@@ -238,9 +242,12 @@ export class AudioDirector implements CueWorld {
     this.core.unlock();
   }
 
-  /** The game stands still (paused, its tab hidden), or goes on: the audio's clock stops and starts with it. */
-  hold(held: boolean): void {
-    this.core.hold(held);
+  /**
+   * The game stands still (paused, its tab hidden), or goes on: the world's clock stops and starts with it. `away`:
+   * the page itself is out of sight — the interface's sound rests too (under a pause it goes on: audio/ui-bus.ts).
+   */
+  hold(held: boolean, away = false): void {
+    this.core.hold(held, away);
   }
 
   /**
@@ -258,6 +265,7 @@ export class AudioDirector implements CueWorld {
     this.fires.stopAll();
     this.modeLoops.stopAll();
     this.deployables.dispose();
+    this.buildLoops.dispose();
     this.statusSounds.clear();
     this.work.clear();
     this.builds.clear();
@@ -348,15 +356,39 @@ export class AudioDirector implements CueWorld {
       this.legs.forget((payload as SimEventMap["leave"]).soldierId);
       return;
     }
+    // Heard and not seen (a server's filter: sim/interest/): the event it is the sound of is followed like any other —
+    // a beam's hum, a saw's bite —; its cues come from where it was heard (audio/cues.ts).
+    if (type === "heard") {
+      const heard = payload as SimEventMap["heard"];
+      if (heard.of !== "heard") this.follow(heard.of as SimEventType, heard.event as SimEventMap[SimEventType]);
+    } else this.follow(type, payload);
+    if (!this.core.ready || !this.game) return;
+    this.localId = this.game.localId;
+    this.cues.length = 0;
+    cuesOf(type, payload, this, this.cues);
+    for (const cue of this.cues) this.play(cue);
+  }
+
+  /** What the director keeps of an event besides its cues: where a muzzle was, a round's leg, a loop's beat. */
+  private follow<K extends SimEventType>(type: K, payload: SimEventMap[K]): void {
     if (type === "bullet") this.legs.onBullet(payload as SimEventMap["bullet"]);
     // Through a portal (the portal gun): a rocket flies a new way, and may pass the listener after all.
     if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
-      this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
-      this.legs.forget(e.soldierId);
+      // (A shot seen by its place alone names nobody — a server's word, sim/interest/ —: nobody's muzzle is kept.)
+      if (e.soldierId >= 0) {
+        this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
+        this.legs.forget(e.soldierId);
+      }
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
+    }
+    // A shot heard and not seen (a `sound`: sim/sounds.ts), put to a body the ear knows: a spinning gun's rounds drive
+    // that body's roar as the shot itself would — its loop is the only voice such a gun's fire has.
+    if (type === "sound") {
+      const e = payload as SimEventMap["sound"];
+      if (e.of === "shot" && e.by >= 0 && e.item !== undefined && spinVoiceOf(e.item)) this.spins.onShot(e.by, this.game?.sim.state.time ?? 0);
     }
     // A running saw's teeth in a body or a wall: its engine bogs and chatters.
     if (type === "hit" || type === "impact") this.bite(type, payload as SimEventMap["hit"] | SimEventMap["impact"]);
@@ -369,11 +401,6 @@ export class AudioDirector implements CueWorld {
       const e = payload as SimEventMap["stream"];
       this.fires.onStream(e.soldierId, this.game?.sim.state.time ?? 0, e.mountId === undefined ? undefined : { id: e.mountId, item: e.item, x: e.x, y: e.y });
     }
-    if (!this.core.ready || !this.game) return;
-    this.localId = this.game.localId;
-    this.cues.length = 0;
-    cuesOf(type, payload, this, this.cues);
-    for (const cue of this.cues) this.play(cue);
   }
 
   /** Place and play one cue (events, and the debug `play`). */
@@ -482,6 +509,7 @@ export class AudioDirector implements CueWorld {
     this.flybys.reset();
     this.core.stopAll();
     this.deployables.stop();
+    this.buildLoops.stop();
     this.spins.stopAll();
     this.engines.stopAll();
     this.beams.stopAll();
@@ -524,6 +552,7 @@ export class AudioDirector implements CueWorld {
     this.ambience.update(this.mix);
     this.ambience.gusts(this.wind.speed, this.wind.gust);
     this.deployables.update(game, this.lx, this.ly, (cue) => this.play(cue));
+    this.buildLoops.update(game, this.lx, this.ly);
     // The rain where the listener stands (under a roof: drumming on it, the rain outside muffled), drips off the
     // roofs nearby, and snow's hush on everything.
     const w = game.weather;
@@ -621,10 +650,11 @@ export class AudioDirector implements CueWorld {
   private applyVolumes(game: ClientContext): void {
     const s = game.settings;
     const v = this.volumes;
-    if (v.master === s.volumeMaster && v.sfx === s.volumeSfx && v.ambience === s.volumeAmbience) return;
+    if (v.master === s.volumeMaster && v.sfx === s.volumeSfx && v.ambience === s.volumeAmbience && v.ui === s.volumeUi) return;
     v.master = s.volumeMaster;
     v.sfx = s.volumeSfx;
     v.ambience = s.volumeAmbience;
+    v.ui = s.volumeUi;
     this.core.setVolumes(v);
   }
 

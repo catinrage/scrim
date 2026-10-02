@@ -1,0 +1,319 @@
+/**
+ * A player's view (docs/plan principle 6 "the server only sends a client what its player may know"; M7): what the
+ * fog of war shows the player who is a given soldier, as one rule. A server's interest filter (sim/interest/) and the
+ * client's fog (client/visibility.ts) both ask it, so what is sent and what is drawn cannot disagree.
+ *
+ * A player looks through **eyes** (`playerView`), each with its **screen** (sim/perception/screen.ts: a rule of the
+ * match, never the local camera's zoom):
+ *
+ * - its **soldier's**, at its stance's height — or, dead, from where it fell;
+ * - a **drone** it flies instead (a remote seat): a camera in the sky, which sees down past walls but not under
+ *   roofs, palm crowns or dense smoke (sim/drone/sky.ts), in heat when its camera is in thermal, and — its gain up —
+ *   with no dark limit;
+ * - a **device** it sits at, when that entity's kind gives one (`EntityKindDef.view`: a tower's glass, a camera): a
+ *   `Viewer` (sim/perception/viewer.ts) — its place, height, arc and range — beside the soldier's own eyes;
+ * - dead in a mode that lets the dead watch their team (`GameModeDef.dead`): its living friends' eyes.
+ *
+ * An eye **sees a point** inside its screen, within the weather's visibility (never past DARK_SIGHT.far), when the
+ * line from it to the point at its height is clear (sim/los.ts: the 2.5D line rule, dense smoke — none for an eye
+ * that sees heat), or through a linked pair of **portals** (sim/portals/sight.ts: the entry's window on its screen
+ * and in its line, the point inside the exit's window and in the line of its peek point). It sees **a body** the same
+ * way at the body's eyes, and a living one only if the dark shows it (sim/dark-sight.ts: lit, near enough, or the eye
+ * sees in the dark — through a window, as near as the window is) and its **veil** does not hide it (sim/veil.ts: a
+ * veiled body is made out only within its veil's reach of the eye, as the crow flies — by any eye, a camera's too).
+ *
+ * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier), the dead where the
+ * mode lets them watch everything. A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
+ * its allies) is always known; what its **team** sees beyond its own eyes is the team's sightings (the radar:
+ * sim/team-sight.ts), never the enemy's body.
+ *
+ * A **whiteout** shuts every eye of it: while a flash has the player's screen white (`WHITEOUT`: the client draws the
+ * `blinded` status's own amount as white over everything) it sees no place and nobody's body but its own and its
+ * friends' — so a flash blinds by what is sent, not by a client's honour. A partial flash leaves the picture washed
+ * and still seen, and hides nothing (a bot's screen shrinks with any whiteout — sim/perception/view.ts `sightScale` —
+ * and so does the team's sight through that soldier; a player's picture does not).
+ *
+ * Pure questions: nothing written but the view handed in, no randomness drawn. A view is made each time it is asked
+ * for (nothing of it is state).
+ */
+import type { SimRead } from "../context";
+import { blindness } from "../damage/status";
+import { DARK_SIGHT, darkSightRange, seesInDark } from "../dark-sight";
+import { skyClear } from "../drone/sky";
+import { lineOfSight } from "../los";
+import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../portals/sight";
+import { links } from "../portals/transit";
+import { eyeAt, eyeHeight } from "../stance";
+import type { SmokeCloud, Soldier } from "../state";
+import { modeById } from "../teams/modes";
+import { friendly, sharesSight } from "../teams/teams";
+import { NO_SMOKE, seesHeat } from "../thermal-sight";
+import { veilReach } from "../veil";
+import { EYE_HEIGHT, NO_TEAM } from "../types";
+import { kindOf } from "../world/kinds";
+import { flownBy, playerScreen } from "./screen";
+import type { BotView } from "./view";
+import { inArc, type Viewer } from "./viewer";
+
+/** What the dead see (`GameModeDef.dead`): from where they fell, through their living friends' eyes, or everything. */
+export type DeadView = "fell" | "team" | "all";
+
+/** One eye of a player's view. */
+export interface PlayerEye {
+  /** Where it looks from (m), and how high above the floor. */
+  x: number;
+  y: number;
+  z: number;
+  /** Its screen: it sees nothing outside it. */
+  readonly screen: BotView;
+  /** A camera in the sky (a drone's): it looks down past walls, not under roofs, crowns or dense smoke; the dark does not limit it. */
+  sky: boolean;
+  /** It sees heat: smoke hides nothing from it. */
+  heat: boolean;
+  /** How far it makes out a body that is not lit (m; Infinity: the dark hides nobody from it). */
+  dark: number;
+  /** A device's eye (sim/perception/viewer.ts): what is outside its arc and range it does not see. Null: no device's. */
+  device: Viewer | null;
+}
+
+/** A player's view: who looks, and through what. */
+export interface PlayerView {
+  /** The soldier the player is (-1: none — a spectator), and its team (NO_TEAM): a `Side`. */
+  id: number;
+  team: number;
+  /** Nothing is hidden from it (see the file's comment). */
+  all: boolean;
+  /** Its screen is white (a flash: `WHITEOUT`): its eyes see nothing while it lasts. */
+  blind: boolean;
+  /** Its team shares what its members see: the team's sightings are its to know. */
+  shares: boolean;
+  /** How far any eye sees (m): the weather's visibility, DARK_SIGHT.far at most. */
+  sight: number;
+  /** Its eyes: the first `count` of them (the rest are spare). */
+  readonly eyes: PlayerEye[];
+  count: number;
+}
+
+const blankEye = (): PlayerEye => ({ x: 0, y: 0, z: EYE_HEIGHT, screen: { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }, sky: false, heat: false, dark: Number.POSITIVE_INFINITY, device: null });
+
+/** A view to fill (`playerView` reuses the one it is handed: its eyes are kept from one ask to the next). */
+export const newPlayerView = (): PlayerView => ({ id: -1, team: NO_TEAM, all: true, blind: false, shares: false, sight: DARK_SIGHT.far, eyes: [], count: 0 });
+
+/**
+ * At or past this whiteout (the `blinded` status's amount, which the client draws as that share of white over the
+ * whole picture: client/systems/effects-post.ts) a player sees nothing: what is left of the picture under it is
+ * a twentieth of its contrast.
+ */
+export const WHITEOUT = 0.95;
+
+function nextEye(v: PlayerView): PlayerEye {
+  const e = v.eyes[v.count] ?? (v.eyes[v.count] = blankEye());
+  v.count++;
+  return e;
+}
+
+/** How far anyone sees under these rules (m): the weather's visibility, DARK_SIGHT.far at most. */
+export const sightReach = (rules: { readonly visibility: number }): number => Math.min(DARK_SIGHT.far, rules.visibility);
+
+/** What the dead see in this state's mode. */
+export const deadView = (ctx: Pick<SimRead, "state">): DeadView => modeById(ctx.state.mode.id).dead ?? "fell";
+
+/** The eyes of soldier `s` — its own, or the drone's it flies — and the device's it sits at, into `v`. */
+function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<Soldier>): void {
+  const rules = ctx.state.rules;
+  const e = nextEye(v);
+  e.device = null;
+  playerScreen(ctx, s, e.screen);
+  const flown = flownBy(ctx, s);
+  if (flown) {
+    // A camera in the sky: its own modes (a drone's thermal), and its gain up at night.
+    e.x = flown.x;
+    e.y = flown.y;
+    e.z = flown.z;
+    e.sky = true;
+    e.heat = (flown as { thermal?: boolean }).thermal === true;
+    e.dark = Number.POSITIVE_INFINITY;
+    return;
+  }
+  e.x = s.x;
+  e.y = s.y;
+  // A dead soldier still looks from where it fell, as it stood.
+  e.z = s.alive ? eyeHeight(s) : eyeAt(0);
+  e.sky = false;
+  e.heat = s.alive && seesHeat(s);
+  e.dark = s.alive && seesInDark(s) ? Number.POSITIVE_INFINITY : darkSightRange(rules);
+  // What it sits at may be an eye of its own (a tower's glass, a camera's feed): beside the soldier's.
+  if (!s.alive || s.seat < 0) return;
+  const seat = ctx.world.get(s.seat);
+  const device = seat ? kindOf(seat).view?.(ctx, seat, s) : null;
+  if (!device) return;
+  const d = nextEye(v);
+  d.x = device.x;
+  d.y = device.y;
+  d.z = device.z;
+  d.sky = false;
+  d.heat = device.thermal === true;
+  d.dark = device.night === true ? Number.POSITIVE_INFINITY : darkSightRange(rules);
+  d.device = device;
+  // A device has no screen but its arc and range: a square round it that holds them.
+  const reach = Math.min(device.range, DARK_SIGHT.far);
+  d.screen.x = device.x;
+  d.screen.y = device.y;
+  d.screen.halfWidth = reach;
+  d.screen.halfHeight = reach;
+}
+
+/** The soldier with this id (the roster is short; the world's own index is only as fresh as its last query). */
+function soldierOf(st: { readonly soldiers: readonly Soldier[] }, id: number): Soldier | undefined {
+  for (const s of st.soldiers) if (s.id === id) return s;
+  return undefined;
+}
+
+/**
+ * The view of the player who is soldier `id` (-1, or no such soldier: a spectator), into `out` (made afresh when none
+ * is handed in).
+ */
+export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayerView()): PlayerView {
+  const st = ctx.state;
+  const me = id >= 0 ? soldierOf(st, id) : undefined;
+  out.count = 0;
+  out.sight = sightReach(st.rules);
+  out.id = me ? me.id : -1;
+  out.team = me ? me.team : NO_TEAM;
+  out.shares = me !== undefined && sharesSight(st, me.team);
+  out.all = !me || !st.rules.fogOfWar;
+  // (The whiteout stays on one who is down, as its status does: its screen is as white.)
+  out.blind = me !== undefined && blindness(me) >= WHITEOUT;
+  if (!me || out.all) return out;
+  const dead = me.alive ? "fell" : deadView(ctx);
+  if (dead === "all") {
+    out.all = true;
+    return out;
+  }
+  addEyesOf(ctx, out, me);
+  if (dead === "team") for (const s of st.soldiers) if (s.alive && s.id !== me.id && friendly(st, me, s)) addEyesOf(ctx, out, s);
+  return out;
+}
+
+/** Move eye `index` of `v` to (x, y), `z` up: the client's eye between two ticks (its interpolated pose). The screen stays the tick's. */
+export function moveEye(v: PlayerView, index: number, x: number, y: number, z: number): void {
+  const e = v.eyes[index];
+  if (!e || index >= v.count) return;
+  e.x = x;
+  e.y = y;
+  e.z = z;
+}
+
+const onScreen = (s: Readonly<BotView>, x: number, y: number): boolean => Math.abs(x - s.x) <= s.halfWidth && Math.abs(y - s.y) <= s.halfHeight;
+
+/** The smoke an eye's lines cross: none for one that sees heat. */
+const smokesOf = (ctx: SimRead, e: Readonly<PlayerEye>): readonly SmokeCloud[] => (e.heat ? NO_SMOKE : ctx.world.sightBlockers());
+
+/** Eye `e` has (x, y) before it: on its screen, within sight, and inside its arc and range when it is a device's. */
+function before(v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number): boolean {
+  if (!onScreen(e.screen, x, y)) return false;
+  const dx = x - e.x;
+  const dy = y - e.y;
+  if (dx * dx + dy * dy > v.sight * v.sight) return false;
+  return e.device === null || inArc(e.device, x, y);
+}
+
+/**
+ * Eye `e` sees the point (x, y), `z` up, straight: before it, and the line clear — from the sky, by the sky's rule;
+ * to a point up in the sky, the same rule the other way (what sees down is seen from below).
+ */
+function straight(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number, z: number): boolean {
+  if (!before(v, e, x, y)) return false;
+  const smokes = smokesOf(ctx, e);
+  if (e.sky) return z >= e.z || skyClear(ctx.map, smokes, e.x, e.y, e.z, x, y, z);
+  return lineOfSight(ctx.map, smokes, e.x, e.y, x, y, e.z, z);
+}
+
+/**
+ * Eye `e` sees the point (x, y), `z` up, through a linked pair of portals: how far off the entry's window is (m), or
+ * -1 when it sees it through none. Not from the sky, nor through a device (they look straight).
+ */
+function through(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number, z: number): number {
+  if (e.sky || e.device !== null) return -1;
+  const pairs = links(ctx.world);
+  if (pairs.length === 0) return -1;
+  const smokes = smokesOf(ctx, e);
+  for (const l of pairs) {
+    if (!inWindow(l.to, x, y)) continue;
+    const sx = spotX(l.from);
+    const sy = spotY(l.from);
+    if (!onScreen(e.screen, sx, sy) || !seesWindow(ctx.map, smokes, l.from, e.x, e.y, e.z, v.sight)) continue;
+    if (!lineOfSight(ctx.map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z)) continue;
+    const dx = sx - e.x;
+    const dy = sy - e.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  return -1;
+}
+
+/**
+ * Could the view `v` see anything within `pad` m of (x, y) at all — is it on one of its screens, or might a portal's
+ * window show it? The cheap half of every question: what fails it is not seen, whatever stands between.
+ */
+export function viewReaches(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, pad = 0): boolean {
+  if (v.all) return true;
+  if (v.blind) return false;
+  for (let i = 0; i < v.count; i++) {
+    const s = v.eyes[i]!.screen;
+    if (Math.abs(x - s.x) <= s.halfWidth + pad && Math.abs(y - s.y) <= s.halfHeight + pad) return true;
+  }
+  return links(ctx.world).length > 0;
+}
+
+/** The view `v` sees the point (x, y), `z` above the floor (the floor itself by default). */
+export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, z = 0): boolean {
+  if (v.all) return true;
+  if (v.blind) return false;
+  for (let i = 0; i < v.count; i++) {
+    const e = v.eyes[i]!;
+    if (straight(ctx, v, e, x, y, z) || through(ctx, v, e, x, y, z) >= 0) return true;
+  }
+  return false;
+}
+
+/**
+ * The view `v` sees a body at (x, y), its eyes `eyeZ` up. `lit`: whether the dark shows it wherever it is (a living
+ * soldier's `lit`); leave it out for a body the dark's rule does not judge (one lying dead). `near`: how near an eye
+ * must be to make it out (m: a living soldier's veil — sim/veil.ts `veilReach`); leave it out for a body with none.
+ */
+export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean, near: number = Number.POSITIVE_INFINITY): boolean {
+  if (v.all) return true;
+  if (v.blind) return false;
+  for (let i = 0; i < v.count; i++) {
+    const e = v.eyes[i]!;
+    // A veil: past its reach of this eye — straight or through a window, as the crow flies — the body is not made out.
+    if (near !== Number.POSITIVE_INFINITY && !within(e, x, y, near)) continue;
+    const shown = lit !== false || e.dark === Number.POSITIVE_INFINITY;
+    if (shown || within(e, x, y, e.dark)) {
+      if (straight(ctx, v, e, x, y, eyeZ)) return true;
+    }
+    // Through a window it is as far off as the window.
+    const d = through(ctx, v, e, x, y, eyeZ);
+    if (d >= 0 && (shown || d <= e.dark)) return true;
+  }
+  return false;
+}
+
+/** (x, y) is within `range` m of eye `e`. */
+function within(e: Readonly<PlayerEye>, x: number, y: number, range: number): boolean {
+  const dx = x - e.x;
+  const dy = y - e.y;
+  return dx * dx + dy * dy <= range * range;
+}
+
+/**
+ * The view `v` knows of soldier `s`'s body: itself and its friends always; anyone else while one of its eyes sees it —
+ * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it fell — and nobody who
+ * rides inside a hull.
+ */
+export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
+  if (v.all || s.id === v.id) return true;
+  if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
+  if (s.hidden) return false;
+  return s.alive ? viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s)) : viewSeesBody(ctx, v, s.x, s.y);
+}

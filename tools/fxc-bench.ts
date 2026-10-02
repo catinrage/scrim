@@ -44,7 +44,8 @@ const timeoutS = Number(process.env.BENCH_TIMEOUT ?? 1800);
 const run = `r${Date.now()}`;
 
 const load = flag("load");
-const query = load ? new URLSearchParams({ boot: "1", bootpost: run }) : new URLSearchParams({ shaderbench: "1", run });
+// (`menu=0`: the load measured is a match's, as ever — a page without game options opens on the main menu.)
+const query = load ? new URLSearchParams({ boot: "1", bootpost: run, menu: "0" }) : new URLSearchParams({ shaderbench: "1", run });
 if (load && flag("reload")) query.set("bootreload", flag("all") ? "all" : "first-frame");
 if (load && flag("shot")) query.set("bootshot", "90");
 /** The stage that ends a load: the first frame or every program, the reload's when it reloads. */

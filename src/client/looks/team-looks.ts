@@ -19,7 +19,9 @@
  */
 import { Registry } from "../../sim/registry";
 import type { TeamsView } from "../../sim/teams/teams";
+import { ACTOR_LOOKS } from "./actor-looks";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
+import type { BearingId, WornLook } from "./manner-types";
 
 /** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
 export type KitPick = "skinRaiders" | "skinTaskForce";
@@ -45,6 +47,16 @@ export interface TeamLook {
    * orange, sky blue, bluish green, yellow, reddish purple). Absent: its own colours in every palette.
    */
   readonly safe?: { readonly css: string; readonly ring: Rgb };
+  // appended (Heist: the thief and the guard as characters)
+  /** How its members carry themselves (client/rig/bearing.ts BEARINGS); absent: as soldiers do. */
+  readonly bearing?: BearingId;
+  /** What they wear and carry that their hands do not hold (client/systems/worn-kit.ts), in draw order. */
+  readonly wears?: readonly WornLook[];
+  /**
+   * Their rim light, as a share of a soldier's (absent: 1): dark clothes on dark ground at night are an outline or
+   * nothing, so a side dressed in black takes a stronger one.
+   */
+  readonly rim?: number;
 }
 
 const LOOKS: readonly TeamLook[] = [
@@ -63,11 +75,50 @@ const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color
 
 /**
  * The heist's sides (sim/content/teams.ts `thieves`, `guards`; appended after the deathmatch's, so no palette row
- * moves): the thieves in teal, a cool colour that keeps to the dark, and the guards in a night watch's amber.
+ * moves): the thieves in teal, a cool colour that keeps to the dark — on their bodies only the harness of a head torch
+ * and a sling's stitching (client/rig/skins.ts THIEVES) —, and the guards in a night watch's amber.
  */
 const HEIST_LOOKS: readonly TeamLook[] = [
-  { id: "thieves", css: "#5fe0d0", color: THIEVES_COLOR, ring: [0.04, 0.6, 0.55], sleeve: 0.92, skins: THIEVES, safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] } },
-  { id: "guards", css: "#ffb648", color: GUARDS_COLOR, ring: [0.95, 0.5, 0.04], sleeve: 1.06, skins: GUARDS, safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] } },
+  {
+    id: "thieves",
+    css: "#5fe0d0",
+    color: THIEVES_COLOR,
+    ring: [0.04, 0.6, 0.55],
+    sleeve: 0.92,
+    skins: THIEVES,
+    safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] },
+    bearing: "prowler",
+    rim: 1.6,
+    wears: [
+      // The head torch (the body's shader draws it at the brow of the balaclava): the light shines from its lamp.
+      { on: "head", at: { x: 0.13, y: 0, z: 0.036 }, light: true },
+      // The noise makers, in a row across the back of the belt, each on its end with its bell up (from above: three
+      // small brass rings, not three red sticks): one tin fewer for each one thrown.
+      { on: "belt", at: { x: -0.15, y: -0.075, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 1, scale: 0.85 },
+      { on: "belt", at: { x: -0.162, y: 0, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 2, scale: 0.85 },
+      { on: "belt", at: { x: -0.15, y: 0.075, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 3, scale: 0.85 },
+    ],
+  },
+  {
+    id: "guards",
+    css: "#ffb648",
+    color: GUARDS_COLOR,
+    ring: [0.95, 0.5, 0.04],
+    sleeve: 1.06,
+    skins: GUARDS,
+    safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] },
+    bearing: "watchman",
+    wears: [
+      // The torch: in the off hand while its light is on (the light shines from its lens), on its belt ring while off.
+      { on: "handL", at: { x: 0.02, y: 0, z: 0.012 }, model: "torch", lit: true, light: true, scale: 1.15 },
+      { on: "belt", at: { x: -0.06, y: -0.215, z: -0.1 }, pitch: -1.45, model: "torch", lit: false, scale: 1.15 },
+      // The duty belt: the sidearm in its holster on the right hip, muzzle down; the keys hanging at the left; the
+      // cuffs in their case at the back.
+      { on: "belt", at: { x: 0.02, y: 0.225, z: 0.0 }, pitch: -1.3, tag: "pistol", scale: 1.1 },
+      { on: "belt", at: { x: 0.07, y: -0.2, z: -0.06 }, yaw: 0.5, pitch: -1.2, tag: "keys", scale: 1.5 },
+      { on: "belt", at: { x: -0.185, y: 0.07, z: 0.02 }, yaw: Math.PI / 2, pitch: -0.5, tag: "cuffs", scale: 0.9 },
+    ],
+  },
 ];
 
 export const TEAM_LOOKS = new Registry<TeamLook>("team look").add(...LOOKS).add(...TEST_LOOKS).add(...FREE_LOOKS).add(...HEIST_LOOKS);
@@ -110,7 +161,7 @@ export const skinOf = (look: TeamLook, skin: number): SkinLook => look.skins[ski
 /** The index in a look's kits of the one with settings id `id`, or −1. */
 export const skinIndex = (look: TeamLook, id: string): number => look.skins.findIndex((s) => s.id === id);
 
-/** The kits a settings field may name (ui/prefs.ts sanitises it): the ids of the kits of the look it remembers. */
+/** The kits a settings field may name (its definition's choices: client/config): the ids of the kits of the look it remembers. */
 export const kitChoices = (pick: KitPick): readonly string[] => TEAM_LOOKS.all.find((l) => l.pick === pick)?.skins.map((s) => s.id) ?? [];
 
 /** The skin (index) the player picked for a team (Settings › Kit, its look's `pick` field): the classic look without one, or for an unknown id. */
@@ -120,30 +171,56 @@ export function pickedSkin(picks: Readonly<Record<KitPick, string>>, look: TeamL
 
 // --------------------------------------------------------------- the palette
 
-/** One row of the soldier palette: a team look and one of its kits. */
+/**
+ * What a palette row takes from its look: whose it is, its colour on the body, its sleeves' shade — and, a team
+ * look's own, how its members carry themselves, what they wear and their rim (an actor's look has none of these).
+ */
+export type PaletteLook = Pick<TeamLook, "id" | "color" | "sleeve"> & Partial<Pick<TeamLook, "bearing" | "wears" | "rim">>;
+
+/** One row of the soldier palette: a team look and one of its kits — or an actor's look and its own (client/looks/actor-looks.ts). */
 export interface PaletteRow {
-  readonly look: TeamLook;
+  readonly look: PaletteLook;
   readonly skin: SkinLook;
 }
 
-/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones). */
+/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones); each actor look's row. */
 const bases = new Map<string, number>();
+const actorRows = new Map<string, number>();
 let rows: PaletteRow[] = [];
 
 function paletteOf(): readonly PaletteRow[] {
-  if (bases.size !== TEAM_LOOKS.all.length) {
+  if (bases.size !== TEAM_LOOKS.all.length || actorRows.size !== ACTOR_LOOKS.all.length) {
     rows = [];
     bases.clear();
+    actorRows.clear();
     for (const look of TEAM_LOOKS.all) {
       bases.set(look.id, rows.length);
       for (const skin of look.skins) rows.push({ look, skin });
+    }
+    // The actors' own looks after the teams' rows: a team look added later would move them, so the tables are made
+    // once every look is registered (the shader's are: render/glsl/entity-soldier-skins.ts).
+    for (const look of ACTOR_LOOKS.all) {
+      actorRows.set(look.id, rows.length);
+      rows.push({ look, skin: look.skin });
     }
   }
   return rows;
 }
 
-/** Every palette row in order — each look's kits, looks in registry order: what the soldier shader's tables hold. */
+/** Every palette row in order — each team look's kits, looks in registry order, then each actor look's: what the soldier shader's tables hold. */
 export const paletteRows = (): readonly PaletteRow[] => paletteOf();
+
+/** The palette row of actor `actor`'s own look, or -1: it has none (its team dresses it). */
+export function actorRow(actor: string): number {
+  paletteOf();
+  return actorRows.get(actor) ?? -1;
+}
+
+/** The palette row a body is drawn with: its actor's own look's, else its team look's first row + its skin (`paletteRow`). */
+export function bodyRow(t: TeamsView, s: { readonly team: number; readonly skin: number; readonly actor: string }): number {
+  const own = actorRow(s.actor);
+  return own >= 0 ? own : paletteRow(t, s.team, s.skin);
+}
 
 /** The first palette row of a look (its kits' rows follow). */
 export function paletteBase(look: TeamLook): number {

@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { hasCustomPart, hasPages, modelShader, soldierShader } from "../src/client/looks/model-custom";
 import { ITEM_MODELS } from "../src/client/looks/model-items";
 import { MODELS, modelRow } from "../src/client/looks/models";
-import { ON_DEMAND_ENTITY_SHADERS } from "../src/render/glsl/entities";
-import { MODEL_CUSTOM_FS, MODEL_FS, MODEL_PAGED_FS, MODEL_PAGED_SURFACE_FS, MODEL_SURFACE_FS } from "../src/render/glsl/entity-model";
-import { SOLDIER_CUSTOM_FS, SOLDIER_FS, SOLDIER_PASS_FS, SOLDIER_WHOLE_FS } from "../src/render/glsl/entity-soldier";
+import { BODY_LIGHT_FS } from "../src/render/glsl/body-light";
+import { ENTITY_PRE_PASSES, ENTITY_SHADERS, ON_DEMAND_ENTITY_SHADERS, UNIFIED_ENTITY_SHADERS } from "../src/render/glsl/entities";
+import { MODEL_CUSTOM_FS, MODEL_CUSTOM_SURFACE_FS, MODEL_FS, MODEL_PAGED_FS, MODEL_PAGED_SURFACE_FS, MODEL_SURFACE_FS } from "../src/render/glsl/entity-model";
+import { SOLDIER_CARRY_PASS, SOLDIER_CUSTOM_FS, SOLDIER_CUSTOM_PASS_FS, SOLDIER_FS, SOLDIER_PASS_FS, SOLDIER_WHOLE_FS } from "../src/render/glsl/entity-soldier";
+import { preprocess } from "../src/render/glsl-preprocess";
 import { ProgramBuilds } from "../src/render/program-builds";
-import { preprocess } from "../tools/glsl-cost";
+import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
 
 describe("the model atlas's custom parts live in their own programs (load performance)", () => {
   test("a model with a custom part is drawn by the custom programs, every other model by the lean ones", () => {
@@ -51,6 +53,37 @@ describe("the model atlas's custom parts live in their own programs (load perfor
       expect(fs).toContain("#define MODEL_CUSTOM_PARTS");
       expect(fs).toContain("void customPart(");
     }
+  });
+
+  test("where FXC compiles, a legacy look costs one pass: the one that draws what is carried, and a model's surface", () => {
+    // The custom looks are lit by the bodies' lighting pass, after passes of their own.
+    expect(ENTITY_SHADERS["soldier-custom"]).toBe(BODY_LIGHT_FS);
+    expect(ENTITY_SHADERS["model-custom"]).toBe(BODY_LIGHT_FS);
+    expect(ENTITY_PRE_PASSES["soldier-custom"]).toEqual(SOLDIER_CUSTOM_PASS_FS);
+    expect(ENTITY_PRE_PASSES["model-custom"]).toEqual([MODEL_CUSTOM_SURFACE_FS]);
+    // Only the pass that draws what is carried differs from the soldier's own, and only it holds the custom parts.
+    SOLDIER_CUSTOM_PASS_FS.forEach((fs, k) => {
+      expect(fs === SOLDIER_PASS_FS[k]).toBe(k !== SOLDIER_CARRY_PASS);
+      expect(fs.includes("#define MODEL_CUSTOM_PARTS")).toBe(k === SOLDIER_CARRY_PASS);
+    });
+    expect(SOLDIER_PASS_FS[SOLDIER_CARRY_PASS]).toContain("drawCarried(s, kind,");
+    expect(MODEL_CUSTOM_SURFACE_FS).toContain("#define MODEL_CUSTOM_PARTS");
+    expect(MODEL_SURFACE_FS).not.toContain("#define MODEL_CUSTOM_PARTS");
+    // The renderer builds that pass alone for them (the others are the soldier's, built once), and no whole body.
+    const specs = rendererPrograms(D3D11_RENDERER);
+    const labels = specs.map((s) => s.label);
+    expect(labels.filter((l) => l.includes("custom")).sort()).toEqual(["entity:model-custom#0", "entity:soldier-custom#1"]);
+    expect(specs.find((s) => s.label === "entity:soldier-custom#1")?.fs).toBe(SOLDIER_CUSTOM_PASS_FS[SOLDIER_CARRY_PASS]!);
+    expect(specs.find((s) => s.label === "entity:model-custom#0")?.fs).toBe(MODEL_CUSTOM_SURFACE_FS);
+    expect(specs.filter((s) => SOLDIER_PASS_FS.includes(s.fs)).map((s) => s.label)).toEqual(["entity:soldier#0", "entity:soldier#1", "entity:soldier#2"]);
+    // (Cosmetic and on demand: the game goes on without them, and they are built only when one is drawn.)
+    for (const s of specs.filter((x) => x.label.includes("custom"))) expect(s.required).toBe(false);
+    // Every other backend draws each with one program, as before.
+    expect(UNIFIED_ENTITY_SHADERS["soldier-custom"]).toBe(SOLDIER_CUSTOM_FS);
+    expect(UNIFIED_ENTITY_SHADERS["model-custom"]).toBe(MODEL_CUSTOM_FS);
+    const whole = new Map(rendererPrograms("ANGLE (NVIDIA, Vulkan 1.3.277 (NVIDIA NVIDIA GeForce RTX 3070 Laptop GPU (0x000024DD)), NVIDIA-560.94.0.0)").map((s) => [s.label, s.fs]));
+    expect(whole.get("entity:soldier-custom")).toBe(SOLDIER_CUSTOM_FS);
+    expect(whole.get("entity:model-custom")).toBe(MODEL_CUSTOM_FS);
   });
 
   test("an on-demand build is never pre-warmed, only built when asked for", () => {

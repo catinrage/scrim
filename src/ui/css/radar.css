@@ -2,8 +2,10 @@
 
 .radar {
   --size: clamp(8.5rem, 7rem + 4vw, 10.5rem);
-  /* A flashbang's whiteout, 0..1 (ui/radar-glare.ts): the disc washes out on its canvas; here its bloom. */
+  /* A flashbang's whiteout, 0..1 (ui/radar-glare.ts): the disc washes out on its canvas; here its bloom
+     (--glare-glow: the white of it — none with the player's weaker flashes, where the disc goes dark). */
   --glare: 0;
+  --glare-glow: 0;
   position: absolute;
   top: var(--gutter);
   left: var(--gutter);
@@ -11,13 +13,13 @@
   height: var(--size);
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, rgba(28, 18, 8, 0.55), rgba(14, 9, 4, 0.8) 70%);
-  border: 1px solid color-mix(in srgb, var(--line), rgba(255, 255, 255, 0.95) calc(var(--glare) * 100%));
+  border: 1px solid color-mix(in srgb, var(--line), rgba(255, 255, 255, 0.95) calc(var(--glare-glow) * 100%));
   box-shadow:
     0 0 0 4px rgba(14, 9, 4, calc(0.25 * (1 - var(--glare)))),
     0 6px 24px rgba(0, 0, 0, calc(0.35 * (1 - var(--glare)))),
     inset 0 0 18px rgba(0, 0, 0, 0.55),
-    0 0 calc(var(--glare) * 1.1rem) calc(var(--glare) * 0.3rem) rgba(255, 255, 255, calc(var(--glare) * 0.85)),
-    0 0 calc(var(--glare) * 3.2rem) calc(var(--glare) * 0.6rem) rgba(255, 250, 238, calc(var(--glare) * 0.45));
+    0 0 calc(var(--glare-glow) * 1.1rem) calc(var(--glare-glow) * 0.3rem) rgba(255, 255, 255, calc(var(--glare-glow) * 0.85)),
+    0 0 calc(var(--glare-glow) * 3.2rem) calc(var(--glare-glow) * 0.6rem) rgba(255, 250, 238, calc(var(--glare-glow) * 0.45));
   overflow: hidden;
 }
 

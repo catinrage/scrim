@@ -32,11 +32,12 @@ describe("what the scope lets through", () => {
 
   test("scoped with the Longshot, an enemy 8 m down the line of fire (under the black before) is on the lane; one beside it is not", () => {
     const { game, renderer } = headlessGame({ map: RANGE_DEF, settings: { botsAi: false, fogOfWar: false } });
-    const me = game.sim.soldier(game.localId)!;
-    const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
+    // (Armed and moved by hand: in the sim that is stepped, the server's.)
+    const me = game.authority.soldier(game.localId)!;
+    const viper = game.authority.state.soldiers.find((s) => s.isBot)!;
     game.teleport(5.5, 4.5);
     game.teleport(13.5, 4.5, viper.id);
-    arm(game.sim, me, "longshot");
+    arm(game.authority, me, "longshot");
     game.aimOverride = { x: 25.5, y: 4.5 };
     game.advance(0.2);
     for (let i = 0; i < 2; i++) {

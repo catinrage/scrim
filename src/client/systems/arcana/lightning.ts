@@ -94,7 +94,8 @@ export function lightningSystem(): ClientSystem {
     const L = lookOf(e.item)?.elements?.lightning;
     if (!L) return;
     const team = ctx.sim.soldier(e.soldierId)?.team ?? -1;
-    add({ x0: e.x0, y0: e.y0, z0: e.z0, x1: e.x1, y1: e.y1, z1: e.z1, look: L, scale: 1, age: 0, seed: rng.int(1, 1 << 30), owner: e.soldierId, team, holder: e.hop === 0 ? e.soldierId : -1, item: e.item });
+    // (Held in hands, it leaves the drawn staff's head; from a mount — a coil's top — where the sim's bolt left.)
+    add({ x0: e.x0, y0: e.y0, z0: e.z0, x1: e.x1, y1: e.y1, z1: e.z1, look: L, scale: 1, age: 0, seed: rng.int(1, 1 << 30), owner: e.soldierId, team, holder: e.hop === 0 && e.mountId === undefined ? e.soldierId : -1, item: e.item });
     if (e.end !== "range" && e.end !== "portal") land(ctx, L, e.x1 + e.nx * 0.05, e.y1 + e.ny * 0.05, e.z1, 1, e.soldierId, team);
   };
 

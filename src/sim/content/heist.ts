@@ -90,9 +90,10 @@ export const SAFE_DEFS: readonly SafeDef[] = [SAFE];
 
 /**
  * What each side of a heist carries (its mode's loadouts, sim/teams/mode-heist.ts), and everyone has a flashlight
- * (F): a thief no weapon — his lockpick and one smoke grenade —, a guard his taser, his keys and his cuffs.
+ * (F): a thief no weapon — his lockpick, one smoke grenade and three noise makers (content/noise.ts: thrown, each
+ * pulls the guards to where it lands) —, a guard his taser, his keys and his cuffs.
  */
 export const HEIST_KITS: { readonly thieves: readonly LoadoutEntry[]; readonly guards: readonly LoadoutEntry[] } = {
-  thieves: [{ item: "lockpick" }, { item: "smoke", count: 1 }],
+  thieves: [{ item: "lockpick" }, { item: "smoke", count: 1 }, { item: "noise-maker", count: 3 }],
   guards: [{ item: "taser" }, { item: "keys" }, { item: "cuffs" }],
 };

@@ -76,7 +76,7 @@ function modeSettings(mode: string): Partial<SandboxSettings> {
 }
 
 /**
- * The settings a local match starts from: the defaults, under what the page remembers (`prefs`: ui/prefs.ts), under
+ * The settings a local match starts from: the defaults, under what the page remembers (`prefs`: client/config/store.ts), under
  * its mode's own rules, hour, moon and weather (a mode's night is not a preference, nor its finite ammunition), under
  * the page's own (`own`: its address's options, which win over everything).
  */

@@ -25,4 +25,6 @@ export const MATERIAL_DEFS: readonly TileMaterial[] = [
   { id: "metal", hp: 0, breaksInto: RUBBLE, sound: 0.6 },
   { id: "rock", hp: 0, breaksInto: RUBBLE, sound: 0.35 },
   { id: "concrete", hp: 0, breaksInto: RUBBLE, sound: 0.45 },
+  // A thicket of thorn: what is cut down leaves bare ground.
+  { id: "hedge", hp: 0, breaksInto: { solid: "floor", flags: 0 }, sound: 0.3 },
 ];

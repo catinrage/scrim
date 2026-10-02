@@ -4,7 +4,8 @@
  *
  *  - `--dev[=URL|PORT]` — the dev server (`bun run dev` in WSL; default DEV_URL) instead of the bundled build, in a
  *    profile of its own;
- *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page;
+ *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page:
+ *    with none the app opens on its main menu, with any — or `menu=0` — straight into the match (src/ui/shell/gate.ts);
  *  - `--profile=DIR` — where the app keeps its data (settings, window, logs, GPU caches) instead of the default
  *    %APPDATA%\Scrim (the dev build's: %APPDATA%\Scrim (dev));
  *  - `--gpu=vulkan|default|bare` — the GPU backend (desktop/gpu-config.ts), instead of the app's own choice: Vulkan,
@@ -34,6 +35,8 @@ export const DEV_SUFFIX = " (dev)";
 export const APP_SCHEME = "app";
 export const APP_HOST = "scrim";
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+/** The window's preload, bundled beside the main process in the packaged app (desktop/build.ts; desktop/preload.ts). */
+export const PRELOAD_FILE = "preload.js";
 /** The app's icon in its resources folder (desktop/build.ts puts it there: the window and the shortcuts use it). */
 export const ICON_FILE = "scrim.ico";
 /** The dev server as the user runs it in WSL (`PORT=4433 bun run dev`); Windows reaches WSL's localhost. */

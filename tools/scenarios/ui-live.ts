@@ -5,6 +5,7 @@
  * window, and the settings surviving a real page reload.
  */
 import type { Page } from "playwright-core";
+import { SETTINGS } from "../../src/client/config";
 import { fail, run, type Scenarios } from "./common";
 import { check, get, js, layer, shown } from "./ui-kit";
 
@@ -175,7 +176,7 @@ async function menus(page: Page, snap: (name: string) => Promise<void>): Promise
   // A drag that starts on the drawer and ends over the game does not fire either.
   const knob = await get<{ x: number; y: number }>(
     page,
-    `(() => { const b = document.querySelector('[data-ui="sandbox"] input[data-control="hour"]').getBoundingClientRect(); return { x: b.left + 8, y: b.top + b.height / 2 }; })()`,
+    `(() => { const b = document.querySelector('[data-ui="sandbox"] .k-slider[data-control="hour"]').getBoundingClientRect(); return { x: b.left + 8, y: b.top + b.height / 2 }; })()`,
   );
   n = await shots(page);
   await page.mouse.move(knob.x, knob.y);
@@ -203,22 +204,46 @@ async function menus(page: Page, snap: (name: string) => Promise<void>): Promise
   await key(page, "Escape");
 }
 
+/** The settings page's state and a setting's value (the page is built when Settings is first opened). */
+const settings = (page: Page): Promise<{ open: boolean; tab: string; focus: number }> => get<string>(page, "JSON.stringify(__scrim.ext.settings.state())").then((s) => JSON.parse(s));
+/** On the settings page: tab `tab`, the focus on the row of setting `id`. */
+async function row(page: Page, tab: string, id: string): Promise<void> {
+  const at = await get<number>(page, `(() => { __scrim.ext.settings.go(${js(tab)}, 0); return [...document.querySelectorAll('.settings-rows > [data-setting], .settings-rows > .settings-reset')].findIndex((n) => n.dataset.setting === ${js(id)}); })()`);
+  await run(page, `__scrim.ext.settings.go(${js(tab)}, ${at})`);
+  await frames(page, 2);
+}
+
 /** Settings changed through the menus as a player would, then a real reload: the settings are back and applied, the sandbox rules are not. */
 async function persistence(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await key(page, "Escape");
   await page.click('[data-ui="pause"] [data-action="settings"]');
   await frames(page, 2);
-  await key(page, "ArrowRight"); // master 0.80 → 0.84 (the focus starts on it)
-  await key(page, "ArrowRight"); // → 0.88
-  await page.click('[data-ui="settings"] [data-control="damage-numbers"]');
-  await page.click('[data-ui="settings"] [data-control="screen-shake"]');
-  await page.click('[data-ui="settings"] [data-control="quality-medium"]');
-  await page.$eval('[data-ui="settings"] input[data-control="view"]', (n) => {
-    const input = n as HTMLInputElement;
-    input.value = "18";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  // The keyboard: E to Audio, the focus on Master; → twice: 0.80 → 0.90.
+  await key(page, "KeyE");
+  check((await settings(page)).tab === "audio", "E turns the settings to Audio");
+  await key(page, "ArrowRight");
+  await key(page, "ArrowRight");
+  // The pointer: a click on a switch flips it; a click on a choice's arrow steps it.
+  await row(page, "game", "game.damage_numbers");
+  await page.click('[data-setting="game.damage_numbers"]');
+  await page.click('[data-setting="game.shake"]');
+  await row(page, "video", "video.quality");
+  await page.click('[data-setting="video.quality"] .k-chev[data-dir="-1"]');
   await frames(page, 2);
+  check((await get<string>(page, "__scrim.ext.settings.get('video.quality')")) === "medium", "a click on the preset's arrow steps it to Medium");
+  // The view, by its slider: dragged to 18 tiles of its 12–26.
+  await row(page, "game", "game.view");
+  const track = await get<{ x: number; y: number; w: number }>(page, `(() => { const t = document.querySelector('[data-setting="game.view"] .k-slider-track').getBoundingClientRect(); return { x: t.left, y: t.top + t.height / 2, w: t.width }; })()`);
+  const view = SETTINGS.get("game.view");
+  const range = { min: view.min ?? 0, max: view.max ?? 1 };
+  await page.mouse.move(track.x + 2, track.y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + (track.w * (18 - range.min)) / (range.max - range.min), track.y, { steps: 5 });
+  await page.mouse.up();
+  await frames(page, 2);
+  check(Math.abs((await get<number>(page, "__scrim.ext.settings.get('game.view')")) - 18) < 0.26, `the View slider dragged to 18 tiles (${await get<number>(page, "__scrim.ext.settings.get('game.view')")})`);
+  await run(page, "__scrim.ext.settings.set('game.view', 18)");
+  await page.mouse.move(GAME_SPOT.x, GAME_SPOT.y);
   await key(page, "Escape");
   await key(page, "Escape");
   await key(page, "F1");
@@ -235,7 +260,7 @@ async function persistence(page: Page, snap: (name: string) => Promise<void>): P
     page,
     "({ master: g.settings.volumeMaster, dn: g.settings.damageNumbers, view: g.settings.viewHeight, camView: g.camera.baseViewHeight, shake: g.camera.shakeScale, pings: g.settings.soundPings, god: g.settings.godMode, ruleGod: g.sim.rules.godMode, hour: g.settings.timeOfDay, quality: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels })",
   );
-  check(Math.abs(s.master - 0.88) < 1e-6, `after a reload the master volume is back (${s.master}; set ${before.volumeMaster})`);
+  check(Math.abs(s.master - 0.9) < 1e-6, `after a reload the master volume is back (${s.master}; set ${before.volumeMaster})`);
   check(!s.dn, "damage numbers stay off");
   check(s.view === 18 && s.camView === 18, `the camera view is back and applied (${s.view} tiles, the camera shows ${s.camView})`);
   check(s.shake === 0, "screen shake stays off (the camera's shake scale is 0)");
@@ -247,27 +272,35 @@ async function persistence(page: Page, snap: (name: string) => Promise<void>): P
   await key(page, "Escape");
   await page.click('[data-ui="pause"] [data-action="settings"]');
   await frames(page, 2);
-  const shownValues = await get<{ view: string; readout: string; dn: boolean; shake: boolean }>(
+  await row(page, "game", "game.view");
+  const shownValues = await get<{ view: string; dn: string; shake: string; changed: boolean }>(
     page,
-    `(() => { const q = (s) => document.querySelector('[data-ui="settings"] ' + s); const view = q('input[data-control="view"]');
-      return { view: view.value, readout: view.closest(".field").querySelector(".field-value")?.textContent ?? "", dn: q('input[data-control="damage-numbers"]').checked, shake: q('input[data-control="screen-shake"]').checked }; })()`,
+    `(() => { const q = (id) => document.querySelector('[data-setting="' + id + '"]'); const value = (id) => q(id).querySelector(".k-field-value")?.textContent ?? "";
+      return { view: value("game.view"), dn: q("game.damage_numbers").querySelector(".k-toggle").getAttribute("aria-checked"), shake: q("game.shake").querySelector(".k-toggle").getAttribute("aria-checked"), changed: q("game.view").classList.contains("is-changed") }; })()`,
   );
-  check(shownValues.view === "18" && shownValues.readout.includes("18.0") && !shownValues.dn && !shownValues.shake, `the settings screen shows the loaded values (${js(shownValues)})`);
+  check(shownValues.view.includes("18") && shownValues.dn === "false" && shownValues.shake === "false", `the settings page shows the loaded values (${js(shownValues)})`);
   await page.waitForTimeout(400);
   await snap("settings-reloaded");
   await key(page, "Escape");
   await key(page, "Escape");
 
   // Garbage in storage: the page still starts, known values are clamped, bad ones dropped.
-  await run(page, `localStorage.setItem("scrim:settings:v1", JSON.stringify({ volumeMaster: "loud", viewHeight: 400, hitFlash: 1, soundPings: true }))`);
+  await run(page, `localStorage.setItem("scrim:settings:v2", JSON.stringify({ "audio.master": "loud", "game.view": 400, "game.hit_flash": 1, "rules.sound_pings": true }))`);
   await page.reload(NAVIGATE);
   await waitReady(page);
   const junk = await game<{ master: number; view: number; flash: boolean; pings: boolean }>(page, "({ master: g.settings.volumeMaster, view: g.camera.baseViewHeight, flash: g.settings.hitFlash, pings: g.settings.soundPings })");
   check(junk.master === 0.8 && junk.view === 26 && junk.flash && junk.pings, `stored garbage: defaults kept, the view clamped to 26 (${js(junk)})`);
-  await run(page, `localStorage.setItem("scrim:settings:v1", "{not json")`);
+  await run(page, `localStorage.setItem("scrim:settings:v2", "{not json")`);
   await page.reload(NAVIGATE);
   await waitReady(page);
   check((await game<number>(page, "g.camera.baseViewHeight")) === 15, "unreadable storage: the page starts on the defaults");
+  // What an older page kept (by the settings' field names) is moved over once.
+  await run(page, `(() => { localStorage.removeItem("scrim:settings:v2"); localStorage.setItem("scrim:settings:v1", JSON.stringify({ volumeMaster: 0.5, viewHeight: 20, graphicsQuality: "low" })); })()`);
+  await page.reload(NAVIGATE);
+  await waitReady(page);
+  const old = await game<{ master: number; view: number; quality: string; v1: string | null; v2: string | null }>(page, "({ master: g.settings.volumeMaster, view: g.camera.baseViewHeight, quality: g.settings.graphicsQuality, v1: localStorage.getItem('scrim:settings:v1'), v2: localStorage.getItem('scrim:settings:v2') })");
+  check(old.master === 0.5 && old.view === 20 && old.quality === "low" && old.v1 === null && (old.v2 ?? "").includes('"audio.master":0.5'), `what an older page kept is moved over (${js(old)})`);
+  await run(page, `localStorage.removeItem("scrim:settings:v2")`);
 }
 
 export const UI_LIVE_SCENARIOS: Scenarios = {

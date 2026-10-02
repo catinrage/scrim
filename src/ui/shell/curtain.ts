@@ -14,7 +14,9 @@
  * step and the rule are read from what is really waited for (the level's
  * distance field on a big map, a shader a backend is still building), once a
  * frame while it is down. It stays down at least a moment (`CURTAIN.hold`),
- * so the card reads as a beat of the transition, not a flicker.
+ * so the card reads as a beat of the transition, not a flicker. When what is
+ * waited for is the shaders, prepared for the first time on this machine, it
+ * says so (as the page's first loading screen does: ui/loading-screen.ts).
  *
  * It is the page's (one element for its life), and it never takes the
  * keyboard: nobody has the input while it is down.
@@ -23,6 +25,7 @@ import type { CurtainPort, LoadProgress } from "../../client/session/session";
 import type { WorldLabel } from "../../client/session/spec";
 import { el, Writer } from "../dom";
 import { prefersReducedMotion } from "../kit/transitions";
+import { FIRST_TIME } from "../loading-screen";
 
 export const CURTAIN = {
   /** The ink comes down in this long, and lifts in this long (ms; ui/css/curtain.css has the same). */
@@ -47,6 +50,8 @@ export class Curtain implements CurtainPort {
   private readonly title: HTMLElement;
   private readonly step: HTMLElement;
   private readonly detail: HTMLElement;
+  /** The first time this machine prepares the shaders: said under the step (ui/css/loading.css). */
+  private readonly first: HTMLElement;
   private readonly fill: HTMLElement;
   private readonly writer = new Writer();
   private state: State = "open";
@@ -81,7 +86,10 @@ export class Curtain implements CurtainPort {
     rule.append(this.fill);
     this.step = el("p", "curtain-step k-label");
     this.detail = el("p", "curtain-detail k-label k-label--dim");
-    card.append(this.note, this.title, rule, this.step, this.detail);
+    this.first = el("p", "curtain-first");
+    this.first.append(el("b", "", FIRST_TIME.heading), FIRST_TIME.text);
+    this.first.hidden = true;
+    card.append(this.note, this.title, rule, this.step, this.detail, this.first);
     root.append(marks, card);
     parent.append(root);
   }
@@ -181,6 +189,7 @@ export class Curtain implements CurtainPort {
     this.shown = Math.max(this.shown, Math.min(1, Math.max(0, p.fraction)));
     this.writer.text(this.step, p.step);
     this.writer.text(this.detail, p.detail);
+    if (this.first.hidden === (p.first === true)) this.first.hidden = p.first !== true;
     this.writer.prop(this.fill, "--progress", this.shown.toFixed(3));
   }
 }

@@ -8,10 +8,13 @@
  *   smoke and scorch where it burns (column-fx.ts; the shaft and the footprint are the renderer's: render/column.ts).
  * - `veil-fx`: the shimmer over a veiled body for whoever can make it out (veil-fx.ts; the body's own fade and rim are
  *   the soldiers' system's: client/veil-body.ts).
+ * - `wisp-fx`: a spirit's orb in flight and over a head — its heart and halo, its light and the shadows thrown from
+ *   it, the motes it sheds (wisp-fx.ts).
  */
 import type { SystemFactory } from "../../system";
 import { columnFxSystem } from "./column-fx";
 import { darkFxSystem } from "./dark-fx";
 import { veilFxSystem } from "./veil-fx";
+import { wispFxSystem } from "./wisp-fx";
 
-export const LIGHT_SYSTEMS: readonly SystemFactory[] = [darkFxSystem, columnFxSystem, veilFxSystem];
+export const LIGHT_SYSTEMS: readonly SystemFactory[] = [darkFxSystem, columnFxSystem, veilFxSystem, wispFxSystem];

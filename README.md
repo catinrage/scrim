@@ -17,6 +17,11 @@ bun install
 bun run dev        # http://localhost:3000 (desktop browser with WebGL2)
 ```
 
+The page opens on the **main menu**: pick a game, set its ground and start; Settings, and in the desktop app Quit.
+A URL that names a match — a mode, a map, bots, any of the options below — opens that match directly, as before, and
+"Main menu" in its pause menu leads to the menu from there. `?menu=0` opens the default match with no other option;
+`?menu=1` opens the menu whatever else the URL names.
+
 URL options: `?bots=3v3` (bot teammates v enemies, default `0v1`), `?ai=0` (bots stand still), `?map=dust-yard` (the
 first map, 64 × 48 m), `?map=test-yard`, `?difficulty=easy|normal|hard|expert` (the bots' skill, default Normal),
 `?solid=0` (soldiers pass through each other), `?noreload=1` (magazines never run dry); game modes: `?mode=tdm` (Team Deathmatch) or `?mode=dm` (Deathmatch),
@@ -42,7 +47,8 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
 - **Scrim (dev)** (`--dev`) plays what `PORT=4433 bun run dev` serves in WSL (`--dev=URL` or `--dev=PORT` for
   another server), so the latest code runs on Vulkan too; until the server answers, the window waits for it.
 - Keys: F11 fullscreen, F5 reload (in the dev build: the latest code), F12 DevTools. `--query=map=dust-yard&bots=2v3`
-  adds URL options; `--use-angle=d3d11` compares with Chrome's backend.
+  adds URL options (the app by itself opens on the main menu; with game options, or `--query=menu=0`, straight into a
+  match); `--use-angle=d3d11` compares with Chrome's backend.
 - The GPU backend (`desktop/gpu-config.ts`, with the measurements): Vulkan, with its GPU process outside Chromium's
   sandbox (`disable-gpu-sandbox`). Inside the sandbox the Vulkan driver cannot attach a swapchain to the app's window,
   and Chromium then composites the page in software without saying so: every WebGL frame is read back from the GPU,
@@ -55,7 +61,7 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and fullscreen state
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
 - `bun run desktop:check [--cold] [--dev] [--window=maximized|fullscreen|WxH]` runs the installed app in a throwaway
-  profile (`--cold` empties it first) and prints the renderer string, the time to the first frame, every program
+  profile (`--cold` empties it first), straight into a match (it adds `menu=0` to the app's `--query`), and prints the renderer string, the time to the first frame, every program
   built, the frame rate in the match, with the sandbox panel open and under the pause menu beside the display's
   refresh rate, the GPU's time per frame, how Chromium composites the window, and the app's log; its screenshot and
   the whole report (chrome://gpu's text in it) go to `out/desktop/`. It fails unless there was a first frame, every

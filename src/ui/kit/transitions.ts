@@ -19,8 +19,12 @@ export const SWAP = {
   overlap: 60,
 } as const;
 
-/** The player has asked their system for less motion. */
-export const prefersReducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/**
+ * The player has asked for less motion: their system (the media query), or the game itself (Settings › Accessibility ›
+ * Reduce motion: a flag on the page's root, client/config).
+ */
+export const prefersReducedMotion = (): boolean =>
+  (typeof document !== "undefined" && document.documentElement?.dataset?.motion !== undefined) || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 const stop = (node: HTMLElement): void => {
   if (typeof node.getAnimations === "function") for (const a of node.getAnimations()) a.cancel();

@@ -203,6 +203,8 @@ export interface ColumnView {
   dust: number;
   /** Its own random (its rays, its flicker). */
   seed: number;
+  /** How much of its footprint is added (0..1; absent: all of it): less under the sun, which is on the ground already. */
+  foot?: number;
 }
 
 /**
@@ -265,6 +267,8 @@ export interface PostParams {
   /** Flashbang whiteout 0..1, and how much of the captured afterimage shows (M4). */
   whiteout: number;
   afterimage: number;
+  /** The whiteout as a darkening (1) instead of white (0): the player's weaker flashes (client/post.ts `flashGain`). */
+  darkGlare?: number;
   /** Set for one frame to capture the current image as the afterimage. */
   captureAfterimage: boolean;
   /**
@@ -333,6 +337,12 @@ export interface PostParams {
    */
   thermal?: number;
   thermalFlare?: number;
+  // appended (the shell's pause menu, SH.6 — ui/game-ui.ts; render/bloom.ts `heldLevels`, glsl/post.ts)
+  /**
+   * The frame held behind a menu, 0 .. 1: out of focus and dimmed, by the post chain itself — the bloom's chain carries
+   * the whole frame then, not its bright parts, and the composite shows that instead of the sharp scene.
+   */
+  hold?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

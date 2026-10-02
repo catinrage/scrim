@@ -14,6 +14,8 @@
  * - **Nightveil**: a mantle worn down the back (a worn pack's frame: the back's plane a little ahead of x 0, behind
  *   it −x, z up): cloth so dark a violet it is black, falling in three deep folds from a hood rolled at the nape to a
  *   hem below the belt, caught at the throat by a crescent of dull silver with a bead of black glass in it.
+ * - **Will-o'-Wisp**: the orb itself, cupped in the hand and in the air: a ball of pale sea-green light inside two
+ *   thin silver hoops crossed over it, a third round its waist.
  *
  * The weapon frame: x forward from the hand, y right, z up.
  */
@@ -52,6 +54,9 @@ const SUN_CELL = "sun-cell";
 /** A veil's cloth: a violet so dark it is black, matt, its folds' edges a shade paler. */
 const VEIL_CLOTH = "veil-cloth";
 
+/** A spirit's light: a pale sea-green that glows. */
+const WISP_GLOW = "glow-wisp";
+
 /** The batch's materials, in the atlas's order (append only). */
 export const LIGHT_MATERIALS: readonly MaterialDef[] = [
   mat(OBSIDIAN, rgb(0.012, 0.01, 0.02), { spec: 2.4, gloss: 170, finish: "glass", glow: rgb(0.02, 0.008, 0.045), clear: 0.34 }),
@@ -59,6 +64,7 @@ export const LIGHT_MATERIALS: readonly MaterialDef[] = [
   mat(SUN_GLOW, rgb(0.5, 0.4, 0.16), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(3.6, 2.9, 1.3) }),
   mat(SUN_CELL, rgb(0.3, 0.22, 0.06), { spec: 1.8, gloss: 130, finish: "glass", glow: rgb(1.5, 1.15, 0.42) }),
   mat(VEIL_CLOTH, rgb(0.03, 0.026, 0.05), { spec: 0.05, gloss: 6, finish: "polymer", wear: 0.3, wearTo: rgb(0.075, 0.065, 0.12) }),
+  mat(WISP_GLOW, rgb(0.1, 0.3, 0.26), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(1.0, 2.9, 2.4) }),
 ];
 
 /** A thrown thing's anchors: held in the right hand, `front` its tip. */
@@ -186,5 +192,21 @@ const NIGHTVEIL: ModelDef = {
   ],
 };
 
+/** The orb: its ball's radius and its hoops'. */
+const WO = { r: 0.027, hoop: 0.034, wire: 0.0022 } as const;
+
+const WILL_O_WISP: ModelDef = {
+  id: "will-o-wisp",
+  anchors: thrownGeometry(-WO.hoop, WO.hoop, 0.03),
+  rest: { roll: 0 },
+  parts: [
+    ball(P(0, 0, 0), { mat: WISP_GLOW, r: WO.r }),
+    // Two hoops crossed over it, one round its waist.
+    ring(P(0, 0, 0), { mat: "steel", r: WO.hoop, tube: WO.wire }),
+    ring(P(0, 0, 0), { mat: "steel", r: WO.hoop, tube: WO.wire, turn: { pitch: Math.PI / 2 } }),
+    ring(P(0, 0, 0), { mat: "steel", r: WO.hoop, tube: WO.wire, turn: { roll: Math.PI / 2 } }),
+  ],
+};
+
 /** The batch's models, in the atlas's order (append only). */
-export const LIGHT_MODELS: readonly ModelDef[] = [DUSK_LANTERN, SUNLANCE, NIGHTVEIL];
+export const LIGHT_MODELS: readonly ModelDef[] = [DUSK_LANTERN, SUNLANCE, NIGHTVEIL, WILL_O_WISP];

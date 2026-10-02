@@ -1,0 +1,163 @@
+/*
+ * The pause menu (ui/pause/view.ts; docs/plan/milestones/shell.md SH.6): a page of the main menu's field manual over
+ * the frame the match paused on. The frame itself is out of focus and dimmed by the game's own post chain
+ * (PostParams.hold) — there is no sheet over it: only a side of ink at the left for the list to stand on, the crop
+ * marks, and the print.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u) on the menu's own margins and column.
+ */
+/* While the pause menu or its settings are up, the HUD — drawn over the frame, not part of it — steps back. */
+#ui.has-screen > :not(.pause):not(.settings) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 140ms ease;
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pause > * {
+  position: absolute;
+}
+
+.pause button {
+  pointer-events: auto;
+}
+
+/* The list's side: ink at the left edge, gone by the middle; the head and the foot a little darker. */
+.pause-scrim {
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.9) 0%, rgba(var(--k-ink-rgb), 0.8) 20%, rgba(var(--k-ink-rgb), 0.52) 36%, rgba(var(--k-ink-rgb), 0.16) 52%, rgba(var(--k-ink-rgb), 0) 64%),
+    linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.3) 0%, rgba(var(--k-ink-rgb), 0) 15%, rgba(var(--k-ink-rgb), 0) 82%, rgba(var(--k-ink-rgb), 0.42) 100%);
+}
+
+.pause-marks {
+  inset: 2.3em;
+}
+
+.pause-col {
+  left: 5.6em;
+  top: 4.2em;
+  width: 31em;
+}
+
+.pause-section {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  height: 2.1em;
+}
+
+.pause-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--k-hair);
+  background: linear-gradient(90deg, var(--k-gold) 0, var(--k-gold) 2.6em, var(--k-rule) 2.6em, var(--k-rule) 100%);
+  transform-origin: left center;
+}
+
+/* Where the player is: the game in small print, the place in the display face. */
+.pause-where {
+  margin-top: 2em;
+}
+
+.pause-where p {
+  margin: 0;
+}
+
+.pause-place {
+  margin-top: 0.14em !important;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 3.9em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone);
+}
+
+.pause-list {
+  margin-top: 0.52em;
+  font-size: 3.3em;
+}
+
+.pause-blurb {
+  max-width: 21em;
+  min-height: 1.5em;
+  margin: 1.3em 0 0 0.3em;
+  font-size: 1em;
+  font-weight: 300;
+  line-height: 1.45;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+.pause-section,
+.pause-blurb,
+.pause-foot {
+  text-shadow: var(--k-legible);
+}
+
+.pause-foot {
+  left: 5.6em;
+  right: 5.6em;
+  bottom: 3.5em;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pause-hints {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+/* It comes up as the frame goes out of focus: the ink settles, the rule is drawn, the parts come in from the margin. */
+.pause[data-state="in"] .pause-scrim,
+.pause[data-state="in"] .pause-marks {
+  animation: shell-fade 360ms ease both;
+}
+
+.pause[data-state="in"] .pause-rise {
+  animation: settings-rise 480ms var(--k-ease) both;
+}
+
+.pause[data-state="in"] .pause-where {
+  animation-delay: 50ms;
+}
+
+.pause[data-state="in"] .pause-list {
+  animation-delay: 100ms;
+}
+
+.pause[data-state="in"] .pause-blurb {
+  animation-delay: 150ms;
+}
+
+.pause[data-state="in"] .pause-foot {
+  animation-delay: 190ms;
+}
+
+.pause[data-state="in"] .pause-rule {
+  animation: shell-draw 640ms 60ms var(--k-ease) both;
+}
+
+.pause.is-still,
+.pause.is-still *,
+.pause.is-still *::before,
+.pause.is-still *::after {
+  animation: none !important;
+  transition: none !important;
+}

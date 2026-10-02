@@ -161,14 +161,18 @@ export interface HeadlessSession {
 }
 
 export interface HeadlessSessionOptions {
-  /** The page has a main menu (the gate is open). */
+  /** The page has a main menu. */
   menu?: boolean;
-  /** The match the page opens without one. */
+  /** The page opens on its menu (default) — or, false, on the match its address names, the menu a way back from it. */
+  menuFirst?: boolean;
+  /** The match the page opens when it does not open on the menu. */
   first?: MatchPlan;
   /** The shot harness's page: no clock (default true: a test steps its games itself). */
   manual?: boolean;
   /** The GPU's word on a world's first frame (none: the curtain lifts as soon as the frame is asked for). */
   fence?: FencePort;
+  /** Are the shaders being prepared for the first time on this machine (none: not known)? */
+  firstShaders?: () => boolean;
 }
 
 /** The sessions made and not ended yet (`endSessions`). */
@@ -197,9 +201,11 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     input,
     audio,
     menu,
+    ...(opts.menuFirst === undefined ? {} : { menuFirst: opts.menuFirst }),
     first: { spawnProtection: 0, ...opts.first },
     curtain,
     ...(opts.fence ? { fence: opts.fence } : {}),
+    ...(opts.firstShaders ? { firstShaders: opts.firstShaders } : {}),
     manual: opts.manual ?? true,
     onFatal: (message) => void fatal.push(message),
     onReady: (first) => void ready.push(first),

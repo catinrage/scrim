@@ -4,6 +4,7 @@
   --panel-w: min(22rem, 92vw);
 }
 
+/* A drawer of the kit's ink on the right (ui/form.css gives it the kit's tokens at the overlay's own size). */
 .sandbox {
   position: absolute;
   top: 0;
@@ -12,22 +13,39 @@
   width: var(--panel-w);
   display: flex;
   flex-direction: column;
-  background: linear-gradient(90deg, rgba(16, 10, 5, 0.86), rgba(12, 8, 4, 0.95));
-  border-left: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.86), rgba(var(--k-ink-rgb), 0.95));
+  border-left: var(--k-hair) solid var(--k-rule);
   box-shadow: -24px 0 60px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(6px);
   animation: slide-in 0.45s var(--ease-out) both;
   z-index: 15;
 }
 
+/* Its head: the section's mark and name, as a page of the manual is headed, on a rule whose first stretch is gold. */
 .sandbox-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.3rem 1.4rem 0.4rem;
+  margin: 1.2rem 1.4rem 0;
+  padding: 0 0 0.6rem;
+  border-bottom: var(--k-hair) solid var(--k-rule);
 }
 
-.sandbox-head .eyebrow {
+.sandbox-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k-hair) * -1);
+  width: 2.2rem;
+  height: var(--k-hair);
+  background: var(--k-gold);
+}
+
+.sandbox-title {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
   margin: 0;
 }
 
@@ -38,11 +56,33 @@
   padding: 0;
 }
 
+/* Its key, squared like the kit's caps. */
+.sandbox-close kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.2em;
+  height: 1.9em;
+  padding: 0 0.5em;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  border-radius: 0;
+  background: rgba(var(--k-ink-rgb), 0.5);
+  box-shadow: none;
+  font-family: var(--k-text);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--k-bone-soft);
+  transition:
+    color var(--k-fast) ease,
+    background-color var(--k-fast) ease,
+    border-color var(--k-fast) ease;
+}
+
 .sandbox-close:hover kbd,
 .sandbox-close:focus-visible kbd {
-  color: var(--ink);
-  background: var(--amber);
-  border-color: var(--amber);
+  color: var(--k-ink);
+  background: var(--k-gold);
+  border-color: var(--k-gold);
 }
 
 /* Scrolled content fades out under the head and the foot instead of being cut; focus scrolls clear of the fades. */
@@ -56,23 +96,12 @@
   flex-direction: column;
   gap: 1.35rem;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 179, 92, 0.35) transparent;
-}
-
-/* The weather's seven presets wrap into two rows (four, then three), each row filled. */
-.segmented--wrap {
-  flex-wrap: wrap;
-}
-
-.segmented--wrap .segment {
-  flex: 1 1 22%;
-  padding: 0 0.3rem;
-  letter-spacing: 0.08em;
+  scrollbar-color: rgba(252, 193, 55, 0.35) transparent;
 }
 
 .sandbox-foot {
   padding: 0.4rem 1.4rem 1.2rem;
-  border-top: 1px solid var(--line-soft);
+  border-top: var(--k-hair) solid var(--k-rule);
 }
 
 /* With the drawer open, everything on the right moves to its edge and what is centred centres on the play area. */

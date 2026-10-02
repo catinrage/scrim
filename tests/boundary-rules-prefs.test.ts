@@ -42,7 +42,7 @@ describe("fog of war, sound pings and friendly fire are rules of the match", () 
     expect(game.sim.state.env).toMatchObject({ moonlight: 0.4 });
     expect(game.sim.state.env!.mix.rain).toBe(0.5);
     // The match was made that way: all its log holds is who joined.
-    expect(game.sim.actionLog.map((l) => l.action.type)).toEqual(["addSoldier", "addSoldier"]);
+    expect(game.authority.actionLog.map((l) => l.action.type)).toEqual(["addSoldier", "addSoldier"]);
     expect(game.settings).toMatchObject({ fogOfWar: false, soundPings: false, noReloads: true, moonlight: 0.4, weather: "rain" });
   });
 
@@ -79,7 +79,7 @@ describe("fog of war, sound pings and friendly fire are rules of the match", () 
     game.settings.fogOfWar = false;
     game.settings.soundPings = false;
     game.applySettings();
-    expect(game.sim.actionLog.at(-1)).toMatchObject({ action: { type: "setRules", rules: { fogOfWar: false, soundPings: false } } });
+    expect(game.authority.actionLog.at(-1)).toMatchObject({ action: { type: "setRules", rules: { fogOfWar: false, soundPings: false } } });
     game.advance(1 / 60, false);
     expect(game.visibility.enabled).toBe(false);
     expect(ear.soundPings).toBe(false);
@@ -166,7 +166,7 @@ describe("a mode's own hour reaches the page", () => {
     expect(game.sim.rules.dark).toBe(1);
     expect(game.sim.state.env!.mix.mist).toBeGreaterThan(0);
     for (let i = 0; i < 30; i++) game.advance(1 / 60, false);
-    expect(game.sim.actionLog.every((l) => l.action.type === "addSoldier")).toBe(true);
+    expect(game.authority.actionLog.every((l) => l.action.type === "addSoldier")).toBe(true);
     const noon = headlessGame({ map: DUST_YARD, mode: NIGHT.id, bots: [0, 1], settings: { timeOfDay: 12 } }).game;
     expect(noon.sim.state.env).toMatchObject({ hour: 12, moonlight: 0.2 });
   });

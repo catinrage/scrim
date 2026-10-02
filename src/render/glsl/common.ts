@@ -131,7 +131,21 @@ Tile tileAt(ivec2 t) {
   return ti;
 }
 
-float heightAt(ivec2 t) { return tileAt(t).height; }
+/**
+ * A tile's height alone: tileAt's, without the rest of the tile. (FXC inlines every call and pays for every
+ * instruction of a copy before it drops what the caller does not read; most callers want only this.)
+ */
+float heightAt(ivec2 t) {
+  bool outside = t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y);
+  return outside ? MAX_H : floor(texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0).r * 255.0 + 0.5) / HEIGHT_UNITS;
+}
+
+/** The floor material of open tile t, or -1 where a solid stands (outside the map one does): tileAt's, alone. */
+int openFloorAt(ivec2 t) {
+  if (t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y)) return -1;
+  vec4 v = texelFetch(uTiles, t, 0);
+  return v.r * 255.0 + 0.5 < 1.0 ? int(v.b * 255.0 + 0.5) >> 4 : -1;
+}
 
 /** Height of the ground (floor 0, or a solid's top) under a world point. */
 float groundAt(vec2 p) { return heightAt(ivec2(floor(p))); }

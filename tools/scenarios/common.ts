@@ -140,6 +140,28 @@ export async function reopenLive(page: Page, query = ""): Promise<void> {
 }
 
 /**
+ * The page as the desktop app's (the primary client): from the next page opened on, the bridge the app's preload
+ * would expose is there (src/client/desktop-api.ts) — a stand-in that keeps what it is asked (`window.__desktop.calls`:
+ * "quit", "mode:<mode>") and whose window does as it is told (`window.__desktop.change(mode)`: the app's own F11).
+ * The main menu and the pause menu then offer Quit, and the settings page shows the window's row.
+ */
+export async function asDesktop(page: Page): Promise<void> {
+  await page.addInitScript(`(() => {
+    const calls = [];
+    const heard = new Set();
+    let mode = "windowed";
+    const change = (m) => { mode = m; for (const f of [...heard]) f(m); };
+    window.__desktop = { calls, change, mode: () => mode };
+    window.scrimDesktop = {
+      quit() { calls.push("quit"); },
+      windowMode: () => Promise.resolve(mode),
+      setWindowMode(m) { calls.push("mode:" + m); change(m); return Promise.resolve(m); },
+      onWindowMode(f) { heard.add(f); return () => heard.delete(f); },
+    };
+  })()`);
+}
+
+/**
  * Render one frame and wait for the GPU: the first frame after the shaders
  * are built still takes the driver tens of seconds (it finishes each program
  * on first use), longer than a screenshot should wait. The harness warms every

@@ -8,29 +8,28 @@
  *
  * A soldier standing on a platform's deck (the Watchtower) has the same, as far as that platform's definition says.
  *
- * Only the local player's camera: a bot's screen (sim/bot-senses.ts
- * `botView`) keeps the plain lean, so on a lookout the player may see more
- * than a bot standing there would, never less.
+ * Only a player's view: a bot's screen (sim/bot-senses.ts `botView`) keeps
+ * the plain lean, so on a lookout the player may see more than a bot
+ * standing there would, never less. How far a player's screen leans there is
+ * the match's rule (sim/perception/screen.ts SCREEN.lookout: what a server
+ * sends by); this camera follows it.
  */
 import { damp } from "../../core/math";
 import { perchOf } from "../../sim/build/work-platform";
 import { BUILDINGS } from "../../sim/content";
 import type { Lookout } from "../../sim/map-types";
+import { lookoutAt, SCREEN } from "../../sim/perception/screen";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
 import type { ClientSystem } from "../system";
 
+export { lookoutAt };
+
 export const LOOKOUT = {
-  /** Share of the way to the aim point the camera leans on a lookout (the plain lean is LOOK_AHEAD, 0.3). */
-  lean: 0.8,
+  /** Share of the way to the aim point the camera leans on a lookout (the plain lean is LOOK_AHEAD, 0.3): the rule's. */
+  lean: SCREEN.lookout,
   /** How fast the lean eases in and out (1/s). */
   rate: 4,
 } as const;
-
-/** The lookout a point stands on, if any. */
-export function lookoutAt(lookouts: readonly Lookout[] | undefined, x: number, y: number): Lookout | null {
-  for (const l of lookouts ?? []) if (x >= l.x0 && x < l.x1 && y >= l.y0 && y < l.y1) return l;
-  return null;
-}
 
 /** The camera's lean (share, cap in m) for a soldier at (x, y): a lookout's, or the plain one. */
 export function leanAt(lookouts: readonly Lookout[] | undefined, x: number, y: number): { lean: number; max: number } {

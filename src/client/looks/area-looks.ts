@@ -27,6 +27,7 @@
 import type { RGB } from "../../core/math";
 import type { ModelId } from "./model-types";
 import type { StreamVoice } from "./types";
+import type { HedgeLook } from "./types-nature";
 import { ARCANA_AREA_LOOKS } from "./arcana";
 
 export type AreaStyle = "cloud" | "fire" | "gas" | "flare" | "none" | "frost" | "mark" | "dark" | "column";
@@ -259,6 +260,11 @@ export interface ColumnLook {
   /** As it comes down: a ring of light racing out over the ground (HDR), this far (× its radius). */
   readonly flash: RGB;
   readonly ring: number;
+  /**
+   * How much of its light and of its footprint is added in full daylight (1: as at night): the sun is on the ground
+   * already, and what stands in it — the rim it burns, what it scorches, a darkness it eats — is to be seen.
+   */
+  readonly day: number;
 }
 
 export interface AreaLook {
@@ -283,6 +289,8 @@ export interface AreaLook {
    * fire's own roar for the `fire` style, silence for the rest.
    */
   readonly voice?: StreamVoice;
+  // appended (what grows: an area that raises tiles — client/systems/arcana/hedge-fx.ts)
+  readonly hedge?: HedgeLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */

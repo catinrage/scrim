@@ -11,6 +11,7 @@ import { areaVoice } from "../src/audio/fire-loops";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { ICONS, lookOf } from "../src/client/looks";
 import { areaLookOf } from "../src/client/looks/area-looks";
+import { HEIST_NIGHT_EYE } from "../src/client/looks/heist/night";
 import { itemModelRow } from "../src/client/looks/model-items";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { LightShadows, thrownEnd } from "../src/client/light-shadows";
@@ -22,18 +23,25 @@ import { modelRow } from "../src/client/looks/models";
 import { columnFxSystem } from "../src/client/systems/arcana/column-fx";
 import { darkFxSystem } from "../src/client/systems/arcana/dark-fx";
 import { veilFxSystem } from "../src/client/systems/arcana/veil-fx";
+import { orbFlicker, orbOver, wispFxSystem } from "../src/client/systems/arcana/wisp-fx";
 import { soldierSystem } from "../src/client/systems/soldiers";
 import { veiledAlpha, veiledRim, veilLookOf } from "../src/client/veil-body";
 import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import { DECAL_KIND } from "../src/render/decals";
 import { COLUMN_FS, COLUMN_SLICES, COLUMN_VS } from "../src/render/glsl/column";
-import { DARK_FS, DARK_SLICES, DARK_VS } from "../src/render/glsl/dark";
+import { DARK_BLOCK, DARK_FS, DARK_SLICES, DARK_SPAN, DARK_VS } from "../src/render/glsl/dark";
 import { LIGHT_SHADOW_FS, LIGHT_SHADOW_THROW, LIGHT_SHADOW_WIDE } from "../src/render/glsl/entity-light-shadow";
 import { OCC_ANGLES, SMOKE_SEE_INTO } from "../src/render/occlusion-layout";
 import { sear } from "../src/sim/areas/swallow";
 import { AREAS } from "../src/sim/content";
-import { DUSK, DUSK_LANTERN, NIGHTVEIL, SUNBEAM, SUNLANCE } from "../src/sim/content/arcana/light";
-import { COVERED_ROOF_HEIGHT } from "../src/sim/map-types";
+import { DUSK, DUSK_LANTERN, NIGHTVEIL, SUNBEAM, SUNLANCE, WILL_O_WISP, WISP_GLOW, WISP_LIGHT, WISP_ORB } from "../src/sim/content/arcana/light";
+import { applyStatus } from "../src/sim/damage/status";
+import { PROJECTILE, spawnProjectile } from "../src/sim/projectiles/projectile";
+import { bodyTop } from "../src/sim/stance";
+import { statusLookOf } from "../src/client/looks/status-looks";
+import { statusChips } from "../src/ui/status-row";
+import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../src/sim/map-types";
+import { WALL_TOP } from "../src/sim/areas/flood";
 import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
 import { wornChips } from "../src/ui/status-row";
@@ -45,11 +53,12 @@ import { addCloud } from "./world-fixtures";
 const LANTERN = DUSK_LANTERN.id;
 const VEIL = NIGHTVEIL.id;
 const LANCE = SUNLANCE.id;
+const WISP = WILL_O_WISP.id;
 
 function setup(fog = false) {
   const h = harness({ map: LIGHT_YARD_DEF, fog, glow: 4000, lit: 4000 });
   // (The soldiers' system first: it publishes the bodies' poses, which the lights' shadows are cast from.)
-  const systems = [soldierSystem(), darkFxSystem(), columnFxSystem(), veilFxSystem()];
+  const systems = [soldierSystem(), darkFxSystem(), columnFxSystem(), veilFxSystem(), wispFxSystem()];
   for (const s of systems) s.attach?.(h.ctx);
   const builder = new FrameBuilder(createPost());
   const build = () => builder.build(h.ctx, h.frame(1 / 60), systems);
@@ -84,9 +93,18 @@ describe("the Dusk Lantern's look", () => {
     // Its area looks like nothing else: a darkness, with every number its volume and its effects need.
     const dark = areaLookOf(DUSK.id);
     expect(dark.style).toBe("dark");
-    expect(dark.dark).toMatchObject({ tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.28 });
+    expect(dark.dark).toMatchObject({ tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.03 });
     // Black: what its crests give back of the sun is a fiftieth, and its own glow is less than the night's ground.
     expect(Math.max(...dark.dark!.tint)).toBeLessThan(0.05);
+    // Against a night eye (a mode's night drawn brighter: Heist's) it stays black: the brightest its surface gets —
+    // its albedo × (that sky and moon + its veins' own glow), at a crest of its top sheet (glsl/dark.ts: × 1.9 at
+    // most) — is under a third of the open ground beside it (sand: about half of what falls on it).
+    const eye = HEIST_NIGHT_EYE;
+    const lum = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const light = [0, 1, 2].map((i) => eye.sky[i]! + eye.moon[i]!);
+    const brightest = lum(dark.dark!.tint.map((t, i) => t * (light[i]! + dark.dark!.veins) * 1.9));
+    const ground = 0.5 * (lum(eye.sky) + lum(eye.moon) * 0.5);
+    expect(brightest).toBeLessThan(ground / 3);
   });
 
   test("the frame carries it as a darkness — a cloud that swallows light, with its volume's look — and never as smoke", () => {
@@ -95,7 +113,7 @@ describe("the Dusk Lantern's look", () => {
     const smoke = addCloud(h.ctx.sim, { x: 26.5, y: 4.5, age: 3 });
     const frame = build();
     const view = frame.smokes.find((s) => Math.abs(s.x - a.x) < 0.01)!;
-    expect(view).toMatchObject({ swallows: true, dark: { tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.28, crawl: 0.05 } });
+    expect(view).toMatchObject({ swallows: true, dark: { tendrils: 0.14, halo: 0.34, dim: 0.68, veins: 0.03, crawl: 0.05 } });
     expect(view.dark!.age).toBeCloseTo(a.age, 5);
     expect(view.dark!.seed).toBeGreaterThanOrEqual(0);
     expect(view.dark!.seed).toBeLessThan(1);
@@ -142,6 +160,12 @@ describe("the Dusk Lantern's look", () => {
     expect(DARK_SLICES).toBe(6);
     expect(DARK_VS).toContain("uSmoke[int(uDarkA.x + 0.5)]");
     for (const used of ["floodAt(", "uCarveA[k]", "uCarveB[k]", "uSunCol", "uSky"]) expect(DARK_FS).toContain(used);
+    // A wall or a block standing in it is under it: what a cloud never floods over (taller than low cover, a wall
+    // at the least), with its flood on both sides of it.
+    for (const used of ["darkBlock(i, t)", "darkBeside(i, t, ivec2(1, 0)) && darkBeside(i, t, ivec2(-1, 0))", "heightAt(u) <"]) expect(DARK_FS).toContain(used);
+    expect(DARK_BLOCK).toBeGreaterThan(SOLID_HEIGHT[SOLID.Low]!);
+    expect(DARK_BLOCK).toBeLessThanOrEqual(WALL_TOP);
+    expect(DARK_SPAN).toBe(3);
     // No light of the frame's is read: whatever shines on it, it stays black.
     expect(DARK_FS).not.toContain("uLightPos");
     expect(DARK_FS).not.toContain("lightAt(");
@@ -221,7 +245,7 @@ describe("the Sunlance's look", () => {
     expect(ICONS.get("sunlance").path.length).toBeGreaterThan(40);
     const area = areaLookOf(SUNBEAM.id);
     expect(area.style).toBe("column");
-    expect(area.column).toMatchObject({ height: 11, reach: 13, lightZ: 2.3, shadow: 0.92, motes: 46, sparks: 34, step: 0.55 });
+    expect(area.column).toMatchObject({ height: 11, reach: 13, lightZ: 2.3, shadow: 0.92, motes: 46, sparks: 34, step: 0.55, day: 0.3 });
     // Its light hangs over a standing body's head, barely: the shadows it throws are long.
     expect(area.column!.lightZ).toBeGreaterThan(1.9);
     expect(area.column!.lightZ).toBeLessThan(2.6);
@@ -236,13 +260,25 @@ describe("the Sunlance's look", () => {
     const { h, build } = setup();
     const L = areaLookOf(SUNBEAM.id).column!;
     const whole = addCloud(h.ctx.sim, { def: SUNBEAM.id, x: 12.5, y: 5.5, age: 0.82 });
+    // At night: all of its light and of its footprint.
+    h.ctx.sim.state.rules.dark = 1;
     const frame = build();
     expect(frame.columns!.length).toBe(1);
-    expect(frame.columns![0]).toMatchObject({ x: 12.5, y: 5.5, radius: 1.5, ground: 0, strength: 1, height: L.height, dust: L.dust, shaft: L.shaft, heart: L.heart });
+    expect(frame.columns![0]).toMatchObject({ x: 12.5, y: 5.5, radius: 1.5, ground: 0, strength: 1, height: L.height, dust: L.dust, shaft: L.shaft, heart: L.heart, foot: 1 });
     const light = frame.lights.find((l) => Math.abs(l.x - 12.5) < 0.01 && Math.abs(l.y - 5.5) < 0.01)!;
     expect(light).toMatchObject({ z: L.lightZ, radius: L.reach, falloff: L.falloff });
     expect(light.shadowRow).toBeGreaterThan(0);
     expect(light.color[0]).toBeCloseTo(L.light[0], 5);
+    // Under the sun, which is on the ground already: its look's `day` of both — the shaft as it was, as strong as it
+    // was — and half way between at dusk.
+    h.ctx.sim.state.rules.dark = 0;
+    const day = build();
+    expect(day.columns![0]).toMatchObject({ strength: 1, shaft: L.shaft, heart: L.heart });
+    expect(day.columns![0]!.foot).toBeCloseTo(L.day, 6);
+    expect(day.lights.find((l) => Math.abs(l.x - 12.5) < 0.01)!.color[0]).toBeCloseTo(L.light[0] * L.day, 5);
+    h.ctx.sim.state.rules.dark = 0.5;
+    expect(build().columns![0]!.foot).toBeCloseTo((1 + L.day) / 2, 6);
+    h.ctx.sim.state.rules.dark = 1;
     // The air shimmers over it.
     expect(frame.shocks.some((x) => x.kind === 1 && Math.abs(x.x - 12.5) < 0.01)).toBe(true);
     // Coming down — a quarter of a second old — it is smaller, and its light dimmer by its disc's share.
@@ -260,6 +296,8 @@ describe("the Sunlance's look", () => {
     expect(COLUMN_SLICES).toBeGreaterThan(16);
     expect(COLUMN_VS).toContain("gl_InstanceID");
     expect(COLUMN_FS).toContain("outColor = vec4(col * strength, 0.0)");
+    // (Its footprint alone is what the day takes from: the sheets of its shaft are as they were.)
+    expect(COLUMN_FS.match(/uColD\.z/g)!.length).toBe(1);
     expect(COLUMN_FS.slice(COLUMN_FS.indexOf("float turnNoise"))).not.toContain("uLight");
   });
 
@@ -509,5 +547,114 @@ describe("the Nightveil's look", () => {
     // Close by only: nearer than a grenade's bounce carries.
     expect(CUE_INFO.veil.reach.max).toBeLessThan(10);
     for (const name of ["veil-settles", "veil-breaks"]) expect(soundByName(name)).toBeDefined();
+  });
+});
+
+describe("the Will-o'-Wisp's look", () => {
+  test("the orb as a model in the atlas, an icon, a status chip for whoever it marks, and its orb's numbers", () => {
+    const look = lookOf(WISP)!;
+    expect(look).toMatchObject({ model: "will-o-wisp", hold: "grenade", fire: "throw", icon: "will-o-wisp", short: "Wisp", sound: { draw: "grenade" } });
+    expect(itemModelRow(WISP)).toBeGreaterThan(0);
+    expect(ICONS.get("will-o-wisp").path.length).toBeGreaterThan(40);
+    expect(look.grenade!.scale).toBeGreaterThan(1);
+    const L = look.light!.orb!;
+    expect(L).toMatchObject({ size: 0.085, haloSize: 4, reach: 7.5, falloff: 0.3, flicker: 0.2, over: 0.42, motes: 9, burst: 18 });
+    // What it lights well on screen is what the sim counts as lit by it; its picture's reach is the light's tail.
+    expect(L.reach).toBeGreaterThan(WISP_LIGHT);
+    // It flickers within its look's share, never out.
+    for (let t = 0; t < 20; t += 0.37) {
+      const k = orbFlicker(L, t, 0.3);
+      expect(k).toBeGreaterThan(1 - L.flicker - 1e-9);
+      expect(k).toBeLessThanOrEqual(1);
+    }
+    // Whoever it hangs over is told so: a chip in the HUD's row.
+    expect(statusLookOf(WISP_GLOW.id)).toMatchObject({ icon: "status-wisp", label: "Marked", hud: true });
+    expect(ICONS.get("status-wisp").path.length).toBeGreaterThan(40);
+  });
+
+  test("in flight it is a light that moves with it: a shadowed light at the orb, the bodies' shadows thrown away from it, motes shed behind it", () => {
+    const { h, build, run, me, them } = setup();
+    const sim = h.ctx.sim;
+    const L = lookOf(WISP)!.light!.orb!;
+    Object.assign(me, { x: 9.5, y: 5.5 });
+    Object.assign(them, { x: 14.5, y: 5.5 });
+    run(0.1, true);
+    const p = spawnProjectile(sim, { def: WISP_ORB.id, item: WISP, owner: me.id, team: me.team, x: 12, y: 5.5, z: 1.9, vx: 0, vy: 0, vz: 0 });
+    const frame = build();
+    const light = frame.lights.find((l) => Math.abs(l.x - 12) < 0.01 && Math.abs(l.z - 1.9) < 0.01)!;
+    expect(light).toMatchObject({ radius: L.reach, falloff: L.falloff });
+    expect(light.shadowRow).toBeGreaterThan(0);
+    expect(light.color[1]).toBeGreaterThan(L.light[1] * (1 - L.flicker) - 1e-6);
+    expect(light.color[1]).toBeLessThanOrEqual(L.light[1] + 1e-6);
+    // Both bodies, 2.5 m either side of it, throw a shadow from it: from 1.9 m up, the orb's own height.
+    const cast = frame.entities.filter((e) => e.shader === "light-shadow");
+    expect(cast.length).toBe(2);
+    for (const e of cast) expect([e.params[0], e.params[1], e.params[2], e.params[3]]).toEqual([12, 5.5, Math.fround(1.9), L.reach]);
+    // Its heart and halo are this frame's own particles; the motes it sheds are the pool's.
+    expect(frame.glow.count).toBeGreaterThanOrEqual(2);
+    const glow0 = h.ctx.glow.count;
+    run(1, true);
+    expect(h.ctx.glow.count - glow0).toBeGreaterThan(L.motes * 0.4);
+    // It moves: the light moves with it.
+    Object.assign(p, { x: 13, y: 6 });
+    expect(build().lights.some((l) => Math.abs(l.x - 13) < 0.01 && Math.abs(l.y - 6) < 0.01)).toBe(true);
+    // Gone unspent, it goes out in a scatter of motes where it was; one that went off there scatters nothing.
+    run(0.05, true);
+    const glow1 = h.ctx.glow.count;
+    h.emit("entityEnd", { entityId: p.id, kind: PROJECTILE.id, reason: "lapsed" });
+    expect(h.ctx.glow.count - glow1).toBe(L.burst);
+    h.emit("entityEnd", { entityId: p.id, kind: PROJECTILE.id, reason: "lapsed" });
+    expect(h.ctx.glow.count - glow1).toBe(L.burst);
+  });
+
+  test("over a head: the orb of whatever dosed a status that carries a light, hanging over its bearer and bobbing — for the eye that makes the bearer out", () => {
+    const { h, build, run, me, them } = setup(true);
+    const sim = h.ctx.sim;
+    const L = lookOf(WISP)!.light!.orb!;
+    Object.assign(me, { x: 9.5, y: 5.5 });
+    Object.assign(them, { x: 13.5, y: 5.5 });
+    run(0.1, true);
+    expect(orbOver(them)).toBeNull();
+    applyStatus(sim, them, WISP_GLOW.id, 1, { source: WISP, by: me.id, hold: 10 });
+    expect(orbOver(them)).toBe(L);
+    // The same status from something with no orb to show: none.
+    applyStatus(sim, me, WISP_GLOW.id, 1, { source: "world", by: -1, hold: 10 });
+    expect(orbOver(me)).toBeNull();
+    run(0.05, true);
+    const top = bodyTop(them) + L.over;
+    const light = build().lights.find((l) => Math.abs(l.x - 13.5) < 0.01 && Math.abs(l.y - 5.5) < 0.01)!;
+    expect(light.shadowRow).toBeGreaterThan(0);
+    expect(Math.abs(light.z - top)).toBeLessThanOrEqual(L.bob + 1e-6);
+    // Settling (the sim's `mark`): a ring of its light and a scatter of motes over that head.
+    const glow0 = h.ctx.glow.count;
+    h.emit("mark", { sourceId: 900, targetId: them.id, owner: me.id, item: WISP, def: WISP_ORB.id, x: them.x, y: them.y, z: 2, took: 2, hold: 10 });
+    expect(h.ctx.glow.count - glow0).toBe(L.burst + 1);
+    expect(kinds(h.ctx.glow).get(GLOW_KIND.Ring)).toBe(1);
+    // Its bearer behind the wall, out of the eye's sight: no orb, no light, no motes of it.
+    Object.assign(them, { x: 20.5, y: 9.6 });
+    run(0.05, true);
+    expect(h.ctx.visibility.canSeeSoldier(them.x, them.y)).toBe(false);
+    expect(build().lights.some((l) => Math.abs(l.x - 20.5) < 0.01 && Math.abs(l.y - 9.6) < 0.01)).toBe(false);
+    // The HUD's row of the one it hangs over says so.
+    expect(statusChips(them).map((c) => [c.id, c.label])).toEqual([[WISP_GLOW.id, "Marked"]]);
+  });
+
+  test("heard: its own voice over the throw as it is let go, three notes where it settles; nothing for a thing with no orb", () => {
+    const thrown = { type: "throw", soldierId: 1, grenadeId: 7, lob: false, x: 5, y: 5, z: 1.2, vx: 2.4, vy: 0, vz: 0 } as const;
+    expect(cues({ ...thrown, kind: WISP }).map((c) => [c.name, c.variant, c.local])).toEqual([["throw", "full", true], ["wisp", "release", true]]);
+    expect(cues({ ...thrown, kind: "he" }).map((c) => c.name)).toEqual(["throw"]);
+    const settled = { type: "mark", sourceId: 7, targetId: 2, owner: 3, item: WISP, def: WISP_ORB.id, x: 9, y: 5, z: 2.2, took: 2, hold: 10 } as const;
+    expect(cues(settled).map((c) => [c.name, c.variant, c.x, c.local])).toEqual([["wisp", "latch", 9, false]]);
+    // Its thrower and the one it settles on hear it as their own.
+    expect(cues({ ...settled, owner: 1 })[0]!.local).toBe(true);
+    expect(cues({ ...settled, targetId: 1 })[0]!.local).toBe(true);
+    expect(cues({ ...settled, took: 0 })).toEqual([]);
+    expect(cues({ ...settled, item: "world" })).toEqual([]);
+    for (const variant of ["release", "latch"]) expect({ variant, problems: soundProblems("wisp", { variant, gain: 1 }) }).toEqual({ variant, problems: [] });
+    // Settling: three notes, each later and higher than the last.
+    const notes = heard("wisp", { variant: "latch", gain: 1 }).filter((x) => x.kind === "tone" && x.freq < 1600 && x.freq > 800);
+    expect(notes.length).toBeGreaterThanOrEqual(3);
+    for (const name of ["wisp-released", "wisp-settles"]) expect(soundByName(name)).toBeDefined();
+    expect(CUE_INFO.wisp.reach.max).toBeGreaterThan(20);
   });
 });

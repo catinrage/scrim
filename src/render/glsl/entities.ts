@@ -8,8 +8,8 @@
  */
 import { ENTITY_VS } from "./entity-common";
 import { BODY_LIGHT_FS } from "./body-light";
-import { MODEL_FS, MODEL_PAGED_FS, MODEL_PAGED_SURFACE_FS, MODEL_SURFACE_FS } from "./entity-model";
-import { SOLDIER_PASS_FS, SOLDIER_WHOLE_FS } from "./entity-soldier";
+import { MODEL_CUSTOM_FS, MODEL_CUSTOM_SURFACE_FS, MODEL_FS, MODEL_PAGED_FS, MODEL_PAGED_SURFACE_FS, MODEL_SURFACE_FS } from "./entity-model";
+import { SOLDIER_CUSTOM_FS, SOLDIER_CUSTOM_PASS_FS, SOLDIER_PASS_FS, SOLDIER_WHOLE_FS } from "./entity-soldier";
 import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
 import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
 import { PORTAL_ENTITY_SHADERS } from "./entities-portal";
@@ -31,17 +31,19 @@ export const ENTITY_SHADERS = {
 export type EntityShaderId = keyof typeof ENTITY_SHADERS;
 
 /**
- * Entity looks built only when first drawn, never pre-warmed in the background (render/renderer-programs.ts): the
- * programs with the model atlas's custom parts, which no shipped item is drawn with, and the one for a model of
- * more than a page of the atlas, which no shipped model is yet (client/looks/model-custom.ts). The day one ships,
- * take `model-paged` out of this list: its first sight would wait for the program.
- */
-/**
  * Entity looks drawn in passes (render/body-scratch.ts): the passes before the look's own, each handing the body's
  * surface on to the next through the body scratch (load performance: the whole soldier in one program took minutes
  * to compile on Windows). The look's own program is the last pass: for these, the bodies' lighting (body-light.ts).
+ * A pass two looks share (the same source: a legacy look's soldier and the soldier, all but the pass that draws what
+ * is carried) is built once (render/renderer-programs.ts).
  */
-export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly string[]>>> = { soldier: SOLDIER_PASS_FS, model: [MODEL_SURFACE_FS], "model-paged": [MODEL_PAGED_SURFACE_FS] };
+export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly string[]>>> = {
+  soldier: SOLDIER_PASS_FS,
+  "soldier-custom": SOLDIER_CUSTOM_PASS_FS,
+  model: [MODEL_SURFACE_FS],
+  "model-custom": [MODEL_CUSTOM_SURFACE_FS],
+  "model-paged": [MODEL_PAGED_SURFACE_FS],
+};
 
 /**
  * The looks drawn in passes on FXC's backend (ENTITY_PRE_PASSES: FXC's time grows nearly with the square of a
@@ -49,7 +51,13 @@ export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly
  * of a second whatever the size: the whole soldier and the whole model, each lighting itself — no scratch passes on
  * the GPU, and the picture exactly as before the passes.
  */
-export const UNIFIED_ENTITY_SHADERS: Readonly<Partial<Record<EntityShaderId, string>>> = { soldier: SOLDIER_WHOLE_FS, model: MODEL_FS, "model-paged": MODEL_PAGED_FS };
+export const UNIFIED_ENTITY_SHADERS: Readonly<Partial<Record<EntityShaderId, string>>> = {
+  soldier: SOLDIER_WHOLE_FS,
+  "soldier-custom": SOLDIER_CUSTOM_FS,
+  model: MODEL_FS,
+  "model-custom": MODEL_CUSTOM_FS,
+  "model-paged": MODEL_PAGED_FS,
+};
 
 /**
  * Programs several looks share (the same source): built once, under this label (render/renderer-programs.ts). The
@@ -57,6 +65,12 @@ export const UNIFIED_ENTITY_SHADERS: Readonly<Partial<Record<EntityShaderId, str
  */
 export const SHARED_ENTITY_PROGRAMS: ReadonlyMap<string, string> = new Map([[BODY_LIGHT_FS, "body-light"]]);
 
+/**
+ * Entity looks built only when first drawn, never pre-warmed in the background (render/renderer-programs.ts): the
+ * programs with the model atlas's custom parts, which no shipped item is drawn with, and the one for a model of
+ * more than a page of the atlas, which no shipped model is yet (client/looks/model-custom.ts). The day one ships,
+ * take `model-paged` out of this list: its first sight would wait for the program.
+ */
 export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom", "model-paged"]);
 
 /**

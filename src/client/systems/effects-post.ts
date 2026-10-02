@@ -16,11 +16,12 @@ import type { SimEventMap } from "../../sim/events";
 import { heldDef } from "../../sim/items/inventory";
 import { runSpeedOf } from "../../sim/items/scoped-speed";
 import { movingFactor } from "../../sim/items/spread";
+import { SCREEN } from "../../sim/perception/screen";
 import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
 import type { Pose } from "../interpolate";
-import { raiseFlash } from "../post";
+import { flashGain, raiseFlash } from "../post";
 import { livePunch, punchedPoint } from "../shown-punch";
 import { SIM_VITALS, type VitalsView } from "../shown-vitals";
 import type { ClientContext, FrameInfo } from "../system";
@@ -32,8 +33,11 @@ export const ARC_LIFE = 0.9;
 const ARC_MERGE = 0.5;
 /** Below this HP the world starts to drain of colour. */
 export const LOW_HP = 45;
-/** Scope push along the aim (tiles, PLAN §3: "far along the aim line") and mask radius (share of the screen height) per scope level. */
-const SCOPE_PUSH = [0, 7, 12] as const;
+/**
+ * Scope push along the aim (tiles, PLAN §3: "far along the aim line") — the match's rule, what a scoped player's
+ * screen is pushed by (sim/perception/screen.ts) — and mask radius (share of the screen height) per scope level.
+ */
+const SCOPE_PUSH = SCREEN.scope;
 const SCOPE_RADIUS = [0.38, 0.38, 0.19] as const;
 /** How fast the scope's blur follows the soldier's speed (1/s). */
 const SCOPE_BLUR_RATE = 10;
@@ -151,6 +155,8 @@ export class PostFx {
       const blind = Math.max(0, Math.min(1, blindness(me)));
       if (blind > 0.005) {
         post.whiteout = Math.max(post.whiteout, blind);
+        // (Weaker flashes: as blind, but the screen goes dark instead of white.)
+        if (ctx.settings.reduceFlashes) post.darkGlare = 1;
         if (this.afterimage) post.afterimage = Math.max(post.afterimage, Math.min(0.85, blind * 1.3));
       }
     }
@@ -159,9 +165,11 @@ export class PostFx {
       fx.captureAfterimage = false;
       this.afterimage = true;
     }
+    // A blast's flash of the screen (dimmer with the player's weaker flashes).
+    const gain = flashGain(ctx.settings);
     for (const f of fx.screenFlashes) {
       const t = f.age / f.life;
-      raiseFlash(post, f.color[0], f.color[1], f.color[2], f.amount * (1 - t) * (1 - t));
+      raiseFlash(post, f.color[0], f.color[1], f.color[2], f.amount * (1 - t) * (1 - t) * gain);
     }
   }
 

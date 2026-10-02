@@ -7,6 +7,8 @@
 import { lightDrawer } from "./draw-light";
 import { sentryDrawer } from "./draw-sentry";
 import { supplyDrawer } from "./draw-supply";
+import { gateDrawer } from "./draw-gate";
+import { padDrawer } from "./draw-pad";
 import type { WorkDrawerFactory } from "./view";
 
 export const WORK_DRAWERS: readonly WorkDrawerFactory[] = [
@@ -14,4 +16,7 @@ export const WORK_DRAWERS: readonly WorkDrawerFactory[] = [
   supplyDrawer as WorkDrawerFactory,
   // appended (batch 2: guns that think for themselves)
   sentryDrawer as WorkDrawerFactory,
+  // appended (batch 3: walls and ground)
+  gateDrawer as WorkDrawerFactory,
+  padDrawer as WorkDrawerFactory,
 ];

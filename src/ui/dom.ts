@@ -7,8 +7,22 @@
 export const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** Hint text with [Key] tokens rendered as keycaps (Sonic Sense's formatHint). */
-export const formatKeys = (text: string): string => escapeHtml(text).replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>");
+/**
+ * Hint text with [Key] tokens rendered as keycaps (Sonic Sense's formatHint). `labels`: what the bindings print
+ * instead of a key's own label (ui/key-labels.ts) — a cap whose key was given away keeps its own label on it
+ * (`data-key`), so it can be printed afresh.
+ */
+export function formatKeys(text: string, labels: ReadonlyMap<string, string> | null = null): string {
+  return text
+    .split(/(\[[^\]]+\])/)
+    .map((piece) => {
+      if (!/^\[[^\]]+\]$/.test(piece)) return escapeHtml(piece);
+      const key = piece.slice(1, -1);
+      const now = labels?.get(key);
+      return now === undefined ? `<kbd>${escapeHtml(key)}</kbd>` : `<kbd data-key="${escapeHtml(key)}">${escapeHtml(now)}</kbd>`;
+    })
+    .join("");
+}
 
 /** Create an element with a class list and optional text. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
@@ -88,10 +102,3 @@ export function replay(node: HTMLElement, cls: string): void {
   node.classList.add(cls);
 }
 
-/** Paint a range input's filled part (Sonic Sense sliders read --fill). */
-export function paintSlider(input: HTMLInputElement): void {
-  const min = Number(input.min || 0);
-  const max = Number(input.max || 100);
-  const t = max > min ? (Number(input.value) - min) / (max - min) : 0;
-  input.style.setProperty("--fill", `${(t * 100).toFixed(1)}%`);
-}

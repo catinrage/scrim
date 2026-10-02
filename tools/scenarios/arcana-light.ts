@@ -10,16 +10,20 @@
  *   veil-near:  a veiled body up close, crouched in the tunnel between two lanterns by day — thinned, its edge bright,
  *               the air over it rippling — beside a friend crouched bare, an enemy at arm's length
  *   veil-night: the same wearer in the open on a dark night, a torch's beam going by a pace from it
+ *   wisp-flight: the Will-o'-Wisp's orb half way to the one it steers for, at night: its light on the sand, the
+ *               shadows of the bodies and the props it passes
+ *   wisp-over:  the orb hanging over a head, the others round it lit by it, their shadows thrown away from it
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  * ARCANA_ITEM=dusk|lance|veil|wisp (or several, comma-separated): those items' stills alone.
- * ARCANA_PERF=1: one look at the frame time with the sphere and the lance on screen (the log).
+ * ARCANA_PERF=1: one look at the frame time with the sphere and the lance on screen, and of the same view without
+ *   them (the log).
  */
 import type { Page } from "playwright-core";
 import { fail, run, type Scenarios } from "./common";
 import { hold, warmUp } from "./effects-kit";
 import { hud } from "./looks-kit";
-import { frameAt, put, recruit, stage } from "./signature-kit";
+import { countEvents, counted, frameAt, put, recruit, stage } from "./signature-kit";
 
 type Snap = (n: string) => Promise<void>;
 
@@ -141,15 +145,22 @@ async function sunlance(page: Page, snap: Snap, me: number): Promise<void> {
   await sky(page, 15.5);
   await clearAreas(page);
   for (const id of foes) await run(page, `(() => { const s = __scrim.game.sim.soldier(${id}); if (s) { s.hp = 100; s.status.length = 0; } })()`);
+  // (The frame time's look: the same view of the same bodies, first with neither on screen.)
+  const view: [number, number, number] = [39.5, 18.4, 15];
+  const bench = async (label: string): Promise<void> => {
+    if (!process.env.ARCANA_PERF) return;
+    await run(page, `(() => { __scrim.camera(${JSON.stringify({ x: view[0], y: view[1], viewHeight: view[2] })}); __scrim.game.render(); })()`);
+    const b = (await run(page, `__scrim.ext.perf.bench(90).then((r) => JSON.stringify({ size: [r.width, r.height], wallMs: r.wall.median, gpuMs: r.gpu.median, passes: r.gpu.medians }))`)) as string;
+    console.log(`[arcana-light] frame time ${label}: ${b}`);
+  };
+  await hold(page, 0.3);
+  await bench("with neither on screen");
   await area(page, "dusk", 37.5, 16.5, 4);
   await run(page, `__scrim.setAim(35.8, 17.2)`);
   await hold(page, 1.3, { buttons: FIRE });
   await logAreas(page, "the lance in the darkness");
-  await frameAt(page, snap, "lance-dusk", [39.5, 18.4, 15]);
-  if (process.env.ARCANA_PERF) {
-    const b = (await run(page, `__scrim.ext.perf.bench(90).then((r) => JSON.stringify({ size: [r.width, r.height], wallMs: r.wall.median, gpu: r.gpu }))`)) as string;
-    console.log(`[arcana-light] frame time with the sphere and the lance on screen: ${b}`);
-  }
+  await frameAt(page, snap, "lance-dusk", view);
+  await bench("with the sphere and the lance on screen");
   await hold(page, 0.8);
   await clearAreas(page);
   await run(page, `__scrim.setAim(null)`);
@@ -203,6 +214,46 @@ async function nightveil(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { const g = __scrim.game; g.forced = null; g.puppets.clear(); const me = g.sim.soldier(${me}); me.items = me.items.filter((i) => i.def !== "nightveil"); })()`);
 }
 
+// ------------------------------------------------------------------ the Will-o'-Wisp
+
+async function willOWisp(page: Page, snap: Snap, me: number): Promise<void> {
+  // A dark night in the court: four of the other side by the well, the orb let go at the nearest.
+  await sky(page, "night", 0.3);
+  await put(page, me, 30.6, 22.0, -0.97, "will-o-wisp");
+  const places: readonly (readonly [number, number, number])[] = [
+    [33.7, 17.5, 2.2],
+    [36.1, 16.3, 2.9],
+    [32.3, 15.0, 1.2],
+    [35.6, 19.7, 3.6],
+  ];
+  const foes: number[] = [];
+  for (const [i, at] of places.entries()) {
+    const id = await recruit(page, 1, ["Viper", "Adder", "Cobra", "Mamba"][i]!);
+    await put(page, id, at[0], at[1], at[2]);
+    foes.push(id);
+  }
+  // (Their torches off — puppets, they are not told to light them at night —: the orb's is the light in these two.)
+  await puppets(page, Object.fromEntries(foes.map((id) => [id, {}])));
+  await run(page, `(() => { const g = __scrim.game; g.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; s.flashlight = false; }); __scrim.setAim(33.7, 17.5); })()`);
+  await countEvents(page, ["throw", "mark"]);
+  await hold(page, 0.45, { buttons: FIRE });
+  await hold(page, 0.1);
+  // (A carbine in the thrower's hands from here: no arc of a next throw drawn over the picture.)
+  await run(page, `__scrim.arm("carbine", { reserve: 90 }, ${me})`);
+  await hold(page, 1.05);
+  const flying = await run(page, `JSON.stringify(__scrim.game.sim.state.entities.filter((e) => e.kind === "projectile" && !e.dead).map((e) => ({ x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), age: +e.age.toFixed(2) })))`);
+  console.log(`[arcana-light] the wisp in flight: ${flying}`);
+  if ((await counted(page)).throw !== 1) fail("the wisp was not let go");
+  await frameAt(page, snap, "wisp-flight", [33.0, 19.2, 9]);
+  // Until it settles, and a moment more.
+  for (let i = 0; i < 40 && ((await counted(page)).mark ?? 0) < 1; i++) await hold(page, 0.1);
+  if (((await counted(page)).mark ?? 0) < 1) fail("the wisp did not settle on anyone");
+  await hold(page, 0.9);
+  await logLight(page, "the wisp over a head");
+  await frameAt(page, snap, "wisp-over", [34.2, 17.4, 8]);
+  await run(page, `(() => { __scrim.setAim(null); __scrim.game.puppets.clear(); })()`);
+}
+
 // ------------------------------------------------------------------ the scenario
 
 export const ARCANA_LIGHT_SCENARIOS: Scenarios = {
@@ -220,6 +271,7 @@ export const ARCANA_LIGHT_SCENARIOS: Scenarios = {
       ["dusk", duskLantern],
       ["lance", sunlance],
       ["veil", nightveil],
+      ["wisp", willOWisp],
     ];
     for (const [id, shoot] of items) {
       if (only && !only.includes(id)) continue;

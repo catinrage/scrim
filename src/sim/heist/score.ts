@@ -81,7 +81,8 @@ export function stepResult(ctx: SimContext, st: HeistState): void {
   let thieves = 0;
   let inPlay = 0;
   for (const s of ctx.state.soldiers) {
-    if (s.team !== HEIST_SIDE.Thieves) continue;
+    // (The thieves themselves: something one of them summoned is not one — sim/summons/summon.ts.)
+    if (s.team !== HEIST_SIDE.Thieves || s.summon) continue;
     thieves++;
     if (!thiefInPlay(st, s)) continue;
     inPlay++;

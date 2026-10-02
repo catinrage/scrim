@@ -19,9 +19,10 @@
  *    toward it (the lights' own rows end a little way into it: glsl/occlusion.ts).
  *  - **Where it does not reach**: past a wall — its flood, thinning to nothing at the far face of the wall it stops
  *    at: the sheets above a wall's top lie over the top (a tile it does not flood beside one it does), the ones below
- *    are inside the wall, unseen —, in the holes a searing light burns through it — their rims ragged and glowing
- *    while they are fresh — and, thinner, round the local eye (the veil's bubble: you see yourself and what is right
- *    by you).
+ *    are inside the wall, unseen; a wall or a block it lies on both sides of (a pillar, a stack, a block standing in
+ *    it: DARK_SPAN tiles across at most) is under it whole, as far up its dome as it stands —, in the holes a searing
+ *    light burns through it — their rims ragged and glowing while they are fresh — and, thinner, round the local eye
+ *    (the veil's bubble: you see yourself and what is right by you).
  *
  * Per cloud (uniforms): uDarkA its index in uSmoke, its seed, its age (s), the ground under it (m) · uDarkB its tint
  * (albedo), how far its tendrils reach (a share of its radius) · uDarkC the glow of a burning rim (HDR), how far its
@@ -29,7 +30,7 @@
  * glow (in the sun's units), 0.
  */
 import { VEIL } from "../../client/smoke-veil";
-import { HEADER, NOISE } from "./common";
+import { HEADER, NOISE, WORLD } from "./common";
 import { SMOKE_FLOOD } from "./smoke-flood";
 
 /**
@@ -50,6 +51,13 @@ export const DARK_TENDRIL_REACH = 3.6;
 export const DARK_TENDRIL_ROOT = 0.88;
 /** How far a sheet's flood is carried over a tile it does not fill (m: a wall's top, one tile across). */
 export const DARK_OVER = 1;
+/**
+ * A wall or a block the darkness lies on both sides of is under it whole: one this many tiles across at most, and
+ * this much higher than the ground under the darkness at least (m: nothing stands on it — what a cloud does not
+ * flood over, sim/areas/flood.ts WALL_TOP).
+ */
+export const DARK_SPAN = 3;
+export const DARK_BLOCK = 2;
 
 const f = (v: number): string => v.toFixed(4);
 
@@ -73,6 +81,7 @@ void main() {
 `;
 
 export const DARK_FS = /* glsl */ `${HEADER}
+${WORLD}
 ${NOISE}
 ${SMOKE_FLOOD}
 #define DARK_TENDRILS ${DARK_TENDRILS}
@@ -93,11 +102,34 @@ float ringNoise(float u, float k, float v) {
   return mix(a, b, smoothstep(0.7, 1.0, u));
 }
 
-/** How much of cloud \`i\` is over p: where it floods, and over the tile beside it that it does not (a wall's top, to its far face). */
+/** A wall or a block stands on tile t, and cloud \`i\` does not flood it. */
+bool darkBlock(int i, ivec2 t) {
+  return !floodTile(i, t) && heightAt(t) >= uDarkA.w + ${f(DARK_BLOCK)};
+}
+
+/** Along \`dir\` from tile t, over walls and blocks only: cloud \`i\`'s flood within DARK_SPAN tiles. */
+bool darkBeside(int i, ivec2 t, ivec2 dir) {
+  for (int k = 1; k <= ${DARK_SPAN} + LOOP_ZERO; k++) {
+    ivec2 u = t + dir * k;
+    if (floodTile(i, u)) return true;
+    if (heightAt(u) < uDarkA.w + ${f(DARK_BLOCK)}) return false;
+  }
+  return false;
+}
+
+/**
+ * How much of cloud \`i\` is over p: where it floods, over the tile beside it that it does not (a wall's top, to its
+ * far face), and over the whole of a wall or a block it lies on both sides of.
+ */
 float darkAt(int i, vec2 p) {
   float o = ${f(DARK_OVER)};
   float side = max(max(floodAt(i, p + vec2(o, 0.0)), floodAt(i, p - vec2(o, 0.0))), max(floodAt(i, p + vec2(0.0, o)), floodAt(i, p - vec2(0.0, o))));
-  return max(floodAt(i, p), side);
+  float most = max(floodAt(i, p), side);
+  if (most > 0.999) return most;
+  ivec2 t = ivec2(floor(p));
+  if (!darkBlock(i, t)) return most;
+  bool across = (darkBeside(i, t, ivec2(1, 0)) && darkBeside(i, t, ivec2(-1, 0))) || (darkBeside(i, t, ivec2(0, 1)) && darkBeside(i, t, ivec2(0, -1)));
+  return across ? 1.0 : most;
 }
 
 void main() {

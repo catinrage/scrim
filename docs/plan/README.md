@@ -70,6 +70,7 @@ downloaded to clients.
 | D21 | **Servers are self-hosted only, for now:** a dedicated server, or a game hosted from the desktop app; players connect by address. No official servers and no master server list yet. *Owner, 2026-10-01.* |
 | D22 | **Competitive Strike has no sandbox tools;** they exist only in practice mode. *Owner, 2026-10-01.* |
 | D24 | **The desktop app runs Chromium's GPU process without its sandbox on Windows** (`disable-gpu-sandbox`, with `use-angle=vulkan`). Measured 2026-10-02: inside the sandbox ANGLE's Vulkan swapchain cannot attach to the window, Chromium falls back to software compositing in silence, and the app presents at 24–30 fps with laggy DOM overlays and an idle GPU; without it, 165 fps on a 165 Hz panel and a first frame in 2–4 s. The page itself stays sandboxed and isolated. `desktop:check` fails on software compositing or a frame rate far under the refresh. Revisit before clients connect to strangers' servers (track S). *Lead; the owner can veto.* |
+| D25 | **The main menu is the first screen** (*owner, 2026-10-02: "yes"*). A page opened without game options shows it; a URL that names a mode, a map or bots opens that match; `menu=0` forces the match. The menu's look (Tektur, the logo's gold, print on kit) is approved and carries the settings page, the console and the pause and results screens. |
 | D23 | **Spectating and replay sharing are in scope for the first servers:** spectators join as viewers, and a server records every match as a small replay file (inputs, seed, content hash) that plays on any machine, which D18 makes possible. *Owner, 2026-10-01.* |
 
 ## 4. Order of work
@@ -100,23 +101,23 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | The model atlas widened (M4.7): more than 64 materials, so new models stop reusing old ones | `track/atlas-v2` | [M4](milestones/m04-packages.md) | ◐ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3). Done: with `?menu=1` the loop menu → match → menu works without a reload | `track/shell-session` | [Shell](milestones/shell.md) | ☑ |
 | | Arcana, twenty unusual items for the sandbox (the owner's list, 2026-10-02), batch 1: space and time (Rift Dagger, Changeling Bolt, Backstep Hourglass, Void Pearl) | `track/arcana-space` | [Arcana](milestones/arcana.md) | ☑ |
-| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ◐ |
+| | Arcana, batch 3: nature and death (Starfall Scroll, Bloodthirst Blade, Mirror Ward, Bonecaller, Thornseed with the timed tile change) | `track/arcana-nature` | [Arcana](milestones/arcana.md) | ☑ |
+| | Shader diet: the scene and soldier programs are at their Windows compile budgets (8.63 of 9 s; 51.4 of 52 s). Features only some content needs become variants; a quarter of each limit free again, the picture unchanged | `track/shader-diet` | [tracks](milestones/tracks.md) | ◐ |
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
 | | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
-| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ◐ |
-| | Buildings, batch 3: walls and ground (owned tile changes; Sandbag Line, Blast Wall, Team Gate, Barbed Wire, Watchtower, Teleporter Pads) | `track/build-ground` | [Buildings](milestones/buildings.md) | ◐ |
+| | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ☑ |
 | | The shell: one registry of settings, the settings page (Video, Audio, Controls with rebinding, Game, Accessibility), pause and results in the look, the desktop bridge (SH.4, SH.6, SH.7) | `track/shell-settings` | [Shell](milestones/shell.md) | ◐ |
 | **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
-| | Heist's art pass: furniture, fences, containers and vehicles as props, windows that spill light, alarm beacons, the cuffs seen | | [M14](milestones/m14-heist.md) | ☐ |
-| | Arcana, batch 4: light and shadow (Dusk Lantern, Sunlance, Nightveil, Will-o'-Wisp) | `track/arcana-light` | [Arcana](milestones/arcana.md) | ◐ |
-| | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ◐ |
-| | Buildings, batches 4–5 once the items they name have landed: eyes, ears, light and support; fantasy | | [Buildings](milestones/buildings.md) | ☐ |
+| | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
 | | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
 | | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ◐ |
 | **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |
+| **Paused by the owner** (2026-10-02: "pause new item and buildings agents, and focus on the main fundamental tasks"). Done before the pause: all twenty items, and 14 of the 23 buildings (the system and the first three, the sentries, walls and ground) | Buildings, batch 4: eyes, ears, light and support (Generator, Listening Post, Camera Post, Smoke Stack, Decoy Projector, Respawn Beacon) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
+| | Buildings, batch 5: fantasy (Rune Ward, Sun Mirror, Bone Obelisk) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
+| | The Arcana polish list; Heist's art pass (props, windows, beacons) | | [Arcana](milestones/arcana.md), [M14](milestones/m14-heist.md) | ⏸ |
 | **Parked** | Lanes, battle royale, big worlds, the tank | | [parked](milestones/parked.md) | ⏸ |
 
 ## 5. Rules for every agent

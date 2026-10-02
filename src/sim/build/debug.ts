@@ -6,8 +6,10 @@
 import { BUILDINGS } from "../content";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
+import { damageTile } from "../damage/tiles";
+import { obb } from "../world/obb";
 import { BUILDING, spawnBuilding } from "./building";
-import { snapSpot } from "./geometry";
+import { boxOf, snapSpot, tilesIn } from "./geometry";
 import { complete, fit, fitting } from "./labour";
 import { endBuilding } from "./harm";
 import { RUIN } from "./ruin";
@@ -34,7 +36,18 @@ export const BUILD_DEBUG_OPS = {
   "build.hurt"(ctx: SimContext, id: number, damage: number, z?: number | null): number {
     const e = ctx.world.get(id);
     if (e?.kind !== BUILDING.id) return 0;
-    return applyDamage(ctx, id, { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: z ?? 1, type: "explosive", penetration: 1, byId: -1, fromAbove: false });
+    const blow = { attackerId: -1, source: "world", damage, angle: 0, x: e.x, y: e.y, z: z ?? 1, type: "explosive", penetration: 1, byId: -1, fromAbove: false };
+    // A tile building's tiles are its body: the blow lands on the first of them that stands.
+    const b = e as BuildingEntity;
+    const def = BUILDINGS.get(b.def);
+    if (def.geometry.kind === "tile") {
+      let dealt = 0;
+      tilesIn(boxOf(def, b, obb()), (tx, ty) => {
+        if (dealt === 0) dealt = damageTile(ctx, tx, ty, blow);
+      });
+      return dealt;
+    }
+    return applyDamage(ctx, id, blow);
   },
   /**
    * Building `id` fitted with what a wrench would fit to it next (a sentry's module), `times` over (1 when absent), by

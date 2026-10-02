@@ -23,6 +23,7 @@
  * Definitions are added in one fixed order by client/config/index.ts; a
  * test adds its own through tests/test-defs.ts.
  */
+import type { PreviewBus } from "../../audio/ui-bus";
 import { cleanBinding, slotsOf, tokenLabel } from "../../core/bindings";
 import { Registry, TEST_PREFIX } from "../../sim/registry";
 
@@ -51,6 +52,8 @@ export type SettingTab = PageTab | "sandbox" | "debug";
 export interface SettingChoice {
   readonly value: string | number;
   readonly label: string;
+  /** A word for the value where its label is not one ("½×": "half"): what the console and a panel's control call it. */
+  readonly name?: string;
 }
 
 export interface SettingDef {
@@ -87,8 +90,17 @@ export interface SettingDef {
    * `custom` — which nobody picks — once they no longer match any.
    */
   readonly presets?: Readonly<Record<string, Readonly<Record<string, SettingValue>>>>;
+  /**
+   * A choice whose pick also sets other settings (by id), one way: the weather brings its own wind — which may then
+   * be changed without the weather reading anything else.
+   */
+  readonly sets?: Readonly<Record<string, Readonly<Record<string, SettingValue>>>>;
   /** Only where the page runs inside the desktop app (its window's mode). */
   readonly desktop?: boolean;
+  /** An audio level: the bus whose level it is — a change is heard as a short sound at that level (audio/previews.ts). */
+  readonly preview?: PreviewBus;
+  /** A small picture of its value, drawn beside it on the settings page: the figure's name (ui/settings/figures.ts). */
+  readonly figure?: string;
 }
 
 export const SETTINGS = new Registry<SettingDef>("setting");

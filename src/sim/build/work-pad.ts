@@ -9,7 +9,8 @@
  *   keeps its velocity, its facing and what its hands are doing. `warp` says so (how "pad"), and each pad its own
  *   `building` event ("sent", "received").
  * - **No room at the exit** (something stands on it that is no soldier, a wall was built over it): nothing happens
- *   (`warpFail` "no-room", `building` "jammed") and the count starts again.
+ *   (`warpFail` "no-room", `building` "jammed") and the count starts again — said again ("charging") for whoever
+ *   still stands on it.
  * - **It rests** `rest` s after each jump, taking nobody; a pad with no exit standing takes nobody at all.
  * - One at a time: the one who has stood on it longest (the first by the roster among those who stepped on together).
  *
@@ -98,6 +99,8 @@ function send(ctx: SimContext, e: BuildingEntity, def: BuildingDef, work: PadWor
   if (!roomNear(ctx, exit.x, exit.y, s.radius, work.nudge, at)) {
     warpFail(ctx, s.id, PAD_JUMP, def.id, "no-room", exit.x, exit.y);
     say(ctx, e, "jammed", s.id);
+    // It counts for nobody now: the next tick finds whoever still stands on it, and says it counts again.
+    st.rider = -1;
     return;
   }
   st.rider = -1;

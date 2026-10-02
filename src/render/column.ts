@@ -49,7 +49,7 @@ export class ColumnPass {
       p.f4("uColA", c.x, c.y, c.radius, c.ground)
         .f4("uColB", c.shaft[0], c.shaft[1], c.shaft[2], c.strength)
         .f4("uColC", c.heart[0], c.heart[1], c.heart[2], c.height)
-        .f4("uColD", c.seed, c.dust, 0, 0);
+        .f4("uColD", c.seed, c.dust, c.foot ?? 1, 0);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, COLUMN_SLICES);
     }
     gl.bindVertexArray(null);

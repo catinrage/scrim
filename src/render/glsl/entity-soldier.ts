@@ -41,9 +41,12 @@ export const SOLDIER_SEGMENTS = 7;
  * program's size, and the whole soldier in one program took minutes): each pass lays its stretch of the parts
  * (SOLDIER_SEGMENTS) over the surface the one before left in the body scratch (render/body-scratch.ts, exactly:
  * RGBA32F), and the bodies' lighting pass (body-light.ts: the soldier's own program, SOLDIER_FS) lights it. The
- * first segment of each pass.
+ * first segment of each pass: what is carried — the model loop, the heaviest stretch by far — has a pass to itself
+ * (`bun tools/shader-cost.ts entity:soldier#` shows the three).
  */
-export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 5];
+export const SOLDIER_PASS_STARTS: readonly number[] = [0, 3, 4];
+/** The pass that draws what is carried: the only one a legacy look's custom parts are compiled into (SOLDIER_CUSTOM_PASS_FS). */
+export const SOLDIER_CARRY_PASS = 1;
 
 /**
  * The soldier's fragment shader; \`custom\`: with the model atlas's custom parts (the legacy looks: the
@@ -66,7 +69,10 @@ ${from > 0 ? BODY_SCRATCH_IN : ""}
 ${pass < 0 ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
+// (Only in the pass that lays it: a pass holds none of the kits' switches of another's — render/shader-features.ts.)
+#if SEG(5)
 ${SOLDIER_HEADS}
+#endif
 ${SOLDIER_KIT}
 ${SOLDIER_WORN}
 ${SOLDIER_LIGHT}
@@ -76,7 +82,9 @@ ${SOLDIER_LIGHT}
  * draws its limbs in loops the compiler keeps rolled, so the pattern's code is in the program three times, not eight.
  */
 void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern) {
-  Hit h = tube(a, b, ra, rb, px);
+  // (Bare bones are thin: THIN, the row's.)
+  float thin = THIN;
+  Hit h = tube(a, b, ra * thin, rb * thin, px);
   // Creases across the cloth.
   float crease = 0.9 + 0.1 * sin(h.s * 24.0 + dot(h.q, vec3(7.0)));
   if (pattern != CAMO_NONE && h.a > 0.002) col = camo(col, pattern, vec2((h.q.x - h.q.y) * 0.7 + h.q.z, h.s * length(b - a)));
@@ -128,7 +136,7 @@ void main() {
   vec3 sleeve = CLOTH * SLEEVE;
   vec3 forearm = ROLLED ? SKIN * 0.9 : sleeve;
   bool armour = TORSO_STYLE == TORSO_HEAVY;
-  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob);
+  float pad = (armour ? 0.094 : 0.076) * (1.0 + bob) * mix(0.3, 1.0, THIN);
   // The worn kit (Phase 6: packed in uP[2].z and uP[3].w).
   vec4 worn = wornOf(vec2(uP[2].z, uP[3].w));
 #ifdef SURF_IN
@@ -178,7 +186,7 @@ void main() {
   vc = mix(vc, STRAP, straps);
   layHit(s, ch, vc * bodyAO(ch.z, fallen), TEAM_EMI * vteam * (1.0 - straps), vspec, 20.0);
   // Neck and a glimpse of the face under the headgear.
-  Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055, 0.05, px);
+  Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055 * THIN, 0.05 * THIN, px);
   layHit(s, neck, NECK * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
   Hit face = sphere(head, 0.088 * (1.0 + bob), px);
   layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
@@ -190,8 +198,8 @@ void main() {
   Hit sL = sphere(shL - U * (armour ? 0.0 : 0.01), pad, px);
   Hit sR = sphere(shR - U * (armour ? 0.0 : 0.01), pad, px);
   // A team patch on each shoulder (the raiders' scarf ends).
-  float tL = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z);
-  float tR = armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z);
+  float tL = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z)) * PATCH;
+  float tR = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z)) * PATCH;
   layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
   layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
 #endif
@@ -207,8 +215,9 @@ void main() {
   for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
   // A bandage's wrap on the left forearm (Phase 6: the worn kit).
   if (worn.w > 0.01) wrapArm(s, elL, haL, worn.w, fallen, px);
-  Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), 0.043, px);
-  Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), 0.043, px);
+  float fist = 0.043 * mix(0.4, 1.0, THIN);
+  Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), fist, px);
+  Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), fist, px);
   layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);
   layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.12, 16.0);
 #endif
@@ -240,5 +249,10 @@ export const SOLDIER_PASS_FS: readonly string[] = SOLDIER_PASS_STARTS.map((_, k)
 export const SOLDIER_FS = BODY_LIGHT_FS;
 /** The whole soldier in one program (the shot harness's perf variants and the skins scenario patch it). */
 export const SOLDIER_WHOLE_FS = soldierFs(false);
-/** The soldier holding a legacy look (a model with a custom part). */
+/** The soldier holding a legacy look (a model with a custom part), whole: every backend but FXC's. */
 export const SOLDIER_CUSTOM_FS = soldierFs(true);
+/**
+ * The passes of a soldier holding a legacy look (FXC's backend): the soldier's own, but the one that draws what is
+ * carried built with the custom parts — the one program the legacy looks cost there, not a whole soldier again.
+ */
+export const SOLDIER_CUSTOM_PASS_FS: readonly string[] = SOLDIER_PASS_FS.map((fs, k) => (k === SOLDIER_CARRY_PASS ? soldierFs(true, k) : fs));
