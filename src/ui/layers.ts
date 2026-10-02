@@ -31,9 +31,15 @@ export const isPausedLayer = (layer: Layer): boolean => layer === "pause" || lay
 export const controlsOn = (layer: Layer): boolean => layer === "none";
 
 /**
- * The layer after the window lost the keyboard (alt-tab, a click on another window). Alone, leaving pauses, so nobody
- * is shot while away (the panel and the picker do not stop the world). On a server elsewhere (`remote`) nothing
- * changes: a pause there stops nothing, and its menu would only hide a match that goes on — two windows side by side
- * each keep their picture. The keys held come up either way (core/input.ts).
+ * The layer after the window lost the keyboard (alt-tab, a click on another window). The pause menu comes up — so
+ * nobody is shot while away — only where leaving takes the match out of sight and a pause can stop it:
+ *
+ * - `filled`: the window fills the screen (fullscreen, borderless). A framed window stays in sight beside whatever
+ *   took the focus, and its match goes on (two windows side by side each keep their picture);
+ * - not `remote`: on a server elsewhere a pause stops nothing, and its menu would only hide a match that goes on.
+ *
+ * The panel and the picker do not stop the world, so they give way to the pause too. The keys held come up either
+ * way (core/input.ts).
  */
-export const layerOnBlur = (layer: Layer, remote: boolean): Layer => (!remote && (layer === "none" || layer === "panel" || layer === "pick") ? "pause" : layer);
+export const layerOnBlur = (layer: Layer, o: { readonly remote: boolean; readonly filled: boolean }): Layer =>
+  o.filled && !o.remote && (layer === "none" || layer === "panel" || layer === "pick") ? "pause" : layer;

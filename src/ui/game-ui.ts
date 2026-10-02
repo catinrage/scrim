@@ -654,11 +654,20 @@ export class GameUi {
     return null;
   }
 
-  /** Leaving the window (alt-tab) pauses a match played alone; one on a server goes on in view (ui/layers.ts `layerOnBlur`). */
+  /**
+   * Leaving the window (alt-tab) pauses a match played alone in a window that fills the screen; a framed window, or a
+   * match on a server, goes on in view (ui/layers.ts `layerOnBlur`).
+   */
   private onBlur = (): void => {
-    const layer = layerOnBlur(this.layer, this.ctx.remote === true);
+    const layer = layerOnBlur(this.layer, { remote: this.ctx.remote === true, filled: this.fillsScreen() });
     if (layer !== this.layer) this.setLayer(layer);
   };
+
+  /** The window fills the screen: the desktop app says its mode (fullscreen, borderless); a browser's page is asked itself. */
+  private fillsScreen(): boolean {
+    if (this.profile.get("video.window") !== "windowed") return true;
+    return document.fullscreenElement !== null || (window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height);
+  }
 
   /**
    * Keyboard in the sandbox panel and the picker (Input cancels the browser's own handling of these keys): ↑ ↓ move
