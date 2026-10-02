@@ -11,9 +11,10 @@
  *  - **A Long**: the open ground under Site A's parapet — the ramp up
  *    through it to the west, the pit in the far corner, a stack left of the
  *    lane's mouth to cross to the ramp from.
- *  - **Outside the tunnels**: a yard west of the attackers', the stairs up
- *    into the upper hall in its north wall.
- *  - **The side alley**, from the top of the middle to the market.
+ *  - **Outside the tunnels**: a yard off the north-west corner of the
+ *    attackers', the stairs up into the upper hall in its north wall.
+ *  - **The side alley**, from the top of the middle to the market's
+ *    north-west corner: the second way to Long's doors.
  */
 import { building, rect, type MapBuilder } from "../builder";
 import { crates, lowWall, pallet, stall, track } from "./kit";
@@ -54,11 +55,11 @@ export function outsideLong(b: MapBuilder): void {
   pallet(b, 74, 49);
   // What the market left: a pickup by the south wall, pallets, drums, palms.
   b.entity("pickup", 69.5, 64.4, 0);
-  pallet(b, 57, 57, 1, 2);
+  pallet(b, 57, 54, 1, 2);
   pallet(b, 82, 60, 2, 1);
   crates(b, 83, 61);
-  b.prop("barrel", 58.5, 49.5).prop("barrel", 59.3, 49.7).prop("barrel", 74.4, 65.4).prop("barrel", 62.5, 65.4);
-  b.prop("palm", 60.5, 52.5, { scale: 1.05 }).prop("palm", 82.4, 64.4, { scale: 0.95 }).prop("palm", 77.6, 57.4, { scale: 1.1 }).prop("palm", 58.5, 59.2, { scale: 0.9 });
+  b.prop("barrel", 58.4, 55.5).prop("barrel", 58.5, 56.4).prop("barrel", 74.4, 65.4).prop("barrel", 62.5, 65.4);
+  b.prop("palm", 60.6, 53.5, { scale: 1.05 }).prop("palm", 82.4, 64.4, { scale: 0.95 }).prop("palm", 77.6, 57.4, { scale: 1.1 }).prop("palm", 58.4, 64.5, { scale: 0.9 });
   b.waypoint(60, 57).waypoint(67, 51).waypoint(67, 62).waypoint(78, 53).waypoint(80, 62).waypoint(75, 58);
 }
 
@@ -67,15 +68,15 @@ export function outsideTunnels(b: MapBuilder): void {
   stall(b, rect(15, 53, 1, 4), "earth", "e", [3]);
   crates(b, 16, 51, 2, 1);
   pallet(b, 18, 51);
-  pallet(b, 24, 55, 2, 1);
-  track(b, [[21.5, 50.5], [22, 53], [27.5, 58.5]], 3.6, 40);
-  b.prop("palm", 28.5, 51.6, { scale: 1.05 }).prop("palm", 16.6, 58.3, { scale: 0.9 });
-  b.prop("barrel", 29.4, 55.5).prop("barrel", 21.5, 58.4);
-  b.waypoint(22, 54).waypoint(27, 56).waypoint(18, 56);
+  pallet(b, 24, 54, 2, 1);
+  track(b, [[21.5, 50.5], [22.5, 53], [27.5, 57]], 3.6, 40);
+  b.prop("palm", 28.5, 51.6, { scale: 1.05 }).prop("palm", 16.6, 56.4, { scale: 0.9 });
+  b.prop("barrel", 20.5, 56.4);
+  b.waypoint(22, 54).waypoint(27, 55).waypoint(18, 55);
 }
 
 export function sideAlley(b: MapBuilder): void {
-  pallet(b, 51, 55, 2, 1);
-  b.prop("barrel", 46.5, 52.4).prop("barrel", 47.3, 52.6);
-  b.waypoint(49, 53).waypoint(54, 54);
+  pallet(b, 51, 52, 2, 1);
+  b.prop("barrel", 46.5, 49.4).prop("barrel", 47.3, 49.6);
+  b.waypoint(49, 50).waypoint(54, 51);
 }

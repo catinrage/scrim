@@ -4,8 +4,8 @@
  *
  *  - **The attackers' yard**, south: sand at the town's edge — stalls under
  *    awnings along its south wall, the well under palms, a pickup, crates.
- *    Three ways out: north into the middle, north-west past the tunnels'
- *    gate, east along the street to the market.
+ *    Three ways out: north, straight into the middle; north-west into the
+ *    yard outside the tunnels; east along the street to the market.
  *  - **The defenders' yard**, north: a paved square, a stall along its north
  *    wall, a pickup at its east end. Two ways out: south down the street to
  *    the cross street (east to A, west to B's doors, on south into their
@@ -20,28 +20,28 @@ import { SIDE, SPAWNS } from "./layout";
 
 export function attackersYard(b: MapBuilder): void {
   // Stalls in the south wall; a paved pad before them, trampled earth round the ways out.
-  stall(b, rect(34, 74, 6, 1), "earth", "n", [0, 5]);
-  stall(b, rect(42, 74, 4, 1), "earth", "n", [3]);
-  b.paint(rect(33, 72, 13, 2), "earth");
-  // Tracks worn from where they start to each way out: the neck into the middle, the tunnels' gate, the street east.
-  track(b, [[38, 70], [39, 65], [39.5, 60]], 4.4, 10);
-  track(b, [[38, 66], [31, 63], [28, 60]], 3.4, 14);
-  track(b, [[39, 66], [45, 63.5], [49, 62.5]], 3.6, 18);
+  stall(b, rect(34, 71, 6, 1), "earth", "n", [0, 5]);
+  stall(b, rect(42, 71, 4, 1), "earth", "n", [3]);
+  b.paint(rect(33, 69, 13, 2), "earth");
+  // Tracks worn from where they start to each way out: the middle, the yard outside the tunnels, the street east.
+  track(b, [[38, 67], [39, 62], [39.5, 57]], 4.4, 10);
+  track(b, [[38, 63], [31, 60], [28, 57]], 3.4, 14);
+  track(b, [[39, 63], [45, 60.5], [49, 59.5]], 3.6, 18);
   // The well under its palms, in the south-east corner.
-  b.ground(rect(45, 70, 3, 3), "paving", { cracks: true });
-  b.prop("well", 46.5, 71.5);
-  b.prop("palm", 48.3, 73.3, { scale: 1.1 }).prop("palm", 40.6, 73.3, { scale: 0.9 }).prop("palm", 26.6, 69.4, { scale: 1.0 }).prop("palm", 32.5, 60.6, { scale: 1.05 });
+  b.ground(rect(45, 67, 3, 3), "paving", { cracks: true });
+  b.prop("well", 46.5, 68.5);
+  b.prop("palm", 48.5, 70.5, { scale: 1.1 }).prop("palm", 40.6, 70.3, { scale: 0.9 }).prop("palm", 26.6, 66.4, { scale: 1.0 }).prop("palm", 32.6, 57.6, { scale: 1.05 });
   // A pickup along the west side, crates against the west wall.
-  b.entity("pickup", 29.5, 72, EAST);
-  crates(b, 26, 66, 1, 2);
-  pallet(b, 27, 67);
-  b.prop("barrel", 48.4, 67.5).prop("barrel", 26.5, 64.5).prop("barrel", 33.4, 73.4);
+  b.entity("pickup", 29.5, 69, EAST);
+  crates(b, 26, 63, 1, 2);
+  pallet(b, 27, 64);
+  b.prop("barrel", 48.4, 64.5).prop("barrel", 26.5, 61.5).prop("barrel", 33.4, 70.4);
   for (const [x, y] of SPAWNS.attackers.at) b.spawn(SIDE.attackers, x, y, SPAWNS.attackers.angle);
-  b.waypoint(30, 62).waypoint(44, 62).waypoint(40, 71);
-  // The street east to the market: a stall in its north side.
-  stall(b, rect(51, 59, 4, 1), "earth", "s", [0]);
-  b.prop("barrel", 56.4, 65.5);
-  b.waypoint(53, 62);
+  b.waypoint(30, 59).waypoint(44, 59).waypoint(40, 68);
+  // The street east to the market: a stall in its south side.
+  stall(b, rect(51, 63, 4, 1), "earth", "n", [0]);
+  b.prop("barrel", 56.4, 62.5);
+  b.waypoint(53, 59);
 }
 
 export function defendersYard(b: MapBuilder): void {

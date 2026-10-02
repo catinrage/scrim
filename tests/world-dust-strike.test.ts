@@ -128,6 +128,32 @@ describe("Dust Strike", () => {
     expect(stuck).toEqual([]);
   });
 
+  test("no cage: wherever a body can stand — between a pole, a drum and a wall — it can walk out", () => {
+    // Where a body fits, eight points a tile; the ones walked to from a spawn, a step at a time through places it fits.
+    const N = 8;
+    const W = data.w * N;
+    const H = data.h * N;
+    const fits = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) fits[j * W + i] = roomFor(map, (i + 0.5) / N, (j + 0.5) / N) ? 1 : 0;
+    const s = attackers[0]!;
+    const start = Math.floor(s.y * N) * W + Math.floor(s.x * N);
+    const reached = new Uint8Array(W * H);
+    reached[start] = 1;
+    const stack = [start];
+    while (stack.length > 0) {
+      const k = stack.pop()!;
+      for (const d of [1, -1, W, -W]) {
+        const n = k + d;
+        if (n < 0 || n >= W * H || !fits[n] || reached[n] || (Math.abs(d) === 1 && Math.floor(n / W) !== Math.floor(k / W))) continue;
+        reached[n] = 1;
+        stack.push(n);
+      }
+    }
+    const caged = new Set<string>();
+    for (let k = 0; k < W * H; k++) if (fits[k] && !reached[k]) caged.add(`${Math.floor((k % W) / N)},${Math.floor(k / W / N)}`);
+    expect([...caged]).toEqual([]);
+  });
+
   test("passages are two tiles wide or more: no floor tile pinched between two solids", () => {
     const pinched: string[] = [];
     for (let y = 0; y < data.h; y++) {
@@ -208,7 +234,7 @@ describe("Dust Strike's spawns", () => {
       areas.flatMap((a) => tilesOf(AREAS[a]).filter((t) => map.isWalkable(t.x, t.y)).flatMap((t) => [0.17, 0.5, 0.83].flatMap((u) => [0.17, 0.5, 0.83].map((v) => ({ x: t.x + u, y: t.y + v })))));
     const seen = (spawns: readonly Point[], points: readonly Point[]): string[] =>
       spawns.flatMap((s) => points.filter((p) => clearLine(map, p.x, p.y, AIM_HEIGHT, s.x, s.y, AIM_HEIGHT)).map((p) => `${s.x},${s.y} from ${p.x.toFixed(2)},${p.y.toFixed(2)}`));
-    expect(seen(defenders, from(["mid", "midNeck", "sideAlley", "shortStairs", "lowerTunnels"]))).toEqual([]);
+    expect(seen(defenders, from(["mid", "sideAlley", "shortStairs", "lowerTunnels", "tYard"]))).toEqual([]);
     expect(seen(attackers, from(["ctMid", "crossStreet", "ctStreet"]))).toEqual([]);
   });
 });

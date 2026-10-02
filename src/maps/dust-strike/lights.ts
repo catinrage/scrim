@@ -3,13 +3,13 @@
  * light where a town would put it, and no ground is further than a short run
  * from a lamp (tests/world-dust-strike.test.ts holds that).
  *
- *  - **Street lamps** (a pole, an arm, on from dusk): one where a lane is
- *    long or a yard wide — the yards, the streets, the middle, Long, A Long,
- *    the market.
+ *  - **Street lamps** (a pole, an arm, on from dusk): where a yard is wide
+ *    or a lane broad — the two yards, outside the tunnels, Long, A Long, the
+ *    market.
  *  - **Floodlights**, one a site: from a corner, across it.
- *  - **Bulkheads** on house walls where a street lamp would stand in the
- *    way: the alleys, the catwalk, the top of the middle, the ground under
- *    Site A's parapet.
+ *  - **Bulkheads** on house walls where a pole would stand in the way: the
+ *    streets, the alleys, the middle, the catwalk, the ground under Site A's
+ *    parapet.
  *  - **Lanterns** under every roof: B's arcade, Long's gatehouse, the stalls
  *    (kit.ts `stall` hangs each its own), the tunnels' tired ones (middle.ts).
  *
@@ -31,31 +31,33 @@ const bulkhead = (b: MapBuilder, x: number, y: number, out: number): void => voi
 export function lamps(b: MapBuilder): void {
   // The defenders' yard, the back alley and the yard under B's window, their street, the cross street, their middle.
   street(b, 50.4, 5.5, (3 * Math.PI) / 4);
-  street(b, 45.5, 13.5, (-3 * Math.PI) / 4);
+  street(b, 41.5, 13.5, -Math.PI / 4);
   bulkhead(b, 32.5, 7 + FACE, SOUTH);
   bulkhead(b, 18.5, 6 + FACE, SOUTH);
-  street(b, 43.4, 17.5, EAST);
-  street(b, 36.5, 25.5, NORTH);
+  bulkhead(b, 43 + FACE, 17.5, EAST);
+  bulkhead(b, 45.5, 26 - FACE, NORTH);
   bulkhead(b, 35 + FACE, 32.5, EAST);
   // Site B: the arcade's lanterns, the floodlight at the arcade's north end, across the court to the doors and the mouth.
   b.prop("lantern", 10, 18.5).prop("lantern", 10, 24.5);
   b.prop("floodlight", 12.4, 15.4, { rot: Math.PI / 4 });
   // Outside the tunnels, the attackers' yard.
   street(b, 29.5, 53.5, WEST);
-  street(b, 26.5, 62.5, EAST);
-  street(b, 48.4, 69.5, WEST);
-  // The middle: a bulkhead at its top, a lamp over its crates; the catwalk; the side alley.
+  street(b, 26.5, 59.5, EAST);
+  street(b, 48.4, 66.5, WEST);
+  // The middle: bulkheads at its top, by its crates and inside its doors (no pole in a lane this narrow); the catwalk;
+  // the side alley.
   bulkhead(b, 36 + FACE, 55.5, EAST);
-  street(b, 42.5, 43.5, WEST);
+  bulkhead(b, 43 - FACE, 46.5, WEST);
+  bulkhead(b, 36 + FACE, 40.5, EAST);
   bulkhead(b, 47.5, 40 + FACE, SOUTH);
   bulkhead(b, 49 + FACE, 33.5, EAST);
-  bulkhead(b, 50.5, 52 + FACE, SOUTH);
+  bulkhead(b, 50.5, 49 + FACE, SOUTH);
   // Site A: the floodlight in the south-west corner, across the terrace to the ramp; a lamp under the north wall.
   b.prop("floodlight", 53.5, 35.4, { rot: -Math.PI / 4 });
-  street(b, 62.5, 21.4, SOUTH);
+  bulkhead(b, 62.5, 21 + FACE, SOUTH);
   bulkhead(b, 66.5, 36 - FACE, NORTH);
   // A Long: a lamp on the east wall, a bulkhead under the parapet north of the ramp. Long: one lamp, half way.
-  street(b, 83.5, 28.5, WEST);
+  street(b, 83.5, 30.5, WEST);
   bulkhead(b, 73.5, 21 + FACE, SOUTH);
   street(b, 75.5, 39.5, EAST);
   // Long's gatehouse: a lantern in each doorway.
