@@ -38,8 +38,9 @@
  * - `echoed` (unreliable): the answer to the server's `echo`, at once, with
  *   the key it brought — by which the server times the round trip.
  *
- * **Server → client**, all on the reliable lane, numbered per client from 1
- * (`n`: a client that is handed one out of turn knows its link is broken):
+ * **Server → client**, on the reliable lane, numbered per client from 1
+ * (`n`: a client that is handed one out of turn knows its link is broken) —
+ * but a state that travels as a datagram (below):
  *
  * - `hello`, once: who the client is, and the match whole.
  * - `state`, after every tick and after anything else that changed the match
@@ -57,6 +58,32 @@
  *   trip as the server measured it, by soldier, what changed (the
  *   scoreboard's PING column: server/latency.ts). Real time, beside the
  *   roster: never in a state, a replay or a hash.
+ *
+ * **States as datagrams** (M8b). On a link whose unreliable lane is one of
+ * its own (net/link.ts `datagrams`) a state travels there, and one lost or
+ * late holds nothing up:
+ *
+ * - every state a client is sent has its number (`count`), and a client's
+ *   commands say the newest it holds (`have`). The server makes each state's
+ *   patch against a state the client holds (`from`: net/delta-since.ts) — the
+ *   one it said, or a later one it is expected to have by now, a few states
+ *   back for as long as its link loses (server/sending.ts) — so a client may
+ *   take it whatever it holds since; one it cannot take yet — its base is
+ *   still on its way, or was lost — waits (net/chain.ts), the client says so
+ *   (`waits`, and `lost`: how many states never came), and the next state is
+ *   made against what it does hold; an older one than it holds is dropped;
+ * - a state's events travel with the states that follow too, until the
+ *   client says it has heard them (`heard`; each a few times, then again
+ *   only when one is known to be lost): every event has its number among
+ *   those the client is sent (`said`: the first of a state's), and a client
+ *   hears each once, in order;
+ * - what must arrive goes on the reliable lane as before — the hello, a
+ *   whole state, a state with an action's answer or with who the client is,
+ *   one a client has fallen too far behind for — and every state after it
+ *   stands to it: nothing overtakes it.
+ *
+ * On a link with one stream nothing of this is said: each state is the one
+ * after the last, against the one before, and both ends count for themselves.
  *
  * **The team pick** (M9) is part of the ready step: the server's hello to a
  * client that waits says how the sides stand (`sides`: the people and the
@@ -76,9 +103,10 @@ import type { StatePatch } from "./delta";
  * Raised when a message's shape changes, or what a patch means. (2: ticks counted by the server, commands for a tick
  * and repeated, how they arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team
  * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
- * which of its fields rest, and several ticks are stepped one by one — net/delta.ts.)
+ * which of its fields rest, and several ticks are stepped one by one — net/delta.ts. 7: states as datagrams — a
+ * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`.)
  */
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -105,6 +133,19 @@ export interface CommandsMessage {
    * round lands on what the player aimed at (M8b). Nothing reads it yet.
    */
   readonly seen?: number;
+  // appended (M8b: states as datagrams)
+  /**
+   * The newest state the client holds (`StateMessage.count`: taken, if not shown yet — not the instant `seen`, which
+   * is what its picture shows): what the server makes its next states against. Absent: it says nothing of it (its
+   * states come on the reliable lane).
+   */
+  readonly have?: number;
+  /** The events it has taken so far (`StateMessage.said`: the number of the next it waits for). */
+  readonly heard?: number;
+  /** The states it never took, so far — lost, or late (net/chain.ts): how its link has been losing. */
+  readonly lost?: number;
+  /** A state waits that it cannot take (the one it stands to never came): the server makes the next against what the client holds. */
+  readonly waits?: true;
 }
 
 /** The most ticks' commands a message may repeat (`CommandsMessage.back`): more are not looked at. */
@@ -249,6 +290,7 @@ export interface HelloMessage {
 /** The match after a tick, or after something else changed it (see the header). */
 export interface StateMessage {
   readonly t: "state";
+  /** Its number among the messages of the reliable lane; 0: it travelled as a datagram, and has none. */
   readonly n: number;
   /** The sim's tick the state is of (a restart starts it again). */
   readonly tick: number;
@@ -277,6 +319,13 @@ export interface StateMessage {
    * into the match (`ready`), a restart dealt the ids again. (A take-over is told by its `control` event.)
    */
   readonly you?: number;
+  // appended (M8b: states as datagrams — see the header)
+  /** Its number among the states the client is sent (the hello's is 0). Absent: the one after the last. */
+  readonly count?: number;
+  /** The state its patch is against: the client may hold that one, or any since. Absent: the one before it. */
+  readonly from?: number;
+  /** The events the client was sent before the first of `events`: that one's number. Absent: they follow the last state's. */
+  readonly said?: number;
 }
 
 /** The match's pace changed. */
