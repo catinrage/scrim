@@ -12,17 +12,29 @@
  *   them, that its gun — a tube — may shell (sim/seats/shelling.ts: in reach, not under a roof, clear of its own
  *   side), the nearest. All round: its arc is its gun's to turn through, not its sense's.
  *
+ * - **sky** — what flies near it: an enemy's projectiles in the air that a round can shoot out of it, and its
+ *   bodies in the air (a drone), in a clear line from the gun. Made out from further than it fires (`Quarry.far`:
+ *   laid on, not fired at), so its gun is on a rocket by the time the rocket is in reach.
+ *
  * A sense writes nothing and draws no dice. APPEND ONLY: a new sense is a member of `SenseDef`, its `find` and one
  * line in SENSES.
  */
 import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
+import { PROJECTILES } from "../content";
 import { arcReach } from "../damage/chain";
+import { traceLine } from "../hitscan";
 import { viewerFoes, type Viewer } from "../perception/viewer";
+import { aloft } from "../projectiles/intercept";
+import { PROJECTILE } from "../projectiles/projectile";
+import { roofBetween } from "../roofs";
 import { newTube, shellSpot, tubeOf } from "../seats/shelling";
 import type { MountDef } from "../seats/types";
 import type { Sighting, Soldier } from "../state";
-import type { EyeSense, RadarSense, SenseDef, SenseKind, SentryWork } from "./sentry-types";
+import { hostile } from "../teams/teams";
+import { LAYER } from "../world/entity";
+import { kindOf } from "../world/kinds";
+import type { EyeSense, RadarSense, SenseDef, SenseKind, SentryWork, SkySense } from "./sentry-types";
 import type { BuildingEntity } from "./types";
 
 /**
@@ -36,6 +48,8 @@ export interface Quarry {
   y: number;
   z: number | null;
   r: number;
+  /** Made out, not yet in reach: its gun is laid on it, its trigger is not pulled. */
+  far: boolean;
 }
 
 /** A sentry as its sense sees it: the building, its gun (the mount, its index among the building's, where it pivots) and what its modules gave it. */
@@ -109,6 +123,7 @@ const findByEye: Find<EyeSense> = (ctx, w, sense, on, out) => {
   out.y = best.y;
   out.z = null;
   out.r = best.radius;
+  out.far = false;
   return true;
 };
 
@@ -146,6 +161,77 @@ const findByRadar: Find<RadarSense> = (ctx, w, sense, on, out) => {
   out.y = best.y;
   out.z = null;
   out.r = 0;
+  out.far = false;
+  return true;
+};
+
+// ------------------------------------------------------------------ sky
+
+const flyer = { id: -1, team: -1 };
+const nearby: number[] = [];
+/** The best of what flies so far (a scan's scratch). */
+const pick = { id: -1, x: 0, y: 0, z: 0, r: 0, far: false, d: 0, mine: false };
+
+/** The line from the gun at (x0, y0, z0) to (x, y, z) is clear: no wall, block or post in it, no roof between. */
+function clearTo(ctx: SimContext, x0: number, y0: number, z0: number, x: number, y: number, z: number): boolean {
+  const flat = smath.hypot(x - x0, y - y0);
+  if (roofBetween(ctx.map, x0, y0, z0, x, y, z)) return false;
+  if (flat < 1e-6) return true;
+  return traceLine(ctx.map, x0, y0, z0, (x - x0) / flat, (y - y0) / flat, (z - z0) / flat, flat) === null;
+}
+
+/** Something that flies at (x, y, z), `r` wide, weighed against the best so far (`on`: what the sentry is on). */
+function weigh(ctx: SimContext, w: Readonly<Watch>, sense: SkySense, on: number, id: number, x: number, y: number, z: number, r: number): void {
+  const flat = smath.hypot(x - w.x, y - w.y);
+  if (flat > sense.watch || z > sense.ceiling * 2) return;
+  const z0 = w.mount.at.z;
+  if (!clearTo(ctx, w.x, w.y, z0, x, y, z)) return;
+  const far = flat > sense.range || z > sense.ceiling;
+  const d = smath.hypot(flat, z - z0);
+  // What is in reach before what is not; of those, the one it is on, while it still has it; else the nearest.
+  const mine = id === on;
+  if (pick.id >= 0 && (far !== pick.far ? far : mine !== pick.mine ? !mine : d >= pick.d)) return;
+  pick.id = id;
+  pick.x = x;
+  pick.y = y;
+  pick.z = z;
+  pick.r = r;
+  pick.far = far;
+  pick.d = d;
+  pick.mine = mine;
+}
+
+const findInSky: Find<SkySense> = (ctx, w, sense, on, out) => {
+  const st = ctx.state;
+  side.id = w.e.owner;
+  side.team = w.e.team;
+  pick.id = -1;
+  // What was launched and flies: an enemy's, of a kind a round can shoot out of the air.
+  for (const p of ctx.world.all(PROJECTILE)) {
+    const def = PROJECTILES.get(p.def);
+    if (!def.intercept || !aloft(ctx, p)) continue;
+    flyer.id = p.owner;
+    flyer.team = p.team;
+    if (hostile(st, side, flyer)) weigh(ctx, w, sense, on, p.id, p.x, p.y, p.z + def.radius, def.radius);
+  }
+  // Bodies in the air that take blows (a drone flying): an enemy's.
+  for (const id of ctx.world.near(w.x, w.y, sense.watch, LAYER.Body, nearby)) {
+    const e = ctx.world.get(id);
+    if (!e || e.id === w.e.id) continue;
+    const kind = kindOf(e);
+    const shape = kind.damage ? kind.body?.(e) : null;
+    if (!shape || shape.shape !== "circle" || shape.z0 < sense.floor) continue;
+    flyer.id = e.owner;
+    flyer.team = e.team;
+    if (hostile(st, side, flyer)) weigh(ctx, w, sense, on, e.id, e.x, e.y, (shape.z0 + shape.z1) / 2, shape.r);
+  }
+  if (pick.id < 0) return false;
+  out.id = pick.id;
+  out.x = pick.x;
+  out.y = pick.y;
+  out.z = pick.z;
+  out.r = pick.r;
+  out.far = pick.far;
   return true;
 };
 
@@ -154,6 +240,7 @@ const findByRadar: Find<RadarSense> = (ctx, w, sense, on, out) => {
 const SENSES: { readonly [K in SenseKind]: Find<Extract<SenseDef, { kind: K }>> } = {
   eye: findByEye,
   radar: findByRadar,
+  sky: findInSky,
 };
 
 /**

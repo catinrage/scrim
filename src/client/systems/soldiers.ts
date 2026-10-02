@@ -316,10 +316,11 @@ export function soldierSystem(): ClientSystem {
     on("pulse", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
     // A horn blown (a scream) kicks in the hands as a shot does.
     on("scream", (e) => bodies.get(e.soldierId)?.rig.onShot(t(), e.item));
-    // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
+    // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady. (One
+    // that fires by itself — a coil's, its owner's by name — kicks nobody's hands.)
     on("beam", (e) => {
       const fire = ITEMS.find(e.item)?.fire;
-      if (e.hop === 0 && fire?.kind === "beam" && fire.trigger.press !== "hold") bodies.get(e.soldierId)?.rig.onShot(t(), e.item);
+      if (e.hop === 0 && fire?.kind === "beam" && fire.trigger.press !== "hold" && handsOn(ctx.sim, e.soldierId, e.mountId)) bodies.get(e.soldierId)?.rig.onShot(t(), e.item);
     });
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {

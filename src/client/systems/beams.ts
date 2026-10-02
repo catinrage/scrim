@@ -117,7 +117,11 @@ export function beamsSystem(): ClientSystem {
     attach(ctx) {
       const ev = ctx.sim.events;
       offs.push(
-        ev.on("beam", (e) => views.onBeam(e, ctx.sim.state.tick)),
+        // (A beam from a mount whose item has no beam's look — a coil's bolt: lightning draws it — is not its
+        // owner's beam: the views are kept by soldier.)
+        ev.on("beam", (e) => {
+          if (e.mountId === undefined || lookOf(e.item, e.mode)?.beam) views.onBeam(e, ctx.sim.state.tick);
+        }),
         // A beam weapon locking: its vent's steam (a look with a beam; the effects steam every overheat off the barrel).
         ev.on("overheat", (e) => {
           if (e.locked && lookOf(e.item)?.beam) vents.start(e.soldierId, e.item);
