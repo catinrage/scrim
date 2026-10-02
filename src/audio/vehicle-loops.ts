@@ -69,6 +69,8 @@ export class VehicleLoop {
   private readonly hornA: OscillatorNode;
   private readonly hornB: OscillatorNode;
   private readonly horn: GainNode;
+  /** Where each noise source starts in its buffer (two vehicles' rumbles must not be the same noise). */
+  private readonly offsets = new Map<AudioScheduledSourceNode, number>();
   private stopped = false;
 
   constructor(
@@ -132,7 +134,7 @@ export class VehicleLoop {
     this.hornA.connect(hornBand);
     this.hornB.connect(hornBand);
     hornBand.connect(this.horn).connect(this.lp);
-    for (const n of this.nodes) n.start(at);
+    for (const n of this.nodes) (n as AudioBufferSourceNode).start(at, this.offsets.get(n) ?? 0);
   }
 
   private osc(type: OscillatorType, freq: number): OscillatorNode {
@@ -148,7 +150,8 @@ export class VehicleLoop {
     const src = this.core.ctx!.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
-    src.loopStart = Math.random() * (buffer.duration - 0.5);
+    // (Where it starts, not where its loop does: a loop point off the frames is the fault audio/buffers.ts tells of.)
+    this.offsets.set(src, Math.random() * (buffer.duration - 0.5));
     this.nodes.push(src);
     this.core.sources++;
     return src;
