@@ -8,6 +8,8 @@
  * Everything in the kit is sized in em of one unit, `--k-u`: 1/45 of the height of a 16:9 screen — 16px at
  * 1280 × 720, 24px at 1920 × 1080, 48px at 3840 × 2160 — so a screen is the same picture at every size, 45 units
  * tall and at least 80 wide, and nothing reflows between them (down to the desktop window's smallest, 800 × 450).
+ * A player's interface scale (90 % to 115 %) makes the unit that much larger: a screen keeps its foot clear of the
+ * last 6 units, so it still fits at the largest.
  */
 .kit {
   /* Ink: near-black, a shade to the cold side, so the gold and the scene's warm light stand off it. */
@@ -23,11 +25,15 @@
   --k-gold-hot: #ffdf85;
   --k-gold-wash: rgba(252, 193, 55, 0.1);
   --k-gold-glow: rgba(252, 193, 55, 0.3);
+  /* A warning's red — a key two actions hold, an effect that is off, an alarm: never an accent. */
+  --k-alarm: #ff5b47;
+  --k-alarm-rgb: 255, 91, 71;
 
   --k-display: "Tektur", "Jost", "Arial Narrow", sans-serif;
   --k-text: "Jost", "Futura", "Avenir Next", system-ui, sans-serif;
 
-  --k-u: clamp(10px, min(1.25vw, 2.2222vh), 64px);
+  /* (--ui-scale: the player's interface scale, Settings › Accessibility, set on the page's root.) */
+  --k-u: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * var(--ui-scale, 1));
   /* A hairline: one device pixel up to 1440p, two at 4K. */
   --k-hair: 1px;
   /* The chamfer of a cut corner, as on the logo's strokes. */

@@ -18,6 +18,7 @@ import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
 import { SettingsHost } from "./client/config/host";
+import { desktopBridge, DesktopWindow } from "./client/desktop-bridge";
 import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
@@ -134,7 +135,10 @@ async function boot(): Promise<void> {
   const audio = new AudioCore();
   // The page's settings (client/config): what the player keeps — nothing on the shot harness's page —, applied to the
   // page and to the devices' bindings now, and to every world the session builds.
-  const profile = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement });
+  // Inside the desktop app its window is there too (client/desktop-bridge.ts): its mode is a setting the app keeps.
+  const bridge = desktopBridge();
+  const appWindow = bridge ? new DesktopWindow(bridge, (mode, before) => profile.windowChanged(mode, before)) : null;
+  const profile: SettingsHost = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement, window: appWindow });
   profile.start();
   registerTestDefs(params);
   // In the HUD's layer (`#ui`: a match's own, cleared as it ends), put back there for each match.

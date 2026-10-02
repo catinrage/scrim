@@ -1,22 +1,33 @@
 # The UI kit
 
-The parts the shell's screens are built from (docs/plan/milestones/shell.md SH.1): the main menu today, then
-settings, the console, pause and results. Plain TypeScript and CSS, no framework.
+The parts the shell's screens are built from (docs/plan/milestones/shell.md SH.1): the main menu, the settings page,
+the pause menu and the results, then the console. Plain TypeScript and CSS, no framework.
 
 **The look:** a night-ops field manual. Near-black ink, bone text, the sand gold of the S logo as the only accent;
 Tektur (condensed) for display, Jost for text; hairline rules, small print, cut corners like the logo's strokes.
-Hierarchy by scale and space, not by boxes. The in-game HUD keeps its own faces and tokens until the owner approves
-this look for it.
+Hierarchy by scale and space, not by boxes. The in-game HUD keeps its own faces and tokens; its menus and panels
+take the kit's (a root with `.kit`, sized at the HUD's own scale where it stands in the HUD).
 
 | File | What |
 | --- | --- |
-| `tokens.css` | Colours, faces, the unit, timings: custom properties on `.kit`; small print (`.k-label`), key caps (`.k-key`), `--k-legible` for print that lies over the scene. |
+| `tokens.css` | Colours, faces, the unit (times the player's interface scale), timings: custom properties on `.kit`; small print (`.k-label`), key caps (`.k-key`), `--k-legible` for print that lies over the scene; `--k-alarm`, a warning's red. |
 | `controls.css` | The controls' looks and states: list and entry, option row, slab, text button, the focus ring. |
-| `kit.css` | Imports the two; `src/styles.css` imports it. |
+| `fields.css` | A setting on a line (the field: stepped, switch, range), the slider, the switch, the choice, the tabs, the key slots. |
+| `overlays.css` | What lies over a screen: the confirm, the toast, the tooltip, and the plate (a small framed button). |
+| `kit.css` | Imports them; `src/styles.css` imports it. |
 | `button.ts` | `entryButton`, `slabButton`, `textButton`, `keyCap`, `keyHint`, `setFocusMark`. |
 | `list.ts` | `KitList`: a column of large entries, one in focus, a marker that travels to it. |
 | `option.ts` | `KitOption`: a value to step through (a select, a stepper), its two arrows at the row's end. |
-| `nav.ts` | The six actions and how the keyboard, a gamepad and its stick give them. |
+| `nav.ts` | The actions (up, down, left, right, accept, back; the tab before and after, reset, clear) and how the keyboard, a gamepad and its stick give them; `NavDevices`: all of it for a screen — its keys heard before the game's, the device in hand. |
+| `tabs.ts` | `KitTabs`: a screen's sections as words under their numbers, a gold bar travelling to the open one, the keys that turn them at the row's ends. |
+| `field.ts` | `KitField`: one setting on one line — a value stepped through, a switch, or a range with its slider. |
+| `slider.ts` | `KitSlider`: a ruled track and a stroke for its thumb; reports where the pointer pressed and dragged to. |
+| `toggle.ts` | `KitToggle`: a frame with a knob, off at the left, on and gold at the right. |
+| `choice.ts` | `KitChoice`: a few options side by side as words, the chosen one struck under in gold. |
+| `keys.ts` | `KitKeys`: an action's keys as slots of caps; `KeyCapture`: the next key, mouse button, wheel notch or gamepad button, heard before anything else on the page. |
+| `modal.ts` | `KitModal`: a question over the screen — its answers as plates, the one in focus in gold. |
+| `toast.ts` | `KitToasts`: a short word at the page's edge that stays a few seconds and asks for nothing. |
+| `tooltip.ts` | `attachTooltips`: a line beside what the pointer rests on (`data-tip`). |
 | `transitions.ts` | `swapPanels`: one level of a screen for another, the motion saying which way; `prefersReducedMotion`. |
 | `sounds.ts` | `UiSounds`: move, adjust, confirm, back, deny, start — synthesized, through the game's audio engine. |
 
@@ -30,6 +41,9 @@ this look for it.
   moving there — there is no separate hover state. The root's `data-nav` (`keys`, `pad`, `pointer`) is the device in
   hand: the focus ring shows for the first two.
 - **Every control has four states:** at rest, in focus, pressed (`:active`), unavailable (`:disabled`).
+- **A control shows what it is told and reports the pointer.** `render(view)` prints it; its handlers say what the
+  pointer did (`point`, `press`, `step`, `drag`). The screen's model turns that, and the keyboard's and the gamepad's
+  actions, into the next state — so every device changes the same thing.
 - **What moves, moves by transform and opacity**, briefly, and says something (where the focus went, which way a
   level lies); a state's colour fades in over `--k-fast`. Check `prefersReducedMotion()` before animating from
   script; the page's stylesheet already cuts CSS motion short.
@@ -52,9 +66,5 @@ sounds.play("move");
 ```
 
 `src/ui/shell/` is the worked example: `model.ts` (the state and what each action does to it), `view.ts` (the DOM),
-`shell.ts` (the devices, the effects).
-
-## Not here yet
-
-Card, tabs, slider, toggle, modal, toast, tooltip: they come with the screens that need them (settings and the
-console, SH.4–SH.5), and the existing form controls (`src/ui/form.ts`) move onto the kit then.
+`shell.ts` (the devices, the effects). `src/ui/settings/` is the second: tabs, fields, key slots and the confirm, over
+the registry of settings (`src/client/config`).

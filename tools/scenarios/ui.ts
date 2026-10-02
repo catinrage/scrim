@@ -8,7 +8,7 @@
 import { run, viewport, type Scenarios } from "./common";
 import { UI_LIVE_SCENARIOS } from "./ui-live";
 import { UI_SANDBOX_SCENARIOS } from "./ui-sandbox";
-import { check, checkLayout, patient, clip, control, domWrites, faceViper, fillScene, focused, get, ids, layer, press, reopenWithBots, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { check, checkLayout, patient, clip, control, domWrites, faceViper, fillScene, focused, get, ids, js, layer, press, reopenWithBots, setting, settingOf, settingsRow, settingsState, shot, shown, slide, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = patient({
   ...UI_LIVE_SCENARIOS,
@@ -103,45 +103,52 @@ export const UI_SCENARIOS: Scenarios = patient({
     await page.click('[data-ui="pause"] [data-action="settings"]');
     await step(page, 1 / 30);
     check((await layer(page)) === "settings", "Settings opens");
-    // The keyboard: the first control has focus, → moves the slider, ↓ the focus, Space flips a switch.
+    // The keyboard: the page opens on Video's first row; E turns the tabs, → moves a slider, ↓ the focus, Enter flips a switch.
     await step(page, 0.1);
-    check((await focused(page)) === "master", `Settings opens on the first control (${await focused(page)})`);
+    let at = await settingsState(page);
+    check(at.open && at.tab === "video" && at.focus === 0, `Settings opens on Video's first row (${js(at)})`);
+    await press(page, "KeyE");
+    at = await settingsState(page);
+    check(at.tab === "audio" && at.focus === 0, `E turns to Audio (${js(at)})`);
     await press(page, "ArrowRight");
-    check(Math.abs((await get<number>(page, "__scrim.game.settings.volumeMaster")) - 0.84) < 1e-6, "→ turns the master volume up a step");
-    for (let i = 0; i < 5; i++) await press(page, "ArrowDown");
-    check((await focused(page)) === "screen-shake", `↓ moves through the controls (${await focused(page)})`);
+    check(Math.abs((await get<number>(page, "__scrim.game.settings.volumeMaster")) - 0.85) < 1e-6, "→ turns the master volume up a step");
+    await press(page, "ArrowDown");
+    check((await settingsState(page)).focus === 1, "↓ moves through the rows");
+    await settingsRow(page, "game", "game.shake");
     await shot(page, snap, "settings-keys");
-    await press(page, "Space");
-    check((await get<number>(page, "__scrim.game.camera.shakeScale")) === 0, "Space flips Screen shake off (the camera's shake scale is 0)");
-    await press(page, "Space");
+    await press(page, "Enter");
+    check((await get<number>(page, "__scrim.game.camera.shakeScale")) === 0, "Enter flips Screen shake off (the camera's shake scale is 0)");
+    await press(page, "Enter");
+    check((await get<number>(page, "__scrim.game.camera.shakeScale")) === 1, "and on again");
     // Camera and display settings reach the game, not just the settings object.
-    await slide(page, "settings", "view", 20);
-    await slide(page, "settings", "height", 26);
-    await control(page, "settings", "fog-of-war");
+    await setting(page, "game.view", 20);
+    await setting(page, "game.camera_height", 26);
+    await setting(page, "rules.fog", false);
     const cam = await get<{ base: number; h: number; fog: boolean; drawn: number }>(page, `(() => { const g = __scrim.game; __scrim.debugStep(0.05, 30); return { base: g.camera.baseViewHeight, h: g.camera.height, fog: g.visibility.enabled, drawn: g.builder.lists.fog.enabled }; })()`);
     check(cam.base === 20 && cam.h === 26, `View and Height move the camera (${cam.base} tiles, ${cam.h} m)`);
     check(!cam.fog && !cam.drawn, "Fog of war off: visibility and the renderer's fog both off");
-    await control(page, "settings", "fog-of-war");
+    await setting(page, "rules.fog", true);
     // Quality: the presets' budgets reach the renderer, the particle pools and the resolution ceiling (client/quality.ts).
-    const quality = (q: string) => control(page, "settings", `quality-${q}`).then(() => get<{ q: string; bloom: number; glow: number; lit: number; lights: number; scale: number }>(page, `(() => { const g = __scrim.game; return { q: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels, glow: g.glow.budget, lit: g.lit.budget, lights: g.builder.lightBudget, scale: g.perf.maxScale }; })()`));
+    const quality = (q: string) => setting(page, "video.quality", q).then(() => get<{ q: string; bloom: number; glow: number; lit: number; lights: number; scale: number }>(page, `(() => { const g = __scrim.game; return { q: g.settings.graphicsQuality, bloom: g.renderer.bloomLevels, glow: g.glow.budget, lit: g.lit.budget, lights: g.builder.lightBudget, scale: g.perf.maxScale }; })()`));
     const low = await quality("low");
     check(low.q === "low" && low.bloom === 4 && low.glow === 2500 && low.lit === 1200 && low.lights === 8 && low.scale === 0.7, `Quality Low reaches the game (${JSON.stringify(low)})`);
     const medium = await quality("medium");
     check(medium.bloom === 5 && medium.lights === 12 && medium.scale === 0.85, "Quality Medium: 5 bloom levels, 12 lights, 0.85 scale at most");
     const high = await quality("high");
     check(high.bloom === 6 && high.scale === 1 && high.glow === 6000, "Quality High: the game as designed");
-    await slide(page, "settings", "view", 15);
-    await slide(page, "settings", "height", 20.4);
-    await slide(page, "settings", "effects", 0.5);
-    await slide(page, "settings", "ambience", 0.25);
+    await setting(page, "game.view", 15);
+    await setting(page, "game.camera_height", 20.4);
+    await setting(page, "audio.effects", 0.5);
+    await setting(page, "audio.ambience", 0.25);
     const vol = await get<number[]>(page, "[__scrim.game.settings.volumeSfx, __scrim.game.settings.volumeAmbience]");
     check(vol[0] === 0.5 && vol[1] === 0.25, `the effects and ambience sliders set their volumes (${vol}; the audio reads them every frame)`);
-    await slide(page, "settings", "master", 0.35);
-    await control(page, "settings", "damage-numbers");
-    const s = await get<{ v: number; dn: boolean; stored: string }>(page, `({ v: __scrim.game.settings.volumeMaster, dn: __scrim.game.settings.damageNumbers, stored: localStorage.getItem("scrim:settings:v1") ?? "" })`);
+    await setting(page, "audio.master", 0.35);
+    await setting(page, "game.damage_numbers", false);
+    const s = await get<{ v: number; dn: boolean }>(page, `({ v: __scrim.game.settings.volumeMaster, dn: __scrim.game.settings.damageNumbers })`);
     check(Math.abs(s.v - 0.35) < 1e-6, `the master volume slider sets the volume (${s.v})`);
     check(!s.dn, "the damage numbers switch turns them off");
-    check(s.stored.includes('"volumeMaster":0.35') && s.stored.includes('"damageNumbers":false'), "settings are remembered in localStorage");
+    check((await settingOf<number>(page, "audio.master")) === 0.35 && (await settingOf<boolean>(page, "game.damage_numbers")) === false, "the page's settings hold them (kept between runs on a player's page: ui-live)");
+    await settingsRow(page, "audio", "audio.master");
     await shot(page, snap, "settings");
     await press(page, "Escape");
     check((await layer(page)) === "pause", "Esc goes back from Settings to the menu");
@@ -285,11 +292,11 @@ export const UI_SCENARIOS: Scenarios = patient({
     await shot(page, snap, "scoreboard");
     await page.keyboard.up("Tab");
     await press(page, "Escape");
-    await checkLayout(page, "pause", [".menu-column", ".controls-card"]);
+    await checkLayout(page, "pause", [".pause-col", ".pause-foot"]);
     await shot(page, snap, "pause");
     await page.click('[data-ui="pause"] [data-action="settings"]');
     await step(page, 1 / 30);
-    await checkLayout(page, "settings", ['[data-ui="settings"] .settings-panel']);
+    await checkLayout(page, "settings", [".settings-head", ".settings-tabs", ".settings-body", ".settings-help", ".settings-foot"]);
     await shot(page, snap, "settings");
     await press(page, "Escape");
     await press(page, "Escape");

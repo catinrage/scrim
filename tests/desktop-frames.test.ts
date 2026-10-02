@@ -119,8 +119,7 @@ describe("how fast the app presents (desktop/frames.ts)", () => {
     const ui = await read("src/ui/game-ui.ts");
     expect(ui).toContain('classList.toggle("has-panel", layer === "panel")');
     expect(ui).toContain('classList.toggle("ui-cursor", layer !== "none")');
-    const menus = await read("src/ui/menus.ts");
-    for (const name of ["pause", "settings"]) expect(menus).toContain(`data-ui="${name}"`);
+    for (const name of ["pause", "settings"]) expect(await read(`src/ui/${name}/view.ts`)).toContain(`root.dataset.ui = "${name}"`);
     expect(await read("src/index.html")).toContain('<div id="ui">');
   });
 

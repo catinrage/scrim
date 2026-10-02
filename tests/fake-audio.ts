@@ -58,6 +58,11 @@ export class FakeNode {
     readonly kind: string,
   ) {}
 
+  /** As a Web Audio node says it: the context it lives in. */
+  get context(): FakeAudioContext {
+    return this.ctx;
+  }
+
   connect(to: FakeNode | FakeParam): FakeNode | FakeParam {
     this.outputs.add(to instanceof FakeParam ? to.owner : to);
     return to;

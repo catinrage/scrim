@@ -1,0 +1,556 @@
+/*
+ * The UI kit's fields (ui/kit/README.md): a setting on a line — its label in small print, its value in the display
+ * face, and the control its kind asks for: arrows to step it, a switch, a slider — and the tabs a screen of them is
+ * sorted under, the key slots of a binding, a choice among a few. As the controls (controls.css): four states each —
+ * at rest, in focus (the pointer over it is the focus), pressed, unavailable — and what moves, moves by transform
+ * and opacity.
+ */
+
+/* ------------------------------------------------------------------ field */
+
+.k-field {
+  --k-field-label: 12.6em;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--k-field-label) minmax(0, 1fr) 1.6em 1.6em;
+  align-items: center;
+  height: var(--k-field-h, 2.04em);
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  cursor: pointer;
+  outline: none;
+}
+
+/* The rule under it turns gold from the left as it takes the focus. */
+.k-field::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k-hair) * -1);
+  width: 100%;
+  height: var(--k-hair);
+  background: var(--k-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.k-field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9em;
+  min-width: 0;
+  white-space: nowrap;
+  transition: color var(--k-fast) ease;
+}
+
+/* What kind of setting it is, where that needs saying: "match rule". */
+.k-field-tag {
+  font-size: 0.88em;
+  letter-spacing: 0.18em;
+  color: var(--k-bone-dim);
+}
+
+/* Not what it is by default: a small gold tick after its label. */
+.k-field.is-changed .k-field-label > span:first-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 0.8em;
+  background: var(--k-gold);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+  opacity: 0.7;
+}
+
+.k-field-value {
+  overflow: hidden;
+  padding: 0 0.3em 0 0;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.36em;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+  opacity: 0.8;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease;
+}
+
+.k-field-value > span {
+  display: inline-block;
+}
+
+/* A switch: the value's word, then the switch across the arrows' two columns. */
+.k-field--switch .k-toggle {
+  grid-column: span 2;
+  justify-self: end;
+}
+
+/* A range: the slider along the line, its number at the line's end. */
+.k-field--range {
+  grid-template-columns: var(--k-field-label) minmax(0, 1fr) 5.4em;
+}
+
+.k-field--range .k-field-value {
+  padding: 0;
+  text-align: right;
+}
+
+.k-field.is-focus::before {
+  transform: scaleX(1);
+}
+
+.k-field.is-focus .k-field-value {
+  opacity: 1;
+  color: var(--k-gold);
+}
+
+.k-field.is-focus .k-field-label {
+  color: var(--k-bone);
+}
+
+.k-field.is-focus .k-chev {
+  opacity: 0.9;
+}
+
+.k-field.is-focus .k-chev:hover::before {
+  background: var(--k-gold);
+}
+
+.k-field .k-chev:disabled,
+.k-field.is-focus .k-chev:disabled {
+  opacity: 0.08;
+  cursor: default;
+}
+
+.k-field:active .k-field-value {
+  color: var(--k-gold-hot);
+}
+
+/* ----------------------------------------------------------------- slider */
+
+/* A ruled track — a tick at every tenth — and a stroke for its thumb, its ends cut as the list's marker is. */
+.k-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: 1.5em;
+  padding: 0 1.3em 0 0.15em;
+  cursor: ew-resize;
+  outline: none;
+  touch-action: none;
+}
+
+.k-slider-track {
+  position: relative;
+  flex: 1;
+  height: 0.62em;
+  background:
+    linear-gradient(var(--k-rule), var(--k-rule)) left center / 100% var(--k-hair) no-repeat,
+    repeating-linear-gradient(90deg, var(--k-bone-faint) 0, var(--k-bone-faint) var(--k-hair), transparent var(--k-hair), transparent 10%) left center / 100% 100% no-repeat;
+}
+
+/* The track's far end: its last tick. */
+.k-slider-track::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: var(--k-hair);
+  height: 100%;
+  background: var(--k-bone-faint);
+}
+
+.k-slider-fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: calc(var(--k-hair) * 2);
+  margin-top: calc(var(--k-hair) * -1);
+  background: var(--k-bone-soft);
+  transform: scaleX(var(--k-fill, 0));
+  transform-origin: left center;
+  transition: background-color var(--k-fast) ease;
+}
+
+.k-slider-thumb {
+  position: absolute;
+  left: calc(var(--k-fill, 0) * 100%);
+  top: 50%;
+  width: 0.28em;
+  height: 1.16em;
+  margin: -0.58em 0 0 -0.14em;
+  background: var(--k-bone);
+  clip-path: polygon(0 0.2em, 100% 0, 100% calc(100% - 0.2em), 0 100%);
+  transition:
+    background-color var(--k-fast) ease,
+    transform var(--k-fast) var(--k-ease);
+}
+
+.k-field.is-focus .k-slider-fill,
+.k-slider.is-focus .k-slider-fill,
+.k-slider:hover .k-slider-fill {
+  background: var(--k-gold);
+}
+
+.k-field.is-focus .k-slider-thumb,
+.k-slider.is-focus .k-slider-thumb,
+.k-slider:hover .k-slider-thumb {
+  background: var(--k-gold);
+}
+
+.k-slider.is-dragging .k-slider-thumb,
+.k-slider:active .k-slider-thumb {
+  background: var(--k-gold-hot);
+  transform: scaleY(1.18);
+}
+
+.k-slider.is-disabled {
+  opacity: 0.3;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------- switch */
+
+/* A frame with a knob: at the left and dim when off, across and gold when on. */
+.k-toggle {
+  position: relative;
+  width: 2.5em;
+  height: 1.16em;
+  margin: 0 0.1em 0 0;
+  padding: 0;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  background: rgba(var(--k-ink-rgb), 0.5);
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--k-fast) ease;
+}
+
+.k-toggle-knob {
+  position: absolute;
+  left: 0.14em;
+  top: 0.14em;
+  bottom: 0.14em;
+  width: 0.98em;
+  background: var(--k-bone-dim);
+  clip-path: polygon(0.2em 0, 100% 0, 100% calc(100% - 0.2em), calc(100% - 0.2em) 100%, 0 100%, 0 0.2em);
+  transition:
+    transform var(--k-mid) var(--k-ease),
+    background-color var(--k-fast) ease;
+}
+
+.k-toggle.is-on .k-toggle-knob {
+  background: var(--k-gold);
+  transform: translateX(1.14em);
+}
+
+.k-field.is-focus .k-toggle,
+.k-toggle.is-focus,
+.k-toggle:hover,
+.k-toggle:focus-visible {
+  border-color: var(--k-gold);
+}
+
+.k-toggle:active .k-toggle-knob {
+  background: var(--k-gold-hot);
+}
+
+.k-toggle:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ----------------------------------------------------------------- choice */
+
+/* A few options side by side, as words in small print: the chosen one in gold over a gold stroke. */
+.k-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1em 1.25em;
+}
+
+.k-seg {
+  position: relative;
+  margin: 0;
+  padding: 0.5em 0 0.46em;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone-dim);
+  outline: none;
+  transition: color var(--k-fast) ease;
+}
+
+.k-seg::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0.22em;
+  bottom: 0.1em;
+  height: var(--k-hair);
+  background: var(--k-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.k-seg:hover,
+.k-seg:focus-visible {
+  color: var(--k-bone);
+}
+
+.k-seg.is-on {
+  color: var(--k-gold);
+}
+
+.k-seg.is-on::after {
+  transform: scaleX(1);
+}
+
+.k-seg:focus-visible::after {
+  transform: scaleX(1);
+  background: var(--k-bone-soft);
+}
+
+.k-seg.is-on:focus-visible::after {
+  background: var(--k-gold-hot);
+}
+
+.k-seg:active {
+  color: var(--k-gold-hot);
+}
+
+.k-seg:disabled {
+  color: var(--k-bone-faint);
+  cursor: default;
+}
+
+/* ------------------------------------------------------------------- tabs */
+
+/* A screen's sections: words in the display face under their numbers, on a rule; a gold bar travels to the open one. */
+.k-tabs {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2.3em;
+  padding: 0 0 0.62em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.k-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.9em;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: 0.014em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone);
+  opacity: 0.4;
+  outline: none;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease;
+}
+
+.k-tab-index {
+  font-family: var(--k-text);
+  font-stretch: 100%;
+  font-size: 0.38em;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.26em;
+  color: var(--k-bone-soft);
+  transition: color var(--k-fast) ease;
+}
+
+.k-tab:hover {
+  opacity: 0.78;
+}
+
+.k-tab.is-on {
+  opacity: 1;
+}
+
+.k-tab.is-on .k-tab-index {
+  color: var(--k-gold);
+}
+
+.k-tabs.is-focus .k-tab.is-on {
+  color: var(--k-gold);
+}
+
+.k-tab:active {
+  color: var(--k-gold-hot);
+}
+
+.k-tab:disabled {
+  opacity: 0.14;
+  cursor: default;
+}
+
+/*
+ * The keys that turn the tabs: the first in the margin before the row (the tabs keep the column's edge), the second
+ * after the last tab.
+ */
+.k-tabs-key {
+  display: inline-flex;
+  align-self: flex-end;
+  margin: 0 0 0.3em -1em;
+}
+
+.k-tabs-key:first-child {
+  position: absolute;
+  right: 100%;
+  bottom: 0.62em;
+  margin: 0 0.9em 0.3em 0;
+}
+
+.k-tabs-key .k-key {
+  margin: 0;
+}
+
+.k-tabs-mark {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k-hair) * -1);
+  width: 1px;
+  height: calc(var(--k-hair) * 2);
+  background: var(--k-gold);
+  transform: translateX(var(--k-tab-x, 0px)) scaleX(var(--k-tab-w, 0));
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+/* ------------------------------------------------------------- key slots */
+
+/* An action's keys: caps squared like stamps, one a slot; an empty slot is a dash. */
+.k-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.k-slot {
+  display: inline-grid;
+  place-items: center;
+  min-width: 5.6em;
+  height: 2.2em;
+  margin: 0;
+  padding: 0 0.7em;
+  border: var(--k-hair) solid var(--k-bone-faint);
+  background: rgba(var(--k-ink-rgb), 0.5);
+  cursor: pointer;
+  font-family: var(--k-text);
+  font-size: 0.68em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone-soft);
+  outline: none;
+  transition:
+    border-color var(--k-fast) ease,
+    color var(--k-fast) ease,
+    background-color var(--k-fast) ease;
+}
+
+.k-slot.is-empty {
+  color: var(--k-bone-faint);
+}
+
+.k-slot:hover,
+.k-slot.is-focus {
+  border-color: var(--k-gold);
+  color: var(--k-gold);
+  background: var(--k-gold-wash);
+}
+
+.k-slot:active {
+  color: var(--k-gold-hot);
+}
+
+/* Waiting for a key: the slot is lit, and its word breathes. */
+.k-slot.is-capture {
+  border-color: var(--k-gold);
+  background: rgba(252, 193, 55, 0.2);
+  color: var(--k-gold-hot);
+  animation: k-slot-wait 1.1s ease-in-out infinite;
+}
+
+/* Another action holds the same key. */
+.k-slot.is-clash {
+  border-color: var(--k-alarm);
+  color: var(--k-alarm);
+}
+
+.k-slot:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+@keyframes k-slot-wait {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* An action's keys on a field's line: its name, then its slots at the line's end. */
+.k-field--keys {
+  grid-template-columns: var(--k-field-label) minmax(0, 1fr);
+  cursor: default;
+}
+
+.k-field--keys .k-keys {
+  justify-self: end;
+}
+
+.k-field--keys.is-capture .k-field-label {
+  color: var(--k-gold);
+}
+
+/* ------------------------------------------------------------ focus ring */
+
+/* As the option row's: a gold corner at the field's head, for the keyboard and the gamepad. */
+.k-field::after {
+  content: "";
+  position: absolute;
+  left: -0.75em;
+  top: 0.42em;
+  width: 0.45em;
+  height: 0.45em;
+  border: 0 solid var(--k-gold);
+  border-width: var(--k-hair) 0 0 var(--k-hair);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--k-fast) ease;
+}
+
+.kit:not([data-nav="pointer"]) .k-field.is-focus::after {
+  opacity: 1;
+}

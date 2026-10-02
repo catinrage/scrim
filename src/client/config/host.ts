@@ -135,10 +135,15 @@ export class SettingsHost {
     return Object.fromEntries(BINDABLE.map((a) => [a, String(this.store.get(bindId(a)))])) as Bindings;
   }
 
-  /** The window's mode changed outside the page (F11, the app's own): those who show it hear of it. */
-  windowChanged(mode: string, before: string): void {
+  /**
+   * The window's mode changed outside the page (F11, the app's own), or was first heard (`before` null: until then the
+   * setting read its default): those who show it hear of it.
+   */
+  windowChanged(mode: string, before: string | null): void {
     const def = SETTINGS.all.find((d) => d.apply === "window");
-    if (def && mode !== before) for (const fn of [...this.listeners]) fn(def, mode, before);
+    if (!def) return;
+    const was = before ?? String(def.default);
+    if (mode !== was) for (const fn of [...this.listeners]) fn(def, mode, was);
   }
 
   private put(def: SettingDef, raw: unknown): SettingValue | undefined {

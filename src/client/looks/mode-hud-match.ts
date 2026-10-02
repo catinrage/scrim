@@ -77,6 +77,8 @@ function banner(v: ModeView, st: MatchState, title: string, color: string | null
     detail,
     next: st.intermission > 0 ? nextMatchIn(v.time, st) : null,
     podium: players(v, localId).slice(0, PODIUM),
+    // The result in the kit's print, as every game's is (ui/css/mode-kit.css).
+    look: "kit",
   };
 }
 
