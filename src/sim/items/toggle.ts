@@ -85,6 +85,8 @@ export function toggleWorn(ctx: SimContext, s: Soldier, slot: number, busy = fal
     useWorn(ctx, s, it, def, def.worn.use);
     return;
   }
+  // Not switched at all (a cloak): its key does nothing.
+  if (def.worn?.fixed) return;
   if (busy || s.busy || !changes(it, def, "worn")) return;
   const time = def.worn?.toggle ?? 0;
   if (time > 0) startChannel(ctx, s, "toggle", it, time, 0);

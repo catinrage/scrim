@@ -16,6 +16,9 @@ import type { PlateReflect } from "../melee/reflect";
 
 // What brings something into the world from elsewhere (types-summon.ts), under its name here.
 export type { CallAction } from "./types-summon";
+// (light and shadow: an area held up while its button is held; a veil — their own file, this one is long enough)
+import type { SustainAction, VeilDef } from "./types-light";
+export type { SustainAction, VeilDef } from "./types-light";
 
 // ------------------------------------------------------------------- ids
 
@@ -530,7 +533,9 @@ export type ActionDef =
   // appended (Buildings: the builder's kit)
   | BuildAction
   // appended (what is called down out of the sky: sim/items/call.ts)
-  | CallAction;
+  | CallAction
+  // appended (light and shadow: an area held up while its button is held)
+  | SustainAction;
 
 export type ActionKind = ActionDef["kind"];
 
@@ -624,6 +629,9 @@ export interface WornDef {
    * (`passive.battery`: its `mag`), which comes back by itself (`passive.recharge`); it works again once that is full.
    */
   readonly use?: WornUse;
+  // appended (worn equipment that is neither switched nor used: a cloak — light and shadow, sim/veil.ts)
+  /** It is not switched: its passive works for as long as it is worn (its instance is `on` from the start); its slot's key does nothing. */
+  readonly fixed?: boolean;
 }
 
 /**
@@ -659,6 +667,9 @@ export interface Passive {
    * team's sight —, walls still do; the client draws the thermal view.
    */
   readonly thermal?: boolean;
+  // appended (light and shadow: a veil — sim/veil.ts)
+  /** It veils its wearer in the dark: kept low, slow and quiet where no light falls, others make it out only close by. */
+  readonly veil?: VeilDef;
 }
 
 /**

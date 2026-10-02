@@ -36,6 +36,7 @@ import { AREA, areaDef, areaExtent, endArea } from "./area";
 import { floodHas, floodsPoint } from "./flood";
 import { wetAt } from "./ground";
 import { blastReaches } from "../projectiles/blast-reach";
+import { underRoof } from "../roofs";
 import type { AreaApply, AreaDef, AreaEntity, AreaSmother } from "./types";
 import type { SmokeExtent } from "../smoke";
 
@@ -59,11 +60,17 @@ export function wetness(ctx: SimRead, a: Readonly<AreaEntity>): number {
  */
 export function inArea(ctx: SimContext, a: Readonly<AreaEntity>, x: number, y: number, top: number, def: AreaDef = areaDef(a)): boolean {
   const ap = def.apply;
-  const ground = ctx.map.groundAt(a.originX, a.originY);
   const feet = ctx.map.groundAt(x, y);
+  // What comes down from the sky (a column of light: `sky`) lands on whatever is there: its band is over the body's own
+  // ground, it is on both sides of a wall alike, and never under a roof.
+  const ground = def.sky ? feet : ctx.map.groundAt(a.originX, a.originY);
   const z0 = ground + (ap?.z0 ?? -1e3);
   const z1 = ground + (ap?.z1 ?? 1e3);
   if (feet >= z1 || feet + top <= z0) return false;
+  if (def.sky) {
+    areaExtent(a, extent);
+    return extent.radius > 0 && smath.hypot(x - a.x, y - a.y) <= extent.radius && !underRoof(ctx.map, x, y);
+  }
   if (ap?.reach !== undefined) {
     const mid = Math.min(z1, Math.max(z0, feet + top * 0.66));
     return smath.hypot(x - a.x, y - a.y) <= ap.reach && clearLine(ctx.map, a.x, a.y, (z0 + z1) / 2, x, y, mid, TILES_ONLY);
@@ -93,12 +100,17 @@ export function doseArea(ctx: SimContext, a: AreaEntity, def: AreaDef, ap: AreaA
   const reach = ap.reach ?? extent.radius;
   const side = { id: a.owner, team: a.team };
   const ff = st.rules.friendlyFire;
+  // A second status at the same beat, by its own rule of whom (a column that burns also spots: `AreaDef.also`).
+  const also = def.also;
+  const more = also && !(also.dark !== undefined && st.rules.dark < also.dark) ? also.dose * a.strength * extent.density : 0;
   for (const id of ctx.world.near(a.x, a.y, reach, LAYER.Body, near)) {
     const s = ctx.world.soldier(id);
     if (!s || !s.alive) continue;
-    if (ap.who === "hostile" ? !hostile(st, side, s) : !ff && s.id !== a.owner && friendly(st, side, s)) continue;
-    if (!inArea(ctx, a, s.x, s.y, bodyTop(s), def)) continue;
-    applyStatus(ctx, s, ap.status, amount, { source: a.item, by: a.owner, ...(ap.hold !== undefined ? { hold: ap.hold } : {}), fromX: a.x, fromY: a.y });
+    const takes = !(ap.who === "hostile" ? !hostile(st, side, s) : !ff && s.id !== a.owner && friendly(st, side, s));
+    const takesMore = also !== undefined && more > 0.02 && !(also.who === "hostile" ? !hostile(st, side, s) : !ff && s.id !== a.owner && friendly(st, side, s));
+    if ((!takes && !takesMore) || !inArea(ctx, a, s.x, s.y, bodyTop(s), def)) continue;
+    if (takes) applyStatus(ctx, s, ap.status, amount, { source: a.item, by: a.owner, ...(ap.hold !== undefined ? { hold: ap.hold } : {}), fromX: a.x, fromY: a.y });
+    if (takesMore && s.alive) applyStatus(ctx, s, also.status, more, { source: a.item, by: a.owner, ...(also.hold !== undefined ? { hold: also.hold } : {}), fromX: a.x, fromY: a.y });
   }
 }
 

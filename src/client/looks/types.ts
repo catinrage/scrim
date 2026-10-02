@@ -24,6 +24,7 @@ import type { FallLook, NatureLooks } from "./types-nature";
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
 export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
+import type { LightLooks } from "./light-looks";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -66,7 +67,7 @@ export type CycleStyleId = "pump" | "bolt";
  * `call` something called down out of the sky over a channel (a scroll: its look's `call`,
  * client/systems/arcana/call-fx.ts — nothing leaves the hand).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -347,8 +348,12 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph; (appended) a flask's glass and the ground freezing over (`ice`). */
-  readonly shatter?: "bottle" | "ice";
+  /**
+   * It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph;
+   * (appended) a flask's glass and the ground freezing over (`ice`); a lantern's glass and the dark pouring out of it,
+   * the air going with the light (`dark`: audio/synth-light.ts).
+   */
+  readonly shatter?: "bottle" | "ice" | "dark";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
@@ -674,6 +679,9 @@ export interface ItemLook {
   // appended (nature and death — a call down out of the sky …: looks/types-nature.ts)
   /** What nature and death show and sound for it: a call's mark, reading and cast (the `call` fire style). */
   readonly nature?: NatureLooks;
+  // appended (light and shadow — a veil worn, a column of sunlight, a spirit's orb: looks/light-looks.ts)
+  /** What light and shadow show for it. */
+  readonly light?: LightLooks;
 }
 
 /**
