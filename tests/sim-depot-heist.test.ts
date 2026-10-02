@@ -214,17 +214,18 @@ describe("light and dark on the Depot", () => {
     const { sim, thief } = alone();
     const lit = (at: Point) => litAt(sim, thief, at);
     expect([lit(DEPOT_SPOTS.apronPool), lit({ x: 33.5, y: 36.5 }), lit(DEPOT_SPOTS.parking)]).toEqual([true, true, true]);
-    // The dark lane: up the drive from north of the gate's pool to the office's front door, and the passage's mouth.
+    // The dark lane: up the drive from north of the gate's pool to the passage's mouth and the office's corner — where
+    // the front door's bulkhead takes over: whoever stands at that door stands in its light.
     for (let y = 30.5; y >= 18.5; y -= 1) expect({ y, lit: lit({ x: DEPOT_SPOTS.lane.x, y }) }).toEqual({ y, lit: false });
-    expect(lit({ x: doorSpot("front").x, y: doorSpot("front").y + 1 })).toBe(false);
+    expect([lit({ x: 34.5, y: 18.6 }), lit({ x: doorSpot("front").x, y: doorSpot("front").y + 1 })]).toEqual([false, true]);
     // The lane behind the containers, along the south wall, from the fence to the gate's dark side.
     for (let x = 6.5; x <= 28.5; x += 1) expect({ x, lit: lit({ x, y: 38.5 }) }).toEqual({ x, lit: false });
     // The street where the thieves start, the lanes round the block, the lot: no lamp reaches them …
     for (const at of [DEPOT_SPOTS.start, { x: 2.5, y: 30.5 }, { x: 30.5, y: 2.5 }, { x: 61.5, y: 30.5 }, DEPOT_SPOTS.lot]) expect(lit(at)).toBe(false);
-    // … but the gate's floodlights light its front right across the street, and the gateway — but for its west jamb,
-    // in the wall's own shadow.
-    for (let y = 41.5; y <= 45.5; y += 1) expect({ y, lit: lit({ x: 32.5, y }) }).toEqual({ y, lit: true });
+    // … but the gate's floodlight lights the gateway — but for its west jamb, in the wall's own shadow — and falls
+    // through it onto the street before it; a few steps along the street either way it is dark.
     expect([lit({ x: 33.5, y: 40.5 }), lit({ x: 30.5, y: 40.5 })]).toEqual([true, false]);
+    expect([lit({ x: 32.5, y: 42.5 }), lit({ x: 27.5, y: 42.5 }), lit({ x: 38.5, y: 42.5 })]).toEqual([true, false, false]);
     // In the warehouse the middle aisle is lit between its shelving; the cross aisle's south side is not.
     expect([lit({ x: 17.5, y: 13.5 }), lit({ x: 17.5, y: 16.5 })]).toEqual([true, false]);
     // Inside: the walkway, the lobby, the whole corridor, the first office and the safe's room are lit; the second
@@ -233,14 +234,19 @@ describe("light and dark on the Depot", () => {
     const c = ROOMS.corridor;
     for (let x = c.x0 + 0.5; x < c.x1; x += 1) expect({ x, lit: lit({ x, y: c.y0 + 1 }) }).toEqual({ x, lit: true });
     expect([lit({ x: 50.5, y: 14.5 }), lit({ x: 9.5, y: 15.5 }), lit({ x: 25.5, y: 15.5 })]).toEqual([false, false, false]);
-    // The office's front: the walk under the lamp post's light east of the window, dark west of it, toward the front
-    // door. The lit window is its own light: with the lamp post switched off, the walk outside it is still lit.
-    expect([lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 }), lit({ x: 40.5, y: 18.5 })]).toEqual([true, true, false]);
+    // The office's front is lit from end to end: the front door's bulkhead, the first office's window, the lamp post.
+    // Each is its own light: with the lamp post switched off the walk outside the window is still lit, and the door;
+    // with the lobby's circuit off the door is dark.
+    expect([lit({ x: 40.5, y: 18.5 }), lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 })]).toEqual([true, true, true]);
     setLamps(sim, lampsOn(sim.map, "yard"), LAMP.Off, true);
-    expect([lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 }), lit(DEPOT_SPOTS.parking)]).toEqual([true, false, false]);
+    expect([lit({ x: 40.5, y: 18.5 }), lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 }), lit(DEPOT_SPOTS.parking)]).toEqual([true, true, false, false]);
     setLamps(sim, lampsOn(sim.map, "yard"), LAMP.Off, false);
-    // The back door's old lamp lights its porch; the back gate and the fuse box are in the dark.
-    expect([lit({ x: 44.5, y: 8.4 }), lit({ x: 53.2, y: 6.5 }), lit(DEPOT_SPOTS.atFuseBox)]).toEqual([true, false, false]);
+    setLamps(sim, lampsOn(sim.map, "lobby"), LAMP.Off, true);
+    expect([lit({ x: 40.5, y: 18.5 }), lit(DEPOT_SPOTS.lobby)]).toEqual([false, false]);
+    setLamps(sim, lampsOn(sim.map, "lobby"), LAMP.Off, false);
+    // The back strip: a bulkhead's pool at the back door and one at the fuse box — whoever works either stands in
+    // the light —, the back gate and the long stretch between them in the dark.
+    expect([lit({ x: 44.5, y: 8.4 }), lit(DEPOT_SPOTS.atFuseBox), lit({ x: 53.2, y: 6.5 }), lit({ x: 28.5, y: 6.5 })]).toEqual([true, true, false, false]);
   });
 
   test("every switch, pressed from where a thief stands at it, puts out its own circuit's lamps — and no other", () => {

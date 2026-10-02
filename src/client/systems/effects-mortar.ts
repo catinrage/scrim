@@ -1,6 +1,7 @@
 /**
  * A mortar's effects (docs/tracks/emplacements.md), on the sim's events for a mounted launcher whose look says how its
- * launch looks (`MountLook.launch`: the mortar pit):
+ * launch looks (`MountLook.launch`: the mortar pit; a building's head's: a tube that fires by itself, client/mounts.ts
+ * `launchLook`):
  *
  * - the launch: a hot flash out of the muzzle (and its light, which lights the pit at night), a thick puff of grey
  *   smoke blown up out of the tube and rolling off on the wind, a ring of dust racing out along the ground round the
@@ -19,9 +20,9 @@ import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { friendly } from "../../sim/teams/teams";
 import { onRoof } from "../../sim/roofs";
 import { shownHeight } from "../altitude";
-import { projectileLookOf } from "../looks";
+import { itemAnchors, projectileLookOf } from "../looks";
 import type { LightInput } from "../frame-builder";
-import { eventMount, mountFrame, mountLook, mountNow, onGun } from "../mounts";
+import { eventMount, handsOn, launchLook, mountFrame, mountNow, onGun } from "../mounts";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import type { Pose } from "../interpolate";
 import type { ClientContext, ClientSystem } from "../system";
@@ -30,6 +31,9 @@ import { CHIPS, DUST, FLASH_LIGHT, FLASH_SPRITE, GUN_SMOKE, SCORCH, scale } from
 import { DECAL_KIND } from "../../render/decal-layout";
 import type { DecalStamp } from "../../render/frame";
 
+/** A tube's muzzle without an anchor (its frame, the mounts' units), and how far past its muzzle the flash and the smoke start. */
+const MUZZLE = 1.28;
+const PAST = 0.02;
 /** The launch's flash: its life (s) and its light's reach (m). */
 const FLASH = { life: 0.09, reach: 9, size: 0.55 } as const;
 /** A shell's crater: its scorch's radius (m; a grenade's 1.5), the clods it throws, its dust column and ring. */
@@ -64,15 +68,15 @@ export function mortarEffectsSystem(): ClientSystem {
 
   function launch(ctx: ClientContext, e: SimEventMap["launch"]): void {
     const mount = eventMount(ctx.sim, e.mountId, e.item);
-    const looks = mount ? mountLook(mount.e.def, mount.index) : undefined;
-    const fx = looks?.mount.launch;
-    if (!mount || !looks || !fx) return;
+    const fx = mount ? launchLook(mount.e.def, mount.index) : undefined;
+    if (!mount || !fx) return;
     const me = ctx.sim.soldier(ctx.localId);
     const shooter = ctx.sim.soldier(e.soldierId);
     const own = me && shooter && friendly(ctx.sim.state, me, shooter);
     if (!own && ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1)) return;
     mountNow(mount.e, mount.index, frame);
-    onGun(frame, { x: 1.3, y: 0, z: 0 }, frame.pitch, at);
+    // Just past its muzzle, up the pitched bore (its model's muzzle anchor).
+    onGun(frame, { x: (itemAnchors(e.item)?.muzzle ?? MUZZLE) + PAST, y: 0, z: 0 }, frame.pitch, at);
     const dx = Math.cos(frame.yaw) * Math.cos(frame.pitch);
     const dy = Math.sin(frame.yaw) * Math.cos(frame.pitch);
     const dz = Math.sin(frame.pitch);
@@ -132,8 +136,8 @@ export function mortarEffectsSystem(): ClientSystem {
         fadeOut: 0.8,
       });
     }
-    // The crew feels it.
-    if (e.soldierId === ctx.localId) {
+    // The crew feels it (nobody does a tube that fires by itself: its owner may be anywhere).
+    if (e.soldierId === ctx.localId && handsOn(ctx.sim, e.soldierId, e.mountId)) {
       ctx.camera.shake(0.22);
       ctx.camera.kick(-dx * 0.05, -dy * 0.05);
     }

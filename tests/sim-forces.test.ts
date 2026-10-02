@@ -40,7 +40,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number 
 describe("a pull, as a force kind", () => {
   test("whole at its point and nothing at its radius, eased inside its core; not through a wall", () => {
     const sim = yard();
-    const f: Field = { id: 1, owner: -1, x: 6.5, y: 2.5, z: 0.2, def: VOID_PULL };
+    const f: Field = { id: 1, owner: -1, x: 6.5, y: 2.5, z: 0.2, angle: 0, def: VOID_PULL };
     const out: Draw = { dx: 0, dy: 0, dz: 0, share: 0, dist: 0 };
     // 3 m east of it, along the floor: half the way out, half the pull, drawn west.
     expect(forceAt(sim.map, f, 9.5, 2.5, 0.2, 1, out)).toBe(true);
@@ -97,7 +97,7 @@ describe("the Void Pearl", () => {
     expect(openFields(sim, [])).toEqual([]);
     runTicks(sim, 3);
     expect(fieldOf(p)).toBe(VOID_PULL);
-    expect(openFields(sim, [])).toEqual([{ id: p.id, owner: s.id, x: 6.5, y: 2.5, z: VOID_PULL.rise, def: VOID_PULL }]);
+    expect(openFields(sim, [])).toEqual([{ id: p.id, owner: s.id, x: 6.5, y: 2.5, z: VOID_PULL.rise, angle: p.angle, def: VOID_PULL }]);
   });
 
   test("a soldier standing is carried to it, slower the farther off, never past it; its own velocity stays its legs'", () => {

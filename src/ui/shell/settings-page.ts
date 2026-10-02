@@ -11,15 +11,13 @@
  * shell copies to the backdrop as it changes (`changed`).
  */
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
+import type { SettingsHost } from "../../client/config/host";
 import type { NavAction } from "../kit/nav";
 import { focusables, Menus, moveFocus, nudge } from "../menus";
-import { loadPrefs, savePrefs, type PrefStore } from "../prefs";
 
-/** The player's settings: the defaults under what `store` remembers (`remember` false — the shot harness — the defaults alone). */
-export function userSettings(store: PrefStore | null, remember = true): SandboxSettings {
-  const settings = { ...DEFAULT_SETTINGS };
-  if (remember) loadPrefs(store, settings);
-  return settings;
+/** The player's settings: the defaults under what the page's settings keep (client/config/store.ts). */
+export function userSettings(profile: Pick<SettingsHost, "fields">): SandboxSettings {
+  return { ...DEFAULT_SETTINGS, ...profile.fields() };
 }
 
 export interface SettingsPageHandlers {
@@ -35,7 +33,7 @@ export class SettingsPage {
   constructor(
     private readonly mount: HTMLElement,
     private readonly user: SandboxSettings,
-    private readonly store: PrefStore | null,
+    private readonly profile: SettingsHost,
     private readonly handlers: SettingsPageHandlers,
   ) {}
 
@@ -82,7 +80,8 @@ export class SettingsPage {
       openSandbox: nothing,
       back: () => this.handlers.close(),
       changed: () => {
-        savePrefs(this.store, this.user);
+        // Kept, and applied to the scene behind (the player's own alone: client/config/apply.ts).
+        this.profile.adopt(this.user);
         this.handlers.changed();
       },
     });

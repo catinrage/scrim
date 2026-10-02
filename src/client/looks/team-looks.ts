@@ -40,6 +40,12 @@ export interface TeamLook {
   readonly skins: readonly SkinLook[];
   /** The settings field that remembers the kit the player picks on it (none: its classic look, no row in the picker). */
   readonly pick?: KitPick;
+  // appended (Settings › Accessibility › Team colours)
+  /**
+   * Its colour on the HUD and its ring on the ground in the palette told apart without red and green (Okabe and Ito's:
+   * orange, sky blue, bluish green, yellow, reddish purple). Absent: its own colours in every palette.
+   */
+  readonly safe?: { readonly css: string; readonly ring: Rgb };
   // appended (Heist: the thief and the guard as characters)
   /** How its members carry themselves (client/rig/bearing.ts BEARINGS); absent: as soldiers do. */
   readonly bearing?: BearingId;
@@ -53,8 +59,8 @@ export interface TeamLook {
 }
 
 const LOOKS: readonly TeamLook[] = [
-  { id: "raiders", css: "#ff7556", color: RAIDERS_COLOR, ring: [0.8, 0.03, 0.07], sleeve: 0.9, skins: RAIDERS, pick: "skinRaiders" },
-  { id: "taskforce", css: "#7eaaff", color: TASK_FORCE_COLOR, ring: [0.04, 0.2, 0.95], sleeve: 1.1, skins: TASK_FORCE, pick: "skinTaskForce" },
+  { id: "raiders", css: "#ff7556", color: RAIDERS_COLOR, ring: [0.8, 0.03, 0.07], sleeve: 0.9, skins: RAIDERS, pick: "skinRaiders", safe: { css: "#ffb000", ring: [0.9, 0.42, 0] } },
+  { id: "taskforce", css: "#7eaaff", color: TASK_FORCE_COLOR, ring: [0.04, 0.2, 0.95], sleeve: 1.1, skins: TASK_FORCE, pick: "skinTaskForce", safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] } },
 ];
 
 /** The N-team proofs' third team (sim/content/teams.ts TEST_TEAM_DEFS): the raiders' kits in emerald. */
@@ -64,7 +70,7 @@ const TEST_LOOKS: readonly TeamLook[] = [{ id: "test-militia", css: "#6fdc84", c
  * The deathmatch's one team (foundation P6b: `everyone`, hostile to itself): violet, both sides' kits. Appended after
  * the test team's look, so no palette row moves.
  */
-const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color: FREE_COLOR, ring: [0.42, 0.04, 0.78], sleeve: 1, skins: FREE_FOR_ALL }];
+const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color: FREE_COLOR, ring: [0.42, 0.04, 0.78], sleeve: 1, skins: FREE_FOR_ALL, safe: { css: "#e58fc0", ring: [0.6, 0.19, 0.39] } }];
 
 /**
  * The heist's sides (sim/content/teams.ts `thieves`, `guards`; appended after the deathmatch's, so no palette row
@@ -79,6 +85,7 @@ const HEIST_LOOKS: readonly TeamLook[] = [
     ring: [0.04, 0.6, 0.55],
     sleeve: 0.92,
     skins: THIEVES,
+    safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] },
     bearing: "prowler",
     rim: 1.6,
     wears: [
@@ -98,6 +105,7 @@ const HEIST_LOOKS: readonly TeamLook[] = [
     ring: [0.95, 0.5, 0.04],
     sleeve: 1.06,
     skins: GUARDS,
+    safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] },
     bearing: "watchman",
     wears: [
       // The torch: in the off hand while its light is on (the light shines from its lens), on its belt ring while off.
@@ -120,8 +128,31 @@ export function teamLook(t: TeamsView, team: number): TeamLook | null {
   return s ? (TEAM_LOOKS.find(s.def) ?? null) : null;
 }
 
+/** The palette in use (Settings › Accessibility › Team colours; the game sets it as its settings apply: client/game.ts). */
+let palette: "standard" | "safe" = "standard";
+
+/** The teams' colours on the HUD and on the ground from now on: the standard ones, or those told apart without red and green. */
+export function setTeamPalette(to: "standard" | "safe"): void {
+  palette = to;
+}
+
+/** A look's colour on the HUD (CSS), in the palette in use. */
+export const lookCss = (look: TeamLook): string => (palette === "safe" ? (look.safe?.css ?? look.css) : look.css);
+
+/** A look's ring on the ground (linear), in the palette in use. */
+export const lookRing = (look: TeamLook): Rgb => (palette === "safe" ? (look.safe?.ring ?? look.ring) : look.ring);
+
 /** Team `team`'s colour on the HUD (null: no team — a dummy, the world, a soldier who left). */
-export const teamCss = (t: TeamsView, team: number): string | null => teamLook(t, team)?.css ?? null;
+export function teamCss(t: TeamsView, team: number): string | null {
+  const look = teamLook(t, team);
+  return look ? lookCss(look) : null;
+}
+
+/** Team `team`'s ring on the ground (null: no team). */
+export function teamRing(t: TeamsView, team: number): Rgb | null {
+  const look = teamLook(t, team);
+  return look ? lookRing(look) : null;
+}
 
 /** The kit a look's soldiers wear for skin `skin` (an unknown one: its classic look). */
 export const skinOf = (look: TeamLook, skin: number): SkinLook => look.skins[skin] ?? look.skins[0]!;

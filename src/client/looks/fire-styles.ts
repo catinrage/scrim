@@ -82,4 +82,13 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   build: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Arcana) Something called down out of the sky over a channel: nothing out of a muzzle; what it strikes, its blast says.
   call: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (light and shadow) An area held up while Fire is held (a column of sunlight called down): nothing leaves a muzzle
+  // and no blow is struck; what is seen is its area's look (client/systems/arcana/column-fx.ts), what burns, its dose.
+  sustain: { muzzleSparks: 0, pellets: false, strike: "none", continuous: true },
+  // (sound) A bell rung, a wave sent out: the rig swings it as a blade (rig/actions.ts), nothing leaves a muzzle and
+  // nobody is struck; the wave is its look's (`sonic.pulse`, client/systems/arcana/pulse-fx.ts).
+  pulse: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // (sound) A horn blown, a scream: nothing leaves a muzzle and no round strikes anybody; the air it tears is its
+  // look's (`sonic.scream`, client/systems/arcana/scream-fx.ts).
+  scream: { muzzleSparks: 0, pellets: false, strike: "none" },
 };

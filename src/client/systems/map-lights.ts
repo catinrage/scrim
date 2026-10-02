@@ -2,7 +2,8 @@
  * Lamps carried by map props (world+light track): lanterns hanging in the
  * arcade (steady, with a slight warm flicker; weaker by day, so the arcade
  * stays shade with warm pools under each lantern), tired lamps in the tunnel
- * (dimmer, with dips), and the yard's floodlight (a cone that switches on
+ * (dimmer, with dips), bulkheads on outside walls (a lantern's light, hung
+ * out from the wall), and the yard's floodlight (a cone that switches on
  * as the sun gets low). Every lamp casts shadows through its occlusion row.
  * Lamps whose light cannot reach the view are culled here; the FrameBuilder
  * then budgets all lights to MAX_LIGHTS (flashes and explosions win).
@@ -15,7 +16,7 @@
 import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
 import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
-import { PROP_INFO, STREET_ARM, type PropPlacement } from "../../sim/map-types";
+import { BULKHEAD_OUT, PROP_INFO, STREET_ARM, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
 import { lampPower } from "../lamp-power";
 import { darkness, sunElevation } from "../sky";
@@ -138,7 +139,9 @@ export function lampLights(
       continue;
     }
     const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern * shape.gain) * lantern * on * lampFlicker(time, p.seed, tired);
-    out.push({ x: p.x, y: p.y, z: light.height, color: scaled(light.color, k), radius, shadows: true, falloff: night ? shape.falloff : LIGHT_FALLOFF });
+    // A bulkhead burns as a lantern does, out from the wall it hangs on (sim/lamps/lamps.ts: where the dark rule has it).
+    const hung = p.kind === "bulkhead" ? BULKHEAD_OUT : 0;
+    out.push({ x: p.x + Math.cos(p.rot) * hung, y: p.y + Math.sin(p.rot) * hung, z: light.height, color: scaled(light.color, k), radius, shadows: true, falloff: night ? shape.falloff : LIGHT_FALLOFF });
   }
   return out;
 }

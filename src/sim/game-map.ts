@@ -8,7 +8,7 @@
  * over them. Every change bumps `version`, which a cache built from the tiles
  * checks (the audio's echo rooms); `tiles` is what the level textures build
  * from (render/level-textures.ts), rebuilt round a changed tile on its `tile`
- * event. Nothing changes a tile yet: every wall material is unbreakable.
+ * event. The map's own walls are unbreakable; doors and what is built change tiles (sim/doors/, sim/build/).
  */
 import type { BlockQuery, CircleObstacle } from "./collision";
 import type { TileChange } from "./damage/types";
@@ -56,7 +56,7 @@ export class GameMap implements BlockQuery, WalkGrid {
   readonly stems: readonly LinePost[];
   /** The tiles now: the parsed layers with this sim's tile changes applied (the floor and variant never change). */
   readonly tiles: TileLayers;
-  /** Bumped by every tile change (`setTile`, `applyTiles`): a cache built from the tiles rebuilds when it moves. */
+  /** Bumped by every change of a tile's layers (`setTile`, `applyTiles`; not of its hit points alone): a cache built from the tiles rebuilds when it moves. */
   version = 0;
   private readonly solid: Uint8Array;
   private readonly height: Float32Array;
@@ -101,10 +101,21 @@ export class GameMap implements BlockQuery, WalkGrid {
     this.version++;
   }
 
-  /** One tile as a change leaves it (sim/damage/tiles.ts, which keeps the change in the state). */
-  setTile(c: TileChange): void {
+  /**
+   * One tile as a change leaves it (sim/damage/tiles.ts, which keeps the change in the state). True when its layers
+   * moved: a change of its hit points alone leaves the map, and its `version`, as they were (defect E8).
+   */
+  setTile(c: TileChange): boolean {
+    if (this.solid[c.i] === c.solid && this.height[c.i] === Math.fround(c.height) && this.wall[c.i] === c.wall && this.flags[c.i] === c.flags) return false;
     this.write(c);
     this.version++;
+    return true;
+  }
+
+  /** Tile `i` as the map was parsed again (a change taken back: sim/damage/tiles.ts `resetTile`). True when its layers moved. */
+  resetTile(i: number): boolean {
+    const d = this.data;
+    return this.setTile({ i, hp: 0, solid: d.solid[i]!, height: d.height[i]!, wall: d.wall[i]!, flags: d.flags[i]! });
   }
 
   private write(c: TileChange): void {

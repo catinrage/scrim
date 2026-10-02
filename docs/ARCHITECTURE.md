@@ -722,6 +722,20 @@ other ground; a dashed centre line along tiles flagged `TILE_FLAG.Lane`), concre
 parking bays, a pad's border) paint any made ground. Street lamps (prop `streetlight`: a pole, an arm `STREET_ARM`
 out over the road, a shadowed point light under its head from dusk to dawn, `client/systems/map-lights.ts`).
 
+**Bulkhead lights, and the modes a map suits** (appended, the Depot): prop `bulkhead` is a caged lamp on an outside
+wall — placed at the wall's face, looking along `rot` out of it; its light hangs `BULKHEAD_OUT` m before it, for the
+sim's lamp (`sim/lamps/lamps.ts`: on a circuit like any lamp) and the client's light (`client/systems/map-lights.ts`:
+a lantern's, a little whiter) alike; its model (`client/looks/fixtures/bulkhead-model.ts`, a fixture) is drawn by the
+props system, its glass glowing by its lamp's power. `MapDef.modes` names the game modes a map suits
+(`src/maps/modes.ts`: `mapSuits`, `FIGHT_MODES`; absent: every mode): the menu's setup, the sandbox panel's Map group
+and a session's change of mode offer or keep a map for those only — a hint for the hosts, never a rule of the sim.
+
+**A mode's night eye** (appended, Heist): `ModeHud.nightEye` (`client/night-eye.ts` `NightEye`: the least moon, sky
+and bounce light its night is drawn with, the share under a roof, the wall bases' occlusion). The sky system applies
+it to the frame's `sky` by the hour's moon share, so a dark night's picture can be read where no lamp reaches, while
+the sim's night — `rules.gloom` and `dark`, what is lit — is untouched; night vision's gain follows what is drawn. A
+mode without one is drawn as the sky has it. Heist's is `client/looks/heist/night.ts`.
+
 ### Renderer (`FrameView`, `src/render/frame.ts`)
 
 - `camera`, `time`, `dt`; `sky` (sun direction/colour/softness, sky and ground ambient, covered ambient, AO strength,

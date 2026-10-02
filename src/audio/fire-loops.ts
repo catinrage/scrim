@@ -1,14 +1,15 @@
 /**
  * Fire heard (Phases 4–5): what keeps sounding while something burns, followed once a frame by the audio director.
  *
- * - **A burning area's roar** (the fire look's areas: a Molotov's pool, a flamethrower's patches): the nearest
- *   MAX_AREAS each a loop — brown rumble under a breathy band of noise that swells and ebbs with the flames' flicker —
+ * - **A burning area's roar** (the fire look's areas: a Molotov's pool, a flamethrower's patches — and any area whose
+ *   look has a voice of its own: a column of sunlight's searing roar): the nearest MAX_AREAS each a loop — brown rumble under a breathy band of noise that swells and ebbs with the flames' flicker —
  *   as loud as it burns (its size, strength and density), placed like any sound (distance, walls, pan); and crackles
  *   (the status looks' `crackle` cue) popping round every fire within earshot, the bigger the more often.
  * - **A flamethrower's loops** (its look's `sound.stream`, a StreamVoice): while it is in hand with fuel, the
  *   pilot's thin hiss and flutter, close by only; while it pours (its `stream` pulses), the roar — a deep rumble, a
  *   rushing whoosh, a crackle of burning fuel riding on it —, falling away as it stops, with the tail's sputter
- *   (`torch` "stop"; its first pulse's whump is the `shot` cue's `torch` "start").
+ *   (`torch` "stop"; its first pulse's whump is the `shot` cue's `torch` "start"). A stream poured from a mount
+ *   (a sentry's nozzle on its building: its pulses name it) roars from its nozzle the same way.
  *
  * A loop is started when its fire is near enough to hear and stopped a moment after it has gone quiet. tools/render-
  * sounds.ts may drive the same classes offline.
@@ -34,6 +35,8 @@ const CRACKLE = { rate: 5, far: 30 } as const;
 /** A stream is pouring while its last pulse is this recent (sim s); a loop quiet this long (s) is stopped. */
 const POURING = 0.1;
 const QUIET_FOR = 0.6;
+/** A mount that poured is followed this long after its last pulse (sim s): its roar's tail, then it is forgotten. */
+const MOUNT_KEPT = 2;
 /** How quickly levels follow (s): the roar comes in fast and dies slower (the tail). */
 const ON = 0.04;
 const OFF = 0.35;
@@ -161,6 +164,12 @@ const AREA_VOICE: StreamVoice = {
   crackle: { rate: 13, gain: 0.16 },
 };
 
+/** The loop an area of definition `def` is heard by: its look's own voice, a fire's roar for the fire style, else none. */
+export function areaVoice(def: string): StreamVoice | undefined {
+  const look = areaLookOf(def);
+  return look.voice ?? (look.style === "fire" ? AREA_VOICE : undefined);
+}
+
 interface Heard {
   key: number;
   x: number;
@@ -177,15 +186,26 @@ export class FireLoops {
   private readonly loops = new Map<number, { loop: FireLoop; quiet: number }>();
   private readonly lastPulse = new Map<number, number>();
   private readonly pouring = new Set<number>();
+  /** The mounts that have poured lately (by entity id: never a soldier's): when, what, where its nozzle was. */
+  private readonly mounts = new Map<number, { at: number; item: string; x: number; y: number; pouring: boolean }>();
   private readonly nextCrackle = new Map<number, number>();
   private readonly placement: Placement = { delay: 0, gain: 0, cutoff: 18000, pan: 0, distance: 0, muffled: false };
   private readonly heard: Heard[] = [];
 
   constructor(private readonly core: AudioCore) {}
 
-  /** A flamethrower's pulse (sim time): it is pouring. */
-  onStream(soldierId: number, simTime: number): void {
-    this.lastPulse.set(soldierId, simTime);
+  /**
+   * A flamethrower's pulse (sim time): it is pouring — in `soldierId`'s hands, or (appended: a sentry's nozzle on its
+   * building, sim/build/) from mount `mount`, at its nozzle.
+   */
+  onStream(soldierId: number, simTime: number, mount?: { readonly id: number; readonly item: string; readonly x: number; readonly y: number }): void {
+    if (!mount) {
+      this.lastPulse.set(soldierId, simTime);
+      return;
+    }
+    const m = this.mounts.get(mount.id);
+    if (m) Object.assign(m, { at: simTime, item: mount.item, x: mount.x, y: mount.y });
+    else this.mounts.set(mount.id, { at: simTime, item: mount.item, x: mount.x, y: mount.y, pouring: false });
   }
 
   /** One frame: the listener at (lx, ly), `viewWidth` m across the screen; `blocked` says a wall stands in between. */
@@ -196,8 +216,9 @@ export class FireLoops {
     const heard = this.heard;
     heard.length = 0;
     let areas = 0;
-    // Burning areas: the nearest few roar; every one within earshot crackles.
-    const fires = sim.world.all(AREA).filter((a) => areaLookOf(a.def).style === "fire");
+    // Burning areas — and whatever else stands with a loop of its own (an area look's `voice`: a column of light) —:
+    // the nearest few roar; every one within earshot crackles.
+    const fires = sim.world.all(AREA).filter((a) => areaVoice(a.def) !== undefined);
     fires.sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly));
     for (const a of fires) {
       areaExtent(a, ext);
@@ -206,7 +227,7 @@ export class FireLoops {
       if (level <= 0.01) continue;
       const d = Math.hypot(a.x - lx, a.y - ly);
       if (areas < MAX_AREAS) {
-        heard.push({ key: -(a.id + 1), x: a.x, y: a.y, d, voice: AREA_VOICE, roar: level, hiss: 0 });
+        heard.push({ key: -(a.id + 1), x: a.x, y: a.y, d, voice: areaVoice(a.def)!, roar: level, hiss: 0 });
         areas++;
       }
       if (d < CRACKLE.far) this.crackleAt(a.id, a.x, a.y, level, now, play);
@@ -227,6 +248,21 @@ export class FireLoops {
       if (streams >= MAX_STREAMS) continue;
       streams++;
       heard.push({ key: s.id, x: s.x, y: s.y, d: Math.hypot(s.x - lx, s.y - ly), voice, roar: pours ? 1 : 0, hiss: it.mag > 0 ? 1 : 0 });
+    }
+    // Streams poured from a mount (a sentry's nozzle): the roar from where it pours, while its pulses come; the
+    // tail's sputter as it stops. One quiet for a while is forgotten.
+    for (const [id, m] of this.mounts) {
+      const voice = lookOf(m.item)?.sound.stream;
+      const pours = now - m.at <= POURING;
+      if (m.pouring && !pours) play(makeCue("torch", m.x, m.y, { z: 1, weapon: m.item, variant: "stop" }));
+      m.pouring = pours;
+      if (!voice || now - m.at > MOUNT_KEPT || now < m.at) {
+        this.mounts.delete(id);
+        continue;
+      }
+      if (streams >= MAX_STREAMS) continue;
+      streams++;
+      heard.push({ key: id, x: m.x, y: m.y, d: Math.hypot(m.x - lx, m.y - ly), voice, roar: pours ? 1 : 0, hiss: 0 });
     }
     const t = this.core.start;
     for (const [key, l] of this.loops) {
@@ -276,6 +312,7 @@ export class FireLoops {
     this.loops.clear();
     this.lastPulse.clear();
     this.pouring.clear();
+    this.mounts.clear();
     this.nextCrackle.clear();
   }
 }

@@ -20,11 +20,20 @@ import type { WorkStyleId } from "./manner-types";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
+import type { WarnLook } from "./types-shell";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
-export type { CallLook, CraterLook, FallLook, NatureLooks } from "./types-nature";
+export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
+export type { WarnLook } from "./types-shell";
+import type { LightLooks } from "./light-looks";
+// A beam's and a stream's looks and voices (types-beams.ts: this file is as long as a module may be), under their names here.
+import type { BeamLook, BeamVoice, StreamLook, StreamVoice } from "./types-beams";
+export type { BeamLook, BeamVoice, StreamLook, StreamVoice } from "./types-beams";
+// Sound made visible (types-sonic.ts), under its names here.
+import type { SonicLooks } from "./types-sonic";
+export type { DecoyLook, EchoLook, PulseLook, ScreamLook, SonicLooks } from "./types-sonic";
 
 /** A model (P7b's parts atlas, client/looks/model-*.ts; before it, the weapon shader's hand-written looks). */
 export type ModelId = string;
@@ -66,8 +75,11 @@ export type CycleStyleId = "pump" | "bolt";
  * whose Fire throws it and whose Alt stabs (a rift dagger): it flies as a throw, swings and strikes as a blade;
  * `call` something called down out of the sky over a channel (a scroll: its look's `call`,
  * client/systems/arcana/call-fx.ts — nothing leaves the hand).
+ Sound: `pulse` a wave sent out (a bell rung: the rig swings it as a blade; its look's
+ * `sonic.pulse` draws the wave, client/systems/arcana/pulse-fx.ts). `scream` a horn blown (its look's `sonic.scream`,
+ * client/systems/arcana/scream-fx.ts: nothing leaves a muzzle, nobody is struck by a round).
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain" | "pulse" | "scream";
 /** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
 export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
@@ -84,8 +96,8 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder" | "cover";
  * off, a riot shield brought up off the back.
  */
 export type ToggleStyleId = "selector" | "suppressor" | "shield";
-/** How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead chop, a shield's shove. */
-export type SwingStyleId = "knife" | "machete" | "bash";
+/** How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead chop, a shield's shove, a sword's sweep and lunge. */
+export type SwingStyleId = "knife" | "machete" | "bash" | "sword";
 /**
  * What a swing sounds like (audio/synth-melee.ts): a knife's whoosh, a machete's heavier sweep, a shield's shove; a
  * taser's arc across its electrodes (a drive stun: audio/synth-taser.ts).
@@ -348,8 +360,12 @@ export interface SoundLook {
    */
   readonly pin?: "strike" | "switch" | "lighter";
   // appended (Phases 4–5: fire and gas, audio/synth-fire.ts, audio/stream-loops.ts)
-  /** It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph; (appended) a flask's glass and the ground freezing over (`ice`). */
-  readonly shatter?: "bottle" | "ice";
+  /**
+   * It breaks where it lands (its area's start): a bottle's glass bursting and the fuel catching with a whoomph;
+   * (appended) a flask's glass and the ground freezing over (`ice`); a lantern's glass and the dark pouring out of it,
+   * the air going with the light (`dark`: audio/synth-light.ts).
+   */
+  readonly shatter?: "bottle" | "ice" | "dark";
   /** It vents its cloud (its area's start): a gas canister's pop and harsh hiss. */
   readonly vent?: "gas";
   // appended (Phase 5: the freeze grenade, audio/synth-frost.ts)
@@ -378,64 +394,6 @@ export interface SoundLook {
 export type WarpSoundId = "rift" | "swap" | "rewind";
 /** What a field it holds sounds like (the `field` cue, audio/synth-field.ts): a void pearl's pull. */
 export type FieldSoundId = "void";
-
-/**
- * A beam's loops (audio/beam-loops.ts), the director's while the beam is on: at the emitter a hum that charges up
- * from `hum.from` to `hum.to` Hz as it comes on, a crackling buzz of energy over it (noise in a band round
- * `crackle.freq`, broken up `crackle.rate` times a second); where it burns, a sizzle (hiss round `sizzle.freq`,
- * spitting) — louder on a body. Levels are each part's at full.
- */
-export interface BeamVoice {
-  readonly hum: { readonly from: number; readonly to: number; readonly gain: number };
-  readonly crackle: { readonly freq: number; readonly rate: number; readonly gain: number };
-  readonly sizzle: { readonly freq: number; readonly gain: number };
-}
-
-/**
- * A continuous beam (the `beam` fire style: client/systems/beams.ts on the sim's `beam`): a white-hot core in a
- * coloured glow, the light it throws along its length (a line light: render/glsl/common.ts `lightFrom`), its glow in
- * smoke, dust and mist, the emitter's glow, and where it strikes — sparks, a molten spot cooling into a scorch.
- */
-export interface BeamLook {
-  /** The glow's colour and the core's (linear HDR): the core runs white-hot. */
-  readonly color: RGB;
-  readonly core: RGB;
-  /** Half widths (m): the core, and the glow round it. */
-  readonly width: number;
-  readonly glow: number;
-  /** The light along it (HDR) and how far from it it reaches (m); the light where it strikes (HDR, m). */
-  readonly light: RGB;
-  readonly reach: number;
-  readonly splash: RGB;
-  readonly splashReach: number;
-  /** How fast both fall off with distance (LightInput.falloff: higher keeps it closer to the beam). */
-  readonly falloff: number;
-  /** The emitter's glow at the muzzle (half size, m). */
-  readonly muzzle: number;
-  /** Sparks a second where it burns a wall; the molten spot's half size (m) and seconds to cool to a scorch. */
-  readonly sparks: number;
-  readonly spot: number;
-  readonly cool: number;
-  /** How much its glow thickens in smoke, dust and mist (× the medium's density). */
-  readonly scatter: number;
-  // appended (the laser's colours)
-  /** The white heat of a spot it burns, tinged with its colour (HDR; hot metal's own white when absent). */
-  readonly molten?: RGB;
-}
-
-/**
- * A flamethrower's loops (audio/stream-loops.ts): the pilot light's soft hiss and flutter while it is in hand; while
- * it pours, a roar — low rumbling noise and a breathy whoosh in a band, a crackle of burning fuel over it —, and as it
- * stops, the roar falling away into a sputter.
- */
-export interface StreamVoice {
-  /** The pilot's hiss: its band (Hz) and level. */
-  readonly pilot: { readonly freq: number; readonly gain: number };
-  /** The roar: its low rumble's cutoff (Hz), its whoosh's band (Hz, Q), its level. */
-  readonly roar: { readonly low: number; readonly freq: number; readonly q: number; readonly gain: number };
-  /** The crackle over it: pops a second and their level. */
-  readonly crackle: { readonly rate: number; readonly gain: number };
-}
 
 /**
  * A spinning gun's loops (audio/spin-loops.ts): the motor whining up and down with the spin, and while it fires a
@@ -507,6 +465,9 @@ export interface ProjectileLook {
   // appended (what is called down out of the sky: a meteor)
   /** It comes down burning (client/systems/arcana/fall-fx.ts): its head and tail of fire, its light, where it will land, its crater. */
   readonly fall?: FallLook;
+  // appended (Buildings: a shell whose coming is shown — the Spotter Mortar's: looks/types-shell.ts)
+  /** Where it will land is marked on the ground from its `incoming` until it does (client/systems/build/shell-warning.ts). */
+  readonly warn?: WarnLook;
 }
 
 /** A rocket motor's flame, light and smoke trail. */
@@ -675,39 +636,12 @@ export interface ItemLook {
   // appended (nature and death — a call down out of the sky …: looks/types-nature.ts)
   /** What nature and death show and sound for it: a call's mark, reading and cast (the `call` fire style). */
   readonly nature?: NatureLooks;
-}
-
-/**
- * A flamethrower's stream as it is seen (client/systems/stream-fx.ts): blobs of burning fuel leaving the nozzle
- * along the sim's arc, turbulent, widening and cooling as they fly, splashing where they end — against a wall, on
- * the floor, on a body — and burning there a moment; its jet of unburnt fuel out of the nozzle; its flickering,
- * shadowed light; heat haze along it; black smoke rolling off it; burning drops falling from it; scorch where it
- * comes down and on the walls it strikes; and, while it is in hand, its pilot light.
- */
-export interface StreamLook {
-  /** Blobs a second, how fast they fly (m/s), and how long one burns on where it ended (s). */
-  readonly rate: number;
-  readonly speed: number;
-  readonly linger: number;
-  /** A blob's size (m) leaving the nozzle and at full range; how bright it burns (HDR). */
-  readonly size: readonly [number, number];
-  readonly bright: number;
-  /** The jet of unburnt fuel: how far out of the nozzle it runs before it catches (m). */
-  readonly jet: number;
-  /** Its light: colour (HDR), reach (m), how much it flickers (0..1). */
-  readonly light: RGB;
-  readonly lightRadius: number;
-  readonly flicker: number;
-  /** Black smoke off it: puffs a second, colour (lit), opacity, size leaving and at its end (m), life (s), rise (m/s). */
-  readonly smoke: { readonly rate: number; readonly color: RGB; readonly alpha: number; readonly size: readonly [number, number]; readonly life: readonly [number, number]; readonly rise: number };
-  /** Burning drops falling off it, a second. */
-  readonly drips: number;
-  /** Heat haze along it (0: none). */
-  readonly haze: number;
-  /** The scorch it leaves where it comes down and on the walls it strikes (alpha). */
-  readonly scorch: number;
-  /** The pilot light at its nozzle while in hand with fuel: its flame (m, HDR colour) and its light (HDR, reach m). */
-  readonly pilot: { readonly size: number; readonly color: RGB; readonly light: RGB; readonly reach: number };
+  // appended (light and shadow — a veil worn, a column of sunlight, a spirit's orb: looks/light-looks.ts)
+  /** What light and shadow show for it. */
+  readonly light?: LightLooks;
+  // appended (sound made visible — a wave that sweeps out and its echoes …: looks/types-sonic.ts)
+  /** What sound shows and sounds for it: the wave it sends out and the echoes that wave leaves. */
+  readonly sonic?: SonicLooks;
 }
 
 /**

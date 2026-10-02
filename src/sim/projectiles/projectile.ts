@@ -22,7 +22,8 @@
  * Forces (sim/forces/forces.ts): every projectile but one at rest out of
  * their grip is drawn by the forces that hold as the phase starts, before it
  * flies; one whose definition has a `field` holds it from when it is armed
- * (`field`) until it is gone (`fieldEnd`).
+ * (`field`) until it is gone (`fieldEnd`). One batted back by a push (`bat`)
+ * is its batter's from then on.
  */
 import { PROJECTILES } from "../content";
 import type { SimContext, SimRead } from "../context";
@@ -31,7 +32,7 @@ import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
 import { kindOf } from "../world/kinds";
-import { openFields, pullLoose, type Field } from "../forces/forces";
+import { openFields, pullLoose, type Bat, type Field } from "../forces/forces";
 import { armedBy } from "./flight";
 import { MOTIONS, motionOf, type Strike } from "./motions";
 import { ready, setOff } from "./payloads";
@@ -67,6 +68,9 @@ export interface ProjectileEntity extends Entity {
   dudAt: number;
   /** When it is predicted to strike (its `age` then) until it announces it (`incoming`); -1: not predicted, or announced. */
   strike: number;
+  // appended (plates that reflect: sim/melee/reflect.ts)
+  /** Times a plate that reflects has thrown it back (each such plate has its limit: `PlateReflect.bounces`). */
+  mirrored: number;
 }
 
 /** s a dud stays once it rests, after it went dud (a spent round lying there), before it is gone. */
@@ -146,6 +150,7 @@ export function spawnProjectile(ctx: SimContext, l: ProjectileLaunch): Projectil
     age: 0,
     dudAt: -1,
     strike: -1,
+    mirrored: 0,
   });
   // One that announces itself: when it will strike (bodies aside).
   if (def.incoming !== undefined) p.strike = predictStrike(ctx, p, def)?.t ?? -1;
@@ -166,6 +171,24 @@ function closeField(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): v
 }
 
 const strike: Strike = { struck: false, nx: 0, ny: 0, nz: 0, body: -1 };
+/** Who batted the projectile being stepped back this tick (sim/forces/forces.ts `pullLoose`). */
+const bat: Bat = { by: -1 };
+
+/**
+ * `p`, flying into a push soldier `by` holds, was batted back (sim/forces/forces.ts: a push's `bat`): it is `by`'s
+ * from now — what it does, it does for that side — unless it waits for its own thrower's press (a detonator's: a
+ * satchel, a bound blade stay their thrower's). Where it will strike is foretold afresh; `bat` says so.
+ */
+function batted(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef, by: number): void {
+  const s = ctx.world.soldier(by);
+  const taken = s !== undefined && def.trigger !== "command" && p.owner !== by;
+  if (taken) {
+    p.owner = by;
+    p.team = s.team;
+  }
+  if (def.incoming !== undefined) p.strike = predictStrike(ctx, p, def)?.t ?? -1;
+  ctx.emit("bat", { by, targetId: p.id, def: def.id, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, taken });
+}
 
 /** One tick of a projectile: it ages, its fuse burns, it flies, it may announce itself, and it goes off when its trigger says. */
 function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
@@ -180,7 +203,10 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   if (p.fuse > 0) p.fuse = Math.max(0, p.fuse - TICK_DT);
   // The forces that hold now draw it (sim/forces/forces.ts): one at rest is taken up, one in flight bends.
   // (On the floor — lying, or rolling as a bounce body does — it is drawn along the floor; anything else flies.)
-  if (forces.length > 0 && pullLoose(ctx, p, p.resting || (p.vz === 0 && motionOf(p, def).id === "bounce"), p.resting, forces)) p.resting = false;
+  if (forces.length > 0 && pullLoose(ctx, p, p.resting || (p.vz === 0 && motionOf(p, def).id === "bounce"), p.resting, forces, bat)) {
+    p.resting = false;
+    if (bat.by >= 0) batted(ctx, p, def, bat.by);
+  }
   strike.struck = false;
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
   // It arms once it has flown far and long enough (a dud's fuze never does) — and holds its field from then.

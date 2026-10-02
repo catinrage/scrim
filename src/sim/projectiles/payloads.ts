@@ -25,6 +25,8 @@
  *   (sim/projectiles/teleport.ts: a rift dagger).
  * - **swap** — whoever it struck changes places with whoever launched it, room
  *   allowing at both ends (sim/projectiles/swap.ts: a changeling bolt).
+ * - **decoy** — a decoy lies where it went off and plays its script: the sounds of someone who is not there
+ *   (sim/decoys/decoy.ts: a whisper stone).
  *
  * A payload may be unable to go off where it lies (`ready`: a teleport with no
  * room for its thrower there): what asks first — a detonator — then leaves it be.
@@ -41,7 +43,8 @@ import { burstStatus } from "./burst";
 import { makeNoise } from "../noise";
 import { swap } from "./swap";
 import { teleport, teleportReady } from "./teleport";
-import type { AreaPayload, BurstPayload, NoisePayload, PayloadDef, PayloadKind } from "./types";
+import type { AreaPayload, BurstPayload, DecoyPayload, NoisePayload, PayloadDef, PayloadKind } from "./types";
+import { startDecoy } from "../decoys/decoy";
 
 /**
  * What went off: its id (events name it: `explode.grenadeId` …), the soldier
@@ -92,6 +95,11 @@ function noise(ctx: SimContext, at: PayloadSource, payload: NoisePayload): void 
   makeNoise(ctx, { x: at.x, y: at.y, z: at.z, reach: payload.reach, by: at.owner, source: at.item, sourceId: at.id });
 }
 
+/** A decoy where it went off (sim/decoys/decoy.ts): whoever set it off's, playing the payload's script as that soldier's own gun. */
+function decoy(ctx: SimContext, at: PayloadSource, payload: DecoyPayload): void {
+  startDecoy(ctx, { x: at.x, y: at.y, z: at.z, owner: at.owner, team: at.team, item: at.item, def: payload });
+}
+
 /** Every payload, by kind. */
 const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kind: K }>> } = {
   blast,
@@ -108,6 +116,8 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   // appended (jumps: a rift dagger, a changeling bolt)
   teleport,
   swap,
+  // appended (sound: a whisper stone)
+  decoy,
 };
 
 /** Which payloads may be unable to go off where they are, and how each tells (saying why not, as its own event). */

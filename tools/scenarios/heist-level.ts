@@ -3,13 +3,17 @@
  * there: the stills are of the level, not of the patrols). Five stills:
  *
  *   yard:      the yard from the dark lane: the apron's, the gate's and the forecourt's pools round the thief standing
- *              in the dark between them, the guards at the gate, the passage's mouth and the dock, the lit window
+ *              in the dark between them, the guards at the gate, the passage's mouth and the dock, the office's front
+ *              — its door under its bulkhead, the lit window
  *   corridor:  the office from inside its lit corridor: the lobby and its guard behind the shut door, the doors along
- *              it, the dark offices, the back door's old lamp outside
+ *              it, the dark offices, the back door's bulkhead outside
  *   safe-room: the safe's room, its steel door picked and open, the safe cracked, the bag in its mouth
  *   yard-dark: the same yard with the fuse box pulled: only the guards' flashlights and the moon
  *   overview:  the whole depot at night, the guards taken out (their five flashlights and the map's lamps are more
  *              than one frame's sixteen lights), no fog of war: every pool, the lot's way out
+ *
+ * The run logs how bright the night came out, still by still (SPOTS): the ground no lamp reaches, wall tops, rooms
+ * with no lamp on, the pools — the numbers Heist's night eye (client/looks/heist/night.ts) was tuned by.
  *
  * HEIST_DRY=1: the run and its log, no stills. HEIST_STILLS=yard,overview: only those stills (the run is the same).
  */
@@ -26,7 +30,7 @@ type View = [number, number, number];
 /** Button bit (sim/command.ts BUTTON): Use. */
 const USE = 8;
 /** Where the yard's stills look from: over the drive, wide enough for the three pools and the office's front. */
-const YARD: View = [33, 29.5, 26];
+const YARD: View = [33, 28.5, 26];
 const CORRIDOR: View = [46.5, 11.5, 14];
 const SAFE_ROOM: View = [56, 13.6, 7.5];
 /** The whole depot, wall to wall: the street's near half below it, the lot above. */
@@ -51,6 +55,7 @@ const SPOTS: Record<string, Record<string, Spot>> = {
     "container top": [18.5, 35, 3],
     "forecourt pool": [46.5, 24.5],
     "apron pool": [18.5, 28.5],
+    "front door's pool": [38.2, 19.6],
   },
   overview: {
     "lane (asphalt)": [31.5, 26.5],
@@ -58,12 +63,13 @@ const SPOTS: Record<string, Record<string, Spot>> = {
     "back strip (earth)": [30.5, 6.5],
     "street (asphalt)": [10.5, 43.5],
     "perimeter wall top": [20.5, 40.5, 3],
-    "office roof": [45.5, 14.5, 3],
     "dark office (boards)": [50.8, 14.4],
     "warehouse aisle (concrete)": [13.5, 16],
     "warehouse floor (concrete)": [21.5, 20.2],
     "lobby (lit)": [37.5, 14.6],
     "forecourt pool": [46.5, 24.5],
+    "fuse box's pool": [11.6, 7.2],
+    "back door's pool": [45.2, 7.4],
   },
 };
 // With the power cut: the same ground, and the middle of two guards' flashlight cones, four metres before them.

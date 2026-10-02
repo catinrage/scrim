@@ -94,9 +94,12 @@ export interface PlateHit {
   z: number;
   nx: number;
   ny: number;
+  // appended (plates that reflect: sim/melee/reflect.ts)
+  /** It struck the plate's face, from outside its circle (false: its back, from inside). */
+  face: boolean;
 }
 
-export const plateHit = (): PlateHit => ({ soldier: null as unknown as Soldier, item: null as unknown as ItemInstance, t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0 });
+export const plateHit = (): PlateHit => ({ soldier: null as unknown as Soldier, item: null as unknown as ItemInstance, t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, face: true });
 
 /**
  * The first plate a line meets — from (x0, y0), `z0` up, along the unit floor direction (dx, dy), climbing `rise` m per
@@ -139,6 +142,7 @@ export function plateAlong(ctx: SimContext, skip: number, x0: number, y0: number
       out.z = z;
       out.nx = ((px - s.x) / r) * side;
       out.ny = ((py - s.y) / r) * side;
+      out.face = k === 0;
       best = out;
       bestT = t;
       break;

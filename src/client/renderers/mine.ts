@@ -24,7 +24,7 @@ import { friendly } from "../../sim/teams/teams";
 import { MINE_LOOKS, type MineLook } from "../looks";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
-import { teamLook } from "../looks/team-looks";
+import { teamRing } from "../looks/team-looks";
 import { GLOW_KIND, type FrameParticle } from "../particles";
 import type { ClientContext } from "../system";
 import { drawBeam } from "./mine-beam";
@@ -142,7 +142,7 @@ function drawRing(ctx: ClientContext, m: MineEntity, look: MineLook, ground: num
   ring.z = ground + 0.03;
   ring.size = look.ring;
   if (own) {
-    const c = teamLook(ctx.sim.state, m.team)?.ring ?? [0.6, 0.6, 0.6];
+    const c = teamRing(ctx.sim.state, m.team) ?? [0.6, 0.6, 0.6];
     RING[0] = c[0] * 0.9 + 0.08;
     RING[1] = c[1] * 0.9 + 0.08;
     RING[2] = c[2] * 0.9 + 0.08;

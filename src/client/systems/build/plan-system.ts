@@ -11,8 +11,9 @@
  * for none), `menu(open, focus)`, `state()`.
  */
 import { buildings } from "../../../sim/build/building";
-import { workUnderAim } from "../../../sim/build/kit";
+import { draggedLine, workUnderAim } from "../../../sim/build/kit";
 import { planRefusal, planSpot } from "../../../sim/build/place";
+import type { LinePiece } from "../../../sim/build/types";
 import { BUILDINGS } from "../../../sim/content";
 import { heldDef } from "../../../sim/items/inventory";
 import type { Soldier } from "../../../sim/state";
@@ -54,6 +55,8 @@ export function buildPlanSystem(): ClientSystem {
   let off: (() => void) | null = null;
   /** Debug: the menu held open whatever the input says. */
   let pinned = false;
+  /** The line being staked out this frame, piece by piece (reused). */
+  const pieces: LinePiece[] = [];
 
   const hold = (ctx: ClientContext, on: boolean, mine: boolean): void => {
     if (on === holding) return;
@@ -104,7 +107,23 @@ export function buildPlanSystem(): ClientSystem {
         place: (def: string, x: number, y: number, turn = 0, progress = 1, owner = ctx.localId) => debugOp(ctx, "build.place", def, owner, x, y, turn, progress),
         hurt: (id: number, damage: number, z = 1) => debugOp(ctx, "build.hurt", id, damage, z),
         clear: () => debugOp(ctx, "build.clear"),
-        list: () => buildings(ctx.sim).map((e) => ({ id: e.id, def: e.def, x: e.x, y: e.y, angle: e.angle, progress: e.progress, hp: e.hp, owner: e.owner, team: e.team, work: e.work.map((w) => ({ ...w })) })),
+        /** Fit building `id` with what a wrench would fit to it next (a sentry's module), `times` over. How many were fitted. */
+        fit: (id: number, times = 1) => debugOp(ctx, "build.fit", id, times),
+        list: () =>
+          buildings(ctx.sim).map((e) => ({
+            id: e.id,
+            def: e.def,
+            x: e.x,
+            y: e.y,
+            angle: e.angle,
+            progress: e.progress,
+            hp: e.hp,
+            owner: e.owner,
+            team: e.team,
+            work: e.work.map((w) => ({ ...w })),
+            // Its guns: where each points, what is left in it, its mode, how long since its last round (s).
+            mounts: e.mounts.map((m) => ({ yaw: m.yaw, mag: m.item.mag, mode: m.item.mode, sinceShot: m.sinceShot, charge: m.charge })),
+          })),
         /** Hold a plan of `def` up, turned `turn` steps (null: none). */
         plan: (def: string | null, turn = 0) => {
           control.def = def === null ? -1 : BUILDINGS.index(def);
@@ -159,6 +178,12 @@ export function buildPlanSystem(): ClientSystem {
       if (!me || reach < 0 || !def || me.busy) return;
       const look = BUILDING_LOOKS.find(def.id);
       if (!look) return;
+      // A line being staked out (what is laid in lines, Fire held): every piece of it, each green or red by itself —
+      // what letting go would lay, as the sim reads it (sim/build/kit.ts `draggedLine`).
+      if (me.planFrom && def.line && index === control.def) {
+        for (const piece of draggedLine(ctx.sim, me, pieces)) drawGhost(out, ctx.camera.view(), ctx.glow, def, look, piece.spot, piece.why === null);
+        return;
+      }
       // Where it would stand, and whether it may: the sim's own rules, read as the next Fire would find them.
       const spot = planSpot(me, def, index === control.def ? control.turn : 0, reach);
       const ok = planRefusal(ctx.sim, me, def, spot) === null;

@@ -2,16 +2,20 @@
  * A plan's ghost (Buildings): the building the local player's kit holds up, drawn where it would stand — snapped to
  * the tile grid, turned as the plan is —, in light: green where it may stand, red where it may not (why is the
  * HUD's hint line: ui/build-hints.ts). Its model through the model shader's plan colours (glsl/entity-model.ts
- * `ghost`), its canvas the same way, its footprint's edges as lines of light on the floor with a tick out of the
- * side it faces, and what its works would reach (a lamp's cone, a store's ring: each drawer's `plan`).
+ * `ghost`) — its head too, where it has one (a sentry's gun, pointing the way it would face) —, its canvas the same
+ * way, its footprint's edges as lines of light on the floor with a tick out of the side it faces, and what its works
+ * would reach (a lamp's cone, a store's ring, a sentry's arc: each drawer's `plan`).
  */
 import type { CameraView } from "../../render/frame";
 import { boxAt } from "../../sim/build/geometry";
 import type { BuildSpot, BuildingDef } from "../../sim/build/types";
+import { mountsOf } from "../../sim/build/works";
+import { inFrame } from "../../sim/seats/mount";
 import { obb } from "../../sim/world/obb";
 import type { DrawLists } from "../frame-builder";
 import type { BuildingLook } from "../looks/buildings";
 import { drawModel, placeOf } from "../looks/model-draw";
+import { itemModelRow } from "../looks/model-items";
 import { modelRow } from "../looks/models";
 import { GLOW_KIND, type FrameParticle, type Particles } from "../particles";
 import { drawCanvas } from "./canvas";
@@ -21,10 +25,12 @@ type Rgb = readonly [number, number, number];
 /** The plan's light (HDR): it may stand, it may not. */
 export const PLAN_COLOR: Readonly<Record<"ok" | "no", Rgb>> = { ok: [0.22, 1.5, 0.55], no: [1.9, 0.2, 0.12] };
 /** How much of the ghost's model is there, its draw order (over the bodies), its footprint's lines (half width, height: m). */
-const GHOST = { there: 0.55, order: 5.6, line: 0.03, z: 0.05, tick: 0.4 } as const;
+/** (`arc`: the pitch a plan's tube stands at, rad.) */
+const GHOST = { there: 0.55, order: 5.6, line: 0.03, z: 0.05, tick: 0.4, arc: 1.2 } as const;
 
 const place = placeOf();
 const box = obb();
+const pivot = { x: 0, y: 0 };
 const extra = new Float32Array(12);
 const line: FrameParticle = { x: 0, y: 0, z: GHOST.z, size: GHOST.line, color: PLAN_COLOR.ok, alpha: 1, kind: GLOW_KIND.Beam, dirX: 1, dirY: 0, stretch: 1 };
 
@@ -66,6 +72,20 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
     // No depth of its own: it is light, and hides nothing.
     const d = drawModel(out, cam, modelRow(look.model), place, GHOST.order);
     if (d) d.depth = false;
+    // Its head on its pivot, pointing the way it would face (a building with a gun: its first mount's item's model).
+    const mount = look.head ? mountsOf(def)[0] : undefined;
+    if (look.head && mount) {
+      inFrame(spot.x, spot.y, spot.angle, mount.at, pivot);
+      place.x = pivot.x;
+      place.y = pivot.y;
+      place.z = look.head.z;
+      // (A tube: its cradle under it, and the tube up at a middling arc.)
+      const cradle = look.head.cradle ? drawModel(out, cam, modelRow(look.head.cradle), place, GHOST.order + 0.005) : null;
+      if (cradle) cradle.depth = false;
+      place.pitch = look.head.arc ? GHOST.arc : 0;
+      const h = drawModel(out, cam, itemModelRow(mount.item), place, GHOST.order + 0.01);
+      if (h) h.depth = false;
+    }
   }
   if (geo.kind === "object" && look.canvas) drawCanvas(out, cam, look.canvas, spot.x, spot.y, spot.angle, geo.length, geo.width, { there: 1, unrolled: 1, torn: 0, plan: code, seed: 0 });
   // Its footprint: the four edges, and a tick out of the side it faces.

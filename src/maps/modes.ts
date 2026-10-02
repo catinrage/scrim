@@ -1,0 +1,15 @@
+/**
+ * Which game modes a map suits (`MapDef.modes`): the lists the maps share, and the question the hosts ask.
+ *
+ * A map that names none suits every mode. A map made for one game names it (the Depot: Heist), and the open grounds
+ * name the games fought on them — so the menu's setup and the sandbox panel offer the Depot for a heist and the
+ * yards for a fight, never the other way round. A hint for whoever offers a choice, not a rule: an address or a
+ * server may still put any mode on any map.
+ */
+import type { MapDef } from "../sim/map-types";
+
+/** The modes an open fighting ground suits: the sandbox and the deathmatches. A new mode fought on any ground joins them here. */
+export const FIGHT_MODES: readonly string[] = ["sandbox", "tdm", "dm"];
+
+/** Does `map` suit game mode `mode`? (One that names no modes suits them all.) */
+export const mapSuits = (map: Pick<MapDef, "modes">, mode: string): boolean => map.modes === undefined || map.modes.includes(mode);
