@@ -16,14 +16,14 @@
 import type { SimDriver } from "../src/client/driver";
 import type { Game, GameOptions } from "../src/client/game";
 import { FixedStep } from "../src/client/loop";
-import { applyPatch, diffInto, rosterChanged, type ObjectPatch } from "../src/net/delta";
+import { applyPatch, diffInto, rosterChanged, shadowOf, type ObjectPatch, type Shadow } from "../src/net/delta";
 import type { Dispatch } from "../src/sim/actions";
 import type { SimEventMap, SimEventType } from "../src/sim/events";
 import { Interest, type Share, type TickEvent } from "../src/sim/interest";
 import { Sim, type CommandSet } from "../src/sim/sim";
 import { applyDamage } from "../src/sim/damage/damage";
 import { clonePlain } from "../src/sim/snapshot";
-import type { SimState, Soldier } from "../src/sim/state";
+import type { Soldier } from "../src/sim/state";
 import { gamesToEnd } from "./game-fixtures";
 import { VIEW_YARD_DEF, WEST } from "./interest-fixtures";
 
@@ -51,7 +51,7 @@ export function filteredDriver(replica: Sim): FilteredDriver {
   const pending: TickEvent[] = [];
   const sent = new Map<string, number>();
   server.events.onAny((type, payload, stamp) => pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload }));
-  let shadow: SimState | null = null;
+  let shadow: Shadow | null = null;
   const publish = replica.events.publish.bind(replica.events) as (type: SimEventType, payload: SimEventMap[SimEventType], stamp: TickEvent) => void;
 
   const driver: FilteredDriver = {
@@ -105,7 +105,7 @@ export function filteredDriver(replica: Sim): FilteredDriver {
     const share = interest.share(0, driver.seat, pending.splice(0));
     driver.last = share;
     if (!shadow) {
-      shadow = clonePlain(share.state);
+      shadow = shadowOf(share.state);
       replica.loadState({ ...opened, state: clonePlain(share.state), queued: [], seq: 0 }, true);
     } else {
       const patch = diffInto(shadow, share.state);
