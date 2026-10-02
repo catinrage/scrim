@@ -269,8 +269,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   warp: { kind: "grenade", reach: r(6, 50), dur: 1.4, reverb: 0.35 },
   // (forces) The air drawn out of a place for as long as a field holds, and let go: heard as far as a grenade's bounce carries and more.
   field: { kind: "grenade", reach: r(7, 55), dur: 3.6, reverb: 0.4 },
-  // (surfaces) Water bursting where an orb of it lands: a small blast's slap and wash; a fire's steam as it goes out.
-  water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25 },
+  // (surfaces) Water bursting where an orb of it lands: a small blast's slap and wash; a fire's steam as it goes out
+  // (a dozen patches of flame put out in the same moment hiss once).
+  water: { kind: "blast", reach: r(6, 50), dur: 1.7, reverb: 0.25, gap: 0.1 },
   // (the elements) A bolt's crack and its thunder carry as a heavy shot's; where it lands and its arcs, as a blow's.
   thunder: { kind: "shot", reach: r(14, 150), dur: 2.4, reverb: 0.5 },
   // (the elements) A fan's beat: a rush of air heard close by, about as far as a blade's swing and a little more.

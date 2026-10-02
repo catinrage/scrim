@@ -11,6 +11,7 @@ import { MODELS } from "../src/client/looks/models";
 import { LIT_KIND } from "../src/client/particles";
 import { createPost } from "../src/client/post";
 import { gustFxSystem } from "../src/client/systems/arcana/gust-fx";
+import { wetness } from "../src/sim/areas/apply";
 import type { AreaEntity } from "../src/sim/areas/area";
 import { gripAt } from "../src/sim/areas/ground";
 import { PUSH, pushShare } from "../src/sim/areas/push";
@@ -336,6 +337,19 @@ describe("the elements together", () => {
     // The sheet reaches 3.2 m from its heart (x 6.8–13.2): he leaves it at its far rim and stops on the sand past it.
     expect(ice).toBeGreaterThan(5.5);
     expect(ice).toBeGreaterThan(dry * 3.5);
+  });
+
+  test("a fire fanned onto a pool of water is damped where it now burns, and goes out in it", () => {
+    const sim = make();
+    const s = fanner(sim, 5.5, 8.5);
+    // The pool lies 5 m downwind of the fire's heart: out of its reach until it is fanned there.
+    addCloud(sim, { def: "tide-pool", x: 13.6, y: 8.5, age: 1 });
+    const fire = addCloud(sim, { def: "fire", x: 7.6, y: 8.5, age: 0.5 });
+    expect(wetness(sim, fire)).toBe(0);
+    const log: Logged[] = [];
+    for (let i = 0; i < 5 && !fire.dead; i++) log.push(...fan(sim, s, 0.8));
+    expect(of(log, "areaEnd").find((e) => e.areaId === fire.id)?.reason).toBe("smothered");
+    expect(fire.x).toBeGreaterThan(10.2);
   });
 
   test("a smoke cloud blown onto a Molotov's pool puts it out: the fan moves clouds", () => {
