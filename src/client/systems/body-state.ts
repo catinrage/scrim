@@ -162,15 +162,15 @@ function workOf(sim: SimView, s: Readonly<Soldier>, st: BodyState): boolean {
 
 /**
  * This frame's values for soldier `s`'s rig, into `st` (returned); `by`: someone binding it now (`restraints`), or
- * nobody.
+ * nobody; `up`: it still stands (alive, or down in the sim with its fall not shown yet: the soldiers system's).
  */
-export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState, by: Readonly<Restraint> | undefined): BodyState {
+export function stepBodyState(sim: SimView, s: Readonly<Soldier>, st: BodyState, by: Readonly<Restraint> | undefined, up = s.alive): BodyState {
   st.bearing = bearingOf(teamLook(sim.state, s.team)?.bearing);
   // (A guard's alert is the guards' brain's: sim/guards/alert.ts — 0 calm, 1 suspicious, 2 alarmed.)
-  st.alert = s.alive ? s.alert : 0;
-  st.lit = s.alive && s.flashlight;
+  st.alert = up ? s.alert : 0;
+  st.lit = up && s.flashlight;
   st.work = workOf(sim, s, st) ? st.at : null;
-  st.cue = s.alive ? cueOf(s.id) : null;
+  st.cue = up ? cueOf(s.id) : null;
   st.burden = burdenOf(s);
   st.bound = Math.max(boundOf(s), s.alive && by ? by.progress : 0);
   st.boundFacing = s.alive && by ? by.facing : undefined;

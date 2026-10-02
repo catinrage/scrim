@@ -97,8 +97,27 @@ function between(out: Spot, a: Spot, b: Spot, k: number, lift: number): Spot {
   return out;
 }
 
+/** How far a swing of `style` that began at `at` has gone by `time` (0 where it began .. 1 there). */
+function swingAt(style: CueStyleId, at: number, time: number): number {
+  const span = style === "lift" ? SWING.lift : SWING.put;
+  return smoothstep(span[0], span[1], clamp01((time - at) / CUES[style].time));
+}
+
+/**
+ * Where a bag on its way is at `time`: from where its swing began toward `to` (its place once there), over the
+ * swing's arc. Into `out` (which may be `to`); returns how far it has gone (1: no swing, or it is there).
+ */
+function swung(move: Kept["move"] | undefined, style: CueStyleId, to: Spot, time: number, out: Spot): number {
+  const u = move?.style === style ? swingAt(style, move.at, time) : 1;
+  if (move && u < 1) between(out, move.from, to, u, Math.sin(Math.PI * u) * SWING.arc * (style === "lift" ? 1 : 0.5));
+  else if (out !== to) Object.assign(out, to);
+  return u;
+}
+
 export function lootRenderer(): EntityRenderer<LootEntity> {
   const kept = new Map<number, Kept>();
+  /** Scratch: where a bag is as one swing takes over from another. */
+  const now = spot();
 
   /** A carrier's rig is cued with the reach: to where the bag lies (its handles), in body space. */
   const cue = (soldier: number, style: CueStyleId, time: number, where: Spot): void =>
@@ -121,12 +140,17 @@ export function lootRenderer(): EntityRenderer<LootEntity> {
         if (e.carrier !== k.carrier) {
           const was = k.carrier;
           k.carrier = e.carrier;
-          // Up off the floor onto a back, from where it lay; or off a back down to where it lies now.
+          // Up off the floor onto a back, from where it lay; or off a back down to where it lies now — in either
+          // case from where it is, if it was still on its way the other way (taken up and put down again at once).
           if (e.carrier >= 0) {
-            k.move = { style: "lift", at: frame.time, from: { ...k.lay } };
+            swung(k.move, "put", k.lay, frame.time, now);
+            k.move = { style: "lift", at: frame.time, from: { ...now } };
             cue(e.carrier, "lift", frame.time, k.lay);
           } else {
-            k.move = { style: "put", at: frame.time, from: { ...k.slung } };
+            // (From where it rode on his back as he stands now; nobody's back to come off — he is gone —: it lies.)
+            const back = livePose(was);
+            if (back) swung(k.move, "lift", slungOn(back, k.slung), frame.time, now);
+            k.move = back ? { style: "put", at: frame.time, from: { ...now } } : null;
             const s = ctx.sim.soldier(was);
             // Put down by hand (alive, his hands his own): they lower it; a bag that falls from a caught man's back just falls.
             if (s && s.alive && !isHeld(s)) cue(was, "put", frame.time, { x: e.x, y: e.y, z: e.z, yaw: 0 });
@@ -160,8 +184,7 @@ export function lootRenderer(): EntityRenderer<LootEntity> {
         // Across the back — or on its way up there from where it lay.
         slungOn(rig, at);
         if (k) Object.assign(k.slung, at);
-        const u = move?.style === "lift" ? smoothstep(SWING.lift[0], SWING.lift[1], clamp01((frame.time - move.at) / CUES.lift.time)) : 1;
-        if (move && u < 1) between(at, move.from, at, u, Math.sin(Math.PI * u) * SWING.arc);
+        const u = swung(move, "lift", at, frame.time, at);
         place.x = at.x;
         place.y = at.y;
         place.z = at.z;
@@ -181,8 +204,7 @@ export function lootRenderer(): EntityRenderer<LootEntity> {
       at.z = pose.z;
       at.yaw = pose.angle + (held ? 0 : look.lie);
       // Put down: off the back, down to where it lies.
-      const u = move?.style === "put" ? smoothstep(SWING.put[0], SWING.put[1], clamp01((frame.time - move.at) / CUES.put.time)) : 1;
-      if (move && u < 1) between(at, move.from, at, u, Math.sin(Math.PI * u) * SWING.arc * 0.5);
+      const u = swung(move, "put", at, frame.time, at);
       place.x = at.x;
       place.y = at.y;
       place.z = at.z;

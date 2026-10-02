@@ -16,7 +16,7 @@ import { BOUND_POSE, boundLayer, easeBound, wristsOf } from "../src/client/rig/b
 import { SoldierRig } from "../src/client/rig/rig";
 import { toBody } from "../src/client/rig/space";
 import { dist3, toFrame, v3, type V3 } from "../src/client/rig/vec";
-import { cueAt, CUES, stepWork, workHands, workReach, WORKS, workState, type CueStyleId, type RigWork } from "../src/client/rig/work";
+import { CUE_BLEND, cueAt, cueState, CUES, stepCue, stepWork, workHands, workReach, WORKS, workState, type CueStyleId, type RigWork } from "../src/client/rig/work";
 import { DOOR_REACH } from "../src/sim/doors/door";
 import { CUFFS, SAFE as SAFE_DEF } from "../src/sim/content/heist";
 import { LOOT_REACH } from "../src/sim/heist/loot";
@@ -50,6 +50,10 @@ class Body {
   pose!: RigPose;
   jolt = 0;
   whip = 0;
+  /** The sharpest change of pace above the legs (the boots re-plant as a knee goes down or comes up: their own, sharper, rule). */
+  upper = 0;
+  /** The farthest any joint went in one frame (m): a pop is an arm's reach in one. */
+  step = 0;
   private readonly pace = new Map<string, V3>();
   constructor(
     readonly bearing: Bearing | undefined,
@@ -67,8 +71,10 @@ class Body {
         for (const k of JOINTS) {
           const d = v3(p[k].x - this.pose[k].x, p[k].y - this.pose[k].y, p[k].z - this.pose[k].z);
           const was = this.pace.get(k);
+          this.step = Math.max(this.step, Math.hypot(d.x, d.y, d.z));
           if (was && k.startsWith("elbow")) this.whip = Math.max(this.whip, dist3(d, was));
           else if (was) this.jolt = Math.max(this.jolt, dist3(d, was));
+          if (was && (UPPER as readonly string[]).includes(k)) this.upper = Math.max(this.upper, dist3(d, was));
           this.pace.set(k, d);
         }
       }
@@ -318,6 +324,81 @@ describe("a cued reach (client/rig/work.ts CUES)", () => {
     expect(dist3(p.pelvis, free.pelvis)).toBeLessThan(0.01);
     expect(body.jolt).toBeLessThan(JOLT);
     expect(body.whip).toBeLessThan(WHIP);
+  });
+});
+
+describe("one cue taking over from another (client/rig/work.ts stepCue)", () => {
+  test("the first goes on under the second, fading: what shows neither jumps nor stops dead; a lone cue is its own keys", () => {
+    const st = cueState();
+    const lift = { style: "lift" as const, at: 10, x: 5.4, y: 5.1, z: 0.3 };
+    const now = { reach: 0, kneel: 0, twist: 0 };
+    const at = (frame: number): number => 10 + frame * DT;
+    // Alone, it is the keys themselves, and its spot.
+    for (let f = 0; f < 12; f++) {
+      stepCue(st, lift, at(f));
+      cueAt(lift, at(f), now);
+      expect([st.reach, st.kneel, st.twist, st.x, st.y, st.z]).toEqual([now.reach, now.kneel, now.twist, 5.4, 5.1, 0.3]);
+    }
+    // Taken over at 0.2 s by a put down somewhere else: that frame what shows is still the lift's own, moved on — it
+    // neither jumps to the put's start nor stops —, and its spot has not moved.
+    const put = { style: "put" as const, at: at(12), x: 5.5, y: 4.8, z: 0.3 };
+    stepCue(st, put, at(12));
+    cueAt(lift, at(12), now);
+    expect(st.reach).toBeCloseTo(now.reach, 9);
+    expect(st.kneel).toBeCloseTo(now.kneel, 9);
+    expect(now.reach).toBeGreaterThan(0.8);
+    expect([st.x, st.y]).toEqual([5.4, 5.1]);
+    // While it fades the values stay between nothing and all of it and move a little a frame, the spot goes over to
+    // the put's; then they are the put's own.
+    let last = st.reach;
+    const done = 12 + Math.ceil(CUE_BLEND / DT) + 1;
+    for (let f = 13; f <= done; f++) {
+      stepCue(st, put, at(f));
+      expect(Math.abs(st.reach - last)).toBeLessThan(0.12);
+      expect(st.reach >= 0 && st.reach <= 1 && st.kneel >= 0 && st.kneel <= 1).toBe(true);
+      last = st.reach;
+    }
+    cueAt(put, at(done), now);
+    expect([st.reach, st.kneel, st.twist, st.x, st.y]).toEqual([now.reach, now.kneel, now.twist, 5.5, 4.8]);
+    // Taken away while it shows: what is left of it fades to nothing, its spot kept meanwhile.
+    expect(st.reach).toBeGreaterThan(0.5);
+    stepCue(st, null, at(done + 1));
+    expect(st.reach).toBeGreaterThan(0.5);
+    for (let f = done + 2; f <= done + 2 + Math.ceil(CUE_BLEND / DT); f++) stepCue(st, null, at(f));
+    expect([st.reach, st.kneel, st.twist]).toEqual([0, 0, 0]);
+    expect([st.x, st.y]).toEqual([5.5, 4.8]);
+    // And one that begins when the last has run out is alone again.
+    const again = { style: "lift" as const, at: at(200), x: 5.2, y: 5.2, z: 0.3 };
+    stepCue(st, again, at(203));
+    cueAt(again, at(203), now);
+    expect([st.reach, st.x]).toEqual([now.reach, 5.2]);
+  });
+
+  test("a bag taken up and put down again at once, or dropped and caught up again: the body goes from one into the other with no jump", () => {
+    for (const [first, second, after] of [["lift", "put", 0.1], ["lift", "put", 0.3], ["lift", "put", 0.6], ["put", "lift", 0.2], ["put", "lift", 0.55]] as const) {
+      const body = new Body(BEARINGS.prowler);
+      body.run(1.2, () => ({ burden: first === "put" ? 1 : 0 }));
+      body.jolt = body.whip = body.upper = body.step = 0;
+      const a = { style: first, at: body.t, ...spot(0.45, 0.3, 0.3) };
+      body.run(after, () => ({ cue: a, burden: first === "lift" ? 1 : 0 }));
+      // (Somewhere else: the bag is put down ahead of where he stands now, not where it lay.)
+      const b = { style: second, at: body.t, ...spot(0.5, -0.4, 0.3) };
+      body.run(CUES[second].time + 0.8, () => ({ cue: b, burden: second === "lift" ? 1 : 0 }), 0, whole);
+      const label = { first, second, after };
+      // No joint an arm's reach in a frame; above the legs no sharp change of pace; the knees their own (a boot
+      // re-planted as the knee comes up again).
+      expect({ ...label, pop: body.step > 0.2 }).toEqual({ ...label, pop: false });
+      expect({ ...label, smooth: body.upper < JOLT && body.whip < WHIP && body.jolt < 0.11 }).toEqual({ ...label, smooth: true });
+    }
+    // Its cue taken away under it (its game restarted): up again, eased.
+    const body = new Body(BEARINGS.prowler);
+    body.run(0.6);
+    const cue = { style: "lift" as const, at: body.t, ...spot(0.45, 0, 0.3) };
+    const down = body.run(0.3, () => ({ cue })).pelvis.z;
+    const up = body.run(1, () => ({ cue: null })).pelvis.z;
+    expect(up).toBeGreaterThan(down + 0.2);
+    expect(body.upper).toBeLessThan(JOLT);
+    expect(body.step).toBeLessThan(0.2);
   });
 });
 

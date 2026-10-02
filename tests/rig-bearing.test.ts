@@ -348,6 +348,30 @@ describe("a guard's bearing (watchman)", () => {
     expect(q.offYaw).toBeUndefined();
   });
 
+  test("a sidearm that is not in hand is at the belt: taken in hand again it comes from there, and calm it stays there", () => {
+    const h = BEARINGS.watchman.holster!;
+    const guard = new Body(BEARINGS.watchman);
+    expect(guard.run(1.2, { inHand: GUN, lit: true, alert: 2 }).weapon.id).toBe(GUN);
+    // His keys in hand while the alarm passes; then the gun again, calm: it never shows in his fist.
+    guard.run(h.keep + 1, { inHand: "keys", lit: true });
+    const shown: (string | null)[] = [];
+    guard.run(1, { inHand: GUN, lit: true }, [0, 0], 0, (p) => {
+      if (p.weapon.id !== shown.at(-1)) shown.push(p.weapon.id);
+    });
+    expect(shown).toEqual([null]);
+    // Alarmed with the keys in hand, then the gun: drawn from the holster — the hand there to take it —, not out of the air.
+    guard.run(0.8, { inHand: "keys", lit: true, alert: 2 });
+    let first: RigPose | null = null;
+    guard.run(1, { inHand: GUN, lit: true, alert: 2 }, [0, 0], 0, (p) => {
+      if (p.weapon.id === GUN && !first) first = p;
+    });
+    const taken = first! as RigPose;
+    const grip = inFrame(taken.pelvis, taken.hipYaw, h.at.x, h.at.y, h.at.z);
+    expect(dist3(taken.handR, grip)).toBeLessThan(0.12);
+    expect(dist3(taken.weapon.origin, grip)).toBeLessThan(0.12);
+    expect(guard.pose.weapon.id).toBe(GUN);
+  });
+
   test("the draw itself: a reach for the grip, then the raise; a round fired brings it out without an alarm", () => {
     const h = BEARINGS.watchman.holster!;
     const st = bearingState();

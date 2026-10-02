@@ -14,6 +14,8 @@
  * - **A cue** (CUES): a short keyed reach — down to a bag on the floor and
  *   up with it to the shoulder (`lift`), or off the back and down to the
  *   floor (`put`) —, the torso turning toward the spot, a dip of the knees.
+ *   One that takes over from another still under way starts from where the
+ *   body was (`stepCue`).
  *
  * The soldiers system says what is worked on each frame (client/systems/
  * body-state.ts: from the sim's `busy`, the entity it is on and that
@@ -276,4 +278,83 @@ export function cueAt(cue: RigCue | null | undefined, now: number, out: CueNow):
   out.kneel = clamp01(keyNum(u, def.kneel));
   out.twist = clamp01(keyNum(u, def.twist));
   return out;
+}
+
+/** Seconds a cue goes on, fading, under the one that takes over from it. */
+export const CUE_BLEND = 0.25;
+
+/**
+ * A rig's cue as it stands (`stepCue`): this frame's values and the spot its hands reach for (body space). One cue
+ * may take over from another still under way — a bag taken up and put down again at once —, or be taken away: the
+ * first then goes on under the second for a moment, fading (`prev`, and `left`: what showed over its own values as
+ * it was taken over from — the last of one before it —, and how far its spot was from the new one's), so the body
+ * and the hands' target neither jump nor stop dead.
+ */
+export interface CueState extends CueNow {
+  x: number;
+  y: number;
+  z: number;
+  /** The cue it follows (null: none), the one that took over from, and when (sim time); the time it was last stepped at. */
+  cur: RigCue | null;
+  prev: RigCue | null;
+  since: number;
+  time: number;
+  readonly left: { reach: number; kneel: number; twist: number; x: number; y: number; z: number };
+}
+
+export const cueState = (): CueState => ({ reach: 0, kneel: 0, twist: 0, x: 0, y: 0, z: 0, cur: null, prev: null, since: 0, time: 0, left: { reach: 0, kneel: 0, twist: 0, x: 0, y: 0, z: 0 } });
+
+/** No cue, and nothing left of one (a spawn, a teleport). */
+export function resetCue(st: CueState): void {
+  st.reach = st.kneel = st.twist = 0;
+  st.cur = st.prev = null;
+  const l = st.left;
+  l.reach = l.kneel = l.twist = l.x = l.y = l.z = 0;
+}
+
+/** Scratch: a cue's own values this frame, and those of the one it took over from. */
+const KEYED: CueNow = { reach: 0, kneel: 0, twist: 0 };
+const WAS: CueNow = { reach: 0, kneel: 0, twist: 0 };
+
+/** This frame of a rig's cue: `cue` followed (or none), the one before it going on under it while it fades. Returns `st`. */
+export function stepCue(st: CueState, cue: RigCue | null | undefined, now: number): CueState {
+  const next = cue ?? null;
+  const l = st.left;
+  if (next !== st.cur) {
+    // Something of the one followed until now still shows: it goes on from there — its own values, and what was
+    // over them (as it was last shown: it moves on this frame like any other). Nothing shows: the new one is alone.
+    const shows = st.reach > 0 || st.kneel > 0 || st.twist > 0;
+    cueAt(shows ? st.cur : null, st.time, WAS);
+    l.reach = st.reach - WAS.reach;
+    l.kneel = st.kneel - WAS.kneel;
+    l.twist = st.twist - WAS.twist;
+    const reaching = next !== null && (st.reach > 0 || st.twist > 0);
+    l.x = reaching ? st.x - next.x : 0;
+    l.y = reaching ? st.y - next.y : 0;
+    l.z = reaching ? st.z - next.z : 0;
+    st.prev = shows ? st.cur : null;
+    st.cur = next;
+    st.since = shows ? now : Number.NEGATIVE_INFINITY;
+  }
+  cueAt(next, now, KEYED);
+  const fade = 1 - smoothstep(0, CUE_BLEND, now - st.since);
+  if (fade > 0) {
+    cueAt(st.prev, now, WAS);
+    st.reach = clamp01(KEYED.reach + (WAS.reach + l.reach - KEYED.reach) * fade);
+    st.kneel = clamp01(KEYED.kneel + (WAS.kneel + l.kneel - KEYED.kneel) * fade);
+    st.twist = clamp01(KEYED.twist + (WAS.twist + l.twist - KEYED.twist) * fade);
+  } else {
+    st.reach = KEYED.reach;
+    st.kneel = KEYED.kneel;
+    st.twist = KEYED.twist;
+    st.prev = null;
+  }
+  // (With none, the spot stays where it was while the last of the reach fades.)
+  if (next) {
+    st.x = next.x + l.x * fade;
+    st.y = next.y + l.y * fade;
+    st.z = next.z + l.z * fade;
+  }
+  st.time = now;
+  return st;
 }

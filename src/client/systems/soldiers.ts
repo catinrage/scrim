@@ -458,10 +458,10 @@ export function soldierSystem(): ClientSystem {
     restraints(ctx.sim, bound);
     for (const s of ctx.sim.state.soldiers) {
       const b = bodyOf(s);
-      // How it carries itself, what its hands work at, its load and its bonds (systems/body-state.ts).
-      const st = stepBodyState(ctx.sim, s, b.state, bound.get(s.id));
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
+      // How it carries itself, what its hands work at, its load and its bonds (systems/body-state.ts).
+      const st = stepBodyState(ctx.sim, s, b.state, bound.get(s.id), up);
       if (s.alive) {
         b.hand = inHands(ctx.sim, s);
         b.mode = wielded(s)?.mode ?? 0;

@@ -289,6 +289,31 @@ describe("the heist's characters through the real Game", () => {
     expect(h.drawsOf(h.frame().draws, "loot-bag")[0]!.params[2]).toBe(0);
     expect(burdenOf(h.me)).toBe(0);
     expect(livePose(h.me.id)!.handL.z).toBeLessThan(1);
+    // Taken up and dropped again before it is on his back, then caught up again before it lies: the bag goes on from
+    // where it is each time, and so does he — neither jumps.
+    const path: { bag: number; head: { x: number; y: number; z: number } }[] = [];
+    const watch = (frames: number): void => {
+      for (let i = 0; i < frames; i++) {
+        const draws = h.frame().draws;
+        const head = livePose(h.me.id)!.head;
+        path.push({ bag: h.drawsOf(draws, "loot-bag")[0]!.params[2]!, head: { x: head.x, y: head.y, z: head.z } });
+      }
+    };
+    watch(4);
+    h.run(1 / 60, { buttons: BUTTON.Use });
+    watch(22);
+    expect(bag.carrier).toBe(h.me.id);
+    h.run(1 / 60, { buttons: BUTTON.Drop });
+    watch(14);
+    expect(bag.carrier).toBe(-1);
+    h.run(1 / 60, { buttons: BUTTON.Use });
+    watch(70);
+    expect(bag.carrier).toBe(h.me.id);
+    for (let i = 1; i < path.length; i++) {
+      expect({ i, bag: Math.abs(path[i]!.bag - path[i - 1]!.bag) < 0.14 }).toEqual({ i, bag: true });
+      expect({ i, head: dist(path[i]!.head, path[i - 1]!.head) < 0.14 }).toEqual({ i, head: true });
+    }
+    expect(Math.max(...path.map((p) => p.bag))).toBeGreaterThan(1);
   }, 20_000);
 
   test("tased and cuffed: the thief turned his back to the guard, who is down at the wrists he cuffs; the arms drawn back as the cuffs go on, then bound — the cuffs between the hands", () => {

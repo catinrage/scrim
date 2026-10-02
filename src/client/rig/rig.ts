@@ -435,7 +435,7 @@ export class SoldierRig {
     const buzz = shakeAt(this.shake, inp.time, this.seed, SHAKE);
     set3(a.frame, base.x + dx + (lean.x * 0.8 + flinch.x * 0.8) + buzz.x, base.y + dy + (lean.y * 0.8 + flinch.y * 0.8) + buzz.y, base.z + dz + buzz.z);
     a.aim = aim;
-    // (At work the gun in hand is the tool, pointed where the body faces: the aim point is the player's own.)
+    // (At work the gun in hand is the tool, pointed where the body faces — not at the player's own aim point.)
     a.aimX = m.working > 0 ? inp.x + Math.cos(aim) * 4 : inp.aimX;
     a.aimY = m.working > 0 ? inp.y + Math.sin(aim) * 4 : inp.aimY;
     a.dt = dt;

@@ -37,7 +37,7 @@ export const BOUND_POSE = {
   wrists: { back: 0.17, up: 0.14, apart: 0.035 },
 } as const;
 
-/** Where bound wrists are held, from a pose's own pelvis and facing (body space): the cuffs' place (client/renderers/cuffs.ts). */
+/** Where a pose's wrists are (body space): midway between its two hands — bound, the cuffs' place (client/renderers/cuffs.ts). */
 export function wristsOf(pose: RigPose, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
   out.x = (pose.handL.x + pose.handR.x) / 2;
   out.y = (pose.handL.y + pose.handR.y) / 2;

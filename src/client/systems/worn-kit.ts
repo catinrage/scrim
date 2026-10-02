@@ -51,9 +51,10 @@ export function wornKitSystem(): ClientSystem {
     stats.drawn = 0;
     const cam = ctx.camera.view();
     for (const s of ctx.sim.state.soldiers) {
-      if (!s.alive || s.hidden) continue;
+      if (s.hidden) continue;
       const wears = teamLook(ctx.sim.state, s.team)?.wears;
       const pose = wears ? livePose(s.id) : undefined;
+      // (Down in the sim, its fall not shown yet, it still stands in its kit; a fallen body's is not drawn.)
       if (!wears || !pose || pose.fallen > 0 || !visible(ctx, s)) continue;
       const order = (s.id === ctx.localId ? ORDER.local : ORDER.soldier) + AFTER;
       for (let i = 0; i < wears.length; i++) {

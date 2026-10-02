@@ -31,15 +31,17 @@ import { holdOf } from "./holds";
 import { NO_OFFSET, type GunOffset } from "./reloads";
 import type { ArmsInput, ArmsState } from "./rig-arms";
 import { inFrameTo, mixTo, type MutV3, type V3 } from "./vec";
-import { cueAt, CUE_LEAN, CUE_TWIST, stepWork, workFacing, workHands, workReach, WORKS, workState, type CueNow, type Reaching, type WorkState } from "./work";
+import { CUE_LEAN, CUE_TWIST, cueState, resetCue, stepCue, stepWork, workFacing, workHands, workReach, WORKS, workState, type CueState, type Reaching, type WorkState } from "./work";
 
 /** What a rig keeps of its manner between frames. */
 export interface MannerState {
   bearing: BearingState;
   work: WorkState;
-  cue: CueNow;
+  cue: CueState;
   /** The sidearm was in the fist last frame (the frame it is taken, the gun starts at its holster). */
   hadFist: boolean;
+  /** The sidearm that was at the belt when its bearer last had it in hand (null: it was in the fist, or there is none). */
+  belted: ItemId | null;
   /** Free hands this frame (the aim frame), and how much of a run the body is at. */
   freeL: MutV3;
   freeR: MutV3;
@@ -53,8 +55,9 @@ export interface MannerState {
 export const mannerState = (): MannerState => ({
   bearing: bearingState(),
   work: workState(),
-  cue: { reach: 0, kneel: 0, twist: 0 },
+  cue: cueState(),
   hadFist: false,
+  belted: null,
   freeL: { x: 0, y: 0, z: 0 },
   freeR: { x: 0, y: 0, z: 0 },
   run: 0,
@@ -67,8 +70,9 @@ export const mannerState = (): MannerState => ({
 export function resetManner(st: MannerState): void {
   resetBearing(st.bearing);
   st.work.w = st.work.ramp = 0;
-  st.cue.reach = st.cue.kneel = st.cue.twist = 0;
+  resetCue(st.cue);
   st.hadFist = false;
+  st.belted = null;
   st.run = st.crouch = 0;
   st.faced = false;
 }
@@ -191,11 +195,15 @@ export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<Act
     // (Its hand is wanted from the moment a work begins until it is back from it: the last of the work still shows.)
     out.drawn = stepDraw(st.bearing, h, (inp.alert ?? 0) >= h.draw || using(actions, inp.time), work !== null || st.work.ramp > 0, inp.time, dt);
     out.fist = inFist(h, out.drawn);
+    st.belted = out.fist ? null : inp.inHand;
     if (!out.fist) out.inHand = null;
     else if (work) work = null;
+  } else if (h) {
+    // What is in hand is no sidearm: that one is at the belt, and comes from there when it is wanted again.
+    st.bearing.drawn = 0;
   }
   const working = stepWork(st.work, work, dt);
-  const cue = cueAt(inp.cue, inp.time, st.cue);
+  const cue = stepCue(st.cue, inp.cue, inp.time);
   const facing = boundFacing(st, inp, bound, dt);
   out.bearing = bearing;
   out.working = working;
@@ -219,7 +227,7 @@ export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<Act
   out.kneel = Math.max(working * WORKS[st.work.style].kneel, cue.kneel);
   // A cued reach is down to the floor: the back bends to it as the hands go.
   out.lean += cue.reach * CUE_LEAN;
-  if (cue.twist > 0 && inp.cue) out.twist = clamp(angleDiff(out.aim, Math.atan2(inp.cue.y - inp.y, inp.cue.x - inp.x)), -CUE_TWIST, CUE_TWIST) * cue.twist;
+  if (cue.twist > 0) out.twist = clamp(angleDiff(out.aim, Math.atan2(cue.y - inp.y, cue.x - inp.x)), -CUE_TWIST, CUE_TWIST) * cue.twist;
   if (!bearing) return out;
   const bs = st.bearing;
   // (The alert and the load run steadily: eased here, they start and stop gently.)
@@ -270,7 +278,15 @@ export function mannerHands(st: MannerState, m: MannerNow, layer: ActionPose, ha
       if (!st.hadFist) Object.assign(hands.gun, g);
     }
     st.hadFist = m.fist;
-  } else st.hadFist = false;
+  } else {
+    st.hadFist = false;
+    // Changing from a sidearm that was at the belt: there is none in the hand to lower (the layer shows what was
+    // in hand until the change is half done).
+    if (st.belted !== null) {
+      if (layer.shown === st.belted) emptyLayer(layer);
+      else st.belted = null;
+    }
+  }
   if (m.working > TOOL_AT && st.work.tool !== null) {
     emptyLayer(layer);
     layer.shown = st.work.tool;
@@ -345,8 +361,8 @@ export function mannerInto(st: MannerState, m: MannerNow, a: ArmsInput, pelvis: 
       a.poleBy = m.working;
     }
     a.reach = m.working;
-  } else if (st.cue.reach > 0 && inp.cue) {
-    const c = inp.cue;
+  } else if (st.cue.reach > 0) {
+    const c = st.cue;
     const dx = c.x - inp.x;
     const dy = c.y - inp.y;
     const d = Math.hypot(dx, dy) || 1;
