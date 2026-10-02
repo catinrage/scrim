@@ -209,3 +209,15 @@ describe("what hides from it", () => {
     expect(brain(coil).target).toBe(-1);
   });
 });
+
+describe("bots take it for a threat", () => {
+  test("a bot its bolt stuns holds it against the coil, and shoots it once it is on its feet", () => {
+    const { sim, coil } = scene();
+    const b = addAt(sim, AT.x + 4.5, AT.y, { team: 1, isBot: true, primary: "carbine", aim: Math.PI });
+    b.hp = 5000;
+    const log = runTicks(sim, ticks(6));
+    expect(of(log, "hit").some((h) => h.targetId === b.id && h.source === "coil-bolt")).toBe(true);
+    expect(of(log, "buildingHit").filter((h) => h.entityId === coil.id && h.attackerId === b.id).length).toBeGreaterThan(0);
+    expect(coil.hp).toBeLessThan(TESLA_COIL.hp);
+  });
+});

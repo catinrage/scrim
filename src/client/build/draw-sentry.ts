@@ -231,8 +231,10 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
     plan(ctx, spot, work, color) {
       // The arc it would cover: its two edges, bright near it and faint to its range, and its far end.
       const arc = Math.min(work.mount.arc, Math.PI);
-      // A tube that shells what the radar shows: the ring it cannot shell inside (its far end is the map's).
-      const range = work.sense.kind === "eye" ? work.sense.range : reachOf(work.mount, ITEMS.get(work.mount.item).ammo?.types[0] ?? "").min + SHELL_MARGIN;
+      // What it reaches: an eye's range, the sky's; of a tube that shells what the radar shows, the ring it cannot
+      // shell inside (its far end is the map's).
+      const sense = work.sense;
+      const range = sense.kind === "radar" ? reachOf(work.mount, ITEMS.get(work.mount.item).ammo?.types[0] ?? "").min + SHELL_MARGIN : sense.range;
       if (range <= 0) return;
       const at = (a: number, r: number): [number, number] => [spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r];
       if (arc < Math.PI) {
