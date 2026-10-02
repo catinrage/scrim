@@ -100,7 +100,8 @@ export interface ConsoleContext {
   match(): ConsoleWorld | null;
   /**
    * Ask the match for an action (sim/actions.ts), and hear what it did when that is known: at once from a server in
-   * the page; `undefined` where it is not known yet (the action waits for its tick, or for a server elsewhere).
+   * the page, with its word from one elsewhere (`undefined`: none to give — the action waits for its tick). An action
+   * that could not be taken at all is said as an error, and `answer` is not called.
    */
   ask<A extends SimAction>(action: A, answer?: (result: ActionResult<A> | undefined) => void): void;
   /** Empty the scrollback. */

@@ -31,6 +31,8 @@
 
   --k-display: "Tektur", "Jost", "Arial Narrow", sans-serif;
   --k-text: "Jost", "Futura", "Avenir Next", system-ui, sans-serif;
+  /* What is typed and answered (the console's lines): every letter as wide as the next. */
+  --k-mono: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   /* (--ui-scale: the player's interface scale, Settings › Accessibility, set on the page's root.) */
   --k-u: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * var(--ui-scale, 1));

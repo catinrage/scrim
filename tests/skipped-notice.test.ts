@@ -86,7 +86,7 @@ describe("the notice (ui/skipped-notice.ts)", () => {
     expect(n.title).toBe("Some effects are off");
     expect(n.effects).toBe("Bloom · rain · marks on walls");
     expect(n.hint).toBe("Their shaders failed on this GPU. Details in the console");
-    expect(n.key).toBe("F12");
+    expect(n.key).toBe("`");
     expect(skippedNotice(["the thermal view"])!.title).toBe("An effect is off");
     expect(skippedNotice(["the thermal view"])!.effects).toBe("The thermal view");
   });
@@ -106,7 +106,7 @@ describe("the notice (ui/skipped-notice.ts)", () => {
 
   test("it is one of the kit's toasts: a warning that stays about 8 seconds, its key named as a cap", () => {
     const toast = skippedToast(skippedNotice(["bloom", "rain"])!);
-    expect(toast).toEqual({ title: "Some effects are off", text: "Bloom · rain", hint: "Their shaders failed on this GPU. Details in the console", key: "F12", seconds: 8, alarm: true });
+    expect(toast).toEqual({ title: "Some effects are off", text: "Bloom · rain", hint: "Their shaders failed on this GPU. Details in the console", key: "`", seconds: 8, alarm: true });
     expect(NOTICE_SECONDS).toBe(8);
   });
 
@@ -123,7 +123,7 @@ describe("the notice (ui/skipped-notice.ts)", () => {
       // (Set as text: a name that looks like markup is printed as it is, and makes no element.)
       expect(card.querySelector(".k-toast-text")!.textContent).toBe("<b>bloom</b> · rain");
       expect(card.querySelector("b")).toBeNull();
-      expect(card.querySelector(".k-toast-hint .k-key")!.textContent).toBe("F12");
+      expect(card.querySelector(".k-toast-hint .k-key")!.textContent).toBe("`");
       expect(notice.last?.title).toBe("Some effects are off");
       // The same effects again: nothing new, nothing shown; one more: only that one.
       notice.show(["<b>bloom</b>", "rain"]);

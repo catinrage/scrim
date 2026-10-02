@@ -13,6 +13,7 @@
  * D22), whether it is a replay being watched. What the console refuses, it
  * refuses by that.
  */
+import type { Request } from "../../sim/actions";
 import type { Replay } from "../../sim/replay";
 import { modeById } from "../../sim/teams/modes";
 import type { SettingsHost } from "../config/host";
@@ -53,6 +54,11 @@ export interface ConsoleEnv {
   world(): ConsoleWorld | null;
   /** Does the player run the match (its server takes its actions)? */
   operator(): boolean;
+  /**
+   * Ask the match that runs for an action and hear what it did when that is known (sim/actions.ts `Request`): at
+   * once from a server in the page, with its word from one elsewhere. Nothing where no world runs.
+   */
+  request: Request;
   /** The match so far as a replay, when it is being recorded; else null. */
   recording(): Replay | null;
   /** The replays kept for the page's life, by name (`record`, `replay`). */

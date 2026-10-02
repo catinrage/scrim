@@ -4,6 +4,7 @@
  * makes it, and as a test makes it over a headless session. `gameEnv` is the
  * same for a game on its own, which has no session to ask.
  */
+import { requestBy, type Request } from "../../sim/actions";
 import type { Replay } from "../../sim/replay";
 import type { SettingsHost } from "../config/host";
 import type { SimDriver } from "../driver";
@@ -22,7 +23,17 @@ export interface EnvSession extends ConsoleSession {
  * Does the client whose driver this is run its match? A replica's driver says what its server told it
  * (client/replica-driver.ts `operator`); a sim stepped in the page is the page's own to run.
  */
-export const runsMatch = (driver: SimDriver): boolean => (driver as { readonly operator?: boolean }).operator !== false;
+export const runsMatch = (driver: Pick<SimDriver, "operator">): boolean => driver.operator !== false;
+
+/** The way to ask `game`'s match for an action and hear its answer: its driver's own where it has one, else its dispatch's answer at once. */
+const requestOf =
+  (game: () => Game | null): Request =>
+  (action, answer) => {
+    const g = game();
+    if (!g) return;
+    if (g.driver.request) g.driver.request(action, answer);
+    else requestBy((a) => g.dispatch(a))(action, answer);
+  };
 
 export interface PageEnvOptions {
   readonly session: EnvSession;
@@ -41,6 +52,7 @@ export function pageEnv(o: PageEnvOptions): ConsoleEnv {
       const g = game();
       return g ? runsMatch(g.driver) : true;
     },
+    request: requestOf(game),
     recording: () => game()?.replay() ?? null,
     tapes: new Map<string, Replay>(),
     quit: o.quit ?? null,
@@ -49,5 +61,6 @@ export function pageEnv(o: PageEnvOptions): ConsoleEnv {
 
 /** The env of a game on its own: no session, the game the world that runs. */
 export function gameEnv(game: Game, settings: SettingsHost): ConsoleEnv {
-  return { settings, session: null, world: () => (game.disposed ? null : game), operator: () => runsMatch(game.driver), recording: () => game.replay(), tapes: new Map<string, Replay>(), quit: null };
+  const world = (): Game | null => (game.disposed ? null : game);
+  return { settings, session: null, world, operator: () => runsMatch(game.driver), request: requestOf(world), recording: () => game.replay(), tapes: new Map<string, Replay>(), quit: null };
 }

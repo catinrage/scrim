@@ -76,7 +76,7 @@ export const SANDBOX_COMMANDS: readonly DefinedCommand[] = [
     askAndSay(c, { type: "spawnVehicle", def, x: at.x, y: at.y, angle: at.angle, roomy: true }, (entity) => entity >= 0, `${name} put down ahead of you.`, `There is no room there for a ${name}.`);
   }),
   define({ ...tool, id: "despawn", args: [], help: "Every vehicle and wreck off the map." }, (c) => {
-    c.ask({ type: "removeVehicles" }, (n) => c.say(n === undefined ? "Asked: the match's word is on its way." : n === 0 ? "There was no vehicle to remove." : `${n} vehicle${n === 1 ? "" : "s"} removed.`));
+    c.ask({ type: "removeVehicles" }, (n) => c.say(n === undefined ? "Asked: it is taken with the match's next tick." : n === 0 ? "There was no vehicle to remove." : `${n} vehicle${n === 1 ? "" : "s"} removed.`));
   }),
   define(
     {

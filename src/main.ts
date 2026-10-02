@@ -24,7 +24,11 @@ import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
+import { GAME_LOG } from "./client/console";
+import { pageEnv } from "./client/console/page-env";
+import { canQuit, quitApp } from "./client/desktop-bridge";
 import { showBootOverlay } from "./ui/boot-overlay";
+import { GameConsole } from "./ui/console/console";
 import { fatalView, showFatalScreen } from "./ui/fatal-screen";
 import { KitToasts } from "./ui/kit/toast";
 import { SkippedNotice } from "./ui/skipped-notice";
@@ -53,7 +57,12 @@ function showFatal(message: string, cause?: unknown): void {
   showFatalScreen(document.getElementById("fatal"), fatalView(message, cause));
   document.getElementById("loading")?.setAttribute("hidden", "");
   console.error(message);
+  GAME_LOG.error(message.split("\n")[0] ?? message);
 }
+
+// What goes wrong on the page and is caught by nobody is in the game's own log too (the console shows it).
+window.addEventListener("error", (e) => GAME_LOG.error(e.message || "An error nobody caught."));
+window.addEventListener("unhandledrejection", (e) => GAME_LOG.error(e.reason instanceof Error ? e.reason.message : String(e.reason)));
 
 /** Wait for the next frame to be drawn (the loading screen and the boot overlay reach the screen before heavy work). */
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -148,10 +157,18 @@ async function boot(): Promise<void> {
   profile.start();
   registerTestDefs(params);
   // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
-  const notice = new SkippedNotice(new KitToasts(document.body));
+  // (Each effect that is off, and each program that failed under it, has its line in the game's log.)
+  const notice = new SkippedNotice(new KitToasts(document.body), (line) => GAME_LOG.warn(line));
+  const failed = new Set<string>();
   let loaded = false;
   announceSkipped = () => {
-    if (loaded) notice.show(r.skippedEffects());
+    if (!loaded) return;
+    notice.show(r.skippedEffects());
+    for (const f of r.programFailures()) {
+      if (failed.has(f.label)) continue;
+      failed.add(f.label);
+      GAME_LOG.warn(`Shader program ${f.label} failed: ${f.error.split("\n")[0] ?? ""}`);
+    }
   };
   // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
   const replay = await replayFromQuery(params);
@@ -189,6 +206,15 @@ async function boot(): Promise<void> {
       };
       settle();
     },
+  });
+  // The console (ui/console): the backquote brings it down over whatever the session shows. Made before the first
+  // world, so its keys are heard before any screen's.
+  new GameConsole(document.body, {
+    env: pageEnv({ session, settings: profile, quit: canQuit() ? quitApp : null }),
+    input,
+    audio: () => audio,
+    storage: manual ? null : browserStorage(),
+    still: manual,
   });
   // The shaders' progress on the loading screen, until the first frame is drawn.
   const track = (): void => {
