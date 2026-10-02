@@ -72,7 +72,18 @@ every sim file. The three choices at the end of the note stay open to change.
   sneaking thief is black on black until the night eye lands. *The soldier's shader has about 1.2 s of its FXC budget
   left (50.8 of 52 s):* the next feature in it needs room made first. *For M7:* the belt reads `s.items`, which
   non-owners will not receive; the thief's turn to the cuffer is rig-only.
-- ◐ The HUD and sound (`track/heist-hud`).
+- ☑ **The HUD and sound** (`track/heist-hud`, done 2026-10-02). The light gem at the bottom centre (dark when
+  hidden, a cold sheen in half light, gold with a halo when exposed) with the loot carried beside it; "?" and "!"
+  over guards the fog shows, a fan from guard to thief that fills with `notice`, an arrow at the screen's edge for
+  one off screen; the thief's own noise as rings shaped by `hearsAt`; the job's four steps at the top with a marker
+  once the safe or the loot has been seen; the alarm strip with its clock, then caution; the result with stars. Sound:
+  cues `lock`, `safe`, `loot`, `cuffs`, `lamp`, `power`, `radio`, `suspicion`, `sting`, and loops for the siren, the
+  night bed and lock work. Stills: `bun tools/shot.ts heist-hud <dir>`. *Left:* no cue has been listened to; the
+  siren sounds from the safe because there is no beacon entity (beacons belong to the art pass); a caught thief reads
+  "Seen: never" when no guard reported a sight first; the last layout fixes (the job's shade, edge cues clear of the
+  gem) were not looked at.
+- **Heist's first playable is complete** once the level's follow-up (the night eye) has landed. What remains is the art
+  pass, tuning after the owner has played it, and Heist's entry in the main menu.
 - *Left for the client/server split (M7):* a door opened or a lamp switched out of the player's sight shows at once;
   the fix is a memory of last-seen tiles and lamps, which the interest filter needs anyway. Bullet marks do not show
   on door faces.
