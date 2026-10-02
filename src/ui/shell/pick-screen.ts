@@ -32,7 +32,7 @@ export interface PickOption {
 }
 
 /** Under the title while nothing was refused. */
-export const PICK_TEXT = "Friends who pick the same side play together. Auto puts you where a player is missing.";
+export const PICK_TEXT = "Friends who pick the same side play together. Auto puts you on the side with fewer players.";
 /** The same, where the match has no sides (its server would not seat the player: the way on is to ask again, or to leave). */
 export const PICK_TEXT_FREE = "Everyone plays for themselves here.";
 
@@ -40,22 +40,26 @@ const count = (n: number, one: string): string => (n === 0 ? `No ${one}s` : `${n
 
 /** The tiles for `view`: "auto" first, then the match's sides in their order (none where it has none to pick). */
 export function pickOptions(view: PickView): PickOption[] {
-  const out: PickOption[] = [{ side: null, title: "Auto", count: view.sided ? "Where a player is missing" : "Join the match", color: null, full: false }];
+  const out: PickOption[] = [{ side: null, title: "Auto", count: view.sided ? "The smaller side" : "Join the match", color: null, full: false }];
   if (!view.sided) return out;
   for (const s of view.sides) {
     // (A side the client's own state does not know is not one it can print: the server's list and the match's teams agree.)
     if (!view.teams.teams[s.team]) continue;
     const full = s.people >= s.seats;
-    out.push({ side: s.team, title: teamDef(view.teams, s.team).name, count: `${full ? "Full · " : ""}${count(s.people, "player")} · ${count(s.bots, "bot")}`, color: teamCss(view.teams, s.team), full });
+    // (A tile's line is short: a side that is full says so, and how many play for it.)
+    out.push({ side: s.team, title: teamDef(view.teams, s.team).name, count: full ? `Full · ${count(s.people, "player")}` : `${count(s.people, "player")} · ${count(s.bots, "bot")}`, color: teamCss(view.teams, s.team), full });
   }
   return out;
 }
+
+/** The small print over the pick: whose game it is. */
+export const pickNote = (view: Pick<PickView, "address" | "hosting">): string => (view.hosting ? "Host a game · your side" : `Join a server · ${view.address}`);
 
 /** The pick as the kit's confirm would say it: what a scenario and a test read of it (`JoinScreen.shown`). */
 export function pickModal(view: PickView, focus: number): ModalView {
   const options = pickOptions(view);
   return {
-    note: `Join a server · ${view.address}`,
+    note: pickNote(view),
     title: "Pick a side",
     text: view.refused ?? (view.sided ? PICK_TEXT : PICK_TEXT_FREE),
     answers: options.map((o) => ({ id: o.side === null ? "auto" : String(o.side), label: `${o.title}: ${o.count}` })),
@@ -90,16 +94,16 @@ export class PickPanel {
   private hinted = "";
 
   constructor(private readonly handlers: PickHandlers) {
-    this.root = el("div", "k-modal pick");
+    this.root = el("div", "k-modal sides");
     this.root.hidden = true;
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-modal", "true");
     this.root.setAttribute("aria-label", "Pick a side");
-    const card = el("div", "k-modal-card pick-card");
+    const card = el("div", "k-modal-card sides-card");
     this.note = el("p", "k-modal-note k-label k-label--gold");
-    this.text = el("p", "k-modal-text pick-text");
-    this.row = el("div", "pick-sides");
-    this.hints = el("p", "pick-hints");
+    this.text = el("p", "k-modal-text sides-text");
+    this.row = el("div", "sides-row");
+    this.hints = el("p", "sides-hints");
     card.append(this.note, el("h2", "k-modal-title", "Pick a side"), this.text, this.row, this.hints);
     this.root.append(card);
     this.row.addEventListener("pointermove", (e) => {
@@ -117,7 +121,7 @@ export class PickPanel {
     if (this.root.hidden !== (view === null)) this.root.hidden = view === null;
     if (!view) return;
     const options = pickOptions(view);
-    const note = `Join a server · ${view.address}`;
+    const note = pickNote(view);
     if (this.note.textContent !== note) this.note.textContent = note;
     const text = view.refused ?? (view.sided ? PICK_TEXT : PICK_TEXT_FREE);
     if (this.text.textContent !== text) this.text.textContent = text;
@@ -128,14 +132,14 @@ export class PickPanel {
       this.built = built;
       this.counts = [];
       this.tiles = options.map((o, i) => {
-        const b = el("button", "pick-side");
+        const b = el("button", "side-tile");
         b.type = "button";
         b.tabIndex = -1;
         b.dataset.side = o.side === null ? "auto" : String(o.side);
         if (o.color) b.style.setProperty("--team", o.color);
-        const counted = el("span", "pick-side-count k-label");
+        const counted = el("span", "side-tile-count k-label");
         this.counts.push(counted);
-        b.append(el("span", "pick-side-index k-label", two(i)), el("span", "pick-side-name", o.title), counted);
+        b.append(el("span", "side-tile-index k-label", two(i)), el("span", "side-tile-name", o.title), counted);
         return b;
       });
       this.row.replaceChildren(...this.tiles);
@@ -160,7 +164,7 @@ export class PickPanel {
   }
 
   private at(target: EventTarget | null): number {
-    const b = target instanceof Element ? target.closest<HTMLButtonElement>(".pick-side") : null;
+    const b = target instanceof Element ? target.closest<HTMLButtonElement>(".side-tile") : null;
     return b && !b.disabled ? this.tiles.indexOf(b) : -1;
   }
 }
