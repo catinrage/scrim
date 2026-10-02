@@ -32,7 +32,7 @@
  */
 import { chromium, type Video } from "playwright-core";
 import index from "../src/index.html";
-import { pageMapFor, SCENARIOS } from "./scenarios";
+import { pageMapFor, pageOptionsFor, SCENARIOS } from "./scenarios";
 import { openGame, pageQuery, PAGE_TIMEOUT, renderProblems } from "./scenarios/common";
 
 const name = process.argv[2] ?? "basic";
@@ -96,7 +96,7 @@ try {
   // A GPU shared with other runs makes Playwright's 30 s default too short for a screenshot (common.ts PAGE_TIMEOUT).
   page.setDefaultTimeout(PAGE_TIMEOUT);
   // The scenario's own map unless SHOT_QUERY names one (Dust Yard for everything written before Dust Valley).
-  const extra = process.env.SHOT_QUERY ?? "";
+  const extra = [process.env.SHOT_QUERY ?? "", pageOptionsFor(name)].filter(Boolean).join("&");
   const query = pageQuery(extra, pageMapFor(name));
   const manual = name !== "live" && !process.env.SHOT_LIVE;
   // The shaders built and the first frame drawn, or the run fails here: never a scenario over black frames.

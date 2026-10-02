@@ -115,6 +115,26 @@ export interface IceBody {
 }
 
 /**
+ * A load on the back (Heist: a bag of loot; the rig, client/rig/bearing.ts BURDEN): the body bends to it, its stride
+ * grows heavy, the off hand holds the strap at the shoulder.
+ */
+export interface BurdenBody {
+  readonly kind: "burden";
+  /** How heavy it shows (0..1 at a full dose). */
+  readonly weight: number;
+}
+
+/**
+ * Bound (Heist: cuffed; the rig, client/rig/bound.ts): down on both knees, the back bowed, the wrists held behind
+ * the back.
+ */
+export interface BoundBody {
+  readonly kind: "bound";
+  /** How far bound (0..1 at a full dose). */
+  readonly amount: number;
+}
+
+/**
  * Wet through (appended, surfaces: soaked — client/systems/arcana/wet-bodies.ts): water running off the body in drops,
  * a glisten on it where the light catches it, and the wet it leaves on the ground where it stands and walks (the
  * ground stamps' water: client/systems/arcana/ground-stamps.ts).
@@ -132,7 +152,7 @@ export interface WetBody {
   readonly reach: number;
 }
 
-export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody | IceBody | WetBody;
+export type BodyLook = FireBody | DripBody | HazeBody | PulseBody | WobbleBody | ShockBody | IceBody | BurdenBody | BoundBody | WetBody;
 
 /** What it does to the local player's view (client/systems/status-post.ts → the composite's layers). */
 export interface ScreenLook {
@@ -229,10 +249,11 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
     body: { kind: "ice", shell: 0.22, spikes: 0, tint: [0.7, 0.85, 0.97], breath: 1.1, mist: [0.85, 0.9, 0.95], still: false, crack: 0, shards: 0, thermal: -0.4 },
   },
   // appended (Heist) Laden: a bag of loot on the back (its renderer draws it: client/renderers/loot.ts) — a chip that
-  // lasts as long as it is carried.
-  { id: "laden", icon: "status-laden", label: "Carrying loot", color: "#e8c56a", hud: true },
-  // Cuffed: caught — the cuffs are drawn on the body (client/renderers/cuffs.ts), down on its knees.
-  { id: "cuffed", icon: "status-cuffed", label: "Cuffed", color: "#ffb648", hud: true },
+  // lasts as long as it is carried, and the body bent under it (the rig's burden).
+  { id: "laden", icon: "status-laden", label: "Carrying loot", color: "#e8c56a", hud: true, body: { kind: "burden", weight: 1 } },
+  // Cuffed: caught — the cuffs are drawn on the body (client/renderers/cuffs.ts), down on its knees with its wrists
+  // behind its back (the rig's bound pose).
+  { id: "cuffed", icon: "status-cuffed", label: "Cuffed", color: "#ffb648", hud: true, body: { kind: "bound", amount: 1 } },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */

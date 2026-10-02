@@ -78,6 +78,8 @@ export const MAX_MATERIALS = fieldMax("material") + 1;
 export const MAX_ROWS = 2048;
 /** Custom part numbers the GLSL knows (render/glsl/model-custom.ts): 1..CUSTOM_PARTS. */
 export const CUSTOM_PARTS = 8;
+/** Tubes in one cluster at most (each is a step of the shader's loop). */
+export const CLUSTER_TUBES = 32;
 
 export interface AtlasData {
   readonly width: number;
@@ -88,9 +90,13 @@ export interface AtlasData {
 
 /** A table's number for `name`; an unknown name throws with `where` (a content pack is data: its names are not checked by a compiler). */
 function coded(table: Readonly<Record<string, number>>, name: string, what: string, where: string): number {
-  const v = table[name];
-  if (v === undefined) throw new Error(`${where}: unknown ${what} "${name}"`);
-  return v;
+  if (!Object.hasOwn(table, name)) throw new Error(`${where}: unknown ${what} "${name}"`);
+  return table[name]!;
+}
+
+/** Throws unless `v` is `n` numbers: a tuple one short would move every float after it one place along. */
+function tuple(v: readonly number[] | undefined, n: number, what: string, where: string): void {
+  if (!Array.isArray(v) || v.length !== n) throw new Error(`${where}: ${what} must be ${n} numbers`);
 }
 
 /**
@@ -159,8 +165,13 @@ export function atlasRows(models: readonly ModelDef[]): { more: number[]; rows: 
 
 function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
   if (m.parts.length > MAX_PARTS) throw new Error(`model "${m.id}": ${m.parts.length} parts (at most ${MAX_PARTS})`);
+  if (m.held) tuple(m.held.color, 3, "its held magazine's colour", `model "${m.id}"`);
+  if (m.rest?.legacy) tuple(m.rest.legacy.shadow, 2, "its legacy shadow", `model "${m.id}"`);
   for (const [i, p] of m.parts.entries()) {
     if (!materials.has(p.mat)) throw new Error(`model "${m.id}" part ${i}: unknown material "${p.mat}"`);
+    if (p.shape === "cluster" && !(Number.isInteger(p.n) && p.n! >= 1 && p.n! <= CLUSTER_TUBES)) {
+      throw new Error(`model "${m.id}" part ${i}: a cluster of ${p.n} tubes (a whole number, 1 to ${CLUSTER_TUBES})`);
+    }
     if (p.shape === "custom" && !(Number.isInteger(p.custom) && p.custom! >= 1 && p.custom! <= CUSTOM_PARTS)) {
       throw new Error(`model "${m.id}" part ${i}: custom part ${p.custom} is not one the shader knows (1..${CUSTOM_PARTS})`);
     }
@@ -174,13 +185,14 @@ function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
 }
 
 function putMaterial(out: Float32Array, m: MaterialDef, index: number): void {
+  for (const [what, v] of [["its albedo", m.albedo], ["what it wears to", m.wearTo], ["its glow", m.glow]] as const) tuple(v, 3, what, `material "${m.id}"`);
   const o = ((index >> MAT_ROW_SHIFT) * ATLAS_WIDTH + MAT_X + (index & (MAT_PER_ROW - 1)) * MAT_TEXELS) * 4;
   out.set([...m.albedo, m.spec, m.gloss, coded(FINISH, m.finish, "finish", `material "${m.id}"`), m.wear, m.grain, ...m.wearTo, m.clear ?? 0, ...m.glow, 0], o);
 }
 
 /**
  * The steps render/glsl/model.ts drawModel's loop takes over a model's parts at most (H0.w): one a part, and a
- * cluster one a tube (its count: P4.y, as the shader reads it; one when it has none).
+ * cluster one a tube (its count: P4.y, as the shader reads it; 1 to CLUSTER_TUBES — `check`).
  */
 export function modelSteps(m: ModelDef): number {
   return m.parts.reduce((sum, p) => sum + (p.shape === "cluster" ? Math.max(Math.round(p.n ?? 0), 1) : 1), 0);
@@ -292,12 +304,13 @@ export class ModelAtlas {
    */
   sync(models: readonly ModelDef[], materials: readonly MaterialDef[]): void {
     if (models.length === this.packed[0] && materials.length === this.packed[1]) return;
-    this.packed = [models.length, materials.length];
+    // (A list that does not pack throws here every frame until it is put right: never a frame drawn from a stale atlas.)
     const atlas = packAtlas(models, materials);
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.models);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, atlas.width, atlas.height, 0, gl.RGBA, gl.FLOAT, atlas.data);
+    this.packed = [models.length, materials.length];
   }
 }

@@ -139,6 +139,8 @@ export const SOLDIER_GROUPS: Groups<Soldier> = {
   history: O, // its own recent past (sim/history.ts): what a rewind goes back along — its player's to predict it by
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
   planFrom: O, // the line it is staking out: its own until it is laid
+  fell: P, // where its body lies (sim/summons/remains.ts): whoever may raise it must know — a client predicts its own raise by it
+  summon: P, // that it is a summon, whose, and how long it has: who it is (no scoreboard lists it)
   // The server's alone.
   bot: S,
   shotCount: S,

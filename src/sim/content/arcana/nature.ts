@@ -22,13 +22,36 @@
  *   still: it flies on to whatever it meets, he among them. What has been thrown back three times already it
  *   stops. Each one it throws back costs it half that one's damage of its 400 hit points; blades and fists land on
  *   it, a blast from its side reaches its bearer at 40 %.
+ * - **Bonecaller** (sidearm, key 2): Fire held 0.7 s with the aim on a body an enemy left where it fell — within
+ *   2.2 m of the aim, no further than 14 m off, in sight, fallen in the last half minute — raises it (a `raise`:
+ *   sim/items/raise.ts): a skeleton stands up there over 0.9 s, its caller's, a knife in its hand. It goes for the
+ *   nearest enemy and stabs (the hunter brain: sim/summons/brain.ts) for 15 s in all, then falls apart; 70 hit
+ *   points of bone (rounds do 60 % to it, a blast 125 %, a blunt blow 150 %; it neither bleeds nor chokes). What it
+ *   kills is its caller's kill, by the Bonecaller. It is no player: in no score, never respawned (sim/summons/
+ *   summon.ts). Two souls held, one back every 8 s; two skeletons a caller at most — a third, and the oldest falls.
+ * - **Thornseed** (grenade): a seed thrown as the grenades are; where it first lands a hedge of thorn grows (an area
+ *   that raises tiles: sim/areas/raise.ts) — the ring of tiles 1.6 to 2.6 m from it, twelve on open ground, each the
+ *   hedge's own (sim/damage/owned-tiles.ts: never through a wall, a body or a prop), up over 1.2 s one after
+ *   another, 0.95 m tall: low cover — nobody walks through it, a round or a look passes over it, a crouched body
+ *   behind it is covered. Each tile takes 220 points of blows before it is cut down — a round does 30 % to a
+ *   thicket, a blast 150 % —. It stands 15 s in all, sinking
+ *   over its last 1.5; fire on a tile beside it burns the lot away in 1¼ s. Gone, every tile is exactly what it
+ *   was. Three hedges at once.
  *
  * APPEND-ONLY, like every content list.
  */
 import type { AreaDef } from "../../areas/types";
-import type { ItemDef, MeleeAction, PlateStance } from "../../items/types";
+import type { ResistanceProfile } from "../../damage/types";
+import type { AmmoDef, ItemDef, MeleeAction, PlateStance } from "../../items/types";
 import type { PlateReflect } from "../../melee/reflect";
 import type { BlastPayload, ProjectileDef } from "../../projectiles/types";
+import type { SummonDef } from "../../summons/types";
+import type { ActorDef } from "../../teams/types";
+import { SOLDIER_RADIUS } from "../../types";
+import { ACTOR_DEFS } from "../actors";
+import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "../items-legacy";
+import { BODY_ZONES } from "../profiles";
+import { GRENADE_BOUNCE } from "../projectiles";
 import type { ArcanaBatch } from "./index";
 
 /** The tag every Arcana item carries (content/arcana/index.ts ARCANA_TAG: the index imports this file, so it is written out). */
@@ -194,9 +217,124 @@ export const MIRROR_WARD: ItemDef = {
   },
 };
 
+// ------------------------------------------------------------------ the Bonecaller
+
+/** What it holds: souls. */
+export const BONE_SOUL: AmmoDef = { id: "bone-soul", name: "Soul", penetration: 0 };
+
+/**
+ * Bone: rounds and pellets pass between the ribs (60 %), a blade finds less to cut (75 %); a blast shakes it apart
+ * (125 %), a blunt blow or a crushing one breaks it (150 %); it neither bleeds nor chokes.
+ */
+export const BONE: ResistanceProfile = { id: "dry-bone", scale: { bullet: 0.6, pellet: 0.6, blade: 0.75, explosive: 1.25, melee: 1.5, crush: 1.5, gas: 0, bleed: 0 }, zones: BODY_ZONES };
+
+/**
+ * A skeleton: a soldier's frame without the flesh — as wide, as tall, 70 hit points of bone, a tenth faster on its
+ * feet; it carries a blade and nothing else, and thinks as a hunter does (sim/summons/brain.ts).
+ */
+export const SKELETON: ActorDef = {
+  id: "skeleton",
+  name: "Skeleton",
+  radius: SOLDIER_RADIUS,
+  crowdRadius: 0.4,
+  hp: 70,
+  profile: BONE.id,
+  speed: 1.1,
+  stance: ACTOR_DEFS[0]!.stance,
+  carries: ["melee"],
+  brain: "hunter",
+};
+
+/** s a raised skeleton lasts, from the call to its fall. */
+export const SKELETON_LIFE = 15;
+
+/** What the Bonecaller raises: a skeleton with a knife, 15 s — the first 0.9 standing up —, its bones lying 6 s after; two a caller. */
+export const BONECALLER_RAISES = { actor: SKELETON.id, name: "Skeleton", kit: ["knife"], life: SKELETON_LIFE, rise: 0.9, bones: 6, max: 2 } as const satisfies SummonDef;
+
+export const BONECALLER: ItemDef = {
+  id: "bonecaller",
+  name: "Bonecaller",
+  category: "secondary",
+  tags: ["sidearm", ARCANA],
+  weight: 0.7,
+  runSpeed: 4.9,
+  drawTime: 0.4,
+  stack: 1,
+  droppable: true,
+  // Its hands aim at the floor: a body lies there.
+  aim: "floor",
+  // Two souls held, nothing spare: one gathers every 8 s it rests.
+  ammo: { types: [BONE_SOUL.id], magazine: 2, reserve: 0, reload: { kind: "none" }, regen: 0.125 },
+  // Fire held 0.7 s (a blow breaks it) on a body within 2.2 m of the aim and 14 m of the caller.
+  fire: { kind: "raise", time: 0.7, range: 14, reach: 2.2, summon: BONECALLER_RAISES, breaks: { hurt: true } },
+};
+
+// ------------------------------------------------------------------ the Thornseed
+
+/** s a hedge stands, from the seed's landing to its last tile gone. */
+export const THORN_LIFE = 15;
+
+/**
+ * A thicket: most of a round goes between its canes (a bullet or a pellet takes 30 % off it), a blast tears it up
+ * (150 %); nothing in it bleeds, chokes or takes a current.
+ */
+export const THICKET: ResistanceProfile = { id: "thicket", scale: { bullet: 0.3, pellet: 0.3, explosive: 1.5, gas: 0, bleed: 0, shock: 0, cold: 0 } };
+
+/**
+ * The hedge: the ring of tiles whose middles lie 1.6 to 2.6 m from where the seed landed (twelve on open ground: 5 m
+ * across, the nine tiles inside it clear), each raised 0.95 m — a low solid: cover to crouch behind, to shoot and
+ * see over, not to walk through — in five steps over 1.2 s, one tile after another round the ring; 220 hit points
+ * of thicket a tile (some two dozen rifle rounds, or one HE grenade). It sinks the same way over its last 1.5 s,
+ * 15 s after it began. Something hot on a tile beside it takes 0.8 of it a second. Three at once: a fourth, and the
+ * oldest is gone.
+ */
+export const THORN_HEDGE = {
+  id: "thorn-hedge",
+  radius: 2.6,
+  duration: THORN_LIFE,
+  swell: 1.2,
+  fade: 1.5,
+  pool: true,
+  raises: { inner: 1.6, outer: 2.6, height: 0.95, wall: "hedge", hp: 220, profile: THICKET.id, steps: 5, burn: 0.8 },
+  max: 3,
+} as const satisfies AreaDef;
+
+/** The seed in flight: a 4 cm pod thrown as a grenade is; no fuse — it splits at its first contact, and the hedge grows there. */
+export const THORNSEED_PROJECTILE: ProjectileDef = {
+  id: "thornseed",
+  motion: "bounce",
+  radius: 0.04,
+  gravity: 9.8,
+  drag: 0,
+  bounce: GRENADE_BOUNCE,
+  fuse: -1,
+  trigger: "impact",
+  hitsBodies: false,
+  tumble: 9,
+  payload: { kind: "area", area: THORN_HEDGE.id },
+};
+
+/** The seed on the grenade belt: its husk thumbed open (the pin's time), the swing, the next one in hand. */
+export const THORNSEED: ItemDef = {
+  id: "thornseed",
+  name: "Thornseed",
+  category: "grenade",
+  tags: ["grenade", ARCANA],
+  weight: 0.3,
+  runSpeed: 4.9,
+  drawTime: 0.45,
+  stack: 1,
+  droppable: false,
+  aim: "floor",
+  fire: { kind: "throw", projectile: THORNSEED_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
+};
+
 export const NATURE: ArcanaBatch = {
   id: "nature",
-  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE, MIRROR_WARD],
-  projectiles: [STARFALL_METEOR],
-  areas: [STARFALL_FIRE],
+  ammo: [BONE_SOUL],
+  items: [STARFALL_SCROLL, BLOODTHIRST_BLADE, MIRROR_WARD, BONECALLER, THORNSEED],
+  projectiles: [STARFALL_METEOR, THORNSEED_PROJECTILE],
+  areas: [STARFALL_FIRE, THORN_HEDGE],
+  profiles: [BONE, THICKET],
+  actors: [SKELETON],
 };

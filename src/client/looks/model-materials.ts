@@ -159,4 +159,13 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   // Site timber, rough sawn and left in the sun: a pale grey-brown board, and the darker heartwood of a post.
   mat("timber", rgb(0.47, 0.37, 0.24), { spec: 0.08, gloss: 8, finish: "wood", wear: 0.35, wearTo: rgb(0.62, 0.52, 0.38), grain: 38 }),
   mat("timber-dark", rgb(0.3, 0.215, 0.13), { spec: 0.08, gloss: 8, finish: "wood", wear: 0.35, wearTo: rgb(0.47, 0.37, 0.25), grain: 34 }),
+  // A wand of the dead: old ivory — bone gone yellow, matte, paler where hands have worn it —, and the light that
+  // burns in its skull's eyes.
+  mat("ivory", rgb(0.6, 0.55, 0.4), { spec: 0.22, gloss: 18, finish: "plain", wear: 0.3, wearTo: rgb(0.78, 0.75, 0.62) }),
+  mat("glow-soul", rgb(0.03, 0.3, 0.1), { spec: 0.6, gloss: 40, finish: "emissive", glow: rgb(0.45, 3.0, 1.1) }),
+  // A seed of thorn: its husk — dark, woody, rough, paler where it has rubbed —, the thorns on it, pale and hard,
+  // and the green shoot splitting it.
+  mat("husk", rgb(0.085, 0.05, 0.028), { spec: 0.12, gloss: 10, finish: "wood", wear: 0.35, wearTo: rgb(0.2, 0.13, 0.07), grain: 90 }),
+  mat("thorn", rgb(0.5, 0.42, 0.26), { spec: 0.5, gloss: 40, finish: "plain", wear: 0.2, wearTo: rgb(0.7, 0.62, 0.42) }),
+  mat("sprout", rgb(0.1, 0.3, 0.05), { spec: 0.35, gloss: 28, finish: "polymer", glow: rgb(0.02, 0.09, 0.01) }),
 ];

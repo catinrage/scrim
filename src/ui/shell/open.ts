@@ -1,11 +1,10 @@
 /**
- * The shell's way into the page (src/main.ts): when the address asks for the
- * main menu (gate.ts: `?menu=1`, until the owner approves the look), the page
- * gets the menu as its session opens it (client/session `MenuPort`): the
- * options of the match behind it — nobody playing —, and the shell opened on
- * that match's game, each time the session comes back to the menu. Any other
- * address gets null, and the page opens its match exactly as it did before
- * the menu existed.
+ * The shell's way into the page (src/main.ts): the main menu as the page's
+ * session opens it (client/session `MenuPort`) — the options of the match
+ * behind it, nobody playing, and the shell opened on that match's game, each
+ * time the session comes to the menu. Every page has it: one opened without
+ * game options opens on it (gate.ts), one whose address names a match comes
+ * to it by "Main menu".
  */
 import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
@@ -14,7 +13,6 @@ import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS } from "../../client/settings";
 import { SettingsHost } from "../../client/config/host";
 import { browserStorage, SettingsStore } from "../../client/config/store";
-import { menuRequested } from "./gate";
 import type { ShellState } from "./model";
 import { userSettings } from "./settings-page";
 import { withoutSetup } from "./setup";
@@ -30,8 +28,7 @@ const pageLogo = (): string | null => document.querySelector<HTMLImageElement>("
  * `profile`: the page's settings, live (src/main.ts makes them); absent, one over the page's storage — none on the
  * shot harness's page (`?manual`), which remembers nothing.
  */
-export function prepareShell(params: URLSearchParams, profile?: SettingsHost): MenuPort | null {
-  if (!menuRequested(params)) return null;
+export function prepareShell(params: URLSearchParams, profile?: SettingsHost): MenuPort {
   // The shot harness's page (`?manual`) remembers nothing and animates nothing, as its HUD does.
   const manual = params.has("manual");
   const host = profile ?? new SettingsHost(new SettingsStore(manual ? null : browserStorage()));

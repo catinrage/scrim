@@ -44,6 +44,13 @@ import { modes } from "../sim/teams/modes";
 import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
 import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
 
+/**
+ * The options of an address that name a match, or how it is run — every one this file and src/main.ts read. With any
+ * of them the page opens that match directly; with none it opens on the main menu (ui/shell/gate.ts). An option that
+ * only looks at the page (`?boot=1`, `?gldebug=1`) is not one.
+ */
+export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay"] as const;
+
 /** A number from the query, if it is one (≥ 0). */
 function count(params: URLSearchParams, key: string): number | null {
   const raw = params.get(key);

@@ -121,6 +121,9 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   decoy: { entityId: 91, ownerId: BOT, team: 1, item: "whisper-stone", what: "start", x: 15, y: 5, z: 0, time: 12 },
   scream: { soldierId: BOT, item: "banshee-horn", x: 15.5, y: 5, z: 1.2, angle: 0, arc: 0.52, length: 10, time: 0.4, soldiers: 1 },
   bat: { by: BOT, targetId: 44, def: "he", x: 18, y: 5, z: 1, vx: 9, vy: 0, vz: 1, taken: true },
+  mark: { sourceId: 90, targetId: BOT, owner: ME, item: "world", def: "", x: 15, y: 5, z: 2.2, took: 2, hold: 10 },
+  raise: { soldierId: ME, item: "bonecaller", summonId: 9, bodyId: BOT, life: 1, x: 14, y: 5, angle: 0, rise: 0.9 },
+  intercepted: { projectileId: 31, def: "he", item: "he", ownerId: BOT, attackerId: ME, source: "interceptor-gun", x: 12, y: 5, z: 3.2, how: "detonate", mountId: 40 },
 };
 
 const event = <K extends SimEventType>(type: K, patch: Partial<SimEventMap[K]> = {}): SimEvent => ({ type, ...SAMPLES[type], ...patch }) as SimEvent;
@@ -252,6 +255,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // A horn's scream at its mouth; the slap of what a push bats back.
   scream: ["scream"],
   bat: ["scream"],
+  mark: [],
+  raise: ["raise"],
+  // What is shot out of the air: the round's crack on it, up there.
+  intercepted: ["impact"],
 };
 
 describe("sim events → sound cues", () => {

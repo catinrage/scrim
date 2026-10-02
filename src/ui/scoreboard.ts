@@ -38,8 +38,9 @@ export type ScoreView = Readonly<Pick<SimState, "soldiers" | "teams" | "relation
 /** Every team's rows and totals, best first, in team order. */
 export function scoreRows(state: ScoreView, localId: number): TeamScore[] {
   return state.teams.map((_, team) => {
+    // (The players: something a soldier summoned has no row — sim/summons/summon.ts.)
     const rows = state.soldiers
-      .filter((s: Soldier) => s.team === team)
+      .filter((s: Soldier) => s.team === team && !s.summon)
       .map((s) => ({ id: s.id, name: s.name, kills: s.kills, assists: s.assists, deaths: s.deaths, bot: s.isBot, alive: s.alive, local: s.id === localId }))
       .sort((a, b) => b.kills - a.kills || b.assists - a.assists || a.deaths - b.deaths || a.name.localeCompare(b.name));
     return {

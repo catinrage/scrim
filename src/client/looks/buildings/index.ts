@@ -6,12 +6,13 @@
  * append the lot (looks/index.ts, models.ts). A batch too long for one file keeps its models in files beside it; only
  * its own file is listed here.
  *
- * The model atlas holds its 64 materials: a building is built from the ones there are (canvas and cloth, wood and
- * birch, the paints, steel and gunmetal, the glowing ones).
+ * A batch whose models need a material of their own brings it (its `materials`; looks/README.md: the atlas holds
+ * thousands). The first batch was built from the ones there were then (canvas and cloth, wood and birch, the paints,
+ * steel and gunmetal, the glowing ones).
  *
  * APPEND ONLY: a new batch at the end of BUILDING_LOOK_BATCHES, a new look at the end of its batch's lists.
  */
-import type { ModelDef } from "../model-types";
+import type { MaterialDef, ModelDef } from "../model-types";
 import { Registry } from "../../../sim/registry";
 import type { IconDef, ItemLook, ProjectileLook } from "../types";
 import { BASE_LOOKS } from "./base";
@@ -32,6 +33,8 @@ export interface BuildingLooksBatch {
   readonly buildings?: readonly BuildingLook[];
   /** How what its guns launch flies (a shell). */
   readonly projectiles?: readonly ProjectileLook[];
+  /** The materials its models need that the atlas has not (it holds thousands now). */
+  readonly materials?: readonly MaterialDef[];
 }
 
 /** The batches, in the order they are registered: one line each. */
@@ -47,6 +50,7 @@ export const BUILDING_ICONS: readonly IconDef[] = all((b) => b.icons);
 export const BUILDING_ITEM_LOOKS: readonly ItemLook[] = all((b) => b.looks);
 export const BUILDING_MODELS: readonly ModelDef[] = all((b) => b.models);
 export const BUILDING_PROJECTILE_LOOKS: readonly ProjectileLook[] = all((b) => b.projectiles);
+export const BUILDING_MATERIALS: readonly MaterialDef[] = all((b) => b.materials);
 
 /** How each building is drawn, by its definition's id (BUILDINGS): every building has one (tests/build-looks.test.ts). */
 export const BUILDING_LOOKS = new Registry<BuildingLook>("building look").add(...all((b) => b.buildings));

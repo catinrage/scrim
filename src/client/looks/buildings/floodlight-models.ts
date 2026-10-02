@@ -1,5 +1,5 @@
 /**
- * The Floodlight Tower's models (the model atlas, P7b; life size; made of the materials there are): a site light as
+ * The Floodlight Tower's models (the model atlas, P7b; life size): a site light as
  * a road crew or a film set has one — a yellow ballast box on skids with four outriggers splayed out to their pads,
  * a telescoping mast in three sections, and at its top a bar across it carrying four lamps in a row, tipped down
  * along its facing: black housings finned across their backs, the glass on their faces (lit by the draw's light:

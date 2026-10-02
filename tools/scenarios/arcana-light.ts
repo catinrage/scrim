@@ -10,6 +10,9 @@
  *   veil-near:  a veiled body up close, crouched in the tunnel between two lanterns by day — thinned, its edge bright,
  *               the air over it rippling — beside a friend crouched bare, an enemy at arm's length
  *   veil-night: the same wearer in the open on a dark night, a torch's beam going by a pace from it
+ *   wisp-flight: the Will-o'-Wisp's orb half way to the one it steers for, at night: its light on the sand, the
+ *               shadows of the bodies and the props it passes
+ *   wisp-over:  the orb hanging over a head, the others round it lit by it, their shadows thrown away from it
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  * ARCANA_ITEM=dusk|lance|veil|wisp (or several, comma-separated): those items' stills alone.
@@ -19,7 +22,7 @@ import type { Page } from "playwright-core";
 import { fail, run, type Scenarios } from "./common";
 import { hold, warmUp } from "./effects-kit";
 import { hud } from "./looks-kit";
-import { frameAt, put, recruit, stage } from "./signature-kit";
+import { countEvents, counted, frameAt, put, recruit, stage } from "./signature-kit";
 
 type Snap = (n: string) => Promise<void>;
 
@@ -203,6 +206,37 @@ async function nightveil(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { const g = __scrim.game; g.forced = null; g.puppets.clear(); const me = g.sim.soldier(${me}); me.items = me.items.filter((i) => i.def !== "nightveil"); })()`);
 }
 
+// ------------------------------------------------------------------ the Will-o'-Wisp
+
+async function willOWisp(page: Page, snap: Snap, me: number): Promise<void> {
+  // A dark night in the court: four of the other side by the well, the orb let go at the nearest.
+  await sky(page, "night", 0.3);
+  await put(page, me, 30.6, 22.0, -0.97, "will-o-wisp");
+  const places: readonly (readonly [number, number, number])[] = [
+    [33.7, 17.5, 2.2],
+    [36.1, 16.3, 2.9],
+    [32.3, 15.0, 1.2],
+    [35.6, 19.7, 3.6],
+  ];
+  for (const [i, at] of places.entries()) await put(page, await recruit(page, 1, ["Viper", "Adder", "Cobra", "Mamba"][i]!), at[0], at[1], at[2]);
+  // (Their torches off: the orb's is the light in these two.)
+  await run(page, `(() => { const g = __scrim.game; g.sim.state.rules.botFlashlights = false; g.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; s.flashlight = false; }); __scrim.setAim(33.7, 17.5); })()`);
+  await countEvents(page, ["throw", "mark"]);
+  await hold(page, 0.45, { buttons: FIRE });
+  await hold(page, 1.15);
+  const flying = await run(page, `JSON.stringify(__scrim.game.sim.state.entities.filter((e) => e.kind === "projectile" && !e.dead).map((e) => ({ x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), age: +e.age.toFixed(2) })))`);
+  console.log(`[arcana-light] the wisp in flight: ${flying}`);
+  if ((await counted(page)).throw !== 1) fail("the wisp was not let go");
+  await frameAt(page, snap, "wisp-flight", [33.0, 19.2, 9]);
+  // Until it settles, and a moment more.
+  for (let i = 0; i < 40 && ((await counted(page)).mark ?? 0) < 1; i++) await hold(page, 0.1);
+  if (((await counted(page)).mark ?? 0) < 1) fail("the wisp did not settle on anyone");
+  await hold(page, 0.9);
+  await logLight(page, "the wisp over a head");
+  await frameAt(page, snap, "wisp-over", [34.2, 17.4, 8]);
+  await run(page, `__scrim.setAim(null)`);
+}
+
 // ------------------------------------------------------------------ the scenario
 
 export const ARCANA_LIGHT_SCENARIOS: Scenarios = {
@@ -220,6 +254,7 @@ export const ARCANA_LIGHT_SCENARIOS: Scenarios = {
       ["dusk", duskLantern],
       ["lance", sunlance],
       ["veil", nightveil],
+      ["wisp", willOWisp],
     ];
     for (const [id, shoot] of items) {
       if (only && !only.includes(id)) continue;

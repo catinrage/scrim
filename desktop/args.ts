@@ -4,7 +4,8 @@
  *
  *  - `--dev[=URL|PORT]` — the dev server (`bun run dev` in WSL; default DEV_URL) instead of the bundled build, in a
  *    profile of its own;
- *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page;
+ *  - `--query=a=1&b=2` — game URL options (src/client/url-options.ts: `map=dust-yard`, `bots=2v3` …) on either page:
+ *    with none the app opens on its main menu, with any — or `menu=0` — straight into the match (src/ui/shell/gate.ts);
  *  - `--profile=DIR` — where the app keeps its data (settings, window, logs, GPU caches) instead of the default
  *    %APPDATA%\Scrim (the dev build's: %APPDATA%\Scrim (dev));
  *  - `--gpu=vulkan|default|bare` — the GPU backend (desktop/gpu-config.ts), instead of the app's own choice: Vulkan,

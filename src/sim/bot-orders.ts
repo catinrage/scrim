@@ -60,7 +60,8 @@ export function orderBots(ctx: SimContext, p: Readonly<TeamPing>, def: PingOrder
   const toSpot = (s: Soldier): number => smath.hypot(s.x - p.x, s.y - p.y);
   const near = (s: Soldier): boolean => toSpot(s) <= def.reach || smath.hypot(s.x - pinger.x, s.y - pinger.y) <= def.reach;
   const picked = st.soldiers
-    .filter((s) => s.bot !== null && s.alive && s.seat < 0 && s.id !== pinger.id && friendly(st, pinger, s) && near(s))
+    // (The side's own bots: something summoned takes no orders — sim/summons/summon.ts.)
+    .filter((s) => s.bot !== null && !s.summon && s.alive && s.seat < 0 && s.id !== pinger.id && friendly(st, pinger, s) && near(s))
     .sort((a, b) => toSpot(a) - toSpot(b) || a.id - b.id)
     .slice(0, def.count);
   const away = smath.hypot(p.x - pinger.x, p.y - pinger.y);

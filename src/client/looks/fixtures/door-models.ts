@@ -33,13 +33,19 @@ const board = (x0: number, x1: number, z0: number, z1: number, thick: number, ma
 /** The three knuckles of its hinges, at the hinge edge. */
 const hinges = (): PartDef[] => [0.32, 1.0, 1.7].map((z) => disc(P(-0.014, 0, z), { mat: "gunmetal", r: 0.022, h: 0.075, bevel: 0.004 }));
 
+/**
+ * A leaf's handle and lock: how far along the leaf from the hinge (m), how high, and how far its lever stands off the
+ * leaf's middle past the leaf's own face (`reach`): where a hand takes it, and where a pick works its lock.
+ */
+export const HANDLE = { along: LEAF.width - 0.085, z: 1.0, proud: 0.04 } as const;
+
 /** A lever handle each side at the latch edge (`reach`: how far its face is from the leaf's middle), on its rose. */
 function handles(reach: number, mat: MaterialId): PartDef[] {
-  const x = LEAF.width - 0.085;
+  const x = HANDLE.along;
   const out: PartDef[] = [];
   for (const side of [-1, 1]) {
-    out.push(ball(P(x, side * (reach + 0.012), 1.0), { mat, r: 0.028, ry: 0.016, rz: 0.028 }));
-    out.push(tube(x - 0.115, x + 0.012, { mat, r: 0.015, solid: true, caps: "round", y: side * (reach + 0.04), z: 1.0, bevel: 0.003 }));
+    out.push(ball(P(x, side * (reach + 0.012), HANDLE.z), { mat, r: 0.028, ry: 0.016, rz: 0.028 }));
+    out.push(tube(x - 0.115, x + 0.012, { mat, r: 0.015, solid: true, caps: "round", y: side * (reach + HANDLE.proud), z: HANDLE.z, bevel: 0.003 }));
   }
   return out;
 }

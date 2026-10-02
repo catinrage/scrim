@@ -12,7 +12,7 @@ export const SCENE_PART = {
   paved: 1,
   /** Stone buildings: sandstone and plaster faces, roofs and wall tops. */
   masonry: 2,
-  /** Every other solid: crates, sandbags, metal, rock, concrete, and the low solids' rubble. */
+  /** Every other solid: crates, sandbags, metal, rock, concrete, a hedge, and the low solids' rubble. */
   works: 3,
 } as const;
 

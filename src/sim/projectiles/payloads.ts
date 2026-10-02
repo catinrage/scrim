@@ -27,6 +27,8 @@
  *   allowing at both ends (sim/projectiles/swap.ts: a changeling bolt).
  * - **decoy** — a decoy lies where it went off and plays its script: the sounds of someone who is not there
  *   (sim/decoys/decoy.ts: a whisper stone).
+ * - **mark** — whoever it struck takes the payload's statuses, its launcher's
+ *   (sim/projectiles/mark.ts: a spirit's orb).
  *
  * A payload may be unable to go off where it lies (`ready`: a teleport with no
  * room for its thrower there): what asks first — a detonator — then leaves it be.
@@ -41,6 +43,7 @@ import { onRoof, pourOff } from "../roofs";
 import { probesStruck } from "../damage/stun";
 import { burstStatus } from "./burst";
 import { makeNoise } from "../noise";
+import { mark } from "./mark";
 import { swap } from "./swap";
 import { teleport, teleportReady } from "./teleport";
 import type { AreaPayload, BurstPayload, DecoyPayload, NoisePayload, PayloadDef, PayloadKind } from "./types";
@@ -70,6 +73,12 @@ export interface PayloadSource {
   // appended (Phase 4: the taser)
   /** The body it struck (a soldier's or a body entity's id), when it went off striking one (absent: none). */
   readonly body?: number;
+  // appended (Buildings: what is shot out of the air — sim/projectiles/intercept.ts)
+  /**
+   * It went off in the air, shot out of it: a blast then reaches a body under it only as far as that body's top is
+   * below it (sim/projectiles/blast.ts) — a shell burst high overhead hurts nobody.
+   */
+  readonly air?: boolean;
 }
 
 type Handler<P extends PayloadDef> = (ctx: SimContext, at: PayloadSource, payload: P) => void;
@@ -118,6 +127,8 @@ const PAYLOADS: { readonly [K in PayloadKind]: Handler<Extract<PayloadDef, { kin
   swap,
   // appended (sound: a whisper stone)
   decoy,
+  // appended (light and shadow: a spirit's orb)
+  mark,
 };
 
 /** Which payloads may be unable to go off where they are, and how each tells (saying why not, as its own event). */

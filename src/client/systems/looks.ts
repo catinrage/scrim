@@ -17,6 +17,7 @@
  *   reset()             everything as shipped
  *   stats()             what it drew last frame
  */
+import { Registry } from "../../sim/registry";
 import type { GrenadeKind } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
 import { drawLying, drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
@@ -56,6 +57,10 @@ const ORDER_DISPLAY = 3;
 export function addModels(models: readonly ModelDef[], materials: readonly MaterialDef[] = []): number {
   const mats = materials.filter((m) => !MATERIALS.has(m.id));
   const fresh = models.filter((m) => !MODELS.has(m.id));
+  // First what a registry would refuse (an id twice, a value that is not plain data), on registries of their own;
+  // then what the atlas would: only a list that passes both is added, whole.
+  new Registry<MaterialDef>("material").add(...mats);
+  new Registry<ModelDef>("model").add(...fresh);
   packAtlas([...MODELS.all, ...fresh], [...MATERIALS.all, ...mats]);
   MATERIALS.add(...mats);
   MODELS.add(...fresh);

@@ -44,6 +44,7 @@ import { plateAlong, plateHit, type PlateHit } from "../melee/shield-plate";
 import { reflectOff, type Mirrored } from "../melee/reflect";
 import { roundOn } from "./round-legs";
 import { spendRound } from "./reload";
+import { ALOFT, flakTargets, flies, intercept } from "../projectiles/intercept";
 
 /** What an item without modes adds to its events: nothing. */
 const NO_MODE = {} as const;
@@ -84,6 +85,8 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   let spread = 0;
   for (const a of rays) spread = Math.max(spread, Math.abs(a - center));
   let targets = shotTargets(ctx, w, center, spread, action.range);
+  // A gun that looks for what flies: the projectiles in the air its rounds may meet (sim/projectiles/intercept.ts).
+  if (action.flak) flakTargets(ctx, w, w.x, w.y, action.range, action.flak.pad, targets);
   let ears = listeners(ctx, w);
   const heard = new Set<number>();
   // Through the aim point the command gave (Command.aimZ), else chest to chest (sim/shot-line.ts).
@@ -117,7 +120,9 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     }
     if (r.target) {
       const target = r.target;
-      roundHits(ctx, w, def, action, item, target, r, angle, w.x, w.y, r.t);
+      // What flies is shot out of the air (its definition says how); a body takes the round.
+      if (flies(target)) intercept(ctx, target.id, { attackerId: w.id, source: def.id, mountId: w.mountId });
+      else roundHits(ctx, w, def, action, item, target, r, angle, w.x, w.y, r.t);
       // A body that just fell no longer stops (or hears) the next pellet.
       if (!standing(ctx, target)) {
         targets = targets.filter((t) => t !== target);
@@ -125,13 +130,18 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
       }
     } else if (plate) {
       blockRound(ctx, w, def, action.damageType, falloffDamage(action, plate.t), plate, angle);
-    } else {
+    } else if (!(action.flak && spentAloft(ctx, r))) {
       emitImpact(ctx, w, weapon, r, angle);
       // A tile that takes blows (one somebody raised: sandbags, a built wall) takes the round.
       if (r.end === "wall" && r.wall && !r.wall.post) roundStrikesTile(ctx, w, def, action, r.wall, angle);
     }
   }
   afterShot(h, action);
+}
+
+/** A round ran out of range up in the air, having struck nothing: spent there (a flak round's end: no impact under it). */
+function spentAloft(ctx: SimContext, r: RayResult & { z: number }): boolean {
+  return r.end === "floor" && r.z - ctx.map.heightAt(Math.floor(r.x), Math.floor(r.y)) >= ALOFT;
 }
 
 /** Where a round met a shield's plate, and how one that reflects throws it back (reused: a line at a time). */

@@ -50,8 +50,9 @@ export function controlList(state: Readonly<SimState>, localId: number, homeId: 
     .map((_, team) => ({
       team,
       name: teamDef(state, team).name,
+      // (Nobody takes control of what a soldier summoned: sim/summons/summon.ts.)
       soldiers: state.soldiers
-        .filter((s) => s.team === team)
+        .filter((s) => s.team === team && !s.summon)
         .map((s) => ({ id: s.id, name: s.name, team: s.team, alive: s.alive, local: s.id === localId, home: s.id === homeId })),
     }))
     .filter((t) => t.soldiers.length > 0);

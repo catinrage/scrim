@@ -1,9 +1,10 @@
 /**
  * The `cuffs` kind's renderer (docs/plan M14; P7c's recipe): cuffs locked on
- * a soldier, drawn where his wrists are held — behind the small of his back,
- * turned with his hips — just after his body, larger than life so the steel
- * reads from the camera's height. He is on his knees under them (the sim's
- * hold; the rig's kneel). Hidden with him by the fog of war.
+ * a soldier, drawn on his wrists — the rig holds them together behind the
+ * small of his back (client/rig/bound.ts), and the cuffs lie between his two
+ * hands, across his back — just after his body, larger than life so the
+ * steel reads from the camera's height. He is on his knees under them (the
+ * sim's hold; the rig's bound pose). Hidden with him by the fog of war.
  */
 import { CUFFS } from "../../sim/heist/cuffs";
 import type { CuffsEntity } from "../../sim/heist/types";
@@ -14,16 +15,17 @@ import { CUFFS_WORN } from "../looks/heist/looks";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import { livePose } from "../rig/anchors";
+import { wristsOf } from "../rig/bound";
 import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
 import type { EntityRenderer } from "./types";
 
-/** Where the wrists are held (body space, the pelvis's frame): behind it, a little above the belt. */
-const WRISTS = { back: -0.2, up: 0.12 } as const;
-/** Drawn just after their wearer. */
+/** Drawn just after their wearer; they lie this far over the wrists (body m: on the sleeves, not in them). */
 const AFTER = 0.035;
+const OVER = 0.03;
 
 const place = placeOf();
+const wrists = { x: 0, y: 0, z: 0 };
 
 export function cuffsRenderer(): EntityRenderer<CuffsEntity> {
   return {
@@ -40,11 +42,12 @@ export function cuffsRenderer(): EntityRenderer<CuffsEntity> {
       const rig = s ? livePose(s.id) : undefined;
       const look = lookOf(e.item);
       if (!s || !rig || !look) return;
-      const facing = Math.atan2(rig.chestForward.y, rig.chestForward.x);
-      place.x = (rig.pelvis.x + Math.cos(facing) * WRISTS.back) * DRAW_SCALE.xy;
-      place.y = (rig.pelvis.y + Math.sin(facing) * WRISTS.back) * DRAW_SCALE.xy;
-      place.z = (rig.pelvis.z + WRISTS.up) * DRAW_SCALE.z;
-      place.yaw = facing;
+      // Between his two hands, a bracelet on each wrist: its length (the model's y) from one hand to the other.
+      wristsOf(rig, wrists);
+      place.x = wrists.x * DRAW_SCALE.xy;
+      place.y = wrists.y * DRAW_SCALE.xy;
+      place.z = (wrists.z + OVER) * DRAW_SCALE.z;
+      place.yaw = Math.atan2(rig.handR.y - rig.handL.y, rig.handR.x - rig.handL.x) - Math.PI / 2;
       place.pitch = 0;
       place.roll = 0;
       place.scale = CUFFS_WORN.scale;

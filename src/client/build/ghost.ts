@@ -85,7 +85,7 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
       // (A tube: its cradle under it, and the tube up at a middling arc.)
       const cradle = look.head.cradle ? drawModel(out, cam, modelRow(look.head.cradle), place, GHOST.order + 0.005) : null;
       if (cradle) cradle.depth = false;
-      place.pitch = look.head.arc ? GHOST.arc : 0;
+      place.pitch = look.head.arc ? GHOST.arc : (look.head.elevates?.rest ?? 0);
       const h = drawModel(out, cam, itemModelRow(mount.item), place, GHOST.order + 0.01);
       if (h) h.depth = false;
     }
