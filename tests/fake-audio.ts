@@ -191,6 +191,14 @@ export class FakeAudioContext {
     return this.pending;
   }
 
+  /**
+   * Every context made that is not closed moves on by `seconds`: a page's contexts — the world's and the interface's
+   * (audio/ui-bus.ts) — run by the one clock, and a test that moves only the last one made leaves the world's standing.
+   */
+  static advanceAll(seconds: number): void {
+    for (const ctx of FakeAudioContext.made) if (ctx.state !== "closed") ctx.advance(seconds);
+  }
+
   /** The clock moves on by `seconds`; sources whose stop has come end (their `ended` listeners hear it, once). */
   advance(seconds: number): void {
     this.currentTime += seconds;
