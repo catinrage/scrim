@@ -47,7 +47,7 @@ import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { respawnDelayOf } from "../sim/teams/modes";
+import { modeHasTools, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -257,7 +257,8 @@ export class GameUi {
   update(ctx: ClientContext, frame: FrameInfo): void {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
-    if (input.pressed("panel")) this.key("panel");
+    // (The sandbox's panel is no part of a mode without the sandbox's tools: docs/plan D22.)
+    if (input.pressed("panel") && modeHasTools(ctx.sim.state.mode.id)) this.key("panel");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
     const over = ctx.host?.menu === true && ctx.host.screen === "results";
     if (over && this.layer === "none") this.setLayer("results");

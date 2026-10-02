@@ -215,6 +215,27 @@ describe("the page and the Game in a mode", () => {
     expect(tdmHud(sim.state, me.id)!.banner!.look).toBe("kit");
   });
 
+  test("the bar wears the HUD's own face while the match is played, and the kit's print over its result: the final score", () => {
+    const dom = installFakeDom();
+    try {
+      const view = new ModeHudView(dom.document.getElementById("ui") as unknown as HTMLElement);
+      const sim = new Sim(RANGE, { mode: "tdm", modeOptions: { scoreLimit: 1 } });
+      const me = addAt(sim, 5.5, 3.5, { name: "Player" });
+      const viper = addAt(sim, 20.5, 3.5, { team: 1, name: "Viper" });
+      view.render(tdmHud(sim.state, me.id));
+      expect([view.bar.hidden, view.bar.dataset.look, view.bar.classList.contains("kit")]).toEqual([false, "", false]);
+      kill(sim, viper, me);
+      runTicks(sim, 2);
+      view.render(tdmHud(sim.state, me.id));
+      expect([view.bar.hidden, view.bar.dataset.look, view.bar.classList.contains("kit"), view.banner.dataset.look]).toEqual([false, "kit", true, "kit"]);
+      // The next match begins: the bar is the HUD's again.
+      view.render({ ...tdmHud(sim.state, me.id)!, banner: null });
+      expect([view.bar.dataset.look, view.bar.classList.contains("kit")]).toEqual(["", false]);
+    } finally {
+      dom.restore();
+    }
+  });
+
   test("the way on takes the focus as soon as it can: asked for before the banner is up, its first action is focused as the banner comes up", () => {
     const dom = installFakeDom();
     try {

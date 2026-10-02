@@ -175,6 +175,9 @@ export function modeById(id: string): GameModeDef {
   return m;
 }
 
+/** Does mode `id` have the sandbox's tools (`GameModeDef.tools`: docs/plan D22)? A mode nobody knows has. */
+export const modeHasTools = (id: string): boolean => modes()[id]?.tools !== false;
+
 /** The mode in play. */
 export const modeOf = (ctx: { readonly state: Pick<SimState, "mode"> }): GameModeDef => modeById(ctx.state.mode.id);
 

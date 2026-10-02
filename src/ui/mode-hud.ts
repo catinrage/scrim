@@ -11,7 +11,8 @@
  *
  * A mode whose model has an `objective` (Heist: ui/stealth-hud.ts prints it at
  * the top centre) shows no bar. A banner may ask for the UI kit's print
- * (`look`: at the centre, or as a caption under the scene — css/mode-kit.css).
+ * (`look`: at the centre, or as a caption under the scene — css/mode-kit.css);
+ * the bar over such a result — the final score — is set in it too.
  *
  * Under the banner, the way on from a match's end (`offer`, `showActions`):
  * "Play again" and "Main menu", when the page's session offers them
@@ -178,6 +179,10 @@ export class ModeHudView {
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
     // A caption leaves the scene to be seen: the rest of the HUD steps back (css/mode-kit.css).
     this.root.classList.toggle("has-mode-caption", b?.look === "caption");
+    // Over a result set in the kit's print the bar is the final score, and wears the same print (css/mode-kit.css);
+    // while the match is played it keeps the HUD's own.
+    this.w.data(this.bar, "look", b?.look ?? "");
+    this.bar.classList.toggle("kit", !!b?.look);
     if (!m) return;
     if (bar) this.w.html(this.bar, barHtml(m));
     if (b) {

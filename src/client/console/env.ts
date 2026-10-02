@@ -15,7 +15,7 @@
  */
 import type { Request } from "../../sim/actions";
 import type { Replay } from "../../sim/replay";
-import { modeById } from "../../sim/teams/modes";
+import { modeById, modeHasTools } from "../../sim/teams/modes";
 import type { SettingsHost } from "../config/host";
 import type { Screen } from "../session/machine";
 import type { MatchPlan } from "../session/spec";
@@ -81,15 +81,6 @@ export interface Standing {
   readonly replaying: boolean;
   /** The match's mode, by its name ("": no match). */
   readonly mode: string;
-}
-
-/** Does game mode `id` have the sandbox's tools (docs/plan D22: a competitive mode has none)? An unknown mode has. */
-export function modeHasTools(id: string): boolean {
-  try {
-    return modeById(id).tools !== false;
-  } catch {
-    return true;
-  }
 }
 
 export function standing(env: ConsoleEnv): Standing {

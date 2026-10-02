@@ -102,6 +102,40 @@ const behind = (page: Page): Promise<{ map: string; mode: string; guards: number
 
 export const CONSOLE_SCENARIOS: Scenarios = {
   /**
+   * The final score over a match's result: the mode's bar in the kit's print, as the result under it is.
+   *
+   *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts results-bar [outDir]     (one still: a team deathmatch's end)
+   */
+  async "results-bar"(page, snap) {
+    const { w, h } = viewport();
+    await reopen(page, "menu=1");
+    await run(page, "document.fonts.ready.then(() => true)");
+    await run(page, '__scrim.ext.session.play("mode=tdm&limit=25&bots=2v3&map=dust-yard")');
+    await page.waitForFunction("__scrim.ready && __scrim.ext.session.screen() === 'playing'", null, { timeout: 120_000 });
+    await step(page, 3.5);
+    const look = (): Promise<string> => run(page, "document.querySelector('.mode-bar').dataset.look") as Promise<string>;
+    const face = (q: string): Promise<string> => run(page, `getComputedStyle(document.querySelector(${JSON.stringify(q)})).fontFamily`) as Promise<string>;
+    check((await look()) === "" && !(await face(".mode-tile-score")).includes("Tektur"), "while the match is played its bar wears the HUD's own face");
+    // A point from the end, both sides with something to show; then the last kill.
+    await run(page, "(() => { const g = __scrim.game; g.sim.state.teams[0].score = 24; g.sim.state.teams[1].score = 19; const me = g.sim.soldier(g.localId); const e = g.sim.state.soldiers.find((s) => s.team !== me.team); const x = me.x + Math.cos(me.aim) * 4; const y = me.y + Math.sin(me.aim) * 4; __scrim.teleport(x, y, e.id); __scrim.setAim(x, y); })()");
+    for (let i = 0; i < 12 && (await run(page, "__scrim.screen")) !== "results"; i++) await run(page, "__scrim.debugStep(0.5, 60, { buttons: __scrim.BUTTON.Fire })");
+    check((await run(page, "__scrim.screen")) === "results", "the match is over: its results are up");
+    await run(page, "__scrim.setAim(null)");
+    await step(page, 0.4);
+    await settle(page);
+    const scores = await json<string[]>(page, "[...document.querySelectorAll('.mode-bar .mode-tile-score')].map((n) => n.textContent)");
+    check((await look()) === "kit" && scores.join("–") === "25–19", `over the result the bar is the final score (${scores.join("–")}), in the kit's print`);
+    check((await face(".mode-tile-score")).includes("Tektur") && (await face(".mode-tile-name")).includes("Jost") && (await face(".mode-clock")).includes("Tektur"), `its figures are in the display face, its names in the kit's small print (${await face(".mode-tile-score")})`);
+    const parts = await boxes(page, [".mode-bar", ".mode-banner-body", ".mode-bar .mode-tile", ".mode-bar .mode-clock", ".mode-bar .mode-caption"]);
+    const bar = parts.find((b) => b.name === ".mode-bar");
+    const body = parts.find((b) => b.name === ".mode-banner-body");
+    check(!!bar && !!body && bar.x >= 0 && bar.x + bar.w <= w && bar.y >= 0 && bar.y + bar.h <= body.y + 0.5, "the bar stands at the top, clear of the result under it");
+    check(parts.filter((b) => b.name.includes("mode-tile")).length === 2 && parts.every((b) => b.font >= 11 * (h / 720) - 0.6), "both sides are on it, and no print of it is under 11 px at 720p");
+    await warmUp(page);
+    await snap(`bar-${w}x${h}`);
+  },
+
+  /**
    * A game's own scene behind its menu entry: Heist's is the Depot at night — another match than the one behind the
    * main menu, made in its place once the focus has rested on Heist, and unmade when the player goes back.
    *

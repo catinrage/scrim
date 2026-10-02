@@ -11,7 +11,7 @@ import { COMMANDS, type ConsoleEnv } from "../src/client/console";
 import { ConsoleCore } from "../src/client/console/core";
 import { mapById } from "../src/maps";
 import { heldDef } from "../src/sim/items/inventory";
-import { modeById } from "../src/sim/teams/modes";
+import { modeById, modeHasTools } from "../src/sim/teams/modes";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
 import { gameConsole, sessionConsole, type TestConsole } from "./console-fixtures";
 import { endSessions } from "./session-fixtures";
@@ -239,6 +239,7 @@ describe("what is refused", () => {
 
     test("the tools are absent — no command of them runs, help does not list them, no variable of them is there —, and the rest is as ever", () => {
       const c = sessionConsole({ map: mapById("dust-yard"), mode: STRICT.id });
+      expect([modeHasTools(STRICT.id), modeHasTools("sandbox"), modeHasTools("heist"), modeHasTools("nobody-knows-it")]).toEqual([false, true, true, true]);
       const actions = truth(c).actionLog.length;
       expect(c.run("give ak47")).toEqual(["error give is not part of Strict: it has no sandbox tools."]);
       expect(c.run("hitboxes")).toEqual(["error hitboxes is not part of Strict: it has no sandbox tools."]);
