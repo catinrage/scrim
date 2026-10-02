@@ -13,3 +13,6 @@ export const CHANNEL = {
   /** The mode changed (the app to the page). */
   changed: "scrim:window-mode-changed",
 } as const;
+
+/** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */
+export const ORIGIN_ARG = "--scrim-origin=";
