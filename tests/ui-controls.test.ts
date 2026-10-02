@@ -3,7 +3,7 @@ import { BUTTON_ACTIONS, SLOT_ACTIONS } from "../src/client/controls";
 import { KEY_BINDINGS, PAD_BINDINGS, type Action } from "../src/core/input";
 import { BUTTON } from "../src/sim/command";
 import { CATEGORIES } from "../src/sim/content";
-import { controlsOn, isPausedLayer, nextLayer, type Layer } from "../src/ui/layers";
+import { controlsOn, isPausedLayer, layerOnBlur, nextLayer, type Layer } from "../src/ui/layers";
 import { bindId, settingsOf } from "../src/client/config";
 import { BINDABLE, DEFAULT_BINDINGS, RESERVED, tokenLabel, tokensOf } from "../src/core/bindings";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "../src/ui/roster";
@@ -109,6 +109,21 @@ describe("menu layers", () => {
   test("only the pause menu (and its settings) stops the clock; every layer holds the player's commands", () => {
     expect((["none", "pause", "settings", "panel", "pick", "results"] as Layer[]).map(isPausedLayer)).toEqual([false, true, true, false, false, false]);
     expect((["none", "pause", "settings", "panel", "pick", "results"] as Layer[]).map(controlsOn)).toEqual([true, false, false, false, false, false]);
+  });
+
+  test("leaving a window that fills the screen pauses a match played alone; a framed window, or a match on a server, stays as it is", () => {
+    // Arrange
+    const layers: Layer[] = ["none", "pause", "settings", "panel", "pick", "results"];
+    const after = (remote: boolean, filled: boolean): Layer[] => layers.map((l) => layerOnBlur(l, { remote, filled }));
+
+    // Act + Assert: alone, the screen filled (fullscreen, borderless) — play, the panel and the picker go to the
+    // pause menu, so nobody is shot while away; the rest stays.
+    expect(after(false, true)).toEqual(["pause", "pause", "settings", "pause", "pause", "results"]);
+    // In a framed window the match is still in sight beside whatever took the focus: nothing changes.
+    expect(after(false, false)).toEqual(layers);
+    // On a server elsewhere a pause stops nothing, and would only hide the match: nothing changes, whatever the window.
+    expect(after(true, true)).toEqual(layers);
+    expect(after(true, false)).toEqual(layers);
   });
 
   test("a match's end with its way on: Esc pauses over it, F1 opens the panel, B leaves it where it is", () => {
