@@ -284,6 +284,22 @@ describe("what lies loose and what flies obey it", () => {
     expect(nade.x).toBeGreaterThan(10.5 + 5);
   });
 
+  test("what a batted grenade kills is the batter's kill, by the grenade: its thrower dies of his own, and the feed says who sent it back", () => {
+    const sim = make();
+    const s = blower(sim, 5.5, 8.5);
+    const thrower = addAt(sim, 18.5, 8.5, { team: 1 });
+    thrower.hp = 20;
+    const nade = addGrenade(sim, "he", 10.5, 8.5, { z: 1.4, vx: -14, vz: 1, fuse: 0.6, owner: thrower.id, team: 1 });
+    const log = blow(sim, s, 1);
+    expect(of(log, "bat")).toHaveLength(1);
+    const boom = of(log, "explode");
+    expect(boom).toEqual([expect.objectContaining({ ownerId: s.id })]);
+    expect(boom[0]!.x).toBeGreaterThan(15);
+    expect(of(log, "death")).toEqual([expect.objectContaining({ victimId: thrower.id, killerId: s.id, source: "he" })]);
+    expect(s.hp).toBe(100);
+    expect(sim.world.get(nade.id)).toBeUndefined();
+  });
+
   test("a rocket flying into the cone turns round on its own motor and goes back at whoever fired it", () => {
     const sim = make();
     const s = blower(sim, 5.5, 8.5);
