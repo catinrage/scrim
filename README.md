@@ -46,7 +46,12 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   again.
 - **Scrim (dev)** (`--dev`) plays what `PORT=4433 bun run dev` serves in WSL (`--dev=URL` or `--dev=PORT` for
   another server), so the latest code runs on Vulkan too; until the server answers, the window waits for it.
-- Keys: F11 fullscreen, F5 reload (in the dev build: the latest code), F12 DevTools. `--query=map=dust-yard&bots=2v3`
+- Keys: F11 fills the screen and leaves it, F5 reload (in the dev build: the latest code), F12 DevTools. The window's
+  mode is also a setting (Settings › Video › Window): windowed, borderless (the whole screen without a frame; it stays
+  up when another window takes the focus) or fullscreen (the same, as the screen's own: it steps aside when it loses
+  the focus — Chromium has no exclusive mode). The page reaches the app only through a small bridge
+  (`desktop/preload.ts`, `desktop/bridge.ts`: quit, and the window's mode); it stays sandboxed, with no Node.
+  `--query=map=dust-yard&bots=2v3`
   adds URL options (the app by itself opens on the main menu; with game options, or `--query=menu=0`, straight into a
   match); `--use-angle=d3d11` compares with Chrome's backend.
 - The GPU backend (`desktop/gpu-config.ts`, with the measurements): Vulkan, with its GPU process outside Chromium's
@@ -58,7 +63,7 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   Chromium's own backend (D3D11: composited on the GPU, with FXC's slow load at every start); the next build of the
   app tries Vulkan again. `--gpu=vulkan` or `--gpu=default` insists on one.
 - Files: the app lives in `%USERPROFILE%\Scrim\`; its data in `%APPDATA%\Scrim\` (the dev build's in
-  `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and fullscreen state
+  `%APPDATA%\Scrim (dev)\`): the game's settings, the window's size, place and mode
   (`window-state.json`), the main process's log (`main.log`) and Chromium's caches.
 - `bun run desktop:check [--cold] [--dev] [--window=maximized|fullscreen|WxH]` runs the installed app in a throwaway
   profile (`--cold` empties it first), straight into a match (it adds `menu=0` to the app's `--query`), and prints the renderer string, the time to the first frame, every program
@@ -98,7 +103,7 @@ The web version still works as before (`bun run dev`, any browser), with Chrome'
 | `1` `2` `3` `4` | Primary (or the riot shield, with the sidearm in the other hand), sidearm (alone: the shield rides on the back), melee (the knife, a machete, a chainsaw — hold left click to rev and cut; R refuels it), grenades (`4` again cycles HE, flash, smoke, flare) |
 | Wheel / `Q` | Next weapon / last weapon |
 | `Shift` | Walk: slower, silent, more accurate |
-| `C` (hold; or toggle: Settings › Controls) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
+| `C` (hold; or toggle: Settings › Controls › Crouch) | Crouch: low behind cover, slow, silent, steadier; stand up to shoot over a low wall |
 | Walking over a weapon / `E` / `G` | A weapon on the floor whose slot you have empty is picked up as you walk over it (as in CS; into its slot, raised only if you hold nothing or a blade) / `E` picks up the weapon by you or on a rack — with its slot full the hint says "Replace … with …", and the old one is left where the new one lay / drop the one in hand |
 | `E` at an MG nest or a mortar pit | Man it; `E` again leaves. At an MG, `C` ducks behind the bags (nothing fires ducked); at a mortar, `1` / `2` pick HE or smoke, the mouse picks the point in its targeting view |
 | `E` at a drone station, or `6` → the drone kit + hold left click | Fly a quadcopter (your soldier kneels over the controller where it is, exposed): the screen is its camera's feed. `W A S D` fly it, the mouse turns it and looks ahead, the wheel changes its height, left click drops a grenade where the reticle shows; `N` cycles the feed's camera — off, night vision (green phosphor, the dark lifted, lights blooming), thermal (heat in white and yellow on a cold blue world, smoke all but gone) — its chip (CAM, NV, THERM) on the feed; off again when you go back to your soldier; `E` (or `6`) hands control back and it flies home to land. `E` by a drone that landed picks it up |
@@ -115,7 +120,17 @@ The web version still works as before (`bun run dev`, any browser), with Chrome'
 | `M` | Radar zoom: near, far, the whole map |
 | Middle click or `Alt` + left click; held, or `Z` held | **Ping** for your team (Dota 2's): a click pings where the pointer is — on an enemy you can see it is "Enemy spotted" and follows them (then holds 2 s where they were last seen), on a weapon or a vehicle "Item here" with its icon. Held (or `Z` held) the **ping wheel** opens: let go over Enemy here (red), Go here (blue), Defend here (green), Need help (yellow) or Danger (orange), in the middle for the plain ping. You and your allies see it ~5 s in the world (over the fog of war; off the screen, at its edge with an arrow) and on the radar, and hear it at its spot. Bot teammates answer: they go there, check it, hold it, come to help — and ping enemies they spot for you. At most 3 pings in 4 s ("too many pings") |
 | `F1` or `` ` `` | Sandbox panel: time of day and **moonlight** (0 %: a truly dark night — only lamps, lights, fires and flashes show the world, and past a few metres only a lit soldier is seen, by bots too), weather (clear, windy, mist, rain, storm, snow, blizzard; its intensity, the wind's strength and direction), fog of war, sound pings, god mode, infinite ammo, **no reloads**, armour, the game mode (Sandbox, Team Deathmatch, Deathmatch: another reopens the yard in it), bots (add/remove, AI, hold fire, **take control**: click any soldier, enemy or ally, or pick one from the list — the body you leave is a bot until "Back to Player"), slow motion, **Give** (every gun and item by family — pistols, SMGs, rifles, shotguns, snipers, grenades … — with its icon: a click puts it in your hands; refill ammo), debug views |
-| `Esc` | Pause: resume, settings (volumes, screen shake, damage numbers, camera, graphics quality, your kit on each team), restart |
+| `Esc` | Pause: Resume, Settings, Restart, Main menu and — in the desktop app — Quit, over the frame the match paused on |
+
+**Settings** (from the main menu and from the pause menu, over the live scene): **Video** — a quality preset and its
+parts (resolution and adaptive resolution, lights and shadows, particles, weather, bloom, film grain), a frame-rate cap,
+the window's mode in the desktop app; **Audio** — master, effects, ambience, interface, each heard as it is moved;
+**Controls** — every action's keys, rebound by pressing the new key, mouse button, wheel notch or gamepad button (a key
+in use is asked about), hold or toggle for crouch and walk; **Game** — the camera, the crosshair's shape, colour and
+size, the HUD's scale, your kit on each team; **Accessibility** — interface scale, reduced motion, weaker flashes,
+colour-blind-safe team colours, hold to fire. Every tab has its reset; `R` puts one row back. The keys in the table
+above are the keys at first: the hints and key caps the game prints follow your bindings. Settings are kept in the
+browser's storage (`scrim:settings:v2`; what an older page kept is moved over once).
 
 A gamepad works too: left stick moves, right stick aims, triggers fire and throw, R3 crouches, the d-pad's left pings where you aim.
 
@@ -213,7 +228,7 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 - Fog of war hides what you can't see; sounds you can't see show as faint rings.
 - Each team has four faction skins, as in Counter-Strike: the raiders are Desert Raiders, Street Crew, Guerrilla and
   Mercenary; the task force is Task Force, Urban SWAT, Arctic and Recon — each its own uniform, headgear, vest or rig
-  and pack, different in shape from above. Bots are dealt one; you pick yours for each team in Settings › Kit
+  and pack, different in shape from above. Bots are dealt one; you pick yours for each team in Settings › Game › Kit
   (remembered). Every skin keeps its team's crimson or cobalt on the head and shoulders, the team ring and the dark
   edge, so the sides read at a glance ([docs/tracks/soldier.md](docs/tracks/soldier.md)).
 - The fallen go down on their own floor: turned along a wall, or slumped against it, never into it.

@@ -13,7 +13,8 @@
  * Stills (SETTINGS_STILLS=video,controls,audio,pause,results limits them;
  * `none`: the checks alone, at any SHOT_W × SHOT_H): the Video tab, the
  * Controls tab while a key is waited for, the Audio tab; the pause menu over
- * a match; a match's results.
+ * a match; a match's results. `game` (asked for by name): the Game tab, the
+ * crosshair's row in focus.
  */
 import type { Page } from "playwright-core";
 import { asDesktop, fail, reopen, run, viewport, warmUp, type Scenarios } from "./common";
@@ -290,6 +291,28 @@ export const SETTINGS_SCENARIOS: Scenarios = {
       await page.keyboard.press("KeyE");
       await settle(page);
       await checkPage(page, `${tab} ${size}`);
+      if (tab !== "game") continue;
+      // The crosshair's row draws it as it will be: its shape, in the colour and at the size the rows under it set.
+      const shape = await rowOf("game.crosshair");
+      await run(page, `__scrim.ext.settings.go("game", ${shape})`);
+      const figure = (): Promise<{ rects: number; circles: number; fill: string; h: number; row: number }> =>
+        json(page, `(() => { const f = document.querySelector('[data-setting="game.crosshair"] .k-field-figure'); const svg = f.querySelector("svg"); const first = svg.querySelector("rect, circle"); return { rects: svg.querySelectorAll("rect").length, circles: svg.querySelectorAll("circle").length, fill: first.getAttribute("fill"), h: f.getBoundingClientRect().height, row: f.closest(".k-field").getBoundingClientRect().height }; })()`);
+      let fig = await figure();
+      check(fig.rects === 5 && fig.circles === 0 && fig.h > 20 * (h / 720) && fig.row > fig.h, `the crosshair's row shows it: four ticks round a dot, ${fig.h.toFixed(0)} px in a row of ${fig.row.toFixed(0)}`);
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowRight");
+      fig = await figure();
+      check(fig.rects === 4 && fig.fill === "#fcc137" && (await value(page, "game.crosshair")) === "open" && (await value(page, "game.crosshair_colour")) === "gold", `→ on Shape, → on Colour: the ticks alone, in gold (${JSON.stringify(fig)})`);
+      check((await run(page, "document.querySelectorAll('.settings-rows .k-field.has-figure .k-field-figure svg').length")) === 3, "each kit's row shows the kit as worn");
+      await page.keyboard.press("ArrowUp");
+      await settle(page);
+      await checkPage(page, `game, the crosshair in focus ${size}`);
+      if (stills.includes("game")) await snap(`game-${size}`);
+      await page.keyboard.press("KeyR");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("KeyR");
+      check((await value(page, "game.crosshair")) === "cross" && (await value(page, "game.crosshair_colour")) === "bone", "R on each: the crosshair as it was");
     }
     await run(page, "__scrim.ext.settings.go('access', 0)");
     await page.keyboard.press("ArrowRight");
