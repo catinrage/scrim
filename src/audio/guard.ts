@@ -335,11 +335,15 @@ export class SoundGuard {
       this.pending = { ...p, place: points };
       return;
     }
-    const whisper = ctx.createConstantSource();
-    whisper.offset.value = GUARD.whisper;
-    whisper.connect(points.shelf);
-    whisper.connect(points.dry);
-    whisper.start();
+    // (A browser without a constant source names a fault that had passed by less: the guard heals all the same.)
+    let whisper: ConstantSourceNode | null = null;
+    if (typeof ctx.createConstantSource === "function") {
+      whisper = ctx.createConstantSource();
+      whisper.offset.value = GUARD.whisper;
+      whisper.connect(points.shelf);
+      whisper.connect(points.dry);
+      whisper.start();
+    }
     this.pending = { ...p, whisper, probes: MIX_POINTS.map((point) => ({ point, node: points[point], tap: this.listen(ctx, points[point]) })) };
   }
 
@@ -352,8 +356,13 @@ export class SoundGuard {
       for (const { point, node, tap } of p.probes) {
         tap.getFloatTimeDomainData(this.samples);
         at[point] = faulty(measure(this.samples, this.probe));
-        // The mix that was cut is let go: nothing listens to it any more.
-        node.disconnect(tap);
+        // The mix that was cut is let go: nothing listens to it any more. (A browser throws at a connection that is
+        // no longer there; the guard is called from the frame, and must never stop it.)
+        try {
+          node.disconnect(tap);
+        } catch {
+          // Off it already.
+        }
       }
       p.whisper?.stop();
       p.whisper?.disconnect();
