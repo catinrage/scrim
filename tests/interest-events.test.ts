@@ -176,7 +176,7 @@ describe("heard", () => {
     expect(got(served.frame(me.id), "step")).toEqual([]);
   });
 
-  test("a sound is put to the body that made it only where the player knows that body: one its team sees", () => {
+  test("what a body my team sees does is seen with it — its shot and the blow that lands on it too, though I see neither place", () => {
     const { sim, served, me, mate, hidden } = scene();
     // My friend stands where it sees the one behind the wall; I do not.
     Object.assign(mate, { x: hidden.x + 6, y: hidden.y, aim: Math.PI });
@@ -185,15 +185,18 @@ describe("heard", () => {
     expect(served.view(me.id).count).toBe(1);
     sim.emit("shot", shot(hidden.id, hidden.x + 0.6, hidden.y));
     sim.emit("dryfire", { soldierId: hidden.id, weapon: "carbine" });
+    sim.emit("hit", { targetId: hidden.id, targetKind: "soldier", attackerId: -1, source: "world", damage: 5, armourDamage: 0, hpLeft: 95, headshot: false, x: hidden.x, y: hidden.y, z: 1, angle: 0, zone: "torso" });
     served.step();
     const f = served.frame(me.id);
-    // (Where it rang out I do not see: its sound — and the body my team shows me is where it came from.)
-    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: hidden.id }]);
-    // What happens on a body my team sees is seen with it.
+    // (The body moves with them — its arms kick, it flinches —; my client's own fog keeps the flash and the blood undrawn.)
+    expect(got(f, "shot")).toMatchObject([{ soldierId: hidden.id, mag: 17 }]);
     expect(got(f, "dryfire")).toMatchObject([{ soldierId: hidden.id }]);
+    expect(got(f, "hit")).toMatchObject([{ targetId: hidden.id, hpLeft: 95 }]);
+    expect(got(f, "sound")).toEqual([]);
+    expect(got(f, "heard")).toEqual([]);
   });
 
-  test("…or one it hears all along: what that body does out of sight is that body's sound", () => {
+  test("a sound is put to the body that made it only where the player knows that body — one it hears all along: what that body does out of sight is that body's sound", () => {
     const { sim, served, me, mate, hidden } = scene();
     sim.removeSoldier(mate.id);
     // A barrel spinning behind the wall: I know the body by ear, and nothing sees it.

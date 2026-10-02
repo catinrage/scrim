@@ -14,6 +14,7 @@
  *   says it fell, not where its own fall would have carried it, so at the very edge of sight it can show a frame
  *   sooner or later.
  * - **The torches**: whose light is thrown into the frame.
+ * - **The flashes**: the lights of what happens — a muzzle's flash, a blast's — burn in the same frames.
  * - **The sounds**: every event of the match is held against the audio's own mapping (audio/cues.ts) — one that
  *   would have made a sound the local ear makes out (audio/spatial.ts: its level in the open at the listener,
  *   PING_HEARD or more) reached the client: whole, or as its `sound` or `heard`.
@@ -50,6 +51,8 @@ interface SoldierExt {
   torches(): number[];
 }
 const ext = (): SoldierExt => DEBUG_EXT.soldier as unknown as SoldierExt;
+/** The effects' lights that burn (a muzzle's flash, a blast's) and the shocks that run, this frame. */
+const flashes = (): { lights: number; shocks: number } => (DEBUG_EXT.effects as unknown as { stats(): { lights: number; shocks: number } }).stats();
 
 /** How far apart a body's showing may be in a frame: a fade one frame ahead (client/systems/soldiers.ts SEEN_RATE at 60 fps: 0.21 of it a frame). */
 const STEP = 0.25;
@@ -73,6 +76,9 @@ interface Frame {
    * no difference to the picture).
    */
   torches: string;
+  /** How many of the effects' lights burn in the frame — a muzzle's flash, a blast's —, and how many shocks run. */
+  lights: number;
+  shocks: number;
 }
 
 interface Run {
@@ -163,7 +169,8 @@ function play(c: Case, filtered: boolean): Run {
       .filter((id) => filtered || !me || knows(sim, me, sim.soldier(id)!) !== "")
       .sort((a, b) => a - b)
       .join();
-    run.frames.push({ truth: sim.stateHash(), living, lying, torches });
+    const fx = flashes();
+    run.frames.push({ truth: sim.stateHash(), living, lying, torches, lights: fx.lights, shocks: fx.shocks });
   }
   game.dispose();
   return run;
@@ -252,14 +259,21 @@ describe("what a player sees and hears is what it did, whole state or filtered",
       // A torch's light is drawn in the same frames.
       expect(whole.flatMap((w, f) => (w.torches === holes[f]!.torches ? [] : [`frame ${f}: torches [${w.torches}] whole, [${holes[f]!.torches}] filtered`]))).toEqual([]);
 
+      // The lights of what happens — a muzzle's flash, a blast's — burn in the same frames, and the shocks run in them.
+      const lights = whole.flatMap((w, f) => (w.lights === holes[f]!.lights && w.shocks === holes[f]!.shocks ? [] : [`frame ${f}: ${w.lights} lights and ${w.shocks} shocks whole, ${holes[f]!.lights} and ${holes[f]!.shocks} filtered`]));
+      // (But for a flash at the very edge of sight: a client draws it at the rig's own muzzle, a little off the sim's.)
+      const lit = whole.filter((w) => w.lights > 0).length;
+      if (lights.length > lit * 0.02) expect(lights).toEqual([]);
+
       // Every sound its ear makes out reached it, seen or not.
       expect(filtered.lost).toEqual([]);
 
-      if (Bun.env.SAME_TALLY) process.stderr.write(`${c.name}: ${fades} living body-frames in a fade, ${ahead} of them a frame ahead, none apart; ${bodies} fallen body-frames, ${amiss.length} apart; ${filtered.heard} sounds for events unseen, ${filtered.whole} events whole of ${filtered.raw}\n`);
+      if (Bun.env.SAME_TALLY) process.stderr.write(`${c.name}: ${fades} living body-frames in a fade, ${ahead} of them a frame ahead, none apart; ${bodies} fallen body-frames, ${amiss.length} apart; ${lit} frames with a flash's light, ${lights.length} apart; ${filtered.heard} sounds for events unseen, ${filtered.whole} events whole of ${filtered.raw}\n`);
       // (The match did show and sound it: bodies went in and out of sight, the fallen lay in the frame, sounds stood in for events, and far more events were never sent at all.)
       expect(fades).toBeGreaterThan(c.fades);
       expect(bodies).toBeGreaterThan(c.bodies);
       expect(filtered.heard).toBeGreaterThan(c.sounds);
+      expect(lit).toBeGreaterThan(30);
       expect(filtered.raw).toBeGreaterThan(filtered.whole + filtered.heard);
       expect(filtered.hidden).toBeGreaterThan(500);
     });

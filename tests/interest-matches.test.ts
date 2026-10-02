@@ -426,16 +426,20 @@ function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number
 describe("who sees what, tick by tick", () => {
   test("a team deathmatch: three a side on Dust Yard, a player of each team and a spectator", () => {
     const tally = play({ recipe: { mode: "tdm", map: DUST_YARD, bots: [3, 3], seed: 21 }, ticks: 64 * 14, watch: [0, 1, -1] });
-    // The match did hide, show and sound: enemies in and out of sight, shots heard unseen, kills told.
+    // The match did hide, show and sound: enemies in and out of sight, shots heard unseen (few: what a body the team
+    // sees does comes whole).
     expect(tally.enemies).toBeGreaterThan(100);
     expect(tally.hiddenTicks).toBeGreaterThan(100);
-    expect(tally.sounds).toBeGreaterThan(20);
+    expect(tally.sounds).toBeGreaterThan(0);
   }, 120_000);
 
   test("a free-for-all: nobody is anybody's friend, nothing is shared", () => {
     const tally = play({ recipe: { mode: "dm", map: DUST_YARD, bots: [5], seed: 5 }, ticks: 64 * 12, watch: [0, 2] });
     expect(tally.hiddenTicks).toBeGreaterThan(200);
     expect(tally.sim.state.sightings).toEqual([]);
+    // Shots heard unseen, deaths told by the feed's row alone.
+    expect(tally.sounds).toBeGreaterThan(10);
+    expect(tally.kills).toBeGreaterThan(0);
   }, 120_000);
 
   test("a heist: the thief never gets a guard it cannot perceive, nor what the guards know — and the guards not what the thief has done", () => {
