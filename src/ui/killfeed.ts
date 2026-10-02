@@ -5,7 +5,8 @@
  * their teams' colours (the team looks', client/looks/team-looks.ts: any
  * number of teams); rows the local player is part of are framed in amber.
  * Rows come from UiEvents.feed (newest last) and fade out at the end of
- * their life.
+ * their life. On a server a row may be a player coming into the match or
+ * leaving it: its name in its team's colour, and the word.
  */
 import { FLASH_ASSIST_ICON, iconOf } from "../client/looks";
 import { el, escapeHtml } from "./dom";
@@ -59,14 +60,15 @@ function assist(e: FeedEntry, colorOf: (team: number) => string | null): string 
   return `<span class="feed-assist"><span class="feed-plus">+</span>${flash}${name(e.assister, colorOf(e.assisterTeam))}</span>`;
 }
 
-/** A row's markup (pure, tested): killer + assister, the icon of what killed, victim. */
+/** A row's markup (pure, tested): killer + assister, the icon of what killed, victim — or who came, or went. */
 export function rowHtml(e: FeedEntry, colorOf: (team: number) => string | null): string {
+  if (e.note) return `${name(e.victim, colorOf(e.victimTeam))}<span class="feed-note">${e.note}</span>`;
   const killer = e.self || !e.killer ? "" : `${name(e.killer, colorOf(e.killerTeam))}${assist(e, colorOf)}`;
   return `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, colorOf(e.victimTeam))}`;
 }
 
 function row(e: FeedEntry, colorOf: (team: number) => string | null): HTMLElement {
-  const li = el("li", `feed-row${e.local ? " is-local" : ""}${e.self ? " is-self" : ""}`);
+  const li = el("li", `feed-row${e.local ? " is-local" : ""}${e.self ? " is-self" : ""}${e.note ? " feed-row--note" : ""}`);
   li.innerHTML = rowHtml(e, colorOf);
   return li;
 }

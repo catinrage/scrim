@@ -21,6 +21,8 @@ export interface SettingsWorld {
   applySettings(): void;
   /** Nobody plays it (the main menu's): a match's own settings are not its. */
   readonly backdrop?: boolean;
+  /** The player does not run it (a server's match elsewhere): its rules are its server's, and the page changes none. */
+  readonly guest?: boolean;
 }
 
 /** The page's root, as far as a setting touches it (the document's element). */

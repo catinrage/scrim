@@ -68,7 +68,7 @@ const MARKUP = /* html */ `
     <p class="respawn-skip" data-ui="respawn-skip"><kbd class="kbd-wide">Space</kbd> respawn now</p>
   </section>
   <p class="hud-keys" data-ui="keys" aria-hidden="true">
-    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>Z</kbd> ping <kbd>F1</kbd> sandbox <kbd>Esc</kbd> menu
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>Z</kbd> ping <span data-ui="keys-sandbox"><kbd>F1</kbd> sandbox </span><kbd>Esc</kbd> menu
   </p>
 </div>`;
 
@@ -183,6 +183,12 @@ export class HudView {
   /** The sandbox rules in force (sandboxStatus), top centre. */
   set status(labels: readonly string[]) {
     this.w.html(this.p.status!, labels.map((l) => `<span class="status-chip">${escapeHtml(l)}</span>`).join(""));
+  }
+
+  /** The sandbox's panel is the player's to open (false: a guest of a server — its key is not on the reminder). */
+  set sandboxKey(on: boolean) {
+    const key = this.root.querySelector<HTMLElement>('[data-ui="keys-sandbox"]');
+    if (key && key.hidden === on) key.hidden = !on;
   }
 
   /** Fade the key reminder once the player has found their feet. */

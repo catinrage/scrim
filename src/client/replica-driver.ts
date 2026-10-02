@@ -272,6 +272,11 @@ export class ReplicaDriver implements SimDriver {
     return this.o.server;
   }
 
+  /** The match's server is elsewhere (`SimDriver.remote`). */
+  get remote(): boolean {
+    return this.o.server === undefined;
+  }
+
   advance(realSeconds: number, commands: () => CommandSet): number {
     if (this.ended) return 0;
     const server = this.o.server;
@@ -447,7 +452,7 @@ export class ReplicaDriver implements SimDriver {
       throw new Error(WRITTEN);
     }
     if (message.snapshot) loadWhole(replica, message.snapshot);
-    else if (message.patch) applyState(replica, message.patch);
+    else applyState(replica, message.patch ?? null, message.tick);
     if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
     this.step = message.step;

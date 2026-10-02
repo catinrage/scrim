@@ -316,11 +316,11 @@ describe("the menu's navigation", () => {
   }
   const sounds = (effects: readonly ShellEffect[]): string[] => effects.flatMap((e) => (e.type === "sound" ? [e.sound] : []));
 
-  test("the main list: Play, Settings, and Quit only inside the desktop app", () => {
-    expect(mainEntries(true).map((e) => e.label)).toEqual(["Play", "Settings", "Quit"]);
-    expect(mainEntries(false).map((e) => e.label)).toEqual(["Play", "Settings"]);
-    expect(rowCount(initialState(), shellData(false))).toBe(2);
-    expect(rowCount(initialState(), data)).toBe(3);
+  test("the main list: Play, Join a server, Settings, and Quit only inside the desktop app", () => {
+    expect(mainEntries(true).map((e) => e.label)).toEqual(["Play", "Join a server", "Settings", "Quit"]);
+    expect(mainEntries(false).map((e) => e.label)).toEqual(["Play", "Join a server", "Settings"]);
+    expect(rowCount(initialState(), shellData(false))).toBe(3);
+    expect(rowCount(initialState(), data)).toBe(4);
     expect(sectionOf(initialState(), data)).toEqual({ mark: "00", title: "Main", trail: [] });
     expect(blurbOf(initialState(), data)).toBe(data.main[0]!.blurb);
   });
@@ -330,14 +330,14 @@ describe("the menu's navigation", () => {
     const down = run(s0, [nav("down")]);
     expect(focusOf(down.state)).toBe(1);
     expect(sounds(down.effects)).toEqual(["move"]);
-    expect(focusOf(run(s0, [nav("up")]).state)).toBe(2);
-    expect(focusOf(run(s0, [nav("down"), nav("down"), nav("down")]).state)).toBe(0);
+    expect(focusOf(run(s0, [nav("up")]).state)).toBe(3);
+    expect(focusOf(run(s0, [nav("down"), nav("down"), nav("down"), nav("down")]).state)).toBe(0);
     expect(run(s0, [nav("left"), nav("right"), nav("back")])).toEqual({ state: s0, effects: [] });
     expect(s0).toEqual(initialState());
   });
 
   test("Settings and Quit are effects for the shell to carry out", () => {
-    expect(run(initialState(), [nav("down"), nav("accept")]).effects.slice(1)).toEqual([{ type: "sound", sound: "confirm" }, { type: "settings" }]);
+    expect(run(initialState(), [nav("down"), nav("down"), nav("accept")]).effects.slice(2)).toEqual([{ type: "sound", sound: "confirm" }, { type: "settings" }]);
     expect(run(initialState(), [nav("up"), nav("accept")]).effects.slice(1)).toEqual([{ type: "sound", sound: "confirm" }, { type: "quit" }]);
   });
 

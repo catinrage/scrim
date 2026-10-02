@@ -127,7 +127,7 @@ export const SHELL_SCENARIOS: Scenarios = {
     check(scene.guards === MENU_STAGE.guards.length && scene.lit === scene.guards, `the ${scene.guards} guards are on watch, their lights on`);
     check(scene.weather === MENU_STAGE.weather && Math.abs(scene.hour - MENU_STAGE.hour) < 0.01, `the scene is the stage's: ${scene.weather} at ${scene.hour}`);
     const entries = (await run(page, `[...document.querySelectorAll('.shell-list--main .k-entry-label')].map((n) => n.textContent)`)) as string[];
-    check(entries.join() === (desktop ? "Play,Settings,Quit" : "Play,Settings"), `the main list: ${entries.join(", ")}`);
+    check(entries.join() === (desktop ? "Play,Join a server,Settings,Quit" : "Play,Join a server,Settings"), `the main list: ${entries.join(", ")}`);
 
     let s = await state(page);
     check(s.level === "main" && s.focus === 0, "the menu opens on its main list, Play in focus");
@@ -179,7 +179,9 @@ export const SHELL_SCENARIOS: Scenarios = {
     await page.keyboard.press("Escape");
     s = await state(page);
     check(s.level === "main" && s.focus === 0, "and again to the main list");
-    // Settings opens the settings page over the menu (ui/settings: the `settings` scenario is its own), and Escape closes it.
+    // Settings (past Join a server: the `join` scenario is its own) opens the settings page over the menu (ui/settings:
+    // the `settings` scenario is its own), and Escape closes it.
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     check((await state(page)).settings && (await run(page, "!!document.querySelector('#shell > [data-ui=settings]:not([hidden])')")) === true, "Settings opens the settings page");

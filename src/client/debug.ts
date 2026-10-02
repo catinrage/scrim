@@ -142,7 +142,9 @@ export function createDebugApi(current: Game | (() => Game), boot?: () => BootRe
     },
     get ready() {
       const s = screen();
-      return now().ready && s !== "boot" && s !== "loading";
+      // (While a server is asked for its match, or would not have it, there may be no game at all yet.)
+      if (s === "boot" || s === "loading" || s === "connecting" || s === "failed") return false;
+      return now().ready;
     },
     get screen() {
       return screen();

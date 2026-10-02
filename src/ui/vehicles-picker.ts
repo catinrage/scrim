@@ -5,7 +5,7 @@
  * crews stepping out). `vehicleSpot` is the pure half (tests), `vehiclesPicker` its DOM.
  */
 import { VEHICLES } from "../sim/content";
-import type { Dispatch } from "../sim/actions";
+import type { Request } from "../sim/actions";
 import type { SimView } from "../sim/view";
 import { roomForHull } from "../sim/vehicles/vehicle";
 import { el } from "./dom";
@@ -37,8 +37,12 @@ export function vehicleSpot(sim: SimView, id: number, def: string): { x: number;
 /** How long a refused click shows on its button (ms). */
 const FLASH_MS = 600;
 
-/** The Vehicles group: `sim()` the game's sim (to read), `me()` the player's soldier id, `dispatch` the way to ask the sim. */
-export function vehiclesPicker(sim: () => SimView, me: () => number, dispatch: Dispatch): Control {
+/**
+ * The Vehicles group: `sim()` the game's sim (to read), `me()` the player's soldier id, `request` the way to ask the
+ * sim and hear its answer: a button says what its click did once the match has answered (at once from one stepped in
+ * the page, with its server's word from one elsewhere).
+ */
+export function vehiclesPicker(sim: () => SimView, me: () => number, request: Request): Control {
   const node = el("fieldset", "group vehicles");
   node.dataset.ui = "vehicles";
   node.append(el("legend", "group-title", "Vehicles"));
@@ -63,14 +67,14 @@ export function vehiclesPicker(sim: () => SimView, me: () => number, dispatch: D
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b || !node.contains(b)) return;
     if (b === remove) {
-      flash(b, dispatch({ type: "removeVehicles" }) === 0 ? "is-refused" : "is-done");
+      request({ type: "removeVehicles" }, (gone) => flash(b, gone === 0 ? "is-refused" : "is-done"));
       return;
     }
     const def = buttons.get(b);
     const at = def ? vehicleSpot(sim(), me(), def) : null;
     // Refused where there is no room near (no spot found), or where the sim finds none after all (-1).
-    const put = at && def ? dispatch({ type: "spawnVehicle", def, x: at.x, y: at.y, angle: at.angle, roomy: true }) : -1;
-    flash(b, put === -1 ? "is-refused" : "is-done");
+    if (!at || !def) return flash(b, "is-refused");
+    request({ type: "spawnVehicle", def, x: at.x, y: at.y, angle: at.angle, roomy: true }, (put) => flash(b, put === -1 ? "is-refused" : "is-done"));
   });
   return { node, key: "vehicles", sync: () => {} };
 }

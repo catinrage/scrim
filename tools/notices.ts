@@ -10,7 +10,7 @@ import { copyrightLine } from "./copyright";
 
 export const NOTICES_FILE = "THIRD-PARTY-NOTICES.md";
 
-/** Where the copyright line goes in the file's header: once, on a line of its own. */
+/** Where the copyright line goes in the file's header: once ("Scrim — {{copyright}}"). */
 export const COPYRIGHT_MARK = "{{copyright}}";
 
 /** The notices with `line` written in at the mark; the file's notes to whoever keeps it (HTML comments) left out. */
