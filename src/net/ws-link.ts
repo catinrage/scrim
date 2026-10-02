@@ -8,7 +8,10 @@
  * reliable, `u` unreliable) and its JSON. Both lanes travel on the one socket
  * for now, so both arrive, and in order: what the unreliable lane may lose it
  * does not lose here — and whoever sends on it must not come to count on
- * that (a datagram transport takes that lane later: D6).
+ * that (a datagram transport takes that lane later: D6). `encodeFrame` and
+ * `decodeFrame` are the one place either end makes or reads a frame: the
+ * binary wire (net/wire/: `pack`, `unpack`) takes the JSON's place there, as
+ * binary frames, with what it says of a client of another build.
  *
  * **Closing.** Either end closes with a code and a few words (`CLOSE`,
  * net/link.ts `Closing`), and the other end's `onClose` hears them: a plain

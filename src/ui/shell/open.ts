@@ -9,7 +9,7 @@
 import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
 import { canQuit, quitApp } from "../../client/desktop-bridge";
-import { MENU_STAGE } from "../../client/looks/backdrops";
+import { MENU_STAGE, STAGES } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { SettingsHost } from "../../client/config/host";
@@ -43,14 +43,16 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
   // Where the menu was left, for the next time it opens (the player comes back from a match).
   let state: ShellState | undefined;
   return {
-    backdrop: () => {
+    backdrop: (stage) => {
       // What the player changed in a match's settings page since (the volumes, the quality) is theirs here too.
       Object.assign(user, DEFAULT_SETTINGS, host.fields());
-      return backdropOptions(MENU_STAGE, user);
+      // The menu's own stage — or, asked for by its map, the stage of a game whose scene is on another ground.
+      return backdropOptions(STAGES[stage ?? ""] ?? MENU_STAGE, user);
     },
-    open(game, play) {
+    open(game, play, restage) {
       // Inside the desktop app (its bridge is there: client/desktop-bridge.ts) the menu has Quit, the settings the window's row.
-      const shell = new Shell(game, {
+      // (The shell joins its stage's game itself — `Shell.stage` —, and each stage that follows it.)
+      return new Shell(game, {
         stage: MENU_STAGE,
         user,
         profile: host,
@@ -65,9 +67,8 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
         // (Read as the menu opens: a server joined since is on the list when the player comes back.)
         join: { recent: recent.list(), name: recent.name },
         named: (name) => (recent.name = name),
+        ...(restage ? { restage } : {}),
       });
-      game.addSystem(shell);
-      return shell;
     },
   };
 }

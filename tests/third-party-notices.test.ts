@@ -188,5 +188,7 @@ describe("the game's own copyright line (tools/copyright.ts)", () => {
     expect(stampNotices(`# T\n<!-- a note -->\n${COPYRIGHT_MARK}\nrest\n`, "© 2026 Jane Doe")).toBe("# T\n© 2026 Jane Doe\nrest\n");
     expect(() => stampNotices("# T\nrest\n", "x")).toThrow(/once/);
     expect(() => stampNotices(`${COPYRIGHT_MARK}\n${COPYRIGHT_MARK}\n`, "x")).toThrow(/2 times/);
+    // A mark inside a note is no mark: the line would be dropped with the note, and nobody told.
+    expect(() => stampNotices(`# T\n<!-- Scrim — ${COPYRIGHT_MARK} -->\nrest\n`, "x")).toThrow(/0 times/);
   });
 });

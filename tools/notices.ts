@@ -15,9 +15,11 @@ export const COPYRIGHT_MARK = "{{copyright}}";
 
 /** The notices with `line` written in at the mark; the file's notes to whoever keeps it (HTML comments) left out. */
 export function stampNotices(text: string, line: string): string {
-  const marks = text.split(COPYRIGHT_MARK).length - 1;
+  // (The notes go first: a mark inside one is no place for the line.)
+  const shipped = text.replace(/<!--[\s\S]*?-->\n?/g, "");
+  const marks = shipped.split(COPYRIGHT_MARK).length - 1;
   if (marks !== 1) throw new Error(`${NOTICES_FILE} must hold ${COPYRIGHT_MARK} once, where its header's copyright line goes: it holds it ${marks} times`);
-  return text.replace(/<!--[\s\S]*?-->\n?/g, "").replace(COPYRIGHT_MARK, () => line);
+  return shipped.replace(COPYRIGHT_MARK, () => line);
 }
 
 /** The notices a build of the tree at `root` ships: the file, with the copyright line of its package.json. */

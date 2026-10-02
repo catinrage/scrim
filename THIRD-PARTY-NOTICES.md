@@ -77,6 +77,15 @@ Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/
 Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 ```
 
+### Martian Mono
+
+The console's face. The game carries one cut of it, made from the variable font: its Latin subset at width 75 and
+weight 350.
+
+```
+Copyright 2021 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
+```
+
 ## SIL Open Font License
 
 ```

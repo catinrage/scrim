@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { softClipCurve } from "../src/audio/buffers";
+import { Glob } from "bun";
+import { loopLength, loopsWhole, makeImpulse, makeNoise, softClipCurve } from "../src/audio/buffers";
+import { makeRainTexture } from "../src/audio/weather-sound";
 
 describe("soft clipper curve", () => {
   const curve = softClipCurve(0.85, 0.99);
@@ -15,5 +17,86 @@ describe("soft clipper curve", () => {
     expect(at(1)).toBeGreaterThan(0.95);
     expect(at(-1)).toBeCloseTo(-at(1), 6);
     expect(at(0.95)).toBeLessThan(0.95);
+  });
+});
+
+/**
+ * A looped buffer whose duration, taken back to frames, comes to more than the frames it has is played one frame past
+ * its end as it wraps by the desktop app's browser (Chromium 152): the filter after it then hears its own output and
+ * runs away — full scale within a second, then not a number, and the world's sound is gone until the page reloads.
+ * The rain's texture was one: 2.7 s at 48 kHz is 129600 frames, and 129600 / 48000 * 48000 is 129600.00000000001.
+ */
+describe("a looped buffer's length", () => {
+  const RATES = [8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000, 384000];
+  const fake = (sampleRate: number): BaseAudioContext =>
+    ({
+      sampleRate,
+      createBuffer: (channels: number, length: number, rate: number) => {
+        const data = Array.from({ length: channels }, () => new Float32Array(length));
+        return { numberOfChannels: channels, length, sampleRate: rate, duration: length / rate, getChannelData: (c: number) => data[c]! };
+      },
+    }) as unknown as BaseAudioContext;
+
+  test("the rain's first texture was not one that loops whole", () => {
+    // Arrange: 2.7 s at the rate of the owner's sound card.
+    const frames = Math.floor(2.7 * 48000);
+
+    // Act + Assert
+    expect(frames).toBe(129600);
+    expect(loopsWhole(frames, 48000)).toBe(false);
+    expect(loopLength(48000, 2.7)).toBe(129601);
+  });
+
+  test("is one that loops whole, at every rate and for every length asked", () => {
+    for (const rate of RATES) {
+      for (let tenths = 1; tenths <= 60; tenths++) {
+        const frames = loopLength(rate, tenths / 10);
+        expect(loopsWhole(frames, rate)).toBe(true);
+      }
+    }
+  });
+
+  test("is the length asked for where that loops whole, and never more than a few frames longer", () => {
+    for (const rate of RATES) {
+      for (let tenths = 1; tenths <= 60; tenths++) {
+        const asked = Math.floor((tenths / 10) * rate);
+        const frames = loopLength(rate, tenths / 10);
+        expect(frames).toBeGreaterThanOrEqual(asked);
+        expect(frames - asked).toBeLessThanOrEqual(8);
+        if (loopsWhole(asked, rate)) expect(frames).toBe(asked);
+      }
+    }
+  });
+
+  test("the noise, the reverb's impulse and the rain's texture are of such a length at every rate", () => {
+    for (const rate of RATES) {
+      const ctx = fake(rate);
+      for (const buffer of [makeNoise(ctx, false), makeNoise(ctx, true), makeImpulse(ctx, 1.9), makeRainTexture(ctx, 2.7, 20)]) {
+        expect(loopsWhole(buffer.length, rate)).toBe(true);
+      }
+      expect(makeNoise(ctx, false).length).toBe(rate * 3);
+    }
+  });
+
+  test("every buffer the audio makes takes its length from loopLength", async () => {
+    // Arrange: the files that may make a buffer; a new one is added here once its lengths come from loopLength.
+    const MAKERS = ["src/audio/buffers.ts", "src/audio/weather-sound.ts"];
+    const root = `${import.meta.dir}/..`;
+    const made = (text: string): number => text.split("createBuffer(").length - 1;
+    const measured = (text: string): number => text.split("loopLength(").length - 1;
+
+    // Act
+    const files = await Array.fromAsync(new Glob("src/audio/**/*.ts").scan(root));
+    const makers: string[] = [];
+    for (const file of files) {
+      const text = await Bun.file(`${root}/${file}`).text();
+      if (made(text) > 0) makers.push(file);
+      // (buffers.ts defines loopLength: its own mention is not a use.)
+      if (MAKERS.includes(file)) expect(measured(text) - (file.endsWith("buffers.ts") ? 1 : 0)).toBeGreaterThanOrEqual(made(text));
+    }
+
+    // Assert
+    expect(files.length).toBeGreaterThan(20);
+    expect(makers.sort()).toEqual([...MAKERS].sort());
   });
 });

@@ -67,7 +67,7 @@ describe("an argument", () => {
   test("an item, a vehicle, a map, a mode, a weather: from their registries, by id, their names beside them", () => {
     const c = yard();
     const a = c.core.complete("give a", 6);
-    expect([values(a, 3), ghostOf(a), a.candidates[0]]).toEqual([["ak47", "aug", "awp"], "k47", { value: "ak47", hint: "AK-47", help: "primary" }]);
+    expect([values(a, 3), ghostOf(a), a.candidates[0]]).toEqual([["ak47", "aug", "awp"], "k47", { value: "ak47", hint: "AK-47", help: "Rifles" }]);
     expect(c.core.complete("give ", 5).candidates.length).toBeGreaterThan(60);
     expect(c.core.complete("give ", 5).candidates.some((x) => x.value.startsWith("test-"))).toBe(false);
     expect(values(c.core.complete("spawn ", 6))).toEqual(["pickup", "humvee"]);

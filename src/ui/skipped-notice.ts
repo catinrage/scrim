@@ -15,8 +15,8 @@ import type { KitToasts, Toast } from "./kit/toast";
 export const NOTICE_SECONDS = 8;
 /** Effects named at most (the rest: "and N more"; the console has them all). */
 const NAMED = 5;
-/** The key that opens the console, in the browser and in the desktop app (desktop/window.ts). */
-const CONSOLE_KEY = "F12";
+/** The key that opens the game's console (ui/console), where each effect that is off and each failed program has its line. */
+const CONSOLE_KEY = "`";
 
 export interface SkippedNoticeModel {
   readonly title: string;
@@ -59,14 +59,19 @@ export class SkippedNotice {
   /** The last notice shown (scenarios, the console). */
   last: SkippedNoticeModel | null = null;
 
-  /** `toasts`: where it is shown (the page's). */
-  constructor(private readonly toasts: Pick<KitToasts, "show">) {}
+  /** `toasts`: where it is shown (the page's); `log`: where each effect that is off gets its line (the game's log). */
+  constructor(
+    private readonly toasts: Pick<KitToasts, "show">,
+    private readonly log?: (line: string) => void,
+  ) {}
 
   /** Tell the player which of `effects` are off that it has not been told yet; nothing new: nothing is shown. */
   show(effects: readonly string[]): void {
-    const model = skippedNotice(newlySkipped(this.told, effects));
+    const fresh = newlySkipped(this.told, effects);
+    const model = skippedNotice(fresh);
     if (!model) return;
     this.last = model;
     this.toasts.show(skippedToast(model));
+    for (const effect of fresh) this.log?.(`${effect.charAt(0).toUpperCase()}${effect.slice(1)} is off: its shader failed on this GPU.`);
   }
 }

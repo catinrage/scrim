@@ -11,8 +11,9 @@
  * (server/dedicated.ts: the door, the seats, the interest filter for every
  * client, the next match), steps it at 64 Hz in a drift-corrected loop
  * (server/loop.ts), and logs to its standard output: who came and went, when
- * a match ends, and every `logEvery` seconds what its ticks took and what it
- * sent. A plain GET answers its status as JSON (`/status`). Ctrl-C (or a
+ * a match ends, and every `logEvery` seconds what its ticks took (by the
+ * clock, and of the processor: a tick over its period by both is the server's
+ * own doing, not a busy machine's) and what it sent. A plain GET answers its status as JSON (`/status`). Ctrl-C (or a
  * SIGTERM) tells every client it is shutting down, and stops.
  *
  * No DOM and no client code: what it imports of the game is the sim, the
@@ -85,7 +86,7 @@ const host = listenWs({
     return Response.json({
       ...dedicated.status(),
       uptime: Math.round((performance.now() - started) / 1000),
-      ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000, cpuOver: times.cpuOver, cpuWorstMs: Math.round(times.cpuWorst * 1000) / 1000 },
+      ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000, cpuOver: times.cpuOver, cpuWorstMs: Math.round(times.cpuWorst * 1000) / 1000, ownOver: times.ownOver },
       traffic: host.traffic,
       memory: { rss: memory.rss, heapUsed: memory.heapUsed },
     });
@@ -109,8 +110,8 @@ const report =
         received = host.traffic.receivedChars;
         const each = status.players > 0 ? ` (${(out / status.players).toFixed(1)} a player)` : "";
         log(
-          `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER` : ""}; ` +
-            `cpu ${t.cpu.mean} ms mean, ${t.cpu.max} max${t.cpu.over > 0 ? `, ${t.cpu.over} OVER` : ""}; late ${t.late.p99} ms p99; ` +
+          `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER (${t.own} the server's own)` : ""}; ` +
+            `cpu ${t.cpu.mean} ms mean, ${t.cpu.max} max; late ${t.late.p99} ms p99; ` +
             `${status.players} playing, ${status.bots} bots; out ${out.toFixed(1)} KB/s${each}, in ${into.toFixed(1)} KB/s; heap ${(process.memoryUsage().heapUsed / 1048576).toFixed(0)} MB`,
         );
       }, config.logEvery * 1000)

@@ -6,8 +6,8 @@
  */
 import type { Replay } from "../../sim/replay";
 import type { SettingsHost } from "../config/host";
-import type { SimDriver } from "../driver";
 import type { Game } from "../game";
+import { requestOf } from "../system";
 import type { ConsoleEnv, ConsoleSession } from "./env";
 
 /** The session, as the env reads it: what the console asks of it, and the world it runs. */
@@ -18,12 +18,6 @@ export interface EnvSession extends ConsoleSession {
   readonly game: Game;
 }
 
-/**
- * Does the client whose driver this is run its match? A replica's driver says what its server told it
- * (client/replica-driver.ts `operator`); a sim stepped in the page is the page's own to run.
- */
-export const runsMatch = (driver: SimDriver): boolean => (driver as { readonly operator?: boolean }).operator !== false;
-
 export interface PageEnvOptions {
   readonly session: EnvSession;
   readonly settings: SettingsHost;
@@ -31,23 +25,26 @@ export interface PageEnvOptions {
   readonly quit?: (() => void) | null;
 }
 
-export function pageEnv(o: PageEnvOptions): ConsoleEnv {
-  const game = (): Game | null => (o.session.started ? o.session.game : null);
+/** The env over `world`, the game that runs now (null: none): who runs it, how it is asked, what it has recorded. */
+function over(world: () => Game | null): Pick<ConsoleEnv, "world" | "operator" | "request" | "recording" | "tapes"> {
   return {
-    settings: o.settings,
-    session: o.session,
-    world: game,
-    operator: () => {
-      const g = game();
-      return g ? runsMatch(g.driver) : true;
+    world,
+    // (A guest of a server does not run its match: client/system.ts `ClientContext.guest`.)
+    operator: () => world()?.guest !== true,
+    request: (action, answer) => {
+      const game = world();
+      if (game) requestOf(game)(action, answer);
     },
-    recording: () => game()?.replay() ?? null,
+    recording: () => world()?.replay() ?? null,
     tapes: new Map<string, Replay>(),
-    quit: o.quit ?? null,
   };
+}
+
+export function pageEnv(o: PageEnvOptions): ConsoleEnv {
+  return { settings: o.settings, session: o.session, quit: o.quit ?? null, ...over(() => (o.session.started ? o.session.game : null)) };
 }
 
 /** The env of a game on its own: no session, the game the world that runs. */
 export function gameEnv(game: Game, settings: SettingsHost): ConsoleEnv {
-  return { settings, session: null, world: () => (game.disposed ? null : game), operator: () => runsMatch(game.driver), recording: () => game.replay(), tapes: new Map<string, Replay>(), quit: null };
+  return { settings, session: null, quit: null, ...over(() => (game.disposed ? null : game)) };
 }

@@ -12,7 +12,7 @@ import { ConsoleCore } from "../src/client/console/core";
 import type { JoinPort } from "../src/client/session/session";
 import { mapById } from "../src/maps";
 import { heldDef } from "../src/sim/items/inventory";
-import { modeById } from "../src/sim/teams/modes";
+import { modeById, modeHasTools } from "../src/sim/teams/modes";
 import { VEHICLE } from "../src/sim/vehicles/vehicle";
 import { gameConsole, sessionConsole, type TestConsole } from "./console-fixtures";
 import { endSessions } from "./session-fixtures";
@@ -186,6 +186,8 @@ describe("what only the session can do", () => {
     // A replay takes no tool, and records nothing.
     expect(c.run("give ak47")).toEqual(["error give changes the match: a replay only plays what was recorded."]);
     expect(c.run("record")).toEqual(["error This is a replay: there is nothing to record in it."]);
+    expect(c.run("map dust-valley")).toEqual(["error This is a replay — a match as it was recorded: menu leaves it, restart plays it again."]);
+    expect(c.game().sim.map.data.def.id).toBe("dust-yard");
     expect(c.run("replay nothing")).toEqual(['error No tape is kept as "nothing": demo.']);
   });
 
@@ -244,11 +246,27 @@ describe("what is refused", () => {
     expect(c.game().settings.volumeMaster).toBe(0.5);
   });
 
+  test("a match on a server elsewhere is that server's to start again or to change, whoever runs it", () => {
+    const c = yard();
+    // (The same match, as the console would see it on a server elsewhere.)
+    const elsewhere = new ConsoleCore({ ...c.env, world: () => Object.create(c.game(), { remote: { value: true } }) as ReturnType<ConsoleEnv["world"]> } as ConsoleEnv, { log: c.core.log });
+    const game = c.game();
+    for (const line of ["restart", "map dust-valley", "mode tdm", "record"]) {
+      elsewhere.run(line);
+      expect(c.core.log.lines.at(-1)?.text).toBe(`${line.split(" ")[0]} is the match's server's to do: this match is not the page's own.`);
+    }
+    expect([c.game(), c.closed]).toEqual([game, 0]);
+    // What the match's operator asks of the match itself still goes to it.
+    elsewhere.run("give ak47");
+    expect(c.core.log.lines.at(-1)?.text).toBe("AK-47 given.");
+  });
+
   describe("in a mode without the sandbox's tools", () => {
     const STRICT = withTestMode({ ...modeById("sandbox"), id: "test-strict", name: "Strict", tools: false });
 
     test("the tools are absent — no command of them runs, help does not list them, no variable of them is there —, and the rest is as ever", () => {
       const c = sessionConsole({ map: mapById("dust-yard"), mode: STRICT.id });
+      expect([modeHasTools(STRICT.id), modeHasTools("sandbox"), modeHasTools("heist"), modeHasTools("nobody-knows-it")]).toEqual([false, true, true, true]);
       const actions = truth(c).actionLog.length;
       expect(c.run("give ak47")).toEqual(["error give is not part of Strict: it has no sandbox tools."]);
       expect(c.run("hitboxes")).toEqual(["error hitboxes is not part of Strict: it has no sandbox tools."]);
