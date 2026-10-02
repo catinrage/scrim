@@ -14,7 +14,7 @@ import { silencedShot } from "../sim/bot-senses";
 import { statusMod } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap } from "../sim/events";
-import { hearsAt, SOUNDS } from "../sim/perception/hearing";
+import { hearsAt, SOUNDS, type Sound } from "../sim/perception/hearing";
 import type { SimView } from "../sim/view";
 import { eyeHeight } from "../sim/stance";
 import { EYE_HEIGHT, type TeamId } from "../sim/types";
@@ -117,7 +117,16 @@ export interface Listener {
   canSee(x: number, y: number, z?: number): boolean;
   /** The local eye can see a soldier standing there, its eyes `eyeZ` up (eye to eye: Visibility.canSeeSoldier; `id`: which, for the dark's rule). */
   canSeeSoldier(x: number, y: number, eyeZ?: number, id?: number): boolean;
+  /**
+   * The local player's own noise is drawn at its true reach (appended; the mode's HUD asks for it:
+   * client/looks/mode-huds.ts `ModeHud.ownNoise`): its loud steps too, and its `noise` events as rings the hearing
+   * rule shapes (`newOwn`) instead of plain ones. Absent: no.
+   */
+  readonly ownNoise?: boolean;
 }
+
+/** The local player's own loud steps ring once in this many (a ring a stride, not a ring a footfall). */
+export const OWN_STEP_EVERY = 2;
 
 export class UiEvents {
   readonly feed: FeedEntry[] = [];
@@ -129,9 +138,16 @@ export class UiEvents {
   /** That marker includes a round through a body's centre (a solid hit: its own look). Read it before `takeMarker`. */
   solid = false;
   /** Counters (debug, scenarios). */
-  readonly counts = { kills: 0, hits: 0, pings: 0, markers: 0 };
+  readonly counts = { kills: 0, hits: 0, pings: 0, markers: 0, own: 0 };
   /** Pings the world should draw a ring for this frame (taken by the pings system). */
   readonly newPings: Ping[] = [];
+  /**
+   * The local player's own noises to draw at their true reach this frame (taken by the own-noise rings,
+   * client/systems/own-noise.ts): each as the hearing rule takes a sound. Only with the listener's `ownNoise`.
+   */
+  readonly newOwn: Sound[] = [];
+  /** The local player's loud steps so far (one in OWN_STEP_EVERY rings). */
+  private ownSteps = 0;
   private readonly lastPing = new Map<string, number>();
   /** The last noise ring of each source, and when (one ring for what a thing does in one go). */
   private readonly lastNoise = new Map<string, { at: number; ping: Ping }>();
@@ -164,7 +180,9 @@ export class UiEvents {
       ev.on("explode", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
       ev.on("flash", (e) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z)),
       ev.on("step", (e) => {
-        if (e.loud) this.hear(e.soldierId, e.x, e.y, "step");
+        if (!e.loud) return;
+        if (e.soldierId === listener.localId) this.ownStep(e.x, e.y);
+        else this.hear(e.soldierId, e.x, e.y, "step");
       }),
       // A noise something made (a door, a switch, a noise maker: sim/noise.ts): its ring, out to its reach.
       ev.on("noise", (e) => this.hearNoise(e)),
@@ -219,6 +237,8 @@ export class UiEvents {
     this.numbers.length = 0;
     this.pings.length = 0;
     this.newPings.length = 0;
+    this.newOwn.length = 0;
+    this.ownSteps = 0;
     this.rays.length = 0;
     this.lastPing.clear();
     this.lastNoise.clear();
@@ -360,6 +380,8 @@ export class UiEvents {
   private hearNoise(e: SimEventMap["noise"]): void {
     const l = this.listener;
     if (!l.soundPings) return;
+    // The local player's own, where its noise is drawn at its true reach: a ring the hearing rule shapes.
+    if (e.by === l.localId && l.ownNoise) return this.ownNoise(e);
     const ear = l.ear();
     if (!ear) return;
     if (e.by !== l.localId && !this.heard(ear, e.x, e.y, e.reach + PING_REACH.noise)) return;
@@ -377,6 +399,31 @@ export class UiEvents {
     this.newPings.push(ping);
     if (this.pings.length > PING_MAX) this.pings.shift();
     this.counts.pings++;
+  }
+
+  /**
+   * The local player's own loud step (a mode whose HUD draws its noise: `ownNoise`): one in OWN_STEP_EVERY becomes a
+   * ring out to a running step's reach — the hearing rule's (SOUNDS.step: less in rain and wind, cut by walls). A
+   * quiet step makes no event: walking and creeping draw nothing.
+   */
+  private ownStep(x: number, y: number): void {
+    const l = this.listener;
+    if (!l.soundPings || !l.ownNoise) return;
+    if (this.ownSteps++ % OWN_STEP_EVERY !== 0) return;
+    this.newOwn.push({ x, y, reach: SOUNDS.step.reach, masked: true });
+    this.counts.own++;
+  }
+
+  /** The local player's own `noise` (a door, a lock, a thrown thing): one ring per source and place at a time, as the plain rings. */
+  private ownNoise(e: SimEventMap["noise"]): void {
+    const key = `${e.sourceId}:${e.source}:own`;
+    const last = this.lastNoise.get(key);
+    // The same thing again at once (a lock giving, then the door): only a wider one rings again.
+    if (last && this.clock - last.at < PING_GAP && e.reach <= (last.ping.reach ?? 0)) return;
+    this.lastNoise.set(key, { at: this.clock, ping: { x: e.x, y: e.y, kind: "noise", age: 0, life: 0, reach: e.reach } });
+    if (this.lastNoise.size > PING_MAX) this.lastNoise.delete(this.lastNoise.keys().next().value!);
+    this.newOwn.push({ x: e.x, y: e.y, reach: e.reach });
+    this.counts.own++;
   }
 }
 

@@ -9,6 +9,10 @@
  * stay hidden, and the overlay is as it was. Markup comes from pure
  * functions (tested); the DOM is written only when it changes.
  *
+ * A mode whose model has an `objective` (Heist: ui/stealth-hud.ts prints it at
+ * the top centre) shows no bar. A banner may ask for the UI kit's print
+ * (`look`: at the centre, or as a caption under the scene — css/mode-kit.css).
+ *
  * Under the banner, the way on from a match's end (`offer`, `showActions`):
  * "Play again" and "Main menu", when the page's session offers them
  * (ui/game-ui.ts: its `results` layer). They stand outside the banner's body,
@@ -62,6 +66,9 @@ export function ratingHtml(r: NonNullable<ModeBanner["rating"]>): string {
 function factsHtml(facts: NonNullable<ModeBanner["facts"]>): string {
   return `<dl class="mode-facts">${facts.map((f) => `<div class="mode-fact"><dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd></div>`).join("")}</dl>`;
 }
+
+/** Is the match bar shown for model `m`: a mode with its own top line (its `objective`: ui/stealth-hud.ts) shows none. */
+export const showsBar = (m: ModeHudModel | null): boolean => !!m && !m.objective;
 
 /** Something to do at a match's end: its id (the button's `data-action`), what the button says, what it does. */
 export interface ModeAction {
@@ -134,7 +141,8 @@ export class ModeHudView {
 
   /** Show the mode's HUD now (null: none — the sandbox). */
   render(m: ModeHudModel | null): void {
-    show(this.bar, !!m);
+    const bar = showsBar(m);
+    show(this.bar, bar);
     this.root.classList.toggle("has-mode", !!m);
     const b = m?.banner ?? null;
     show(this.banner, !!b);
@@ -142,10 +150,15 @@ export class ModeHudView {
     // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
     this.root.classList.toggle("has-mode-banner", !!b);
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
+    // A caption leaves the scene to be seen: the rest of the HUD steps back (css/mode-kit.css).
+    this.root.classList.toggle("has-mode-caption", b?.look === "caption");
     if (!m) return;
-    this.w.html(this.bar, barHtml(m));
+    if (bar) this.w.html(this.bar, barHtml(m));
     if (b) {
       this.w.data(this.banner, "outcome", b.outcome);
+      // The kit's print (its tokens are the class's: ui/kit/tokens.css), at the centre or as a caption.
+      this.w.data(this.banner, "look", b.look ?? "");
+      this.banner.classList.toggle("kit", !!b.look);
       this.w.html(part(this.banner, "mode-banner-body"), bannerHtml(b));
     }
   }
