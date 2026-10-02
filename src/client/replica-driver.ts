@@ -54,7 +54,7 @@ import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import type { SimDriver } from "./driver";
-import type { OwnPose } from "./net/prediction";
+import { Prediction, type OwnPose } from "./net/prediction";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 
 /** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
@@ -431,7 +431,7 @@ export class ReplicaDriver implements SimDriver {
     this.waiting = message.waiting === true;
     this.scale = this.loop.timeScale = message.scale;
     this.step = message.step;
-    if (this.timed) this.timeline = new Timeline(replica, message.step, message.scale, this.now(), this.o.predict !== false);
+    if (this.timed) this.timeline = new Timeline(this.o.predict !== false ? new Prediction(replica) : null, message.step, message.scale, this.now());
   }
 
   /** A state: the replica holds it, then its listeners hear what happened on the way to it. */

@@ -27,12 +27,11 @@
  */
 import type { CommandsMessage, StateMessage, TickCommands } from "../../net/protocol";
 import type { Command } from "../../sim/command";
-import type { SimWhole } from "../../sim/context";
 import type { CommandSet } from "../../sim/sim";
 import { TICK_DT } from "../../sim/types";
 import { CommandClock } from "./command-clock";
 import { playBehind, Playout } from "./playout";
-import { Prediction, type OwnPose } from "./prediction";
+import type { OwnPose, Prediction } from "./prediction";
 import { ServerClock } from "./server-clock";
 import { REPEATS } from "./tuning";
 
@@ -96,13 +95,17 @@ export class Timeline {
   /** The last whole second's counts. */
   private readonly lately = { states: 0, held: 0 };
 
-  /** `step`, `scale`: the server's tick and the match's pace as the client joined (its hello's), which arrived at `now` (ms). */
-  constructor(replica: SimWhole, step: number, scale: number, now: number, predict: boolean) {
+  /**
+   * `step`, `scale`: the server's tick and the match's pace as the client joined (its hello's), which arrived at `now`
+   * (ms). `prediction`: the player's own soldier, predicted on the client's replica (the driver makes it: it holds the
+   * replica); null: nothing is predicted.
+   */
+  constructor(prediction: Prediction | null, step: number, scale: number, now: number) {
     this.clock = new ServerClock(step, now, scale);
     this.playout = new Playout(step);
     this.local = this.clock.move(now);
     this.commands = new CommandClock(this.local, step);
-    this.prediction = predict ? new Prediction(replica) : null;
+    this.prediction = prediction;
     this.scale = scale;
     this.since = now;
   }
