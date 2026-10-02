@@ -142,7 +142,9 @@ describe("which programs the game cannot go on without (E2)", () => {
     for (const label of ["composite", "scene-trace", "scene-depth", ...parts, ...both("entity:body-light"), "entity:soldier#0", "entity:soldier#1", "entity:soldier#2", "entity:model#0", "occlusion", "gas"]) {
       expect({ label, required: labels.includes(label) }).toEqual({ label, required: true });
     }
-    expect(optional(D3D11_RENDERER)).toEqual(COSMETIC);
+    // The legacy looks cost a pass each there (the one with the custom parts), not a whole body and its copy.
+    const passes: Record<string, string> = { "entity:soldier-custom": "entity:soldier-custom#1", "entity:model-custom": "entity:model-custom#0" };
+    expect(optional(D3D11_RENDERER)).toEqual(COSMETIC.filter((l) => !/-custom:clear$/.test(l)).map((l) => passes[l] ?? l));
   });
 });
 

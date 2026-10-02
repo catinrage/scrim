@@ -350,6 +350,29 @@ export class Renderer {
     this.programs.requireAll();
   }
 
+  /**
+   * What the world about to be drawn can show (render/shader-features.ts; null: everything): where FXC compiles, a
+   * page's first world is drawn with programs built without the rest, and a later one that shows more with the whole
+   * programs (render/renderer-programs.ts `setFeatures`). Every other backend draws with whole programs always.
+   */
+  setFeatures(has: ReadonlySet<string> | null): void {
+    this.programs.setFeatures(has);
+  }
+
+  /**
+   * The world shows a feature after all (its content did not say so: client/shader-needs.ts): the programs that hold
+   * it are built now — in the background where FXC compiles (what they draw waits, whole, as for any program still
+   * building) — and it is said in the console: a match's features are its content's to declare.
+   */
+  needFeature(id: string): void {
+    if (this.programs.addFeature(id)) console.warn(`[render] the match shows shader feature ${id}, which its content did not declare: the programs that hold it are built now`);
+  }
+
+  /** The features the programs are built for (null: every one — whole programs). */
+  get features(): ReadonlySet<string> | null {
+    return this.programs.featureSet;
+  }
+
   /** The programs being built now, and since when (performance.now() ms): the boot overlay's "compiling …". */
   compiling(): { label: string; since: number }[] {
     return this.programs.compiling();
@@ -397,6 +420,7 @@ export class Renderer {
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
     // What is stamped on the ground (an ice sheet, standing water: render/melt.ts) lies in the weather's layers: its
     // programs draw it, under any sky.
+    if (view.melt?.frostAny === true) this.needFeature("STAMPS");
     if (!weather && view.melt?.frostAny === true) this.weatherShows = programs.weatherReady(view, this.weather.programsFor(view.weather));
     // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
     const scenes = this.scenePrograms;

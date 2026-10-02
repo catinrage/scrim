@@ -16,10 +16,14 @@
  *  - skull: no headgear at all — a bare skull, its sockets dark (an actor's look: a skeleton).
  *
  * fh / rh / uh: the head's axes (forward, right, up); bob: the head's scale pulse.
+ *
+ * Each is a shader feature (render/shader-features.ts `HEAD_<NAME>`): where FXC compiles, a match's programs hold only
+ * the headgear its teams' kits and its actors wear. A new one is wrapped the same way.
  */
 export const SOLDIER_HEADS = /* glsl */ `
 void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, float time, float seed, float px) {
   float k = 1.0 + bob;
+#ifndef NO_HEAD_SKULL
   if (HEADGEAR == HEAD_SKULL) {
     // A bare skull, its face turned well up to the camera overhead (level, the dome would hide it): the dome, two
     // sockets dark under the brow, the nose's hole between and under them.
@@ -29,6 +33,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     layHit(s, d, FACE * (1.0 - 0.9 * step(0.0, d.q.x) * max(socket, nose)), vec3(0.0), 0.3, 24.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_SHEMAGH
   if (HEADGEAR == HEAD_SHEMAGH) {
     // The tail hangs down the back of the neck (from above: a fold behind the head, not a spike).
     Hit tail = tube(head - fh * 0.09 - uh * 0.05, head - fh * 0.13 - uh * 0.26 + rh * (0.025 * sin(time * 2.1 + seed * 6.0)), 0.04, 0.03, px);
@@ -46,6 +52,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     lay(s, w.a * slit, w.z + 0.001, w.n, SKIN * 0.6, vec3(0.0), 0.2, 20.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_HOOD
   if (HEADGEAR == HEAD_HOOD) {
     // The hood's back lies on the shoulders; the cowl over the head, open on the balaclava's eye slit.
     Hit back = tube(head - fh * 0.06 - uh * 0.03, head - fh * 0.15 - uh * 0.22, 0.09, 0.105, px);
@@ -61,6 +69,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     layHit(s, h, c, TEAM_EMI * (1.0 - open), 0.06, 10.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_HEADWRAP
   if (HEADGEAR == HEAD_HEADWRAP) {
     // A tight wrap over the head, the face bare under the brow, a knot at the back and two tails flying from it.
     vec3 knot = head - fh * 0.1 + uh * 0.03;
@@ -79,6 +89,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     lay(s, w.a, w.z, w.n, c, TEAM_EMI * wrap, 0.12, 12.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_CAP
   if (HEADGEAR == HEAD_CAP) {
     // Shades over the eyes, the bill out over them, the crown's six panels and its button.
     Hit shades = ellipsoid(head + fh * 0.072 - uh * 0.012, fh, rh, uh, vec3(0.03, 0.084, 0.022) * k, px);
@@ -95,6 +107,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     layHit(s, cr, c, TEAM_EMI, 0.1, 14.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_VISOR
   if (HEADGEAR == HEAD_VISOR) {
     // A big riot helmet in the team's colour, its smoked face shield raised over the front of the dome (from above: a
     // glossy black band across the brow), a dark rim.
@@ -111,6 +125,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     lay(s, v.a * shield, v.z, v.n, mix(GEAR, STRAP, edge), vec3(0.0), 1.0, 90.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_FURHOOD
   if (HEADGEAR == HEAD_FURHOOD) {
     // The parka's hood in the team's colour; a thick fur ruff round the face (the face shows through its middle).
     Hit h = ellipsoid(head + uh * 0.012 - fh * 0.02, fh, rh, uh, vec3(0.148, 0.14, 0.13) * k, px);
@@ -123,6 +139,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     lay(s, r.a * hole, r.z, normalize(r.n + uh * 0.3), GEAR * fur, vec3(0.0), 0.02, 6.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_BOONIE
   if (HEADGEAR == HEAD_BOONIE) {
     // A wide soft brim in camo, stitched in rings and bound at its edge in the team's colour; the crown the team's
     // colour above its band.
@@ -138,6 +156,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     layHit(s, cr, c, TEAM_EMI * (1.0 - band), 0.05, 10.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_BALACLAVA
   if (HEADGEAR == HEAD_BALACLAVA) {
     // A tight black knit over the whole head, open on the eyes; a head torch's strap round it in the crew's colour,
     // and its lamp at the brow, lit while the light is on.
@@ -151,6 +171,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     layHit(s, lamp, mix(STRAP, GEAR, lens), vec3(3.0, 2.8, 2.2) * lens * uP[2].y, mix(0.3, 2.0, lens), 90.0);
     return;
   }
+#endif
+#ifndef NO_HEAD_PEAK
   if (HEADGEAR == HEAD_PEAK) {
     // A peaked cap: its visor's gloss out over the brow, a hand's width past the crown, its edge bound in the firm's
     // braid (from above the peak is a crescent in front of the crown: the braid is what shows of it against a dark
@@ -167,6 +189,8 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     lay(s, cr.a, cr.z, cr.n, mix(c, vec3(0.62, 0.6, 0.5), badge), TEAM_EMI * piping, mix(0.08, 1.4, badge), mix(12.0, 90.0, badge));
     return;
   }
+#endif
+#ifndef NO_HEAD_HELMET
   // The task force's helmet: the team's colour, a dark rim and side rails, a night-vision mount on the brow.
   Hit h = ellipsoid(head + uh * 0.03, fh, rh, uh, vec3(0.136, 0.125, 0.112) * k, px);
   float rim = smoothstep(-0.05, -0.25, h.q.z);
@@ -178,5 +202,6 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
   // Night-vision mount on the brow.
   Hit mount = ellipsoid(head + fh * 0.115 + uh * 0.065, fh, rh, uh, vec3(0.03, 0.036, 0.026) * k, px);
   layHit(s, mount, vec3(0.03), vec3(0.0), 0.7, 50.0);
+#endif
 }
 `;

@@ -13,7 +13,11 @@
  *
  * Shader compilers inline every call, so each material has exactly one call
  * site below (a crate's side and its lid are the same call); this keeps the
- * scene program small enough to build quickly, even in software GL.
+ * scene program small enough to build quickly, even in software GL. And each
+ * call site is a shader feature (render/shader-features.ts `FLOOR_<NAME>`,
+ * `WALL_<NAME>`, `TILE_PAINT`, `LOW_RUBBLE`): where FXC compiles, a match's
+ * programs hold only the materials its map has and its content can raise. A
+ * new material's call site is wrapped the same way.
  * Material ids match FLOOR / WALL in sim/map-types.ts.
  * Requires HEADER, NOISE, SDF, WORLD and LIGHTING (wallDistAt) before it.
  */
@@ -139,32 +143,34 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
   if (!sandy) {
     // (Each part's program holds only its own floors' code: scene.ts scenePart sends it only those.)
     if (mat == FLOOR_EARTH) {
-#if HAS_PART(PART_GROUND)
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_EARTH)
       m = earthMat(p);
 #endif
     } else if (mat == FLOOR_PLANKS) {
-#if HAS_PART(PART_GROUND)
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_PLANKS)
       m = planksMat(p);
 #endif
     } else if (mat == FLOOR_ASPHALT) {
-#if HAS_PART(PART_PAVED)
+#if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_ASPHALT)
       m = asphaltMat(p, t, ti);
 #endif
     } else if (mat == FLOOR_CONCRETE) {
-#if HAS_PART(PART_GROUND)
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_CONCRETE)
       m = concreteMat(p);
 #endif
     } else if (mat == FLOOR_GRAVEL) {
-#if HAS_PART(PART_GROUND)
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_GRAVEL)
       m = gravelMat(p);
 #endif
     } else {
-#if HAS_PART(PART_PAVED)
+#if HAS_PART(PART_PAVED) && (!defined(NO_FLOOR_PAVING) || !defined(NO_FLOOR_STONE))
       bool setts = mat == FLOOR_STONE;
       m = slabMat(p, setts ? 2.0 : 1.0, setts ? vec3(0.43, 0.39, 0.34) : vec3(0.66, 0.56, 0.43), setts ? vec3(0.57, 0.51, 0.43) : vec3(0.8, 0.7, 0.55), setts || (ti.flags & FLAG_CRACKS) != 0 || ti.variant > 0.6);
 #endif
     }
+#if (HAS_PART(PART_GROUND) || HAS_PART(PART_PAVED)) && !defined(NO_TILE_PAINT)
     if ((ti.flags & (FLAG_PAINT | FLAG_BAY)) != 0) applyPaint(m, p, t, ti.flags);
+#endif
     // Sand drifts over the edges from sandy neighbours, and gathers at wall bases.
     float jag = (vnoise(p * 3.5) - 0.5) * 0.4 + (vnoise(p * 14.0) - 0.5) * 0.12;
     sand = 1.0 - smoothstep(0.0, 0.42, distToFloor(p, t, FLOOR_SAND) + jag);
@@ -232,7 +238,7 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
   // (Each part's program holds only its own solids' code: scene.ts scenePart sends it only those.)
   Mat m = matBase(vec3(0.0));
   if (wm == WALL_CRATE) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_WALL_CRATE)
     // One crate per tile (two stacked on a wall-height stack); a lid on top.
     float modH = top > 1.5 ? top * 0.5 : top;
     float stack = floor(z / modH);
@@ -240,7 +246,7 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     m = crateMat(cq, isTop ? vec2(1.0) : vec2(1.0, modH), nIn, isTop ? B : T, isTop ? T : B, fract(ti.variant * 7.0 + stack * 0.37));
 #endif
   } else if (wm == WALL_SANDBAG) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_WALL_SANDBAG)
     // From above, the bags lie along the berm's run: the axis with more sandbags beside it (two tiles out
     // count half, so a berm two bags deep runs its long way to its very ends; walls beside it do not count).
     float runX = bagAt(t + ivec2(-1, 0)) + bagAt(t + ivec2(1, 0)) + 0.5 * (bagAt(t + ivec2(-2, 0)) + bagAt(t + ivec2(2, 0)));
@@ -252,24 +258,24 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     m = sandbagSurface(sq, isTop ? 0.33 : 0.19, isTop ? 0.52 : 0.5, nIn, sT, sB);
 #endif
   } else if (wm == WALL_METAL) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_WALL_METAL)
     if (isTop) m = metalTop(q, e, eg);
     else m = metalFace(q, n, T);
 #endif
   } else if (wm == WALL_ROCK) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_WALL_ROCK)
     m = rockSurface(isTop, q, nIn, T, B, e, eg);
 #endif
   } else if (wm == WALL_CONCRETE) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_WALL_CONCRETE)
     m = concreteSurface(isTop, q, nIn, T, B, e, eg);
 #endif
   } else if (wm == WALL_HEDGE) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_WALL_HEDGE)
     m = hedgeSurface(q, nIn, T, B, isTop ? e : 1.0);
 #endif
   } else if (top < LOW_TOP) {
-#if HAS_PART(PART_WORKS)
+#if HAS_PART(PART_WORKS) && !defined(NO_LOW_RUBBLE)
     m = rubbleSurface(q * (isTop ? vec2(3.2) : vec2(3.2, 4.2)), nIn, T, B);
     if (isTop) m.n = normalize(m.n + vec3(-eg * (1.0 - smoothstep(0.0, 0.1, e)) * 0.8, 0.0));
 #endif
@@ -284,7 +290,9 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
     float bare = 1.0;
     float lip = 0.0;
     Mat pl = matBase(vec3(0.0));
+#ifndef NO_WALL_PLASTER
     if (wm == WALL_PLASTER) pl = plasterFace(q, n, T, top, bare, lip);
+#endif
     if (bare > 0.001) {
       Mat st = sandstoneFace(q, n, T, top);
       if (wm == WALL_PLASTER) m = mixMat(pl, st, bare);

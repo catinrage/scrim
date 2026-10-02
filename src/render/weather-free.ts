@@ -67,6 +67,11 @@ export class WeatherFreePrograms {
     return pair;
   }
 
+  /** The pairs in use are `n` (the renderer's, as it assembles the programs of a match: render/renderer-programs.ts). */
+  counted(n: number): void {
+    this.pairs = n;
+  }
+
   /**
    * The program to draw: the full one while the weather shows (or the copies are off); in clear weather the lean copy
    * — or, while the copy is still building, the full program if it is built (the same picture: its weather code is
