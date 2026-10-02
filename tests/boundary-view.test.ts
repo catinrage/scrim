@@ -210,9 +210,10 @@ describe("the client's sim is read-only", () => {
 
 /**
  * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's, the
- * local one, a replay's; where a match is opened; and the debug API).
+ * local one, a replay's; where a match is opened; the debug channel — the operator's way to the sim that is
+ * stepped — and the debug API that reads through it).
  */
-const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replica-driver.ts", "src/client/listen.ts", "src/client/replay-driver.ts", "src/client/debug.ts"]);
+const DRIVERS = new Set(["src/client/game.ts", "src/client/driver.ts", "src/client/replica-driver.ts", "src/client/listen.ts", "src/client/replay-driver.ts", "src/client/debug.ts", "src/client/debug-channel.ts"]);
 
 /** The source with its comments blanked (a name in a comment is not a use). */
 const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");

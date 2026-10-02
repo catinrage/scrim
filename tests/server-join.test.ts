@@ -204,7 +204,7 @@ describe("the ready step", () => {
     expect(h.sim.state.soldiers.every((s) => s.isBot)).toBe(true);
     expect([h.seating.count, h.log]).toEqual([0, []]);
     // Whatever else it says is not heard: it has one thing to say.
-    a.link.client.send({ t: "cmd", tick: 1, commands: [[h.sim.state.soldiers[0]!.id, { ...idleCommand(), moveX: 1 }]] }, "unreliable");
+    a.link.client.send({ t: "cmd", tick: h.server.steps + 1, commands: [[h.sim.state.soldiers[0]!.id, { ...idleCommand(), moveX: 1 }]] }, "unreliable");
     a.link.client.send({ t: "act", tick: 1, seq: 1, action: { type: "setRules", rules: { godMode: true } } });
     h.server.advance(TICK_DT);
     expect([a.got.length, h.sim.rules.godMode]).toEqual([1, false]);
@@ -238,8 +238,8 @@ describe("the ready step", () => {
     expect(Math.hypot(h.sim.soldier(me.id)!.vx, h.sim.soldier(me.id)!.vy)).toBeGreaterThan(1);
     expect(a.states().slice(1).every((m) => m.snapshot === undefined && m.you === undefined)).toBe(true);
     expect(hashValue(a.driver.sim.state)).toBe(hashValue(h.server.stateFor(a.seat).state));
-    // (Its own tick counts the commands it has sent, from the tick of its hello on.)
-    expect(a.driver.ack).toBe(32);
+    // (Each tick took the commands stamped for it: the last, the server's 232nd.)
+    expect([a.driver.ack, h.server.commandsOf(a.seat)!.held]).toEqual([232, 0]);
   });
 
   test("the others are told who came and who went: the roster has the player's row, then the bot's again", () => {
@@ -346,8 +346,9 @@ describe("who may do what", () => {
     const run = { ...idleCommand(), moveX: 1 };
     for (let t = 0; t < 10; t++) {
       // Ada names everyone; the operator names everyone too, standing still.
-      a.link.client.send({ t: "cmd", tick: 1000 + t, commands: [[me, run], [op, run], [bot, run]] }, "unreliable");
-      admin.link.client.send({ t: "cmd", tick: 1000 + t, commands: [[op, idleCommand()], [me, idleCommand()], [bot, { ...idleCommand(), buttons: BUTTON.Crouch }]] }, "unreliable");
+      const tick = h.server.steps + 1;
+      a.link.client.send({ t: "cmd", tick, commands: [[me, run], [op, run], [bot, run]] }, "unreliable");
+      admin.link.client.send({ t: "cmd", tick, commands: [[op, idleCommand()], [me, idleCommand()], [bot, { ...idleCommand(), buttons: BUTTON.Crouch }]] }, "unreliable");
       h.server.step();
     }
     expect(h.sim.soldier(me)!.vx).toBeGreaterThan(1);

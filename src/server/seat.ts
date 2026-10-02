@@ -21,9 +21,10 @@
  */
 import type { Shadow } from "../net/delta";
 import type { LinkEnd } from "../net/link";
-import type { ActionAnswer, ClientMessage, CommandsMessage, ServerMessage, WireEvent } from "../net/protocol";
+import type { ActionAnswer, ClientMessage, ServerMessage, WireEvent } from "../net/protocol";
 import type { SimRead } from "../sim/context";
 import type { SimState } from "../sim/state";
+import { CommandBuffer } from "./command-buffer";
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -81,11 +82,8 @@ export class Seat implements SeatView {
   told: number;
   /** The state as the client last had it (net/delta.ts: what the next patch is made against); null: it is sent whole next. */
   shadow: Shadow | null = null;
-  /** Its commands that no tick has taken yet, oldest first. */
-  readonly commands: CommandsMessage[] = [];
-  /** The client's tick of the last commands a tick took (-1: none yet), and of the last it sent. */
-  ack = -1;
-  newest = -1;
+  /** Its commands that wait for their ticks, and how they have been arriving (server/command-buffer.ts). */
+  readonly commands = new CommandBuffer();
   /** Answers to its actions, not sent yet. */
   answers: ActionAnswer[] = [];
   /** The pace it was last told. */

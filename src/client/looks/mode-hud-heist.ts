@@ -12,7 +12,8 @@
  *    the yard — the dark's own rule: exposure at its full.
  *  - **The loot on its back.**
  *  - **The guards' attention**: for each guard the local eye sees, its mark ("?" suspicious, "!" alarmed) and, while
- *    it is noticing the local thief, how far its notice has filled. Never one it does not see.
+ *    it is noticing the local thief, how far its notice has filled — which the thief's own soldier says
+ *    (`Soldier.noticedBy`: his to know; a guard's mind is the server's). Never one it does not see.
  *  - **How it ended**: the banner in the kit's print — a clean job and its stars, the score line by line — or, lost,
  *    a caption under the picture of a thief in cuffs: who caught him.
  *
@@ -185,36 +186,23 @@ function carryOf(v: ModeView, id: number): ModeCarry | undefined {
 
 // ------------------------------------------------------------------ the guards' attention
 
-/**
- * The thief guard `g`'s notice is of: its mind's own word (sim/guards/types.ts `GuardMind.thief`); a guard with no
- * mind yet (it does not think: a puppet, a test's) notices the thief in play nearest to it.
- */
-function noticedBy(v: ModeView, st: Readonly<HeistState>, g: Readonly<Soldier>): number {
-  const mind = g.bot?.guard;
-  if (mind) return mind.thief;
-  let best = -1;
-  let bestD = Infinity;
-  for (const s of v.soldiers) {
-    if (!thiefInPlay(st, s)) continue;
-    const d = Math.hypot(s.x - g.x, s.y - g.y);
-    if (d < bestD) {
-      best = s.id;
-      bestD = d;
-    }
-  }
-  return best;
+/** How far guard `id`'s notice of soldier `me` has filled, 0..1 — `me`'s own to know (`Soldier.noticedBy`: sim/guards/noticed.ts); 0: it is not noticing him. */
+function noticeOf(me: Pick<Soldier, "noticedBy">, id: number): number {
+  for (const n of me.noticedBy) if (n.by === id) return Math.min(1, Math.max(0, n.notice));
+  return 0;
 }
 
 /**
  * The guards' attention as thief `me` may know it: a mark for each living guard the local eye sees that is suspicious,
- * alarmed, or noticing him. A guard out of sight has none — whatever it is doing.
+ * alarmed, or noticing him. A guard out of sight has none — whatever it is doing. Whose notice is of him is his own
+ * soldier's to say (`noticedBy`): no guard's mind is read.
  */
 export function watchOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<Soldier>, eye: ModeEye): ModeWatcher[] {
   const out: ModeWatcher[] = [];
   if (!thiefInPlay(st, me)) return out;
   for (const g of v.soldiers) {
     if (!g.alive || g.team !== HEIST_SIDE.Guards || (g.alert <= 0 && g.notice <= 0) || !eye.sees(g)) continue;
-    const notice = g.notice > 0 && noticedBy(v, st, g) === me.id ? Math.min(1, g.notice) : 0;
+    const notice = noticeOf(me, g.id);
     const mark = g.alert >= 2 ? "!" : g.alert >= 1 ? "?" : "";
     if (mark !== "" || notice > 0) out.push({ id: g.id, x: g.x, y: g.y, mark, notice });
   }

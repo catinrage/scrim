@@ -14,14 +14,20 @@
  * says `ready`: its player is put in the match, and the next `state` brings
  * the match whole as that player may know it, and who it is (`you`).
  *
- * **Client → server.** A client says what its player does, each message
- * stamped with the client's own tick (its count of the ticks it has asked
- * for, which never goes back — not the sim's, which a restart starts again):
+ * **Ticks are counted by the server** (`step`: how many it has made, which
+ * never goes back — not the sim's own tick, which a restart starts again).
+ * That count is the one clock both ends speak of: a state says which tick it
+ * is of, and a command says which tick it is for.
  *
- * - `cmd` (unreliable lane): the commands for the next tick — its own
- *   soldier's; an operator's may name any soldier (a debug puppet, a human
- *   body nobody is at the controls of). One lost is made up for by the next;
- *   until then the sim holds the soldier's last command (`rules.commandHold`).
+ * **Client → server.** A client says what its player does:
+ *
+ * - `cmd` (unreliable lane): the commands for one tick, stamped with that
+ *   tick — its own soldier's; an operator's may name any soldier (a debug
+ *   puppet, a human body nobody is at the controls of) — and, repeated, those
+ *   of the few ticks before it (`back`), so that one message lost loses no
+ *   command. The server takes a tick's commands as it makes that tick, and
+ *   no other (server/command-buffer.ts); a tick whose commands have not come
+ *   holds the soldier's last (`rules.commandHold`).
  * - `act` (reliable): an action asked of the match (sim/actions.ts), numbered
  *   by the client; its answer comes back under that number.
  * - `clock` (reliable): the match's pace — slow motion, pause — and a fresh
@@ -37,7 +43,9 @@
  *   (an action taken between two ticks): the state the client may have — a
  *   patch against the one it was last sent (net/delta.ts), or the whole state
  *   again — the events since the last message, each with its stamp, and the
- *   answers to the client's actions.
+ *   answers to the client's actions. With it, how the client's commands have
+ *   been arriving (`ack`, `of` and `lead`, `held`): what the client steers
+ *   its own clock by (client/net/).
  * - `clock`: the match's pace changed.
  */
 import type { ActionResult, SimAction } from "../sim/actions";
@@ -46,8 +54,11 @@ import type { SimEventMap, SimEventType } from "../sim/events";
 import type { SimSnapshot } from "../sim/snapshot";
 import type { StatePatch } from "./delta";
 
-/** Raised when a message's shape changes. (2: joining a server elsewhere — `hello`, `ready`, `you`.) */
-export const PROTOCOL = 2;
+/**
+ * Raised when a message's shape changes. (2: ticks counted by the server, commands for a tick and repeated, how they
+ * arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`.)
+ */
+export const PROTOCOL = 3;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -57,12 +68,21 @@ export interface WireEvent<K extends SimEventType = SimEventType> {
   readonly payload: SimEventMap[K];
 }
 
-/** A tick's commands, by soldier id (see the header). `tick`: the client's tick they are for. */
+/** A tick's commands, by soldier id. */
+export type TickCommands = readonly (readonly [id: number, command: Command])[];
+
+/** The commands for one tick (see the header). */
 export interface CommandsMessage {
   readonly t: "cmd";
+  /** The server's tick they are for (its `step` count): the tick that takes them. */
   readonly tick: number;
-  readonly commands: readonly (readonly [id: number, command: Command])[];
+  readonly commands: TickCommands;
+  /** The commands of the ticks before it, the newest first (`tick` − 1, `tick` − 2 …), sent again: at most `REPEATS_MOST`. */
+  readonly back?: readonly TickCommands[];
 }
+
+/** The most ticks' commands a message may repeat (`CommandsMessage.back`): more are not looked at. */
+export const REPEATS_MOST = 7;
 
 /** An action asked of the match. `seq`: the client's number for it. */
 export interface ActionMessage {
@@ -154,6 +174,8 @@ export interface HelloMessage {
   readonly scale: number;
   /** The state the client may have, whole, as a snapshot its replica loads (sim/snapshot.ts): it names the map and the mode. */
   readonly snapshot: SimSnapshot;
+  /** The ticks the server has made so far (see the header): the state is of that tick. */
+  readonly step: number;
   /**
    * The client's player is not in the match yet (a server elsewhere: see the header): `snapshot` is the match as anyone
    * may know it, and nothing more is sent until the client says `ready`. Absent: it has its seat already.
@@ -167,10 +189,21 @@ export interface HelloMessage {
 export interface StateMessage {
   readonly t: "state";
   readonly n: number;
-  /** The tick the state is of. */
+  /** The sim's tick the state is of (a restart starts it again). */
   readonly tick: number;
-  /** The client's tick of the last commands of its that a tick took (-1: none yet). */
+  /** The ticks the server has made so far (see the header): the state is of that tick. */
+  readonly step: number;
+  /** The tick of the last commands of the client's that a tick took (-1: none yet). */
   readonly ack: number;
+  /**
+   * How the client's commands arrived since its last state (server/command-buffer.ts): of those newly learnt, the one
+   * that came the latest — the tick it was for (`of`) and how many ticks before that tick was due it came (`lead`, on
+   * the server's tick time; under 0: after it, and the tick held the soldier's last command). Absent: none came.
+   */
+  readonly of?: number;
+  readonly lead?: number;
+  /** Ticks made so far with none of the client's commands, since its first came: each held its soldier's last. */
+  readonly held: number;
   /** What changed in the state since the client's last (absent or null: nothing; `snapshot` instead: the whole state again). */
   readonly patch?: StatePatch | null;
   readonly snapshot?: SimSnapshot;

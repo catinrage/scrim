@@ -40,6 +40,7 @@ import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
 import { Camera, type CameraOverride, type Point } from "./camera";
 import { CommandSampler, firesPerPress, pinOut } from "./controls";
+import { debugChannelOf, type DebugChannel } from "./debug-channel";
 import { collectDebug } from "./debug-ext";
 import { FADE, ScreenFade } from "./fade";
 import { FrameCap } from "./frame-cap";
@@ -143,6 +144,12 @@ export class Game implements ClientContext {
   readonly audio: AudioCore | undefined;
   /** The page's settings, live (`ClientContext.profile`); undefined: a game on its own. */
   readonly profile: SettingsHost | undefined;
+  /**
+   * The debug channel (client/debug-channel.ts): what reads the sim that is stepped — the debug API, the tests
+   * (`authority`), the debug views' facts (`ClientContext.debug`). There when the match is stepped in this page for
+   * this client to run; undefined otherwise.
+   */
+  readonly debug: DebugChannel | undefined;
 
   private readonly systems: ClientSystem[];
   private readonly builder: FrameBuilder;
@@ -218,6 +225,7 @@ export class Game implements ClientContext {
     const opened = timed.run("sim", () => openMatch(recipe, opts));
     this.sim = opened.sim;
     this.driver = opened.driver;
+    this.debug = debugChannelOf(this.driver);
     // The player's soldier; with none (a replay of a match nobody played), the one the options ask to watch.
     const me = this.sim.soldier(opened.you >= 0 ? opened.you : (this.sim.state.soldiers[opts.spectate ?? -1]?.id ?? -1)) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
@@ -356,13 +364,13 @@ export class Game implements ClientContext {
 
   /**
    * The sim that is stepped — the server's, in the page — for whoever must write to it: a test, the debug API
-   * (`__scrim.game.sim` is this one). The game itself never does: it asks by action. What is written here shows in
-   * `sim`, the replica, from the next frame on (`sync`: now). Throws when the match's server is elsewhere.
+   * (`__scrim.game.sim` is this one). The debug channel's (`debug`): the game itself never reads or writes it — it
+   * asks by action. What is written here shows in `sim`, the replica, from the next frame on (`sync`: now). Throws
+   * where there is no channel: the match's server is elsewhere, or this client is a guest of it.
    */
   get authority(): Sim {
-    const sim = this.driver.authority?.();
-    if (!sim) throw new Error("The match's sim is not in this page: only its server can be written to");
-    return sim;
+    if (!this.debug) throw new Error("The match's sim is not this page's to reach: only the operator of a match stepped in the page has a debug channel (client/debug-channel.ts)");
+    return this.debug.sim();
   }
 
   /** Show now what `authority` holds (`SimDriver.sync`): after writing to it, when the next frame is too late. */

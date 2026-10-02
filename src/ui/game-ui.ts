@@ -41,7 +41,7 @@ import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { teamCss } from "../client/looks/team-looks";
 import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
-import { DebugOverlay, type DebugFlags } from "./debug-overlay";
+import { bodiesOf, DebugOverlay, type DebugFlags, type DebugFrame } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
@@ -87,6 +87,8 @@ import { ControlPicker } from "./take-control";
 const KEYS_FADE_AFTER = 14;
 /** Keep projected points this far outside the screen (px) before dropping them. */
 const SCREEN_MARGIN = 60;
+/** No body to outline (the hitboxes are off). */
+const NO_BODIES: DebugFrame["bodies"] = [];
 
 
 export class GameUi {
@@ -552,6 +554,8 @@ export class GameUi {
     this.debug.render({
       flags,
       state: ctx.sim.state,
+      // The match's bodies through the debug channel, where the game has one; else those the client's state holds.
+      bodies: flags.hitboxes ? (ctx.debug?.bodies() ?? bodiesOf(ctx.sim.state.soldiers)) : NO_BODIES,
       map: ctx.sim.map,
       rays: this.events.rays,
       rayLife: RAY_LIFE,

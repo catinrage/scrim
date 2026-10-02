@@ -96,7 +96,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Heist: the level, a night depot (doors, lamps on circuits, a fuse box, the safe, guard posts and routes, two ways in). Done, with the night readable: Heist's first playable is complete | `track/heist-level` | [M14](milestones/m14-heist.md) | ☑ |
 | | Heist: the thief and the guard as characters, with their animations (sneaking, lockpicking, carrying, cuffing); the noise maker in the thief's kit | `track/heist-looks` | [M14](milestones/m14-heist.md) | ☑ |
 | | Heist: the HUD (light gem, noise ring, suspicion marks, objectives) and sound (alarm, locks, guards) | `track/heist-hud` | [M14](milestones/m14-heist.md) | ☑ |
-| | Build hygiene: shader comments stripped, a third-party notices file (fdlibm, the fonts), a licence line, a build number, the last `__echo` scenario | | [M0](milestones/m00-guardrails.md) | ☐ |
+| | Build hygiene, once the shader diet has landed (both touch how shaders are built): shader comments stripped, a third-party notices file (fdlibm, the fonts), a licence line, a build number in the menu's version line, a content security policy for `app://scrim`, the last `__echo` scenario, the `ui-panel` and `ui-hud` scenarios' old failures | | [M0](milestones/m00-guardrails.md) | ☐ |
 | | M3, the state: snapshot and load, a canonical hash, events with tick and sequence, RNG streams, field groups, an exported soldier step, replays. Done: M3 is complete | `track/sim-state` | [M3](milestones/m03-sim-inputs.md) | ☑ |
 | | The model atlas widened (M4.7): 2048 materials, 128 animations, 256 parts a model; every old model pixel-identical; no cost at play zoom (+0.2 %) | `track/atlas-v2` | [M4](milestones/m04-packages.md) | ☑ |
 | | The shell: starting, leaving and changing a match inside the page (SH.3). Done: with `?menu=1` the loop menu → match → menu works without a reload | `track/shell-session` | [Shell](milestones/shell.md) | ☑ |
@@ -106,13 +106,17 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | | Arcana, batch 2: elements (Rime Flask, Stormcaller Staff, Tide Orb, Gale Fan) | `track/arcana-elements` | [Arcana](milestones/arcana.md) | ☑ |
 | | Buildings, a construction kit (the owner's list, 2026-10-02), batch 1: the shared building system, the Floodlight Tower, the Supply Depot, the Med Tent | `track/build-system` | [Buildings](milestones/buildings.md) | ☑ |
 | | Buildings, batch 2: sentries (Sentry Turret with modules, Flame Sentry, Spotter Mortar, Interceptor, Tesla Coil) | `track/build-sentries` | [Buildings](milestones/buildings.md) | ☑ |
-| | The shell: one registry of settings, the settings page (Video, Audio, Controls with rebinding, Game, Accessibility), pause and results in the look, the desktop bridge (SH.4, SH.6, SH.7) | `track/shell-settings` | [Shell](milestones/shell.md) | ◐ |
-| **Next** | The shell: the console (SH.5), on the settings registry; the menu as the first screen once the owner says yes; Heist's own backdrop in the menu | | [Shell](milestones/shell.md) | ☐ |
+| | The shell: one registry of settings, the settings page (Video, Audio, Controls with rebinding, Game, Accessibility), pause and results in the look, the desktop bridge (SH.4, SH.6, SH.7). Done, and the menu is the first screen (D25) | `track/shell-settings` | [Shell](milestones/shell.md) | ☑ |
+| | The shell: the console (SH.5) on the settings registry — settings as variables, commands as definitions, everything the sandbox panel can do; Heist's own scene behind its menu entry; the results' score bar | `track/shell-console` | [Shell](milestones/shell.md) | ◐ |
+| **Next** | The shell: a replay screen (recorded matches: play, scrub, share a file) | | [Shell](milestones/shell.md) | ☐ |
 | | Arcana, batch 5: sound (Echo Bell, Whisper Stone, Banshee Horn) | `track/arcana-sound` | [Arcana](milestones/arcana.md) | ☑ |
-| | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it | `track/loopback` | [M7](milestones/m07-client-server.md) | ◐ |
+| | The client/server split in one process (M7), first half: a match server, a loopback link, the client's replica; single player runs through it, with the same input delay as before and 165 fps in the app | `track/loopback` | [M7](milestones/m07-client-server.md) | ☑ |
 | | M7, second half: what each client may know (a player's view in the perception service, a public roster, event classes, last-seen memory, who-sees-what tests) | `track/interest` | [M7](milestones/m07-client-server.md) | ☑ |
 | | M7, closing: client code can only read what a client is sent (no bot minds in the HUD or overlays) | `track/client-fair` | [M7](milestones/m07-client-server.md) | ◐ |
-| **Later** | Networked play, dedicated server (shape set by the spike) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
+| | Networked play, first part (M8a): a headless server process, a WebSocket link, joining with a ready step, "Join a server" in the menu | `track/net-server` | [M8](milestones/m08-networked-play.md) | ◐ |
+| | Networked play, the client's timing (M8a): clock sync, inputs that survive loss, others drawn in the past, one's own soldier predicted and reconciled | `track/net-timing` | [M8](milestones/m08-networked-play.md) | ◐ |
+| | Networked play (M8a), when an agent frees up: the binary delta codec, timers as deadline ticks, the cheaper state walk | | [M8](milestones/m08-networked-play.md) | ☐ |
+| **Later** | Networked play on a bad link (M8b), the dedicated server and hosting (M9) | | [M7](milestones/m07-client-server.md), [M8](milestones/m08-networked-play.md), [M9](milestones/m09-dedicated-server.md) | ☐ |
 | | Strike (bomb defusal), built on today's code after Heist | | [M6](milestones/m06-strike.md) | ☐ |
 | | Kits and packages, extracted from Strike and Heist | | [M4](milestones/m04-packages.md), [M5](milestones/m05-kits.md) | ☐ |
 | | Scripting, the bot API, the map editor, content packs | | [M10](milestones/m10-scripting.md)–[M13](milestones/m13-content-packs.md) | ☐ |

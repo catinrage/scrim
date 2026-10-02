@@ -47,9 +47,11 @@ export interface SimDriver {
   close(): void;
   // appended (single player through a server: client/replica-driver.ts)
   /**
-   * The sim that is stepped, when it is in this page — the local driver's own, the server's behind a replica —:
-   * what a test or the debug API pokes (`Game.authority`). `writing` (the default): the caller may write to it —
-   * from then on `sync` compares the whole state; false: it only reads. Undefined: it is on a server elsewhere.
+   * The sim that is stepped, when it is in this page and this client's to run — the local driver's own, the server's
+   * behind its operator's replica —: what the game's debug channel is made of (client/debug-channel.ts: a test and
+   * the debug API poke it through `Game.authority`, the debug views read their facts off it). `writing` (the
+   * default): the caller may write to it — from then on `sync` compares the whole state; false: it only reads.
+   * Undefined: it is on a server elsewhere, or this client is a guest of it.
    */
   authority?(writing?: boolean): Sim | undefined;
   /**

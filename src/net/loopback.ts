@@ -15,8 +15,15 @@
  * - `deferred`: what is sent waits for `flush()`, as a socket's messages wait
  *   for a later turn of the event loop — neither end may count on an answer
  *   inside its own call;
- * - `lose`: messages of the unreliable lane that never arrive.
+ * - `lose`: messages of the unreliable lane that never arrive;
+ * - `up`, `down`: a link that takes time (net/conditions.ts: latency, jitter
+ *   and loss, each way its own). It has a clock of its own, which whoever
+ *   holds the link moves on (`advance`): a message is handed over once its
+ *   time has come, in the order of arrival — on a stream nothing overtakes
+ *   and a lost message stalls what follows; as datagrams the unreliable
+ *   lane's may overtake, and its lost ones are gone (`lanes`).
  */
+import { RESEND_AFTER, Way, type LaneModel, type LinkConditions } from "./conditions";
 import { GOODBYE, type Closing, type Lane, type Link, type LinkEnd } from "./link";
 
 /** Which end a message is on its way to. */
@@ -29,6 +36,19 @@ export interface LoopbackOptions {
   readonly deferred?: boolean;
   /** Is this message of the unreliable lane lost on its way? (A reliable one is never asked about.) */
   readonly lose?: (message: unknown, toward: Toward) => boolean;
+  /**
+   * The way to the server and the way to the client take time (see the header): with either given, nothing is handed
+   * over inside `send` — a message waits for `advance` to bring its time (or for `flush`, which hands over all that
+   * waits at once: a hello).
+   */
+  readonly up?: LinkConditions;
+  readonly down?: LinkConditions;
+  /** What carries the two lanes of a link that takes time: one stream (the default: a WebSocket), or datagrams beside a stream. */
+  readonly lanes?: LaneModel;
+  /** How late a stream's lost message is, ms (default: both ways' latency and RESEND_AFTER). */
+  readonly resend?: number;
+  /** The seed of the link's dice (its jitter and its losses): the same link, the same delays. */
+  readonly seed?: number;
 }
 
 /** What went over a loopback: messages each way, and their size as JSON text when they went through it. */
@@ -38,8 +58,10 @@ export interface LoopbackStats {
   /** Characters of JSON sent each way (`copy: "json"` only; 0 otherwise). */
   upChars: number;
   downChars: number;
-  /** Unreliable messages lost (`lose`). */
+  /** Unreliable messages lost (`lose`; a link that takes time: its datagrams' losses). */
   lost: number;
+  /** Messages a stream lost and sent again: each came late, and held up what followed (a link that takes time). */
+  resent: number;
 }
 
 export interface Loopback<Up, Down> extends Link<Up, Down> {
@@ -48,6 +70,13 @@ export interface Loopback<Up, Down> extends Link<Up, Down> {
   readonly waiting: number;
   /** Hand over what is held (`deferred`), in the order it was sent — what is sent meanwhile too. Returns how many went. */
   flush(): number;
+  /** The link's own clock, ms (a link that takes time): the sum of every `advance`. */
+  readonly now: number;
+  /**
+   * `ms` pass on a link that takes time: every message whose time has come by then is handed over, in the order of
+   * arrival. Returns how many went. (On any other link: nothing to do.)
+   */
+  advance(ms: number): number;
 }
 
 type Handler = (message: unknown, lane: Lane) => void;
@@ -104,19 +133,40 @@ class End implements LinkEnd<unknown, unknown> {
   }
 }
 
+/** A message on its way over a link that takes time: when it arrives, and its place among those sent (ties go in that order). */
+interface Parcel {
+  readonly due: number;
+  readonly order: number;
+  readonly to: End;
+  readonly message: unknown;
+  readonly lane: Lane;
+}
+
 class Hub {
   open = true;
   /** Why it closed, once it has. */
   why: Closing = GOODBYE;
-  readonly stats: LoopbackStats = { up: 0, down: 0, upChars: 0, downChars: 0, lost: 0 };
+  readonly stats: LoopbackStats = { up: 0, down: 0, upChars: 0, downChars: 0, lost: 0, resent: 0 };
   readonly client = new End(this, "client");
   readonly server = new End(this, "server");
   /** What waits for `flush` (`deferred`): the end it goes to, the message, its lane. */
   private readonly held: [End, unknown, Lane][] = [];
+  /** A link that takes time: each way's conditions, what is on its way, and the link's clock (ms). */
+  private readonly ways: { readonly up: Way; readonly down: Way } | null = null;
+  private readonly flying: Parcel[] = [];
+  private sent = 0;
+  now = 0;
 
   constructor(private readonly options: LoopbackOptions) {
     this.client.peer = this.server;
     this.server.peer = this.client;
+    const { up, down } = options;
+    if (up || down) {
+      const model = options.lanes ?? "stream";
+      const resend = options.resend ?? (up?.latency ?? 0) + (down?.latency ?? 0) + RESEND_AFTER;
+      const seed = options.seed ?? 0x51c0ffee;
+      this.ways = { up: new Way(up ?? {}, model, resend, seed, this.stats), down: new Way(down ?? {}, model, resend, seed ^ 0x9e3779b9, this.stats) };
+    }
   }
 
   carry(to: End, message: unknown, lane: Lane): void {
@@ -136,12 +186,19 @@ class Hub {
     } else if (o.copy === "clone") sent = structuredClone(message);
     if (up) this.stats.up++;
     else this.stats.down++;
-    if (o.deferred) this.held.push([to, sent, lane]);
+    if (this.ways) this.fly(up ? this.ways.up : this.ways.down, to, sent, lane);
+    else if (o.deferred) this.held.push([to, sent, lane]);
     else to.take(sent, lane);
   }
 
+  /** A message sets out on a way that takes time. */
+  private fly(way: Way, to: End, message: unknown, lane: Lane): void {
+    const due = way.schedule(this.now, lane);
+    if (due !== null) this.flying.push({ due, order: this.sent++, to, message, lane });
+  }
+
   get waiting(): number {
-    return this.held.length;
+    return this.held.length + this.flying.length;
   }
 
   flush(): number {
@@ -149,6 +206,32 @@ class Hub {
     while (this.held.length > 0 && this.open) {
       const [to, message, lane] = this.held.shift()!;
       to.take(message, lane);
+      n++;
+    }
+    return n + this.land(Number.POSITIVE_INFINITY);
+  }
+
+  advance(ms: number): number {
+    if (!this.ways || !this.open) return 0;
+    this.now += Math.max(0, ms);
+    return this.land(this.now);
+  }
+
+  /** Hand over every message on its way that is due by `until`, the earliest first — what is sent meanwhile too, if it is due as well. */
+  private land(until: number): number {
+    const flying = this.flying;
+    let n = 0;
+    while (this.open) {
+      let first = -1;
+      for (let i = 0; i < flying.length; i++) {
+        const p = flying[i]!;
+        if (p.due > until) continue;
+        const best = first < 0 ? null : flying[first]!;
+        if (!best || p.due < best.due || (p.due === best.due && p.order < best.order)) first = i;
+      }
+      if (first < 0) break;
+      const [parcel] = flying.splice(first, 1);
+      parcel!.to.take(parcel!.message, parcel!.lane);
       n++;
     }
     return n;
@@ -159,6 +242,7 @@ class Hub {
     this.open = false;
     this.why = why;
     this.held.length = 0;
+    this.flying.length = 0;
     this.client.closed(why);
     this.server.closed(why);
   }
@@ -175,5 +259,9 @@ export function loopback<Up, Down>(options: LoopbackOptions = {}): Loopback<Up, 
       return hub.waiting;
     },
     flush: () => hub.flush(),
+    get now() {
+      return hub.now;
+    },
+    advance: (ms) => hub.advance(ms),
   };
 }

@@ -14,10 +14,12 @@ import { HEIST_SPOTS } from "../src/maps/heist-test";
 import { mapById } from "../src/maps";
 import { BUTTON } from "../src/sim/command";
 import { applyStatus } from "../src/sim/damage/status";
+import { GROUPS } from "../src/sim/field-groups";
 import { LOOT } from "../src/sim/heist/loot";
 import { SAFE } from "../src/sim/heist/safe";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_SIDE } from "../src/sim/heist/types";
+import { bodyCopy } from "../src/sim/interest";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -100,6 +102,9 @@ describe("the light gem", () => {
 });
 
 describe("the guards' attention", () => {
+  /** The guards' meters were set by hand: a tick, and the thief knows whose are of him (`Soldier.noticedBy`: sim/guards/noticed.ts). */
+  const told = (sim: Sim): void => void runTicks(sim, 1);
+
   test("a mark only for a guard the local eye sees: nothing leaks one out of sight", () => {
     const { sim, thief, yard, hall } = heist();
     const st = heistOf(sim.state)!;
@@ -107,6 +112,7 @@ describe("the guards' attention", () => {
     yard.notice = 0.4;
     hall.alert = 2;
     hall.notice = 1;
+    told(sim);
     // An eye that sees nobody: no mark, whatever the guards are doing. The model with no eye at all says the same.
     expect(watchOf(sim.state, st, thief, BLIND_EYE)).toEqual([]);
     expect(heistHud(sim.state, thief.id)!.watch).toEqual([]);
@@ -122,8 +128,10 @@ describe("the guards' attention", () => {
     const eye = eyeOn(sim, [yard, hall]);
     expect(watchOf(sim.state, st, thief, eye)).toEqual([]);
     yard.notice = 0.2;
+    told(sim);
     expect(watchOf(sim.state, st, thief, eye)).toEqual([{ id: yard.id, x: yard.x, y: yard.y, mark: "", notice: 0.2 }]);
     yard.notice = 3;
+    told(sim);
     expect(watchOf(sim.state, st, thief, eye)[0]!.notice).toBe(1);
     yard.alive = false;
     expect(watchOf(sim.state, st, thief, eye)).toEqual([]);
@@ -141,13 +149,29 @@ describe("the guards' attention", () => {
     put(other, { x: yard.x - 9, y: yard.y });
     yard.alert = 1;
     yard.notice = 0.6;
+    told(sim);
     const eye = eyeOn(sim, [yard]);
     expect(watchOf(sim.state, st, thief, eye)[0]).toMatchObject({ mark: "?", notice: 0.6 });
     expect(watchOf(sim.state, st, other, eye)[0]).toMatchObject({ mark: "?", notice: 0 });
     // A guard that thinks says whom it notices itself (its mind's `thief`): the farther thief, if that is the one.
     yard.bot!.guard = { thief: other.id } as NonNullable<NonNullable<Soldier["bot"]>["guard"]>;
+    told(sim);
     expect(watchOf(sim.state, st, thief, eye)[0]).toMatchObject({ mark: "?", notice: 0 });
     expect(watchOf(sim.state, st, other, eye)[0]).toMatchObject({ mark: "?", notice: 0.6 });
+  });
+
+  test("the fan is read off the thief's own soldier: a state that holds no guard's mind shows the same", () => {
+    const { sim, thief, yard } = heist();
+    const st = heistOf(sim.state)!;
+    put(thief, { x: yard.x - 3, y: yard.y });
+    yard.notice = 0.6;
+    told(sim);
+    // The state as a server sends it to the thief's client: the guard's body as an onlooker knows it — no mind in it.
+    const sent = { ...sim.state, soldiers: sim.state.soldiers.map((s) => (s.id === thief.id ? s : bodyCopy(s, GROUPS.public | GROUPS.presence))) };
+    expect(sent.soldiers.find((s) => s.id === yard.id)!.bot).toBeNull();
+    const eye = eyeOn(sim, [yard]);
+    expect(watchOf(sent, st, thief, eye)).toEqual(watchOf(sim.state, st, thief, eye));
+    expect(watchOf(sent, st, thief, eye)).toEqual([{ id: yard.id, x: yard.x, y: yard.y, mark: "", notice: 0.6 }]);
   });
 
   test("the fan: a wedge from the guard toward the thief that fills from his end; its last quarter burns", () => {

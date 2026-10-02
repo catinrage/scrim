@@ -21,8 +21,15 @@ the spike changed:
 
 **Status (2026-10-02).**
 - ☑ **The path** (`track/loopback`): a `MatchServer`, a link with a loopback implementation, the `ReplicaDriver` — the
-  game's own driver now; `LocalDriver` stays as a fallback for one release. Its final report (the measurement that
-  chose between stepping in the frame and prediction) is still to come.
+  game's own driver now; `LocalDriver` stays for one release behind `?local=1`. The server is stepped inside the
+  client's frame: the input-to-picture delay is identical to before (0 frames at 60 fps; 0.68 of a frame at 165),
+  where prediction would have shown the player's own shot a frame late. Cost: about a fifth more JavaScript in a
+  60 fps frame (+0.73 ms on 3.1), +7 % median at 165 fps; 70 % of it is one walk of the state per tick, of which 38 %
+  is the bots' minds — to be cut with the codec (M8a). The app's boot check: 165 fps on the 165 Hz panel. Every mode,
+  the sandbox's tools, the menu's backdrop, replays and the debug API play through the server; a test shows the same
+  frames, state, events and sounds as the local driver in every mode. A test that sets a scene writes to
+  `game.authority`. Six places read an action's answer at once (fine with the page's server, undefined with a remote
+  one): fixed with the real connection.
 - ☑ **What each client may know** (`track/interest`): one set of functions judges a *player's* view for the client's
   fog and the server's filter (`src/sim/perception/player.ts`); groups public, presence, team, owner, server; 109
   event types classed (public 4, seen 11, heard 74, team 5, owner 6, server 8); a public roster; the dead where they
