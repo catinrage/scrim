@@ -23,7 +23,9 @@
  * - it stands in the pool of a lamp that burns (a map prop with a light:
  *   PROP_INFO.light's radius × DARK_SIGHT.lamp; a floodlight inside its cone;
  *   `state.lamps`, sim/lamps/lamps.ts: one switched off or cut lights nobody),
- *   a line reaching;
+ *   a line reaching — or of a lamp someone built (a building with a light,
+ *   warm enough: sim/build/work-light.ts `builtLamps`), by the same rule, in
+ *   its own cone;
  * - it stands in another living soldier's flashlight beam (DARK_SIGHT.beam:
  *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye.
  * Explosions are not counted (a moment's light); nor are the mounts' guns.
@@ -51,6 +53,7 @@ import type { SimContext } from "./context";
 import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
 import { FLOOD_HEAD, lampLit, mapLamps } from "./lamps/lamps";
+import { builtLamps } from "./build/work-light";
 import { clearLine } from "./los";
 import { eyeLine } from "./perception/look";
 import { eyeHeight } from "./stance";
@@ -191,38 +194,56 @@ function inAreaLight(ctx: SimContext, s: Readonly<Soldier>, reach: number): bool
   return false;
 }
 
-/** In the pool of a lamp that burns (sim/lamps/lamps.ts: its switch on, its power not cut), a line from it reaching its eyes. */
+/** A lamp as the dark rule reads one: where it hangs, how far it shines, its aim when it is a cone (the map's: sim/lamps/lamps.ts; a built one: sim/build/work-light.ts). */
+interface Lamp {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly cone: { readonly x: number; readonly y: number } | null;
+}
+
+/** `s` stands in lamp `l`'s bright pool (inside its cone, the cosine of whose half-angle is `cos`), a line from it reaching its eyes. */
+function inPool(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number): boolean {
+  const dx = s.x - l.x;
+  const dy = s.y - l.y;
+  const d2 = dx * dx + dy * dy;
+  const reach = l.radius * DARK_SIGHT.lamp;
+  if (d2 > reach * reach) return false;
+  if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < cos) return false;
+  return clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s));
+}
+
+/**
+ * In the pool of a lamp that burns — the map's (sim/lamps/lamps.ts: its switch on, its power not cut), or one
+ * someone built (sim/build/work-light.ts) —, a line from it reaching its eyes.
+ */
 function inLampLight(ctx: SimContext, s: Readonly<Soldier>): boolean {
   const lamps = mapLamps(ctx.map);
-  for (let i = 0; i < lamps.length; i++) {
-    const l = lamps[i]!;
-    const dx = s.x - l.x;
-    const dy = s.y - l.y;
-    const d2 = dx * dx + dy * dy;
-    const reach = l.radius * DARK_SIGHT.lamp;
-    if (d2 > reach * reach || !lampLit(ctx.state, i)) continue;
-    if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < DARK_SIGHT.floodCos) continue;
-    if (clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s))) return true;
-  }
+  for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i) && inPool(ctx, s, lamps[i]!, DARK_SIGHT.floodCos)) return true;
+  for (const l of builtLamps(ctx)) if (inPool(ctx, s, l, l.cos)) return true;
   return false;
 }
 
-/** The most a lamp's fading edge shows of `s` (over `least`: what it has already): between its bright pool and EXPOSURE.lampEdge of its radius, a line reaching. */
+/** How much lamp `l`'s fading edge shows of `s`, when that is over `least` (else `least`): between its bright pool and EXPOSURE.lampEdge of its radius, a line reaching. */
+function edgeOf(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number, least: number): number {
+  const dx = s.x - l.x;
+  const dy = s.y - l.y;
+  const d2 = dx * dx + dy * dy;
+  const outer = l.radius * EXPOSURE.lampEdge;
+  if (d2 >= outer * outer) return least;
+  if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < cos) return least;
+  const full = l.radius * DARK_SIGHT.lamp;
+  const e = Math.min(1, (outer - Math.sqrt(d2)) / (outer - full));
+  return e > least && clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s)) ? e : least;
+}
+
+/** The most a lamp's fading edge shows of `s` (over `least`: what it has already): the map's lamps that burn, and the built ones. */
 function lampEdge(ctx: SimContext, s: Readonly<Soldier>, least: number): number {
   const lamps = mapLamps(ctx.map);
   let best = least;
-  for (let i = 0; i < lamps.length; i++) {
-    const l = lamps[i]!;
-    const dx = s.x - l.x;
-    const dy = s.y - l.y;
-    const d2 = dx * dx + dy * dy;
-    const outer = l.radius * EXPOSURE.lampEdge;
-    if (d2 >= outer * outer || !lampLit(ctx.state, i)) continue;
-    if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < DARK_SIGHT.floodCos) continue;
-    const full = l.radius * DARK_SIGHT.lamp;
-    const e = Math.min(1, (outer - Math.sqrt(d2)) / (outer - full));
-    if (e > best && clearLine(ctx.map, l.x, l.y, l.z, s.x, s.y, eyeHeight(s))) best = e;
-  }
+  for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i)) best = edgeOf(ctx, s, lamps[i]!, DARK_SIGHT.floodCos, best);
+  for (const l of builtLamps(ctx)) best = edgeOf(ctx, s, l, l.cos, best);
   return best;
 }
 

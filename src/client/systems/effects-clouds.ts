@@ -8,7 +8,8 @@
  * past a wall: a puff there is drawn back in, clear of the wall's soft cut,
  * so a cloud pressed against a wall stays dense at it); wisps curl off its
  * edge where it floods, the canister hisses at its heart for its first
- * seconds.
+ * seconds. A cloud a push carries along (sim/areas/push.ts: a gust of wind)
+ * leans the way it goes: its top ahead of its foot, as far as it is fast.
  */
 import { hash2 } from "../../core/rng";
 import { floodsPoint, type Flood } from "../../sim/areas/flood";
@@ -31,6 +32,8 @@ const PUFF_SIZE = [0.4, 0.56] as const;
 export const PUFF_VISIBLE = 0.75;
 /** A puff's opacity at full density (the shader thins the cloud's rim puffs, glsl/particles.ts). */
 const PUFF_ALPHA = 1;
+/** A cloud carried along leans the way it goes: its puffs lead by this many seconds of its speed per metre they stand over its middle (1 m). */
+const CARRIED_LEAN = 0.4;
 
 /** One puff of a cloud this frame: offset from the centre (m), height, size, opacity, shade. */
 export interface SmokePuff {
@@ -116,9 +119,12 @@ export function drawSmokes(fx: FxEnv): number {
     if (extent.radius <= 0 || extent.density <= 0) continue;
     const carves = c.carves.length > 0 ? (smokeDisc(c)?.carves ?? []) : [];
     smokePuffs(c.id, c.age, extent, puffs);
+    // What a push left it with (an area's velocity; none: a cloud made by hand, or one at rest).
+    const lx = ((c as { vx?: number }).vx ?? 0) * CARRIED_LEAN;
+    const ly = ((c as { vy?: number }).vy ?? 0) * CARRIED_LEAN;
     for (const k of lowestFirst(puffs, order)) {
       const p = puffs[k]!;
-      carveAside(carves, c.x + p.dx, c.y + p.dy, p.size, q);
+      carveAside(carves, c.x + p.dx + lx * (p.z - 1), c.y + p.dy + ly * (p.z - 1), p.size, q);
       // A puff where the cloud does not flood (past a wall) is drawn back in toward its heart: smoke presses on a wall.
       if (c.flood) intoFlood(c.flood, c.x, c.y, q);
       q.z = ground + p.z;

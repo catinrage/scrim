@@ -15,6 +15,7 @@ import { LASER_SOUNDS } from "./catalog-laser";
 import { FIRE_GAS_SOUNDS } from "./catalog-fire-gas";
 import { CRYO_SOUNDS } from "./catalog-cryo";
 import { HEIST_SOUNDS } from "./catalog-heist";
+import { SURFACE_SOUNDS } from "./catalog-surfaces";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -155,6 +156,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...CRYO_SOUNDS,
   // Heist (docs/plan M14): a lock worked, a safe cracked, the bag, the cuffs, a lamp, the power, a handset, the stings.
   ...HEIST_SOUNDS,
+  // Surfaces and the elements: water bursting, a fire hissing out (catalog-surfaces.ts).
+  ...SURFACE_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

@@ -16,6 +16,7 @@ import { PORTAL_ENTITY_SHADERS } from "./entities-portal";
 import { SOLDIER_ENTITY_SHADERS } from "./entities-soldier";
 import { WORLD_ENTITY_SHADERS } from "./entities-world";
 import { DRONE_ENTITY_SHADERS } from "./entities-drone";
+import { BUILDING_ENTITY_SHADERS } from "./entities-buildings";
 
 export const ENTITY_SHADERS = {
   ...WORLD_ENTITY_SHADERS,
@@ -24,6 +25,7 @@ export const ENTITY_SHADERS = {
   ...LOOKS_ENTITY_SHADERS,
   ...PORTAL_ENTITY_SHADERS,
   ...DRONE_ENTITY_SHADERS,
+  ...BUILDING_ENTITY_SHADERS,
 } as const;
 
 export type EntityShaderId = keyof typeof ENTITY_SHADERS;
@@ -71,6 +73,8 @@ export const COSMETIC_ENTITY_SHADERS: ReadonlyMap<string, string> = new Map<Enti
   ["roof-prop", "roof domes and vents"],
   ["awning", "awnings"],
   ["roof-layer", "the roofs over covered ground"],
+  // A tent's cloth: its frame, and whoever stands under it, are drawn without it.
+  ["tent", "tents' canvas"],
   // A body's shadow and a pool still spreading (the pool's mark stays in the decal map, cosmetic too).
   ["soldier-shadow", "soldiers' shadows"],
   ["pool", "spreading blood pools"],

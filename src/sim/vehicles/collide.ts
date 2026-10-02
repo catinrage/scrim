@@ -190,7 +190,7 @@ function props(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
 /** A solid box of another entity (a hull, a wreck), into `out`; false when it is none now. */
 function solidOf(t: Entity, out: Obb): boolean {
   const shape = kindOf(t).body?.(t);
-  if (!shape || shape.shape !== "box") return false;
+  if (!shape || shape.shape !== "box" || shape.open) return false;
   out.x = t.x;
   out.y = t.y;
   out.angle = t.angle;

@@ -12,7 +12,7 @@
 import { SANDBOX_KIT } from "./content/kits";
 import type { Contribution } from "./assists";
 import { createBotBrain, type BotBrain } from "./bot-brain";
-import type { Command } from "./command";
+import type { BuildOrder, Command } from "./command";
 import type { TeamPing } from "./ping-types";
 import type { StatusInstance, TileChange } from "./damage/types";
 import { fillKit, fillLoadout, NO_ITEM, type Busy, type ItemInstance, type ItemUids, type LoadoutEntry } from "./items/inventory";
@@ -265,6 +265,10 @@ export interface Soldier {
   // appended (sim/history.ts)
   /** Its recent past — where it stood and the health it had, on a fixed beat — kept only while it carries something that needs it; else null. */
   history: History | null;
+
+  // ------------------------------------------------------------- appended (Buildings: the builder's kit, sim/build/kit.ts)
+  /** The plan its last command held up (`Command.build`), or null: what Fire with a builder's kit in hand puts down. */
+  plan: BuildOrder | null;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -362,6 +366,11 @@ export interface SimRules {
   fogOfWar: boolean;
   /** Unseen shots and steps show as rings where they rang out (the HUD's sound pings). As the fog of war: the match's rule. */
   soundPings: boolean;
+  // appended (Buildings: sim/build/)
+  /** Soldiers may put buildings up with a builder's kit (a mode's to allow: the sandbox does). Off: the kit does nothing. */
+  building: boolean;
+  /** Each building's cap a player holds (`BuildingDef.cap`). Off: as many as it likes. */
+  buildCaps: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -397,6 +406,8 @@ export const DEFAULT_RULES: SimRules = {
   commandHold: COMMAND_HOLD_TICKS,
   fogOfWar: true,
   soundPings: true,
+  building: false,
+  buildCaps: true,
 };
 
 export interface SimState {
@@ -593,6 +604,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     alert: 0,
     notice: 0,
     history: null,
+    plan: null,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

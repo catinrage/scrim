@@ -1,0 +1,144 @@
+/* ------------------------------------------------------------ build menu */
+/* The builder's kit's menu (ui/build-menu.ts), in the UI kit's style (ui/kit/): what may be built as a list of large
+   entries, one in focus, each with the player's count of it against its cap; under the list the entry in focus —
+   its icon, its line, how many stand, what it costs. It lies down the left of the screen on a wash of ink that fades
+   toward the play, which goes on behind it. */
+
+.buildmenu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 36em;
+  /* (Its top padding sets the block a little below the middle: clear of the radar in the corner.) */
+  padding: 3.4em 0 0 4.2em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: auto;
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.92) 0%, rgba(var(--k-ink-rgb), 0.74) 48%, rgba(var(--k-ink-rgb), 0) 100%);
+  animation: buildmenu-in var(--k-mid) var(--k-ease);
+}
+
+.buildmenu[hidden] {
+  display: none;
+}
+
+@keyframes buildmenu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1.2em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.buildmenu-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1.3em;
+  margin: 0 0 1.2em 0.8em;
+}
+
+.buildmenu-title {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.1em;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+}
+
+/* The entries: the kit's list, each with its count at the row's end. */
+.buildmenu-list {
+  width: 9.6em;
+  font-size: 2.5em;
+}
+
+.buildmenu-list .k-entry {
+  width: 100%;
+}
+
+.buildmenu-count {
+  margin-left: auto;
+  padding-left: 1.6em;
+  align-self: center;
+  font-family: var(--k-text);
+  font-size: 0.27em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.buildmenu-list .k-entry.is-full .buildmenu-count {
+  color: #ff7556;
+}
+
+/* The entry in focus: its icon, its line, its count and its cost. */
+.buildmenu-card {
+  display: grid;
+  grid-template-columns: 7.2em 1fr;
+  column-gap: 1.5em;
+  align-items: start;
+  width: 24em;
+  margin: 1.7em 0 0 0.8em;
+  padding-top: 1.2em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.buildmenu-icon {
+  grid-row: 1 / span 2;
+  color: var(--k-bone);
+}
+
+.buildmenu-svg {
+  display: block;
+  width: 7.2em;
+  height: auto;
+}
+
+.buildmenu-blurb {
+  margin: 0;
+  font-size: 0.98em;
+  line-height: 1.35;
+  color: var(--k-bone);
+  text-shadow: var(--k-legible);
+}
+
+.buildmenu-facts {
+  display: flex;
+  gap: 2.2em;
+  margin-top: 0.9em;
+}
+
+.buildmenu-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+
+.buildmenu-fact b {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.2em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--k-bone);
+}
+
+.buildmenu-fact.is-full b {
+  color: #ff7556;
+}
+
+.buildmenu-hints {
+  display: flex;
+  margin: 2em 0 0 0.8em;
+}
+
+.buildmenu-hints .k-hint:first-child {
+  margin-left: 0;
+}

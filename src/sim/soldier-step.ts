@@ -13,9 +13,10 @@
  *
  *   spawn protection wears → (held by a status: `stepHeld`) → (seated: its
  *   seat takes the command) → aim → stance → movement against walls, props,
- *   bodies and hulls → a portal it walked into → its footstep → its
- *   flashlight → its hands (sim/items/hands.ts: timers, switching, E, G,
- *   reload, the item's actions)
+ *   bodies and hulls → a portal it walked into → the forces that draw it
+ *   (sim/forces/forces.ts: a pull carries it on top of its own step) → its
+ *   footstep → its flashlight → its hands (sim/items/hands.ts: timers,
+ *   switching, E, G, reload, the item's actions)
  *
  * What a soldier's tick has outside this step, and so outside a prediction
  * (docs/plan/spikes/net.md, answer 3): its statuses (the status phase), the
@@ -26,10 +27,11 @@
 import * as smath from "../core/smath";
 import { gripAt } from "./areas/ground";
 import { BUTTON, holdCommand, idleCommand, pressedNow, type Command } from "./command";
-import { NO_BOXES, type BoxObstacle, type CircleObstacle } from "./collision";
+import { moveCircle, NO_BOXES, type BoxObstacle, type CircleObstacle } from "./collision";
 import type { SimContext, SimRead } from "./context";
 import { heldRigid, isHeld } from "./damage/status";
 import { DUMMY, type DummyEntity } from "./dummies";
+import { soldierDrift } from "./forces/forces";
 import { carryItems } from "./items/carry";
 import { stepHands } from "./items/hands";
 import { heftAim } from "./melee/heft";
@@ -41,8 +43,6 @@ import { wearGuard } from "./spawn-guard";
 import { stepStance } from "./stance";
 import type { Soldier } from "./state";
 import { TICK_DT } from "./types";
-import { VEHICLE } from "./vehicles/vehicle";
-import { WRECK } from "./vehicles/wreck";
 import { solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
 import { kindOf } from "./world/kinds";
@@ -108,10 +108,25 @@ export function bodiesNear(ctx: SimRead, s: Soldier, soldiers = true): CircleObs
   return out;
 }
 
-/** The solid boxes round soldier `s` it may walk into (hulls, wrecks: sim/world/blockers.ts); none on a map without. */
+/** The solid boxes round soldier `s` it may walk into (hulls, wrecks, buildings: sim/world/blockers.ts); none in a world without. */
 function boxesNear(ctx: SimRead, s: Soldier): readonly BoxObstacle[] {
-  if (ctx.world.all(VEHICLE).length === 0 && ctx.world.all(WRECK).length === 0) return NO_BOXES;
+  if (!ctx.world.hasBlockers()) return NO_BOXES;
   return solidBoxesNear(ctx, s.x, s.y, MOVE_REACH, boxPool, moveBoxes);
+}
+
+const drift = { x: 0, y: 0 };
+
+/**
+ * Soldier `s` carried by the forces that hold now (sim/forces/forces.ts: a pull toward its point), on top of its own
+ * step: against the same walls, props, bodies and hulls. Its velocity is its legs': it stays.
+ */
+function carried(ctx: SimContext, s: Soldier): void {
+  if (!soldierDrift(ctx, s, drift)) return;
+  const bodies = bodiesNear(ctx, s);
+  const props = ctx.map.obstacles;
+  const to = moveCircle(ctx.map, props.length > 0 ? [...bodies, ...props] : bodies, s.x, s.y, s.radius, drift.x, drift.y, boxesNear(ctx, s));
+  s.x = to.x;
+  s.y = to.y;
 }
 
 /**
@@ -122,6 +137,8 @@ function boxesNear(ctx: SimRead, s: Soldier): readonly BoxObstacle[] {
 export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = true): void {
   // Its spawn protection runs out (sim/spawn-guard.ts).
   wearGuard(s);
+  // The plan it holds up, if any (a builder's kit puts it down: sim/build/kit.ts).
+  s.plan = cmd.build ?? null;
   // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
   if (isHeld(s)) {
     stepHeld(ctx, s, cmd);
@@ -144,6 +161,7 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   const moved = moveSoldier(s, cmd, ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
   // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
   soldierThrough(ctx, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
+  carried(ctx, s);
   if (moved.step) {
     const speed = smath.hypot(s.vx, s.vy);
     ctx.emit("step", {
@@ -182,6 +200,8 @@ function stepHeld(ctx: SimContext, s: Soldier, cmd: Command): void {
   } else stepStance(ctx, s, cmd, true);
   // Braking as far as the ground grips: stunned on ice, it slides on.
   moveSoldier(s, still, ctx.map, bodiesNear(ctx, s), TICK_DT, NO_BOXES, gripAt(ctx, s.x, s.y));
+  // Held or not, a force carries it.
+  carried(ctx, s);
   carryItems(ctx, s, null, false);
 }
 

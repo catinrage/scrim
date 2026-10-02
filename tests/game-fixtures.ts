@@ -99,3 +99,22 @@ export function headlessGame(opts: GameOptions = {}): { game: Game; renderer: Fa
   const game = new Game(renderer as unknown as Renderer, input, { spawnProtection: 0, ...opts });
   return { game, renderer, input };
 }
+
+/**
+ * `headlessGame` for a test file that ends what it makes: every game made through `make` is ended by `end()` (the
+ * file's `afterEach`), so none of them — its systems, the debug helpers registered for it — is there for the next
+ * test file in the process.
+ */
+export function gamesToEnd(): { make: typeof headlessGame; end(): void } {
+  const made: Game[] = [];
+  return {
+    make(opts) {
+      const headless = headlessGame(opts);
+      made.push(headless.game);
+      return headless;
+    },
+    end() {
+      for (const game of made.splice(0)) game.dispose();
+    },
+  };
+}

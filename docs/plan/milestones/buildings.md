@@ -50,13 +50,23 @@
 
 ## Batch 1 — the system, and the first three (`track/build-system`)
 
-- [ ] The shared building system above, with the builder's kit and the build menu.
-- [ ] **Floodlight Tower** (S). A powerful light you aim, which casts real shadows. At night anyone in its beam is lit,
+*Done 2026-10-02* (the golden master unchanged; existing materials only). How a batch adds a building is in
+`src/sim/build/README.md`: a `BuildingDef` in `src/sim/content/buildings/<batch>.ts` with one line in
+`BUILDING_BATCHES`; a `BuildingLook` in `src/client/looks/buildings/<batch>.ts`; at most one mechanic as a `WorkDef`
+member (`src/sim/build/work-<kind>.ts`, one line in `works.ts`), a `WorkDrawer` if it is seen, cues in
+`src/audio/cues-build.ts`. The perception viewer: `Viewer {x, y, z, facing, arc, range, owner, team, thermal?,
+night?}` with `viewerSees`, `viewerSeesPoint`, `viewerFoes`, `inArc`. The right mouse button with the kit in hand
+opens the build menu. *Left:* lamp shadows come from walls and crates only, not from bodies or buildings (the
+engine's light shadows read the tile grid); no radar marks or thermal look for buildings; a gamepad turns the plan
+one way only; no build cue has been listened to; tiles that take blows and drag-laying went to batch 3.
+
+- [x] The shared building system above, with the builder's kit and the build menu.
+- [x] **Floodlight Tower** (S). A powerful light you aim, which casts real shadows. At night anyone in its beam is lit,
   so enemies there become visible to your team, and the dark-sight rule applies to your side in it as well. Shoot the
   lamp to kill it. *Built on:* shadow-casting cone lights, lamps, the night darkness rule.
-- [ ] **Supply Depot** (S). Refills ammo and grenades for nearby teammates every 10 s, and restocks turrets. *Built
+- [x] **Supply Depot** (S). Refills ammo and grenades for nearby teammates every 10 s, and restocks turrets. *Built
   on:* the ammo box crate and its restock code (it already restocks MG nests and mortar pits).
-- [ ] **Med Tent** (S). A canvas tent that heals teammates inside at 5 HP/s and stops bleeding. Its roof hides them
+- [x] **Med Tent** (S). A canvas tent that heals teammates inside at 5 HP/s and stops bleeding. Its roof hides them
   from above. *Built on:* the healing-over-time status and covered tiles.
 
 ## Batch 2 — guns that think for themselves (`track/build-sentries`; after batch 1)

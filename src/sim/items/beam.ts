@@ -15,14 +15,19 @@
  * them. Contact is kept on the item (`ItemInstance.beam`): the body it is on and for how long; a tick off it takes
  * two ticks back, and a pause in the firing breaks it.
  *
+ * A beam of one tick a press is a bolt (the elements: a storm's): its pulse may stun the soldier it strikes (`stun`),
+ * arc on from the body it struck to the bodies near it (`chain`: sim/damage/chain.ts) and go off with a report bots
+ * hear as a shot (`report`).
+ *
  * Bots hear it hum within its `heard` metres (sim/bot-senses.ts).
  */
 import * as smath from "../../core/smath";
 import { AMMO, ITEMS } from "../content";
 import type { SimContext } from "../context";
+import { chain } from "../damage/chain";
 import { applyDamage } from "../damage/damage";
-import { applyStatus } from "../damage/status";
-import { traceLine } from "../hitscan";
+import { applyStatus, STUNNED } from "../damage/status";
+import { traceLine, type Target } from "../hitscan";
 import { blockRound } from "../melee/shield";
 import { plateAlong, plateHit } from "../melee/shield-plate";
 import { MAX_HOPS, roundInto } from "../portals/rounds";
@@ -63,6 +68,12 @@ const at = { x: 0, y: 0 };
 export function beamHeard(id: string): number {
   const fire = ITEMS.find(id)?.fire;
   return fire?.kind === "beam" ? (fire.heard ?? 0) : 0;
+}
+
+/** How far bots hear item `id`'s beam go off, every discharge (m; 0: it has no report). */
+export function beamReport(id: string): number {
+  const fire = ITEMS.find(id)?.fire;
+  return fire?.kind === "beam" ? (fire.report ?? 0) : 0;
 }
 
 /** Bots hear a beam once in this many ticks (a hum heard, not a sound every tick). */
@@ -156,7 +167,10 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
     if (pulse) {
       c.next = pulseTicks(action);
       if (plate) blockRound(ctx, w, def, action.damageType, action.damage, plate, heading);
-      else if (r.target) burning = burn(ctx, w, def, action, r, heading, flown + r.t, c);
+      else if (r.target) {
+        burning = burn(ctx, w, def, action, r, heading, flown + r.t, c);
+        if (action.stun !== undefined || action.chain) bolt(ctx, w, def, action, r.target);
+      }
     }
     const end = plate || r.target ? "body" : r.end === "floor" && r.z > groundAt(ctx, r.x, r.y) + AIR ? "range" : r.end;
     emitBeam(ctx, w, def, item, x0, y0, z0, r, hop, end, on, pulse, burning);
@@ -206,6 +220,15 @@ function burn(ctx: SimContext, w: Wielder, def: ItemDef, action: BeamAction, r: 
   const s = ctx.state.soldiers.find((o) => o.id === target.id);
   if (!s?.alive) return false;
   return applyStatus(ctx, s, b.status, b.dose, { source: def.id, by: w.id, hold: b.hold, fromX: w.x, fromY: w.y }) !== null;
+}
+
+/** A bolt's pulse on `target` (its damage is dealt): the stun on a soldier it did not kill, and the chain on from it. */
+function bolt(ctx: SimContext, w: Wielder, def: ItemDef, action: BeamAction, target: Target): void {
+  if (action.stun !== undefined && action.stun > 0 && target.kind === "soldier") {
+    const s = ctx.world.soldier(target.id);
+    if (s?.alive) applyStatus(ctx, s, STUNNED, 1, { source: def.id, by: w.id, hold: action.stun });
+  }
+  if (action.chain) chain(ctx, { shooter: w, item: def.id, first: target, damage: action.damage, damageType: action.damageType, byId: w.mountId }, action.chain);
 }
 
 /** What a beam's cell beats of facing armour: the penetration of what it loads (its first ammo type). */

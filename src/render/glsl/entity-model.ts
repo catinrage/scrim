@@ -17,7 +17,10 @@
  *        shadow strength (0 none; the shadow lies on that floor; < 0 aloft, client/looks/model-draw.ts ModelPlace:
  *        no shadow, and its fringe and outline write their depth at that height, not the floor's)
  * uExtra[0]: the magazine's MAG_STATE, turret yaw, barrel pitch, wheel turn (every draw sets it: NO_ANIM2 when still)
- * uExtra[1], [2] (a vehicle's hull only, Phase 8): steering (rad), embers (0..1), 0, 0; livery rgb, scorch (0..1)
+ * uExtra[1], [2] (a vehicle's hull only, Phase 8): steering (rad), embers (0..1), parts, ghost; livery rgb, scorch
+ *        (0..1). parts (Buildings): how many of its parts are drawn (0: all — a site shows what is built of it).
+ *        ghost: 0 a thing that is; else its whole part is a plan's colour (1 it may stand there: green, 2 it may
+ *        not: red; 0 none) and its fraction how much of it is there (a plan held up: 1.5; 0.3: seen through)
  */
 import { BODY_SCRATCH_OUT } from "./body-scratch";
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
@@ -56,10 +59,12 @@ BodyLight modelLight(bool legacy) {
   BodyLight l;
   l.base = legacy ? uP[0].xy : uP[3].xy;
   l.fogZ = legacy ? 0.0 : uP[3].z;
-  bool fixture = (int(mdl(int(uP[1].x + 0.5), 0).z + 0.5) & 4) != 0;
+  int flags = int(mdl(int(uP[1].x + 0.5), 0).z + 0.5);
+  bool fixture = (flags & 4) != 0;
   l.rim = fixture ? 0.0 : 0.15 * darkness();
   l.rimCol = vec3(0.5, 0.6, 0.8);
-  l.alpha = 1.0;
+  // A hull seen through (a plan held up, uExtra[1].w): its fraction is how much of it is there.
+  l.alpha = (flags & 2) != 0 && uExtra[1].w > 0.0 ? fract(uExtra[1].w) : 1.0;
   // Aloft (a drone in the air): its rotors' blur and outline at its height, so no wall or roof under it cuts them.
   if (uP[3].w < 0.0) gFringeZ = uP[3].z;
   return l;
@@ -94,6 +99,8 @@ void main() {
     gEmbers = uExtra[1].y;
     gLivery = uExtra[2].rgb;
     gScorch = uExtra[2].w;
+    gParts = int(uExtra[1].z + 0.5);
+    gGhost = floor(uExtra[1].w);
   }
   // One drawModel call for both kinds of draw (FXC inlines every call site). A legacy weapon lying on the floor,
   // exactly as before the atlas: the grip \`mid\` behind where it lies, the bore 2 cm up, still; any other model at its

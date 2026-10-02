@@ -26,7 +26,7 @@ import { viewRect } from "../src/client/world-props";
 import { ANNEX, TEST_ANNEX } from "../src/maps/test-annex";
 import type { EntityDraw, FrameView } from "../src/render/frame";
 import { MODEL_LIGHT } from "../src/render/glsl/entity-model";
-import { MAX_MATERIALS, modelBounds, packAtlas } from "../src/render/model-atlas";
+import { modelBounds, packAtlas } from "../src/render/model-atlas";
 import { MATERIALS } from "../src/client/looks/models";
 import { BUTTON } from "../src/sim/command";
 import { DOORS, ITEMS, PROJECTILES, SWITCHES } from "../src/sim/content";
@@ -77,13 +77,11 @@ const press = (h: Harness, seconds = 0): void => {
 };
 
 describe("the fixtures' models", () => {
-  test("every door and switch definition has a look, and every look's models are in the atlas — with no new material", () => {
+  test("every door and switch definition has a look, and every look's models are in the atlas", () => {
     expect(DOOR_LOOKS.all.map((l) => l.id)).toEqual(DOORS.all.map((d) => d.id));
     expect(SWITCH_LOOKS.all.map((l) => l.id)).toEqual(SWITCHES.all.map((d) => d.id));
     for (const l of DOOR_LOOKS.all) for (const m of [l.leaf, l.frame, l.top]) expect(MODELS.has(m)).toBe(true);
     for (const l of SWITCH_LOOKS.all) for (const m of [l.on, l.off]) expect(MODELS.has(m)).toBe(true);
-    // The atlas holds its 64 materials: the fixtures and the noise maker are made of what was there.
-    expect(MATERIALS.size).toBe(MAX_MATERIALS);
     expect(() => packAtlas(MODELS.all, MATERIALS.all)).not.toThrow();
   });
 

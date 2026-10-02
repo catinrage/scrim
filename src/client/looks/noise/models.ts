@@ -1,8 +1,7 @@
 /**
  * The noise maker's model (P7b's parts; Heist's world pieces): a wind-up tin clacker held in the right hand, its
  * bell forward — a red enamel drum with a cream band, a brass dome on its back and a brass bell rim on its front with
- * the steel striker in it, and the wind-up key's brass loop standing on top. From the atlas's existing materials (it
- * holds its 64).
+ * the steel striker in it, and the wind-up key's brass loop standing on top.
  *
  * The weapon frame: x forward along the tin from the hand, y right, z up.
  */

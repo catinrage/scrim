@@ -77,6 +77,9 @@ export interface SandboxSettings {
   // appended (the sandbox tools: sandbox panel › Rules, remembered; `?noreload=1`)
   /** Magazines never run dry: firing spends no round, so no reload is needed (SimRules.noReloads). */
   noReloads: boolean;
+  // appended (Buildings: sandbox panel › Rules)
+  /** Each building's cap a player holds (SimRules.buildCaps). Off: a builder's kit puts up as many as it likes. */
+  buildCaps: boolean;
 }
 
 /** How the crouch key works: held down, or pressed on and off. */
@@ -118,4 +121,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   solidSoldiers: true,
   moonlight: FULL_MOON,
   noReloads: false,
+  buildCaps: true,
 };

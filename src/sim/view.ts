@@ -95,7 +95,7 @@ type FrozenAll = <K extends AnyKind>(kind: K) => readonly Frozen<EntityOf<K>>[];
  * `World`: nothing is spawned, removed or re-indexed through it, and no sim function that takes the store can be
  * handed it.
  */
-export interface WorldView extends Pick<World, "hasFootprints" | "near" | "along"> {
+export interface WorldView extends Pick<World, "hasFootprints" | "hasBlockers" | "near" | "along"> {
   get(id: number): Frozen<Entity> | undefined;
   all: FrozenAll & World["all"];
   sightBlockers(): readonly Frozen<AreaEntity>[];

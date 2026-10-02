@@ -27,6 +27,13 @@
   visibility: visible;
   pointer-events: auto;
   cursor: default;
+}
+
+/*
+ * Coming down eases; down is whole at once, whatever is left of the easing (a page whose frames are long starts it
+ * late): the worlds are swapped under "closed", and nothing may show through it.
+ */
+.curtain[data-state="closing"] {
   transition: opacity 320ms ease;
 }
 

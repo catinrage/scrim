@@ -110,6 +110,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     ...both("entity:soldier-shadow"),
     ...both("entity:pool"),
     ...both("entity:model-custom"),
+    ...both("entity:tent"), // a tent's canvas
     "faceDecals",
     "decals",
     "weather-rain",

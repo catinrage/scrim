@@ -11,6 +11,7 @@ import { createHistory, HISTORY_EVERY, HISTORY_STRIDE, historyNeed, sampleAt, sa
 import { held } from "../src/sim/items/inventory";
 import { wornIn } from "../src/sim/items/toggle";
 import { useReady } from "../src/sim/items/worn-use";
+import { respawn } from "../src/sim/respawn";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
@@ -99,7 +100,7 @@ describe("a soldier's recent past", () => {
     expect(a.past.length).toBeGreaterThan(30 * HISTORY_STRIDE);
   });
 
-  test("a death empties it: a new life has no past to go back to", () => {
+  test("a death empties it: a new life has no past to go back to — nor one a new match brings back alive", () => {
     const sim = yard();
     const s = wearer(sim);
     hold(sim, s.id, cmd({ moveX: 1, moveY: 0 }), 1);
@@ -107,6 +108,12 @@ describe("a soldier's recent past", () => {
     s.respawnTimer = 60;
     runTicks(sim, 2);
     expect(samples(s.history!)).toBe(0);
+    const t = wearer(sim, 3.5, 8.5);
+    hold(sim, t.id, cmd({ moveX: 1, moveY: 0 }), 1);
+    const past = t.history!;
+    expect(samples(past)).toBeGreaterThan(10);
+    respawn(sim, t);
+    expect(samples(past)).toBe(0);
   });
 });
 

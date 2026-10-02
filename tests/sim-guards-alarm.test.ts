@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { isHeld, statusAmount } from "../src/sim/damage/status";
+import { isShut } from "../src/sim/doors/door";
 import { ALERT } from "../src/sim/guards/alert";
 import { ARREST } from "../src/sim/guards/arrest";
 import { guardDef } from "../src/sim/guards/mind";
@@ -13,6 +14,7 @@ import { searchSpots } from "../src/sim/guards/search";
 import { TASK } from "../src/sim/guards/types";
 import { cuffsOn } from "../src/sim/heist/cuffs";
 import { HEIST_PHASE, HEIST_RESULT } from "../src/sim/heist/types";
+import { makeNoise } from "../src/sim/noise";
 import { MOVE } from "../src/sim/soldiers";
 import type { Soldier } from "../src/sim/state";
 import { DEPOT_SPOTS, depot, dist, play, put, toward, type Depot } from "./guard-fixtures";
@@ -77,11 +79,20 @@ describe("the alarm", () => {
     // They went through the map's search spots round the place: several each, never the same one at a time.
     const spots = searchSpots(sim.map);
     expect(spots.length).toBeGreaterThanOrEqual(5);
-    // The clock run out: calm again ("clear"), back on their routes, the other way round, and wary.
+    // The clock run out: calm again ("clear"), their routes the other way round, and wary.
     const calmed = of(log, "alert").filter((e) => e.level === ALERT.Calm);
     expect(calmed.map((e) => [e.soldierId, e.was, e.why]).sort()).toEqual([[watch.id, 2, "clear"], [walker.id, 2, "clear"]].sort());
-    for (const g of [watch, walker]) expect([g.alert, g.bot!.guard!.task, g.bot!.guard!.way, g.bot!.guard!.alarmNo]).toEqual([ALERT.Calm, TASK.Patrol, -1, 0]);
+    for (const g of [watch, walker]) expect([g.alert, g.bot!.guard!.way, g.bot!.guard!.alarmNo]).toEqual([ALERT.Calm, -1, 0]);
+    // The house put in order first: the walker was in the hall's doorway when the alarm came, and left the door open
+    // as he ran. Calm again, he goes back and shuts it — an errand, nothing to wonder at.
+    expect([walker.bot!.guard!.ajar, walker.bot!.guard!.task, isShut(d.door)]).toEqual([[d.door.id], TASK.Look, false]);
+    const after = play(sim, 20, () => isShut(d.door));
+    expect(of(after, "door").filter((e) => e.what === "close").map((e) => e.soldierId)).toEqual([walker.id]);
+    expect(of(after, "alert")).toEqual([]);
+    expect(of(after, "heist")).toEqual([]);
+    // Then their routes again.
     play(sim, 25);
+    expect([watch, walker].map((g) => [g.bot!.guard!.task, g.bot!.guard!.ajar])).toEqual([[TASK.Patrol, []], [TASK.Patrol, []]]);
     expect(dist(watch, DEPOT_SPOTS.watchPost)).toBeLessThan(0.6);
   });
 
@@ -138,6 +149,43 @@ describe("the alarm", () => {
     // The one who saw him, and the nearer of the other two (the idle post is 13.9 m from the lamp, the door post 15.2 m).
     expect([watch, idle, walker].map((g) => [g.bot!.guard!.responds, g.alert])).toEqual([[true, 2], [true, 2], [false, 2]]);
     expect(walker.bot!.guard!.task).toBe(TASK.Patrol);
+  });
+
+  test("a guard that keeps its route through an alarm stays alarmed while it looks into a noise, and after", () => {
+    const d = depot({ rules: { botDifficulty: "easy" } });
+    const { sim, thief } = d;
+    const watch = d.guard(DEPOT_SPOTS.watchPost, "Mason");
+    d.guard(DEPOT_SPOTS.idlePost, "Ortiz");
+    const walker = d.guard(DEPOT_SPOTS.doorPost, "Kowalski");
+    play(sim, 1);
+    const log = raise(d, watch);
+    log.push(...play(sim, 2));
+    // A clatter a step from the walker: he looks into it, gives it up — "!" over him all the while, never "?" or nothing.
+    makeNoise(sim, { x: walker.x + 1, y: walker.y, reach: 8, by: thief.id, source: "test-clatter" });
+    let looked = false;
+    log.push(
+      ...play(sim, 20, () => {
+        looked ||= walker.bot!.guard!.task === TASK.Look;
+        return looked && walker.bot!.guard!.task === TASK.Patrol;
+      }),
+    );
+    expect([looked, walker.bot!.guard!.task, walker.bot!.guard!.why, d.st.phase]).toEqual([true, TASK.Patrol, "noise", HEIST_PHASE.Alarm]);
+    expect(of(log, "alert").filter((e) => e.soldierId === walker.id).map((e) => [e.was, e.level, e.why])).toEqual([[0, 2, "alarm"]]);
+    expect(walker.alert).toBe(ALERT.Alarmed);
+  });
+
+  test("the moment a thief was in its taser's reach is gone once he is out of its sight", () => {
+    const d = depot();
+    const watch = d.guard(DEPOT_SPOTS.watchPost, "Mason");
+    play(d.sim, 1);
+    raise(d, watch);
+    play(d.sim, 1);
+    const mind = watch.bot!.guard!;
+    expect(mind.task).toBe(TASK.Hunt);
+    // (A test's hand: as if the thief had been in reach a moment ago, and ducked away.)
+    mind.aimed = 0.3;
+    play(d.sim, 1 / 64);
+    expect(mind.aimed).toBe(0);
   });
 });
 

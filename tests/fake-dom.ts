@@ -108,6 +108,7 @@ export class FakeNode extends FakeEventTarget {
     if (!parent) return;
     parent.childNodes.splice(parent.childNodes.indexOf(this), 1);
     this.parentNode = null;
+    this.ownerDocument?.left(this);
   }
 
   contains(other: FakeNode | null): boolean {
@@ -126,7 +127,10 @@ export class FakeNode extends FakeEventTarget {
   }
 
   protected clear(): void {
-    for (const c of this.childNodes) c.parentNode = null;
+    for (const c of this.childNodes) {
+      c.parentNode = null;
+      this.ownerDocument?.left(c);
+    }
     this.childNodes.length = 0;
   }
 
@@ -476,8 +480,9 @@ export class FakeElement extends FakeNode {
     return this.querySelectorAll<T>(selector)[0] ?? null;
   }
 
+  /** As a browser: nothing that is not laid out — hidden itself, or under something hidden — takes the focus. */
   focus(): void {
-    if (this.ownerDocument && this.isConnected) this.ownerDocument.activeElement = this;
+    if (this.ownerDocument && this.offsetParent !== null) this.ownerDocument.activeElement = this;
   }
 
   blur(): void {
@@ -527,6 +532,11 @@ export class FakeDocument extends FakeNode {
     this.body = this.createElement("body");
     this.documentElement.append(this.body);
     this.activeElement = this.body;
+  }
+
+  /** `gone` was taken out of its parent: as in a browser, the focus does not stay on anything in it. */
+  left(gone: FakeNode): void {
+    if (this.activeElement !== this.body && gone.contains(this.activeElement)) this.activeElement = this.body;
   }
 
   createElement(tag: string): FakeElement {

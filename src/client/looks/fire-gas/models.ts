@@ -1,7 +1,7 @@
 /**
  * Fire and gas's models (P7b's parts; Phases 4–5): the Molotov, the gas grenade, the flamethrower and its tanks.
  *
- * - **Molotov**: a green glass bottle (night vision's green lens glass: the atlas holds 64 materials) held in the right hand, neck forward — its fuel amber through the glass up to
+ * - **Molotov**: a green glass bottle (night vision's green lens glass) held in the right hand, neck forward — its fuel amber through the glass up to
  *   the shoulder, a torn paper label, the glass lip, and a grimy rag stuffed in the neck and hanging out of it (its
  *   tip is where the wick's flame burns: the look's `wick.at`).
  * - **Gas grenade**: a stubby olive-grey canister, a yellow band and its vent holes round the top, the fuze, spoon and

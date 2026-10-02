@@ -64,6 +64,7 @@ import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
+import { structureIntent, structureThreat } from "./bot-buildings";
 import { ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
 import { BUTTON, idleCommand, type Command } from "./command";
@@ -204,6 +205,14 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
     const drone = droneThreat(ctx, s);
     if (drone) {
       const aimed = droneIntent(ctx, s, b, drone, d, arms);
+      const out = command(ctx, s, b, aimed, null, arms, d);
+      out.aimZ = aimed.aimZ;
+      return out;
+    }
+    // A building that shot it, in its sight (sim/bot-buildings.ts: none unless one hurt it): it shoots back.
+    const built = structureThreat(ctx, s, b);
+    if (built) {
+      const aimed = structureIntent(ctx, s, b, built, d, arms);
       const out = command(ctx, s, b, aimed, null, arms, d);
       out.aimZ = aimed.aimZ;
       return out;

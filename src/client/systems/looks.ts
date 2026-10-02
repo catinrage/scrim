@@ -8,6 +8,10 @@
  *                       lying?, anim?, shadow? } — or { grenade: "he" | "flash" | "smoke", x, y, z?, yaw?, roll? }
  *                       for the effects track's grenade as it rests (today's look on the floor)
  *   models()            every model: id, row, parts
+ *   add(models, mats?)  a scenario's own models (and materials) join the registries, after the game's: the renderer
+ *                       packs its atlas again before the next frame (render/model-atlas.ts ModelAtlas.sync). Ones
+ *                       already there are left as they are; a list the atlas cannot pack throws and adds nothing
+ *   limits()            how much of each of the atlas's limits is taken (render/model-atlas.ts atlasUse)
  *   use(item, model)    draw item `item` with model `model` from now on (null: as shipped)
  *   wield(id, model)    draw soldier `id`'s hands with model `model` (null: its item's own)
  *   reset()             everything as shipped
@@ -17,7 +21,9 @@ import type { GrenadeKind } from "../../sim/types";
 import { registerDebug } from "../debug-ext";
 import { drawLying, drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
 import { resetModels, useModel, wield } from "../looks/model-items";
-import { MODELS, modelRow } from "../looks/models";
+import { MATERIALS, MODELS, modelRow } from "../looks/models";
+import type { MaterialDef, ModelDef } from "../looks/model-types";
+import { atlasUse, packAtlas } from "../../render/model-atlas";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { drawGrenade } from "./effects-grenades";
 
@@ -42,6 +48,19 @@ export interface Display {
 
 /** Draw order: with weapons on the floor (rig/draw.ts ORDER.drop), under shadows and bodies. */
 const ORDER_DISPLAY = 3;
+
+/**
+ * A scenario's own models and materials into the registries, after the game's (the ones already there left out):
+ * how many models joined. The atlas must pack them: a list it cannot throws here, and nothing is added.
+ */
+export function addModels(models: readonly ModelDef[], materials: readonly MaterialDef[] = []): number {
+  const mats = materials.filter((m) => !MATERIALS.has(m.id));
+  const fresh = models.filter((m) => !MODELS.has(m.id));
+  packAtlas([...MODELS.all, ...fresh], [...MATERIALS.all, ...mats]);
+  MATERIALS.add(...mats);
+  MODELS.add(...fresh);
+  return fresh.length;
+}
 
 export function looksSystem(): ClientSystem {
   let shown: { d: Display; row: number; anim2: Float32Array }[] = [];
@@ -92,6 +111,8 @@ export function looksSystem(): ClientSystem {
       registerDebug("looks", {
         show,
         models: () => MODELS.all.map((m) => ({ id: m.id, row: modelRow(m.id), parts: m.parts.length })),
+        add: addModels,
+        limits: () => atlasUse(MODELS.all, MATERIALS.all),
         use: (item: string, model: string | null) => useModel(item, model),
         wield: (id: number, model: string | null) => wield(id, model),
         reset: () => {

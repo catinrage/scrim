@@ -48,9 +48,31 @@ every sim file. The three choices at the end of the note stay open to change.
   maps saying which modes they suit.
 - ☐ **An art pass** once the model atlas can hold more materials (M4.7): windows that spill light, furniture, fences,
   containers and vehicles as props (today containers are wall blocks and desks are crates).
-- ◐ The guards' brain (`track/heist-guards`), the characters and animations (`track/heist-looks`), the HUD and sound
-  (`track/heist-hud`). Decided by the lead: a pulled fuse is answered by one guard, with a 4 s reset; a blackout should
-  buy about half a minute.
+- ☑ **Hearing and the guards' brain** (`track/heist-guards`, done 2026-10-02; only the `fight` golden script
+  re-recorded, because bots now hear less through walls).
+  - *Hearing* (`src/sim/perception/hearing.ts`, `hearsAt`): one table of reaches; a sound's reach is cut by each
+    wall-high tile on the straight line (plaster 0.5, wood 0.7, rock 0.35 per metre; a shut door is its tile), never
+    below 0.2; loud sounds keep part of it (shots 0.7, blasts 0.8). Bots, pings and noise events all use it.
+  - *Contract fields:* `Soldier.exposure` (0..1), `Soldier.alert` (0 calm, 1 suspicious, 2 alarmed), `Soldier.notice`
+    (0..1) and an event on each change of alert.
+  - *The brain* (`src/sim/guards/`, knobs in `src/sim/content/guards.ts`): the meter fills in 0.9 s for a lit thief
+    close and centred, at 0.3 of that speed in full dark; "?" at 0.35, alarm at 1.0; a look is given up after 14 s;
+    the taser after 0.35 s in reach; a noise is only ever a place to look. Guards walk their routes with torches,
+    shut doors behind them, converge at a run on an alarm, then patrol warier.
+  - *Blackout:* one guard answers a pulled fuse after 18 s (`lampWait`), the reset takes 4 s, the others turn warier:
+    23–34 s of dark on the Depot, median 31 s. Kept as tuned; to revisit when the owner has played it (a guard
+    standing at the box walks on and is sent back).
+- ☑ **The characters and animations** (`track/heist-looks`, done 2026-10-02). The thief: skins `thief-prowler` and
+  `thief-climber` (a balaclava with a teal band and a brow lamp, a sneak suit, soft shoes), three noise makers on the
+  belt, the loot bag on the back. The guard: skins `guard-watch` and `guard-patrol` (a peaked cap, a jacket with amber
+  braces), the torch in the off hand with the beam from its lens, a holstered taser, keys and cuffs. Animations as
+  data (`BEARINGS`, `WORKS`, `CUES`): the thief's stand, walk, sneak, run, lockpicking, lifting and carrying the bag;
+  the guard's patrol, the suspicious look, the alarm run, cuffing; the bound pose. Stills: `bun tools/shot.ts
+  heist-looks <dir>`. *Left:* the cuffs never show under the taser's arcs; the look-around turns the head only; the
+  sneaking thief is black on black until the night eye lands. *The soldier's shader has about 1.2 s of its FXC budget
+  left (50.8 of 52 s):* the next feature in it needs room made first. *For M7:* the belt reads `s.items`, which
+  non-owners will not receive; the thief's turn to the cuffer is rig-only.
+- ◐ The HUD and sound (`track/heist-hud`).
 - *Left for the client/server split (M7):* a door opened or a lamp switched out of the player's sight shows at once;
   the fix is a memory of last-seen tiles and lamps, which the interest filter needs anyway. Bullet marks do not show
   on door faces.

@@ -11,9 +11,11 @@
  *   ended (`Game.dispose`: nothing of it is drawn or heard again) and the new
  *   one built on the same renderer — no page load, no program rebuilt — and
  *   drawn under the curtain until a frame of it is whole;
- * - **it is shown**: the curtain lifts and the scene comes up out of black
- *   (the menu comes in over its backdrop) — its clock held until then, so
- *   nothing of a match happens unseen;
+ * - **it is shown**: once the GPU has really drawn that frame (`FencePort`: a
+ *   driver that finishes a program at its first draw does it under the
+ *   curtain), the curtain lifts and the scene comes up out of black (the menu
+ *   comes in over its backdrop) — its clock held until then, so nothing of a
+ *   match happens unseen;
  * - **while a match runs** it watches it once a frame: paused or not, over or
  *   not — which is all the machine needs to know of a match.
  *
@@ -63,6 +65,14 @@ export interface CurtainPort {
   open(then: () => void): void;
 }
 
+/** The GPU's own word on what it was asked to draw (render/frame-fence.ts). */
+export interface FencePort {
+  /** Everything asked of it until now. */
+  mark(): void;
+  /** Has it drawn all of that? */
+  readonly passed: boolean;
+}
+
 /** How far the world being made has come: what the curtain prints while it waits. */
 export interface LoadProgress {
   /** What is being done: "Building the level", "Preparing shaders 12/31", "Drawing the first frame". */
@@ -83,6 +93,8 @@ export interface SessionOptions {
   /** The match the page opens without a menu: its address's options. */
   readonly first: MatchPlan;
   readonly curtain: CurtainPort;
+  /** The curtain lifts once the GPU has drawn the new world's first frame (none: once the frame is asked for). */
+  readonly fence?: FencePort;
   /** The shot harness's page: the clock never runs and nothing animates. */
   readonly manual: boolean;
   /** Times the first game's construction for the boot report. */
@@ -101,6 +113,12 @@ export interface SessionOptions {
 export const MATCH_FADE_IN: FadeCut = { from: 1, seconds: 0.9 };
 /** The world's sound goes down this long (s) as the curtain comes down. */
 const SOUND_OUT = 0.3;
+/**
+ * A world waits at most this many frames for the GPU's word on its first one; then the curtain lifts anyway. Frames,
+ * not seconds: a GPU that is really still drawing lets few frames through, and is waited for as long as it takes; a
+ * driver whose fence never signals lets them through at their pace, and is given up on in seconds.
+ */
+export const FENCE_PATIENCE = 600;
 /** What the curtain says while the menu's backdrop is made. */
 const MENU_LABEL: WorldLabel = { title: "Main menu", note: "Scrim" };
 
@@ -116,6 +134,10 @@ export class Session implements MatchHost {
   private first = true;
   /** Raised at each opening: a curtain that closes for an opening since overtaken does nothing. */
   private opening = 0;
+  /** The world asked for is built (false while the curtain is still coming down over the one before it). */
+  private built = false;
+  /** The world whose first frame is asked for and not yet drawn, the fence put after it, the frames waited (null: none waits). */
+  private landing: { readonly game: Game; readonly fence: FencePort; frames: number } | null = null;
 
   constructor(private readonly o: SessionOptions) {
     this.state = initialSession(o.menu !== null);
@@ -190,6 +212,8 @@ export class Session implements MatchHost {
 
   /** How far the world being made has come (the curtain prints it while it waits). */
   progress(): LoadProgress {
+    // (Nothing is made until the curtain is down: the world that still shows runs on under it.)
+    if (!this.built) return { step: "Loading", fraction: 0, detail: "" };
     const p = this.o.renderer.buildProgress();
     const level = this.current ? this.current.levelBuilt : 0;
     // (Only what the next screen waits for: programs pre-warming in the background hold nothing up.)
@@ -212,6 +236,7 @@ export class Session implements MatchHost {
     if (effect.type === "show") return this.show(effect.screen);
     const spec = effect.world === "match" ? effect.spec : null;
     const opening = ++this.opening;
+    this.built = false;
     // The world that shows goes under the curtain: its sound with it, the menu's parts on their own way out.
     this.handle?.leave();
     this.handle = null;
@@ -226,6 +251,7 @@ export class Session implements MatchHost {
     const o = this.o;
     const old = this.current;
     this.current = null;
+    this.landing = null;
     if (old) for (const line of old.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
     // A match that is played waits for every program where a build would block a frame (nothing builds during play).
     if (spec) o.renderer.requireAll();
@@ -238,6 +264,7 @@ export class Session implements MatchHost {
       return;
     }
     this.current = game;
+    this.built = true;
     this.plan = spec ? spec.plan : this.plan;
     game.onFatal = (message, cause) => this.fatal(message, cause);
     game.onReady = () => this.ready(game);
@@ -284,6 +311,15 @@ export class Session implements MatchHost {
     if (this.first) return this.send({ type: "ready", paused: game.paused });
     // Its clock waits for the curtain, which stays down a moment: nothing of the match happens unseen.
     game.driver.timeScale = 0;
+    const fence = this.o.manual ? undefined : this.o.fence;
+    if (!fence) return this.lift(game);
+    // The frame is asked for, not drawn yet: the curtain waits for the GPU's word on it (`watch`, once a frame).
+    fence.mark();
+    this.landing = { game, fence, frames: 0 };
+  }
+
+  /** The new world is on the screen behind the curtain: it lifts. */
+  private lift(game: Game): void {
     this.o.curtain.open(() => {
       if (game !== this.current || game.disposed) return;
       // The curtain lifts: the clock runs again (as the match's pause and slow motion say), and the machine is told.
@@ -307,11 +343,22 @@ export class Session implements MatchHost {
     }
     this.o.onReady?.(first);
     this.handle?.enter();
+    // Whatever fade the world comes up through (the match's, the menu's own) is in the picture from this frame on.
+    game.fade.update(0, game.post);
   }
 
-  /** Once a frame while a match runs: what the machine needs to know of it — paused or not, over or not. */
+  /**
+   * Once a frame: a world whose first frame the GPU has drawn (or that has waited its patience out) gets its curtain
+   * lifted; and while a match runs, what the machine needs to know of it — paused or not, over or not.
+   */
   private watch(game: Game): void {
-    if (game !== this.current || game.backdrop) return;
+    if (game !== this.current) return;
+    const landing = this.landing;
+    if (landing?.game === game && (landing.fence.passed || ++landing.frames >= FENCE_PATIENCE)) {
+      this.landing = null;
+      this.lift(game);
+    }
+    if (game.backdrop) return;
     const screen = this.state.screen;
     if (screen !== "playing" && screen !== "paused" && screen !== "results") return;
     if (game.paused !== (screen === "paused")) this.send({ type: game.paused ? "pause" : "resume" });
