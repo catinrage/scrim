@@ -74,7 +74,7 @@ MODELS.add(...NOISE_MODELS);
 // batch brings)
 MATERIALS.add(...ARCANA_MATERIALS);
 MODELS.add(...ARCANA_MODELS);
-// appended (Buildings: client/looks/buildings/, batch by batch — from the materials there are)
+// appended (Buildings: client/looks/buildings/, batch by batch)
 MODELS.add(...BUILDING_MODELS);
 // appended (the Depot's bulkhead lights, client/looks/fixtures/bulkhead-model.ts)
 MODELS.add(...BULKHEAD_MODELS);
