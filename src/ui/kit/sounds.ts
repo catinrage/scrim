@@ -11,11 +11,11 @@
  *   deny     nothing to do here              a dull, low knock
  *   start    the match starts                a low thump under three rising notes
  *
- * They play on the engine's own UI bus (`ui`: beside the match's mix, after
- * its muffle), so they stay clear — and are heard while one match ends and
- * the next is made —, and only while the engine runs: before the first
- * gesture has unlocked the audio, or while the game holds it still, a sound
- * is simply not played.
+ * They play on the engine's interface bus (`ui`: a chain of its own, on its
+ * own clock — audio/ui-bus.ts), so they stay clear, are heard while one match
+ * ends and the next is made, and over a paused match, whose own sound is held
+ * still. Before the first gesture has unlocked the audio, or while the page
+ * is out of sight, a sound is simply not played.
  */
 import type { AudioCore } from "../../audio/engine";
 
@@ -83,16 +83,16 @@ export class UiSounds {
     private readonly clock: () => number = () => performance.now(),
   ) {}
 
-  /** Play `sound`. False when it was not: no engine, the audio not running, or a tick too soon after the last. */
+  /** Play `sound`. False when it was not: no engine, the interface's audio not running, or a tick too soon after the last. */
   play(sound: UiSound): boolean {
     const core = this.core();
-    if (!core?.ready) return false;
+    if (!core?.uiReady) return false;
     if (TICKS.has(sound)) {
       const now = this.clock();
       if (now - this.lastTick < TICK_GAP_MS) return false;
       this.lastTick = now;
     }
-    UI_RECIPES[sound](core, core.ui, core.start);
+    UI_RECIPES[sound](core, core.ui, core.uiStart);
     return true;
   }
 }

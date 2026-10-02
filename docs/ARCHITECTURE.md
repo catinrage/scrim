@@ -7,10 +7,12 @@ How the code is laid out, how a frame flows, the contracts between parts, and wh
 
 ```
  Input ──► CommandSampler ──► Command (one per soldier per 1/64 s tick)
-                                  │
+                                  │  the link (net/): commands and actions up
                                   ▼
-                   Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
-                                  │                                           SimEvents (typed emitter + per-step log)
+          MatchServer: Sim.step(commands)  ── pure TS, seeded, deterministic ──►  SimState  (plain data)
+                                  │  the link: the state (a patch) and the events, stamped, down
+                                  ▼
+          the client's replica Sim (never stepped): SimState, SimEvents (typed emitter + per-step log)
                                   │ events (after each tick, read-only)
              ┌────────────────────┼─────────────────────┬──────────────────────┐
              ▼                    ▼                     ▼                      ▼
@@ -27,9 +29,11 @@ One rendered frame (`client/game.ts`, `Game.advance`):
 1. poll the gamepad, update the aim point (cursor unprojected at chest height, or the right stick);
 2. latch this frame's presses into the `CommandSampler` (no tap is lost between ticks);
 3. what the settings ask of the match is dispatched as actions, once per change (`client/match-settings.ts`); then
-   the driver (`client/driver.ts`: `LocalDriver`, the fixed-step loop) makes the N ticks due; each tick:
-   `Interpolator.capture(state)`, build the local command, `sim.step(commands)` (bots build their own commands
-   inside the step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`);
+   the driver (`client/replica-driver.ts`: the game's sim is a replica of its server's, and single player's server
+   runs in the page — see "Client and server" below) makes the N ticks due; each tick: `Interpolator.capture(state)`,
+   build the local command and send it, the server's `sim.step(commands)` (bots build their own commands inside the
+   step; the sim eases its own weather and derives its dark rules there: `sim/environment.ts`), the replica patched
+   to the new state, the tick's events re-emitted to the client's listeners;
 4. the `Visibility` eye follows the local soldier's interpolated pose (where the fog system puts the GPU's eye);
    every system's `update()`; particles advance;
 5. camera follows the interpolated soldier, leaning toward the aim point;
@@ -47,6 +51,73 @@ the rules that follow from them are the sim's to write. Client systems, the UI a
 sim function they call with the sim takes `SimRead` (`sim/context.ts`), not `SimContext`. A match is built by
 `createMatch` (`sim/recipe.ts`), which a headless server can call; a human's missing command is held for
 `rules.commandHold` ticks (`sim/sim.ts` `CommandSet`). Checked by `tests/boundary-*.test.ts`.
+
+**Client and server** (docs/plan principle 1, D1, D2, M7: single player runs through the same path as online play).
+
+- **The server** (`server/match-server.ts` `MatchServer`; plain TypeScript — no DOM, no clock, nothing of the client:
+  `tests/conventions.test.ts`) owns the authoritative `Sim` and is the only thing that steps it. It takes its
+  clients' commands (stamped with the client's own tick) and actions, makes the ticks due from the time it is fed
+  (`advance`, 64 Hz: `sim/fixed-step.ts`), and after every tick — and after an action taken between two — sends
+  each client the state it may have and the events since its last message, each with its `{tick, seq}`. Actions and
+  the clock (pause, slow motion) are an *operator's* to ask for: single player's one client is one; a guest's are
+  refused. It records the match it steps, or plays a replay for clients that only watch.
+- **The link** (`net/link.ts`): two ends, `send` / `receive` / `close`, a reliable lane (states, events, actions,
+  answers: all arrive, once, in order) and an unreliable one (a tick's commands: the next makes up for a lost one).
+  Messages are plain data (`net/protocol.ts`). `net/loopback.ts` is the first transport, in-process; it can be told
+  to round-trip every message through JSON or a structured clone, to hold deliveries for a later turn, and to lose
+  unreliable messages.
+- **The state on the wire** (`net/delta.ts`): the server keeps a shadow of what each client last had;
+  `diffInto(shadow, state)` answers a patch (plain data, 2–4 KB of JSON a tick at 5 v 5 against 60 KB of state) and
+  `applyPatch` writes it into the client's copy in place, so a soldier, an entity or an item that stays is the same
+  object — as in a sim that is stepped. Equality is the canonical hash's, key order included.
+- **The replica** (`net/replica.ts`, `client/replica-driver.ts`): the client's `Sim` is never stepped (`step`
+  throws). `ReplicaDriver`, the game's `SimDriver`, loads the hello's snapshot, applies each state, then re-emits its
+  events through the replica's emitter with the server's stamps: every client system, the UI and the audio run on it
+  unchanged. Commands and every `ctx.dispatch` action go up the link.
+- **Single player** (`client/listen.ts`): the game makes a `MatchServer` in the page, a loopback link and a
+  `ReplicaDriver`, and the server is stepped *inside the client's frame*, tick by tick: the tick's commands are
+  sampled, sent, stepped, and its state and events are back before the frame goes on. Nothing waits: a command
+  sampled in a frame is in that frame's picture, and an action is answered before `dispatch` returns. Decided by
+  measurement against predicting the local soldier (`bun tools/loopback-bench.ts [--node]`: the same picture frame
+  for frame and no frame of delay, where prediction with the server on its own clock shows everything but the
+  soldier's own movement a frame late and costs more). What it costs is one walk of the state a tick (the diff).
+  `tests/loopback-game.test.ts` plays a session in every mode both ways: the same picture, state, events and sounds,
+  frame for frame. The sim stepped in the page (`LocalDriver`) stays for one release behind `GameOptions.local`
+  (`?local=1`); `?wire=json|clone` round-trips every message.
+- **Tests and the debug API** write to the sim that is stepped, never the replica: `Game.authority` (the server's
+  sim; `__scrim.game.sim` is that one), and `Game.sync()` shows the replica what was written (the game does it at
+  each frame's start once the sim was handed out). A test that sets its scene by hand — a soldier armed or moved,
+  `applyDamage(sim, …)` — does it in `game.authority`; a headless game's replica is watched
+  (`tests/game-fixtures.ts`: `watchReplica`), and a frame after `game.sim` was written to throws, naming this.
+
+Seams left for what is not built yet:
+
+- **The per-client filter** (who may know what: `sim/interest/`): one function on the server's send side,
+  `ShareFilter` (`server/seat.ts`), reached through `MatchServer.stateFor(seat, events)`. Given the seat (whose eyes:
+  `soldier`, which follows a take-over) and the whole (the sim's own state, the events since the last send) it
+  answers the share that client is sent; the share is diffed against that client's own shadow, so nothing else
+  changes on either end. It is asked once a client a send: after every tick, after anything else that changed the
+  match (an action between two ticks), and as the client joins (no events then) — a filter with a memory (what a
+  player has seen) is moved on every tick, keeps it under `seat.id`, and drops it when the server says the client
+  has left (`ServerOptions.left`). The match's interest filter is that function: `new MatchServer(recipe, { filter,
+  left: filter.left })` with `filter = interestFilter()` (`tests/server-interest.test.ts`: three clients on
+  round-tripping links, each replica exactly its share; `tests/interest-wired.test.ts`: the real `Game` on it).
+  **Single player is not filtered yet**: `client/listen.ts` makes its server with the default, `SHARE_ALL`
+  (everything, to its one client, an operator). Turning the filter on there is a decision — the fog of war becomes
+  the server's, and what the page's own tools read of the server's own goes (Heist's HUD reads `bot.guard`, the debug
+  overlay `bot.mode`; `interestFilter`'s `exempt` leaves chosen seats their whole).
+- **A real socket**: another `LinkEnd` pair (a WebSocket for the reliable lane, datagrams for the other: D6); a
+  game is given it through `GameOptions.open` (`client/listen.ts` `MatchOpener`: connect, wait for the hello, answer
+  the driver). With no server in the page the driver already shows states as they arrive, sends commands at its own
+  64 Hz and answers `undefined` from `dispatch` (`tests/replica-driver.test.ts`: a loopback that delivers later).
+  A join by message (name, team), a "ready" once the page has its shaders, and late joiners' catch-up come with it.
+- **A binary codec** packs `net/protocol.ts`'s messages; the patch nodes are few (`net/delta.ts` header) and timers
+  as deadline ticks would halve them (M8a).
+- **Prediction reconciled with a late server** (`sim/predict.ts`; `StateMessage.ack` names the last commands a tick
+  took): `tools/loopback-predict.ts` is a measuring prototype only — no hands, no smoothing, no matching of
+  predicted events (M8). **Lag compensation** needs the server to keep a short history of bodies (M8b).
+- **A headless server process**: a loop that calls `MatchServer.advance(elapsed)` and accepts links; what the
+  operator may do (`Seat.operator`) becomes a permission set there (debug operations are gated by it today, whole).
 
 Render pipeline (`render/renderer.ts`; the model atlas bound on texture unit 11 with the world's textures): occlusion
 rows (eye + shadowed lights, props cutting the light rows; the smoke rows of the lights crossing smoke) → decal
@@ -121,6 +192,9 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/` | Map definitions + registry: Dust Valley (`dust-valley/`, the default since Phase 2), Dust Yard (`dust-yard.ts`, `?map=dust-yard`; `RANGE` — a lane per dummy, the plank platform —, `SPOTS`, one lookout) and the M0 `test-yard` (tests, `?map=test-yard`). Notes: [tracks/world-light.md](tracks/world-light.md) |
 | `src/maps/builder/` | The map builder (maps as data, the seed of the map editor): `MapBuilder` keeps a map in layers (solid class, floor, wall, flags per tile; road tiles; markers; props, placements, lookouts; the road graph) and `encodeMap` writes the `MapDef` the parser reads (ASCII rows with a legend it allocates). Shapes: `structures.ts` (`road` — a band that joins the graph, `lanes` for its centre line —, `building` solid or hollow with doors, `partition`, `wallRing` with gates, `colonnade`, `sandbagNest`, `mortarPit`, `helipad`, `parkingBay`, `clearLanes`), `nature.ts` (`ridges`, `outcrop` with lobes, `patch`, `scatter`, `fillCracks`, `sealBorder`, `connectPockets`), `blocks.ts` (`cityBlock` + `courtyards`: town blocks of houses, alleys and courtyard houses) |
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
+| `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes), `loopback.ts` (the in-process transport), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
+| `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam) |
+| `src/client/listen.ts`, `replica-driver.ts`, `driver.ts` | How a game gets its match: `openMatch` (a `MatchServer` in the page behind a loopback link — single player —, or the sim stepped in the page behind `GameOptions.local`); `ReplicaDriver` (the game's `SimDriver`: its sim a replica of the server's); `LocalDriver` (the fallback) |
 | `src/client/game.ts` | `Game` (implements `ClientContext`): commands, systems, camera, render, over the sim its driver advances (`client/driver.ts`); its match is built by the recipe (`sim/recipe.ts` `createMatch`: the teams, `freeForAll`, and the roster — `addBots`: a count per team, each team's definition's names and primaries, the other teams' bots first each round; `DEFAULT_BOTS` `[0, 1]`: the player and Viper), and what its settings ask of it goes as actions (`client/match-settings.ts`) |
 | `src/client/url-options.ts` | Page URL → `GameOptions`: `?manual` (bots' AI off), `?ai`, `?bots=FvE` (`AvBvC`: a count per team), `?teams=a,b,c`, `?ffa`, `?mode=tdm|dm`, `?limit=`, `?minutes=` (P6b), `?map` (see Debug API) |
 | `src/client/loop.ts` | `FixedStep`: accumulator, `alpha`, `timeScale` (slow motion), step cap |
@@ -156,6 +230,15 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/client/session/` | The page's session (shell SH.3): `machine.ts` (the pure state machine: boot → menu → loading → playing ⇄ paused → results → menu, `reduce`, `inputOf`, `worldOf`), `spec.ts` (`MatchPlan`: a match's `GameOptions` as the URL or the menu's setup gives them; `restartSpec`, `changedSpec`, `matchLabel`), `session.ts` (`Session implements MatchHost`: ends the game that runs and builds the next on the same renderer, input and audio engine, behind the curtain) |
 | `src/render/frame-fence.ts` | `FrameFence`: has the GPU drawn what it was asked to? (`mark()` a sync object after the frame, `passed` read once a frame, never waited on) |
 | `src/ui/shell/curtain.ts`, `ui/css/curtain.css` | The curtain between two worlds (the session's `CurtainPort`): down while one match ends and the next is made, printing what is really waited for (`Session.progress`: the level, the programs a backend still builds, the first frame) |
+| `src/client/config/` | The registry of settings (shell SH.4): `registry.ts` (`SettingDef`: id, type — toggle, choice, range, key —, range or choices, default, label, help, tab, `scope` player or match, `apply` kind; `SETTINGS`, `SETTING_TABS`, `settingValue`, `formatSetting`), `defs-*.ts` (every setting, tab by tab), `store.ts` (`SettingsStore`: what the player keeps, by id, in `scrim:settings:v2`; `migrateV1`), `apply.ts` (`applySetting`: a field of the world's settings and `applySettings`, a property or flag on the page's root, the devices' bindings, the app's window), `host.ts` (`SettingsHost`: `get`, `set`, `reset`, `on`, `fields`, `bindings` — the one way a setting is read and changed live). Nothing is a setting outside it (`tests/settings-registry.test.ts`) |
+| `src/core/bindings.ts` | The input bindings as data: `BINDABLE` actions, `DEFAULT_BINDINGS` (tokens: `KeyW`, `Mouse1`, `Alt+Mouse1`, `WheelUp`, `Pad7`; two keys and a gamepad button an action), `compileBindings` → `BindingTable` (what `Input.setBindings` reads), `conflictsOf`, `withSlot`, `tokenLabel`; `FIXED` and `RESERVED` (Esc, Enter: never rebound) |
+| `src/ui/settings/` | The settings page (SH.4) over the registry: `model.ts` (pure: tabs, the focus on each, a key waited for, a question asked; `reduce` → effects `set`, `reset`, `preview`, `capture`, `close`), `rows.ts` (a tab's rows and how each prints), `figures.ts` (the pictures beside a value: a kit as worn, the crosshair as drawn), `view.ts`, `screen.ts` (`SettingsScreen`, `__scrim.ext.settings`), `gpu.ts` (the Video tab's small print) |
+| `src/ui/pause/`, `src/ui/results.ts`, `src/ui/match-screens.ts` | The pause menu and the way on from a match's end (SH.6), each a pure model and the kit's parts; `MatchScreens`: their glue over a match — one `NavDevices`, their sounds, and how far the frame behind them is held (`PostParams.hold`: the bloom chain reused as the blur, `render/bloom.ts heldChain`) |
+| `src/ui/key-labels.ts` | The keys the game prints follow the bindings: `keyLabels(bindings)` (an action's first key's label → the label of the key it has now), `formatKeys(text, labels)` (ui/dom.ts), `relabelKeys(root, labels)` |
+| `src/ui/form.ts`, `src/ui/focus.ts` | A panel's rows on the kit's parts (slider, switch, choice, chevrons), each bound by a getter and a setter (the sandbox panel takes its rows from the registry and sets through `SettingsHost`); the DOM's own focus for the panels that walk it |
+| `src/audio/ui-bus.ts`, `src/audio/previews.ts` | The interface's sound on a chain and — live — an audio context of its own, which runs on while the world's is held (`AudioCore.hold(held, away)`; `ui`, `uiReady`, `uiStart`, `preview(bus)`); a level's preview: a short sound at the level its bus has now |
+| `src/client/desktop-api.ts`, `src/client/desktop-bridge.ts` | What the desktop app exposes to its page (`window.scrimDesktop`: `quit`, `windowMode`, `setWindowMode`, `onWindowMode`) and the page's side: `desktopBridge()` (null in a browser), `canQuit`, `quitApp`, `DesktopWindow` (the settings' `WindowPort`). The app's side: `desktop/preload.ts`, `desktop/bridge.ts` (`serveBridge`: only the game's own page is answered), `desktop/window-mode.ts` (`WindowModes`) |
+| `src/client/boot/shader-history.ts` | `ShaderHistory`: has this machine prepared these shaders before (a mark a program, by its sources and the GPU's name, in `scrim:shaders:v1`)? The loading states say so the first time (`ui/loading-screen.ts`, the curtain's `LoadProgress.first`) |
 | `src/client/game-options.ts`, `local-aim.ts`, `match-layer.ts` | `GameOptions` (what a `Game` is built from); the local player's aim point and air target (a match's own: `Game.aiming`); the match's DOM layer `#ui` (`matchLayer()`, emptied by `Game.dispose`) |
 | `src/client/particles.ts` | Pooled CPU particles (ported); two pools: `glow` and `lit` |
 | `src/client/post.ts`, `sky.ts`, `settings.ts`, `perf.ts`, `debug.ts` | Post defaults, time of day, sandbox settings, adaptive resolution (M6: judged on trimmed one-second windows, backoff, undoes drops that do not pay; [tracks/perf.md](tracks/perf.md)), `window.__scrim` |
@@ -166,7 +249,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/render/frame.ts` | `FrameView` and everything in it — the renderer's only input |
 | `src/render/frame-uniforms.ts` | The std140 `Frame` block: layout table → GLSL + `packFrame` |
 | `src/render/renderer.ts` | Passes, targets, program build queue (`ProgramRegistry`), adaptive `renderScale`, `bloomLevels` (quality) |
-| `src/render/model-atlas.ts`, `model-code.ts`, `model-bounds.ts` | The model atlas (P7b; its second encoding, M4.7): `packAtlas` (every model and material into an RGBA32F texture: a row a model — a 24-texel header: bounds, rest pose, held magazine, pivots, 16 bins of parts along x; then 5 texels a part, 64 parts a row, a model of more continuing in pages of its own after the last model's row — and the materials in columns of their own, four a row), `ModelAtlas` (the texture on `TEX_UNIT.models`; `sync` packs it again when a registry has grown), `atlasRows`, `atlasUse` (how full each limit is), `modelBins`; `MAX_PARTS` 256, `ITEM_PARTS` 32, `MAX_MATERIALS` 4096, `MAX_ROWS` 2048. `model-code.ts`: a part's code as two floats, field by field (`CODE`: shape, animation, pattern, custom part; material, flags), `packCode` (a value past its field throws, naming the model and the part), the shader's readers (`CODE_GLSL`). `model-bounds.ts`: `modelBounds`, `partBox`, `partExtent`, `partRadius`, `turnQuat` |
+| `src/render/model-atlas.ts`, `model-code.ts`, `model-bounds.ts` | The model atlas (P7b; its second encoding, M4.7): `packAtlas` (every model and material into an RGBA32F texture: a row a model — a 24-texel header: bounds, rest pose, held magazine, pivots, 16 bins of parts along x; then 5 texels a part, 64 parts a row, a model of more continuing in pages of its own after the last model's row, which only the `model-paged` program's loop follows — and the materials in columns of their own, a row each), `ModelAtlas` (the texture on `TEX_UNIT.models`; `sync` packs it again when a registry has grown), `atlasRows`, `atlasUse` (how full each limit is), `modelBins`; `MAX_PARTS` 256, `ITEM_PARTS` 32, `MAX_MATERIALS` 2048, `MAX_ROWS` 2048. `model-code.ts`: a part's code as two floats, field by field (`CODE`: shape, animation, flags; material, pattern, custom part — the order the loop reads them in), `packCode` (a value past its field throws, naming the model and the part), the shader's readers (`CODE_GLSL`). `model-bounds.ts`: `modelBounds`, `partBox`, `partExtent`, `partRadius`, `turnQuat` |
 | `src/render/gpu-timer.ts`, `entity-list.ts` | Per-pass GPU timer queries (off and free unless asked; the overhead round's `overhead` pass); the entity draw list (quads that cannot reach the view are skipped, stable order, no allocation) by group (`ENTITY_GROUP`: alpha, additive, overhead) |
 | `src/render/gl.ts` | Copied from Sonic Sense (programs, textures, render targets) |
 | `src/render/level-textures.ts` | Tile texture + wall-distance field (open ground far from any solid or roof is filled tile by tile: Dust Valley builds in ~170 ms), built from the sim's tiles; `markTile` rebuilds round a changed tile (the sim's `tile` event, `client/game.ts`) |
@@ -246,9 +329,10 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   several ticks. A snapshot is only as old as its build (the state's fields grow); what lasts is a replay (inputs).
 - **Replays** (`sim/replay.ts`, D23): a match as its inputs — the engine's fingerprint and the content hash, the recipe
   and seed, the commands (one entry where a soldier's changes) and the actions by step, the state's hash every second.
-  `ReplayRecorder` is told each step by whoever steps the sim (`LocalDriver.recorder`; `?record=1`,
+  `ReplayRecorder` is told each step by whoever steps the sim (the page's `MatchServer`; `?record=1`,
   `__scrim.game.replay()`); `playReplay` runs one headless and checks its hashes (`bun tools/replay.ts record|check`);
-  `?replay=<file>` plays one in the page through `client/replay-driver.ts`, with everything a live match shows. The
+  `?replay=<file>` plays one in the page — its server's ticks take the recorded inputs and the game watches
+  (`client/replay-driver.ts` `replayOptions`) —, with everything a live match shows. The
   same hashes in Bun and V8 (`tests/sim-replay.test.ts`).
 - **Sandbox actions** outside `step()` — `addSoldier`, `removeSoldier` (emits `leave`), `reset` (emits `reset`, then a
   `spawn` per soldier; same seed, rules and roster — skins included —, so ids repeat), `setSkin` (a soldier's look;
@@ -946,8 +1030,8 @@ mode without one is drawn as the sky has it. Heist's is `client/looks/heist/nigh
   look's kits in registry order, each with its team colour (`SK_TEAM`) and sleeve shade (`SK_SLEEVE`); a body takes
   its row in `uP[0].z` (`paletteRow`: its look's first row + its skin) and the shader branches on it (uniform per
   draw: one program for every skin of every team — a third team is four more rows), its shadow the ring's paint in
-  `uP[2]`. Every skin keeps its team's colour on the head and shoulders. The settings menu's Kit previews them
-  (`ui/kit-figure.ts`).
+  `uP[2]`. Every skin keeps its team's colour on the head and shoulders. The settings page's Game tab shows the
+  kit picked as its figure (`ui/kit-figure.ts`, `ui/settings/figures.ts`).
 - **Falls** (fix round): `rig.onDeath(at, angle, lay?)` with `layFall(map, x, y, angle)` (`rig/fall-room.ts`): the
   full fall along the blow where there is room, else turned along a wall, lying flat with a shorter slide or
   crumpled against it (`death.ts` `fallLayout`); the blood pool gathers where it lies (`bleedAlong`). A fallen body
@@ -981,7 +1065,10 @@ somebody keeps:
   is removed in the system's `dispose`;
 - **debug helpers** registered while a system attaches are taken out with the match;
 - **audio**: the engine is the page's (`ctx.audio`); a match's voices and loops play into the per-match mix, which
-  `AudioCore.cut()` drops whole as the match ends (the UI's own sounds play on `core.ui`, which stays);
+  `AudioCore.cut()` drops whole as the match ends (the UI's own sounds play on `core.ui`, which stays — and, live,
+  on a context of its own: `core.hold(true)` suspends the world's context in a pause, the interface's runs on;
+  nothing of a match may be made into it — a match's sounds use its voices and `core.start`, the interface's
+  `core.ui` / `core.preview(bus)` and `core.uiStart`);
 - **GPU**: the renderer and its programs stay; the level's textures are replaced only when the next match's map
   differs (`Renderer.useLevel`); a system that makes its own GL objects deletes them in `dispose`;
 - **module-level state is not a match's**: what a module keeps between frames lives on the Game or its systems.
@@ -1040,15 +1127,28 @@ is not the local player's own or a friend's (`friendly`); what belongs to no tea
 day, fog of war, sound pings, god mode, infinite ammo, armour, bots AI / fire, slow motion, screen shake, the debug
 views, camera `viewHeight` / `cameraHeight` (pushed into the camera by `applySettings`), volumes (master, sfx,
 ambience), damage numbers and the crosshair hit flash. Fog of war is on by default (PLAN §12.3). M6 appended
-`graphicsQuality` (`client/quality.ts`; the settings menu's Graphics › Quality, remembered with the preferences). The weather round
+`graphicsQuality` (`client/quality.ts`; Settings › Video › Preset, remembered with the preferences). The weather round
 appended `weather`, `weatherIntensity`, `windStrength`, `windFrom` (the panel's Weather group, remembered too). The
-skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on each team: Settings › Kit,
-`ui/kit-picker.ts`, remembered; the Game dresses the player in it, `pickedSkin`; since P6a a team look names the field
+skins round appended `skinRaiders`, `skinTaskForce` (the kit the player wears on each team: Settings › Game › Kit,
+remembered; the Game dresses the player in it, `pickedSkin`; since P6a a team look names the field
 that remembers its kit, `TeamLook.pick`, and a team without one wears its classic look).
+
+Every one of these fields is a **setting** in the registry (`client/config`, SH.4): a definition — id, type, range or
+choices, default, label, help, tab, the player's own or a rule of the match, how it applies — that the settings page
+(`ui/settings`) lists tab by tab, the store keeps (`scrim:settings:v2`, by id) and the host applies live
+(`SettingsHost.set`). The settings page appended the video's parts under the preset (`renderScale`,
+`adaptiveResolution`, `bloomQuality`, `filmGrain`, `lightQuality`, `particleQuality`, `weatherDetail`), `fpsCap`,
+`volumeUi`, `walk`, the crosshair's `crosshairStyle` / `crosshairColor` / `crosshairSize`, `reduceFlashes`
+(`client/post.ts flashGain`, `PostParams.darkGlare`), `teamColours` and `holdToFire`; the page's own (interface and
+HUD scale, reduced motion) are custom properties and flags on the page's root, the bindings are tokens by action
+(`core/bindings.ts`), and the window's mode is the desktop app's (`client/desktop-bridge.ts`).
 
 ### Input (`core/input.ts` → `client/controls.ts` → `Command`)
 
-`KEY_BINDINGS` (keyboard) plus the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
+The devices read a `BindingTable` (`core/bindings.ts`): `Input.setBindings(table)`, compiled from the player's
+bindings — each a setting (`bind.<action>`, `client/config`) rebound on the settings page — over `DEFAULT_BINDINGS`;
+what follows names the keys an action has at first (`KEY_BINDINGS` is that table's keyboard half). The keyboard plus
+the mouse (left = fire, right = alt, wheel = next / prev) and the gamepad map to
 actions; the `CommandSampler` turns them into one `Command` per tick (`BUTTON_ACTIONS`, `SLOT_ACTIONS`): WASD /
 arrows move, Shift walk, R reload, E use, **G drop**, F flashlight, C crouch, V the gadget (the d-pad's right; the
 arm slot's action, unread until the riot shield), 1–7 the categories (`SLOT_ACTIONS`: 1–4 the
@@ -1070,6 +1170,12 @@ while the controls are away, and back in play until the player presses Fire agai
 weapons puts the pin back, as any switch does).
 
 ### Debug API (`window.__scrim`, `client/debug.ts`)
+
+The API is the operator's hand on the match: `game.sim` is the sim that is stepped — the page's server's
+(`Game.authority`), not the replica the game shows — so a scenario reads the truth and what it writes there lands in
+the match (a soldier added, a field set by hand, `sim.step` wrapped, an event emitted for the client's effects: it
+travels down the link like any other). The game's picture follows at the API's next call, at `ext`, and at the next
+step or frame (`Game.sync`).
 
 `ready`, `debugStep(seconds, fps?, command?)`, `hold(command | null)`, `teleport(x, y, id?)`, `setAim(x, y)` /
 `setAim(null)`, `camera({ x, y, viewHeight, height } | null)` (pins fields in `Camera.view()`; null shows the
@@ -1116,6 +1222,35 @@ programs behind the loading bar (`RendererOptions.staged`), the optional ones a 
 prints the count): still none during play. `__scrim.boot` (the boot report)
 lists `failures`, `glErrors` (reading it reads the context's pending errors) and `fatal`; `tools/shot.ts`,
 `tools/fxc-bench.ts --load` and `desktop/boot-check.ts` exit non-zero on any (`bootProblems`).
+
+**Shader features and the FXC budget** (`tests/shader-budget.test.ts`, `tools/shader-budgets.ts`). Chrome on Windows
+compiles every program with FXC, in a time that grows with the square of the program's size; each program has a budget
+in estimated seconds, and a budget is never raised to let a feature in. Before writing a shader feature:
+
+1. **See what it will cost.** `bun tools/shader-cost.ts` lists every program against its budget (`room`: the weighted
+   tokens left); `bun tools/shader-cost.ts <label>` breaks one down by feature and by function, `--plus=N` says what
+   N more weighted tokens would make it (count a function of the size you plan; a token inside a loop counts twice,
+   and every call site of a helper is a copy of it), `--without=fn,…` what it would be without some.
+2. **What only some matches, maps or looks show is a variant** (`render/shader-features.ts`): wrap its code in
+   `#ifndef NO_<ID> … #endif`. A kit's headgear, torso and pack and a floor or wall material have their ids already
+   (`HEAD_<NAME>`, `TORSO_<NAME>`, `PACK_<NAME>`, `FLOOR_<NAME>`, `WALL_<NAME>`: a new row of those tables is a new
+   feature); anything else gets a line in `OTHER_FEATURES`, and a line in `client/shader-needs.ts` that says which
+   content shows it — from what the match *can* produce (its teams' looks, its map's tiles, its definitions and their
+   looks), never from what is on screen. Where FXC compiles, a page opened on a match then builds the program without
+   it unless that match can show it; the whole program (every other backend, a page that went through the menu or
+   played a second kind of match, the budget test) still has it, so it must fit there too.
+   `tests/shader-features.test.ts` checks that every switch is a known one and wraps the code of its own name.
+3. **What does not fit gets a program of its own**, as the scene and the bodies have: a material family a scene part
+   (`glsl/scene-parts.ts`: the trace sends each pixel to its part's program), a body's stretch a pass
+   (`glsl/entity-soldier.ts`, the body scratch), what lies over the lit scene the air pass (`glsl/scene.ts`
+   `sceneAirFs`: the fog of war, the mist, the smoke's glow, built once for every part), a look its own entity shader.
+4. **Spend less on the same picture**: one call site for a heavy function (two cases through one call, a loop the
+   compiler keeps rolled with `LOOP_ZERO` for a few copies); a tile's height through `heightAt`, its open floor
+   through `openFloorAt`, never the whole `tileAt` for one field; work that does not change per light or per sample
+   outside the loop.
+
+A page opened on a match builds its variants behind its loading state; nothing is built for a feature in the middle of
+play unless the content failed to declare it (`Renderer.needFeature`: built then, and said in the console).
 
 **Page URL options** (`client/url-options.ts`; the harness passes `?manual` or `?live`, plus `SHOT_QUERY`):
 

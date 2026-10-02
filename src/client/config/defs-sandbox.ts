@@ -7,7 +7,7 @@
  * so every session starts fair, and what is remembered — the weather, the
  * moon, no reloads — is only what a local match is created with.
  */
-import { MAX_WIND, WEATHER_KINDS } from "../weather";
+import { MAX_WIND, PRESET_WIND, WEATHER_KINDS } from "../weather";
 import { TIME_PRESETS } from "../sky";
 import { BOT_DIFFICULTIES } from "../../sim/content";
 import { TEST_PREFIX } from "../../sim/registry";
@@ -24,16 +24,20 @@ export const HOUR_PRESETS = TIME_PRESETS;
 export const SANDBOX_SETTINGS: readonly SettingDef[] = [
   range("timeOfDay", { ...rule("env.hour", "Light", "Hour", "The hour of the day."), min: 0, max: 24, step: 0.25, format: "hour" }),
   range("moonlight", { ...rule("env.moonlight", "Light", "Moonlight", "The moon's light at night: none, and only lamps and fires show the world.", true), min: 0, max: 1, step: 0.05, format: "percent" }),
-  choice("weather", { ...rule("env.weather", "Weather", "Weather", "The sky's preset; it brings its own wind.", true), choices: named(WEATHER_KINDS, WEATHER_NAME) }),
+  choice("weather", {
+    ...rule("env.weather", "Weather", "Weather", "The sky's preset; it brings its own wind.", true),
+    choices: named(WEATHER_KINDS, WEATHER_NAME),
+    sets: Object.fromEntries(WEATHER_KINDS.map((k) => [k, { "env.wind": PRESET_WIND[k] }])),
+  }),
   range("weatherIntensity", { ...rule("env.weather_intensity", "Weather", "Intensity", "How much of the weather there is.", true), min: 0, max: 1, step: 0.05, format: "percent" }),
   range("windStrength", { ...rule("env.wind", "Weather", "Wind", "The wind's strength.", true), min: 0, max: MAX_WIND, step: 0.5, format: "speed" }),
   range("windFrom", { ...rule("env.wind_from", "Weather", "Wind from", "The compass bearing the wind comes from.", true), min: 0, max: 359, step: 1, format: "degrees" }),
   choice("slowMotion", {
     ...rule("sandbox.slow_motion", "World", "Slow motion", "The match's clock: whole, half or quarter speed."),
     choices: [
-      { value: 1, label: "1×" },
-      { value: 0.5, label: "½×" },
-      { value: 0.25, label: "¼×" },
+      { value: 1, label: "1×", name: "full" },
+      { value: 0.5, label: "½×", name: "half" },
+      { value: 0.25, label: "¼×", name: "quarter" },
     ],
   }),
   toggle("godMode", rule("rules.god", "Rules", "God mode", "Nothing hurts you.")),

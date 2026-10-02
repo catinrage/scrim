@@ -21,8 +21,8 @@
  * (the checks alone, at any SHOT_W × SHOT_H).
  *
  * The page is opened as the desktop app's (the primary client: its main list
- * has Quit) by naming Electron in the browser's user agent; SHELL_AS=web
- * leaves the browser as it is.
+ * has Quit) with a stand-in for the app's bridge (common.ts `asDesktop`);
+ * SHELL_AS=web leaves the browser as it is.
  *
  * `shell-live` is the same loop on the real-time clock (no stills): the
  * entrance, the scene coming up out of black, a level's panels swapped, the
@@ -35,7 +35,7 @@
  */
 import type { Page } from "playwright-core";
 import { MENU_STAGE } from "../../src/client/looks/backdrops";
-import { fail, reopen, reopenLive, run, viewport, warmUp, type Scenarios } from "./common";
+import { asDesktop, fail, reopen, reopenLive, run, viewport, warmUp, type Scenarios } from "./common";
 import { settle } from "./ui-kit";
 
 interface ShellState {
@@ -110,10 +110,7 @@ export const SHELL_SCENARIOS: Scenarios = {
     const desktop = process.env.SHELL_AS !== "web";
     // The page as a player's address asks for it (the harness's own keeps `?manual`: the clock is the scenario's).
     if (!(await run(page, "!!(window.__scrim && __scrim.ext.shell)"))) {
-      if (desktop) {
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send("Emulation.setUserAgentOverride", { userAgent: `${(await run(page, "navigator.userAgent")) as string} Electron/44.0.0` });
-      }
+      if (desktop) await asDesktop(page);
       await reopen(page, "menu=1");
     }
     check((await run(page, "__scrim.game.backdrop && __scrim.game.localId")) === -1, "the game behind the menu has no local player");
@@ -182,10 +179,10 @@ export const SHELL_SCENARIOS: Scenarios = {
     await page.keyboard.press("Escape");
     s = await state(page);
     check(s.level === "main" && s.focus === 0, "and again to the main list");
-    // Settings opens the game's page over the menu, and Escape closes it.
+    // Settings opens the settings page over the menu (ui/settings: the `settings` scenario is its own), and Escape closes it.
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    check((await state(page)).settings && (await run(page, "!!document.querySelector('.shell-legacy [data-ui=settings]:not([hidden])')")) === true, "Settings opens the settings page");
+    check((await state(page)).settings && (await run(page, "!!document.querySelector('#shell > [data-ui=settings]:not([hidden])')")) === true, "Settings opens the settings page");
     await page.keyboard.press("Escape");
     check(!(await state(page)).settings, "Escape closes it");
     // The pointer alone: over an entry it takes the focus.
@@ -236,8 +233,8 @@ export const SHELL_SCENARIOS: Scenarios = {
     // Esc: the pause menu, with the way back.
     await page.keyboard.press("Escape");
     await step(page, 0.1);
-    const items = (await run(page, "[...document.querySelectorAll('[data-ui=pause] .menu-item')].map((n) => n.dataset.action)")) as string[];
-    check((await screen()) === "paused" && items.join() === "resume,settings,sandbox,restart,leave", `the pause menu offers the way back (${items.join(", ")})`);
+    const items = (await run(page, "[...document.querySelectorAll('[data-ui=pause] .k-entry')].map((n) => n.dataset.action)")) as string[];
+    check((await screen()) === "paused" && items.join() === `resume,settings,restart,leave${desktop ? ",quit" : ""}`, `the pause menu offers the way back (${items.join(", ")})`);
     // (A page on the manual clock draws no frames of its own: the menu's entrance is finished by hand.)
     await settle(page);
     if (stills.includes("pause")) await snap(`pause-${size}`);

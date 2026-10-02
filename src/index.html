@@ -15,12 +15,21 @@
     <!-- DOM overlay: the HUD, panels and menus (src/ui/game-ui.ts builds them here). -->
     <div id="ui"></div>
 
-    <div id="loading" class="loading" role="status" aria-live="polite">
-      <img class="loading-logo" src="../assets/branding/icons/scrim-256.png" width="256" height="256" alt="" aria-hidden="true" />
-      <p class="eyebrow">Scrim</p>
-      <div class="loading-bar" aria-hidden="true"><span></span></div>
-      <p class="loading-note">Starting&hellip;</p>
-      <p class="loading-detail"></p>
+    <!-- The first loading screen (src/ui/loading-screen.ts; ui/css/loading.css): the first page of the menu's manual. -->
+    <div id="loading" class="kit loading" role="status" aria-live="polite">
+      <div class="loading-marks" aria-hidden="true"><i class="shell-mark shell-mark--tl"></i><i class="shell-mark shell-mark--tr"></i><i class="shell-mark shell-mark--bl"></i><i class="shell-mark shell-mark--br"></i></div>
+      <div class="loading-brand" aria-hidden="true">
+        <img class="loading-logo" src="../assets/branding/icons/scrim-256.png" width="256" height="256" alt="" />
+        <p class="loading-wordmark">Scrim</p>
+      </div>
+      <div class="loading-card">
+        <p class="loading-eyebrow k-label k-label--gold">Starting up</p>
+        <p class="loading-title">Loading</p>
+        <div class="loading-bar" aria-hidden="true"><span></span></div>
+        <p class="loading-note k-label">Starting&hellip;</p>
+        <p class="loading-detail k-label k-label--dim"></p>
+        <p class="loading-first" hidden><b>First start</b>The shaders are being prepared for this machine. That happens once: the next start takes seconds.</p>
+      </div>
     </div>
 
     <!-- The error screen (src/ui/fatal-screen.ts): shown once the game has stopped for good. -->

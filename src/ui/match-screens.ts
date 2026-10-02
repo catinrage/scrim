@@ -1,0 +1,229 @@
+/**
+ * The kit's screens over a match (docs/plan/milestones/shell.md SH.4, SH.6):
+ * the pause menu (ui/pause), the settings page (ui/settings) and the way on
+ * from a match's end (ui/results.ts, on the mode's banner: ui/mode-hud.ts).
+ * Each keeps its focus in a model; one set of devices (ui/kit/nav.ts
+ * `NavDevices`) gives them the keyboard's and the gamepad's actions while one
+ * of them is up — heard before the game's own input, so a menu's key is never
+ * also the game's. Their sounds play on the page's audio engine, on its
+ * interface bus: heard while the match — and its sound — is paused.
+ *
+ * Behind the pause menu and a result at the centre the frame is held: out of
+ * focus and dimmed by the post chain itself (`hold`: PostParams.hold), eased
+ * on real time — and the HUD, which is drawn over the frame, steps back. Not
+ * behind the settings, where a change is to be seen.
+ *
+ * Which layer is up is the HUD's (ui/game-ui.ts, ui/layers.ts): it tells
+ * this as a layer comes and goes (`show`), and this asks for another through
+ * `MatchScreensHost`.
+ */
+import { levelsOf, Previews } from "../audio/previews";
+import type { SettingsHost } from "../client/config/host";
+import { canQuit, desktopBridge, quitApp } from "../client/desktop-bridge";
+import type { ClientContext } from "../client/system";
+import type { InputSource } from "../core/input";
+import { modeById } from "../sim/teams/modes";
+import { NavDevices, type NavAction, type NavDevice } from "./kit/nav";
+import { UiSounds } from "./kit/sounds";
+import type { Layer } from "./layers";
+import type { ModeHudView } from "./mode-hud";
+import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
+import { PauseView } from "./pause/view";
+import { initialResults, reduceResults, RESULT_OPTIONS, type ResultsAction, type ResultsState } from "./results";
+import { videoFacts } from "./settings/gpu";
+import { SettingsScreen } from "./settings/screen";
+
+/**
+ * How far the frame is held behind a layer (PostParams.hold: out of focus and dimmed) — whole or not at all: part of
+ * the way it is a sharp frame and a soft one over each other, which reads as a haze, not as depth — and how fast it
+ * gets there (1/s, real time).
+ */
+const HOLD = { held: 1, rate: 9 } as const;
+/** The layers that are the kit's screens: their focus is a model's, their devices `NavDevices`. */
+const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results"]);
+
+/** Is `layer` one of the kit's screens? */
+export const isKitLayer = (layer: Layer): boolean => KIT_LAYERS.has(layer);
+
+/** What the screens ask of the HUD that shows them. */
+export interface MatchScreensHost {
+  /** The layer that is up. */
+  layer(): Layer;
+  setLayer(layer: Layer): void;
+  /** The match again: a new one in its place (in place, where the page has no session). */
+  restartMatch(): void;
+}
+
+export interface MatchScreensOptions {
+  /** The page's settings, live. */
+  readonly profile: SettingsHost;
+  /** The mode's HUD: its banner carries the way on from a match's end. */
+  readonly mode: ModeHudView;
+  /** The shot harness's page: nothing of the menus animates. */
+  readonly still: boolean;
+}
+
+export class MatchScreens {
+  /** The pause menu: its entries here, its state, its view. */
+  private readonly entries: readonly PauseEntry[];
+  private pauseState: PauseState = initialPause();
+  private readonly pauseView: PauseView;
+  /** The settings page: built when first asked for. */
+  private settings: SettingsScreen | null = null;
+  /** The way on from the match's end: which of its options has the focus (this match's, kept through a pause). */
+  private results: ResultsState = initialResults();
+  private readonly nav: NavDevices;
+  private readonly sounds: UiSounds;
+  private readonly previews: Previews;
+  /** How far the frame is held behind the layer that is up, eased (0: not at all). */
+  private held = 0;
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly ctx: ClientContext,
+    private readonly o: MatchScreensOptions,
+    private readonly host: MatchScreensHost,
+  ) {
+    const session = ctx.host;
+    this.sounds = new UiSounds(() => ctx.audio ?? null);
+    this.previews = new Previews(() => ctx.audio ?? null);
+    // Main menu where the page has one to go back to, Quit where it can close the app.
+    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit() });
+    this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name }, (a) => this.pauseAct(a));
+    if (session?.menu) o.mode.offer(RESULT_OPTIONS, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
+    this.nav = new NavDevices({
+      act: (action) => this.navAct(action),
+      device: (device) => this.setDevice(device),
+      // (While the settings page waits for a key to bind, the keys are its alone.)
+      live: () => isKitLayer(host.layer()) && this.settings?.capturing !== true,
+      // Escape over the results is the game's own: it pauses (the gamepad's B leaves them where they are).
+      takes: (action, device) => !(host.layer() === "results" && action === "back" && device === "keys"),
+    });
+  }
+
+  /** How far the frame is held now (PostParams.hold). */
+  get hold(): number {
+    return this.held;
+  }
+
+  /**
+   * A layer is about to come up by a key or a button, not by the pointer: if it is one of the kit's screens opening,
+   * that device is the one in hand (the pointer, once it moves).
+   */
+  opening(next: Layer): void {
+    if (isKitLayer(next) && !isKitLayer(this.host.layer())) this.nav.wake();
+  }
+
+  /** The layer changed from `before` to `layer`: the screens come and go with it. */
+  show(layer: Layer, before: Layer): void {
+    if (layer === "pause") {
+      // Back from its settings the menu is where it was left; opened afresh, on Resume.
+      if (before !== "settings") this.pauseState = initialPause();
+      this.pauseView.setDevice(this.nav.device);
+      this.pauseView.show(this.o.still);
+      this.pauseView.render(this.pauseState);
+    } else this.pauseView.hide();
+    if (layer === "settings") {
+      const settings = (this.settings ??= this.makeSettings());
+      settings.setDevice(this.nav.device);
+      settings.show();
+    } else this.settings?.hide();
+    this.o.mode.showActions(layer === "results");
+    // (Back from the pause menu the way on is where it was left.)
+    if (layer === "results" && before !== "results") this.o.mode.setActionFocus(this.results.focus, this.nav.device !== "pointer");
+  }
+
+  /** Once a frame: the devices (the keyboard's actions come as they are pressed; a gamepad's here), and the hold's easing on real time. */
+  update(input: Pick<InputSource, "pressed">, realDt: number): void {
+    this.nav.update(input, realDt);
+    this.settings?.update();
+    const to = this.holdFor(this.host.layer());
+    this.held = this.o.still ? to : this.held + (to - this.held) * Math.min(1, realDt * HOLD.rate);
+    if (Math.abs(to - this.held) < 0.004) this.held = to;
+  }
+
+  dispose(): void {
+    this.nav.dispose();
+    this.settings?.dispose();
+    this.settings = null;
+  }
+
+  /** A device's action, for the screen that is up. */
+  private navAct(action: NavAction): void {
+    const layer = this.host.layer();
+    if (layer === "pause") this.pauseAct({ type: "nav", action });
+    else if (layer === "settings") this.settings?.act(action);
+    else if (layer === "results") this.resultsAct({ type: "nav", action });
+  }
+
+  private setDevice(device: NavDevice): void {
+    this.pauseView.setDevice(device);
+    this.settings?.setDevice(device);
+  }
+
+  private pauseAct(action: PauseAction): void {
+    if (this.host.layer() !== "pause") return;
+    const step = reducePause(this.pauseState, action, this.entries);
+    this.pauseState = step.state;
+    this.pauseView.render(step.state);
+    for (const effect of step.effects) {
+      if (effect.type === "sound") this.sounds.play(effect.sound);
+      else this.choose(effect.entry);
+    }
+  }
+
+  /** What an entry of the pause menu does. */
+  private choose(entry: PauseEntryId): void {
+    switch (entry) {
+      case "resume":
+        return this.host.setLayer("none");
+      case "settings":
+        return this.host.setLayer("settings");
+      case "restart":
+        return this.host.restartMatch();
+      case "leave":
+        return this.ctx.host?.leave();
+      case "quit":
+        return quitApp();
+    }
+  }
+
+  private resultsAct(action: ResultsAction): void {
+    if (this.host.layer() !== "results") return;
+    const step = reduceResults(this.results, action);
+    this.results = step.state;
+    this.o.mode.setActionFocus(step.state.focus, this.nav.device !== "pointer");
+    for (const effect of step.effects) {
+      if (effect.type === "sound") this.sounds.play(effect.sound);
+      else if (effect.option === "again") this.host.restartMatch();
+      else this.ctx.host?.leave();
+    }
+  }
+
+  /** The settings page, over the match: the same one the main menu opens (ui/settings). */
+  private makeSettings(): SettingsScreen {
+    return new SettingsScreen(this.root, {
+      profile: this.o.profile,
+      sounds: this.sounds,
+      back: "Paused",
+      mark: `§ ${String(this.entries.findIndex((e) => e.id === "settings") + 1).padStart(2, "0")}`,
+      desktop: desktopBridge() !== null,
+      still: this.o.still,
+      close: () => this.host.setLayer("pause"),
+      // (On the interface's own bus: heard while the match — and its sound — is paused.)
+      preview: (bus) => void this.previews.play(bus, levelsOf(this.ctx.settings)),
+      facts: videoFacts,
+    });
+  }
+
+  /** How far the frame is held behind `layer`: behind the pause menu and behind a result at the centre; not behind a result that is a caption under the scene — nor behind the settings, where a change is to be seen. */
+  private holdFor(layer: Layer): number {
+    if (layer === "pause") return HOLD.held;
+    return layer === "results" && !this.o.mode.caption ? HOLD.held : 0;
+  }
+
+  /** The frame behind `layer` is held (the HUD, drawn over it, steps back: ui/game-ui.ts). */
+  holds(layer: Layer): boolean {
+    return this.holdFor(layer) > 0;
+  }
+}

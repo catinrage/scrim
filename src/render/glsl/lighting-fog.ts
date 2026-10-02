@@ -91,14 +91,20 @@ vec3 applyFog(vec3 col, vec2 p) { return applyFogAt(col, p, 0.0); }
 /** The scene's surfaces: a wall face is judged from the open tile just in front of it, at its height; then the mist. */
 vec3 applyFogSurface(vec3 col, vec3 pos, vec3 n) {
   if (uEye.w > 0.0) {
+    // Where it is judged, and how high: a face from the open tile in front of it at its own height, a top as seenAtZ
+    // judges it (a roof always seen) — through one visibilityAt (FXC inlines every call site).
     vec2 p = pos.xy;
-    float vis;
+    float z = pos.z;
+    bool roof = false;
     if (abs(n.z) < 0.5) {
       p += n.xy * 0.06;
-      vis = visibilityAt(p, pos.z);
     } else {
-      vis = seenAtZ(p, pos.z);
+      float h = heightAt(ivec2(floor(p)));
+      roof = h >= WALL_H - 0.01;
+      z = max(z, h);
     }
+    float vis = 1.0;
+    if (!roof) vis = visibilityAt(p, z);
     col = fogColor(col, mix(1.0, vis, uEye.w), mix(1.0, focusAt(p), uEye.w));
   }
   return applyMist(col, pos);

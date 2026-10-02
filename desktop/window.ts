@@ -1,11 +1,18 @@
 /**
- * The game's window (desktop/main.ts): dark, no menu, where it was last time (window-state.ts); F11 fullscreen, F5
- * reload, F12 DevTools; links that leave the game open in the browser. A page that fails to load (the dev server not
- * started yet) or stops says so in the window; the dev build keeps trying until the server answers.
+ * The game's window (desktop/main.ts): dark, no menu, where it was last time and in the mode it was in
+ * (window-state.ts, window-mode.ts); F11 fills the screen and leaves it, F5 reloads, F12 opens DevTools; links that
+ * leave the game open in the browser. A page that fails to load (the dev server not started yet) or stops says so in
+ * the window; the dev build keeps trying until the server answers.
+ *
+ * The page is sandboxed, its context isolated, with no Node; its preload (preload.ts) gives it the bridge
+ * (bridge.ts): quit, and the window's mode.
  */
-import { BrowserWindow, screen, shell } from "electron";
+import { app, BrowserWindow, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { APP_NAME } from "./args";
+import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "./bridge";
+import { ORIGIN_ARG } from "./channels";
 import type { Log } from "./log";
+import { WindowModes } from "./window-mode";
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState, type WindowState } from "./window-state";
 
 /** The page's own background (src/index.html's theme colour): no white flash before its first paint. */
@@ -22,6 +29,8 @@ export interface GameWindowOptions {
   /** The window's (and taskbar button's) icon file, when the app has one. */
   readonly icon: string | undefined;
   readonly url: string;
+  /** The preload's file (preload.ts, bundled beside the main process). */
+  readonly preload: string;
   readonly stateFile: string;
   readonly log: Log;
   /** Load the page again every RETRY_MS while it fails (the dev server). */
@@ -68,12 +77,12 @@ function showMessage(win: BrowserWindow, title: string, lines: readonly string[]
   load(win, `data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 }
 
-function handleKeys(win: BrowserWindow, url: string): void {
+function handleKeys(win: BrowserWindow, url: string, modes: WindowModes): void {
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown" || input.isAutoRepeat) return;
     if (input.key === "F11") {
       event.preventDefault();
-      win.setFullScreen(!win.isFullScreen());
+      modes.toggle();
     } else if (input.key === "F5") {
       event.preventDefault();
       // From a message page, back to the game; else the page again (the dev build: the latest code).
@@ -95,11 +104,16 @@ function keepOnSite(win: BrowserWindow, url: string): void {
     openOutside(target);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (event) => {
+  const stay = (event: { url: string; preventDefault(): void }): void => {
     if (sameSite(event.url, url)) return;
     event.preventDefault();
     openOutside(event.url);
-  });
+  };
+  win.webContents.on("will-navigate", stay);
+  // (A redirect off the site is a navigation off it too.)
+  win.webContents.on("will-redirect", stay);
+  // A page cannot keep the window from closing (the bridge's quit, the window's own close).
+  win.webContents.on("will-prevent-unload", (event) => event.preventDefault());
 }
 
 function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
@@ -121,6 +135,49 @@ function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
   });
   win.webContents.on("unresponsive", () => o.log("page unresponsive"));
   win.webContents.on("responsive", () => o.log("page responsive again"));
+}
+
+/**
+ * The window's own IPC (its page's alone, gone with it) as the bridge reads it (bridge.ts): each event read down to
+ * who sent it — the page's main frame, or a frame inside it.
+ */
+function bridgeIpc(win: BrowserWindow): BridgeIpc {
+  const ipc = win.webContents.ipc;
+  const sender = (e: IpcMainEvent | IpcMainInvokeEvent): BridgeSender => senderOf(e, win);
+  const heard = new Set<string>();
+  const handled = new Set<string>();
+  return {
+    on(channel, listener) {
+      heard.add(channel);
+      ipc.on(channel, (e, ...args: unknown[]) => listener(sender(e), ...args));
+    },
+    handle(channel, handler) {
+      handled.add(channel);
+      ipc.handle(channel, (e, ...args: unknown[]) => handler(sender(e), ...args));
+    },
+    remove(channel) {
+      if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+      if (heard.delete(channel)) ipc.removeAllListeners(channel);
+      if (handled.delete(channel)) ipc.removeHandler(channel);
+    },
+  };
+}
+
+/** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
+function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowState): WindowModes {
+  const modes = new WindowModes(win, {
+    filled: state.filled ?? "borderless",
+    testRun: o.testRun !== false,
+    changed: (mode) => {
+      o.log(`window: ${mode}`);
+      // (Told to the game's own page alone: another page shown meanwhile has no bridge to hear it.)
+      if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+      if (originOf(win.webContents.mainFrame.url) === originOf(o.url)) win.webContents.send(CHANNEL.changed, mode);
+    },
+  });
+  const release = serveBridge(bridgeIpc(win), { origin: o.url, mode: () => modes.mode, setMode: (mode) => modes.set(mode), quit: () => app.quit(), log: o.log });
+  win.on("close", release);
+  return modes;
 }
 
 /** The windows opened off the screen, and where each belongs on it. */
@@ -153,7 +210,18 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
     show: false,
     focusable: o.testRun === false,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: o.testRun === false },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      sandbox: true,
+      webviewTag: false,
+      // The bridge (preload.ts), given to the game's own page alone: the preload is told that page's origin.
+      preload: o.preload,
+      additionalArguments: [`${ORIGIN_ARG}${originOf(o.url)}`],
+      spellcheck: false,
+      backgroundThrottling: o.testRun === false,
+    },
   });
   if (o.testRun === "offscreen") {
     offscreen.set(win, state);
@@ -171,14 +239,16 @@ export function createGameWindow(o: GameWindowOptions): BrowserWindow {
   }
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
   win.on("page-title-updated", (event) => event.preventDefault());
+  // (After the window is in the state it starts in: the mode the page first reads is that one.)
+  const modes = bridgeWindow(win, o, state);
   win.on("close", () => {
     try {
-      saveWindowState(o.stateFile, { ...win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen() });
+      saveWindowState(o.stateFile, { ...win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), ...(modes.filled === "fullscreen" ? { filled: modes.filled } : {}) });
     } catch (err) {
       o.log(`window state not saved: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
-  handleKeys(win, o.url);
+  handleKeys(win, o.url, modes);
   keepOnSite(win, o.url);
   reportFailures(win, o);
   if (o.before) {

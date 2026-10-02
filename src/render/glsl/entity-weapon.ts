@@ -163,11 +163,15 @@ void drawGrenade(inout Surf s, int kind, vec3 c, float yaw, float px) {
  * The model loop for the `model` entity shader: every primitive met in full (solid parts in 3D), every finish's
  * texture. Needs SOLDIER_PRELUDE before it. `custom`: with the custom parts (the legacy looks, render/glsl/model.ts
  * drawCustom): only the `model-custom` program has them (FXC, ANGLE's D3D compiler, took twice as long with them in
- * every model program, and no shipped item is drawn with one: client/looks/model-custom.ts).
+ * every model program, and no shipped item is drawn with one: client/looks/model-custom.ts). `paged`: the loop
+ * follows a model through the pages of the atlas (MODEL_PAGES: a model of more than PAGE_PARTS parts) — the
+ * `model-paged` program alone: turning the page costs every part of every model a little (measured: 5–9 % of the
+ * models' draws on Vulkan), so the models of one page, all but the largest, are drawn by a loop that never does.
  */
-export function modelLoop(custom: boolean): string {
+export function modelLoop(custom: boolean, paged = false): string {
   return /* glsl */ `${WEAPON_COLOURS}
 ${custom ? `#define MODEL_CUSTOM_PARTS\n${WEAPON_LEGACY}\n${MODEL_CUSTOM}` : ""}
+${paged ? "#define MODEL_PAGES" : ""}
 ${MODEL_GLSL}`;
 }
 

@@ -248,9 +248,9 @@
 }
 
 /*
- * The way on from a match's end (ui/mode-hud.ts `offer`): plates in a row under the banner, in the match bar's
- * language (a tile's ground, rule and corner) so they read over any ground — sunlit sand as well as shade, where
- * the banner's pool has thinned. The pointer is theirs while they are up (the banner itself lets it through).
+ * The way on from a match's end (ui/mode-hud.ts `offer`): the kit's plates in a row under the banner (ui/kit
+ * overlays.css `.k-plate`; css/mode-kit.css sets them out). The pointer is theirs while they are up (the banner
+ * itself lets it through).
  */
 .mode-actions {
   display: flex;
@@ -259,39 +259,6 @@
   margin-top: 1.6rem;
   pointer-events: auto;
   animation: rise 0.9s 0.25s var(--ease-out) both;
-}
-
-.mode-actions .text-button {
-  min-width: 10.5rem;
-  margin-top: 0;
-  /* (The tracking's trailing gap is taken off the right, so the word sits in the middle.) */
-  padding: 0.62rem 0.94rem 0.6rem 1.3rem;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: rgba(20, 13, 7, 0.8);
-  box-shadow: 0 12px 24px -18px #000;
-  color: var(--text);
-  text-shadow: none;
-  transition:
-    color var(--dur-fast) ease,
-    border-color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease,
-    box-shadow var(--dur-fast) ease;
-}
-
-.mode-actions .text-button:hover,
-.mode-actions .text-button:focus-visible,
-.mode-actions .text-button:focus {
-  border-color: var(--amber);
-  background: rgba(46, 27, 10, 0.9);
-  box-shadow:
-    0 0 20px -6px var(--amber-glow),
-    inset 0 -2px 0 rgba(255, 179, 92, 0.45);
-  color: var(--amber-hot);
-}
-
-.mode-actions .text-button:active {
-  background: rgba(64, 37, 13, 0.92);
 }
 
 .mode-eyebrow {

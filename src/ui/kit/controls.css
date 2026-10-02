@@ -84,7 +84,8 @@
   flex: none;
   width: 2.5em;
   margin-top: 0.92em;
-  font-size: 0.19em;
+  /* (A share of the entry's size, but never under the kit's smallest print: a short list's entries are small.) */
+  font-size: max(0.19em, calc(var(--k-u) * 0.72));
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.14em;

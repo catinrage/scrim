@@ -1,9 +1,13 @@
 /**
- * The loading screen's progress (load performance). Its markup is the page's own (src/index.html), on screen before
- * any script runs; this writes the step being done ("Building Dust Valley…", "Compiling shaders 12/40…"), a quieter
- * detail under it (the shader being compiled) and fills the bar — never backwards — then takes the screen away once
- * the first frame is drawn. The texts are pure (`shaderStep`, `loadFraction`).
+ * The loading screen's progress (load performance). Its markup is the page's own (src/index.html, in the kit's print:
+ * ui/css/loading.css), on screen before any script runs; this writes the step being done ("Building Dust Valley…",
+ * "Compiling shaders 12/40…"), a quieter detail under it (the shader being compiled) and fills the bar — never
+ * backwards — then takes the screen away once the first frame is drawn. The first time a machine prepares the
+ * shaders it says so (`firstTime`: client/boot/shader-history.ts). The texts are pure (`shaderStep`, `loadFraction`).
  */
+
+/** What the loading states say under their progress the first time a machine prepares the shaders: a heading, a sentence. */
+export const FIRST_TIME = { heading: "First start", text: "The shaders are being prepared for this machine. That happens once: the next start takes seconds." } as const;
 
 /** Of the bar: the steps before the shaders (the map, the world), then the shaders' share. */
 const BEFORE_SHADERS = 0.25;
@@ -26,11 +30,18 @@ export class LoadingScreen {
   private readonly bar: HTMLElement | null;
   private readonly note: HTMLElement | null;
   private readonly detail: HTMLElement | null;
+  private readonly first: HTMLElement | null;
 
   constructor(private readonly root: HTMLElement | null) {
     this.bar = root?.querySelector<HTMLElement>(".loading-bar") ?? null;
     this.note = root?.querySelector<HTMLElement>(".loading-note") ?? null;
     this.detail = root?.querySelector<HTMLElement>(".loading-detail") ?? null;
+    this.first = root?.querySelector<HTMLElement>(".loading-first") ?? null;
+  }
+
+  /** The shaders are being prepared for the first time on this machine (or not): the screen says so. */
+  firstTime(on: boolean): void {
+    if (this.first && this.first.hidden === on) this.first.hidden = !on;
   }
 
   /** The step being done, how far the whole load has come (0..1, never backwards) and an optional detail. */

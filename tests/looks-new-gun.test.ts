@@ -121,8 +121,9 @@ const DT = 1 / 120;
 function stage() {
   const h = headlessGame({ map: RANGE_DEF, settings: { botsAi: false, fogOfWar: false } });
   const { game } = h;
-  const me = game.sim.soldier(game.localId)!;
-  const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
+  // (Placed and hurt by hand: in the sim that is stepped, the server's.)
+  const me = game.authority.soldier(game.localId)!;
+  const viper = game.authority.state.soldiers.find((s) => s.isBot)!;
   game.teleport(5.5, 4.5);
   game.teleport(29.5, 4.5, viper.id);
   viper.hp = 20;

@@ -56,6 +56,18 @@ float sunSkip(vec2 p, float z) {
   return min(solid, roofD);
 }
 
+/**
+ * The height that blocks the sun over tile t: its solid's top, or its roof's (a covered tile). The tile read alone,
+ * not all of tileAt: the march reads three tiles a step (FXC inlines every call).
+ */
+float sunBlockAt(ivec2 t) {
+  bool outside = t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y);
+  vec4 v = texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0);
+  float h = outside ? MAX_H : floor(v.r * 255.0 + 0.5) / HEIGHT_UNITS;
+  // (Outside the map a tile keeps only its parapet trim: never a roof.)
+  return !outside && (int(v.a * 255.0 + 0.5) & FLAG_COVERED_L) != 0 ? max(h, ROOF_H) : h;
+}
+
 /** 0..1 sun reaching P through the tile height field (1 = fully lit). */
 float sunMarch(vec3 P) {
   vec3 L = uSunDir.xyz;
@@ -78,9 +90,7 @@ float sunMarch(vec3 P) {
     vec2 q = P.xy + d * s;
     float z = P.z + s * slope;
     vec2 cell = floor(q + d * 1e-4);
-    Tile ti = tileAt(ivec2(cell));
-    float h = ti.height;
-    if ((ti.flags & FLAG_COVERED_L) != 0) h = max(h, ROOF_H);
+    float h = sunBlockAt(ivec2(cell));
     vec2 f = q - cell;
     float tx = d.x > 1e-5 ? (1.0 - f.x) / d.x : (d.x < -1e-5 ? f.x / -d.x : 1e9);
     float ty = d.y > 1e-5 ? (1.0 - f.y) / d.y : (d.y < -1e-5 ? f.y / -d.y : 1e9);
@@ -99,10 +109,8 @@ float sunMarch(vec3 P) {
     if (abs(tx - ty) < blur * 1.6 + 0.02) {
       float zc = z + exitS * slope;
       ivec2 ic = ivec2(cell);
-      Tile sx = tileAt(ic + ivec2(d.x > 0.0 ? 1 : -1, 0));
-      Tile sy = tileAt(ic + ivec2(0, d.y > 0.0 ? 1 : -1));
-      float hx = (sx.flags & FLAG_COVERED_L) != 0 ? max(sx.height, ROOF_H) : sx.height;
-      float hy = (sy.flags & FLAG_COVERED_L) != 0 ? max(sy.height, ROOF_H) : sy.height;
+      float hx = sunBlockAt(ic + ivec2(d.x > 0.0 ? 1 : -1, 0));
+      float hy = sunBlockAt(ic + ivec2(0, d.y > 0.0 ? 1 : -1));
       if (min(hx, hy) > zc) return 0.0;
     }
     s += max(exitS + 1e-3, sunSkip(q, z) - 0.06);

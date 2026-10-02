@@ -70,9 +70,9 @@ uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y 
 uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), scope blur 0..1
 uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
 uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
-uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight), 0
+uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight); the whiteout as a darkening (0..1: the player's weaker flashes)
 uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
-uniform vec4 uPost10; // thermal goggles: the thermal view (0..1), its calibration's flash, 0, 0
+uniform vec4 uPost10; // thermal goggles: the thermal view (0..1), its calibration's flash; the frame held behind a menu (0..1), the bloom chain's share of it
 uniform sampler2D uHeat;
 uniform vec2 uRes;
 in vec2 vUv;
@@ -229,6 +229,13 @@ vec3 thermalView(vec2 uv, vec2 vv) {
   return c * mix(1.0 - 0.55 * smoothstep(0.62, 1.25, length(vv * vec2(0.8, 1.0))), 1.0, clamp(uPost9.x, 0.0, 1.0));
 }
 
+/**
+ * A frame held behind a menu (uPost10.z; render/bloom.ts heldChain): this much darker at full, and this much of its
+ * colour gone — it steps back, the menu over it reads.
+ */
+#define HELD_DIM 0.5
+#define HELD_GREY 0.28
+
 /** Where the scene is this covered by what is drawn over the world (its alpha), the heat haze leaves it be. */
 #define HAZE_KEEP_FROM 0.02
 #define HAZE_KEEP_FULL 0.35
@@ -269,10 +276,12 @@ void main() {
     col.b = texture(uScene, uv + caOff).b;
   }
   // Night vision: the bloom follows its lowered bright pass (the renderer's), so lights bloom hard through the tube.
-  col += texture(uBloom, uv).rgb * uPost.y * (1.0 + uPost7.x * 1.5);
+  // Held behind a menu, the chain carries the whole frame out of focus, and that is shown in the sharp one's place.
+  float held = uPost10.z;
+  col = col * (1.0 - held) + texture(uBloom, uv).rgb * mix(uPost.y * (1.0 + uPost7.x * 1.5), uPost10.w, held);
   // Flashbang afterimage: the frozen frame of the bang, fading out.
-  col = mix(col, texture(uAfterimage, vUv).rgb * 1.4, uPost4.y);
-  col *= uPost.x;
+  col = mix(col, texture(uAfterimage, vUv).rgb * mix(1.4, 0.7, uPost8.w), uPost4.y);
+  col *= uPost.x * (1.0 - HELD_DIM * held);
   // A drone's camera lifts the night with its gain (Phase 7).
   col *= 1.0 + uPost9.x * uPost9.z;
   vec3 hdr = col;
@@ -313,6 +322,7 @@ void main() {
   // Low HP: the world drains of colour.
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(col, vec3(luma) * vec3(1.05, 0.95, 0.95), uPost2.z * 0.75);
+  col = mix(col, vec3(luma), HELD_GREY * held);
 
   // Damage: a red arc on the side each recent blow came from (uArcs), over a faint general edge pulse.
   float ang = atan(-vv.y, vv.x);
@@ -387,8 +397,9 @@ void main() {
     col = mix(col, mix(rubber, through, inside), uPost7.y);
   }
 
-  // Flashbang whiteout (through night vision, a green-white one).
-  col = mix(col, mix(vec3(1.0), vec3(0.78, 1.0, 0.74), uPost7.x), clamp(uPost4.x, 0.0, 1.0));
+  // Flashbang whiteout (through night vision, a green-white one) — with the player's weaker flashes, a darkening:
+  // as blind, without the glare.
+  col = mix(col, mix(mix(vec3(1.0), vec3(0.78, 1.0, 0.74), uPost7.x), vec3(0.035, 0.03, 0.028), uPost8.w), clamp(uPost4.x, 0.0, 1.0));
 
   // A drone's feed over everything (Phase 7).
   if (uPost9.x > 0.001 || uPost9.w > 0.001) col = droneFeed(col, vv);

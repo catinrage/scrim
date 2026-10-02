@@ -59,12 +59,14 @@ describe("in the game: the local player hit from the side", () => {
   function stage() {
     const h = headlessGame({ map: RANGE_DEF, settings: { botsAi: false, fogOfWar: false } });
     const { game } = h;
-    const me = game.sim.soldier(game.localId)!;
-    const viper = game.sim.state.soldiers.find((s) => s.isBot)!;
+    // (The scene is set by hand: in the sim that is stepped, the server's — `game.sim` is the game's replica of it.)
+    const sim = game.authority;
+    const me = sim.soldier(game.localId)!;
+    const viper = sim.state.soldiers.find((s) => s.isBot)!;
     game.teleport(24.5, 1.5);
     game.teleport(24.5, 6.5, viper.id);
     me.hp = 100000;
-    arm(game.sim, viper, "ak47");
+    arm(sim, viper, "ak47");
     // The player looks east; Viper, 5 m south, fires north across its facing.
     game.aimOverride = { x: 34.5, y: 1.5 };
     game.advance(0.1);

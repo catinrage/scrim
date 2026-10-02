@@ -8,24 +8,9 @@
  * resolution, so nothing overflows or reflows from 1280 × 720 to 3840 × 2160.
  */
 
-/*
- * While the shell is up the pointer is the system's, and the game's own layer holds no HUD (a backdrop builds none):
- * only the notice of effects that are off (ui/skipped-notice.ts), which must still be seen — so that layer lies over
- * the shell, and the notice moves from under the radar's place to the right, under the feed. (The kit's unit, written
- * out: the notice is outside `.kit`.)
- */
+/* While the shell is up the pointer is the system's (the game's own layer holds no HUD: a backdrop builds none). */
 body.shell-on #view {
   cursor: default;
-}
-
-body.shell-on #ui {
-  z-index: 31;
-}
-
-body.shell-on .notice {
-  top: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * 11.4);
-  right: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * 5.6);
-  left: auto;
 }
 
 .shell {
@@ -42,8 +27,7 @@ body.shell-on .notice {
 }
 
 .shell button,
-.shell .k-option,
-.shell-legacy .screen {
+.shell .k-option {
   pointer-events: auto;
 }
 
@@ -374,18 +358,7 @@ body.shell-on .notice {
 
 /* ---------------------------------------------------------------- layers */
 
-/*
- * The settings page (the game's existing one, for now) over the menu: the menu steps back. It keeps its own look:
- * the page's type, not the kit's.
- */
-.shell-legacy {
-  inset: 0;
-  font-family: var(--font-ui);
-  font-size: 1rem;
-  line-height: normal;
-  color: var(--text);
-}
-
+/* The settings page (ui/settings) over the menu: the menu steps back, and its own side of ink gives way to the page's. */
 .shell-brand,
 .shell-col,
 .shell-feed,
@@ -402,6 +375,22 @@ body.shell-on .notice {
 
 .shell[data-layer="settings"] .shell-col {
   visibility: hidden;
+}
+
+.shell-scrim,
+.shell-marks {
+  transition: opacity var(--k-mid) ease;
+}
+
+.shell[data-layer="settings"] .shell-scrim,
+.shell[data-layer="settings"] .shell-marks {
+  opacity: 0;
+}
+
+/* (Inside the menu's own root the page fills it: the root is the page's frame already.) */
+.shell > .settings {
+  position: absolute;
+  inset: 0;
 }
 
 /*

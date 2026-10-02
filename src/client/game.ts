@@ -1,11 +1,13 @@
 /**
  * The client game: input → commands, the camera, the client systems and the
- * renderer, over the sim its driver advances (client/driver.ts: today the
- * sim is local and stepped in the page). One rendered frame:
+ * renderer, over the sim its driver advances (client/driver.ts). Its sim is
+ * a replica of a server's (client/replica-driver.ts): single player's server
+ * runs in the page, behind a loopback link (client/listen.ts), and steps
+ * inside the game's frame. One rendered frame:
  *
  *   input → latch presses → the settings' requests → N fixed ticks (capture
- *   for interpolation, command, step) → systems update → particles → camera →
- *   FrameBuilder → render
+ *   for interpolation, command, the server's step, its state and events) →
+ *   systems update → particles → camera → FrameBuilder → render
  *
  * The game changes the sim by action only (`dispatch`), and its systems read
  * it through a read-only view (client/system.ts).
@@ -24,8 +26,9 @@ import type { Renderer } from "../render/renderer";
 import type { ActionResult, SimAction } from "../sim/actions";
 import { idleCommand, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
-import { addBots, createMatch, MAX_BOTS_PER_TEAM, type BotRoster, type MatchRecipe } from "../sim/recipe";
-import { ReplayRecorder, type Replay } from "../sim/replay";
+import type { MapData } from "../sim/map-types";
+import { addBots, MAX_BOTS_PER_TEAM, type BotRoster, type MatchRecipe } from "../sim/recipe";
+import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import { DEFAULT_MODE, isFrozen, modeById } from "../sim/teams/modes";
 import { FLASHLIGHT_DARKNESS, flashlightsAt } from "../sim/daylight";
@@ -43,8 +46,10 @@ import { SubViews } from "./sub-views";
 import { PortalSteer } from "./portal-steer";
 import { FrameBuilder } from "./frame-builder";
 import type { GameInput, GameOptions, StepTimer } from "./game-options";
+import { ShaderNeeds } from "./shader-needs";
 import { Interpolator, type Pose } from "./interpolate";
-import { LocalDriver, type SimDriver } from "./driver";
+import type { SimDriver } from "./driver";
+import { openMatch } from "./listen";
 import { LocalAim } from "./local-aim";
 import { aimAtBuilding } from "./build/aim";
 import { clearMatchLayer } from "./match-layer";
@@ -83,9 +88,10 @@ const LOAD_SLICE_MS = 10;
 export { FLASHLIGHT_DARKNESS, flashlightsAt };
 
 export class Game implements ClientContext {
+  /** The sim the game shows and its systems read: a replica of its server's, never stepped (stepped here only by a local driver: `GameOptions.local`). */
   readonly sim: Sim;
   readonly camera = new Camera();
-  /** What advances the sim, takes its actions and shows it (client/driver.ts): local today. */
+  /** What advances the sim, takes its actions and shows it (client/driver.ts): a replica's driver, its server in the page. */
   readonly driver: SimDriver;
   readonly interp = new Interpolator();
   readonly controls = new CommandSampler();
@@ -157,8 +163,6 @@ export class Game implements ClientContext {
   private pausedFlag = false;
   /** What the settings ask of the match, as actions (client/match-settings.ts). */
   private readonly requests: MatchRequests;
-  /** Records the match as it is played, when asked to (`GameOptions.record`). */
-  private recorder: ReplayRecorder | null = null;
   private readyFired = false;
   /** The quality preset last applied (client/quality.ts `settleQuality`: one newly named sets its parts); null: none yet. */
   private quality: GraphicsQuality | null = null;
@@ -192,7 +196,7 @@ export class Game implements ClientContext {
     const teams = opts.teams ?? modeById(mode).teams;
     const skin = pickedSkin(this.settings, teamLook({ teams: teamStates(teams), relations: [] }, 0));
     // (A replay brings its match whole — `opts.match`, the recorded recipe —: nothing of the settings goes into it.)
-    const recipe: MatchRecipe = opts.match
+    const recipe: MatchRecipe & { map: MapData } = opts.match
       ? { ...opts.match, map: data }
       : {
           mode,
@@ -208,13 +212,13 @@ export class Game implements ClientContext {
             players: this.backdrop ? [] : [{ name: "Player", team: 0, skin }],
           },
         };
-    const match = timed.run("sim", () => createMatch(recipe));
-    this.sim = match.sim;
-    this.driver = opts.driver ? opts.driver(match.sim) : new LocalDriver(match.sim);
-    // Recorded as it is played (sim/replay.ts): the recipe it was made from, then every step the local driver makes.
-    if (opts.record && this.driver instanceof LocalDriver) this.driver.recorder = this.recorder = new ReplayRecorder(match.sim, { ...recipe, map: def.id });
+    // The match is its server's to make and to step (client/listen.ts: in the page, behind a loopback link); the game's
+    // sim is the replica its driver keeps — or, asked to, the match itself, stepped here.
+    const opened = timed.run("sim", () => openMatch(recipe, opts));
+    this.sim = opened.sim;
+    this.driver = opened.driver;
     // The player's soldier; with none (a replay of a match nobody played), the one the options ask to watch.
-    const me = this.sim.soldier(match.players[0] ?? this.sim.state.soldiers[opts.spectate ?? -1]?.id ?? -1) ?? null;
+    const me = this.sim.soldier(opened.you >= 0 ? opened.you : (this.sim.state.soldiers[opts.spectate ?? -1]?.id ?? -1)) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };
     this.localId = me?.id ?? -1;
     this.homeId = this.localId;
@@ -258,13 +262,21 @@ export class Game implements ClientContext {
     // The sim's own tiles (a broken wall is this sim's): rebuilt round a changed tile, and whole after a restart put them
     // back. The textures are the renderer's: the last match's when its map was this one, untouched (Renderer.useLevel).
     this.textures = timed.run("level-textures", () => renderer.useLevel(this.sim.map.tiles, { deferDistances: opts.deferLevel }));
+    // What the match can show, for the shaders (client/shader-needs.ts): where FXC compiles, a page opened on a match
+    // builds its programs without the rest — said now, so they are built behind its loading state. Every match has
+    // the sandbox's tools today (the panel gives any item): a mode without them says so here. The menu's backdrop
+    // asks for whole programs: whatever match the menu then starts finds its own built.
+    const needs = new ShaderNeeds(renderer, this.sim, { tools: true, whole: opts.backdrop === true });
+    this.sim.events.on("spawn", (e) => needs.soldier(e.soldierId));
     let tiles = this.sim.map.version;
     this.sim.events.on("tile", (e) => {
       this.textures.markTile(e.tx, e.ty);
+      needs.tile(e.tx, e.ty);
       tiles = this.sim.map.version;
     });
     this.sim.events.on("reset", () => {
       if (this.sim.map.version !== tiles) this.textures.markDirty();
+      needs.tiles();
       tiles = this.sim.map.version;
     });
     this.builder = new FrameBuilder(this.post);
@@ -338,7 +350,23 @@ export class Game implements ClientContext {
 
   /** The match so far as a replay (sim/replay.ts), when it is being recorded (`GameOptions.record`); else null. */
   replay(): Replay | null {
-    return this.recorder?.replay() ?? null;
+    return this.driver.recording?.() ?? null;
+  }
+
+  /**
+   * The sim that is stepped — the server's, in the page — for whoever must write to it: a test, the debug API
+   * (`__scrim.game.sim` is this one). The game itself never does: it asks by action. What is written here shows in
+   * `sim`, the replica, from the next frame on (`sync`: now). Throws when the match's server is elsewhere.
+   */
+  get authority(): Sim {
+    const sim = this.driver.authority?.();
+    if (!sim) throw new Error("The match's sim is not in this page: only its server can be written to");
+    return sim;
+  }
+
+  /** Show now what `authority` holds (`SimDriver.sync`): after writing to it, when the next frame is too late. */
+  sync(deep = true): void {
+    this.driver.sync?.(deep);
   }
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
@@ -537,6 +565,8 @@ export class Game implements ClientContext {
   /** Advance the game by `realSeconds` (ticking the sim as the accumulator dictates) and optionally render. */
   advance(realSeconds: number, render = true): void {
     if (this.disposedFlag) return;
+    // What was written into the server's sim behind the driver's back (a test, the debug API) is in the frame from its start.
+    this.driver.sync?.();
     const input = this.input;
     input.pollGamepad();
     this.aiming.update(this, realSeconds, this.localPose(), this.driver.alpha);
@@ -559,7 +589,7 @@ export class Game implements ClientContext {
     this.lit.update(frame.dt);
     this.fade.update(realSeconds, this.post);
     this.updateCamera(realSeconds);
-    if (render) this.render(frame);
+    if (render) this.draw(frame);
     input.endFrame();
   }
 
@@ -580,7 +610,13 @@ export class Game implements ClientContext {
   }
 
   /** Render the current state without advancing time. */
-  render(frame = this.frameInfo(0, 0)): void {
+  render(): void {
+    if (this.disposedFlag) return;
+    this.driver.sync?.();
+    this.draw(this.frameInfo(0, 0));
+  }
+
+  private draw(frame: FrameInfo): void {
     if (this.disposedFlag) return;
     const view = this.builder.build(this, frame, this.systems);
     this.renderer.render(view);

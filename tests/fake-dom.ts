@@ -56,7 +56,7 @@ export class FakeEventTarget {
 
 /** An event as a handler sees it: its type, whether it bubbles, and the calls a handler may make on it (they do nothing). */
 export function fakeEvent(type: string, fields: Record<string, unknown> = {}): { type: string; bubbles: boolean } & Record<string, unknown> {
-  return { type, bubbles: true, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, stopPropagation() {}, ...fields };
+  return { type, bubbles: true, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}, ...fields };
 }
 
 /** A canvas context, an animation, anything asked of and never looked at: every method does nothing, every value reads 0. */
@@ -135,7 +135,12 @@ export class FakeNode extends FakeEventTarget {
   }
 
   /** An event that bubbles goes up the tree, its `target` this node. */
-  override dispatchEvent(event: { type: string; bubbles?: boolean }): boolean {
+  override dispatchEvent(given: { type: string; bubbles?: boolean }): boolean {
+    // (A real event — the game's own `CustomEvent` — is read down to what a handler looks at: its getters are its own.)
+    const event =
+      typeof Event !== "undefined" && given instanceof Event
+        ? { type: given.type, bubbles: given.bubbles, detail: (given as CustomEvent<unknown>).detail, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }
+        : given;
     const shown = Object.create(event, { target: { value: this } }) as { type: string };
     this.fire(shown);
     if (event.bubbles) for (let n = this.parentNode; n; n = n.parentNode) n.fire(shown);
@@ -506,8 +511,13 @@ export class FakeElement extends FakeNode {
 }
 
 /** The element classes the game's code asks `instanceof` of. */
-export class FakeInputElement extends FakeElement {}
-export class FakeButtonElement extends FakeElement {}
+export class FakeInputElement extends FakeElement {
+  /** (An input and a button take the keyboard's focus unless told otherwise.) */
+  override tabIndex = 0;
+}
+export class FakeButtonElement extends FakeElement {
+  override tabIndex = 0;
+}
 export class FakeCanvasElement extends FakeElement {}
 
 export class FakeWindow extends FakeEventTarget {
@@ -593,7 +603,7 @@ export function installFakeDom(search = ""): FakeDom {
   ui.id = "ui";
   const loading = document.createElement("div");
   loading.id = "loading";
-  loading.innerHTML = `<img class="loading-logo" src="scrim-256.png" alt=""><p class="eyebrow">Scrim</p><div class="loading-bar"><span></span></div><p class="loading-note"></p><p class="loading-detail"></p>`;
+  loading.innerHTML = `<div class="loading-brand"><img class="loading-logo" src="scrim-256.png" alt=""><p class="loading-wordmark">Scrim</p></div><div class="loading-card"><p class="loading-title">Loading</p><div class="loading-bar"><span></span></div><p class="loading-note"></p><p class="loading-detail"></p><p class="loading-first" hidden></p></div>`;
   const fatal = document.createElement("section");
   fatal.id = "fatal";
   fatal.hidden = true;

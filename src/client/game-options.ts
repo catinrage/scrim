@@ -10,8 +10,10 @@ import type { AudioCore } from "../audio/engine";
 import type { InputSource } from "../core/input";
 import type { MapDef } from "../sim/map-types";
 import type { BotRoster, MatchRecipe } from "../sim/recipe";
+import type { Replay } from "../sim/replay";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
+import type { MatchOpener } from "./listen";
 import type { SandboxSettings } from "./settings";
 import type { SettingsHost } from "./config/host";
 import type { MatchHost } from "./system";
@@ -55,12 +57,15 @@ export interface GameOptions {
   backdrop?: boolean;
   // appended (the sim boundary, M3.12: rules apart from preferences)
   /**
-   * What the page remembers of the player's settings (ui/prefs.ts), under `settings`: the match is created with them.
+   * What the page remembers of the player's settings (client/config/store.ts), under `settings`: the match is created with them.
    * Absent: read from the page's storage (none for a backdrop, the shot harness or a test).
    */
   prefs?: Partial<SandboxSettings>;
   // appended (the sim boundary: the driver seam, client/driver.ts)
-  /** What advances the game's sim; default: a LocalDriver (the sim stepped in the page). Where a loopback or a remote driver plugs in. */
+  /**
+   * A driver for a sim made and stepped in the page (a test's: it is handed the match's sim). Default: none — the
+   * match is a server's, in the page, and the game's sim its replica (client/listen.ts).
+   */
   driver?: DriverFactory;
   // appended (the session: a match that starts and ends inside the page, client/session)
   /** The page's session, which hosts the match (`ClientContext.host`); absent: a game on its own. */
@@ -75,8 +80,31 @@ export interface GameOptions {
   match?: Omit<MatchRecipe, "map">;
   /** With no player in the match: the soldier (by its place in the roster) the camera and the HUD follow, as if it were the player's. */
   spectate?: number;
-  /** Record the match as it is played (`Game.replay()` gives the replay so far): a local game's, stepped in the page. */
+  /** Record the match as it is played (`Game.replay()` gives the replay so far): its server records what it steps. */
   record?: boolean;
+  // appended (single player through a server: client/listen.ts)
+  /**
+   * Step the sim in the page, with no server (`?local=1`): the way it was, kept for one release as a fallback and as
+   * what the tests compare the server's path with.
+   */
+  local?: boolean;
+  /** A replay to play (client/replay-driver.ts `replayOptions`): its server's ticks take the recorded inputs, and the game only watches. */
+  replay?: Replay;
+  /**
+   * What every message between the game and its server goes through (`?wire=json|clone`, net/loopback.ts): nothing
+   * by default; a JSON round trip or a structured clone show that the two share nothing (tests, a debug page).
+   */
+  wire?: "none" | "json" | "clone";
+  /**
+   * Another way to open the match (client/listen.ts `MatchOpener`): where a link to a server elsewhere plugs in.
+   * Default: the page's own server, behind a loopback link.
+   */
+  open?: MatchOpener;
+  /**
+   * Tests: fail, saying what to do, when something writes to the game's sim — a replica — instead of the sim that
+   * is stepped (client/replica-driver.ts `watch`; tests/game-fixtures.ts turns it on).
+   */
+  watchReplica?: boolean;
   // appended (the registry of settings, shell.md SH.4: client/config)
   /**
    * The page's settings, live (`ClientContext.profile`): what the player keeps is what the game starts from (unless

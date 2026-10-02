@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import type { LoadProgress } from "../src/client/session/session";
+import { FIRST_TIME } from "../src/ui/loading-screen";
 import { CURTAIN, Curtain } from "../src/ui/shell/curtain";
 import { installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
 import { manualRaf, type ManualRaf } from "./session-fixtures";
@@ -58,6 +59,27 @@ function rig(still = false): Rig {
 }
 
 describe("the curtain between two worlds", () => {
+  test("when what is waited for is the shaders, prepared for the first time on this machine, it says so — and only then", () => {
+    const r = rig();
+    const first = (): FakeElement => r.root.querySelector(".curtain-first") as unknown as FakeElement;
+    expect(first().hidden).toBe(true);
+    expect(first().textContent).toBe(`${FIRST_TIME.heading}${FIRST_TIME.text}`);
+    r.curtain.close(LABEL, () => {
+      r.progress = { step: "Preparing shaders 3/40", fraction: 0.55, detail: "water", first: true };
+    });
+    jest.advanceTimersByTime(CURTAIN.close);
+    raf.frames();
+    expect([r.text("step"), first().hidden]).toEqual(["Preparing shaders 3/40", false]);
+    // The shaders done, the frame being drawn: the line goes.
+    r.progress = { step: "Drawing the first frame", fraction: 1, detail: "" };
+    raf.frames();
+    expect(first().hidden).toBe(true);
+    // A machine that has prepared them before waits without it.
+    r.progress = { step: "Preparing shaders 3/40", fraction: 0.55, detail: "water" };
+    raf.frames();
+    expect(first().hidden).toBe(true);
+  });
+
   test("it is the page's: one element, open, and never the keyboard's", () => {
     const r = rig();
     expect(dom.document.getElementById("curtain")).toBe(r.root);

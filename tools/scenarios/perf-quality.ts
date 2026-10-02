@@ -1,6 +1,6 @@
 /**
  * The graphics quality setting (M6 performance pass), driven through the
- * settings menu: each preset is chosen by a click, its budgets are checked in
+ * settings page: each preset is chosen there, its budgets are checked in
  * the game (resolution ceiling, lights, particle pools, bloom levels), and the
  * perf scenario's staged fight is drawn and benched at 1080p with the render
  * scale at the preset's ceiling (?manual: the adaptive resolution never runs).
@@ -25,7 +25,8 @@ export const PERF_QUALITY_SCENARIOS: Scenarios = {
     await run(page, "__scrim.debugStep(1 / 30)");
     const report: Record<string, unknown> = {};
     for (const q of QUALITIES) {
-      await page.click(`[data-ui="settings"] [data-control="quality-${q}"]`);
+      // (The preset's row steps through them; a row set by its value is the same change.)
+      await run(page, `__scrim.ext.settings.set("video.quality", ${js(q)})`);
       await run(page, "__scrim.debugStep(1 / 30)");
       if (q === "low") await snap("settings-low");
       const got = JSON.parse(
@@ -35,7 +36,7 @@ export const PERF_QUALITY_SCENARIOS: Scenarios = {
         )) as string,
       ) as Record<string, number | string>;
       console.log(`[perf-quality] ${q}: ${JSON.stringify(got)}`);
-      if (got.q !== q) fail(`clicking ${q} left the quality at ${got.q}`);
+      if (got.q !== q) fail(`choosing ${q} left the quality at ${got.q}`);
       if ((got.scale as number) > (got.maxScale as number)) fail(`${q}: render scale ${got.scale} above its ceiling ${got.maxScale}`);
       // Measure at the ceiling (the adaptive resolution never runs in ?manual).
       await run(page, `(() => { const g = __scrim.game; g.renderer.renderScale = g.perf.maxScale; g.renderer.resize(true); document.getElementById("ui").style.visibility = "hidden"; g.render(); })()`);

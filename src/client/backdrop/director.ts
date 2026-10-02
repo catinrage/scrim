@@ -36,12 +36,12 @@ import { CameraLoop } from "./path";
 import { Sentries } from "./sentries";
 
 /** The player's settings a backdrop keeps live: how loud it is and how much the GPU is asked for. */
-export const LIVE_SETTINGS = ["volumeMaster", "volumeSfx", "volumeAmbience", "graphicsQuality"] as const;
+export const LIVE_SETTINGS = ["volumeMaster", "volumeSfx", "volumeAmbience", "volumeUi", "graphicsQuality"] as const;
 export type LiveSettings = Pick<SandboxSettings, (typeof LIVE_SETTINGS)[number]>;
 
 /** `user`'s live settings alone. */
 export function liveSettings(user: LiveSettings): LiveSettings {
-  return { volumeMaster: user.volumeMaster, volumeSfx: user.volumeSfx, volumeAmbience: user.volumeAmbience, graphicsQuality: user.graphicsQuality };
+  return { volumeMaster: user.volumeMaster, volumeSfx: user.volumeSfx, volumeAmbience: user.volumeAmbience, volumeUi: user.volumeUi, graphicsQuality: user.graphicsQuality };
 }
 
 /**
@@ -132,7 +132,7 @@ export class BackdropDirector {
   constructor(
     private readonly host: BackdropHost,
     private readonly stage: StageDef,
-    private readonly motion = true,
+    private motion = true,
     private readonly lookup: (id: string) => BackdropDef | undefined = backdropById,
   ) {
     const def = lookup(stage.backdrop);
@@ -186,6 +186,11 @@ export class BackdropDirector {
   lean(x: number, y: number): void {
     this.pointerX = clamp(x, -1, 1);
     this.pointerY = clamp(y, -1, 1);
+  }
+
+  /** The camera travels and leans (true), or stands where it is (false: the player asked for less motion, now). */
+  setMotion(on: boolean): void {
+    this.motion = on;
   }
 
   /** Once a rendered frame, before the camera is read: `realDt` real seconds, `dt` game seconds since the last. */

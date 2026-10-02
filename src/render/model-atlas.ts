@@ -6,8 +6,9 @@
  * Its columns 0 … PAGE_TEXELS − 1 hold the models, a row a page: row r + 1 is model r (its registry index) — row 0 is
  * "no model" — with its header, its bins and its first PAGE_PARTS parts. A model with more parts continues in pages of
  * its own, PAGE_PARTS parts a row, in the rows after the last model's (H5.w: the row of its second page; the third
- * and fourth follow it): so a row stays narrow whatever the largest model is. Its columns MAT_X … hold the materials,
- * MAT_PER_ROW a row: material m in row m >> MAT_ROW_SHIFT.
+ * and fourth follow it): so a row stays narrow whatever the largest model is. Only the `model-paged` program's loop
+ * turns pages (client/looks/model-custom.ts `modelShader` picks it for a model of more than one): the others read
+ * one, as cheaply as before there were any. Its last columns, from MAT_X, hold the materials: material m in row m.
  *
  * A model's row: MODEL_HEADER texels, then PART_TEXELS per part.
  *   H0  part count, bore (the barrel's height over the grip), flags (bit 0: lies as a legacy weapon; bit 1: a vehicle's
@@ -31,9 +32,9 @@
  *   P2  h0, h1, bevel, param
  *   P3  its turn as a quaternion x, y, z, w (part → model frame); a part with no turn: its half extents (what it
  *       covers round its centre, in the model's axes) and 0 — the loop culls it by its box, not its sphere
- *   P4  code word A (shape, animation, pattern, custom part), n, travel, code word B (material, flags): the fields'
+ *   P4  code word A (shape, animation, flags), n, travel, code word B (material, pattern, custom part): the fields'
  *       bits are render/model-code.ts CODE
- * A material m (MAT_TEXELS texels from column MAT_X + (m mod MAT_PER_ROW) × MAT_TEXELS):
+ * A material m (row m, MAT_TEXELS texels from column MAT_X):
  *   M0  albedo r, g, b, spec     M1  gloss, finish, wear, grain     M2  wear colour, clear (see-through share)
  *   M3  glow colour, 0
  *
@@ -67,15 +68,17 @@ export const ITEM_PARTS = 32;
 /** A page's texels: the header, the bins, its parts. */
 export const PAGE_TEXELS = MODEL_HEADER + PART_TEXELS * PAGE_PARTS;
 export const MAT_TEXELS = 4;
-/** The materials' columns, right of the pages': MAT_PER_ROW materials a row. */
-export const MAT_ROW_SHIFT = 2;
-export const MAT_PER_ROW = 1 << MAT_ROW_SHIFT;
+/**
+ * The materials' columns, right of the pages': material m in row m, so its texels' address has no arithmetic in it.
+ * (Measured on Vulkan, the desktop app's backend: four materials a row — a shift, a mask and a product in the
+ * address — cost the models' draws 6 % at play zoom, and so did a mere offset added to the first atlas's `m × 4`.)
+ */
 export const MAT_X = PAGE_TEXELS;
-export const ATLAS_WIDTH = MAT_X + MAT_PER_ROW * MAT_TEXELS;
-/** Materials at most: what a part's code can name. */
-export const MAX_MATERIALS = fieldMax("material") + 1;
+export const ATLAS_WIDTH = MAT_X + MAT_TEXELS;
 /** Rows at most: the texture size every WebGL2 context has. */
 export const MAX_ROWS = 2048;
+/** Materials at most: a row each, and no more than a part's code can name. */
+export const MAX_MATERIALS = Math.min(fieldMax("material") + 1, MAX_ROWS);
 /** Custom part numbers the GLSL knows (render/glsl/model-custom.ts): 1..CUSTOM_PARTS. */
 export const CUSTOM_PARTS = 8;
 /** Tubes in one cluster at most (each is a step of the shader's loop). */
@@ -165,6 +168,8 @@ export function atlasRows(models: readonly ModelDef[]): { more: number[]; rows: 
 
 function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
   if (m.parts.length > MAX_PARTS) throw new Error(`model "${m.id}": ${m.parts.length} parts (at most ${MAX_PARTS})`);
+  // What a hand holds is drawn by the soldiers' programs, whose loop reads one page (render/glsl/model.ts).
+  if (m.anchors && m.parts.length > PAGE_PARTS) throw new Error(`model "${m.id}": ${m.parts.length} parts, and anchors (a hand holds it: at most ${PAGE_PARTS}, a page)`);
   if (m.held) tuple(m.held.color, 3, "its held magazine's colour", `model "${m.id}"`);
   if (m.rest?.legacy) tuple(m.rest.legacy.shadow, 2, "its legacy shadow", `model "${m.id}"`);
   for (const [i, p] of m.parts.entries()) {
@@ -186,7 +191,7 @@ function check(m: ModelDef, materials: ReadonlyMap<string, number>): void {
 
 function putMaterial(out: Float32Array, m: MaterialDef, index: number): void {
   for (const [what, v] of [["its albedo", m.albedo], ["what it wears to", m.wearTo], ["its glow", m.glow]] as const) tuple(v, 3, what, `material "${m.id}"`);
-  const o = ((index >> MAT_ROW_SHIFT) * ATLAS_WIDTH + MAT_X + (index & (MAT_PER_ROW - 1)) * MAT_TEXELS) * 4;
+  const o = (index * ATLAS_WIDTH + MAT_X) * 4;
   out.set([...m.albedo, m.spec, m.gloss, coded(FINISH, m.finish, "finish", `material "${m.id}"`), m.wear, m.grain, ...m.wearTo, m.clear ?? 0, ...m.glow, 0], o);
 }
 
@@ -244,12 +249,12 @@ function putModel(out: Float32Array, m: ModelDef, row: number, more: number, mat
  */
 export function packAtlas(models: readonly ModelDef[], materials: readonly MaterialDef[]): AtlasData {
   assertCodeTables(CUSTOM_PARTS);
-  if (materials.length > MAX_MATERIALS) throw new Error(`${materials.length} materials (at most ${MAX_MATERIALS}: a part's code names its material in ${Math.log2(MAX_MATERIALS)} bits)`);
+  if (materials.length > MAX_MATERIALS) throw new Error(`${materials.length} materials (at most ${MAX_MATERIALS}: a row of the atlas each)`);
   const index = new Map(materials.map((m, i) => [m.id, i] as const));
   for (const m of models) check(m, index);
   const { more, rows } = atlasRows(models);
   const width = ATLAS_WIDTH;
-  const height = Math.max(rows, Math.ceil(materials.length / MAT_PER_ROW));
+  const height = Math.max(rows, materials.length);
   if (height > MAX_ROWS) throw new Error(`the model atlas needs ${height} rows for ${models.length} models and ${materials.length} materials (at most ${MAX_ROWS})`);
   const data = new Float32Array(width * height * 4);
   materials.forEach((m, i) => putMaterial(data, m, i));
@@ -272,7 +277,7 @@ export interface AtlasUse {
 export function atlasUse(models: readonly ModelDef[], materials: readonly MaterialDef[]): AtlasUse[] {
   return [
     { what: "materials", used: materials.length, limit: MAX_MATERIALS },
-    { what: "rows", used: Math.max(atlasRows(models).rows, Math.ceil(materials.length / MAT_PER_ROW)), limit: MAX_ROWS },
+    { what: "rows", used: Math.max(atlasRows(models).rows, materials.length), limit: MAX_ROWS },
     { what: "parts of the largest model", used: Math.max(0, ...models.map((m) => m.parts.length)), limit: MAX_PARTS },
     ...codeUse(CUSTOM_PARTS).map((u) => ({ what: `${u.what} ${u.what === "flags" ? "bits" : "codes"}`, used: u.used, limit: u.limit })),
   ];

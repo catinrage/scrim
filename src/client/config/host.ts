@@ -91,23 +91,6 @@ export class SettingsHost {
     return value;
   }
 
-  /**
-   * `settings` were written directly — by a page that edits a settings object, by a scenario —: what of them the
-   * player keeps is kept, and applied to the world that runs. (The old way in; `set` is the way.)
-   */
-  adopt(settings: Readonly<SandboxSettings>): void {
-    const fields = settings as unknown as Record<string, unknown>;
-    // (A preset newly named speaks for its parts: the object's own may still be the last preset's.)
-    const spoken = new Set<string>();
-    for (const def of SETTINGS.all) {
-      if (def.apply !== "field" || !def.field || !def.remembered || spoken.has(def.id)) continue;
-      const value = settingValue(def, fields[def.field]);
-      if (value === undefined || value === this.store.get(def.id)) continue;
-      this.set(def.id, value);
-      for (const id of Object.keys(def.presets?.[String(value)] ?? {})) spoken.add(id);
-    }
-  }
-
   /** Back to its default (a window's mode is left as it is: it is the app's to keep). */
   reset(id: string): void {
     const def = SETTINGS.find(id);
@@ -135,10 +118,15 @@ export class SettingsHost {
     return Object.fromEntries(BINDABLE.map((a) => [a, String(this.store.get(bindId(a)))])) as Bindings;
   }
 
-  /** The window's mode changed outside the page (F11, the app's own): those who show it hear of it. */
-  windowChanged(mode: string, before: string): void {
+  /**
+   * The window's mode changed outside the page (F11, the app's own), or was first heard (`before` null: until then the
+   * setting read its default): those who show it hear of it.
+   */
+  windowChanged(mode: string, before: string | null): void {
     const def = SETTINGS.all.find((d) => d.apply === "window");
-    if (def && mode !== before) for (const fn of [...this.listeners]) fn(def, mode, before);
+    if (!def) return;
+    const was = before ?? String(def.default);
+    if (mode !== was) for (const fn of [...this.listeners]) fn(def, mode, was);
   }
 
   private put(def: SettingDef, raw: unknown): SettingValue | undefined {
@@ -151,10 +139,15 @@ export class SettingsHost {
     return value;
   }
 
-  /** A preset picked sets its parts; a part changed, and the preset that names it reads what its parts are now. */
+  /**
+   * A preset picked sets its parts; a part changed, and the preset that names it reads what its parts are now. A pick
+   * that brings other settings with it (`sets`) sets them once, one way.
+   */
   private followPresets(def: SettingDef, value: SettingValue): void {
     const parts = def.presets?.[String(value)];
     if (parts) for (const [id, v] of Object.entries(parts)) this.putById(id, v);
+    const also = def.sets?.[String(value)];
+    if (also) for (const [id, v] of Object.entries(also)) this.putById(id, v);
     for (const preset of SETTINGS.all) {
       if (!preset.presets || preset.id === def.id) continue;
       if (!Object.values(preset.presets).some((p) => def.id in p)) continue;

@@ -1,8 +1,11 @@
 /**
  * A model part's code (the model atlas, render/model-atlas.ts): what kind of part it is, as two whole numbers in the
- * floats of its last texel. Word A (P4.x): its shape, animation, surface pattern and custom part; word B (P4.w): its
- * material and flags. Every field has its own bits (CODE), wide enough for the tables to grow for a long time, and a
- * word keeps under 2^WORD_BITS: a float holds it exactly, and so does the `int(x + 0.5)` the shader reads it with.
+ * floats of its last texel. Word A (P4.x): its shape, animation and flags — what the shader's loop needs to move the
+ * ray and to tell whether it meets the part at all; word B (P4.w): its material, surface pattern and custom part —
+ * what it needs of a part the ray may meet. (The first atlas's one word was read in that order too; the fields are
+ * kept so on purpose: see render/glsl/model.ts.) Every field has its own bits (CODE), wide enough for the tables to
+ * grow for a long time, and a word keeps under 2^WORD_BITS: a float holds it exactly, and so does the `int(x + 0.5)`
+ * the shader reads it with.
  *
  * Nothing overflows in silence. A value its field cannot hold throws where the atlas is packed, naming the model, the
  * part, the field and its limit; a table (SHAPE, ANIM, DETAIL, PART_FLAG) that outgrew its field throws too, before
@@ -18,10 +21,10 @@ export const WORD_BITS = 23;
 export const CODE = {
   shape: { word: 0, shift: 0, bits: 5 },
   anim: { word: 0, shift: 5, bits: 7 },
-  detail: { word: 0, shift: 12, bits: 6 },
-  custom: { word: 0, shift: 18, bits: 5 },
+  flags: { word: 0, shift: 12, bits: 10 },
   material: { word: 1, shift: 0, bits: 12 },
-  flags: { word: 1, shift: 12, bits: 10 },
+  detail: { word: 1, shift: 12, bits: 6 },
+  custom: { word: 1, shift: 18, bits: 5 },
 } as const;
 export type CodeField = keyof typeof CODE;
 export type CodeValues = Readonly<Record<CodeField, number>>;

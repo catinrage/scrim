@@ -10,7 +10,7 @@ import { keyAction, padActions, repeats, STICK, StickRepeat, type NavAction } fr
 import { UI_RECIPES, UiSounds, type UiSound } from "../src/ui/kit/sounds";
 
 describe("navigation", () => {
-  test("the keyboard: arrows or WASD move, Enter and Space accept, Escape and Backspace go back, Tab moves on", () => {
+  test("the keyboard: arrows or WASD move, Enter and Space accept, Escape and Backspace go back, Tab moves on; Q and E turn the tabs, R resets, Delete clears", () => {
     const keys: Record<string, NavAction> = {
       ArrowUp: "up",
       KeyW: "up",
@@ -25,14 +25,20 @@ describe("navigation", () => {
       Space: "accept",
       Escape: "back",
       Backspace: "back",
+      KeyQ: "prev",
+      PageUp: "prev",
+      KeyE: "next",
+      PageDown: "next",
+      KeyR: "reset",
+      Delete: "clear",
     };
     for (const [code, action] of Object.entries(keys)) expect([code, keyAction(code)]).toEqual([code, action]);
     expect([keyAction("Tab"), keyAction("Tab", true)]).toEqual(["down", "up"]);
-    expect(["KeyQ", "F1", "Digit1", "ShiftLeft", ""].map((c) => keyAction(c))).toEqual([null, null, null, null, null]);
+    expect(["KeyF", "F1", "Digit1", "ShiftLeft", ""].map((c) => keyAction(c))).toEqual([null, null, null, null, null]);
   });
 
-  test("a held key may move and step again, never accept or go back again", () => {
-    expect((["up", "down", "left", "right", "accept", "back"] as const).map(repeats)).toEqual([true, true, true, true, false, false]);
+  test("a held key may move and step again, never accept, go back, turn a tab or reset again", () => {
+    expect((["up", "down", "left", "right", "accept", "back", "prev", "next", "reset", "clear"] as const).map(repeats)).toEqual([true, true, true, true, false, false, false, false, false, false]);
   });
 
   test("a gamepad: the d-pad moves and steps, A accepts, B goes back", () => {
@@ -73,8 +79,11 @@ describe("navigation", () => {
 function fakeCore(ready = true) {
   const calls: { kind: string; t: number; gain: number; out: unknown }[] = [];
   const core = {
-    ready,
-    start: 12.5,
+    // The world's sound held still (a paused match): the interface's own goes on, on its own clock.
+    ready: false,
+    start: 99,
+    uiReady: ready,
+    uiStart: 12.5,
     // The match's own buses, and the engine's bus for the UI: a menu's sounds go to the last (it outlives a match).
     post: { bus: "post" },
     ui: { bus: "ui" },
@@ -88,7 +97,7 @@ function fakeCore(ready = true) {
 describe("the kit's sounds", () => {
   const ALL: readonly UiSound[] = ["move", "adjust", "confirm", "back", "deny", "start"];
 
-  test("every sound is a few quiet sources through the engine, from its start time on", () => {
+  test("every sound is a few quiet sources through the engine's interface bus, on its clock — whether the world's sound runs or is held", () => {
     expect(Object.keys(UI_RECIPES).sort()).toEqual([...ALL].sort());
     for (const sound of ALL) {
       const { core, calls } = fakeCore();
@@ -108,7 +117,7 @@ describe("the kit's sounds", () => {
     }
   });
 
-  test("nothing plays without an engine, or while the audio is not running", () => {
+  test("nothing plays without an engine, or while the interface's audio is not running", () => {
     expect(new UiSounds(() => null).play("confirm")).toBe(false);
     const { core, calls } = fakeCore(false);
     expect(new UiSounds(() => core).play("confirm")).toBe(false);

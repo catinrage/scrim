@@ -305,7 +305,8 @@ describe("the heist's things are drawn", () => {
   test("a frame of the game: the safe in its room, the way out's mark and its light, the bag in the open safe, then on the back", () => {
     // (The guards stand at their posts — `ai=0`: what is drawn is asked, not what they would do about a thief at the safe.)
     const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist&ai=0")));
-    const sim = game.sim;
+    // (The scene is set by hand further down: in the sim that is stepped, the server's.)
+    const sim = game.authority;
     const me = sim.soldier(game.localId)!;
     const frame = (): EntityDraw[] => {
       game.advance(1 / 60);

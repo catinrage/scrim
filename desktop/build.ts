@@ -1,7 +1,9 @@
 /**
  * Package the desktop app for Windows x64, from WSL (`bun run desktop:build`, which bundles the game first):
  *
- *  1. the main process (desktop/main.ts) bundled for Electron's Node into release/stage/main.js;
+ *  1. the main process (desktop/main.ts) bundled for Electron's Node into release/stage/main.js, and the window's
+ *     preload (desktop/preload.ts) beside it as preload.js — a sandboxed preload is one file that requires nothing
+ *     but `electron`;
  *  2. the game's bundle (dist/, `bun run build`) copied in as release/stage/game/;
  *  3. the icon (desktop/icon.ts, from assets/branding) downscaled into release/icon/scrim.ico: the exe's, and
  *     beside it in resources\ for the window and the shortcuts;
@@ -17,7 +19,7 @@
 import { packager } from "@electron/packager";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { decodePng } from "../tools/png";
-import { APP_NAME, ICON_FILE } from "./args";
+import { APP_NAME, ICON_FILE, PRELOAD_FILE } from "./args";
 import { ICON_SOURCE, iconIco } from "./icon";
 import { LEGACY_PACKAGED_DIR } from "./legacy";
 import { PACKAGED_DIR } from "./windows";
@@ -40,7 +42,7 @@ const build = `${commit}${dirty ? "+changes" : ""} ${new Date().toISOString().sl
 for (const stale of [STAGE, ICON_DIR, LEGACY_PACKAGED_DIR]) await rm(stale, { recursive: true, force: true });
 await mkdir(STAGE, { recursive: true });
 const main = await Bun.build({
-  entrypoints: ["desktop/main.ts"],
+  entrypoints: ["desktop/main.ts", "desktop/preload.ts"],
   outdir: STAGE,
   naming: "[name].js",
   target: "node",
@@ -50,6 +52,12 @@ const main = await Bun.build({
 });
 if (!main.success) {
   for (const l of main.logs) console.error(l);
+  process.exit(1);
+}
+// A sandboxed preload may require `electron` and nothing else: anything more would stop it, and the page would have no bridge.
+const preloadRequires = [...(await Bun.file(`${STAGE}/${PRELOAD_FILE}`).text()).matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]).filter((name) => name !== "electron");
+if (preloadRequires.length > 0) {
+  console.error(`${PRELOAD_FILE} requires ${preloadRequires.join(", ")}: a sandboxed preload may require only electron`);
   process.exit(1);
 }
 await cp("dist", `${STAGE}/game`, { recursive: true });

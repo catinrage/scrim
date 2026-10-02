@@ -101,7 +101,7 @@ export class ControlPicker {
     private readonly ctx: ClientContext,
     private readonly h: PickerHandlers,
   ) {
-    this.root = el("div", "pick");
+    this.root = el("div", "kit pick");
     this.root.dataset.ui = "pick";
     this.root.hidden = true;
     this.ring = el("div", "pick-ring");
