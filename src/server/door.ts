@@ -13,7 +13,9 @@
  *   protocol and holding its content; there must be room. Otherwise it is
  *   told why in words its player can read (`RefusedMessage`) and the link is
  *   closed. A hello that carries the server's admin token makes its client
- *   the match's operator; with no token configured nobody is.
+ *   the match's operator; with no token configured nobody is. The operator
+ *   is let in whatever the room: guests that fill a server do not keep out
+ *   whoever runs it (a game hosted from the app always has its host).
  *
  * Plain TypeScript, no socket and no clock: a link's end in, a verdict out
  * (the tests knock over a loopback); whoever hosts it hands in the timer a
@@ -92,9 +94,10 @@ export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "a
   if (m.content !== o.content) {
     return refuse("content", `The server and your game hold different content (${hex(o.content)} there, ${typeof m.content === "number" ? hex(m.content) : "none"} here): one of them is another version.`);
   }
-  if (!o.room()) return refuse("full", "The server is full.");
   const token = o.adminToken ?? "";
   const operator = token !== "" && typeof m.token === "string" && sameWord(m.token, token);
+  // (The token is judged first: the match's operator comes in whatever the room.)
+  if (!operator && !o.room()) return refuse("full", "The server is full.");
   return { admitted: { name: cleanName(m.name), operator } };
 }
 

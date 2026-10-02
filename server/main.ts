@@ -39,15 +39,22 @@ import type { DoorEnd } from "../src/server/door";
 import { failedLine, listeningLine, reachAddresses, withPort, type FailedReason } from "./announce";
 import { configOf, parseArgs, USAGE, type ServerConfig } from "./config";
 import { Dedicated } from "./dedicated";
+import { oneLine } from "./log-line";
 import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
 import { listenWs, type WsHost } from "./ws-host";
 
 const stamp = (): string => new Date().toISOString().slice(11, 19);
-/** A line of the log. (Never the reason anything fails: whoever read the output may be gone — a parent that crashed — and the server still has its clients to tell.) */
+/** The most a line of the log holds (characters). */
+const LINE_MOST = 600;
+/**
+ * A line of the log — one line, whatever it holds of what a client said (server/log-line.ts). (Never the reason
+ * anything fails: whoever read the output may be gone — a parent that crashed — and the server still has its clients
+ * to tell.)
+ */
 const log = (line: string): void => {
   try {
-    console.log(`[${stamp()}] ${line}`);
+    console.log(`[${stamp()}] ${oneLine(line, LINE_MOST)}`);
   } catch {
     // (Nobody reads it any more.)
   }
@@ -116,6 +123,8 @@ function listen(): WsHost {
       compress: config.compress,
       // (What a socket brings is not trusted to be a message: the door and the match check each one.)
       onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address),
+      // (Its link is closed and the match goes on: the log says what it was, for whoever maintains the server.)
+      onFault: (error, peer) => log(`fault: a message from ${peer.address} could not be taken (${error instanceof Error ? error.message : String(error)})`),
       fetch: (req) => {
         const path = new URL(req.url).pathname;
         if (path !== "/status") return undefined;

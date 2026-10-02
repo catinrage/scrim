@@ -25,9 +25,16 @@ afterEach(() => games.end());
 
 const FPS = 60;
 
-/** A dedicated server that waits while nobody plays, and a page's game that joined it as "Ada" over a link of ping 100 ± 10: not ready yet. */
-function joined() {
-  const made = configOf({ port: 0, logEvery: 0, seed: 5, bots: "2v2", rules: { botsAi: false, spawnProtection: 0 } });
+/** The word that makes a client the match's operator here. */
+const TOKEN = "the host's own word";
+
+/**
+ * A dedicated server that waits while nobody plays, and a page's game that joined it as "Ada" over a link of ping
+ * 100 ± 10: not ready yet. `operator`: she joined with the admin token — the match's operator, as the host of a game the
+ * desktop app hosts is.
+ */
+function joined(operator = false) {
+  const made = configOf({ port: 0, logEvery: 0, seed: 5, bots: "2v2", adminToken: TOKEN, rules: { botsAi: false, spawnProtection: 0 } });
   if (made.errors.length > 0) throw new Error(made.errors.join("; "));
   const link = loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>({ ...lagLink({ ping: 100, jitter: 10, seed: 11 }), copy: "wire" });
   const log: string[] = [];
@@ -36,7 +43,7 @@ function joined() {
   let match: JoinedMatch | null = null;
   let failed: JoinFailure | null = null;
   joinServer(
-    { address: "my-host:4500", name: "Ada" },
+    { address: "my-host:4500", name: "Ada", ...(operator ? { token: TOKEN } : {}) },
     { joined: (m) => void (match = m), failed: (why) => void (failed = why) },
     {
       link: () => {
@@ -108,6 +115,35 @@ describe("a game that joined a server which waits for its first player", () => {
     const behind = sim.state.tick - game.sim.state.tick;
     expect(behind).toBeGreaterThanOrEqual(3);
     expect(behind).toBeLessThanOrEqual(8);
+  }, 60_000);
+
+  test("the host of the game takes ten seconds too: the pace its game asks for as it starts is not the match's until somebody plays", () => {
+    const w = joined(true);
+    const { game, input, sim, dedicated } = w;
+    expect([game.guest, (game.driver as ReplicaDriver).waiting]).toEqual([false, true]);
+    // Its game is the operator's: it asks for the pace its settings name as it is made, and again when they are applied.
+    w.frames(FPS * 5);
+    game.applySettings();
+    w.frames(FPS * 5);
+    expect([sim.state.tick, dedicated.paused, dedicated.match.timeScale, game.driver.timeScale]).toEqual([0, true, 0, 0]);
+    game.enter(0);
+    expect(w.framesUntil(() => game.localId >= 0)).toBeLessThanOrEqual(14);
+    w.frames(60);
+    expect([dedicated.paused, dedicated.match.timeScale, game.driver.timeScale]).toEqual([false, 1, 1]);
+    // Her key: the picture at once, the server's soldier a round trip later — not after as long again as she waited.
+    const me = game.localId;
+    const was = drawn(game);
+    const server = sim.soldier(me)!.x;
+    input.move = { x: 1, y: 0 };
+    expect(w.framesUntil(() => drawn(game).x - was.x > 1e-6)).toBeLessThanOrEqual(1);
+    const late = w.framesUntil(() => sim.soldier(me)!.x !== server);
+    expect(late).toBeGreaterThanOrEqual(2);
+    expect(late).toBeLessThanOrEqual(12);
+    // And the pace is hers to set once the match runs: slow motion is the match's.
+    game.settings.slowMotion = 0.5;
+    game.applySettings();
+    w.frames(30);
+    expect([dedicated.match.timeScale, game.driver.timeScale]).toEqual([0.5, 0.5]);
   }, 60_000);
 
   test("the last player gone, the match waits again — and the next to come finds its clock standing, then running", () => {

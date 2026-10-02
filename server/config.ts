@@ -281,7 +281,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
 
   let mode = d.mode;
   if (from.mode !== undefined) {
-    if (typeof from.mode === "string" && modes()[from.mode]) mode = from.mode;
+    if (typeof from.mode === "string" && Object.hasOwn(modes(), from.mode)) mode = from.mode;
     else bad("mode", `a game mode (${Object.keys(modes()).join(", ")})`);
   }
   const def = modes()[mode]!;

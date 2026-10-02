@@ -13,6 +13,7 @@ import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSe
 import { ORIGIN_ARG } from "./channels";
 import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
 import type { Log } from "./log";
+import { urlForLog } from "./log-url";
 import { WindowModes } from "./window-mode";
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState, type WindowState } from "./window-state";
 
@@ -126,7 +127,7 @@ function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
   let retry: ReturnType<typeof setTimeout> | null = null;
   win.webContents.on("did-fail-load", (_event, code, description, failedUrl, isMainFrame) => {
     if (!isMainFrame || code === ERR_ABORTED) return;
-    o.log(`load failed: ${failedUrl}: ${description} (${code})`);
+    o.log(`load failed: ${urlForLog(failedUrl)}: ${description} (${code})`);
     const port = new URL(o.url).port;
     showMessage(win, `No answer from ${failedUrl} (${description}).`, [
       o.retry ? `Start the dev server in WSL (PORT=${port} bun run dev): the game loads as soon as it answers.` : "Press F5 to try again.",

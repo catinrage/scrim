@@ -34,6 +34,7 @@ import { startChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
+import { urlForLog } from "./log-url";
 import { moveProfile, NODE_FS } from "./profile-move";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
 import { BACKGROUND, bringOnScreen, createGameWindow } from "./window";
@@ -65,7 +66,7 @@ const carry = dev ? "done" : carryState(userData, existsSync, join);
 app.setPath("userData", userData);
 const log = fileLog(join(userData, "main.log"));
 const url = startUrl(opts);
-log(`start ${APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${url}; profile ${userData}`);
+log(`start ${APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${urlForLog(url)}; profile ${userData}`);
 if (moved?.note) log(moved.note);
 
 // The GPU backend (gpu-config.ts): Vulkan, unless the profile remembers that it did not work on this machine, or the
