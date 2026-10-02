@@ -198,8 +198,11 @@ export class GameConsole {
   // ------------------------------------------------------------------ model
   private act(action: ConsoleAction): void {
     const step = reduce(this.state, action, this.deps);
-    this.state = step.state;
-    this.view.render(this.state);
+    // (An action that changes nothing — the caret reported where it already was — prints nothing.)
+    if (step.state !== this.state) {
+      this.state = step.state;
+      this.view.render(this.state);
+    }
     for (const effect of step.effects) {
       if (effect.type === "sound") this.sounds.play(effect.sound);
       else {

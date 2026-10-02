@@ -78,7 +78,10 @@ async function checkPanel(page: Page, label: string): Promise<void> {
     `${label}: the head, the lines, the line being typed and the foot stand one under another, inside the panel`,
   );
   const [body, list] = [by(".console-body"), by(".console-list:not([hidden])")];
-  if (body && list) check(list.y >= body.y - 0.5 && list.y + list.h <= body.y + body.h + 0.5, `${label}: the list lies over the lines, inside their column`);
+  if (body && list) check(list.y >= body.y - 0.5 && list.y + list.h <= body.y + body.h + 0.5, `${label}: the list lies under the lines, inside their column`);
+  // The newest line is in view, whole: over the list when it is up, never under it.
+  const edge = await json<{ last: number; view: number } | null>(page, "(() => { const s = document.querySelector('.console-scroll'); const l = s.querySelector('.console-line:last-child'); return l ? { last: l.getBoundingClientRect().bottom, view: s.getBoundingClientRect().bottom } : null; })()");
+  if (edge) check(edge.last <= edge.view + 0.5 && (!list || edge.view <= list.y + 0.5), `${label}: the newest line is in view, clear of the list`);
   const print = await boxes(page, [".console-lines", ".console-tag", ".console-input", ".console-option-name", ".console-option-help", ".console-hints .k-label", ".console-head .k-label", ".console-usage", ".console-help"]);
   const small = print.filter((b) => b.font < 11 * (h / 720) - 0.6).map((b) => `${b.name} ${b.font.toFixed(1)}px`);
   check(small.length === 0, `${label}: no print is under 11 px at 720p${small.length ? ` (${[...new Set(small)].slice(0, 6).join(", ")})` : ""}`);
@@ -130,7 +133,9 @@ export const CONSOLE_SCENARIOS: Scenarios = {
     const bar = parts.find((b) => b.name === ".mode-bar");
     const body = parts.find((b) => b.name === ".mode-banner-body");
     check(!!bar && !!body && bar.x >= 0 && bar.x + bar.w <= w && bar.y >= 0 && bar.y + bar.h <= body.y + 0.5, "the bar stands at the top, clear of the result under it");
-    check(parts.filter((b) => b.name.includes("mode-tile")).length === 2 && parts.every((b) => b.font >= 11 * (h / 720) - 0.6), "both sides are on it, and no print of it is under 11 px at 720p");
+    // (Its print is the HUD's own scale, which grows less than the screen does: 11 px is its floor at every size.)
+    const small = parts.filter((b) => b.font < 11 - 0.6).map((b) => `${b.name} ${b.font.toFixed(1)}px`);
+    check(parts.filter((b) => b.name.includes("mode-tile")).length === 2 && small.length === 0, `both sides are on it, and no print of it is under 11 px${small.length ? ` (${small.join(", ")})` : ""}`);
     await warmUp(page);
     await snap(`bar-${w}x${h}`);
   },

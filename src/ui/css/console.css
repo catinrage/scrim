@@ -4,7 +4,8 @@
  * its edge. Not a terminal: the section on a rule and the keys at the foot are the kit's; the scrollback is a log as
  * a manual prints one — every line under a short word in its margin, a table in two columns, a warning and an error
  * each under its own mark —; what the player typed is the page's gold, under the kit's chevron; and the candidates
- * for the word being typed are printed on the same sheet, the one in hand under the kit's marker.
+ * for the word being typed are printed on the same sheet, between the lines and the line being typed, the one in
+ * hand under the kit's marker.
  *
  * The lines are set in Martian Mono (ui/kit/tokens.css --k-mono); the small print in the margin, the help and the
  * keys in the kit's own faces. Sized in em of the kit's unit: 30 of the screen's 45 tall, on the menus' margins.
@@ -166,15 +167,19 @@
 
 /* ----------------------------------------------------------------- lines */
 
+/* The scrollback, and under it — while a word is being completed — what it could be: the lines make room. */
 .console-body {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
   margin-top: 0.6em;
 }
 
 .console-scroll {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -327,16 +332,11 @@
 
 /* ------------------------------------------------------------------ list */
 
-/* What the caret's word could be: printed over the last lines, on the same sheet, between two hairlines. */
+/* What the caret's word could be: printed under the last lines, on the same sheet, between two hairlines. */
 .console-list {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
   padding: 0.62em 0 0.5em;
   border-top: var(--k-hair) solid var(--k-rule);
-  background: var(--k-ink);
-  box-shadow: 0 -1.4em 1.6em rgba(var(--k-ink-rgb), 0.85);
 }
 
 /* How many fit, or where the walk is: on the list's upper rule, as a manual numbers a table. */

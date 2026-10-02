@@ -10,9 +10,9 @@
  *            answers, tables in two columns under their headings, a warning
  *            and an error each under its own mark, the game's log in small
  *            print — every line under a short word in the margin
- *   list     what the caret's word could be, printed over the last lines:
- *            a name, what it is, one line of help; the one the walk is on in
- *            gold under the kit's marker
+ *   list     what the caret's word could be, printed under the last lines
+ *            (which make room): a name, what it is, one line of help; the
+ *            one the walk is on in gold under the kit's marker
  *   entry    the line being typed: gold, the ghost of the best match after it
  *   foot     what the line is about, in one line; the keys
  *
@@ -239,9 +239,12 @@ export class ConsoleView {
   // ------------------------------------------------------------------- list
   private printList(state: ConsoleState): void {
     const shown = listShown(state);
+    // (The list takes room from the lines: they stay at their end as it comes and goes.)
+    const pinned = this.atEnd();
     if (this.list.hidden === shown) this.list.hidden = !shown;
     if (!shown) {
       this.printed = [];
+      if (pinned) this.toEnd();
       return;
     }
     const all = candidatesOf(state);
@@ -254,6 +257,7 @@ export class ConsoleView {
     const rows = all.slice(this.first, this.first + LIST_ROWS).map((c, i) => optionNode(c, this.first + i, this.first + i === at, state.cycle ? "" : typed));
     this.options.replaceChildren(...rows);
     this.printed = all;
+    if (pinned) this.toEnd();
     this.writer.text(this.count, at >= 0 ? `${at + 1} of ${all.length}` : `${all.length} fit`);
   }
 

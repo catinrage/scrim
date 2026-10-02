@@ -185,6 +185,8 @@ describe("what only the session can do", () => {
     // A replay takes no tool, and records nothing.
     expect(c.run("give ak47")).toEqual(["error give changes the match: a replay only plays what was recorded."]);
     expect(c.run("record")).toEqual(["error This is a replay: there is nothing to record in it."]);
+    expect(c.run("map dust-valley")).toEqual(["error This is a replay — a match as it was recorded: menu leaves it, restart plays it again."]);
+    expect(c.game().sim.map.data.def.id).toBe("dust-yard");
     expect(c.run("replay nothing")).toEqual(['error No tape is kept as "nothing": demo.']);
   });
 
