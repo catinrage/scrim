@@ -105,9 +105,10 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
     if (o.record && driver instanceof LocalDriver) driver.recorder = new ReplayRecorder(match.sim, recorded);
     return { sim: match.sim, driver, you: match.players[0] ?? -1 };
   }
-  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
   // (No `copy` of its own unless asked: the tests' default may be the wire — tests/as-on-a-wire.ts.)
   const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
+  // (On a link that takes time the server has a clock, the link's own: it times its client's round trip by it.)
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}), ...(o.net ? { now: () => link.now } : {}) });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;

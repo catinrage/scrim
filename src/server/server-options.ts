@@ -56,9 +56,16 @@ export interface ServerOptions {
   /**
    * Real time, ms, for a host that has a clock (a server process: `performance.now`). The server never steps by it —
    * `advance` is told the time that passed — but with it a command that arrives between two calls of `advance` is
-   * known to have arrived then, not at the last call (`time`: what a client steers its clock by).
+   * known to have arrived then, not at the last call (`time`: what a client steers its clock by). And with it every
+   * client's round trip is measured and told (server/latency.ts: the scoreboard's PING).
    */
   readonly now?: () => number;
+  /**
+   * The host's dice: a number nobody outside can foresee, 0 .. 2³² − 1 — for what a client must not work out
+   * beforehand (the key of an echo: server/latency.ts). A server process hands in the system's; absent: numbers a
+   * client could work out (a test, a match in its player's own page: nothing rides on them there).
+   */
+  readonly random?: () => number;
   /**
    * Lag compensation (sim/rewind.ts): a player's round or blade is judged against the others as its picture showed
    * them — its commands are given to the sim with how old that picture was, from what its client says it saw
