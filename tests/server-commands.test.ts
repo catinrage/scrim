@@ -96,6 +96,12 @@ describe("the buffer alone", () => {
     const watcher = new CommandBuffer();
     watcher.take(1);
     expect(watcher.held).toBe(0);
+    // A client's first commands of all, come after their tick: no tick was held for it yet, and it hears how late it is.
+    const joiner = new CommandBuffer();
+    for (let tick = 1; tick <= 10; tick++) joiner.take(tick);
+    joiner.put(8, marked(1, 8), [marked(1, 7)], 10.25);
+    expect(joiner.report()).toEqual({ of: 8, lead: -2.25 });
+    expect([joiner.held, joiner.depth]).toEqual([0, 0]);
   });
 });
 

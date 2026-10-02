@@ -22,7 +22,11 @@
  * The clock is slewed toward its aim: short of it by more than a tick it
  * jumps — the ticks it passes over would have come late — and it never goes
  * back: a tick's commands are sent once (`next` hands out each tick one
- * time, in order).
+ * time, in order). Ahead of its aim by more than a stall's length — the
+ * server's own clock fell behind: its host froze a moment, and the ticks it
+ * dropped are gone for good — it stands until the aim has caught up, so the
+ * commands already sent are taken as their ticks come and the player's keys
+ * answer again as soon as the server's clock allows.
  */
 import { BURST, LEAD_FASTER, LEAD_GAIN, LEAD_JUMP, LEAD_SETTLE, LEAD_SETTLING, LEAD_SLOWER, LEAD_SPARE, LEAD_START, LEAD_WINDOW, STALL } from "./tuning";
 
@@ -49,7 +53,7 @@ export class CommandClock {
   private head = 0;
   /** The clock's offset from the client's own count as each tick of late was sent (by tick, modulo). */
   private readonly offsets = new Float64Array(SENT_KEPT);
-  private readonly offsetOf = new Int32Array(SENT_KEPT).fill(-1);
+  private readonly offsetOf = new Float64Array(SENT_KEPT).fill(-1);
 
   /** `local`: the client's own count of ticks; `server`: the server's clock as the client joins (its hello's tick). */
   constructor(local: number, server: number) {
@@ -96,6 +100,8 @@ export class CommandClock {
       this.last = Math.max(this.last, Math.floor(this.time) - 1);
       return;
     }
+    // Far ahead of where it should be (the server's clock fell behind): it stands until the aim has caught up.
+    if (short < -STALL) return;
     this.time += ticks * (1 + Math.min(LEAD_FASTER, Math.max(-LEAD_SLOWER, short * LEAD_GAIN)));
     // (A long hitch: only the newest are worth sampling.)
     if (Math.floor(this.time) - this.last > BURST) this.last = Math.floor(this.time) - BURST;
