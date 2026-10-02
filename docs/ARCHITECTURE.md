@@ -179,10 +179,10 @@ one picture, all counted in the server's ticks:
 - **What it says, at once** (`prediction-events.ts`). What the predicted step says of the soldier's own body and
   hands — a footstep, a change of stance, the torch; a shot (its flash, its sound, the casing, the kick) and its
   rounds' lines, a dry click, a reload's stages, a switch, a pin and a throw, a swing, the scope, a charge, a
-  channel — is handed to the replica's listeners the first time its tick is stepped (stamped `seq` −1: `PREDICTED`),
-  and the server's own copies, a round trip later, are not heard again (`Timeline.unsaid`): the body's by their
-  tick; the hands' each paired with the oldest of its kind the prediction said within a few ticks of it
-  (`HANDS_EVENTS`: up to 6 ticks after or 2 before for a round, 16 either way for what comes once in a while), a
+  channel — is handed to the replica's listeners the first time its tick is stepped (stamped `PREDICTED`: a `seq` no
+  server's event has), and the server's own copies, a round trip later, are not heard again (`Timeline.unsaid`): the
+  body's by their tick; the hands' each paired with the oldest of its kind the prediction said within a few ticks of
+  it (`HANDS_EVENTS`: up to 6 ticks after or 2 before for a round, 16 either way for what comes once in a while), a
   round's line with its shot. So a shot the server never made passes — nothing answers it, no hit comes — and one
   the client never predicted (the server fired a held command) is heard from the server's word, as before. Where a
   round went — its impact, the hit, the harm, the kill — and everything else a step does to the world or to another
@@ -191,9 +191,9 @@ one picture, all counted in the server's ticks:
   scatter is drawn by (`shotCount`) is the server's field, never sent, and the prediction counts its own — the same
   number from a fresh soldier's first round until one side makes a round the other did not, and from then the
   tracer's scatter is its own, within the cone. What its round struck comes in a later frame than its shot, one that
-  shows no shot of its: the tracer clocks know a predicted shot by its stamp (`HeardShots.onShot(…, ahead)`:
-  `client/tracer.ts`, the effects' and the audio's) and time such a blow from the player's own muzzle — never from
-  where an unseen shooter's shot rang out in that frame (`tests/tracer-own-shot.test.ts`).
+  shows no shot of its: the tracer clocks know a predicted shot by its stamp (`HeardShots`: `client/tracer.ts`, the
+  effects' and the audio's) and time such a blow from the player's own muzzle — never from where an unseen shooter's
+  shot rang out in that frame (`tests/tracer-own-shot.test.ts`).
 - **What it throws** (`prediction-stand-ins.ts`). The predicted step makes the grenade and keeps it out of the world
   (`InertContext.spawned`); what flies as a thrown thing does gets a stand-in: a projectile record of the client's
   own, under an id no server gives (`STAND_IN_IDS`), flown by the sim's bounce physics against the map at three

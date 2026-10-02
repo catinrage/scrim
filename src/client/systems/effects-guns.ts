@@ -8,6 +8,7 @@
  * A stream of rounds (the minigun's fire style, `every`) lights, throws brass
  * and puffs smoke only with every so many of its rounds.
  */
+import type { EventStamp } from "../../core/events";
 import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
 import { eyeHeight } from "../../sim/stance";
@@ -68,14 +69,14 @@ const mountAt: Anchor = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
 const gunLook = (item: ItemId, mode?: number): GunLook | undefined => lookOf(item, mode)?.gun;
 
 /**
- * A shot: flash, light, smoke, casing, kick — as the gun's look (client/looks) says, in the mode it fired in. `ahead`:
- * the client's own prediction said it (client/tracer.ts `HeardShots`): what the round struck comes later.
+ * A shot: flash, light, smoke, casing, kick — as the gun's look (client/looks) says, in the mode it fired in. `at`:
+ * the event's stamp — the tracer clock is told who said it (client/tracer.ts `HeardShots`).
  */
-export function onShot(fx: FxEnv, e: SimEventMap["shot"], ahead = false): void {
+export function onShot(fx: FxEnv, e: SimEventMap["shot"], at?: EventStamp): void {
   fx.count("shot");
   // A new round flies from the muzzle again (not from where the last one came out of a portal).
   fx.legs.forget(e.soldierId);
-  fx.heard.onShot(e.soldierId, ahead);
+  fx.heard.onShot(e.soldierId, at);
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const item = lookOf(e.weapon, e.mode);
