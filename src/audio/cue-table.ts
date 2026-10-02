@@ -134,7 +134,9 @@ export type CueName =
   // appended (sound: a decoy that speaks — audio/synth-whisper.ts): a stone's whisper as it wakes and as it falls silent
   | "whisper"
   // appended (sound: a horn's scream — audio/synth-scream.ts): the scream itself, and the slap of a thing it bats back
-  | "scream";
+  | "scream"
+  // appended (light and shadow): a spirit's orb let go, and settling over a head
+  | "wisp";
 
 export interface Cue {
   name: CueName;
@@ -322,6 +324,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   whisper: { kind: "foley", reach: r(4, 32), dur: 1.3, reverb: 0.2 },
   // (sound) A horn's scream carries as a blast's does, and echoes; what it bats back slaps on the same voice, quieter.
   scream: { kind: "blast", reach: r(14, 130), dur: 1.7, reverb: 0.5 },
+  // (light and shadow) A spirit's orb: a small glassy voice, heard about as far as a grenade's pin and a little more.
+  wisp: { kind: "foley", reach: r(4, 32), dur: 1.6, reverb: 0.3 },
 };
 
 export interface Point {

@@ -74,6 +74,7 @@ export function flightStop(): FlightStop {
   return { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, what: "wall", surface: "stone", body: -1, left: 0 };
 }
 
+const HALF_PI = Math.PI / 2;
 /** Skips in one tick at most (each is a strike; a skip needs a shallow one). */
 const MAX_SKIPS = 4;
 /** How far off a surface a skip sets the body (m), so the next stretch starts in the open. */
@@ -186,7 +187,8 @@ export function sweptTick(
     const vn = b.vx * nx + b.vy * ny + b.vz * nz;
     const speed = smath.hypot3(b.vx, b.vy, b.vz);
     const skip = def.skip;
-    if (!struckBody && skip && b.bounces < skip.count && vn < 0 && -vn < speed * smath.sin(skip.angle)) {
+    // (An angle of a right angle or more: every strike skips — what never stops at a wall, a spirit's orb.)
+    if (!struckBody && skip && b.bounces < skip.count && vn < 0 && (skip.angle >= HALF_PI || -vn < speed * smath.sin(skip.angle))) {
       // A shallow strike: it skips off, keeping `keep` of its speed, and flies on.
       skips?.push({ x: b.x, y: b.y, z: b.z, nx, ny, nz, surface: hit.surface, speed: -vn });
       b.vx = (b.vx - 2 * vn * nx) * skip.keep;

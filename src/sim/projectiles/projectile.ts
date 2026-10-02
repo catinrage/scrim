@@ -25,6 +25,7 @@
  * (`field`) until it is gone (`fieldEnd`). One batted back by a push (`bat`)
  * is its batter's from then on.
  */
+import { sear, searsNow } from "../areas/swallow";
 import { PROJECTILES } from "../content";
 import type { SimContext, SimRead } from "../context";
 import type { ItemId, ProjectileId } from "../items/types";
@@ -209,6 +210,8 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   }
   strike.struck = false;
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
+  // One whose light sears (a spirit's orb: sim/areas/swallow.ts) burns its way through a darkness as it flies.
+  if (def.sears && p.dudAt < 0) sear(ctx, { x: p.x, y: p.y, radius: def.sears.radius, power: def.sears.power, carve: searsNow(ctx, p.id, def.sears.every), item: p.item, owner: p.owner });
   // It arms once it has flown far and long enough (a dud's fuze never does) — and holds its field from then.
   if (!p.armed && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
     p.armed = true;
