@@ -144,7 +144,8 @@ one picture, all counted in the server's ticks:
   1 m or more is a move by fiat — a respawn, a jump, a seat — and is taken at once. What the body says of itself —
   a footstep, a change of stance, the torch — is heard as it is predicted (stamped `seq` −1), and the server's own
   copies of those are not heard again. **Not predicted yet**, and so the server's, a round trip and the buffer
-  late: the hands and the player's own shots, being hit, death and respawn, seats.
+  late: the hands and the player's own shots, being hit, death and respawn, seats — and a portal's transit: the
+  body waits at the mouth for the server's word (`LEAP`; `tests/net-portal.test.ts`), and its held keys turn then.
 - **Measured** (`tests/net-timing.test.ts`, `tests/net-duel.test.ts`: a twitchy player among fighting bots, the
   server on its own clock; `tests/net-join-game.test.ts`: the real `Game`, a guest of a dedicated server;
   `tests/net-socket-timing.test.ts`: through a real socket — all on clocks the tests hand in, none the machine's;
