@@ -8,7 +8,7 @@
  */
 import { ENTITY_VS } from "./entity-common";
 import { BODY_LIGHT_FS } from "./body-light";
-import { MODEL_CUSTOM_FS, MODEL_CUSTOM_SURFACE_FS, MODEL_FS, MODEL_SURFACE_FS } from "./entity-model";
+import { MODEL_CUSTOM_FS, MODEL_CUSTOM_SURFACE_FS, MODEL_FS, MODEL_PAGED_FS, MODEL_PAGED_SURFACE_FS, MODEL_SURFACE_FS } from "./entity-model";
 import { SOLDIER_CUSTOM_FS, SOLDIER_CUSTOM_PASS_FS, SOLDIER_PASS_FS, SOLDIER_WHOLE_FS } from "./entity-soldier";
 import { EFFECTS_ENTITY_SHADERS } from "./entities-effects";
 import { LOOKS_ENTITY_SHADERS } from "./entities-looks";
@@ -42,6 +42,7 @@ export const ENTITY_PRE_PASSES: Readonly<Partial<Record<EntityShaderId, readonly
   "soldier-custom": SOLDIER_CUSTOM_PASS_FS,
   model: [MODEL_SURFACE_FS],
   "model-custom": [MODEL_CUSTOM_SURFACE_FS],
+  "model-paged": [MODEL_PAGED_SURFACE_FS],
 };
 
 /**
@@ -55,6 +56,7 @@ export const UNIFIED_ENTITY_SHADERS: Readonly<Partial<Record<EntityShaderId, str
   "soldier-custom": SOLDIER_CUSTOM_FS,
   model: MODEL_FS,
   "model-custom": MODEL_CUSTOM_FS,
+  "model-paged": MODEL_PAGED_FS,
 };
 
 /**
@@ -65,9 +67,11 @@ export const SHARED_ENTITY_PROGRAMS: ReadonlyMap<string, string> = new Map([[BOD
 
 /**
  * Entity looks built only when first drawn, never pre-warmed in the background (render/renderer-programs.ts): the
- * programs with the model atlas's custom parts, which no shipped item is drawn with (client/looks/model-custom.ts).
+ * programs with the model atlas's custom parts, which no shipped item is drawn with, and the one for a model of
+ * more than a page of the atlas, which no shipped model is yet (client/looks/model-custom.ts). The day one ships,
+ * take `model-paged` out of this list: its first sight would wait for the program.
  */
-export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom"]);
+export const ON_DEMAND_ENTITY_SHADERS: ReadonlySet<string> = new Set<EntityShaderId>(["soldier-custom", "model-custom", "model-paged"]);
 
 /**
  * The cosmetic looks (render/renderer-programs.ts, defect E2), each with the player's words for what it draws: if
@@ -94,6 +98,9 @@ export const COSMETIC_ENTITY_SHADERS: ReadonlyMap<string, string> = new Map<Enti
   // The legacy looks: no shipped item is drawn with them (ON_DEMAND_ENTITY_SHADERS).
   ["soldier-custom", "the legacy weapon looks"],
   ["model-custom", "the legacy weapon looks"],
+  // A model of more than a page of the atlas: no shipped model is one (ON_DEMAND_ENTITY_SHADERS). The day one ships
+  // it shows gameplay information: take this line out with the other.
+  ["model-paged", "models of more than 64 parts"],
 ]);
 
 export { ENTITY_VS };
