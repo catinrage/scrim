@@ -43,6 +43,7 @@ import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
 import type { NetStats } from "./net/timeline";
 import type { DebugFacts } from "./debug-channel";
+import type { SpectatePort } from "./spectate";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -186,6 +187,13 @@ export interface ClientContext {
    * action's outcome asks this way (`requestOf`). Absent in tests' bare contexts.
    */
   request?: Request;
+  // appended (replays: a match that is watched, not played — client/spectate.ts)
+  /**
+   * The match is watched, not played (a replay; later, a live match seen as a spectator): what its bar reads and asks
+   * — whom the camera follows, whose eyes the fog is, its pace, its head. `localId` is then whoever is followed (-1:
+   * the viewer's free camera), its aim its own, and nobody is at its controls. Absent: a match that is played.
+   */
+  readonly watch?: SpectatePort;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
@@ -244,6 +252,22 @@ export interface MatchHost {
   // appended (M9: a game hosted from the desktop app — client/join/host.ts)
   /** The match is a game this page hosts: its port and the addresses to give (the pause menu shows them). Null or absent: it hosts none. */
   readonly hosting?: Hosted | null;
+  // appended (replays: docs/plan D23 — client/session/replays.ts)
+  /** The match watched again, and the way back from watching it; absent: a session that keeps no tapes. */
+  readonly replays?: MatchReplays;
+}
+
+/** What a match asks of the page's session about its replay (see `MatchHost.replays`). */
+export interface MatchReplays {
+  /** The match that runs is a replay being watched: `MatchHost.restart` plays it again from its first tick. */
+  readonly watching: boolean;
+  /** The match that runs can be watched again now: its tape is this page's, something of it was played, and it can be replayed. */
+  readonly can: boolean;
+  /** Watch the match that runs from its first tick: its tape, played in its place (the results' "Watch the replay"). False: it has none to play. */
+  watch(): boolean;
+  /** The replay being watched came from a match this page played: `playAgain` starts one like it. */
+  readonly canPlayAgain: boolean;
+  playAgain(): boolean;
 }
 
 export interface ClientSystem {

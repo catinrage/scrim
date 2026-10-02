@@ -42,11 +42,15 @@
  * whose host ended it is back at its menu, and told so
  * (`SessionOptions.notice`).
  *
+ * **Every match is recorded** (docs/plan D23), and its tape kept as a file as
+ * it ends or is left; a match can be watched again from its results, and a
+ * tape of the player's store watched from the menu (replays.ts).
+ *
  * Its parts: what it is made with (ports.ts); the worlds on the renderer —
  * made, drawn, landed, the menu's stage changed (worlds.ts); a server asked
- * for its match, and the player seated in it (joining.ts, pick.ts); what a
- * match is made of (spec.ts). This is the conductor: what the page asks of
- * it, and the machine's effects carried out.
+ * for its match, and the player seated in it (joining.ts, pick.ts); the
+ * replays (replays.ts); what a match is made of (spec.ts). This is the
+ * conductor: what the page asks of it, and the machine's effects carried out.
  */
 import type { Game } from "../game";
 import type { Hosted } from "../join/host";
@@ -56,6 +60,7 @@ import { Joiner } from "./joining";
 import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
 import type { PickView } from "./pick";
 import type { LoadProgress, MenuHandle, SessionOptions } from "./ports";
+import { SessionReplays } from "./replays";
 import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
 import { MATCH_FADE_IN, messageOf, Worlds } from "./worlds";
 
@@ -81,17 +86,23 @@ export class Session implements MatchHost {
   /** Raised at each opening: a curtain that closes for an opening since overtaken does nothing. */
   private opening = 0;
   private booted = false;
+  /** The match's tape kept, the match watched again, a tape of the player's store watched (replays.ts). */
+  readonly replays: SessionReplays;
 
   constructor(private readonly o: SessionOptions) {
     this.state = initialSession(o.menu !== null, o.menuFirst === false ? "playing" : "menu");
     o.input.enabled = false;
     this.joiner = new Joiner(o.join, { first: () => this.first, send: (event) => void this.send(event), leave: () => void this.leave() });
+    this.replays = new SessionReplays(o.tapes, { game: () => this.worlds.current, plan: () => this.plan, play: (plan) => this.play(plan) });
     this.worlds = new Worlds(o, {
       match: this,
       screen: () => this.state.screen,
       first: () => this.first,
       handle: () => this.handle,
-      ending: () => this.joiner.unseat(),
+      ending: (old) => {
+        this.joiner.unseat();
+        this.replays.left(old);
+      },
       watch: (game) => this.watch(game),
       ready: (paused) => void this.send({ type: "ready", paused }),
       fatal: (message, cause) => this.fatal(message, cause),
@@ -206,8 +217,7 @@ export class Session implements MatchHost {
 
   /** The match that runs is a replay being watched (its plan brought one: client/replay-driver.ts): its inputs are the recorded ones. */
   get replaying(): boolean {
-    const game = this.worlds.current;
-    return game !== null && !game.backdrop && this.plan?.replay !== undefined;
+    return this.replays.watching;
   }
 
   /** Another mode or map in the match's place (the sandbox panel's pickers). */
@@ -233,10 +243,7 @@ export class Session implements MatchHost {
   /**
    * The menu's backdrop on another stage (`stage`: a map's id; the menu asks when the game in focus has its scene on
    * another ground): the match behind the menu ends and that stage's is made on the same renderer — no curtain, the
-   * menu staying up. The scene goes black with this frame, as at a camera's cut; the stages are changed once that
-   * black frame is on the screen (whatever making a match costs is spent in the dark), and the new scene comes up out
-   * of black once a frame of it is whole (worlds.ts). False, and nothing changes, unless the menu shows over a
-   * backdrop; asked again before the change is made, it is the last stage asked for that is made.
+   * menu staying up, through a dip to black (worlds.ts `restage`). False unless the menu shows over a backdrop.
    */
   restage(stage: string): boolean {
     return this.worlds.restage(stage);
@@ -316,6 +323,7 @@ export class Session implements MatchHost {
     const game = this.worlds.make(spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true }, spec !== null);
     if (!game) return;
     this.plan = spec ? spec.plan : this.plan;
+    this.replays.made(game, spec?.plan ?? null);
     game.onReady = () => this.worlds.ready(game);
     if (!spec) this.handle = o.menu!.open(game, (plan) => this.play(plan), (stage) => this.restage(stage));
     o.onMatch?.(game);
@@ -375,8 +383,10 @@ export class Session implements MatchHost {
     if (screen !== "playing" && screen !== "paused" && screen !== "results") return;
     // The ready step: the player seated, or the server's word on the side it asked for.
     this.joiner.follow();
+    this.replays.frame(game);
     if (game.paused !== (screen === "paused")) this.send({ type: game.paused ? "pause" : "resume" });
-    if (this.state.screen === "playing" && game.matchOver) this.send({ type: "over" });
+    // (The match's end, by its mode's own word: its tape is kept as it stands here.)
+    if (this.state.screen === "playing" && game.matchOver) this.send({ type: "over" }) && this.replays.ended(game);
     else if (this.state.screen === "results" && !game.matchOver) this.send({ type: "again" });
   }
 

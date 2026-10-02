@@ -12,6 +12,7 @@ import type { Game } from "../game";
 import type { GameInput, GameOptions, StepTimer } from "../game-options";
 import type { HostPort } from "../join/host";
 import type { JoinFailure, JoinHearers, JoinRequest, Joining } from "../join/join";
+import type { TapeKeeper } from "../replays/keeper";
 import type { PickView } from "./pick";
 import type { MatchPlan, WorldLabel } from "./spec";
 
@@ -132,4 +133,9 @@ export interface SessionOptions {
   notice?(what: JoinFailure): void;
   /** How the next frame is asked for (the page's requestAnimationFrame; tests pass their own). */
   readonly raf?: (cb: () => void) => void;
+  /**
+   * The player's replays (client/replays/keeper.ts): every match's tape is kept as a file as it ends, or is left
+   * (docs/plan D23). Absent: this page keeps none — a match can still be watched again while it runs.
+   */
+  readonly tapes?: TapeKeeper;
 }

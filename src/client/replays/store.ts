@@ -24,7 +24,7 @@
  */
 import { headerOf, isTapeName, tapeName, TAPE_FILE_MOST, type TapeHeader } from "../../replay/header";
 import { decodeTape, headerProblems, reheadTape, type TapeMark } from "../../replay/tape";
-import type { Replay } from "../../sim/replay";
+import { parseReplay, replayProblems, type Replay } from "../../sim/replay";
 
 /** A file as a back lists it: its name, its size, and its first line. */
 export interface TapeFile {
@@ -63,8 +63,8 @@ export interface TapeEntry {
   readonly problem: string | null;
 }
 
-/** A tape opened to be watched — or why it cannot be. */
-export type OpenedTape = { readonly name: string; readonly header: TapeHeader; readonly replay: Replay; readonly marks: readonly TapeMark[]; readonly refused?: undefined } | { readonly refused: string; readonly replay?: undefined };
+/** A tape opened to be watched (`header` null: a replay as plain JSON, which has none) — or why it cannot be. */
+export type OpenedTape = { readonly name: string; readonly header: TapeHeader | null; readonly replay: Replay; readonly marks: readonly TapeMark[]; readonly refused?: undefined } | { readonly refused: string; readonly replay?: undefined };
 
 /** What keeping a tape answers: its entry in the list, or why it was not kept. */
 export type Saved = (TapeEntry & { readonly refused?: undefined }) | { readonly refused: string; readonly name?: undefined };
@@ -102,6 +102,12 @@ export class ReplayStore {
   /** What is kept lasts no longer than the page. */
   get fleeting(): boolean {
     return this.files.fleeting === true;
+  }
+
+  /** How many tapes are kept by themselves, as the player's setting says now (0: none). */
+  get bound(): number {
+    const n = Number(this.o.bound());
+    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
   }
 
   /** The tapes kept, newest first: every file of the back that is a replay's (by its name and its header). */
@@ -143,7 +149,7 @@ export class ReplayStore {
   async save(bytes: Uint8Array, kept: boolean): Promise<Saved> {
     const read = decodeTape(bytes);
     if (read.refused !== undefined) return { refused: read.refused };
-    if (!kept && this.o.bound() <= 0) return { refused: "No replays are kept by themselves (Settings › Game › Replays kept)." };
+    if (!kept && this.bound <= 0) return { refused: "No replays are kept by themselves (Settings › Game › Replays kept)." };
     const file = read.header.kept === kept ? bytes : reheadTape(bytes, { kept })!;
     let name: string | null;
     try {
@@ -223,9 +229,8 @@ export class ReplayStore {
   /** Of the tapes kept by themselves, the oldest past the bound go. */
   private async prune(): Promise<void> {
     const all = await this.list();
-    const bound = Math.max(0, Math.floor(this.o.bound()));
     const own = all.filter((e) => !e.header.kept);
-    for (const old of own.slice(bound)) await this.remove(old.name);
+    for (const old of own.slice(this.bound)) await this.remove(old.name);
   }
 }
 
@@ -246,10 +251,30 @@ export function openBytes(bytes: Uint8Array, name = ""): OpenedTape {
   return { name, header: read.header, replay: read.replay, marks: read.marks };
 }
 
+/**
+ * A tape to watch from a file's bytes, whichever kind of file it is: a replay file (src/replay/tape.ts) — or a replay
+ * as plain JSON (sim/replay.ts `encodeReplay`: what a tool writes, with no header and no marks). Refused, in a
+ * sentence, when it is neither, or would not play here as it was recorded.
+ */
+export function tapeFromBytes(bytes: Uint8Array, name = ""): OpenedTape {
+  // (A replay file's first line is its header; a JSON replay is one object, and says its format first.)
+  if (bytes.length > TAPE_FILE_MOST || bytes[0] !== 0x7b || headerOf(headOf(bytes))) return openBytes(bytes, name);
+  try {
+    const replay = parseReplay(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    const problems = replayProblems(replay);
+    if (problems.length > 0) return { refused: `This replay was ${problems[0]}: it would not play as it was recorded.` };
+    return { name, header: null, replay, marks: [] };
+  } catch {
+    return openBytes(bytes, name);
+  }
+}
+
 /** A back that keeps its files in memory: a test's, and a browser's page that was given no storage (what it keeps goes with the page). */
 export class MemoryTapes implements TapeFiles {
-  readonly fleeting = true;
   private readonly held = new Map<string, Uint8Array>();
+
+  /** `fleeting`: what it keeps goes with the page, and the list says so (false: nothing is said — the shot harness's page). */
+  constructor(readonly fleeting = true) {}
 
   /** The names kept (tests). */
   get names(): string[] {

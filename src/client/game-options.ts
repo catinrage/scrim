@@ -18,6 +18,7 @@ import type { JoinRequest } from "./join/join";
 import type { MatchOpener } from "./listen";
 import type { LagOptions } from "./net/lag";
 import type { SandboxSettings } from "./settings";
+import type { SpectateMark } from "./spectate";
 import type { SettingsHost } from "./config/host";
 import type { MatchHost } from "./system";
 
@@ -97,6 +98,9 @@ export interface GameOptions {
   local?: boolean;
   /** A replay to play (client/replay-driver.ts `replayOptions`): its server's ticks take the recorded inputs, and the game only watches. */
   replay?: Replay;
+  // appended (replays watched with a timeline: client/spectate.ts)
+  /** What happened when in the replay, for its timeline (a tape's marks: src/replay/tape.ts); absent: none are known. */
+  marks?: readonly SpectateMark[];
   /**
    * What every message between the game and its server goes through (`?wire=json|clone|wire`, net/loopback.ts): nothing
    * by default; a JSON round trip or a structured clone show that the two share nothing, and `wire` packs every
