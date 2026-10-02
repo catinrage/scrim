@@ -11,7 +11,7 @@
  *               second step
  *   alarm:      the loot on his back, seen: the strip across the top with its clock, "!" over the guard, the fan
  *               full and red, the way out's marker
- *   result:     out through the gate: the result in the kit's print — the stars, the score line by line, the keys
+ *   result:     out through the gate: the result in the kit's print — the stars, the score line by line
  *   caught:     tased and cuffed in the yard: the caption under the picture
  *
  * The guards do not think here (the stills must not depend on their brain): what a guard's `alert` and `notice`
@@ -192,12 +192,12 @@ export const HEIST_HUD_SCENARIOS: Scenarios = {
     check(s.gem === "" && s.alert === "", "the gem and the strip are gone once it is over");
     await still("result");
 
-    // Confirm starts it again, once the result has stood a moment.
-    await hold(page, 1.0);
-    await page.keyboard.press("Space");
+    // The match again (the way on from a result is the page's session's: here, the debug API's restart).
+    await run(page, "__scrim.restart()");
     await hold(page, 0.3);
     const again = await get<{ result: string; time: number }>(page, `(() => { const st = __scrim.game.sim.state; return { result: st.mode.state.result, time: st.time }; })()`);
-    check(again.result === "" && again.time < 2, `Space on the result starts the heist again (result "${again.result}", ${again.time.toFixed(1)} s in)`);
+    check(again.result === "" && again.time < 2, `restarted, the heist is on again (result "${again.result}", ${again.time.toFixed(1)} s in)`);
+    check((await shown(page)).job === "Find the safe", "a restart forgets what was seen: the safe is to be found again");
 
     // 6. Tased and cuffed in the yard: the caption under the picture.
     const [me2, yard2] = (await stage(page, { time: 1, ai: false, keepBots: 2, fog: true })) as [number, number, number];
