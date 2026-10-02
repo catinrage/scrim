@@ -146,6 +146,11 @@ describe("Dust Strike's timings (the bots' paths, at a run)", () => {
       const lead = first(site) - defended;
       expect({ site, soon: lead >= 1 - TOLERANCE, late: lead <= 3 }).toEqual({ site, soon: true, late: true });
     }
+    // Five a side start from the first five spawns of each: the defenders are still there first.
+    for (const site of ["A", "B"] as const) {
+      const five = Math.min(...Object.values(ENTRANCES[site]).map((p) => sideTo(attackers.slice(0, 5), p))) - sideTo(defenders.slice(0, 5), siteCentre(site));
+      expect({ site, soon: five >= 1 - TOLERANCE, late: five <= 3 }).toEqual({ site, soon: true, late: true });
+    }
     // The nearest ways are the attackers' own: the short way's head, the tunnels' mouth.
     expect(sideTo(attackers, ENTRANCES.A.short)).toBeLessThan(sideTo(attackers, ENTRANCES.A.ramp));
     expect(sideTo(attackers, ENTRANCES.A.short)).toBeLessThan(sideTo(attackers, ENTRANCES.A.street));
@@ -161,9 +166,10 @@ describe("Dust Strike's timings (the bots' paths, at a run)", () => {
     expect(sideTo(defenders, STRIKE_SPOTS.ctMid)).toBeLessThan(sideTo(attackers, STRIKE_SPOTS.midDoors));
   });
 
-  test("no spawn is a head start: each side's slowest to a site is within three seconds of its quickest", () => {
+  test("no spawn is a bad one or a head start: every defender is on a site in 6–8 s, each side's slowest within three seconds of its quickest", () => {
     for (const site of Object.keys(SITES) as SiteName[]) {
       const d = defenders.map((s) => run(s, siteCentre(site)));
+      for (const t of d) expect({ site, soon: t >= 6 - TOLERANCE, late: t <= 8 + TOLERANCE }).toEqual({ site, soon: true, late: true });
       expect(Math.max(...d) - Math.min(...d)).toBeLessThan(3);
       const a = attackers.map((s) => Math.min(...Object.values(ENTRANCES[site]).map((p) => run(s, p))));
       expect(Math.max(...a) - Math.min(...a)).toBeLessThan(3.5);

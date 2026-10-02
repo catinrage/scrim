@@ -143,4 +143,8 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   // appended (Heist: the cuffs, sim/items/restrain.ts) Cuffed: its hands locked behind its back, down on its knees — it
   // neither moves, turns nor uses its hands, for as long as the cuffs are on (the dose names its hold: for good).
   { id: "cuffed", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [], holds: true },
+  // appended (Strike: a round's freeze, sim/strike/round.ts) Standing by: the round has not begun — it stands where it
+  // was put (no speed at all) and its hands attack nothing (`disarms`), while it may still look round, switch what it
+  // holds, reload and buy. For as long as the freeze lasts (the dose names its hold; the round going live ends it).
+  { id: "standby", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, mods: { speed: 0 }, keepOnDeath: false, cleansedBy: [], blockedBy: [], disarms: true },
 ];

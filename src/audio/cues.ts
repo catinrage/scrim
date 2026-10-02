@@ -318,6 +318,9 @@ const HANDLERS: Handlers = {
   mode: silent,
   // The heist moved on (sim/heist/: its phase, the safe, the loot, the cuffs, its end): audio/cues-heist.ts.
   heist: heistCues,
+  // A match of rounds moved on, money changed hands (Strike: sim/strike/): its stings come with its HUD.
+  strike: silent,
+  money: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

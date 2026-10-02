@@ -168,6 +168,21 @@ export function give(ctx: SimContext, s: Soldier, id: ItemId): ItemInstance {
   return it;
 }
 
+/**
+ * Soldier `s` takes the fresh instance `it` — bought (sim/strike/buy.ts) — into its category as a pickup would put it
+ * there: a full category lets go of what it held (a gun tossed aside at its feet). It is raised when `raise`, and
+ * whenever what the hands held had to go for it. No event of its own: a `drop` and a `switch` as they happen. Returns
+ * what is now carried of it.
+ */
+export function takeItem(ctx: SimContext, s: Soldier, it: ItemInstance, raise: boolean): ItemInstance {
+  const from = held(s);
+  const got = receive(ctx, s, it);
+  if (!raise && held(s) !== null) return got;
+  cancelReload(ctx, s);
+  equip(ctx, s, got, from);
+  return got;
+}
+
 /** One more of `id` onto a belt's stack of it, when it is a belt's kind already carried (null: it is not). */
 function topUp(s: Soldier, id: ItemId, count = 1): ItemInstance | null {
   const def = ITEMS.get(id);

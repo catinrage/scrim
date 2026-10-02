@@ -61,6 +61,7 @@ import type { GuardDef } from "../guards/types";
 import { GUARD_DEFS } from "./guards";
 import { ARCANA_ACTORS, ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 import type { BuildingDef } from "../build/types";
+import { BUY_DEFS, type BuyDef } from "./strike-catalogue";
 import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES, BUILDING_STATUSES } from "./buildings";
 
 /** Inventory categories: `Command.slot` is a category's index. */
@@ -199,8 +200,12 @@ STATUSES.add(...BUILDING_STATUSES);
 /** What a builder's kit puts up: the Floodlight Tower, the Supply Depot, the Med Tent … (sim/build/). */
 export const BUILDINGS = new Registry<BuildingDef>("building").add(...BUILDING_DEFS);
 
+// appended (Strike: content/strike-catalogue.ts)
+/** What Strike sells: the arsenal at its prices, kevlar and helmet, the defuse kit's place (sim/strike/buy.ts). */
+export const BUYS = new Registry<BuyDef>("buy").add(...BUY_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

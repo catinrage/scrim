@@ -77,6 +77,12 @@ export function isHeld(bearer: Readonly<StatusBearer>): boolean {
   return false;
 }
 
+/** A status keeps the bearer's hands from attacking now (its `disarms`: a round's freeze): Fire, Alt and the gadget do nothing. */
+export function isDisarmed(bearer: Readonly<StatusBearer>): boolean {
+  for (const inst of bearer.status) if (STATUSES.get(inst.id).disarms === true && inst.amount > 0) return true;
+  return false;
+}
+
 /** What holds the bearer holds it as it stands (`rigid`: frozen in ice), not on its knees (a stun). */
 export function heldRigid(bearer: Readonly<StatusBearer>): boolean {
   for (const inst of bearer.status) {

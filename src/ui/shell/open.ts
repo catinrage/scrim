@@ -14,7 +14,7 @@ import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { SettingsHost } from "../../client/config/host";
 import { browserStorage, SettingsStore } from "../../client/config/store";
-import { RecentServers } from "../../client/join/recent";
+import { cleanName, DEFAULT_NAME, NAME_SETTING, RecentServers } from "../../client/join/recent";
 import type { ShellState } from "./model";
 import { withoutSetup } from "./setup";
 import { Shell } from "./shell";
@@ -40,6 +40,8 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
   // What of the page's own address a match started from the menu keeps: everything that is not a setup's to say.
   const page = optionsFromQuery(withoutSetup(params));
   const recent = servers ?? new RecentServers(manual ? null : browserStorage());
+  // A name remembered before it was a setting (client/join/recent.ts kept it itself) is carried over, once.
+  if (host.isDefault(NAME_SETTING) && recent.name !== DEFAULT_NAME) host.set(NAME_SETTING, recent.name);
   // Where the menu was left, for the next time it opens (the player comes back from a match).
   let state: ShellState | undefined;
   return {
@@ -65,8 +67,13 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
         state,
         keep: (s) => (state = s),
         // (Read as the menu opens: a server joined since is on the list when the player comes back.)
-        join: { recent: recent.list(), name: recent.name },
-        named: (name) => (recent.name = name),
+        join: {
+          recent: recent.list(),
+          get name() {
+            return cleanName(host.get(NAME_SETTING));
+          },
+        },
+        named: (name) => host.set(NAME_SETTING, cleanName(name)),
         // (Where the desktop app starts the server for it: a browser's page hosts nothing.)
         hosting: canHost(),
         ...(restage ? { restage } : {}),

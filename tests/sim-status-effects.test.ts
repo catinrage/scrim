@@ -31,7 +31,7 @@ const KEYS: readonly (keyof StatusMods)[] = ["speed", "accuracy", "turn", "heari
 withTestDefs(DAMAGE_TYPES, { id: "test-cut", armour: true, blood: true, status: { id: "bleeding", perDamage: 0.02, chance: 1 } });
 
 describe("the statuses as data", () => {
-  test("fifteen of them (P3c appended mending, a consumable's heal over time; the taser stunned and numb; the freeze grenade frozen, thawed and chilled; Heist laden and cuffed), each resolving its damage type", () => {
+  test("sixteen of them (P3c appended mending, a consumable's heal over time; the taser stunned and numb; the freeze grenade frozen, thawed and chilled; Heist laden and cuffed; Strike's standby), each resolving its damage type", () => {
     expect(STATUSES.all.filter((d) => !d.id.startsWith("test-")).map((d) => d.id)).toEqual([
       "blinded",
       "deafened",
@@ -48,6 +48,7 @@ describe("the statuses as data", () => {
       "chilled",
       "laden",
       "cuffed",
+      "standby",
       // Arcana's (sim/content/arcana/: a batch's own tests say what they do).
       ...ARCANA_STATUSES.map((d) => d.id),
       // The buildings' (sim/content/buildings/: snared, caught in wire).

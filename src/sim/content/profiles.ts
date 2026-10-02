@@ -15,6 +15,13 @@ import { DAMAGE_TYPE_DEFS } from "./damage-types";
 export const KEVLAR_ABSORB = 0.5;
 
 /**
+ * What a helmet makes of a round through each hit zone, in place of the zone's own scale (docs/plan M6.3: "the helmet
+ * reduces the centre-hit multiplier, since the game's headshot is a centre hit"): the centre's ×1.25 is ×1 — a body
+ * hit. The other zones are as they were.
+ */
+export const HELMET_ZONES: Readonly<Record<string, number>> = { centre: 1 };
+
+/**
  * A body's hit zones (the user: "hitting the centre of a character's model
  * should do more damage; hitting the side less — not that much, but
  * impactful"): its width in three equal bands by how far off the centre a
@@ -29,7 +36,7 @@ export const BODY_ZONES = [
 
 export const PROFILE_DEFS: readonly ResistanceProfile[] = [
   // Kevlar takes the types whose definitions say body armour stops them: one list, the damage types'.
-  { id: "soldier", armour: { absorb: KEVLAR_ABSORB, types: DAMAGE_TYPE_DEFS.filter((t) => t.armour).map((t) => t.id) }, zones: BODY_ZONES },
+  { id: "soldier", armour: { absorb: KEVLAR_ABSORB, types: DAMAGE_TYPE_DEFS.filter((t) => t.armour).map((t) => t.id), helmet: HELMET_ZONES }, zones: BODY_ZONES },
   { id: "dummy", zones: BODY_ZONES },
   // A Humvee, a pickup, a car: small arms hurt it a little, any explosive a lot.
   { id: "light-vehicle", scale: { gas: 0, bleed: 0 }, facing: { front: 0.3, side: 0.2, rear: 0.2, top: 0.1 }, chip: 0.15 },

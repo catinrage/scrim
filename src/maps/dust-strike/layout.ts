@@ -150,7 +150,9 @@ export const SIDE = { attackers: 0, defenders: 1 } as const;
 
 /**
  * Where each side starts (tiles, each facing its way out): ten a side in staggered rows, three metres or more apart, so
- * nobody stands in the line the one behind looks along.
+ * nobody stands in the line the one behind looks along. No spawn is a bad one: from the worst of the defenders' a
+ * site is 8.3 s away, from the best 5.7 (the map's tests hold the spread). (The map's order is the grid's, north to
+ * south, whatever the order here.)
  */
 export const SPAWNS = {
   attackers: {
@@ -159,7 +161,7 @@ export const SPAWNS = {
   },
   defenders: {
     angle: SOUTH,
-    at: [[37, 6], [40, 6], [43, 6], [46, 6], [38, 9], [41, 9], [44, 9], [36, 12], [39, 12], [42, 12]],
+    at: [[37, 6], [40, 6], [43, 6], [35, 9], [38, 9], [41, 9], [44, 9], [36, 12], [39, 12], [42, 12]],
   },
 } as const;
 
@@ -169,7 +171,7 @@ export const BUY_ZONES = { attackers: AREAS.tYard, defenders: AREAS.ctYard } as 
 /** Places the tests, the timings and the shot scenario use (m). */
 export const STRIKE_SPOTS = {
   attackers: { x: 38.5, y: 62.5 },
-  defenders: { x: 41.1, y: 9.3 },
+  defenders: { x: 40, y: 9.6 },
   siteA: { x: 60.5, y: 28.5 },
   siteB: { x: 16.5, y: 22.5 },
   /** The middle, by its crates; the top of it, where the attackers first see down it; behind its doors. */

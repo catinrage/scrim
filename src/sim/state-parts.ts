@@ -129,3 +129,20 @@ export interface SoldierInit {
   /** The body it fights in (ACTORS); absent: a soldier (the sim gives it its team's). */
   actor?: string;
 }
+
+// appended (Strike: the buying — sim/strike/buy.ts)
+/**
+ * Something a soldier bought this round (`Soldier.bought`): what a refund undoes while buy time lasts. Plain data, as
+ * the rest of the state.
+ */
+export interface Purchase {
+  /** The catalogue's entry (BUYS: its id). */
+  buy: string;
+  /** What was paid for it. */
+  price: number;
+  /** The item it put in the inventory (its uid: a gun's own, a belt's stack it added one to); -1: none — armour. */
+  uid: number;
+  /** The armour and the helmet it had before (an armour's refund puts them back). */
+  armour: number;
+  helmet: boolean;
+}
