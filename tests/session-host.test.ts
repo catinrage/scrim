@@ -115,6 +115,14 @@ describe("hosting a game from the menu", () => {
     const sim = w.state.dedicated!.match.sim;
     expect([h.view(), sim.soldier(game.localId)?.team, sim.soldier(game.localId)?.name, game.controlsLive]).toEqual([null, 1, "Ada", true]);
     expect(w.log.some((l) => l.includes('"Ada" from test (client 1), the match\'s operator'))).toBe(true);
+    // The host's own menu does not stop the match for whoever else plays: the game is everyone's.
+    game.setPaused(true);
+    w.flush();
+    expect([game.paused, w.state.dedicated!.match.timeScale, game.controlsLive]).toEqual([true, 1, false]);
+    const before = sim.state.tick;
+    for (let t = 0; t < 8; t++) w.state.dedicated!.advance(1 / 64);
+    expect(sim.state.tick).toBe(before + 8);
+    game.setPaused(false);
     // The match is what was set up: its hour, its weather.
     expect([sim.state.env?.hour, (sim.state.env?.mix.rain ?? 0) > 0]).toEqual([20, true]);
     // The word of the run is the page's to say and nobody's to see.

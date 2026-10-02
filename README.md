@@ -32,14 +32,24 @@ Dust Yard arena (`&map=dust-valley` for the big valley).
 
 A match can run in a server process of its own, and players join it by its address — no account, no list of servers.
 
+**With a friend, from the desktop app:** Main menu › **Host a game** — pick the game, set the seats a side, the most
+players and the port (4477), press Host; Windows asks once whether the server may be reached through its firewall:
+allow it. The pause menu (Esc) then shows the addresses to give, each with a Copy. The friend opens Main menu › **Join
+a server**, types that address, and picks the same side. Leaving the match, or closing the app, ends the game for
+everyone in it. Over the internet the friend needs the host's public address, and the port (TCP) forwarded to the
+host's PC on its router.
+
 ```bash
 bun run server                                   # Team Deathmatch on Dust Yard, five seats a side, port 4477
 bun run server --port=4500 --mode=tdm --map=dust-yard --bots=3v3 --max-players=6 --name="Friday night"
+bun run server:build                             # the server as a program: release/server/scrim-server.exe (Windows), scrim-server (Linux)
 ```
 
 - **Host.** The server steps the match at 64 Hz, starts the next when one ends, and logs who comes and goes and what
-  its ticks take. Every seat is a bot until a player takes one: a player who joins takes a bot's place on the smaller
-  side, and gives it back on leaving. Its options are the command line's (`bun run server --help`) over a `server.json`
+  its ticks take. Every seat is a bot until a player takes one: a player who joins takes a bot's place — on the side
+  it picks, or on the smaller one — and gives it back on leaving. With nobody playing the match waits (`--idle=run`: it
+  plays on). The program needs nothing beside it (`scrim-server --help`); the desktop app carries the Windows one and
+  starts it for Host a game. Its options are the command line's (`bun run server --help`) over a `server.json`
   in the folder it is started from (`--config=FILE` names another): the rules, the score and time limits, an
   `adminToken`, `origins`, `compress` — `server/config.ts` lists them. `http://host:port/status` answers what it runs,
   as JSON. Another machine reaches it once the port (TCP) is open to it. A server started in WSL is behind Windows:
@@ -47,20 +57,27 @@ bun run server --port=4500 --mode=tdm --map=dust-yard --bots=3v3 --max-players=6
   forwarded from Windows (`netsh interface portproxy add v4tov4 listenport=4477 connectaddress=<WSL's address>
   connectport=4477`) and let through its firewall.
 - **Join.** Main menu › **Join a server**: the address (`192.168.1.20`, `my-host:4500`; port 4477 unless it names one)
-  and the name to play under; the last few addresses are remembered. Or straight into it: the page at
-  `http://localhost:3000/?join=ws://192.168.1.20:4477&name=Ada`, the desktop app as
-  `Scrim.exe --query=join=ws://192.168.1.20:4477`. The pause menu's Main menu leaves. A server that is not there,
+  and the name to play under; the last few addresses are remembered. Where the match has sides the player is asked
+  which to play for — "auto" is the side with fewer players; friends who pick the same side play together; a side
+  that is full says so. Or straight into it: the page at
+  `http://localhost:3000/?join=ws://192.168.1.20:4477&name=Ada` (`&side=auto` or `&side=0` skips the question), the
+  desktop app as `Scrim.exe --query=join=ws://192.168.1.20:4477`. The pause menu's Main menu leaves. A server that is not there,
   is full, or is another build of the game says so on the join screen (client and server must be the same build: the
   protocol and the content are checked as the client comes in).
-- **Who may do what.** On a server nobody has the sandbox panel, the debug tools, pause or slow motion — unless the
-  server names an `adminToken` and a player joins with it (`&admin=WORD`): that one runs the match. A server takes
+- **Who may do what.** On a server nobody has the sandbox panel, the debug tools or slow motion — unless the
+  server names an `adminToken` (in its file, by `--admin-token`, or as `SCRIM_ADMIN_TOKEN` in its environment) and a
+  player joins with it (`&admin=WORD`): that one runs the match. A game hosted from the app is run by its host: the
+  app makes the token for that run and shows it nowhere. Nobody's own menu pauses a server's match. A server takes
   connections from the desktop app and from a page served on its own machine; a page served elsewhere is named to it
   (`--origin=https://play.example.com`; a page served over https needs a `wss://` address, so TLS in front of the
   server).
-- Not there yet: reconnecting, spectators, a server browser, hosting from the desktop app.
+- Not there yet: reconnecting, spectators, a server browser; Heist with more than one player.
 - `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net` (after `bun run desktop:build`) starts a server,
   two desktop apps that join it and a headless third player, and fails unless both apps play the same match and each
-  one's walk shows in the other's picture. `bun tools/net-soak.ts --minutes=10 --clients=10` runs a server under ten
+  one's walk shows in the other's picture. `… bun run desktop:host` has one app host a game through its menu and a
+  second join the address it shows: both must land on the same side, and the guest be told when the host leaves.
+  `bun tools/server-check.ts` runs the server program with nothing beside it and two clients on one side;
+  `bun tools/shot.ts host` walks the host's and the guest's screens in a page. `bun tools/net-soak.ts --minutes=10 --clients=10` runs a server under ten
   headless clients and judges its tick time and its memory.
 
 ## Desktop app (Windows)
@@ -119,6 +136,16 @@ bun run desktop:install   # copies it to %USERPROFILE%\Scrim\ and puts two short
   `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check` checks the packaged app without installing it
   (any folder, as Windows or WSL names it); `SCRIM_BOOT_PORT`, `SCRIM_BOOT_TIMEOUT` and `SCRIM_BOOT_SCRATCH` change
   the report's port (4466), how long it waits (360 s) and the folder under `C:\Temp` it works in.
+- `bun run desktop:sound [--old-rain] [--dev]` checks the app's sound: it runs the app — the installed one, or
+  `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` — muted and off the screen through a scripted minute (every weather
+  over a Team Deathmatch with the player firing, a roof, a pause, a second match) while the page's own meter listens
+  to the buses and the master chain, and prints it phase by phase. It fails unless the sound was finite throughout,
+  nothing went over full scale, the rain was heard on the ambience bus, the pause held the sound, and the engine's
+  guard (`src/audio/guard.ts`) never fired. The shot harness's browser is not the app's: the fault that once
+  silenced the app does not happen there. `--old-rain` plays that fault on purpose (the rain's texture at its first
+  length) and passes when the check hears it and the guard heals it. About two minutes; the whole report goes to
+  `out/desktop/sound-report.json` (the report's port is `SCRIM_BOOT_PORT`, default 4469; the scratch folder
+  `scrim-sound-check`).
 - `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun desktop/gpu-matrix.ts [--only=NAME,…]` runs the app under each
   GPU configuration (`--list` names them: Vulkan in and out of the sandbox, OpenGL, D3D11, …), cold in a window off
   the screen and warm in one shown for the seconds its frames are counted, and writes the table to

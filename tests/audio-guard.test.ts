@@ -64,9 +64,13 @@ describe("the guard's judgement, on plain numbers", () => {
     expect(watch.judge(reading(3), reading(0.98))).toBeNull();
     expect(watch.judge(reading(GUARD.runaway), reading(0.98))).toBeNull();
     // Still there at the next: a filter that feeds itself.
-    expect(watch.judge(reading(1e11), reading(0.98))).toBe("runaway");
+    expect(watch.judge(reading(GUARD.runaway * 3), reading(0.98))).toBe("runaway");
     // The chain made anew is judged from nothing.
-    expect(watch.judge(reading(1e23), reading(0.98))).toBeNull();
+    expect(watch.judge(reading(GUARD.runaway * 3), reading(0.98))).toBeNull();
+    // A level beyond all doubt is not waited for: what the rain's texture handed the chain in the app.
+    expect(new ChainWatch().judge(reading(1.77e10), reading(0.963))).toBe("runaway");
+    expect(new ChainWatch().judge(reading(GUARD.beyond), reading(0.98))).toBe("runaway");
+    expect(new ChainWatch().judge(reading(GUARD.beyond * 0.99), reading(0.98))).toBeNull();
     expect(faulty(reading(GUARD.runaway))).toBe(true);
     expect(faulty(reading(GUARD.runaway - 1))).toBe(false);
     expect(faulty(reading(0.1, 1))).toBe(true);

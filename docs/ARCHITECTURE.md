@@ -236,16 +236,37 @@ JSON), a size limit each way, a rate limit on what a client sends, an origin che
   words it can show (`RefusedMessage`) and the link closes. *A seat that waits*: let in, the client gets the
   server's hello (`HelloMessage.waiting`, `.server`: its name, its map's hash) with the match as nobody's player
   may see it (`sim/interest/lobby.ts`: the public fields, the world as it opened, the roster — no body), and is sent
-  nothing more. *Ready*: once its map and programs are loaded and its match is shown the client says so
-  (`ReadyMessage`; `SimDriver.enter`), the server puts its player in (`ServerOptions.seated`) and its next state is
-  whole and says who it is (`StateMessage.you`). Until then it has no body: nothing can hurt what is not there.
+  nothing more — but how the sides stand, as that changes (`SidesMessage`). *Ready*: once its map and programs are
+  loaded and its match is shown the client says so (`ReadyMessage`; `SimDriver.enter`), the server puts its player
+  in (`ServerOptions.seated`) and its next state is whole and says who it is (`StateMessage.you`). Until then it has
+  no body: nothing can hurt what is not there.
+- **The team pick** is part of the ready step (M9): the waiting hello says how the sides stand (`HelloMessage.sides`:
+  the people and the bots on each, the people it takes), `ready` may name the side to play for, and a side that is
+  not given — it is full, the match has none to pick — is answered in words (`SidesMessage.refused`): nothing is
+  done, the client waits on and says `ready` again. The page asks its player as the match shows
+  (`client/session/pick.ts`, `ui/shell/pick-screen.ts`) unless the join named a side (`JoinRequest.side`); a
+  free-for-all asks nothing.
 - **Seats** (`src/server/seating.ts`): the match is its recipe's bots; a player takes the newest bot's place on the
-  side with the fewest players and gives it back on leaving, by the sim's own `removeSoldier` / `addSoldier`
-  between two ticks. A restart deals the seats again by the roster's order and says `you` anew.
+  side it asked for — none asked for: the side with the fewest players, then the fewest bodies — and gives it back
+  on leaving, by the sim's own `removeSoldier` / `addSoldier` between two ticks. A side takes as many people as its
+  recipe gave it seats, and never fewer than an even share of the players the server lets in. A restart deals the
+  seats again by the roster's order — each on the side it was on — and says `you` anew.
+- **An empty server waits** (`ServerConfig.idle`): with nobody playing `Dedicated.advance` makes no tick, and the
+  match goes on from where it stood with the first player who is in it; `--idle=run` plays on. A test or a tool
+  that counts an empty server's ticks says `idle: "run"`.
+- **A game hosted from the desktop app** (D2, M9) is the same server as a child process: `server/main.ts` compiled
+  to a program (`tools/server-build.ts`; `server/program.ts`), started by `desktop/host.ts` with an argument list
+  made from a setup the bridge has checked (`src/client/desktop-api.ts` `cleanHostSetup`), `--hosted` and a fresh
+  admin token in its environment. The server says one line once it listens (`server/announce.ts`: its port, the
+  addresses to give) and ends when its standard input closes or says `stop` (`server/parent.ts`), or when its host
+  has left — its clients are closed with `CLOSE.HostEnded`. The page's session has it hosted and joins it as its
+  host (`client/join/host.ts`; `Session.hosting` is what the pause menu's addresses are read from). A mode says as
+  data whether it can be hosted (`GameModeDef.link`).
 - **Who may do what**: the match's operator is whoever joined with the server's admin token, nobody without one.
   A guest's actions are refused by the server (all but its own skin), and so are its clock requests; the client's
   side hides what it may not use (`ClientContext.guest`: no sandbox panel, no Restart, its settings follow the
-  match's rules).
+  match's rules). A player's own menu never pauses a server's match — its operator's neither; the pace an operator
+  sets on purpose is still honoured.
 - **The client** joins through one function, `Session.join(request)` (`client/session/session.ts`; the menu's Join
   a server, `?join=ws://host:port`, the console's `connect`): `client/join/join.ts` `joinServer` asks the server and
   answers a `JoinedMatch` whose `open` a `Game` is built on like any match (`GameOptions.open`), or a `JoinFailure`
@@ -256,7 +277,8 @@ JSON), a size limit each way, a rate limit on what a client sends, an origin che
   before the call returns in a match stepped in the page.
 - `tools/net-client.ts` is a client with no page (the tests of the server play through it, on real sockets:
   `tests/net-server.test.ts`); `tools/net-soak.ts` a server under ten of them; `bun run desktop:net` two desktop
-  apps in one match (`desktop/net-check.ts`).
+  apps in one match (`desktop/net-check.ts`); `bun run desktop:host` one app hosting and the other joining the
+  address it shows (`desktop/host-check.ts`); `bun tools/server-check.ts` the server program by itself.
 
 Seams left for what is not built yet:
 
@@ -452,7 +474,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/maps/dust-valley/` | Dust Valley, 192 × 128 m: `layout.ts` (districts, road nodes, `SPOTS`), `terrain` (ridges, hardpan, the wadi), `roads` (every stretch, street lamps), `base`, `checkpoint` (+ the crossroads), `village`, `compound`, `town` + `town-quarters`, `desert` (outcrops, the oasis, the ruins, scattered cover); `index.ts` builds it (`buildDustValley`) |
 | `src/net/` | The way between a server and a client, with nothing of either: `link.ts` (two ends, two lanes, a close that says why), `loopback.ts` (the in-process transport), `ws-link.ts` (the same on a WebSocket: the client's end, the frames, the close codes), `address.ts` (a server's address as it is typed and as a socket takes it), `protocol.ts` (the messages: plain data), `delta.ts` (a state's patch, made against a shadow and applied in place), `replica.ts` (`ReplicaSim`: a never-stepped `Sim`, loaded and patched) |
 | `src/server/` | `match-server.ts` (`MatchServer`: the authoritative sim, its clients, its 64 Hz ticks, what each client is sent, replays recorded and played), `seat.ts` (a client as the server knows it; `ShareFilter`: the per-client filter's seam), `door.ts` (a hello judged: who is let in, who is told why not), `seating.ts` (which bot's place a player takes, and gives back), `command-buffer.ts` (a client's commands kept until their ticks come: each tick's once, in order, on time or not at all; how they arrived, for the client's clock; how old the picture was that each was sampled on, for lag compensation) |
-| `server/` | The dedicated server's process (Bun; not in the page's bundle): `main.ts` (`bun run server`), `config.ts` (the file and the command line), `loop.ts` (the 64 Hz clock, what each tick took), `dedicated.ts` (`Dedicated`: the match a process hosts — the door, the seats, the filter, the next match), `ws-host.ts` (the listening socket: origins, sizes, rates) |
+| `server/` | The dedicated server's process (Bun; not in the page's bundle): `main.ts` (`bun run server`; `bun run server:build` compiles it: `program.ts`), `config.ts` (the file and the command line), `loop.ts` (the 64 Hz clock, what each tick took), `dedicated.ts` (`Dedicated`: the match a process hosts — the door, the seats, the filter, the next match, the wait while nobody plays), `ws-host.ts` (the listening socket: origins, sizes, rates), `announce.ts` (what it says to whoever started it; the addresses to give), `parent.ts` (ending with whoever started it) |
 | `src/client/join/` | A server elsewhere, from the client: `join.ts` (`joinServer`: ask, be let in or told why not, hand over the match), `recent.ts` (the addresses and the name the page remembers), `status.ts` (what the page says of its server: `__scrim.ext.server`) |
 | `src/client/net/` | The client's timing on a link that takes time ("The client's timing" above): `tuning.ts` (every number, with what it buys), `server-clock.ts` (the server's clock from when its states arrive), `playout.ts` (the states shown behind it, evenly), `command-clock.ts` (the commands stamped ahead of it), `prediction.ts` (the player's own soldier — body and hands — stepped at once and put right against every state; `OwnPose`), `prediction-record.ts` (what of the copy the replica's record shows: `BODY`, `HANDS`, what is held), `prediction-events.ts` (what it says at once, and which of the server's events are copies of that: `OwnEvents`, `HANDS_EVENTS`, `SERVERS_WORD`), `prediction-stand-ins.ts` (what it throws, flown ahead of the world until the server's own is shown: `StandIns`, `AheadPose`), `timeline.ts` (one frame of the three; `NetStats`), `lag.ts` (`?ping=…`: a loopback that takes time, the server on real time) |
 | `src/net/conditions.ts` | What a way of a link does to its messages: latency, jitter, loss; a stream that stalls, or datagrams that are lost (`LinkConditions`, `Way`) |
@@ -502,6 +524,7 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
 | `src/ui/key-labels.ts` | The keys the game prints follow the bindings: `keyLabels(bindings)` (an action's first key's label → the label of the key it has now), `formatKeys(text, labels)` (ui/dom.ts), `relabelKeys(root, labels)` |
 | `src/ui/form.ts`, `src/ui/focus.ts` | A panel's rows on the kit's parts (slider, switch, choice, chevrons), each bound by a getter and a setter (the sandbox panel takes its rows from the registry and sets through `SettingsHost`); the DOM's own focus for the panels that walk it |
 | `src/audio/ui-bus.ts`, `src/audio/previews.ts` | The interface's sound on a chain and — live — an audio context of its own, which runs on while the world's is held (`AudioCore.hold(held, away)`; `ui`, `uiReady`, `uiStart`, `preview(bus)`); a level's preview: a short sound at the level its bus has now |
+| `src/audio/guard.ts`, `src/audio/master-chain.ts`, `src/audio/meter.ts`, `src/ui/sound-notice.ts` | The guard on the master chain: one sample that is no number silences a filter and a compressor for good, so `AudioCore.watch()` (once a frame, from the director's update) reads two taps a few times a second — what the chain is handed, what it gives out — and `ChainWatch.judge` says "not a number" or "runaway" (a level no sound reaches, 32, twice running; from 1e4 on at once). On a fault the mix is cut, the chain made anew (`masterChain`), the director lets its beds and loops go and starts them again; the bus is named a reading later (`nameFault`), kept in `FaultBook` (`stats()`: `restarts`, `fault`, `lastFault`, `silenced`) and said once (`SoundNotice`: a toast, a line in the game's log); a bus that still carried a fault three times in half a minute is left out of the mix until the match ends. The interface's chain has the same guard. `SoundMeter` (`__scrim.ext.audio.meter()`, with `fault`, `guard`, `oldRain`): the buses and the chain's two ends, phase by phase, for `tools/scenarios/sound.ts` and `bun run desktop:sound` — taps on buses and on the chain, never on a source |
 | `src/client/desktop-api.ts`, `src/client/desktop-bridge.ts` | What the desktop app exposes to its page (`window.scrimDesktop`: `quit`, `windowMode`, `setWindowMode`, `onWindowMode`) and the page's side: `desktopBridge()` (null in a browser), `canQuit`, `quitApp`, `DesktopWindow` (the settings' `WindowPort`). The app's side: `desktop/preload.ts`, `desktop/bridge.ts` (`serveBridge`: only the game's own page is answered), `desktop/window-mode.ts` (`WindowModes`) |
 | `src/client/boot/shader-history.ts` | `ShaderHistory`: has this machine prepared these shaders before (a mark a program, by its sources and the GPU's name, in `scrim:shaders:v1`)? The loading states say so the first time (`ui/loading-screen.ts`, the curtain's `LoadProgress.first`) |
 | `src/client/game-options.ts`, `local-aim.ts`, `match-layer.ts` | `GameOptions` (what a `Game` is built from); the local player's aim point and air target (a match's own: `Game.aiming`); the match's DOM layer `#ui` (`matchLayer()`, emptied by `Game.dispose`) |

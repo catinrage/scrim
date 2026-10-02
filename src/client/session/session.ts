@@ -329,6 +329,8 @@ export class Session implements MatchHost {
 
   /** What the player was last told as it was put back at the menu (`SessionOptions.notice`); null: nothing yet. */
   noticed: JoinFailure | null = null;
+  /** What it is to be told once the menu is up again (said there, not under the curtain on the way). */
+  private telling: JoinFailure | null = null;
 
   /** Why the server's match is not there, while the failure screen says so (null: no failure shows). */
   get failed(): JoinFailure | null {
@@ -567,8 +569,7 @@ export class Session implements MatchHost {
     // The game went with its host: nothing to try again — the menu, and a word of why.
     const ended = this.failure?.kind === "ended" && this.state.menu ? this.failure : null;
     if (ended) {
-      this.noticed = ended;
-      this.o.notice?.(ended);
+      this.noticed = this.telling = ended;
       return void this.leave();
     }
     if (game && game.remote) {
@@ -724,6 +725,12 @@ export class Session implements MatchHost {
     }
     this.o.onReady?.(first);
     this.handle?.enter();
+    // Back at the menu because the game went with its host: said now that the menu is up.
+    if (screen === "menu" && this.telling) {
+      const what = this.telling;
+      this.telling = null;
+      this.o.notice?.(what);
+    }
     // Whatever fade the world comes up through (the match's, the menu's own) is in the picture from this frame on.
     game.fade.update(0, game.post);
   }

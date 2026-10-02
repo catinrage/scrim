@@ -14,8 +14,10 @@
  *
  * - **not a number**: a sample of either that is NaN or an infinity;
  * - **runaway**: the chain handed a level no sound of the game can reach
- *   (`GUARD.runaway`), in two readings running (a filter that feeds itself
- *   passes a thousand times full scale within tens of milliseconds).
+ *   (`GUARD.runaway`), in two readings running — or, at the first reading,
+ *   one beyond all doubt (`GUARD.beyond`): a filter that feeds itself passes
+ *   a billion times full scale within tenths of a second, and every reading
+ *   waited is that much more noise in the player's ears.
  *
  * On either, the engine heals itself at once: the faulty mix is cut from the
  * output, the master chain is made anew, and the beds start again (the
@@ -60,6 +62,8 @@ export const GUARD = {
   runaway: 32,
   /** Readings running at that level before it is a fault: "for more than a moment". */
   held: 2,
+  /** A level there is nothing to wait for: ten thousand times full scale is a fault at the first reading of it. */
+  beyond: 1e4,
   /** A bus that carried a fault this often within `strikeWindow` s is left out of the mix until the match ends. */
   strikes: 3,
   strikeWindow: 30,
@@ -113,7 +117,7 @@ export class ChainWatch {
       return "not a number";
     }
     this.over = pre.peak >= GUARD.runaway ? this.over + 1 : 0;
-    if (this.over < GUARD.held) return null;
+    if (this.over < GUARD.held && pre.peak < GUARD.beyond) return null;
     this.over = 0;
     return "runaway";
   }
@@ -331,11 +335,15 @@ export class SoundGuard {
       this.pending = { ...p, place: points };
       return;
     }
-    const whisper = ctx.createConstantSource();
-    whisper.offset.value = GUARD.whisper;
-    whisper.connect(points.shelf);
-    whisper.connect(points.dry);
-    whisper.start();
+    // (A browser without a constant source names a fault that had passed by less: the guard heals all the same.)
+    let whisper: ConstantSourceNode | null = null;
+    if (typeof ctx.createConstantSource === "function") {
+      whisper = ctx.createConstantSource();
+      whisper.offset.value = GUARD.whisper;
+      whisper.connect(points.shelf);
+      whisper.connect(points.dry);
+      whisper.start();
+    }
     this.pending = { ...p, whisper, probes: MIX_POINTS.map((point) => ({ point, node: points[point], tap: this.listen(ctx, points[point]) })) };
   }
 
@@ -348,8 +356,13 @@ export class SoundGuard {
       for (const { point, node, tap } of p.probes) {
         tap.getFloatTimeDomainData(this.samples);
         at[point] = faulty(measure(this.samples, this.probe));
-        // The mix that was cut is let go: nothing listens to it any more.
-        node.disconnect(tap);
+        // The mix that was cut is let go: nothing listens to it any more. (A browser throws at a connection that is
+        // no longer there; the guard is called from the frame, and must never stop it.)
+        try {
+          node.disconnect(tap);
+        } catch {
+          // Off it already.
+        }
       }
       p.whisper?.stop();
       p.whisper?.disconnect();

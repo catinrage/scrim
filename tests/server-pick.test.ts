@@ -208,12 +208,14 @@ describe("the team pick in the ready step", () => {
     a.driver.enter(1);
     expect(w.said().map((m) => m.sides.map((x) => `${x.people}+${x.bots}`).join(" v "))).toEqual(["0+2 v 1+1"]);
     expect([w.driver.sidesSaid, w.driver.sides?.sides[1]]).toEqual([1, { team: 1, people: 1, bots: 1, seats: 2 }]);
-    // The match plays on: nothing of it is told, and the sides are not said again while they stand.
+    // The match plays on: nothing of it is told, and the sides are not said again while they stand. (What it was told
+    // beside its hello: that the match's clock runs — it stood while nobody played —, and the sides.)
     for (let t = 0; t < 64; t++) s.dedicated.advance(TICK_DT);
-    expect(w.got).toHaveLength(2);
+    expect(w.got.map((m) => m.t)).toEqual(["hello", "clock", "sides"]);
     a.link.client.close();
     expect(w.said().at(-1)!.sides).toEqual((w.got[0] as HelloMessage).sides!.sides);
     expect(w.said()).toHaveLength(2);
+    expect(w.got.map((m) => m.t)).toEqual(["hello", "clock", "sides", "clock", "sides"]);
     // Its messages are numbered in turn: its driver took every one (one out of turn would have stopped it).
     w.driver.enter(1);
     expect([w.team(), w.driver.you >= 0]).toEqual([1, true]);

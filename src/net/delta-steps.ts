@@ -13,11 +13,10 @@
  * Most of a state stands still — a rack, a door, a body at rest — and a record that stands still is at a fixed
  * point of its steps: they will not move it until a patch does, since they read nothing but the record itself. So
  * the copy's records that have steps are found once (a walk down the state by its plan) and from then on only the
- * ones **awake** are stepped: those a patch named, and those their own steps moved the tick before. They are found
- * again whenever a list that holds them changes its members.
- *
- * A record the patch did not name takes a tick's steps by its plan's **stepper** where one was made (net/walkers.ts:
- * its fields read and written by name); any other is stepped field by field, by its keys — to the same end.
+ * ones **awake** are stepped: those a patch named, and those their own steps moved the tick before — and of such a
+ * record only the fields that moved (`Entry.live`: a step that did not move its field will not until a patch names
+ * the record: a lying weapon's age runs on, its place does not). They are found again whenever a list that holds
+ * them changes its members.
  */
 import { pathOf, planOf, stepped, type Plan, type PlanPick, type View } from "./delta-plan";
 import { rosterChanged } from "./delta-apply";
@@ -34,6 +33,8 @@ interface Entry {
   readonly plan: Plan;
   /** Of its fields that move by themselves, those that rest (a bit each, by their order in its plan's `steps`). Kept for as long as the record is the object it was. */
   rest: number;
+  /** Its steps that may move their fields at the next tick (a bit each): all of them once a patch has named the record, then those that moved. */
+  live: number;
   /** What its steps read as it was before the patch (`Plan.olds`). */
   readonly was: Plain[];
   /** The pass (`passes`) in which it was dealt with already: brought whole, or stepped with what the patch named. */
@@ -78,7 +79,7 @@ function find(target: Rec, plan: Plan, view: View, before: Moving | undefined, s
     const whole = fresh || (seen !== null && seen.get(record) === null);
     if (its.steps.length > 0) {
       const had = before?.all.get(record);
-      const entry: Entry = { record, plan: its, rest: had?.rest ?? 0, was: had?.was ?? [], done: whole ? pass : 0 };
+      const entry: Entry = { record, plan: its, rest: had?.rest ?? 0, live: -1, was: had?.was ?? [], done: whole ? pass : 0 };
       if (!had) keepOlds(entry);
       moving.all.set(record, entry);
       moving.awake.add(entry);
@@ -125,10 +126,13 @@ function advance(entry: Entry, ticks: number, named: Fields | undefined, same: R
   const olds = plan.olds;
   const held = named === undefined ? undefined : same.get(record);
   let rest = entry.rest;
-  let moved = named !== undefined;
+  // (Named by a patch, any of its steps may move from here; not named, only those that moved the tick before.)
+  const live = named !== undefined ? -1 : entry.live;
+  let moving = 0;
   for (let i = 0; i < steps.length; i++) {
-    const { key, step, of } = steps[i]!;
     const bit = 1 << i;
+    if ((live & bit) === 0) continue;
+    const { key, step, of } = steps[i]!;
     if (named !== undefined && named[key] !== undefined) {
       // Named by the patch: it is where the server has it — and rests from now on if that is where it was already.
       rest = held !== undefined && held.includes(key) ? rest | bit : rest & ~bit;
@@ -142,13 +146,11 @@ function advance(entry: Entry, ticks: number, named: Fields | undefined, same: R
     const next = stepped(step, a, by, step.while === undefined ? true : record[step.while], ticks) as number;
     if (next === a) continue;
     record[key] = next;
-    moved = true;
+    moving |= bit;
   }
-  if (rest !== entry.rest) {
-    entry.rest = rest;
-    moved = true;
-  }
-  return moved;
+  entry.rest = rest;
+  entry.live = named !== undefined ? -1 : moving;
+  return named !== undefined || moving !== 0;
 }
 
 /** Did the patch change which records a list that holds records with steps has — so that they must be found again? */
@@ -176,7 +178,10 @@ export function stir(target: Rec, plan: Plan, view: View, seen: Touched): void {
   if (reshaped(moving, seen)) movings.set(target, (moving = find(target, plan, view, moving, null, 0)));
   for (const [touched, named] of seen) {
     const entry = named === null ? undefined : moving.all.get(touched as Rec);
-    if (entry) moving.awake.add(entry);
+    if (!entry) continue;
+    // (What it changed may set any of the record's steps moving.)
+    entry.live = -1;
+    moving.awake.add(entry);
   }
 }
 
@@ -201,7 +206,6 @@ export function step(target: Rec, plan: Plan, ticks: number, view: View, seen: T
   // What is awake besides takes its steps, and sleeps once they no longer move it.
   for (const entry of awake) {
     if (entry.done === pass) continue;
-    const stepper = ticks === 1 ? entry.plan.stepper : null;
-    if (!(stepper !== null ? stepper(entry.record, entry.rest) : advance(entry, ticks, undefined, same))) awake.delete(entry);
+    if (!advance(entry, ticks, undefined, same)) awake.delete(entry);
   }
 }

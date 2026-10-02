@@ -8,9 +8,12 @@
  * A client seated at a bot's soldier is a player who plays as that bot does:
  * the bot thinks for it, and the client is sent what a player in that body
  * would be. A soldier that is driven (`drive`) has its commands sent up the
- * link, stamped for their tick, as a game's would be.
+ * link, stamped for their tick, as a game's would be — made with smath, so
+ * that a match is the same match in every engine
+ * (tests/net-wire-engines.test.ts).
  */
 import { shares } from "../src/client/listen";
+import * as smath from "../src/core/smath";
 import { DEPOT } from "../src/maps/depot";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
@@ -49,7 +52,7 @@ export const MATCHES: readonly WireMatch[] = [
     name: "the sandbox on Dust Valley: a player among bots, 2 v 2",
     recipe: { mode: "sandbox", map: DUST_VALLEY, bots: [1, 2], seed: 3, options: { players: [{ name: "P", team: 0 }] } },
     seconds: 8,
-    drive: (sim, t) => new Map([[sim.state.soldiers[0]!.id, run({ moveX: Math.cos(t / 40), moveY: Math.sin(t / 55), aimAngle: t / 30, aimDist: 6 + (t % 50) / 10, buttons: t % 90 < 30 ? 1 : 0 })]]),
+    drive: (sim, t) => new Map([[sim.state.soldiers[0]!.id, run({ moveX: smath.cos(t / 40), moveY: smath.sin(t / 55), aimAngle: t / 30, aimDist: 6 + (t % 50) / 10, buttons: t % 90 < 30 ? 1 : 0 })]]),
   },
 ];
 
