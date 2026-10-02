@@ -100,6 +100,36 @@ describe("the meter on the game's sound", () => {
     });
   });
 
+  test("a bus the guard leaves out of the mix is still listened to: its way into the mix is taken, not the meter off it", async () => {
+    await withFakeAudio(() => {
+      // Arrange
+      const { core, world } = engine();
+      const meter = meterOf(core);
+      meter.start();
+      const taps = (): { pre: FakeNode } => (core as unknown as { guard: { pre: FakeNode } }).guard;
+      const reaches = (from: FakeNode, to: FakeNode, seen = new Set<FakeNode>()): boolean => from === to || (!seen.has(from) && (seen.add(from), [...from.outputs].some((n) => reaches(n, to, seen))));
+
+      // Act: the ambience carries a fault three times running (the mix that was cut is looked at with its bus still faulty).
+      for (let strike = 0; strike < 3; strike++) {
+        const faulty = core.ambience as unknown as FakeNode;
+        taps().pre.signal = Number.NaN;
+        world.advance(GUARD.period + 0.01);
+        expect(core.watch()).toBe(true);
+        meter.read();
+        [...faulty.outputs].find((n) => n.kind === "Analyser" && (n as unknown as { fftSize: number }).fftSize === GUARD.window)!.signal = Number.NaN;
+        world.advance(GUARD.period + 0.01);
+        expect(core.watch()).toBe(false);
+      }
+
+      // Assert: out of the mix, and the meter still on it.
+      const bus = core.ambience as unknown as FakeNode;
+      expect(core.guarded.silenced).toEqual(["ambience"]);
+      expect(reaches(bus, world.destination)).toBe(false);
+      expect(metersOn(bus)).toHaveLength(1);
+      meter.stop();
+    });
+  });
+
   test("the fault a test run plays is a buffer of infinities into the bus it names; nothing while the engine cannot sound", async () => {
     await withFakeAudio(() => {
       const idle = new AudioCore();
