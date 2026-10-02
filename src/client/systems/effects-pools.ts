@@ -10,6 +10,7 @@
  * eye cannot see the pool when the body falls, nothing is drawn live: its
  * marks wait in the decal queue until the eye sees them.
  */
+import { actorLookOf } from "../looks/actor-looks";
 import { TAU } from "../../core/math";
 import { DECAL_KIND } from "../../render/decals";
 import type { DecalStamp } from "../../render/frame";
@@ -80,6 +81,9 @@ export class Pools {
   onDeath(fx: FxEnv, e: SimEventMap["death"]): void {
     if (e.victimKind !== "soldier") return;
     const { rng, ctx } = fx;
+    // A body that does not bleed (its actor's look: a skeleton's bones) leaves no pool.
+    const fallen = ctx.sim.soldier(e.victimId);
+    if (fallen && actorLookOf(fallen.actor)?.chips) return;
     const map = ctx.sim.map;
     const lay = layFall(map, e.x, e.y, e.angle);
     const along = DRAW_SCALE.xy * bleedAlong(lay.room);

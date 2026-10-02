@@ -45,9 +45,10 @@ export type FloorMaterial = (typeof FLOOR)[FloorName];
 /**
  * Wall materials (solid tiles). Append-only (four bits in the tile texture).
  * Appended for Dust Valley: rock (the ridges and outcrops: bedded sandstone,
- * not masonry), concrete (T-walls, road barriers).
+ * not masonry), concrete (T-walls, road barriers). Appended for what grows:
+ * hedge (a thicket of thorn: canes and leaves).
  */
-export const WALL = { sandstone: 0, crate: 1, sandbag: 2, plaster: 3, metal: 4, rock: 5, concrete: 6 } as const;
+export const WALL = { sandstone: 0, crate: 1, sandbag: 2, plaster: 3, metal: 4, rock: 5, concrete: 6, hedge: 7 } as const;
 export type WallName = keyof typeof WALL;
 export type WallMaterial = (typeof WALL)[WallName];
 
@@ -94,6 +95,7 @@ export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {
   metal: "metal",
   rock: "stone",
   concrete: "stone",
+  hedge: "wood",
 };
 
 /** Props drawn as SDF entities. Append-only. */

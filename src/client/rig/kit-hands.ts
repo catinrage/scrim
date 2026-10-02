@@ -18,7 +18,10 @@
  *   it, a blow every WORK_BLOW.every s for as long as the channel runs;
  * - `read` (a scroll): held open before the chest, the left hand taking its
  *   other end and drawing it open, both lifting it to the eyes — and at the
- *   last thrusting it up at the sky.
+ *   last thrusting it up at the sky;
+ * - `raise` (a wand that raises the dead): held out low over what it calls,
+ *   the open left hand under it, both drawn slowly up as if lifting it out of
+ *   the ground.
  *
  * Keyed on the channel's own fraction (0..1), so they fit any channel time —
  * but for `work`, whose blows keep their own beat however long it takes.
@@ -165,6 +168,20 @@ const READ_L: HandKeys = [
   [1, onBody(0.26, -0.13, 1.5)],
 ];
 
+/** The wand: out low over the body, the open left hand beside it; both drawn up through the call, and a last lift. */
+const RAISE_R: HandKeys = [
+  [0, REST_R],
+  [0.2, onBody(0.44, 0.12, 0.98)],
+  [0.85, onBody(0.45, 0.1, 1.34)],
+  [1, onBody(0.36, 0.14, 1.5)],
+];
+const RAISE_L: HandKeys = [
+  [0, REST_L],
+  [0.25, onBody(0.37, -0.15, 0.9)],
+  [0.85, onBody(0.39, -0.17, 1.26)],
+  [1, onBody(0.3, -0.15, 1.36)],
+];
+
 const scratch: KitLayer = { gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, kneel: 0 };
 
 function dip(out: GunOffset, u: number): void {
@@ -228,6 +245,10 @@ export function kitLayer(a: KitAction, u: number, support: WPoint | null): KitLa
     case "read":
       out.left = keyHand(u, READ_L);
       out.right = keyHand(u, READ_R);
+      break;
+    case "raise":
+      out.left = keyHand(u, RAISE_L);
+      out.right = keyHand(u, RAISE_R);
       break;
   }
   return out;

@@ -9,7 +9,8 @@ import { hasCustomPart } from "../src/client/looks/model-custom";
 import { MATERIALS, MODELS, modelRow } from "../src/client/looks/models";
 import type { MaterialDef, ModelDef } from "../src/client/looks/model-types";
 import { addModels } from "../src/client/systems/looks";
-import { ATLAS_WIDTH, atlasRows, ModelAtlas, packAtlas } from "../src/render/model-atlas";
+import { TEX_UNIT } from "../src/render/glsl/common";
+import { ATLAS_WIDTH, atlasRows, ModelAtlas, modelPages, packAtlas } from "../src/render/model-atlas";
 import { SHOWCASE_MODELS } from "../tools/scenarios/looks-showcase";
 import { fakeGl } from "./fake-gl";
 
@@ -25,10 +26,20 @@ describe("the showcase", () => {
   test("packs after the game's models, which keep their rows", () => {
     const own = packAtlas(MODELS.all, MATERIALS.all);
     const both = packAtlas([...MODELS.all, ...SHOWCASE_MODELS], MATERIALS.all);
+    for (const m of SHOWCASE_MODELS) expect(modelPages(m)).toBe(1);
     expect(atlasRows([...MODELS.all, ...SHOWCASE_MODELS]).rows).toBe(atlasRows(MODELS.all).rows + SHOWCASE_MODELS.length);
-    // Every row of the game's own is the same texel for texel (no model of either list has a second page).
+    // Every row of the game's own is the same texel for texel — but H5.w, where a model of more than a page says
+    // which row its second page is in: those rows come after the last model's, so they move down with the new ones.
     const rows = (MODELS.size + 1) * ATLAS_WIDTH * 4;
-    expect(both.data.subarray(0, rows)).toEqual(own.data.subarray(0, rows));
+    const firstPages = (a: Float32Array): Float32Array => {
+      const copy = a.slice(0, rows);
+      for (let row = 1; row <= MODELS.size; row++) copy[(row * ATLAS_WIDTH + 5) * 4 + 3] = 0;
+      return copy;
+    };
+    expect(firstPages(both.data)).toEqual(firstPages(own.data));
+    const { more } = atlasRows(MODELS.all);
+    const moved = atlasRows([...MODELS.all, ...SHOWCASE_MODELS]).more.slice(0, MODELS.size);
+    expect(moved).toEqual(more.map((row) => (row === 0 ? 0 : row + SHOWCASE_MODELS.length)));
   });
 });
 
@@ -43,9 +54,14 @@ describe("models added as the page runs (__scrim.ext.looks.add)", () => {
     if (MATERIALS.has(mat.id)) MATERIALS.remove(mat.id);
   });
 
-  test("a list the atlas cannot pack throws and adds nothing", () => {
+  test("a list the atlas cannot pack, or a registry would refuse, throws and adds nothing", () => {
     const bad: ModelDef = { id: "test-added-bad", parts: [box(0, 1, { mat: "test-no-such", w: 0.1 })] };
     expect(() => addModels([a, bad], [mat])).toThrow('model "test-added-bad" part 0: unknown material "test-no-such"');
+    expect([MODELS.size, MATERIALS.size]).toEqual([models, materials]);
+    // The same id twice, a number that is none: the registries' own refusals, before a material has joined.
+    expect(() => addModels([a, a], [mat])).toThrow('Duplicate model "test-added-a"');
+    expect(() => addModels([{ ...a, parts: [{ ...a.parts[0]!, len: Number.NaN }] }], [mat])).toThrow(/parts\[0\]\.len is NaN/);
+    expect(() => addModels([a], [mat, mat])).toThrow('Duplicate material "test-added-steel"');
     expect([MODELS.size, MATERIALS.size]).toEqual([models, materials]);
   });
 
@@ -65,19 +81,41 @@ describe("models added as the page runs (__scrim.ext.looks.add)", () => {
   test("the atlas's texture is filled again when a list has grown, and only then", () => {
     const fake = fakeGl();
     const list = [...MODELS.all];
-    const atlas = new ModelAtlas(fake.gl, list, MATERIALS.all);
+    const mats = [...MATERIALS.all];
+    const atlas = new ModelAtlas(fake.gl, list, mats);
     const fills = (): number => fake.named("texImage2D").length;
     expect(fills()).toBe(1);
-    atlas.sync(list, MATERIALS.all);
+    atlas.sync(list, mats);
     expect(fills()).toBe(1);
     list.push({ id: "test-added-later", parts: [box(0, 1, { mat: "steel", w: 0.1 })] });
-    atlas.sync(list, MATERIALS.all);
+    atlas.sync(list, mats);
     expect(fills()).toBe(2);
-    const [, , , width, height] = fake.named("texImage2D")[1]!.args as number[];
-    expect([width, height]).toEqual([ATLAS_WIDTH, packAtlas(list, MATERIALS.all).height]);
-    // On its own unit (the world's other textures keep theirs).
-    expect(fake.named("activeTexture").at(-1)!.args[0]).toBe(fake.enumOf("TEXTURE0") + 11);
-    atlas.sync(list, MATERIALS.all);
+    const packed = packAtlas(list, mats);
+    const [, , , width, height, , , , data] = fake.named("texImage2D")[1]!.args as [number, number, number, number, number, number, number, number, Float32Array];
+    expect([width, height]).toEqual([ATLAS_WIDTH, packed.height]);
+    expect(data).toEqual(packed.data);
+    // On its own unit (the world's other textures keep theirs), bound before it is filled.
+    expect(fake.named("activeTexture").at(-1)!.args[0]).toBe(fake.enumOf("TEXTURE0") + TEX_UNIT.models);
+    const order = fake.calls.map((c) => c.name);
+    expect(order.lastIndexOf("bindTexture")).toBeLessThan(order.lastIndexOf("texImage2D"));
+    atlas.sync(list, mats);
     expect(fills()).toBe(2);
+    // A material alone is a reason too.
+    mats.push({ ...MATERIALS.get("steel"), id: "test-added-brass" });
+    atlas.sync(list, mats);
+    expect(fills()).toBe(3);
+  });
+
+  test("a list that does not pack throws at every sync until it is put right: no frame is drawn from a stale atlas", () => {
+    const fake = fakeGl();
+    const list = [...MODELS.all];
+    const atlas = new ModelAtlas(fake.gl, list, MATERIALS.all);
+    list.push({ id: "test-added-wrong", parts: [box(0, 1, { mat: "test-no-such", w: 0.1 })] });
+    expect(() => atlas.sync(list, MATERIALS.all)).toThrow('unknown material "test-no-such"');
+    expect(() => atlas.sync(list, MATERIALS.all)).toThrow('unknown material "test-no-such"');
+    expect(fake.named("texImage2D").length).toBe(1);
+    list[list.length - 1] = { id: "test-added-right", parts: [box(0, 1, { mat: "steel", w: 0.1 })] };
+    atlas.sync(list, MATERIALS.all);
+    expect(fake.named("texImage2D").length).toBe(2);
   });
 });

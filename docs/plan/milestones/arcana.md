@@ -74,43 +74,66 @@ soldiers up to 15 m/s, throws grenades, blows clouds 2.6 m a beat and fans fire 
 
 ## Batch 3 — nature and death (`track/arcana-nature`)
 
+*Done 2026-10-02.* Starfall Scroll: read 0.8 s on a point in sight within 45 m; the meteor strikes 2.5 s later (240
+damage, 9 m; roofs take it as a mortar's) and leaves seven fires and a crater. Bloodthirst Blade: slash 50, thrust
+80; each blow heals half of what it took, never above full. Mirror Ward: carried like the riot shield, 400 hp; rounds
+and rockets leave at the mirrored angle, up to 3 bounces; walls, the 2.5D rule and portals apply to each leg; a kill
+is the original shooter's; lasers are blocked, not reflected. Bonecaller: hold 0.7 s on an enemy body within 14 m to
+raise a knife skeleton for 15 s (70 hp; not a player in scores, respawns or modes); 2 charges. Thornseed: a ring of
+twelve 0.95 m hedge tiles grows over 1.2 s and stands 15 s (220 hp a tile; fire burns it away in about 1.25 s; every
+tile restored exactly); it cages whoever is inside. Mechanics: `src/sim/items/call.ts`, `src/sim/melee/leech.ts`,
+`src/sim/melee/reflect.ts` with `PlateDef.reflect` (for the Sun Mirror), `src/sim/summons/`, and the hedge as a timed
+owner (`src/sim/areas/raise.ts`, `AreaDef.raises`) on the buildings' owned tiles. *For the polish pass:* the skeleton's
+skull is a plain ball; the hedge is blocky and its growth does not show from above; the ward's glass is flat; the
+changes made after the last stills were not looked at; no cue was heard. *For M7:* `Soldier.fell` and
+`Soldier.summon` are public fields, so body positions reach every client.
+
 *Lead's note:* Thornseed's timed tile changes are the same mechanism as the Sandbag Line of the
 [buildings](buildings.md) (batch 3 there builds it): do the other four items first and Thornseed last, on whatever
 exists by then.
 
-- [ ] **Thornseed** (grenade, L). Grows a ring of thorn hedge for 15 s. It's real low cover (0.95 m) that you can shoot
+- [x] **Thornseed** (grenade, L). Grows a ring of thorn hedge for 15 s. It's real low cover (0.95 m) that you can shoot
   over and crouch behind but can't walk through. Fire burns it away fast. *Built on:* tile heights and the tile-change
   layer (a tile change now uploads only its rectangle). The walls rise out of the floor in the renderer for free.
   *New:* timed tile changes.
-- [ ] **Bonecaller** (sidearm, M). Raises an enemy corpse as a skeleton ally with a knife for 15 s. It hunts the
+- [x] **Bonecaller** (sidearm, M). Raises an enemy corpse as a skeleton ally with a knife for 15 s. It hunts the
   nearest enemy, then collapses. *Built on:* corpses, bots, adding soldiers mid-match, the soldier rig. *New:* a
   soldier with a lifetime, and the death fall played in reverse to stand up.
-- [ ] **Mirror Ward** (shield, M). A magic shield that reflects bullets and rockets back at the mirrored angle. *Built
+- [x] **Mirror Ward** (shield, M). A magic shield that reflects bullets and rockets back at the mirrored angle. *Built
   on:* the riot shield's plate collision, and the portal code that continues a bullet past a portal. *New:* a reflected
   bullet path.
-- [ ] **Starfall Scroll** (consumable, S). Calls a meteor on a point you can see. A shadow grows under it and a whistle
+- [x] **Starfall Scroll** (consumable, S). Calls a meteor on a point you can see. A shadow grows under it and a whistle
   builds for 2.5 s, then a huge blast leaves burning patches and a crater. *Built on:* almost all content: mortar
   shells already have the incoming whistle, landing circle and flight time; blasts, fire patches and scorch marks
   exist.
-- [ ] **Bloodthirst Blade** (melee, S). Every hit heals you for half the damage dealt, with red motes flowing from the
+- [x] **Bloodthirst Blade** (melee, S). Every hit heals you for half the damage dealt, with red motes flowing from the
   victim to you. *Built on:* melee, the damage hook and healing.
 
 ## Batch 4 — light and shadow (`track/arcana-light`; after the guards' `exposure` field has landed)
 
-- [ ] **Dusk Lantern** (grenade, S). Shatters into a 5 m sphere of living darkness for 12 s. It blocks sight like smoke,
+*Done 2026-10-02: with this batch all twenty items exist.* The Dusk Lantern's sphere bites a lamp's pool and ends a
+torch's beam (an area property that the dark rule, `exposure` and the renderer's lights obey); the Sunlance lights a
+yard from one point with shadows thrown outward; the Nightveil's shimmer costs nothing in the soldier's program (body
+alpha and rim, the shock pass's haze); the Will-o'-Wisp is a real light over its target's head. Cost: the occlusion
+program went from 0.76 to 1.32 s of FXC estimate; 5.3 ms of GPU against 4.6 with the sphere and the lance on screen.
+*For the polish pass:* by day the lance's column is a white disc and its shaft does not read; at night the sphere is
+a flat black disc; a dark stain under one soldier in the wisp's stills (possibly the lance's scorch landing about
+1 m off); the lance's scorch was never seen; no cue was heard.
+
+- [x] **Dusk Lantern** (grenade, S). Shatters into a 5 m sphere of living darkness for 12 s. It blocks sight like smoke,
   but it's black and swallows light: lamps, flashlights and muzzle flashes don't shine through, and anyone inside
   counts as unlit. On a dark night it's an ambush pocket. *Counter:* thermal goggles, the Sunlance. *Built on:* the
   smoke area (sight blocking, flood fill, wind drift, light dimming through smoke). *New:* a black look, and a flag
   that marks everyone inside as unlit.
-- [ ] **Sunlance** (heavy, M). Calls a column of sunlight down from the sky, and you drag it across the ground at
+- [x] **Sunlance** (heavy, M). Calls a column of sunlight down from the sky, and you drag it across the ground at
   walking pace. It burns, melts snow, floods the area with light and spots anyone inside for your team. At night it's a
   searchlight that kills. *Built on:* the laser's beam (line light, burning), the snow-melt map, the `spotted` status.
   *New:* drawing the beam from above, and a burn area that follows the cursor.
-- [ ] **Nightveil** (equipment, M). While you're crouched in darkness (under a roof, or outdoors at night away from
+- [x] **Nightveil** (equipment, M). While you're crouched in darkness (under a roof, or outdoors at night away from
   lights), enemies only see you within 2 m. Running, firing, or being lit by a flashlight or flare breaks it. It's
   perfect for Heist. *Built on:* the dark-sight rule (gloom and `lit`) and crouch. *New:* a stealth modifier in the
   sight rules (through the perception service), and a shimmer shader.
-- [ ] **Will-o'-Wisp** (throwable, M). Releases a slow glowing orb that drifts to the nearest enemy it can see and
+- [x] **Will-o'-Wisp** (throwable, M). Releases a slow glowing orb that drifts to the nearest enemy it can see and
   hangs over his head for 10 s. He's lit (visible at night) and shown on your team's radar. *Built on:* the rocket
   motion's wobble, point lights, `lit` and `spotted`. *New:* homing steering.
 

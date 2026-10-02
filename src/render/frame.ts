@@ -203,6 +203,8 @@ export interface ColumnView {
   dust: number;
   /** Its own random (its rays, its flicker). */
   seed: number;
+  /** How much of its footprint is added (0..1; absent: all of it): less under the sun, which is on the ground already. */
+  foot?: number;
 }
 
 /**

@@ -15,8 +15,8 @@
  * - **What a match of it opens with** (sim/recipe.ts): five guards against
  *   the players' thieves — one for each post of its level, the Depot
  *   (src/maps/depot), the map it opens on.
- * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick and a
- *   smoke; a guard his taser, keys and cuffs.
+ * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick, a
+ *   smoke and three noise makers; a guard his taser, keys and cuffs.
  * - **Where they start**: the thieves at their team's spawn points; the
  *   guards at the map's guard posts (`guard-post` placements, in the map's
  *   order, facing as the post does), then at their team's spawn points.
@@ -42,6 +42,7 @@ import { GUARD_BRAIN_ID } from "../guards/types";
 import { stepAlarm } from "../heist/alarm";
 import { countHeist, stepResult } from "../heist/score";
 import { heistOn } from "../heist/state";
+import { heistFor } from "../heist/secrets";
 import { HEIST_MODE, HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../heist/types";
 import type { EntityPlacement } from "../map-placements";
 import { spawnInTurn, type SpawnSpot } from "../respawn";
@@ -132,4 +133,6 @@ export const HEIST: GameModeDef<HeistState> = {
   },
   thinks: (_ctx, s, st) => s.team !== HEIST_SIDE.Guards || st.guardsAi > 0,
   brain: (_ctx, s) => (s.team === HEIST_SIDE.Guards ? GUARD_BRAIN_ID : undefined),
+  // What the guards know of the thieves is theirs alone, and what the thieves have done is theirs (sim/heist/secrets.ts).
+  project: heistFor,
 };

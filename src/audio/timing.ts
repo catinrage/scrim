@@ -50,8 +50,12 @@ export class TickClock {
   }
 }
 
-/** The kill tick keeps its own gate: it must never merge into a plain hit tick. */
-const gateKey = (cue: Cue): string => (cue.variant === "kill" ? `${cue.name}:kill` : cue.name);
+/**
+ * What a cue's repeats are counted under: its name. The kill tick keeps its own gate — it must never merge into a
+ * plain hit tick —, and so does each variant of a cue whose entry asks for it (`CueInfo.byVariant`: what a building
+ * says is many sounds under one name).
+ */
+const gateKey = (cue: Cue): string => (cue.variant === "kill" || CUE_INFO[cue.name].byVariant ? `${cue.name}:${cue.variant}` : cue.name);
 
 export class RepeatGate {
   private readonly last = new Map<string, number>();

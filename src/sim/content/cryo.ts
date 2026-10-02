@@ -45,6 +45,8 @@ export const FREEZE_PROJECTILE: ProjectileDef = {
   hitsBodies: false,
   tumble: 16,
   payload: FREEZE_BURST,
+  // Shot in the air (sim/projectiles/intercept.ts), the canister is spent.
+  intercept: "destroy",
 };
 
 export const CRYO_PROJECTILES: readonly ProjectileDef[] = [FREEZE_PROJECTILE];

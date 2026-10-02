@@ -19,13 +19,26 @@
  *   glint of moonlight — a star laid along the way the round leaves —, a ring racing out, sparks down that way, a
  *   blink of cold light on the ground; the tracer itself bends there (its next leg). A rocket turned is all of that
  *   larger, with a ripple in the air.
+ * - **Bonecaller**: a wand held out as a blade is. In hand, its holder sees which body its aim means: a ring of its
+ *   green light turning round it (`raise`). The call — the wand held out low over the body and drawn up, wisps of
+ *   the light running from it down to the body, the ground there beginning to glow —, and the rising: the ground
+ *   breaks in a ring of the light, and what was a body gets up as a **skeleton** (the actor's look: bare bones, a
+ *   skull, ribs — a row of the soldier palette of its own, in whatever side's ring it stands), motes climbing
+ *   round it. It bleeds bone chips, not blood; when it falls its bones scatter and a last wisp goes up.
+ * - **Thornseed**: a thorny pod thrown as a grenade is, a green arc ahead of it. Where it splits the hedge grows
+ *   (its area's look, `hedge`: client/systems/arcana/hedge-fx.ts): tile after tile of thicket shouldering up out of
+ *   the ground — the scene's `hedge` wall: clumps of leaf, dark between them, brown canes and pale thorns —, earth
+ *   thrown aside and leaves bursting off each as it comes; standing, sprigs ragged out of its top and sides,
+ *   stirring; cut, leaves and twigs flying; burning, flames along it and its leaves gone brown; withering, they fall.
  *
  * APPEND ONLY.
  */
+import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../rig/skins";
+import type { ActorLook } from "../actor-looks";
 import type { AreaLook, FireLook } from "../area-looks";
-import type { CallLook, CraterLook, FallLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook } from "../types";
+import type { CallLook, CraterLook, FallLook, GrenadeLook, HedgeLook, IconDef, ItemLook, LeechLook, MirrorLook, ProjectileLook, RaiseLook } from "../types";
 import type { ArcanaLooks } from "./index";
-import { BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL } from "./nature-models";
+import { BLOODTHIRST_BLADE_MODEL, BONECALLER_MODEL, MIRROR_WARD_MODEL, STARFALL_METEOR_MODEL, STARFALL_SCROLL_MODEL, THORNSEED_MODEL } from "./nature-models";
 
 // ------------------------------------------------------------------ the Starfall Scroll
 
@@ -209,8 +222,129 @@ const MIRROR_WARD_LOOK: ItemLook = {
   short: "Ward",
 };
 
+// ------------------------------------------------------------------ the Bonecaller
+
+/** Old bone (linear): ivory gone a little yellow; in its hollows, darker. */
+const OLD_BONE: Rgb = [0.56, 0.52, 0.4];
+const BONE_SHADE: Rgb = [0.4, 0.37, 0.28];
+
+/**
+ * The raising: a sickly green light — a ring of it 1.5 m across round the body its holder means; fourteen wisps a
+ * second down to the body while it calls; forty motes climbing round what stands up, in a light that reaches 5 m;
+ * and twenty-six pieces of bone thrown out when it falls.
+ */
+const SOUL: RaiseLook = {
+  sound: "bones",
+  color: [0.5, 3.0, 1.1],
+  core: [2.0, 3.6, 2.5],
+  ring: 1.5,
+  wisps: 14,
+  motes: 40,
+  light: [0.35, 1.5, 0.6],
+  reach: 5,
+  pieces: 26,
+  piece: OLD_BONE,
+};
+
+const BONECALLER_LOOK: ItemLook = {
+  id: "bonecaller",
+  model: BONECALLER_MODEL.id,
+  hold: "blade",
+  holdOffset: { forward: 0.02, up: 0.02 },
+  reload: "none",
+  fire: "raise",
+  nature: { raise: SOUL },
+  channel: { label: "Calling", hands: "raise" },
+  sound: { draw: "blade", clatter: 0.5 },
+  icon: "bonecaller",
+};
+
+/**
+ * A skeleton, as the soldier's rig draws it: bare bones — thin limbs, a skull for a head, ribs for a chest, nothing
+ * worn or carried on its back —, all of it old bone; narrower through the chest than a soldier in its kit.
+ */
+const SKELETON_SKIN: SkinLook = {
+  id: "skeleton",
+  name: "Skeleton",
+  note: "Bare bones: a skull, a ribcage, nothing worn",
+  head: HEAD.Skull,
+  torso: TORSO.Ribs,
+  pack: PACK.None,
+  camo: CAMO.None,
+  legCamo: CAMO.None,
+  rolled: false,
+  knees: false,
+  torsoSize: [0.125, 0.2, 0.26],
+  cloth: OLD_BONE,
+  pants: OLD_BONE,
+  vest: OLD_BONE,
+  strap: BONE_SHADE,
+  boot: BONE_SHADE,
+  glove: OLD_BONE,
+  packColor: OLD_BONE,
+  face: [0.62, 0.58, 0.46],
+  camoA: [0, 0, 0],
+  camoB: [0, 0, 0],
+  gear: OLD_BONE,
+  neck: BONE_SHADE,
+  bones: true,
+};
+
+/** The skeleton's look: its kit; bone where a team's colour would be; chips of bone where a body would bleed. */
+const SKELETON_LOOK: ActorLook = { id: "skeleton", color: OLD_BONE, sleeve: 1, skin: SKELETON_SKIN, chips: [0.62, 0.58, 0.46] };
+
+// ------------------------------------------------------------------ the Thornseed
+
+/** Its arc ahead of the throw: leaf green. */
+const THORN_ARC: readonly [number, number, number] = [0.7, 2.3, 0.6];
+
+/** The seed thrown: half as big again as life so it reads from overhead, its arc and the ring where it would split in green. */
+const THORNSEED_THROWN: GrenadeLook = {
+  scale: 1.62,
+  half: 0.05,
+  radius: 0.04,
+  shader: 0,
+  arc: THORN_ARC,
+  trail: [THORN_ARC[0] * 0.35, THORN_ARC[1] * 0.35, THORN_ARC[2] * 0.35],
+  ring: 0.5,
+};
+
+/**
+ * The hedge: deep green leaves (brown when they die), brown canes, the sand's own colour for the earth it breaks;
+ * seven sprigs a tile, each up to 36 cm; nine leaves off a tile at each step of its growing (half as many shaken
+ * off by a blow), twenty-two leaves and twigs when one is cut down; burning, a fire's flames along it and a warm
+ * light 6 m round it.
+ */
+const THORN: HedgeLook = {
+  sound: "thorn",
+  leaf: [0.075, 0.17, 0.04],
+  dead: [0.2, 0.13, 0.05],
+  cane: [0.15, 0.085, 0.045],
+  earth: [0.55, 0.44, 0.3],
+  sprigs: 7,
+  sprig: 0.36,
+  burst: 9,
+  cut: 22,
+  flame: 1.5,
+  light: [2.2, 0.9, 0.25],
+  reach: 6,
+};
+
+const THORNSEED_LOOK: ItemLook = {
+  id: "thornseed",
+  model: THORNSEED_MODEL.id,
+  hold: "grenade",
+  reload: "none",
+  fire: "throw",
+  grenade: THORNSEED_THROWN,
+  sound: { draw: "grenade", bounce: "solid" },
+  icon: "thornseed",
+  short: "Thorn",
+};
+
 const NATURE_AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   "starfall-fire": { style: "fire", fire: STARFALL_FIRE_LOOK },
+  "thorn-hedge": { style: "none", hedge: THORN },
 };
 
 /** Two decimals (the icons' paths). */
@@ -267,13 +401,44 @@ const NATURE_ICONS: readonly IconDef[] = [
       "M55.83 18.11L56.75 14.43L60.46 17.32Z",
     ].join(""),
   },
+  {
+    // The Bonecaller, side on: the bone's two knuckles, its shaft with the thong's band cut out of it, the skull on
+    // its end — its socket and the gap of its teeth cut out —, and three motes of what it raises going up behind it.
+    id: "bonecaller",
+    path: [
+      circle(5, 7.4, 2.5),
+      circle(5, 12.6, 2.5),
+      "M7 8.4H42.6V11.6H7ZM16.4 8.4V11.6H18.4V8.4ZM20.6 8.4V11.6H22.6V8.4Z",
+      "M43.4 4.6Q49 1.2 54.6 3.4Q59.8 5.6 59.8 10.4Q59.8 13.6 57.4 14.6V17.6H47.6V14.8Q43.4 13.6 43.4 9.4ZM50.2 7.2A2.3 2.3 0 1 0 54.8 7.2A2.3 2.3 0 1 0 50.2 7.2ZM50 15.4V17.6H51.2V15.4ZM53 15.4V17.6H54.2V15.4Z",
+      circle(30, 3.6, 1.2),
+      circle(35.6, 1.9, 0.95),
+      circle(25, 5, 0.8),
+    ].join(""),
+  },
+  {
+    // The Thornseed: the pod on the left — its seam cut out of it, a thorn off its top and its foot, the shoot's
+    // curl over it — and what grows of it on the right: three canes rising out of the ground line, thorns off each.
+    id: "thornseed",
+    path: [
+      "M5 10.4Q5 4.4 12.6 4.4Q20.2 4.4 20.2 10.4Q20.2 16.4 12.6 16.4Q5 16.4 5 10.4ZM12 5.6V15.2H13.2V5.6Z",
+      "M12.6 4.4L11.4 1L14.2 3.8Z",
+      "M8 15.2L5.4 18.6L9.8 16.2Z",
+      "M17.4 15.2L20 18.6L15.6 16.2Z",
+      "M16.6 3.6Q20 0.6 23.4 2.6Q20.6 2.4 18 4.8Z",
+      "M28 17.6H61V19.2H28Z",
+      "M33 17.6L33.8 6.4L35.4 6.6L35 17.6ZM33.4 12L30.4 10.4L33.5 10.6ZM35.2 9L38 7.2L35.3 10.4Z",
+      "M43 17.6L44.4 2.4L46 2.6L45.2 17.6ZM43.6 11L40.4 9.2L43.7 9.6ZM45.6 6.4L48.6 4.4L45.7 7.8ZM45.3 13.6L48 12.4L45.4 14.8Z",
+      "M53.4 17.6L54.6 7.4L56.2 7.6L55.4 17.6ZM54 13L51 11.4L54.1 11.6ZM55.8 10L58.6 8.2L55.9 11.4Z",
+    ].join(""),
+  },
 ];
 
 export const NATURE_LOOKS: ArcanaLooks = {
   id: "nature",
   icons: NATURE_ICONS,
-  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK],
+  looks: [STARFALL_SCROLL_LOOK, BLOODTHIRST_BLADE_LOOK, MIRROR_WARD_LOOK, BONECALLER_LOOK, THORNSEED_LOOK],
   projectileLooks: [STARFALL_METEOR_LOOK],
-  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL],
+  models: [STARFALL_SCROLL_MODEL, STARFALL_METEOR_MODEL, BLOODTHIRST_BLADE_MODEL, MIRROR_WARD_MODEL, BONECALLER_MODEL, THORNSEED_MODEL],
   areaLooks: NATURE_AREA_LOOKS,
+  actorLooks: [SKELETON_LOOK],
 };

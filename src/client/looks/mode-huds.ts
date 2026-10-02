@@ -22,8 +22,12 @@ import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
 
-/** What a mode HUD reads: the sim's state (its `entities` too, appended: a heist's safe, its loot, its ways out). */
-export type ModeView = Readonly<Pick<SimState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities">>;
+/**
+ * What a mode HUD reads: the sim's state (its `entities` too, appended: a heist's safe, its loot, its ways out). Who
+ * is in the match, by name and score, is its roster (sim/interest/roster.ts `rosterOf`: a state a server sent holds
+ * only the bodies its player may know).
+ */
+export type ModeView = Readonly<Pick<SimState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">>;
 
 /** A score on the bar, the leaderboard or the podium: a team's or a soldier's. */
 export interface ModeScore {

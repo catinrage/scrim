@@ -16,6 +16,7 @@ import type { SimEventMap } from "../../sim/events";
 import { heldDef } from "../../sim/items/inventory";
 import { runSpeedOf } from "../../sim/items/scoped-speed";
 import { movingFactor } from "../../sim/items/spread";
+import { SCREEN } from "../../sim/perception/screen";
 import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
@@ -32,8 +33,11 @@ export const ARC_LIFE = 0.9;
 const ARC_MERGE = 0.5;
 /** Below this HP the world starts to drain of colour. */
 export const LOW_HP = 45;
-/** Scope push along the aim (tiles, PLAN §3: "far along the aim line") and mask radius (share of the screen height) per scope level. */
-const SCOPE_PUSH = [0, 7, 12] as const;
+/**
+ * Scope push along the aim (tiles, PLAN §3: "far along the aim line") — the match's rule, what a scoped player's
+ * screen is pushed by (sim/perception/screen.ts) — and mask radius (share of the screen height) per scope level.
+ */
+const SCOPE_PUSH = SCREEN.scope;
 const SCOPE_RADIUS = [0.38, 0.38, 0.19] as const;
 /** How fast the scope's blur follows the soldier's speed (1/s). */
 const SCOPE_BLUR_RATE = 10;

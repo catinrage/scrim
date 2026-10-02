@@ -33,7 +33,7 @@ import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
 import { aimedOf, spreadCone } from "../sim/items/spread";
-import type { Soldier } from "../sim/state";
+import type { RosterRow, Soldier } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { sightingOf } from "../sim/team-sight";
 import { friendly, teamOfGroup } from "../sim/teams/teams";
@@ -73,7 +73,7 @@ import { moveFocus, nudge } from "./focus";
 import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { MatchScreens } from "./match-screens";
 import { Radar } from "./radar";
-import { RadarContacts } from "./radar-contacts";
+import { absentRows, RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
@@ -102,6 +102,8 @@ export class GameUi {
   readonly airLock: AirLockView;
   /** Who the radar shows: friends, enemies the team sees, last-seen marks (ui/radar-contacts.ts). */
   readonly contacts = new RadarContacts();
+  /** Who is in the match and out of the state this frame (reused: ui/radar-contacts.ts `absentRows`). */
+  private readonly absent: RosterRow[] = [];
   readonly debug: DebugOverlay;
   readonly scoreboard: Scoreboard;
   /** The game mode's bar and banner (ui/mode-hud.ts; nothing in the sandbox). */
@@ -432,7 +434,8 @@ export class GameUi {
   /** A body's name, team and its colour for the respawn prompt. */
   private whoIs(ctx: ClientContext, id: number): { name: string; team: TeamId | -1; color: string | null } | null {
     const name = this.events.nameOf(id);
-    const team = ctx.sim.soldier(id)?.team ?? -1;
+    // (Off the roster: whoever killed the player need not be a body its state holds.)
+    const team = this.events.teamOf(id);
     return name === null ? null : { name, team, color: teamCss(ctx.sim.state, team) };
   }
 
@@ -474,6 +477,8 @@ export class GameUi {
       sighting: (id) => sightingOf(st, me.team, id),
       mine: (s) => this.seesOnScreen(ctx, me, s, aspect, scale, out),
       vitals: this.events.vitals,
+      // (Behind a server: whoever is out of sight is out of the state, and keeps its last-seen mark.)
+      absent: absentRows(st.roster, st.soldiers, this.absent),
     });
     this.radar.update({
       x: eye.x,

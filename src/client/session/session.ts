@@ -190,7 +190,7 @@ export class Session implements MatchHost {
     const game = this.current;
     if (!game || !this.plan || game.backdrop) return;
     const teams = game.sim.state.teams.length;
-    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && s.team === t && s.id !== game.homeId).length);
+    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
     this.send({ type: "play", spec: restartSpec(this.plan, { settings: game.settings, bots }) });
   }
 

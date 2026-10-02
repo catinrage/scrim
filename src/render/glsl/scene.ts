@@ -108,7 +108,7 @@ Hit raycast(vec2 F) {
 int scenePart(Hit h) {
   if (h.face == 1 || h.ti.height > 0.0) {
     int wm = h.ti.wallMat;
-    bool works = wm == WALL_CRATE || wm == WALL_SANDBAG || wm == WALL_METAL || wm == WALL_ROCK || wm == WALL_CONCRETE || h.ti.height < LOW_TOP;
+    bool works = wm == WALL_CRATE || wm == WALL_SANDBAG || wm == WALL_METAL || wm == WALL_ROCK || wm == WALL_CONCRETE || wm == WALL_HEDGE || h.ti.height < LOW_TOP;
     return works ? PART_WORKS : PART_MASONRY;
   }
   int f = h.ti.floorMat;

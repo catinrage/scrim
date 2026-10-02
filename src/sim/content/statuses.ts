@@ -35,6 +35,7 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     blockedBy: [],
     glows: true,
     heat: 0.9,
+    heard: 28,
   },
   // A wound (a blade, barbed wire): 1.5 a second a stack, up to three, 10 s from the last; a bandage stops it.
   {
@@ -60,6 +61,7 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     keepOnDeath: false,
     cleansedBy: [],
     blockedBy: ["gas-mask"],
+    heard: 28,
   },
   // Seen by a drone or a flare: the spotter's team sees it through the fog of war for 2 s (its `by`).
   { id: "spotted", stack: "refresh", maxAmount: 1, hold: 2, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
@@ -92,6 +94,7 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     holds: true,
     blocks: ["stunned"],
     then: { status: "numb", hold: 2.5 },
+    heard: 28,
   },
   // Numb after a stun: the nerves do not answer another for a moment (a stun's dose does nothing).
   { id: "numb", stack: "refresh", maxAmount: 1, hold: 2.5, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [], blocks: ["stunned"] },
@@ -114,6 +117,7 @@ export const STATUS_DEFS: readonly StatusDef[] = [
     blocks: ["frozen"],
     then: { status: "thawed", hold: 3 },
     rigid: true,
+    heard: 28,
     cleanses: "frost",
   },
   // Thawed after a freeze: the body's warmth coming back, no second freeze takes for a moment.

@@ -61,8 +61,10 @@ describe("one sight limit for everyone", () => {
         if (within) near++;
         else far++;
         const z = [0, AIM_HEIGHT, EYE_HEIGHT][i % 3]!;
-        expect(v.canSee(x, y, z)).toBe(within && lineOfSight(sim.map, [], v.eyeX, v.eyeY, x, y, EYE_HEIGHT, z));
-        expect(v.canSeeSoldier(x, y)).toBe(within && soldiersSee(sim.map, [], v.eyeX, v.eyeY, x, y));
+        // … and its screen, a rule of its own (sim/perception/screen.ts): nothing off it is seen, in mist or not.
+        const on = Math.abs(x - v.view!.x) <= v.view!.halfWidth && Math.abs(y - v.view!.y) <= v.view!.halfHeight;
+        expect(v.canSee(x, y, z)).toBe(on && within && lineOfSight(sim.map, [], v.eyeX, v.eyeY, x, y, EYE_HEIGHT, z));
+        expect(v.canSeeSoldier(x, y)).toBe(on && within && soldiersSee(sim.map, [], v.eyeX, v.eyeY, x, y));
       }
       expect(near).toBeGreaterThan(20);
       expect(far).toBeGreaterThan(200);

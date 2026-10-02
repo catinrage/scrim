@@ -18,18 +18,22 @@
  *
  * This file is as long as a module may be (800 lines): a batch's new events
  * go in a file of their own beside it, as an interface the map extends —
- * sim/events-sonic.ts is the first. They are events of the map like any
+ * sim/events-sonic.ts, sim/events-light.ts, sim/events-nature.ts, sim/events-air.ts. They are events of the map like any
  * other: `SimEventType` names them, every listener table must hold them.
  */
+import type { InterestEvents } from "./events-interest";
+import type { LightEvents } from "./events-light";
+import type { NatureEvents } from "./events-nature";
 import type { SonicEvents } from "./events-sonic";
 import type { Surface } from "./map-types";
 import type { ItemId } from "./items/types";
 import type { ReloadStage } from "./state";
 import type { Team } from "./types";
+import type { AirEvents } from "./events-air";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */
@@ -163,6 +167,9 @@ export interface SimEventMap extends SonicEvents {
     assisterId?: number;
     /** The assist was a flash's (the whiteout the victim died in), not damage; present with `assisterId`. */
     flashAssist?: boolean;
+    // appended (what is raised: sim/summons/summon.ts)
+    /** The victim was a summon, raised with this item: no player's death — nothing was scored, no feed names it. Absent: a player's. */
+    summon?: string;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };
@@ -296,9 +303,10 @@ export interface SimEventMap extends SonicEvents {
    * broke (`broke`: into what its material leaves) or was set outright. Its
    * layers now: SolidKind, height (m), WallMaterial, TILE_FLAG bits. The
    * client rebuilds its level textures round it; caches built from the tiles
-   * check `GameMap.version`.
+   * check `GameMap.version`. `late` (appended: sim/interest/): it changed earlier, out of this player's sight, and
+   * the player sees its place only now (a server's filter says so, the sim never): rebuild, no dust, no sound.
    */
-  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
+  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number; late?: boolean };
   // appended (team sight: the radar's spotting, sim/team-sight.ts)
   /**
    * A team started seeing an enemy (`seen` true: `by` is the first member who
@@ -620,6 +628,8 @@ export interface SimEventMap extends SonicEvents {
     sourceId: number;
     /** The share of what stands between that it defies (appended: sim/perception/hearing.ts `loud`; absent: none — walls cut it whole). */
     loud?: number;
+    /** How far its sound is still made out by an ear, m (appended: sim/noise.ts `audible`; absent: as far as it carries, and a little). */
+    audible?: number;
   };
   // appended (Heist's world pieces: lamps as state, sim/lamps/)
   /**
@@ -757,20 +767,6 @@ export interface SimEventMap extends SonicEvents {
    * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
    */
   reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
-  // appended (light and shadow: darkness and the light that burns it — sim/areas/swallow.ts)
-  /**
-   * A searing light burnt a hole through area `areaId` (of `def`: one that swallows light) at (x, y), `radius` m wide:
-   * `item`'s light (a column of sunlight, a spirit's glow), `owner`'s. One every beat it stands in it; the area
-   * shrinks as it is worn away, and its end ("burnt") is its `areaEnd`.
-   */
-  sear: { areaId: number; def: string; item: string; owner: number; x: number; y: number; radius: number };
-  // appended (light and shadow: a veil — sim/veil.ts)
-  /**
-   * Soldier `soldierId`'s veil (worn `item`) gathered whole (`on`), or broke (not `on`) where it stands — `why`:
-   * "light" (light fell on it), "stand" (it got up), "move" (it went too fast), "shot" (it fired, swung or threw),
-   * "gone" (it no longer wears one, sits in something, or is dead).
-   */
-  veil: { soldierId: number; item: string; on: boolean; why: string; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;

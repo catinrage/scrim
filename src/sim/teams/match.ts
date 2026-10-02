@@ -18,6 +18,7 @@
  */
 import type { SimContext } from "../context";
 import { respawn } from "../respawn";
+import { dismissSummons } from "../summons/summon";
 import type { ModeOptions, ModeState } from "./modes";
 
 /** A match's phases. */
@@ -137,6 +138,8 @@ export function nextMatch(ctx: SimContext, st: MatchState, sides: Standings): vo
   Object.assign(st, startMatch(ctx, { scoreLimit: st.scoreLimit, timeLimit: st.timeLimit, intermission: st.intermission }, st.match + 1));
   sides.clear(ctx);
   ctx.state.sightings = [];
+  // The summons go: a new match brings the players back, nobody else (sim/summons/summon.ts).
+  dismissSummons(ctx);
   for (const s of ctx.state.soldiers) {
     respawn(ctx, s);
     // A respawn is a jump: the world's hash follows at once (sim/world/world.ts).

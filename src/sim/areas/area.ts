@@ -18,7 +18,8 @@
  *   the darkness it stands in (sim/areas/swallow.ts), a pool creeps over
  *   flammable floor, the weather lowers it, what smothers it puts it out
  *   ("smothered": its own `smotheredBy`, and the areas whose `smothers` names
- *   it), and it doses its status on the bodies in it (sim/areas/apply.ts).
+ *   it), what it raises is brought to its height (sim/areas/raise.ts: a hedge),
+ *   and it doses its status on the bodies in it (sim/areas/apply.ts).
  * - **Where it is** (sim/areas/flood.ts): the tiles it floods from its
  *   centre — never through or over a wall — flooded as it starts and again
  *   when its centre crosses into another tile, its reach grows or the map
@@ -46,6 +47,7 @@ import { carryArea } from "./push";
 import { followAim } from "./follow";
 import { searFrom } from "./swallow";
 import { emptyFlood, floodFrom, floodReach } from "./flood";
+import { stepRaise } from "./raise";
 import type { AreaDef, AreaEntity, AreaSpread } from "./types";
 
 export type { AreaEntity } from "./types";
@@ -205,6 +207,8 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   if (def.spread && wet < DAMP_SPREAD) creep(ctx, a, def, def.spread);
   if (def.damp && wet > 0) a.strength = Math.min(a.strength, 1 - def.damp.strength * wet);
   if ((def.smotheredBy || smotherers.length > 0) && smotherArea(ctx, a, def.smotheredBy, smotherers)) return;
+  // What it raises (a hedge: sim/areas/raise.ts): its tiles to the height they should stand at now — or burned away.
+  if (def.raises && stepRaise(ctx, a, def, def.raises)) return;
   reflood(ctx.map, a, def);
   if (def.apply) doseArea(ctx, a, def, def.apply);
 }

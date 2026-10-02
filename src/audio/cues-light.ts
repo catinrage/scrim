@@ -10,6 +10,8 @@
  *   blast does, and letting go as it ends; while it stands its loop is the fire loops' (audio/fire-loops.ts: its
  *   area look's `voice`).
  * - **veil**: a veil settling whole is heard by its wearer alone; breaking, by whoever is close.
+ * - **A spirit's orb** (an item whose look has an `orb`): let go, where it leaves the hand; settling over someone
+ *   (the sim's `mark`), where that one stands.
  */
 import { lookOf } from "../client/looks";
 import { areaLookOf } from "../client/looks/area-looks";
@@ -52,4 +54,16 @@ export function veilCues(e: SimEventMap["veil"], w: CueWorld, out: Cue[]): void 
   if (e.on) {
     if (local) out.push(makeCue("veil", e.x, e.y, { positional: false, weapon: e.item, variant: "on", local }));
   } else if (e.why !== "gone") out.push(makeCue("veil", e.x, e.y, { z: 0.8, weapon: e.item, variant: "off", local }));
+}
+
+/** A spirit's orb let go (a `throw` of an item whose look has an orb): its voice, over the throw's own swing. */
+export function orbThrowCues(e: SimEventMap["throw"], w: CueWorld, out: Cue[]): void {
+  if (!lookOf(e.kind)?.light?.orb) return;
+  out.push(makeCue("wisp", e.x, e.y, { z: e.z, weapon: e.kind, variant: "release", local: e.soldierId === w.localId, source: e.soldierId }));
+}
+
+/** A spirit's orb settled over someone (the sim's `mark`): heard where that one stands — by itself and its thrower as their own. */
+export function markCues(e: SimEventMap["mark"], w: CueWorld, out: Cue[]): void {
+  if (e.took <= 0 || !lookOf(e.item)?.light?.orb) return;
+  out.push(makeCue("wisp", e.x, e.y, { z: e.z, weapon: e.item, variant: "latch", local: e.targetId === w.localId || e.owner === w.localId }));
 }

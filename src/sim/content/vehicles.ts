@@ -105,6 +105,8 @@ export const PICKUP: VehicleDef = {
   wreck: WRECK,
   reach: 1.3,
   seatKeys: true,
+  // Those aboard see a little wider, and ahead the way it goes (the pickup's look holds the camera to it).
+  screen: { height: 21, lead: 0.55, leadMax: 9 },
   mounts: [],
   seats: [
     // The driver on the left of the cab, its passenger on the right; each gets out by its own door.
@@ -144,6 +146,7 @@ export const HUMVEE: VehicleDef = {
   wreck: WRECK,
   reach: 1.3,
   seatKeys: true,
+  screen: { height: 22, lead: 0.55, leadMax: 8 },
   // The M2 in the roof ring (its traverse about the ring's centre), all round; its muzzle over the roof.
   mounts: [{ item: M2.id, at: { x: -0.35, y: 0, z: 2.15 }, arc: Math.PI, turn: 2, reach: 1.65 }],
   seats: [

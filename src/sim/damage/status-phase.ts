@@ -13,8 +13,10 @@
  * that heals (a heal over time, P3c's `mending`) gives its whole points back
  * the same way, through `heal`. One that leaves another behind as it fades
  * (`then`: a stun leaves its bearer numb) doses it once the bearer's
- * statuses have ticked.
+ * statuses have ticked. One whose light sears (`sears`: a spirit's orb) burns
+ * the darkness round its bearer every tick it lasts.
  */
+import { sear, searsNow } from "../areas/swallow";
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
@@ -47,6 +49,9 @@ export function tickBearer(ctx: SimContext, bearer: Placed, facing: number): voi
   following.length = 0;
   for (let i = 0; i < list.length; ) {
     const inst = list[i]!;
+    // One whose light sears (a spirit's orb over its bearer: sim/areas/swallow.ts) burns the darkness round it.
+    const sears = STATUSES.get(inst.id).sears;
+    if (sears) sear(ctx, { x: bearer.x, y: bearer.y, radius: sears.radius, power: sears.power * Math.min(1, inst.amount), carve: searsNow(ctx, bearer.id, sears.every), item: inst.source, owner: inst.by });
     pulse(ctx, bearer, inst, facing);
     // A pulse that killed it ended what does not outlast death (a new list): the rest waits for next tick.
     if (bearer.status !== list) return;

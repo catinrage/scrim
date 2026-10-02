@@ -42,6 +42,7 @@ export const MATERIAL_IDS = /* glsl */ `
 #define WALL_METAL ${WALL.metal}
 #define WALL_ROCK ${WALL.rock}
 #define WALL_CONCRETE ${WALL.concrete}
+#define WALL_HEDGE ${WALL.hedge}
 #define FLOOR_CONCRETE ${FLOOR.concrete}
 #define FLOOR_GRAVEL ${FLOOR.gravel}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
@@ -262,6 +263,10 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
   } else if (wm == WALL_CONCRETE) {
 #if HAS_PART(PART_WORKS)
     m = concreteSurface(isTop, q, nIn, T, B, e, eg);
+#endif
+  } else if (wm == WALL_HEDGE) {
+#if HAS_PART(PART_WORKS)
+    m = hedgeSurface(q, nIn, T, B, isTop ? e : 1.0);
 #endif
   } else if (top < LOW_TOP) {
 #if HAS_PART(PART_WORKS)

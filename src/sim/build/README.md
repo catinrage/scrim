@@ -40,8 +40,8 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
    of them, as many as are built; paint what should be its side's colour with the `livery` material. `site` is
    `siteModel(id, length, width)` (stakes and tape); `wreck` a heap of its parts, drawn charred (`char`) under
    flames (`flames`); `shadow` a few capsules; `surface` what it is made of (sparks, splinters, how it sounds).
-   Models are built from the 64 materials there are. A tent adds `canvas` (the cloth is the `tent` shader's), a
-   lamp `lamp` (where its head is).
+   A model that needs a material of its own adds it (`client/looks/README.md`: the atlas holds thousands, and a
+   model up to 256 parts). A tent adds `canvas` (the cloth is the `tent` shader's), a lamp `lamp` (where its head is).
 3. **At most one new mechanic**: a member of `WorkDef` (`types.ts`), a module `work-<kind>.ts` implementing
    `WorkBehaviour` (its state's `init`, `step`, and whichever of `use`/`usable`, `struck`, `worn`/`mend`,
    `built`/`ended` it needs), and one line in `works.ts`. If it is seen, a drawer of the same kind in
@@ -71,8 +71,10 @@ No new mechanic: a `sentry` work is data (`sentry-types.ts`).
    building (`mountId`, `byId`). Keep a launcher's muzzle over or outside the building's box: a shell meets it.
 2. **Its brain** is numbers: `sense` (what it looks with: SENSES, `sentry-senses.ts` — `eye`: the perception
    service's viewer over its arc; `radar`: what its team has spotted, that a tube may shell (`sim/seats/shelling.ts`,
-   the pit crews' rule); a new one is a member of `SenseDef`, its `find` and one line), `react`, `linger`, `laid`,
-   `scan`, `rain`.
+   the pit crews' rule); `sky`: an enemy's projectiles and bodies in the air, made out from further than they are
+   fired at; a new one is a member of `SenseDef`, its `find` and one line), `react`, `linger`, `laid`, `scan`,
+   `rain`. A gun that is to shoot what flies has `flak` on its hitscan action: what a round does to a projectile is
+   the projectile's own (`ProjectileDef.intercept`, `sim/projectiles/intercept.ts`).
 3. **Its modules** (`modules`): what a wrench's Fire fits to it once it stands whole, in order, each a parameter
    (`mode`: its item's mode; `thermal`; `spot`: a lamp along its gun, read by the dark rule).
 4. **Its look**: its `BuildingLook` with a `head` — what turns on the pivot is the gun's item look's model, life size
@@ -80,20 +82,34 @@ No new mechanic: a `sentry` work is data (`sentry-types.ts`).
    draws it (`sentry-lights.ts`: its laser, its spotlight, its lamps); its flash, tracers and brass are its item
    look's. A tube (`head.arc`) is drawn at its arc's pitch on a `cradle`, its shells in their rack (`rounds`), its
    launch (`launch`) through `client/systems/effects-mortar.ts`; a shell whose look has a `warn` is marked on the
-   ground where it will land (`client/systems/build/shell-warning.ts`).
+   ground where it will land (`client/systems/build/shell-warning.ts`). A gun laid up at what flies (`head.elevates`)
+   pitches from its yoke to its aim point, a rotary one's barrels turn (`head.spins`); what it shoots out of the
+   air is seen through `client/systems/build/intercept-fx.ts`. A gun whose magazine refills by itself (a coil's
+   charge: `ammo.regen`) never runs dry; its charge is seen (`head.charge`) and heard (`head.hum`,
+   `audio/build-loops.ts`), and a beam item with `stun` and `chain` is a bolt whose look's `elements.lightning`
+   draws it (`client/systems/arcana/lightning.ts`).
 5. It declares `power: { needs: true }` (held against nothing until a definition gives power: `power.ts`).
 
 ## Adding a tile building (sandbags, a wall, a gate)
 
 1. **Its definition**: `geometry: { kind: "tile", length, width, height, wall }` — whole tiles, turned by quarters
-   (`turns: 4`), usually `spacing: 0` so pieces join. Its tiles are solid from the site's first moment and rise with
-   it (`tiles.ts`); taken down or wrecked they are floor again. Everything that reads the height grid follows: bodies,
-   rounds, sight, blasts, smoke, light, shadow, the fog of war, the bots' paths.
-2. **Its look**: a `BuildingLook` with no `model` and no `wreck` (its tiles are the level's own materials); its
-   `site` is drawn while it goes up, and its ghost is its footprint.
-3. **What batch 1 left for the batch that ships walls**: tiles that take blows — give the material hit points
-   (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); and a line of
-   pieces laid by dragging (a client gesture over `planSpot`).
+   (`turns: 4`), usually `spacing: 0` so pieces join. Its tiles are its own (owned tiles, below): raised as it goes up
+   (`tiles.ts`; a staked plan at progress 0 raises nothing), carrying its hit points and its armour profile, and the
+   map's again — exactly what they were — when it is taken down or wrecked. Everything that reads the height grid
+   follows: bodies, rounds, sight, blasts, smoke, light, shadow, the fog of war, the bots' paths.
+2. **A line of it** (`line: n`): press, drag and let go lays up to `n` staked pieces in a straight run (`kit.ts`,
+   `place.ts planLine`: each piece faces along the line), built one after another by whoever holds Fire on them
+   (`labour.ts goOn`). `cut: true` lets anyone with a wrench take it down (wire).
+3. **Its look**: its tiles are the level's own materials, lit, shadowed and fogged as walls are. A `BuildingLook`
+   may dress them (`client/looks/buildings/types.ts`): `dress: "top"` lays `model` on the tiles' top, rising with them
+   and laid as the last of the work (`variants`: others by where it stands; `damage`: as many of its parts as it is
+   hurt; `ghost`: the plan's bulk); `dress: "frame"` stands `model` round the tile (`yaw`: turned from the building's
+   frame). With neither, nothing but its `site` is drawn. `plate: true` — its steel clangs.
+4. **What it does** is a work, as any building's (`works.ts`): batch 3's are `gate` (a tile lowered for its own side:
+   `work-gate.ts` — the hooks `lowered`, `bars`, `passes`), `snare` (`work-snare.ts`: a status kept up on whoever is
+   in its box, a dose as they push through; `hazard` for the bots' grid), `platform` (`work-platform.ts`: a deck
+   reached by a held E, `Soldier.perch` and `Soldier.lift` — eyes, chest and muzzle that much higher: `stance.ts`)
+   and `pad` (`work-pad.ts`: a jump to its owner's other end, by the jumps' room rule).
 
 ## Owned tiles — for whatever raises the map for a while
 

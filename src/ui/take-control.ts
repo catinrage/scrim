@@ -15,6 +15,7 @@
  */
 import type { ClientContext, FrameInfo } from "../client/system";
 import { teamCss } from "../client/looks/team-looks";
+import { rosterOf } from "../sim/interest/roster";
 import { eyeHeight } from "../sim/stance";
 import type { SimState, Soldier } from "../sim/state";
 import { friendly, teamDef } from "../sim/teams/teams";
@@ -44,15 +45,18 @@ export interface ControlTeam {
   readonly soldiers: readonly ControlEntry[];
 }
 
-/** Every soldier by team (teams in play order, soldiers in roster order): what the picker lists. */
+/**
+ * Every soldier by team (teams in play order, soldiers in roster order): what the picker lists. The match's roster
+ * (sim/interest/roster.ts): everyone in it, whether or not the state holds their body.
+ */
 export function controlList(state: Readonly<SimState>, localId: number, homeId: number): ControlTeam[] {
+  // (Nobody takes control of what a soldier summoned — sim/summons/summon.ts —: it has no row.)
+  const roster = rosterOf(state);
   return state.teams
     .map((_, team) => ({
       team,
       name: teamDef(state, team).name,
-      soldiers: state.soldiers
-        .filter((s) => s.team === team)
-        .map((s) => ({ id: s.id, name: s.name, team: s.team, alive: s.alive, local: s.id === localId, home: s.id === homeId })),
+      soldiers: roster.filter((s) => s.team === team).map((s) => ({ id: s.id, name: s.name, team: s.team, alive: s.alive, local: s.id === localId, home: s.id === homeId })),
     }))
     .filter((t) => t.soldiers.length > 0);
 }
