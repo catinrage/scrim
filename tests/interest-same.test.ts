@@ -4,7 +4,8 @@
  * things still play from where they were heard"): the same match played twice by the real `Game` through its own
  * server (client/listen.ts) — sent the whole, as single player is, and sent only what its player may know
  * (`GameOptions.filtered`: the interest filter, sim/interest/) — with the same commands tick for tick, so the two
- * matches are one.
+ * matches are one. In every mode: a free-for-all, a team deathmatch, the sandbox, a heist. (The HUD's own print in
+ * each, frame for frame: tests/interest-whole.test.ts.)
  *
  * - **The living**: frame for frame, how much of every soldier's body shows is the same — the client's own fog hid
  *   before what the server now leaves out, and a body fades out and in as it did. (To a frame: the client's fog looks
@@ -16,7 +17,9 @@
  *   sooner or later.
  * - **The torches**: whose light is thrown into the frame.
  * - **The flashes**: the lights of what happens — a muzzle's flash, a blast's — burn in the same frames.
- * - **The HUD**: the kill feed's rows, the hit markers and numbers, the rings of sounds unseen (ui/ui-events.ts).
+ * - **The HUD**: the kill feed's rows, the hit markers and numbers, the rings of sounds unseen (ui/ui-events.ts) —
+ *   a ring wherever one rang, within a gap (not one for one: several walking together out of sight ring as one place
+ *   to a client that is not told who walks).
  * - **The sounds**: every event of the match is held against the audio's own mapping (audio/cues.ts) — one that
  *   would have made a sound the local ear makes out (audio/spatial.ts: its level in the open at the listener,
  *   PING_HEARD or more) reached the client: whole, or as its `sound` or `heard`.
@@ -31,11 +34,12 @@ import { distanceGain } from "../src/audio/spatial";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game, GameOptions } from "../src/client/game";
 import { DUST_YARD } from "../src/maps/dust-yard";
+import { HEIST_TEST } from "../src/maps/heist-test";
 import { BUTTON, type Command } from "../src/sim/command";
 import { DUMMY } from "../src/sim/dummies";
 import type { SimEvent, SimEventMap, SimEventType } from "../src/sim/events";
 import type { Sim } from "../src/sim/sim";
-import { PING_HEARD, UiEvents, type Listener } from "../src/ui/ui-events";
+import { PING_GAP, PING_HEARD, PING_NEAR, UiEvents, type Listener } from "../src/ui/ui-events";
 import { gamesToEnd } from "./game-fixtures";
 import { knows } from "./interest-oracle";
 
@@ -62,6 +66,11 @@ const STEP = 0.25;
 function hands(f: number): Partial<Command> {
   const turn = f * 0.011;
   return { moveX: Math.cos(f * 0.007), moveY: Math.sin(f * 0.013), aimAngle: turn, aimDist: 9, buttons: f % 90 < 30 ? BUTTON.Fire : 0 };
+}
+
+/** A thief's hands: it runs for the office, in the open — it will be seen. */
+function thief(f: number): Partial<Command> {
+  return { moveX: 1, moveY: f % 120 < 60 ? -0.2 : 0.2, aimAngle: 0, aimDist: 8, buttons: 0 };
 }
 
 interface Frame {
@@ -97,11 +106,25 @@ function hud(game: Game): UiEvents {
   return new UiEvents(game.sim, listener);
 }
 
+/** A ring the HUD started for a sound unseen: its kind, where, and on which frame. */
+interface Ring {
+  readonly kind: string;
+  readonly x: number;
+  readonly y: number;
+  readonly f: number;
+}
+
+/** How many frames apart two rings of one place are one sound's: a gap (ui/ui-events.ts PING_GAP), and a frame or two of the fog's. */
+const RING_FRAMES = Math.ceil(PING_GAP * 60) + 2;
+
+/** The rings of `a` that have none of their kind in `b` at their place (PING_NEAR m, and a step of whoever made it) within a gap. */
+const unrung = (a: readonly Ring[], b: readonly Ring[]): Ring[] => a.filter((r) => !b.some((o) => o.kind === r.kind && Math.abs(o.f - r.f) <= RING_FRAMES && Math.hypot(o.x - r.x, o.y - r.y) <= PING_NEAR + 0.5));
+
 interface Run {
   frames: Frame[];
-  /** What the HUD showed: the kill feed's rows in order, the rings by kind, the hit numbers and markers. */
+  /** What the HUD showed: the kill feed's rows in order, the rings it started, the hit numbers and markers. */
   feed: string[];
-  rings: Record<string, number>;
+  rings: Ring[];
   hits: number;
   markers: number;
   /** Soldier-frames out of the replica (a filtered run's): how much the filter hid. */
@@ -171,13 +194,13 @@ function play(c: Case, filtered: boolean): Run {
   const got = new Map<string, string>();
   truth.events.onAny((type, payload, stamp) => void raw.push({ type, payload, tick: stamp.tick, seq: stamp.seq }));
   game.sim.events.onAny((type, _payload, stamp) => void got.set(stampOf(stamp.tick, stamp.seq), type));
-  game.teleport(c.from.x, c.from.y);
-  const run: Run = { frames: [], feed: [], rings: {}, hits: 0, markers: 0, hidden: 0, lost: [], heard: 0, raw: 0, whole: 0 };
+  if (c.from) game.teleport(c.from.x, c.from.y);
+  const run: Run = { frames: [], feed: [], rings: [], hits: 0, markers: 0, hidden: 0, lost: [], heard: 0, raw: 0, whole: 0 };
   const ui = hud(game);
   const rows = new Set<unknown>();
   const deadSince = new Map<number, number>();
   for (let f = 0; f < c.frames; f++) {
-    game.forced = hands(f);
+    game.forced = (c.hands ?? hands)(f);
     game.advance(1 / 60, true);
     const sim = truth;
     if (filtered) {
@@ -207,7 +230,7 @@ function play(c: Case, filtered: boolean): Run {
     const fx = flashes();
     run.frames.push({ truth: sim.stateHash(), living, lying, torches, lights: fx.lights, shocks: fx.shocks });
     // The HUD's frame: the rings it starts, the rows its feed gains.
-    for (const p of ui.newPings) run.rings[p.kind] = (run.rings[p.kind] ?? 0) + 1;
+    for (const p of ui.newPings) run.rings.push({ kind: p.kind, x: p.x, y: p.y, f });
     ui.newPings.length = 0;
     ui.update(1 / 60);
     for (const row of ui.feed) {
@@ -255,18 +278,30 @@ function holes(run: Run, replica: Sim, truth: Sim, f: number, deadSince: Map<num
 interface Case {
   readonly name: string;
   readonly options: GameOptions;
-  /** Where the player is put as the match opens: in the middle of it. */
-  readonly from: { readonly x: number; readonly y: number };
+  /** Where the player is put as the match opens: in the middle of it (none: where its mode put it). */
+  readonly from?: { readonly x: number; readonly y: number };
+  /** The player's hands, frame by frame, where they are not the usual ones (`hands`). */
+  readonly hands?: (f: number) => Partial<Command>;
   readonly frames: number;
-  /** What the match must have shown, at the least, for the comparison to mean anything: body-frames in a fade, fallen body-frames, sounds heard unseen. */
+  /**
+   * What the match must have shown, at the least, for the comparison to mean anything: body-frames in a fade, fallen
+   * body-frames, sounds heard unseen, frames lit by a flash, rows of the kill feed, soldier-frames out of the replica.
+   */
   readonly fades: number;
   readonly bodies: number;
   readonly sounds: number;
+  readonly lit: number;
+  readonly feed: number;
+  readonly hidden: number;
 }
 
+/** Every mode: a free-for-all, teams in the dark, the sandbox with its bots at war, a heist. */
 const CASES: readonly Case[] = [
-  { name: "a free-for-all on Dust Yard", options: { map: DUST_YARD, mode: "dm", bots: [5], seed: 5 }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 20, bodies: 100, sounds: 20 },
-  { name: "a team deathmatch at midnight with no moon, torches on", options: { map: DUST_YARD, mode: "tdm", bots: [2, 4], seed: 31, settings: { timeOfDay: 0, moonlight: 0 } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 20, bodies: 100, sounds: 20 },
+  { name: "a free-for-all on Dust Yard", options: { map: DUST_YARD, mode: "dm", bots: [5], seed: 5 }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
+  { name: "a team deathmatch at midnight with no moon, torches on", options: { map: DUST_YARD, mode: "tdm", bots: [2, 4], seed: 31, settings: { timeOfDay: 0, moonlight: 0 } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
+  { name: "the sandbox, three of the other side walking in on the player's two", options: { map: DUST_YARD, bots: [2, 3], seed: 9, settings: { botsAi: true } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
+  // (Nobody is armed to kill in a heist's first minute: no flash, no body, no row — guards in and out of sight, their steps, the alarm, the taser.)
+  { name: "a heist: the thief runs for the office in the open, is noticed, hunted and caught", options: { map: HEIST_TEST, mode: "heist", seed: 7 }, hands: thief, frames: 60 * 16, fades: 21, bodies: 0, sounds: 10, lit: 0, feed: 0, hidden: 50 },
 ];
 
 describe("what a player sees and hears is what it did, whole state or filtered", () => {
@@ -317,26 +352,32 @@ describe("what a player sees and hears is what it did, whole state or filtered",
       // The HUD showed the same: who killed whom with what, in order; its own hits; a ring for each sound unseen.
       expect(filtered.feed).toEqual(all.feed);
       expect({ hits: filtered.hits, markers: filtered.markers }).toEqual({ hits: all.hits, markers: all.markers });
-      // (A ring is the fog's word at one moment — a body just in or just out of sight —: one of a kind more or less.)
-      for (const kind of new Set([...Object.keys(all.rings), ...Object.keys(filtered.rings)])) {
-        const a = all.rings[kind] ?? 0;
-        const b = filtered.rings[kind] ?? 0;
-        if (Math.abs(a - b) > 1 + a * 0.05) expect({ kind, rings: b }).toEqual({ kind, rings: a });
+      // The rings: where one rang, one rings — at that place, within a gap. (Not one for one: a sound a server sends
+      // in an unseen event's place names nobody, so what rings out of one place within a gap is one ring — ui/ui-events.ts
+      // `rangNear` —, where a client that holds the whole rings once for each of several walking together out of
+      // sight: docs/ARCHITECTURE.md "what is left before single player is filtered".) And a ring is the fog's word
+      // at one moment — a body just in or just out of sight —: one of a kind more or less.
+      for (const kind of new Set(all.rings.map((r) => r.kind))) {
+        const n = all.rings.filter((r) => r.kind === kind).length;
+        const missed = unrung(all.rings, filtered.rings).filter((r) => r.kind === kind);
+        const invented = unrung(filtered.rings, all.rings).filter((r) => r.kind === kind);
+        if (missed.length + invented.length > 1 + n * 0.05) expect({ kind, missed, invented }).toEqual({ kind, missed: [], invented: [] });
+        expect({ kind, rings: filtered.rings.filter((r) => r.kind === kind).length <= n + 1 }).toEqual({ kind, rings: true });
       }
-      expect(all.feed.length).toBeGreaterThan(2);
-      expect(Object.keys(all.rings).length).toBeGreaterThan(0);
+      expect(all.feed.length).toBeGreaterThanOrEqual(c.feed);
+      expect(all.rings.length).toBeGreaterThan(0);
 
       // Every sound its ear makes out reached it, seen or not.
       expect(filtered.lost).toEqual([]);
 
-      if (Bun.env.SAME_TALLY) process.stderr.write(`${c.name}: ${fades} living body-frames in a fade, ${ahead} of them a frame ahead, none apart; ${bodies} fallen body-frames, ${amiss.length} apart; ${lit} frames with a flash's light, ${lights.length} apart; ${filtered.heard} sounds for events unseen, ${filtered.whole} events whole of ${filtered.raw}\n`);
+      if (Bun.env.SAME_TALLY) process.stderr.write(`${c.name}: ${fades} living body-frames in a fade, ${ahead} of them a frame ahead, none apart; ${bodies} fallen body-frames, ${amiss.length} apart; ${lit} frames with a flash's light, ${lights.length} apart; ${filtered.heard} sounds for events unseen, ${filtered.whole} events whole of ${filtered.raw}; ${all.feed.length} rows in the feed; ${all.rings.length} rings whole, ${filtered.rings.length} filtered; ${filtered.hidden} soldier-frames hidden\n`);
       // (The match did show and sound it: bodies went in and out of sight, the fallen lay in the frame, sounds stood in for events, and far more events were never sent at all.)
-      expect(fades).toBeGreaterThan(c.fades);
-      expect(bodies).toBeGreaterThan(c.bodies);
-      expect(filtered.heard).toBeGreaterThan(c.sounds);
-      expect(lit).toBeGreaterThan(30);
+      expect(fades).toBeGreaterThanOrEqual(c.fades);
+      expect(bodies).toBeGreaterThanOrEqual(c.bodies);
+      expect(filtered.heard).toBeGreaterThanOrEqual(c.sounds);
+      expect(lit).toBeGreaterThanOrEqual(c.lit);
       expect(filtered.raw).toBeGreaterThan(filtered.whole + filtered.heard);
-      expect(filtered.hidden).toBeGreaterThan(500);
+      expect(filtered.hidden).toBeGreaterThanOrEqual(c.hidden);
     });
   }
 });
