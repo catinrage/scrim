@@ -77,6 +77,8 @@ export interface WsHost {
   readonly port: number;
   /** Links open now. */
   readonly links: number;
+  /** Everything that went over every link so far, those closed since too. */
+  readonly traffic: Readonly<WsStats>;
   /** Stop listening and close every link, saying why. */
   stop(why?: Closing): void;
 }
@@ -105,6 +107,8 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     private readonly rate: RateLimit,
     private readonly now: () => number,
     private readonly compress: boolean,
+    /** The host's count of everything, over every link. */
+    private readonly total: WsStats,
   ) {
     this.tokens = rate.burst;
     this.counted = now();
@@ -119,6 +123,8 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     const frame = encodeFrame(message, lane);
     this.stats.sent++;
     this.stats.sentChars += frame.length;
+    this.total.sent++;
+    this.total.sentChars += frame.length;
     // (What does not go out at once waits in the socket's own buffer; past its bound the socket closes itself.)
     this.socket.send(frame, this.compress);
   }
@@ -152,8 +158,11 @@ export class WsServerEnd implements LinkEnd<unknown, unknown> {
     this.tokens -= 1;
     const frame = typeof data === "string" ? decodeFrame(data) : null;
     if (!frame) return this.close({ code: CLOSE.Malformed, reason: "Not a message" });
+    const size = (data as string).length;
     this.stats.received++;
-    this.stats.receivedChars += (data as string).length;
+    this.stats.receivedChars += size;
+    this.total.received++;
+    this.total.receivedChars += size;
     if (this.handler) this.handler(frame.message, frame.lane);
     else this.early.push([frame.message, frame.lane]);
   }
@@ -175,6 +184,7 @@ export function listenWs(o: WsHostOptions): WsHost {
   const rate = o.rate ?? DEFAULT_RATE;
   const now = o.now ?? (() => performance.now());
   const ends = new Set<WsServerEnd>();
+  const traffic: WsStats = { sent: 0, received: 0, sentChars: 0, receivedChars: 0 };
   const server: Server<SocketData> = Bun.serve<SocketData>({
     port: o.port,
     hostname: o.hostname ?? "0.0.0.0",
@@ -195,7 +205,7 @@ export function listenWs(o: WsHostOptions): WsHost {
       sendPings: true,
       perMessageDeflate: o.compress === true,
       open(ws) {
-        const end = new WsServerEnd(ws, rate, now, o.compress === true);
+        const end = new WsServerEnd(ws, rate, now, o.compress === true, traffic);
         ws.data.end = end;
         ends.add(end);
         end.onClose(() => void ends.delete(end));
@@ -214,6 +224,7 @@ export function listenWs(o: WsHostOptions): WsHost {
     get links() {
       return ends.size;
     },
+    traffic,
     stop(why: Closing = { code: CLOSE.Away, reason: "The server is shutting down" }) {
       for (const end of [...ends]) end.close(why);
       void server.stop(true);
