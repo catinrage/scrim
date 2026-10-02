@@ -16,7 +16,7 @@
  * a match; a match's results.
  */
 import type { Page } from "playwright-core";
-import { fail, reopen, run, viewport, warmUp, type Scenarios } from "./common";
+import { asDesktop, fail, reopen, run, viewport, warmUp, type Scenarios } from "./common";
 import { settle } from "./ui-kit";
 
 const check = (ok: boolean, what: string): void => {
@@ -111,15 +111,65 @@ async function checkPage(page: Page, label: string): Promise<void> {
   if (mark) check(Math.abs(mark.tab[0]! - mark.bar[0]!) < 1.5 && Math.abs(mark.tab[1]! - mark.bar[1]!) < 1.5, `${label}: the bar lies under the open tab (${mark.bar.map((v) => v.toFixed(0)).join("+")} / ${mark.tab.map((v) => v.toFixed(0)).join("+")})`);
 }
 
+/** The boxes named `names` among `parts`, each inside the screen. */
+function inside(parts: readonly Box[], label: string): void {
+  const { w, h } = viewport();
+  for (const b of parts) check(b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5, `${label}: ${b.name} is inside the screen`);
+}
+
+/** No two of `parts` lie over one another. */
+function apart(parts: readonly Box[], label: string): void {
+  const over: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      const [a, c] = [parts[i]!, parts[j]!];
+      if (a.x < c.x + c.w - 0.5 && c.x < a.x + a.w - 0.5 && a.y < c.y + c.h - 0.5 && c.y < a.y + a.h - 0.5) over.push(`${a.name} × ${c.name}`);
+    }
+  }
+  check(over.length === 0, `${label}: nothing lies over anything else${over.length ? ` (${over.join("; ")})` : ""}`);
+}
+
+/** The pause menu's layout: its parts inside the screen and apart, its entries one under another, no print cut or too small. */
+async function checkPause(page: Page, label: string): Promise<void> {
+  const { h } = viewport();
+  const parts = await boxes(page, [".pause-section", ".pause-where", ".pause-list", ".pause-blurb", ".pause-hints"]);
+  const unit = (await run(page, "parseFloat(getComputedStyle(document.querySelector('.pause')).fontSize)")) as number;
+  console.log(`[settings] ${label}: unit ${unit.toFixed(2)} px; ${parts.map((b) => `${b.name.replace(".pause-", "")} ${(b.x / unit).toFixed(1)},${(b.y / unit).toFixed(1)} ${(b.w / unit).toFixed(1)}×${(b.h / unit).toFixed(1)}`).join(" | ")}`);
+  check(parts.length === 5, `${label}: the section, the place, the list, its line and the keys are all up (${parts.length})`);
+  inside(parts, label);
+  apart(parts, label);
+  const entries = await boxes(page, [".pause-list .k-entry"]);
+  check(entries.every((e, i) => i === 0 || e.y >= entries[i - 1]!.y + entries[i - 1]!.h - 0.5), `${label}: the entries stand one under another`);
+  const print = await boxes(page, [".pause-place", ".pause-game", ".pause-blurb", ".pause-list .k-entry-label", ".pause-list .k-entry-index", ".pause-hints .k-label"]);
+  const cut = print.filter((b) => b.cut).map((b) => b.name);
+  check(cut.length === 0, `${label}: no print is cut${cut.length ? ` (${cut.join(", ")})` : ""}`);
+  const small = print.filter((b) => b.font < 11 * (h / 720) - 0.6).map((b) => `${b.name} ${b.font.toFixed(1)}px`);
+  check(small.length === 0, `${label}: no print is under 11 px at 720p${small.length ? ` (${small.join(", ")})` : ""}`);
+}
+
+/** The results' layout: the banner inside the screen, its plates in a row under its body, apart. */
+async function checkResults(page: Page, label: string): Promise<void> {
+  const parts = await boxes(page, [".mode-banner", ".mode-banner-body", ".mode-actions", ".mode-actions .k-plate"]);
+  const unit = (await run(page, "parseFloat(getComputedStyle(document.querySelector('.mode-banner')).fontSize)")) as number;
+  console.log(`[settings] ${label}: unit ${unit.toFixed(2)} px; ${parts.map((b) => `${b.name.replace(".mode-", "")} ${(b.x / unit).toFixed(1)},${(b.y / unit).toFixed(1)} ${(b.w / unit).toFixed(1)}×${(b.h / unit).toFixed(1)}`).join(" | ")}`);
+  inside(parts, label);
+  const body = parts.find((b) => b.name === ".mode-banner-body");
+  const plates = parts.filter((b) => b.name.startsWith(".mode-actions .k-plate"));
+  check(plates.length === 2 && !!body && plates.every((p) => p.y >= body.y + body.h - 0.5), `${label}: the plates stand under the result`);
+  apart(plates, label);
+  check(plates.length === 2 && Math.abs(plates[0]!.y - plates[1]!.y) < 1 && Math.abs(plates[0]!.w - plates[1]!.w) < 1, `${label}: the two plates stand in a row, alike`);
+  const cut = (await boxes(page, [".mode-title", ".mode-detail", ".mode-actions .k-plate", ".mode-place-name"])).filter((b) => b.cut).map((b) => b.name);
+  check(cut.length === 0, `${label}: no print is cut${cut.length ? ` (${cut.join(", ")})` : ""}`);
+}
+
 export const SETTINGS_SCENARIOS: Scenarios = {
   async settings(page, snap) {
     const stills = (process.env.SETTINGS_STILLS ?? "video,controls,audio,pause,results").split(",");
     const { w, h } = viewport();
     const size = `${w}x${h}`;
-    // The page as the desktop app's: the main menu has Quit, the settings its window's row when the bridge is there.
+    // The page as the desktop app's (a stand-in for its bridge): the menus have Quit, the settings the window's row.
     if (!(await run(page, "!!(window.__scrim && __scrim.ext.shell)"))) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setUserAgentOverride", { userAgent: `${(await run(page, "navigator.userAgent")) as string} Electron/44.0.0` });
+      await asDesktop(page);
       await reopen(page, "menu=1");
     }
     await run(page, "document.fonts.ready.then(() => true)");
@@ -156,6 +206,16 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     await page.keyboard.press("ArrowLeft");
     b = await budgets();
     check(b.q === "high" && b.lights >= 16 && b.scale === 1 && b.bloom === 6, `Left from Custom: High, the last preset (${JSON.stringify(b)})`);
+    // The window's row (the desktop app's bridge is there): stepped, the app is asked; the app's own change (F11) shows.
+    const windowRow = await json<number>(page, "[...document.querySelectorAll('.settings-rows > [data-setting], .settings-rows > .settings-reset')].findIndex((n) => n.dataset.setting === 'video.window')");
+    check(windowRow > 0, "inside the desktop app the Video tab has the window's row");
+    await run(page, `__scrim.ext.settings.go("video", ${windowRow})`);
+    await page.keyboard.press("ArrowRight");
+    await run(page, "new Promise((r) => setTimeout(r, 0))");
+    check((await json<string[]>(page, "__desktop.calls")).join() === "mode:borderless" && (await value(page, "video.window")) === "borderless", "→ on Window: the app is asked for borderless, and the row says so");
+    await run(page, "__desktop.change('windowed')");
+    check((await value(page, "video.window")) === "windowed" && (await run(page, "document.querySelector('[data-setting=\"video.window\"] .k-field-value').textContent")) === "Windowed", "the app's own change of mode (F11) shows on the row at once");
+    await run(page, `__scrim.ext.settings.go("video", 0)`);
     const facts = (await run(page, "[...document.querySelectorAll('.settings-facts > span')].map((n) => n.textContent)")) as string[];
     check(facts.length === 2 && /\d+ × \d+/.test(facts[1] ?? ""), `what draws the picture, in small print at the foot: ${facts.join(" · ")}`);
     await settle(page);
@@ -246,5 +306,83 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     // Escape: back to the menu, where it was.
     await page.keyboard.press("Escape");
     check((await run(page, "__scrim.ext.shell.state().settings")) === false && (await run(page, "document.getElementById('shell').dataset.layer")) === "menu", "Escape closes the page: the menu again");
+
+    // ---------------------------------------------------------------- over a match: the pause menu
+    const layer = (): Promise<string> => run(page, "__scrim.ext.ui.layer()") as Promise<string>;
+    const held = (): Promise<number> => run(page, "__scrim.game.builder.lists.post.hold ?? 0") as Promise<number>;
+    await run(page, '__scrim.ext.session.play("mode=tdm&map=dust-yard&bots=2v3")');
+    check((await run(page, "__scrim.screen")) === "playing", "a match, in the page");
+    await step(page, 2.5);
+    await warmUp(page);
+    check((await held()) === 0, "in play the frame is not held");
+    await page.keyboard.press("Escape");
+    await step(page, 0.1);
+    const entries = await json<string[]>(page, "[...document.querySelectorAll('[data-ui=pause] .k-entry')].map((n) => n.dataset.action)");
+    check((await layer()) === "pause" && entries.join() === "resume,settings,restart,leave,quit", `Esc: the pause menu (${entries.join(", ")})`);
+    check((await held()) === 1, "the frame it paused on is held by the game's own post chain: out of focus, dimmed");
+    check((await run(page, "document.activeElement?.dataset.action")) === "resume" && (await run(page, "document.querySelector('[data-ui=pause]').dataset.nav")) === "keys", "opened by a key: Resume has the keyboard's focus");
+    check((await run(page, "getComputedStyle(document.querySelector('#ui .hud')).opacity")) === "0", "the HUD has stepped back: the frame is the world's alone");
+    await settle(page);
+    await checkPause(page, `pause ${size}`);
+    if (stills.includes("pause")) await snap(`pause-${size}`);
+    // Down to Settings, Enter: the same page, over the match; the frame comes back into focus, so a change is seen.
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await step(page, 0.1);
+    s = await state(page);
+    check((await layer()) === "settings" && s.open && (await run(page, "document.querySelector('.settings').parentElement.id")) === "ui", "Settings: the page, over the match");
+    check((await held()) === 0 && (await run(page, "__scrim.game.paused")) === true, "the match stays paused; its frame is in focus again, for a change to be seen");
+    check((await run(page, "document.querySelector('.settings-back .k-label, .settings-back')?.textContent ?? ''") as string).includes("Paused"), "its way back names the pause menu");
+    await settle(page);
+    await checkPage(page, `over a match, video ${size}`);
+    await page.keyboard.press("ArrowLeft");
+    b = await budgets();
+    check(b.q === "medium" && b.bloom === 5, `a preset stepped over the paused match: the match draws it (${JSON.stringify(b)})`);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Escape");
+    await step(page, 0.1);
+    check((await layer()) === "pause" && (await run(page, "document.querySelector('[data-ui=pause] .k-entry.is-focus').dataset.action")) === "settings", "Escape: the pause menu again, where it was left");
+    check((await held()) === 1, "and the frame is held again");
+    // Quit asks the app.
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    check((await run(page, "document.querySelector('[data-ui=pause] .k-entry.is-focus').dataset.action")) === "quit", "the list goes round: up from Resume is Quit");
+    await page.keyboard.press("Enter");
+    check((await json<string[]>(page, "__desktop.calls")).includes("quit"), "Quit asks the app to close");
+    // The pointer: over an entry it takes the focus; a click on Resume goes back to the match.
+    const resume = await json<{ x: number; y: number }>(page, "(() => { const b = document.querySelector('[data-ui=pause] [data-action=resume]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()");
+    await page.mouse.move(resume.x, resume.y - 3);
+    await page.mouse.move(resume.x, resume.y);
+    check((await run(page, "document.querySelector('[data-ui=pause] .k-entry.is-focus').dataset.action")) === "resume" && (await run(page, "document.querySelector('[data-ui=pause]').dataset.nav")) === "pointer", "the pointer over Resume takes the focus");
+    await page.mouse.click(resume.x, resume.y);
+    await step(page, 0.2);
+    check((await layer()) === "none" && (await run(page, "__scrim.game.paused")) === false && (await held()) === 0, "a click on Resume: back in the match, the frame its own again");
+    check((await run(page, "getComputedStyle(document.querySelector('#ui .hud')).opacity")) === "1", "and the HUD is back");
+
+    // ---------------------------------------------------------------- a match's end
+    await run(page, '__scrim.ext.session.play("mode=tdm&limit=1&bots=0v1&map=dust-yard")');
+    await step(page, 3.5);
+    await run(page, "(() => { const g = __scrim.game; const me = g.sim.soldier(g.localId); const e = g.sim.state.soldiers.find((s) => s.team !== me.team); const x = me.x + Math.cos(me.aim) * 4; const y = me.y + Math.sin(me.aim) * 4; __scrim.teleport(x, y, e.id); __scrim.setAim(x, y); })()");
+    for (let i = 0; i < 12 && (await run(page, "__scrim.screen")) !== "results"; i++) await run(page, "__scrim.debugStep(0.5, 60, { buttons: __scrim.BUTTON.Fire })");
+    check((await run(page, "__scrim.screen")) === "results", "the match is over: the session shows its results");
+    await run(page, "__scrim.setAim(null)");
+    await step(page, 0.3);
+    const offered = await json<{ label: string; plate: boolean; focus: boolean }[]>(page, "[...document.querySelectorAll('[data-ui=mode-actions]:not([hidden]) button')].map((n) => ({ label: n.textContent, plate: n.classList.contains('k-plate'), focus: n.classList.contains('is-focus') }))");
+    check((await layer()) === "results" && offered.map((o) => o.label).join() === "Play again,Main menu" && offered.every((o) => o.plate), `the results offer the way on, on the kit's plates (${offered.map((o) => o.label).join(", ")})`);
+    check(offered[0]?.focus === true && offered[1]?.focus === false, "Play again has the focus");
+    check((await held()) > 0.5 && (await held()) < 1, `behind the result the frame is held, less than in a pause (${await held()})`);
+    await settle(page);
+    await checkResults(page, `results ${size}`);
+    if (stills.includes("results")) await snap(`results-${size}`);
+    await page.keyboard.press("ArrowRight");
+    check((await run(page, "document.querySelector('[data-ui=mode-actions] .is-focus').dataset.action")) === "leave", "→: Main menu has the focus");
+    await page.keyboard.press("Escape");
+    await step(page, 0.1);
+    check((await layer()) === "pause", "Escape over the results is the game's own: the pause menu");
+    await page.keyboard.press("Escape");
+    await step(page, 0.1);
+    check((await layer()) === "results", "and back to them");
+    await page.keyboard.press("Enter");
+    check((await run(page, "__scrim.screen")) === "menu" && (await run(page, "__scrim.game.backdrop")) === true, "Enter on Main menu: the menu, over its backdrop");
   },
 };

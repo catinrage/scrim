@@ -233,8 +233,8 @@ export const SHELL_SCENARIOS: Scenarios = {
     // Esc: the pause menu, with the way back.
     await page.keyboard.press("Escape");
     await step(page, 0.1);
-    const items = (await run(page, "[...document.querySelectorAll('[data-ui=pause] .menu-item')].map((n) => n.dataset.action)")) as string[];
-    check((await screen()) === "paused" && items.join() === "resume,settings,sandbox,restart,leave", `the pause menu offers the way back (${items.join(", ")})`);
+    const items = (await run(page, "[...document.querySelectorAll('[data-ui=pause] .k-entry')].map((n) => n.dataset.action)")) as string[];
+    check((await screen()) === "paused" && items.join() === `resume,settings,restart,leave${desktop ? ",quit" : ""}`, `the pause menu offers the way back (${items.join(", ")})`);
     // (A page on the manual clock draws no frames of its own: the menu's entrance is finished by hand.)
     await settle(page);
     if (stills.includes("pause")) await snap(`pause-${size}`);

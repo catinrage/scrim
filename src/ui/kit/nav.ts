@@ -184,6 +184,8 @@ export interface NavSink {
   device(device: NavDevice): void;
   /** May the screen take input now (false: a key goes on to whoever else listens)? */
   live(): boolean;
+  /** Does the screen take this action from this device (absent: all)? False: it is left to whoever else listens. */
+  takes?(action: NavAction, device: NavDevice): boolean;
 }
 
 
@@ -228,7 +230,15 @@ export class NavDevices {
     this.extras.poll(firstPad(), actions);
     if (actions.length === 0) return;
     this.use("pad");
-    for (const a of actions) this.sink.act(a);
+    for (const a of actions) if (this.sink.takes?.(a, "pad") !== false) this.sink.act(a);
+  }
+
+  /**
+   * The screen came up by a key or a button, not by the pointer (Escape in a match, a gamepad's Start): that device is
+   * the one in hand — the gamepad if one of its buttons is down now, else the keyboard — until the pointer moves.
+   */
+  wake(): void {
+    this.use(firstPad()?.buttons.some((b) => b.pressed) ? "pad" : "keys");
   }
 
   dispose(): void {
@@ -246,10 +256,11 @@ export class NavDevices {
   private onKey = (e: KeyboardEvent): void => {
     if (e.altKey || e.ctrlKey || e.metaKey || !this.sink.live()) return;
     const action = keyAction(e.code, e.shiftKey);
-    if (!action) return;
-    // The screen's key: not the game's, nor the browser's.
+    if (!action || this.sink.takes?.(action, "keys") === false) return;
+    // The screen's key: not the game's, nor the browser's (nor another listener's on the window itself: the game's
+    // input listens there too, and a key sent to the window directly reaches both).
     e.preventDefault();
-    e.stopPropagation();
+    e.stopImmediatePropagation();
     if (e.repeat && !repeats(action)) return;
     this.use("keys");
     this.sink.act(action);

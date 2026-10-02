@@ -4,7 +4,8 @@ import { KEY_BINDINGS, PAD_BINDINGS, type Action } from "../src/core/input";
 import { BUTTON } from "../src/sim/command";
 import { CATEGORIES } from "../src/sim/content";
 import { controlsOn, isPausedLayer, nextLayer, type Layer } from "../src/ui/layers";
-import { CONTROLS } from "../src/ui/menus";
+import { bindId, settingsOf } from "../src/client/config";
+import { BINDABLE, DEFAULT_BINDINGS, tokenLabel, tokensOf } from "../src/core/bindings";
 import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "../src/ui/roster";
 import { scoreRows } from "../src/ui/scoreboard";
 import { addAt, rangeSim } from "./sim-fixtures";
@@ -80,9 +81,12 @@ describe("bindings (PLAN §4 Controls)", () => {
     for (const a of ["pause", "panel", "scoreboard", "radar", "menuUp", "menuDown", "menuAccept", "menuBack", "menuLeft", "menuRight"] as Action[]) expect(commandActions.has(a)).toBe(false);
   });
 
-  test("the pause menu's controls card lists the keys the plan names", () => {
-    const text = CONTROLS.map(([k, v]) => `${k} ${v}`).join(" ");
-    for (const key of ["[W]", "[R]", "[1]", "[4]", "[Q]", "[Shift]", "[E]", "[G]", "[F]", "[Tab]", "[M]", "[F1]", "[`]", "[Space]", "[LMB]", "[RMB]"]) expect(text).toContain(key);
+  test("the settings' Controls tab lists every action a player may bind, with the keys the plan names", () => {
+    const rows = settingsOf("controls").filter((d) => d.type === "key");
+    expect(rows.map((d) => d.id)).toEqual(BINDABLE.map(bindId));
+    const caps = new Set(BINDABLE.flatMap((a) => tokensOf(DEFAULT_BINDINGS[a]).map(tokenLabel)));
+    for (const key of ["W", "R", "1", "4", "Q", "Shift", "E", "G", "F", "Tab", "M", "F1", "`", "Space", "LMB", "RMB"]) expect({ key, listed: caps.has(key) }).toEqual({ key, listed: true });
+    for (const d of rows) expect({ id: d.id, named: d.label.length > 0 && d.help.length > 0 }).toEqual({ id: d.id, named: true });
   });
 });
 

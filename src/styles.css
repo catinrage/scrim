@@ -2,7 +2,6 @@
 @import "./ui/css/arms.css";
 @import "./ui/css/marks.css";
 @import "./ui/css/menus.css";
-@import "./ui/css/kit.css";
 @import "./ui/css/form.css";
 @import "./ui/css/panel.css";
 @import "./ui/css/give.css";
@@ -20,6 +19,7 @@
 @import "./ui/css/shell.css";
 @import "./ui/css/curtain.css";
 @import "./ui/css/settings.css";
+@import "./ui/css/pause.css";
 @import "./ui/css/build.css";
 @import "./ui/css/stealth.css";
 @import "./ui/css/watch.css";

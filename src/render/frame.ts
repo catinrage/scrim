@@ -333,6 +333,12 @@ export interface PostParams {
    */
   thermal?: number;
   thermalFlare?: number;
+  // appended (the shell's pause menu, SH.6 — ui/game-ui.ts; render/bloom.ts `heldLevels`, glsl/post.ts)
+  /**
+   * The frame held behind a menu, 0 .. 1: out of focus and dimmed, by the post chain itself — the bloom's chain carries
+   * the whole frame then, not its bright parts, and the composite shows that instead of the sharp scene.
+   */
+  hold?: number;
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

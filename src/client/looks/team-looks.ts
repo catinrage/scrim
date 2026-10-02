@@ -110,7 +110,7 @@ export const skinOf = (look: TeamLook, skin: number): SkinLook => look.skins[ski
 /** The index in a look's kits of the one with settings id `id`, or −1. */
 export const skinIndex = (look: TeamLook, id: string): number => look.skins.findIndex((s) => s.id === id);
 
-/** The kits a settings field may name (ui/prefs.ts sanitises it): the ids of the kits of the look it remembers. */
+/** The kits a settings field may name (its definition's choices: client/config): the ids of the kits of the look it remembers. */
 export const kitChoices = (pick: KitPick): readonly string[] => TEAM_LOOKS.all.find((l) => l.pick === pick)?.skins.map((s) => s.id) ?? [];
 
 /** The skin (index) the player picked for a team (Settings › Kit, its look's `pick` field): the classic look without one, or for an unknown id. */

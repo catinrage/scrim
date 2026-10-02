@@ -82,6 +82,7 @@ export function resetTransientPost(p: PostParams): void {
   p.feedCut = 0;
   p.thermal = 0;
   p.thermalFlare = 0;
+  p.hold = 0;
 }
 
 /** Raise the full-screen flash (keeps the brightest). */

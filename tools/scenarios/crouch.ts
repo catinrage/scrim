@@ -228,15 +228,18 @@ export const CROUCH_SCENARIOS: Scenarios = {
     await hold(page, 0.05);
     await page.click('[data-ui="pause"] [data-action="settings"]');
     await hold(page, 0.05);
+    // Controls › Crouch: Hold or Toggle (a choice: its arrow steps it).
+    await run(page, `__scrim.ext.settings.go("controls", 0)`);
+    await hold(page, 0.05);
     await page.waitForTimeout(600);
     await snap("settings-crouch-hold");
-    await page.click('[data-ui="settings"] [data-control="toggle-crouch"]');
+    await page.click('[data-setting="controls.crouch"] .k-chev[data-dir="1"]');
     await hold(page, 0.05);
     const mode = JSON.parse((await run(page, `JSON.stringify({ setting: __scrim.game.settings.crouch, toggle: __scrim.game.controls.crouchToggle })`)) as string) as { setting: string; toggle: boolean };
-    check(mode.setting === "toggle" && mode.toggle, `Settings › Controls › Toggle crouch sets the mode and the controls follow it (${js(mode)})`);
+    check(mode.setting === "toggle" && mode.toggle, `Settings › Controls › Crouch › Toggle sets the mode and the controls follow it (${js(mode)})`);
     await page.waitForTimeout(600);
     await snap("settings-crouch-toggle");
-    await page.click('[data-ui="settings"] [data-control="toggle-crouch"]');
+    await page.click('[data-setting="controls.crouch"] .k-chev[data-dir="-1"]');
     await hold(page, 0.05);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");

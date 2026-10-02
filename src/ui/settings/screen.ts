@@ -12,7 +12,7 @@
  *
  * Built when first asked for, and it ends with whoever made it (`dispose`).
  */
-import { SETTING_TABS, type SettingDef } from "../../client/config";
+import { SETTING_TABS, type SettingDef, type SettingValue } from "../../client/config";
 import type { SettingsHost } from "../../client/config/host";
 import { registerDebug } from "../../client/debug-ext";
 import { KeyCapture } from "../kit/keys";
@@ -85,6 +85,11 @@ export class SettingsScreen {
       dispatch: (action: SettingsAction) => this.dispatch(action),
       /** A setting's value now. */
       get: (id: string) => o.profile.get(id),
+      /** A setting set (and applied, and kept) as one of the page's rows would; answers what it holds after. */
+      set: (id: string, value: SettingValue) => {
+        o.profile.set(id, value);
+        return o.profile.get(id);
+      },
     });
   }
 

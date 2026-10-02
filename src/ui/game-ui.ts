@@ -10,6 +10,15 @@
  * or map (the sandbox panel's pickers), the way back to the main menu (the
  * pause menu, and the results' way on while the session says the match is
  * over). A game on its own (no host) restarts in place and offers no way out.
+ *
+ * The pause menu, the settings page and the results' way on are the kit's
+ * screens (ui/pause, ui/settings, ui/results.ts): each keeps its focus in a
+ * model, and one set of devices (ui/kit/nav.ts `NavDevices`) gives them the
+ * keyboard's and the gamepad's actions while one of them is up — heard before
+ * the game's own input, so a menu's key is never also the game's. Behind the
+ * pause menu and the results the frame is held: out of focus and dimmed by
+ * the post chain itself (`PostParams.hold`). The sandbox panel and the
+ * take-control picker still walk the DOM's own focus (ui/focus.ts).
  */
 import { cursorAimHeight } from "../client/aim";
 import { aimedItem, ownItemUp } from "../client/mounts";
@@ -63,8 +72,16 @@ import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
-import { Menus, moveFocus, nudge, type MenuHandlers } from "./menus";
+import { moveFocus, nudge } from "./focus";
 import { standaloneHost, type SettingsHost } from "../client/config/host";
+import { canQuit, desktopBridge, quitApp } from "../client/desktop-bridge";
+import { NavDevices, type NavAction, type NavDevice } from "./kit/nav";
+import { UiSounds, type UiSound } from "./kit/sounds";
+import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
+import { PauseView } from "./pause/view";
+import { initialResults, reduceResults, RESULT_OPTIONS, type ResultChoice, type ResultsAction, type ResultsState } from "./results";
+import { videoFacts } from "./settings/gpu";
+import { SettingsScreen } from "./settings/screen";
 import { Radar } from "./radar";
 import { RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
@@ -77,6 +94,10 @@ import { ControlPicker } from "./take-control";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
+/** How far the frame is held behind each layer (PostParams.hold: out of focus and dimmed), and how fast it gets there (1/s, real time). */
+const HOLD = { pause: 1, results: 0.62, rate: 9 } as const;
+/** The layers that are the kit's screens: their focus is a model's, their devices `NavDevices`. */
+const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results"]);
 /** Keep projected points this far outside the screen (px) before dropping them. */
 const SCREEN_MARGIN = 60;
 
@@ -105,7 +126,21 @@ export class GameUi {
   private readonly watchFrames = new WatchFrames();
   /** What the local eye sees and has seen: what a mode's HUD may show of the world (client/seen-things.ts). */
   readonly seen = new SeenThings();
-  readonly menus: Menus;
+  /** The pause menu (ui/pause): its entries here, its state, its view. */
+  private readonly pauseEntries: readonly PauseEntry[];
+  private pauseState: PauseState = initialPause();
+  private readonly pauseView: PauseView;
+  /** The settings page (ui/settings): built when first asked for. */
+  private settings: SettingsScreen | null = null;
+  /** The way on from a match's end (ui/results.ts): which of its options has the focus. */
+  private results: ResultsState = initialResults();
+  /** The kit's screens' devices and sounds. */
+  private readonly nav: NavDevices;
+  private readonly sounds: UiSounds;
+  /** How far the frame is held behind the layer that is up, eased (0: not at all). */
+  private hold = 0;
+  /** The shot harness's page: nothing of the menus animates. */
+  private readonly still: boolean;
   readonly panel: SandboxPanel;
   /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
   readonly picker: ControlPicker;
@@ -144,6 +179,7 @@ export class GameUi {
   ) {
     // The shot harness (?manual) gets the defaults and a game that never pauses by itself.
     const manual = new URLSearchParams(location.search).has("manual");
+    this.still = manual;
     // (What the page remembers is in the settings already: the game read it before it made its match — client/config/store.ts.)
     this.profile = ctx.profile ?? standaloneHost(ctx);
     root.replaceChildren();
@@ -185,23 +221,20 @@ export class GameUi {
     });
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
     const host = ctx.host;
-    const handlers: MenuHandlers = {
-      resume: () => this.setLayer("none"),
-      restart: () => this.restartMatch(),
-      openSettings: () => this.setLayer("settings"),
-      openSandbox: () => this.setLayer("panel"),
-      back: () => this.key("back"),
-      changed: () => this.settingsChanged(),
-      ...(host?.menu ? { leave: () => host.leave() } : {}),
-    };
-    this.menus = new Menus(root, ctx.settings, mapName, handlers, modeById(ctx.sim.state.mode.id).name);
-    // The way on from a match's end, where the page has a main menu to go back to.
-    if (host?.menu) {
-      this.mode.offer([
-        { id: "again", label: "Play again", act: () => this.restartMatch() },
-        { id: "leave", label: "Main menu", act: () => host.leave() },
-      ]);
-    }
+    // The kit's screens: the pause menu over the held frame, and — where the page has a main menu to go back to — the
+    // way on from a match's end. Their sounds play on the page's audio engine, on its interface bus.
+    this.sounds = new UiSounds(() => ctx.audio ?? null);
+    this.pauseEntries = pauseEntries({ menu: host?.menu === true, quit: canQuit() });
+    this.pauseView = new PauseView(root, this.pauseEntries, { place: mapName, game: modeById(ctx.sim.state.mode.id).name }, (a) => this.pauseAct(a));
+    if (host?.menu) this.mode.offer(RESULT_OPTIONS, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
+    this.nav = new NavDevices({
+      act: (action) => this.navAct(action),
+      device: (device) => this.setDevice(device),
+      // (While the settings page waits for a key to bind, the keys are its alone.)
+      live: () => KIT_LAYERS.has(this.layer) && this.settings?.capturing !== true,
+      // Escape over the results is the game's own: it pauses (the gamepad's B leaves them where they are).
+      takes: (action, device) => !(this.layer === "results" && action === "back" && device === "keys"),
+    });
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
   }
@@ -213,28 +246,41 @@ export class GameUi {
 
   /** Esc / F1 / B as the layer machine sees them. */
   key(k: LayerKey): void {
-    this.setLayer(nextLayer(this.layer, k));
+    const next = nextLayer(this.layer, k);
+    // One of the kit's screens opened by a key or a button: that device is the one in hand (the pointer, once it moves).
+    if (KIT_LAYERS.has(next) && !KIT_LAYERS.has(this.layer)) this.nav.wake();
+    this.setLayer(next);
   }
 
   setLayer(layer: Layer): void {
     const ctx = this.ctx;
     const before = this.layer;
     this.layer = layer;
-    this.menus.pause.hidden = layer !== "pause";
-    this.menus.settingsScreen.hidden = layer !== "settings";
+    if (layer === "pause") {
+      // Back from its settings the menu is where it was left; opened afresh, on Resume.
+      if (before !== "settings") this.pauseState = initialPause();
+      this.pauseView.setDevice(this.nav.device);
+      this.pauseView.show(this.still);
+      this.pauseView.render(this.pauseState);
+    } else this.pauseView.hide();
+    if (layer === "settings") {
+      const settings = (this.settings ??= this.makeSettings());
+      settings.setDevice(this.nav.device);
+      settings.show();
+    } else this.settings?.hide();
     this.panel.show(layer === "panel");
     this.picker.show(layer === "pick");
     this.mode.showActions(layer === "results");
+    // (Back from the pause menu the way on is where it was left: its focus is this match's, kept.)
+    if (layer === "results" && before !== "results") this.mode.setActionFocus(this.results.focus, this.nav.device !== "pointer");
     this.root.classList.toggle("has-panel", layer === "panel");
+    // Under the pause menu and its settings the HUD steps back: the frame is the world's alone (css/pause.css).
+    this.root.classList.toggle("has-screen", layer === "pause" || layer === "settings");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
     ctx.setControlsEnabled(false);
     this.controlsDue = controlsOn(layer);
-    if (layer === "settings") this.menus.sync();
-    if (layer === "pause" || layer === "settings") {
-      const screen = layer === "pause" ? this.menus.pause : this.menus.settingsScreen;
-      screen.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
-    } else if (before !== "none" && layer === "none") {
+    if (before !== "none" && layer === "none") {
       (document.activeElement as HTMLElement | null)?.blur();
       document.getElementById("view")?.focus({ preventScroll: true });
     }
@@ -249,7 +295,14 @@ export class GameUi {
     if (over && this.layer === "none") this.setLayer("results");
     else if (!over && this.layer === "results") this.setLayer("none");
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
-    if (this.layer !== "none") this.padMenu(ctx);
+    // The kit's screens hear their devices (the keyboard's actions come as they are pressed; a gamepad's once a frame).
+    this.nav.update(input, frame.realDt);
+    this.settings?.update();
+    if (this.layer === "panel" || this.layer === "pick") this.padMenu(ctx);
+    // The frame behind the pause menu and the results is held: eased on real time (the clock is stopped in a pause).
+    const held = this.holdFor();
+    this.hold = this.still ? held : this.hold + (held - this.hold) * Math.min(1, frame.realDt * HOLD.rate);
+    if (Math.abs(held - this.hold) < 0.004) this.hold = held;
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;
     this.channel.update(dt);
@@ -282,6 +335,7 @@ export class GameUi {
 
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
     const me = ctx.sim.soldier(ctx.localId);
+    if (this.hold > 0) out.post.hold = Math.max(out.post.hold ?? 0, this.hold);
     // Measure the view before this frame's writes: a size read after them forces a style recalc.
     const w = ctx.input.viewWidth;
     const h = ctx.input.viewHeight;
@@ -399,13 +453,16 @@ export class GameUi {
     this.stealth.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
+    this.nav.dispose();
+    this.settings?.dispose();
+    this.settings = null;
     this.gpu.dispose();
     this.targeting.dispose();
     this.droneFeed.dispose();
     this.airLock.dispose();
     document.body.classList.remove("ui-cursor");
     this.root.replaceChildren();
-    this.root.classList.remove("is-live", "has-panel");
+    this.root.classList.remove("is-live", "has-panel", "has-screen");
   }
 
   /** World → CSS px on a w × h view (null well off screen). */
@@ -444,6 +501,87 @@ export class GameUi {
   private settingsChanged(): void {
     this.ctx.applySettings();
     this.profile.adopt(this.ctx.settings);
+  }
+
+  // ------------------------------------------------------- the kit's screens
+  /** A device's action, for the screen that is up. */
+  private navAct(action: NavAction): void {
+    if (this.layer === "pause") this.pauseAct({ type: "nav", action });
+    else if (this.layer === "settings") this.settings?.act(action);
+    else if (this.layer === "results") this.resultsAct({ type: "nav", action });
+  }
+
+  private setDevice(device: NavDevice): void {
+    this.pauseView.setDevice(device);
+    this.settings?.setDevice(device);
+  }
+
+  private play(sound: UiSound): void {
+    this.sounds.play(sound);
+  }
+
+  private pauseAct(action: PauseAction): void {
+    if (this.layer !== "pause") return;
+    const step = reducePause(this.pauseState, action, this.pauseEntries);
+    this.pauseState = step.state;
+    this.pauseView.render(step.state);
+    for (const effect of step.effects) {
+      if (effect.type === "sound") this.play(effect.sound);
+      else this.choose(effect.entry);
+    }
+  }
+
+  /** What an entry of the pause menu does. */
+  private choose(entry: PauseEntryId): void {
+    switch (entry) {
+      case "resume":
+        return this.setLayer("none");
+      case "settings":
+        return this.setLayer("settings");
+      case "restart":
+        return this.restartMatch();
+      case "leave":
+        return this.ctx.host?.leave();
+      case "quit":
+        return quitApp();
+    }
+  }
+
+  private resultsAct(action: ResultsAction): void {
+    if (this.layer !== "results") return;
+    const step = reduceResults(this.results, action);
+    this.results = step.state;
+    this.mode.setActionFocus(step.state.focus, this.nav.device !== "pointer");
+    for (const effect of step.effects) {
+      if (effect.type === "sound") this.play(effect.sound);
+      else this.chooseResult(effect.option);
+    }
+  }
+
+  private chooseResult(option: ResultChoice): void {
+    if (option === "again") this.restartMatch();
+    else this.ctx.host?.leave();
+  }
+
+  /** The settings page, over the match: the same one the main menu opens (ui/settings). */
+  private makeSettings(): SettingsScreen {
+    return new SettingsScreen(this.root, {
+      profile: this.profile,
+      sounds: this.sounds,
+      back: "Paused",
+      mark: `§ ${String(this.pauseEntries.findIndex((e) => e.id === "settings") + 1).padStart(2, "0")}`,
+      desktop: desktopBridge() !== null,
+      still: this.still,
+      close: () => this.setLayer("pause"),
+      facts: videoFacts,
+    });
+  }
+
+  /** How far the frame is held behind the layer that is up: whole behind the pause menu, partly behind a result at the centre, not at all behind one that is a caption under the scene — nor behind the settings, where a change is to be seen. */
+  private holdFor(): number {
+    if (this.layer === "pause") return HOLD.pause;
+    if (this.layer !== "results") return 0;
+    return this.mode.caption ? 0 : HOLD.results;
   }
 
   /** The sandbox's restart, in place (the panel's "Restart the yard"): the sim goes back to its first tick, its roster and rules as they are. */
@@ -602,10 +740,8 @@ export class GameUi {
     }
     const screen = this.layerRoot();
     if (!screen) return;
-    // (The results' actions stand in a row: left and right move between them too.)
-    const row = this.layer === "results";
-    if (input.pressed("menuUp") || (row && input.pressed("menuLeft"))) moveFocus(screen, -1);
-    if (input.pressed("menuDown") || (row && input.pressed("menuRight"))) moveFocus(screen, 1);
+    if (input.pressed("menuUp")) moveFocus(screen, -1);
+    if (input.pressed("menuDown")) moveFocus(screen, 1);
     const active = document.activeElement as HTMLElement | null;
     if (!active || !screen.contains(active)) return;
     if (input.pressed("menuLeft")) nudge(active, -1);
@@ -613,12 +749,10 @@ export class GameUi {
     if (input.pressed("menuAccept")) active.click();
   }
 
+  /** The layer's root, for the two that walk the DOM's own focus (the kit's screens keep theirs in a model). */
   private layerRoot(): HTMLElement | null {
-    if (this.layer === "pause") return this.menus.pause;
-    if (this.layer === "settings") return this.menus.settingsScreen;
     if (this.layer === "panel") return this.panel.root;
     if (this.layer === "pick") return this.picker.root;
-    if (this.layer === "results") return this.mode.actions;
     return null;
   }
 
@@ -628,9 +762,9 @@ export class GameUi {
   };
 
   /**
-   * Keyboard in menus (Input cancels the browser's own handling of these keys):
-   * ↑ ↓ move through the items (W S too in the pause menus; in the drawer they
-   * stay the player's), ← → move a slider or a choice, Space presses.
+   * Keyboard in the sandbox panel and the picker (Input cancels the browser's own handling of these keys): ↑ ↓ move
+   * through the items (W S stay the player's: the world runs on behind the drawer), ← → move a slider or a choice,
+   * Space presses. (The kit's screens hear their own keys: ui/kit/nav.ts.)
    */
   private onKey = (e: KeyboardEvent): void => {
     const screen = this.layerRoot();
@@ -643,19 +777,12 @@ export class GameUi {
       return;
     }
     const side = e.code === "ArrowLeft" ? -1 : e.code === "ArrowRight" ? 1 : 0;
-    if (side !== 0 && this.layer === "results") {
-      // The results' actions stand in a row: ← → move between them.
-      e.preventDefault();
-      moveFocus(screen, side);
-      return;
-    }
     if (side !== 0 && inside) {
       if (nudge(active!, side)) e.preventDefault();
       return;
     }
-    const letters = this.layer !== "panel" && this.layer !== "results";
-    const up = e.code === "ArrowUp" || (letters && e.code === "KeyW");
-    const down = e.code === "ArrowDown" || (letters && e.code === "KeyS");
+    const up = e.code === "ArrowUp";
+    const down = e.code === "ArrowDown";
     if (!up && !down) return;
     e.preventDefault();
     moveFocus(screen, up ? -1 : 1);
