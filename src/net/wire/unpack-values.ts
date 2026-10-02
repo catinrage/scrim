@@ -98,8 +98,9 @@ export class Unpacker {
     switch (tag) {
       case T.Array: {
         const n = r.count();
-        const out = new Array<unknown>(n);
-        for (let i = 0; i < n; i++) out[i] = this.value(depth + 1);
+        // (Pushed, not sized ahead: a list a client keeps is a packed one — and nothing is made by a stranger's count.)
+        const out: unknown[] = [];
+        for (let i = 0; i < n; i++) out.push(this.value(depth + 1));
         return out;
       }
       case T.Object: {
