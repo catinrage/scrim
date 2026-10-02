@@ -24,6 +24,8 @@ export function turned(at: Point3, l: number, w: number, h: number, mat: Materia
 
 /** How tall a site's stakes stand and where its tape runs (m). */
 const STAKE = { height: 0.46, tape: 0.38, inset: 0.03 } as const;
+/** The tape: its half width as it is seen from above, and its half height (m). */
+const TAPE = { w: 0.014, h: 0.02 } as const;
 /** A footprint this long and wide has room for the builder's things inside its tape. */
 const ROOMY = 1.5;
 
@@ -32,10 +34,10 @@ export function siteModel(id: string, length: number, width: number): ModelDef {
   const hl = length / 2 - STAKE.inset;
   const hw = width / 2 - STAKE.inset;
   const parts: PartDef[] = [];
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) parts.push(post(sx * hl, sy * hw, 0, STAKE.height, 0.018, "wood"));
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) parts.push(post(sx * hl, sy * hw, 0, STAKE.height, 0.026, "birch"));
   // The tape: along the long sides, and across the ends.
-  for (const sy of [-1, 1]) parts.push(box(-hl, hl, { mat: "paint-yellow", w: 0.004, y: sy * hw, h: 0.022, z: STAKE.tape }));
-  for (const sx of [-1, 1]) parts.push({ ...box(-hw, hw, { mat: "paint-yellow", w: 0.004, h: 0.022, turn: { yaw: Math.PI / 2 } }), at: P(sx * hl, 0, STAKE.tape) });
+  for (const sy of [-1, 1]) parts.push(box(-hl, hl, { mat: "paint-yellow", w: TAPE.w, y: sy * hw, h: TAPE.h, z: STAKE.tape }));
+  for (const sx of [-1, 1]) parts.push({ ...box(-hw, hw, { mat: "paint-yellow", w: TAPE.w, h: TAPE.h, turn: { yaw: Math.PI / 2 } }), at: P(sx * hl, 0, STAKE.tape) });
   if (length >= ROOMY && width >= ROOMY) {
     // A toolbox, its lid's handle; three planks stacked beside it, the top one askew.
     const tx = -hl + 0.42;

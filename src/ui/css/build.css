@@ -10,7 +10,8 @@
   top: 0;
   bottom: 0;
   width: 36em;
-  padding: 0 0 0 4.2em;
+  /* (Its top padding sets the block a little below the middle: clear of the radar in the corner.) */
+  padding: 3.4em 0 0 4.2em;
   display: flex;
   flex-direction: column;
   justify-content: center;

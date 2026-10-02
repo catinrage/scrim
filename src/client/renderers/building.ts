@@ -98,10 +98,12 @@ export function buildingRenderer(): EntityRenderer<BuildingEntity> {
       const dt = Math.min(frame.realDt, 0.1);
       const soldiers = ctx.sim.state.soldiers;
       for (const e of ctx.sim.world.all(BUILDING)) {
-        const s = shows.get(e.id);
+        const cloth = BUILDING_LOOKS.find(e.def)?.canvas !== undefined;
+        // (A canvas is followed from the building's first moment, drawn yet or not.)
+        const s = cloth ? showOf(e) : shows.get(e.id);
         if (!s) continue;
         if (s.shake > 0) s.shake = s.shake < 0.01 ? 0 : damp(s.shake, 0, SHAKE.settle, dt);
-        if (!BUILDING_LOOKS.find(e.def)?.canvas) continue;
+        if (!cloth) continue;
         const def = BUILDINGS.get(e.def);
         const under = soldiers.some((o) => o.alive && inBox(def, e, o.x, o.y) && (o.id === ctx.localId || ctx.visibility.canSeeSoldier(o.x, o.y, eyeHeight(o), o.id)));
         s.there = damp(s.there, under ? SEEN_THROUGH.there : 1, SEEN_THROUGH.rate, dt);

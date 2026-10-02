@@ -15,7 +15,7 @@ const ORDER = 62;
 /** The frame's poles stand this far inside the building's box (m): the eaves lie on them. */
 const INSET = { length: 0.04, width: 0.06 } as const;
 /** The lantern under the ridge: its colour (HDR, at full night) and how far it carries (m). */
-const LANTERN = { color: [2.3, 1.35, 0.55] as const, radius: 4.4 } as const;
+const LANTERN = { color: [1.5, 0.86, 0.34] as const, radius: 4.2 } as const;
 
 export interface CanvasState {
   /** How much of it is there (1 whole .. 0: seen through). */

@@ -20,7 +20,12 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
 | `../bot-buildings.ts` | bots path round buildings, and shoot one that shoots them |
 | `../perception/viewer.ts` | the eye of a thing that watches by itself (below) |
 | `../content/buildings/` | the definitions, a file a batch |
-| `../../client/looks/buildings/`, `../../client/systems/build/` | the looks, the renderer's parts, the build menu and the ghost |
+| `../../client/looks/buildings/` | the looks: a `BuildingLook` a building (its models, its shadow, what it is made of), a file a batch |
+| `../../client/renderers/building.ts`, `ruin.ts` | the building from site to whole, hurt; the ruin it leaves |
+| `../../client/build/` | the renderer's parts: `WORK_DRAWERS` (how a work is seen), the canvas, the ghost, the plan's control, the aim at a head |
+| `../../client/systems/build/` | the kit's plan, menu and ghost (`plan-system.ts`); blows, hits, break-ups, smoke and fire (`fx.ts`) |
+| `../../ui/build-menu.ts`, `build-hints.ts` | the build menu (the UI kit's style) and the HUD's hint line |
+| `../../audio/cues-build.ts`, `synth-build.ts`, `build-sounds.ts` | what buildings sound like, and the builders' hammering |
 
 ## Adding an object building (a turret, a tent, a dish)
 
@@ -28,14 +33,21 @@ What a builder's kit puts up (docs/plan/milestones/buildings.md). One entity kin
    `geometry: { kind: "object", length, width, height }` — its box on the floor; `open: true` for one bodies walk into,
    `roof: true` to cover its tiles —, `hp`, `profile` (`structure`, `canvas`, or your own in the batch's `profiles`),
    `buildTime`, `dismantle`, `cap`, `price`, `turns` (4, or 16 for something aimed), `spacing`, `ground`, `works`.
-2. **Its look** in your batch's file under `client/looks/buildings/`: a `BuildingLook` by the same id — the models of
-   its stages, its wreck's, its shadow — and its icon for the build menu. Models are built from the 64 materials
-   there are.
+2. **Its look** in your batch's file under `client/looks/buildings/` (one line for the batch in its `index.ts`): a
+   `BuildingLook` by the same id and its icon for the build menu. Its `model` is life size in the building's frame
+   (x along its facing), flagged `vehicle`, its parts **written in the order it goes up** — a site shows the first
+   of them, as many as are built; paint what should be its side's colour with the `livery` material. `site` is
+   `siteModel(id, length, width)` (stakes and tape); `wreck` a heap of its parts, drawn charred (`char`) under
+   flames (`flames`); `shadow` a few capsules; `surface` what it is made of (sparks, splinters, how it sounds).
+   Models are built from the 64 materials there are. A tent adds `canvas` (the cloth is the `tent` shader's), a
+   lamp `lamp` (where its head is).
 3. **At most one new mechanic**: a member of `WorkDef` (`types.ts`), a module `work-<kind>.ts` implementing
    `WorkBehaviour` (its state's `init`, `step`, and whichever of `use`/`usable`, `struck`, `worn`/`mend`,
-   `built`/`ended` it needs), and one line in `works.ts`. If it is seen or heard, a drawer of the same kind in
-   `client/systems/build/` (one line in its registry). Nothing else changes: placement, the ghost, the menu,
-   construction, damage, wrecks, repair, caps and the bots' paths are the system's.
+   `built`/`ended` it needs), and one line in `works.ts`. If it is seen, a drawer of the same kind in
+   `client/build/` (`WorkDrawer`: `pose` what of the model it moves, `draw` its lights and glows, `plan` what a
+   plan's ghost shows of its reach) and one line in `client/build/drawers.ts`; if it is heard, what its `building`
+   events say in `audio/cues-build.ts`. Nothing else changes: placement, the ghost, the menu, construction,
+   damage, wrecks, repair, caps, sounds of building and the bots' paths are the system's.
 
 A work that fights (a sentry) gets its eye from the perception service — never its own rule:
 
@@ -52,10 +64,11 @@ and deals its blows through `applyDamage` with `byId: e.id`: the bots it hurts t
    (`turns: 4`), usually `spacing: 0` so pieces join. Its tiles are solid from the site's first moment and rise with
    it (`tiles.ts`); taken down or wrecked they are floor again. Everything that reads the height grid follows: bodies,
    rounds, sight, blasts, smoke, light, shadow, the fog of war, the bots' paths.
-2. **What batch 1 left for the batch that ships walls**: tiles that take blows — give the material hit points
-   (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); a line of pieces
-   laid by dragging (a client gesture over `planSpot`); and their look as a site (the tiles themselves are the
-   level's own materials).
+2. **Its look**: a `BuildingLook` with no `model` and no `wreck` (its tiles are the level's own materials); its
+   `site` is drawn while it goes up, and its ghost is its footprint.
+3. **What batch 1 left for the batch that ships walls**: tiles that take blows — give the material hit points
+   (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); and a line of
+   pieces laid by dragging (a client gesture over `planSpot`).
 
 ## Rules a batch must keep
 

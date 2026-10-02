@@ -19,6 +19,10 @@ const js = (v: unknown): string => JSON.stringify(v);
 const FIRE = 1;
 /** Open sand in the courtyard, between the arcade and the paved square. */
 const COURT = { x: 24.5, y: 12.5 } as const;
+/** Open sand in the courtyard's south-west, in the afternoon sun: nothing over it, no palm near. */
+const SUNNY = { x: 17.5, y: 15.5 } as const;
+/** The hour of the day stills: the afternoon, the sun still high enough that the courtyard is lit. */
+const AFTERNOON = 15.5;
 /** The grenade yard (south-east): walls, crate stacks and low walls on sand. Its west gate, and its middle. */
 const YARD = { x: 47.5, y: 39.5, mid: { x: 54.8, y: 40.2 } } as const;
 
@@ -87,16 +91,14 @@ async function site(page: Page, snap: (name: string) => Promise<void>): Promise<
 }
 
 async function floodNight(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await still(page, "night", { moonlight: 0.3 });
+  await still(page, "night", { moonlight: 0.55 });
   await run(page, `__scrim.teleport(${YARD.x + 1.4}, ${YARD.y + 1.6})`);
   await run(page, `__scrim.setAim(${YARD.x + 6}, ${YARD.y + 1})`);
   await stand(page, "Raider", 0, 51.6, 40.7, 0.1);
   await stand(page, "Raider", 0, 56.4, 39.3, -0.5);
-  await stand(page, "Trooper", 1, 59.4, 42.3, Math.PI);
+  await stand(page, "Trooper", 1, 57.7, 43.4, Math.PI);
   await run(page, `__scrim.camera(${js({ x: YARD.mid.x, y: YARD.mid.y, viewHeight: 15.5 })})`);
   await hold(page, 0.3);
-  await warmUp(page);
-  // One look at the frame's cost: before the lamp, and with it on.
   await warmUp(page);
   await place(page, "floodlight", YARD.x, YARD.y, 0);
   await hold(page, 4);
@@ -104,32 +106,43 @@ async function floodNight(page: Page, snap: (name: string) => Promise<void>): Pr
   console.log(`[buildings] the lamp: warm ${js(lamp?.work[0])}; lights in the frame ${await run(page, "__scrim.game.stats.lights")}`);
   if (lamp?.work[0]?.warm !== 1) fail("the floodlight should be warm 4 s after it is finished");
   await warmUp(page);
-  await warmUp(page);
   await snap("floodlight-night");
+  // One look at the frame's cost: the same frame with the lamp on, and with nothing built.
+  const cost = async (): Promise<number> => {
+    const ms: number[] = [];
+    for (let i = 0; i < 5; i++) ms.push((await run(page, "(() => { const g = __scrim.game; const gl = g.renderer.gl; const t = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t; })()")) as number);
+    return ms.sort((x, y) => x - y)[2]!;
+  };
+  const on = await cost();
+  await run(page, "__scrim.ext.build.clear()");
+  await hold(page, 0.1);
+  const off = await cost();
+  console.log(`[buildings] a frame with the floodlight on: ${on.toFixed(1)} ms; with nothing built: ${off.toFixed(1)} ms (the median of five, this harness's GPU)`);
 }
 
 async function floodDay(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await still(page, "noon");
-  await run(page, `__scrim.teleport(${YARD.x + 2.2}, ${YARD.y + 1.7})`);
-  await run(page, `__scrim.setAim(${YARD.x + 5}, ${YARD.y + 1})`);
-  await place(page, "floodlight", YARD.x, YARD.y, 0);
+  await still(page, AFTERNOON);
+  await run(page, `__scrim.teleport(${SUNNY.x + 0.6}, ${SUNNY.y + 2.6})`);
+  await run(page, `__scrim.setAim(${SUNNY.x + 3}, ${SUNNY.y + 2})`);
+  // West of the view's middle, so its mast leans out of the picture's centre and the whole of it shows.
+  await place(page, "floodlight", SUNNY.x - 2, SUNNY.y + 1, 0);
   await hold(page, 3);
-  await run(page, `__scrim.camera(${js({ x: YARD.x + 1.2, y: YARD.y + 0.5, viewHeight: 6.6 })})`);
+  await run(page, `__scrim.camera(${js({ x: SUNNY.x + 0.2, y: SUNNY.y + 1.8, viewHeight: 7 })})`);
   await hold(page, 0.05);
   await warmUp(page);
   await snap("floodlight-day-close");
 }
 
 async function depot(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await still(page, "golden");
-  await run(page, `__scrim.teleport(${COURT.x - 2.2}, ${COURT.y - 0.9})`);
-  await run(page, `__scrim.setAim(${COURT.x}, ${COURT.y})`);
+  await still(page, AFTERNOON);
+  await run(page, `__scrim.teleport(${SUNNY.x - 2.3}, ${SUNNY.y - 0.9})`);
+  await run(page, `__scrim.setAim(${SUNNY.x}, ${SUNNY.y})`);
   // Two friends short of rounds stand by it.
-  const a = (await stand(page, "Raider", 0, COURT.x - 1.2, COURT.y + 1.9, -1.1)) as number;
-  const b = (await stand(page, "Raider", 0, COURT.x + 1.9, COURT.y + 1.5, -2.3)) as number;
+  const a = (await stand(page, "Raider", 0, SUNNY.x - 1.2, SUNNY.y + 1.9, -1.1)) as number;
+  const b = (await stand(page, "Raider", 0, SUNNY.x + 1.9, SUNNY.y + 1.5, -2.3)) as number;
   for (const id of [a, b]) await run(page, `__scrim.arm("ak47", { mag: 4, reserve: 0 }, ${id})`);
-  await place(page, "supply-depot", COURT.x, COURT.y, 0);
-  await run(page, `__scrim.camera(${js({ x: COURT.x + 0.1, y: COURT.y + 0.5, viewHeight: 7 })})`);
+  await place(page, "supply-depot", SUNNY.x, SUNNY.y, 0);
+  await run(page, `__scrim.camera(${js({ x: SUNNY.x + 0.1, y: SUNNY.y + 0.5, viewHeight: 7 })})`);
   await hold(page, 9.8);
   const reserve = (): Promise<unknown> => run(page, `__scrim.held(${a}).instance.reserve`);
   let ticks = 0;
@@ -149,29 +162,29 @@ async function wreck(page: Page, snap: (name: string) => Promise<void>): Promise
   await run(page, `__scrim.camera(${js({ x: COURT.x - 0.4, y: COURT.y + 0.3, viewHeight: 9 })})`);
   await hold(page, 0.3);
   await run(page, `__scrim.ext.build.hurt(${id}, 100000, 0.5)`);
-  await hold(page, 2.2);
+  await hold(page, 3.4);
   const left = await buildings(page);
   if (left.length !== 0) fail("the depot should be wrecked");
   await warmUp(page);
   await snap("depot-wreck-burning");
 }
 
-/** The tent's place in the courtyard: its tiles x 27–30, y 11–13. */
-const TENT = { x: 29, y: 12.5 } as const;
+/** The tent's place in the courtyard's south-west: its tiles x 15–18, y 14–16. */
+const TENT = { x: 17, y: 15.5 } as const;
 
 async function tent(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await still(page, "golden", { windStrength: 4 });
-  await run(page, `__scrim.teleport(${TENT.x - 3.6}, ${TENT.y + 2.6})`);
+  await still(page, AFTERNOON, { windStrength: 4 });
+  await run(page, `__scrim.teleport(${TENT.x - 3.4}, ${TENT.y + 2.5})`);
   await run(page, `__scrim.setAim(${TENT.x}, ${TENT.y})`);
   await place(page, "med-tent", TENT.x, TENT.y, 0);
-  await run(page, `__scrim.camera(${js({ x: TENT.x - 0.3, y: TENT.y + 0.5, viewHeight: 9 })})`);
+  await run(page, `__scrim.camera(${js({ x: TENT.x - 0.2, y: TENT.y + 0.4, viewHeight: 9 })})`);
   await hold(page, 1.5);
   await warmUp(page);
   await snap("tent-canvas-day");
 }
 
 async function tentIn(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
-  await still(page, "night", { moonlight: 0.35 });
+  await still(page, "night", { moonlight: 0.45 });
   await place(page, "med-tent", TENT.x, TENT.y, 0);
   // The player and a friend inside it.
   await run(page, `__scrim.teleport(${TENT.x - 0.6}, ${TENT.y + 0.1})`);

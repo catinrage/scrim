@@ -33,7 +33,7 @@ export const TENT_MODEL: ModelDef = {
   vehicle: true,
   parts: [
     // The groundsheet.
-    box(-TENT.hl, TENT.hl, { mat: "canvas-dark", w: TENT.hw, h: 0.008, z: 0.01 }),
+    box(-TENT.hl, TENT.hl, { mat: "olive", w: TENT.hw, h: 0.008, z: 0.01 }),
     // The poles: the corners and the middle of each side to the eaves, the two ends to the ridge.
     ...[-1, 1].flatMap((sy) => [-1, 0, 1].map((sx) => post(sx * (TENT.hl - 0.04), sy * (TENT.hw - 0.04), 0, TENT.eave, 0.03, "wood"))),
     post(-TENT.hl + 0.04, 0, 0, TENT.ridge, 0.035, "wood"),
@@ -54,7 +54,7 @@ export const TENT_MODEL: ModelDef = {
     disc(P(0.3, 0, TENT.ridge - 0.28), { mat: "gunmetal", r: 0.06, h: 0.03, bevel: 0.01 }),
     ball(P(0.3, 0, TENT.ridge - 0.37), { mat: "glow-amber", r: 0.05 }),
     // The guy ropes from the corners out to their pegs.
-    ...[-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [rod(P(sx * (TENT.hl - 0.04), sy * (TENT.hw - 0.04), TENT.eave), P(sx * (TENT.hl + 0.42), sy * (TENT.hw + 0.5), 0.04), 0.011, "tan"), rod(P(sx * (TENT.hl + 0.4), sy * (TENT.hw + 0.48), 0), P(sx * (TENT.hl + 0.46), sy * (TENT.hw + 0.55), 0.14), 0.014, "steel")])),
+    ...[-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [rod(P(sx * (TENT.hl - 0.04), sy * (TENT.hw - 0.04), TENT.eave), P(sx * (TENT.hl + 0.42), sy * (TENT.hw + 0.5), 0.04), 0.017, "leather"), rod(P(sx * (TENT.hl + 0.4), sy * (TENT.hw + 0.48), 0), P(sx * (TENT.hl + 0.46), sy * (TENT.hw + 0.55), 0.14), 0.014, "steel")])),
     // The pennant at the ridge's end, in its side's colour.
     post(TENT.hl - 0.04, 0, TENT.ridge, TENT.ridge + 0.5, 0.012, "steel"),
     turned(P(TENT.hl + 0.16, 0.02, TENT.ridge + 0.38), 0.2, 0.004, 0.09, "livery", { roll: 1.15 }, { bevel: 0.003 }),

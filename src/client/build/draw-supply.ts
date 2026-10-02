@@ -7,14 +7,16 @@ import { damp } from "../../core/math";
 import { BUILDING } from "../../sim/build/building";
 import type { BuildingEntity, SupplyWork } from "../../sim/build/types";
 import { RESTOCKS } from "../../sim/supply/supply";
-import { GLOW_KIND, type FrameParticle } from "../particles";
+import { GLOW_KIND } from "../particles";
 import { seenByEye } from "../renderers/fog";
+import { planLine } from "./ghost";
 import type { WorkDrawer } from "./view";
 
 /** The lid's knock: how fast it falls shut (1/s). The spark: its height at each end (m), speed, tail, width, colour. */
 const HAND_OUT = { settle: 5, from: 1.0, to: 1.0, speed: 13, tail: 0.55, width: 0.028, color: [2.6, 1.7, 0.5] as const } as const;
 
-const ring: FrameParticle = { x: 0, y: 0, z: 0.05, size: 1, color: [1, 1, 1], alpha: 0.22, kind: GLOW_KIND.Ring };
+/** A plan's ring of reach is drawn as this many lines. */
+const RING_SIDES = 28;
 
 export function supplyDrawer(): WorkDrawer<SupplyWork> {
   /** How far each depot's lid is up, 1 just knocked .. 0 shut. */
@@ -45,12 +47,17 @@ export function supplyDrawer(): WorkDrawer<SupplyWork> {
       anim[0] = knock.get(v.e.id) ?? 0;
     },
     plan(ctx, spot, work, color) {
-      // How far it hands out: a ring on the floor (the glow's ring sits at 0.8 of its size).
-      ring.x = spot.x;
-      ring.y = spot.y;
-      ring.size = work.reach / 0.8;
-      ring.color = color as [number, number, number];
-      ctx.glow.emit(ring);
+      // How far it hands out: a thin ring on the floor.
+      let ax = spot.x + work.reach;
+      let ay = spot.y;
+      for (let i = 1; i <= RING_SIDES; i++) {
+        const a = (i / RING_SIDES) * Math.PI * 2;
+        const bx = spot.x + Math.cos(a) * work.reach;
+        const by = spot.y + Math.sin(a) * work.reach;
+        planLine(ctx.glow, ax, ay, bx, by, color, 0.3, 0.018);
+        ax = bx;
+        ay = by;
+      }
     },
     forget(id) {
       knock.delete(id);

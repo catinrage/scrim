@@ -38,10 +38,10 @@ export const DEPOT_MODEL: ModelDef = {
     box(0.17, 0.49, { mat: "brass", w: 0.13, y: -0.22, h: 0.01, z: 1.155, detail: "ribs", n: 12 }),
     box(0.14, 0.52, { mat: "wood", w: 0.165, y: -0.22, h: 0.012, z: 1.176, bevel: 0.006, anim: "lid", travel: 1.0 }),
     // The tarp over the left stack: its sheet, the end and the two sides hanging.
-    box(-0.97, -0.1, { mat: "canvas", w: 0.44, h: 0.02, z: 0.845, bevel: 0.02 }),
-    slab(P(-0.97, 0, 0.85), P(-1.01, 0, 0.14), 0.43, 0.012, "canvas-dark"),
-    turned(P(-0.54, -0.455, 0.5), 0.43, 0.012, 0.345, "canvas-dark", { roll: 0.06 }, { bevel: 0.008 }),
-    turned(P(-0.54, 0.455, 0.5), 0.43, 0.012, 0.345, "canvas-dark", { roll: -0.06 }, { bevel: 0.008 }),
+    box(-0.97, -0.1, { mat: "olive", w: 0.44, h: 0.02, z: 0.845, bevel: 0.02 }),
+    slab(P(-0.97, 0, 0.85), P(-1.01, 0, 0.14), 0.43, 0.012, "od-green"),
+    turned(P(-0.54, -0.455, 0.5), 0.43, 0.012, 0.345, "od-green", { roll: 0.06 }, { bevel: 0.008 }),
+    turned(P(-0.54, 0.455, 0.5), 0.43, 0.012, 0.345, "od-green", { roll: -0.06 }, { bevel: 0.008 }),
     // The ropes over it, a patch in its side's colour, three rounds stencilled on the cloth.
     box(-0.8, -0.775, { mat: "tan", w: 0.455, h: 0.006, z: 0.868 }),
     box(-0.3, -0.275, { mat: "tan", w: 0.455, h: 0.006, z: 0.868 }),

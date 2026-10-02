@@ -45,6 +45,7 @@ import type { GameInput, GameOptions, StepTimer } from "./game-options";
 import { Interpolator, type Pose } from "./interpolate";
 import { LocalDriver, type SimDriver } from "./driver";
 import { LocalAim } from "./local-aim";
+import { aimAtBuilding } from "./build/aim";
 import { clearMatchLayer } from "./match-layer";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
@@ -593,8 +594,11 @@ export class Game implements ClientContext {
       const dy = this.aiming.point.y - me.y;
       // A gun with the cursor on a mine the player can see: aimed down at it (client/aim-deployed.ts).
       const input = this.input;
-      const mine = input.mouseInside && !this.aimOverride ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
-      const aim = mine ? { angle: mine.angle, dist: mine.dist, z: mine.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
+      const onScreen = input.mouseInside && !this.aimOverride;
+      const mine = onScreen ? aimAtMine(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null;
+      // … or on a lamp's head, or a site lower than a chest: up or down at it (client/build/aim.ts).
+      const low = mine ?? (onScreen ? aimAtBuilding(this, this.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, this.aspect()) : null);
+      const aim = low ? { angle: low.angle, dist: low.dist, z: low.z } : { angle: Math.atan2(dy, dx), dist: Math.hypot(dx, dy) };
       let cmd = this.controls.next(this.input, aim, pinOut(me));
       // Aimed at a drone overhead: up at its height (client/air-aim.ts).
       const air = this.aiming.air;

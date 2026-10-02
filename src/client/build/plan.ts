@@ -6,9 +6,9 @@
  * With the kit up in hand:
  *  - **Alt** (the right button, LT) opens the menu, and shuts it again; **Fire** opens it too while no plan is held
  *    up and there is nothing under the aim to work on.
- *  - In the menu the kit's six actions move it (up, down, accept, back — the keyboard, a gamepad, its stick), a row
- *    may be picked outright (its number's key, a click on it), and whatever else takes the controls (the pause
- *    menu, the sandbox panel) shuts it.
+ *  - In the menu the kit's six actions move it (up, down, accept, back — the keyboard, a gamepad, its stick), the
+ *    wheel's notches walk it, a row may be picked outright (its number's key, a click on it), and whatever else
+ *    takes the controls (the pause menu, the sandbox panel) shuts it.
  *  - With a plan up, **next** and **prev** — the wheel's notches, a gamepad's shoulder — turn it a step each.
  * The plan is kept while another weapon is in hand: the kit comes back up with it.
  */
@@ -73,6 +73,12 @@ export class PlanControl {
       if (f.pick >= 0 && f.pick < n) return this.choose(f.rows, f.pick);
       if (input.pressed("alt")) return this.shut("close");
       let change: PlanChange | null = null;
+      // The wheel's notches (a gamepad's shoulder) walk the list.
+      const notch = (input.pressed("next") ? 1 : 0) - (input.pressed("prev") ? 1 : 0);
+      if (notch !== 0) {
+        this.focus = wrap(this.focus + notch, n);
+        change = "move";
+      }
       for (const a of f.nav) {
         if (a === "accept") return this.choose(f.rows, this.focus);
         if (a === "back") return this.shut("close");

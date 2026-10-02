@@ -23,16 +23,25 @@ import { planLine } from "./ghost";
 import type { WorkDrawer } from "./view";
 
 /** Its share of its power while the sun is up, its place in the light budget, and how slowly it fades down the beam. */
-const BEAM = { day: 0.14, priority: 3, falloff: 0.001 } as const;
+const BEAM = { day: 0.14, priority: 3, falloff: 0.003 } as const;
+/** The glare at the head: a hot core and a soft halo (their sizes as shares of the look's `glare`, their strengths at full night), and how much of them the day leaves. */
+const GLARE = { core: 0.3, coreAlpha: 1.25, halo: 1.05, haloAlpha: 0.2, day: 0.22 } as const;
 /** The stutter as it strikes: below this warmth it flickers, this many times a second. */
 const STRIKE = { until: 0.4, rate: 26 } as const;
-/** The shaft: glows from the head down the beam — how many, their size at the head and per metre, their strength. */
-const SHAFT = { steps: 7, size: 0.3, grow: 0.2, alpha: 0.085 } as const;
+/**
+ * The shaft: the beam in the air, from the head down to where its middle meets the ground — glows laid along it,
+ * each `step` of its own size after the last so they join into one cone: their size at the head and per metre
+ * down it, their strength at the head and the share of it left at the ground.
+ */
+const SHAFT = { size: 0.26, grow: 0.21, step: 0.42, alpha: 0.2, end: 0.3 } as const;
 /** Dust in the beam: motes a second at full night, how far down the beam they drift (m), how long (s). */
 const MOTES = { rate: 16, reach: 11, life: [3, 6] as const } as const;
 
 /** A plan's cone: its edges bright this far (m), then faint to the end of the lit pool; their half width (m). */
 const PLAN = { near: 5, width: 0.022 } as const;
+
+/** How bright the lenses burn by day, as a share of the night's. */
+const LENS_DAY = 0.3;
 
 type Rgb = [number, number, number];
 type ConeLight = LightInput & { color: Rgb; cone: { x: number; y: number; inner: number; outer: number } };
@@ -60,8 +69,9 @@ export function lightDrawer(): WorkDrawer<LightWork> {
   const tint: Rgb = [1, 1, 1];
   return {
     kind: "light",
-    pose(_ctx, frame, v, _work, st, anim) {
-      anim[1] = v.whole ? lampGlow(st as LightState, frame.time, v.e.id) : 0;
+    pose(ctx, frame, v, _work, st, anim) {
+      // Its lenses: at full by night, a pale glass by day.
+      anim[1] = v.whole ? lampGlow(st as LightState, frame.time, v.e.id) * (LENS_DAY + (1 - LENS_DAY) * darkness(ctx.settings.timeOfDay)) : 0;
     },
     draw(ctx, frame, v, work, st, out) {
       const lamp = v.look.lamp;
@@ -86,10 +96,10 @@ export function lightDrawer(): WorkDrawer<LightWork> {
       l.cone.x = c;
       l.cone.y = n;
       out.lights.add(l);
-      // The glare at the head: a hot core, a wide halo.
+      // The glare at the head: a hot core, a soft halo.
       const hx = v.x + c * lamp.at.x - n * lamp.at.y;
       const hy = v.y + n * lamp.at.x + c * lamp.at.y;
-      const night = 0.35 + 0.65 * dark;
+      const night = GLARE.day + (1 - GLARE.day) * dark;
       tint[0] = work.color[0];
       tint[1] = work.color[1];
       tint[2] = work.color[2];
@@ -97,24 +107,26 @@ export function lightDrawer(): WorkDrawer<LightWork> {
       glare.x = hx;
       glare.y = hy;
       glare.z = lamp.at.z;
-      glare.size = lamp.glare * 0.42;
-      glare.alpha = glow * night * 1.6;
+      glare.size = lamp.glare * GLARE.core;
+      glare.alpha = glow * night * GLARE.coreAlpha;
       ctx.glow.emit(glare);
-      glare.size = lamp.glare * (1.5 + 0.5 * dark);
-      glare.alpha = glow * night * 0.3;
+      glare.size = lamp.glare * GLARE.halo;
+      glare.alpha = glow * night * GLARE.haloAlpha;
       ctx.glow.emit(glare);
       if (dark <= 0.05) return;
-      // The shaft: down the beam to the ground.
+      // The shaft: down the beam to the ground, one glow after another, wider and fainter as it falls.
       const ct = Math.cos(lamp.tilt);
       const reach = lamp.at.z / Math.max(0.1, Math.sin(lamp.tilt));
-      for (let i = 0; i < SHAFT.steps; i++) {
-        const t = ((i + 0.6) / SHAFT.steps) * reach;
+      for (let t = 0.15; t < reach; ) {
+        const size = SHAFT.size + SHAFT.grow * t;
+        const k = t / reach;
         glare.x = hx + c * ct * t;
         glare.y = hy + n * ct * t;
-        glare.z = Math.max(0.05, lamp.at.z * (1 - t / reach));
-        glare.size = SHAFT.size + SHAFT.grow * t;
-        glare.alpha = glow * dark * SHAFT.alpha * (1 - 0.6 * (t / reach));
+        glare.z = Math.max(0.05, lamp.at.z * (1 - k));
+        glare.size = size;
+        glare.alpha = glow * dark * SHAFT.alpha * (1 - (1 - SHAFT.end) * k);
         ctx.glow.emit(glare);
+        t += size * SHAFT.step;
       }
       // Dust drifting through it: lit where the light is.
       let due = (owed.get(v.e.id) ?? 0) + Math.min(frame.dt, 0.1) * MOTES.rate * dark * glow;

@@ -5,6 +5,7 @@
  * its ghost; the menu's rows and the hint line's words.
  */
 import { describe, expect, test } from "bun:test";
+import { aimAtBuilding } from "../src/client/build/aim";
 import { PlanControl, type PlanFrame, type PlanInput } from "../src/client/build/plan";
 import { CommandSampler } from "../src/client/controls";
 import { DEBUG_EXT } from "../src/client/debug-ext";
@@ -230,6 +231,10 @@ describe("the plan's control", () => {
     expect(c.point(0, rows.length)).toBe(true);
     expect(c.point(0, rows.length)).toBe(false);
     expect(c.focus).toBe(0);
+    // The wheel walks the list.
+    expect(c.update(pressing("next"), frame())).toBe("move");
+    expect(c.update(pressing("prev"), frame())).toBe("move");
+    expect(c.focus).toBe(0);
     expect(c.update(pressing(), frame({ nav: ["back"] }))).toBe("close");
     expect(c.order()).toBeNull();
     c.update(pressing("alt"), frame());
@@ -379,6 +384,87 @@ describe("the plan system: the kit's plan and its ghost", () => {
     expect(cloth).toHaveLength(1);
     expect(cloth[0]!.params[11]).toBeGreaterThan(0);
     system.dispose?.();
+  });
+});
+
+describe("the aim at a building", () => {
+  /** The screen point (u, v) of a world point at height z, as the harness's camera shows it. */
+  const onScreen = (h: Harness, x: number, y: number, z: number): [number, number] => {
+    const p = h.ctx.camera.worldToScreen(x, y, h.ctx.aspect(), z);
+    return [p.x, p.y];
+  };
+
+  test("the cursor on an enemy lamp's head raises the aim to it; on its foot, or on a friend's, the aim is level", () => {
+    const h = harness({ entities: true });
+    const sim = h.ctx.sim;
+    const me = sim.soldier(h.ctx.localId)!;
+    const them = sim.state.soldiers.find((s) => s.team === 1)!;
+    const e = put(h, "floodlight", me.x + 5, me.y, 0, 1, them.id);
+    const def = BUILDINGS.get("floodlight");
+    const look = BUILDING_LOOKS.get("floodlight").lamp!;
+    const head = onScreen(h, e.x + look.at.x, e.y + look.at.y, look.at.z);
+    const aim = aimAtBuilding(h.ctx, h.ctx.camera, me, head[0], head[1], h.ctx.aspect());
+    expect(aim).not.toBeNull();
+    expect(aim!.angle).toBeCloseTo(0, 6);
+    expect(aim!.dist).toBeCloseTo(5, 6);
+    // Just under its top: the round enters its box over the head's lower edge.
+    const top = def.geometry.kind === "object" ? def.geometry.height : 0;
+    expect(aim!.z).toBeGreaterThan(top - 0.3);
+    const work = def.works[0]!;
+    if (work.kind !== "light") throw new Error("the floodlight's first work is its lamp");
+    const reach = aim!.dist - (def.geometry.length / 2 + 0.01);
+    expect(1.2 + ((aim!.z - 1.2) * reach) / aim!.dist).toBeGreaterThan(work.head.z0);
+    // The cursor at its foot: nothing to raise the aim to.
+    const foot = onScreen(h, e.x, e.y, 0);
+    expect(aimAtBuilding(h.ctx, h.ctx.camera, me, foot[0], foot[1], h.ctx.aspect())).toBeNull();
+    // A friend's lamp is left alone — unless friends can hurt each other.
+    const mine = put(h, "floodlight", me.x, me.y + 5);
+    const own = onScreen(h, mine.x + look.at.x, mine.y + look.at.y, look.at.z);
+    expect(aimAtBuilding(h.ctx, h.ctx.camera, me, own[0], own[1], h.ctx.aspect())).toBeNull();
+    setRules(sim, { friendlyFire: true });
+    expect(aimAtBuilding(h.ctx, h.ctx.camera, me, own[0], own[1], h.ctx.aspect())).not.toBeNull();
+  });
+
+  test("fired along that aim, a round strikes the lamp's head — and level, only the mast", () => {
+    const h = harness({ entities: true });
+    const sim = h.ctx.sim;
+    const me = sim.soldier(h.ctx.localId)!;
+    const them = sim.state.soldiers.find((s) => s.team === 1)!;
+    const e = put(h, "floodlight", me.x + 6, me.y, 0, 1, them.id);
+    const look = BUILDING_LOOKS.get("floodlight").lamp!;
+    const heads: boolean[] = [];
+    sim.events.on("buildingHit", (ev) => void heads.push(ev.head));
+    const fire = (aimZ?: number): void => {
+      h.step(new Map([[me.id, cmd({ aimAngle: 0, aimDist: 6, buttons: BUTTON.Fire, ...(aimZ !== undefined ? { aimZ } : {}) })]]));
+      for (let i = 0; i < 12; i++) h.step(new Map([[me.id, cmd({ aimAngle: 0, aimDist: 6 })]]));
+    };
+    fire();
+    expect(heads).toEqual([false]);
+    const p = h.ctx.camera.worldToScreen(e.x + look.at.x, e.y + look.at.y, h.ctx.aspect(), look.at.z);
+    const aim = aimAtBuilding(h.ctx, h.ctx.camera, me, p.x, p.y, h.ctx.aspect())!;
+    fire(aim.z);
+    expect(heads).toEqual([false, true]);
+  });
+
+  test("a site lower than a chest brings the aim down onto it; a lamp already shot out has no head to aim at; no gun, no aim", () => {
+    const h = harness({ entities: true });
+    const sim = h.ctx.sim;
+    const me = sim.soldier(h.ctx.localId)!;
+    const them = sim.state.soldiers.find((s) => s.team === 1)!;
+    const site = put(h, "supply-depot", me.x + 4, me.y, 0, 0.3, them.id);
+    const at = onScreen(h, site.x, site.y, 0.2);
+    const aim = aimAtBuilding(h.ctx, h.ctx.camera, me, at[0], at[1], h.ctx.aspect());
+    expect(aim).not.toBeNull();
+    expect(aim!.z).toBeGreaterThan(0);
+    expect(aim!.z).toBeLessThan(0.6);
+    const lamp = put(h, "floodlight", me.x, me.y - 5, 0, 1, them.id);
+    const look = BUILDING_LOOKS.get("floodlight").lamp!;
+    const head = onScreen(h, lamp.x + look.at.x, lamp.y + look.at.y, look.at.z);
+    expect(aimAtBuilding(h.ctx, h.ctx.camera, me, head[0], head[1], h.ctx.aspect())).not.toBeNull();
+    sim.dispatch(debugAction("build.hurt", lamp.id, 60, 3.3));
+    expect(aimAtBuilding(h.ctx, h.ctx.camera, me, head[0], head[1], h.ctx.aspect())).toBeNull();
+    arm(sim, me, "builder-kit");
+    expect(aimAtBuilding(h.ctx, h.ctx.camera, me, at[0], at[1], h.ctx.aspect())).toBeNull();
   });
 });
 

@@ -87,13 +87,13 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     shadow: [
       { a: P(-0.12, 0, 0.2), b: P(0.12, 0, 0.2), r: 0.27 },
       { a: P(0, 0, 0.4), b: P(0, 0, 3.3), r: 0.05 },
-      { a: P(0.08, -0.3, 3.26), b: P(0.08, 0.3, 3.26), r: 0.2 },
+      { a: P(0.08, -0.52, 3.28), b: P(0.08, 0.52, 3.28), r: 0.13 },
     ],
     contact: 0.5,
     surface: "metal",
     char: 0.95,
     flames: 0.55,
-    lamp: { at: LAMP_AT, tilt: LAMP_TILT, glare: 0.95 },
+    lamp: { at: LAMP_AT, tilt: LAMP_TILT, glare: 0.8 },
   },
   {
     id: "supply-depot",
@@ -125,7 +125,7 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
     surface: "canvas",
     char: 0.72,
     flames: 1.15,
-    canvas: { ridge: TENT.ridge + 0.04, eave: TENT.eave + 0.03, overhang: 0.16, color: [0.72, 0.7, 0.62], mark: [0.52, 0.04, 0.035], from: 0.55, lantern: TENT.ridge - 0.37 },
+    canvas: { ridge: TENT.ridge + 0.1, eave: TENT.eave + 0.07, overhang: 0.16, color: [0.72, 0.7, 0.62], mark: [0.52, 0.04, 0.035], from: 0.55, lantern: TENT.ridge - 0.37 },
   },
 ];
 

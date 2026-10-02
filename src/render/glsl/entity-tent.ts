@@ -74,7 +74,9 @@ void main() {
   }
   vec4 col = vec4(0.0);
   if (a > 0.0) {
-    a *= uP[0].w;
+    // Seen through, its hem, its ends and its ridge seam stay: the eye still reads a roof there.
+    float rim = max(max(smoothstep(hw - 0.1, hw + 0.02, av), smoothstep(end - 0.12, end - 0.02, abs(q.x))), 1.0 - smoothstep(0.02, 0.07, av));
+    a *= mix(uP[0].w, 1.0, rim * 0.5);
     vec3 p = vec3(rotV(q, rot) + c, z);
     if (plan > 0.5) {
       // A plan held up: light in the plan's colour, its seams brighter.
@@ -84,7 +86,9 @@ void main() {
     } else {
       // The normal: the slope's, leaned by the hang and the waves.
       float dwave = 0.6 * 2.3 * cos(w1) + 0.4 * 5.1 * cos(w2);
-      float du = bay * amp * dwave;
+      // Creases run down the cloth from the ridge, deeper toward the eaves where it hangs loose.
+      float fold = cos(q.x * 8.5 + 3.0 * vnoise(q * 1.1 + seed * 13.0)) * 0.11 * (0.35 + 0.65 * s);
+      float du = bay * amp * dwave + fold;
       float dv = PI * cos(min(s, 1.0) * PI) / hw * hang - bay * amp * 1.2 * cos(w2);
       vec3 n = normalize(vec3(-du, side * (slope - dv), 1.0));
       n.xy = rotV(n.xy, rot);
@@ -109,9 +113,11 @@ void main() {
       }
       // Charred round its holes.
       if (torn > 0.0) alb *= mix(0.2, 1.0, smoothstep(torn * 0.6 + 0.02, torn * 0.6 + 0.2, hole));
-      col = litLayer(alb, n, vec3(0.0), 0.03, 8.0, a, p);
+      // Lit as a roof is — open to the sky: the tiles under it are roofed (by this very cloth), and a point under
+      // a roof's height would be judged in its shade.
+      col = litLayer(alb, n, vec3(0.0), 0.03, 8.0, a, vec3(p.xy, max(p.z, ROOF_H)));
       // Canvas lets light through: it glows over a lamp under it by night.
-      col.rgb += alb * lightBelow(p - vec3(0.0, 0.0, 0.08)) * 0.5 * col.a;
+      col.rgb += alb * lightBelow(p - vec3(0.0, 0.0, 0.08)) * 0.32 * col.a;
 #ifndef NO_WEATHER
       // Rain beads on it, holding the sky.
       float wet = uWeather2.x;
