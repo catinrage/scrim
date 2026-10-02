@@ -36,8 +36,11 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 describe("the game's build (dist/)", () => {
   test("the page, one script, one stylesheet, the images they name, the build's number and the notices — and nothing else", () => {
     expect(strangers(dist, GAME_FILES)).toEqual([]);
+    // One page, one script, one stylesheet, the number and the notices; whatever else is there is an asset by its hash
+    // (the icons today: another image a stylesheet or the page comes to name joins them without a change here).
     const kinds = dist.map((f) => f.replace(/-[a-z0-9]{8}\./, "-<hash>.")).sort();
-    expect(kinds).toEqual(["THIRD-PARTY-NOTICES.md", "build.json", "chunk-<hash>.css", "chunk-<hash>.js", "index.html", "scrim-256-<hash>.png", "scrim-32-<hash>.png"]);
+    expect(kinds.filter((f) => !/-<hash>\.(?:png|jpg|webp|svg|woff2)$/.test(f))).toEqual(["THIRD-PARTY-NOTICES.md", "build.json", "chunk-<hash>.css", "chunk-<hash>.js", "index.html"]);
+    expect(kinds).toContain("scrim-256-<hash>.png");
     // What the build says it made is what is in the folder.
     expect(build.files.map((f) => f.path).sort()).toEqual(dist);
     expect(parseBuild(read("dist", "build.json"))).toEqual(INFO);
