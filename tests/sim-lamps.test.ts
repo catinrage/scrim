@@ -129,7 +129,7 @@ describe("the switch definitions and placements", () => {
   test("a light switch is a press, a fuse box a held E both ways; they are content", () => {
     expect(SWITCHES.get("light-switch")).toBe(LIGHT_SWITCH);
     expect(LIGHT_SWITCH).toMatchObject({ drives: "switch", offTime: 0, onTime: 0 });
-    expect(FUSE_BOX).toMatchObject({ drives: "power", offTime: 2.5, onTime: 1 });
+    expect(FUSE_BOX).toMatchObject({ drives: "power", offTime: 2.5, onTime: 4 });
     expect(FUSE_BOX.noise).toBeGreaterThan(LIGHT_SWITCH.noise);
     expect(CONTENT_REGISTRIES).toContain(SWITCHES);
     expect(isPlacementKind("switch")).toBe(true);
@@ -290,7 +290,7 @@ describe("the fuse box", () => {
     expect(s.state.lamps.slice(0, 2)).toEqual([LAMP.Cut | LAMP.Off, LAMP.Cut | LAMP.Off]);
     press(s, guard);
     expect(lit(s)).toEqual([false, false, false, false]);
-    // The reset: a held E of 1 s at the box, by anyone.
+    // The reset: a held E of its `onTime` at the box, by anyone.
     guard.x = 4.3;
     guard.y = 6.9;
     thief.x = 2.5;
