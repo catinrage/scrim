@@ -54,8 +54,14 @@ file. Re-verify a defect before fixing it.
   Chrome 145 (the shot harness) does not do it. **Fixed** in `f19637bf` (`tests/audio-buffers.test.ts`): every
   buffer the audio makes takes its length from `loopLength` (`src/audio/buffers.ts`), one that loops whole; measured
   in the app itself, muted, before and after. Found on the way: a weather once set is remembered, so the next match
-  started in rain and died too. **Left:** a guard for the whole class — nothing notices a master chain that carries
-  "not a number", and nothing rebuilds it (see the order of work).
+  started in rain and died too. **The whole class is guarded since** (`track/audio-guard`): the engine notices a
+  master chain that carries "not a number" or runs away and rebuilds it (`src/audio/guard.ts`), and
+  `bun run desktop:sound` meters the app's own sound over a scripted minute (with the old texture: caught, healed).
+- **L1 🟠 C — The screen's own window could not be brought back** (the owner, 2026-10-02). In fullscreen mode the
+  window minimizes when it loses the focus; brought back with Alt+Tab, Windows restores it, gives it the keyboard and
+  says "blur" on the way, and it minimized again every time. **Fixed** in `c81e377b`
+  (`tests/desktop-bridge.test.ts`): it steps aside 250 ms after the focus went, and only if it has not come back.
+  Measured in a copy of the app with its window's events logged (they go into the app's log since).
 
 ---
 

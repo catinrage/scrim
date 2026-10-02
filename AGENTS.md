@@ -32,6 +32,7 @@ bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5    # a headless
                        # join it: the menu's "Join a server", ?join=ws://HOST:4477&name=Ada, or Scrim.exe --query=join=ws://HOST:4477
 bun run server:build   # the server as a program of its own: release/server/scrim-server.exe (Windows), scrim-server (Linux)
 SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net    # two apps join one server and report what each sees of the other
+SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:sound    # the app, muted, plays a scripted minute and its sound is metered (finite, in bounds, the rain heard)
 SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:host   # one app hosts through its menu, the other joins the address it shows
 ```
 
