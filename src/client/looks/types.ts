@@ -19,11 +19,13 @@ import type { SplashLook } from "../wall-splash";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
+import type { WarnLook } from "./types-shell";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
 // What nature and death show for an item, what comes down out of the sky and its crater (types-nature.ts).
 export type { CallLook, CraterLook, FallLook, LeechLook, MirrorLook, NatureLooks } from "./types-nature";
+export type { WarnLook } from "./types-shell";
 import type { LightLooks } from "./light-looks";
 // A beam's and a stream's looks and voices (types-beams.ts: this file is as long as a module may be), under their names here.
 import type { BeamLook, BeamVoice, StreamLook, StreamVoice } from "./types-beams";
@@ -462,6 +464,9 @@ export interface ProjectileLook {
   // appended (what is called down out of the sky: a meteor)
   /** It comes down burning (client/systems/arcana/fall-fx.ts): its head and tail of fire, its light, where it will land, its crater. */
   readonly fall?: FallLook;
+  // appended (Buildings: a shell whose coming is shown — the Spotter Mortar's: looks/types-shell.ts)
+  /** Where it will land is marked on the ground from its `incoming` until it does (client/systems/build/shell-warning.ts). */
+  readonly warn?: WarnLook;
 }
 
 /** A rocket motor's flame, light and smoke trail. */

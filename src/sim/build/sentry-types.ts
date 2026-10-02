@@ -34,8 +34,20 @@ export interface EyeSense {
   readonly wet?: number;
 }
 
+/**
+ * A radar: what its team has spotted (sim/team-sight.ts — an enemy one of its side sees now, or saw within `memory`
+ * s: where the radar's mark is), all round, as far as its tube reaches — and only what a tube may shell
+ * (sim/seats/shelling.ts: not under a roof, none of its own side within its round's blast and dispersion). The one
+ * it is on first, else the nearest. It sees nothing by itself: unspotted, nobody is shelled.
+ */
+export interface RadarSense {
+  readonly kind: "radar";
+  /** It shells where its team last saw an enemy for this long after it lost it (s; 0: only what is seen now). */
+  readonly memory: number;
+}
+
 /** What a sentry looks with. APPEND ONLY: a new sense, a new member (and its line in SENSES). */
-export type SenseDef = EyeSense;
+export type SenseDef = EyeSense | RadarSense;
 export type SenseKind = SenseDef["kind"];
 
 /** A lamp along a sentry's gun (a spotlight): a cone from its pivot, read by the dark rule as a built lamp is. */

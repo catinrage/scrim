@@ -25,7 +25,8 @@ type Rgb = readonly [number, number, number];
 /** The plan's light (HDR): it may stand, it may not. */
 export const PLAN_COLOR: Readonly<Record<"ok" | "no", Rgb>> = { ok: [0.22, 1.5, 0.55], no: [1.9, 0.2, 0.12] };
 /** How much of the ghost's model is there, its draw order (over the bodies), its footprint's lines (half width, height: m). */
-const GHOST = { there: 0.55, order: 5.6, line: 0.03, z: 0.05, tick: 0.4 } as const;
+/** (`arc`: the pitch a plan's tube stands at, rad.) */
+const GHOST = { there: 0.55, order: 5.6, line: 0.03, z: 0.05, tick: 0.4, arc: 1.2 } as const;
 
 const place = placeOf();
 const box = obb();
@@ -78,6 +79,10 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
       place.x = pivot.x;
       place.y = pivot.y;
       place.z = look.head.z;
+      // (A tube: its cradle under it, and the tube up at a middling arc.)
+      const cradle = look.head.cradle ? drawModel(out, cam, modelRow(look.head.cradle), place, GHOST.order + 0.005) : null;
+      if (cradle) cradle.depth = false;
+      place.pitch = look.head.arc ? GHOST.arc : 0;
       const h = drawModel(out, cam, itemModelRow(mount.item), place, GHOST.order + 0.01);
       if (h) h.depth = false;
     }
