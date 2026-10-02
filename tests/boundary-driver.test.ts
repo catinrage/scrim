@@ -1,12 +1,15 @@
 /**
  * The driver seam (client/driver.ts): the game advances its sim, hands it
- * actions and reads it through a `SimDriver`. `LocalDriver` is today's
- * stepping, unchanged; a loopback or a remote driver will plug in at
- * `GameOptions.driver`. Checked here: the local driver steps as the game's
- * loop did, and nothing the game does to its sim goes round its driver.
+ * actions and reads it through a `SimDriver`. The game's own is a replica's
+ * (client/replica-driver.ts: its server in the page, client/listen.ts);
+ * `LocalDriver` is the stepping as it was, kept as a fallback. Checked here:
+ * the local driver steps as the game's loop did, nothing the game does to its
+ * sim goes round its driver — either one —, and the two play alike.
  */
 import { describe, expect, test } from "bun:test";
 import { LocalDriver, type SimDriver } from "../src/client/driver";
+import { openMatch } from "../src/client/listen";
+import { ReplicaDriver } from "../src/client/replica-driver";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import type { SimAction } from "../src/sim/actions";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
@@ -75,9 +78,8 @@ describe("LocalDriver", () => {
   });
 });
 
-/** A driver that counts what goes through it and hands it on to a local one. */
-function spy(sim: Sim): SimDriver & { actions: SimAction[]; advances: number; asked: number } {
-  const local = new LocalDriver(sim);
+/** A driver that counts what goes through it and hands it on to `local` (default: a local driver of `sim`). */
+function spy(sim: Sim, local: SimDriver = new LocalDriver(sim)): SimDriver & { actions: SimAction[]; advances: number; asked: number } {
   const s = {
     actions: [] as SimAction[],
     advances: 0,
@@ -110,6 +112,10 @@ function spy(sim: Sim): SimDriver & { actions: SimAction[]; advances: number; as
     }) as SimDriver["dispatch"],
     resync: () => local.resync(),
     close: () => local.close(),
+    get authority() {
+      return local.authority;
+    },
+    sync: (deep?: boolean) => local.sync?.(deep),
   };
   return s;
 }
@@ -142,8 +148,58 @@ describe("the game goes through its driver", () => {
     expect(d.actions.map((a) => a.type)).toEqual(["setRules", "setTimeOfDay", "setWeatherTarget", "setSkin", "teleport", "takeControl", "reset", "setWeatherTarget", "settleWeather"]);
   });
 
+  test("by default the driver is a replica's, its server in the page: the game's sim is never stepped; `local` steps it in the page", () => {
+    const served = headlessGame({ map: DUST_YARD, bots: [1, 1] }).game;
+    expect(served.driver).toBeInstanceOf(ReplicaDriver);
+    expect(served.authority).not.toBe(served.sim);
+    expect(() => served.sim.step(NONE)).toThrow("never stepped");
+    for (let i = 0; i < 30; i++) served.advance(1 / 60, false);
+    expect([served.sim.state.tick, served.authority.state.tick]).toEqual([32, 32]);
+    expect(served.sim.stateHash()).toBe(served.authority.stateHash());
+    const local = headlessGame({ map: DUST_YARD, bots: [1, 1], local: true }).game;
+    expect(local.driver).toBeInstanceOf(LocalDriver);
+    expect(local.authority).toBe(local.sim);
+  });
+
+  test("through the server too, every tick and every action of a session passes the driver, and reaches the server's sim", () => {
+    let driver: ReturnType<typeof spy> | null = null;
+    const { game } = headlessGame({
+      map: DUST_YARD,
+      bots: [1, 1],
+      open: (recipe) => {
+        const opened = openMatch(recipe);
+        driver = spy(opened.sim, opened.driver);
+        return { ...opened, driver };
+      },
+    });
+    const d = driver!;
+    expect(game.driver).toBe(d);
+    const logged = game.authority.actionLog.length;
+    game.forced = { moveX: 1, buttons: BUTTON.Fire };
+    for (let i = 0; i < 120; i++) game.advance(1 / 60, false);
+    Object.assign(game.settings, { godMode: true, timeOfDay: 2, weather: "rain", slowMotion: 0.5 });
+    game.applySettings();
+    expect(d.timeScale).toBe(0.5);
+    game.settings.skinRaiders = "guerrilla";
+    game.applySettings();
+    game.teleport(20.5, 20.5);
+    const bot = game.sim.state.soldiers.find((s) => s.isBot && s.team === 0)!;
+    expect(game.takeControl(bot.id)).toBe(true);
+    expect(game.localId).toBe(bot.id);
+    game.restart(false);
+    game.weather.settle(game.settings, { wet: 1 });
+    for (let i = 0; i < 60; i++) game.advance(1 / 60, false);
+    expect(d.advances).toBe(180);
+    expect(d.asked).toBe(game.sim.state.tick + 128);
+    // What the server's sim logged since the match was made is exactly what the driver was handed.
+    expect(game.authority.actionLog.slice(logged).map((l) => l.action)).toEqual(d.actions);
+    expect(d.actions.map((a) => a.type)).toEqual(["setRules", "setTimeOfDay", "setWeatherTarget", "setSkin", "teleport", "takeControl", "reset", "setWeatherTarget", "settleWeather"]);
+    expect(game.sim.stateHash()).toBe(game.authority.stateHash());
+  });
+
   test("the seam changes nothing: a game on a pass-through driver plays tick for tick as one on the default", () => {
     const play = (through: boolean): number[] => {
+      // (The default is the page's server and a replica; the pass-through steps a local sim: the two play alike.)
       const { game } = headlessGame({ map: DUST_YARD, bots: [1, 2], seed: 3, ...(through ? { driver: (sim: Sim) => spy(sim) } : {}) });
       const hashes: number[] = [];
       game.onTick = (t) => {
