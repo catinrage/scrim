@@ -24,6 +24,8 @@ interface SoldierExt {
   corpsesShown(): number[];
 }
 const ext = (): SoldierExt => DEBUG_EXT.soldier as unknown as SoldierExt;
+/** The effects: the lights that burn, and how many effects the fog of war has hidden so far. */
+const fx = (): { lights: number; hidden: number } => (DEBUG_EXT.effects as unknown as { stats(): { lights: number; hidden: number } }).stats();
 
 describe("an enemy in and out of sight", () => {
   test("leaving the state, a body that showed fades where it stood — over frames, not at once — and then nothing of it is kept", () => {
@@ -266,6 +268,21 @@ describe("an enemy in and out of sight", () => {
     expect(ext().fallen(victim.id)).toBe(false);
     frames(game, 8);
     expect(ext().fallen(victim.id)).toBe(true);
+  });
+
+  test("a blast behind the wall, on my screen: its light is mine as it always was — its fire and smoke stay the fog's, though nobody I know threw it", () => {
+    const { game, driver, add } = yard();
+    const foe = add(EAST.x + 6, EAST.y);
+    frames(game, 10);
+    expect(game.sim.soldier(foe.id)).toBeUndefined();
+    const hidden = fx().hidden;
+    driver.server.emit("explode", { grenadeId: 7, ownerId: foe.id, x: EAST.x + 2, y: EAST.y, z: 0, radius: 6 });
+    frames(game, 2);
+    // It came whole, by its light, and names nobody.
+    expect(driver.sent.get("explode")).toBe(1);
+    expect(fx().lights).toBeGreaterThan(0);
+    // What the fog hides of an enemy's blast it hides of this one: a stranger's is no friend's.
+    expect(fx().hidden).toBeGreaterThan(hidden);
   });
 
   test("a body known only by its torch's beam is not drawn — its light is", () => {

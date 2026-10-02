@@ -14,6 +14,8 @@
  *   says it fell, not where its own fall would have carried it, so at the very edge of sight it can show a frame
  *   sooner or later.
  * - **The torches**: whose light is thrown into the frame.
+ * - **The flashes**: the lights of what happens — a muzzle's flash, a blast's — burn in the same frames.
+ * - **The HUD**: the kill feed's rows, the hit markers and numbers, the rings of sounds unseen (ui/ui-events.ts).
  * - **The sounds**: every event of the match is held against the audio's own mapping (audio/cues.ts) — one that
  *   would have made a sound the local ear makes out (audio/spatial.ts: its level in the open at the listener,
  *   PING_HEARD or more) reached the client: whole, or as its `sound` or `heard`.
@@ -26,13 +28,13 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CUE_INFO, cuesFor, type Cue, type CueWorld } from "../src/audio/cues";
 import { distanceGain } from "../src/audio/spatial";
 import { DEBUG_EXT } from "../src/client/debug-ext";
-import type { GameOptions } from "../src/client/game";
+import type { Game, GameOptions } from "../src/client/game";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, type Command } from "../src/sim/command";
 import { DUMMY } from "../src/sim/dummies";
 import type { SimEvent } from "../src/sim/events";
 import type { Sim } from "../src/sim/sim";
-import { PING_HEARD } from "../src/ui/ui-events";
+import { PING_HEARD, UiEvents, type Listener } from "../src/ui/ui-events";
 import { gamesToEnd } from "./game-fixtures";
 import { knows } from "./interest-oracle";
 import { filteredDriver, type FilteredDriver } from "./interest-replica";
@@ -50,6 +52,8 @@ interface SoldierExt {
   torches(): number[];
 }
 const ext = (): SoldierExt => DEBUG_EXT.soldier as unknown as SoldierExt;
+/** The effects' lights that burn (a muzzle's flash, a blast's) and the shocks that run, this frame. */
+const flashes = (): { lights: number; shocks: number } => (DEBUG_EXT.effects as unknown as { stats(): { lights: number; shocks: number } }).stats();
 
 /** How far apart a body's showing may be in a frame: a fade one frame ahead (client/systems/soldiers.ts SEEN_RATE at 60 fps: 0.21 of it a frame). */
 const STEP = 0.25;
@@ -73,10 +77,33 @@ interface Frame {
    * no difference to the picture).
    */
   torches: string;
+  /** How many of the effects' lights burn in the frame — a muzzle's flash, a blast's —, and how many shocks run. */
+  lights: number;
+  shocks: number;
+}
+
+/** The HUD's event model on `game`'s sim, with the game's own fog for eyes. */
+function hud(game: Game): UiEvents {
+  const listener: Listener = {
+    localId: game.localId,
+    soundPings: true,
+    ear: () => {
+      const me = game.sim.soldier(game.localId);
+      return me ? { x: me.x, y: me.y } : null;
+    },
+    canSee: (x, y, z) => game.visibility.canSee(x, y, z),
+    canSeeSoldier: (x, y, eyeZ, id) => game.visibility.canSeeSoldier(x, y, eyeZ, id),
+  };
+  return new UiEvents(game.sim, listener);
 }
 
 interface Run {
   frames: Frame[];
+  /** What the HUD showed: the kill feed's rows in order, the rings by kind, the hit numbers and markers. */
+  feed: string[];
+  rings: Record<string, number>;
+  hits: number;
+  markers: number;
   /** Soldier-frames out of the replica (a filtered run's): how much the filter hid. */
   hidden: number;
   /** The sounds the local ear would have made out of events the client was not sent (a filtered run's). */
@@ -132,7 +159,9 @@ function play(c: Case, filtered: boolean): Run {
   const driver = made.driver;
   const truth = () => (driver ? driver.server : game.sim);
   game.teleport(c.from.x, c.from.y);
-  const run: Run = { frames: [], hidden: 0, lost: [], heard: 0, raw: 0, whole: 0 };
+  const run: Run = { frames: [], feed: [], rings: {}, hits: 0, markers: 0, hidden: 0, lost: [], heard: 0, raw: 0, whole: 0 };
+  const ui = hud(game);
+  const rows = new Set<unknown>();
   let sent: readonly unknown[] = [];
   const deadSince = new Map<number, number>();
   for (let f = 0; f < c.frames; f++) {
@@ -163,8 +192,21 @@ function play(c: Case, filtered: boolean): Run {
       .filter((id) => filtered || !me || knows(sim, me, sim.soldier(id)!) !== "")
       .sort((a, b) => a - b)
       .join();
-    run.frames.push({ truth: sim.stateHash(), living, lying, torches });
+    const fx = flashes();
+    run.frames.push({ truth: sim.stateHash(), living, lying, torches, lights: fx.lights, shocks: fx.shocks });
+    // The HUD's frame: the rings it starts, the rows its feed gains.
+    for (const p of ui.newPings) run.rings[p.kind] = (run.rings[p.kind] ?? 0) + 1;
+    ui.newPings.length = 0;
+    ui.update(1 / 60);
+    for (const row of ui.feed) {
+      if (rows.has(row)) continue;
+      rows.add(row);
+      run.feed.push(`${row.killer} [${row.source}] ${row.victim}`);
+    }
   }
+  run.hits = ui.counts.hits;
+  run.markers = ui.counts.markers;
+  ui.dispose();
   game.dispose();
   return run;
 }
@@ -217,7 +259,8 @@ const CASES: readonly Case[] = [
 describe("what a player sees and hears is what it did, whole state or filtered", () => {
   for (const c of CASES) {
     test(`${c.name}: frame for frame each body shows as much, the fallen lie where they did, and no sound is lost`, () => {
-      const whole = play(c, false).frames;
+      const all = play(c, false);
+      const whole = all.frames;
       const filtered = play(c, true);
       const holes = filtered.frames;
       // One match, played twice: the sim that is stepped is the same, tick for tick.
@@ -252,14 +295,33 @@ describe("what a player sees and hears is what it did, whole state or filtered",
       // A torch's light is drawn in the same frames.
       expect(whole.flatMap((w, f) => (w.torches === holes[f]!.torches ? [] : [`frame ${f}: torches [${w.torches}] whole, [${holes[f]!.torches}] filtered`]))).toEqual([]);
 
+      // The lights of what happens — a muzzle's flash, a blast's — burn in the same frames, and the shocks run in them.
+      const lights = whole.flatMap((w, f) => (w.lights === holes[f]!.lights && w.shocks === holes[f]!.shocks ? [] : [`frame ${f}: ${w.lights} lights and ${w.shocks} shocks whole, ${holes[f]!.lights} and ${holes[f]!.shocks} filtered`]));
+      // (But for a flash at the very edge of sight: a client draws it at the rig's own muzzle, a little off the sim's.)
+      const lit = whole.filter((w) => w.lights > 0).length;
+      if (lights.length > lit * 0.02) expect(lights).toEqual([]);
+
+      // The HUD showed the same: who killed whom with what, in order; its own hits; a ring for each sound unseen.
+      expect(filtered.feed).toEqual(all.feed);
+      expect({ hits: filtered.hits, markers: filtered.markers }).toEqual({ hits: all.hits, markers: all.markers });
+      // (A ring is the fog's word at one moment — a body just in or just out of sight —: one of a kind more or less.)
+      for (const kind of new Set([...Object.keys(all.rings), ...Object.keys(filtered.rings)])) {
+        const a = all.rings[kind] ?? 0;
+        const b = filtered.rings[kind] ?? 0;
+        if (Math.abs(a - b) > 1 + a * 0.05) expect({ kind, rings: b }).toEqual({ kind, rings: a });
+      }
+      expect(all.feed.length).toBeGreaterThan(2);
+      expect(Object.keys(all.rings).length).toBeGreaterThan(0);
+
       // Every sound its ear makes out reached it, seen or not.
       expect(filtered.lost).toEqual([]);
 
-      if (Bun.env.SAME_TALLY) process.stderr.write(`${c.name}: ${fades} living body-frames in a fade, ${ahead} of them a frame ahead, none apart; ${bodies} fallen body-frames, ${amiss.length} apart; ${filtered.heard} sounds for events unseen, ${filtered.whole} events whole of ${filtered.raw}\n`);
+      if (Bun.env.SAME_TALLY) process.stderr.write(`${c.name}: ${fades} living body-frames in a fade, ${ahead} of them a frame ahead, none apart; ${bodies} fallen body-frames, ${amiss.length} apart; ${lit} frames with a flash's light, ${lights.length} apart; ${filtered.heard} sounds for events unseen, ${filtered.whole} events whole of ${filtered.raw}\n`);
       // (The match did show and sound it: bodies went in and out of sight, the fallen lay in the frame, sounds stood in for events, and far more events were never sent at all.)
       expect(fades).toBeGreaterThan(c.fades);
       expect(bodies).toBeGreaterThan(c.bodies);
       expect(filtered.heard).toBeGreaterThan(c.sounds);
+      expect(lit).toBeGreaterThan(30);
       expect(filtered.raw).toBeGreaterThan(filtered.whole + filtered.heard);
       expect(filtered.hidden).toBeGreaterThan(500);
     });

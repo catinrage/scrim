@@ -139,8 +139,8 @@ const bodies: SimEventMap["remains"][] = [];
  *
  * What happens on a body or to a thing that is still there is seen with that body or thing — a soldier the player
  * knows by more than its ears, a thing in its sight (and one it may know: a hidden mine's click is not seen by
- * whoever has not found it). Anything else — and what happened to a thing that is no more — is seen by the place
- * the event names: a point, either of two, a line.
+ * whoever has not found it). Anything else — what happened to a thing that is no more, and what a rule says is seen
+ * by its place too (`place`) — is seen by the place the event names: a point, either of two, a line.
  */
 function perceives(at: Looking, rule: EventRule<SimEventType>, e: SimEventMap[SimEventType], where: Spot): number {
   const { ctx } = at;
@@ -174,7 +174,7 @@ function perceives(at: Looking, rule: EventRule<SimEventType>, e: SimEventMap[Si
     // Where the event says it happened is where it sounds from.
     rule.at(e, spot);
     placed = set(where, spot.x, spot.y, spot.z);
-    if (!subject) {
+    if (!subject || (rule.place === true && !seen)) {
       const wide = rule.wide ? rule.wide(e) : 0;
       seen = placeSeen(at, spot, rule.glow, wide);
       if (!seen && rule.at2) {
