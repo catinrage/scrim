@@ -24,6 +24,20 @@
  *  - what the client believes of its link: the ping, how far behind the
  *    server's clock the world is drawn, how far ahead the commands are
  *    stamped, the commands replayed a state.
+ *
+ * Then, link by link, the player's own **hands** (tests/hands-fixtures.ts: a
+ * busy player — bursts, a reload, the sidearm, a grenade): the share of ticks
+ * on which what the prediction had in hand, its rounds and its reload's stage
+ * were the server's; the most the shown count was off; and of the server's
+ * own shots, reloads, switches and throws, how many were heard at once, late
+ * (from the server's word) or twice, and how many the prediction said that
+ * the server never made.
+ *
+ * And **lag compensation** (tests/duel-fixtures.ts): single rounds held on a
+ * body running across the picture — the share that strike with the
+ * compensation and without, and how old the picture was that they were
+ * judged by; and how far in behind a wall a body was when a round still
+ * struck it.
  */
 import { shares } from "../src/client/listen";
 import type { LagOptions } from "../src/client/net/lag";
@@ -32,6 +46,8 @@ import { DUST_YARD } from "../src/maps/dust-yard";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
+import { coverDuel, strafeDuel } from "../tests/duel-fixtures";
+import { playHands } from "../tests/hands-fixtures";
 import { NetWorld } from "../tests/lag-fixtures";
 
 const MATCH: MatchRecipe = { mode: "tdm", map: DUST_YARD, bots: [2, 2], seed: 8, options: { players: [{ name: "A", team: 0 }, { name: "B", team: 1 }], rules: { botsAi: true, godMode: true } } };
@@ -125,3 +141,42 @@ for (const [name, lag] of LINKS) {
   );
   world.close();
 }
+
+// ------------------------------------------------------------------ the hands
+
+const share = (n: number, of: number): string => `${((n / Math.max(1, of)) * 100).toFixed(of > 0 && n !== of ? 2 : 0)} %`;
+console.log(`\nthe player's own hands: a busy player among fighting bots, ${seconds} s a link\n`);
+console.log(`${"link".padEnd(32)} ${"item".padStart(8)} ${"rounds".padStart(8)} ${"reload".padStart(8)} ${"worst".padStart(6)} ${"held".padStart(6)} | ${"shots: at once / late / twice / never".padEnd(40)} | reloads, switches, throws at once`);
+for (const [name, lag] of LINKS) {
+  const r = playHands(lag, seconds, { fps, guest });
+  const of = (kind: string): string => {
+    const h = r.heard[kind]!;
+    return `${h.atOnce}/${h.made}`;
+  };
+  const shots = r.heard.shot!;
+  console.log(
+    `${name.padEnd(32)} ${share(r.item, r.ticks).padStart(8)} ${share(r.rounds, r.ticks).padStart(8)} ${share(r.reload, r.ticks).padStart(8)} ${String(r.worst).padStart(6)} ${share(r.held, r.ticks).padStart(6)} | ${`${shots.atOnce} / ${shots.late} / ${shots.twice} / ${shots.never} of ${shots.made}`.padEnd(40)} | ${of("reload")}, ${of("switch")}, ${of("throw")}`,
+  );
+}
+
+// ------------------------------------------------------------------ lag compensation
+
+const most = (values: readonly number[]): number => values.reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
+console.log(`\nlag compensation: single rounds held on a body running across the picture at 8 m, ${seconds} s a link\n`);
+console.log(`${"link".padEnd(20)} ${"struck: on".padStart(11)} ${"off".padStart(7)} ${"picture's age".padStart(15)} ${"body moved".padStart(11)} | struck behind a wall, at most`);
+for (const [name, lag] of [
+  ["ping 50", { ping: 50 }],
+  ["ping 100 ± 10", { ping: 100, jitter: 10 }],
+  ["ping 150", { ping: 150 }],
+  ["ping 200", { ping: 200 }],
+  ["ping 300", { ping: 300 }],
+] as const) {
+  const on = strafeDuel({ lag, seconds, guest });
+  const off = strafeDuel({ lag, seconds, compensate: false, guest });
+  const cover = coverDuel({ lag, seconds: seconds * 2, guest });
+  const age = on.ages.length > 0 ? `${(Math.min(...on.ages) * 15.625).toFixed(0)}–${(most(on.ages) * 15.625).toFixed(0)} ms` : "—";
+  console.log(
+    `${name.padEnd(20)} ${share(on.hits, on.shots).padStart(11)} ${share(off.hits, off.shots).padStart(7)} ${age.padStart(15)} ${(on.moved.length > 0 ? `${most(on.moved).toFixed(2)} m` : "—").padStart(11)} | ${cover.behind.length > 0 && most(cover.behind) > 0 ? `${most(cover.behind).toFixed(2)} m` : "never"} (${cover.hits} of ${cover.shots} rounds struck)`,
+  );
+}
+
