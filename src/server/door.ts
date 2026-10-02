@@ -15,8 +15,9 @@
  *   closed. A hello that carries the server's admin token makes its client
  *   the match's operator; with no token configured nobody is.
  *
- * Plain TypeScript, no socket: a link's end in, a verdict out (the tests
- * knock over a loopback).
+ * Plain TypeScript, no socket and no clock: a link's end in, a verdict out
+ * (the tests knock over a loopback); whoever hosts it hands in the timer a
+ * hello is waited for with (`later`).
  */
 import type { LinkEnd } from "../net/link";
 import { PROTOCOL, type ClientMessage, type JoinMessage, type RefusalReason, type RefusedMessage, type ServerMessage } from "../net/protocol";
@@ -57,7 +58,7 @@ export interface DoorOptions {
   readonly closing?: () => boolean;
   /** How long a client has to say hello (ms; default HELLO_WAIT_MS). */
   readonly helloWaitMs?: number;
-  /** How a wait is timed (tests; default `setTimeout`): returns the way to call it off. */
+  /** How a wait is timed (the host's timer): returns the way to call it off. Absent: a client that says nothing is waited for as long as its link is open. */
   readonly later?: (fn: () => void, ms: number) => () => void;
 }
 
@@ -97,11 +98,6 @@ export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "a
   return { admitted: { name: cleanName(m.name), operator } };
 }
 
-const timeout = (fn: () => void, ms: number): (() => void) => {
-  const timer = setTimeout(fn, ms);
-  return () => clearTimeout(timer);
-};
-
 /** What a client may say at the door, and what it is answered there. */
 export type DoorEnd = LinkEnd<ServerMessage | RefusedMessage, ClientMessage | JoinMessage>;
 
@@ -113,11 +109,12 @@ export type DoorEnd = LinkEnd<ServerMessage | RefusedMessage, ClientMessage | Jo
  */
 export function knock(end: DoorEnd, o: DoorOptions, admit: (who: Admitted) => void, refused: (why: RefusedMessage) => void = () => {}): void {
   let judged = false;
-  const cancel = (o.later ?? timeout)(() => {
-    if (judged || !end.open) return;
-    judged = true;
-    end.close({ code: CLOSE.Silent, reason: "No hello" });
-  }, o.helloWaitMs ?? HELLO_WAIT_MS);
+  const cancel =
+    o.later?.(() => {
+      if (judged || !end.open) return;
+      judged = true;
+      end.close({ code: CLOSE.Silent, reason: "No hello" });
+    }, o.helloWaitMs ?? HELLO_WAIT_MS) ?? ((): void => {});
   end.onClose(cancel);
   end.receive((message) => {
     // (One message is the door's; whatever follows it is the match's, once the client is let in.)

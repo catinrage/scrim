@@ -41,6 +41,8 @@ export interface DedicatedOptions {
   log(line: string): void;
   /** The match's seed when the configuration names none (the host's clock gives one). */
   readonly seed?: number;
+  /** The host's timer (a hello is waited for with it: src/server/door.ts): returns the way to call a wait off. Absent: no wait is timed. */
+  readonly later?: (fn: () => void, ms: number) => () => void;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -111,7 +113,7 @@ export class Dedicated {
   open(end: DoorEnd, from = "?"): void {
     knock(
       end,
-      { content: this.content, adminToken: this.config.adminToken, room: () => this.match.clients < this.config.maxPlayers, closing: () => this.closing || this.match.ended },
+      { content: this.content, adminToken: this.config.adminToken, room: () => this.match.clients < this.config.maxPlayers, closing: () => this.closing || this.match.ended, ...(this.o.later ? { later: this.o.later } : {}) },
       (who) => {
         // (Heard before the match hears it: the log says why a client left as it says that it did.)
         const link = { from, why: null as Closing | null };

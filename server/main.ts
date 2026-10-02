@@ -57,7 +57,14 @@ async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
 }
 
 const config = await readConfig(process.argv.slice(2));
-const dedicated = new Dedicated(config, { log, seed: Date.now() >>> 0 });
+const dedicated = new Dedicated(config, {
+  log,
+  seed: Date.now() >>> 0,
+  later: (fn, ms) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+});
 const times = new TickTimes();
 const started = performance.now();
 
