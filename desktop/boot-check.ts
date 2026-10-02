@@ -22,7 +22,8 @@
  *
  * Everything but `--cold` and `--window` goes to the app as it is: its own options (desktop/args.ts) and Chromium's
  * switches (`--use-angle=d3d11` runs it on another backend). `--boot-trace` records a Chromium trace of the frames
- * counted in the match (boot-trace.json in the profile).
+ * counted in the match (boot-trace.json in the profile). `--query=join=ws://host:port --boot-net=20` joins a server
+ * instead and says how that goes for 20 s (no frames are counted; desktop/net-check.ts checks two apps in one match).
  *
  * Which app: the installed one (%USERPROFILE%\Scrim\Scrim.exe), or with SCRIM_BOOT_APP_DIR=<folder> a packaged app
  * that is not installed — `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right after `bun run desktop:build`. The
@@ -64,6 +65,9 @@ function giveUp(why: string): never {
   process.exit(1);
 }
 
+/** The last line said of the server the page joined (a `--boot-net` run). */
+let netLine = "";
+
 function print(p: Post): void {
   const r = p.report;
   if (p.stage === "fatal") {
@@ -87,6 +91,12 @@ function print(p: Post): void {
     console.log(`screenshot: ${SHOT} (${p.size?.width}×${p.size?.height})`);
   } else if (p.stage === "gpu") {
     for (const l of setupLines(summarise([p]))) console.log(l);
+  } else if (p.stage === "net") {
+    // (A run with `--boot-net`, of a page that joined a server: said as it changes, not at every post.)
+    const s = p.status as { readonly screen?: string; readonly server?: string | null; readonly mode?: string; readonly map?: string; readonly you?: number; readonly players?: readonly string[]; readonly failure?: { readonly title: string; readonly message: string } | null } | null | undefined;
+    const line = !s ? "net: the page says nothing of its server" : s.failure ? `net: ${s.screen} — ${s.failure.title}: ${s.failure.message}` : `net: ${s.screen} on ${s.server ?? "no server"} (${s.mode} on ${s.map}), soldier ${s.you}; players ${(s.players ?? []).join(", ") || "none"}`;
+    if (line !== netLine) console.log(line);
+    netLine = line;
   } else if (p.stage === "timeout") {
     console.log(`the app gave up waiting: first frame ${secs(r?.firstFrameMs)}, ${r?.programs.ready ?? 0}/${r?.programs.total ?? 0} programs built`);
   }
@@ -119,9 +129,11 @@ if (left) console.log(left);
 console.log(`the app's log (${scratch.profile.win}\\main.log):${run.log.length === 0 ? " nothing" : ""}`);
 for (const l of run.log) console.log(`  ${l}`);
 await Bun.write(REPORTS, `${JSON.stringify(run.posts, null, 2)}\n`);
-// A run asked to stay off the screen (`--boot-offscreen`) counts no frames: its boot alone is judged.
-const bootOnly = appArgs.includes("--boot-offscreen");
-const wrong = problems(run.posts).filter((w) => !bootOnly || w !== NO_FRAMES);
+// A run asked to stay off the screen (`--boot-offscreen`) counts no frames: its boot alone is judged. Nor does one
+// that says how its join goes instead (`--boot-net`); a join that failed is what is wrong with that one.
+const bootOnly = appArgs.includes("--boot-offscreen") || appArgs.some((a) => a === "--boot-net" || a.startsWith("--boot-net="));
+const refused = run.posts.findLast((p) => p.stage === "net")?.status as { readonly failure?: { readonly title: string } | null } | null | undefined;
+const wrong = [...problems(run.posts).filter((w) => !bootOnly || w !== NO_FRAMES), ...(refused?.failure ? [`the join failed (${refused.failure.title})`] : [])];
 if (wrong.length > 0) {
   console.log(`FAILED: ${wrong.join("; ")}`);
   process.exitCode = 1;

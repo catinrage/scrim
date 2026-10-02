@@ -36,12 +36,23 @@ the spike changed:
   fell; wired into the page's server, where every client is filtered except the local player's own
   (`?filtered=1` filters that too). Cost: 50–70 µs per client per tick at 5v5. Tests: tick-by-tick invariants over
   whole bot matches in every mode, and single player whole against filtered, frame for frame.
-- ◐ **The client reads only what it is sent** (`track/client-fair`): server-group fields leave the client's view type;
-  Heist's attention fan and the debug overlay stop reading bot minds.
+- ☑ **The client reads only what it is sent** (`track/client-fair`): the client's view is typed from the field-group
+  tables themselves (`src/sim/known.ts`) — a server field is not on `SimView` (reading one does not compile), team
+  and owner fields are optional and narrowed by `ownSoldier` / `isOwn` / `ownThing`. Heist's fan reads
+  `Soldier.noticedBy` (owner; written at the tick's end) and is drawn only for guards the player perceives. What only
+  the server knows reaches the client by one door, the debug channel (`src/client/debug-channel.ts`: the operator of
+  a match stepped in its page; a guest has none). Five fields changed group (a thrown thing's `armed` and `bounces`
+  and a station's `restock` are presence; a pickup's `age` and a drone's `dropIn` are owner); the seed is withheld
+  from filtered snapshots. Tests: every mode plays the same behind the filter on the real HUD and audio (own and
+  match print identical every frame; eye-dependent print differs on at most 4 of 540 frames).
 - **Decided by the lead:** single player stays unfiltered by default until two things exist, so that its picture does
   not lose anything: marks of unseen fights (blood, scorch, holes) as world state, and coarser knowledge of bodies
   known only by ear, by their light or by team sight. Earshot stays the audio's reach without a wall cut (the client
   needs the sound to play it muffled).
+- **Decided by the lead after `track/client-fair`:** whether another's weapon is spent or locked, and a belt's count,
+  stay the owner's (the picture of another's body at rest is the accepted difference); the filter is to trim
+  `noticedBy` to the guards the player perceives; a mount's `shotCount` is to be split into what the brass pile shows
+  (presence) and what seeds its spread (server). The last two go with M8b's hardening.
 - **Leaks that remain, for M8b's hardening:** a body known by ear, light or team sight is sent with full presence
   (place, aim, hp, item in hand); a `sound` record carries the exact muzzle, gun and aim; lit things on screen are
   known through walls; the roster's alive/K/D is public. A server constraint: clients are asked in seat order with

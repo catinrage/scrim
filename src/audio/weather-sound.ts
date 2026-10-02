@@ -17,6 +17,7 @@
  * - **Crunch**: a running step in lying snow packs it down.
  * - **Thunder**: a strike's crack and roll, delayed by its distance.
  */
+import { loopLength } from "./buffers";
 import type { AudioCore, Voice } from "./engine";
 import { between } from "./synth-kit";
 import type { WeatherSoundMix } from "./weather-mix";
@@ -39,11 +40,13 @@ const TEXTURE_RATE = 900;
 /**
  * Rain on a hard floor, as a buffer: at random moments a drop strikes — a
  * tiny damped ring at its own pitch (1.4–7 kHz), most of them faint, a few
- * big. Looped under the hiss it reads as rain close by.
+ * big. Looped under the hiss it reads as rain close by. (Its length is one
+ * that loops whole — audio/buffers.ts `loopLength`: the 129600 frames of
+ * 2.7 s at 48 kHz are not, and silenced the desktop app within a second.)
  */
 export function makeRainTexture(ctx: BaseAudioContext, seconds = TEXTURE_SECONDS, rate = TEXTURE_RATE): AudioBuffer {
   const sr = ctx.sampleRate;
-  const n = Math.floor(seconds * sr);
+  const n = loopLength(sr, seconds);
   const buf = ctx.createBuffer(1, n, sr);
   const d = buf.getChannelData(0);
   const drops = Math.floor(seconds * rate);

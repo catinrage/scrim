@@ -45,6 +45,18 @@ file. Re-verify a defect before fixing it.
   crouched); above it nothing is met, and what comes down on a body strikes its top and rolls off. Side effect: a
   throw arcs over a head a few metres away instead of bouncing off the body.
 
+- **G12 🔴 C — Rain silences the desktop app** (the owner, 2026-10-02: "a sharp sound starts playing (for like 2
+  seconds) and after that game almost produce no sound"). The app's browser (Chromium 152) plays one frame past the
+  end of a looped buffer whose duration, taken back to frames, comes to more than its frames (the rain's texture:
+  2.7 s at 48 kHz, 129600 / 48000 * 48000 = 129600.00000000001); a source that feeds a filter alone renders into the
+  filter's own block, so the filter hears itself and runs away — full scale, then not a number, and the master's
+  compressor never recovers: the world is silent until the page reloads (the interface's own audio context goes on).
+  Chrome 145 (the shot harness) does not do it. **Fixed** in `f19637bf` (`tests/audio-buffers.test.ts`): every
+  buffer the audio makes takes its length from `loopLength` (`src/audio/buffers.ts`), one that loops whole; measured
+  in the app itself, muted, before and after. Found on the way: a weather once set is remembered, so the next match
+  started in rain and died too. **Left:** a guard for the whole class — nothing notices a master chain that carries
+  "not a number", and nothing rebuilds it (see the order of work).
+
 ---
 
 **Legend**

@@ -21,8 +21,9 @@
  * Which app: as desktop/boot-check.ts — the installed one, or `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right
  * after `bun run desktop:build` (copied to C:\Temp\scrim-net-check\app, where both run from; removed afterwards).
  * Each app has a throwaway profile of its own (C:\Temp\scrim-net-check-a, -b): two instances at once, and neither
- * opens the profile the game is played with. SCRIM_NET_PORT names the server's port (default 4478); the two reports
- * go to SCRIM_BOOT_PORT and the next (4467, 4468). Every status the apps posted is in out/desktop/net-check.json,
+ * opens the profile the game is played with. SCRIM_NET_PORT names the server's port (default 4478), SCRIM_NET_HOST
+ * the address the apps join it by (default localhost; WSL's own address — `hostname -I` — is this machine as another
+ * one would name it); the two reports go to SCRIM_BOOT_PORT and the next (4467, 4468). Every status the apps posted is in out/desktop/net-check.json,
  * their pictures in out/desktop/net-check-ada.png and -bo.png.
  */
 import { mkdir } from "node:fs/promises";
@@ -35,6 +36,8 @@ const args = process.argv.slice(2);
 const cold = args.includes("--cold");
 const appArgs = args.filter((a) => a !== "--cold" && a !== "--");
 const port = Number(process.env.SCRIM_NET_PORT ?? 4478);
+/** The server's address as the apps are given it: this machine by default; another name for it (WSL's own address) joins by that. */
+const host = process.env.SCRIM_NET_HOST ?? "localhost";
 const reportPort = Number(process.env.SCRIM_BOOT_PORT ?? 4467);
 /** How long an app may take to draw its first frame and be put in the match (s), and the whole run at most (s). */
 const LOAD_S = 240;
@@ -161,7 +164,7 @@ async function walk(walker: Client, watcher: Client): Promise<Walk> {
 function walkProblems(w: Walk): string[] {
   const [own0, own1] = w.own;
   const [seen0, seen1] = w.seen;
-  if (!own0 || !own1) return [`${w.walker}'s own client holds no body of hers`];
+  if (!own0 || !own1) return [`${w.walker}'s own client holds no body of its player`];
   if (!seen0 || !seen1) return [`${w.watcher}'s client holds no body of ${w.walker}`];
   const wrong: string[] = [];
   const moved = apart(own0, own1);
@@ -234,14 +237,14 @@ function hear(c: Client, post: Post): unknown {
 }
 
 function start(c: Client, index: number): Promise<RunResult> {
-  console.log(`starting ${c.name}'s app: ${target.dir.win}\\${EXE_NAME} --query=join=ws://localhost:${port}&name=${c.name}`);
+  console.log(`starting ${c.name}'s app: ${target.dir.win}\\${EXE_NAME} --query=join=ws://${host}:${port}&name=${c.name}`);
   return runApp({
     app: target.dir,
     scratch: c.scratch,
     cold,
     port: reportPort + index,
     timeoutS: RUN_S,
-    args: [...appArgs, `--query=join=ws://localhost:${port}&name=${c.name}`, `--boot-net=${RUN_S - 60}`],
+    args: [...appArgs, `--query=join=ws://${host}:${port}&name=${c.name}`, `--boot-net=${RUN_S - 60}`],
     // Side by side: neither covers the other.
     window: { x: 20 + index * 820, y: 60, width: 800, height: 480, maximized: false, fullScreen: false },
     dropNet: true,
@@ -290,7 +293,7 @@ try {
   ] as const) {
     console.log(`${c.name}'s app says: ${s.screen} on ${s.server} (${s.mode} on ${s.map}), ${s.guest ? "a guest" : "the operator"}, soldier ${s.you} of team ${bodyIn(c, c.name)?.team}; players ${[...s.players].sort().join(", ")}; ${s.bots} bots; tick ${s.tick}`);
     if (!s.remote) wrong.push(`${c.name}'s match is not a server's`);
-    if (s.server !== `localhost:${port}`) wrong.push(`${c.name} is on ${s.server}, not localhost:${port}`);
+    if (s.server !== `${host}:${port}`) wrong.push(`${c.name} is on ${s.server}, not ${host}:${port}`);
     if ([...s.players].sort().join() !== "Ada,Bo,Cy") wrong.push(`${c.name}'s client knows the players ${s.players.join(", ")}, not Ada, Bo and Cy`);
     if (serverSaid && Math.abs(s.tick - serverSaid.tick) > TICKS_APART) wrong.push(`${c.name}'s client is at tick ${s.tick}, the server at ${serverSaid.tick}`);
   }
@@ -307,8 +310,9 @@ try {
     wrong.push(...walkProblems(w));
   }
 } catch (err) {
-  if (!(err instanceof CheckFailed)) throw err;
-  wrong.push(err.message);
+  // (Whatever stopped the check — a wait that ran out, a join the server refused — the apps are told to end, and
+  // the server is stopped, below.)
+  wrong.push(err instanceof Error ? err.message : String(err));
 } finally {
   for (const c of apps) c.end = true;
 }
