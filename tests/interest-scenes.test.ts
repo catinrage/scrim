@@ -11,13 +11,16 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { ARCADE, droneSim, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
 import { bodyGroups, BY_LIGHT, lightShows } from "../src/sim/interest";
-import { viewSeesSoldier } from "../src/sim/perception/player";
+import { Visibility } from "../src/client/visibility";
+import { playerView, viewSeesSoldier, WHITEOUT } from "../src/sim/perception/player";
 import { EAST, got, inFrame, serve, VIEW_YARD, WEST } from "./interest-fixtures";
 import { BUTTON } from "../src/sim/command";
 import { addAt, arm, cmd, setRules } from "./sim-fixtures";
 import { addCloud } from "./world-fixtures";
 
 const yard = (): Sim => new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false } });
+/** West of the tall wall, in plain sight of WEST. */
+const NEAR_FOE = { x: 21.5, y: 15.5 } as const;
 
 describe("smoke", () => {
   test("an enemy behind a dense cloud is not sent; its shot is heard, not seen; goggles that see heat bring it back", () => {
@@ -116,6 +119,46 @@ describe("light", () => {
     const things = served.frame(me.id).state.entities.map((e) => e.id);
     expect(things).toContain(flare.id);
     expect(things).not.toContain(gas.id);
+  });
+});
+
+describe("a flash", () => {
+  test("while the whiteout is whole the player is sent nobody its own eyes would see, and no place — it hears; a partial flash hides nothing", () => {
+    const sim = yard();
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
+    const foe = addAt(sim, NEAR_FOE.x, NEAR_FOE.y, { team: 1 });
+    // (My friend stands far off, the enemy off its screen: its eyes do not show me the one beside me.)
+    const mate = addAt(sim, 45.5, 30.5, { team: 0, aim: 0 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeDefined();
+    const flash = (amount: number): void => {
+      me.status = me.status.filter((st) => st.id !== "blinded");
+      me.status.push({ id: "blinded", amount, hold: 5, source: "flash", by: -1, pulse: 0, carry: 0 });
+    };
+    flash(1);
+    expect(playerView(sim, me.id).blind).toBe(true);
+    sim.emit("shot", { soldierId: foe.id, weapon: "carbine", x: foe.x - 0.6, y: foe.y, z: 1.2, angle: Math.PI, burst: 0, mag: 20 });
+    sim.emit("explode", { grenadeId: 7, ownerId: foe.id, x: foe.x, y: foe.y + 1, z: 0, radius: 6 });
+    served.step();
+    const f = served.frame(me.id);
+    // Its own body and its friend's it always knows; the one in front of its eyes, not now.
+    expect(f.state.soldiers.map((s) => s.id)).toEqual([me.id, mate.id]);
+    expect(got(f, "shot")).toEqual([]);
+    expect(got(f, "explode")).toEqual([]);
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: -1 }]);
+    expect(got(f, "heard")).toMatchObject([{ of: "explode" }]);
+    // The client's own fog asks the same rule: nothing shows.
+    const fog = new Visibility();
+    fog.update(sim, me.id);
+    expect([fog.canSeeSoldier(foe.x, foe.y, undefined, foe.id), fog.canSee(foe.x, foe.y, 1)]).toEqual([false, false]);
+    // A partial flash — the picture washed, still seen — hides nothing; nor does the whole one once it has thinned.
+    flash(0.6);
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeDefined();
+    fog.update(sim, me.id);
+    expect(fog.canSeeSoldier(foe.x, foe.y, undefined, foe.id)).toBe(true);
+    expect(WHITEOUT).toBe(0.95);
   });
 });
 
