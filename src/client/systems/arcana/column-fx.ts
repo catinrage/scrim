@@ -5,7 +5,8 @@
  *
  * - **its light**, low over where it lands and casting shadows: the walls and the props throw theirs outward through
  *   the light's own row, the bodies through shadows of their own (client/light-shadows.ts) — long ones, since the
- *   light hangs barely over their heads;
+ *   light hangs barely over their heads; by day less of it and of its footprint is added (its look's `day`: the
+ *   sun is on the ground already);
  * - **what burns**: sparks spat off the ground round its rim, wisps of smoke off what it scorches, the heat's shimmer
  *   over it, and the scorch it drags along the ground;
  * - **dust**: motes glinting as they sink through the shaft;
@@ -133,6 +134,8 @@ export function columnFxSystem(): ClientSystem {
     draw(ctx, frame, out) {
       shadows.begin();
       const cam = ctx.camera.view();
+      // How much of the day is out (sim/daylight.ts: the rules' `dark` is 0 by day, 1 at night).
+      const daylight = 1 - Math.min(1, Math.max(0, ctx.sim.rules.dark));
       let n = 0;
       for (const a of ctx.sim.world.all(AREA)) {
         const L = areaLookOf(a.def).column;
@@ -142,7 +145,9 @@ export function columnFxSystem(): ClientSystem {
         const ground = landing(ctx, a);
         const strength = extent.density;
         const size = (extent.radius / a.radius) ** 2;
-        const v = (views[n] ??= { x: 0, y: 0, radius: 0, ground: 0, strength: 0, shaft: L.shaft, heart: L.heart, height: 0, dust: 0, seed: 0 });
+        // What it adds to the ground: all of it at night, its look's `day` of it under the sun.
+        const added = 1 - (1 - L.day) * daylight;
+        const v = (views[n] ??= { x: 0, y: 0, radius: 0, ground: 0, strength: 0, shaft: L.shaft, heart: L.heart, height: 0, dust: 0, seed: 0, foot: 1 });
         v.x = a.x;
         v.y = a.y;
         v.radius = extent.radius;
@@ -150,13 +155,14 @@ export function columnFxSystem(): ClientSystem {
         v.strength = strength;
         v.shaft = L.shaft;
         v.heart = L.heart;
+        v.foot = added;
         v.height = L.height;
         v.dust = L.dust;
         v.seed = hash2(a.id, 5, 11);
         out.columns.push(v);
         // Its light: low over where it lands, steady (it is the sun's), as bright as its disc is whole. Whoever
         // stands in the column throws no shadow from it: the light there comes down on it.
-        const bright = strength * size;
+        const bright = strength * size * added;
         out.lights.add({ x: a.x, y: a.y, z: ground + L.lightZ, color: scaled(L.light, bright), radius: L.reach, shadows: true, priority: 8, falloff: L.falloff });
         shadows.cast(out, cam, ctx.sim.state.soldiers, { x: a.x, y: a.y, z: ground + L.lightZ, reach: L.reach, luma: luma(L.light) * bright, falloff: L.falloff, dark: L.shadow, penumbra: L.penumbra, inner: extent.radius }, (s) => seenByLocal(ctx, s));
         // The heat's shimmer over it.

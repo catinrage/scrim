@@ -11,7 +11,7 @@ import { WATCHTOWER } from "../src/sim/content/buildings/ground";
 import { RPG_BLAST } from "../src/sim/content/arsenal/launchers";
 import { statusOf } from "../src/sim/damage/status";
 import { clearLine } from "../src/sim/los";
-import { canSee } from "../src/sim/perception";
+import { canSee, playerScreen, playerView, viewSeesSoldier } from "../src/sim/perception";
 import { blast } from "../src/sim/projectiles/blast";
 import { reaches } from "../src/sim/shot-line";
 import type { Sim } from "../src/sim/sim";
@@ -46,6 +46,28 @@ function climbed(sim: Sim, team: number, primary?: string): Soldier {
   runTicks(sim, ticks(1), () => new Map([[s.id, cmd({ moveX: 1, aimAngle: 0 })]]));
   return s;
 }
+
+describe("a player on the deck", () => {
+  test("its view is the tower's: its eyes that much higher, its screen leaned as far toward the aim as the deck's definition says", () => {
+    const { sim } = yard();
+    const s = climbed(sim, 0);
+    const beyond = addAt(sim, 20.5, 12.2, { team: 1 });
+    // Over the 2.2 m wall, well past it: seen from the deck, not from the ground.
+    const up = playerView(sim, s.id);
+    expect(up.eyes[0]!.z).toBeCloseTo(eyeHeight(s), 9);
+    expect(up.eyes[0]!.z).toBeGreaterThan(2.2);
+    expect(viewSeesSoldier(sim, up, beyond)).toBe(true);
+    const ground = addAt(sim, s.x - 4, s.y, { team: 0 });
+    expect(viewSeesSoldier(sim, playerView(sim, ground.id), beyond)).toBe(false);
+    // Aiming far, its screen leans out to the deck's reach; a soldier on the ground beside it keeps the plain one.
+    s.aim = 0;
+    s.aimDist = 100;
+    ground.aim = 0;
+    ground.aimDist = 100;
+    expect(playerScreen(sim, s).x).toBeCloseTo(s.x + DECK.reach, 6);
+    expect(playerScreen(sim, ground).x).toBeCloseTo(ground.x, 9);
+  });
+});
 
 describe("the watchtower's ladder", () => {
   test("E held at its back climbs it: anyone's E, 0.8 s — and from no other side", () => {

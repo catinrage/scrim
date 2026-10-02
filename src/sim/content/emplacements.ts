@@ -169,6 +169,8 @@ export const MG_NEST: EmplacementDef = {
   reach: 1.8,
   // The tripod's legs and the gun's body round the pivot.
   footprint: { x: 0.3, y: 0, r: 0.32 },
+  // Behind the gun the gunner's screen is a little taller (the nest's look holds the camera to it).
+  screen: { height: 19 },
 };
 
 /** A mortar pit: the tube on its baseplate in the middle, all round; its crew kneeling by it, left and behind. */

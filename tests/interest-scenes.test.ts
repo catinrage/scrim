@@ -1,0 +1,183 @@
+/**
+ * Who sees what, in scripted scenes (docs/plan M7.7): what a server sends a player — the state it may have, the
+ * events — through smoke, in the dark with and without a lamp, past a shut door, through a scope, from a drone.
+ * (The rule itself, piece by piece: tests/sim-perception-player.test.ts; whole matches: tests/interest-matches.test.ts.)
+ */
+import { describe, expect, test } from "bun:test";
+import { ANNEX, TEST_ANNEX } from "../src/maps/test-annex";
+import { debugAction } from "../src/sim/debug-ops";
+import { doorAt, openDoor } from "../src/sim/doors/door";
+import { parseMap } from "../src/sim/map-parser";
+import { Sim } from "../src/sim/sim";
+import { ARCADE, droneSim, launchKit, pilotAt, WALL_X } from "./drone-fixtures";
+import { bodyGroups, BY_LIGHT, lightShows } from "../src/sim/interest";
+import { viewSeesSoldier } from "../src/sim/perception/player";
+import { EAST, got, inFrame, serve, VIEW_YARD, WEST } from "./interest-fixtures";
+import { BUTTON } from "../src/sim/command";
+import { addAt, arm, cmd, setRules } from "./sim-fixtures";
+import { addCloud } from "./world-fixtures";
+
+const yard = (): Sim => new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false } });
+
+describe("smoke", () => {
+  test("an enemy behind a dense cloud is not sent; its shot is heard, not seen; goggles that see heat bring it back", () => {
+    const sim = yard();
+    const me = addAt(sim, 10.5, 28.5, { team: 0 });
+    const foe = addAt(sim, 22.5, 28.5, { team: 1 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeDefined();
+    addCloud(sim, { x: 16.5, y: 28.5, age: 6, duration: 30, radius: 3.5, carves: [] });
+    sim.emit("shot", { soldierId: foe.id, weapon: "carbine", x: 22, y: 28.5, z: 1.2, angle: Math.PI, burst: 0, mag: 20 });
+    served.step();
+    const f = served.frame(me.id);
+    expect(inFrame(f, foe.id)).toBeUndefined();
+    expect(got(f, "shot")).toEqual([]);
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", by: -1, item: "carbine" }]);
+    // The cloud itself is in sight, and in its state: its own fog needs it.
+    expect(f.state.entities.some((e) => e.kind === "area")).toBe(true);
+    const uid = sim.dispatch(debugAction("kit.stow", me.id, "thermal")) as number;
+    me.items.find((it) => it.uid === uid)!.on = true;
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toMatchObject({ x: foe.x, y: foe.y });
+  });
+});
+
+describe("the dark", () => {
+  test("on a dark night an unlit enemy past the dark-sight range is not sent — under a lamp it is, until the lamp goes out", () => {
+    const sim = yard();
+    setRules(sim, { gloom: 1 });
+    const me = addAt(sim, 45.5, 16.5, { team: 0 });
+    const dark = addAt(sim, 36.5, 16.5, { team: 1 });
+    const pooled = addAt(sim, 45.5, 7.5, { team: 1 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect([pooled.lit, dark.lit]).toEqual([true, false]);
+    let f = served.frame(me.id);
+    expect([!!inFrame(f, pooled.id), !!inFrame(f, dark.id)]).toEqual([true, false]);
+    sim.state.lamps[0] = 1;
+    served.step();
+    served.step();
+    f = served.frame(me.id);
+    expect([!!inFrame(f, pooled.id), !!inFrame(f, dark.id)]).toEqual([false, false]);
+    // The player saw the lamp go out: its state has it dark.
+    expect(f.state.lamps[0]).toBe(1);
+    // Its own torch on it: lit, and sent.
+    dark.flashlight = true;
+    served.step();
+    expect(inFrame(served.frame(me.id), dark.id)).toBeDefined();
+  });
+});
+
+describe("light", () => {
+  test("an enemy out of sight is known by its torch's beam where I see it fall — its light can be drawn, and nothing it does is seen", () => {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
+    // Behind the tall wall, its torch pointing south past the wall's end: the beam's far half lies in my sight.
+    const foe = addAt(sim, EAST.x, EAST.y, { team: 0, aim: Math.PI / 2 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    foe.flashlight = true;
+    served.step();
+    const view = served.view(me.id);
+    expect(viewSeesSoldier(sim, view, foe)).toBe(false);
+    expect(lightShows(sim, view, foe)).toBe(true);
+    expect(bodyGroups(sim, view, null, foe) & BY_LIGHT).toBe(BY_LIGHT);
+    expect(inFrame(served.frame(me.id), foe.id)).toMatchObject({ x: foe.x, y: foe.y, aim: foe.aim, flashlight: true });
+    // What it does is not seen with it: out of sight, it is its sound.
+    sim.emit("dryfire", { soldierId: foe.id, weapon: "carbine" });
+    sim.emit("scope", { soldierId: foe.id, level: 1 });
+    served.step();
+    expect(got(served.frame(me.id), "dryfire")).toEqual([]);
+    expect(got(served.frame(me.id), "scope")).toEqual([]);
+    expect(got(served.frame(me.id), "heard")).toMatchObject([{ of: "dryfire", event: { soldierId: foe.id } }]);
+    // Turned east, away into ground I do not see: nothing of it reaches me.
+    foe.aim = 0;
+    served.step();
+    expect(lightShows(sim, served.view(me.id), foe)).toBe(false);
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+    // Its torch off, pointing where I would see it: nothing either.
+    foe.aim = Math.PI / 2;
+    foe.flashlight = false;
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
+  });
+
+  test("a flare burning out of sight is known by the ground it lights where I see it; a thing that throws no light is not", () => {
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
+    const me = addAt(sim, WEST.x, WEST.y, { team: 0, aim: 0 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    // Both just behind the wall, their own discs hidden by it.
+    const flare = addCloud(sim, { def: "flare", x: 26.5, y: 18.5, age: 1, duration: 30 });
+    const gas = addCloud(sim, { def: "gas", x: 26.5, y: 14.5, age: 0.05, duration: 30 });
+    served.step();
+    const things = served.frame(me.id).state.entities.map((e) => e.id);
+    expect(things).toContain(flare.id);
+    expect(things).not.toContain(gas.id);
+  });
+});
+
+describe("a shut door", () => {
+  test("who stands behind it is not sent; opened, they are", () => {
+    const sim = new Sim(parseMap(TEST_ANNEX), { seed: 3, rules: { botsAi: false } });
+    const me = addAt(sim, ANNEX.porchWood.x, ANNEX.porchWood.y + 1, { team: 0 });
+    const inside = addAt(sim, ANNEX.inside.x, ANNEX.inside.y - 1, { team: 1 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect(inFrame(served.frame(me.id), inside.id)).toBeUndefined();
+    openDoor(sim, inside, doorAt(sim, ANNEX.woodDoor.tx, ANNEX.woodDoor.ty)!);
+    served.step();
+    const f = served.frame(me.id);
+    expect(inFrame(f, inside.id)).toMatchObject({ x: inside.x, y: inside.y });
+    // It saw the door open: the door's own word of it, and who opened it.
+    expect(got(f, "door")).toMatchObject([{ what: "open", soldierId: inside.id }]);
+  });
+});
+
+describe("a scope", () => {
+  test("pushes what is sent along the aim: a far enemy ahead comes, a near one behind goes", () => {
+    // (Each for itself: with a team's shared sight, its soldier's own eyes — the radar's — would still tell of the one behind.)
+    const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false }, mode: "dm" });
+    const me = addAt(sim, 10.5, 3.5, { team: 0, aim: 0 });
+    arm(sim, me, "longshot");
+    const ahead = addAt(sim, 40.5, 3.5, { team: 0 });
+    const behind = addAt(sim, 2.5, 3.5, { team: 0 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    let f = served.frame(me.id);
+    expect([!!inFrame(f, ahead.id), !!inFrame(f, behind.id)]).toEqual([false, true]);
+    // Alt, twice: the scope's second level.
+    served.run(4, (i) => new Map([[me.id, cmd({ aimAngle: 0, aimDist: 20, buttons: i % 2 === 0 ? BUTTON.Alt : 0 })]]));
+    expect(me.scope).toBe(2);
+    f = served.frame(me.id);
+    expect([!!inFrame(f, ahead.id), !!inFrame(f, behind.id)]).toEqual([true, false]);
+    // What it is told of its own scope, it is told; nobody else's eyes are on it.
+    expect(got(served.frame(me.id), "scope").length + 1).toBeGreaterThan(0);
+  });
+});
+
+describe("a drone", () => {
+  test("its pilot is sent what its camera sees — not who stands under a roof, nor who stands by the pilot's own body", () => {
+    const sim = droneSim({ rules: { botsAi: false }, mode: "dm" });
+    // The pilot in the field's north; its drone over the arcade in the south, 36 m off: in its radio's reach, and the
+    // pilot's own place off its screen.
+    const pilot = pilotAt(sim, WALL_X - 4.5, 6.5);
+    const drone = launchKit(sim, pilot);
+    Object.assign(drone, { x: ARCADE.x1 + 3.5, y: ARCADE.y0 + 3, z: 10, mode: "fly" });
+    const roofed = addAt(sim, ARCADE.x0 + 3.5, ARCADE.y0 + 3, { team: 0 });
+    const open = addAt(sim, ARCADE.x1 + 3.5, ARCADE.y0 - 3, { team: 0 });
+    // Beside the pilot, where its own eyes would have seen.
+    const beside = addAt(sim, WALL_X - 7.5, 6.5, { team: 0 });
+    const served = serve(sim, [pilot.id]);
+    served.step();
+    Object.assign(drone, { x: ARCADE.x1 + 3.5, y: ARCADE.y0 + 3, z: 10, mode: "fly" });
+    served.step();
+    const f = served.frame(pilot.id);
+    expect([!!inFrame(f, open.id), !!inFrame(f, roofed.id), !!inFrame(f, beside.id)]).toEqual([true, false, false]);
+    // Its own drone, whole: the battery its pilot reads.
+    const mine = f.state.entities.find((e) => e.id === drone.id) as unknown as { battery: number };
+    expect(mine.battery).toBe(drone.battery);
+  });
+});

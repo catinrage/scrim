@@ -21,6 +21,7 @@
  * sim/events-sonic.ts, sim/events-light.ts, sim/events-nature.ts, sim/events-air.ts. They are events of the map like any
  * other: `SimEventType` names them, every listener table must hold them.
  */
+import type { InterestEvents } from "./events-interest";
 import type { LightEvents } from "./events-light";
 import type { NatureEvents } from "./events-nature";
 import type { SonicEvents } from "./events-sonic";
@@ -32,7 +33,7 @@ import type { AirEvents } from "./events-air";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */
@@ -302,9 +303,10 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * broke (`broke`: into what its material leaves) or was set outright. Its
    * layers now: SolidKind, height (m), WallMaterial, TILE_FLAG bits. The
    * client rebuilds its level textures round it; caches built from the tiles
-   * check `GameMap.version`.
+   * check `GameMap.version`. `late` (appended: sim/interest/): it changed earlier, out of this player's sight, and
+   * the player sees its place only now (a server's filter says so, the sim never): rebuild, no dust, no sound.
    */
-  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number };
+  tile: { tx: number; ty: number; hp: number; broke: boolean; solid: number; height: number; wall: number; flags: number; late?: boolean };
   // appended (team sight: the radar's spotting, sim/team-sight.ts)
   /**
    * A team started seeing an enemy (`seen` true: `by` is the first member who
@@ -626,6 +628,8 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
     sourceId: number;
     /** The share of what stands between that it defies (appended: sim/perception/hearing.ts `loud`; absent: none — walls cut it whole). */
     loud?: number;
+    /** How far its sound is still made out by an ear, m (appended: sim/noise.ts `audible`; absent: as far as it carries, and a little). */
+    audible?: number;
   };
   // appended (Heist's world pieces: lamps as state, sim/lamps/)
   /**

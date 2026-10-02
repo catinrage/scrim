@@ -320,6 +320,9 @@ export interface BurstPayload {
 export interface NoisePayload {
   readonly kind: "noise";
   readonly reach: number;
+  // appended (what each client may know: sim/interest/)
+  /** How far its sound is still made out by an ear (m: a `noise`'s `audible`, sim/noise.ts); absent: as far as it carries, and a little. */
+  readonly audible?: number;
 }
 
 /**

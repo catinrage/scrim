@@ -93,14 +93,23 @@ No new mechanic: a `sentry` work is data (`sentry-types.ts`).
 ## Adding a tile building (sandbags, a wall, a gate)
 
 1. **Its definition**: `geometry: { kind: "tile", length, width, height, wall }` — whole tiles, turned by quarters
-   (`turns: 4`), usually `spacing: 0` so pieces join. Its tiles are solid from the site's first moment and rise with
-   it (`tiles.ts`); taken down or wrecked they are floor again. Everything that reads the height grid follows: bodies,
-   rounds, sight, blasts, smoke, light, shadow, the fog of war, the bots' paths.
-2. **Its look**: a `BuildingLook` with no `model` and no `wreck` (its tiles are the level's own materials); its
-   `site` is drawn while it goes up, and its ghost is its footprint.
-3. **What batch 1 left for the batch that ships walls**: tiles that take blows — give the material hit points
-   (`MATERIALS`) and bring the building down when one of its tiles breaks (`damageTile` → `wreck`); and a line of
-   pieces laid by dragging (a client gesture over `planSpot`).
+   (`turns: 4`), usually `spacing: 0` so pieces join. Its tiles are its own (owned tiles, below): raised as it goes up
+   (`tiles.ts`; a staked plan at progress 0 raises nothing), carrying its hit points and its armour profile, and the
+   map's again — exactly what they were — when it is taken down or wrecked. Everything that reads the height grid
+   follows: bodies, rounds, sight, blasts, smoke, light, shadow, the fog of war, the bots' paths.
+2. **A line of it** (`line: n`): press, drag and let go lays up to `n` staked pieces in a straight run (`kit.ts`,
+   `place.ts planLine`: each piece faces along the line), built one after another by whoever holds Fire on them
+   (`labour.ts goOn`). `cut: true` lets anyone with a wrench take it down (wire).
+3. **Its look**: its tiles are the level's own materials, lit, shadowed and fogged as walls are. A `BuildingLook`
+   may dress them (`client/looks/buildings/types.ts`): `dress: "top"` lays `model` on the tiles' top, rising with them
+   and laid as the last of the work (`variants`: others by where it stands; `damage`: as many of its parts as it is
+   hurt; `ghost`: the plan's bulk); `dress: "frame"` stands `model` round the tile (`yaw`: turned from the building's
+   frame). With neither, nothing but its `site` is drawn. `plate: true` — its steel clangs.
+4. **What it does** is a work, as any building's (`works.ts`): batch 3's are `gate` (a tile lowered for its own side:
+   `work-gate.ts` — the hooks `lowered`, `bars`, `passes`), `snare` (`work-snare.ts`: a status kept up on whoever is
+   in its box, a dose as they push through; `hazard` for the bots' grid), `platform` (`work-platform.ts`: a deck
+   reached by a held E, `Soldier.perch` and `Soldier.lift` — eyes, chest and muzzle that much higher: `stance.ts`)
+   and `pad` (`work-pad.ts`: a jump to its owner's other end, by the jumps' room rule).
 
 ## Owned tiles — for whatever raises the map for a while
 

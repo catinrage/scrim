@@ -82,6 +82,7 @@ export const STARFALL_FIRE = {
   max: 21,
   light: 3.5,
   heat: 1.35,
+  heard: 45,
 } as const satisfies AreaDef;
 
 /**

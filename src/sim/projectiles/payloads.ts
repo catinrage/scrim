@@ -101,7 +101,7 @@ function burst(ctx: SimContext, at: PayloadSource, payload: BurstPayload): void 
 
 /** A noise where it went off, as far as the payload says, put down to whoever set it off (sim/noise.ts). */
 function noise(ctx: SimContext, at: PayloadSource, payload: NoisePayload): void {
-  makeNoise(ctx, { x: at.x, y: at.y, z: at.z, reach: payload.reach, by: at.owner, source: at.item, sourceId: at.id });
+  makeNoise(ctx, { x: at.x, y: at.y, z: at.z, reach: payload.reach, by: at.owner, source: at.item, sourceId: at.id, ...(payload.audible !== undefined ? { audible: payload.audible } : {}) });
 }
 
 /** A decoy where it went off (sim/decoys/decoy.ts): whoever set it off's, playing the payload's script as that soldier's own gun. */
