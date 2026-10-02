@@ -11,7 +11,8 @@ export const ROOT = `${import.meta.dir}/..`;
  * The client-side modules that drive the sim: they hold the mutable `Sim` (the game; its drivers — a replica's, the
  * local one, a replay's; where a match is opened; the debug channel — the operator's way to the sim that is
  * stepped — and the debug API that reads through it; and the replica driver's prediction, which takes the sim's own
- * step for the player's soldier on the replica). They are the only ones that may name the sim's whole records
+ * step for the player's soldier on the replica and writes what of it the replica's record shows). They are the only
+ * ones that may name the sim's whole records
  * (tests/boundary-known.test.ts).
  */
 export const DRIVERS: ReadonlySet<string> = new Set([
@@ -23,6 +24,7 @@ export const DRIVERS: ReadonlySet<string> = new Set([
   "src/client/debug.ts",
   "src/client/debug-channel.ts",
   "src/client/net/prediction.ts",
+  "src/client/net/prediction-record.ts",
 ]);
 
 /** The source with its comments blanked (a name in a comment is not a use). */
