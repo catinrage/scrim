@@ -82,7 +82,14 @@ every sim file. The three choices at the end of the note stay open to change.
   siren sounds from the safe because there is no beacon entity (beacons belong to the art pass); a caught thief reads
   "Seen: never" when no guard reported a sight first; the last layout fixes (the job's shade, edge cues clear of the
   gem) were not looked at.
-- **Heist's first playable is complete** once the level's follow-up (the night eye) has landed. What remains is the art
+- ☑ **The level's follow-up** (2026-10-02): the night eye, picture only (`src/client/night-eye.ts`, Heist's numbers
+  in `src/client/looks/heist/night.ts`, set as `MODE_HUDS.heist.nightEye`; the sim's hour, moon and gloom untouched,
+  other modes drawn exactly as before): unlit gravel 12–14 % of white, concrete 11–12 %, unlit rooms 5.5–7.4 %, lamp
+  pools 68–87 %. A wall lamp for outdoors (the prop `bulkhead`). Heist's menu entry, and `MapDef.modes` (the Depot is
+  offered for Heist only). The level's guard tests carry no timing pins. A door from the lobby into the first office
+  was added, so the front door is a real way in. *Left:* the menu cannot show Heist's backdrop yet (its stage is one
+  Dust Yard match: a shell change); office doors are entered blind until windows exist.
+- **Heist's first playable is complete.** What remains is the art
   pass, tuning after the owner has played it, and Heist's entry in the main menu.
 - *Left for the client/server split (M7):* a door opened or a lamp switched out of the player's sight shows at once;
   the fix is a memory of last-seen tiles and lamps, which the interest filter needs anyway. Bullet marks do not show
