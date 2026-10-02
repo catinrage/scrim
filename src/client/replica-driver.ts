@@ -45,7 +45,7 @@
  * stamped for the tick after the last one shown.)
  */
 import type { LinkEnd } from "../net/link";
-import { PROTOCOL, type ClientMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
+import { LATENCY_NONE, PROTOCOL, type ClientMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
 import { applyState, hearEvents, loadWhole, ReplicaSim } from "../net/replica";
 import type { ActionResult, Answer, Dispatch, Request, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -86,6 +86,13 @@ export class ReplicaDriver implements SimDriver {
   sides: (SidesInfo & { readonly refused?: string }) | null = null;
   /** How often the server has said how the sides stand (whoever shows them sees a new word by it). */
   sidesSaid = 0;
+  /**
+   * Every player's round trip as the server measured it (`SimDriver.latency`: server/latency.ts), by soldier: whole
+   * milliseconds, or `LATENCY_AWAY`. Empty: the server said none (it has no clock: a match stepped in this page).
+   */
+  readonly latency = new Map<number, number>();
+  /** How often the server has said them (whoever prints them sees a new word by it). */
+  latencySaid = 0;
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
   ack = -1;
   /** The server's count of its ticks, as of the last state shown (net/protocol.ts `step`): the next tick's commands are stamped one more. */
@@ -389,6 +396,16 @@ export class ReplicaDriver implements SimDriver {
     if (message.t === "clock") {
       this.scale = this.loop.timeScale = message.scale;
       this.timeline?.pace(message.scale, this.now());
+      return;
+    }
+    // Its echo: sent back at once, as it came — the server times the round trip by it (server/latency.ts).
+    if (message.t === "echo") return this.link.send({ t: "echoed", key: message.key }, "unreliable");
+    if (message.t === "latency") {
+      for (const [id, ms] of message.of) {
+        if (ms === LATENCY_NONE) this.latency.delete(id);
+        else this.latency.set(id, ms);
+      }
+      this.latencySaid++;
       return;
     }
     if (message.t === "sides") {
