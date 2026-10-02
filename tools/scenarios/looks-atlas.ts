@@ -17,10 +17,11 @@
  * deepest first; what one stretch of ground cannot hold goes on the next page, shown there after it.
  *
  * ATLAS_SPREAD_COUNT=n: only the first n models (the registry's order: a later run on a build with more models shows
- * the same ones). ATLAS_SPREAD_BENCH=rounds: no stills, but the GPU's time over the entities pass with the first page
+ * the same ones). ATLAS_SPREAD_BENCH=samples: no stills, but the GPU's time over the entities pass with the first page
  * `moving` on screen at 1080p — at play zoom, and close over the hulls, the models with the most parts — with and
- * without the models' draws (timer queries: the least of the rounds, which a shared GPU only ever adds to, and their
- * median).
+ * without the models' draws (timer queries, that many short samples). With ATLAS_SPREAD_LAB=<dir>, another tree of
+ * the game (a checkout from before the change), its model program and its atlas are measured beside this tree's on
+ * the same frames, turn about (looks-atlas-lab.ts): what the change costs, whatever else the GPU is doing.
  */
 import type { Page } from "playwright-core";
 import { MODELS } from "../../src/client/looks/models";
@@ -29,6 +30,7 @@ import { DRAW_SCALE } from "../../src/client/rig/space";
 import { modelBounds } from "../../src/render/model-atlas";
 import { fail, reopen, run, type Scenario } from "./common";
 import { hold } from "./effects-kit";
+import { benchSpread, buildLab } from "./looks-atlas-lab";
 import { hud, show, type Display } from "./looks-kit";
 import { frameAt, js, put, recruit, stage } from "./signature-kit";
 
@@ -143,40 +145,6 @@ async function openGround(page: Page, w: number, h: number, taken: readonly (rea
   )) as [number, number] | null;
 }
 
-interface Bench {
-  gpu: { medians: Record<string, number> };
-}
-
-/** The GPU's time over the entities pass on the frames the camera sees at `views`: with every draw, and without the models'. */
-async function bench(page: Page, views: readonly (readonly [string, number, number, number])[], rounds: number): Promise<void> {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await run(page, FULL_RES);
-  const times: Record<string, { all: number[]; rest: number[] }> = {};
-  const pass = async (skip: readonly string[] | null): Promise<number> => {
-    await run(page, `__scrim.game.renderer.skipEntities = ${skip ? `new Set(${js(skip)})` : "null"}`);
-    await run(page, "__scrim.ext.perf.settle(500)");
-    const b = JSON.parse((await run(page, "__scrim.ext.perf.bench(120, { detailed: false }).then(JSON.stringify)")) as string) as Bench;
-    return b.gpu.medians.entities ?? 0;
-  };
-  // The driver optimises a new program for seconds, and the GPU clocks up: none of it measured.
-  await run(page, `__scrim.camera(${js({ x: views[0]![1], y: views[0]![2], viewHeight: views[0]![3] })})`);
-  await run(page, "__scrim.ext.perf.settle(8000)");
-  for (let r = 0; r < rounds; r++) {
-    for (const [label, x, y, viewHeight] of views) {
-      await run(page, `__scrim.camera(${js({ x, y, viewHeight })})`);
-      const t = (times[label] ??= { all: [], rest: [] });
-      t.all.push(await pass(null));
-      t.rest.push(await pass(["model"]));
-    }
-  }
-  await run(page, "__scrim.game.renderer.skipEntities = null");
-  const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0;
-  for (const [label, t] of Object.entries(times)) {
-    console.log(`[atlas-spread] ${label}: entities pass least ${Math.min(...t.all).toFixed(3)} ms, median ${median(t.all).toFixed(3)} [${t.all.map((x) => x.toFixed(3)).join(" ")}]`);
-    console.log(`[atlas-spread] ${label}: the models' draws least ${(Math.min(...t.all) - Math.min(...t.rest)).toFixed(3)} ms, median ${(median(t.all) - median(t.rest)).toFixed(3)}`);
-  }
-}
-
 /** What the soldiers' programs draw, and two real vehicles, on their own ground at (x, y). */
 async function hands(page: Page, me: number, x: number, y: number): Promise<void> {
   const wield = async (id: number, item: string, model: string | null, dx: number, dy: number, aim: number): Promise<void> => {
@@ -218,11 +186,15 @@ export const atlasSpread: Scenario = async (page, snap) => {
 
   const rounds = Number(process.env.ATLAS_SPREAD_BENCH ?? 0);
   if (rounds > 0) {
-    const hulls = pages[0]!.filter((c) => c.model.vehicle);
-    await show(page, pages[0]!.map((c) => upright(c, ox, oy, MOVING)));
+    // (A model with a custom part is drawn by a program of its own: none of them here, where one program is measured.)
+    const plain = pages[0]!.filter((c) => !c.model.parts.some((p) => p.shape === "custom"));
+    const hulls = plain.filter((c) => c.model.vehicle);
+    await show(page, plain.map((c) => upright(c, ox, oy, MOVING)));
     await hold(page, 0.1);
+    const lab = process.env.ATLAS_SPREAD_LAB;
+    if (lab) await buildLab(page, lab);
     const over: [string, number, number, number] = ["close over the hulls", ox + (hulls[0]?.x ?? 3), oy + (hulls[0]?.y ?? 3), 6];
-    await bench(page, [["play zoom", ox + PLAY * ASPECT * 0.5, oy + PLAY / 2, PLAY], over], rounds);
+    await benchSpread(page, [["play zoom", ox + PLAY * ASPECT * 0.5, oy + PLAY / 2, PLAY], over], rounds, lab ? ["own", "lab"] : ["own"]);
     return;
   }
   for (const time of ["noon", "night"]) {
