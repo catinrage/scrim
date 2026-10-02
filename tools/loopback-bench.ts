@@ -25,8 +25,12 @@
  *    percentile over every frame; its median in the quietest round; and —
  *    what a busy machine distorts least — the median over the rounds of how
  *    much longer its frames took than the local way's in the same round, in
- *    ms and as a share. Under Bun, the bytes a frame allocates too
- *    (JavaScriptCore's GC log; each way in a process of its own).
+ *    ms and as a share. Beside the clock's time, the processor's (`CPU`: what
+ *    the process was charged for a frame, the median over the rounds, and its
+ *    share over the local way's): a machine busy with other work stretches
+ *    the first many times over and the second hardly. Under Bun, the bytes a
+ *    frame allocates too (JavaScriptCore's GC log; each way in a process of
+ *    its own).
  *  - **the input-to-picture delay**: a key goes down at the start of a frame;
  *    how many frames later the picture shows the player's own soldier moving,
  *    and how many frames later its shot is heard — over many presses, at every
@@ -108,6 +112,9 @@ interface Timing {
   readonly share: number;
   /** Its median frame in the quietest round (the one the local way's frames were shortest in): the nearest to an idle machine. */
   readonly quiet: number;
+  /** Processor time a frame (ms): the median over the rounds, and the median of its share over the local way's in the same round. */
+  readonly cpu: number;
+  readonly cpuShare: number;
 }
 
 interface Timings {
@@ -132,9 +139,10 @@ function timeFrames(ways: readonly Way[], s: Setup, fps: number): Timings {
   const dt = 1 / fps;
   const block = Math.round(fps);
   const rounds = Math.max(1, Math.round(s.seconds));
-  const runs = ways.map((way) => ({ way, ...headlessGame(optionsOf(way, s)), frame: 0, times: [] as number[], medians: [] as number[] }));
+  const runs = ways.map((way) => ({ way, ...headlessGame(optionsOf(way, s)), frame: 0, times: [] as number[], medians: [] as number[], cpus: [] as number[] }));
   const play = (run: (typeof runs)[number], frames: number, keep: boolean): void => {
     const from = run.times.length;
+    const charged = process.cpuUsage();
     for (let i = 0; i < frames; i++) {
       playing(run.input, run.frame++, fps);
       const t0 = performance.now();
@@ -143,7 +151,10 @@ function timeFrames(ways: readonly Way[], s: Setup, fps: number): Timings {
       if (keep) run.times.push(took);
       run.renderer.frames.length = 0;
     }
-    if (keep) run.medians.push(medianOf(run.times.slice(from)));
+    if (!keep) return;
+    run.medians.push(medianOf(run.times.slice(from)));
+    const cpu = process.cpuUsage(charged);
+    run.cpus.push((cpu.user + cpu.system) / 1000 / frames);
   };
   for (const run of runs) play(run, WARM * fps, false);
   for (let r = 0; r < rounds; r++) for (let k = 0; k < runs.length; k++) play(runs[(k + r) % runs.length]!, block, true);
@@ -165,6 +176,8 @@ function timeFrames(ways: readonly Way[], s: Setup, fps: number): Timings {
         more: local ? round(medianOf(run.medians.map((m, i) => m - local.medians[i]!))) : 0,
         share: local ? round(medianOf(run.medians.map((m, i) => m / local.medians[i]! - 1)), 4) : 0,
         quiet: round(run.medians[quietest]!),
+        cpu: round(medianOf(run.cpus)),
+        cpuShare: local ? round(medianOf(run.cpus.map((c, i) => c / local.cpus[i]! - 1)), 4) : 0,
       };
     }),
   };
@@ -302,13 +315,14 @@ async function parent(s: Setup, node: boolean): Promise<void> {
   if (dir) rmSync(dir, { recursive: true, force: true });
   for (const t of timings) {
     console.log(`\nat ${t.fps} frames a second (${t.ways[0]!.frames} frames a way, ${t.ticks} ticks, ${t.soldiers} soldiers, ${t.entities} entities) — the frame's JS time, ms:`);
-    console.log(`  ${"".padEnd(42)} ${"median".padStart(8)} ${"mean".padStart(8)} ${"p99".padStart(8)} ${"quietest".padStart(9)} ${"vs local".padStart(9)} ${"".padStart(7)} ${node ? "" : "KB/frame".padStart(9)}`);
+    console.log(`  ${"".padEnd(42)} ${"median".padStart(8)} ${"mean".padStart(8)} ${"p99".padStart(8)} ${"quietest".padStart(9)} ${"vs local".padStart(9)} ${"".padStart(7)} ${"CPU".padStart(8)} ${"vs local".padStart(8)} ${node ? "" : "KB/frame".padStart(9)}`);
     for (const w of t.ways) {
       const sign = (v: number): string => (v >= 0 ? "+" : "");
       const more = w.way === "local" ? "" : `${sign(w.more)}${w.more.toFixed(3)}`;
       const share = w.way === "local" ? "" : `${sign(w.share)}${(w.share * 100).toFixed(1)} %`;
       const bytes = kb.get(`${w.way}@${t.fps}`);
-      console.log(`  ${LABEL[w.way].padEnd(42)} ${w.median.toFixed(3).padStart(8)} ${w.mean.toFixed(3).padStart(8)} ${w.p99.toFixed(3).padStart(8)} ${w.quiet.toFixed(3).padStart(9)} ${more.padStart(9)} ${share.padStart(7)} ${bytes === undefined ? "" : bytes.toFixed(1).padStart(9)}`);
+      const cpuShare = w.way === "local" ? "" : `${sign(w.cpuShare)}${(w.cpuShare * 100).toFixed(1)} %`;
+      console.log(`  ${LABEL[w.way].padEnd(42)} ${w.median.toFixed(3).padStart(8)} ${w.mean.toFixed(3).padStart(8)} ${w.p99.toFixed(3).padStart(8)} ${w.quiet.toFixed(3).padStart(9)} ${more.padStart(9)} ${share.padStart(7)} ${w.cpu.toFixed(3).padStart(8)} ${cpuShare.padStart(8)} ${bytes === undefined ? "" : bytes.toFixed(1).padStart(9)}`);
     }
   }
   console.log("\nthe input-to-picture delay — frames (and ms) from a key going down to the picture showing it, mean and worst of 60 presses:");
