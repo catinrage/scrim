@@ -138,7 +138,8 @@ export function stepSentry(ctx: SimContext, e: BuildingEntity, work: SentryWork,
   let pull = st.mode === SENTRY.track && !st.far && Math.abs(angleDiff(m.yaw, want)) <= work.laid + smath.atan2(st.tr, Math.max(NEAR, dist));
   if (pull && ctx.state.rules.friendlyFire && firesDirect(def, m) && friendInLine(ctx, e, pivot.x, pivot.y, m.yaw, dist)) pull = false;
   stepGun(ctx, e, mount, index, pull, resting || st.tz < 0 ? null : st.tz);
-  const has = loaded(ctx, m, def);
+  // (One whose magazine refills by itself — a coil's charge — is never out of rounds: it only gathers.)
+  const has = def.ammo?.regen !== undefined || loaded(ctx, m, def);
   if (has === st.dry) {
     st.dry = !has;
     say(ctx, e, has ? "loaded" : "empty");

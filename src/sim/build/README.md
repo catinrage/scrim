@@ -84,7 +84,10 @@ No new mechanic: a `sentry` work is data (`sentry-types.ts`).
    launch (`launch`) through `client/systems/effects-mortar.ts`; a shell whose look has a `warn` is marked on the
    ground where it will land (`client/systems/build/shell-warning.ts`). A gun laid up at what flies (`head.elevates`)
    pitches from its yoke to its aim point, a rotary one's barrels turn (`head.spins`); what it shoots out of the
-   air is seen through `client/systems/build/intercept-fx.ts`.
+   air is seen through `client/systems/build/intercept-fx.ts`. A gun whose magazine refills by itself (a coil's
+   charge: `ammo.regen`) never runs dry; its charge is seen (`head.charge`) and heard (`head.hum`,
+   `audio/build-loops.ts`), and a beam item with `stun` and `chain` is a bolt whose look's `elements.lightning`
+   draws it (`client/systems/arcana/lightning.ts`).
 5. It declares `power: { needs: true }` (held against nothing until a definition gives power: `power.ts`).
 
 ## Adding a tile building (sandbags, a wall, a gate)

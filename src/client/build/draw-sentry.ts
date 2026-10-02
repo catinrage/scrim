@@ -11,6 +11,7 @@
  *    changes, on a cradle that only turns; the shells it has left stand in the rack on what it turns on, one model
  *    each; and what stands scans (the base model's spin) while it works. A gun that fires at what flies (`elevates`)
  *    is laid up at its aim point from its yoke; a rotary one's barrels (`spins`) turn while it fires and glow after.
+ *    A charge that gathers by itself (`charge`: a coil's) burns in the head's `light` parts.
  *  - **What burns on it** — its status lamp, its aim laser, its spotlight, its pilot light, the sparks of one that is
  *    hurt — is client/build/sentry-lights.ts; here only the lamp on its control box (alive, empty, or dead) and
  *    the lens of a spotlight's module.
@@ -33,7 +34,7 @@ import { itemModelRow } from "../looks/model-items";
 import { boundsOf, drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
 import { modelAt, modelRow } from "../looks/models";
 import { teamLook } from "../looks/team-looks";
-import { mountAt, mountFrame, type Crewed } from "../mounts";
+import { chargeOf, mountAt, mountFrame, type Crewed } from "../mounts";
 import { drawShadow, NO_PAINT, RING } from "../rig/draw";
 import { darkness } from "../sky";
 import { planLine } from "./ghost";
@@ -178,6 +179,9 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
         s.lay = look.elevates?.rate ?? TUBE.lay;
         if (s.pitch < 0) s.pitch = mf.pitch;
       }
+      // What gathers in a gun that refills by itself (a coil's charge): its model's light burns with it.
+      const charge = look.charge && live ? chargeOf(m) : 0;
+      if (look.charge) s.anim[1] = charge * charge;
       // Its barrels turn while it fires, and glow when they have fired long.
       if (look.spins) {
         s.turns = look.spins;
@@ -222,7 +226,7 @@ export function sentryDrawer(): WorkDrawer<SentryWork> {
       }
       shadowOf(out, cam, look, s, mf.x, mf.y, c, n);
       if (!v.whole) return;
-      lights.draw(ctx, frame, v, work, st, look, m, mf, live, spot, s.alert, out);
+      lights.draw(ctx, frame, v, work, st, look, m, mf, live, spot, s.alert, charge, out);
     },
     plan(ctx, spot, work, color) {
       // The arc it would cover: its two edges, bright near it and faint to its range, and its far end.

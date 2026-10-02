@@ -41,7 +41,8 @@ function scene(progress = 1): { h: Harness; e: BuildingEntity; foe: number } {
 }
 
 /** An enemy's grenade hanging `ahead` m east of it, `z` m up, drifting up (it stays in the air a while). */
-const hang = (h: Harness, foe: number, ahead: number, z: number, def = "he"): number => h.ctx.sim.dispatch(debugAction("build.fling", def, foe, 24.5 + ahead, 12.5, z, 0, 0, 3)) as number;
+const hang = (h: Harness, foe: number, ahead: number, z: number, def = "he"): number =>
+  h.ctx.sim.dispatch(debugAction("projectiles.launch", { soldierId: foe, def, item: def, owner: foe, team: h.ctx.sim.soldier(foe)!.team, x: 24.5 + ahead, y: 12.5, z, vx: 0, vy: 0, vz: 3 })) as number;
 
 describe("its gun", () => {
   test("hangs in its yoke under the radome, laid up at its rest; the yoke turns with it and never pitches", () => {

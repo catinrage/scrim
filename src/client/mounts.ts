@@ -17,7 +17,7 @@ import { crewOf, seatedIn, seatWeapon } from "../sim/seats/seats";
 import { chestAt } from "../sim/stance";
 import type { SimView } from "../sim/view";
 import type { Soldier } from "../sim/state";
-import type { CrewedEntity, EmplacementEntity, MountDef } from "../sim/seats/types";
+import type { CrewedEntity, EmplacementEntity, MountDef, MountState } from "../sim/seats/types";
 import type { WPoint } from "./rig/holds";
 import { DRAW_SCALE } from "./rig/space";
 import { mountKey, type Interpolator, type Pose } from "./interpolate";
@@ -138,6 +138,12 @@ export function mountAt(e: Crewed, index: number, interp: Interpolator, alpha: n
   out.yaw = blend.angle;
   out.aimDist = blend.z;
   return lookOn(e, index, out);
+}
+
+/** How full the magazine of a mount's gun that refills by itself is (a coil's charge), with what it has put back of its next round: 0..1. */
+export function chargeOf(m: Readonly<MountState>): number {
+  const ammo = ITEMS.get(m.item.def).ammo;
+  return ammo ? Math.max(0, Math.min(1, (m.item.mag + m.item.regen) / Math.max(1, ammo.magazine))) : 0;
 }
 
 /** A point `p` on a gun at `f` pitched `pitch` (its frame, body units: x along the barrel, y right, z up) in the world. */

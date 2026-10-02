@@ -20,6 +20,7 @@
  *   smothers its fires. Wrecked whole, its tank bursts. One a player. *Counter:* stand off, smoke, rain, its tank.
  * - **Spotter Mortar** (sentry-mortar.ts beside this file): a tube that shells what its team's radar shows.
  * - **Interceptor** (sentry-sky.ts): a fast gun that shoots what flies out of the air.
+ * - **Tesla Coil** (sentry-coil.ts): a bolt for whoever comes near, and the arcs that chain on from it.
  *
  * APPEND ONLY: a new sentry at the end of each list.
  */
@@ -28,6 +29,7 @@ import type { ItemDef } from "../../items/types";
 import type { BlastPayload } from "../../projectiles/types";
 import type { BuildingBatch } from "./index";
 import { DEG, TURRET, WRECK } from "./sentry-armour";
+import { COIL_BOLT, COIL_CHARGE, TESLA_COIL } from "./sentry-coil";
 import { SPOTTER_AMMO, SPOTTER_MORTAR, SPOTTER_SHELL, SPOTTER_TUBE } from "./sentry-mortar";
 import { FLAK_AMMO, INTERCEPTOR, INTERCEPTOR_GUN } from "./sentry-sky";
 
@@ -193,9 +195,9 @@ export const FLAME_SENTRY: BuildingDef = {
 /** Batch 2: the sentries' guns and what they fire, their armour, and the sentries. */
 export const SENTRIES: BuildingBatch = {
   id: "sentries",
-  items: [SENTRY_GUN, FLAME_NOZZLE, SPOTTER_TUBE, INTERCEPTOR_GUN],
-  ammo: [SPOTTER_AMMO, FLAK_AMMO],
+  items: [SENTRY_GUN, FLAME_NOZZLE, SPOTTER_TUBE, INTERCEPTOR_GUN, COIL_BOLT],
+  ammo: [SPOTTER_AMMO, FLAK_AMMO, COIL_CHARGE],
   projectiles: [SPOTTER_SHELL],
   profiles: [TURRET],
-  buildings: [SENTRY_TURRET, FLAME_SENTRY, SPOTTER_MORTAR, INTERCEPTOR],
+  buildings: [SENTRY_TURRET, FLAME_SENTRY, SPOTTER_MORTAR, INTERCEPTOR, TESLA_COIL],
 };

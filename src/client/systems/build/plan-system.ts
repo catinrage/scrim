@@ -107,8 +107,6 @@ export function buildPlanSystem(): ClientSystem {
         place: (def: string, x: number, y: number, turn = 0, progress = 1, owner = ctx.localId) => debugOp(ctx, "build.place", def, owner, x, y, turn, progress),
         hurt: (id: number, damage: number, z = 1) => debugOp(ctx, "build.hurt", id, damage, z),
         clear: () => debugOp(ctx, "build.clear"),
-        /** Something of projectile `def` sent flying from (x, y, z) at (vx, vy, vz), soldier `owner`'s. Its id. */
-        fling: (def: string, owner: number, x: number, y: number, z: number, vx: number, vy: number, vz: number) => debugOp(ctx, "build.fling", def, owner, x, y, z, vx, vy, vz),
         /** Fit building `id` with what a wrench would fit to it next (a sentry's module), `times` over. How many were fitted. */
         fit: (id: number, times = 1) => debugOp(ctx, "build.fit", id, times),
         list: () =>
